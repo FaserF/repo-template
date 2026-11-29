@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 20
     if: |
       github.actor != 'faserf-hermes-agent[bot]' &&
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') &&
       !contains(github.event.pull_request.title, '[skip hermes]') &&
       !contains(github.event.pull_request.title, '[skip review]') &&
       !contains(github.event.pull_request.title, '[skip ci]') &&
@@ -332,30 +332,33 @@ jobs:
           parsed = {"event": "COMMENT", "short_summary": "Automated review complete.", "findings": []}
           omniroute_failed = False
           if omniroute_key and not secret_findings:
-              try:
-                  llm_req = urllib.request.Request(
-                      f"{omniroute_url}/chat/completions",
-                      headers={
-                          "Authorization": f"Bearer {omniroute_key}",
-                          "Content-Type": "application/json",
-                          "User-Agent": "FaserF-Hermes-Reviewer/1.0",
-                      },
-                      data=json.dumps({
-                          "model": routed_model,
-                          "messages": [{"role": "user", "content": review_prompt}],
-                          "temperature": 0.1,
-                      }).encode(),
-                  )
-                  with urllib.request.urlopen(llm_req, timeout=180) as resp:
-                      raw_out = json.loads(resp.read().decode())["choices"][0]["message"]["content"].strip()
-                  if raw_out.startswith("```"):
-                      lines = raw_out.splitlines()
-                      raw_out = "\n".join(lines[1:-1] if lines[-1].startswith("```") else lines[1:]).strip()
-                  parsed = json.loads(raw_out)
-              except Exception as exc:
-                  print(f"OmniRoute review generation skipped: {exc}")
-                  omniroute_failed = True
-                  parsed = {"event": "COMMENT", "short_summary": "", "findings": []}
+              for cand_model in list(dict.fromkeys([routed_model, "fast-cascade", "auto/smart"])):
+                  try:
+                      llm_req = urllib.request.Request(
+                          f"{omniroute_url}/chat/completions",
+                          headers={
+                              "Authorization": f"Bearer {omniroute_key}",
+                              "Content-Type": "application/json",
+                              "User-Agent": "FaserF-Hermes-Reviewer/1.0",
+                          },
+                          data=json.dumps({
+                              "model": cand_model,
+                              "messages": [{"role": "user", "content": review_prompt}],
+                              "temperature": 0.1,
+                          }).encode(),
+                      )
+                      with urllib.request.urlopen(llm_req, timeout=60) as resp:
+                          raw_out = json.loads(resp.read().decode())["choices"][0]["message"]["content"].strip()
+                      if raw_out.startswith("```"):
+                          lines = raw_out.splitlines()
+                          raw_out = "\n".join(lines[1:-1] if lines[-1].startswith("```") else lines[1:]).strip()
+                      parsed = json.loads(raw_out)
+                      omniroute_failed = False
+                      break
+                  except Exception as exc:
+                      print(f"OmniRoute review attempt ({cand_model}) skipped: {exc}")
+                      omniroute_failed = True
+                      parsed = {"event": "COMMENT", "short_summary": "", "findings": []}
 
           # 6. Apply safe, verified LLM micro-fixes on writable branches
           remaining_findings = list(secret_findings)
