@@ -250,9 +250,9 @@ jobs:
       # --- .NET Setup & Tests ---
       - name: Setup .NET
         if: steps.detect.outputs.is_dotnet == 'true'
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Run .NET Build & Tests
         if: steps.detect.outputs.is_dotnet == 'true'
