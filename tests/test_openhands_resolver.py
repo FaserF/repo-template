@@ -55,8 +55,12 @@ class OpenHandsResolverTests(unittest.TestCase):
                 patch.dict(os.environ, env_updates, clear=False),
                 patch.object(resolver, "count_recent_auto_commits", return_value=0),
                 patch.object(resolver, "run_cmd", return_value=(0, "", "")),
-                patch.object(resolver, "build_context_prompt", return_value=("prompt", [])) as build_mock,
-                patch.object(resolver, "run_agent_loop", return_value=("no_changes", "Done")),
+                patch.object(
+                    resolver, "build_context_prompt", return_value=("prompt", [])
+                ) as build_mock,
+                patch.object(
+                    resolver, "run_agent_loop", return_value=("no_changes", "Done")
+                ),
                 patch.object(resolver, "has_unresolved_conflicts", return_value=False),
                 patch.object(resolver, "has_git_changes", return_value=False),
             ):
