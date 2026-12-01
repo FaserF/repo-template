@@ -44,7 +44,7 @@ jobs:
       - name: Check Links
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress "**/*.md"
+          args: --verbose --no-progress --exclude "%7B%7BREPO_NAME%7D%7D" --exclude "\{\{REPO_NAME\}\}" "**/*.md"
           fail: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
