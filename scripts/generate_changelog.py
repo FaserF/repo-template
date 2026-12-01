@@ -2,9 +2,13 @@
 """Generates a structured, deduplicated, user-friendly changelog from git commit history."""
 
 import argparse
+import json
+import os
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 
 # Noise filter — commits matching ANY pattern are silently dropped
 NOISE_PATTERNS = [
@@ -120,32 +124,87 @@ def get_norm_key(msg: str) -> str:
     return n.strip()
 
 
+def resolve_github_login(
+    commit_hash: str,
+    author_name: str,
+    author_email: str,
+    repo: str,
+    cache: dict[str, str | None],
+) -> tuple[str | None, str]:
+    """Resolve a commit author to a GitHub username (login) if possible."""
+    cache_key = author_email or author_name
+    if cache_key in cache:
+        return cache[cache_key], author_name
+
+    login: str | None = None
+    # 1. Parse GitHub noreply email: 12345+username@users.noreply.github.com or username@users.noreply.github.com
+    m_noreply = re.match(
+        r"^(?:\d+\+)?([a-zA-Z0-9-]+(?:\[bot\])?)@users\.noreply\.github\.com$",
+        author_email,
+        re.IGNORECASE,
+    )
+    if m_noreply:
+        login = m_noreply.group(1)
+
+    # 2. Query GitHub Commits API if repo is known
+    if not login and repo and commit_hash:
+        token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+        url = f"https://api.github.com/repos/{repo}/commits/{commit_hash}"
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "generate-changelog",
+        }
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8", "ignore"))
+                if isinstance(data.get("author"), dict) and data["author"].get("login"):
+                    login = data["author"]["login"]
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError):
+            pass
+
+    cache[cache_key] = login
+    return login, author_name
+
+
 def get_formatted_item(
     display: str, hashes: list, repo: str, commit_authors: dict
 ) -> str:
     if hashes:
         links = []
         attributions = []
+        seen_authors = set()
         for h in hashes:
             if repo:
                 links.append(f"[{h}](https://github.com/{repo}/commit/{h})")
             else:
                 links.append(f"`{h}`")
             # Author attribution logic
-            author = commit_authors.get(h, "")
-            # If author is external (not owner/faserf and not github-actions/dependabot/actions/bot/etc)
-            if author:
-                author_lower = author.lower()
+            login, author_name = commit_authors.get(h, (None, ""))
+            check_str = f"{login or ''} {author_name}".lower()
+            if check_str.strip():
                 is_ignored = (
-                    "faserf" in author_lower
-                    or "action" in author_lower
-                    or "bot" in author_lower
-                    or "dependabot" in author_lower
-                    or "fabian" in author_lower
-                    or "seitz" in author_lower
+                    "faserf" in check_str
+                    or "action" in check_str
+                    or "bot" in check_str
+                    or "dependabot" in check_str
+                    or "fabian" in check_str
+                    or "seitz" in check_str
                 )
                 if not is_ignored:
-                    attributions.append(f"thanks to @{author} for this contribution!")
+                    if login:
+                        mention = f"@{login}"
+                    elif re.match(r"^[a-zA-Z0-9-]+$", author_name):
+                        mention = f"@{author_name}"
+                    else:
+                        mention = author_name
+                    if mention and mention not in seen_authors:
+                        seen_authors.add(mention)
+                        attributions.append(
+                            f"thanks to {mention} for this contribution!"
+                        )
 
         hash_str = ", ".join(links)
         attr_str = f" — {', '.join(attributions)}" if attributions else ""
@@ -165,9 +224,19 @@ def main():
     repo = args.repo
 
     if from_tag:
-        git_args = ["git", "log", f"{from_tag}..HEAD", "--pretty=format:%h %an || %s"]
+        git_args = [
+            "git",
+            "log",
+            f"{from_tag}..HEAD",
+            "--pretty=format:%h %an <%ae> || %s",
+        ]
     else:
-        git_args = ["git", "log", "--pretty=format:%h %an || %s", "--max-count=2000"]
+        git_args = [
+            "git",
+            "log",
+            "--pretty=format:%h %an <%ae> || %s",
+            "--max-count=2000",
+        ]
 
     try:
         raw_output = subprocess.check_output(
@@ -178,6 +247,7 @@ def main():
 
     commit_lines = [line.strip() for line in raw_output.splitlines() if line.strip()]
     commit_authors = {}
+    login_cache: dict[str, str | None] = {}
 
     try:
         total_raw = int(total_commits) if total_commits else len(commit_lines)
@@ -189,13 +259,20 @@ def main():
 
     for line in commit_lines:
         author = ""
+        author_email = ""
         if " || " in line:
             parts = line.split(" || ", 1)
             meta, msg = parts[0], parts[1].strip()
             meta_parts = meta.split(" ", 1)
             commit_hash = meta_parts[0]
             if len(meta_parts) > 1:
-                author = meta_parts[1].strip()
+                author_raw = meta_parts[1].strip()
+                m_email = re.match(r"^(.*)\s+<([^>]+)>$", author_raw)
+                if m_email:
+                    author = m_email.group(1).strip()
+                    author_email = m_email.group(2).strip()
+                else:
+                    author = author_raw
         else:
             match = re.match(r"^([0-9a-fA-F]+)\s+(.*)$", line)
             if match:
@@ -205,8 +282,10 @@ def main():
                 commit_hash = ""
                 msg = line.strip()
 
-        if commit_hash and author:
-            commit_authors[commit_hash] = author
+        if commit_hash and (author or author_email):
+            commit_authors[commit_hash] = resolve_github_login(
+                commit_hash, author, author_email, repo, login_cache
+            )
 
         if not msg:
             continue
