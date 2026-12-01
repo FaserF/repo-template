@@ -8,7 +8,7 @@ on:
         type: string
         default: ""
       channel:
-        description: "Release channel (stable, beta, nightly)"
+        description: "Release channel (stable, rc, beta, nightly)"
         type: string
         default: "stable"
       bump_level:
@@ -99,7 +99,7 @@ jobs:
         id: meta
         env:
           INPUT_TAG_NAME: ${{ inputs.tag_name }}
-          CHANNEL: ${{ (inputs.release_type == 'beta' || inputs.release_type == 'nightly' || inputs.release_type == 'stable') && inputs.release_type || inputs.channel }}
+          CHANNEL: ${{ (inputs.release_type == 'rc' || inputs.release_type == 'beta' || inputs.release_type == 'nightly' || inputs.release_type == 'stable') && inputs.release_type || inputs.channel }}
           BUMP_LEVEL: ${{ (inputs.release_type == 'patch' || inputs.release_type == 'minor' || inputs.release_type == 'major') && inputs.release_type || inputs.bump_level }}
           VERSION_OVERRIDE: ${{ inputs.version_override }}
           RE_RELEASE: ${{ inputs.re_release }}

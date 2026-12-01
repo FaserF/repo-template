@@ -75,6 +75,24 @@
         "aiohttp"
       ],
       "enabled": false
+    },
+    {
+      "description": "Never auto-merge pre-release updates (alpha/beta/dev/next/canary/nightly); require manual review",
+      "matchNewValue": "/-(alpha|beta|dev|next|canary|nightly)(\\.?\\d+)?$/i",
+      "automerge": false,
+      "addLabels": [
+        "prerelease",
+        "needs-review"
+      ]
+    },
+    {
+      "description": "Never auto-merge Release Candidate (-rc*) updates; flag for manual testing",
+      "matchNewValue": "/-rc(\\.?\\d+)?$/i",
+      "automerge": false,
+      "addLabels": [
+        "rc",
+        "needs-review"
+      ]
     }
   ]
 }

@@ -12,12 +12,13 @@ on:
         default: ""
         type: string
       channel:
-        description: "Release channel (stable, beta, nightly)"
+        description: "Release channel (stable, rc, beta, nightly)"
         required: false
         default: "stable"
         type: choice
         options:
           - stable
+          - rc
           - beta
           - nightly
       bump_level:
