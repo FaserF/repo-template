@@ -534,6 +534,14 @@ permissions:
                             f"{repo_full_name}/discussions",
                         )
                         dst_path.write_text(cfg_txt, encoding="utf-8")
+                    # Dynamic security advisory link in SECURITY.md
+                    if src_rel == "SECURITY.md":
+                        sec_txt = dst_path.read_text(encoding="utf-8")
+                        sec_txt = sec_txt.replace(
+                            "FaserF/repo-template/security/advisories/new",
+                            f"{repo_full_name}/security/advisories/new",
+                        )
+                        dst_path.write_text(sec_txt, encoding="utf-8")
 
             # Sync shared helper scripts from template scripts/ directory
             src_scripts_dir = TEMPLATE_LOCAL_DIR / "scripts"
