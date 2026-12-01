@@ -99,10 +99,22 @@ jobs:
 
           IGNORE_DIRS = {".git", "node_modules", "vendor", ".venv", "venv", "__pycache__", ".tox", ".pytest_cache", "dist", "build", "tests"}
           IGNORE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".svg", ".zip", ".tar", ".gz", ".7z", ".pdf", ".woff", ".woff2", ".ttf", ".eot", ".lock"}
-          DUMMY_VALUES = ["mock_", "fake_", "dummy_", "test_", "example", "placeholder", "xxx", "your_token", "your_key", "your_password", "insert_here", "secure_password", "redacted_secret_"]
+          DUMMY_VALUES = ["mock_", "fake_", "dummy_", "test_", "example", "placeholder", "xxx", "your_token", "your_key", "your_password", "insert_here", "secure_password", "redacted_secret_", "sensitive_data", "changeme"]
+
+          def is_ignored_path(rel_path):
+              parts = rel_path.replace("\\", "/").split("/")
+              if any(p in IGNORE_DIRS for p in parts):
+                  return True
+              return os.path.splitext(rel_path)[1].lower() in IGNORE_EXTS
+
+          def is_false_positive_secret(s_name, secret_val):
+              if s_name == "Hardcoded Credentials" and re.fullmatch(r"[A-Z0-9_]+", secret_val):
+                  return True
+              return any(dummy in secret_val.lower() for dummy in DUMMY_VALUES)
 
           findings = []
           secrets_found = set()
+          working_secrets_found = set()
 
           # 2. Working Tree Scan (Current Files)
           for root, dirs, files in os.walk("."):
@@ -112,7 +124,7 @@ jobs:
                   if ext in IGNORE_EXTS:
                       continue
                   f_path = os.path.relpath(os.path.join(root, f), ".")
-                  if f_path.startswith(".git"):
+                  if f_path.startswith(".git") or is_ignored_path(f_path):
                       continue
                   try:
                       with open(f_path, "r", encoding="utf-8", errors="ignore") as fh:
@@ -127,7 +139,10 @@ jobs:
                           m = re.search(pat, line)
                           if m:
                               secret_val = m.group(m.lastindex) if m.lastindex and m.lastindex >= 2 else m.group(0)
+                              if is_false_positive_secret(s_name, secret_val):
+                                  continue
                               secrets_found.add(secret_val)
+                              working_secrets_found.add(secret_val)
                               findings.append({
                                   "type": s_name,
                                   "file": f_path,
@@ -150,6 +165,8 @@ jobs:
                       elif line.startswith("+++ b/"):
                           curr_file = line[6:].strip()
                       elif line.startswith("+") and not line.startswith("+++"):
+                          if curr_file != "unknown" and is_ignored_path(curr_file):
+                              continue
                           added = line[1:]
                           if any(dummy in added.lower() for dummy in DUMMY_VALUES):
                               continue
@@ -157,6 +174,8 @@ jobs:
                               m = re.search(pat, added)
                               if m:
                                   secret_val = m.group(m.lastindex) if m.lastindex and m.lastindex >= 2 else m.group(0)
+                                  if is_false_positive_secret(s_name, secret_val):
+                                      continue
                                   secrets_found.add(secret_val)
                                   history_findings.append({
                                       "type": s_name,
@@ -176,20 +195,16 @@ jobs:
               print("No security vulnerabilities or exposed secrets detected. Fleet health clean.")
               sys.exit(0)
 
-          # 4. Remediation: Git Commit History Sanitization (Targeted Secret Redaction)
-          if clean_history and secrets_found:
-              print("Attempting targeted Git commit log redaction for identified credentials...")
-              # Create a sed replacement pattern list for secrets
+          # 4. Remediation: Working Tree Secret Redaction (only for actual working tree findings with boundary safety)
+          if clean_history and working_secrets_found:
+              print("Attempting targeted working-tree redaction for identified credentials...")
               redact_script = []
-              for s in secrets_found:
-                  # Escape special characters for regex replacement
+              for s in working_secrets_found:
                   escaped_s = re.escape(s)
-                  redact_script.append((s, f"REDACTED_SECRET_{hash(s) % 100000:05d}"))
+                  redact_script.append((re.compile(rf"(?<![A-Za-z0-9_]){escaped_s}(?![A-Za-z0-9_])"), f"REDACTED_SECRET_{hash(s) % 100000:05d}"))
 
               try:
-                  # Use git-filter-branch with tree-filter to redact exact secret strings without deleting files or metadata
-                  for orig_s, replacement in redact_script:
-                      # Replace in files on current tree
+                  for pat_re, replacement in redact_script:
                       for root, dirs, files in os.walk("."):
                           dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
                           for f in files:
@@ -200,9 +215,10 @@ jobs:
                               try:
                                   with open(f_path, "r", encoding="utf-8", errors="ignore") as fh:
                                       content = fh.read()
-                                  if orig_s in content:
+                                  new_content, n_subs = pat_re.subn(replacement, content)
+                                  if n_subs > 0:
                                       with open(f_path, "w", encoding="utf-8") as fh:
-                                          fh.write(content.replace(orig_s, replacement))
+                                          fh.write(new_content)
                                       print(f"Redacted secret in {f_path}")
                               except Exception:
                                   pass
