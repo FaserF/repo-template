@@ -1,9 +1,11 @@
 # {{REPO_NAME}}
 
+<!-- ha-marketplace:exclude-start -->
 [![CI](https://github.com/FaserF/{{REPO_NAME}}/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/{{REPO_NAME}}/actions/workflows/ci.yml)
 [![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/{{REPO_NAME}}?style=flat-square)](https://github.com/FaserF/{{REPO_NAME}}/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+<!-- ha-marketplace:exclude-end -->
 
 {{REPO_DESCRIPTION}}
 

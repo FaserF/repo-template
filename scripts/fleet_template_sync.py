@@ -353,6 +353,70 @@ jobs:
 """
 
 
+def get_caller_workflow_link_checker() -> str:
+    return f"""name: Link Checker
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "**/*.md"
+      - ".github/workflows/link-checker.yaml"
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  link-checker:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-link-checker.yml@{TEMPLATE_VERSION}
+"""
+
+
+def get_caller_workflow_close_fixed_issues() -> str:
+    return f"""name: Auto-Close Fixed Issues
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  close-fixed:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-close-fixed-issues.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_deploy_docs() -> str:
+    return f"""name: Deploy Docs
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "docs/**"
+      - "mkdocs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-deploy-docs.yml@{TEMPLATE_VERSION}
+"""
+
+
 def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
     """Clone, harmonize with FaserF/repo-template, and open PR via faserf-hermes-agent[bot]."""
     log.info("Processing repository %s ...", repo_full_name)
@@ -543,16 +607,21 @@ permissions:
                         )
                         dst_path.write_text(sec_txt, encoding="utf-8")
 
-            # Sync shared helper scripts from template scripts/ directory
+            # Shared helper scripts are fetched dynamically from FaserF/repo-template by reusable workflows.
+            # Remove redundant local copies of shared template scripts if present.
             src_scripts_dir = TEMPLATE_LOCAL_DIR / "scripts"
             if src_scripts_dir.is_dir():
                 for script_file in src_scripts_dir.glob("*.py"):
                     if script_file.name == "fleet_template_sync.py":
                         continue
                     dst_script = clone_path / "scripts" / script_file.name
-                    dst_script.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(script_file, dst_script)
-                    log.info("Synced script %s -> %s", script_file.name, repo_full_name)
+                    if dst_script.is_file():
+                        dst_script.unlink()
+                        log.info(
+                            "Removed redundant local script %s from %s",
+                            script_file.name,
+                            repo_full_name,
+                        )
 
         # 4. Remove obsolete legacy workflows
         for obsolete in [
@@ -635,6 +704,16 @@ permissions:
         (workflows_dir / "security-scanner.yml").write_text(
             get_caller_workflow_security_scanner(), encoding="utf-8"
         )
+        (workflows_dir / "link-checker.yaml").write_text(
+            get_caller_workflow_link_checker(), encoding="utf-8"
+        )
+        (workflows_dir / "close-fixed-issues.yaml").write_text(
+            get_caller_workflow_close_fixed_issues(), encoding="utf-8"
+        )
+        if (clone_path / "mkdocs.yml").is_file():
+            (workflows_dir / "deploy_docs.yml").write_text(
+                get_caller_workflow_deploy_docs(), encoding="utf-8"
+            )
 
         # 5. Sanitize any legacy workflows or templates for personal links
         for f in github_dir.rglob("*.y*ml"):
