@@ -44,10 +44,19 @@ class ChangelogAndSyncTests(unittest.TestCase):
 
     def test_changelog_categorize_and_formats(self) -> None:
         raw_lines = [
-            "abc1234 Fabian Seitz <fabian@example.com> || feat(googlehome): autonomous E2EE extraction",
-            "def5678 Contributor <ext@users.noreply.github.com> || fix: prevent crash on startup",
+            "abc1234 Fabian Seitz <fabian@example.com> || feat(googlehome): autonomous E2EE extraction (#42)",
+            "def5678 Contributor <ext@users.noreply.github.com> || fix: prevent crash on startup (fixes #99)",
+            "aaa1111 Fabian Seitz <fabian@example.com> || fix(translations): Italian review",
+            "bbb2222 Fabian Seitz <fabian@example.com> || fix(lint): silence ruff rule",
+            "ccc3333 Fabian Seitz <fabian@example.com> || V1.0.2",
+            "ddd4444 faserf-hermes-agent[bot] <bot@users.noreply.github.com> || ci: standardize workflows, issue triage and agent guidelines (#18)",
             "1112223 faserf-hermes-agent[bot] <bot@users.noreply.github.com> || 🚀 release(googlehome): version bump [skip-tests]",
             "3334445 faserf-hermes-agent[bot] <bot@users.noreply.github.com> || chore: bump versions for all addons",
+            "e010001 Fabian Seitz <fabian@example.com> || Add missing exception",
+            "e010002 Fabian Seitz <fabian@example.com> || Fix flaky sync",
+            "e010003 Fabian Seitz <fabian@example.com> || Fix flaky sync",
+            "e010004 Fabian Seitz <fabian@example.com> || Fix flaky sync",
+            "e010005 Fabian Seitz <fabian@example.com> || Fix flaky sync",
         ]
         buckets, authors = gc.categorize_commits(
             raw_lines,
@@ -56,19 +65,30 @@ class ChangelogAndSyncTests(unittest.TestCase):
             allow_api=False,
         )
         self.assertEqual(len(buckets["feat"]), 1)
-        self.assertEqual(len(buckets["fix"]), 1)
+        self.assertEqual(len(buckets["fix"]), 2)
+        self.assertEqual(len(buckets["ui"]), 1)
+        self.assertEqual(len(buckets["ci"]), 1)
         self.assertEqual(len(buckets["chore"]), 0)
+        self.assertEqual(len(buckets["other"]), 1)
 
         gh_md = gc.render_changelog(
             buckets,
             authors,
             repo="FaserF/hassio-addons",
             from_tag="v0.1.3",
-            total_raw=4,
+            total_raw=len(raw_lines),
         )
         self.assertIn("### ✨ New Features", gh_md)
-        self.assertIn("thanks to @ext", gh_md)
-        self.assertIn("significant changes", gh_md)
+        self.assertIn("[#42](https://github.com/FaserF/hassio-addons/issues/42)", gh_md)
+        self.assertIn("### 🎨 UI / Translations", gh_md)
+        self.assertIn("🛠️ Developer & Maintenance Changes (2)", gh_md)
+        self.assertIn("### 🔗 Resolved Issues", gh_md)
+        self.assertIn("[#99](https://github.com/FaserF/hassio-addons/issues/99)", gh_md)
+        self.assertIn("### 🙌 Contributors", gh_md)
+        self.assertIn("Thank you to @ext for contributing", gh_md)
+        self.assertIn("+1 more", gh_md)
+        self.assertNotIn("V1.0.2", gh_md)
+        self.assertNotIn("standardize workflows", gh_md)
 
         file_md = gc.render_changelog(
             buckets,
@@ -78,7 +98,20 @@ class ChangelogAndSyncTests(unittest.TestCase):
             heading="## 0.1.4 (2026-12-02)",
         )
         self.assertTrue(file_md.startswith("## 0.1.4 (2026-12-02)"))
+        self.assertNotIn("Developer & Maintenance Changes", file_md)
         self.assertNotIn("significant changes", file_md)
+
+        single_md = gc.render_changelog(
+            {
+                k: ([buckets["feat"][0]] if k == "feat" else [])
+                for k in gc.CATEGORY_ORDER
+            },
+            authors,
+            repo="FaserF/hassio-addons",
+            from_tag="v0.1.3",
+            total_raw=1,
+        )
+        self.assertIn("1 significant change from 1 commit since `v0.1.3`.", single_md)
 
     def test_release_sync_gating_and_hotfix_skip(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

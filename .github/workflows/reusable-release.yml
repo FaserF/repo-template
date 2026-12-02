@@ -93,7 +93,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in version_manager.py release_details.py generate_changelog.py update_templates.py release_sync.py; do
+          for f in version_manager.py release_details.py generate_changelog.py changelog_lib.py update_templates.py release_sync.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             elif [ -f ".github/scripts/$f" ]; then

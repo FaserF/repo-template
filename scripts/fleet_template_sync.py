@@ -411,6 +411,7 @@ def _sync_scripts_and_files(
                     )
             elif script_name in (
                 "generate_changelog.py",
+                "changelog_lib.py",
                 "version_manager.py",
                 "release_sync.py",
             ):

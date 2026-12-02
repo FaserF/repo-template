@@ -22,7 +22,7 @@ from version_manager import (
     is_hotfix_version,
 )
 
-__version__ = "2.1.0"
+__version__ = "2.2.0"
 
 TAG_RE = VER_RE
 
@@ -212,7 +212,8 @@ def build_impact_banner(
     ):
         if cnt:
             pct = round((cnt / max(len(changed), 1)) * 100)
-            areas.append(f"{icon} {label} ({cnt} files · {pct}%)")
+            unit = "file" if cnt == 1 else "files"
+            areas.append(f"{icon} {label} ({cnt} {unit} · {pct}%)")
 
     banner = f"> [!{alert_type}]\n> **Release Risk: {severity}**  \n> {preamble}  \n> **Affected areas:** {' · '.join(areas) if areas else 'Metadata/maintenance only.'}\n"
     return banner, commits
@@ -311,6 +312,7 @@ def main() -> int:
         authors,
         repo=repo,
         from_tag=from_tag,
+        to_ref=target_ref,
         total_raw=len(commit_lines),
         output_format="github",
         custom_note=custom_msg,
@@ -357,6 +359,10 @@ def main() -> int:
             f"| **Commits** | `{commit_count}` ({cl_label}) |",
         ]
     )
+    if from_tag and repo:
+        parts.append(
+            f"| **Full Changelog** | [`{from_tag}...{tag}`](https://github.com/{repo}/compare/{from_tag}...{tag}) |"
+        )
     body = "\n".join(parts) + "\n"
     Path("/tmp/gh_release_body.md").write_text(body, encoding="utf-8")
 
