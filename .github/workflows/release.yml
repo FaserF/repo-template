@@ -22,7 +22,7 @@ on:
           - beta
           - nightly
       bump_level:
-        description: "SemVer increment level (patch, minor, major)"
+        description: "Version increment level (patch, minor, major, hotfix)"
         required: false
         default: "patch"
         type: choice
@@ -30,11 +30,17 @@ on:
           - patch
           - minor
           - major
+          - hotfix
       version_override:
         description: "Force explicit version (e.g. 1.2.3; overrides auto bump)"
         required: false
         default: ""
         type: string
+      sync_counterpart:
+        description: "Trigger paired counterpart release sync (if configured)"
+        required: false
+        default: true
+        type: boolean
       re_release:
         description: "Re-release / update existing tag & release without bumping version"
         required: false
@@ -62,6 +68,7 @@ jobs:
       channel: ${{ inputs.channel || 'stable' }}
       bump_level: ${{ inputs.bump_level || 'patch' }}
       version_override: ${{ inputs.version_override || '' }}
+      sync_counterpart: ${{ inputs.sync_counterpart != false }}
       re_release: ${{ inputs.re_release || false }}
       draft: ${{ inputs.draft || false }}
       custom_message: ${{ inputs.custom_message || '' }}

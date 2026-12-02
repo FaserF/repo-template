@@ -12,7 +12,7 @@ on:
         type: string
         default: "stable"
       bump_level:
-        description: "SemVer bump increment (patch, minor, major)"
+        description: "Version increment (patch, minor, major, hotfix)"
         type: string
         default: "patch"
       release_type:
@@ -25,6 +25,14 @@ on:
         default: ""
       re_release:
         description: "Re-release / update existing tag & GitHub release without bumping version"
+        type: boolean
+        default: false
+      sync_counterpart:
+        description: "Trigger paired counterpart release sync (when enabled in .github/hermes-repo.yml)"
+        type: boolean
+        default: true
+      update_changelog_file:
+        description: "Prepend generated entry to CHANGELOG.md (also controlled by hermes-repo.yml)"
         type: boolean
         default: false
       custom_message:
@@ -83,8 +91,9 @@ jobs:
       - name: Load Central Release Helpers
         shell: bash
         run: |
+          python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in version_manager.py release_details.py generate_changelog.py update_templates.py; do
+          for f in version_manager.py release_details.py generate_changelog.py update_templates.py release_sync.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             elif [ -f ".github/scripts/$f" ]; then
@@ -100,11 +109,12 @@ jobs:
         env:
           INPUT_TAG_NAME: ${{ inputs.tag_name }}
           CHANNEL: ${{ (inputs.release_type == 'rc' || inputs.release_type == 'beta' || inputs.release_type == 'nightly' || inputs.release_type == 'stable') && inputs.release_type || inputs.channel }}
-          BUMP_LEVEL: ${{ (inputs.release_type == 'patch' || inputs.release_type == 'minor' || inputs.release_type == 'major') && inputs.release_type || inputs.bump_level }}
+          BUMP_LEVEL: ${{ (inputs.release_type == 'patch' || inputs.release_type == 'minor' || inputs.release_type == 'major' || inputs.release_type == 'hotfix') && inputs.release_type || inputs.bump_level }}
           VERSION_OVERRIDE: ${{ inputs.version_override }}
           RE_RELEASE: ${{ inputs.re_release }}
           CUSTOM_MESSAGE: ${{ inputs.custom_message }}
           PRERELEASE_FLAG: ${{ inputs.prerelease }}
+          UPDATE_CHANGELOG_FILE: ${{ inputs.update_changelog_file }}
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
@@ -128,7 +138,7 @@ jobs:
           fi
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-          git add custom_components/*/manifest.json pyproject.toml package.json config.yaml .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
+          git add custom_components/*/manifest.json pyproject.toml package.json config.yaml VERSION Cargo.toml CHANGELOG.md .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
           git diff --staged --quiet || git commit -m "chore(release): ${TARGET_TAG} [skip ci]"
           git tag -f "$TARGET_TAG"
           git push origin "HEAD:${REF_NAME}"
@@ -208,6 +218,22 @@ jobs:
             git push origin "$MAJOR" --force
           fi
 
+      - name: Trigger Counterpart Release Sync
+        if: inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.PAT || secrets.GITHUB_TOKEN }}
+          TARGET_VER: ${{ steps.meta.outputs.version }}
+          IS_PRE: ${{ steps.meta.outputs.is_prerelease }}
+        shell: bash
+        run: |
+          if [ -f /tmp/fleet-scripts/release_sync.py ]; then
+            PYTHONPATH=/tmp/fleet-scripts python3 /tmp/fleet-scripts/release_sync.py \
+              --release-version "$TARGET_VER" \
+              --sync "${{ inputs.sync_counterpart }}" \
+              --prerelease "$IS_PRE" \
+              --draft "${{ inputs.draft }}"
+          fi
+
       - name: Optional Post-Release Dev Bump
         if: inputs.post_dev_bump == true && inputs.re_release != true && steps.meta.outputs.is_prerelease != 'true' && inputs.draft != true
         env:
@@ -220,7 +246,7 @@ jobs:
           fi
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-          git add custom_components/*/manifest.json pyproject.toml package.json config.yaml .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
+          git add custom_components/*/manifest.json pyproject.toml package.json config.yaml VERSION Cargo.toml .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
           if ! git diff --staged --quiet; then
             git commit -m "chore(dev): bump to ${NEW_DEV} [skip ci]"
             git push origin "HEAD:${REF_NAME}"

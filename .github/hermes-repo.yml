@@ -1,5 +1,5 @@
 # FaserF Fleet Repository Configuration
-# Schema version: 1.1
+# Schema version: 1.2
 
 # Repository Type: ha-integration | ha-addon | go | python | generic
 type: generic
@@ -34,6 +34,13 @@ releases:
   enabled: true
   semantic: true
   draft: false
+  version_scheme: auto # auto | semver | calver
+  changelog_file: false # true to prepend release notes into CHANGELOG.md
+  # release_sync:
+  #   enabled: false
+  #   counterpart_repo: FaserF/hassio-addons
+  #   counterpart_type: ha-addon # ha-addon | ha-integration
+  #   counterpart_app: example
 
 # Role-Based Access Control (RBAC) & Interactive Bot Permissions
 permissions:

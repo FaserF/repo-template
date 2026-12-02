@@ -2,12 +2,14 @@
 """Fleet Template Synchronizer for @FaserF GitHub Repositories.
 
 Standardizes workflows, issue triage, agent guidelines, and community health files
-using FaserF/repo-template as the central source of truth.
+using FaserF/repo-template as the central source of truth, with per-script version
+tracking and dynamic PR summaries.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import re
@@ -16,6 +18,60 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Any
+
+import yaml
+
+if __package__ == "scripts":
+    from scripts.template_sync_lib import (
+        CALVER_REPOS,
+        PAIRED_SYNC_CONFIGS,
+        TEMPLATE_REPO,
+        TEMPLATE_VERSION,
+        ChangeEntry,
+        SyncChangeSet,
+        build_dynamic_pr_summary,
+        collect_template_script_versions,
+        extract_script_version,
+        extract_workflow_ref,
+        get_caller_workflow_bot,
+        get_caller_workflow_ci,
+        get_caller_workflow_close_fixed_issues,
+        get_caller_workflow_deploy_docs,
+        get_caller_workflow_issue_triage,
+        get_caller_workflow_link_checker,
+        get_caller_workflow_linter,
+        get_caller_workflow_openhands,
+        get_caller_workflow_pr_reviewer,
+        get_caller_workflow_release,
+        get_caller_workflow_security_scanner,
+    )
+else:
+    from template_sync_lib import (  # type: ignore[import-not-found,no-redef]
+        CALVER_REPOS,
+        PAIRED_SYNC_CONFIGS,
+        TEMPLATE_REPO,
+        TEMPLATE_VERSION,
+        ChangeEntry,
+        SyncChangeSet,
+        build_dynamic_pr_summary,
+        collect_template_script_versions,
+        extract_script_version,
+        extract_workflow_ref,
+        get_caller_workflow_bot,
+        get_caller_workflow_ci,
+        get_caller_workflow_close_fixed_issues,
+        get_caller_workflow_deploy_docs,
+        get_caller_workflow_issue_triage,
+        get_caller_workflow_link_checker,
+        get_caller_workflow_linter,
+        get_caller_workflow_openhands,
+        get_caller_workflow_pr_reviewer,
+        get_caller_workflow_release,
+        get_caller_workflow_security_scanner,
+    )
+
+__version__ = "2.0.0"
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
@@ -29,8 +85,6 @@ PILOT_REPOS = [
     "FaserF/ha-whatsapp",
 ]
 
-TEMPLATE_REPO = "FaserF/repo-template"
-TEMPLATE_VERSION = "v1"
 TEMPLATE_LOCAL_DIR = Path(
     os.environ.get(
         "TEMPLATE_DIR",
@@ -71,6 +125,8 @@ def detect_repo_type(repo_name: str, work_dir: Path) -> str:
         return "ha-integration"
     if (work_dir / "go.mod").is_file():
         return "go"
+    if (work_dir / "Cargo.toml").is_file():
+        return "rust"
     if (work_dir / "pyproject.toml").is_file() or (work_dir / "setup.py").is_file():
         return "python"
     return "generic"
@@ -78,13 +134,11 @@ def detect_repo_type(repo_name: str, work_dir: Path) -> str:
 
 def sanitize_no_personal_links(content: str) -> str:
     """Replace personal domain references (fabiseitz.de) with official GitHub App link."""
-    # Replace markdown links
     content = re.sub(
         r"\[([^\]]+)\]\(https?://(?:[a-zA-Z0-9\-_]+\.)?fabiseitz\.de[^\)]*\)",
         r"[\1](" + BOT_APP_LINK + ")",
         content,
     )
-    # Replace plain URLs
     content = re.sub(
         r"https?://(?:[a-zA-Z0-9\-_]+\.)?fabiseitz\.de[^\s\)\"\'>]*",
         BOT_APP_LINK,
@@ -93,337 +147,443 @@ def sanitize_no_personal_links(content: str) -> str:
     return content
 
 
-def get_caller_workflow_ci(repo_type: str) -> str:
-    return f"""name: CI
-
-on:
-  push:
-    branches: [main, master]
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
-      - ".github/ISSUE_TEMPLATE/**"
-  pull_request:
-    branches: [main, master]
-    paths-ignore:
-      - "docs/**"
-      - "*.md"
-      - ".github/ISSUE_TEMPLATE/**"
-  workflow_dispatch:
-
-permissions:
-  contents: write
-  pull-requests: write
-
-jobs:
-  ci:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-ci.yml@{TEMPLATE_VERSION}
-    with:
-      project_type: "{repo_type}"
-    secrets: inherit
-"""
+def _load_sync_manifest(github_dir: Path) -> dict[str, Any]:
+    manifest_path = github_dir / "template-sync.json"
+    if manifest_path.is_file():
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except (OSError, json.JSONDecodeError) as err:
+            log.debug("Could not read %s: %s", manifest_path, err)
+    return {}
 
 
-def get_caller_workflow_linter() -> str:
-    return f"""name: Linter
-
-on:
-  push:
-    branches: [main, master]
-  pull_request:
-    branches: [main, master]
-
-permissions:
-  contents: read
-
-jobs:
-  lint:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-linter.yml@{TEMPLATE_VERSION}
-"""
-
-
-def get_caller_workflow_issue_triage() -> str:
-    return f"""name: Issue Triage
-
-on:
-  issues:
-    types: [opened]
-
-permissions:
-  contents: read
-  issues: write
-  pull-requests: write
-
-jobs:
-  triage:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-issue-triage.yml@{TEMPLATE_VERSION}
-    with:
-      auto_openhands: true
-    secrets: inherit
-"""
+def _write_workflow_tracked(
+    workflows_dir: Path,
+    filename: str,
+    new_content: str,
+    changes: SyncChangeSet,
+    note: str = "",
+) -> None:
+    target = workflows_dir / filename
+    if target.is_file():
+        old_content = target.read_text(encoding="utf-8", errors="ignore")
+        if old_content == new_content:
+            return
+        old_ref = extract_workflow_ref(old_content)
+        target.write_text(new_content, encoding="utf-8")
+        changes.workflows.append(
+            ChangeEntry(
+                name=filename,
+                action="updated",
+                old_ver=old_ref,
+                new_ver=TEMPLATE_VERSION,
+                note=note or "Aligned caller workflow with repo-template",
+            )
+        )
+    else:
+        target.write_text(new_content, encoding="utf-8")
+        changes.workflows.append(
+            ChangeEntry(
+                name=filename,
+                action="added",
+                old_ver="—",
+                new_ver=TEMPLATE_VERSION,
+                note=note or "Added missing template caller workflow",
+            )
+        )
 
 
-def get_caller_workflow_bot() -> str:
-    return f"""name: Hermes Interactive Bot
+def _sync_hermes_repo_yml(
+    github_dir: Path,
+    repo_full_name: str,
+    repo_type: str,
+    changes: SyncChangeSet,
+) -> None:
+    hermes_path = github_dir / "hermes-repo.yml"
+    if not hermes_path.is_file():
+        releases_block: dict[str, Any] = {
+            "enabled": True,
+            "version_scheme": "calver" if repo_full_name in CALVER_REPOS else "auto",
+            "changelog_file": False,
+        }
+        if repo_full_name in PAIRED_SYNC_CONFIGS:
+            releases_block["release_sync"] = PAIRED_SYNC_CONFIGS[repo_full_name]
+        hermes_data: dict[str, Any] = {
+            "type": repo_type,
+            "profile": "full",
+            "openhands": {
+                "enabled": True,
+                "auto_triage": True,
+                "interactive_commands": True,
+            },
+            "code_review": {"enabled": True},
+            "releases": releases_block,
+            "permissions": {
+                "allow_collaborators": True,
+                "public_actions": ["review", "help"],
+                "restricted_actions": ["resolve", "autofix", "pause"],
+            },
+        }
+        hermes_path.write_text(
+            "# Hermes Fleet Configuration\n"
+            + yaml.safe_dump(hermes_data, sort_keys=False),
+            encoding="utf-8",
+        )
+        changes.configs.append(
+            ChangeEntry(
+                name=".github/hermes-repo.yml",
+                action="added",
+                new_ver="1.2",
+                note="Created fleet repository configuration",
+            )
+        )
+        return
 
-on:
-  issue_comment:
-    types: [created, edited]
-  pull_request_review_comment:
-    types: [created, edited]
-  pull_request_review:
-    types: [submitted, edited]
-  issues:
-    types: [edited]
-  pull_request:
-    types: [edited]
+    raw_text = hermes_path.read_text(encoding="utf-8")
+    try:
+        data = yaml.safe_load(raw_text) or {}
+    except yaml.YAMLError:
+        return
+    if not isinstance(data, dict):
+        return
 
-permissions:
-  contents: read
-  pull-requests: write
-  issues: write
+    updated = False
+    notes: list[str] = []
+    releases = data.setdefault("releases", {})
+    if not isinstance(releases, dict):
+        return
 
-jobs:
-  bot:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-hermes-bot.yml@{TEMPLATE_VERSION}
-    secrets: inherit
-"""
+    if repo_full_name in CALVER_REPOS and releases.get("version_scheme") != "calver":
+        releases["version_scheme"] = "calver"
+        updated = True
+        notes.append("configured version_scheme=calver")
 
+    if repo_full_name in PAIRED_SYNC_CONFIGS:
+        desired_sync = PAIRED_SYNC_CONFIGS[repo_full_name]
+        if releases.get("release_sync") != desired_sync:
+            releases["release_sync"] = desired_sync
+            updated = True
+            notes.append(f"enabled release_sync -> {desired_sync['counterpart_repo']}")
 
-def get_caller_workflow_openhands() -> str:
-    return f"""name: OpenHands Issue Resolver
-
-on:
-  issues:
-    types: [labeled]
-  pull_request:
-    types: [labeled]
-  workflow_run:
-    workflows: ["CI", "Linter"]
-    types: [completed]
-  workflow_dispatch:
-    inputs:
-      target_number:
-        description: "Issue or Pull Request number to resolve"
-        required: true
-        type: string
-
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  actions: read
-
-jobs:
-  resolve:
-    if: |
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' && !startsWith(github.event.workflow_run.head_branch, 'openhands/')) ||
-      (github.event.label.name == 'openhands:ready' && (github.event.issue == null || (!contains(github.event.issue.title, 'Dependency Dashboard') && !contains(github.event.issue.title, 'Renovate') && !contains(github.event.issue.title, 'Dependabot'))))
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-openhands-resolver.yml@{TEMPLATE_VERSION}
-    with:
-      target_number: ${{{{ github.event.inputs.target_number || '' }}}}
-    secrets: inherit
-"""
-
-
-def get_caller_workflow_release() -> str:
-    return f"""name: Release
-
-on:
-  push:
-    tags:
-      - "v*"
-  workflow_dispatch:
-    inputs:
-      channel:
-        description: "Release channel (stable, rc, beta, nightly)"
-        required: true
-        default: "stable"
-        type: choice
-        options:
-          - stable
-          - rc
-          - beta
-          - nightly
-      bump_level:
-        description: "SemVer increment level (patch, minor, major)"
-        required: true
-        default: "patch"
-        type: choice
-        options:
-          - patch
-          - minor
-          - major
-      version_override:
-        description: "Force explicit version (e.g. 1.2.3 or 2026.11.0b1; overrides auto bump)"
-        required: false
-        default: ""
-        type: string
-      re_release:
-        description: "Re-release / update existing tag & GitHub release without bumping version"
-        required: false
-        default: false
-        type: boolean
-      prerelease:
-        description: "Prerelease override (auto, true, false)"
-        required: false
-        default: "auto"
-        type: choice
-        options:
-          - auto
-          - "true"
-          - "false"
-      draft:
-        description: "Create as draft release"
-        required: false
-        default: false
-        type: boolean
-      custom_message:
-        description: "Optional highlight note prepended to release changelog"
-        required: false
-        default: ""
-        type: string
-      post_dev_bump:
-        description: "Bump files to next -dev0 after stable release"
-        required: false
-        default: false
-        type: boolean
-
-permissions:
-  contents: write
-
-jobs:
-  release:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-release.yml@{TEMPLATE_VERSION}
-    with:
-      tag_name: ${{{{ github.event_name == 'push' && github.ref_name || '' }}}}
-      channel: ${{{{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}}}
-      bump_level: ${{{{ github.event_name == 'workflow_dispatch' && inputs.bump_level || 'patch' }}}}
-      version_override: ${{{{ github.event_name == 'workflow_dispatch' && inputs.version_override || '' }}}}
-      re_release: ${{{{ github.event_name == 'workflow_dispatch' && inputs.re_release || false }}}}
-      prerelease: ${{{{ github.event_name == 'workflow_dispatch' && inputs.prerelease || 'auto' }}}}
-      draft: ${{{{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}}}
-      custom_message: ${{{{ github.event_name == 'workflow_dispatch' && inputs.custom_message || '' }}}}
-      post_dev_bump: ${{{{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || false }}}}
-    secrets: inherit
-"""
+    if updated:
+        hermes_path.write_text(
+            "# Hermes Fleet Configuration\n" + yaml.safe_dump(data, sort_keys=False),
+            encoding="utf-8",
+        )
+        changes.configs.append(
+            ChangeEntry(
+                name=".github/hermes-repo.yml",
+                action="updated",
+                note=", ".join(notes),
+            )
+        )
 
 
-def get_caller_workflow_pr_reviewer() -> str:
-    return f"""name: PR Reviewer
+def _sync_scripts_and_files(
+    clone_path: Path,
+    repo_full_name: str,
+    repo_type: str,
+    prev_manifest: dict[str, Any],
+    template_scripts: dict[str, str],
+    changes: SyncChangeSet,
+) -> None:
+    if not TEMPLATE_LOCAL_DIR.exists():
+        return
 
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, review_requested]
+    for src_rel in [
+        "AGENTS.md",
+        "LICENSE",
+        "SECURITY.md",
+        ".gitignore",
+        ".gitattributes",
+        ".github/FUNDING.yml",
+        ".github/CODEOWNERS",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".github/changelog-config.json",
+        ".github/labeler.yml",
+        ".github/workflows/labeler.yml",
+        ".github/renovate.json",
+        ".github/ISSUE_TEMPLATE/bug_report.yml",
+        ".github/ISSUE_TEMPLATE/feature_request.yml",
+        ".github/ISSUE_TEMPLATE/config.yml",
+    ]:
+        src_path = TEMPLATE_LOCAL_DIR / src_rel
+        dst_path = clone_path / src_rel
+        if not src_path.exists():
+            continue
+        if (
+            src_rel == ".github/renovate.json"
+            and (clone_path / "renovate.json").exists()
+        ):
+            continue
+        if dst_path.exists() and src_rel in [
+            "AGENTS.md",
+            "LICENSE",
+            "SECURITY.md",
+            ".gitignore",
+            ".github/renovate.json",
+            ".github/ISSUE_TEMPLATE/bug_report.yml",
+            ".github/ISSUE_TEMPLATE/feature_request.yml",
+            ".github/ISSUE_TEMPLATE/config.yml",
+        ]:
+            continue
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+        had_file = dst_path.exists()
+        old_txt = (
+            dst_path.read_text(encoding="utf-8", errors="ignore") if had_file else ""
+        )
+        dst_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src_path, dst_path)
 
-jobs:
-  review:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-pr-reviewer.yml@{TEMPLATE_VERSION}
-    secrets: inherit
-"""
+        if src_rel == ".github/ISSUE_TEMPLATE/config.yml":
+            cfg_txt = dst_path.read_text(encoding="utf-8").replace(
+                "FaserF/repo-template/discussions", f"{repo_full_name}/discussions"
+            )
+            dst_path.write_text(cfg_txt, encoding="utf-8")
+        elif src_rel == "SECURITY.md":
+            sec_txt = dst_path.read_text(encoding="utf-8").replace(
+                "FaserF/repo-template/security/advisories/new",
+                f"{repo_full_name}/security/advisories/new",
+            )
+            dst_path.write_text(sec_txt, encoding="utf-8")
+
+        new_txt = dst_path.read_text(encoding="utf-8", errors="ignore")
+        if not had_file:
+            changes.configs.append(ChangeEntry(name=src_rel, action="added"))
+        elif new_txt != old_txt:
+            changes.configs.append(ChangeEntry(name=src_rel, action="updated"))
+
+    prev_scripts: dict[str, str] = (
+        prev_manifest.get("scripts", {})
+        if isinstance(prev_manifest.get("scripts"), dict)
+        else {}
+    )
+    src_scripts_dir = TEMPLATE_LOCAL_DIR / "scripts"
+    keep_local = repo_type == "ha-addon"
+
+    for script_name, new_ver in template_scripts.items():
+        src_file = src_scripts_dir / script_name
+        dst_script = clone_path / "scripts" / script_name
+        legacy_script = clone_path / ".github" / "scripts" / script_name
+        old_ver = prev_scripts.get(script_name, "—")
+
+        if legacy_script.is_file():
+            legacy_ver = extract_script_version(
+                legacy_script.read_text(encoding="utf-8", errors="ignore")
+            )
+            old_ver = legacy_ver if old_ver == "—" else old_ver
+            legacy_script.unlink()
+            changes.scripts.append(
+                ChangeEntry(
+                    name=f".github/scripts/{script_name}",
+                    action="removed",
+                    old_ver=old_ver,
+                    new_ver=new_ver,
+                    note="Migrated to central repo-template runner scripts",
+                )
+            )
+
+        if keep_local:
+            if dst_script.is_file():
+                old_local_ver = extract_script_version(
+                    dst_script.read_text(encoding="utf-8", errors="ignore")
+                )
+                if dst_script.read_text(
+                    encoding="utf-8", errors="ignore"
+                ) != src_file.read_text(encoding="utf-8"):
+                    shutil.copy2(src_file, dst_script)
+                    changes.scripts.append(
+                        ChangeEntry(
+                            name=f"scripts/{script_name}",
+                            action="updated",
+                            old_ver=old_local_ver,
+                            new_ver=new_ver,
+                            note="Updated local addon template script",
+                        )
+                    )
+            elif script_name in (
+                "generate_changelog.py",
+                "version_manager.py",
+                "release_sync.py",
+            ):
+                dst_script.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_file, dst_script)
+                changes.scripts.append(
+                    ChangeEntry(
+                        name=f"scripts/{script_name}",
+                        action="added",
+                        old_ver="—",
+                        new_ver=new_ver,
+                        note="Added local addon release/changelog helper",
+                    )
+                )
+        else:
+            if dst_script.is_file():
+                old_local_ver = extract_script_version(
+                    dst_script.read_text(encoding="utf-8", errors="ignore")
+                )
+                dst_script.unlink()
+                changes.scripts.append(
+                    ChangeEntry(
+                        name=f"scripts/{script_name}",
+                        action="removed",
+                        old_ver=old_local_ver,
+                        new_ver=new_ver,
+                        note="Removed redundant local copy (loaded centrally by reusable workflows)",
+                    )
+                )
+            elif old_ver != new_ver:
+                changes.scripts.append(
+                    ChangeEntry(
+                        name=script_name,
+                        action="centralized",
+                        old_ver=old_ver,
+                        new_ver=new_ver,
+                        note="Central script version updated in repo-template",
+                    )
+                )
 
 
-def get_caller_workflow_security_scanner() -> str:
-    return f"""name: Security Scanner
+def apply_sync_to_clone(
+    clone_path: Path,
+    repo_full_name: str,
+    template_dir: Path | None = None,
+) -> SyncChangeSet:
+    """Apply template sync updates inside a checked-out repo and return SyncChangeSet."""
+    tpl_dir = template_dir or TEMPLATE_LOCAL_DIR
+    repo_name = repo_full_name.split("/")[-1]
+    repo_type = detect_repo_type(repo_name, clone_path)
+    changes = SyncChangeSet(repo_full_name=repo_full_name, repo_type=repo_type)
 
-on:
-  schedule:
-    - cron: "0 3 * * *"
-  workflow_dispatch:
+    github_dir = clone_path / ".github"
+    workflows_dir = github_dir / "workflows"
+    workflows_dir.mkdir(parents=True, exist_ok=True)
+    (github_dir / "ISSUE_TEMPLATE").mkdir(parents=True, exist_ok=True)
 
-concurrency:
-  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
-  cancel-in-progress: true
+    prev_manifest = _load_sync_manifest(github_dir)
+    template_scripts = collect_template_script_versions(tpl_dir)
 
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
+    _sync_hermes_repo_yml(github_dir, repo_full_name, repo_type, changes)
+    _sync_scripts_and_files(
+        clone_path, repo_full_name, repo_type, prev_manifest, template_scripts, changes
+    )
 
-jobs:
-  security-scan:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-security-scanner.yml@{TEMPLATE_VERSION}
-    secrets: inherit
-"""
+    for obsolete in [
+        "ci-orchestrator.yml",
+        "issue-orchestrator.yml",
+        "validate-integration.yaml",
+        "validate-integration.yml",
+        "validate.yaml",
+        "validate.yml",
+        "ci-pipeline.yml",
+        "lint-and-test.yml",
+    ]:
+        obs_path = workflows_dir / obsolete
+        if obs_path.exists():
+            obs_path.unlink()
+            changes.workflows.append(
+                ChangeEntry(
+                    name=obsolete,
+                    action="removed",
+                    old_ver="legacy",
+                    new_ver="—",
+                    note="Removed obsolete pre-template workflow",
+                )
+            )
 
+    if repo_type != "ha-addon":
+        has_custom_ci = False
+        if repo_type != "ha-integration":
+            for candidate in ["test.yml", "tests.yml", "build.yml", "pipeline.yml"]:
+                c_path = workflows_dir / candidate
+                if c_path.exists() and TEMPLATE_REPO not in c_path.read_text(
+                    encoding="utf-8", errors="ignore"
+                ):
+                    has_custom_ci = True
+                    break
+        if not has_custom_ci:
+            _write_workflow_tracked(
+                workflows_dir, "ci.yml", get_caller_workflow_ci(repo_type), changes
+            )
+        _write_workflow_tracked(
+            workflows_dir,
+            "release.yml",
+            get_caller_workflow_release(),
+            changes,
+            note="Supports SemVer, CalVer, X.Y.Z.N hotfix & optional counterpart sync",
+        )
 
-def get_caller_workflow_link_checker() -> str:
-    return f"""name: Link Checker
+    _write_workflow_tracked(
+        workflows_dir, "linter.yml", get_caller_workflow_linter(), changes
+    )
+    _write_workflow_tracked(
+        workflows_dir, "issue-triage.yml", get_caller_workflow_issue_triage(), changes
+    )
+    _write_workflow_tracked(
+        workflows_dir, "hermes-bot.yml", get_caller_workflow_bot(), changes
+    )
+    _write_workflow_tracked(
+        workflows_dir,
+        "openhands-resolver.yml",
+        get_caller_workflow_openhands(),
+        changes,
+    )
+    _write_workflow_tracked(
+        workflows_dir, "pr-reviewer.yml", get_caller_workflow_pr_reviewer(), changes
+    )
+    _write_workflow_tracked(
+        workflows_dir,
+        "security-scanner.yml",
+        get_caller_workflow_security_scanner(),
+        changes,
+    )
+    _write_workflow_tracked(
+        workflows_dir, "link-checker.yaml", get_caller_workflow_link_checker(), changes
+    )
+    _write_workflow_tracked(
+        workflows_dir,
+        "close-fixed-issues.yaml",
+        get_caller_workflow_close_fixed_issues(),
+        changes,
+    )
+    if (clone_path / "mkdocs.yml").is_file():
+        _write_workflow_tracked(
+            workflows_dir, "deploy_docs.yml", get_caller_workflow_deploy_docs(), changes
+        )
 
-on:
-  push:
-    branches: [main, master]
-    paths:
-      - "**/*.md"
-      - ".github/workflows/link-checker.yaml"
-  pull_request:
-    branches: [main, master]
-    paths:
-      - "**/*.md"
-  workflow_dispatch:
+    for f in github_dir.rglob("*.y*ml"):
+        try:
+            txt = f.read_text(encoding="utf-8")
+            sanitized = sanitize_no_personal_links(txt)
+            if sanitized != txt:
+                f.write_text(sanitized, encoding="utf-8")
+        except OSError as err:
+            log.debug("Skipping YAML sanitization for %s: %s", f, err)
 
-permissions:
-  contents: read
+    new_manifest = {
+        "template_repo": TEMPLATE_REPO,
+        "template_ref": TEMPLATE_VERSION,
+        "sync_tool_version": __version__,
+        "scripts": template_scripts,
+    }
+    manifest_path = github_dir / "template-sync.json"
+    manifest_txt = json.dumps(new_manifest, indent=2, sort_keys=True) + "\n"
+    if (
+        not manifest_path.is_file()
+        or manifest_path.read_text(encoding="utf-8") != manifest_txt
+    ):
+        manifest_path.write_text(manifest_txt, encoding="utf-8")
 
-jobs:
-  link-checker:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-link-checker.yml@{TEMPLATE_VERSION}
-"""
-
-
-def get_caller_workflow_close_fixed_issues() -> str:
-    return f"""name: Auto-Close Fixed Issues
-
-on:
-  schedule:
-    - cron: "0 4 * * *"
-  workflow_dispatch:
-
-permissions:
-  issues: write
-
-jobs:
-  close-fixed:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-close-fixed-issues.yml@{TEMPLATE_VERSION}
-    secrets: inherit
-"""
-
-
-def get_caller_workflow_deploy_docs() -> str:
-    return f"""name: Deploy Docs
-
-on:
-  push:
-    branches: [main, master]
-    paths:
-      - "docs/**"
-      - "mkdocs.yml"
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-jobs:
-  deploy:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-deploy-docs.yml@{TEMPLATE_VERSION}
-"""
+    return changes
 
 
 def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
-    """Clone, harmonize with FaserF/repo-template, and open PR via faserf-hermes-agent[bot]."""
+    """Clone, harmonize with FaserF/repo-template, and open/update dynamic PR."""
     log.info("Processing repository %s ...", repo_full_name)
     with tempfile.TemporaryDirectory() as tmp_dir:
         clone_path = Path(tmp_dir) / "repo"
-
-        # 1. Clone repository
         code, _, err = run_cmd(
             ["gh", "repo", "clone", repo_full_name, str(clone_path), "--", "--depth=1"]
         )
@@ -431,330 +591,24 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
             log.error("Failed to clone %s: %s", repo_full_name, err)
             return False
 
-        # Skip only if already correctly synced at current version without obsolete workflows
-        github_dir = clone_path / ".github"
-        workflows_dir = github_dir / "workflows"
-        ci_yml = workflows_dir / "ci.yml"
-        sec_yml = workflows_dir / "security-scanner.yml"
-        release_yml = workflows_dir / "release.yml"
-        hermes_yml = github_dir / "hermes-repo.yml"
-
-        has_obsolete = False
-        if workflows_dir.exists():
-            for obs in [
-                "ci-orchestrator.yml",
-                "issue-orchestrator.yml",
-                "validate-integration.yaml",
-                "validate-integration.yml",
-                "validate.yaml",
-                "validate.yml",
-            ]:
-                if (workflows_dir / obs).exists():
-                    has_obsolete = True
-                    break
-
-        triage_yml = workflows_dir / "issue-triage.yml"
-        openhands_yml = workflows_dir / "openhands-resolver.yml"
-
-        already_synced = (
-            not has_obsolete
-            and hermes_yml.exists()
-            and sec_yml.exists()
-            and ci_yml.exists()
-            and triage_yml.exists()
-            and "secrets: inherit"
-            in triage_yml.read_text(encoding="utf-8", errors="ignore")
-            and openhands_yml.exists()
-            and "workflow_run:"
-            in openhands_yml.read_text(encoding="utf-8", errors="ignore")
-            and "actions: read"
-            in openhands_yml.read_text(encoding="utf-8", errors="ignore")
-            and (workflows_dir / "labeler.yml").exists()
-            and "create-github-app-token"
-            in (workflows_dir / "labeler.yml").read_text(
-                encoding="utf-8", errors="ignore"
-            )
-            and (workflows_dir / "linter.yml").exists()
-            and (workflows_dir / "pr-reviewer.yml").exists()
-            and "contents: write"
-            in (workflows_dir / "pr-reviewer.yml").read_text(
-                encoding="utf-8", errors="ignore"
-            )
-            and release_yml.exists()
-            and "re_release" in release_yml.read_text(encoding="utf-8", errors="ignore")
-            and "version_override"
-            in release_yml.read_text(encoding="utf-8", errors="ignore")
-            and "paths-ignore" in ci_yml.read_text(encoding="utf-8", errors="ignore")
-            and f"{TEMPLATE_REPO}/.github/workflows/reusable-ci.yml@{TEMPLATE_VERSION}"
-            in ci_yml.read_text(encoding="utf-8", errors="ignore")
-            and f"{TEMPLATE_REPO}/.github/workflows/reusable-security-scanner.yml@{TEMPLATE_VERSION}"
-            in sec_yml.read_text(encoding="utf-8", errors="ignore")
-        )
-
-        if already_synced:
-            log.info(
-                "Repository %s already has correct template baseline at %s. Skipping.",
-                repo_full_name,
-                TEMPLATE_VERSION,
-            )
-            return True
-
-        # Determine repo type
-        repo_name = repo_full_name.split("/")[-1]
-        repo_type = detect_repo_type(repo_name, clone_path)
-        log.info("Detected type for %s: %s", repo_name, repo_type)
-
-        # 2. Write .github/hermes-repo.yml
-        github_dir = clone_path / ".github"
-        workflows_dir = github_dir / "workflows"
-        issue_tmpl_dir = github_dir / "ISSUE_TEMPLATE"
-
-        workflows_dir.mkdir(parents=True, exist_ok=True)
-        issue_tmpl_dir.mkdir(parents=True, exist_ok=True)
-
-        hermes_cfg = f"""# Hermes Fleet Configuration
-type: {repo_type}
-profile: full
-openhands:
-  enabled: true
-  auto_triage: true
-  interactive_commands: true
-code_review:
-  enabled: true
-releases:
-  enabled: true
-permissions:
-  # admins: (optional — omit to auto-detect from repo owner + collaborator write/admin permissions)
-  # admins:
-  #   - FaserF
-  #   - Eidolf
-  allow_collaborators: true
-  public_actions:
-    - review
-    - help
-  restricted_actions:
-    - resolve
-    - autofix
-    - pause
-"""
-        # Only create hermes-repo.yml if it doesn't exist yet (preserve per-repo overrides)
-        if not (github_dir / "hermes-repo.yml").exists():
-            (github_dir / "hermes-repo.yml").write_text(hermes_cfg, encoding="utf-8")
-
-        # 3. Copy standard files and shared scripts from template (preserving repo customizations)
-        if TEMPLATE_LOCAL_DIR.exists():
-            for src_rel in [
-                "AGENTS.md",
-                "LICENSE",
-                "SECURITY.md",
-                ".gitignore",
-                ".gitattributes",
-                ".github/FUNDING.yml",
-                ".github/CODEOWNERS",
-                ".github/PULL_REQUEST_TEMPLATE.md",
-                ".github/changelog-config.json",
-                ".github/labeler.yml",
-                ".github/workflows/labeler.yml",
-                ".github/renovate.json",
-                ".github/ISSUE_TEMPLATE/bug_report.yml",
-                ".github/ISSUE_TEMPLATE/feature_request.yml",
-                ".github/ISSUE_TEMPLATE/config.yml",
-            ]:
-                src_path = TEMPLATE_LOCAL_DIR / src_rel
-                dst_path = clone_path / src_rel
-                if src_path.exists():
-                    # Preserve existing custom repository-specific files (and avoid duplicate root renovate.json)
-                    if (
-                        src_rel == ".github/renovate.json"
-                        and (clone_path / "renovate.json").exists()
-                    ):
-                        log.info("Preserving root renovate.json in %s", repo_full_name)
-                        continue
-                    if dst_path.exists() and src_rel in [
-                        "AGENTS.md",
-                        "LICENSE",
-                        "SECURITY.md",
-                        ".gitignore",
-                        ".github/renovate.json",
-                        ".github/ISSUE_TEMPLATE/bug_report.yml",
-                        ".github/ISSUE_TEMPLATE/feature_request.yml",
-                        ".github/ISSUE_TEMPLATE/config.yml",
-                    ]:
-                        log.info(
-                            "Preserving existing custom %s in %s",
-                            src_rel,
-                            repo_full_name,
-                        )
-                        continue
-
-                    dst_path.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(src_path, dst_path)
-
-                    # Dynamic project discussions link in config.yml
-                    if src_rel == ".github/ISSUE_TEMPLATE/config.yml":
-                        cfg_txt = dst_path.read_text(encoding="utf-8")
-                        cfg_txt = cfg_txt.replace(
-                            "FaserF/repo-template/discussions",
-                            f"{repo_full_name}/discussions",
-                        )
-                        dst_path.write_text(cfg_txt, encoding="utf-8")
-                    # Dynamic security advisory link in SECURITY.md
-                    if src_rel == "SECURITY.md":
-                        sec_txt = dst_path.read_text(encoding="utf-8")
-                        sec_txt = sec_txt.replace(
-                            "FaserF/repo-template/security/advisories/new",
-                            f"{repo_full_name}/security/advisories/new",
-                        )
-                        dst_path.write_text(sec_txt, encoding="utf-8")
-
-            # Shared helper scripts are fetched dynamically from FaserF/repo-template by reusable workflows.
-            # Remove redundant local copies of shared template scripts if present.
-            src_scripts_dir = TEMPLATE_LOCAL_DIR / "scripts"
-            if src_scripts_dir.is_dir():
-                for script_file in src_scripts_dir.glob("*.py"):
-                    if script_file.name == "fleet_template_sync.py":
-                        continue
-                    dst_script = clone_path / "scripts" / script_file.name
-                    if dst_script.is_file():
-                        dst_script.unlink()
-                        log.info(
-                            "Removed redundant local script %s from %s",
-                            script_file.name,
-                            repo_full_name,
-                        )
-
-        # 4. Remove obsolete legacy workflows
-        for obsolete in [
-            "ci-orchestrator.yml",
-            "issue-orchestrator.yml",
-            "validate-integration.yaml",
-            "validate-integration.yml",
-            "validate.yaml",
-            "validate.yml",
-            "ci-pipeline.yml",
-            "lint-and-test.yml",
-        ]:
-            obs_path = workflows_dir / obsolete
-            if obs_path.exists():
-                log.info(
-                    "Removing obsolete pre-template workflow %s in %s",
-                    obsolete,
-                    repo_full_name,
-                )
-                obs_path.unlink()
-
-        # 5. Generate caller workflows (preserving specialized CI/release for addons & CalVer repos)
-        if repo_type == "ha-addon":
-            log.info(
-                "Preserving specialized addon orchestrator CI/release in %s",
-                repo_full_name,
-            )
-        else:
-            has_custom_ci = False
-            if repo_type != "ha-integration":
-                for candidate in ["test.yml", "tests.yml", "build.yml", "pipeline.yml"]:
-                    c_path = workflows_dir / candidate
-                    if c_path.exists() and TEMPLATE_REPO not in c_path.read_text(
-                        encoding="utf-8", errors="ignore"
-                    ):
-                        has_custom_ci = True
-                        break
-
-            if not has_custom_ci:
-                (workflows_dir / "ci.yml").write_text(
-                    get_caller_workflow_ci(repo_type), encoding="utf-8"
-                )
-            else:
-                log.info(
-                    "Preserving repository's specialized CI pipeline in %s",
-                    repo_full_name,
-                )
-
-            # Preserve CalVer release workflows (e.g. v2026.x) that rely on custom version_manager.py
-            is_calver = (github_dir / "scripts" / "version_manager.py").exists() and (
-                "beta"
-                in (workflows_dir / "release.yml").read_text(
-                    encoding="utf-8", errors="ignore"
-                )
-                if (workflows_dir / "release.yml").exists()
-                else False
-            )
-            if is_calver:
-                log.info("Preserving CalVer release.yml in %s", repo_full_name)
-            else:
-                (workflows_dir / "release.yml").write_text(
-                    get_caller_workflow_release(), encoding="utf-8"
-                )
-
-        (workflows_dir / "linter.yml").write_text(
-            get_caller_workflow_linter(), encoding="utf-8"
-        )
-        (workflows_dir / "issue-triage.yml").write_text(
-            get_caller_workflow_issue_triage(), encoding="utf-8"
-        )
-        (workflows_dir / "hermes-bot.yml").write_text(
-            get_caller_workflow_bot(), encoding="utf-8"
-        )
-        (workflows_dir / "openhands-resolver.yml").write_text(
-            get_caller_workflow_openhands(), encoding="utf-8"
-        )
-        (workflows_dir / "pr-reviewer.yml").write_text(
-            get_caller_workflow_pr_reviewer(), encoding="utf-8"
-        )
-        (workflows_dir / "security-scanner.yml").write_text(
-            get_caller_workflow_security_scanner(), encoding="utf-8"
-        )
-        (workflows_dir / "link-checker.yaml").write_text(
-            get_caller_workflow_link_checker(), encoding="utf-8"
-        )
-        (workflows_dir / "close-fixed-issues.yaml").write_text(
-            get_caller_workflow_close_fixed_issues(), encoding="utf-8"
-        )
-        if (clone_path / "mkdocs.yml").is_file():
-            (workflows_dir / "deploy_docs.yml").write_text(
-                get_caller_workflow_deploy_docs(), encoding="utf-8"
-            )
-
-        # 5. Sanitize any legacy workflows or templates for personal links
-        for f in github_dir.rglob("*.y*ml"):
-            try:
-                txt = f.read_text(encoding="utf-8")
-                sanitized = sanitize_no_personal_links(txt)
-                if sanitized != txt:
-                    f.write_text(sanitized, encoding="utf-8")
-            except OSError as err:
-                log.debug("Skipping YAML sanitization for %s: %s", f, err)
-
-        # 6. Check Git Diff
-        code, status_out, _ = run_cmd(["git", "status", "--porcelain"], cwd=clone_path)
+        changes = apply_sync_to_clone(clone_path, repo_full_name)
+        _, status_out, _ = run_cmd(["git", "status", "--porcelain"], cwd=clone_path)
         if not status_out.strip():
             log.info("No changes needed for %s (already aligned).", repo_full_name)
             return True
 
+        pr_title, pr_body = build_dynamic_pr_summary(changes)
         if not apply:
-            log.info(
-                "[DRY-RUN] Changes detected for %s:\n%s", repo_full_name, status_out
-            )
+            log.info("[DRY-RUN] %s -> %s\n%s", repo_full_name, pr_title, status_out)
             return True
 
-        # 7. Commit & Create PR
         branch_name = "chore/standardize-hermes-template"
         run_cmd(["git", "checkout", "-b", branch_name], cwd=clone_path)
         run_cmd(["git", "config", "user.name", BOT_NAME], cwd=clone_path)
         run_cmd(["git", "config", "user.email", BOT_EMAIL], cwd=clone_path)
         run_cmd(["git", "add", "."], cwd=clone_path)
+        run_cmd(["git", "commit", "-m", f"{pr_title}\n\n{pr_body}"], cwd=clone_path)
 
-        commit_msg = (
-            "chore(ci): standardize workflows, issue triage and agent guidelines\n\n"
-            "- Connect to reusable workflows in FaserF/repo-template\n"
-            "- Add automated two-stage issue triage and OpenHands resolution\n"
-            "- Add interactive review & maintenance commands (@faserf-hermes-agent)\n"
-            "- Add fleet AGENTS.md guidelines and sanitized community templates\n"
-            "- Standardize commit author and review attribution under faserf-hermes-agent[bot]"
-        )
-        run_cmd(["git", "commit", "-m", commit_msg], cwd=clone_path)
-
-        # Push branch
         gh_token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if gh_token:
             run_cmd(
@@ -774,17 +628,6 @@ permissions:
             log.error("Failed to push branch to %s: %s", repo_full_name, push_err)
             return False
 
-        # Open PR
-        pr_body = (
-            "## 🤖 Fleet Template Standardization\n\n"
-            "This pull request standardizes this repository against the central source of truth: [`FaserF/repo-template`](https://github.com/FaserF/repo-template).\n\n"
-            "### Changes Included:\n"
-            "* **Reusable Workflows:** Thin caller workflows connected to central CI, linter, release, and automated bot listeners.\n"
-            "* **Issue Auto-Triage & OpenHands:** Pre-filled verification checklist, version detection, and autonomous bugfix solving.\n"
-            "* **Agent Guidelines:** Standardized `AGENTS.md` specifying fleet hygiene and bot author constraints.\n"
-            "* **Clean Attribution:** Zero personal domain exposures; all bot references link to [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent).\n\n"
-            "> *Triggered autonomously by Hermes Fleet AI on behalf of @FaserF.*"
-        )
         code, pr_out, pr_err = run_cmd(
             [
                 "gh",
@@ -795,26 +638,50 @@ permissions:
                 "--head",
                 branch_name,
                 "--title",
-                "chore(ci): standardize workflows, issue triage and agent guidelines from repo-template",
+                pr_title,
                 "--body",
                 pr_body,
             ],
             cwd=clone_path,
         )
-
         if code == 0:
             log.info("Successfully created PR for %s: %s", repo_full_name, pr_out)
             return True
-        elif "already exists" in pr_err.lower():
-            log.info("PR already exists for %s: %s", repo_full_name, pr_err)
+        if "already exists" in pr_err.lower():
+            edit_code, _, edit_err = run_cmd(
+                [
+                    "gh",
+                    "pr",
+                    "edit",
+                    branch_name,
+                    "--repo",
+                    repo_full_name,
+                    "--title",
+                    pr_title,
+                    "--body",
+                    pr_body,
+                ],
+                cwd=clone_path,
+            )
+            if edit_code == 0:
+                log.info(
+                    "Updated existing PR for %s with dynamic summary.", repo_full_name
+                )
+                return True
+            log.warning(
+                "Could not edit existing PR for %s: %s", repo_full_name, edit_err
+            )
             return True
-        else:
-            log.warning("PR creation had error on %s: %s", repo_full_name, pr_err)
-            return False
+
+        log.warning("PR creation had error on %s: %s", repo_full_name, pr_err)
+        return False
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fleet Template Synchronizer")
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
+    )
     parser.add_argument(
         "--pilot", action="store_true", help="Run only on the 4 pilot repositories"
     )
@@ -851,19 +718,16 @@ def main() -> None:
                 "nameWithOwner,isFork,isArchived",
             ]
         )
-        if code == 0:
-            import json
-
-            for r in json.loads(out):
-                if (
-                    not r.get("isFork")
-                    and not r.get("isArchived")
-                    and r.get("nameWithOwner") != TEMPLATE_REPO
-                ):
-                    targets.append(r["nameWithOwner"])
-        else:
+        if code != 0:
             log.error("Failed to list repos: %s", err)
             sys.exit(1)
+        for r in json.loads(out):
+            if (
+                not r.get("isFork")
+                and not r.get("isArchived")
+                and r.get("nameWithOwner") != TEMPLATE_REPO
+            ):
+                targets.append(r["nameWithOwner"])
     else:
         log.info(
             "No targets specified. Use --pilot, --repos, or --all. (Defaulting to --pilot)"
@@ -871,11 +735,7 @@ def main() -> None:
         targets = PILOT_REPOS
 
     log.info("Selected %d target repositories for synchronization.", len(targets))
-    successes = 0
-    for t in targets:
-        if sync_repository(t, apply=args.apply):
-            successes += 1
-
+    successes = sum(1 for t in targets if sync_repository(t, apply=args.apply))
     log.info(
         "Completed template sync: %d/%d repositories processed successfully.",
         successes,

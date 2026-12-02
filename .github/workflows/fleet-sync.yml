@@ -47,6 +47,9 @@ jobs:
         with:
           python-version: "3.15"
 
+      - name: Install Sync Dependencies
+        run: python -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
+
       - name: Setup Git Identity as faserf-hermes-agent[bot]
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
