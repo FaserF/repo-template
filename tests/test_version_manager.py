@@ -104,6 +104,31 @@ class VersionChannelTests(unittest.TestCase):
             finally:
                 os.chdir(orig_cwd)
 
+    def test_from_files_dev_bump_and_post_dev_eligibility(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / ".github").mkdir()
+            (tmp_path / ".github" / "hermes-repo.yml").write_text(
+                "type: ha-integration\nreleases:\n  enabled: true\n",
+                encoding="utf-8",
+            )
+            (tmp_path / "VERSION").write_text("1.3.1-dev0\n", encoding="utf-8")
+            orig_cwd = Path.cwd()
+            try:
+                import os
+
+                os.chdir(tmp_path)
+                self.assertTrue(vm.should_post_dev_bump("auto"))
+                next_dev = vm.calculate_version("dev", "patch", from_files=True)
+                self.assertEqual(next_dev, "1.3.1-dev1")
+                (tmp_path / ".github" / "hermes-repo.yml").write_text(
+                    "type: ha-addon\n", encoding="utf-8"
+                )
+                self.assertFalse(vm.should_post_dev_bump("auto"))
+                self.assertTrue(vm.should_post_dev_bump("true"))
+            finally:
+                os.chdir(orig_cwd)
+
     def test_is_tag_prerelease_and_changelog_base(self) -> None:
         self.assertTrue(rd.is_tag_prerelease("v2.2.0-rc.0", "rc", "auto"))
         self.assertTrue(rd.is_tag_prerelease("v0.2.0-beta.3", "beta", "auto"))

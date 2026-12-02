@@ -291,10 +291,14 @@ on:
         default: ""
         type: string
       post_dev_bump:
-        description: "Bump files to next -dev0 after stable release"
+        description: "Post-release -dev0 bump ('auto', 'true', 'false')"
         required: false
-        default: false
-        type: boolean
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
   contents: write
@@ -312,7 +316,57 @@ jobs:
       prerelease: ${{{{ github.event_name == 'workflow_dispatch' && inputs.prerelease || 'auto' }}}}
       draft: ${{{{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}}}
       custom_message: ${{{{ github.event_name == 'workflow_dispatch' && inputs.custom_message || '' }}}}
-      post_dev_bump: ${{{{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || false }}}}
+      post_dev_bump: ${{{{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || 'auto' }}}}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_dev_bump() -> str:
+    return f"""name: Dev Version Bump
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main, master]
+
+permissions:
+  contents: write
+
+jobs:
+  dev-bump:
+    if: github.event.pull_request.merged == true
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-dev-bump.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_scheduled_beta() -> str:
+    return f"""name: Scheduled Weekly Beta Release
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"  # Every Monday at 05:00 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force beta release regardless of cooldown/commit threshold"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: scheduled-beta-${{{{ github.ref }}}}
+  cancel-in-progress: false
+
+jobs:
+  scheduled-beta:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-scheduled-beta.yml@{TEMPLATE_VERSION}
+    with:
+      force: ${{{{ github.event.inputs.force || false }}}}
     secrets: inherit
 """
 

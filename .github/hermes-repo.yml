@@ -36,6 +36,8 @@ releases:
   draft: false
   version_scheme: auto # auto | semver | calver
   changelog_file: false # true to prepend release notes into CHANGELOG.md
+  post_dev_bump: true # bump to X.Y.(Z+1)-dev0 after stable release and -devN+1 on merged PRs (auto-disabled for ha-addon)
+  auto_beta: true # intelligent weekly beta releases when meaningful commits exist (auto-disabled for ha-addon)
   # release_sync:
   #   enabled: false
   #   counterpart_repo: FaserF/hassio-addons

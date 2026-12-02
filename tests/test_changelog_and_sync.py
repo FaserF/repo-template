@@ -17,6 +17,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import fleet_template_sync as fts
 import generate_changelog as gc
 import release_sync as rs
+import smart_beta as sb
 import template_sync_lib as tlib
 
 
@@ -31,6 +32,7 @@ class ChangelogAndSyncTests(unittest.TestCase):
             "openhands_resolver.py",
             "release_details.py",
             "release_sync.py",
+            "smart_beta.py",
             "update_templates.py",
             "version_manager.py",
         }
@@ -139,13 +141,68 @@ class ChangelogAndSyncTests(unittest.TestCase):
             self.assertIn("chore(ci): sync repo-template", title)
             self.assertIn("`release.yml` | updated | `v1.0.24` | `v1`", body)
             self.assertIn(
-                "`version_manager.py` | centralized | `1.0.0` | `2.0.0`", body
+                "`version_manager.py` | centralized | `1.0.0` | `2.1.0`", body
             )
             self.assertIn("`release_sync.py` | centralized | `—` | `1.0.0`", body)
             hermes_txt = (clone / ".github" / "hermes-repo.yml").read_text(
                 encoding="utf-8"
             )
             self.assertIn("counterpart_app: whatsapp", hermes_txt)
+            self.assertTrue(
+                (clone / ".github" / "workflows" / "dev-bump.yml").is_file()
+            )
+            self.assertTrue(
+                (clone / ".github" / "workflows" / "scheduled-beta.yml").is_file()
+            )
+
+    def test_smart_beta_cooldown_and_signal_filters(self) -> None:
+        import datetime
+        import os
+
+        now = datetime.datetime(2026, 12, 2, tzinfo=datetime.UTC)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / ".github").mkdir()
+            (tmp_path / ".github" / "hermes-repo.yml").write_text(
+                "type: ha-integration\nreleases:\n  auto_beta: true\n",
+                encoding="utf-8",
+            )
+            orig = Path.cwd()
+            try:
+                os.chdir(tmp_path)
+                with (
+                    mock.patch.object(sb, "_run_git") as m_git,
+                    mock.patch.object(sb, "_latest_release_timestamp") as m_ts,
+                ):
+                    m_git.side_effect = [
+                        "v1.3.0",
+                        "abc||renovate[bot]||r@b||chore(deps): bump x\ndef||Fabian||f@e||docs: update readme",
+                    ]
+                    m_ts.return_value = now - datetime.timedelta(days=10)
+                    should, _, _, reason = sb.evaluate_smart_beta(now=now)
+                    self.assertFalse(should)
+                    self.assertIn("insufficient signal", reason)
+
+                    m_git.side_effect = [
+                        "v1.3.0",
+                        "abc||Fabian||f@e||fix: crash on startup",
+                    ]
+                    m_ts.return_value = now - datetime.timedelta(days=2)
+                    should_cd, _, _, reason_cd = sb.evaluate_smart_beta(now=now)
+                    self.assertFalse(should_cd)
+                    self.assertIn("cooldown", reason_cd)
+
+                    m_git.side_effect = [
+                        "v1.3.0",
+                        "abc||Fabian||f@e||feat: new sensor",
+                    ]
+                    m_ts.return_value = now - datetime.timedelta(days=10)
+                    should_ok, new_ver, prev, _ = sb.evaluate_smart_beta(now=now)
+                    self.assertTrue(should_ok)
+                    self.assertEqual(prev, "v1.3.0")
+                    self.assertEqual(new_ver, "1.3.1b0")
+            finally:
+                os.chdir(orig)
 
 
 if __name__ == "__main__":

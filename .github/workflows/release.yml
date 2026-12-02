@@ -56,6 +56,15 @@ on:
         required: false
         default: ""
         type: string
+      post_dev_bump:
+        description: "Post-release -dev0 bump ('auto', 'true', 'false')"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
   contents: write
@@ -72,5 +81,6 @@ jobs:
       re_release: ${{ inputs.re_release || false }}
       draft: ${{ inputs.draft || false }}
       custom_message: ${{ inputs.custom_message || '' }}
+      post_dev_bump: ${{ inputs.post_dev_bump || 'auto' }}
       floating_major_tag: true
     secrets: inherit

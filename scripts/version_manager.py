@@ -17,7 +17,7 @@ import re
 import subprocess
 from pathlib import Path
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 VER_RE = re.compile(
     r"^v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-(dev|nightly|alpha|a|beta|b|rc)\.?(\d+)?|(a|b|rc)(\d+))?$",
@@ -25,8 +25,8 @@ VER_RE = re.compile(
 )
 
 
-def _read_hermes_release_config() -> dict[str, object]:
-    """Read optional releases config from .github/hermes-repo.yml without hard dependencies."""
+def _read_hermes_config() -> dict[str, object]:
+    """Read .github/hermes-repo.yml safely without hard dependencies."""
     cfg_path = Path(".github/hermes-repo.yml")
     if not cfg_path.is_file():
         return {}
@@ -35,12 +35,52 @@ def _read_hermes_release_config() -> dict[str, object]:
         import yaml  # type: ignore[import-untyped]
 
         data = yaml.safe_load(text) or {}
-        if isinstance(data, dict) and isinstance(data.get("releases"), dict):
-            return dict(data["releases"])
+        if isinstance(data, dict):
+            return dict(data)
     except (ImportError, OSError, ValueError):
-        return {}
-    m = re.search(r"^\s*version_scheme:\s*([a-zA-Z0-9_-]+)", text, re.MULTILINE)
-    return {"version_scheme": m.group(1).lower()} if m else {}
+        pass
+    out: dict[str, object] = {}
+    if m_type := re.search(r"^\s*type:\s*([a-zA-Z0-9_-]+)", text, re.MULTILINE):
+        out["type"] = m_type.group(1).lower()
+    rel: dict[str, object] = {}
+    if m_scheme := re.search(
+        r"^\s*version_scheme:\s*([a-zA-Z0-9_-]+)", text, re.MULTILINE
+    ):
+        rel["version_scheme"] = m_scheme.group(1).lower()
+    if m_pdb := re.search(
+        r"^\s*post_dev_bump:\s*(true|false)", text, re.MULTILINE | re.IGNORECASE
+    ):
+        rel["post_dev_bump"] = m_pdb.group(1).lower() == "true"
+    if m_ab := re.search(
+        r"^\s*auto_beta:\s*(true|false)", text, re.MULTILINE | re.IGNORECASE
+    ):
+        rel["auto_beta"] = m_ab.group(1).lower() == "true"
+    if rel:
+        out["releases"] = rel
+    return out
+
+
+def _read_hermes_release_config() -> dict[str, object]:
+    """Read optional releases config from .github/hermes-repo.yml."""
+    cfg = _read_hermes_config()
+    rel = cfg.get("releases")
+    return dict(rel) if isinstance(rel, dict) else {}
+
+
+def should_post_dev_bump(flag: str = "auto") -> bool:
+    """Return True if post-release dev bump should run for this repository."""
+    norm = (flag or "auto").strip().lower()
+    if norm == "true":
+        return True
+    if norm == "false":
+        return False
+    cfg = _read_hermes_config()
+    if str(cfg.get("type", "")).lower() == "ha-addon":
+        return False
+    rel = cfg.get("releases")
+    if isinstance(rel, dict) and "post_dev_bump" in rel:
+        return bool(rel["post_dev_bump"])
+    return True
 
 
 def classify_channel(version: str | None) -> str:
@@ -156,30 +196,19 @@ def _write_cargo_version(cargo_path: Path, clean: str) -> None:
         cargo_path.write_text("".join(out), encoding="utf-8")
 
 
-def get_current_version(manifest_path: str | None = None) -> str:
-    """Resolve highest semantic/CalVer tag or fall back to repository metadata."""
-    manifest_path = manifest_path or find_manifest()
-    try:
-        tags = subprocess.check_output(
-            ["git", "tag"], stderr=subprocess.DEVNULL, text=True
-        ).splitlines()
-        parsed = []
-        for raw in tags:
-            tag = raw.strip()
-            m = VER_RE.match(tag)
-            if not m:
-                continue
-            y, mo, p, hf, htag, hnum, ctag, cnum = m.groups()
-            stype, num, _ = _normalize_suffix(htag, hnum, ctag, cnum)
-            rank = _suffix_rank(stype)
-            parsed.append(
-                (int(y), int(mo), int(p), int(hf or 0), rank, num, tag.lstrip("v"))
-            )
-        if parsed:
-            return max(parsed)[-1]
-    except (subprocess.SubprocessError, OSError):
-        pass
+def _version_sort_key(ver: str) -> tuple[int, int, int, int, int, int, str]:
+    m = VER_RE.match(ver.strip())
+    if not m:
+        return (0, 0, 0, 0, -1, 0, ver)
+    y, mo, p, hf, htag, hnum, ctag, cnum = m.groups()
+    stype, num, _ = _normalize_suffix(htag, hnum, ctag, cnum)
+    rank = _suffix_rank(stype)
+    return (int(y), int(mo), int(p), int(hf or 0), rank, num, ver.lstrip("vV"))
 
+
+def get_file_version(manifest_path: str | None = None) -> str | None:
+    """Read current version from repository metadata files (ignoring git tags)."""
+    manifest_path = manifest_path or find_manifest()
     if manifest_path and Path(manifest_path).is_file():
         return str(
             json.loads(Path(manifest_path).read_text(encoding="utf-8")).get(
@@ -219,7 +248,32 @@ def get_current_version(manifest_path: str | None = None) -> str:
         ver_txt = Path("VERSION").read_text(encoding="utf-8").strip().lstrip("vV")
         if ver_txt:
             return ver_txt
-    return "1.0.0"
+    return None
+
+
+def get_current_version(
+    manifest_path: str | None = None, *, from_files: bool = False
+) -> str:
+    """Resolve highest semantic/CalVer tag or file version."""
+    file_ver = get_file_version(manifest_path)
+    tag_ver: str | None = None
+    try:
+        tags = subprocess.check_output(
+            ["git", "tag"], stderr=subprocess.DEVNULL, text=True
+        ).splitlines()
+        parsed = [_version_sort_key(raw) for raw in tags if VER_RE.match(raw.strip())]
+        if parsed:
+            tag_ver = max(parsed)[-1]
+    except (subprocess.SubprocessError, OSError):
+        pass
+
+    if from_files and file_ver:
+        if tag_ver and _version_sort_key(tag_ver) > _version_sort_key(file_ver):
+            return tag_ver
+        return file_ver
+    if tag_ver:
+        return tag_ver
+    return file_ver or "1.0.0"
 
 
 def write_version(ver: str, manifest_path: str | None = None) -> None:
@@ -280,13 +334,14 @@ def calculate_version(
     now: datetime.datetime | None = None,
     override: str | None = None,
     scheme: str | None = None,
+    from_files: bool = False,
 ) -> str:
     """Compute next SemVer/CalVer/Hotfix release version cleanly."""
     if override and override.strip():
         return override.strip().lstrip("vV")
 
     now = now or datetime.datetime.now(datetime.UTC)
-    curr = (curr or get_current_version()).lstrip("vV")
+    curr = (curr or get_current_version(from_files=from_files)).lstrip("vV")
     m = VER_RE.match(curr)
     if not m:
         return {
@@ -415,6 +470,11 @@ def main() -> int:
         )
         sp.add_argument("--override", default="")
         sp.add_argument("--scheme", choices=["auto", "semver", "calver"], default="")
+        sp.add_argument(
+            "--from-files",
+            action="store_true",
+            help="Prefer metadata file version if ahead of latest git tag",
+        )
     args = parser.parse_args()
 
     new_ver = calculate_version(
@@ -422,6 +482,7 @@ def main() -> int:
         args.level,
         override=args.override,
         scheme=args.scheme or None,
+        from_files=args.from_files,
     )
     if args.command == "bump" and not os.environ.get("DRY_RUN"):
         write_version(new_ver)

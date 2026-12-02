@@ -38,12 +38,14 @@ if __package__ == "scripts":
         get_caller_workflow_ci,
         get_caller_workflow_close_fixed_issues,
         get_caller_workflow_deploy_docs,
+        get_caller_workflow_dev_bump,
         get_caller_workflow_issue_triage,
         get_caller_workflow_link_checker,
         get_caller_workflow_linter,
         get_caller_workflow_openhands,
         get_caller_workflow_pr_reviewer,
         get_caller_workflow_release,
+        get_caller_workflow_scheduled_beta,
         get_caller_workflow_security_scanner,
     )
 else:
@@ -62,12 +64,14 @@ else:
         get_caller_workflow_ci,
         get_caller_workflow_close_fixed_issues,
         get_caller_workflow_deploy_docs,
+        get_caller_workflow_dev_bump,
         get_caller_workflow_issue_triage,
         get_caller_workflow_link_checker,
         get_caller_workflow_linter,
         get_caller_workflow_openhands,
         get_caller_workflow_pr_reviewer,
         get_caller_workflow_release,
+        get_caller_workflow_scheduled_beta,
         get_caller_workflow_security_scanner,
     )
 
@@ -207,6 +211,8 @@ def _sync_hermes_repo_yml(
             "enabled": True,
             "version_scheme": "calver" if repo_full_name in CALVER_REPOS else "auto",
             "changelog_file": False,
+            "post_dev_bump": repo_type != "ha-addon",
+            "auto_beta": repo_type != "ha-addon",
         }
         if repo_full_name in PAIRED_SYNC_CONFIGS:
             releases_block["release_sync"] = PAIRED_SYNC_CONFIGS[repo_full_name]
@@ -479,6 +485,8 @@ def apply_sync_to_clone(
         "validate.yml",
         "ci-pipeline.yml",
         "lint-and-test.yml",
+        "scheduled-release.yml",
+        "scheduled-release.yaml",
     ]:
         obs_path = workflows_dir / obsolete
         if obs_path.exists():
@@ -512,7 +520,21 @@ def apply_sync_to_clone(
             "release.yml",
             get_caller_workflow_release(),
             changes,
-            note="Supports SemVer, CalVer, X.Y.Z.N hotfix & optional counterpart sync",
+            note="Supports SemVer, CalVer, X.Y.Z.N hotfix, post_dev_bump & optional counterpart sync",
+        )
+        _write_workflow_tracked(
+            workflows_dir,
+            "dev-bump.yml",
+            get_caller_workflow_dev_bump(),
+            changes,
+            note="Increments X.Y.(Z+1)-devN -> -dev(N+1) on merged code PRs",
+        )
+        _write_workflow_tracked(
+            workflows_dir,
+            "scheduled-beta.yml",
+            get_caller_workflow_scheduled_beta(),
+            changes,
+            note="Intelligent weekly Beta release evaluator (7d cooldown + meaningful commits)",
         )
 
     _write_workflow_tracked(

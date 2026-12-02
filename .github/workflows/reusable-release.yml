@@ -52,9 +52,9 @@ on:
         type: boolean
         default: false
       post_dev_bump:
-        description: "Bump repository version to next -dev0 after stable release"
-        type: boolean
-        default: false
+        description: "Post-release -dev0 bump ('auto', 'true', or 'false'; auto respects hermes-repo.yml)"
+        type: string
+        default: "auto"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -235,11 +235,17 @@ jobs:
           fi
 
       - name: Optional Post-Release Dev Bump
-        if: inputs.post_dev_bump == true && inputs.re_release != true && steps.meta.outputs.is_prerelease != 'true' && inputs.draft != true
+        if: inputs.post_dev_bump != 'false' && inputs.re_release != true && steps.meta.outputs.is_prerelease != 'true' && inputs.draft != true
         env:
           REF_NAME: ${{ github.ref_name }}
+          POST_DEV_FLAG: ${{ inputs.post_dev_bump }}
         shell: bash
         run: |
+          ELIGIBLE=$(PYTHONPATH=/tmp/fleet-scripts python3 -c "import os, version_manager; print('true' if version_manager.should_post_dev_bump(os.environ.get('POST_DEV_FLAG', 'auto')) else 'false')")
+          if [ "$ELIGIBLE" != "true" ]; then
+            echo "post_dev_bump skipped by repository configuration."
+            exit 0
+          fi
           NEW_DEV=$(PYTHONPATH=/tmp/fleet-scripts python3 /tmp/fleet-scripts/version_manager.py bump --type dev --level patch)
           if [ -f /tmp/fleet-scripts/update_templates.py ]; then
             python3 /tmp/fleet-scripts/update_templates.py "$NEW_DEV" || true

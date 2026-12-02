@@ -1,0 +1,92 @@
+name: Reusable Scheduled Weekly Beta Release
+
+on:
+  workflow_call:
+    inputs:
+      cooldown_days:
+        description: "Minimum days since last release before publishing a beta"
+        type: number
+        default: 7
+      force:
+        description: "Force beta release regardless of cooldown/commit threshold"
+        type: boolean
+        default: false
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  evaluate:
+    name: Evaluate Weekly Beta Eligibility
+    timeout-minutes: 10
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event.repository.private == true || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    outputs:
+      should_release: ${{ steps.eval.outputs.should_release }}
+      version: ${{ steps.eval.outputs.version }}
+      reason: ${{ steps.eval.outputs.reason }}
+    steps:
+      - name: Generate Bot Token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        continue-on-error: true
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Load Central Smart Beta Evaluator
+        shell: bash
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
+          mkdir -p /tmp/fleet-scripts
+          for f in version_manager.py smart_beta.py; do
+            if [ -f "scripts/$f" ]; then
+              cp "scripts/$f" "/tmp/fleet-scripts/$f"
+            else
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/$f" -o "/tmp/fleet-scripts/$f"
+            fi
+          done
+
+      - name: Evaluate Commits & Cooldown
+        id: eval
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          FORCE_FLAG: ${{ inputs.force }}
+          COOLDOWN_DAYS: ${{ inputs.cooldown_days }}
+        shell: bash
+        run: |
+          EXTRA=""
+          if [ "$FORCE_FLAG" = "true" ]; then
+            EXTRA="--force"
+          fi
+          PYTHONPATH=/tmp/fleet-scripts python3 /tmp/fleet-scripts/smart_beta.py --cooldown-days "$COOLDOWN_DAYS" $EXTRA
+
+  publish-beta:
+    name: Publish Weekly Beta Release
+    needs: evaluate
+    if: needs.evaluate.outputs.should_release == 'true'
+    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v1
+    with:
+      channel: "beta"
+      version_override: ${{ needs.evaluate.outputs.version }}
+      prerelease: "true"
+      post_dev_bump: "false"
+      sync_counterpart: false
+      custom_message: "Automated weekly beta release (${{ needs.evaluate.outputs.reason }})."
+      runner: ${{ inputs.runner }}
+    secrets: inherit
