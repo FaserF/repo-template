@@ -136,6 +136,7 @@ class VersionChannelTests(unittest.TestCase):
         self.assertFalse(rd.is_tag_prerelease("v2.1.10.1", "stable", "auto"))
         self.assertTrue(rd.TAG_RE.match("v2.1.10.1"))
         self.assertTrue(rd.TAG_RE.match("v0.2.0-beta.3"))
+        self.assertTrue(rd.TAG_RE.match("v0.1.0-b6"))
 
         tags = ["v2.2.0", "v2.2.0-rc.1", "v2.2.0-rc.0", "v2.1.10.1", "v2.1.10"]
         base, _ = rd.choose_changelog_base(tags, "v2.2.0-rc.1", "rc", False)

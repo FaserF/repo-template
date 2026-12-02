@@ -14,17 +14,17 @@ from pathlib import Path
 
 from generate_changelog import categorize_commits, collect_commits, render_changelog
 from version_manager import (
+    VER_RE,
     _read_hermes_release_config,
+    _version_sort_key,
     calculate_version,
     get_current_version,
     is_hotfix_version,
 )
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
-TAG_RE = re.compile(
-    r"^v?\d+\.\d+\.\d+(?:\.\d+)?(?:(?:b|a|rc|-beta|-alpha|-rc|-dev|-nightly)\.?\d*)?$"
-)
+TAG_RE = VER_RE
 
 
 def run_git(args: list[str]) -> str:
@@ -288,11 +288,15 @@ def main() -> int:
 
     is_pre = is_tag_prerelease(tag, channel, pre_flag)
     is_hotfix = is_hotfix_version(version) or bump_level == "hotfix"
-    all_tags = [
-        t.strip()
-        for t in run_git(["tag", "-l", "--sort=-v:refname"]).splitlines()
-        if TAG_RE.match(t.strip())
-    ]
+    all_tags = sorted(
+        {
+            t.strip()
+            for t in run_git(["tag", "-l"]).splitlines()
+            if TAG_RE.match(t.strip())
+        },
+        key=_version_sort_key,
+        reverse=True,
+    )
     from_tag, cl_label = choose_changelog_base(all_tags, tag, channel, re_release)
     target_ref = (
         tag
@@ -300,19 +304,17 @@ def main() -> int:
         else "HEAD"
     )
 
-    cl_script = Path("scripts/generate_changelog.py")
-    if not cl_script.is_file():
-        cl_script = Path("/tmp/generate_changelog.py")
-    cl_args = ["python3", str(cl_script), "--repo", repo, "--to-ref", target_ref]
-    if from_tag:
-        cl_args.extend(["--from-tag", from_tag])
-    if custom_msg:
-        cl_args.extend(["--custom-note", custom_msg])
-    changelog_md = (
-        subprocess.check_output(cl_args, text=True).strip()
-        if cl_script.is_file()
-        else "_No changelog available._"
-    )
+    commit_lines = collect_commits(from_ref=from_tag, to_ref=target_ref)
+    buckets, authors = categorize_commits(commit_lines, repo=repo)
+    changelog_md = render_changelog(
+        buckets,
+        authors,
+        repo=repo,
+        from_tag=from_tag,
+        total_raw=len(commit_lines),
+        output_format="github",
+        custom_note=custom_msg,
+    ).strip()
 
     rel_cfg = _read_hermes_release_config()
     want_cl_file = os.environ.get(
