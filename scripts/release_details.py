@@ -194,12 +194,12 @@ def build_impact_banner(
         preamble = "Contains feature updates and enhancements."
 
     if is_hotfix:
-        preamble = f"🩹 **One-sided critical hotfix release.**  \n{preamble}"
+        preamble = f"🩹 **One-sided critical hotfix release.**  \n> {preamble}"
     elif channel == "rc":
-        preamble = f"ℹ️ **Release Candidate (`rc`) build** for final verification.  \n{preamble}"
+        preamble = f"ℹ️ **Release Candidate (`rc`) build** for final verification.  \n> {preamble}"
     elif channel != "stable":
         preamble = (
-            f"ℹ️ **Pre-release `{channel}` build** intended for testing.  \n{preamble}"
+            f"ℹ️ **Pre-release `{channel}` build** intended for testing.  \n> {preamble}"
         )
 
     areas = []

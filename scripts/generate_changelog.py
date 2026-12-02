@@ -608,8 +608,9 @@ def render_changelog(
         range_str = f"{from_tag}..HEAD" if from_tag else "all history"
         out.append("---")
         if total_raw > 0:
+            since_part = f" since `{from_tag}`" if from_tag else " in initial release"
             out.append(
-                f"*{filtered_count} significant changes from {total_raw} total commits since `{from_tag}`.*"
+                f"*{filtered_count} significant changes from {total_raw} total commits{since_part}.*"
             )
         else:
             out.append(f"*Changelog generated from `{range_str}`.*")
