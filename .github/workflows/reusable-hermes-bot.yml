@@ -31,6 +31,7 @@ jobs:
       issues: write
       pull-requests: write
       contents: read
+      actions: write
     steps:
       - name: Generate Bot Token
         id: app-token
@@ -184,18 +185,28 @@ jobs:
                 return;
               }
 
-              await github.rest.issues.addLabels({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: issueNumber,
-                labels: ["openhands:ready"]
-              });
+              try {
+                await github.rest.actions.createWorkflowDispatch({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  workflow_id: "openhands-resolver.yml",
+                  ref: context.payload.repository.default_branch || "main",
+                  inputs: { target_number: String(issueNumber) }
+                });
+              } catch (e) {
+                await github.rest.issues.addLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  labels: ["openhands:ready"]
+                }).catch(() => null);
+              }
 
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issueNumber,
-                body: `> 🤖 **OpenHands Dispatch:** Autonomous investigation scheduled for #${issueNumber} by @${sender}. OpenHands agent is spinning up.`
+                body: `<!-- hermes-openhands-status -->\n> 🤖 **OpenHands Dispatch:** Autonomous investigation dispatched for #${issueNumber} by @${sender}. Status will update here in-place.`
               });
               return;
             }
@@ -248,11 +259,27 @@ jobs:
             }
 
             if (isReviewCmd && isPR) {
+              try {
+                await github.rest.issues.removeLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  name: "ai-review-paused"
+                });
+              } catch (e) {}
+              try {
+                await github.rest.pulls.requestReviewers({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: issueNumber,
+                  reviewers: ["faserf-hermes-agent"]
+                });
+              } catch (e) {}
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issueNumber,
-                body: `> 🔍 **PR Review Triggered:** Re-evaluating pull request #${issueNumber} by @${sender} with OmniRoute auto/coding engine. Review will appear shortly.`
+                body: `> 🔍 **PR Review Triggered:** Re-evaluating pull request #${issueNumber} by @${sender} with OmniRoute (${process.env.OMNIROUTE_MODEL || 'auto/coding'}). Review will appear shortly.`
               });
               return;
             }
