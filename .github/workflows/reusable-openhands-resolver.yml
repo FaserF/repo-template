@@ -201,7 +201,9 @@ jobs:
             if (status !== "resolved") {
               core.warning(`OpenHands solver ended with status=${status}: ${summary}`);
             }
-            const finalBody = `<!-- hermes-openhands-status -->\n> [!NOTE]\n> ${badge}  \n> ${summary}`;
+            const START_MARKER = "<!-- hermes-openhands-status -->";
+            const END_MARKER = "<!-- /hermes-openhands-status -->";
+            const finalBody = `${START_MARKER}\n> [!NOTE]\n> ${badge}  \n> ${summary}\n${END_MARKER}`;
             try {
               const { data: comments } = await github.rest.issues.listComments({
                 owner: context.repo.owner,
@@ -209,21 +211,40 @@ jobs:
                 issue_number: targetNum,
                 per_page: 50
               });
-              const existing = comments.find(c => (c.body || "").includes("<!-- hermes-openhands-status -->"));
+              const existing = comments.find(c => (c.body || "").includes(START_MARKER));
               if (existing) {
+                const oldBody = existing.body || "";
+                const blockRe = new RegExp(`${START_MARKER}[\\s\\S]*?${END_MARKER}`);
+                const newBody = blockRe.test(oldBody)
+                  ? oldBody.replace(blockRe, finalBody)
+                  : oldBody.replace(new RegExp(`${START_MARKER}[\\s\\S]*$`), finalBody);
                 await github.rest.issues.updateComment({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   comment_id: existing.id,
-                  body: finalBody
+                  body: newBody
                 });
               } else {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: targetNum,
-                  body: finalBody
+                const prevBotComment = [...comments].reverse().find(c => {
+                  const login = ((c.user && c.user.login) || "").toLowerCase();
+                  return login === "faserf-hermes-agent[bot]" || login === "github-actions[bot]";
                 });
+                if (prevBotComment) {
+                  const updatedBody = `${(prevBotComment.body || "").trimEnd()}\n\n---\n${finalBody}`;
+                  await github.rest.issues.updateComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    comment_id: prevBotComment.id,
+                    body: updatedBody
+                  });
+                } else {
+                  await github.rest.issues.createComment({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: targetNum,
+                    body: finalBody
+                  });
+                }
               }
             } catch (err) {
               console.warn(`Non-fatal summary comment failure: ${err.message}`);

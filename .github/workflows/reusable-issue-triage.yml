@@ -126,27 +126,29 @@ jobs:
               }
             }
 
-            // 2. Extract versions and content from issue body
-            const versionHeadingMatch = issueBody.match(/(?:^|\n)(?:#{1,4}\s*.*?(?:Integration\s+Version|App\s+Version|Plugin\s+Version|Version\s*\/\s*Release|Version|Release)\b[^\n]*\r?\n+|\*{0,2}(?:Integration\s+Version|App\s+Version|Version|Release)\*{0,2}\s*[:\-]\s*)(?:\s*\r?\n)*`?(v?\d+\.\d+(?:\.\d+)?(?:[-+.]?[a-zA-Z0-9]+)*)`?/i);
-            const versionMatch = versionHeadingMatch || issueBody.match(/\b(v?\d+\.\d+\.\d+(?:[-+.]?[a-zA-Z0-9]+)*)\b/);
+            // 2. Extract versions and content from issue body (prioritize project/plugin version over platform/server version)
+            const specificVerMatch = issueBody.match(/(?:^|\n)(?:#{1,4}\s*.*?(?:Plugin\s+Version|Integration\s+Version|App\s+Version|Add-on\s+Version|Extension\s+Version|Mod\s+Version|Client\s+Version)\b[^\n]*\r?\n+|\*{0,2}(?:Plugin\s+Version|Integration\s+Version|App\s+Version|Add-on\s+Version|Extension\s+Version)\*{0,2}\s*[:\-]\s*)(?:\s*\r?\n)*`?(v?\d+\.\d+(?:\.\d+){0,2}(?:[-+.]?[a-zA-Z0-9]+)*)`?/i);
+            const genericVerMatch = issueBody.match(/(?:^|\n)(?:#{1,4}\s*(?!(?:[^\n]*\b(?:Jellyfin|Server|Home\s*Assistant|HA|Core|Supervisor|OS|Python|Node|Docker|Browser|Android|iOS|Windows|Linux)\b))[^\n]*\b(?:Version\s*\/\s*Release|Version|Release)\b[^\n]*\r?\n+|\*{0,2}(?:Version|Release)\*{0,2}\s*[:\-]\s*)(?:\s*\r?\n)*`?(v?\d+\.\d+(?:\.\d+){0,2}(?:[-+.]?[a-zA-Z0-9]+)*)`?/i);
+            const versionMatch = specificVerMatch || genericVerMatch || issueBody.match(/\b(v?\d+\.\d+\.\d+(?:\.\d+)?(?:[-+.]?[a-zA-Z0-9]+)*)\b/);
             const reportedVersion = versionMatch ? versionMatch[1] : "Not explicitly specified";
 
             const parseVer = (v) => {
-              const m = String(v || "").match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-.]?(a|alpha|b|beta|rc|dev)\.?(\d*))?/i);
+              const m = String(v || "").match(/^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?(a|alpha|b|beta|rc|dev)\.?(\d*))?/i);
               if (!m) return null;
               const rank = { dev: 0, a: 1, alpha: 1, b: 2, beta: 2, rc: 3 };
-              const pre = m[4] ? (rank[m[4].toLowerCase()] ?? 0) : 99;
-              return [Number(m[1]), Number(m[2]), Number(m[3]), pre, Number(m[5] || 0)];
+              const pre = m[5] ? (rank[m[5].toLowerCase()] ?? 0) : 99;
+              return [Number(m[1]), Number(m[2]), Number(m[3] || 0), Number(m[4] || 0), pre, Number(m[6] || 0)];
             };
             const isVersionOlder = (rep, lat) => {
               const a = parseVer(rep), b = parseVer(lat);
               if (!a || !b) return false;
-              for (let i = 0; i < 5; i++) {
+              for (let i = 0; i < 6; i++) {
                 if (a[i] !== b[i]) return a[i] < b[i];
               }
               return false;
             };
-            const isOutdated = latestRelease !== "none" && reportedVersion !== "Not explicitly specified" && isVersionOlder(reportedVersion, latestRelease);
+            const isParsedVersion = reportedVersion !== "Not explicitly specified" && parseVer(reportedVersion) !== null;
+            const isOutdated = latestRelease !== "none" && isParsedVersion && isVersionOlder(reportedVersion, latestRelease);
 
             const hasLogs = issueBody.includes("```") || /traceback|exception|error|warning|debug/i.test(issueBody);
             const hasSteps = /steps to reproduce|reproduction/i.test(issueBody) && issueBody.length > 80;
@@ -164,7 +166,9 @@ jobs:
             const autoOpenhands = Boolean(${{ inputs.auto_openhands }});
             const checklistItems = [];
             if (reportedVersion !== "Not explicitly specified") {
-              const verLine = isOutdated
+              const verLine = !isParsedVersion
+                ? `[ ] **Reported Version:** \`${reportedVersion}\` (Unrecognized format)`
+                : isOutdated
                 ? `[ ] **Reported Version:** \`${reportedVersion}\` (Outdated — latest is \`${latestRelease}\`)`
                 : `[x] **Reported Version:** \`${reportedVersion}\``;
               checklistItems.push(verLine);
