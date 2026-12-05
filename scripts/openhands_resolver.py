@@ -175,7 +175,11 @@ def call_omniroute(
 ) -> dict[str, Any]:
     """Call OmniRoute chat completions with Cloudflare 522/5xx/429 retry & model fallback."""
     url = f"{base_url.rstrip('/')}/chat/completions"
-    candidates = list(dict.fromkeys([model, "fast-cascade", "auto/smart"]))
+    candidates = list(
+        dict.fromkeys(
+            [model, "auto/coding:fast", "auto/smart", "auto/fast", "auto/pro-coding"]
+        )
+    )
     last_exc: Exception | None = None
     for candidate_model in candidates:
         for attempt in range(3):
@@ -204,7 +208,14 @@ def call_omniroute(
                 if exc.code < 500 and exc.code != 429:
                     raise
                 if attempt < 2:
-                    time.sleep(2**attempt)
+                    retry_after = 0
+                    if exc.code == 429 and exc.headers:
+                        try:
+                            retry_after = int(float(exc.headers.get("Retry-After", "0") or 0))
+                        except ValueError:
+                            retry_after = 0
+                    delay = min(max(retry_after, 5 * (attempt + 1) if exc.code == 429 else 2**attempt), 30)
+                    time.sleep(delay)
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_exc = exc
                 if attempt < 2:
