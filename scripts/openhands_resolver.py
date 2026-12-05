@@ -11,19 +11,38 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 
-from openhands_resolver_helpers import (
-    TOOLS,
-    detect_issue_language,
-    exec_tool,
-    gh_api,
-    run_cmd,
-    sanitize_untrusted_text,
-)
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+try:
+    from openhands_resolver_helpers import (
+        TOOLS,
+        detect_issue_language,
+        exec_tool,
+        gh_api,
+        run_cmd,
+        sanitize_untrusted_text,
+    )
+except ModuleNotFoundError:
+    urllib.request.urlretrieve(
+        "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/openhands_resolver_helpers.py",
+        _HERE / "openhands_resolver_helpers.py",
+    )
+    from openhands_resolver_helpers import (
+        TOOLS,
+        detect_issue_language,
+        exec_tool,
+        gh_api,
+        run_cmd,
+        sanitize_untrusted_text,
+    )
 
 __version__ = "1.2.0"
 
