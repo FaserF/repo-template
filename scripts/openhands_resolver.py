@@ -191,6 +191,7 @@ def call_omniroute(
     api_key: str,
     model: str,
     messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Call OmniRoute chat completions with Cloudflare 522/5xx/429 retry & model fallback."""
     url = f"{base_url.rstrip('/')}/chat/completions"
@@ -205,7 +206,7 @@ def call_omniroute(
             payload = {
                 "model": candidate_model,
                 "messages": messages,
-                "tools": TOOLS,
+                "tools": TOOLS if tools is None else tools,
                 "tool_choice": "auto",
                 "temperature": 0.1,
             }
@@ -273,6 +274,17 @@ def run_agent_loop(
 
     for step in range(1, max_iterations + 1):
         print(f"[OpenHands] Iteration {step}/{max_iterations}...")
+        if step == max(2, max_iterations - 2):
+            messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        "Budget warning: only 2 iterations remain. Stop exploring, "
+                        "finalize any verified changes (or leave tree clean if no fix is clear), "
+                        "and call finish(status=..., summary=...) now."
+                    ),
+                }
+            )
         resp = call_omniroute(base_url, api_key, model, messages)
         choice = (resp.get("choices") or [{}])[0]
         msg = choice.get("message") or {}
@@ -311,6 +323,35 @@ def run_agent_loop(
             messages.append(
                 {"role": "tool", "tool_call_id": tc.get("id", ""), "content": result}
             )
+
+    # Final wrap-up call restricted to the finish tool so we return a real summary
+    finish_tools = [t for t in TOOLS if (t.get("function") or {}).get("name") == "finish"]
+    if finish_tools:
+        messages.append(
+            {
+                "role": "user",
+                "content": (
+                    "Iteration budget exhausted. Call finish(status, summary) right now "
+                    "summarizing what you verified and whether changes were applied."
+                ),
+            }
+        )
+        try:
+            resp = call_omniroute(base_url, api_key, model, messages, tools=finish_tools)
+            msg = ((resp.get("choices") or [{}])[0].get("message") or {})
+            for tc in msg.get("tool_calls") or []:
+                fn = tc.get("function") or {}
+                if fn.get("name") == "finish":
+                    try:
+                        args = json.loads(fn.get("arguments") or "{}")
+                    except json.JSONDecodeError:
+                        args = {}
+                    return (
+                        str(args.get("status") or ("resolved" if has_git_changes() else "no_changes")),
+                        str(args.get("summary") or "Completed at iteration budget."),
+                    )
+        except (urllib.error.URLError, TimeoutError, OSError):
+            pass
 
     return (
         "blocked",
