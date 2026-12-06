@@ -38,6 +38,15 @@ jobs:
             echo "has_node=$has_node"
           } >> "$GITHUB_OUTPUT"
 
+      - name: UTF-8 & Mojibake Encoding Guard
+        run: |
+          ENC_GUARD="scripts/check_encoding.py"
+          if [ ! -f "$ENC_GUARD" ]; then
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/check_encoding.py -o /tmp/check_encoding.py || exit 0
+            ENC_GUARD="/tmp/check_encoding.py"
+          fi
+          python3 "$ENC_GUARD" --self-test
+
       - name: Ruff Linter & Formatter (Python)
         if: steps.detect.outputs.has_python == 'true'
         uses: astral-sh/ruff-action@v4.1.0
