@@ -304,6 +304,7 @@ def _sync_scripts_and_files(
         "SECURITY.md",
         ".gitignore",
         ".gitattributes",
+        ".markdownlint-cli2.jsonc",
         ".github/FUNDING.yml",
         ".github/CODEOWNERS",
         ".github/PULL_REQUEST_TEMPLATE.md",
@@ -329,6 +330,7 @@ def _sync_scripts_and_files(
             "LICENSE",
             "SECURITY.md",
             ".gitignore",
+            ".markdownlint-cli2.jsonc",
             ".github/renovate.json",
             ".github/ISSUE_TEMPLATE/bug_report.yml",
             ".github/ISSUE_TEMPLATE/feature_request.yml",
@@ -503,8 +505,26 @@ def apply_sync_to_clone(
             )
 
     if repo_type != "ha-addon":
-        has_custom_ci = False
-        if repo_type != "ha-integration":
+        hermes_cfg: dict[str, Any] = {}
+        hermes_yml = github_dir / "hermes-repo.yml"
+        if hermes_yml.is_file():
+            try:
+                loaded = yaml.safe_load(hermes_yml.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    hermes_cfg = loaded
+            except yaml.YAMLError:
+                pass
+
+        has_custom_ci = bool(hermes_cfg.get("custom_ci"))
+        ci_path = workflows_dir / "ci.yml"
+        if (
+            not has_custom_ci
+            and ci_path.is_file()
+            and TEMPLATE_REPO
+            not in ci_path.read_text(encoding="utf-8", errors="ignore")
+        ):
+            has_custom_ci = True
+        if not has_custom_ci and repo_type != "ha-integration":
             for candidate in ["test.yml", "tests.yml", "build.yml", "pipeline.yml"]:
                 c_path = workflows_dir / candidate
                 if c_path.exists() and TEMPLATE_REPO not in c_path.read_text(
@@ -516,13 +536,24 @@ def apply_sync_to_clone(
             _write_workflow_tracked(
                 workflows_dir, "ci.yml", get_caller_workflow_ci(repo_type), changes
             )
-        _write_workflow_tracked(
-            workflows_dir,
-            "release.yml",
-            get_caller_workflow_release(),
-            changes,
-            note="Supports SemVer, CalVer, X.Y.Z.N hotfix, post_dev_bump & optional counterpart sync",
-        )
+
+        has_custom_release = bool(hermes_cfg.get("custom_release"))
+        rel_path = workflows_dir / "release.yml"
+        if (
+            not has_custom_release
+            and rel_path.is_file()
+            and TEMPLATE_REPO
+            not in rel_path.read_text(encoding="utf-8", errors="ignore")
+        ):
+            has_custom_release = True
+        if not has_custom_release:
+            _write_workflow_tracked(
+                workflows_dir,
+                "release.yml",
+                get_caller_workflow_release(),
+                changes,
+                note="Supports SemVer, CalVer, X.Y.Z.N hotfix, post_dev_bump & optional counterpart sync",
+            )
         _write_workflow_tracked(
             workflows_dir,
             "dev-bump.yml",

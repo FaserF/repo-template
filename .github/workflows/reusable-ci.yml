@@ -180,7 +180,7 @@ jobs:
           elif [ -f requirements.txt ]; then
             $INSTALLER -r requirements.txt
           fi
-          $INSTALLER pytest pytest-asyncio pytest-timeout ruff
+          $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff
           if [ "${{ steps.detect.outputs.is_ha }}" = "true" ]; then
             $INSTALLER pytest-homeassistant-custom-component
           fi
@@ -218,7 +218,18 @@ jobs:
       - name: Run Pytest Test Suite
         if: steps.detect.outputs.is_python == 'true' && hashFiles('tests/**') != ''
         run: |
-          PYTHONPATH=. python -m pytest tests/ -v --timeout=60
+          if [ "${{ steps.detect.outputs.is_ha }}" = "true" ] && [ -d custom_components ]; then
+            PYTHONPATH=. python -m pytest tests/ -v --timeout=60 --cov=custom_components --cov-report=xml
+          else
+            PYTHONPATH=. python -m pytest tests/ -v --timeout=60
+          fi
+
+      - name: Upload Coverage to Codecov
+        if: steps.detect.outputs.is_ha == 'true' && hashFiles('tests/**') != '' && hashFiles('coverage.xml') != ''
+        uses: codecov/codecov-action@v7
+        with:
+          files: ./coverage.xml
+          fail_ci_if_error: false
 
       # --- Go Setup & Tests ---
       - name: Setup Go

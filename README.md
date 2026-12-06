@@ -12,6 +12,7 @@
 ---
 
 ## Features
+
 - Standardized architecture and rigorous automated quality checks.
 - Continuous Integration, CodeQL security scanning, and modern linting via reusable fleet workflows.
 - Autonomous issue triage, pre-flight verification, and code reviews assisted by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent).
@@ -31,15 +32,17 @@ cd {{REPO_NAME}}
 ## Autonomous Agent Commands
 
 You can interact with `faserf-hermes-agent[bot]` in issues and pull requests using standard commands:
-* `@faserf-hermes-agent review` — Request an on-demand, line-by-line automated code review with suggestions.
-* `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation via OpenHands.
-* `@faserf-hermes-agent help` — Display supported commands and capabilities.
+
+- `@faserf-hermes-agent review` — Request an on-demand, line-by-line automated code review with suggestions.
+- `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation via OpenHands.
+- `@faserf-hermes-agent help` — Display supported commands and capabilities.
 
 ---
 
 ## Contributing
+
 Contributions, issues, and feature requests are welcome! Feel free to check the [issues page](https://github.com/FaserF/{{REPO_NAME}}/issues).
 
 ## License
-Distributed under the [MIT License](LICENSE).
 
+Distributed under the [MIT License](LICENSE).

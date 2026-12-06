@@ -47,6 +47,26 @@ jobs:
           fi
           python3 "$ENC_GUARD" --self-test
 
+      - name: Markdown & Docs Linter (markdownlint-cli2)
+        run: |
+          if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
+            npx --yes markdownlint-cli2 "**/*.md"
+          else
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/.markdownlint-cli2.jsonc -o /tmp/.markdownlint-cli2.jsonc
+            npx --yes markdownlint-cli2 --config /tmp/.markdownlint-cli2.jsonc "**/*.md"
+          fi
+
+      - name: MkDocs Strict Build Check
+        if: hashFiles('mkdocs.yml') != ''
+        run: |
+          python3 -m pip install --quiet --upgrade pip
+          if [ -f docs/requirements.txt ]; then
+            python3 -m pip install --quiet -r docs/requirements.txt
+          else
+            python3 -m pip install --quiet mkdocs mkdocs-material
+          fi
+          mkdocs build --strict -d /tmp/mkdocs-site
+
       - name: Ruff Linter & Formatter (Python)
         if: steps.detect.outputs.has_python == 'true'
         uses: astral-sh/ruff-action@v4.1.0
