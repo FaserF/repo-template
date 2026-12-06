@@ -639,19 +639,20 @@ def apply_sync_to_clone(
         except OSError as err:
             log.debug("Skipping YAML sanitization for %s: %s", f, err)
 
-    new_manifest = {
-        "template_repo": TEMPLATE_REPO,
-        "template_ref": TEMPLATE_VERSION,
-        "sync_tool_version": __version__,
-        "scripts": template_scripts,
-    }
     manifest_path = github_dir / "template-sync.json"
-    manifest_txt = json.dumps(new_manifest, indent=2, sort_keys=True) + "\n"
-    if (
-        not manifest_path.is_file()
-        or manifest_path.read_text(encoding="utf-8") != manifest_txt
-    ):
-        manifest_path.write_text(manifest_txt, encoding="utf-8")
+    if changes.has_changes() or not manifest_path.is_file():
+        new_manifest = {
+            "template_repo": TEMPLATE_REPO,
+            "template_ref": TEMPLATE_VERSION,
+            "sync_tool_version": __version__,
+            "scripts": template_scripts,
+        }
+        manifest_txt = json.dumps(new_manifest, indent=2, sort_keys=True) + "\n"
+        if (
+            not manifest_path.is_file()
+            or manifest_path.read_text(encoding="utf-8") != manifest_txt
+        ):
+            manifest_path.write_text(manifest_txt, encoding="utf-8")
 
     return changes
 

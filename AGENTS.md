@@ -33,6 +33,7 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
 * **Type Safety & Linting:** Strict typing (`mypy` / `pyright`), Python `ruff` format and linting, Go `golangci-lint`, JavaScript/TypeScript `eslint`.
 * **Testing:** All new features or bug fixes must include corresponding unit tests (`pytest`, `go test`, `npm test`). Never weaken existing test assertions.
 * **Strict UTF-8 & Emoji Integrity:** Always read and write files with explicit `encoding="utf-8"` (never use PowerShell `Set-Content`/`Out-File` without `-Encoding utf8`, and never write CP1252/Latin-1). Never introduce `?` emoji substitutions, `\ufffd`, or UTF-8 mojibake.
+* **No No-Op / Timestamp-Only Workflow Commits:** Automated workflows and generators must diff excluding timestamps (`timestamp`, `generated_at`, `last_updated`, `synced_at`) and whitespace before committing or opening pull requests.
 
 ---
 

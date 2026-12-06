@@ -63,21 +63,21 @@ jobs:
             exit 0
           fi
 
-          if [[ "$PR_BRANCH" == chore/standardize-* ]] || [[ "$PR_TITLE" == chore\(dev\):* ]] || [[ "$PR_TITLE" == chore\(release\):* ]]; then
-            echo "Skipping dev bump for maintenance/release PR: $PR_TITLE"
+          if [[ "$PR_BRANCH" == chore/standardize-* ]] || [[ "$PR_BRANCH" == chore/sync-* ]] || [[ "$PR_BRANCH" == chore/restore-* ]] || [[ "$PR_BRANCH" == renovate/* ]] || [[ "$PR_BRANCH" == dependabot/* ]] || [[ "$PR_TITLE" == chore\(dev\):* ]] || [[ "$PR_TITLE" == chore\(release\):* ]] || [[ "$PR_TITLE" == chore\(ci\):* ]] || [[ "$PR_TITLE" == chore\(deps\):* ]]; then
+            echo "Skipping dev bump for maintenance/dependency/release PR: $PR_TITLE"
             exit 0
           fi
 
           CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "")
           HAS_CODE=false
           for f in $CHANGED; do
-            if [[ "$f" != *.md ]] && [[ "$f" != docs/* ]] && [[ "$f" != .github/* ]]; then
+            if [[ "$f" != *.md ]] && [[ "$f" != docs/* ]] && [[ "$f" != .github/* ]] && [[ "$f" != .markdownlint* ]] && [[ "$f" != .gitignore ]] && [[ "$f" != .gitattributes ]] && [[ "$f" != LICENSE ]] && [[ "$f" != tests/* ]]; then
               HAS_CODE=true
               break
             fi
           done
           if [ -n "$CHANGED" ] && [ "$HAS_CODE" != "true" ]; then
-            echo "Only docs/workflows changed. Skipping dev bump."
+            echo "Only docs/tests/workflows/config changed. Skipping dev bump."
             exit 0
           fi
 
