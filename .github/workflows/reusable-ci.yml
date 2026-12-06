@@ -270,6 +270,11 @@ jobs:
       always() &&
       needs.validate.result == 'success' &&
       github.event_name == 'pull_request' &&
+      !github.event.pull_request.draft &&
+      !contains(github.event.pull_request.labels.*.name, 'no-merge') &&
+      !contains(github.event.pull_request.labels.*.name, 'needs-review') &&
+      !contains(github.event.pull_request.labels.*.name, 'rc') &&
+      !contains(github.event.pull_request.labels.*.name, 'prerelease') &&
       (
         github.actor == 'renovate[bot]' ||
         github.actor == 'dependabot[bot]' ||
