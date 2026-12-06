@@ -47,6 +47,17 @@ jobs:
           fi
           python3 "$ENC_GUARD" --self-test
 
+      - name: Standardized README Sync Check
+        if: hashFiles('.github/hermes-repo.yml') != ''
+        run: |
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          README_RENDER="scripts/render_readme.py"
+          if [ ! -f "$README_RENDER" ]; then
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/render_readme.py -o /tmp/render_readme.py || exit 0
+            README_RENDER="/tmp/render_readme.py"
+          fi
+          python3 "$README_RENDER" --check
+
       - name: Markdown & Docs Linter (markdownlint-cli2)
         run: |
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then

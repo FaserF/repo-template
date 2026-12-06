@@ -607,6 +607,29 @@ def apply_sync_to_clone(
             workflows_dir, "deploy_docs.yml", get_caller_workflow_deploy_docs(), changes
         )
 
+    try:
+        from scripts.render_readme import is_readme_managed, render_readme
+    except ImportError:
+        from render_readme import is_readme_managed, render_readme  # type: ignore[import-not-found,no-redef]
+
+    if is_readme_managed(clone_path):
+        readme_path = clone_path / "README.md"
+        old_readme = (
+            readme_path.read_text(encoding="utf-8", errors="ignore")
+            if readme_path.is_file()
+            else ""
+        )
+        new_readme = render_readme(clone_path)
+        if old_readme != new_readme:
+            readme_path.write_text(new_readme, encoding="utf-8", newline="\n")
+            changes.configs.append(
+                ChangeEntry(
+                    name="README.md",
+                    action="updated" if old_readme else "added",
+                    note="Rendered standardized README from .github/hermes-repo.yml",
+                )
+            )
+
     for f in github_dir.rglob("*.y*ml"):
         try:
             txt = f.read_text(encoding="utf-8")

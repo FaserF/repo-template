@@ -11,6 +11,16 @@ type: generic
 #     - local_services
 #   min_ha_version: "2026.12.0"
 
+# Standardized README Rendering (optional; checked in CI when managed: true)
+# readme:
+#   managed: true
+#   title: "Example Integration"
+#   tagline: "Short repository description."
+#   docs_url: "https://faserf.github.io/example/"
+#   show_support: true
+#   show_agent_commands: true
+#   custom_sections_file: ".github/readme-sections.md"
+
 # Profile: full (all workflows, deep testing, OpenHands solver) | minimal (lightweight linter, basic CI)
 profile: full
 

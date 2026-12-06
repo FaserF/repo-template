@@ -9,10 +9,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.3.0"
+__version__ = "1.3.1"
 
 TEMPLATE_REPO = "FaserF/repo-template"
-TEMPLATE_VERSION = "v1.3.0"
+TEMPLATE_VERSION = "v1.3.1"
 
 PAIRED_SYNC_CONFIGS: dict[str, dict[str, Any]] = {
     "FaserF/ha-whatsapp": {
