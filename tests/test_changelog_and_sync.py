@@ -9,16 +9,16 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from scripts import fleet_template_sync as fts
+from scripts import generate_changelog as gc
+from scripts import release_sync as rs
+from scripts import smart_beta as sb
+from scripts import template_sync_lib as tlib
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
-
-import fleet_template_sync as fts
-import generate_changelog as gc
-import release_sync as rs
-import smart_beta as sb
-import template_sync_lib as tlib
 
 
 class ChangelogAndSyncTests(unittest.TestCase):

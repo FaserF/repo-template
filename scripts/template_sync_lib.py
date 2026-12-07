@@ -12,7 +12,7 @@ from typing import Any
 __version__ = "1.3.4"
 
 TEMPLATE_REPO = "FaserF/repo-template"
-TEMPLATE_VERSION = "v1.3.4"
+TEMPLATE_VERSION = "v1.3.5"
 
 PAIRED_SYNC_CONFIGS: dict[str, dict[str, Any]] = {
     "FaserF/ha-whatsapp": {
@@ -198,6 +198,7 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
+  actions: write
 
 jobs:
   bot:
@@ -234,7 +235,7 @@ jobs:
   resolve:
     if: |
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event == 'pull_request' && !startsWith(github.event.workflow_run.head_branch, 'openhands/')) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.head_branch == github.event.repository.default_branch) && !startsWith(github.event.workflow_run.head_branch, 'openhands/')) ||
       (github.event.label.name == 'openhands:ready' && (github.event.issue == null || (!contains(github.event.issue.title, 'Dependency Dashboard') && !contains(github.event.issue.title, 'Renovate') && !contains(github.event.issue.title, 'Dependabot'))))
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-openhands-resolver.yml@{TEMPLATE_VERSION}
     with:

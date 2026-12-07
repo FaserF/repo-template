@@ -10,6 +10,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+__version__ = "1.3.5"
+
 MAX_READ_CHARS = 16000
 MAX_CMD_CHARS = 8000
 REPO_ROOT = Path.cwd()

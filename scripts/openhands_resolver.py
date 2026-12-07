@@ -22,7 +22,9 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 try:
+    import openhands_resolver_helpers as _helpers
     from openhands_resolver_helpers import (
+        REPO_ROOT,
         TOOLS,
         detect_issue_language,
         exec_tool,
@@ -35,7 +37,9 @@ except ModuleNotFoundError:
         "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/openhands_resolver_helpers.py",
         _HERE / "openhands_resolver_helpers.py",
     )
+    import openhands_resolver_helpers as _helpers
     from openhands_resolver_helpers import (
+        REPO_ROOT,
         TOOLS,
         detect_issue_language,
         exec_tool,
@@ -44,9 +48,24 @@ except ModuleNotFoundError:
         sanitize_untrusted_text,
     )
 
-__version__ = "1.2.0"
+try:
+    from openhands_critic_gate import run_critic_review, run_programmatic_checks
+except ModuleNotFoundError:
+    urllib.request.urlretrieve(
+        "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/openhands_critic_gate.py",
+        _HERE / "openhands_critic_gate.py",
+    )
+    from openhands_critic_gate import run_critic_review, run_programmatic_checks
+
+__version__ = "1.3.5"
 
 MAX_AUTO_COMMITS_PER_PR = 2
+
+
+def safe_repo_path(rel_path: str) -> Path:
+    """Resolve a repository-relative path safely within REPO_ROOT."""
+    _helpers.REPO_ROOT = REPO_ROOT
+    return _helpers.safe_repo_path(rel_path)
 
 
 def fetch_unresolved_threads(repo: str, pr_num: int, token: str) -> list[str]:
@@ -253,6 +272,7 @@ def run_agent_loop(
     max_iterations: int,
 ) -> tuple[str, str]:
     """Execute bounded OmniRoute tool loop until finish tool or step limit."""
+    _helpers.REPO_ROOT = REPO_ROOT
     system_prompt = (
         "You are an autonomous senior software engineer resolving a GitHub Issue or Pull Request.\n"
         "Security & Prompt-Injection Boundary:\n"
@@ -306,10 +326,59 @@ def run_agent_loop(
             except json.JSONDecodeError:
                 fn_args = {}
             if fn_name == "finish":
-                return (
-                    str(fn_args.get("status") or "resolved"),
-                    str(fn_args.get("summary") or "Completed."),
+                req_status = str(fn_args.get("status") or "resolved")
+                req_summary = str(fn_args.get("summary") or "Completed.")
+                if req_status != "resolved":
+                    return req_status, req_summary
+                if not has_git_changes() and not (REPO_ROOT / ".git").exists():
+                    # Unit test / non-git temp dir path: run programmatic check on modified files if any
+                    ok, report = run_programmatic_checks(REPO_ROOT, [])
+                    if ok:
+                        return "resolved", req_summary
+                    if step < max_iterations:
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.get("id", ""),
+                                "content": f"PRE-COMMIT VERIFICATION FAILED:\n{report}",
+                            }
+                        )
+                        continue
+                    return "blocked", f"Verification gate failed: {report}"
+                if not has_git_changes():
+                    return "no_changes", req_summary
+                ok, report = run_programmatic_checks(REPO_ROOT)
+                if not ok:
+                    if step < max_iterations:
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.get("id", ""),
+                                "content": f"PRE-COMMIT VERIFICATION FAILED — fix all errors before calling finish:\n{report}",
+                            }
+                        )
+                        continue
+                    run_cmd(["git", "reset", "--hard", "HEAD"])
+                    run_cmd(["git", "clean", "-fd"])
+                    return "blocked", f"Verification gate failed: {report}"
+                _, diff_out, _ = run_cmd(["git", "diff", "HEAD"])
+                critic_ok, critic_msg = run_critic_review(
+                    base_url, api_key, prompt_context[:1500], diff_out, report
                 )
+                if not critic_ok:
+                    if step < max_iterations:
+                        messages.append(
+                            {
+                                "role": "tool",
+                                "tool_call_id": tc.get("id", ""),
+                                "content": f"INDEPENDENT CRITIC REJECTED DIFF — address blocking issues:\n{critic_msg}",
+                            }
+                        )
+                        continue
+                    run_cmd(["git", "reset", "--hard", "HEAD"])
+                    run_cmd(["git", "clean", "-fd"])
+                    return "blocked", f"Critic gate rejected changes: {critic_msg}"
+                return "resolved", req_summary
             try:
                 result = exec_tool(fn_name, fn_args)
             except (
@@ -399,7 +468,7 @@ def main() -> int:
     max_iter = int(os.environ.get("MAX_ITERATIONS", "20") or 20)
     token = os.environ.get("GH_TOKEN", "")
 
-    if number <= 0:
+    if number <= 0 and not failed_run_id:
         write_outcome("blocked", "Missing target PR/Issue number.")
         return 1
     if not base_url or not api_key:
@@ -411,7 +480,7 @@ def main() -> int:
         write_outcome("blocked", msg)
         return 0
     if not is_pr:
-        branch_name = f"openhands/issue-{number}"
+        branch_name = f"openhands/issue-{number}" if number > 0 else f"openhands/ci-fix-{failed_run_id}"
         code, _, err = run_cmd(["git", "checkout", "-B", branch_name])
         if code != 0:
             write_outcome("blocked", f"Failed to create branch {branch_name}: {err}")
@@ -437,7 +506,11 @@ def main() -> int:
         commit_msg = (
             f"fix(agent): resolve #{number} CI/review feedback [openhands-fix]"
             if is_pr
-            else f"fix: resolve #{number} - {title} [openhands-fix]"
+            else (
+                f"fix: resolve #{number} - {title} [openhands-fix]"
+                if number > 0
+                else f"fix(ci): repair failing workflow run #{failed_run_id} [openhands-fix]"
+            )
         )
         c_code, _, c_err = run_cmd(["git", "commit", "-m", commit_msg])
         if c_code != 0:
@@ -449,22 +522,49 @@ def main() -> int:
             write_outcome("blocked", f"git push failed: {p_err}")
             return 1
         if not is_pr:
-            pr_body = f"Closes #{number}\n\n{summary}\n\nAutomated verified fix by OpenHands & Hermes Fleet AI."
-            run_cmd(
-                [
-                    "gh",
-                    "pr",
-                    "create",
-                    "--title",
-                    f"fix: resolve #{number} - {title}",
-                    "--body",
-                    pr_body,
-                    "--head",
-                    target_branch,
-                    "--base",
-                    default_branch,
-                ]
+            pr_title = (
+                f"fix: resolve #{number} - {title[:90]}"
+                if number > 0
+                else f"fix(ci): repair failing workflow run #{failed_run_id}"
             )
+            closes_line = f"Closes #{number}\n\n" if number > 0 else f"Fixes failing run #{failed_run_id}.\n\n"
+            pr_body = (
+                f"{closes_line}{summary}\n\n"
+                "### Verification Gate\n- Programmatic Checks: Passed\n- Independent AI Critic: Approved"
+            )
+            created_via_api = False
+            if repo and token:
+                try:
+                    gh_api(
+                        f"repos/{repo}/pulls",
+                        token,
+                        method="POST",
+                        body={
+                            "title": pr_title,
+                            "head": target_branch,
+                            "base": default_branch,
+                            "body": pr_body,
+                        },
+                    )
+                    created_via_api = True
+                except (urllib.error.URLError, json.JSONDecodeError, OSError):
+                    created_via_api = False
+            if not created_via_api:
+                run_cmd(
+                    [
+                        "gh",
+                        "pr",
+                        "create",
+                        "--title",
+                        pr_title,
+                        "--body",
+                        pr_body,
+                        "--head",
+                        target_branch,
+                        "--base",
+                        default_branch,
+                    ]
+                )
 
     write_outcome(status, summary)
     print(f"Resolver finished: status={status} summary={summary}")

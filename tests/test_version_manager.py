@@ -8,12 +8,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts import release_details as rd
+from scripts import version_manager as vm
+
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
-
-import release_details as rd
-import version_manager as vm
 
 
 class VersionChannelTests(unittest.TestCase):
