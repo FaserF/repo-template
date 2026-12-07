@@ -12,9 +12,19 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from version_manager import is_hotfix_version
+try:
+    from version_manager import is_hotfix_version
+except ImportError:
 
-__version__ = "1.1.0"
+    def is_hotfix_version(version: str | None) -> bool:
+        """Fallback check for 4th-digit hotfix versions when local version_manager is stale."""
+        if not version:
+            return False
+        m = re.match(r"^v?\d+\.\d+\.\d+\.(\d+)", version.strip())
+        return bool(m and int(m.group(1)) > 0)
+
+
+__version__ = "1.1.1"
 
 
 def _parse_ver_tuple(ver: str) -> tuple[int, int, int, int]:

@@ -211,7 +211,13 @@ class ChangelogAndSyncTests(unittest.TestCase):
             self.assertIn(
                 "`version_manager.py` | centralized | `1.0.0` | `2.1.0`", body
             )
-            self.assertIn("`release_sync.py` | centralized | `—` | `1.1.0`", body)
+            self.assertIn("`release_sync.py` | centralized | `—` | `1.1.1`", body)
+            caller_rel = tlib.get_caller_workflow_release()
+            self.assertIn(
+                "github.event_name != 'workflow_dispatch' || inputs.sync_counterpart != false",
+                caller_rel,
+            )
+            self.assertNotIn("&& inputs.sync_counterpart != false || true", caller_rel)
             hermes_txt = (clone / ".github" / "hermes-repo.yml").read_text(
                 encoding="utf-8"
             )

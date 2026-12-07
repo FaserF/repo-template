@@ -9,10 +9,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.3.3"
+__version__ = "1.3.4"
 
 TEMPLATE_REPO = "FaserF/repo-template"
-TEMPLATE_VERSION = "v1.3.3"
+TEMPLATE_VERSION = "v1.3.4"
 
 PAIRED_SYNC_CONFIGS: dict[str, dict[str, Any]] = {
     "FaserF/ha-whatsapp": {
@@ -327,7 +327,7 @@ jobs:
       channel: ${{{{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}}}
       bump_level: ${{{{ github.event_name == 'workflow_dispatch' && inputs.bump_level || 'patch' }}}}
       version_override: ${{{{ github.event_name == 'workflow_dispatch' && inputs.version_override || '' }}}}
-      sync_counterpart: ${{{{ github.event_name == 'workflow_dispatch' && inputs.sync_counterpart != false || true }}}}
+      sync_counterpart: ${{{{ github.event_name != 'workflow_dispatch' || inputs.sync_counterpart != false }}}}
       re_release: ${{{{ github.event_name == 'workflow_dispatch' && inputs.re_release || false }}}}
       prerelease: ${{{{ github.event_name == 'workflow_dispatch' && inputs.prerelease || 'auto' }}}}
       draft: ${{{{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}}}
