@@ -218,10 +218,48 @@ jobs:
             git push origin "$MAJOR" --force
           fi
 
+      - name: Resolve Counterpart Sync Target
+        id: sync-target
+        if: inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import yaml
+
+          owner = ""
+          repo = ""
+          cfg_path = Path(".github/hermes-repo.yml")
+          if cfg_path.is_file():
+              data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
+              releases = data.get("releases") if isinstance(data, dict) else None
+              sync_cfg = releases.get("release_sync") if isinstance(releases, dict) else None
+              if isinstance(sync_cfg, dict) and sync_cfg.get("enabled"):
+                  target = str(sync_cfg.get("counterpart_repo", "")).strip()
+                  if "/" in target:
+                      owner, repo = target.split("/", 1)
+          if gh_out := os.environ.get("GITHUB_OUTPUT"):
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  fh.write(f"owner={owner}\n")
+                  fh.write(f"repo={repo}\n")
+          PY
+
+      - name: Generate Counterpart Sync Token
+        id: sync-token
+        if: inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false && steps.sync-target.outputs.repo != ''
+        uses: actions/create-github-app-token@v3
+        continue-on-error: true
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ steps.sync-target.outputs.owner }}
+          repositories: ${{ steps.sync-target.outputs.repo }}
+
       - name: Trigger Counterpart Release Sync
         if: inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.PAT || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.sync-token.outputs.token || steps.app-token.outputs.token || secrets.PAT || secrets.GITHUB_TOKEN }}
           TARGET_VER: ${{ steps.meta.outputs.version }}
           IS_PRE: ${{ steps.meta.outputs.is_prerelease }}
         shell: bash

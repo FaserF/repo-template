@@ -150,8 +150,41 @@ class ChangelogAndSyncTests(unittest.TestCase):
                     )
                     self.assertFalse(ok_skip)
                     self.assertIn("already at 2.1.11.1", msg_skip)
+
+                (tmp_path / ".github" / "hermes-repo.yml").write_text(
+                    "releases:\n"
+                    "  release_sync:\n"
+                    "    enabled: true\n"
+                    "    counterpart_repo: FaserF/hassio-addons\n"
+                    "    counterpart_type: ha-addon\n"
+                    "    counterpart_app: AegisBot\n"
+                    "    sync_mode: bump\n"
+                    "    bump_level: patch\n",
+                    encoding="utf-8",
+                )
+                with mock.patch.object(rs, "fetch_counterpart_version") as m_fetch:
+                    ok_bump, msg_bump = rs.dispatch_counterpart_sync(
+                        version="0.1.0", dry_run=True
+                    )
+                    m_fetch.assert_not_called()
+                    self.assertTrue(ok_bump)
+                    self.assertIn("orchestrator-release.yaml", msg_bump)
+                    self.assertIn("-f App=AegisBot", msg_bump)
+                    self.assertIn("-f version=patch", msg_bump)
+                    self.assertNotIn("custom_version=", msg_bump)
+                    self.assertIn("sync_counterpart=false", msg_bump)
             finally:
                 os.chdir(orig)
+
+    def test_reusable_release_has_cross_repo_sync_token_steps(self) -> None:
+        wf_txt = (
+            REPO_ROOT / ".github" / "workflows" / "reusable-release.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("id: sync-target", wf_txt)
+        self.assertIn("id: sync-token", wf_txt)
+        self.assertIn("owner: ${{ steps.sync-target.outputs.owner }}", wf_txt)
+        self.assertIn("repositories: ${{ steps.sync-target.outputs.repo }}", wf_txt)
+        self.assertIn("steps.sync-token.outputs.token", wf_txt)
 
     def test_dynamic_fleet_sync_pr_summary_and_versions(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,11 +205,13 @@ class ChangelogAndSyncTests(unittest.TestCase):
             self.assertTrue(changes.has_changes())
             title, body = tlib.build_dynamic_pr_summary(changes)
             self.assertIn("chore(ci): sync repo-template", title)
-            self.assertIn("`release.yml` | updated | `v1.0.24` | `v1`", body)
+            self.assertIn(
+                f"`release.yml` | updated | `v1.0.24` | `{tlib.TEMPLATE_VERSION}`", body
+            )
             self.assertIn(
                 "`version_manager.py` | centralized | `1.0.0` | `2.1.0`", body
             )
-            self.assertIn("`release_sync.py` | centralized | `—` | `1.0.0`", body)
+            self.assertIn("`release_sync.py` | centralized | `—` | `1.1.0`", body)
             hermes_txt = (clone / ".github" / "hermes-repo.yml").read_text(
                 encoding="utf-8"
             )

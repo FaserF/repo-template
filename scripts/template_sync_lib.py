@@ -9,10 +9,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.3.2"
+__version__ = "1.3.3"
 
 TEMPLATE_REPO = "FaserF/repo-template"
-TEMPLATE_VERSION = "v1.3.2"
+TEMPLATE_VERSION = "v1.3.3"
 
 PAIRED_SYNC_CONFIGS: dict[str, dict[str, Any]] = {
     "FaserF/ha-whatsapp": {
@@ -26,6 +26,22 @@ PAIRED_SYNC_CONFIGS: dict[str, dict[str, Any]] = {
         "counterpart_repo": "FaserF/hassio-addons",
         "counterpart_type": "ha-addon",
         "counterpart_app": "traderepublic",
+    },
+    "FaserF/EntraMirror": {
+        "enabled": True,
+        "counterpart_repo": "FaserF/hassio-addons",
+        "counterpart_type": "ha-addon",
+        "counterpart_app": "EntraMirror",
+        "sync_mode": "bump",
+        "bump_level": "patch",
+    },
+    "FaserF/AegisBot": {
+        "enabled": True,
+        "counterpart_repo": "FaserF/hassio-addons",
+        "counterpart_type": "ha-addon",
+        "counterpart_app": "AegisBot",
+        "sync_mode": "bump",
+        "bump_level": "patch",
     },
 }
 
