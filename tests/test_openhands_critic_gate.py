@@ -54,7 +54,7 @@ class OpenHandsCriticGateTests(unittest.TestCase):
             root = Path(tmp)
             ok_py = root / "clean.py"
             ok_py.write_text("VALUE = 1\n", encoding="utf-8")
-            fake_diff = "+TOKEN = 'ghp_12345678901234567890123456'\n"
+            fake_diff = "+TOKEN = '" + "ghp_" + "12345678901234567890123456'\n"
             with patch.object(gate, "_run", return_value=(0, fake_diff)):
                 ok, report = gate.run_programmatic_checks(root, ["clean.py"])
             self.assertFalse(ok)
