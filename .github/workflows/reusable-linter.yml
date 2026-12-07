@@ -50,7 +50,7 @@ jobs:
         if: (steps.detect.outputs.has_python == 'true' || hashFiles('.github/hermes-repo.yml') != '' || hashFiles('mkdocs.yml') != '') && steps.setup-python-primary.outcome != 'success'
         uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       - name: UTF-8 & Mojibake Encoding Guard
         run: |
