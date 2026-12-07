@@ -278,6 +278,32 @@ class ChangelogAndSyncTests(unittest.TestCase):
             finally:
                 os.chdir(orig)
 
+    def test_release_details_resolves_tag_push_when_input_tag_empty(self) -> None:
+        from scripts import release_details as rd
+
+        with tempfile.TemporaryDirectory() as tmp:
+            gh_out = Path(tmp) / "gh_output.txt"
+            env = {
+                "GITHUB_REPOSITORY": "FaserF/ha-db_infoscreen",
+                "INPUT_TAG_NAME": "",
+                "GITHUB_EVENT_NAME": "push",
+                "GITHUB_REF": "refs/tags/v2026.11.2",
+                "GITHUB_REF_NAME": "v2026.11.2",
+                "CHANNEL": "stable",
+                "BUMP_LEVEL": "patch",
+                "GITHUB_OUTPUT": str(gh_out),
+            }
+            with (
+                mock.patch.dict("os.environ", env, clear=False),
+                mock.patch.object(rd, "run_git", return_value=""),
+                mock.patch.object(rd, "collect_commits", return_value=[]),
+            ):
+                rc = rd.main()
+            self.assertEqual(rc, 0)
+            out_text = gh_out.read_text(encoding="utf-8")
+            self.assertIn("tag=v2026.11.2", out_text)
+            self.assertIn("version=2026.11.2", out_text)
+
 
 if __name__ == "__main__":
     unittest.main()

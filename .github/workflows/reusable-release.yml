@@ -115,7 +115,7 @@ jobs:
       - name: Resolve Version, Channel & Changelog Details
         id: meta
         env:
-          INPUT_TAG_NAME: ${{ inputs.tag_name }}
+          INPUT_TAG_NAME: ${{ inputs.tag_name || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && github.ref_name || '') }}
           CHANNEL: ${{ (inputs.release_type == 'rc' || inputs.release_type == 'beta' || inputs.release_type == 'nightly' || inputs.release_type == 'stable') && inputs.release_type || inputs.channel }}
           BUMP_LEVEL: ${{ (inputs.release_type == 'patch' || inputs.release_type == 'minor' || inputs.release_type == 'major' || inputs.release_type == 'hotfix') && inputs.release_type || inputs.bump_level }}
           VERSION_OVERRIDE: ${{ inputs.version_override }}
@@ -130,7 +130,7 @@ jobs:
 
       - name: Bump Version, Templates & Tag (When Not Re-Release)
         id: tagstep
-        if: inputs.re_release != true && (inputs.tag_name == '' || inputs.version_override != '')
+        if: inputs.re_release != true && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (inputs.tag_name == '' || inputs.version_override != '')
         env:
           TARGET_VER: ${{ steps.meta.outputs.version }}
           TARGET_TAG: ${{ steps.meta.outputs.tag }}
@@ -283,7 +283,7 @@ jobs:
       - name: Optional Post-Release Dev Bump
         if: inputs.post_dev_bump != 'false' && inputs.re_release != true && steps.meta.outputs.is_prerelease != 'true' && inputs.draft != true
         env:
-          REF_NAME: ${{ github.ref_name }}
+          REF_NAME: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && github.event.repository.default_branch || github.ref_name }}
           POST_DEV_FLAG: ${{ inputs.post_dev_bump }}
         shell: bash
         run: |
