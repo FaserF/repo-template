@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.3.4"
+__version__ = "1.3.5"
 
 TEMPLATE_REPO = "FaserF/repo-template"
 TEMPLATE_VERSION = "v1"

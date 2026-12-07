@@ -159,12 +159,19 @@ jobs:
           category: integration
 
       # --- Python Setup & Pytest ---
-      - name: Setup Python
+      - name: Setup Python (3.15 preferred)
+        id: setup-python-primary
         if: steps.detect.outputs.is_python == 'true'
         uses: actions/setup-python@v7
         continue-on-error: true
         with:
           python-version: ${{ inputs.python_version }}
+
+      - name: Setup Python (3.14 fallback)
+        if: steps.detect.outputs.is_python == 'true' && steps.setup-python-primary.outcome != 'success'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
 
       - name: Install Python Dependencies (uv-accelerated)
         if: steps.detect.outputs.is_python == 'true'

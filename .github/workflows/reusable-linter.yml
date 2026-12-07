@@ -38,6 +38,20 @@ jobs:
             echo "has_node=$has_node"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Setup Python (3.15 preferred)
+        id: setup-python-primary
+        if: steps.detect.outputs.has_python == 'true' || hashFiles('.github/hermes-repo.yml') != '' || hashFiles('mkdocs.yml') != ''
+        uses: actions/setup-python@v7
+        continue-on-error: true
+        with:
+          python-version: "3.15"
+
+      - name: Setup Python (3.14 fallback)
+        if: (steps.detect.outputs.has_python == 'true' || hashFiles('.github/hermes-repo.yml') != '' || hashFiles('mkdocs.yml') != '') && steps.setup-python-primary.outcome != 'success'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
       - name: UTF-8 & Mojibake Encoding Guard
         run: |
           ENC_GUARD="scripts/check_encoding.py"
