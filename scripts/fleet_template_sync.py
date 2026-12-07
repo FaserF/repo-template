@@ -32,6 +32,7 @@ if __package__ == "scripts":
         SyncChangeSet,
         build_dynamic_pr_summary,
         collect_template_script_versions,
+        ensure_renovate_v1_rule,
         extract_script_version,
         extract_workflow_ref,
         get_caller_workflow_bot,
@@ -58,6 +59,7 @@ else:
         SyncChangeSet,
         build_dynamic_pr_summary,
         collect_template_script_versions,
+        ensure_renovate_v1_rule,
         extract_script_version,
         extract_workflow_ref,
         get_caller_workflow_bot,
@@ -630,6 +632,8 @@ def apply_sync_to_clone(
                 )
             )
 
+    ensure_renovate_v1_rule(clone_path, changes)
+
     for f in github_dir.rglob("*.y*ml"):
         try:
             txt = f.read_text(encoding="utf-8")
@@ -657,9 +661,40 @@ def apply_sync_to_clone(
     return changes
 
 
+def _find_open_template_prs(repo_full_name: str) -> list[dict[str, Any]]:
+    """Return open template-sync PRs on repo_full_name, newest first."""
+    code, out, _ = run_cmd(
+        [
+            "gh", "pr", "list", "--repo", repo_full_name, "--state", "open",
+            "--limit", "30", "--json", "number,title,headRefName,author",
+        ]
+    )
+    if code != 0 or not out:
+        return []
+    try:
+        prs = json.loads(out)
+    except json.JSONDecodeError:
+        return []
+    matched: list[dict[str, Any]] = []
+    for pr in prs:
+        head = str(pr.get("headRefName") or "")
+        title = str(pr.get("title") or "").lower()
+        author = str((pr.get("author") or {}).get("login") or "").lower()
+        is_bot = "faserf-hermes-agent" in author
+        if head == "chore/standardize-hermes-template" or (
+            is_bot and ("repo-template" in title or "standardize" in title or "template" in head.lower())
+        ):
+            matched.append(pr)
+    matched.sort(key=lambda p: (p.get("headRefName") == "chore/standardize-hermes-template", int(p.get("number") or 0)), reverse=True)
+    return matched
+
+
 def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
-    """Clone, harmonize with FaserF/repo-template, and open/update dynamic PR."""
+    """Clone, harmonize with FaserF/repo-template, and update existing PR via commit or open one."""
     log.info("Processing repository %s ...", repo_full_name)
+    open_prs = _find_open_template_prs(repo_full_name)
+    primary_pr = open_prs[0] if open_prs else None
+
     with tempfile.TemporaryDirectory() as tmp_dir:
         clone_path = Path(tmp_dir) / "repo"
         code, _, err = run_cmd(
@@ -669,6 +704,23 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
             log.error("Failed to clone %s: %s", repo_full_name, err)
             return False
 
+        gh_token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        if gh_token:
+            run_cmd(
+                ["git", "remote", "set-url", "origin", f"https://x-access-token:{gh_token}@github.com/{repo_full_name}.git"],
+                cwd=clone_path,
+            )
+
+        branch_name = "chore/standardize-hermes-template"
+        if primary_pr:
+            branch_name = str(primary_pr["headRefName"])
+            f_code, _, f_err = run_cmd(["git", "fetch", "origin", branch_name, "--depth=1"], cwd=clone_path)
+            if f_code == 0:
+                run_cmd(["git", "checkout", "-B", branch_name, "FETCH_HEAD"], cwd=clone_path)
+            else:
+                log.warning("Could not fetch open PR branch %s on %s (%s); using default branch", branch_name, repo_full_name, f_err)
+                primary_pr = None
+
         changes = apply_sync_to_clone(clone_path, repo_full_name)
         _, status_out, _ = run_cmd(["git", "status", "--porcelain"], cwd=clone_path)
         if not status_out.strip():
@@ -677,83 +729,44 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
 
         pr_title, pr_body = build_dynamic_pr_summary(changes)
         if not apply:
-            log.info("[DRY-RUN] %s -> %s\n%s", repo_full_name, pr_title, status_out)
+            log.info("[DRY-RUN] %s (%s) -> %s\n%s", repo_full_name, branch_name, pr_title, status_out)
             return True
 
-        branch_name = "chore/standardize-hermes-template"
-        run_cmd(["git", "checkout", "-b", branch_name], cwd=clone_path)
+        if not primary_pr:
+            run_cmd(["git", "checkout", "-b", branch_name], cwd=clone_path)
         run_cmd(["git", "config", "user.name", BOT_NAME], cwd=clone_path)
         run_cmd(["git", "config", "user.email", BOT_EMAIL], cwd=clone_path)
         run_cmd(["git", "add", "."], cwd=clone_path)
         run_cmd(["git", "commit", "-m", f"{pr_title}\n\n{pr_body}"], cwd=clone_path)
 
-        gh_token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
-        if gh_token:
-            run_cmd(
-                [
-                    "git",
-                    "remote",
-                    "set-url",
-                    "origin",
-                    f"https://x-access-token:{gh_token}@github.com/{repo_full_name}.git",
-                ],
-                cwd=clone_path,
-            )
-        code, _, push_err = run_cmd(
-            ["git", "push", "-u", "origin", branch_name, "--force"], cwd=clone_path
-        )
+        push_cmd = ["git", "push", "-u", "origin", branch_name]
+        code, _, push_err = run_cmd(push_cmd, cwd=clone_path)
         if code != 0:
             log.error("Failed to push branch to %s: %s", repo_full_name, push_err)
             return False
 
+        if primary_pr:
+            pr_num = str(primary_pr["number"])
+            for dup in open_prs[1:]:
+                run_cmd(["gh", "pr", "close", str(dup["number"]), "--repo", repo_full_name, "--comment", f"Superseded by #{pr_num}."], cwd=clone_path)
+            run_cmd(["gh", "pr", "edit", pr_num, "--repo", repo_full_name, "--title", pr_title, "--body", pr_body], cwd=clone_path)
+            log.info("Updated existing open PR #%s for %s via commit.", pr_num, repo_full_name)
+            return True
+
         code, pr_out, pr_err = run_cmd(
-            [
-                "gh",
-                "pr",
-                "create",
-                "--repo",
-                repo_full_name,
-                "--head",
-                branch_name,
-                "--title",
-                pr_title,
-                "--body",
-                pr_body,
-            ],
+            ["gh", "pr", "create", "--repo", repo_full_name, "--head", branch_name, "--title", pr_title, "--body", pr_body],
             cwd=clone_path,
         )
         if code == 0:
             log.info("Successfully created PR for %s: %s", repo_full_name, pr_out)
             return True
         if "already exists" in pr_err.lower():
-            edit_code, _, edit_err = run_cmd(
-                [
-                    "gh",
-                    "pr",
-                    "edit",
-                    branch_name,
-                    "--repo",
-                    repo_full_name,
-                    "--title",
-                    pr_title,
-                    "--body",
-                    pr_body,
-                ],
-                cwd=clone_path,
-            )
-            if edit_code == 0:
-                log.info(
-                    "Updated existing PR for %s with dynamic summary.", repo_full_name
-                )
-                return True
-            log.warning(
-                "Could not edit existing PR for %s: %s", repo_full_name, edit_err
-            )
+            run_cmd(["gh", "pr", "edit", branch_name, "--repo", repo_full_name, "--title", pr_title, "--body", pr_body], cwd=clone_path)
+            log.info("Updated existing PR for %s with dynamic summary.", repo_full_name)
             return True
 
         log.warning("PR creation had error on %s: %s", repo_full_name, pr_err)
         return False
-
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fleet Template Synchronizer")

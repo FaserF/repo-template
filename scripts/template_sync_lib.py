@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,7 +13,7 @@ from typing import Any
 __version__ = "1.3.4"
 
 TEMPLATE_REPO = "FaserF/repo-template"
-TEMPLATE_VERSION = "v1.3.5"
+TEMPLATE_VERSION = "v1"
 
 PAIRED_SYNC_CONFIGS: dict[str, dict[str, Any]] = {
     "FaserF/ha-whatsapp": {
@@ -562,3 +563,26 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
         "> *Generated autonomously by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) via `fleet_template_sync.py`.*"
     )
     return title, "\n".join(lines) + "\n"
+
+
+def ensure_renovate_v1_rule(clone_path: Path, changes: SyncChangeSet) -> None:
+    """Ensure existing renovate.json keeps FaserF/repo-template on major tag v1."""
+    v1_rules = [
+        {"description": "Never pin digests for FaserF/repo-template; keep on floating v1", "matchManagers": ["github-actions"], "matchPackageNames": [r"/^FaserF\/repo-template/"], "pinDigests": False},
+        {"description": "Only allow major updates for FaserF/repo-template (stay on v1)", "matchManagers": ["github-actions"], "matchPackageNames": [r"/^FaserF\/repo-template/"], "matchUpdateTypes": ["minor", "patch", "pin", "digest"], "enabled": False},
+    ]
+    for rel in (".github/renovate.json", "renovate.json"):
+        rpath = clone_path / rel
+        if not rpath.is_file():
+            continue
+        try:
+            cfg = json.loads(rpath.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if not isinstance(cfg, dict) or not isinstance(cfg.setdefault("packageRules", []), list):
+            continue
+        if any("repo-template" in str(r.get("matchPackageNames", "")) for r in cfg["packageRules"] if isinstance(r, dict)):
+            continue
+        cfg["packageRules"].extend(v1_rules)
+        rpath.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+        changes.configs.append(ChangeEntry(name=rel, action="updated", note="Pin FaserF/repo-template to major v1 in Renovate"))
