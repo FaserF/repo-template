@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import openhands_resolver as resolver
+from scripts import openhands_resolver_helpers as helpers
 
 
 class OpenHandsResolverTests(unittest.TestCase):
@@ -129,6 +130,31 @@ class OpenHandsResolverTests(unittest.TestCase):
             self.assertEqual(status, "resolved")
             self.assertIn("Updated VALUE to 2", summary)
             self.assertEqual(sample.read_text(encoding="utf-8"), "VALUE = 2\n")
+
+    def test_fetch_failed_run_logs_falls_back_to_jobs_api(self) -> None:
+        jobs_payload = {
+            "jobs": [
+                {
+                    "id": 999,
+                    "name": "Lint & Validate (AegisBot)",
+                    "conclusion": "failure",
+                    "steps": [{"name": "Hadolint", "conclusion": "failure"}],
+                }
+            ]
+        }
+        with (
+            patch.object(helpers, "run_cmd", return_value=(0, "", "")),
+            patch.object(helpers, "gh_api", return_value=jobs_payload),
+            patch.object(
+                helpers,
+                "gh_api_text",
+                return_value="step ok\n##[warning]./AegisBot/Dockerfile:20 DL3003 warning\n",
+            ),
+        ):
+            logs = helpers.fetch_failed_run_logs("FaserF/hassio-addons", "47945326315", "tok")
+        self.assertIn("Lint & Validate (AegisBot)", logs)
+        self.assertIn("Hadolint", logs)
+        self.assertIn("DL3003 warning", logs)
 
 
 if __name__ == "__main__":

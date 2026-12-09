@@ -171,7 +171,7 @@ jobs:
         if: steps.detect.outputs.is_python == 'true' && steps.setup-python-primary.outcome != 'success'
         uses: actions/setup-python@v7
         with:
-          python-version: "3.15"
+          python-version: "3.14"
 
       - name: Install Python Dependencies (uv-accelerated)
         if: steps.detect.outputs.is_python == 'true'

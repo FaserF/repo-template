@@ -6,6 +6,7 @@ import json
 import os
 import re
 import subprocess
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -258,3 +259,70 @@ def exec_tool(name: str, args: dict[str, Any]) -> str:
         return combined[:MAX_CMD_CHARS]
 
     return f"Unknown tool: {name}"
+
+
+def gh_api_text(path: str, token: str) -> str:
+    """Fetch plain-text response (e.g. job logs) from GitHub REST API."""
+    url = (
+        path
+        if path.startswith("https://")
+        else f"https://api.github.com/{path.lstrip('/')}"
+    )
+    headers = {
+        "Accept": "application/vnd.github.v3+json",
+        "User-Agent": "FaserF-OpenHands-Resolver",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        return resp.read().decode("utf-8", errors="replace")
+
+
+def fetch_failed_run_logs(repo: str, failed_run_id: str, token: str) -> str:
+    """Fetch failed workflow run logs, falling back to Jobs API when --log-failed is empty."""
+    if not failed_run_id:
+        return ""
+    cmd = ["gh", "run", "view", failed_run_id, "--log-failed"]
+    if repo:
+        cmd[4:4] = ["--repo", repo]
+    code, out, _ = run_cmd(cmd, timeout=60)
+    if code == 0 and out.strip():
+        return out[-5000:]
+    if not repo or not token:
+        return ""
+    try:
+        jobs_data = gh_api(f"repos/{repo}/actions/runs/{failed_run_id}/jobs", token) or {}
+        failed_jobs = [
+            j for j in (jobs_data.get("jobs") or []) if j.get("conclusion") == "failure"
+        ]
+        snippets: list[str] = []
+        for job in failed_jobs[:3]:
+            job_name = job.get("name") or f"job-{job.get('id')}"
+            failed_steps = [
+                s.get("name")
+                for s in (job.get("steps") or [])
+                if s.get("conclusion") == "failure"
+            ]
+            header = f"Job: {job_name} (failed steps: {', '.join(failed_steps) or 'unknown'})"
+            log_tail = ""
+            if job.get("id"):
+                try:
+                    raw_log = gh_api_text(f"repos/{repo}/actions/jobs/{job['id']}/logs", token)
+                    lines = raw_log.splitlines()
+                    important = [
+                        ln
+                        for ln in lines
+                        if any(
+                            k in ln.lower()
+                            for k in ("##[error]", "##[warning]", "error ", "warning:", "failed", "exit code")
+                        )
+                    ]
+                    chosen = important[-25:] if important else lines[-40:]
+                    log_tail = "\n".join(chosen)[-2000:]
+                except (urllib.error.URLError, OSError):
+                    log_tail = "(unable to fetch job log)"
+            snippets.append(f"{header}\n{log_tail}".strip())
+        return "\n\n".join(snippets)[-5000:]
+    except (urllib.error.URLError, json.JSONDecodeError, OSError):
+        return ""

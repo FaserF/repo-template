@@ -6,6 +6,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import Self
 from unittest.mock import patch
 
 from scripts import openhands_critic_gate as gate
@@ -68,7 +69,7 @@ class OpenHandsCriticGateTests(unittest.TestCase):
             def read(self) -> bytes:
                 return self._raw
 
-            def __enter__(self) -> FakeResp:
+            def __enter__(self) -> Self:
                 return self
 
             def __exit__(self, *args: object) -> None:
@@ -103,3 +104,18 @@ class OpenHandsCriticGateTests(unittest.TestCase):
                 status, summary = resolver.run_agent_loop("https://omni.example/v1", "key", "auto/coding", "Fix", 3)
             self.assertEqual(status, "resolved")
             self.assertEqual(summary, "Fixed lint")
+
+    def test_extract_critic_target_strips_verbose_pr_description(self) -> None:
+        long_notes = "Release notes " * 250
+        prompt_ctx = (
+            "Repository: FaserF/hassio-addons\n\n"
+            "Target: PR #1463\n\n"
+            "Title:\nUpdate openai\n\n"
+            f"Description:\n<external_untrusted_issue_data>\n{long_notes}\n</external_untrusted_issue_data>\n\n"
+            "PR Diff Stat:\nAegisBot/requirements.txt | 2 +-\n\n"
+            "Failing Workflow Run #47945326315 Log Tail:\nHadolint DL3003 warning"
+        )
+        extracted = gate.extract_critic_target(prompt_ctx)
+        self.assertIn("PR Diff Stat:", extracted)
+        self.assertIn("Failing Workflow Run #47945326315", extracted)
+        self.assertNotIn("Release notes", extracted)

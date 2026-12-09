@@ -122,13 +122,16 @@ def run_programmatic_checks(repo_root: Path, modified_files: list[str] | None = 
             else:
                 notes.append("ruff: passed")
 
-    if (repo_root / "tests").is_dir() and (py_files or any(f.startswith("tests/") for f in files)):
-        if shutil.which("pytest"):
-            p_code, p_out = _run(["pytest", "-q"], repo_root, timeout=180)
-            if p_code != 0:
-                failures.append(f"pytest failed:\n{p_out}")
-            else:
-                notes.append("pytest: passed")
+    if (
+        (repo_root / "tests").is_dir()
+        and (py_files or any(f.startswith("tests/") for f in files))
+        and shutil.which("pytest")
+    ):
+        p_code, p_out = _run(["pytest", "-q"], repo_root, timeout=180)
+        if p_code != 0:
+            failures.append(f"pytest failed:\n{p_out}")
+        else:
+            notes.append("pytest: passed")
 
     if (repo_root / "go.mod").is_file() and shutil.which("go") and any(f.endswith(".go") for f in files):
         g_code, g_out = _run(["go", "test", "./..."], repo_root, timeout=180)
@@ -137,13 +140,17 @@ def run_programmatic_checks(repo_root: Path, modified_files: list[str] | None = 
         else:
             notes.append("go test: passed")
 
-    if (repo_root / "package.json").is_file() and (repo_root / "node_modules").is_dir() and shutil.which("npm"):
-        if any(f.endswith((".ts", ".tsx", ".js", ".jsx")) for f in files):
-            n_code, n_out = _run(["npm", "test", "--if-present"], repo_root, timeout=180)
-            if n_code != 0:
-                failures.append(f"npm test failed:\n{n_out}")
-            else:
-                notes.append("npm test: passed")
+    if (
+        (repo_root / "package.json").is_file()
+        and (repo_root / "node_modules").is_dir()
+        and shutil.which("npm")
+        and any(f.endswith((".ts", ".tsx", ".js", ".jsx")) for f in files)
+    ):
+        n_code, n_out = _run(["npm", "test", "--if-present"], repo_root, timeout=180)
+        if n_code != 0:
+            failures.append(f"npm test failed:\n{n_out}")
+        else:
+            notes.append("npm test: passed")
 
     md_files = [f for f in files if f.endswith(".md") and (repo_root / f).is_file()]
     if md_files and shutil.which("markdownlint-cli2"):
@@ -156,6 +163,27 @@ def run_programmatic_checks(repo_root: Path, modified_files: list[str] | None = 
     if failures:
         return False, "\n\n".join(failures)[:6000]
     return True, ", ".join(notes) or "Programmatic checks passed."
+
+
+def extract_critic_target(prompt_context: str) -> str:
+    """Keep high-signal CI/review/diff sections for the Critic without release-note noise."""
+    has_pr_signals = any(
+        marker in prompt_context
+        for marker in (
+            "PR Diff Stat:",
+            "Unresolved Review Threads:",
+            "Failing Workflow Run #",
+            "MERGE CONFLICTS DETECTED",
+        )
+    )
+    if not has_pr_signals:
+        return prompt_context[:2500]
+    cleaned = re.sub(
+        r"Description:\n<external_untrusted_issue_data>[\s\S]*?</external_untrusted_issue_data>\s*",
+        "",
+        prompt_context,
+    )
+    return cleaned[:3000]
 
 
 def run_critic_review(
@@ -173,12 +201,14 @@ def run_critic_review(
     system_prompt = (
         "You are an independent strict Senior Code Reviewer (Zero-Context Critic).\n"
         "Review ONLY the problem summary, git diff, and automated test report.\n"
+        "For PR follow-up fixes (Target: PR #...), Git Diff shows ONLY the incremental CI/review fix on top of the PR branch "
+        "(PR Diff Stat lists changes already committed on the branch); do NOT reject a valid fix for not repeating the PR title change.\n"
         "Reject if you see: incomplete fixes, bypassed tests, hardcoded secrets, silent 'except: pass', "
         "broken imports, unrelated deletions, or obvious regressions.\n"
         'Respond strictly with JSON: {"approved": true|false, "blocking_issues": ["..."], "summary": "..."}'
     )
     user_prompt = (
-        f"Target:\n{target_summary[:1500]}\n\n"
+        f"Target:\n{target_summary[:3000]}\n\n"
         f"Programmatic Checks:\n{check_report[:1000]}\n\n"
         f"Git Diff:\n```diff\n{diff_text[:10000]}\n```"
     )

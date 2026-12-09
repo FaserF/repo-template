@@ -95,6 +95,17 @@
       ]
     },
     {
+      "description": "Keep explicit Python 3.14 fallback steps pinned in setup-python workflows",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "matchCurrentValue": "3.14",
+      "enabled": false
+    },
+    {
       "description": "Never pin digests for FaserF/repo-template; keep on floating v1",
       "matchManagers": [
         "github-actions"

@@ -53,7 +53,7 @@ jobs:
         if: steps.setup-python-primary.outcome != 'success'
         uses: actions/setup-python@v7
         with:
-          python-version: "3.15"
+          python-version: "3.14"
 
       - name: Install Sync Dependencies
         run: python -c "import yaml" 2>/dev/null || pip install pyyaml --quiet

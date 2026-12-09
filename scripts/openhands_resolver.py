@@ -28,6 +28,7 @@ try:
         TOOLS,
         detect_issue_language,
         exec_tool,
+        fetch_failed_run_logs,
         gh_api,
         run_cmd,
         sanitize_untrusted_text,
@@ -43,19 +44,28 @@ except ModuleNotFoundError:
         TOOLS,
         detect_issue_language,
         exec_tool,
+        fetch_failed_run_logs,
         gh_api,
         run_cmd,
         sanitize_untrusted_text,
     )
 
 try:
-    from openhands_critic_gate import run_critic_review, run_programmatic_checks
+    from openhands_critic_gate import (
+        extract_critic_target,
+        run_critic_review,
+        run_programmatic_checks,
+    )
 except ModuleNotFoundError:
     urllib.request.urlretrieve(
         "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/openhands_critic_gate.py",
         _HERE / "openhands_critic_gate.py",
     )
-    from openhands_critic_gate import run_critic_review, run_programmatic_checks
+    from openhands_critic_gate import (
+        extract_critic_target,
+        run_critic_review,
+        run_programmatic_checks,
+    )
 
 __version__ = "1.3.5"
 
@@ -175,12 +185,10 @@ def build_context_prompt(
                 sections.append(f"(Could not load PR comments cleanly: {exc})")
 
         if failed_run_id:
-            code, out, _ = run_cmd(
-                ["gh", "run", "view", failed_run_id, "--log-failed"], timeout=60
-            )
-            if code == 0 and out:
+            log_tail = fetch_failed_run_logs(repo, failed_run_id, token)
+            if log_tail:
                 sections.append(
-                    f"Failing Workflow Run #{failed_run_id} Log Tail:\n{out[-5000:]}"
+                    f"Failing Workflow Run #{failed_run_id} Log Tail:\n{log_tail}"
                 )
     elif repo and number > 0:
         try:
@@ -285,7 +293,8 @@ def run_agent_loop(
         "4. If diagnostics/repro details in an issue are insufficient, do NOT guess; call finish(status='no_changes', summary='...').\n"
         "5. Always run tests and linters via run_shell BEFORE calling finish.\n"
         "6. Code, commits, and PR descriptions MUST be in English (EN). For finish(summary), match the requested Response Language.\n"
-        "7. Call finish(status='resolved'|'no_changes'|'blocked', summary='...') when done."
+        "7. On automated dependency PRs (head branch renovate/ or dependabot/), only edit files directly tied to the dependency update or merge conflicts; if CI failed solely on unrelated pre-existing files, call finish(status='no_changes', summary='...') instead of modifying unrelated code.\n"
+        "8. Call finish(status='resolved'|'no_changes'|'blocked', summary='...') when done."
     )
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt},
@@ -363,7 +372,7 @@ def run_agent_loop(
                     return "blocked", f"Verification gate failed: {report}"
                 _, diff_out, _ = run_cmd(["git", "diff", "HEAD"])
                 critic_ok, critic_msg = run_critic_review(
-                    base_url, api_key, prompt_context[:1500], diff_out, report
+                    base_url, api_key, extract_critic_target(prompt_context), diff_out, report
                 )
                 if not critic_ok:
                     if step < max_iterations:
