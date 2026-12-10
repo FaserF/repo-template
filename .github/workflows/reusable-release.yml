@@ -43,6 +43,10 @@ on:
         description: "Create as draft release"
         type: boolean
         default: false
+      extra_files:
+        description: "Optional extra release asset glob/paths"
+        type: string
+        default: ""
       prerelease:
         description: "Prerelease flag override (auto, true, false)"
         type: string
@@ -207,7 +211,7 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.tag }}
           body_path: /tmp/gh_release_body.md
-          files: ${{ steps.hacs-zip.outputs.files }}
+          files: ${{ inputs.extra_files || steps.hacs-zip.outputs.files }}
           draft: ${{ inputs.draft }}
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           overwrite_files: true
