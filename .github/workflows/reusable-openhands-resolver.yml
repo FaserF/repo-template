@@ -170,6 +170,19 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Install Test & Lint Dependencies
+        if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
+        run: |
+          python3 -m pip install --quiet --upgrade pip || true
+          python3 -m pip install --quiet ruff mypy pytest || true
+          if [ -f requirements_test.txt ]; then
+            python3 -m pip install --quiet -r requirements_test.txt || true
+          elif [ -f requirements-test.txt ]; then
+            python3 -m pip install --quiet -r requirements-test.txt || true
+          elif [ -f requirements.txt ]; then
+            python3 -m pip install --quiet -r requirements.txt || true
+          fi
+
       - name: Execute Autonomous OpenHands Solver
         id: solver
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''

@@ -20,7 +20,9 @@ SECRET_PATTERNS = (
     re.compile(r"gh[pousr]_[A-Za-z0-9_]{20,}"),
     re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     re.compile(r"(?i)\bsk-[A-Za-z0-9_-]{20,}\b"),
-    re.compile(r"(?i)(?:api_key|secret|password|token)\s*=\s*['\"][A-Za-z0-9+/=_-]{16,}['\"]"),
+    re.compile(
+        r"(?i)(?:api_key|secret|password|token)\s*=\s*['\"][A-Za-z0-9+/=_-]{16,}['\"]"
+    ),
 )
 
 
@@ -45,14 +47,18 @@ def _run(cmd: list[str], cwd: Path, timeout: int = 180) -> tuple[int, str]:
 def _check_python_ast(path: Path) -> list[str]:
     issues: list[str] = []
     try:
-        tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"), filename=str(path))
+        tree = ast.parse(
+            path.read_text(encoding="utf-8", errors="replace"), filename=str(path)
+        )
     except SyntaxError as exc:
         return [f"{path.name}:{exc.lineno}: SyntaxError: {exc.msg}"]
 
     for node in ast.walk(tree):
         if isinstance(node, ast.ExceptHandler):
             if len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
-                issues.append(f"{path.name}:{node.lineno}: silent 'except: pass' is forbidden")
+                issues.append(
+                    f"{path.name}:{node.lineno}: silent 'except: pass' is forbidden"
+                )
             if node.name:
                 for inner in ast.walk(node):
                     if (
@@ -81,9 +87,13 @@ def _git_modified_files(repo_root: Path) -> list[str]:
     return files
 
 
-def run_programmatic_checks(repo_root: Path, modified_files: list[str] | None = None) -> tuple[bool, str]:
+def run_programmatic_checks(
+    repo_root: Path, modified_files: list[str] | None = None
+) -> tuple[bool, str]:
     """Run deterministic line-limit, AST, secret-scan, lint, and test checks."""
-    files = modified_files if modified_files is not None else _git_modified_files(repo_root)
+    files = (
+        modified_files if modified_files is not None else _git_modified_files(repo_root)
+    )
     failures: list[str] = []
     notes: list[str] = []
 
@@ -92,9 +102,13 @@ def run_programmatic_checks(repo_root: Path, modified_files: list[str] | None = 
         if not fpath.is_file():
             continue
         if fpath.suffix in SOURCE_EXTS:
-            line_count = len(fpath.read_text(encoding="utf-8", errors="replace").splitlines())
+            line_count = len(
+                fpath.read_text(encoding="utf-8", errors="replace").splitlines()
+            )
             if line_count > MAX_FILE_LINES:
-                failures.append(f"{rel}: {line_count} lines exceeds {MAX_FILE_LINES}-line limit")
+                failures.append(
+                    f"{rel}: {line_count} lines exceeds {MAX_FILE_LINES}-line limit"
+                )
         if fpath.suffix == ".py":
             failures.extend(_check_python_ast(fpath))
 
@@ -103,17 +117,29 @@ def run_programmatic_checks(repo_root: Path, modified_files: list[str] | None = 
         if line.startswith("+") and not line.startswith("+++"):
             for pat in SECRET_PATTERNS:
                 if pat.search(line):
-                    failures.append("Potential hardcoded secret detected in staged/working diff.")
+                    failures.append(
+                        "Potential hardcoded secret detected in staged/working diff."
+                    )
                     break
 
     py_files = [f for f in files if f.endswith(".py") and (repo_root / f).is_file()]
     if py_files:
-        c_code, c_out = _run(["python3", "-m", "compileall", "-q", *py_files], repo_root, timeout=60)
+        c_code, c_out = _run(
+            ["python3", "-m", "compileall", "-q", *py_files], repo_root, timeout=60
+        )
         if c_code != 0:
             failures.append(f"compileall failed:\n{c_out}")
         if shutil.which("ruff"):
             r_code, r_out = _run(
-                ["ruff", "check", "--select", "E,F,W,I,UP", "--ignore", "E501,C901", *py_files],
+                [
+                    "ruff",
+                    "check",
+                    "--select",
+                    "E,F,W,I,UP",
+                    "--ignore",
+                    "E501,C901",
+                    *py_files,
+                ],
                 repo_root,
                 timeout=60,
             )
@@ -121,6 +147,36 @@ def run_programmatic_checks(repo_root: Path, modified_files: list[str] | None = 
                 failures.append(f"ruff check failed:\n{r_out}")
             else:
                 notes.append("ruff: passed")
+            f_code, f_out = _run(
+                ["ruff", "format", "--check", *py_files], repo_root, timeout=60
+            )
+            if f_code != 0:
+                failures.append(f"ruff format --check failed:\n{f_out}")
+            else:
+                notes.append("ruff-format: passed")
+        if shutil.which("mypy") and (
+            (repo_root / "pyproject.toml").is_file()
+            or (repo_root / "mypy.ini").is_file()
+        ):
+            m_code, m_out = _run(["mypy", *py_files], repo_root, timeout=120)
+            if m_code != 0:
+                failures.append(f"mypy failed:\n{m_out}")
+            else:
+                notes.append("mypy: passed")
+
+        has_mypy_cfg = (repo_root / "mypy.ini").is_file() or (
+            (repo_root / "pyproject.toml").is_file()
+            and "[tool.mypy]"
+            in (repo_root / "pyproject.toml").read_text(
+                encoding="utf-8", errors="ignore"
+            )
+        )
+        if has_mypy_cfg and shutil.which("mypy"):
+            m_code, m_out = _run(["mypy", *py_files], repo_root, timeout=120)
+            if m_code != 0:
+                failures.append(f"mypy failed:\n{m_out}")
+            else:
+                notes.append("mypy: passed")
 
     if (
         (repo_root / "tests").is_dir()
@@ -133,7 +189,11 @@ def run_programmatic_checks(repo_root: Path, modified_files: list[str] | None = 
         else:
             notes.append("pytest: passed")
 
-    if (repo_root / "go.mod").is_file() and shutil.which("go") and any(f.endswith(".go") for f in files):
+    if (
+        (repo_root / "go.mod").is_file()
+        and shutil.which("go")
+        and any(f.endswith(".go") for f in files)
+    ):
         g_code, g_out = _run(["go", "test", "./..."], repo_root, timeout=180)
         if g_code != 0:
             failures.append(f"go test failed:\n{g_out}")
@@ -233,14 +293,20 @@ def run_critic_review(
     try:
         with urllib.request.urlopen(req, timeout=45) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        raw = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
+        raw = (
+            ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        ).strip()
         match = re.search(r"\{[\s\S]*\}", raw)
         parsed = json.loads(match.group(0) if match else raw)
         approved = bool(parsed.get("approved", True))
         issues = parsed.get("blocking_issues") or []
         summary = str(parsed.get("summary") or "")
         if not approved:
-            detail = "; ".join(str(i) for i in issues) or summary or "Critic rejected changes."
+            detail = (
+                "; ".join(str(i) for i in issues)
+                or summary
+                or "Critic rejected changes."
+            )
             return False, detail
         return True, summary or "Critic approved."
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:

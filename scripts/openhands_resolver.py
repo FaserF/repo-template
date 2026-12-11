@@ -258,10 +258,18 @@ def call_omniroute(
                     retry_after = 0
                     if exc.code == 429 and exc.headers:
                         try:
-                            retry_after = int(float(exc.headers.get("Retry-After", "0") or 0))
+                            retry_after = int(
+                                float(exc.headers.get("Retry-After", "0") or 0)
+                            )
                         except ValueError:
                             retry_after = 0
-                    delay = min(max(retry_after, 5 * (attempt + 1) if exc.code == 429 else 2**attempt), 30)
+                    delay = min(
+                        max(
+                            retry_after,
+                            5 * (attempt + 1) if exc.code == 429 else 2**attempt,
+                        ),
+                        30,
+                    )
                     time.sleep(delay)
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_exc = exc
@@ -296,6 +304,10 @@ def run_agent_loop(
         "7. On automated dependency PRs (head branch renovate/ or dependabot/), only edit files directly tied to the dependency update or merge conflicts; if CI failed solely on unrelated pre-existing files, call finish(status='no_changes', summary='...') instead of modifying unrelated code.\n"
         "8. Call finish(status='resolved'|'no_changes'|'blocked', summary='...') when done."
     )
+    agents_md = REPO_ROOT / "AGENTS.md"
+    if agents_md.is_file():
+        rules_snippet = agents_md.read_text(encoding="utf-8", errors="replace")[:2500]
+        system_prompt += f"\n\nRepository Guidelines (AGENTS.md):\n{rules_snippet}"
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": prompt_context},
@@ -338,6 +350,31 @@ def run_agent_loop(
                 req_status = str(fn_args.get("status") or "resolved")
                 req_summary = str(fn_args.get("summary") or "Completed.")
                 if req_status != "resolved":
+                    if (
+                        req_status == "no_changes"
+                        and not has_git_changes()
+                        and re.search(
+                            r"\b(?:added|updated|fixed|implemented|modified|created|edited)\b",
+                            req_summary,
+                            re.IGNORECASE,
+                        )
+                    ):
+                        if step < max_iterations:
+                            messages.append(
+                                {
+                                    "role": "tool",
+                                    "tool_call_id": tc.get("id", ""),
+                                    "content": (
+                                        "INVALID FINISH: You called finish(status='no_changes') with 0 git changes, "
+                                        "yet your summary claims code edits were made. Either apply and verify the edits, "
+                                        "or call finish(status='no_changes') with an honest explanation of why no changes were made."
+                                    ),
+                                }
+                            )
+                            continue
+                        req_summary = (
+                            "Inspection completed with no repository changes applied."
+                        )
                     return req_status, req_summary
                 if not has_git_changes() and not (REPO_ROOT / ".git").exists():
                     # Unit test / non-git temp dir path: run programmatic check on modified files if any
@@ -372,7 +409,11 @@ def run_agent_loop(
                     return "blocked", f"Verification gate failed: {report}"
                 _, diff_out, _ = run_cmd(["git", "diff", "HEAD"])
                 critic_ok, critic_msg = run_critic_review(
-                    base_url, api_key, extract_critic_target(prompt_context), diff_out, report
+                    base_url,
+                    api_key,
+                    extract_critic_target(prompt_context),
+                    diff_out,
+                    report,
                 )
                 if not critic_ok:
                     if step < max_iterations:
@@ -403,7 +444,9 @@ def run_agent_loop(
             )
 
     # Final wrap-up call restricted to the finish tool so we return a real summary
-    finish_tools = [t for t in TOOLS if (t.get("function") or {}).get("name") == "finish"]
+    finish_tools = [
+        t for t in TOOLS if (t.get("function") or {}).get("name") == "finish"
+    ]
     if finish_tools:
         messages.append(
             {
@@ -415,8 +458,10 @@ def run_agent_loop(
             }
         )
         try:
-            resp = call_omniroute(base_url, api_key, model, messages, tools=finish_tools)
-            msg = ((resp.get("choices") or [{}])[0].get("message") or {})
+            resp = call_omniroute(
+                base_url, api_key, model, messages, tools=finish_tools
+            )
+            msg = (resp.get("choices") or [{}])[0].get("message") or {}
             for tc in msg.get("tool_calls") or []:
                 fn = tc.get("function") or {}
                 if fn.get("name") == "finish":
@@ -425,7 +470,10 @@ def run_agent_loop(
                     except json.JSONDecodeError:
                         args = {}
                     return (
-                        str(args.get("status") or ("resolved" if has_git_changes() else "no_changes")),
+                        str(
+                            args.get("status")
+                            or ("resolved" if has_git_changes() else "no_changes")
+                        ),
                         str(args.get("summary") or "Completed at iteration budget."),
                     )
         except (urllib.error.URLError, TimeoutError, OSError):
@@ -489,7 +537,11 @@ def main() -> int:
         write_outcome("blocked", msg)
         return 0
     if not is_pr:
-        branch_name = f"openhands/issue-{number}" if number > 0 else f"openhands/ci-fix-{failed_run_id}"
+        branch_name = (
+            f"openhands/issue-{number}"
+            if number > 0
+            else f"openhands/ci-fix-{failed_run_id}"
+        )
         code, _, err = run_cmd(["git", "checkout", "-B", branch_name])
         if code != 0:
             write_outcome("blocked", f"Failed to create branch {branch_name}: {err}")
@@ -536,7 +588,11 @@ def main() -> int:
                 if number > 0
                 else f"fix(ci): repair failing workflow run #{failed_run_id}"
             )
-            closes_line = f"Closes #{number}\n\n" if number > 0 else f"Fixes failing run #{failed_run_id}.\n\n"
+            closes_line = (
+                f"Closes #{number}\n\n"
+                if number > 0
+                else f"Fixes failing run #{failed_run_id}.\n\n"
+            )
             pr_body = (
                 f"{closes_line}{summary}\n\n"
                 "### Verification Gate\n- Programmatic Checks: Passed\n- Independent AI Critic: Approved"

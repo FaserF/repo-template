@@ -288,6 +288,7 @@ jobs:
                   subprocess.run(["python", "-m", "pip", "install", "--quiet", "ruff"], check=False)
               if shutil.which("ruff"):
                   subprocess.run(["ruff", "check", "--select", "F401,I001,W291,W292,W293", "--fix", *py_touched], check=False)
+                  subprocess.run(["ruff", "format", *py_touched], check=False)
                   for pf in py_touched:
                       try:
                           py_compile.compile(pf, doraise=True)
@@ -298,6 +299,17 @@ jobs:
                       autocommitted_notes.append(f"Auto-cleaned imports/whitespace in `{', '.join(det_diff)}`")
 
           # 5. Adaptive OmniRoute Review
+          repo_rules = ""
+          for cfg_p, limit in (("AGENTS.md", 2500), (".github/hermes-repo.yml", 1000)):
+              if Path(cfg_p).is_file():
+                  repo_rules += f"\n--- {cfg_p} ---\n" + Path(cfg_p).read_text(encoding="utf-8", errors="replace")[:limit]
+
+          lint_diag = ""
+          if py_touched and shutil.which("ruff"):
+              lint_res = subprocess.run(["ruff", "check", *py_touched], capture_output=True, text=True)
+              if lint_res.returncode != 0 and lint_res.stdout.strip():
+                  lint_diag = lint_res.stdout.strip()[:2500]
+
           is_diff_truncated = len(diff_text) > max_diff_len
           analyzed_diff = diff_text[:max_diff_len]
           docs_mode_hint = (
@@ -308,6 +320,9 @@ jobs:
 
           review_prompt = f"""You are FaserF Hermes Agent Reviewer for @FaserF repositories.
           Profile: {review_mode} ({len(changed_files)} files, {diff_line_count} changed lines). {docs_mode_hint}
+          Ground every finding strictly in the diff, repository rules, and lint diagnostics below; cite exact file paths and line numbers; avoid generic boilerplate and give concise, actionable root-cause explanations.
+          {('Repository Rules:' + repo_rules) if repo_rules else ''}
+          {('Automated Ruff Diagnostics:' + chr(10) + lint_diag) if lint_diag else ''}
           Analyze this PR diff and return strictly valid JSON (no markdown fences):
           {{
             "event": "APPROVE" | "REQUEST_CHANGES" | "COMMENT",
@@ -395,6 +410,10 @@ jobs:
                       try:
                           if fpath.endswith(".py"):
                               py_compile.compile(fpath, doraise=True)
+                              if shutil.which("ruff"):
+                                  rc = subprocess.run(["ruff", "check", fpath], capture_output=True, text=True)
+                                  if rc.returncode != 0:
+                                      valid = False
                           elif fpath.endswith(".json"):
                               json.loads(updated)
                       except Exception:
@@ -546,10 +565,31 @@ jobs:
           ])
           top_body = "\n".join(body_lines)
 
-          # 9. Inline comments & submit
+          # 9. Inline comments & submit (validate line is inside diff hunks to avoid 422)
+          valid_diff_lines: dict[str, set[int]] = {}
+          df_file, df_line = None, 0
+          for dl in diff_text.splitlines():
+              if dl.startswith("+++ b/"):
+                  df_file = dl[6:].strip()
+                  valid_diff_lines.setdefault(df_file, set())
+              elif dl.startswith("@@"):
+                  hm = re.search(r"\+(\d+)", dl)
+                  if hm:
+                      df_line = int(hm.group(1)) - 1
+              elif dl.startswith("+") and not dl.startswith("+++"):
+                  df_line += 1
+                  if df_file:
+                      valid_diff_lines[df_file].add(df_line)
+              elif not dl.startswith("-"):
+                  df_line += 1
+                  if df_file:
+                      valid_diff_lines[df_file].add(df_line)
+
           inline_comments = []
           for f in findings:
               p, l = f.get("path"), int(f.get("line") or 1)
+              if p not in valid_diff_lines or l not in valid_diff_lines[p]:
+                  continue
               c_lines = ["<!-- hermes-ai-generated:v2 -->\n", f"**{f.get('severity', 'Minor')}** · **{f.get('title')}**\n", f.get("body", "").strip()]
               diff = f.get("suggested_diff", "").strip()
               if diff:

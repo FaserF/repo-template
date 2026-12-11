@@ -188,9 +188,16 @@ jobs:
                       expected_ver = os.environ.get("TARGET_VER", "").lstrip("vV")
                       actual_ver = str(manifest_data.get("version", "")).lstrip("vV")
                       if expected_ver and actual_ver != expected_ver:
-                          raise SystemExit(
-                              f"Manifest version mismatch in {manifests[0]}: expected {expected_ver!r}, found {actual_ver!r}"
-                          )
+                          is_prerelease_tag = any(k in expected_ver for k in ("b", "rc", "dev", "a", "nightly"))
+                          if is_prerelease_tag:
+                              print(f"::warning::Manifest version {actual_ver!r} != prerelease tag {expected_ver!r}; syncing manifest in zip.")
+                              manifest_data["version"] = expected_ver
+                              Path(manifests[0]).write_text(json.dumps(manifest_data, indent=2) + "\n", encoding="utf-8")
+                              actual_ver = expected_ver
+                          else:
+                              raise SystemExit(
+                                  f"Manifest version mismatch in {manifests[0]}: expected {expected_ver!r}, found {actual_ver!r}"
+                              )
                       zip_name = hacs_cfg.get("filename") or f"{domain}.zip"
                       comp_dir = Path(manifests[0]).parent
                       with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as zf:
