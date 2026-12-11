@@ -563,6 +563,12 @@ def main() -> int:
         return 1
 
     if has_git_changes() and status == "resolved":
+        prog_ok, prog_diag = run_programmatic_checks(REPO_ROOT)
+        if not prog_ok:
+            msg = f"Final programmatic verification gate failed:\n{prog_diag[:400]}"
+            write_outcome("blocked", msg)
+            print(f"Resolver blocked: {msg}")
+            return 1
         run_cmd(["git", "add", "-A"])
         commit_msg = (
             f"fix(agent): resolve #{number} CI/review feedback [openhands-fix]"

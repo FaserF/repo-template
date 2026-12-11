@@ -310,8 +310,40 @@ jobs:
               if lint_res.returncode != 0 and lint_res.stdout.strip():
                   lint_diag = lint_res.stdout.strip()[:2500]
 
-          is_diff_truncated = len(diff_text) > max_diff_len
-          analyzed_diff = diff_text[:max_diff_len]
+          ci_failures = []
+          try:
+              cr_data = gh_json(f"https://api.github.com/repos/{repo}/commits/{commit_sha}/check-runs?per_page=50")
+              for cr in cr_data.get("check_runs", []):
+                  cname = cr.get("name", "")
+                  if "hermes" in cname.lower():
+                      continue
+                  if cr.get("conclusion") in ("failure", "timed_out", "action_required"):
+                      ci_failures.append(f"- {cname}: {cr.get('conclusion')}")
+          except Exception as exc:
+              print(f"Check-runs lookup note: {exc}")
+
+          existing_notes = []
+          try:
+              for rc in gh_json(f"https://api.github.com/repos/{repo}/pulls/{pr_num}/comments?per_page=30"):
+                  ruser = ((rc.get("user") or {}).get("login") or "").lower()
+                  if "faserf-hermes-agent" in ruser:
+                      continue
+                  rbody = re.sub(r"<[^>]+>", " ", rc.get("body") or "").strip()
+                  rbody = re.sub(r"\s+", " ", rbody)[:220]
+                  if rbody:
+                      existing_notes.append(f"- [{ruser}] {rc.get('path')}:{rc.get('line') or rc.get('original_line') or 1} {rbody}")
+          except Exception as exc:
+              print(f"Review comments lookup note: {exc}")
+          existing_notes = existing_notes[:10]
+
+          # Prioritize source diffs over lockfiles/generated files before truncation
+          diff_sections = re.split(r"(?=^diff --git )", diff_text, flags=re.MULTILINE)
+          lock_names = ("package-lock.json", "yarn.lock", "pnpm-lock.yaml", "uv.lock", "poetry.lock", ".min.js", ".min.css")
+          diff_sections.sort(key=lambda s: 1 if any(ln in s.splitlines()[0] for ln in lock_names) else 0 if s.strip() else 2)
+          prioritized_diff = "".join(diff_sections)
+
+          is_diff_truncated = len(prioritized_diff) > max_diff_len
+          analyzed_diff = prioritized_diff[:max_diff_len]
           docs_mode_hint = (
               "This PR only modifies docs/translations/assets. Focus strictly on typos, broken markdown/JSON, or schema errors. Do NOT ask for unit tests."
               if review_mode == "fast-docs"
@@ -322,6 +354,8 @@ jobs:
           Profile: {review_mode} ({len(changed_files)} files, {diff_line_count} changed lines). {docs_mode_hint}
           Ground every finding strictly in the diff, repository rules, and lint diagnostics below; cite exact file paths and line numbers; avoid generic boilerplate and give concise, actionable root-cause explanations.
           {('Repository Rules:' + repo_rules) if repo_rules else ''}
+          {('Failing CI Check-Runs:' + chr(10) + chr(10).join(ci_failures)) if ci_failures else ''}
+          {('Existing Reviewer Comments:' + chr(10) + chr(10).join(existing_notes)) if existing_notes else ''}
           {('Automated Ruff Diagnostics:' + chr(10) + lint_diag) if lint_diag else ''}
           Analyze this PR diff and return strictly valid JSON (no markdown fences):
           {{
@@ -444,10 +478,12 @@ jobs:
                           autocommitted_notes.clear()
 
           findings = remaining_findings
-          if secret_findings:
+          if secret_findings or lint_diag:
               event = "REQUEST_CHANGES"
           elif any(f.get("severity") in ("Critical", "Major") for f in findings):
               event = "REQUEST_CHANGES"
+          elif ci_failures:
+              event = "COMMENT"
           else:
               event = parsed.get("event", "APPROVE" if not findings else "COMMENT")
               if not findings and event == "REQUEST_CHANGES":
@@ -489,10 +525,13 @@ jobs:
               sys.exit(0)
 
           # 8. Build clean review body (no competitor names)
+          major_cnt = sum(1 for f in findings if f.get("severity") in ("Critical", "Major"))
+          minor_cnt = sum(1 for f in findings if f.get("severity") not in ("Critical", "Major"))
+          calc_after = round(max(3.0, 10.0 - 1.5 * major_cnt - 0.4 * minor_cnt - (1.5 if ci_failures else 0.0) - (1.0 if lint_diag else 0.0)), 2)
           health = parsed.get("health_score", {})
           h_before = float(health.get("before", 9.15))
-          h_after = float(health.get("after", round(max(5.0, h_before - 0.02 * len(findings)), 2)))
-          delta = float(health.get("delta", round(h_after - h_before, 2)))
+          h_after = min(float(health.get("after", calc_after)), calc_after)
+          delta = round(h_after - h_before, 2)
           rating = health.get("rating") or ("Healthy" if h_after >= 8.5 else "Moderate" if h_after >= 7.0 else "Needs Attention")
           rating_icon = "🟢" if h_after >= 8.5 else "🟡" if h_after >= 7.0 else "🔴"
           test_est = parsed.get("test_estimate") or f"{len(changed_files)} file(s) touched."

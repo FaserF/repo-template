@@ -174,13 +174,13 @@ jobs:
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
         run: |
           python3 -m pip install --quiet --upgrade pip || true
-          python3 -m pip install --quiet ruff mypy pytest || true
+          python3 -m pip install --quiet --prefer-binary --timeout 60 ruff mypy pytest || true
           if [ -f requirements_test.txt ]; then
-            python3 -m pip install --quiet -r requirements_test.txt || true
+            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements_test.txt || true
           elif [ -f requirements-test.txt ]; then
-            python3 -m pip install --quiet -r requirements-test.txt || true
+            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements-test.txt || true
           elif [ -f requirements.txt ]; then
-            python3 -m pip install --quiet -r requirements.txt || true
+            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements.txt || true
           fi
 
       - name: Execute Autonomous OpenHands Solver

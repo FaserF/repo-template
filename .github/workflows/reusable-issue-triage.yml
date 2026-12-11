@@ -288,7 +288,7 @@ jobs:
                   }
                 } catch (commitErr) {}
 
-                const isAutoReporter = /ha-issue-reporter/i.test(issueBody);
+                const isAutoReporter = /ha-issue-reporter|automated error detection/i.test(issueBody);
                 const safeTitle = issueTitle.replace(/<\/external_untrusted_issue_data>/gi, "&lt;/external_untrusted_issue_data&gt;");
                 const safeBody = issueBody.slice(0, 3500).replace(/<\/external_untrusted_issue_data>/gi, "&lt;/external_untrusted_issue_data&gt;");
                 const prompt = [
@@ -304,8 +304,8 @@ jobs:
                   "Provide a concise initial triage response in English (max 6 bullet points):",
                   "1. Check if Recent Commits on Default Branch already fix this issue; if so, state the commit.",
                   "2. Likely root cause and exact repository file(s) from Relevant Repository Files to inspect (never invent file paths or symbol names).",
-                  isAutoReporter
-                    ? "3. This is an automated error report: do NOT ask generic user follow-up questions; state concrete fix steps instead."
+                  (isAutoReporter || hasLogs)
+                    ? "3. Diagnostic logs are already present: do NOT ask generic follow-up questions (e.g. architecture, session reset); state concrete code-level fix steps."
                     : "3. 1-2 targeted follow-up questions if critical diagnostic info is missing, or concrete next steps if diagnostics are complete."
                 ].join("\n");
                 const ctrl = new AbortController();
