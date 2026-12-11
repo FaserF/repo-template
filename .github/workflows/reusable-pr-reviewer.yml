@@ -25,7 +25,7 @@ jobs:
     name: Hermes PR Reviewer
     timeout-minutes: 20
     if: |
-      github.actor != 'faserf-hermes-agent[bot]' &&
+      (github.actor != 'faserf-hermes-agent[bot]' || startsWith(github.event.pull_request.head.ref, 'fix/') || startsWith(github.event.pull_request.head.ref, 'openhands/')) &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') &&
       !contains(github.event.pull_request.title, '[skip hermes]') &&
       !contains(github.event.pull_request.title, '[skip review]') &&

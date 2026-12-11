@@ -137,7 +137,7 @@ def build_context_prompt(
         f"Target: {'PR' if is_pr else 'Issue'} #{number}",
         f"Response Language for finish(summary): {'German (de)' if lang == 'de' else 'English (en)'}",
         f"Title:\n{sanitize_untrusted_text(title, 300)}",
-        f"Description:\n{sanitize_untrusted_text(body or '(empty)', 3000)}",
+        f"Description:\n{sanitize_untrusted_text(body or '(empty)', 6000)}",
     ]
     conflict_files: list[str] = []
 
@@ -195,8 +195,8 @@ def build_context_prompt(
             comments = gh_api(f"repos/{repo}/issues/{number}/comments", token) or []
             if comments:
                 snippets = [
-                    f"- {(c.get('user') or {}).get('login')}: {sanitize_untrusted_text(c.get('body') or '', 400)}"
-                    for c in comments[-6:]
+                    f"- {(c.get('user') or {}).get('login')}: {sanitize_untrusted_text(c.get('body') or '', 1200)}"
+                    for c in comments[-10:]
                 ]
                 sections.append("Issue Comments:\n" + "\n".join(snippets))
         except (urllib.error.URLError, json.JSONDecodeError, OSError) as exc:

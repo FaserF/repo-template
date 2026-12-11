@@ -320,7 +320,7 @@ jobs:
                   body: JSON.stringify({
                     model: "auto/smart",
                     messages: [{ role: "user", content: prompt }],
-                    max_tokens: 800,
+                    max_tokens: 2500,
                     temperature: 0.2
                   }),
                   signal: ctrl.signal
