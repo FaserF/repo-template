@@ -200,6 +200,21 @@ def run_programmatic_checks(
         else:
             notes.append("go test: passed")
 
+    csproj_files = list(repo_root.glob("*/*.csproj")) + list(repo_root.glob("*.csproj"))
+    if csproj_files and shutil.which("dotnet") and any(f.endswith((".cs", ".csproj", ".sln", ".slnx")) for f in files):
+        b_code, b_out = _run(["dotnet", "build", "-c", "Release"], repo_root, timeout=240)
+        if b_code != 0:
+            failures.append(f"dotnet build failed:\n{b_out}")
+        else:
+            notes.append("dotnet build: passed")
+            test_projs = [p for p in csproj_files if "Test" in p.name]
+            for tp in test_projs:
+                t_code, t_out = _run(["dotnet", "run", "--project", str(tp), "-c", "Release", "--no-build"], repo_root, timeout=240)
+                if t_code != 0:
+                    failures.append(f"dotnet test ({tp.name}) failed:\n{t_out}")
+                else:
+                    notes.append(f"dotnet test ({tp.name}): passed")
+
     if (
         (repo_root / "package.json").is_file()
         and (repo_root / "node_modules").is_dir()

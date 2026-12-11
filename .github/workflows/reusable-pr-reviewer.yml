@@ -352,7 +352,8 @@ jobs:
 
           review_prompt = f"""You are FaserF Hermes Agent Reviewer for @FaserF repositories.
           Profile: {review_mode} ({len(changed_files)} files, {diff_line_count} changed lines). {docs_mode_hint}
-          Ground every finding strictly in the diff, repository rules, and lint diagnostics below; cite exact file paths and line numbers; avoid generic boilerplate and give concise, actionable root-cause explanations.
+          Ground every finding strictly in the diff, repository rules, and lint diagnostics below; cite exact file paths and line numbers.
+          Do NOT invent arbitrary scores or generic praise. If no real defects exist, return an empty "findings" array and "event": "APPROVE".
           {('Repository Rules:' + repo_rules) if repo_rules else ''}
           {('Failing CI Check-Runs:' + chr(10) + chr(10).join(ci_failures)) if ci_failures else ''}
           {('Existing Reviewer Comments:' + chr(10) + chr(10).join(existing_notes)) if existing_notes else ''}
@@ -360,18 +361,16 @@ jobs:
           Analyze this PR diff and return strictly valid JSON (no markdown fences):
           {{
             "event": "APPROVE" | "REQUEST_CHANGES" | "COMMENT",
-            "short_summary": "1-2 sentence overview of changes.",
-            "health_score": {{"before": 9.20, "after": 9.20, "delta": 0.0, "rating": "Healthy"}},
+            "short_summary": "1-2 sentence technical overview of changes.",
             "test_estimate": "Brief assessment of test coverage or 'N/A (docs/config)'.",
             "hygiene_notes": [],
-            "walkthrough_table": [{{"file": "path/file.ext", "summary": "concise change summary"}}],
             "findings": [
               {{
                 "path": "path/to/file.ext",
                 "line": 10,
                 "severity": "Major" | "Minor" | "Suggestion",
                 "title": "Short title",
-                "body": "Explanation of issue.",
+                "body": "Concrete root-cause explanation.",
                 "safe_autofix": false,
                 "old_snippet": "",
                 "new_snippet": "",
@@ -560,12 +559,10 @@ jobs:
               body_lines.append("")
           if review_mode != "fast-docs":
               body_lines.extend([
-                  "### 📊 Codebase Health & Test Coverage",
-                  f"**Health of changed files: `{h_before:.2f} → {h_after:.2f} ({delta:+.2f})`** · Rating: {rating_icon} **{rating}**  ",
-                  f"* **Tests (estimate):** {test_est}",
+                  f"* **Tests / Coverage:** {test_est}",
               ])
               if parsed.get("hygiene_notes"):
-                  body_lines.append(f"* **Worth a look:** {'; '.join(parsed['hygiene_notes'][:4])}")
+                  body_lines.append(f"* **Notes:** {'; '.join(parsed['hygiene_notes'][:4])}")
               body_lines.append("")
           if is_diff_truncated:
               body_lines.append(f"> ⚠️ **Large Diff Truncated:** Changes exceeded {max_diff_len} bytes ({len(diff_text)} bytes total).\n")

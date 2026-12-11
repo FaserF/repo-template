@@ -298,7 +298,7 @@ def run_agent_loop(
         "1. Inspect files, failing logs, review feedback, and merge conflict markers first.\n"
         "2. Never downgrade dependencies or Python versions unless strictly incompatible with core host pins.\n"
         "3. Never resolve merge conflicts blindly with --ours; reconcile both sides properly.\n"
-        "4. If diagnostics/repro details in an issue are insufficient, do NOT guess; call finish(status='no_changes', summary='...').\n"
+        "4. If diagnostics/repro details in an issue are insufficient, do NOT guess or claim resolution; call finish(status='no_changes', summary='...') stating the exact missing details or root cause.\n"
         "5. Always run tests and linters via run_shell BEFORE calling finish.\n"
         "6. Code, commits, and PR descriptions MUST be in English (EN). For finish(summary), match the requested Response Language.\n"
         "7. On automated dependency PRs (head branch renovate/ or dependabot/), only edit files directly tied to the dependency update or merge conflicts; if CI failed solely on unrelated pre-existing files, call finish(status='no_changes', summary='...') instead of modifying unrelated code.\n"
@@ -354,7 +354,7 @@ def run_agent_loop(
                         req_status == "no_changes"
                         and not has_git_changes()
                         and re.search(
-                            r"\b(?:added|updated|fixed|implemented|modified|created|edited)\b",
+                            r"\b(?:added|updated|fixed|implemented|modified|created|edited|resolved|verified|ensured|completed)\b",
                             req_summary,
                             re.IGNORECASE,
                         )

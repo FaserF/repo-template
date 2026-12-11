@@ -170,6 +170,12 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Setup .NET (if .NET project)
+        if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
       - name: Install Test & Lint Dependencies
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
         run: |
@@ -230,6 +236,16 @@ jobs:
                 name: "openhands:ready"
               });
             } catch (e) {}
+            if (status === "blocked") {
+              try {
+                await github.rest.issues.addLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: targetNum,
+                  labels: ["openhands:blocked"]
+                });
+              } catch (e) {}
+            }
 
             const badge = status === "resolved" ? "✅ **OpenHands Autonomous Resolution Complete**" :
                           status === "no_changes" ? "ℹ️ **OpenHands Inspection Complete (No Changes Needed)**" :
