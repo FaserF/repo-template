@@ -116,6 +116,8 @@ jobs:
               return os.path.splitext(rel_path)[1].lower() in IGNORE_EXTS
 
           def is_false_positive_secret(s_name, secret_val):
+              if secret_val.startswith(("$", "{", "%")) or "${" in secret_val or "{{" in secret_val:
+                  return True
               if s_name == "Hardcoded Credentials" and re.fullmatch(r"[A-Z0-9_]+", secret_val):
                   return True
               return any(dummy in secret_val.lower() for dummy in DUMMY_VALUES)

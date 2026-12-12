@@ -236,7 +236,11 @@ jobs:
                   if any(d in added.lower() for d in ("mock_", "fake_", "dummy_", "test_", "example", "placeholder", "xxx")):
                       continue
                   for s_name, s_pat in secret_rules:
-                      if re.search(s_pat, added):
+                      m_sec = re.search(s_pat, added)
+                      if m_sec:
+                          val_part = m_sec.group(0).split("=", 1)[-1].split(":", 1)[-1].strip().strip("'\"")
+                          if val_part.startswith(("$", "{", "%")) or "${" in val_part or "{{" in val_part:
+                              continue
                           secret_findings.append({
                               "path": curr_file or "unknown",
                               "line": curr_line,
