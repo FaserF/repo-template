@@ -183,7 +183,12 @@ def dispatch_counterpart_sync(
         remote_ver = fetch_counterpart_version(
             counterpart_repo, counterpart_type, counterpart_app
         )
-        if remote_ver and _parse_ver_tuple(remote_ver) >= _parse_ver_tuple(clean_ver):
+        local_t = _parse_ver_tuple(clean_ver)
+        remote_t = _parse_ver_tuple(remote_ver) if remote_ver else None
+        cross_scheme = bool(
+            remote_t and ((local_t[0] >= 2020) != (remote_t[0] >= 2020))
+        )
+        if not cross_scheme and remote_t and remote_t >= local_t:
             return (
                 False,
                 f"counterpart {counterpart_repo} already at {remote_ver} (>= {clean_ver})",
@@ -192,6 +197,7 @@ def dispatch_counterpart_sync(
         if counterpart_type == "ha-addon":
             if not counterpart_app:
                 return False, "counterpart_app missing for ha-addon sync"
+            ver_flag = f"version={bump_level}" if cross_scheme else f"custom_version={clean_ver}"
             cmd = [
                 "gh",
                 "workflow",
@@ -202,13 +208,14 @@ def dispatch_counterpart_sync(
                 "-f",
                 f"App={counterpart_app}",
                 "-f",
-                f"custom_version={clean_ver}",
+                ver_flag,
                 "-f",
                 "sync_counterpart=false",
                 "-f",
                 f"changelog_message=Synchronized release with {os.environ.get('GITHUB_REPOSITORY', 'counterpart')} v{clean_ver}",
             ]
         else:
+            ver_args = [] if cross_scheme else ["-f", f"version_override={clean_ver}"]
             cmd = [
                 "gh",
                 "workflow",
@@ -216,8 +223,7 @@ def dispatch_counterpart_sync(
                 "release.yml",
                 "--repo",
                 counterpart_repo,
-                "-f",
-                f"version_override={clean_ver}",
+                *ver_args,
                 "-f",
                 "channel=stable",
                 "-f",
