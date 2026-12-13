@@ -246,11 +246,31 @@ jobs:
               parts.append("0")
           ver4 = ".".join(parts[:4])
 
+          def format_jellyfin_changelog(raw_md: str, fallback: str) -> str:
+              bullets = []
+              for line in raw_md.splitlines():
+                  s = line.strip()
+                  if not s or s.startswith("#") or s.startswith(">") or s.startswith("![") or s.startswith("**Affected"):
+                      continue
+                  if s.startswith("- ") or s.startswith("* "):
+                      item = s[2:].strip()
+                      # Strip trailing commit link ([abc1234](https://...))
+                      item = re.sub(r"\s*\(\[[0-9a-f]{7,}\]\([^)]+\)\)", "", item)
+                      # Convert remaining [text](url) to text and strip bold **scope:**
+                      item = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", item)
+                      item = re.sub(r"\*\*([^:*]+):\*\*\s*", r"\1: ", item)
+                      low = item.lower()
+                      if any(k in low for k in ("dependency dashboard", "update dependency", "update actions/", "deps:", "ci:", "chore(release)")):
+                          continue
+                      bullets.append(f"- {item}")
+              if not bullets:
+                  return fallback
+              return "\n".join(bullets[:12])
+
           changelog = f"Release {raw_ver}"
           body_file = Path("/tmp/gh_release_body.md")
           if body_file.is_file():
-              lines = body_file.read_text(encoding="utf-8").strip().splitlines()
-              changelog = "\n".join(lines[:25]).strip() or changelog
+              changelog = format_jellyfin_changelog(body_file.read_text(encoding="utf-8"), changelog)
           now_iso = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
           # Update meta.json BEFORE packaging so zip contains updated meta.json
