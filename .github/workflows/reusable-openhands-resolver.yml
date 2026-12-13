@@ -49,11 +49,16 @@ jobs:
     steps:
       - name: Generate GitHub App Bot Token
         id: app-token
+        if: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_PRIVATE_KEY != '' }}
         uses: actions/create-github-app-token@v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Bot Token Fallback Notice
+        if: ${{ steps.app-token.outcome == 'skipped' || steps.app-token.outcome == 'failure' }}
+        run: echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
 
       - name: Resolve Target Context
         id: target
@@ -200,6 +205,9 @@ jobs:
           BASE_REF: ${{ steps.target.outputs.base_ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           FAILED_RUN_ID: ${{ steps.target.outputs.failed_run_id }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          IS_FORK_PR: ${{ github.event.pull_request != null && github.event.pull_request.head.repo.full_name != github.repository }}
           OMNIROUTE_API_KEY: ${{ secrets.OMNIROUTE_OPENHANDS_API_KEY || secrets.OMNIROUTE_API_KEY }}
           OMNIROUTE_BASE_URL: ${{ inputs.omniroute_base_url != '' && inputs.omniroute_base_url || secrets.OMNIROUTE_BASE_URL }}
           MODEL: ${{ inputs.model }}
@@ -250,13 +258,22 @@ jobs:
             const badge = status === "resolved" ? "✅ **OpenHands Autonomous Resolution Complete**" :
                           status === "no_changes" ? "ℹ️ **OpenHands Inspection Complete (No Changes Needed)**" :
                           "⚠️ **OpenHands Autonomous Solver Blocked / Incomplete**";
-            await core.summary.addRaw(`### ${badge}\n${summary}\n`).write();
+            const runUrl = `${process.env.GITHUB_SERVER_URL || "https://github.com"}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const formattedSummary = summary.includes("Workflow Run:")
+              ? summary
+              : `${summary}\n**Workflow Run:** ${runUrl}`;
+            await core.summary.addRaw(`### ${badge}\n\n${formattedSummary}\n`).write();
             if (status !== "resolved") {
               core.warning(`OpenHands solver ended with status=${status}: ${summary}`);
             }
+            const alertType = status === "blocked" ? "WARNING" : "NOTE";
+            const quotedSummary = formattedSummary
+              .split(/\r?\n/)
+              .map(line => `> ${line}`)
+              .join("\n");
             const START_MARKER = "<!-- hermes-openhands-status -->";
             const END_MARKER = "<!-- /hermes-openhands-status -->";
-            const finalBody = `${START_MARKER}\n> [!NOTE]\n> ${badge}  \n> ${summary}\n${END_MARKER}`;
+            const finalBody = `${START_MARKER}\n> [!${alertType}]\n> ${badge}\n>\n${quotedSummary}\n${END_MARKER}`;
             try {
               const { data: comments } = await github.rest.issues.listComments({
                 owner: context.repo.owner,

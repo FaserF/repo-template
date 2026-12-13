@@ -33,13 +33,20 @@ class OpenHandsResolverTests(unittest.TestCase):
             out = Path(tmp) / "gh_output.txt"
             env_updates = {
                 "TARGET_NUMBER": "42",
+                "GITHUB_REPOSITORY": "FaserF/example-repo",
+                "GITHUB_RUN_ID": "12345",
                 "OMNIROUTE_API_KEY": "",
                 "OMNIROUTE_BASE_URL": "",
                 "GITHUB_OUTPUT": str(out),
             }
             with patch.dict(os.environ, env_updates, clear=False):
                 self.assertEqual(resolver.main(), 1)
-            self.assertIn("resolver_status=blocked", out.read_text(encoding="utf-8"))
+            txt = out.read_text(encoding="utf-8")
+            self.assertIn("resolver_status=blocked", txt)
+            self.assertIn("OMNIROUTE_BASE_URL", txt)
+            self.assertIn("OMNIROUTE_OPENHANDS_API_KEY", txt)
+            self.assertIn("https://github.com/FaserF/example-repo/settings/secrets/actions", txt)
+            self.assertIn("https://github.com/FaserF/example-repo/actions/runs/12345", txt)
 
     def test_main_reads_target_body_full_when_target_body_unset(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

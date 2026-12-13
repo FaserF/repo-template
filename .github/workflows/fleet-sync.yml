@@ -29,6 +29,12 @@ jobs:
     name: Fleet Template Harmonizer (faserf-hermes-agent[bot])
     runs-on: ubuntu-latest
     steps:
+      - name: Validate Bot App Secrets
+        if: ${{ secrets.BOT_APP_ID == '' || secrets.BOT_PRIVATE_KEY == '' }}
+        run: |
+          echo "::error::BOT_APP_ID or BOT_PRIVATE_KEY secret is missing in FaserF/repo-template. Configure them under Settings -> Secrets -> Actions or Infisical (Jarvis-Fleet)."
+          exit 1
+
       - name: Generate Bot Token
         id: app-token
         uses: actions/create-github-app-token@v3

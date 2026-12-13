@@ -497,15 +497,51 @@ def has_unresolved_conflicts() -> bool:
     return code == 0 and bool(out.strip())
 
 
+def _workflow_run_url() -> str:
+    """Return the current GitHub Actions workflow run URL if available."""
+    server = (os.environ.get("GITHUB_SERVER_URL") or "https://github.com").rstrip("/")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    run_id = os.environ.get("GITHUB_RUN_ID", "")
+    if repo and run_id:
+        return f"{server}/{repo}/actions/runs/{run_id}"
+    return ""
+
+
+def _build_blocked_details(
+    reason: str,
+    *,
+    cause: str,
+    remediation: list[str],
+    repo: str = "",
+) -> str:
+    """Format a structured, actionable diagnostic message for blocked/error outcomes."""
+    lines = [f"**Reason:** {reason}", f"**Details:** {cause}"]
+    if remediation:
+        lines.append("**How to fix:**")
+        lines.extend(f"- {step}" for step in remediation)
+    run_url = _workflow_run_url()
+    if run_url:
+        lines.append(f"**Workflow Run:** {run_url}")
+    elif repo:
+        lines.append(f"**Repository:** https://github.com/{repo}/actions")
+    return "\n".join(lines)
+
+
 def write_outcome(status: str, summary: str) -> None:
     """Write outcome fields to GITHUB_OUTPUT when running inside Actions."""
     out_file = os.environ.get("GITHUB_OUTPUT")
     if not out_file:
         return
+    clean = summary.strip()[:1500]
     with open(out_file, "a", encoding="utf-8") as fh:
         fh.write(f"resolver_status={status}\n")
-        clean_summary = re.sub(r"[\r\n]+", " ", summary).strip()[:500]
-        fh.write(f"resolver_summary={clean_summary}\n")
+        if "\n" in clean or "\r" in clean:
+            delimiter = "__OPENHANDS_SUMMARY__"
+            while delimiter in clean:
+                delimiter += "_X"
+            fh.write(f"resolver_summary<<{delimiter}\n{clean}\n{delimiter}\n")
+        else:
+            fh.write(f"resolver_summary={clean}\n")
 
 
 def main() -> int:
@@ -526,14 +562,59 @@ def main() -> int:
     token = os.environ.get("GH_TOKEN", "")
 
     if number <= 0 and not failed_run_id:
-        write_outcome("blocked", "Missing target PR/Issue number.")
+        msg = _build_blocked_details(
+            "Missing target PR, Issue, or Failed Workflow Run.",
+            cause="Neither TARGET_NUMBER nor FAILED_RUN_ID was resolved from the trigger event.",
+            remediation=[
+                "Trigger via `workflow_dispatch` with an explicit `target_number`, or apply the `openhands:ready` label to an Issue/PR."
+            ],
+            repo=repo,
+        )
+        write_outcome("blocked", msg)
         return 1
     if not base_url or not api_key:
-        msg = "OMNIROUTE_BASE_URL or OMNIROUTE_API_KEY is missing; configure GitHub Secrets."
+        missing = []
+        if not base_url:
+            missing.append("`OMNIROUTE_BASE_URL`")
+        if not api_key:
+            missing.append("`OMNIROUTE_OPENHANDS_API_KEY` (or `OMNIROUTE_API_KEY`)")
+        is_fork = os.environ.get("IS_FORK_PR", "false").lower() == "true"
+        secrets_url = (
+            f"https://github.com/{repo}/settings/secrets/actions"
+            if repo
+            else "Repository Settings -> Secrets and variables -> Actions"
+        )
+        cause = (
+            f"Missing required environment secret(s): {', '.join(missing)}."
+            + (
+                " GitHub Actions intentionally withholds repository secrets on pull requests from forks (`pull_request` event)."
+                if is_fork
+                else " The secret(s) are either not configured on this repository or not inherited by the caller workflow (`secrets: inherit`)."
+            )
+        )
+        remediation = [
+            f"Configure {', '.join(missing)} under {secrets_url} (or sync via Infisical `Jarvis-Fleet` / `fleet-sync`).",
+            "Ensure the caller workflow passes `secrets: inherit` to `reusable-openhands-resolver.yml`.",
+            "Re-trigger by re-applying the `openhands:ready` label or running `workflow_dispatch`.",
+        ]
+        msg = _build_blocked_details(
+            "Missing OmniRoute credentials",
+            cause=cause,
+            remediation=remediation,
+            repo=repo,
+        )
+        print(f"Resolver blocked:\n{msg}")
         write_outcome("blocked", msg)
         return 1
     if is_pr and count_recent_auto_commits() >= MAX_AUTO_COMMITS_PER_PR:
-        msg = f"Loop guard: PR #{number} already has {MAX_AUTO_COMMITS_PER_PR} consecutive [openhands-fix] commits."
+        msg = _build_blocked_details(
+            f"Loop guard triggered on PR #{number}",
+            cause=f"PR #{number} already has {MAX_AUTO_COMMITS_PER_PR} consecutive `[openhands-fix]` commits.",
+            remediation=[
+                "Review the latest `[openhands-fix]` commits manually and push a human commit to reset the consecutive counter."
+            ],
+            repo=repo,
+        )
         write_outcome("blocked", msg)
         return 0
     if not is_pr:
@@ -544,7 +625,15 @@ def main() -> int:
         )
         code, _, err = run_cmd(["git", "checkout", "-B", branch_name])
         if code != 0:
-            write_outcome("blocked", f"Failed to create branch {branch_name}: {err}")
+            msg = _build_blocked_details(
+                f"Failed to create branch `{branch_name}`",
+                cause=err.strip() or f"git checkout -B exited with code {code}.",
+                remediation=[
+                    "Verify workflow `contents: write` permission and repository branch protection rules."
+                ],
+                repo=repo,
+            )
+            write_outcome("blocked", msg)
             return 1
         head_ref = branch_name
 
@@ -554,18 +643,42 @@ def main() -> int:
     try:
         status, summary = run_agent_loop(base_url, api_key, model, prompt_ctx, max_iter)
     except urllib.error.URLError as exc:
-        write_outcome("blocked", f"OmniRoute request failed: {exc}")
+        msg = _build_blocked_details(
+            "OmniRoute API request failed",
+            cause=f"{exc} (endpoint: `{base_url}`, model: `{model}`).",
+            remediation=[
+                "Verify OmniRoute is reachable from the runner and `OMNIROUTE_BASE_URL` / `OMNIROUTE_OPENHANDS_API_KEY` are valid.",
+                "Re-trigger the resolver once OmniRoute is healthy.",
+            ],
+            repo=repo,
+        )
+        write_outcome("blocked", msg)
         return 1
 
     if has_unresolved_conflicts():
         run_cmd(["git", "merge", "--abort"])
-        write_outcome("blocked", "Aborted: unresolved merge conflict markers remained.")
+        msg = _build_blocked_details(
+            "Unresolved merge conflict markers remained",
+            cause="Git detected unmerged conflict markers after solver execution; merge was aborted safely.",
+            remediation=[
+                "Rebase or merge the base branch manually and re-trigger `openhands:ready` if further fixes are needed."
+            ],
+            repo=repo,
+        )
+        write_outcome("blocked", msg)
         return 1
 
     if has_git_changes() and status == "resolved":
         prog_ok, prog_diag = run_programmatic_checks(REPO_ROOT)
         if not prog_ok:
-            msg = f"Final programmatic verification gate failed:\n{prog_diag[:400]}"
+            msg = _build_blocked_details(
+                "Final programmatic verification gate failed",
+                cause=prog_diag[:500].strip() or "Linter or test suite failed.",
+                remediation=[
+                    "Inspect the failing test/linter output in the workflow run logs and fix locally or refine the issue description."
+                ],
+                repo=repo,
+            )
             write_outcome("blocked", msg)
             print(f"Resolver blocked: {msg}")
             return 1
@@ -581,12 +694,26 @@ def main() -> int:
         )
         c_code, _, c_err = run_cmd(["git", "commit", "-m", commit_msg])
         if c_code != 0:
-            write_outcome("blocked", f"git commit failed: {c_err}")
+            msg = _build_blocked_details(
+                "git commit failed",
+                cause=c_err.strip() or f"git commit exited with code {c_code}.",
+                remediation=["Inspect pre-commit/git identity logs in the workflow run."],
+                repo=repo,
+            )
+            write_outcome("blocked", msg)
             return 1
         target_branch = head_ref or default_branch
         p_code, _, p_err = run_cmd(["git", "push", "origin", f"HEAD:{target_branch}"])
         if p_code != 0:
-            write_outcome("blocked", f"git push failed: {p_err}")
+            msg = _build_blocked_details(
+                f"git push to `{target_branch}` failed",
+                cause=p_err.strip() or f"git push exited with code {p_code}.",
+                remediation=[
+                    "Check branch protection rules, `contents: write` permission, and `BOT_APP_ID`/`BOT_PRIVATE_KEY`."
+                ],
+                repo=repo,
+            )
+            write_outcome("blocked", msg)
             return 1
         if not is_pr:
             pr_title = (

@@ -21,12 +21,17 @@ jobs:
     steps:
       - name: Generate Bot Token
         id: app-token
+        if: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_PRIVATE_KEY != '' }}
         uses: actions/create-github-app-token@v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
+
+      - name: Bot Token Fallback Notice
+        if: ${{ steps.app-token.outcome == 'skipped' || steps.app-token.outcome == 'failure' }}
+        run: echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
       - name: Checkout Code
         uses: actions/checkout@v7
         with:

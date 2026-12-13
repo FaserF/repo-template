@@ -52,12 +52,17 @@ jobs:
     steps:
       - name: Generate Bot Token
         id: app-token
+        if: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_PRIVATE_KEY != '' }}
         uses: actions/create-github-app-token@v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
+
+      - name: Bot Token Fallback Notice
+        if: ${{ steps.app-token.outcome == 'skipped' || steps.app-token.outcome == 'failure' }}
+        run: echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
       - name: Checkout PR Branch for Verification & Safe Auto-Fix
         if: github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/checkout@v7
@@ -263,10 +268,17 @@ jobs:
               if os.environ.get("IS_FORK", "false").lower() == "true":
                   print("No OMNIROUTE_API_KEY available on external fork PR. Exiting cleanly.")
               else:
-                  print("::warning::OMNIROUTE_OPENHANDS_API_KEY / OMNIROUTE_API_KEY is missing in repository secrets; skipping AI PR review.")
+                  print(
+                      f"::warning::OMNIROUTE_OPENHANDS_API_KEY / OMNIROUTE_API_KEY is missing in repository secrets; "
+                      f"skipping AI PR review. Configure at https://github.com/{repo}/settings/secrets/actions "
+                      f"or sync via Infisical (Jarvis-Fleet)."
+                  )
               sys.exit(0)
           if omniroute_key and not os.environ.get("OMNIROUTE_BASE_URL"):
-              print("::warning::OMNIROUTE_BASE_URL is not set in repository secrets.")
+              print(
+                  f"::warning::OMNIROUTE_BASE_URL is not set in repository secrets; falling back to default endpoint. "
+                  f"Configure at https://github.com/{repo}/settings/secrets/actions."
+              )
 
           # Update status comment
           status_cid = None
