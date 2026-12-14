@@ -185,7 +185,7 @@ jobs:
           python-version: "3.14"
 
       - name: Setup .NET (if .NET project)
-        if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
+        if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('**/*.csproj', '**/*.sln') != ''
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "11.0.x"
@@ -238,7 +238,7 @@ jobs:
         env:
           TARGET_NUM: ${{ steps.target.outputs.number }}
           RESOLVER_STATUS: ${{ steps.solver.outputs.resolver_status || 'blocked' }}
-          RESOLVER_SUMMARY: ${{ steps.solver.outputs.resolver_summary || 'See workflow logs for details.' }}
+          RESOLVER_SUMMARY: ${{ steps.solver.outputs.resolver_summary || format('Solver step ended before writing an outcome summary (outcome={0}). Inspect the workflow run logs below.', steps.solver.outcome) }}
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |

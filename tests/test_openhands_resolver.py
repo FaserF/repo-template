@@ -48,6 +48,36 @@ class OpenHandsResolverTests(unittest.TestCase):
             self.assertIn("https://github.com/FaserF/example-repo/settings/secrets/actions", txt)
             self.assertIn("https://github.com/FaserF/example-repo/actions/runs/12345", txt)
 
+    def test_main_handles_timeout_from_agent_loop_cleanly(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "gh_output.txt"
+            env_updates = {
+                "TARGET_NUMBER": "16",
+                "IS_PR": "true",
+                "GITHUB_REPOSITORY": "FaserF/repo-template",
+                "GITHUB_RUN_ID": "99999",
+                "OMNIROUTE_API_KEY": "test-key",
+                "OMNIROUTE_BASE_URL": "https://omni.example/v1",
+                "GITHUB_OUTPUT": str(out),
+            }
+            with (
+                patch.dict(os.environ, env_updates, clear=False),
+                patch.object(resolver, "count_recent_auto_commits", return_value=0),
+                patch.object(
+                    resolver, "build_context_prompt", return_value=("prompt", [])
+                ),
+                patch.object(
+                    resolver,
+                    "run_agent_loop",
+                    side_effect=TimeoutError("The read operation timed out"),
+                ),
+            ):
+                self.assertEqual(resolver.main(), 1)
+            txt = out.read_text(encoding="utf-8")
+            self.assertIn("resolver_status=blocked", txt)
+            self.assertIn("TimeoutError", txt)
+            self.assertIn("https://github.com/FaserF/repo-template/actions/runs/99999", txt)
+
     def test_main_reads_target_body_full_when_target_body_unset(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "gh_output.txt"
