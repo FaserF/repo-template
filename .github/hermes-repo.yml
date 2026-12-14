@@ -3,6 +3,8 @@
 
 # Repository Type: ha-integration | ha-addon | go | python | generic
 type: generic
+deprecated: false
+replacement: ""
 
 # Home Assistant Integration Metadata (used when type: ha-integration)
 # ha_integration:

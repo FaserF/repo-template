@@ -313,6 +313,7 @@ def _sync_scripts_and_files(
         ".github/changelog-config.json",
         ".github/labeler.yml",
         ".github/workflows/labeler.yml",
+        ".github/workflows/deprecated-guard.yml",
         ".github/renovate.json",
         ".github/ISSUE_TEMPLATE/bug_report.yml",
         ".github/ISSUE_TEMPLATE/feature_request.yml",
@@ -632,7 +633,20 @@ def apply_sync_to_clone(
                 )
             )
 
-    ensure_renovate_v1_rule(clone_path, changes)
+    if hermes_cfg.get("deprecated"):
+        ren_path = github_dir / "renovate.json"
+        disabled_cfg = '{\n  "$schema": "https://docs.renovatebot.com/renovate-schema.json",\n  "enabled": false\n}\n'
+        if not ren_path.exists() or ren_path.read_text(encoding="utf-8") != disabled_cfg:
+            ren_path.write_text(disabled_cfg, encoding="utf-8", newline="\n")
+            changes.configs.append(
+                ChangeEntry(
+                    name=".github/renovate.json",
+                    action="updated",
+                    note="Disabled Renovate because repository is marked deprecated",
+                )
+            )
+    else:
+        ensure_renovate_v1_rule(clone_path, changes)
 
     for f in github_dir.rglob("*.y*ml"):
         try:
