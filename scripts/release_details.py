@@ -274,6 +274,13 @@ def main() -> int:
         and os.environ.get("GITHUB_REF", "").startswith("refs/tags/")
     ):
         explicit_tag = os.environ.get("GITHUB_REF_NAME", "").strip()
+    if explicit_tag and re.fullmatch(r"v\d+", explicit_tag):
+        gh_out = os.environ.get("GITHUB_OUTPUT")
+        if gh_out:
+            with open(gh_out, "a", encoding="utf-8") as fh:
+                fh.write("skip_release=true\nskip_reason=floating_major_tag\n")
+        print(f"Skipping floating major alias tag {explicit_tag}")
+        return 0
     channel = (os.environ.get("CHANNEL") or "stable").strip().lower()
     bump_level = (os.environ.get("BUMP_LEVEL") or "patch").strip().lower()
     version_override = os.environ.get("VERSION_OVERRIDE", "").strip()
@@ -312,6 +319,23 @@ def main() -> int:
     )
 
     commit_lines = collect_commits(from_ref=from_tag, to_ref=target_ref)
+    if (
+        not re_release
+        and not version_override
+        and not explicit_tag
+        and from_tag
+        and len(commit_lines) == 0
+    ):
+        raw_commits = int(
+            run_git(["rev-list", "--count", f"{from_tag}..{target_ref}"]) or "0"
+        )
+        if raw_commits == 0:
+            gh_out = os.environ.get("GITHUB_OUTPUT")
+            if gh_out:
+                with open(gh_out, "a", encoding="utf-8") as fh:
+                    fh.write("skip_release=true\nskip_reason=no_commits\n")
+            print(f"Skipping release: 0 commits since {from_tag}")
+            return 0
     buckets, authors = categorize_commits(commit_lines, repo=repo)
     changelog_md = render_changelog(
         buckets,
@@ -377,7 +401,7 @@ def main() -> int:
         delim = f"EOF_{uuid.uuid4().hex}"
         with open(gh_out, "a", encoding="utf-8") as fh:
             fh.write(
-                f"version={version}\ntag={tag}\nis_prerelease={'true' if is_pre else 'false'}\n"
+                f"skip_release=false\nversion={version}\ntag={tag}\nis_prerelease={'true' if is_pre else 'false'}\n"
             )
             fh.write(f"is_hotfix={'true' if is_hotfix else 'false'}\n")
             fh.write(f"from_tag={from_tag}\nbody<<{delim}\n{body}\n{delim}\n")

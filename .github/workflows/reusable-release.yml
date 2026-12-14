@@ -148,6 +148,7 @@ jobs:
           PYTHONPATH=/tmp/fleet-scripts python3 /tmp/fleet-scripts/release_details.py
 
       - name: Inject Deprecation Notice (Dynamic via Repo Topics)
+        if: steps.meta.outputs.skip_release != 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -208,7 +209,7 @@ jobs:
 
       - name: Bump Version, Templates & Tag (When Not Re-Release)
         id: tagstep
-        if: inputs.re_release != true && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (inputs.tag_name == '' || inputs.version_override != '')
+        if: steps.meta.outputs.skip_release != 'true' && inputs.re_release != true && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (inputs.tag_name == '' || inputs.version_override != '')
         env:
           TARGET_VER: ${{ steps.meta.outputs.version }}
           TARGET_TAG: ${{ steps.meta.outputs.tag }}
@@ -233,7 +234,7 @@ jobs:
           echo "created_tag=${TARGET_TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout Re-Release Tag
-        if: inputs.re_release == true && steps.meta.outputs.tag != ''
+        if: steps.meta.outputs.skip_release != 'true' && inputs.re_release == true && steps.meta.outputs.tag != ''
         env:
           TARGET_TAG: ${{ steps.meta.outputs.tag }}
         shell: bash
@@ -253,7 +254,7 @@ jobs:
           fi
 
       - name: Setup Node.js for HA Frontend Release
-        if: steps.ha-frontend.outputs.enabled == 'true'
+        if: steps.meta.outputs.skip_release != 'true' && steps.ha-frontend.outputs.enabled == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -261,7 +262,7 @@ jobs:
           cache-dependency-path: "frontend/package-lock.json"
 
       - name: Build HA Integration Frontend
-        if: steps.ha-frontend.outputs.enabled == 'true'
+        if: steps.meta.outputs.skip_release != 'true' && steps.ha-frontend.outputs.enabled == 'true'
         working-directory: frontend
         shell: bash
         run: |
@@ -274,6 +275,7 @@ jobs:
 
       - name: Package HACS Zip Release
         id: hacs-zip
+        if: steps.meta.outputs.skip_release != 'true'
         env:
           TARGET_VER: ${{ steps.meta.outputs.version }}
         shell: bash
@@ -312,6 +314,7 @@ jobs:
 
       - name: Package Jellyfin Plugin Release
         id: jellyfin-zip
+        if: steps.meta.outputs.skip_release != 'true'
         env:
           TARGET_VER: ${{ steps.meta.outputs.version }}
           TARGET_TAG: ${{ steps.meta.outputs.tag }}
@@ -453,6 +456,7 @@ jobs:
           fi
 
       - name: Publish or Update GitHub Release
+        if: steps.meta.outputs.skip_release != 'true'
         uses: softprops/action-gh-release@v3
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
@@ -465,7 +469,7 @@ jobs:
           overwrite_files: true
 
       - name: Update Floating Major Version Tag
-        if: inputs.floating_major_tag == true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && !startsWith(steps.meta.outputs.tag, 'v0.')
+        if: steps.meta.outputs.skip_release != 'true' && inputs.floating_major_tag == true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && !startsWith(steps.meta.outputs.tag, 'v0.')
         shell: bash
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
@@ -480,7 +484,7 @@ jobs:
 
       - name: Resolve Counterpart Sync Target
         id: sync-target
-        if: inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false
+        if: steps.meta.outputs.skip_release != 'true' && inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false
         shell: bash
         run: |
           python3 - <<'PY'
@@ -520,7 +524,7 @@ jobs:
 
       - name: Generate Counterpart Sync Token
         id: sync-token
-        if: ${{ (inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false && steps.sync-target.outputs.repo != '') && (steps.app-token-check-2.outputs.ready == 'true') }}
+        if: ${{ steps.meta.outputs.skip_release != 'true' && (inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false && steps.sync-target.outputs.repo != '') && (steps.app-token-check-2.outputs.ready == 'true') }}
         uses: actions/create-github-app-token@v3
         continue-on-error: true
         with:
@@ -530,7 +534,7 @@ jobs:
           repositories: ${{ steps.sync-target.outputs.repo }}
 
       - name: Trigger Counterpart Release Sync
-        if: inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false
+        if: steps.meta.outputs.skip_release != 'true' && inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false
         env:
           GH_TOKEN: ${{ steps.sync-token.outputs.token || steps.app-token.outputs.token || secrets.PAT || secrets.GITHUB_TOKEN }}
           TARGET_VER: ${{ steps.meta.outputs.version }}
@@ -546,7 +550,7 @@ jobs:
           fi
 
       - name: Optional Post-Release Dev Bump
-        if: inputs.post_dev_bump != 'false' && inputs.re_release != true && steps.meta.outputs.is_prerelease != 'true' && inputs.draft != true
+        if: steps.meta.outputs.skip_release != 'true' && inputs.post_dev_bump != 'false' && inputs.re_release != true && steps.meta.outputs.is_prerelease != 'true' && inputs.draft != true
         env:
           REF_NAME: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && github.event.repository.default_branch || github.ref_name }}
           POST_DEV_FLAG: ${{ inputs.post_dev_bump }}
