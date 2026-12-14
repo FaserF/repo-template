@@ -182,6 +182,36 @@ jobs:
             git checkout "$TARGET_TAG"
           fi
 
+      - name: Detect HA Integration Frontend
+        id: ha-frontend
+        shell: bash
+        run: |
+          if [ -f "hacs.json" ] && [ -f "frontend/package.json" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js for HA Frontend Release
+        if: steps.ha-frontend.outputs.enabled == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+
+      - name: Build HA Integration Frontend
+        if: steps.ha-frontend.outputs.enabled == 'true'
+        working-directory: frontend
+        shell: bash
+        run: |
+          npm ci
+          if node -e "const s=require('./package.json').scripts||{}; process.exit(s['build:release']?0:1)"; then
+            npm run build:release
+          else
+            npm run build
+          fi
+
       - name: Package HACS Zip Release
         id: hacs-zip
         env:

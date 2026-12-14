@@ -83,8 +83,12 @@ jobs:
           if [ -f "go.mod" ] || [ "$TYPE" = "go" ]; then
             IS_GO="true"
           fi
+          IS_HA_FRONTEND="false"
           if [ -f "package.json" ] || [ "$TYPE" = "node" ]; then
             IS_NODE="true"
+          fi
+          if [ -f "frontend/package.json" ]; then
+            IS_HA_FRONTEND="true"
           fi
           if ls ./*.sln >/dev/null 2>&1 || ls ./*/*.csproj >/dev/null 2>&1 || ls ./*.csproj >/dev/null 2>&1 || [ "$TYPE" = "dotnet" ]; then
             IS_DOTNET="true"
@@ -99,6 +103,7 @@ jobs:
             echo "is_python=$IS_PYTHON"
             echo "is_go=$IS_GO"
             echo "is_node=$IS_NODE"
+            echo "has_ha_frontend=$IS_HA_FRONTEND"
             echo "is_dotnet=$IS_DOTNET"
             echo "is_docker=$IS_DOCKER"
           } >> "$GITHUB_OUTPUT"
@@ -264,6 +269,26 @@ jobs:
         run: |
           npm ci || npm install
           npm test --if-present
+
+      # --- Home Assistant Integration Frontend (frontend/) ---
+      - name: Setup Node.js for HA Frontend
+        if: steps.detect.outputs.has_ha_frontend == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: "frontend/package-lock.json"
+
+      - name: Lint, Typecheck, Test & Build HA Frontend
+        if: steps.detect.outputs.has_ha_frontend == 'true'
+        working-directory: frontend
+        run: |
+          npm ci
+          for script in lint typecheck test build size; do
+            if node -e "const s=require('./package.json').scripts||{}; process.exit(s['$script']?0:1)"; then
+              npm run "$script"
+            fi
+          done
 
       # --- .NET Setup & Tests ---
       - name: Setup .NET
