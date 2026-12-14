@@ -186,9 +186,9 @@ jobs:
 
       - name: Setup .NET (if .NET project)
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: Install Test & Lint Dependencies
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
