@@ -115,6 +115,29 @@ class WorkflowPermissionsTests(unittest.TestCase):
         self.assertIn(r"(v?\d+\.\d+", txt)
         self.assertIn(r"-\s*\[[xX]\]", txt)
 
+    def test_no_secrets_context_in_step_if_expressions(self) -> None:
+        """GitHub Actions rejects `secrets.` inside step/job `if:` expressions at parse time."""
+        for wf_path in sorted(WF_DIR.glob("*.y*ml")):
+            data = yaml.safe_load(wf_path.read_text(encoding="utf-8")) or {}
+            for job_name, job_data in (data.get("jobs") or {}).items():
+                if not isinstance(job_data, dict):
+                    continue
+                job_if = str(job_data.get("if") or "")
+                self.assertNotIn(
+                    "secrets.",
+                    job_if,
+                    f"{wf_path.name} job '{job_name}' uses forbidden `secrets.` in `if:`",
+                )
+                for idx, step in enumerate(job_data.get("steps") or []):
+                    if not isinstance(step, dict):
+                        continue
+                    step_if = str(step.get("if") or "")
+                    self.assertNotIn(
+                        "secrets.",
+                        step_if,
+                        f"{wf_path.name} job '{job_name}' step #{idx} uses forbidden `secrets.` in `if:`",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
