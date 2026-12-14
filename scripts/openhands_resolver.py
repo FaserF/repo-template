@@ -256,20 +256,19 @@ def call_omniroute(
                     raise
                 if attempt < 2:
                     retry_after = 0
-                    if exc.code == 429 and exc.headers:
+                    if exc.code in (429, 502, 503, 504) and exc.headers:
                         try:
                             retry_after = int(
                                 float(exc.headers.get("Retry-After", "0") or 0)
                             )
                         except ValueError:
                             retry_after = 0
-                    delay = min(
-                        max(
-                            retry_after,
-                            15 * (attempt + 1) if exc.code == 429 else 2**attempt,
-                        ),
-                        60,
+                    base_delay = (
+                        15 * (attempt + 1)
+                        if exc.code == 429
+                        else (5 * (attempt + 1) if exc.code in (502, 503, 504) else 2**attempt)
                     )
+                    delay = min(max(retry_after, base_delay), 60)
                     time.sleep(delay)
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_exc = exc
@@ -645,10 +644,10 @@ def main() -> int:
     except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, RuntimeError) as exc:
         msg = _build_blocked_details(
             "OmniRoute API request failed or timed out",
-            cause=f"{type(exc).__name__}: {exc} (endpoint: `{base_url}`, model: `{model}`).",
+            cause=f"{type(exc).__name__}: {exc} (model: `{model}`).",
             remediation=[
                 "Verify OmniRoute is reachable from the runner and `OMNIROUTE_BASE_URL` / `OMNIROUTE_OPENHANDS_API_KEY` are valid.",
-                "If a model timed out upstream, re-trigger the resolver (`openhands:ready` or `workflow_dispatch`) to retry with OmniRoute cascade failover.",
+                "If a model timed out or returned 503 upstream, re-trigger the resolver (`openhands:ready` or `workflow_dispatch`) to retry with OmniRoute cascade failover.",
             ],
             repo=repo,
         )

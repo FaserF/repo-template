@@ -114,6 +114,9 @@ class WorkflowPermissionsTests(unittest.TestCase):
         self.assertNotIn(r"([\w\.\-]+)", txt)
         self.assertIn(r"(v?\d+\.\d+", txt)
         self.assertIn(r"-\s*\[[xX]\]", txt)
+        self.assertIn("isUnreleasedOrInvalid", txt)
+        self.assertIn("latestPrerelease", txt)
+        self.assertIn("<!-- hermes-issue-triage -->", txt)
 
     def test_no_secrets_context_in_step_if_expressions(self) -> None:
         """GitHub Actions rejects `secrets.` inside step/job `if:` expressions at parse time."""

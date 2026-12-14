@@ -165,6 +165,12 @@ def get_caller_workflow_issue_triage() -> str:
 on:
   issues:
     types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue number to triage"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -176,6 +182,7 @@ jobs:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-issue-triage.yml@{TEMPLATE_VERSION}
     with:
       auto_openhands: true
+      issue_number: ${{{{ github.event.inputs.issue_number || '' }}}}
     secrets: inherit
 """
 

@@ -11,24 +11,31 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      issue_number:
+        description: "Optional issue number (for re-running triage via workflow_dispatch)"
+        type: string
+        default: ""
 
 jobs:
   triage:
     name: Issue Triage & Checklist
     timeout-minutes: 5
     if: |
-      github.actor != 'faserf-hermes-agent[bot]' &&
-      github.actor != github.repository_owner &&
-      !endsWith(github.actor, '[bot]') &&
-      !startsWith(github.actor, 'app/') &&
-      github.event.issue.user.type != 'Bot' &&
-      github.event.issue.user.login != github.repository_owner &&
-      !endsWith(github.event.issue.user.login, '[bot]') &&
-      !startsWith(github.event.issue.user.login, 'app/') &&
-      !startsWith(github.event.issue.title, 'CI failure:') &&
-      !contains(github.event.issue.title, 'Dependency Dashboard') &&
-      !contains(github.event.issue.title, 'Renovate') &&
-      !contains(github.event.issue.title, 'Dependabot')
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.actor != 'faserf-hermes-agent[bot]' &&
+        github.actor != github.repository_owner &&
+        !endsWith(github.actor, '[bot]') &&
+        !startsWith(github.actor, 'app/') &&
+        github.event.issue.user.type != 'Bot' &&
+        github.event.issue.user.login != github.repository_owner &&
+        !endsWith(github.event.issue.user.login, '[bot]') &&
+        !startsWith(github.event.issue.user.login, 'app/') &&
+        !startsWith(github.event.issue.title, 'CI failure:') &&
+        !contains(github.event.issue.title, 'Dependency Dashboard') &&
+        !contains(github.event.issue.title, 'Renovate') &&
+        !contains(github.event.issue.title, 'Dependabot')
+      )
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     permissions:
       issues: write
@@ -65,7 +72,16 @@ jobs:
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
-            const issue = context.payload.issue;
+            let issue = context.payload.issue;
+            const explicitIssueNum = parseInt("${{ inputs.issue_number }}".trim(), 10) || 0;
+            if (!issue && explicitIssueNum > 0) {
+              const { data: fetched } = await github.rest.issues.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: explicitIssueNum
+              });
+              issue = fetched;
+            }
             if (!issue) return;
 
             const author = (issue.user ? issue.user.login : "").toLowerCase();
@@ -73,71 +89,143 @@ jobs:
             const issueTitle = issue.title || "";
             const issueBody = issue.body || "";
 
-            // STRICT OWNER, BOT & DEPENDENCY DASHBOARD FILTER:
+            // STRICT OWNER, BOT & DEPENDENCY DASHBOARD FILTER (skip filter on explicit manual dispatch):
             const repoOwnerLower = context.repo.owner.toLowerCase();
-            if (author === repoOwnerLower || authorType === 'Bot' || author.endsWith('[bot]') || author.startsWith('app/') || context.actor.endsWith('[bot]')) {
+            if (!explicitIssueNum && (author === repoOwnerLower || authorType === 'Bot' || author.endsWith('[bot]') || author.startsWith('app/') || context.actor.endsWith('[bot]'))) {
               console.log(`Skipping owner/bot issue author: ${author}`);
               return;
             }
-            const labels = issue.labels.map(l => l.name);
+            const labels = (issue.labels || []).map(l => typeof l === "string" ? l : l.name);
             if (/dependency dashboard|renovate|dependabot|^ci failure:/i.test(issueTitle) || labels.includes('ci-failure')) {
               console.log(`Skipping dependency dashboard / operational tracker: "${issueTitle}"`);
               return;
             }
 
-            // 1. Fetch latest release details (with monorepo add-on config.yaml fallback)
+            const parseVer = (v) => {
+              const m = String(v || "").match(/^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?(a|alpha|b|beta|rc|dev)\.?(\d*))?/i);
+              if (!m) return null;
+              const rank = { dev: 0, a: 1, alpha: 1, b: 2, beta: 2, rc: 3 };
+              const pre = m[5] ? (rank[m[5].toLowerCase()] ?? 0) : 99;
+              return [Number(m[1]), Number(m[2]), Number(m[3] || 0), Number(m[4] || 0), pre, Number(m[6] || 0)];
+            };
+            const compareVer = (left, right) => {
+              const a = parseVer(left), b = parseVer(right);
+              if (!a || !b) return 0;
+              for (let i = 0; i < 6; i++) {
+                if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+              }
+              return 0;
+            };
+            const isVersionOlder = (rep, lat) => compareVer(rep, lat) < 0;
+            const isVersionNewer = (rep, lat) => compareVer(rep, lat) > 0;
+            const normVer = (v) => String(v || "").trim().replace(/^v/i, "").toLowerCase();
+
+            // 1. Fetch releases & tags (with monorepo add-on config.yaml fallback)
             let latestRelease = "none";
             let latestDate = "n/a";
             let latestIsPrerelease = false;
+            let latestPrerelease = "none";
+            let latestPreDate = "n/a";
             let matchedAddon = "";
+            const knownVersions = new Set();
+
             try {
-              const rel = await github.rest.repos.getLatestRelease({
+              const { data: rels } = await github.rest.repos.listReleases({
                 owner: context.repo.owner,
-                repo: context.repo.repo
+                repo: context.repo.repo,
+                per_page: 25
               });
-              if (rel.data) {
-                latestRelease = rel.data.tag_name || "v1.0.0";
-                latestDate = (rel.data.published_at || "").split("T")[0] || "n/a";
-                latestIsPrerelease = Boolean(rel.data.prerelease);
+              const published = (rels || []).filter(r => !r.draft && r.tag_name);
+              for (const r of published) {
+                knownVersions.add(normVer(r.tag_name));
               }
-            } catch (e) {
-              // No top-level release found; check if this is an add-on monorepo
-              try {
-                const manifestRes = await github.rest.repos.getContent({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  path: "project_manifest.json"
-                });
-                const manifest = JSON.parse(Buffer.from(manifestRes.data.content, "base64").toString("utf8"));
-                const apps = Object.keys(manifest.apps || manifest || {});
-                const haystack = `${issueTitle}\n${issueBody}\n${labels.join(" ")}`.toLowerCase();
-                const appLabel = labels.find(l => l.toLowerCase().startsWith("app/"));
-                if (appLabel) {
-                  const cand = appLabel.slice(4).toLowerCase();
-                  if (apps.includes(cand)) matchedAddon = cand;
-                }
-                if (!matchedAddon) {
-                  // Prefer longest slug match to distinguish e.g. apache2-minimal-mariadb vs apache2
-                  const sorted = [...apps].sort((a, b) => b.length - a.length);
-                  matchedAddon = sorted.find(slug => {
-                    const re = new RegExp(`(?:^|[^a-z0-9_-])${slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9_-])`, "i");
-                    return re.test(haystack);
-                  }) || "";
-                }
-                if (matchedAddon) {
-                  const cfgRes = await github.rest.repos.getContent({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    path: `${matchedAddon}/config.yaml`
-                  });
-                  const cfgText = Buffer.from(cfgRes.data.content, "base64").toString("utf8");
-                  const verM = cfgText.match(/^version:\s*["']?([^"'\s#]+)["']?/m);
-                  if (verM) {
-                    latestRelease = verM[1];
+              const stableRels = published.filter(r => !r.prerelease);
+              const preRels = published.filter(r => r.prerelease);
+              if (stableRels.length > 0) {
+                stableRels.sort((a, b) => compareVer(b.tag_name, a.tag_name));
+                latestRelease = stableRels[0].tag_name;
+                latestDate = (stableRels[0].published_at || stableRels[0].created_at || "").split("T")[0] || "n/a";
+              }
+              if (preRels.length > 0) {
+                preRels.sort((a, b) => compareVer(b.tag_name, a.tag_name));
+                const topPre = preRels[0];
+                if (latestRelease === "none" || isVersionNewer(topPre.tag_name, latestRelease)) {
+                  latestPrerelease = topPre.tag_name;
+                  latestPreDate = (topPre.published_at || topPre.created_at || "").split("T")[0] || "n/a";
+                  if (latestRelease === "none") {
+                    latestRelease = latestPrerelease;
+                    latestDate = latestPreDate;
+                    latestIsPrerelease = true;
                   }
                 }
-              } catch (_) {
-                // Not an add-on monorepo or config.yaml unavailable
+              }
+            } catch (e) {
+              console.log(`listReleases skipped: ${e.message}`);
+            }
+
+            try {
+              const { data: tags } = await github.rest.repos.listTags({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                per_page: 30
+              });
+              for (const t of (tags || [])) {
+                if (t.name) knownVersions.add(normVer(t.name));
+              }
+            } catch (_) {}
+
+            if (latestRelease === "none") {
+              try {
+                const rel = await github.rest.repos.getLatestRelease({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo
+                });
+                if (rel.data && rel.data.tag_name) {
+                  latestRelease = rel.data.tag_name;
+                  latestDate = (rel.data.published_at || "").split("T")[0] || "n/a";
+                  latestIsPrerelease = Boolean(rel.data.prerelease);
+                  knownVersions.add(normVer(latestRelease));
+                }
+              } catch (e) {
+                // No top-level release found; check if this is an add-on monorepo
+                try {
+                  const manifestRes = await github.rest.repos.getContent({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    path: "project_manifest.json"
+                  });
+                  const manifest = JSON.parse(Buffer.from(manifestRes.data.content, "base64").toString("utf8"));
+                  const apps = Object.keys(manifest.apps || manifest || {});
+                  const haystack = `${issueTitle}\n${issueBody}\n${labels.join(" ")}`.toLowerCase();
+                  const appLabel = labels.find(l => l.toLowerCase().startsWith("app/"));
+                  if (appLabel) {
+                    const cand = appLabel.slice(4).toLowerCase();
+                    if (apps.includes(cand)) matchedAddon = cand;
+                  }
+                  if (!matchedAddon) {
+                    // Prefer longest slug match to distinguish e.g. apache2-minimal-mariadb vs apache2
+                    const sorted = [...apps].sort((a, b) => b.length - a.length);
+                    matchedAddon = sorted.find(slug => {
+                      const re = new RegExp(`(?:^|[^a-z0-9_-])${slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:$|[^a-z0-9_-])`, "i");
+                      return re.test(haystack);
+                    }) || "";
+                  }
+                  if (matchedAddon) {
+                    const cfgRes = await github.rest.repos.getContent({
+                      owner: context.repo.owner,
+                      repo: context.repo.repo,
+                      path: `${matchedAddon}/config.yaml`
+                    });
+                    const cfgText = Buffer.from(cfgRes.data.content, "base64").toString("utf8");
+                    const verM = cfgText.match(/^version:\s*["']?([^"'\s#]+)["']?/m);
+                    if (verM) {
+                      latestRelease = verM[1];
+                      knownVersions.add(normVer(latestRelease));
+                    }
+                  }
+                } catch (_) {
+                  // Not an add-on monorepo or config.yaml unavailable
+                }
               }
             }
 
@@ -147,32 +235,25 @@ jobs:
             const versionMatch = specificVerMatch || genericVerMatch || issueBody.match(/\b(v?\d+\.\d+\.\d+(?:\.\d+)?(?:[-+.]?[a-zA-Z0-9]+)*)\b/);
             const reportedVersion = versionMatch ? versionMatch[1] : "Not explicitly specified";
 
-            const parseVer = (v) => {
-              const m = String(v || "").match(/^v?(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[-.]?(a|alpha|b|beta|rc|dev)\.?(\d*))?/i);
-              if (!m) return null;
-              const rank = { dev: 0, a: 1, alpha: 1, b: 2, beta: 2, rc: 3 };
-              const pre = m[5] ? (rank[m[5].toLowerCase()] ?? 0) : 99;
-              return [Number(m[1]), Number(m[2]), Number(m[3] || 0), Number(m[4] || 0), pre, Number(m[6] || 0)];
-            };
-            const isVersionOlder = (rep, lat) => {
-              const a = parseVer(rep), b = parseVer(lat);
-              if (!a || !b) return false;
-              for (let i = 0; i < 6; i++) {
-                if (a[i] !== b[i]) return a[i] < b[i];
-              }
-              return false;
-            };
             const isParsedVersion = reportedVersion !== "Not explicitly specified" && parseVer(reportedVersion) !== null;
-            const isOutdated = latestRelease !== "none" && isParsedVersion && isVersionOlder(reportedVersion, latestRelease);
-
             const hasLogs = issueBody.includes("```") || /traceback|exception|error|warning|debug/i.test(issueBody);
             const hasSteps = /steps to reproduce|reproduction/i.test(issueBody) && issueBody.length > 80;
             const isBeta = (reportedVersion !== "Not explicitly specified" && (
               /(?:\d(?:a|alpha|b|beta|rc)\d*\b|(?:^|[-._])(a|alpha|b|beta|rc|dev|nightly)\d*\b)/i.test(reportedVersion)
-              || (latestIsPrerelease && reportedVersion.replace(/^v/i, "") === latestRelease.replace(/^v/i, ""))
+              || (latestIsPrerelease && normVer(reportedVersion) === normVer(latestRelease))
+              || (latestPrerelease !== "none" && normVer(reportedVersion) === normVer(latestPrerelease))
             ))
               || /-\s*\[[xX]\]\s*[^\n]*(?:beta|pre-?release|alpha|dev|nightly)/i.test(issueBody)
               || /(?:release\s*channel|channel)\s*[:=-]\s*[^\n]*(?:beta|pre-?release|alpha|dev|nightly)/i.test(issueBody);
+
+            const compareTarget = (isBeta && latestPrerelease !== "none") ? latestPrerelease : latestRelease;
+            const highestKnownRelease = latestPrerelease !== "none" ? latestPrerelease : latestRelease;
+            const isKnownVersion = reportedVersion !== "Not explicitly specified" && (
+              knownVersions.size === 0 || knownVersions.has(normVer(reportedVersion))
+            );
+            const isOutdated = compareTarget !== "none" && isParsedVersion && isVersionOlder(reportedVersion, compareTarget);
+            const isUnreleasedOrInvalid = isParsedVersion && highestKnownRelease !== "none" && knownVersions.size > 0 && !isKnownVersion && isVersionNewer(reportedVersion, highestKnownRelease);
+            const isUnknownVersion = isParsedVersion && knownVersions.size > 0 && !isKnownVersion && !isOutdated && !isUnreleasedOrInvalid;
 
             const isBug = labels.includes("bug") || /bug|crash|fail|broken/i.test(issueTitle);
             const isFeature = labels.includes("enhancement") || /feature|request|proposal/i.test(issueTitle);
@@ -183,8 +264,12 @@ jobs:
             if (reportedVersion !== "Not explicitly specified") {
               const verLine = !isParsedVersion
                 ? `[ ] **Reported Version:** \`${reportedVersion}\` (Unrecognized format)`
+                : isUnreleasedOrInvalid
+                ? `[ ] **Reported Version:** \`${reportedVersion}\` (Not found in releases — latest is \`${highestKnownRelease}\`)`
                 : isOutdated
-                ? `[ ] **Reported Version:** \`${reportedVersion}\` (Outdated — latest is \`${latestRelease}\`)`
+                ? `[ ] **Reported Version:** \`${reportedVersion}\` (Outdated — latest is \`${compareTarget}\`)`
+                : isUnknownVersion
+                ? `[ ] **Reported Version:** \`${reportedVersion}\` (Unverified — not found in recent releases/tags)`
                 : `[x] **Reported Version:** \`${reportedVersion}\``;
               checklistItems.push(verLine);
             } else if (isBug && !isFeature) {
@@ -194,6 +279,10 @@ jobs:
               const releaseLabel = matchedAddon ? `Latest Add-on Version (\`${matchedAddon}\`)` : `Latest Repository Release`;
               const dateSuffix = latestDate !== "n/a" ? ` (published: ${latestDate})` : "";
               checklistItems.push(`[x] **${releaseLabel}:** \`${latestRelease}\`${dateSuffix}`);
+            }
+            if (latestPrerelease !== "none" && latestPrerelease !== latestRelease) {
+              const preDateSuffix = latestPreDate !== "n/a" ? ` (published: ${latestPreDate})` : "";
+              checklistItems.push(`[x] **Latest Pre-release:** \`${latestPrerelease}\`${preDateSuffix}`);
             }
             if (isBug && !isFeature) {
               checklistItems.push(`[x] **Release Channel:** ${isBeta ? "Pre-release / Beta channel" : "Stable channel"}`);
@@ -209,7 +298,9 @@ jobs:
               ? "[faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent)"
               : "`github-actions[bot]` (App token unavailable — check `secrets: inherit`)";
 
-            let triageBody = `> [!NOTE]\n`;
+            const TRIAGE_START = "<!-- hermes-issue-triage -->";
+            const TRIAGE_END = "<!-- /hermes-issue-triage -->";
+            let triageBody = `${TRIAGE_START}\n> [!NOTE]\n`;
             triageBody += `> 🤖 **Automated Issue Triage & Diagnostics**  \n`;
             triageBody += `> **Agent:** ${agentBanner} on behalf of repository maintainer @FaserF  \n`;
             triageBody += `> *Automated analysis to assist maintainers with triage and reproduction.*  \n\n`;
@@ -220,9 +311,15 @@ jobs:
               triageBody += checklistItems.map(item => `- ${item}`).join("\n") + "\n\n";
             }
 
-            if (isOutdated) {
-              const dateNote = latestDate !== "n/a" ? ` (published: ${latestDate})` : "";
-              triageBody += `> [!WARNING]\n> **Outdated Version Reported:** You reported \`${reportedVersion}\`, while the latest version is \`${latestRelease}\`${dateNote}. Please update to the latest version first and verify whether the issue persists.\n\n`;
+            if (isUnreleasedOrInvalid) {
+              const latestSummary = latestPrerelease !== "none" && latestPrerelease !== latestRelease
+                ? `\`${latestRelease}\` (pre-release: \`${latestPrerelease}\`)`
+                : `\`${latestRelease}\``;
+              triageBody += `> [!WARNING]\n> **Unrecognized / Unreleased Version Reported:** You reported \`${reportedVersion}\`, which does not match any published release or tag in this repository (latest: ${latestSummary}). Please double-check your installed version and update the issue if needed.\n\n`;
+            } else if (isOutdated) {
+              const targetDate = (isBeta && latestPrerelease !== "none") ? latestPreDate : latestDate;
+              const dateNote = targetDate !== "n/a" ? ` (published: ${targetDate})` : "";
+              triageBody += `> [!WARNING]\n> **Outdated Version Reported:** You reported \`${reportedVersion}\`, while the latest version is \`${compareTarget}\`${dateNote}. Please update to the latest version first and verify whether the issue persists.\n\n`;
             }
 
             const labelsToAdd = [];
@@ -323,30 +420,44 @@ jobs:
                     ? "3. Diagnostic logs are already present: do NOT ask generic follow-up questions (e.g. architecture, session reset); state concrete code-level fix steps."
                     : "3. 1-2 targeted follow-up questions if critical diagnostic info is missing, or concrete next steps if diagnostics are complete."
                 ].join("\n");
-                const ctrl = new AbortController();
-                const timer = setTimeout(() => ctrl.abort(), 30000);
-                const resp = await fetch(`${omniUrl}/chat/completions`, {
-                  method: "POST",
-                  headers: {
-                    "Authorization": `Bearer ${omniKey}`,
-                    "Content-Type": "application/json",
-                    "User-Agent": "FaserF-Issue-Triage/1.0"
-                  },
-                  body: JSON.stringify({
-                    model: "auto/smart",
-                    messages: [{ role: "user", content: prompt }],
-                    max_tokens: 2500,
-                    temperature: 0.2
-                  }),
-                  signal: ctrl.signal
-                });
-                clearTimeout(timer);
-                if (resp.ok) {
-                  const data = await resp.json();
-                  const content = data?.choices?.[0]?.message?.content?.trim();
-                  if (content) {
-                    aiAnalysis = `### 🤖 Initial AI Analysis & Follow-up Questions\n${content}\n\n`;
+                const triageModels = ["auto/smart", "auto/smart", "auto/fast"];
+                for (let attempt = 0; attempt < triageModels.length; attempt++) {
+                  const ctrl = new AbortController();
+                  const timer = setTimeout(() => ctrl.abort(), 30000);
+                  try {
+                    const resp = await fetch(`${omniUrl}/chat/completions`, {
+                      method: "POST",
+                      headers: {
+                        "Authorization": `Bearer ${omniKey}`,
+                        "Content-Type": "application/json",
+                        "User-Agent": "FaserF-Issue-Triage/1.0"
+                      },
+                      body: JSON.stringify({
+                        model: triageModels[attempt],
+                        messages: [{ role: "user", content: prompt }],
+                        max_tokens: 2500,
+                        temperature: 0.2
+                      }),
+                      signal: ctrl.signal
+                    });
+                    clearTimeout(timer);
+                    if (resp.ok) {
+                      const data = await resp.json();
+                      const content = data?.choices?.[0]?.message?.content?.trim();
+                      if (content) {
+                        aiAnalysis = `### 🤖 Initial AI Analysis & Follow-up Questions\n${content}\n\n`;
+                      }
+                      break;
+                    }
+                    if (![429, 502, 503, 504].includes(resp.status) || attempt === triageModels.length - 1) {
+                      console.log(`AI triage HTTP ${resp.status} on ${triageModels[attempt]}`);
+                      break;
+                    }
+                  } catch (fetchErr) {
+                    clearTimeout(timer);
+                    if (attempt === triageModels.length - 1) throw fetchErr;
                   }
+                  await new Promise(r => setTimeout(r, 3000 * (attempt + 1)));
                 }
               } catch (err) {
                 console.log(`AI triage note (non-fatal): ${err.message}`);
@@ -358,15 +469,42 @@ jobs:
             triageBody += `### ⚡ Quick Actions & Interactive Controls\n`;
             triageBody += `- [ ] 🛠️ Resolve with OpenHands (\`@faserf-hermes-agent resolve\`)\n`;
             triageBody += `- [ ] 📋 Re-run diagnostic checklist\n\n`;
-            triageBody += `*Please note: @FaserF maintains this project as a hobby in personal free time.*`;
+            triageBody += `*Please note: @FaserF maintains this project as a hobby in personal free time.*\n${TRIAGE_END}`;
 
-            // Post comment
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: issue.number,
-              body: triageBody
-            });
+            // Post or update triage comment in-place
+            let updatedExisting = false;
+            try {
+              const { data: existingComments } = await github.rest.issues.listComments({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                per_page: 50
+              });
+              const prevTriage = (existingComments || []).find(c =>
+                (c.body || "").includes(TRIAGE_START) || (c.body || "").includes("### Initial Verification Checklist")
+              );
+              if (prevTriage) {
+                const oldBody = prevTriage.body || "";
+                const openhandsMarker = "<!-- hermes-openhands-status -->";
+                const ohIdx = oldBody.indexOf(openhandsMarker);
+                const preservedTail = ohIdx !== -1 ? `\n\n---\n${oldBody.slice(ohIdx)}` : "";
+                await github.rest.issues.updateComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  comment_id: prevTriage.id,
+                  body: `${triageBody}${preservedTail}`
+                });
+                updatedExisting = true;
+              }
+            } catch (_) {}
+            if (!updatedExisting) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                body: triageBody
+              });
+            }
 
             // Add labels
             if (labelsToAdd.length > 0) {

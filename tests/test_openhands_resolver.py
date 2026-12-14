@@ -193,6 +193,36 @@ class OpenHandsResolverTests(unittest.TestCase):
         self.assertIn("Hadolint", logs)
         self.assertIn("DL3003 warning", logs)
 
+    def test_main_does_not_leak_omniroute_base_url_in_blocked_output(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "gh_output.txt"
+            secret_url = "https://secret-omni.internal.example/v1"
+            env_updates = {
+                "TARGET_NUMBER": "96",
+                "IS_PR": "false",
+                "GITHUB_REPOSITORY": "FaserF/ha-finance-hub",
+                "GITHUB_RUN_ID": "49319867930",
+                "OMNIROUTE_API_KEY": "test-key",
+                "OMNIROUTE_BASE_URL": secret_url,
+                "GITHUB_OUTPUT": str(out),
+            }
+            with (
+                patch.dict(os.environ, env_updates, clear=False),
+                patch.object(resolver, "run_cmd", return_value=(0, "", "")),
+                patch.object(
+                    resolver, "build_context_prompt", return_value=("prompt", [])
+                ),
+                patch.object(
+                    resolver,
+                    "run_agent_loop",
+                    side_effect=RuntimeError("HTTP Error 503: Service Unavailable"),
+                ),
+            ):
+                self.assertEqual(resolver.main(), 1)
+            txt = out.read_text(encoding="utf-8")
+            self.assertIn("resolver_status=blocked", txt)
+            self.assertNotIn(secret_url, txt)
+
 
 if __name__ == "__main__":
     unittest.main()

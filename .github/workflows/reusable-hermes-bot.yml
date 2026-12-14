@@ -107,11 +107,12 @@ jobs:
 
             const isReviewCmd = /@faserf-hermes-agent\s+(?:review|recheck|deep)|\/(?:review|recheck|deep)|\[x\]\s*(?:🔄\s*)?Request re-review/i.test(commandText);
             const isResolveCmd = /@faserf-hermes-agent\s+(?:resolve|autofix|fix-ci|rebase|merge)|\/(?:resolve|autofix|fix-ci|rebase|merge)|\[x\]\s*(?:⚡\s*)?Auto-fix|\[x\]\s*(?:🛠️\s*)?Resolve with OpenHands/i.test(commandText);
+            const isTriageCmd = /@faserf-hermes-agent\s+(?:triage|re-triage|checklist)|\/(?:triage|checklist)|\[x\]\s*(?:📋\s*)?Re-run diagnostic checklist/i.test(commandText);
             const isDocCmd = /@faserf-hermes-agent\s+(?:doc|docs|document)|\/(?:doc|docs|document)|\[x\]\s*(?:📚\s*)?Update docs/i.test(commandText);
             const isPauseCmd = /\[x\]\s*(?:⏸️\s*)?Pause automated reviews|@faserf-hermes-agent\s+pause/i.test(commandText);
             const isHelpCmd = /@faserf-hermes-agent\s+help|\/help/i.test(commandText);
 
-            if (!isReviewCmd && !isResolveCmd && !isPauseCmd && !isHelpCmd && !isDocCmd) {
+            if (!isReviewCmd && !isResolveCmd && !isTriageCmd && !isPauseCmd && !isHelpCmd && !isDocCmd) {
               return;
             }
 
@@ -253,6 +254,21 @@ jobs:
                 issue_number: issueNumber,
                 body: `> ⏸️ **Automated Reviews Paused:** Automated reviews on #${issueNumber} paused by @${sender}. Uncheck or run \`@faserf-hermes-agent review\` to resume.`
               });
+              return;
+            }
+
+            if (isTriageCmd && !isPR) {
+              try {
+                await github.rest.actions.createWorkflowDispatch({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  workflow_id: "issue-triage.yml",
+                  ref: context.payload.repository.default_branch || "main",
+                  inputs: { issue_number: String(issueNumber) }
+                });
+              } catch (e) {
+                console.log(`Triage dispatch failed: ${e.message}`);
+              }
               return;
             }
 
