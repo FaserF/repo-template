@@ -507,8 +507,8 @@ def apply_sync_to_clone(
                 )
             )
 
+    hermes_cfg: dict[str, Any] = {}
     if repo_type != "ha-addon":
-        hermes_cfg: dict[str, Any] = {}
         hermes_yml = github_dir / "hermes-repo.yml"
         if hermes_yml.is_file():
             try:
