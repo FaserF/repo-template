@@ -46,8 +46,19 @@ export const HA_PANEL_SHELL_CSS = `
   }
   .ha-icon-btn:hover:not(:disabled) { background: var(--surface-2); }
   .ha-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .ha-content { max-width: 1120px; margin: 0 auto; padding: 14px 12px 40px; }
-  @media (min-width: 720px) { .ha-content { padding: 18px 20px 48px; } }
+  @keyframes ha-spin { to { transform: rotate(360deg); } }
+  .ha-spin { animation: ha-spin 0.9s linear infinite; }
+  .ha-content { max-width: 1120px; margin: 0 auto; padding: 14px 12px 48px; }
+  .ha-toast {
+    position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+    padding: 10px 14px; border-radius: 10px; background: var(--surface); color: var(--primary-text-color);
+    border: 1px solid var(--border); border-left: 4px solid var(--accent);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22); font-size: 0.85rem;
+  }
+  @media (min-width: 640px) {
+    .ha-content { padding: 18px 20px 48px; }
+    .ha-toast { left: auto; right: 20px; bottom: 20px; max-width: 420px; }
+  }
 `;
 
 export function toggleHaSidebar(host) {
@@ -75,29 +86,4 @@ export function navigateBackToHa() {
   }
   if (window.history.length > 1) window.history.back();
   else window.location.assign("/");
-}
-
-export function renderHaTopBarHtml({ title, iconSvg, actionsHtml = "" }) {
-  return `
-    <header class="ha-topbar">
-      <div class="ha-topbar-left">
-        <button class="ha-icon-btn" id="ha-btn-menu" title="Toggle Home Assistant sidebar" aria-label="Toggle Home Assistant sidebar">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
-        </button>
-        <button class="ha-icon-btn" id="ha-btn-back" title="Back to Home Assistant" aria-label="Back to Home Assistant">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
-        </button>
-        <div class="ha-topbar-title-wrap">
-          <div class="ha-topbar-icon" aria-hidden="true">${iconSvg}</div>
-          <h1 class="ha-topbar-title">${title}</h1>
-        </div>
-      </div>
-      <div class="ha-topbar-right">${actionsHtml}</div>
-    </header>
-  `;
-}
-
-export function bindHaTopBarEvents(shadowRoot, host) {
-  shadowRoot.getElementById("ha-btn-menu")?.addEventListener("click", () => toggleHaSidebar(host));
-  shadowRoot.getElementById("ha-btn-back")?.addEventListener("click", () => navigateBackToHa());
 }
