@@ -11,9 +11,22 @@ jobs:
     name: Close Inactive Fixed Issues
     runs-on: ubuntu-latest
     steps:
+      - name: Check Bot App Secrets
+        id: app-token-check
+        env:
+          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
+          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
+          fi
+
       - name: Generate Bot Token
         id: app-token
-        if: ${{ secrets.BOT_APP_ID != '' && secrets.BOT_PRIVATE_KEY != '' }}
+        if: ${{ steps.app-token-check.outputs.ready == 'true' }}
         uses: actions/create-github-app-token@v3
         continue-on-error: true
         with:
@@ -21,9 +34,6 @@ jobs:
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
 
-      - name: Bot Token Fallback Notice
-        if: ${{ steps.app-token.outcome == 'skipped' || steps.app-token.outcome == 'failure' }}
-        run: echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
       - name: Close issues marked as fixed with no user activity for 3 weeks
         uses: actions/github-script@v9
         with:
