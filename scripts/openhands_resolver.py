@@ -266,9 +266,9 @@ def call_omniroute(
                     delay = min(
                         max(
                             retry_after,
-                            5 * (attempt + 1) if exc.code == 429 else 2**attempt,
+                            15 * (attempt + 1) if exc.code == 429 else 2**attempt,
                         ),
-                        30,
+                        60,
                     )
                     time.sleep(delay)
             except (urllib.error.URLError, TimeoutError, OSError) as exc:

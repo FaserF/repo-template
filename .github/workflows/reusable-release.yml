@@ -226,6 +226,7 @@ jobs:
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
           git add custom_components/*/manifest.json pyproject.toml package.json config.yaml VERSION Cargo.toml CHANGELOG.md .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
           git diff --staged --quiet || git commit -m "chore(release): ${TARGET_TAG} [skip ci]"
+          git pull --rebase origin "${REF_NAME}" || true
           git tag -f "$TARGET_TAG"
           git push origin "HEAD:${REF_NAME}"
           git push origin "$TARGET_TAG" --force
