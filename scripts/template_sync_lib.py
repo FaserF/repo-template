@@ -615,10 +615,23 @@ def build_markdown_diff_pr_body(
 
 
 def ensure_renovate_template_rule(clone_path: Path, changes: SyncChangeSet) -> None:
-    """Ensure renovate.json tracks FaserF/repo-template releases in one grouped PR."""
+    """Ensure renovate.json pins template workflows to @major, keeps actions @Major.Minor, and tracks releases."""
+    gha_no_patch_rule: dict[str, Any] = {
+        "description": "Keep GitHub Actions at @Major or @Major.Minor (disable patch & digest PRs to reduce runner/review load)",
+        "matchManagers": ["github-actions"],
+        "matchUpdateTypes": ["patch", "pin", "digest"],
+        "enabled": False,
+    }
+    wf_major_rule: dict[str, Any] = {
+        "description": "Pin FaserF/repo-template reusable workflows to @major only (e.g. @v1); skip minor/patch PRs",
+        "matchManagers": ["github-actions"],
+        "matchPackageNames": [r"/^FaserF\/repo-template/"],
+        "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+        "enabled": False,
+    }
     group_rule: dict[str, Any] = {
-        "description": "Group all FaserF/repo-template updates (workflows, scripts, frontend, README, issue templates) into one PR per release",
-        "matchManagers": ["github-actions", "custom.regex"],
+        "description": "Group FaserF/repo-template script & template sync updates into one PR per release",
+        "matchManagers": ["custom.regex"],
         "matchPackageNames": [r"/^FaserF\/repo-template/"],
         "groupName": "FaserF/repo-template",
         "pinDigests": False,
@@ -650,9 +663,15 @@ def ensure_renovate_template_rule(clone_path: Path, changes: SyncChangeSet) -> N
 
         filtered_rules = [
             r for r in rules
-            if not (isinstance(r, dict) and "repo-template" in str(r.get("matchPackageNames", "")))
+            if not (
+                isinstance(r, dict)
+                and (
+                    "repo-template" in str(r.get("matchPackageNames", ""))
+                    or r.get("description") == gha_no_patch_rule["description"]
+                )
+            )
         ]
-        filtered_rules.append(group_rule)
+        filtered_rules.extend([gha_no_patch_rule, wf_major_rule, group_rule])
         has_mgr = any(
             isinstance(m, dict) and m.get("depNameTemplate") == "FaserF/repo-template"
             for m in mgrs
