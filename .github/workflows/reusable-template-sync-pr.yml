@@ -1,4 +1,4 @@
-name: Reusable Template Sync on Renovate PR
+name: Template Sync (Renovate PR)
 
 on:
   workflow_call:

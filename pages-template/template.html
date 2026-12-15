@@ -40,8 +40,25 @@
     </main>
   </div>
 
+  <nav class="faserf-mobile-dock" aria-label="Mobile navigation">
+    <div class="faserf-dock-pill">
+      <a href="{{REL_PREFIX}}index.html">Home</a>
+      <button type="button" id="dockDocsBtn">Docs</button>
+      <a href="{{ISSUES_URL}}" target="_blank" rel="noopener noreferrer">Issues</a>
+    </div>
+    <button type="button" class="faserf-dock-circle" id="dockSearchBtn" aria-label="Search docs">🔍</button>
+  </nav>
+
   <script>
     (function() {
+      document.getElementById("dockDocsBtn")?.addEventListener("click", () => {
+        document.querySelector(".sidebar")?.scrollIntoView({ behavior: "smooth" });
+      });
+      document.getElementById("dockSearchBtn")?.addEventListener("click", () => {
+        const inp = document.getElementById("docSearch");
+        inp?.focus();
+        inp?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       const root = document.documentElement;
       const saved = localStorage.getItem("faserf-pages-theme");
       if (saved === "light") root.setAttribute("data-theme", "light");

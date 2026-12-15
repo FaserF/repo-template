@@ -1,6 +1,6 @@
-# Repository Archetype Presets (`.github/hermes-repo.yml`)
+# Repository Archetype Presets (`.github/repo-config.yml`)
 
-Copy the preset matching your repository into `.github/hermes-repo.yml`. All fields are documented in [Configuration](CONFIGURATION.md).
+Copy the preset matching your repository into `.github/repo-config.yml`. All fields are documented in [Configuration](CONFIGURATION.md).
 
 ## 1. Home Assistant Custom Integration (with Embedded Panel)
 

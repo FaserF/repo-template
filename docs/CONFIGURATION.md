@@ -1,6 +1,6 @@
-# Template Configuration Reference (`.github/hermes-repo.yml`)
+# Template Configuration Reference (`.github/repo-config.yml`)
 
-Complete reference for all configuration keys in `.github/hermes-repo.yml`. For copy-paste examples, see [Archetype Presets](PRESETS.md).
+Complete reference for all configuration keys in `.github/repo-config.yml`. For copy-paste examples, see [Archetype Presets](PRESETS.md).
 
 ## Full Schema
 

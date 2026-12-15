@@ -17,11 +17,12 @@ __version__ = "1.5.0"
 
 
 def _load_hermes_config(repo_root: Path) -> dict[str, Any]:
-    cfg_path = repo_root / ".github" / "hermes-repo.yml"
-    if not cfg_path.is_file():
-        return {}
-    data = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-    return data if isinstance(data, dict) else {}
+    for name in ("repo-config.yml", "hermes-repo.yml"):
+        cfg_path = repo_root / ".github" / name
+        if cfg_path.is_file():
+            data = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+    return {}
 
 
 def _extract_custom_block(readme_path: Path) -> str:

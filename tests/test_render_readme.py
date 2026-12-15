@@ -140,4 +140,20 @@ def test_render_pages_jekyll_frontmatter_nested_docs_and_assets(tmp_path: Path) 
     assert "Custom Guide" in (out / "guide.html").read_text(encoding="utf-8")
     assert "layout: default" not in (out / "guide.html").read_text(encoding="utf-8")
     assert "../assets/styles.css" in (out / "examples" / "sample.html").read_text(encoding="utf-8")
+    assert (out / "assets" / "faserf-tokens.css").is_file()
     assert (out / "images" / "logo.png").is_file()
+
+
+def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> None:
+    from scripts.fleet_template_sync import _sync_hermes_repo_yml
+    from scripts.template_sync_lib import SyncChangeSet
+
+    gh = tmp_path / ".github"
+    gh.mkdir(parents=True)
+    (gh / "hermes-repo.yml").write_text("type: python\npages:\n  enabled: true\n", encoding="utf-8")
+    changes = SyncChangeSet(repo_full_name="FaserF/example", repo_type="python")
+    _sync_hermes_repo_yml(gh, "FaserF/example", "python", changes)
+
+    assert not (gh / "hermes-repo.yml").exists()
+    assert (gh / "repo-config.yml").is_file()
+    assert "pages:" in (gh / "repo-config.yml").read_text(encoding="utf-8")

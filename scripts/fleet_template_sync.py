@@ -298,7 +298,18 @@ def _sync_hermes_repo_yml(
     repo_type: str,
     changes: SyncChangeSet,
 ) -> None:
-    hermes_path = github_dir / "hermes-repo.yml"
+    hermes_path = github_dir / "repo-config.yml"
+    legacy_path = github_dir / "hermes-repo.yml"
+    if not hermes_path.is_file() and legacy_path.is_file():
+        hermes_path.write_text(legacy_path.read_text(encoding="utf-8"), encoding="utf-8")
+        legacy_path.unlink()
+        changes.configs.append(
+            ChangeEntry(
+                name=".github/repo-config.yml",
+                action="updated",
+                note="Migrated .github/hermes-repo.yml -> .github/repo-config.yml",
+            )
+        )
     if not hermes_path.is_file():
         releases_block: dict[str, Any] = {
             "enabled": True,
@@ -332,10 +343,10 @@ def _sync_hermes_repo_yml(
         )
         changes.configs.append(
             ChangeEntry(
-                name=".github/hermes-repo.yml",
+                name=".github/repo-config.yml",
                 action="added",
                 new_ver="1.2",
-                note="Created fleet repository configuration",
+                note="Created repository configuration",
             )
         )
         return
@@ -368,12 +379,12 @@ def _sync_hermes_repo_yml(
 
     if updated:
         hermes_path.write_text(
-            "# Hermes Fleet Configuration\n" + yaml.safe_dump(data, sort_keys=False),
+            "# Repository Configuration\n" + yaml.safe_dump(data, sort_keys=False),
             encoding="utf-8",
         )
         changes.configs.append(
             ChangeEntry(
-                name=".github/hermes-repo.yml",
+                name=".github/repo-config.yml",
                 action="updated",
                 note=", ".join(notes),
             )
@@ -575,8 +586,9 @@ def apply_sync_to_clone(
 
     _sync_hermes_repo_yml(github_dir, repo_full_name, repo_type, changes)
     hermes_cfg_pre: dict[str, Any] = {}
-    if (github_dir / "hermes-repo.yml").is_file():
-        loaded_pre = yaml.safe_load((github_dir / "hermes-repo.yml").read_text(encoding="utf-8"))
+    cfg_pre_path = github_dir / "repo-config.yml" if (github_dir / "repo-config.yml").is_file() else github_dir / "hermes-repo.yml"
+    if cfg_pre_path.is_file():
+        loaded_pre = yaml.safe_load(cfg_pre_path.read_text(encoding="utf-8"))
         if isinstance(loaded_pre, dict):
             hermes_cfg_pre = loaded_pre
     _sync_scripts_and_files(
@@ -610,7 +622,7 @@ def apply_sync_to_clone(
 
     hermes_cfg: dict[str, Any] = {}
     if repo_type != "ha-addon":
-        hermes_yml = github_dir / "hermes-repo.yml"
+        hermes_yml = github_dir / "repo-config.yml" if (github_dir / "repo-config.yml").is_file() else github_dir / "hermes-repo.yml"
         if hermes_yml.is_file():
             try:
                 loaded = yaml.safe_load(hermes_yml.read_text(encoding="utf-8"))
@@ -759,7 +771,7 @@ def apply_sync_to_clone(
                 ChangeEntry(
                     name="README.md",
                     action="updated" if old_readme else "added",
-                    note="Rendered standardized README from .github/hermes-repo.yml",
+                    note="Rendered standardized README from .github/repo-config.yml",
                 )
             )
 

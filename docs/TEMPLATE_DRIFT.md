@@ -10,7 +10,7 @@ If a template-managed file (such as `.github/workflows/*.yml`, `scripts/*`, `fro
 
 ## How to Customize Safely (Without Triggering Reverts)
 
-- **Repository Behavior & Features**: Configure everything in `.github/hermes-repo.yml` (see [Configuration](CONFIGURATION.md) and [Archetype Presets](PRESETS.md)).
+- **Repository Behavior & Features**: Configure everything in `.github/repo-config.yml` (see [Configuration](CONFIGURATION.md) and [Archetype Presets](PRESETS.md)).
 - **README Content**: Edit **only** inside `<!-- readme:custom-start -->` and `<!-- readme:custom-end -->` (or set `readme.managed: false`).
 - **Frontend UI**: Customize `frontend/panel/src/views/*` and `frontend/panel/src/index.ts`; never edit `frontend/shared/*`.
 - **Global Improvements**: Open a PR or issue directly in `FaserF/repo-template` so every repository benefits.

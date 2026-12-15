@@ -1,4 +1,4 @@
-name: Reusable Release Workflow
+name: Release & Changelog
 
 on:
   workflow_call:

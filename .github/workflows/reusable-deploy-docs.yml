@@ -1,4 +1,4 @@
-name: Reusable Docs Deployment Workflow
+name: Deploy GitHub Pages
 
 on:
   workflow_call:
@@ -48,12 +48,13 @@ jobs:
         run: |
           USE_PAGES=$(python3 -c "
           import pathlib, yaml
-          p = pathlib.Path('.github/hermes-repo.yml')
-          if not p.is_file():
-              print('false')
-          else:
-              cfg = yaml.safe_load(p.read_text(encoding='utf-8')) or {}
-              print('true' if (cfg.get('pages') or {}).get('enabled') else 'false')
+          for name in ('repo-config.yml', 'hermes-repo.yml'):
+              p = pathlib.Path('.github') / name
+              if p.is_file():
+                  cfg = yaml.safe_load(p.read_text(encoding='utf-8')) or {}
+                  print('true' if (cfg.get('pages') or {}).get('enabled') else 'false')
+                  raise SystemExit(0)
+          print('false')
           " 2>/dev/null || echo "false")
           if [ "$USE_PAGES" = "true" ] && [ -f "scripts/render_pages.py" ]; then
             python3 scripts/render_pages.py --root . --out ./site --write

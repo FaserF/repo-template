@@ -25,11 +25,12 @@ TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "pages-template"
 
 
 def _load_cfg(repo_root: Path) -> dict[str, Any]:
-    p = repo_root / ".github" / "hermes-repo.yml"
-    if not p.is_file():
-        return {}
-    data = yaml.safe_load(p.read_text(encoding="utf-8"))
-    return data if isinstance(data, dict) else {}
+    for name in ("repo-config.yml", "hermes-repo.yml"):
+        p = repo_root / ".github" / name
+        if p.is_file():
+            data = yaml.safe_load(p.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+    return {}
 
 
 def _inline_md(txt: str) -> str:
@@ -261,6 +262,9 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
     pages.sort(key=lambda x: (0 if x["out"] == "index.html" else 1, x["out"].count("/"), x["title"].lower()))
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "assets").mkdir(parents=True, exist_ok=True)
+    tokens_src = TEMPLATE_DIR.parent / "frontend-template" / "shared-tokens" / "faserf-tokens.css"
+    if tokens_src.is_file():
+        shutil.copy2(tokens_src, out_dir / "assets" / "faserf-tokens.css")
     shutil.copy2(TEMPLATE_DIR / "styles.css", out_dir / "assets" / "styles.css")
 
     # Preserve static assets (images, svgs, yaml examples, etc.) from docs/

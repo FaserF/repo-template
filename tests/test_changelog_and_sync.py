@@ -224,7 +224,7 @@ class ChangelogAndSyncTests(unittest.TestCase):
                 caller_rel,
             )
             self.assertNotIn("&& inputs.sync_counterpart != false || true", caller_rel)
-            hermes_txt = (clone / ".github" / "hermes-repo.yml").read_text(
+            hermes_txt = (clone / ".github" / "repo-config.yml").read_text(
                 encoding="utf-8"
             )
             self.assertIn("counterpart_app: whatsapp", hermes_txt)
