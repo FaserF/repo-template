@@ -92,7 +92,7 @@ def collect_template_script_versions(template_dir: Path) -> dict[str, str]:
         return {}
     versions: dict[str, str] = {}
     for p in sorted(scripts_dir.glob("*.py")):
-        if p.name in ("fleet_template_sync.py", "template_sync_lib.py"):
+        if p.name in ("fleet_template_sync.py", "template_sync_lib.py") or p.name.startswith("__"):
             continue
         versions[p.name] = extract_script_version(p.read_text(encoding="utf-8"))
     return versions
