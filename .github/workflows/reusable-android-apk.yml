@@ -112,11 +112,11 @@ jobs:
           files: ${{ inputs.project_dir }}/${{ inputs.apk_filename }}
 
       - name: Sync APK to Companion Release
-        if: ${{ inputs.sync_repo != '' && secrets.BOT_PAT != '' }}
+        if: ${{ inputs.sync_repo != '' }}
         env:
           GH_TOKEN: ${{ secrets.BOT_PAT }}
           TARGET_TAG: ${{ inputs.sync_tag || github.event.release.tag_name }}
         run: |
-          if [ -n "$TARGET_TAG" ] && gh release view "$TARGET_TAG" --repo "${{ inputs.sync_repo }}" >/dev/null 2>&1; then
+          if [ -n "$GH_TOKEN" ] && [ -n "$TARGET_TAG" ] && gh release view "$TARGET_TAG" --repo "${{ inputs.sync_repo }}" >/dev/null 2>&1; then
             gh release upload "$TARGET_TAG" "${{ inputs.project_dir }}/${{ inputs.apk_filename }}" --repo "${{ inputs.sync_repo }}" --clobber
           fi
