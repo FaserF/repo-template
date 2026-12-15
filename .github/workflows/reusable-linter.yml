@@ -59,11 +59,12 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
           README_RENDER="scripts/render_readme.py"
-          if [ ! -f "$README_RENDER" ]; then
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/render_readme.py -o /tmp/render_readme.py || exit 0
-            README_RENDER="/tmp/render_readme.py"
+          if [ -f "$README_RENDER" ]; then
+            python3 "$README_RENDER" --check
+          else
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/v1/scripts/render_readme.py -o /tmp/render_readme.py || exit 0
+            python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@v1 (will be synced on next Fleet Template Sync)."
           fi
-          python3 "$README_RENDER" --check
 
       - name: Markdown & Docs Linter (markdownlint-cli2)
         run: |

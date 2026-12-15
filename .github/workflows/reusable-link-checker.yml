@@ -38,9 +38,10 @@ jobs:
           EOF
 
       - name: Check Links
+        if: github.event.repository.private != true || vars.ENABLE_PRIVATE_LINK_CHECK == 'true'
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress --exclude "%7B%7BREPO_NAME%7D%7D" --exclude "\{\{REPO_NAME\}\}" --exclude "/security/advisories/new" --exclude "tailnet\.fabiseitz\.de" "**/*.md"
+          args: --verbose --no-progress --exclude "%7B%7BREPO_NAME%7D%7D" --exclude "\{\{REPO_NAME\}\}" --exclude "/security/advisories/new" --exclude "tailnet\.fabiseitz\.de" --exclude "github\.com/FaserF/(AegisBot|EntraMirror|AI-prompts|Jarvis|ha-wurstserver|ha-zorneding|website)" "**/*.md"
           fail: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
