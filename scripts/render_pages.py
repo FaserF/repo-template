@@ -50,9 +50,24 @@ def _inline_md(txt: str) -> str:
     return esc
 
 
+def _strip_front_matter(md: str) -> tuple[str, str]:
+    """Strip optional Jekyll/MkDocs YAML front-matter and return (title_override, body)."""
+    norm = md.replace("\r\n", "\n")
+    if not norm.startswith("---\n"):
+        return "", norm
+    end = norm.find("\n---\n", 4)
+    if end == -1:
+        return "", norm
+    fm = norm[4:end]
+    body = norm[end + 5 :]
+    m_title = re.search(r'^title:\s*["\']?([^"\'\n]+)["\']?', fm, re.MULTILINE)
+    return (m_title.group(1).strip() if m_title else ""), body
+
+
 def md_to_html(md: str) -> tuple[str, str]:
     """Convert Markdown to clean HTML and return (title, html)."""
-    lines = md.replace("\r\n", "\n").splitlines()
+    fm_title, clean_md = _strip_front_matter(md)
+    lines = clean_md.splitlines()
     out: list[str] = []
     title = ""
     in_code = False
@@ -156,7 +171,7 @@ def md_to_html(md: str) -> tuple[str, str]:
     flush_table()
     if in_code:
         out.append("</code></pre>")
-    return title, "\n".join(out)
+    return (title or fm_title), "\n".join(out)
 
 
 def _build_hero(
@@ -209,30 +224,57 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
     sponsors = _resolve_sponsors(cfg, readme_cfg, owner)
 
     docs_dir = repo_root / "docs"
-    md_files: list[Path] = sorted(docs_dir.glob("*.md")) if docs_dir.is_dir() else []
-    if not md_files and (repo_root / "README.md").is_file():
-        md_files = [repo_root / "README.md"]
+    md_files: list[Path] = sorted(docs_dir.rglob("*.md")) if docs_dir.is_dir() else []
+    has_docs_index = any(
+        p.relative_to(docs_dir).as_posix().lower() == "index.md"
+        for p in md_files
+    ) if docs_dir.is_dir() else False
+    readme_file = repo_root / "README.md"
+    if not has_docs_index and readme_file.is_file():
+        md_files.insert(0, readme_file)
 
     pages: list[dict[str, str]] = []
     for p in md_files:
-        raw = p.read_text(encoding="utf-8")
-        out_name = "index.html" if p.name.lower() in ("index.md", "readme.md") else f"{p.stem}.html"
+        raw = p.read_text(encoding="utf-8", errors="ignore")
+        if p == readme_file:
+            out_name = "index.html"
+            fallback_title = site_title
+        else:
+            rel = p.relative_to(docs_dir)
+            if rel.as_posix().lower() == "index.md":
+                out_name = "index.html"
+            else:
+                out_name = rel.with_suffix(".html").as_posix()
+            fallback_title = p.stem.replace("_", " ").replace("-", " ").title()
         heading, body_html = md_to_html(raw)
         plain = re.sub(r"<[^>]+>", " ", body_html)
         excerpt = re.sub(r"\s+", " ", plain).strip()[:180]
         pages.append(
             {
                 "out": out_name,
-                "title": heading or p.stem.replace("_", " ").replace("-", " ").title(),
+                "title": heading or fallback_title,
                 "html": body_html,
                 "excerpt": excerpt,
             }
         )
 
-    pages.sort(key=lambda x: (0 if x["out"] == "index.html" else 1, x["title"].lower()))
+    pages.sort(key=lambda x: (0 if x["out"] == "index.html" else 1, x["out"].count("/"), x["title"].lower()))
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "assets").mkdir(parents=True, exist_ok=True)
     shutil.copy2(TEMPLATE_DIR / "styles.css", out_dir / "assets" / "styles.css")
+
+    # Preserve static assets (images, svgs, yaml examples, etc.) from docs/
+    if docs_dir.is_dir():
+        for asset in docs_dir.rglob("*"):
+            if not asset.is_file():
+                continue
+            if asset.suffix.lower() in {".md", ".scss"} or asset.name in {"_config.yml", "404.html"}:
+                continue
+            rel_asset = asset.relative_to(docs_dir)
+            dest_asset = out_dir / rel_asset
+            dest_asset.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(asset, dest_asset)
+
     tpl = (TEMPLATE_DIR / "template.html").read_text(encoding="utf-8")
 
     issues_widget = (
@@ -251,13 +293,16 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
     search_index: list[dict[str, str]] = []
 
     for page in pages:
+        depth = page["out"].count("/")
+        rel_prefix = "../" * depth
         nav_html = "\n".join(
-            f'<a class="nav-link {"active" if item["out"] == page["out"] else ""}" href="{item["out"]}">{html.escape(item["title"])}</a>'
+            f'<a class="nav-link {"active" if item["out"] == page["out"] else ""}" href="{rel_prefix}{item["out"]}">{html.escape(item["title"])}</a>'
             for item in pages
         )
         hero = _build_hero(site_title, tagline, repo_slug, repo_type, domain, repo_url) if page["out"] == "index.html" else ""
         rendered = (
-            tpl.replace("{{PAGE_TITLE}}", html.escape(page["title"]))
+            tpl.replace("{{REL_PREFIX}}", rel_prefix)
+            .replace("{{PAGE_TITLE}}", html.escape(page["title"]))
             .replace("{{SITE_TITLE}}", html.escape(site_title))
             .replace("{{TAGLINE}}", html.escape(tagline))
             .replace("{{REPO_TYPE}}", html.escape(repo_type))
@@ -272,9 +317,14 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
         if check_links:
             for href in re.findall(r'href="([^"]+\.html)"', page["html"]):
                 target = href.split("#", 1)[0]
-                if target not in built_files and not target.startswith(("http://", "https://")):
+                if target.startswith(("http://", "https://")):
+                    continue
+                resolved = (Path(page["out"]).parent / target).as_posix().lstrip("./")
+                if resolved not in built_files and target not in built_files:
                     broken_links.append(f"{page['out']} -> {target}")
-        (out_dir / page["out"]).write_text(rendered, encoding="utf-8")
+        out_file = out_dir / page["out"]
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        out_file.write_text(rendered, encoding="utf-8")
         search_index.append({"title": page["title"], "href": page["out"], "excerpt": page["excerpt"]})
 
     (out_dir / "search-index.json").write_text(json.dumps(search_index, indent=2), encoding="utf-8")

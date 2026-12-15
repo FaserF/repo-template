@@ -117,3 +117,27 @@ def test_render_pages_live_repo_template_docs(tmp_path: Path) -> None:
     assert "CONFIGURATION.html" in built
     assert (tmp_path / "assets" / "styles.css").is_file()
     assert (tmp_path / "search-index.json").is_file()
+
+
+def test_render_pages_jekyll_frontmatter_nested_docs_and_assets(tmp_path: Path) -> None:
+    from scripts.render_pages import build_pages
+
+    repo = tmp_path / "repo"
+    (repo / ".github").mkdir(parents=True)
+    (repo / "docs" / "examples").mkdir(parents=True)
+    (repo / "docs" / "images").mkdir(parents=True)
+    (repo / ".github" / "hermes-repo.yml").write_text("type: go\npages:\n  enabled: true\n", encoding="utf-8")
+    (repo / "README.md").write_text("# My Service\n\nHello.\n", encoding="utf-8")
+    (repo / "docs" / "guide.md").write_text("---\ntitle: Custom Guide\nlayout: default\n---\nBody text.\n", encoding="utf-8")
+    (repo / "docs" / "examples" / "sample.md").write_text("# Sample\n\nNested.\n", encoding="utf-8")
+    (repo / "docs" / "images" / "logo.png").write_bytes(b"png")
+
+    out = tmp_path / "site"
+    built = build_pages(repo, out, check_links=True)
+    assert "index.html" in built
+    assert "guide.html" in built
+    assert "examples/sample.html" in built
+    assert "Custom Guide" in (out / "guide.html").read_text(encoding="utf-8")
+    assert "layout: default" not in (out / "guide.html").read_text(encoding="utf-8")
+    assert "../assets/styles.css" in (out / "examples" / "sample.html").read_text(encoding="utf-8")
+    assert (out / "images" / "logo.png").is_file()

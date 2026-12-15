@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{PAGE_TITLE}} — {{SITE_TITLE}}</title>
   <meta name="description" content="{{TAGLINE}}" />
-  <link rel="stylesheet" href="assets/styles.css" />
+  <link rel="stylesheet" href="{{REL_PREFIX}}assets/styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="index.html">
+    <a class="brand" href="{{REL_PREFIX}}index.html">
       <span>{{SITE_TITLE}}</span>
       <span class="brand-badge">{{REPO_TYPE}}</span>
     </a>
@@ -57,11 +57,11 @@
       input?.addEventListener("input", async () => {
         const q = input.value.trim().toLowerCase();
         if (!q || q.length < 2) { box.hidden = true; box.innerHTML = ""; return; }
-        if (!indexPromise) indexPromise = fetch("search-index.json").then(r => r.json()).catch(() => []);
+        if (!indexPromise) indexPromise = fetch("{{REL_PREFIX}}search-index.json").then(r => r.json()).catch(() => []);
         const items = await indexPromise;
         const hits = items.filter(it => (it.title + " " + it.excerpt).toLowerCase().includes(q)).slice(0, 8);
         box.innerHTML = hits.length
-          ? hits.map(h => `<a class="search-hit" href="${h.href}"><strong>${h.title}</strong><div style="font-size:0.78rem;color:var(--muted)">${h.excerpt.slice(0, 96)}...</div></a>`).join("")
+          ? hits.map(h => `<a class="search-hit" href="{{REL_PREFIX}}${h.href}"><strong>${h.title}</strong><div style="font-size:0.78rem;color:var(--muted)">${h.excerpt.slice(0, 96)}...</div></a>`).join("")
           : `<div class="search-hit" style="color:var(--muted)">No results for "${q.replace(/</g, "&lt;")}"</div>`;
         box.hidden = false;
       });
