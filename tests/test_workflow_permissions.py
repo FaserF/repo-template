@@ -141,6 +141,25 @@ class WorkflowPermissionsTests(unittest.TestCase):
                         f"{wf_path.name} job '{job_name}' step #{idx} uses forbidden `secrets.` in `if:`",
                     )
 
+    def test_jobs_have_timeouts_and_self_hosted_routing(self) -> None:
+        """All concrete jobs must define timeout-minutes and support self-hosted runner routing."""
+        for wf_path in sorted(WF_DIR.glob("*.y*ml")):
+            data = yaml.safe_load(wf_path.read_text(encoding="utf-8")) or {}
+            for job_name, job_data in (data.get("jobs") or {}).items():
+                if not isinstance(job_data, dict) or "uses" in job_data:
+                    continue
+                self.assertIn(
+                    "timeout-minutes",
+                    job_data,
+                    f"{wf_path.name} job '{job_name}' is missing timeout-minutes",
+                )
+                runs_on = str(job_data.get("runs-on") or "")
+                self.assertIn(
+                    "self-hosted",
+                    runs_on,
+                    f"{wf_path.name} job '{job_name}' hardcodes runner without self-hosted routing",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

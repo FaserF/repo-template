@@ -17,11 +17,6 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
-      - name: Setup Node.js Environment
-        uses: actions/setup-node@v7
-        with:
-          node-version: "26"
-
       - name: Detect Project Components
         id: detect
         run: |
@@ -38,16 +33,14 @@ jobs:
             echo "has_node=$has_node"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Setup Python (3.15 preferred)
-        id: setup-python-primary
-        if: steps.detect.outputs.has_python == 'true' || hashFiles('.github/hermes-repo.yml') != '' || hashFiles('mkdocs.yml') != ''
-        uses: actions/setup-python@v7
-        continue-on-error: true
+      - name: Setup Node.js Environment
+        if: steps.detect.outputs.has_node == 'true'
+        uses: actions/setup-node@v7
         with:
-          python-version: "3.15"
+          node-version: "26"
 
-      - name: Setup Python (3.14 fallback)
-        if: (steps.detect.outputs.has_python == 'true' || hashFiles('.github/hermes-repo.yml') != '' || hashFiles('mkdocs.yml') != '') && steps.setup-python-primary.outcome != 'success'
+      - name: Setup Python
+        if: steps.detect.outputs.has_python == 'true' || hashFiles('.github/repo-config.yml', '.github/hermes-repo.yml', 'mkdocs.yml') != ''
         uses: actions/setup-python@v7
         with:
           python-version: "3.14"
