@@ -267,9 +267,13 @@ def get_current_version(
     except (subprocess.SubprocessError, OSError):
         pass
 
+    if tag_ver and file_ver and VER_RE.match(file_ver.strip()):
+        return (
+            tag_ver
+            if _version_sort_key(tag_ver) >= _version_sort_key(file_ver)
+            else file_ver
+        )
     if from_files and file_ver:
-        if tag_ver and _version_sort_key(tag_ver) > _version_sort_key(file_ver):
-            return tag_ver
         return file_ver
     if tag_ver:
         return tag_ver
