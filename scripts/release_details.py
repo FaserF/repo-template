@@ -9,6 +9,7 @@ import json
 import os
 import re
 import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -394,7 +395,9 @@ def main() -> int:
             f"| **Full Changelog** | [`{from_tag}...{tag}`](https://github.com/{repo}/compare/{from_tag}...{tag}) |"
         )
     body = "\n".join(parts) + "\n"
-    Path("/tmp/gh_release_body.md").write_text(body, encoding="utf-8")
+    (Path(tempfile.gettempdir()) / "gh_release_body.md").write_text(
+        body, encoding="utf-8"
+    )
 
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:

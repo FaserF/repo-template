@@ -2,6 +2,11 @@ name: Reusable Auto-Close Fixed Issues
 
 on:
   workflow_call:
+    inputs:
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
 
 permissions:
   issues: write
@@ -9,7 +14,7 @@ permissions:
 jobs:
   close-fixed:
     name: Close Inactive Fixed Issues
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Check Bot App Secrets
         id: app-token-check

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -268,7 +269,8 @@ def call_omniroute(
                         if exc.code == 429
                         else (5 * (attempt + 1) if exc.code in (502, 503, 504) else 2**attempt)
                     )
-                    delay = min(max(retry_after, base_delay), 60)
+                    jitter = random.uniform(2.0, 8.0) if exc.code in (429, 502, 503, 504) else 0.0
+                    delay = min(max(retry_after, base_delay) + jitter, 60)
                     time.sleep(delay)
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_exc = exc
