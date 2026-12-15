@@ -288,6 +288,24 @@ jobs:
             python3 .scripts/sync_shared_base.py --check
           fi
 
+      - name: Template Drift Guard & Auto-Revert
+        if: >-
+          hashFiles('.github/template-sync.json') != '' &&
+          github.repository != 'FaserF/repo-template' &&
+          github.actor != 'renovate[bot]' &&
+          github.actor != 'faserf-hermes-agent[bot]' &&
+          !startsWith(github.head_ref, 'renovate/') &&
+          !startsWith(github.head_ref, 'chore/standardize-hermes-template')
+        run: |
+          TAG=$(python3 -c 'import json; print(json.load(open(".github/template-sync.json")).get("template_ref", "main"))')
+          git clone --depth 1 --branch "$TAG" https://github.com/FaserF/repo-template.git /tmp/repo-template-guard 2>/dev/null || git clone --depth 1 https://github.com/FaserF/repo-template.git /tmp/repo-template-guard
+          FLAGS="--check"
+          if [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ] || [ "${{ github.event_name }}" = "push" ]; then
+            FLAGS="--auto-revert"
+          fi
+          python3 /tmp/repo-template-guard/scripts/check_template_drift.py --repo-root . --template-root /tmp/repo-template-guard $FLAGS || true
+          rm -rf /tmp/repo-template-guard
+
       # --- .NET Setup & Tests ---
       - name: Setup .NET
         if: steps.detect.outputs.is_dotnet == 'true'
