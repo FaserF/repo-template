@@ -507,13 +507,31 @@ jobs:
             }
 
             // Add labels
+            const isCritical = labels.some(l => /critical|security|urgent|p0|blocker/i.test(l))
+              || /\b(critical|security|vulnerability|data\s*loss|rce|exploit|urgent|blocker)\b/i.test(`${issueTitle}\n${issueBody}`);
+            if (!isCritical && !isFeature) {
+              labelsToAdd.push("agent:hermes");
+            }
             if (labelsToAdd.length > 0) {
               await github.rest.issues.addLabels({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issue.number,
-                labels: labelsToAdd
+                labels: [...new Set(labelsToAdd)]
               });
+            }
+
+            // Assign issues: critical / feature requests -> repo owner (@FaserF); all other issues -> faserf-hermes-agent[bot]
+            const targetAssignee = (isCritical || isFeature) ? context.repo.owner : "faserf-hermes-agent[bot]";
+            try {
+              await github.rest.issues.addAssignees({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue.number,
+                assignees: [targetAssignee]
+              });
+            } catch (assignErr) {
+              console.log(`Issue assignee (${targetAssignee}) note: ${assignErr.message}`);
             }
 
             // If GITHUB_TOKEN was used (BOT_APP_ID unavailable), trigger workflow_dispatch directly

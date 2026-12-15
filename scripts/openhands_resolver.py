@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -67,7 +68,7 @@ except ModuleNotFoundError:
         run_programmatic_checks,
     )
 
-__version__ = "1.5.0"
+__version__ = "1.3.5"
 
 MAX_AUTO_COMMITS_PER_PR = 2
 
@@ -264,11 +265,12 @@ def call_omniroute(
                         except ValueError:
                             retry_after = 0
                     base_delay = (
-                        5 * (attempt + 1)
-                        if exc.code in (429, 502, 503, 504)
-                        else 2**attempt
+                        15 * (attempt + 1)
+                        if exc.code == 429
+                        else (5 * (attempt + 1) if exc.code in (502, 503, 504) else 2**attempt)
                     )
-                    delay = min(max(retry_after, base_delay), 30)
+                    jitter = random.uniform(2.0, 8.0) if exc.code in (429, 502, 503, 504) else 0.0
+                    delay = min(max(retry_after, base_delay) + jitter, 60)
                     time.sleep(delay)
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 last_exc = exc
