@@ -27,6 +27,10 @@ on:
         description: "Extra Gradle CLI args (e.g. -PBASE_URL=...)"
         type: string
         default: ""
+      run_lint:
+        description: "Run Android Lint before packaging APK"
+        type: boolean
+        default: true
       require_signing:
         description: "Fail if ANDROID_KEYSTORE_BASE64 is missing"
         type: boolean
@@ -67,6 +71,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: ${{ inputs.gradle_version }}
+          cache-read-only: false
 
       - name: Decode Android Release Keystore
         env:
@@ -83,6 +88,11 @@ jobs:
             echo "HAS_KEYSTORE=false" >> "$GITHUB_ENV"
           fi
 
+      - name: Run Android Lint
+        if: ${{ inputs.run_lint }}
+        working-directory: ${{ inputs.project_dir }}
+        run: gradle lintDebug ${{ inputs.gradle_args }}
+
       - name: Build Android APK
         working-directory: ${{ inputs.project_dir }}
         env:
@@ -97,6 +107,16 @@ jobs:
           else
             gradle assembleDebug ${{ inputs.gradle_args }}
             cp app/build/outputs/apk/debug/*.apk "${{ inputs.apk_filename }}"
+          fi
+
+      - name: Verify APK Signature
+        working-directory: ${{ inputs.project_dir }}
+        run: |
+          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs "${{ inputs.apk_filename }}"
+          else
+            echo "::notice::apksigner not found on runner; skipping cert print."
           fi
 
       - name: Upload APK artifact
