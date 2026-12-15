@@ -4,14 +4,16 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-__version__ = "1.0.0"
+__version__ = "1.5.0"
 
 
 def _load_hermes_config(repo_root: Path) -> dict[str, Any]:
@@ -31,7 +33,16 @@ def _extract_custom_block(readme_path: Path) -> str:
         text,
         re.DOTALL,
     )
-    return m.group(1).strip() if m else ""
+    if m:
+        return m.group(1).strip()
+    # Safe migration: preserve existing README body (strip leading title/badges) when markers are absent
+    body = re.sub(r"^\s*<p[^>]*>.*?</p>\s*", "", text, flags=re.DOTALL)
+    body = re.sub(r"^#\s+[^\n]+\n+", "", body)
+    lines = [
+        ln for ln in body.splitlines()
+        if not ln.strip().startswith("[![")
+    ]
+    return "\n".join(lines).strip()
 
 
 def _build_badges(
@@ -69,11 +80,34 @@ def _build_badges(
     return badges
 
 
+def _build_quick_links(repo_slug: str, docs_url: str, has_support: bool) -> str:
+    links = [
+        f"[📖 Docs]({docs_url})" if docs_url else f"[📖 Repository](https://github.com/{repo_slug})",
+        "[✨ Features](#-features)",
+        "[📦 Installation](#-installation)",
+        "[🐛 Issues](https://github.com/" + repo_slug + "/issues)",
+        "[🛡️ Security](SECURITY.md)",
+        "[🤝 Contributing](#-contributing)",
+        "[❤️ Support](#-support-this-project)" if has_support else "[💬 Discussions](https://github.com/" + repo_slug + "/discussions)",
+        "[📄 License](#-license)",
+    ]
+    row1 = " | ".join(links[:4])
+    row2 = " | ".join(links[4:])
+    return (
+        "## 🧭 Quick Links\n\n"
+        "| | | | |\n"
+        "| :--- | :--- | :--- | :--- |\n"
+        f"| {row1} |\n"
+        f"| {row2} |"
+    )
+
+
 def _build_installation(
     repo_slug: str, repo_name: str, repo_type: str, domain: str
 ) -> str:
     if repo_type == "ha-integration":
         return (
+            "<!-- readme:install-start -->\n"
             "<!-- ha-marketplace:exclude-start -->\n"
             "## 📦 Installation\n\n"
             "### Home Assistant Marketplace (fka HACS) (Recommended)\n\n"
@@ -81,15 +115,100 @@ def _build_installation(
             f"2. Search for **{repo_name}** (or add `https://github.com/{repo_slug}` as a custom repository).\n"
             "3. Download the integration and restart Home Assistant.\n"
             f"4. Add the integration via **Settings → Devices & Services → Add Integration** (`{domain or repo_name}`).\n\n"
-            "<!-- ha-marketplace:exclude-end -->"
+            "<!-- ha-marketplace:exclude-end -->\n"
+            "<!-- readme:install-end -->"
+        )
+    if repo_type == "ha-addon":
+        encoded = repo_slug.replace("/", "%2F")
+        return (
+            "<!-- readme:install-start -->\n"
+            "## 📦 Installation\n\n"
+            "### Stable Channel (Recommended)\n\n"
+            f"[![Add Stable Repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2F{encoded})\n\n"
+            f"Or add `https://github.com/{repo_slug}` under **Settings → Apps → App Store → ⋮ → Repositories**.\n\n"
+            "### Edge Channel (Beta / Dev)\n\n"
+            f"Add `https://github.com/{repo_slug}#edge` for pre-release builds.\n"
+            "<!-- readme:install-end -->"
         )
     return (
-        "## 📦 Installation & Usage\n\n"
+        "<!-- readme:install-start -->\n"
+        "## 📦 Installation\n\n"
         "```bash\n"
         f"git clone https://github.com/{repo_slug}.git\n"
         f"cd {repo_name}\n"
-        "```"
+        "```\n"
+        "<!-- readme:install-end -->"
     )
+
+
+def _resolve_sponsors(cfg: dict[str, Any], readme_cfg: dict[str, Any], owner: str) -> dict[str, Any]:
+    raw = cfg.get("sponsors") if isinstance(cfg.get("sponsors"), dict) else {}
+    is_faserf = owner.lower() == "faserf"
+    default_on = is_faserf and (
+        bool(readme_cfg.get("show_support", True)) if "show_support" in readme_cfg else True
+    )
+    enabled = bool(raw.get("enabled", default_on))
+    if readme_cfg.get("show_support") is False:
+        enabled = False
+    return {
+        "enabled": enabled,
+        "github": str(raw.get("github") or readme_cfg.get("sponsor_github") or ("FaserF" if is_faserf else "")),
+        "paypal": str(raw.get("paypal") or readme_cfg.get("sponsor_paypal") or ("FaserF" if is_faserf else "")),
+        "kofi": str(raw.get("kofi") or readme_cfg.get("sponsor_kofi") or ""),
+        "custom_markdown": str(raw.get("custom_markdown") or ""),
+    }
+
+
+def _build_support_section(sp: dict[str, Any]) -> str:
+    if sp.get("custom_markdown"):
+        return f"<!-- readme:support-start -->\n{sp['custom_markdown'].strip()}\n<!-- readme:support-end -->"
+    badges: list[str] = []
+    if sp.get("github"):
+        badges.append(
+            f"[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/{sp['github']})"
+        )
+    if sp.get("paypal"):
+        badges.append(
+            f"[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/{sp['paypal']})"
+        )
+    if sp.get("kofi"):
+        badges.append(
+            f"[![Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-%23FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/{sp['kofi']})"
+        )
+    if not badges:
+        return ""
+    return (
+        "<!-- readme:support-start -->\n"
+        "## ❤️ Support This Project\n\n"
+        "> I maintain this project in my **free time** — bug hunting, new features, and testing on real hardware. "
+        "Every donation helps keep open-source projects independent and 100% free.\n\n"
+        "<div align=\"center\">\n\n"
+        + "&nbsp;&nbsp;\n".join(badges)
+        + "\n\n</div>\n<!-- readme:support-end -->"
+    )
+
+
+def _detect_repo_slug(repo_root: Path, repo_name: str, readme_cfg: dict[str, Any]) -> str:
+    if readme_cfg.get("repo_slug"):
+        return str(readme_cfg["repo_slug"])
+    env_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if env_repo and "/" in env_repo:
+        return env_repo
+    try:
+        res = subprocess.run(
+            ["git", "-C", str(repo_root), "remote", "get-url", "origin"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        m = re.search(r"github\.com[:/]([^/]+/[^/.\s]+)", res.stdout or "")
+        if m:
+            return m.group(1).removesuffix(".git")
+    except (OSError, subprocess.SubprocessError):
+        pass
+    owner = str(readme_cfg.get("owner") or os.environ.get("GITHUB_REPOSITORY_OWNER") or "FaserF")
+    return f"{owner}/{repo_name}"
 
 
 def render_readme(repo_root: Path) -> str:
@@ -103,32 +222,46 @@ def render_readme(repo_root: Path) -> str:
     )
 
     repo_name = str(readme_cfg.get("repo_name") or repo_root.resolve().name)
-    repo_slug = str(readme_cfg.get("repo_slug") or f"FaserF/{repo_name}")
+    repo_slug = _detect_repo_slug(repo_root, repo_name, readme_cfg)
+    owner = repo_slug.split("/", 1)[0]
     repo_type = str(cfg.get("type") or "generic")
     domain = str(ha_cfg.get("domain") or readme_cfg.get("domain") or "")
     title = str(readme_cfg.get("title") or repo_name)
     tagline = str(readme_cfg.get("tagline") or "").strip()
     logo = str(readme_cfg.get("logo") or "").strip()
-    docs_url = str(readme_cfg.get("docs_url") or "").strip()
+    pages_cfg = cfg.get("pages") if isinstance(cfg.get("pages"), dict) else {}
+    docs_url = str(readme_cfg.get("docs_url") or pages_cfg.get("site_url") or "").strip()
+    if not docs_url and pages_cfg.get("enabled"):
+        docs_url = f"https://{owner.lower()}.github.io/{repo_name}/"
     zip_name = str(readme_cfg.get("zip_name") or (f"{domain}.zip" if domain else ""))
-    show_support = bool(readme_cfg.get("show_support", repo_type == "ha-integration"))
-    show_agent_commands = bool(readme_cfg.get("show_agent_commands", True))
+    sponsors = _resolve_sponsors(cfg, readme_cfg, owner)
+    show_support = bool(sponsors["enabled"])
+    show_agent_commands = bool(readme_cfg.get("show_agent_commands", owner.lower() == "faserf"))
+    show_quick_links = bool(readme_cfg.get("quick_links", True))
 
-    parts: list[str] = [f"# {title}"]
+    header_parts: list[str] = [f"# {title}"]
     if logo:
-        parts.append(
+        header_parts.append(
             f'<img src="{logo}" alt="{title} Logo" align="right" width="128" height="128">'
         )
 
     badges = _build_badges(repo_slug, repo_type, domain, docs_url, zip_name)
-    parts.append(
+    header_parts.append(
         "<!-- ha-marketplace:exclude-start -->\n"
         + "\n".join(badges)
         + "\n<!-- ha-marketplace:exclude-end -->"
     )
 
     if tagline:
-        parts.append(tagline)
+        header_parts.append(tagline)
+    if show_quick_links:
+        header_parts.append(_build_quick_links(repo_slug, docs_url, show_support))
+
+    parts: list[str] = [
+        "<!-- readme:header-start -->\n"
+        + "\n\n".join(header_parts)
+        + "\n<!-- readme:header-end -->"
+    ]
 
     custom_file = str(
         readme_cfg.get("custom_sections_file") or ".github/readme-sections.md"
@@ -146,19 +279,25 @@ def render_readme(repo_root: Path) -> str:
             + custom_body
             + "\n<!-- readme:custom-end -->"
         )
+    else:
+        parts.append(
+            "<!-- readme:custom-start -->\n"
+            "<!-- Add your project-specific Features, Architecture, Screenshots & FAQ here. Everything outside these markers is auto-managed by repo-template. -->\n"
+            "## ✨ Features\n\n"
+            f"- Built for **{repo_type}** with standardized CI, security scanning, and documentation.\n"
+            "<!-- readme:custom-end -->"
+        )
 
     parts.append(_build_installation(repo_slug, repo_name, repo_type, domain))
 
     if show_support:
-        parts.append(
-            "## ❤️ Support This Project\n\n"
-            "> Donations are completely voluntary and help cover test hardware and maintenance time.\n\n"
-            "[![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=flat-square&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF) "
-            "[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=flat-square&logo=paypal&logoColor=white)](https://paypal.me/FaserF)"
-        )
+        support_md = _build_support_section(sponsors)
+        if support_md:
+            parts.append(support_md)
 
+    footer_parts: list[str] = []
     if show_agent_commands:
-        parts.append(
+        footer_parts.append(
             "## 🤖 Autonomous Agent Commands\n\n"
             "Interact with `faserf-hermes-agent[bot]` in issues and pull requests:\n\n"
             "- `@faserf-hermes-agent review` — Request an on-demand automated code review.\n"
@@ -166,21 +305,32 @@ def render_readme(repo_root: Path) -> str:
             "- `@faserf-hermes-agent help` — Display supported commands and capabilities."
         )
 
-    parts.append(
+    footer_parts.append(
         "## 🤝 Contributing\n\n"
         f"Contributions, issues, and feature requests are welcome via the [issues page](https://github.com/{repo_slug}/issues).\n\n"
         "## 📄 License\n\n"
         "Distributed under the [MIT License](LICENSE)."
+    )
+    parts.append(
+        "<!-- readme:footer-start -->\n"
+        + "\n\n".join(footer_parts)
+        + "\n<!-- readme:footer-end -->"
     )
 
     return "\n\n".join(parts) + "\n"
 
 
 def is_readme_managed(repo_root: Path) -> bool:
-    """Return True only when .github/hermes-repo.yml opts into readme.managed: true."""
+    """Return True unless .github/hermes-repo.yml explicitly sets readme.managed: false."""
+    if repo_root.name == "repo-template":
+        return False
     cfg = _load_hermes_config(repo_root)
+    if not cfg or cfg.get("deprecated"):
+        return False
     readme_cfg = cfg.get("readme")
-    return isinstance(readme_cfg, dict) and bool(readme_cfg.get("managed", False))
+    if isinstance(readme_cfg, dict) and "managed" in readme_cfg:
+        return bool(readme_cfg["managed"])
+    return True
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -17,7 +17,7 @@ import re
 import subprocess
 from pathlib import Path
 
-__version__ = "2.1.0"
+__version__ = "1.5.0"
 
 VER_RE = re.compile(
     r"^v?(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?(?:-(dev|nightly|alpha|a|beta|b|rc)\.?(\d+)?|(a|b|rc)(\d+))?$",
@@ -267,9 +267,13 @@ def get_current_version(
     except (subprocess.SubprocessError, OSError):
         pass
 
+    if tag_ver and file_ver and VER_RE.match(file_ver.strip()):
+        return (
+            tag_ver
+            if _version_sort_key(tag_ver) >= _version_sort_key(file_ver)
+            else file_ver
+        )
     if from_files and file_ver:
-        if tag_ver and _version_sort_key(tag_ver) > _version_sort_key(file_ver):
-            return tag_ver
         return file_ver
     if tag_ver:
         return tag_ver
@@ -325,6 +329,32 @@ def write_version(ver: str, manifest_path: str | None = None) -> None:
         suffix = "\n" if raw.endswith("\n") else ""
         if raw.strip() != clean:
             Path("VERSION").write_text(f"{clean}{suffix}", encoding="utf-8")
+
+    rel_cfg = _read_hermes_release_config()
+    if rel_cfg.get("bump_script_versions") and Path("scripts").is_dir():
+        for sp in sorted(Path("scripts").glob("*.py")):
+            stxt = sp.read_text(encoding="utf-8")
+            snew = re.sub(
+                r'^(__version__\s*=\s*)["\'][^"\']*["\']',
+                rf'\g<1>"{clean}"',
+                stxt,
+                count=1,
+                flags=re.MULTILINE,
+            )
+            if snew != stxt:
+                sp.write_text(snew, encoding="utf-8")
+        ts_path = Path(".github/template-sync.json")
+        if ts_path.is_file():
+            try:
+                ts_data = json.loads(ts_path.read_text(encoding="utf-8"))
+                if isinstance(ts_data, dict):
+                    ts_data["template_ref"] = f"v{clean}"
+                    ts_path.write_text(
+                        json.dumps(ts_data, indent=2, sort_keys=True) + "\n",
+                        encoding="utf-8",
+                    )
+            except (OSError, json.JSONDecodeError):
+                pass
 
 
 def calculate_version(

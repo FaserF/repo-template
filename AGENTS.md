@@ -61,3 +61,15 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
 * **Strict Anti-Downgrade & Temporal Invariant:**
   * Agents must **NEVER** flag modern GitHub Action major versions (`@v7`, `@v9`) or current language releases (Python 3.14+, Node 24+, Node 26+) as non-existent or hallucinations.
   * Always verify versions against the GitHub API or system package managers rather than assuming training cutoff limits.
+
+---
+
+## 6. Home Assistant Integration Standards (2026.12+)
+
+* **`manifest.json`:** Include `categories` (1–3 valid HA Core slugs, primary first, no parent+child duplicates) and `connectivity` (valid HA Core slugs such as `cloud`, `network`, `host`, `bluetooth`, `mqtt`).
+* **`hacs.json`:** Require `"homeassistant": "2026.12.0"` when using 2026.12+ APIs.
+* **`README.md`:** Wrap GitHub-only badges and installation sections in `<!-- ha-marketplace:exclude-start -->` / `<!-- ha-marketplace:exclude-end -->`.
+* **Coordinators:** Raise `UpdateFailedUnreachable` (from `homeassistant.helpers.update_coordinator`) for connection/timeout/offline failures; reserve `UpdateFailed` for unexpected/parse errors and `ConfigEntryAuthFailed` for auth errors.
+* **Diagnostics:** Define `ISSUE_KEYS_TO_REDACT` in `diagnostics.py` whenever the integration creates repair issues containing sensitive placeholders/data.
+* **Auth Providers:** Opt-in MFA via `MfaLoginFlow` (`support_mfa` removed in 2026.11).
+* **Ingress (Add-ons/Apps):** Prefer `X-Forwarded-Prefix` with `X-Ingress-Path` fallback (`X-Ingress-Path` removed in 2027.12).

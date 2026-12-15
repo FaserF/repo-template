@@ -49,7 +49,7 @@ else:
         resolve_github_login,
     )
 
-__version__ = "2.2.0"
+__version__ = "1.5.0"
 
 MAX_PER_SECTION = 15
 MAX_HASHES_PER_ITEM = 3

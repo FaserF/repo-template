@@ -11,7 +11,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.3.5"
+__version__ = "1.5.0"
 
 MAX_READ_CHARS = 16000
 MAX_CMD_CHARS = 8000

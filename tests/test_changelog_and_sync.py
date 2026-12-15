@@ -208,10 +208,16 @@ class ChangelogAndSyncTests(unittest.TestCase):
             self.assertIn(
                 f"`release.yml` | updated | `v1.0.24` | `{tlib.TEMPLATE_VERSION}`", body
             )
+            from scripts import release_sync as rs
+            from scripts import version_manager as vm
+
             self.assertIn(
-                "`version_manager.py` | centralized | `1.0.0` | `2.1.0`", body
+                f"`version_manager.py` | centralized | `1.0.0` | `{vm.__version__}`",
+                body,
             )
-            self.assertIn("`release_sync.py` | centralized | `—` | `1.1.1`", body)
+            self.assertIn(
+                f"`release_sync.py` | centralized | `—` | `{rs.__version__}`", body
+            )
             caller_rel = tlib.get_caller_workflow_release()
             self.assertIn(
                 "github.event_name != 'workflow_dispatch' || inputs.sync_counterpart != false",

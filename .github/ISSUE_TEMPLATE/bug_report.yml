@@ -1,39 +1,12 @@
 name: 🐛 Bug Report
 description: Create a report to help improve this project.
 title: "[Bug]: "
-labels: ["bug", "triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
         Thanks for opening an issue! Automated triage and diagnostics are provided by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent).
-        **Please make sure to redact/mask any credentials, tokens, or personal data before submitting.**
-
-  - type: dropdown
-    id: component_area
-    attributes:
-      label: Component / Connection Type
-      description: Which part or connection method of the integration is affected?
-      options:
-        - "Config Flow / Authentication / 2FA"
-        - "Cloud API / WebSocket"
-        - "Local API / Polling"
-        - "Sensors / Entities / Attributes"
-        - "Embedded Panel / Frontend UI"
-        - "Legacy Migration / Marketplace"
-        - "Services / Automations"
-        - "Other"
-    validations:
-      required: true
-
-  - type: input
-    id: provider_target
-    attributes:
-      label: Bank / Device / Provider / Service (if applicable)
-      description: Specific bank, broker, device model, store, or external service involved.
-      placeholder: "e.g. ING-DiBa, Trade Republic, Nest Mini, Steam"
-    validations:
-      required: false
 
   - type: input
     id: version
@@ -48,21 +21,8 @@ body:
     id: env_version
     attributes:
       label: Environment Version (Home Assistant / Python / OS)
-      description: Applicable runtime environment details (e.g. Home Assistant 2026.12.2, Python 3.14).
-      placeholder: "e.g. Home Assistant 2026.12.2"
-    validations:
-      required: true
-
-  - type: dropdown
-    id: ha_install_type
-    attributes:
-      label: Installation Type
-      options:
-        - "Home Assistant OS"
-        - "Home Assistant Container (Docker)"
-        - "Home Assistant Supervised"
-        - "Home Assistant Core"
-        - "Other / Standalone"
+      description: Applicable runtime environment details (e.g. Home Assistant 2026.11.2, Python 3.14, Ubuntu 24.04).
+      placeholder: "e.g. Home Assistant 2026.11.2"
     validations:
       required: false
 
@@ -104,15 +64,6 @@ body:
       required: true
 
   - type: textarea
-    id: diagnostics
-    attributes:
-      label: Diagnostics (Masked)
-      description: Paste relevant masked diagnostics JSON (ensure no secrets remain).
-      render: json
-    validations:
-      required: false
-
-  - type: textarea
     id: logs
     attributes:
       label: Diagnostic Logs & Tracebacks
@@ -127,8 +78,6 @@ body:
       label: Checklist
       options:
         - label: I have checked existing issues and documentation for duplicates.
-          required: true
-        - label: I have removed/masked all personal credentials, PINs, tokens, and secrets.
           required: true
         - label: I understand this project is maintained in free time by @FaserF with assistance from Hermes Fleet AI.
           required: true

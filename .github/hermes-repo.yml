@@ -13,15 +13,41 @@ replacement: ""
 #     - local_services
 #   min_ha_version: "2026.12.0"
 
-# Standardized README Rendering (optional; checked in CI when managed: true)
-# readme:
-#   managed: true
-#   title: "Example Integration"
-#   tagline: "Short repository description."
-#   docs_url: "https://faserf.github.io/example/"
-#   show_support: true
-#   show_agent_commands: true
-#   custom_sections_file: ".github/readme-sections.md"
+# Frontend UI Kit Sync (strictly opt-in; enabled only for repos with a Web UI)
+frontend:
+  enabled: false # true for repos with an embedded HA panel or add-on Web UI
+  mode: none # none | ha-panel | addon-ui
+
+# Opt-in Glassmorphic GitHub Pages Site (renders docs/*.md + README via render_pages.py)
+pages:
+  enabled: true # default false in synced repos; true here so repo-template builds its own live docs
+  # site_url: "https://faserf.github.io/repo-template/"
+
+# Universal Sponsors & FUNDING.yml (default off for external users; auto-on when owner == FaserF)
+sponsors:
+  enabled: true
+  github: FaserF
+  # paypal: FaserF
+  # kofi: ""
+
+# Standardized README Rendering (set managed: false to opt out)
+readme:
+  managed: false # repo-template is the template repository itself; child repos default to true
+  # title: "Example Integration"
+  # tagline: "Short repository description."
+  # docs_url: "https://faserf.github.io/example/"
+  quick_links: true
+  show_support: true
+  show_agent_commands: true
+  # custom_sections_file: ".github/readme-sections.md"
+
+# Standardized GitHub Issue Templates (set enabled: false to opt out)
+issue_templates:
+  enabled: true
+
+# Renovate Dependency & Template Sync Automation
+renovate:
+  enabled: true
 
 # Profile: full (all workflows, deep testing, OpenHands solver) | minimal (lightweight linter, basic CI)
 profile: full
@@ -47,9 +73,10 @@ releases:
   semantic: true
   draft: false
   version_scheme: auto # auto | semver | calver
-  changelog_file: false # true to prepend release notes into CHANGELOG.md
-  post_dev_bump: true # bump to X.Y.(Z+1)-dev0 after stable release and -devN+1 on merged PRs (auto-disabled for ha-addon)
-  auto_beta: true # intelligent weekly beta releases when meaningful commits exist (auto-disabled for ha-addon)
+  changelog_file: true # true to prepend release notes into CHANGELOG.md
+  post_dev_bump: false # clean SemVer tags for Renovate tracking
+  auto_beta: false
+  bump_script_versions: true # bump __version__ in scripts/*.py on release
   # release_sync:
   #   enabled: false
   #   counterpart_repo: FaserF/hassio-addons

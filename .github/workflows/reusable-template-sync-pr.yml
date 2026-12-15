@@ -1,0 +1,60 @@
+name: Reusable Template Sync on Renovate PR
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-pr:
+    name: Materialize Template Files in Renovate PR
+    if: >-
+      github.event_name == 'pull_request' &&
+      startsWith(github.head_ref, 'renovate/faserf-repo-template')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR Branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+
+      - name: Resolve Target Template Ref
+        id: ref
+        run: |
+          TAG=$(python3 -c 'import json; print(json.load(open(".github/template-sync.json")).get("template_ref", "main"))')
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout FaserF/repo-template
+        uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ steps.ref.outputs.tag }}
+          path: .repo-template
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Sync Dependencies
+        run: python -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
+
+      - name: Sync Template Files Locally
+        run: |
+          python .repo-template/scripts/fleet_template_sync.py --local --repo-path . --apply
+          rm -rf .repo-template
+
+      - name: Commit Synced Files to Renovate PR
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No additional template file changes for this repository."
+            exit 0
+          fi
+          git config user.name "faserf-hermes-agent[bot]"
+          git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore(template): materialize synced files for ${{ steps.ref.outputs.tag }}"
+          git push

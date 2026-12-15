@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.3.5"
+__version__ = "1.5.0"
 
 MAX_FILE_LINES = 600
 SOURCE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go"}

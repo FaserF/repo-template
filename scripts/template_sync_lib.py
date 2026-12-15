@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.3.5"
+__version__ = "1.5.0"
 
 TEMPLATE_REPO = "FaserF/repo-template"
 TEMPLATE_VERSION = "v1"
@@ -503,6 +503,26 @@ jobs:
 """
 
 
+def get_caller_workflow_template_sync_pr() -> str:
+    return f"""name: Template Sync (Renovate PR)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/template-sync.json"
+      - ".github/workflows/**"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-pr:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-template-sync-pr.yml@{TEMPLATE_VERSION}
+"""
+
+
 def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
     """Generate a tailored PR title and body describing exact file and version diffs."""
     parts: list[str] = []
@@ -572,12 +592,47 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
     return title, "\n".join(lines) + "\n"
 
 
-def ensure_renovate_v1_rule(clone_path: Path, changes: SyncChangeSet) -> None:
-    """Ensure existing renovate.json keeps FaserF/repo-template on major tag v1."""
-    v1_rules = [
-        {"description": "Never pin digests for FaserF/repo-template; keep on floating v1", "matchManagers": ["github-actions"], "matchPackageNames": [r"/^FaserF\/repo-template/"], "pinDigests": False},
-        {"description": "Only allow major updates for FaserF/repo-template (stay on v1)", "matchManagers": ["github-actions"], "matchPackageNames": [r"/^FaserF\/repo-template/"], "matchUpdateTypes": ["minor", "patch", "pin", "digest"], "enabled": False},
-    ]
+def build_markdown_diff_pr_body(
+    *,
+    heading: str,
+    summary_line: str,
+    table_headers: list[str],
+    rows: list[list[str]],
+    footer_source: str = "repo-template",
+) -> str:
+    """Build a standardized Renovate-style Markdown table PR body authored by faserf-hermes-agent[bot]."""
+    lines: list[str] = [f"## {heading}", "", summary_line, ""]
+    if rows:
+        lines.append("| " + " | ".join(table_headers) + " |")
+        lines.append("|" + "|".join("---" for _ in table_headers) + "|")
+        for row in rows:
+            lines.append("| " + " | ".join(str(cell) for cell in row) + " |")
+        lines.append("")
+    lines.append(
+        f"> *Generated autonomously by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) via `{footer_source}`.*"
+    )
+    return "\n".join(lines) + "\n"
+
+
+def ensure_renovate_template_rule(clone_path: Path, changes: SyncChangeSet) -> None:
+    """Ensure renovate.json tracks FaserF/repo-template releases in one grouped PR."""
+    group_rule: dict[str, Any] = {
+        "description": "Group all FaserF/repo-template updates (workflows, scripts, frontend, README, issue templates) into one PR per release",
+        "matchManagers": ["github-actions", "custom.regex"],
+        "matchPackageNames": [r"/^FaserF\/repo-template/"],
+        "groupName": "FaserF/repo-template",
+        "pinDigests": False,
+        "automerge": False,
+        "addLabels": ["template-sync"],
+    }
+    custom_mgr: dict[str, Any] = {
+        "customType": "regex",
+        "description": "Track FaserF/repo-template release version in .github/template-sync.json",
+        "managerFilePatterns": [r"/^\.github/template-sync\.json$/"],
+        "matchStrings": [r'"template_ref":\s*"(?<currentValue>v[^"]+)"'],
+        "depNameTemplate": "FaserF/repo-template",
+        "datasourceTemplate": "github-releases",
+    }
     for rel in (".github/renovate.json", "renovate.json"):
         rpath = clone_path / rel
         if not rpath.is_file():
@@ -586,10 +641,40 @@ def ensure_renovate_v1_rule(clone_path: Path, changes: SyncChangeSet) -> None:
             cfg = json.loads(rpath.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if not isinstance(cfg, dict) or not isinstance(cfg.setdefault("packageRules", []), list):
+        if not isinstance(cfg, dict):
             continue
-        if any("repo-template" in str(r.get("matchPackageNames", "")) for r in cfg["packageRules"] if isinstance(r, dict)):
+        rules = cfg.setdefault("packageRules", [])
+        mgrs = cfg.setdefault("customManagers", [])
+        if not isinstance(rules, list) or not isinstance(mgrs, list):
             continue
-        cfg["packageRules"].extend(v1_rules)
+
+        filtered_rules = [
+            r for r in rules
+            if not (isinstance(r, dict) and "repo-template" in str(r.get("matchPackageNames", "")))
+        ]
+        filtered_rules.append(group_rule)
+        has_mgr = any(
+            isinstance(m, dict) and m.get("depNameTemplate") == "FaserF/repo-template"
+            for m in mgrs
+        )
+        new_mgrs = list(mgrs)
+        if not has_mgr:
+            new_mgrs.append(custom_mgr)
+
+        if filtered_rules == rules and new_mgrs == mgrs:
+            continue
+        cfg["packageRules"] = filtered_rules
+        cfg["customManagers"] = new_mgrs
         rpath.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
-        changes.configs.append(ChangeEntry(name=rel, action="updated", note="Pin FaserF/repo-template to major v1 in Renovate"))
+        changes.configs.append(
+            ChangeEntry(
+                name=rel,
+                action="updated",
+                note="Enable Renovate grouped FaserF/repo-template release tracking",
+            )
+        )
+
+
+def ensure_renovate_v1_rule(clone_path: Path, changes: SyncChangeSet) -> None:
+    """Backward-compatible alias for ensure_renovate_template_rule."""
+    ensure_renovate_template_rule(clone_path, changes)

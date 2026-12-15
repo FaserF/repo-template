@@ -206,7 +206,6 @@ jobs:
                   cl_file.write_text("".join(lines), encoding="utf-8")
           print(f"Injected dynamic deprecation notice (target={target or 'none'})")
           PY
-
       - name: Bump Version, Templates & Tag (When Not Re-Release)
         id: tagstep
         if: steps.meta.outputs.skip_release != 'true' && inputs.re_release != true && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (inputs.tag_name == '' || inputs.version_override != '')
@@ -225,9 +224,8 @@ jobs:
           fi
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-          git add custom_components/*/manifest.json pyproject.toml package.json config.yaml VERSION Cargo.toml CHANGELOG.md .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
+          git add custom_components/*/manifest.json pyproject.toml package.json config.yaml VERSION Cargo.toml CHANGELOG.md scripts/*.py .github/template-sync.json .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
           git diff --staged --quiet || git commit -m "chore(release): ${TARGET_TAG} [skip ci]"
-          git pull --rebase origin "${REF_NAME}" || true
           git tag -f "$TARGET_TAG"
           git push origin "HEAD:${REF_NAME}"
           git push origin "$TARGET_TAG" --force
@@ -272,7 +270,6 @@ jobs:
           else
             npm run build
           fi
-
       - name: Package HACS Zip Release
         id: hacs-zip
         if: steps.meta.outputs.skip_release != 'true'
@@ -321,7 +318,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          if [ ! -f "meta.json" ] || [ ! -f "manifest.json" ] || ! ls ./*.sln >/dev/null 2>&1; then
+          if [ ! -f "meta.json" ] || [ ! -f "manifest.json" ] || ! ls *.sln >/dev/null 2>&1; then
             echo "files=" >> "$GITHUB_OUTPUT"
             exit 0
           fi

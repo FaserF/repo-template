@@ -44,16 +44,30 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Install Documentation Dependencies
+      - name: Build Documentation Site (Glassmorphic Pages or MkDocs)
         run: |
-          if [ -f docs/requirements.txt ]; then
-            pip install -r docs/requirements.txt
+          USE_PAGES=$(python3 -c "
+          import pathlib, yaml
+          p = pathlib.Path('.github/hermes-repo.yml')
+          if not p.is_file():
+              print('false')
+          else:
+              cfg = yaml.safe_load(p.read_text(encoding='utf-8')) or {}
+              print('true' if (cfg.get('pages') or {}).get('enabled') else 'false')
+          " 2>/dev/null || echo "false")
+          if [ "$USE_PAGES" = "true" ] && [ -f "scripts/render_pages.py" ]; then
+            python3 scripts/render_pages.py --root . --out ./site --write
+          elif [ -f "mkdocs.yml" ]; then
+            if [ -f docs/requirements.txt ]; then
+              pip install -r docs/requirements.txt
+            else
+              pip install mkdocs mkdocs-material
+            fi
+            mkdocs build
           else
-            pip install mkdocs mkdocs-material
+            echo "Neither pages.enabled nor mkdocs.yml found."
+            exit 1
           fi
-
-      - name: Build Documentation Site
-        run: mkdocs build
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v5

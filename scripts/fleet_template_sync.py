@@ -32,7 +32,7 @@ if __package__ == "scripts":
         SyncChangeSet,
         build_dynamic_pr_summary,
         collect_template_script_versions,
-        ensure_renovate_v1_rule,
+        ensure_renovate_template_rule,
         extract_script_version,
         extract_workflow_ref,
         get_caller_workflow_bot,
@@ -48,6 +48,7 @@ if __package__ == "scripts":
         get_caller_workflow_release,
         get_caller_workflow_scheduled_beta,
         get_caller_workflow_security_scanner,
+        get_caller_workflow_template_sync_pr,
     )
 else:
     from template_sync_lib import (  # type: ignore[import-not-found,no-redef]
@@ -59,7 +60,7 @@ else:
         SyncChangeSet,
         build_dynamic_pr_summary,
         collect_template_script_versions,
-        ensure_renovate_v1_rule,
+        ensure_renovate_template_rule,
         extract_script_version,
         extract_workflow_ref,
         get_caller_workflow_bot,
@@ -75,9 +76,10 @@ else:
         get_caller_workflow_release,
         get_caller_workflow_scheduled_beta,
         get_caller_workflow_security_scanner,
+        get_caller_workflow_template_sync_pr,
     )
 
-__version__ = "2.0.0"
+__version__ = "1.5.0"
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
@@ -151,6 +153,95 @@ def sanitize_no_personal_links(content: str) -> str:
         content,
     )
     return content
+
+
+def _sync_frontend_ui_kit(
+    clone_path: Path,
+    prev_manifest: dict[str, Any],
+    hermes_cfg: dict[str, Any],
+    changes: SyncChangeSet,
+) -> bool:
+    """Sync canonical @faserf/ha-ui kit ONLY when explicitly opted-in via hermes-repo.yml or template-sync.json."""
+    fe = hermes_cfg.get("frontend") if isinstance(hermes_cfg.get("frontend"), dict) else {}
+    fe_enabled = bool(fe.get("enabled") is True and fe.get("mode", "ha-panel") == "ha-panel")
+    if not (fe_enabled or prev_manifest.get("has_frontend_panel") is True):
+        return False
+
+    template_root = Path(__file__).resolve().parent.parent / "frontend-template"
+    if not template_root.is_dir():
+        return True
+
+    shared_dir = clone_path / "frontend" / "shared"
+    ha_ui_dest = shared_dir / "ha-ui"
+    ha_ui_dest.mkdir(parents=True, exist_ok=True)
+
+    pairs: list[tuple[Path, Path]] = []
+    for root_file in ("ha-panel-shell.ts", "vite-repo-meta.ts"):
+        src_p = template_root / root_file
+        if src_p.is_file():
+            pairs.append((src_p, shared_dir / root_file))
+    ha_ui_src = template_root / "ha-ui"
+    if ha_ui_src.is_dir():
+        for src_file in ha_ui_src.glob("*.ts"):
+            pairs.append((src_file, ha_ui_dest / src_file.name))
+    tokens_src = template_root / "shared-tokens" / "faserf-tokens.css"
+    if tokens_src.is_file():
+        pairs.append((tokens_src, shared_dir / "faserf-tokens.css"))
+
+    for src, dst in pairs:
+        new_txt = src.read_text(encoding="utf-8")
+        if dst.is_file() and dst.read_text(encoding="utf-8") == new_txt:
+            continue
+        action = "updated" if dst.is_file() else "added"
+        dst.write_text(new_txt, encoding="utf-8")
+        changes.scripts.append(
+            ChangeEntry(
+                name=f"frontend/shared/{dst.relative_to(shared_dir).as_posix()}",
+                action=action,
+                note="Synced canonical @faserf/ha-ui panel kit from repo-template",
+            )
+        )
+    return True
+
+
+def _sync_addon_ui_kit(
+    clone_path: Path,
+    prev_manifest: dict[str, Any],
+    hermes_cfg: dict[str, Any],
+    changes: SyncChangeSet,
+) -> bool:
+    """Sync canonical React addon-ui kit & tokens into hassio-addons/.shared/addon_ui."""
+    fe = hermes_cfg.get("frontend") if isinstance(hermes_cfg.get("frontend"), dict) else {}
+    fe_enabled = bool(fe.get("enabled") is True and fe.get("mode") == "addon-ui")
+    if not (fe_enabled or prev_manifest.get("has_addon_ui") is True):
+        return False
+
+    template_root = Path(__file__).resolve().parent.parent / "frontend-template"
+    addon_src = template_root / "addon-ui"
+    tokens_src = template_root / "shared-tokens" / "faserf-tokens.css"
+    if not addon_src.is_dir():
+        return True
+
+    dest = clone_path / ".shared" / "addon_ui"
+    dest.mkdir(parents=True, exist_ok=True)
+    pairs: list[tuple[Path, Path]] = [(f, dest / f.name) for f in addon_src.glob("*.ts*")]
+    if tokens_src.is_file():
+        pairs.append((tokens_src, dest / "faserf-tokens.css"))
+
+    for src, dst in pairs:
+        new_txt = src.read_text(encoding="utf-8")
+        if dst.is_file() and dst.read_text(encoding="utf-8") == new_txt:
+            continue
+        action = "updated" if dst.is_file() else "added"
+        dst.write_text(new_txt, encoding="utf-8")
+        changes.scripts.append(
+            ChangeEntry(
+                name=f".shared/addon_ui/{dst.name}",
+                action=action,
+                note="Synced canonical React addon-ui kit from repo-template",
+            )
+        )
+    return True
 
 
 def _load_sync_manifest(github_dir: Path) -> dict[str, Any]:
@@ -295,6 +386,7 @@ def _sync_scripts_and_files(
     repo_type: str,
     prev_manifest: dict[str, Any],
     template_scripts: dict[str, str],
+    hermes_cfg: dict[str, Any],
     changes: SyncChangeSet,
 ) -> None:
     if not TEMPLATE_LOCAL_DIR.exists():
@@ -328,6 +420,13 @@ def _sync_scripts_and_files(
             and (clone_path / "renovate.json").exists()
         ):
             continue
+        issue_tpl_cfg = (
+            hermes_cfg.get("issue_templates")
+            if isinstance(hermes_cfg.get("issue_templates"), dict)
+            else {}
+        )
+        if src_rel.startswith(".github/ISSUE_TEMPLATE/") and issue_tpl_cfg.get("enabled") is False:
+            continue
         if dst_path.exists() and src_rel in [
             "AGENTS.md",
             "LICENSE",
@@ -335,9 +434,6 @@ def _sync_scripts_and_files(
             ".gitignore",
             ".markdownlint-cli2.jsonc",
             ".github/renovate.json",
-            ".github/ISSUE_TEMPLATE/bug_report.yml",
-            ".github/ISSUE_TEMPLATE/feature_request.yml",
-            ".github/ISSUE_TEMPLATE/config.yml",
         ]:
             continue
 
@@ -478,8 +574,13 @@ def apply_sync_to_clone(
     template_scripts = collect_template_script_versions(tpl_dir)
 
     _sync_hermes_repo_yml(github_dir, repo_full_name, repo_type, changes)
+    hermes_cfg_pre: dict[str, Any] = {}
+    if (github_dir / "hermes-repo.yml").is_file():
+        loaded_pre = yaml.safe_load((github_dir / "hermes-repo.yml").read_text(encoding="utf-8"))
+        if isinstance(loaded_pre, dict):
+            hermes_cfg_pre = loaded_pre
     _sync_scripts_and_files(
-        clone_path, repo_full_name, repo_type, prev_manifest, template_scripts, changes
+        clone_path, repo_full_name, repo_type, prev_manifest, template_scripts, hermes_cfg_pre, changes
     )
 
     for obsolete in [
@@ -605,10 +706,39 @@ def apply_sync_to_clone(
         get_caller_workflow_close_fixed_issues(),
         changes,
     )
-    if (clone_path / "mkdocs.yml").is_file():
+    _write_workflow_tracked(
+        workflows_dir,
+        "template-sync-pr.yml",
+        get_caller_workflow_template_sync_pr(),
+        changes,
+    )
+    pages_cfg = hermes_cfg.get("pages") if isinstance(hermes_cfg.get("pages"), dict) else {}
+    if (clone_path / "mkdocs.yml").is_file() or pages_cfg.get("enabled") is True:
         _write_workflow_tracked(
             workflows_dir, "deploy_docs.yml", get_caller_workflow_deploy_docs(), changes
         )
+
+    sponsors_cfg = hermes_cfg.get("sponsors") if isinstance(hermes_cfg.get("sponsors"), dict) else {}
+    owner = repo_full_name.split("/", 1)[0] if "/" in repo_full_name else ""
+    sponsors_enabled = sponsors_cfg.get("enabled") if "enabled" in sponsors_cfg else (owner.lower() == "faserf")
+    if sponsors_enabled:
+        gh_sponsor = str(sponsors_cfg.get("github") or ("FaserF" if owner.lower() == "faserf" else "")).strip()
+        kofi_sponsor = str(sponsors_cfg.get("kofi") or "").strip()
+        paypal_sponsor = str(sponsors_cfg.get("paypal") or ("FaserF" if owner.lower() == "faserf" else "")).strip()
+        funding_lines: list[str] = []
+        if gh_sponsor:
+            funding_lines.append(f"github: {gh_sponsor}")
+        if kofi_sponsor:
+            funding_lines.append(f"ko_fi: {kofi_sponsor}")
+        if paypal_sponsor:
+            funding_lines.append(f"custom: ['https://paypal.me/{paypal_sponsor}']")
+        if funding_lines:
+            funding_path = github_dir / "FUNDING.yml"
+            funding_txt = "\n".join(funding_lines) + "\n"
+            if not funding_path.is_file() or funding_path.read_text(encoding="utf-8") != funding_txt:
+                action = "updated" if funding_path.is_file() else "added"
+                funding_path.write_text(funding_txt, encoding="utf-8", newline="\n")
+                changes.configs.append(ChangeEntry(name=".github/FUNDING.yml", action=action))
 
     try:
         from scripts.render_readme import is_readme_managed, render_readme
@@ -646,7 +776,16 @@ def apply_sync_to_clone(
                 )
             )
     else:
-        ensure_renovate_v1_rule(clone_path, changes)
+        ren_cfg = hermes_cfg.get("renovate") if isinstance(hermes_cfg.get("renovate"), dict) else {}
+        if ren_cfg.get("enabled") is not False:
+            if not (github_dir / "renovate.json").is_file() and not (clone_path / "renovate.json").is_file():
+                tpl_ren = TEMPLATE_LOCAL_DIR / ".github" / "renovate.json"
+                if tpl_ren.is_file():
+                    (github_dir / "renovate.json").write_text(tpl_ren.read_text(encoding="utf-8"), encoding="utf-8")
+                    changes.configs.append(
+                        ChangeEntry(name=".github/renovate.json", action="added", note="Onboarded Renovate config")
+                    )
+            ensure_renovate_template_rule(clone_path, changes)
 
     for f in github_dir.rglob("*.y*ml"):
         try:
@@ -657,14 +796,21 @@ def apply_sync_to_clone(
         except OSError as err:
             log.debug("Skipping YAML sanitization for %s: %s", f, err)
 
+    has_frontend_panel = _sync_frontend_ui_kit(clone_path, prev_manifest, hermes_cfg, changes)
+    has_addon_ui = _sync_addon_ui_kit(clone_path, prev_manifest, hermes_cfg, changes)
+
     manifest_path = github_dir / "template-sync.json"
     if changes.has_changes() or not manifest_path.is_file():
-        new_manifest = {
+        new_manifest: dict[str, Any] = {
             "template_repo": TEMPLATE_REPO,
             "template_ref": TEMPLATE_VERSION,
             "sync_tool_version": __version__,
             "scripts": template_scripts,
         }
+        if has_frontend_panel:
+            new_manifest["has_frontend_panel"] = True
+        if has_addon_ui:
+            new_manifest["has_addon_ui"] = True
         manifest_txt = json.dumps(new_manifest, indent=2, sort_keys=True) + "\n"
         if (
             not manifest_path.is_file()
@@ -803,7 +949,37 @@ def main() -> None:
         action="store_true",
         help="Apply changes and open PRs (default is dry-run)",
     )
+    parser.add_argument(
+        "--local",
+        action="store_true",
+        help="Sync a local checked-out repository path in-place without cloning or opening PRs",
+    )
+    parser.add_argument(
+        "--repo-path",
+        default=".",
+        help="Local repository path when --local is set (default: .)",
+    )
     args = parser.parse_args()
+
+    if args.local:
+        repo_path = Path(args.repo_path).resolve()
+        repo_name = (
+            args.repos[0]
+            if args.repos
+            else f"FaserF/{repo_path.name}"
+        )
+        if not args.apply:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                tmp_repo = Path(tmpdir) / repo_path.name
+                shutil.copytree(repo_path, tmp_repo, ignore=shutil.ignore_patterns(".git", "node_modules", ".venv", ".venv314"))
+                changes = apply_sync_to_clone(tmp_repo, repo_name)
+                title, _ = build_dynamic_pr_summary(changes)
+                log.info("[LOCAL DRY-RUN] %s -> %s (changes=%s)", repo_name, title, changes.has_changes())
+        else:
+            changes = apply_sync_to_clone(repo_path, repo_name)
+            title, _ = build_dynamic_pr_summary(changes)
+            log.info("[LOCAL APPLY] %s -> %s (changes=%s)", repo_name, title, changes.has_changes())
+        return
 
     targets: list[str] = []
     if args.pilot:

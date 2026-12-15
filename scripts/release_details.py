@@ -9,6 +9,9 @@ import json
 import os
 import re
 import subprocess
+import tempfile
+import urllib.error
+import urllib.request
 import uuid
 from pathlib import Path
 
@@ -22,7 +25,7 @@ from version_manager import (
     is_hotfix_version,
 )
 
-__version__ = "2.2.0"
+__version__ = "1.5.0"
 
 TAG_RE = VER_RE
 
@@ -264,6 +267,42 @@ def update_changelog_file(
     return False
 
 
+def _fetch_release_stats(repo: str, token: str = "") -> dict[str, int] | None:
+    """Fetch total release count and asset download counts from GitHub API."""
+    if not repo or "/" not in repo:
+        return None
+    headers = {"Accept": "application/vnd.github+json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/releases?per_page=30",
+        headers=headers,
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            releases = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError):
+        return None
+    if not isinstance(releases, list) or not releases:
+        return None
+    total_downloads = sum(
+        int(asset.get("download_count") or 0)
+        for rel in releases
+        if isinstance(rel, dict)
+        for asset in (rel.get("assets") or [])
+        if isinstance(asset, dict)
+    )
+    latest_assets = releases[0].get("assets") or [] if isinstance(releases[0], dict) else []
+    latest_downloads = sum(
+        int(a.get("download_count") or 0) for a in latest_assets if isinstance(a, dict)
+    )
+    return {
+        "release_count": len(releases),
+        "total_downloads": total_downloads,
+        "latest_downloads": latest_downloads,
+    }
+
+
 def main() -> int:
     """Compute target version/tag, changelog body, and emit GITHUB_OUTPUT variables."""
     repo = os.environ.get("GITHUB_REPOSITORY", "")
@@ -393,8 +432,26 @@ def main() -> int:
         parts.append(
             f"| **Full Changelog** | [`{from_tag}...{tag}`](https://github.com/{repo}/compare/{from_tag}...{tag}) |"
         )
+    stats = _fetch_release_stats(repo, os.environ.get("GH_TOKEN", ""))
+    if stats:
+        parts.extend(
+            [
+                "",
+                "### 📊 Release & Download Statistics",
+                "| Metric | Value |",
+                "|---|---|",
+                f"| **Published Releases (recent)** | `{stats['release_count']}` |",
+                f"| **Total Asset Downloads** | `{stats['total_downloads']:,}` |",
+                f"| **Previous Release Downloads** | `{stats['latest_downloads']:,}` |",
+            ]
+        )
     body = "\n".join(parts) + "\n"
-    Path("/tmp/gh_release_body.md").write_text(body, encoding="utf-8")
+    body_path = (
+        Path("/tmp/gh_release_body.md")
+        if Path("/tmp").is_dir()
+        else Path(tempfile.gettempdir()) / "gh_release_body.md"
+    )
+    body_path.write_text(body, encoding="utf-8")
 
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:

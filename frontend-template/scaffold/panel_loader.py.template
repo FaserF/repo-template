@@ -1,0 +1,69 @@
+"""Canonical Home Assistant custom panel loader with SHA-256 cache-busting."""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+from typing import TYPE_CHECKING, Final
+
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.core import callback
+
+if TYPE_CHECKING:
+    from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+
+STATIC_PATH: Final = Path(__file__).resolve().parent.parent / "static"
+
+
+def _panel_cache_key(entry: str) -> str | None:
+    target = STATIC_PATH / "panel" / entry
+    if not target.is_file():
+        return None
+    return hashlib.sha256(target.read_bytes()).hexdigest()[:16]
+
+
+async def async_register_ha_panel(
+    hass: HomeAssistant,
+    *,
+    domain: str,
+    url_path: str,
+    title: str,
+    icon: str,
+    element: str,
+    entry: str,
+    show_in_sidebar: bool = True,
+    require_admin: bool = False,
+) -> CALLBACK_TYPE:
+    """Register static path and embedded Lit 3 custom panel; returns cleanup callback."""
+    static_url = f"/{domain}_static"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(static_url, str(STATIC_PATH), cache_headers=True)]
+    )
+    cache_key = await hass.async_add_executor_job(_panel_cache_key, entry)
+    if cache_key is None:
+
+        @callback
+        def _noop() -> None:
+            return None
+
+        return _noop
+
+    from homeassistant.components import frontend, panel_custom
+
+    module_url = f"{static_url}/panel/{entry}?v={cache_key}"
+    await panel_custom.async_register_panel(
+        hass,
+        webcomponent_name=element,
+        frontend_url_path=url_path,
+        sidebar_title=title if show_in_sidebar else None,
+        sidebar_icon=icon if show_in_sidebar else None,
+        module_url=module_url,
+        embed_iframe=True,
+        require_admin=require_admin,
+    )
+
+    @callback
+    def _async_remove() -> None:
+        frontend.async_remove_panel(hass, url_path, warn_if_unknown=False)
+
+    return _async_remove

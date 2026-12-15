@@ -49,3 +49,71 @@ def test_unmanaged_repo_skips_check(tmp_path: Path) -> None:
     (tmp_path / "README.md").write_text("# Custom\n", encoding="utf-8")
     assert is_readme_managed(tmp_path) is False
     assert main(["--root", str(tmp_path), "--check"]) == 0
+
+
+def test_readme_default_managed_and_safe_migration(tmp_path: Path) -> None:
+    gh = tmp_path / ".github"
+    gh.mkdir(parents=True)
+    (gh / "hermes-repo.yml").write_text("type: python\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        "# Legacy Tool\n\n[![CI](https://example.com/badge.svg)](https://example.com)\n\n## Usage\n\nRun `tool`.\n",
+        encoding="utf-8",
+    )
+
+    assert is_readme_managed(tmp_path) is True
+    rendered = render_readme(tmp_path)
+    assert "<!-- readme:custom-start -->\n## Usage\n\nRun `tool`.\n<!-- readme:custom-end -->" in rendered
+
+    (gh / "hermes-repo.yml").write_text("type: python\nreadme:\n  managed: false\n", encoding="utf-8")
+    assert is_readme_managed(tmp_path) is False
+
+
+def test_renovate_template_rule_grouped_custom_manager(tmp_path: Path) -> None:
+    import json
+
+    from scripts.template_sync_lib import SyncChangeSet, ensure_renovate_template_rule
+
+    gh = tmp_path / ".github"
+    gh.mkdir(parents=True)
+    (gh / "renovate.json").write_text(json.dumps({"packageRules": []}), encoding="utf-8")
+    changes = SyncChangeSet(repo_full_name="FaserF/example", repo_type="python")
+    ensure_renovate_template_rule(tmp_path, changes)
+
+    cfg = json.loads((gh / "renovate.json").read_text(encoding="utf-8"))
+    assert any(r.get("groupName") == "FaserF/repo-template" for r in cfg["packageRules"])
+    assert any(m.get("depNameTemplate") == "FaserF/repo-template" for m in cfg["customManagers"])
+
+
+def test_readme_addon_and_sponsors_opt_in_behavior(tmp_path: Path) -> None:
+    gh = tmp_path / ".github"
+    gh.mkdir(parents=True)
+    # 3rd-party owner: sponsors default off
+    (gh / "hermes-repo.yml").write_text(
+        "type: ha-addon\nreadme:\n  owner: SomeDev\n  repo_name: my-addons\n",
+        encoding="utf-8",
+    )
+    rendered_ext = render_readme(tmp_path)
+    assert "Stable Channel" in rendered_ext
+    assert "supervisor_add_addon_repository" in rendered_ext
+    assert "## ❤️ Support This Project" not in rendered_ext
+
+    # Explicit sponsor opt-in for 3rd-party
+    (gh / "hermes-repo.yml").write_text(
+        "type: ha-addon\nsponsors:\n  enabled: true\n  github: SomeDev\nreadme:\n  owner: SomeDev\n  repo_name: my-addons\n",
+        encoding="utf-8",
+    )
+    rendered_sp = render_readme(tmp_path)
+    assert "https://github.com/sponsors/SomeDev" in rendered_sp
+    assert "## 🧭 Quick Links" in rendered_sp
+
+
+def test_render_pages_live_repo_template_docs(tmp_path: Path) -> None:
+    from scripts.render_pages import build_pages
+
+    repo_root = Path(__file__).resolve().parent.parent
+    built = build_pages(repo_root, tmp_path, check_links=True)
+    assert "index.html" in built
+    assert "PRESETS.html" in built
+    assert "CONFIGURATION.html" in built
+    assert (tmp_path / "assets" / "styles.css").is_file()
+    assert (tmp_path / "search-index.json").is_file()
