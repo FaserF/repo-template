@@ -23,6 +23,9 @@ PRIVACY_TRANSLATION_FRAGMENTS: dict[str, dict[str, Any]] = {
                 },
             }
         },
+        "progress": {
+            "connecting": "Connecting and validating configuration...",
+        },
         "error": {
             "privacy_required": "Please confirm the data processing notice to continue.",
             "cannot_connect": "Failed to connect. Please check host, network, or service availability.",
@@ -48,6 +51,9 @@ PRIVACY_TRANSLATION_FRAGMENTS: dict[str, dict[str, Any]] = {
                     "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie",
                 },
             }
+        },
+        "progress": {
+            "connecting": "Verbindung wird hergestellt und Konfiguration wird geprüft...",
         },
         "error": {
             "privacy_required": "Bitte bestätige den Datenschutzhinweis, um fortzufahren.",
@@ -80,13 +86,14 @@ def _merge_translation_file(
     lang: str,
     *,
     include_privacy: bool,
+    include_progress: bool = True,
 ) -> bool:
     """Merge standard config_flow translation keys into a JSON file if present."""
     if not file_path.is_file():
         return False
     try:
         data = json.loads(file_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
     if not isinstance(data, dict):
         return False
@@ -97,15 +104,13 @@ def _merge_translation_file(
         return False
 
     to_merge: dict[str, Any] = {
-        "error": {
-            k: v
-            for k, v in frag["error"].items()
-            if include_privacy or k != "privacy_required"
-        },
+        "error": {k: v for k, v in frag["error"].items() if include_privacy or k != "privacy_required"},
         "abort": dict(frag["abort"]),
     }
     if include_privacy:
         to_merge["step"] = dict(frag["step"])
+    if include_progress and "progress" in frag:
+        to_merge["progress"] = dict(frag["progress"])
 
     if not _merge_missing(cfg_section, to_merge):
         return False
@@ -133,15 +138,12 @@ def sync_ha_config_flow_base(
     if not custom_components.is_dir():
         return
 
-    cf_cfg = (
-        hermes_cfg.get("config_flow")
-        if isinstance(hermes_cfg.get("config_flow"), dict)
-        else {}
-    )
+    cf_cfg = hermes_cfg.get("config_flow") if isinstance(hermes_cfg.get("config_flow"), dict) else {}
     if cf_cfg.get("sync_base", True) is False:
         return
 
     include_privacy = cf_cfg.get("privacy_step", True) is not False
+    include_progress = cf_cfg.get("progress_step", True) is not False
     tpl_root = template_root or Path(__file__).resolve().parent.parent
     src_base = tpl_root / "templates" / "ha-integration" / "config_flow_base.py"
     if not src_base.is_file():
@@ -168,7 +170,12 @@ def sync_ha_config_flow_base(
             (comp_dir / "translations" / "en.json", "en"),
             (comp_dir / "translations" / "de.json", "de"),
         ):
-            if _merge_translation_file(rel_path, lang, include_privacy=include_privacy):
+            if _merge_translation_file(
+                rel_path,
+                lang,
+                include_privacy=include_privacy,
+                include_progress=include_progress,
+            ):
                 changes.configs.append(
                     change_entry_cls(
                         name=rel_path.relative_to(clone_path).as_posix(),

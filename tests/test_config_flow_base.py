@@ -35,9 +35,19 @@ def _load_config_flow_base() -> types.ModuleType:
             def async_show_form(self, **kwargs: Any) -> dict[str, Any]:
                 return {"type": "form", **kwargs}
 
-            def async_update_reload_and_abort(
-                self, entry: Any, **kwargs: Any
-            ) -> dict[str, Any]:
+            def async_show_progress(self, **kwargs: Any) -> dict[str, Any]:
+                return {"type": "progress", **kwargs}
+
+            def async_show_progress_done(self, **kwargs: Any) -> dict[str, Any]:
+                return {"type": "progress_done", **kwargs}
+
+            def async_show_menu(self, **kwargs: Any) -> dict[str, Any]:
+                return {"type": "menu", **kwargs}
+
+            def async_abort(self, **kwargs: Any) -> dict[str, Any]:
+                return {"type": "abort", **kwargs}
+
+            def async_update_reload_and_abort(self, entry: Any, **kwargs: Any) -> dict[str, Any]:
                 return {"type": "abort", "reason": "reconfigure_successful", **kwargs}
 
         class _OptionsFlow:
@@ -151,9 +161,7 @@ class ConfigFlowBaseTests(unittest.TestCase):
         class OptOutFlow(self.mod.BaseConfigFlow):
             PRIVACY_STEP_ENABLED = False
 
-        res_skip = asyncio.run(
-            OptOutFlow().async_finish_with_privacy("Local", {"host": "10.0.0.2"})
-        )
+        res_skip = asyncio.run(OptOutFlow().async_finish_with_privacy("Local", {"host": "10.0.0.2"}))
         self.assertEqual(res_skip["type"], "create_entry")
         self.assertEqual(res_skip["data"], {"host": "10.0.0.2"})
 
@@ -189,12 +197,8 @@ class ConfigFlowBaseTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            changes = SyncChangeSet(
-                repo_full_name="FaserF/demo", repo_type="ha-integration"
-            )
-            sync_ha_config_flow_base(
-                repo, "ha-integration", {}, changes, ChangeEntry, REPO_ROOT
-            )
+            changes = SyncChangeSet(repo_full_name="FaserF/demo", repo_type="ha-integration")
+            sync_ha_config_flow_base(repo, "ha-integration", {}, changes, ChangeEntry, REPO_ROOT)
             self.assertTrue((comp / "config_flow_base.py").is_file())
             strings = json.loads((comp / "strings.json").read_text(encoding="utf-8"))
             self.assertIn("privacy", strings["config"]["step"])
@@ -206,9 +210,7 @@ class ConfigFlowBaseTests(unittest.TestCase):
             comp2.mkdir(parents=True)
             (comp2 / "manifest.json").write_text('{"domain": "demo2"}', encoding="utf-8")
             (comp2 / "strings.json").write_text('{"config": {}}', encoding="utf-8")
-            changes2 = SyncChangeSet(
-                repo_full_name="FaserF/demo2", repo_type="ha-integration"
-            )
+            changes2 = SyncChangeSet(repo_full_name="FaserF/demo2", repo_type="ha-integration")
             sync_ha_config_flow_base(
                 repo2,
                 "ha-integration",
@@ -219,3 +221,50 @@ class ConfigFlowBaseTests(unittest.TestCase):
             )
             strings2 = json.loads((comp2 / "strings.json").read_text(encoding="utf-8"))
             self.assertNotIn("privacy", strings2["config"].get("step", {}))
+
+    def test_no_literal_optional_component_imports_for_hassfest(self) -> None:
+        src = CFG_BASE_PATH.read_text(encoding="utf-8")
+        self.assertNotIn("from homeassistant.components.hassio", src)
+        self.assertNotIn("from homeassistant.components.application_credentials", src)
+
+    def test_progress_mixin_and_retry_menu(self) -> None:
+        class ProgressFlow(self.mod.BaseConfigFlow):
+            handler = "demo"
+
+        async def _run() -> None:
+            flow = ProgressFlow()
+            loop = asyncio.get_running_loop()
+
+            class _FakeHass:
+                def async_create_task(self, coro: Any, name: str = "") -> asyncio.Task[Any]:
+                    return loop.create_task(coro, name=name)
+
+            flow.hass = _FakeHass()
+
+            async def _work() -> Any:
+                await asyncio.sleep(0)
+                return lambda: flow.async_create_entry(title="Done", data={"ok": True})
+
+            r1 = await flow.async_run_progress("connecting", _work, shield=True)
+            self.assertEqual(r1["type"], "progress")
+            await asyncio.sleep(0.02)
+            r2 = await flow.async_run_progress("connecting", _work, shield=True)
+            self.assertEqual(r2["type"], "progress_done")
+            r3 = await flow.async_step_progress_done()
+            self.assertEqual(r3["type"], "create_entry")
+            self.assertEqual(r3["title"], "Done")
+
+            async def _boom() -> Any:
+                raise RuntimeError("boom")
+
+            await flow.async_run_progress("failing", _boom)
+            await asyncio.sleep(0.02)
+            r_err = await flow.async_step_progress_done()
+            self.assertEqual(r_err["type"], "abort")
+            self.assertEqual(r_err["reason"], "unknown")
+
+            menu = flow.async_show_retry_menu("deploy_failed", "retry", "back")
+            self.assertEqual(menu["type"], "menu")
+            self.assertEqual(menu["menu_options"], ["retry", "back"])
+
+        asyncio.run(_run())
