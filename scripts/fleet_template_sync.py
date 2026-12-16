@@ -867,6 +867,14 @@ def apply_sync_to_clone(
     has_addon_ui = _sync_addon_ui_kit(clone_path, prev_manifest, hermes_cfg, changes)
     has_flutter_tokens = _sync_flutter_tokens_kit(clone_path, prev_manifest, hermes_cfg, changes)
 
+    try:
+        from scripts.ha_config_flow_sync import sync_ha_config_flow_base
+    except ImportError:
+        from ha_config_flow_sync import sync_ha_config_flow_base  # type: ignore[import-not-found,no-redef]
+    sync_ha_config_flow_base(
+        clone_path, repo_type, hermes_cfg, changes, ChangeEntry, TEMPLATE_LOCAL_DIR
+    )
+
     manifest_path = github_dir / "template-sync.json"
     if changes.has_changes() or not manifest_path.is_file():
         new_manifest: dict[str, Any] = {
