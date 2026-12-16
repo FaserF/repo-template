@@ -19,4 +19,5 @@ Centralized UI primitives inspired by **Revera Media Hub** and **Finance Hub**, 
 ## 3. React 19 Add-on Kit (`frontend-template/addon-ui/`)
 
 Synced into `hassio-addons/.shared/addon_ui/` and distributed by `sync_shared_base.py --check`:
+
 - `FloatingDock.tsx`, `GlassCard.tsx`, `SkeletonBlock.tsx`, `AboutModal.tsx`, `OpenIssuesList.tsx`, and `ChatStream.tsx` (ready for `whatsapp`, `AegisBot`, and AI add-ons).

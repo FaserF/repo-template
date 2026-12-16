@@ -5,6 +5,7 @@ Files and README sections synced from `FaserF/repo-template` are **centralized**
 ## Why Direct Edits Are Reverted
 
 If a template-managed file (such as `.github/workflows/*.yml`, `scripts/*`, `frontend/shared/*`, or auto-managed `README.md` blocks) is edited directly in a child repository:
+
 1. Future Renovate template updates would conflict or overwrite your change.
 2. `reusable-ci.yml` runs `scripts/check_template_drift.py --auto-revert` and automatically restores the canonical template version with a commit linking back to this page.
 

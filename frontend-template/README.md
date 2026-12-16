@@ -3,6 +3,7 @@
 Canonical, framework-dual UI standard for Home Assistant Integrations (`Lit 3 + Vite + Brotli`) and Home Assistant Apps / Add-ons (`React 19 + Tailwind v4`).
 
 ## Architecture
+
 - `shared-tokens/faserf-tokens.css` — Framework-agnostic CSS custom properties (HA Light/Dark adaptive glassmorphism + `[data-theme="oled"]`, spring curves, shimmer skeletons).
 - `ha-ui/` — Lit 3 primitives (`primitives.ts`), dynamic HA Options Flow renderer (`config-view.ts`), universal About/README/Open-Issues page (`about-view.ts`), and tokens (`tokens.css.ts`).
 - `ha-panel-shell.ts` — Sticky 56px HA topbar + Revera-style floating bottom pill dock with detached circular `Config & About` button.
@@ -11,7 +12,9 @@ Canonical, framework-dual UI standard for Home Assistant Integrations (`Lit 3 + 
 - `scaffold/` — Starter panel (`panel/src/index.ts`, `panel/src/views/home-view.ts`), `vite.panel.config.ts.template`, `check-size.mjs.template` (`<= 75 KB` Brotli budget), and `panel_loader.py.template`.
 
 ## Opt-In Configuration
-Enable in `.github/hermes-repo.yml` (see [docs/CONFIGURATION.md](../docs/CONFIGURATION.md)):
+
+Enable in `.github/repo-config.yml` (see [docs/CONFIGURATION.md](../docs/CONFIGURATION.md)):
+
 ```yaml
 frontend:
   enabled: true
