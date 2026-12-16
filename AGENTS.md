@@ -66,10 +66,10 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
 
 ## 6. Home Assistant Integration Standards (2026.12+)
 
-* **`manifest.json`:** Include `categories` (1–3 valid HA Core slugs, primary first, no parent+child duplicates) and `connectivity` (valid HA Core slugs such as `cloud`, `network`, `host`, `bluetooth`, `mqtt`).
+* **`manifest.json`:** Include `categories` (1–3 valid HA Core slugs, primary first, no parent+child duplicates) and `connectivity` (valid HA Core slugs: `bluetooth`, `cloud`, `dali`, `dect`, `enocean`, `esphome`, `homekit`, `host`, `infrared`, `insteon`, `knx`, `lorawan`, `matter`, `modbus`, `mqtt`, `network`, `onewire`, `rf`, `serial`, `x10`, `zigbee`, `zwave`; omit both for `entity`/`system` types).
 * **`hacs.json`:** Require `"homeassistant": "2026.12.0"` when using 2026.12+ APIs.
 * **`README.md`:** Wrap GitHub-only badges and installation sections in `<!-- ha-marketplace:exclude-start -->` / `<!-- ha-marketplace:exclude-end -->`.
-* **Coordinators:** Raise `UpdateFailedUnreachable` (from `homeassistant.helpers.update_coordinator`) for connection/timeout/offline failures; reserve `UpdateFailed` for unexpected/parse errors and `ConfigEntryAuthFailed` for auth errors.
-* **Diagnostics:** Define `ISSUE_KEYS_TO_REDACT` in `diagnostics.py` whenever the integration creates repair issues containing sensitive placeholders/data.
+* **Coordinators:** Raise `UpdateFailedUnreachable` (from `homeassistant.helpers.update_coordinator`) **only** for connection/timeout/unreachable failures (so HA logs once at `INFO`); keep `UpdateFailed` for unexpected/parse/rate-limit errors and `ConfigEntryAuthFailed` for auth errors.
+* **Diagnostics:** Define `ISSUE_KEYS_TO_REDACT` in `diagnostics.py` whenever the integration creates repair issues containing sensitive placeholders/data (`host`, `ip`, `mac`, `email`, `phone`, `token`, `username`, etc.).
 * **Auth Providers:** Opt-in MFA via `MfaLoginFlow` (`support_mfa` removed in 2026.11).
 * **Ingress (Add-ons/Apps):** Prefer `X-Forwarded-Prefix` with `X-Ingress-Path` fallback (`X-Ingress-Path` removed in 2027.12).
