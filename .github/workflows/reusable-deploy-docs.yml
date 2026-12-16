@@ -11,6 +11,14 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      pwa_artifact_name:
+        description: "Optional pre-built PWA artifact name to deploy at site root"
+        type: string
+        default: ""
+      docs_subpath:
+        description: "Optional subdirectory inside ./site for docs when pwa_artifact_name is used (e.g. docs)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -42,8 +50,21 @@ jobs:
         with:
           python-version: ${{ inputs.python_version }}
 
+      - name: Download Pre-Built PWA Artifact (Optional)
+        if: inputs.pwa_artifact_name != ''
+        uses: actions/download-artifact@v5
+        with:
+          name: ${{ inputs.pwa_artifact_name }}
+          path: ./site
+
       - name: Build Documentation Site (Glassmorphic Pages or MkDocs)
+        env:
+          DOCS_SUBPATH: ${{ inputs.docs_subpath }}
         run: |
+          OUT_DIR="./site"
+          if [ -n "$DOCS_SUBPATH" ]; then
+            OUT_DIR="./site/$DOCS_SUBPATH"
+          fi
           USE_PAGES=$(python3 -c "
           import pathlib, yaml
           for name in ('repo-config.yml', 'hermes-repo.yml'):
@@ -55,14 +76,14 @@ jobs:
           print('false')
           " 2>/dev/null || echo "false")
           if [ "$USE_PAGES" = "true" ] && [ -f "scripts/render_pages.py" ]; then
-            python3 scripts/render_pages.py --root . --out ./site --write
+            python3 scripts/render_pages.py --root . --out "$OUT_DIR" --write
           elif [ -f "mkdocs.yml" ]; then
             if [ -f docs/requirements.txt ]; then
               pip install -r docs/requirements.txt
             else
               pip install mkdocs mkdocs-material
             fi
-            mkdocs build
+            mkdocs build -d "$OUT_DIR"
           else
             echo "Neither pages.enabled nor mkdocs.yml found."
             exit 1

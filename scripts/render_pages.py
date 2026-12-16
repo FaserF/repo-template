@@ -72,6 +72,7 @@ def md_to_html(md: str) -> tuple[str, str]:
     out: list[str] = []
     title = ""
     in_code = False
+    in_mermaid = False
     in_list = False
     table_rows: list[list[str]] = []
 
@@ -101,11 +102,21 @@ def md_to_html(md: str) -> tuple[str, str]:
         if line.startswith("```"):
             close_list()
             flush_table()
-            out.append("</code></pre>" if in_code else "<pre><code>")
-            in_code = not in_code
+            if in_mermaid:
+                out.append("</div>")
+                in_mermaid = False
+            elif in_code:
+                out.append("</code></pre>")
+                in_code = False
+            elif line.strip().lower() == "```mermaid":
+                out.append('<div class="mermaid">')
+                in_mermaid = True
+            else:
+                out.append("<pre><code>")
+                in_code = True
             i += 1
             continue
-        if in_code:
+        if in_code or in_mermaid:
             out.append(html.escape(raw))
             i += 1
             continue
@@ -311,8 +322,20 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
         if "assets/telegram-auth.js" not in extra_js_list:
             extra_js_list.append("assets/telegram-auth.js")
 
-    favicon_rel = str(pages_cfg.get("favicon") or ("assets/favicon.png" if (docs_dir / "assets" / "favicon.png").is_file() else ""))
+    favicon_rel = str(
+        pages_cfg.get("favicon")
+        or (
+            "favicon.svg"
+            if (docs_dir / "favicon.svg").is_file()
+            else "assets/favicon.svg"
+            if (docs_dir / "assets" / "favicon.svg").is_file()
+            else "assets/favicon.png"
+            if (docs_dir / "assets" / "favicon.png").is_file()
+            else ""
+        )
+    )
     logo_rel = str(pages_cfg.get("logo") or ("assets/logo.png" if (docs_dir / "assets" / "logo.png").is_file() else ""))
+    use_mermaid = 'class="mermaid"' in all_html
 
     tpl = (TEMPLATE_DIR / "template.html").read_text(encoding="utf-8")
 
@@ -346,6 +369,8 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
         brand_logo = f'<img src="{rel_prefix}{html.escape(logo_rel, quote=True)}" alt="" style="width:24px;height:24px;border-radius:6px;object-fit:contain" />' if logo_rel else ""
         extra_css_html = "\n  ".join(f'<link rel="stylesheet" href="{rel_prefix}{html.escape(c, quote=True)}" />' for c in extra_css_list)
         extra_js_html = "\n  ".join(f'<script defer src="{rel_prefix}{html.escape(j, quote=True)}"></script>' for j in extra_js_list)
+        if use_mermaid:
+            extra_js_html += '\n  <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";mermaid.initialize({startOnLoad:true,theme:"dark"});</script>'
         rendered = (
             tpl.replace("{{REL_PREFIX}}", rel_prefix)
             .replace("{{PAGE_TITLE}}", html.escape(page["title"]))

@@ -189,3 +189,21 @@ def test_render_pages_raw_html_and_telegram_widgets(tmp_path: Path) -> None:
     assert "assets/favicon.png" in idx_html
     assert (out / "assets" / "telegram-widgets.js").is_file()
     assert (out / "assets" / "telegram-auth.js").is_file()
+
+
+def test_render_pages_mermaid_and_svg_favicon(tmp_path: Path) -> None:
+    from scripts.render_pages import build_pages
+
+    repo = tmp_path / "wa-demo"
+    (repo / ".github").mkdir(parents=True)
+    (repo / "docs").mkdir(parents=True)
+    (repo / ".github" / "repo-config.yml").write_text("type: ha-integration\npages:\n  enabled: true\n", encoding="utf-8")
+    (repo / "docs" / "favicon.svg").write_text("<svg/>", encoding="utf-8")
+    (repo / "docs" / "index.md").write_text("# Flow\n\n```mermaid\ngraph LR\nA-->B\n```\n", encoding="utf-8")
+
+    out = tmp_path / "site"
+    build_pages(repo, out, check_links=True)
+    idx_html = (out / "index.html").read_text(encoding="utf-8")
+    assert '<div class="mermaid">' in idx_html
+    assert "mermaid.esm.min.mjs" in idx_html
+    assert "favicon.svg" in idx_html
