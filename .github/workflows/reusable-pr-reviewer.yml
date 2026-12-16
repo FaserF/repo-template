@@ -41,7 +41,8 @@ jobs:
           github.event.pull_request.user.login != 'renovate[bot]' &&
           github.event.pull_request.user.login != 'dependabot[bot]' &&
           !startsWith(github.event.pull_request.head.ref, 'renovate/') &&
-          !startsWith(github.event.pull_request.head.ref, 'dependabot/')
+          !startsWith(github.event.pull_request.head.ref, 'dependabot/') &&
+          github.event.pull_request.head.ref != 'chore/standardize-hermes-template'
         )
       )
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
@@ -676,6 +677,7 @@ jobs:
           EOF
 
       - name: Execute PR Review
+        id: run-review
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
@@ -687,4 +689,29 @@ jobs:
           ALLOW_AUTOCOMMIT: ${{ inputs.auto_commit_safe_fixes }}
           SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
-          python /tmp/run_pr_review.py || true
+          python /tmp/run_pr_review.py
+
+      - name: Finalize Stuck Review Status on Failure
+        if: failure() || cancelled()
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          script: |
+            const prNum = context.payload.pull_request?.number;
+            if (!prNum) return;
+            const marker = "<!-- hermes-ai-reviewer-status -->";
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: prNum,
+              per_page: 50,
+            });
+            const stuck = comments.find(c => (c.body || "").includes(marker) && (c.body || "").includes("Analysis in progress"));
+            if (stuck) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: stuck.id,
+                body: `${marker}\n> ⚠️ **FaserF Hermes Agent Reviewer:** Review did not complete (cancelled or timed out). Re-run with \`@faserf-hermes-agent review\`.`
+              });
+            }

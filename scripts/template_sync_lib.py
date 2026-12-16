@@ -525,13 +525,18 @@ jobs:
 
 def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
     """Generate a tailored PR title and body describing exact file and version diffs."""
+    # Deduplicate entries by path/name so repeated sync passes never list the same file twice.
+    dedup_workflows = list({item.name: item for item in changes.workflows}.values())
+    dedup_scripts = list({item.name: item for item in changes.scripts}.values())
+    dedup_configs = list({item.name: item for item in changes.configs}.values())
+
     parts: list[str] = []
-    if changes.workflows:
-        parts.append(f"{len(changes.workflows)} workflow(s)")
-    if changes.scripts:
-        parts.append(f"{len(changes.scripts)} script(s)")
-    if changes.configs:
-        parts.append(f"{len(changes.configs)} config/template(s)")
+    if dedup_workflows:
+        parts.append(f"{len(dedup_workflows)} workflow(s)")
+    if dedup_scripts:
+        parts.append(f"{len(dedup_scripts)} script(s)")
+    if dedup_configs:
+        parts.append(f"{len(dedup_configs)} config/template(s)")
     scope = ", ".join(parts) if parts else "baseline alignment"
     title = f"chore(ci): sync repo-template ({scope})"
 
@@ -542,7 +547,7 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
         "",
     ]
 
-    if changes.workflows:
+    if dedup_workflows:
         lines.extend(
             [
                 "### 🔄 Workflows",
@@ -551,13 +556,13 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
                 "|---|---|---|---|---|",
             ]
         )
-        for item in changes.workflows:
+        for item in dedup_workflows:
             lines.append(
                 f"| `{item.name}` | {item.action} | `{item.old_ver}` | `{item.new_ver}` | {item.note or '—'} |"
             )
         lines.append("")
 
-    if changes.scripts:
+    if dedup_scripts:
         lines.extend(
             [
                 "### 🧩 Template Scripts",
@@ -566,15 +571,15 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
                 "|---|---|---|---|---|",
             ]
         )
-        for item in changes.scripts:
+        for item in dedup_scripts:
             lines.append(
                 f"| `{item.name}` | {item.action} | `{item.old_ver}` | `{item.new_ver}` | {item.note or '—'} |"
             )
         lines.append("")
 
-    if changes.configs:
+    if dedup_configs:
         lines.extend(["### ⚙️ Configuration & Community Templates", ""])
-        for item in changes.configs:
+        for item in dedup_configs:
             ver_info = (
                 f" (`{item.old_ver}` → `{item.new_ver}`)"
                 if item.old_ver != "—" or item.new_ver != "—"
