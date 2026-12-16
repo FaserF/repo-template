@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+__version__ = "1.0.0"
+
 PRIVACY_TRANSLATION_FRAGMENTS: dict[str, dict[str, Any]] = {
     "en": {
         "step": {
@@ -104,7 +106,11 @@ def _merge_translation_file(
         return False
 
     to_merge: dict[str, Any] = {
-        "error": {k: v for k, v in frag["error"].items() if include_privacy or k != "privacy_required"},
+        "error": {
+            k: v
+            for k, v in frag["error"].items()
+            if include_privacy or k != "privacy_required"
+        },
         "abort": dict(frag["abort"]),
     }
     if include_privacy:
@@ -138,7 +144,11 @@ def sync_ha_config_flow_base(
     if not custom_components.is_dir():
         return
 
-    cf_cfg = hermes_cfg.get("config_flow") if isinstance(hermes_cfg.get("config_flow"), dict) else {}
+    cf_cfg = (
+        hermes_cfg.get("config_flow")
+        if isinstance(hermes_cfg.get("config_flow"), dict)
+        else {}
+    )
     if cf_cfg.get("sync_base", True) is False:
         return
 
