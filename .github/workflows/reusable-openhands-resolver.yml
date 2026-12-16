@@ -177,7 +177,7 @@ jobs:
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
         uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       - name: Setup .NET (if .NET project)
         if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('**/*.csproj', '**/*.sln') != ''
