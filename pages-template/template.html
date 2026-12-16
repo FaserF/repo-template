@@ -5,11 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{PAGE_TITLE}} — {{SITE_TITLE}}</title>
   <meta name="description" content="{{TAGLINE}}" />
+  {{FAVICON_TAG}}
   <link rel="stylesheet" href="{{REL_PREFIX}}assets/styles.css" />
+  {{EXTRA_CSS}}
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="{{REL_PREFIX}}index.html">
+      {{BRAND_LOGO}}
       <span>{{SITE_TITLE}}</span>
       <span class="brand-badge">{{REPO_TYPE}}</span>
     </a>
@@ -66,6 +69,7 @@
         const next = root.getAttribute("data-theme") === "light" ? "" : "light";
         if (next) root.setAttribute("data-theme", next); else root.removeAttribute("data-theme");
         localStorage.setItem("faserf-pages-theme", next || "dark");
+        window.dispatchEvent(new CustomEvent("faserf-theme-change", { detail: { theme: next || "dark" } }));
       });
 
       const input = document.getElementById("docSearch");
@@ -87,5 +91,6 @@
       });
     })();
   </script>
+  {{EXTRA_JS}}
 </body>
 </html>

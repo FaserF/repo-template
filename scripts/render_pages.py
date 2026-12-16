@@ -114,6 +114,21 @@ def md_to_html(md: str) -> tuple[str, str]:
             flush_table()
             i += 1
             continue
+        stripped = line.lstrip()
+        if stripped.startswith("<") and re.match(r"^<(?:/?(?:div|section|script|style|details|summary|iframe|img|a|table|thead|tbody|tr|th|td|p|span|button|br|hr|ul|ol|li|h[1-6])[\s>/]|!--)", stripped, re.IGNORECASE):
+            close_list()
+            flush_table()
+            out.append(raw)
+            if re.match(r"^<(script|style)\b", stripped, re.IGNORECASE) and not re.search(r"</(?:script|style)>", stripped, re.IGNORECASE):
+                tag = "script" if stripped.lower().startswith("<script") else "style"
+                i += 1
+                while i < len(lines):
+                    out.append(lines[i])
+                    if f"</{tag}>" in lines[i].lower():
+                        break
+                    i += 1
+            i += 1
+            continue
         if line.strip().startswith("|") and "|" in line.strip()[1:]:
             close_list()
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -279,6 +294,26 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
             dest_asset.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(asset, dest_asset)
 
+    pages_cfg = cfg.get("pages") if isinstance(cfg.get("pages"), dict) else {}
+    widgets_cfg = pages_cfg.get("widgets") if isinstance(pages_cfg.get("widgets"), dict) else {}
+    all_html = "\n".join(p["html"] for p in pages)
+    use_tg_embed = bool(widgets_cfg.get("telegram_embed")) or "telegram-widget" in all_html
+    use_tg_auth = bool(widgets_cfg.get("telegram_auth")) or "auth-gate" in all_html
+    widgets_src = TEMPLATE_DIR / "widgets"
+    extra_js_list: list[str] = [str(x) for x in (pages_cfg.get("extra_js") or []) if x]
+    extra_css_list: list[str] = [str(x) for x in (pages_cfg.get("extra_css") or []) if x]
+    if use_tg_embed and (widgets_src / "telegram-widgets.js").is_file():
+        shutil.copy2(widgets_src / "telegram-widgets.js", out_dir / "assets" / "telegram-widgets.js")
+        if "assets/telegram-widgets.js" not in extra_js_list:
+            extra_js_list.append("assets/telegram-widgets.js")
+    if use_tg_auth and (widgets_src / "telegram-auth.js").is_file():
+        shutil.copy2(widgets_src / "telegram-auth.js", out_dir / "assets" / "telegram-auth.js")
+        if "assets/telegram-auth.js" not in extra_js_list:
+            extra_js_list.append("assets/telegram-auth.js")
+
+    favicon_rel = str(pages_cfg.get("favicon") or ("assets/favicon.png" if (docs_dir / "assets" / "favicon.png").is_file() else ""))
+    logo_rel = str(pages_cfg.get("logo") or ("assets/logo.png" if (docs_dir / "assets" / "logo.png").is_file() else ""))
+
     tpl = (TEMPLATE_DIR / "template.html").read_text(encoding="utf-8")
 
     issues_widget = (
@@ -307,6 +342,10 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
             for item in pages
         )
         hero = _build_hero(site_title, tagline, repo_slug, repo_type, domain, repo_url) if page["out"] == "index.html" else ""
+        favicon_tag = f'<link rel="icon" href="{rel_prefix}{html.escape(favicon_rel, quote=True)}" />' if favicon_rel else ""
+        brand_logo = f'<img src="{rel_prefix}{html.escape(logo_rel, quote=True)}" alt="" style="width:24px;height:24px;border-radius:6px;object-fit:contain" />' if logo_rel else ""
+        extra_css_html = "\n  ".join(f'<link rel="stylesheet" href="{rel_prefix}{html.escape(c, quote=True)}" />' for c in extra_css_list)
+        extra_js_html = "\n  ".join(f'<script defer src="{rel_prefix}{html.escape(j, quote=True)}"></script>' for j in extra_js_list)
         rendered = (
             tpl.replace("{{REL_PREFIX}}", rel_prefix)
             .replace("{{PAGE_TITLE}}", html.escape(page["title"]))
@@ -316,6 +355,10 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
             .replace("{{REPO_URL}}", html.escape(repo_url))
             .replace("{{ISSUES_URL}}", html.escape(f"{repo_url}/issues"))
             .replace("{{SUPPORT_LINK}}", support_link)
+            .replace("{{FAVICON_TAG}}", favicon_tag)
+            .replace("{{BRAND_LOGO}}", brand_logo)
+            .replace("{{EXTRA_CSS}}", extra_css_html)
+            .replace("{{EXTRA_JS}}", extra_js_html)
             .replace("{{NAV_LINKS}}", nav_html)
             .replace("{{HERO_BLOCK}}", hero)
             .replace("{{CONTENT_HTML}}", page["html"])

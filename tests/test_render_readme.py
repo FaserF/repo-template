@@ -157,3 +157,35 @@ def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> N
     assert not (gh / "hermes-repo.yml").exists()
     assert (gh / "repo-config.yml").is_file()
     assert "pages:" in (gh / "repo-config.yml").read_text(encoding="utf-8")
+
+
+def test_render_pages_raw_html_and_telegram_widgets(tmp_path: Path) -> None:
+    from scripts.render_pages import build_pages
+
+    repo = tmp_path / "tcl-demo"
+    (repo / ".github").mkdir(parents=True)
+    (repo / "docs" / "assets").mkdir(parents=True)
+    (repo / ".github" / "repo-config.yml").write_text(
+        "type: generic\npages:\n  enabled: true\n  widgets:\n    telegram_auth: true\n    telegram_embed: true\n",
+        encoding="utf-8",
+    )
+    (repo / "docs" / "assets" / "favicon.png").write_bytes(b"ico")
+    (repo / "docs" / "assets" / "logo.png").write_bytes(b"logo")
+    (repo / "docs" / "index.md").write_text(
+        '# Demo\n\n<div class="telegram-widget" data-post="tclupdates/210"></div>\n',
+        encoding="utf-8",
+    )
+    (repo / "docs" / "admin.md").write_text(
+        '# Admin\n\n<div id="auth-gate">Gate</div>\n<div id="admin-content">Secret</div>\n',
+        encoding="utf-8",
+    )
+
+    out = tmp_path / "site"
+    build_pages(repo, out, check_links=True)
+    idx_html = (out / "index.html").read_text(encoding="utf-8")
+    assert '<div class="telegram-widget" data-post="tclupdates/210"></div>' in idx_html
+    assert "assets/telegram-widgets.js" in idx_html
+    assert "assets/telegram-auth.js" in idx_html
+    assert "assets/favicon.png" in idx_html
+    assert (out / "assets" / "telegram-widgets.js").is_file()
+    assert (out / "assets" / "telegram-auth.js").is_file()
