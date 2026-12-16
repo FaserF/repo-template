@@ -644,6 +644,10 @@ def apply_sync_to_clone(
         "lint-and-test.yml",
         "scheduled-release.yml",
         "scheduled-release.yaml",
+        "auto-labeler.yml",
+        "auto-labeler.yaml",
+        "issue-labeler.yml",
+        "issue-labeler.yaml",
     ]:
         obs_path = workflows_dir / obsolete
         if obs_path.exists():
@@ -655,6 +659,19 @@ def apply_sync_to_clone(
                     old_ver="legacy",
                     new_ver="—",
                     note="Removed obsolete pre-template workflow",
+                )
+            )
+
+    if repo_full_name.lower() != TEMPLATE_REPO.lower() and workflows_dir.is_dir():
+        for local_reusable in sorted(workflows_dir.glob("reusable-*.y*ml")):
+            local_reusable.unlink()
+            changes.workflows.append(
+                ChangeEntry(
+                    name=local_reusable.name,
+                    action="removed",
+                    old_ver="local",
+                    new_ver="@v1",
+                    note="Removed redundant local reusable workflow (centralized in FaserF/repo-template)",
                 )
             )
 
