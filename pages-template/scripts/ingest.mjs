@@ -495,18 +495,34 @@ function main() {
     fs.writeFileSync(path.join(publicDest, 'CNAME'), `${resolvedCustomDomain}\n`, 'utf-8');
   }
 
+function detectRealImageExt(filePath) {
+  try {
+    const buf = fs.readFileSync(filePath);
+    if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return '.png';
+    if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
+    if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return '.webp';
+    const head = buf.subarray(0, 256).toString('utf-8').trimStart();
+    if (head.startsWith('<svg') || head.startsWith('<?xml')) return '.svg';
+    return null;
+  } catch {
+    return null;
+  }
+}
+
   let logoAstroPath = null;
   let logoRelFromContent = null;
   let faviconPath = null;
   if (resolvedLogoRel) {
     const srcLogo = path.join(sourceDir, resolvedLogoRel);
-    if (fs.existsSync(srcLogo)) {
-      const ext = path.extname(srcLogo) || '.png';
-      fs.copyFileSync(srcLogo, path.join(assetsDest, `logo${ext}`));
-      fs.copyFileSync(srcLogo, path.join(publicDest, `favicon${ext}`));
-      logoAstroPath = `./src/assets/logo${ext}`;
-      logoRelFromContent = `../../assets/logo${ext}`;
-      faviconPath = `/favicon${ext}`;
+    const realExt = fs.existsSync(srcLogo) ? detectRealImageExt(srcLogo) : null;
+    if (realExt) {
+      fs.copyFileSync(srcLogo, path.join(assetsDest, `logo${realExt}`));
+      fs.copyFileSync(srcLogo, path.join(publicDest, `favicon${realExt}`));
+      logoAstroPath = `./src/assets/logo${realExt}`;
+      logoRelFromContent = `../../assets/logo${realExt}`;
+      faviconPath = `/favicon${realExt}`;
+    } else if (fs.existsSync(srcLogo)) {
+      console.warn(`[ingest] Skipping invalid/corrupted logo image: ${resolvedLogoRel}`);
     }
   }
 
