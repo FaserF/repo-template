@@ -324,7 +324,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          if [ ! -f "meta.json" ] || [ ! -f "manifest.json" ] || ! ls *.sln >/dev/null 2>&1; then
+          if [ ! -f "meta.json" ] || [ ! -f "manifest.json" ] || ! ls ./*.sln >/dev/null 2>&1; then
             echo "files=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
