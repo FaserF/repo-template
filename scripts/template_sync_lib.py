@@ -215,8 +215,8 @@ jobs:
 """
 
 
-def get_caller_workflow_openhands() -> str:
-    return f"""name: OpenHands Issue Resolver
+def get_caller_workflow_ai_solver() -> str:
+    return f"""name: AI Issue & PR Solver
 
 on:
   issues:
@@ -243,13 +243,16 @@ jobs:
   resolve:
     if: |
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.head_branch == github.event.repository.default_branch) && !startsWith(github.event.workflow_run.head_branch, 'openhands/')) ||
-      (github.event.label.name == 'openhands:ready' && (github.event.issue == null || (!contains(github.event.issue.title, 'Dependency Dashboard') && !contains(github.event.issue.title, 'Renovate') && !contains(github.event.issue.title, 'Dependabot'))))
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-openhands-resolver.yml@{TEMPLATE_VERSION}
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.head_branch == github.event.repository.default_branch) && !startsWith(github.event.workflow_run.head_branch, 'ai/') && !startsWith(github.event.workflow_run.head_branch, 'openhands/')) ||
+      ((github.event.label.name == 'ai:ready' || github.event.label.name == 'openhands:ready') && (github.event.issue == null || (!contains(github.event.issue.title, 'Dependency Dashboard') && !contains(github.event.issue.title, 'Renovate') && !contains(github.event.issue.title, 'Dependabot'))))
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-ai-solver.yml@{TEMPLATE_VERSION}
     with:
       target_number: ${{{{ github.event.inputs.target_number || '' }}}}
     secrets: inherit
 """
+
+
+get_caller_workflow_openhands = get_caller_workflow_ai_solver
 
 
 def get_caller_workflow_release() -> str:

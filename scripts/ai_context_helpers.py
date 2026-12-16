@@ -1,17 +1,19 @@
-"""Helper utilities and ReAct tools for OpenHands Autonomous Resolver."""
+"""Shared context, ReAct tools, GitHub API, and OmniRoute helpers for AI workflows."""
 
 from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import subprocess
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.5.0"
+__version__ = "2.0.0"
 
 MAX_READ_CHARS = 16000
 MAX_CMD_CHARS = 8000
@@ -108,7 +110,7 @@ TOOLS: list[dict[str, Any]] = [
     _tool(
         "write_file",
         "Write full content to a repository file.",
-        {"path": {"type": "string"}, "content": {"type": "string"}},
+        {"path": {"type": "string", "content": {"type": "string"}}, "content": {"type": "string"}},
         ["path", "content"],
     ),
     _tool(
@@ -165,7 +167,7 @@ def gh_api(
     )
     headers = {
         "Accept": "application/vnd.github.v3+json",
-        "User-Agent": "FaserF-OpenHands-Resolver",
+        "User-Agent": "FaserF-AI-Suite",
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -176,6 +178,24 @@ def gh_api(
     with urllib.request.urlopen(req, timeout=20) as resp:
         raw = resp.read().decode("utf-8", errors="replace")
         return json.loads(raw) if raw.strip() else None
+
+
+def gh_api_text(path: str, token: str) -> str:
+    """Fetch plain-text response (e.g. job logs) from GitHub REST API."""
+    url = (
+        path
+        if path.startswith("https://")
+        else f"https://api.github.com/{path.lstrip('/')}"
+    )
+    headers = {
+        "Accept": "application/vnd.github.v3+json",
+        "User-Agent": "FaserF-AI-Suite",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=25) as resp:
+        return resp.read().decode("utf-8", errors="replace")
 
 
 def safe_repo_path(rel_path: str, for_write: bool = False) -> Path:
@@ -261,24 +281,6 @@ def exec_tool(name: str, args: dict[str, Any]) -> str:
     return f"Unknown tool: {name}"
 
 
-def gh_api_text(path: str, token: str) -> str:
-    """Fetch plain-text response (e.g. job logs) from GitHub REST API."""
-    url = (
-        path
-        if path.startswith("https://")
-        else f"https://api.github.com/{path.lstrip('/')}"
-    )
-    headers = {
-        "Accept": "application/vnd.github.v3+json",
-        "User-Agent": "FaserF-OpenHands-Resolver",
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(url, headers=headers, method="GET")
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        return resp.read().decode("utf-8", errors="replace")
-
-
 def fetch_failed_run_logs(repo: str, failed_run_id: str, token: str) -> str:
     """Fetch failed workflow run logs, falling back to Jobs API when --log-failed is empty."""
     if not failed_run_id:
@@ -326,3 +328,202 @@ def fetch_failed_run_logs(repo: str, failed_run_id: str, token: str) -> str:
         return "\n\n".join(snippets)[-5000:]
     except (urllib.error.URLError, json.JSONDecodeError, OSError):
         return ""
+
+
+def call_omniroute(
+    base_url: str,
+    api_key: str,
+    model: str,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
+    *,
+    temperature: float = 0.1,
+    max_tokens: int | None = None,
+    response_format: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    """Call OmniRoute chat completions with Cloudflare 522/5xx/429 retry & model escalation."""
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    candidates = list(
+        dict.fromkeys(
+            [model, "auto/coding", "auto/smart", "auto/fast", "auto/system1-router"]
+        )
+    )
+    last_exc: Exception | None = None
+    for candidate_model in candidates:
+        for attempt in range(3):
+            payload: dict[str, Any] = {
+                "model": candidate_model,
+                "messages": messages,
+                "temperature": temperature,
+            }
+            active_tools = TOOLS if tools is None else tools
+            if active_tools:
+                payload["tools"] = active_tools
+                payload["tool_choice"] = "auto"
+            if max_tokens is not None:
+                payload["max_tokens"] = max_tokens
+            if response_format is not None:
+                payload["response_format"] = response_format
+
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "FaserF-AI-Suite",
+                },
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=120) as resp:
+                    return json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                last_exc = exc
+                if exc.code < 500 and exc.code != 429:
+                    raise
+                if attempt < 2:
+                    retry_after = 0
+                    if exc.code in (429, 502, 503, 504) and exc.headers:
+                        try:
+                            retry_after = int(
+                                float(exc.headers.get("Retry-After", "0") or 0)
+                            )
+                        except ValueError:
+                            retry_after = 0
+                    base_delay = (
+                        15 * (attempt + 1)
+                        if exc.code == 429
+                        else (5 * (attempt + 1) if exc.code in (502, 503, 504) else 2**attempt)
+                    )
+                    jitter = random.uniform(2.0, 8.0) if exc.code in (429, 502, 503, 504) else 0.0
+                    time.sleep(min(max(retry_after, base_delay) + jitter, 60))
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                last_exc = exc
+                if attempt < 2:
+                    time.sleep(2**attempt)
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("No OmniRoute candidate models available")
+
+
+def fetch_unresolved_threads(repo: str, pr_num: int, token: str) -> list[str]:
+    """Fetch unresolved PR review threads via GitHub GraphQL API."""
+    if not token or not repo or pr_num <= 0 or "/" not in repo:
+        return []
+    owner, name = repo.split("/", 1)
+    query = """
+    query($owner: String!, $name: String!, $pr: Int!) {
+      repository(owner: $owner, name: $name) {
+        pullRequest(number: $pr) {
+          reviewThreads(first: 30) {
+            nodes {
+              isResolved
+              path
+              line
+              comments(first: 1) {
+                nodes { author { login } body }
+              }
+            }
+          }
+        }
+      }
+    }
+    """
+    try:
+        res = gh_api(
+            "graphql",
+            token,
+            method="POST",
+            body={"query": query, "variables": {"owner": owner, "name": name, "pr": pr_num}},
+        )
+        nodes = (
+            (res or {})
+            .get("data", {})
+            .get("repository", {})
+            .get("pullRequest", {})
+            .get("reviewThreads", {})
+            .get("nodes")
+            or []
+        )
+        out = []
+        for n in nodes:
+            if n.get("isResolved"):
+                continue
+            c0 = (n.get("comments", {}).get("nodes") or [{}])[0]
+            author = (c0.get("author") or {}).get("login") or "reviewer"
+            body = str(c0.get("body") or "").strip()[:300]
+            out.append(f"- [{author}] {n.get('path')}:{n.get('line')} {body}")
+        return out[:15]
+    except (urllib.error.URLError, json.JSONDecodeError, OSError):
+        return []
+
+
+def build_context_prompt(
+    repo: str,
+    token: str,
+    is_pr: bool,
+    number: int,
+    title: str,
+    body: str,
+    base_ref: str,
+    failed_run_id: str,
+) -> tuple[str, list[str]]:
+    """Collect review feedback, failed CI logs, conflict markers, and issue comments."""
+    lang = "en" if is_pr else detect_issue_language(title, body)
+    sections: list[str] = [
+        f"Repository: {repo}",
+        f"Target: {'PR' if is_pr else 'Issue'} #{number}",
+        f"Response Language for finish(summary): {'German (de)' if lang == 'de' else 'English (en)'}",
+        f"Title:\n{sanitize_untrusted_text(title, 300)}",
+        f"Description:\n{sanitize_untrusted_text(body or '(empty)', 6000)}",
+    ]
+    conflict_files: list[str] = []
+
+    if is_pr:
+        run_cmd(["git", "fetch", "origin", base_ref])
+        merge_res = run_cmd(["git", "merge", f"origin/{base_ref}", "--no-commit", "--no-ff"])
+        if merge_res[0] != 0:
+            _, status_out, _ = run_cmd(["git", "diff", "--name-only", "--diff-filter=U"])
+            conflict_files = [f for f in status_out.splitlines() if f.strip()]
+            sections.append(f"MERGE CONFLTS DETECTED against {base_ref}: {conflict_files}".replace("CONFLTS", "CONFLICTS"))
+        else:
+            run_cmd(["git", "merge", "--abort"])
+
+        _, diff_stat, _ = run_cmd(["git", "diff", f"origin/{base_ref}...HEAD", "--stat"])
+        sections.append(f"PR Diff Stat:\n{diff_stat[:2000]}")
+
+        if repo and number > 0:
+            threads = fetch_unresolved_threads(repo, number, token)
+            if threads:
+                sections.append("Unresolved Review Threads:\n" + "\n".join(threads))
+            try:
+                comments = gh_api(f"repos/{repo}/issues/{number}/comments", token) or []
+                fb_lines = [
+                    f"- [{((item.get('user') or {}).get('login') or '').lower()}] {(item.get('body') or '').strip()[:400]}"
+                    for item in comments[-8:]
+                    if (item.get("body") or "").strip()
+                    and any(k in ((item.get("user") or {}).get("login") or "").lower() for k in ("coderabbit", "hermes", "faserf", "github-actions"))
+                ]
+                if fb_lines:
+                    sections.append("Recent Bot/Maintainer Comments:\n" + "\n".join(fb_lines[:10]))
+            except (urllib.error.URLError, json.JSONDecodeError, OSError) as exc:
+                sections.append(f"(Could not load PR comments cleanly: {exc})")
+
+        if failed_run_id:
+            log_tail = fetch_failed_run_logs(repo, failed_run_id, token)
+            if log_tail:
+                sections.append(f"Failing Workflow Run #{failed_run_id} Log Tail:\n{log_tail}")
+    elif repo and number > 0:
+        try:
+            comments = gh_api(f"repos/{repo}/issues/{number}/comments", token) or []
+            if comments:
+                snippets = [
+                    f"- {(c.get('user') or {}).get('login')}: {sanitize_untrusted_text(c.get('body') or '', 1200)}"
+                    for c in comments[-10:]
+                ]
+                sections.append("Issue Comments:\n" + "\n".join(snippets))
+        except (urllib.error.URLError, json.JSONDecodeError, OSError) as exc:
+            sections.append(f"(Could not load issue comments: {exc})")
+
+    return "\n\n".join(sections), conflict_files

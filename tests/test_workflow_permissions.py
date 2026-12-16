@@ -81,7 +81,7 @@ class WorkflowPermissionsTests(unittest.TestCase):
             ("linter.yml", sync.get_caller_workflow_linter()),
             ("issue-triage.yml", sync.get_caller_workflow_issue_triage()),
             ("hermes-bot.yml", sync.get_caller_workflow_bot()),
-            ("openhands-resolver.yml", sync.get_caller_workflow_openhands()),
+            ("ai-solver.yml", sync.get_caller_workflow_ai_solver()),
             ("release.yml", sync.get_caller_workflow_release()),
             ("dev-bump.yml", sync.get_caller_workflow_dev_bump()),
             ("scheduled-beta.yml", sync.get_caller_workflow_scheduled_beta()),

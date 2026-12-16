@@ -27,9 +27,12 @@ class ChangelogAndSyncTests(unittest.TestCase):
     def test_all_template_scripts_declare_version(self) -> None:
         versions = tlib.collect_template_script_versions(REPO_ROOT)
         expected = {
+            "ai_critic_gate.py",
+            "ai_release_verify.py",
+            "ai_solver.py",
             "check_private_data.py",
             "generate_changelog.py",
-            "openhands_resolver.py",
+            "pr_reviewer.py",
             "release_details.py",
             "release_sync.py",
             "smart_beta.py",
