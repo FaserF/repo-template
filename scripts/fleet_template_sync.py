@@ -162,8 +162,14 @@ def _sync_frontend_ui_kit(
     changes: SyncChangeSet,
 ) -> bool:
     """Sync canonical @faserf/ha-ui kit ONLY when explicitly opted-in via hermes-repo.yml or template-sync.json."""
-    fe = hermes_cfg.get("frontend") if isinstance(hermes_cfg.get("frontend"), dict) else {}
-    fe_enabled = bool(fe.get("enabled") is True and fe.get("mode", "ha-panel") == "ha-panel")
+    fe = (
+        hermes_cfg.get("frontend")
+        if isinstance(hermes_cfg.get("frontend"), dict)
+        else {}
+    )
+    fe_enabled = bool(
+        fe.get("enabled") is True and fe.get("mode", "ha-panel") == "ha-panel"
+    )
     if not (fe_enabled or prev_manifest.get("has_frontend_panel") is True):
         return False
 
@@ -211,7 +217,11 @@ def _sync_addon_ui_kit(
     changes: SyncChangeSet,
 ) -> bool:
     """Sync canonical React addon-ui kit & tokens into hassio-addons/.shared/addon_ui."""
-    fe = hermes_cfg.get("frontend") if isinstance(hermes_cfg.get("frontend"), dict) else {}
+    fe = (
+        hermes_cfg.get("frontend")
+        if isinstance(hermes_cfg.get("frontend"), dict)
+        else {}
+    )
     fe_enabled = bool(fe.get("enabled") is True and fe.get("mode") == "addon-ui")
     if not (fe_enabled or prev_manifest.get("has_addon_ui") is True):
         return False
@@ -224,7 +234,9 @@ def _sync_addon_ui_kit(
 
     dest = clone_path / ".shared" / "addon_ui"
     dest.mkdir(parents=True, exist_ok=True)
-    pairs: list[tuple[Path, Path]] = [(f, dest / f.name) for f in addon_src.glob("*.ts*")]
+    pairs: list[tuple[Path, Path]] = [
+        (f, dest / f.name) for f in addon_src.glob("*.ts*")
+    ]
     if tokens_src.is_file():
         pairs.append((tokens_src, dest / "faserf-tokens.css"))
 
@@ -251,7 +263,11 @@ def _sync_flutter_tokens_kit(
     changes: SyncChangeSet,
 ) -> bool:
     """Sync canonical faserf_tokens.dart into Flutter repos when frontend.mode == 'flutter'."""
-    fe = hermes_cfg.get("frontend") if isinstance(hermes_cfg.get("frontend"), dict) else {}
+    fe = (
+        hermes_cfg.get("frontend")
+        if isinstance(hermes_cfg.get("frontend"), dict)
+        else {}
+    )
     fe_enabled = bool(fe.get("enabled") is True and fe.get("mode") == "flutter")
     if not (fe_enabled or prev_manifest.get("has_flutter_tokens") is True):
         return False
@@ -339,7 +355,9 @@ def _sync_hermes_repo_yml(
     hermes_path = github_dir / "repo-config.yml"
     legacy_path = github_dir / "hermes-repo.yml"
     if not hermes_path.is_file() and legacy_path.is_file():
-        hermes_path.write_text(legacy_path.read_text(encoding="utf-8"), encoding="utf-8")
+        hermes_path.write_text(
+            legacy_path.read_text(encoding="utf-8"), encoding="utf-8"
+        )
         legacy_path.unlink()
         changes.configs.append(
             ChangeEntry(
@@ -474,7 +492,10 @@ def _sync_scripts_and_files(
             if isinstance(hermes_cfg.get("issue_templates"), dict)
             else {}
         )
-        if src_rel.startswith(".github/ISSUE_TEMPLATE/") and issue_tpl_cfg.get("enabled") is False:
+        if (
+            src_rel.startswith(".github/ISSUE_TEMPLATE/")
+            and issue_tpl_cfg.get("enabled") is False
+        ):
             continue
         if dst_path.exists() and src_rel in [
             "AGENTS.md",
@@ -624,13 +645,23 @@ def apply_sync_to_clone(
 
     _sync_hermes_repo_yml(github_dir, repo_full_name, repo_type, changes)
     hermes_cfg_pre: dict[str, Any] = {}
-    cfg_pre_path = github_dir / "repo-config.yml" if (github_dir / "repo-config.yml").is_file() else github_dir / "hermes-repo.yml"
+    cfg_pre_path = (
+        github_dir / "repo-config.yml"
+        if (github_dir / "repo-config.yml").is_file()
+        else github_dir / "hermes-repo.yml"
+    )
     if cfg_pre_path.is_file():
         loaded_pre = yaml.safe_load(cfg_pre_path.read_text(encoding="utf-8"))
         if isinstance(loaded_pre, dict):
             hermes_cfg_pre = loaded_pre
     _sync_scripts_and_files(
-        clone_path, repo_full_name, repo_type, prev_manifest, template_scripts, hermes_cfg_pre, changes
+        clone_path,
+        repo_full_name,
+        repo_type,
+        prev_manifest,
+        template_scripts,
+        hermes_cfg_pre,
+        changes,
     )
 
     for obsolete in [
@@ -677,7 +708,11 @@ def apply_sync_to_clone(
 
     hermes_cfg: dict[str, Any] = {}
     if repo_type != "ha-addon":
-        hermes_yml = github_dir / "repo-config.yml" if (github_dir / "repo-config.yml").is_file() else github_dir / "hermes-repo.yml"
+        hermes_yml = (
+            github_dir / "repo-config.yml"
+            if (github_dir / "repo-config.yml").is_file()
+            else github_dir / "hermes-repo.yml"
+        )
         if hermes_yml.is_file():
             try:
                 loaded = yaml.safe_load(hermes_yml.read_text(encoding="utf-8"))
@@ -779,19 +814,49 @@ def apply_sync_to_clone(
         get_caller_workflow_template_sync_pr(),
         changes,
     )
-    pages_cfg = hermes_cfg.get("pages") if isinstance(hermes_cfg.get("pages"), dict) else {}
+    pages_cfg = (
+        hermes_cfg.get("pages") if isinstance(hermes_cfg.get("pages"), dict) else {}
+    )
     if (clone_path / "mkdocs.yml").is_file() or pages_cfg.get("enabled") is True:
         _write_workflow_tracked(
             workflows_dir, "deploy_docs.yml", get_caller_workflow_deploy_docs(), changes
         )
+        if pages_cfg.get("legacy_mkdocs") is not True:
+            for legacy_doc in (
+                clone_path / "docs" / "requirements.txt",
+                clone_path / "mkdocs.yml",
+            ):
+                if legacy_doc.is_file():
+                    legacy_doc.unlink()
+                    changes.configs.append(
+                        ChangeEntry(
+                            name=legacy_doc.relative_to(clone_path).as_posix(),
+                            action="removed",
+                            note="Removed obsolete MkDocs file (Pages centralized in repo-template)",
+                        )
+                    )
 
-    sponsors_cfg = hermes_cfg.get("sponsors") if isinstance(hermes_cfg.get("sponsors"), dict) else {}
+    sponsors_cfg = (
+        hermes_cfg.get("sponsors")
+        if isinstance(hermes_cfg.get("sponsors"), dict)
+        else {}
+    )
     owner = repo_full_name.split("/", 1)[0] if "/" in repo_full_name else ""
-    sponsors_enabled = sponsors_cfg.get("enabled") if "enabled" in sponsors_cfg else (owner.lower() == "faserf")
+    sponsors_enabled = (
+        sponsors_cfg.get("enabled")
+        if "enabled" in sponsors_cfg
+        else (owner.lower() == "faserf")
+    )
     if sponsors_enabled:
-        gh_sponsor = str(sponsors_cfg.get("github") or ("FaserF" if owner.lower() == "faserf" else "")).strip()
+        gh_sponsor = str(
+            sponsors_cfg.get("github")
+            or ("FaserF" if owner.lower() == "faserf" else "")
+        ).strip()
         kofi_sponsor = str(sponsors_cfg.get("kofi") or "").strip()
-        paypal_sponsor = str(sponsors_cfg.get("paypal") or ("FaserF" if owner.lower() == "faserf" else "")).strip()
+        paypal_sponsor = str(
+            sponsors_cfg.get("paypal")
+            or ("FaserF" if owner.lower() == "faserf" else "")
+        ).strip()
         funding_lines: list[str] = []
         if gh_sponsor:
             funding_lines.append(f"github: {gh_sponsor}")
@@ -802,10 +867,15 @@ def apply_sync_to_clone(
         if funding_lines:
             funding_path = github_dir / "FUNDING.yml"
             funding_txt = "\n".join(funding_lines) + "\n"
-            if not funding_path.is_file() or funding_path.read_text(encoding="utf-8") != funding_txt:
+            if (
+                not funding_path.is_file()
+                or funding_path.read_text(encoding="utf-8") != funding_txt
+            ):
                 action = "updated" if funding_path.is_file() else "added"
                 funding_path.write_text(funding_txt, encoding="utf-8", newline="\n")
-                changes.configs.append(ChangeEntry(name=".github/FUNDING.yml", action=action))
+                changes.configs.append(
+                    ChangeEntry(name=".github/FUNDING.yml", action=action)
+                )
 
     try:
         from scripts.render_readme import is_readme_managed, render_readme
@@ -833,7 +903,10 @@ def apply_sync_to_clone(
     if hermes_cfg.get("deprecated"):
         ren_path = github_dir / "renovate.json"
         disabled_cfg = '{\n  "$schema": "https://docs.renovatebot.com/renovate-schema.json",\n  "enabled": false\n}\n'
-        if not ren_path.exists() or ren_path.read_text(encoding="utf-8") != disabled_cfg:
+        if (
+            not ren_path.exists()
+            or ren_path.read_text(encoding="utf-8") != disabled_cfg
+        ):
             ren_path.write_text(disabled_cfg, encoding="utf-8", newline="\n")
             changes.configs.append(
                 ChangeEntry(
@@ -843,14 +916,27 @@ def apply_sync_to_clone(
                 )
             )
     else:
-        ren_cfg = hermes_cfg.get("renovate") if isinstance(hermes_cfg.get("renovate"), dict) else {}
+        ren_cfg = (
+            hermes_cfg.get("renovate")
+            if isinstance(hermes_cfg.get("renovate"), dict)
+            else {}
+        )
         if ren_cfg.get("enabled") is not False:
-            if not (github_dir / "renovate.json").is_file() and not (clone_path / "renovate.json").is_file():
+            if (
+                not (github_dir / "renovate.json").is_file()
+                and not (clone_path / "renovate.json").is_file()
+            ):
                 tpl_ren = TEMPLATE_LOCAL_DIR / ".github" / "renovate.json"
                 if tpl_ren.is_file():
-                    (github_dir / "renovate.json").write_text(tpl_ren.read_text(encoding="utf-8"), encoding="utf-8")
+                    (github_dir / "renovate.json").write_text(
+                        tpl_ren.read_text(encoding="utf-8"), encoding="utf-8"
+                    )
                     changes.configs.append(
-                        ChangeEntry(name=".github/renovate.json", action="added", note="Onboarded Renovate config")
+                        ChangeEntry(
+                            name=".github/renovate.json",
+                            action="added",
+                            note="Onboarded Renovate config",
+                        )
                     )
             ensure_renovate_template_rule(clone_path, changes)
 
@@ -863,9 +949,13 @@ def apply_sync_to_clone(
         except OSError as err:
             log.debug("Skipping YAML sanitization for %s: %s", f, err)
 
-    has_frontend_panel = _sync_frontend_ui_kit(clone_path, prev_manifest, hermes_cfg, changes)
+    has_frontend_panel = _sync_frontend_ui_kit(
+        clone_path, prev_manifest, hermes_cfg, changes
+    )
     has_addon_ui = _sync_addon_ui_kit(clone_path, prev_manifest, hermes_cfg, changes)
-    has_flutter_tokens = _sync_flutter_tokens_kit(clone_path, prev_manifest, hermes_cfg, changes)
+    has_flutter_tokens = _sync_flutter_tokens_kit(
+        clone_path, prev_manifest, hermes_cfg, changes
+    )
 
     try:
         from scripts.ha_config_flow_sync import sync_ha_config_flow_base
@@ -903,8 +993,17 @@ def _find_open_template_prs(repo_full_name: str) -> list[dict[str, Any]]:
     """Return open template-sync PRs on repo_full_name, newest first."""
     code, out, _ = run_cmd(
         [
-            "gh", "pr", "list", "--repo", repo_full_name, "--state", "open",
-            "--limit", "30", "--json", "number,title,headRefName,author",
+            "gh",
+            "pr",
+            "list",
+            "--repo",
+            repo_full_name,
+            "--state",
+            "open",
+            "--limit",
+            "30",
+            "--json",
+            "number,title,headRefName,author",
         ]
     )
     if code != 0 or not out:
@@ -920,10 +1019,21 @@ def _find_open_template_prs(repo_full_name: str) -> list[dict[str, Any]]:
         author = str((pr.get("author") or {}).get("login") or "").lower()
         is_bot = "faserf-hermes-agent" in author
         if head == "chore/standardize-hermes-template" or (
-            is_bot and ("repo-template" in title or "standardize" in title or "template" in head.lower())
+            is_bot
+            and (
+                "repo-template" in title
+                or "standardize" in title
+                or "template" in head.lower()
+            )
         ):
             matched.append(pr)
-    matched.sort(key=lambda p: (p.get("headRefName") == "chore/standardize-hermes-template", int(p.get("number") or 0)), reverse=True)
+    matched.sort(
+        key=lambda p: (
+            p.get("headRefName") == "chore/standardize-hermes-template",
+            int(p.get("number") or 0),
+        ),
+        reverse=True,
+    )
     return matched
 
 
@@ -945,18 +1055,33 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
         gh_token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
         if gh_token:
             run_cmd(
-                ["git", "remote", "set-url", "origin", f"https://x-access-token:{gh_token}@github.com/{repo_full_name}.git"],
+                [
+                    "git",
+                    "remote",
+                    "set-url",
+                    "origin",
+                    f"https://x-access-token:{gh_token}@github.com/{repo_full_name}.git",
+                ],
                 cwd=clone_path,
             )
 
         branch_name = "chore/standardize-hermes-template"
         if primary_pr:
             branch_name = str(primary_pr["headRefName"])
-            f_code, _, f_err = run_cmd(["git", "fetch", "origin", branch_name, "--depth=1"], cwd=clone_path)
+            f_code, _, f_err = run_cmd(
+                ["git", "fetch", "origin", branch_name, "--depth=1"], cwd=clone_path
+            )
             if f_code == 0:
-                run_cmd(["git", "checkout", "-B", branch_name, "FETCH_HEAD"], cwd=clone_path)
+                run_cmd(
+                    ["git", "checkout", "-B", branch_name, "FETCH_HEAD"], cwd=clone_path
+                )
             else:
-                log.warning("Could not fetch open PR branch %s on %s (%s); using default branch", branch_name, repo_full_name, f_err)
+                log.warning(
+                    "Could not fetch open PR branch %s on %s (%s); using default branch",
+                    branch_name,
+                    repo_full_name,
+                    f_err,
+                )
                 primary_pr = None
 
         changes = apply_sync_to_clone(clone_path, repo_full_name)
@@ -967,7 +1092,13 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
 
         pr_title, pr_body = build_dynamic_pr_summary(changes)
         if not apply:
-            log.info("[DRY-RUN] %s (%s) -> %s\n%s", repo_full_name, branch_name, pr_title, status_out)
+            log.info(
+                "[DRY-RUN] %s (%s) -> %s\n%s",
+                repo_full_name,
+                branch_name,
+                pr_title,
+                status_out,
+            )
             return True
 
         if not primary_pr:
@@ -986,25 +1117,82 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
         if primary_pr:
             pr_num = str(primary_pr["number"])
             for dup in open_prs[1:]:
-                run_cmd(["gh", "pr", "close", str(dup["number"]), "--repo", repo_full_name, "--comment", f"Superseded by #{pr_num}."], cwd=clone_path)
-            run_cmd(["gh", "pr", "edit", pr_num, "--repo", repo_full_name, "--title", pr_title, "--body", pr_body], cwd=clone_path)
-            log.info("Updated existing open PR #%s for %s via commit.", pr_num, repo_full_name)
+                run_cmd(
+                    [
+                        "gh",
+                        "pr",
+                        "close",
+                        str(dup["number"]),
+                        "--repo",
+                        repo_full_name,
+                        "--comment",
+                        f"Superseded by #{pr_num}.",
+                    ],
+                    cwd=clone_path,
+                )
+            run_cmd(
+                [
+                    "gh",
+                    "pr",
+                    "edit",
+                    pr_num,
+                    "--repo",
+                    repo_full_name,
+                    "--title",
+                    pr_title,
+                    "--body",
+                    pr_body,
+                ],
+                cwd=clone_path,
+            )
+            log.info(
+                "Updated existing open PR #%s for %s via commit.",
+                pr_num,
+                repo_full_name,
+            )
             return True
 
         code, pr_out, pr_err = run_cmd(
-            ["gh", "pr", "create", "--repo", repo_full_name, "--head", branch_name, "--title", pr_title, "--body", pr_body],
+            [
+                "gh",
+                "pr",
+                "create",
+                "--repo",
+                repo_full_name,
+                "--head",
+                branch_name,
+                "--title",
+                pr_title,
+                "--body",
+                pr_body,
+            ],
             cwd=clone_path,
         )
         if code == 0:
             log.info("Successfully created PR for %s: %s", repo_full_name, pr_out)
             return True
         if "already exists" in pr_err.lower():
-            run_cmd(["gh", "pr", "edit", branch_name, "--repo", repo_full_name, "--title", pr_title, "--body", pr_body], cwd=clone_path)
+            run_cmd(
+                [
+                    "gh",
+                    "pr",
+                    "edit",
+                    branch_name,
+                    "--repo",
+                    repo_full_name,
+                    "--title",
+                    pr_title,
+                    "--body",
+                    pr_body,
+                ],
+                cwd=clone_path,
+            )
             log.info("Updated existing PR for %s with dynamic summary.", repo_full_name)
             return True
 
         log.warning("PR creation had error on %s: %s", repo_full_name, pr_err)
         return False
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fleet Template Synchronizer")
@@ -1041,22 +1229,34 @@ def main() -> None:
 
     if args.local:
         repo_path = Path(args.repo_path).resolve()
-        repo_name = (
-            args.repos[0]
-            if args.repos
-            else f"FaserF/{repo_path.name}"
-        )
+        repo_name = args.repos[0] if args.repos else f"FaserF/{repo_path.name}"
         if not args.apply:
             with tempfile.TemporaryDirectory() as tmpdir:
                 tmp_repo = Path(tmpdir) / repo_path.name
-                shutil.copytree(repo_path, tmp_repo, ignore=shutil.ignore_patterns(".git", "node_modules", ".venv", ".venv314"))
+                shutil.copytree(
+                    repo_path,
+                    tmp_repo,
+                    ignore=shutil.ignore_patterns(
+                        ".git", "node_modules", ".venv", ".venv314"
+                    ),
+                )
                 changes = apply_sync_to_clone(tmp_repo, repo_name)
                 title, _ = build_dynamic_pr_summary(changes)
-                log.info("[LOCAL DRY-RUN] %s -> %s (changes=%s)", repo_name, title, changes.has_changes())
+                log.info(
+                    "[LOCAL DRY-RUN] %s -> %s (changes=%s)",
+                    repo_name,
+                    title,
+                    changes.has_changes(),
+                )
         else:
             changes = apply_sync_to_clone(repo_path, repo_name)
             title, _ = build_dynamic_pr_summary(changes)
-            log.info("[LOCAL APPLY] %s -> %s (changes=%s)", repo_name, title, changes.has_changes())
+            log.info(
+                "[LOCAL APPLY] %s -> %s (changes=%s)",
+                repo_name,
+                title,
+                changes.has_changes(),
+            )
         return
 
     targets: list[str] = []

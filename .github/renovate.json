@@ -17,6 +17,11 @@
   "assignees": [
     "FaserF"
   ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "docs/requirements.txt",
+    "mkdocs.yml"
+  ],
   "packageRules": [
     {
       "description": "Automatically merge all minor and patch updates once CI is green",
