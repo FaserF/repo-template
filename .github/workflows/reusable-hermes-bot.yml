@@ -172,7 +172,7 @@ jobs:
                 `* PR title \`[skip hermes]\` / \`[skip review]\` — Skip automated review on this PR.\n` +
                 `* \`@faserf-hermes-agent help\` — Display this command reference.\n\n` +
                 `**Restricted Maintainer Actions (${adminListText}):**\n` +
-                `* \`@faserf-hermes-agent autofix\` (or \`resolve\`, \`fix-ci\`, \`[x] ⚡ Auto-fix\`) — Autonomous SWE agent solver (OpenHands) to fix CI/action errors and push commits.\n` +
+                `* \`@faserf-hermes-agent autofix\` (or \`resolve\`, \`fix-ci\`, \`[x] ⚡ Auto-fix\`) — Autonomous AI Solver to fix CI/action errors and push commits.\n` +
                 `* \`@faserf-hermes-agent rebase\` (or \`merge\`) — Resolve merge conflicts against base branch automatically.\n` +
                 `* \`[x] ⏸️ Pause automated reviews\` — Pause automated bot evaluations.\n` +
                 `* *Configured per-repository via \`.github/hermes-repo.yml\`.*`;
@@ -195,7 +195,7 @@ jobs:
                   issue_number: issueNumber,
                   body: `> [!WARNING]\n` +
                     `> 🔒 **Permission Denied**  \n` +
-                    `> Automated code resolution (\`resolve\` / OpenHands) is restricted to configured maintainers (\`${adminListText}\`).  \n` +
+                    `> Automated code resolution (\`resolve\` / AI Solver) is restricted to configured maintainers (\`${adminListText}\`).  \n` +
                     `> Non-maintainers may still request reviews or ask maintainers to trigger auto-fixes.`
                 });
                 return;
@@ -205,24 +205,34 @@ jobs:
                 await github.rest.actions.createWorkflowDispatch({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
-                  workflow_id: "openhands-resolver.yml",
+                  workflow_id: "ai-solver.yml",
                   ref: context.payload.repository.default_branch || "main",
                   inputs: { target_number: String(issueNumber) }
                 });
               } catch (e) {
-                await github.rest.issues.addLabels({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: issueNumber,
-                  labels: ["openhands:ready"]
-                }).catch(() => null);
+                try {
+                  await github.rest.actions.createWorkflowDispatch({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    workflow_id: "openhands-resolver.yml",
+                    ref: context.payload.repository.default_branch || "main",
+                    inputs: { target_number: String(issueNumber) }
+                  });
+                } catch (e2) {
+                  await github.rest.issues.addLabels({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    issue_number: issueNumber,
+                    labels: ["ai:ready"]
+                  }).catch(() => null);
+                }
               }
 
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issueNumber,
-                body: `<!-- hermes-openhands-status -->\n> 🤖 **OpenHands Dispatch:** Autonomous investigation dispatched for #${issueNumber} by @${sender}. Status will update here in-place.`
+                body: `<!-- hermes-ai-solver-status -->\n> 🤖 **AI Solver Dispatch:** Autonomous investigation dispatched for #${issueNumber} by @${sender}. Status will update here in-place.`
               });
               return;
             }
@@ -277,7 +287,7 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issueNumber,
-                labels: ["openhands:ready"]
+                labels: ["ai:ready"]
               });
 
               await github.rest.issues.createComment({

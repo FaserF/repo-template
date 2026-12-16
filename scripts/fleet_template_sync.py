@@ -35,6 +35,7 @@ if __package__ == "scripts":
         ensure_renovate_template_rule,
         extract_script_version,
         extract_workflow_ref,
+        get_caller_workflow_ai_solver,
         get_caller_workflow_bot,
         get_caller_workflow_ci,
         get_caller_workflow_close_fixed_issues,
@@ -43,7 +44,6 @@ if __package__ == "scripts":
         get_caller_workflow_issue_triage,
         get_caller_workflow_link_checker,
         get_caller_workflow_linter,
-        get_caller_workflow_openhands,
         get_caller_workflow_pr_reviewer,
         get_caller_workflow_release,
         get_caller_workflow_scheduled_beta,
@@ -63,6 +63,7 @@ else:
         ensure_renovate_template_rule,
         extract_script_version,
         extract_workflow_ref,
+        get_caller_workflow_ai_solver,
         get_caller_workflow_bot,
         get_caller_workflow_ci,
         get_caller_workflow_close_fixed_issues,
@@ -71,7 +72,6 @@ else:
         get_caller_workflow_issue_triage,
         get_caller_workflow_link_checker,
         get_caller_workflow_linter,
-        get_caller_workflow_openhands,
         get_caller_workflow_pr_reviewer,
         get_caller_workflow_release,
         get_caller_workflow_scheduled_beta,
@@ -751,10 +751,20 @@ def apply_sync_to_clone(
     )
     _write_workflow_tracked(
         workflows_dir,
-        "openhands-resolver.yml",
-        get_caller_workflow_openhands(),
+        "ai-solver.yml",
+        get_caller_workflow_ai_solver(),
         changes,
     )
+    legacy_oh = workflows_dir / "openhands-resolver.yml"
+    if legacy_oh.is_file():
+        legacy_oh.unlink()
+        changes.workflows.append(
+            ChangeEntry(
+                name="openhands-resolver.yml",
+                action="removed",
+                note="Replaced by ai-solver.yml",
+            )
+        )
     _write_workflow_tracked(
         workflows_dir, "pr-reviewer.yml", get_caller_workflow_pr_reviewer(), changes
     )

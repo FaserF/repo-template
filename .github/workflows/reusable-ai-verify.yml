@@ -1,0 +1,78 @@
+name: Reusable Pre-Release AI Verification Gate
+
+on:
+  workflow_call:
+    inputs:
+      target_version:
+        description: "Optional target release version"
+        type: string
+        default: ""
+      omniroute_base_url:
+        description: "OmniRoute Base URL (falls back to secret OMNIROUTE_BASE_URL)"
+        type: string
+        default: ""
+      model:
+        description: "OmniRoute Model (auto/smart or auto/coding)"
+        type: string
+        default: "auto/smart"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+    outputs:
+      verify_status:
+        description: "Verification outcome (passed or failed)"
+        value: ${{ jobs.verify.outputs.verify_status }}
+      verify_summary:
+        description: "Verification summary"
+        value: ${{ jobs.verify.outputs.verify_summary }}
+
+jobs:
+  verify:
+    name: AI Release Verification Gate
+    timeout-minutes: 15
+    outputs:
+      verify_status: ${{ steps.gate.outputs.verify_status }}
+      verify_summary: ${{ steps.gate.outputs.verify_summary }}
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 25
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Verification Dependencies
+        run: |
+          python3 -m pip install --quiet --upgrade pip || true
+          python3 -m pip install --quiet --prefer-binary --timeout 60 ruff pytest || true
+          if [ -f requirements_test.txt ]; then
+            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements_test.txt || true
+          elif [ -f requirements-test.txt ]; then
+            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements-test.txt || true
+          elif [ -f requirements.txt ]; then
+            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements.txt || true
+          fi
+
+      - name: Run Deterministic & AI Release Verification Gate
+        id: gate
+        env:
+          OMNIROUTE_API_KEY: ${{ secrets.OMNIROUTE_OPENHANDS_API_KEY || secrets.OMNIROUTE_API_KEY }}
+          OMNIROUTE_BASE_URL: ${{ inputs.omniroute_base_url != '' && inputs.omniroute_base_url || secrets.OMNIROUTE_BASE_URL }}
+          MODEL: ${{ inputs.model }}
+          TARGET_VERSION: ${{ inputs.target_version }}
+        run: |
+          if [ -f scripts/ai_release_verify.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_critic_gate.py ]; then
+            python3 scripts/ai_release_verify.py
+          else
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_context_helpers.py -o /tmp/ai_context_helpers.py
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_critic_gate.py -o /tmp/ai_critic_gate.py
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_release_verify.py -o /tmp/ai_release_verify.py
+            PYTHONPATH=/tmp python3 /tmp/ai_release_verify.py
+          fi

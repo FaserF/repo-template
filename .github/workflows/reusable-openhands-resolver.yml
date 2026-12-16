@@ -1,4 +1,4 @@
-name: Reusable OpenHands Issue & PR Resolver
+name: Reusable OpenHands Issue & PR Resolver (Deprecated Alias)
 
 on:
   workflow_call:
@@ -20,7 +20,7 @@ on:
         type: number
         default: 35
       timeout_minutes:
-        description: "Timeout in minutes for OpenHands execution (default: 45)"
+        description: "Timeout in minutes for AI solver execution (default: 45)"
         type: number
         default: 45
       runner:
@@ -29,291 +29,18 @@ on:
         default: "auto"
 
 jobs:
-  resolve:
-    name: OpenHands Autonomous Solver
-    timeout-minutes: ${{ inputs.timeout_minutes || 45 }}
-    concurrency:
-      group: openhands-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.head_branch || github.ref }}
-      cancel-in-progress: false
-    if: |
-      (
-        ((github.event_name == 'issues' || github.event_name == 'pull_request') && github.event.action == 'labeled' && github.event.label.name == 'openhands:ready') ||
-        (github.actor != 'faserf-hermes-agent[bot]' && !endsWith(github.actor, '[bot]') && !startsWith(github.actor, 'app/'))
-      ) &&
-      (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.head_branch == github.event.repository.default_branch) && !startsWith(github.event.workflow_run.head_branch, 'openhands/') && !startsWith(github.event.workflow_run.head_branch, 'renovate/') && !startsWith(github.event.workflow_run.head_branch, 'dependabot/') && github.event.workflow_run.head_branch != 'chore/standardize-hermes-template')) &&
-      (github.event.pull_request == null || github.event_name == 'workflow_dispatch' || github.event.action == 'labeled' || github.event_name == 'workflow_run' || (!startsWith(github.event.pull_request.head.ref, 'renovate/') && !startsWith(github.event.pull_request.head.ref, 'dependabot/') && !endsWith(github.event.pull_request.user.login, '[bot]'))) &&
-      (github.event.issue == null || (github.event.issue.user.type != 'Bot' && !endsWith(github.event.issue.user.login, '[bot]') && !startsWith(github.event.issue.user.login, 'app/') && !contains(github.event.issue.title, 'Dependency Dashboard') && !contains(github.event.issue.title, 'Renovate') && !contains(github.event.issue.title, 'Dependabot')))
-    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+  forward-to-ai-solver:
     permissions:
       contents: write
       pull-requests: write
       issues: write
       actions: read
-    steps:
-      - name: Check Bot App Secrets
-        id: app-token-check
-        env:
-          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
-          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
-        run: |
-          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
-          fi
-
-      - name: Generate GitHub App Bot Token
-        id: app-token
-        if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
-        continue-on-error: true
-        with:
-          client-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-
-      - name: Resolve Target Context
-        id: target
-        uses: actions/github-script@v9
-        with:
-          github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-          script: |
-            const explicitNum = "${{ inputs.target_number }}".trim();
-            let targetNum = 0;
-            let isPR = false;
-            let title = "";
-            let body = "";
-            let headRef = "";
-            let baseRef = context.payload.repository?.default_branch || "main";
-            let failedRunId = "";
-
-            if (context.eventName === "workflow_run" && context.payload.workflow_run) {
-              failedRunId = String(context.payload.workflow_run.id || "");
-              const prs = context.payload.workflow_run.pull_requests || [];
-              if (prs.length > 0) {
-                targetNum = prs[0].number;
-              } else if (context.payload.workflow_run.head_sha) {
-                const { data: assoc } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  commit_sha: context.payload.workflow_run.head_sha,
-                });
-                const openPr = assoc.find(p => p.state === "open");
-                if (openPr) targetNum = openPr.number;
-              }
-            } else if (explicitNum) {
-              targetNum = parseInt(explicitNum, 10) || 0;
-            } else if (context.payload.pull_request) {
-              targetNum = context.payload.pull_request.number;
-            } else if (context.payload.issue) {
-              targetNum = context.payload.issue.number;
-            }
-
-            if (targetNum > 0) {
-              const { data: issueData } = await github.rest.issues.get({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: targetNum,
-              });
-              isPR = Boolean(issueData.pull_request);
-              title = issueData.title || "";
-              body = issueData.body || "";
-              if (isPR) {
-                const { data: prData } = await github.rest.pulls.get({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  pull_number: targetNum,
-                });
-                headRef = prData.head.ref;
-                baseRef = prData.base.ref;
-                if (!failedRunId && prData.head && prData.head.sha) {
-                  try {
-                    const { data: runsData } = await github.rest.actions.listWorkflowRunsForRepo({
-                      owner: context.repo.owner,
-                      repo: context.repo.repo,
-                      head_sha: prData.head.sha,
-                      status: "failure",
-                      per_page: 10,
-                    });
-                    const failedRun = (runsData.workflow_runs || []).find(
-                      r => r.name !== "OpenHands Issue Resolver"
-                    );
-                    if (failedRun) failedRunId = String(failedRun.id);
-                  } catch (e) {}
-                }
-              }
-            }
-
-            core.setOutput("number", String(targetNum));
-            core.setOutput("is_pr", isPR ? "true" : "false");
-            core.setOutput("title", title);
-            core.setOutput("head_ref", headRef);
-            core.setOutput("base_ref", baseRef);
-            core.setOutput("failed_run_id", failedRunId);
-            await github.rest.issues.get({ owner: context.repo.owner, repo: context.repo.repo, issue_number: targetNum }).catch(() => null);
-            core.exportVariable("TARGET_BODY_FULL", body);
-
-      - name: Abort cleanly if no open PR, Issue, or Failed Run target found
-        if: steps.target.outputs.number == '0' && steps.target.outputs.failed_run_id == ''
-        run: |
-          echo "No target PR, Issue, or Failed Run found for this event. Exiting."
-          exit 0
-
-      - name: Checkout Target Repository
-        if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
-        uses: actions/checkout@v7
-        with:
-          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-          ref: ${{ steps.target.outputs.head_ref || github.event.repository.default_branch }}
-          fetch-depth: 0
-
-      - name: Setup Git Identity as faserf-hermes-agent[bot]
-        if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
-        run: |
-          git config --global user.name "faserf-hermes-agent[bot]"
-          git config --global user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-
-      - name: Setup Python
-        if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-
-      - name: Setup .NET (if .NET project)
-        if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('**/*.csproj', '**/*.sln') != ''
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: "11.0.x"
-
-      - name: Install Test & Lint Dependencies
-        if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
-        run: |
-          python3 -m pip install --quiet --upgrade pip || true
-          python3 -m pip install --quiet --prefer-binary --timeout 60 ruff mypy pytest || true
-          if [ -f requirements_test.txt ]; then
-            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements_test.txt || true
-          elif [ -f requirements-test.txt ]; then
-            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements-test.txt || true
-          elif [ -f requirements.txt ]; then
-            python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements.txt || true
-          fi
-
-      - name: Execute Autonomous OpenHands Solver
-        id: solver
-        if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
-        env:
-          IS_PR: ${{ steps.target.outputs.is_pr }}
-          TARGET_NUMBER: ${{ steps.target.outputs.number }}
-          TARGET_TITLE: ${{ steps.target.outputs.title }}
-          HEAD_REF: ${{ steps.target.outputs.head_ref }}
-          BASE_REF: ${{ steps.target.outputs.base_ref }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          FAILED_RUN_ID: ${{ steps.target.outputs.failed_run_id }}
-          GITHUB_SERVER_URL: ${{ github.server_url }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-          IS_FORK_PR: ${{ github.event.pull_request != null && github.event.pull_request.head.repo.full_name != github.repository }}
-          OMNIROUTE_API_KEY: ${{ secrets.OMNIROUTE_OPENHANDS_API_KEY || secrets.OMNIROUTE_API_KEY }}
-          OMNIROUTE_BASE_URL: ${{ inputs.omniroute_base_url != '' && inputs.omniroute_base_url || secrets.OMNIROUTE_BASE_URL }}
-          MODEL: ${{ inputs.model }}
-          MAX_ITERATIONS: ${{ inputs.max_iterations }}
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-        run: |
-          if [ -f scripts/openhands_resolver.py ] && [ -f scripts/openhands_resolver_helpers.py ] && [ -f scripts/openhands_critic_gate.py ]; then
-            python3 scripts/openhands_resolver.py
-          else
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/openhands_resolver_helpers.py -o /tmp/openhands_resolver_helpers.py
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/openhands_critic_gate.py -o /tmp/openhands_critic_gate.py
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/openhands_resolver.py -o /tmp/openhands_resolver.py
-            PYTHONPATH=/tmp python3 /tmp/openhands_resolver.py
-          fi
-
-      - name: Cleanup Ready Label & Post Summary
-        if: always() && steps.target.outputs.number != '0'
-        uses: actions/github-script@v9
-        env:
-          TARGET_NUM: ${{ steps.target.outputs.number }}
-          RESOLVER_STATUS: ${{ steps.solver.outputs.resolver_status || 'blocked' }}
-          RESOLVER_SUMMARY: ${{ steps.solver.outputs.resolver_summary || format('Solver step ended before writing an outcome summary (outcome={0}). Inspect the workflow run logs below.', steps.solver.outcome) }}
-        with:
-          github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-          script: |
-            const targetNum = parseInt(process.env.TARGET_NUM || "0", 10);
-            const status = process.env.RESOLVER_STATUS || "blocked";
-            const summary = process.env.RESOLVER_SUMMARY || "See workflow logs for details.";
-            try {
-              await github.rest.issues.removeLabel({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: targetNum,
-                name: "openhands:ready"
-              });
-            } catch (e) {}
-            const isTransientUpstreamError =
-              status === "blocked" &&
-              /502|503|504|bad gateway|service unavailable|timed out|timeout/i.test(summary);
-            if (status === "blocked" && !isTransientUpstreamError) {
-              try {
-                await github.rest.issues.addLabels({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: targetNum,
-                  labels: ["openhands:blocked"]
-                });
-              } catch (e) {}
-            }
-
-            if (isTransientUpstreamError) {
-              core.warning(`OpenHands skipped PR/Issue comment due to transient upstream error: ${summary}`);
-              return;
-            }
-
-            const badge = status === "resolved" ? "✅ **OpenHands Autonomous Resolution Complete**" :
-                          status === "no_changes" ? "ℹ️ **OpenHands Inspection Complete (No Changes Needed)**" :
-                          "⚠️ **OpenHands Autonomous Solver Blocked / Incomplete**";
-            const runUrl = `${process.env.GITHUB_SERVER_URL || "https://github.com"}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const formattedSummary = summary.includes("Workflow Run:")
-              ? summary
-              : `${summary}\n**Workflow Run:** ${runUrl}`;
-            await core.summary.addRaw(`### ${badge}\n\n${formattedSummary}\n`).write();
-            if (status !== "resolved") {
-              core.warning(`OpenHands solver ended with status=${status}: ${summary}`);
-            }
-            const alertType = status === "blocked" ? "WARNING" : "NOTE";
-            const quotedSummary = formattedSummary
-              .split(/\r?\n/)
-              .map(line => `> ${line}`)
-              .join("\n");
-            const START_MARKER = "<!-- hermes-openhands-status -->";
-            const END_MARKER = "<!-- /hermes-openhands-status -->";
-            const finalBody = `${START_MARKER}\n> [!${alertType}]\n> ${badge}\n>\n${quotedSummary}\n${END_MARKER}`;
-            try {
-              const { data: comments } = await github.rest.issues.listComments({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: targetNum,
-                per_page: 50
-              });
-              const existing = comments.find(c => (c.body || "").includes(START_MARKER));
-              if (existing) {
-                const oldBody = existing.body || "";
-                const blockRe = new RegExp(`${START_MARKER}[\\s\\S]*?${END_MARKER}`);
-                const newBody = blockRe.test(oldBody)
-                  ? oldBody.replace(blockRe, finalBody)
-                  : oldBody.replace(new RegExp(`${START_MARKER}[\\s\\S]*$`), finalBody);
-                await github.rest.issues.updateComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  comment_id: existing.id,
-                  body: newBody
-                });
-              } else {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: targetNum,
-                  body: finalBody
-                });
-              }
-            } catch (err) {
-              console.warn(`Non-fatal summary comment failure: ${err.message}`);
-            }
+    uses: ./.github/workflows/reusable-ai-solver.yml
+    with:
+      target_number: ${{ inputs.target_number }}
+      omniroute_base_url: ${{ inputs.omniroute_base_url }}
+      model: ${{ inputs.model }}
+      max_iterations: ${{ inputs.max_iterations }}
+      timeout_minutes: ${{ inputs.timeout_minutes }}
+      runner: ${{ inputs.runner }}
+    secrets: inherit
