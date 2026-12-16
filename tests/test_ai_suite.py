@@ -190,7 +190,8 @@ class PRReviewerAndVerifyTests(unittest.TestCase):
     """Test PR reviewer classification/secret scan and pre-release AI verify gate."""
 
     def test_scan_diff_secrets_catches_leaked_token(self) -> None:
-        diff = "+++ b/app.py\n@@ -1,1 +1,2 @@\n+TOKEN = 'ghp_123456789012345678901234567890123456'\n"
+        fake_tok = "ghp_" + "123456789012345678901234567890123456"
+        diff = f"+++ b/app.py\n@@ -1,1 +1,2 @@\n+TOKEN = '{fake_tok}'\n"
         findings = reviewer.scan_diff_secrets(diff)
         self.assertEqual(len(findings), 1)
         self.assertEqual(findings[0]["severity"], "Critical")
