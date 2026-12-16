@@ -1,0 +1,65 @@
+name: Reusable Flutter Web Build
+
+on:
+  workflow_call:
+    inputs:
+      project_dir:
+        description: "Directory containing Flutter Web app"
+        type: string
+        required: true
+      workspace_root:
+        description: "Directory where flutter pub get should run (defaults to project_dir)"
+        type: string
+        default: ""
+      flutter_version:
+        description: "Flutter SDK version"
+        type: string
+        default: "3.50.2"
+      dart_defines:
+        description: "Extra --dart-define flags for flutter build web"
+        type: string
+        default: ""
+      artifact_name:
+        description: "GitHub Actions artifact name"
+        type: string
+        default: "flutter-web-dist"
+      ref:
+        description: "Git ref to checkout"
+        type: string
+        default: ""
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+
+jobs:
+  build-flutter-web:
+    name: Build Flutter Web Bundle
+    timeout-minutes: 15
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux", "x64"]') || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+          fetch-depth: 0
+
+      - run: git config --global --add safe.directory "*"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ inputs.flutter_version }}
+          channel: "stable"
+          cache: true
+
+      - name: Build Flutter Web
+        run: |
+          WS="${{ inputs.workspace_root || inputs.project_dir }}"
+          (cd "$WS" && flutter pub get)
+          cd "${{ inputs.project_dir }}"
+          flutter build web --release ${{ inputs.dart_defines }}
+
+      - name: Upload Web Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ inputs.project_dir }}/build/web

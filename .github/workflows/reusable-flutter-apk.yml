@@ -1,0 +1,194 @@
+name: Reusable Flutter Android APK Build & Release
+
+on:
+  workflow_call:
+    inputs:
+      project_dir:
+        description: "Directory containing Flutter app (with android/ subdir)"
+        type: string
+        required: true
+      workspace_root:
+        description: "Directory where flutter pub get should run (defaults to project_dir)"
+        type: string
+        default: ""
+      apk_filename:
+        description: "Output APK filename"
+        type: string
+        default: "app-release.apk"
+      artifact_name:
+        description: "GitHub Actions artifact name"
+        type: string
+        default: "flutter-android-apk"
+      flutter_version:
+        description: "Flutter SDK version"
+        type: string
+        default: "3.50.2"
+      java_version:
+        description: "JDK version"
+        type: string
+        default: "21"
+      dart_defines:
+        description: "Extra --dart-define flags for flutter build apk"
+        type: string
+        default: ""
+      require_signing:
+        description: "Fail if ANDROID_KEYSTORE_BASE64 or credentials are missing"
+        type: boolean
+        default: true
+      release_tag:
+        description: "Target GitHub release tag to upload APK asset to"
+        type: string
+        default: ""
+      ref:
+        description: "Git ref to checkout"
+        type: string
+        default: ""
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+      ANDROID_KEY_ALIAS:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+      BOT_APP_ID:
+        required: false
+      BOT_PRIVATE_KEY:
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-flutter-apk:
+    name: Build & Release Flutter Android APK
+    timeout-minutes: 45
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux", "x64"]') || 'ubuntu-latest') }}
+    permissions:
+      contents: write
+    steps:
+      - name: Check Bot App Secrets
+        id: app-token-check
+        env:
+          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
+          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate Bot Token
+        id: app-token
+        if: ${{ steps.app-token-check.outputs.ready == 'true' }}
+        uses: actions/create-github-app-token@v3
+        continue-on-error: true
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+          fetch-depth: 0
+
+      - run: git config --global --add safe.directory "*"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ inputs.flutter_version }}
+          channel: "stable"
+          cache: true
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-}"
+          if [ -z "$SDK" ] || [ ! -d "$SDK/platforms" ]; then
+            for p in /opt/docker/data/github-runners/android-sdk /data/android-sdk /opt/android-sdk "$HOME/.android/sdk" /root/.android/sdk; do
+              if [ -d "$p/platforms" ] || [ -d "$p/cmdline-tools" ]; then
+                SDK="$p"
+                break
+              fi
+            done
+          fi
+          SDK="${SDK:-/opt/docker/data/github-runners/android-sdk}"
+          mkdir -p "$SDK/licenses" "$SDK/platforms"
+          echo "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$SDK/licenses/android-sdk-license"
+          echo "84831b9409646a918e30573bab4c9c91346d8abd" >> "$SDK/licenses/android-sdk-license"
+          echo "d56f5187479451eabf01fb78af6dfcb131a6481e" > "$SDK/licenses/android-sdk-preview-license"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK" > "${{ inputs.project_dir }}/android/local.properties"
+
+      - name: Decode Android Release Keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "${{ inputs.project_dir }}/android/app/release.jks"
+            echo "HAS_KEYSTORE=true" >> "$GITHUB_ENV"
+          elif [ "${{ inputs.require_signing }}" = "true" ]; then
+            echo "::error::Missing ANDROID_KEYSTORE_BASE64 or keystore credentials; refusing unsigned release APK."
+            exit 1
+          else
+            echo "::notice::ANDROID_KEYSTORE_BASE64 not set; building debug-signed APK."
+            echo "HAS_KEYSTORE=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Flutter Android APK
+        shell: bash
+        env:
+          KEYSTORE_FILE: release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          WS="${{ inputs.workspace_root || inputs.project_dir }}"
+          (cd "$WS" && flutter pub get)
+          cd "${{ inputs.project_dir }}"
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            flutter build apk --release ${{ inputs.dart_defines }}
+            APK=$(find build/app/outputs/flutter-apk -name "*release*.apk" | head -n 1 || true)
+          else
+            flutter build apk --debug ${{ inputs.dart_defines }}
+            APK=$(find build/app/outputs/flutter-apk -name "*debug*.apk" | head -n 1 || true)
+          fi
+          if [ -z "$APK" ]; then
+            echo "::error::No built APK found."
+            exit 1
+          fi
+          mkdir -p dist-apk
+          cp "$APK" "dist-apk/${{ inputs.apk_filename }}"
+          ls -lh "dist-apk/${{ inputs.apk_filename }}"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ inputs.project_dir }}/dist-apk/${{ inputs.apk_filename }}
+
+      - name: Attach APK to GitHub Release
+        if: ${{ inputs.release_tag != '' || github.event_name == 'release' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+        run: |
+          if [ -n "$TAG" ]; then
+            gh release upload "$TAG" "${{ inputs.project_dir }}/dist-apk/${{ inputs.apk_filename }}" --clobber
+          fi

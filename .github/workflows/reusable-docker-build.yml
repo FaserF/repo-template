@@ -1,0 +1,147 @@
+name: Reusable Docker Build & Push (GHCR + Komodo)
+
+on:
+  workflow_call:
+    inputs:
+      images:
+        description: "Comma-separated image names (e.g. ghcr.io/faserf/app,ghcr.io/faserf/alias)"
+        type: string
+        required: true
+      version:
+        description: "Release version tag (e.g. 1.2.3)"
+        type: string
+        required: true
+      release_type:
+        description: "Release channel (stable, beta, nightly)"
+        type: string
+        default: "stable"
+      is_latest:
+        description: "Also tag :latest"
+        type: boolean
+        default: false
+      extra_tags:
+        description: "Optional comma-separated extra full tags"
+        type: string
+        default: ""
+      platforms:
+        description: "Buildx target platforms"
+        type: string
+        default: "linux/arm64"
+      context:
+        description: "Docker build context"
+        type: string
+        default: "."
+      dockerfile:
+        description: "Path to Dockerfile"
+        type: string
+        default: "Dockerfile"
+      cache_scope:
+        description: "GitHub Actions Buildx cache scope"
+        type: string
+        default: "docker"
+      komodo_stack_id:
+        description: "Optional Komodo stack ID to trigger DeployStack after push"
+        type: string
+        default: ""
+      komodo_url:
+        description: "Primary Komodo API URL"
+        type: string
+        default: "https://komodo.tailnet.fabiseitz.de"
+      ref:
+        description: "Git ref to checkout"
+        type: string
+        default: ""
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+    secrets:
+      KOMODO_API_KEY:
+        required: false
+      KOMODO_API_SECRET:
+        required: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker-build-push:
+    name: Build & Push Docker Image
+    timeout-minutes: 30
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Compute Image Tags
+        id: docker-tags
+        shell: bash
+        run: |
+          TAGS=""
+          IFS=',' read -ra REPOS <<< "${{ inputs.images }}"
+          for repo in "${REPOS[@]}"; do
+            repo=$(echo "$repo" | xargs)
+            [ -z "$repo" ] && continue
+            TAGS="${TAGS:+${TAGS},}${repo}:${{ inputs.version }}"
+            if [ "${{ inputs.release_type }}" = "stable" ] || [ "${{ inputs.release_type }}" = "beta" ]; then
+              TAGS="${TAGS},${repo}:${{ inputs.release_type }}"
+            fi
+            if [ "${{ inputs.is_latest }}" = "true" ]; then
+              TAGS="${TAGS},${repo}:latest"
+            fi
+          done
+          if [ -n "${{ inputs.extra_tags }}" ]; then
+            TAGS="${TAGS},${{ inputs.extra_tags }}"
+          fi
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
+          echo "Building and pushing tags: ${TAGS}"
+
+      - name: Build and Push Docker Image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
+          platforms: ${{ inputs.platforms }}
+          push: true
+          tags: ${{ steps.docker-tags.outputs.tags }}
+          cache-from: type=gha,scope=${{ inputs.cache_scope }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.cache_scope }}
+
+      - name: Auto-Deploy Stack via Komodo Core
+        if: ${{ success() && inputs.komodo_stack_id != '' }}
+        env:
+          KOMODO_KEY: ${{ secrets.KOMODO_API_KEY }}
+          KOMODO_SECRET: ${{ secrets.KOMODO_API_SECRET }}
+        run: |
+          if [ -n "$KOMODO_KEY" ] && [ -n "$KOMODO_SECRET" ]; then
+            echo "Triggering Komodo DeployStack for ${{ inputs.komodo_stack_id }}..."
+            curl -s -f -A "Fleet-Docker-Release/1.0" -X POST "${{ inputs.komodo_url }}/execute" \
+              -H "Content-Type: application/json" \
+              -H "X-Api-Key: $KOMODO_KEY" \
+              -H "X-Api-Secret: $KOMODO_SECRET" \
+              -d '{"type": "DeployStack", "params": {"stack": "${{ inputs.komodo_stack_id }}"}}' || \
+            echo "::warning::Komodo deploy ping returned non-zero"
+          else
+            echo "Komodo credentials not set; skipping auto-deploy."
+          fi

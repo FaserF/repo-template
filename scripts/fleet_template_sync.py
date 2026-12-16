@@ -244,6 +244,44 @@ def _sync_addon_ui_kit(
     return True
 
 
+def _sync_flutter_tokens_kit(
+    clone_path: Path,
+    prev_manifest: dict[str, Any],
+    hermes_cfg: dict[str, Any],
+    changes: SyncChangeSet,
+) -> bool:
+    """Sync canonical faserf_tokens.dart into Flutter repos when frontend.mode == 'flutter'."""
+    fe = hermes_cfg.get("frontend") if isinstance(hermes_cfg.get("frontend"), dict) else {}
+    fe_enabled = bool(fe.get("enabled") is True and fe.get("mode") == "flutter")
+    if not (fe_enabled or prev_manifest.get("has_flutter_tokens") is True):
+        return False
+
+    tokens_src = (
+        Path(__file__).resolve().parent.parent
+        / "frontend-template"
+        / "shared-tokens"
+        / "faserf_tokens.dart"
+    )
+    if not tokens_src.is_file():
+        return True
+
+    rel_target = str(fe.get("flutter_tokens_path") or "lib/theme/faserf_tokens.dart")
+    dst = clone_path / rel_target
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    new_txt = tokens_src.read_text(encoding="utf-8")
+    if not dst.is_file() or dst.read_text(encoding="utf-8") != new_txt:
+        action = "updated" if dst.is_file() else "added"
+        dst.write_text(new_txt, encoding="utf-8")
+        changes.scripts.append(
+            ChangeEntry(
+                name=rel_target,
+                action=action,
+                note="Synced canonical FaserF Flutter design tokens from repo-template",
+            )
+        )
+    return True
+
+
 def _load_sync_manifest(github_dir: Path) -> dict[str, Any]:
     manifest_path = github_dir / "template-sync.json"
     if manifest_path.is_file():
@@ -810,6 +848,7 @@ def apply_sync_to_clone(
 
     has_frontend_panel = _sync_frontend_ui_kit(clone_path, prev_manifest, hermes_cfg, changes)
     has_addon_ui = _sync_addon_ui_kit(clone_path, prev_manifest, hermes_cfg, changes)
+    has_flutter_tokens = _sync_flutter_tokens_kit(clone_path, prev_manifest, hermes_cfg, changes)
 
     manifest_path = github_dir / "template-sync.json"
     if changes.has_changes() or not manifest_path.is_file():
@@ -823,6 +862,8 @@ def apply_sync_to_clone(
             new_manifest["has_frontend_panel"] = True
         if has_addon_ui:
             new_manifest["has_addon_ui"] = True
+        if has_flutter_tokens:
+            new_manifest["has_flutter_tokens"] = True
         manifest_txt = json.dumps(new_manifest, indent=2, sort_keys=True) + "\n"
         if (
             not manifest_path.is_file()

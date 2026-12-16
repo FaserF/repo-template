@@ -1,0 +1,186 @@
+name: Reusable Flutter Windows EXE Build & Release
+
+on:
+  workflow_call:
+    inputs:
+      project_dir:
+        description: "Directory containing Flutter Windows app"
+        type: string
+        required: true
+      workspace_root:
+        description: "Directory where flutter pub get should run (defaults to project_dir)"
+        type: string
+        default: ""
+      app_exe_name:
+        description: "Built Runner EXE filename (e.g. my_app.exe)"
+        type: string
+        required: true
+      inno_setup_script:
+        description: "Optional Inno Setup .iss script path relative to project_dir"
+        type: string
+        default: ""
+      inno_built_exe_path:
+        description: "Installer EXE path produced by Inno Setup relative to project_dir"
+        type: string
+        default: ""
+      output_filename:
+        description: "Final packaged EXE filename"
+        type: string
+        default: "app-windows-setup.exe"
+      version:
+        description: "App version passed to Inno Setup -DAppVersion"
+        type: string
+        default: "1.0.0"
+      flutter_version:
+        description: "Flutter SDK version"
+        type: string
+        default: "3.50.2"
+      dart_defines:
+        description: "Extra --dart-define flags for flutter build windows"
+        type: string
+        default: ""
+      artifact_name:
+        description: "GitHub Actions artifact name"
+        type: string
+        default: "flutter-windows-exe"
+      release_tag:
+        description: "Target GitHub release tag to upload EXE asset to"
+        type: string
+        default: ""
+      ref:
+        description: "Git ref to checkout"
+        type: string
+        default: ""
+      runner:
+        description: "Runner environment (Windows runner)"
+        type: string
+        default: "windows-latest"
+    secrets:
+      WINDOWS_CSC_LINK:
+        required: false
+      WINDOWS_CSC_KEY_PASSWORD:
+        required: false
+      BOT_APP_ID:
+        required: false
+      BOT_PRIVATE_KEY:
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-flutter-windows:
+    name: Build & Release Flutter Windows EXE
+    timeout-minutes: 25
+    runs-on: ${{ inputs.runner == 'windows-latest' && 'windows-latest' || ((inputs.runner == 'self-hosted' || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true') && fromJSON('["self-hosted", "windows"]') || 'windows-latest') }}
+    permissions:
+      contents: write
+    steps:
+      - name: Check Bot App Secrets
+        id: app-token-check
+        env:
+          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
+          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+        shell: bash
+
+      - name: Generate Bot Token
+        id: app-token
+        if: ${{ steps.app-token-check.outputs.ready == 'true' }}
+        uses: actions/create-github-app-token@v3
+        continue-on-error: true
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref_name }}
+          fetch-depth: 0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ inputs.flutter_version }}
+          channel: "stable"
+          cache: true
+
+      - name: Build, Sign & Package Windows EXE
+        shell: bash
+        env:
+          WINDOWS_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          WINDOWS_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          SIGN_WINDOWS=false
+          if [ -n "$WINDOWS_CSC_LINK" ] && [ -n "$WINDOWS_CSC_KEY_PASSWORD" ]; then
+            SIGN_WINDOWS=true
+          else
+            echo "::warning::WINDOWS_CSC_LINK or WINDOWS_CSC_KEY_PASSWORD not set; building unsigned Windows release."
+          fi
+
+          WS="${{ inputs.workspace_root || inputs.project_dir }}"
+          (cd "$WS" && flutter pub get)
+          cd "${{ inputs.project_dir }}"
+          flutter build windows --release ${{ inputs.dart_defines }}
+
+          SIGNTOOL=""
+          if [ "$SIGN_WINDOWS" = true ]; then
+            echo "$WINDOWS_CSC_LINK" | base64 -d > cert.pfx
+            SIGNTOOL=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -name "signtool.exe" 2>/dev/null | sort -V | tail -n 1)
+            if [ -z "$SIGNTOOL" ]; then
+              echo "::error::signtool.exe not found on Windows runner."
+              rm -f cert.pfx
+              exit 1
+            fi
+            "$SIGNTOOL" sign /f cert.pfx /p "$WINDOWS_CSC_KEY_PASSWORD" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "build/windows/x64/runner/Release/${{ inputs.app_exe_name }}"
+          fi
+
+          mkdir -p dist-win
+          if [ -n "${{ inputs.inno_setup_script }}" ]; then
+            ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+            if [ ! -f "$ISCC" ]; then
+              choco install innosetup -y --no-progress || true
+            fi
+            if [ ! -f "$ISCC" ]; then
+              echo "::error::Inno Setup ISCC.exe not found."
+              rm -f cert.pfx
+              exit 1
+            fi
+            "$ISCC" -DAppVersion="${VERSION}" "${{ inputs.inno_setup_script }}"
+            BUILT_INSTALLER="${{ inputs.inno_built_exe_path }}"
+            if [ ! -f "$BUILT_INSTALLER" ]; then
+              echo "::error::Expected Inno Setup output not found at $BUILT_INSTALLER"
+              rm -f cert.pfx
+              exit 1
+            fi
+            if [ "$SIGN_WINDOWS" = true ]; then
+              "$SIGNTOOL" sign /f cert.pfx /p "$WINDOWS_CSC_KEY_PASSWORD" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 "$BUILT_INSTALLER"
+            fi
+            cp "$BUILT_INSTALLER" "dist-win/${{ inputs.output_filename }}"
+          else
+            cp "build/windows/x64/runner/Release/${{ inputs.app_exe_name }}" "dist-win/${{ inputs.output_filename }}"
+          fi
+          rm -f cert.pfx
+          ls -lh dist-win/
+
+      - name: Upload Windows EXE Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ inputs.project_dir }}/dist-win/${{ inputs.output_filename }}
+
+      - name: Attach Windows EXE to GitHub Release
+        if: ${{ inputs.release_tag != '' || github.event_name == 'release' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
+        run: |
+          if [ -n "$TAG" ]; then
+            gh release upload "$TAG" "${{ inputs.project_dir }}/dist-win/${{ inputs.output_filename }}" --clobber
+          fi
