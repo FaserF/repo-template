@@ -9,6 +9,7 @@ Canonical, framework-dual UI standard for Home Assistant Integrations (`Lit 3 + 
 - `ha-panel-shell.ts` — Sticky 56px HA topbar + Revera-style floating bottom pill dock with detached circular `Config & About` button.
 - `vite-repo-meta.ts` — Build-time Vite plugin (`virtual:ha-repo-meta`) reading `manifest.json`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, and `README.md` sections with zero HA runtime disk I/O.
 - `addon-ui/` — React 19 components (`FloatingDock.tsx`, `GlassCard.tsx`, `SkeletonBlock.tsx`, `AboutModal.tsx`, `OpenIssuesList.tsx`) for HA Add-on Ingress web UIs.
+- `jellyfin-ui/` — Zero-dependency ES/global UI kit (`faserf-jellyfin-ui.css`, `jellyfin-ui.js`) built on `faserf-tokens.css` for Jellyfin plugin Dashboard & Seerr-style profile/provider pages.
 - `scaffold/` — Starter panel (`panel/src/index.ts`, `panel/src/views/home-view.ts`), `vite.panel.config.ts.template`, `check-size.mjs.template` (`<= 75 KB` Brotli budget), and `panel_loader.py.template`.
 
 ## Opt-In Configuration
