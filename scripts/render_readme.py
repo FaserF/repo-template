@@ -192,9 +192,6 @@ def _build_support_section(sp: dict[str, Any]) -> str:
 def _detect_repo_slug(repo_root: Path, repo_name: str, readme_cfg: dict[str, Any]) -> str:
     if readme_cfg.get("repo_slug"):
         return str(readme_cfg["repo_slug"])
-    env_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
-    if env_repo and "/" in env_repo:
-        return env_repo
     try:
         res = subprocess.run(
             ["git", "-C", str(repo_root), "remote", "get-url", "origin"],
@@ -208,6 +205,9 @@ def _detect_repo_slug(repo_root: Path, repo_name: str, readme_cfg: dict[str, Any
             return m.group(1).removesuffix(".git")
     except (OSError, subprocess.SubprocessError):
         pass
+    env_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if env_repo and "/" in env_repo:
+        return env_repo
     owner = str(readme_cfg.get("owner") or os.environ.get("GITHUB_REPOSITORY_OWNER") or "FaserF")
     return f"{owner}/{repo_name}"
 
@@ -225,15 +225,16 @@ def render_readme(repo_root: Path) -> str:
     repo_name = str(readme_cfg.get("repo_name") or repo_root.resolve().name)
     repo_slug = _detect_repo_slug(repo_root, repo_name, readme_cfg)
     owner = repo_slug.split("/", 1)[0]
+    slug_repo = repo_slug.split("/", 1)[1] if "/" in repo_slug else repo_name
     repo_type = str(cfg.get("type") or "generic")
     domain = str(ha_cfg.get("domain") or readme_cfg.get("domain") or "")
-    title = str(readme_cfg.get("title") or repo_name)
+    title = str(readme_cfg.get("title") or slug_repo)
     tagline = str(readme_cfg.get("tagline") or "").strip()
     logo = str(readme_cfg.get("logo") or "").strip()
     pages_cfg = cfg.get("pages") if isinstance(cfg.get("pages"), dict) else {}
     docs_url = str(readme_cfg.get("docs_url") or pages_cfg.get("site_url") or "").strip()
     if not docs_url and pages_cfg.get("enabled"):
-        docs_url = f"https://{owner.lower()}.github.io/{repo_name}/"
+        docs_url = f"https://{owner.lower()}.github.io/{slug_repo}/"
     zip_name = str(readme_cfg.get("zip_name") or (f"{domain}.zip" if domain else ""))
     sponsors = _resolve_sponsors(cfg, readme_cfg, owner)
     show_support = bool(sponsors["enabled"])
