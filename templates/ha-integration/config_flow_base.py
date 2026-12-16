@@ -436,7 +436,10 @@ class BaseConfigFlow(config_entries.ConfigFlow):
     ) -> config_entries.ConfigFlowResult:
         """Create the config entry or route through the dynamic privacy step."""
         clean_data = {k: v for k, v in data.items() if k != CONF_PRIVACY_ACCEPTED}
-        if not self.PRIVACY_STEP_ENABLED or inline_accepted is True:
+        is_import = (getattr(self, "context", None) or {}).get("source") == getattr(
+            config_entries, "SOURCE_IMPORT", "import"
+        )
+        if not self.PRIVACY_STEP_ENABLED or inline_accepted is True or is_import:
             kwargs: dict[str, Any] = {"title": title, "data": clean_data}
             if options is not None:
                 kwargs["options"] = options
