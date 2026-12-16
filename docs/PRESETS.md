@@ -96,3 +96,30 @@ releases:
   enabled: true
   semantic: true
 ```
+
+## 6. Docker Service / Container App
+
+Ideal for standalone containerized microservices with multi-stage Alpine builds, non-root runtime, and `HEALTHCHECK`:
+
+```yaml
+type: docker
+profile: full
+docker:
+  base_image: "python:3.14-alpine"
+  port: 8080
+  healthcheck_path: "/health"
+readme:
+  managed: true
+  title: "My Docker Service"
+  tagline: "Lightweight containerized service."
+  quick_links: true
+pages:
+  enabled: true
+issue_templates:
+  enabled: true
+renovate:
+  enabled: true
+```
+
+> [!TIP]
+> Use the interactive [Repo & Add-on Generator](generator.html) (available to `FaserF` and `Eidolf`) to configure any preset and scaffold new or existing repositories automatically via `faserf-hermes-agent[bot]`.

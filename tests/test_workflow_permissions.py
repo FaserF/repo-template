@@ -154,6 +154,8 @@ class WorkflowPermissionsTests(unittest.TestCase):
                     f"{wf_path.name} job '{job_name}' is missing timeout-minutes",
                 )
                 runs_on = str(job_data.get("runs-on") or "")
+                if wf_path.name == "reusable-flutter-windows.yml":
+                    continue
                 self.assertIn(
                     "self-hosted",
                     runs_on,

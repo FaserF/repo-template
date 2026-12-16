@@ -1,0 +1,139 @@
+name: Scaffold Repository (FaserF & Eidolf)
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload_json:
+        description: "JSON payload from Generator UI (owner, repo, type, title, tagline, ...)"
+        required: true
+        type: string
+      dry_run:
+        description: "Preview generated files without creating repo or opening PR"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold:
+    name: Autonomous Repo Scaffold (faserf-hermes-agent[bot])
+    if: github.actor == 'FaserF' || github.actor == 'Eidolf'
+    timeout-minutes: 10
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    steps:
+      - name: Checkout FaserF/repo-template
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Dependencies
+        run: python -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
+
+      - name: Generate Bot App Token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        continue-on-error: true
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ fromJSON(inputs.payload_json).owner || 'FaserF' }}
+
+      - name: Create or Update Target Repository
+        env:
+          PAYLOAD_JSON: ${{ inputs.payload_json }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          BOT_PAT: ${{ secrets.BOT_PAT }}
+        run: |
+          python3 - <<'PY'
+          import json, os, shutil, subprocess, urllib.error, urllib.request
+          from pathlib import Path
+
+          payload = json.loads(os.environ["PAYLOAD_JSON"])
+          owner = payload.get("owner") or "FaserF"
+          repo = payload["repo"]
+          if owner not in ("FaserF", "Eidolf"):
+              raise SystemExit(f"Unsupported owner: {owner}")
+
+          full = f"{owner}/{repo}"
+          token = os.environ.get("BOT_PAT") or os.environ.get("APP_TOKEN")
+          if not token:
+              raise SystemExit("Neither BOT_PAT nor APP_TOKEN is configured.")
+
+          def api(method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+              req = urllib.request.Request(
+                  f"https://api.github.com/{path}",
+                  data=json.dumps(body).encode() if body is not None else None,
+                  method=method,
+                  headers={
+                      "Authorization": f"Bearer {token}",
+                      "Accept": "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as resp:
+                      return resp.status, json.loads(resp.read().decode() or "{}")
+              except urllib.error.HTTPError as err:
+                  return err.code, json.loads(err.read().decode() or "{}")
+
+          status, repo_info = api("GET", f"repos/{full}")
+          is_new = status == 404
+          work = Path("/tmp/scaffold-target")
+          shutil.rmtree(work, ignore_errors=True)
+
+          if is_new:
+              if not os.environ.get("BOT_PAT"):
+                  raise SystemExit(f"Repo {full} does not exist and BOT_PAT is unavailable to create it.")
+              if os.environ.get("DRY_RUN") == "true":
+                  work.mkdir(parents=True)
+              else:
+                  c_status, c_resp = api("POST", "user/repos", {
+                      "name": repo,
+                      "description": payload.get("tagline") or "",
+                      "private": bool(payload.get("private", False)),
+                      "auto_init": False,
+                  })
+                  if c_status not in (200, 201):
+                      raise SystemExit(f"Failed to create {full}: {c_status} {c_resp}")
+                  work.mkdir(parents=True)
+                  subprocess.run(["git", "init", "-b", "main"], cwd=work, check=True)
+                  subprocess.run(["git", "remote", "add", "origin", f"https://x-access-token:{token}@github.com/{full}.git"], cwd=work, check=True)
+          else:
+              subprocess.run(["git", "clone", f"https://x-access-token:{token}@github.com/{full}.git", str(work)], check=True)
+
+          subprocess.run(["python3", "scripts/scaffold_lib.py", "--mode", "repo", "--target", str(work), "--payload-json", os.environ["PAYLOAD_JSON"]], check=True)
+
+          if os.environ.get("DRY_RUN") == "true":
+              print("Dry run complete.")
+              raise SystemExit(0)
+
+          subprocess.run(["git", "config", "user.name", "faserf-hermes-agent[bot]"], cwd=work, check=True)
+          subprocess.run(["git", "config", "user.email", "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"], cwd=work, check=True)
+
+          if is_new:
+              subprocess.run(["git", "add", "-A"], cwd=work, check=True)
+              subprocess.run(["git", "commit", "-m", "chore: initial repository scaffold from FaserF/repo-template"], cwd=work, check=True)
+              subprocess.run(["git", "push", "-u", "origin", "main"], cwd=work, check=True)
+          else:
+              branch = "chore/template-scaffold"
+              subprocess.run(["git", "checkout", "-B", branch], cwd=work, check=True)
+              subprocess.run(["git", "add", "-A"], cwd=work, check=True)
+              if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=work).returncode == 0:
+                  print("No changes to commit.")
+                  raise SystemExit(0)
+              subprocess.run(["git", "commit", "-m", "chore: apply FaserF/repo-template scaffold"], cwd=work, check=True)
+              subprocess.run(["git", "push", "-f", "origin", branch], cwd=work, check=True)
+              default_br = repo_info.get("default_branch", "main")
+              api("POST", f"repos/{full}/pulls", {
+                  "title": "chore: apply FaserF/repo-template scaffold",
+                  "head": branch,
+                  "base": default_br,
+                  "body": "Automated repository setup generated via `FaserF/repo-template`.",
+              })
+          PY

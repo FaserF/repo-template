@@ -1,0 +1,92 @@
+name: Scaffold Hass.io Add-on (FaserF Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload_json:
+        description: "JSON payload from Generator UI (slug, name, description, runtime, port, ...)"
+        required: true
+        type: string
+      dry_run:
+        description: "Preview generated files without opening PR"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold-addon:
+    name: Scaffold Add-on in FaserF/hassio-addons
+    if: github.actor == 'FaserF'
+    timeout-minutes: 10
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    steps:
+      - name: Checkout FaserF/repo-template
+        uses: actions/checkout@v7
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install Dependencies
+        run: python -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
+
+      - name: Generate Bot App Token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: FaserF
+
+      - name: Scaffold Add-on & Open PR in FaserF/hassio-addons
+        env:
+          PAYLOAD_JSON: ${{ inputs.payload_json }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, shutil, subprocess, urllib.request
+          from pathlib import Path
+
+          payload = json.loads(os.environ["PAYLOAD_JSON"])
+          slug = payload["slug"].strip().lower()
+          token = os.environ["GH_TOKEN"]
+          work = Path("/tmp/hassio-addons")
+          shutil.rmtree(work, ignore_errors=True)
+          subprocess.run(["git", "clone", "--depth", "1", f"https://x-access-token:{token}@github.com/FaserF/hassio-addons.git", str(work)], check=True)
+          subprocess.run(["python3", "scripts/scaffold_lib.py", "--mode", "addon", "--target", str(work), "--payload-json", os.environ["PAYLOAD_JSON"]], check=True)
+
+          if os.environ.get("DRY_RUN") == "true":
+              print("Dry run complete.")
+              raise SystemExit(0)
+
+          branch = f"feat/addon-{slug}"
+          subprocess.run(["git", "config", "user.name", "faserf-hermes-agent[bot]"], cwd=work, check=True)
+          subprocess.run(["git", "config", "user.email", "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"], cwd=work, check=True)
+          subprocess.run(["git", "checkout", "-B", branch], cwd=work, check=True)
+          subprocess.run(["git", "add", "-A"], cwd=work, check=True)
+          subprocess.run(["git", "commit", "-m", f"feat({slug}): scaffold new Home Assistant app"], cwd=work, check=True)
+          subprocess.run(["git", "push", "-f", "origin", branch], cwd=work, check=True)
+
+          req = urllib.request.Request(
+              "https://api.github.com/repos/FaserF/hassio-addons/pulls",
+              data=json.dumps({
+                  "title": f"feat({slug}): add new Home Assistant app",
+                  "head": branch,
+                  "base": "master",
+                  "body": f"Scaffolded `{slug}` following `FaserF/hassio-addons` standards via `FaserF/repo-template`.",
+              }).encode(),
+              method="POST",
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+              },
+          )
+          with urllib.request.urlopen(req, timeout=20) as resp:
+              print("PR created:", json.loads(resp.read().decode()).get("html_url"))
+          PY

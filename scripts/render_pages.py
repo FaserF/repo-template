@@ -293,6 +293,9 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
     )
 
     built_files: set[str] = {p["out"] for p in pages}
+    gen_tpl = TEMPLATE_DIR / "generator.html"
+    if repo_slug.lower() == "faserf/repo-template" and gen_tpl.is_file():
+        built_files.add("generator.html")
     broken_links: list[str] = []
     search_index: list[dict[str, str]] = []
 
@@ -332,6 +335,8 @@ def build_pages(repo_root: Path, out_dir: Path, *, check_links: bool = False) ->
         search_index.append({"title": page["title"], "href": page["out"], "excerpt": page["excerpt"]})
 
     (out_dir / "search-index.json").write_text(json.dumps(search_index, indent=2), encoding="utf-8")
+    if repo_slug.lower() == "faserf/repo-template" and gen_tpl.is_file():
+        shutil.copy2(gen_tpl, out_dir / "generator.html")
     if broken_links:
         raise ValueError(f"Broken internal doc links: {', '.join(broken_links)}")
     return [p["out"] for p in pages]
