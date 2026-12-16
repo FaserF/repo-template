@@ -338,6 +338,9 @@ function normalizeMarkdownFile(srcPath, destPath, currentRelDir, basePrefix, ena
   let body = rawBody;
   if (enableAlerts) body = convertGithubAlerts(body);
   body = rewriteMdLinks(body, currentRelDir, basePrefix);
+  // Map non-standard code fence languages to Expressive Code supported aliases
+  body = body.replace(/^([ \t]*```)(env|dotenv)\b/gim, '$1ini');
+  body = body.replace(/^([ \t]*```)(path|tree|output)\b/gim, '$1txt');
 
   const fm = {
     ...data,
