@@ -1,0 +1,127 @@
+name: Reusable GitHub Pages (Astro Starlight)
+
+on:
+  workflow_call:
+    inputs:
+      config_path:
+        description: "Path to optional repo .pages.yml config file"
+        type: string
+        default: ".pages.yml"
+      repo_type:
+        description: "Override for type (ha-integration, ha-addon, python, generic)"
+        type: string
+        default: ""
+      site_title:
+        description: "Override for site.title"
+        type: string
+        default: ""
+      accent_color:
+        description: "Override for theme.accent_color"
+        type: string
+        default: ""
+      docs_dir:
+        description: "Override for content.docs_dir"
+        type: string
+        default: ""
+      custom_domain:
+        description: "Override for site.custom_domain"
+        type: string
+        default: ""
+      template_ref:
+        description: "Ref of FaserF/repo-template to pull pages-template/ from"
+        type: string
+        default: "main"
+      node_version:
+        description: "Node.js version for building Astro Starlight"
+        type: string
+        default: "22"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-${{ github.ref }}"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Astro Starlight Docs
+    if: github.event.repository.private != true || vars.ENABLE_PRIVATE_PAGES == 'true'
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Target Repository
+        uses: actions/checkout@v7
+        with:
+          path: target-repo
+          fetch-depth: 0
+
+      - name: Checkout FaserF/repo-template (pages-template)
+        if: github.repository != 'FaserF/repo-template'
+        uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: template-repo
+          sparse-checkout: |
+            pages-template
+
+      - name: Link Self-Build Template
+        if: github.repository == 'FaserF/repo-template'
+        run: |
+          mkdir -p template-repo
+          ln -s "$GITHUB_WORKSPACE/target-repo/pages-template" "$GITHUB_WORKSPACE/template-repo/pages-template"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.node_version }}
+          cache: npm
+          cache-dependency-path: template-repo/pages-template/package-lock.json
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Install Starlight Dependencies
+        working-directory: template-repo/pages-template
+        run: npm ci
+
+      - name: Ingest & Build Site
+        working-directory: template-repo/pages-template
+        env:
+          INPUT_REPO_TYPE: ${{ inputs.repo_type }}
+          INPUT_SITE_TITLE: ${{ inputs.site_title }}
+          INPUT_ACCENT_COLOR: ${{ inputs.accent_color }}
+          INPUT_DOCS_DIR: ${{ inputs.docs_dir }}
+          INPUT_CUSTOM_DOMAIN: ${{ inputs.custom_domain }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          node scripts/ingest.mjs \
+            --source "$GITHUB_WORKSPACE/target-repo" \
+            --out "$GITHUB_WORKSPACE/template-repo/pages-template" \
+            --config-path "${{ inputs.config_path }}"
+          npm run build
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: template-repo/pages-template/dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

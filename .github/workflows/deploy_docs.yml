@@ -6,10 +6,13 @@ on:
     paths:
       - "docs/**"
       - "pages-template/**"
-      - "scripts/render_pages.py"
-      - ".github/repo-config.yml"
-      - ".github/hermes-repo.yml"
+      - "README.md"
+      - "CHANGELOG.md"
+      - ".pages.yml"
       - ".github/workflows/deploy_docs.yml"
+      - ".github/workflows/reusable-pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -23,4 +26,4 @@ concurrency:
 
 jobs:
   deploy:
-    uses: ./.github/workflows/reusable-deploy-docs.yml
+    uses: ./.github/workflows/reusable-pages.yml

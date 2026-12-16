@@ -489,7 +489,12 @@ on:
     branches: [main, master]
     paths:
       - "docs/**"
-      - "mkdocs.yml"
+      - ".pages.yml"
+      - "README.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/deploy_docs.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -497,9 +502,13 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages-${{{{ github.ref }}}}"
+  cancel-in-progress: false
+
 jobs:
   deploy:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-deploy-docs.yml@{TEMPLATE_VERSION}
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-pages.yml@{TEMPLATE_VERSION}
 """
 
 

@@ -9,7 +9,6 @@ from pathlib import Path
 
 import yaml
 
-from scripts.render_pages import build_pages
 from scripts.scaffold_lib import scaffold_hassio_addon, scaffold_repository
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -81,11 +80,12 @@ class ScaffoldTests(unittest.TestCase):
         self.assertIn("github.actor == 'FaserF' || github.actor == 'Eidolf'", repo_wf)
         self.assertIn("github.actor == 'FaserF'", addon_wf)
 
-    def test_pages_build_includes_generator_for_repo_template(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp)
-            build_pages(REPO_ROOT, out, check_links=True)
-            self.assertTrue((out / "generator.html").is_file())
+    def test_pages_caller_workflow_uses_reusable_pages(self) -> None:
+        from scripts.template_sync_lib import get_caller_workflow_deploy_docs
+
+        wf = get_caller_workflow_deploy_docs()
+        self.assertIn("reusable-pages.yml", wf)
+        self.assertIn(".pages.yml", wf)
 
 
 if __name__ == "__main__":

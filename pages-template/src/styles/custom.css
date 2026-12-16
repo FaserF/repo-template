@@ -1,0 +1,136 @@
+/* FaserF HA & Add-on Visual Identity mapped onto Starlight Microsoft-Learn 3-column layout */
+:root {
+  --faserf-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --sl-font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  --sl-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Default HA Blue accent (overridden dynamically per repo via Head.astro) */
+  --sl-color-accent-low: #082f49;
+  --sl-color-accent: #03a9f4;
+  --sl-color-accent-high: #bae6fd;
+
+  /* Dark surface palette matching pages-template & faserf-tokens */
+  --sl-color-bg: #070a0f;
+  --sl-color-bg-nav: rgba(14, 18, 26, 0.84);
+  --sl-color-bg-sidebar: rgba(12, 16, 23, 0.78);
+  --sl-color-bg-inline-code: rgba(255, 255, 255, 0.07);
+  --sl-color-hairline-light: rgba(255, 255, 255, 0.1);
+  --sl-color-hairline: rgba(255, 255, 255, 0.12);
+  --sl-color-text: #f3f6fb;
+  --sl-color-gray-2: #cbd5e1;
+  --sl-color-gray-3: #94a3b8;
+  --sl-color-gray-4: #64748b;
+  --sl-color-gray-5: rgba(255, 255, 255, 0.09);
+  --sl-color-gray-6: rgba(18, 22, 30, 0.72);
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #e0f2fe;
+  --sl-color-accent: #0284c7;
+  --sl-color-accent-high: #0c4a6e;
+
+  --sl-color-bg: #f4f7fb;
+  --sl-color-bg-nav: rgba(255, 255, 255, 0.88);
+  --sl-color-bg-sidebar: rgba(255, 255, 255, 0.82);
+  --sl-color-bg-inline-code: rgba(15, 23, 42, 0.06);
+  --sl-color-hairline-light: rgba(15, 23, 42, 0.1);
+  --sl-color-hairline: rgba(15, 23, 42, 0.12);
+  --sl-color-text: #0f172a;
+  --sl-color-gray-2: #334155;
+  --sl-color-gray-3: #475569;
+  --sl-color-gray-4: #64748b;
+  --sl-color-gray-5: rgba(15, 23, 42, 0.08);
+  --sl-color-gray-6: rgba(255, 255, 255, 0.85);
+}
+
+/* Subtle ambient HA-style radial backdrop */
+body {
+  background-image:
+    radial-gradient(at 10% 4%, color-mix(in srgb, var(--sl-color-accent) 12%, transparent) 0, transparent 42%),
+    radial-gradient(at 90% 10%, rgba(244, 63, 114, 0.06) 0, transparent 38%);
+  background-attachment: fixed;
+}
+
+header.header {
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+}
+
+/* Glassmorphic cards & Microsoft Learn clean borders */
+.card {
+  border-radius: 14px !important;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  transition:
+    transform 220ms var(--faserf-spring),
+    border-color 180ms ease,
+    box-shadow 220ms var(--faserf-spring);
+}
+
+.card:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: color-mix(in srgb, var(--sl-color-accent) 55%, var(--sl-color-hairline)) !important;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--sl-color-accent) 14%, transparent);
+}
+
+/* Version pill & hero badges */
+.faserf-version-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--sl-color-accent-high);
+  background: color-mix(in srgb, var(--sl-color-accent) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sl-color-accent) 34%, transparent);
+  margin-left: 0.45rem;
+  vertical-align: middle;
+}
+
+.faserf-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 1.25rem;
+}
+
+.faserf-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--sl-color-text);
+  background: var(--sl-color-gray-6);
+  border: 1px solid var(--sl-color-hairline);
+  transition: border-color 160ms ease, transform 180ms var(--faserf-spring);
+}
+
+.faserf-badge:hover {
+  border-color: var(--sl-color-accent);
+  transform: translate3d(0, -1px, 0);
+}
+
+.faserf-badge-label {
+  color: var(--sl-color-gray-3);
+  font-weight: 500;
+}
+
+/* Sticky Microsoft-Learn style right TOC indicator polish */
+starlight-toc a[aria-current="true"] {
+  font-weight: 600;
+  color: var(--sl-color-accent-high);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .faserf-badge {
+    transition: none !important;
+    transform: none !important;
+  }
+}

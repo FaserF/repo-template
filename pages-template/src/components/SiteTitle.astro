@@ -1,0 +1,17 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+
+const configPath = path.resolve(process.cwd(), 'generated-config.json');
+const cfg = fs.existsSync(configPath)
+  ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
+  : { version: '' };
+
+const version = cfg.version ? String(cfg.version).replace(/^v/i, '') : '';
+---
+
+<span class="faserf-site-title-wrap" style="display:inline-flex;align-items:center;">
+  <Default {...Astro.props} />
+  {version && <span class="faserf-version-pill">v{version}</span>}
+</span>

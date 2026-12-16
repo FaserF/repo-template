@@ -275,9 +275,6 @@ jobs:
           if [ -f "scripts/render_readme.py" ] && [ -f "$CFG" ]; then
             python3 scripts/render_readme.py --root . --check || true
           fi
-          if [ -f "scripts/render_pages.py" ] && [ -f "$CFG" ]; then
-            python3 -c "import sys, yaml; c=yaml.safe_load(open(sys.argv[1])); exit(0 if (c or {}).get('pages',{}).get('enabled') else 1)" "$CFG" 2>/dev/null && python3 scripts/render_pages.py --root . --out /tmp/site-check --check || true
-          fi
           if [ -f ".scripts/sync_shared_base.py" ]; then
             python3 .scripts/sync_shared_base.py --check
           fi

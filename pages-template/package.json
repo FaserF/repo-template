@@ -1,0 +1,20 @@
+{
+  "name": "faserf-pages-template",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Lean Microsoft-Learn-style Astro Starlight documentation engine for FaserF repositories",
+  "scripts": {
+    "ingest": "node scripts/ingest.mjs",
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.33.0",
+    "ajv": "^8.17.1",
+    "astro": "^5.7.0",
+    "js-yaml": "^4.1.0",
+    "picomatch": "^4.0.2"
+  }
+}

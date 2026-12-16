@@ -1,0 +1,125 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/pages-template/schema/pages.schema.json",
+  "title": "FaserF Pages Configuration (.pages.yml)",
+  "description": "Declarative configuration for the FaserF Astro Starlight GitHub Pages platform.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "custom_domain": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+        },
+        "logo": { "type": "string" }
+      }
+    },
+    "type": {
+      "type": "string",
+      "enum": ["auto", "ha-integration", "ha-addon", "python", "generic"],
+      "default": "auto"
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accent_color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{3,8}$"
+        },
+        "default_mode": {
+          "type": "string",
+          "enum": ["dark", "light", "auto"],
+          "default": "dark"
+        }
+      }
+    },
+    "hero": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tagline": { "type": "string" },
+        "badges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["version", "hacs", "ha-addon", "license", "custom"]
+              },
+              "label": { "type": "string" },
+              "value": { "type": "string" },
+              "href": { "type": "string" }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "type": { "const": "custom" } } },
+                "then": { "required": ["label", "value"] }
+              }
+            ]
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text", "link"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1 },
+              "link": { "type": "string", "minLength": 1 },
+              "variant": {
+                "type": "string",
+                "enum": ["primary", "secondary", "minimal"],
+                "default": "secondary"
+              },
+              "external": { "type": "boolean", "default": false }
+            }
+          }
+        }
+      }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "docs_dir": { "type": "string", "default": "docs" },
+        "include_root_files": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "changelog": { "type": "boolean", "default": true },
+            "security": { "type": "boolean", "default": true }
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "sidebar_order": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "search": { "type": "boolean", "default": true },
+        "edit_link": { "type": "boolean", "default": true },
+        "last_updated": { "type": "boolean", "default": true },
+        "github_alerts": { "type": "boolean", "default": true },
+        "mermaid": { "type": "boolean", "default": false }
+      }
+    }
+  }
+}

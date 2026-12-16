@@ -20,6 +20,13 @@ ENV/
 # Node / Web
 node_modules/
 .eslintcache
+pages-template/.astro/
+pages-template/dist/
+pages-template/generated-config.json
+pages-template/src/content/docs/
+pages-template/src/assets/logo.*
+pages-template/public/CNAME
+pages-template/public/favicon.*
 
 # .NET build artifacts
 bin/

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from scripts.render_readme import is_readme_managed, main, render_readme
@@ -107,41 +108,18 @@ def test_readme_addon_and_sponsors_opt_in_behavior(tmp_path: Path) -> None:
     assert "## 🧭 Quick Links" in rendered_sp
 
 
-def test_render_pages_live_repo_template_docs(tmp_path: Path) -> None:
-    from scripts.render_pages import build_pages
-
+def test_pages_schema_and_reusable_workflow_contract() -> None:
     repo_root = Path(__file__).resolve().parent.parent
-    built = build_pages(repo_root, tmp_path, check_links=True)
-    assert "index.html" in built
-    assert "PRESETS.html" in built
-    assert "CONFIGURATION.html" in built
-    assert (tmp_path / "assets" / "styles.css").is_file()
-    assert (tmp_path / "search-index.json").is_file()
+    schema = json.loads((repo_root / "pages-template" / "schema" / "pages.schema.json").read_text(encoding="utf-8"))
+    assert "properties" in schema
+    for key in ("site", "type", "theme", "hero", "content", "features"):
+        assert key in schema["properties"]
 
-
-def test_render_pages_jekyll_frontmatter_nested_docs_and_assets(tmp_path: Path) -> None:
-    from scripts.render_pages import build_pages
-
-    repo = tmp_path / "repo"
-    (repo / ".github").mkdir(parents=True)
-    (repo / "docs" / "examples").mkdir(parents=True)
-    (repo / "docs" / "images").mkdir(parents=True)
-    (repo / ".github" / "hermes-repo.yml").write_text("type: go\npages:\n  enabled: true\n", encoding="utf-8")
-    (repo / "README.md").write_text("# My Service\n\nHello.\n", encoding="utf-8")
-    (repo / "docs" / "guide.md").write_text("---\ntitle: Custom Guide\nlayout: default\n---\nBody text.\n", encoding="utf-8")
-    (repo / "docs" / "examples" / "sample.md").write_text("# Sample\n\nNested.\n", encoding="utf-8")
-    (repo / "docs" / "images" / "logo.png").write_bytes(b"png")
-
-    out = tmp_path / "site"
-    built = build_pages(repo, out, check_links=True)
-    assert "index.html" in built
-    assert "guide.html" in built
-    assert "examples/sample.html" in built
-    assert "Custom Guide" in (out / "guide.html").read_text(encoding="utf-8")
-    assert "layout: default" not in (out / "guide.html").read_text(encoding="utf-8")
-    assert "../assets/styles.css" in (out / "examples" / "sample.html").read_text(encoding="utf-8")
-    assert (out / "assets" / "faserf-tokens.css").is_file()
-    assert (out / "images" / "logo.png").is_file()
+    wf = (repo_root / ".github" / "workflows" / "reusable-pages.yml").read_text(encoding="utf-8")
+    for inp in ("config_path:", "repo_type:", "site_title:", "accent_color:", "docs_dir:", "custom_domain:", "template_ref:", "node_version:"):
+        assert inp in wf
+    assert "actions/upload-pages-artifact" in wf
+    assert "actions/deploy-pages" in wf
 
 
 def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> None:
@@ -157,53 +135,3 @@ def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> N
     assert not (gh / "hermes-repo.yml").exists()
     assert (gh / "repo-config.yml").is_file()
     assert "pages:" in (gh / "repo-config.yml").read_text(encoding="utf-8")
-
-
-def test_render_pages_raw_html_and_telegram_widgets(tmp_path: Path) -> None:
-    from scripts.render_pages import build_pages
-
-    repo = tmp_path / "tcl-demo"
-    (repo / ".github").mkdir(parents=True)
-    (repo / "docs" / "assets").mkdir(parents=True)
-    (repo / ".github" / "repo-config.yml").write_text(
-        "type: generic\npages:\n  enabled: true\n  widgets:\n    telegram_auth: true\n    telegram_embed: true\n",
-        encoding="utf-8",
-    )
-    (repo / "docs" / "assets" / "favicon.png").write_bytes(b"ico")
-    (repo / "docs" / "assets" / "logo.png").write_bytes(b"logo")
-    (repo / "docs" / "index.md").write_text(
-        '# Demo\n\n<div class="telegram-widget" data-post="tclupdates/210"></div>\n',
-        encoding="utf-8",
-    )
-    (repo / "docs" / "admin.md").write_text(
-        '# Admin\n\n<div id="auth-gate">Gate</div>\n<div id="admin-content">Secret</div>\n',
-        encoding="utf-8",
-    )
-
-    out = tmp_path / "site"
-    build_pages(repo, out, check_links=True)
-    idx_html = (out / "index.html").read_text(encoding="utf-8")
-    assert '<div class="telegram-widget" data-post="tclupdates/210"></div>' in idx_html
-    assert "assets/telegram-widgets.js" in idx_html
-    assert "assets/telegram-auth.js" in idx_html
-    assert "assets/favicon.png" in idx_html
-    assert (out / "assets" / "telegram-widgets.js").is_file()
-    assert (out / "assets" / "telegram-auth.js").is_file()
-
-
-def test_render_pages_mermaid_and_svg_favicon(tmp_path: Path) -> None:
-    from scripts.render_pages import build_pages
-
-    repo = tmp_path / "wa-demo"
-    (repo / ".github").mkdir(parents=True)
-    (repo / "docs").mkdir(parents=True)
-    (repo / ".github" / "repo-config.yml").write_text("type: ha-integration\npages:\n  enabled: true\n", encoding="utf-8")
-    (repo / "docs" / "favicon.svg").write_text("<svg/>", encoding="utf-8")
-    (repo / "docs" / "index.md").write_text("# Flow\n\n```mermaid\ngraph LR\nA-->B\n```\n", encoding="utf-8")
-
-    out = tmp_path / "site"
-    build_pages(repo, out, check_links=True)
-    idx_html = (out / "index.html").read_text(encoding="utf-8")
-    assert '<div class="mermaid">' in idx_html
-    assert "mermaid.esm.min.mjs" in idx_html
-    assert "favicon.svg" in idx_html
