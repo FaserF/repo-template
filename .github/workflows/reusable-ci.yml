@@ -179,7 +179,7 @@ jobs:
           elif [ -f requirements.txt ]; then
             $INSTALLER -r requirements.txt
           fi
-          $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff
+          $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff pyyaml
           if [ "${{ steps.detect.outputs.is_ha }}" = "true" ]; then
             $INSTALLER pytest-homeassistant-custom-component
           fi
