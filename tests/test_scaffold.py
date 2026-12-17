@@ -52,6 +52,8 @@ class ScaffoldTests(unittest.TestCase):
                 },
             )
             self.assertIn("custom_components/sensor_hub/manifest.json", written)
+            self.assertIn("frontend/panel/src/views/custom-view.ts", written)
+            self.assertIn("custom_components/sensor_hub/frontend/panel.py", written)
             manifest = json.loads((root / "custom_components" / "sensor_hub" / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["dependencies"], ["http", "panel_custom"])
 

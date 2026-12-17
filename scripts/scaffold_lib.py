@@ -178,6 +178,18 @@ def scaffold_repository(target_dir: Path, payload: dict[str, Any], *, overwrite:
         )
         if _write_if_missing_or_forced(comp_dir / "__init__.py", init_py, overwrite=overwrite):
             written.append(f"custom_components/{domain}/__init__.py")
+        if cfg["frontend"]["enabled"]:
+            panel_cfg = cfg["frontend"].get("panel") if isinstance(cfg["frontend"].get("panel"), dict) else {}
+            written.extend(
+                scaffold_ha_panel(
+                    target_dir,
+                    domain=domain,
+                    title=cfg["readme"]["title"],
+                    show_in_sidebar=bool(panel_cfg.get("show_in_sidebar", False)),
+                    icon=str(panel_cfg.get("icon") or "mdi:puzzle"),
+                    overwrite=overwrite,
+                )
+            )
 
     if cfg["pages"]["enabled"]:
         idx_md = f"# {cfg['readme']['title']}\n\n{cfg['readme']['tagline']}\n"
@@ -194,6 +206,131 @@ def scaffold_repository(target_dir: Path, payload: dict[str, Any], *, overwrite:
         ts_data = {"template_repo": TEMPLATE_REPO, "template_ref": TEMPLATE_VERSION}
         _write_if_missing_or_forced(ts_path, json.dumps(ts_data, indent=2) + "\n", overwrite=True)
         written.append(".github/template-sync.json")
+
+    return written
+
+
+def scaffold_ha_panel(
+    target_dir: Path,
+    *,
+    domain: str,
+    title: str,
+    show_in_sidebar: bool = False,
+    icon: str = "mdi:puzzle",
+    overwrite: bool = False,
+) -> list[str]:
+    """Scaffold canonical Lit 3 HA panel + Python loader for an integration."""
+    written: list[str] = []
+    tpl_root = Path(__file__).resolve().parent.parent / "frontend-template"
+    scaffold_dir = tpl_root / "scaffold"
+    slug = domain.replace("_", "-")
+    panel_entry = f"{slug}-panel.js"
+    panel_element = f"{slug}-panel"
+    replacements = {
+        "__PKG_NAME__": f"{slug}-panel",
+        "__DOMAIN__": domain,
+        "__PANEL_ENTRY__": panel_entry,
+    }
+
+    def _render_tpl(src_rel: str) -> str:
+        txt = (scaffold_dir / src_rel).read_text(encoding="utf-8")
+        for k, v in replacements.items():
+            txt = txt.replace(k, v)
+        return txt
+
+    fe_dir = target_dir / "frontend"
+    file_map = {
+        fe_dir / "package.json": _render_tpl("package.json.template"),
+        fe_dir / "tsconfig.json": _render_tpl("tsconfig.json"),
+        fe_dir / "vitest.config.ts": _render_tpl("vitest.config.ts"),
+        fe_dir / "vite.panel.config.ts": _render_tpl("vite.panel.config.ts.template"),
+        fe_dir / "scripts" / "check-size.mjs": _render_tpl("check-size.mjs.template"),
+        fe_dir / "panel" / "src" / "env.d.ts": _render_tpl("panel/src/env.d.ts"),
+        fe_dir / "panel" / "src" / "index.ts": _render_tpl("panel/src/index.ts").replace(
+            "ha-integration-panel", panel_element
+        ),
+        fe_dir / "panel" / "src" / "views" / "home-view.ts": _render_tpl("panel/src/views/home-view.ts"),
+        fe_dir / "panel" / "src" / "views" / "custom-view.ts": _render_tpl("panel/src/views/custom-view.ts"),
+    }
+    for dst, content in file_map.items():
+        if _write_if_missing_or_forced(dst, content, overwrite=overwrite):
+            written.append(dst.relative_to(target_dir).as_posix())
+
+    # Sync shared ha-ui + tokens
+    shared_dir = fe_dir / "shared"
+    ha_ui_dest = shared_dir / "ha-ui"
+    ha_ui_dest.mkdir(parents=True, exist_ok=True)
+    for root_file in ("ha-panel-shell.ts", "vite-repo-meta.ts"):
+        src_p = tpl_root / root_file
+        if src_p.is_file():
+            dst = shared_dir / root_file
+            if _write_if_missing_or_forced(dst, src_p.read_text(encoding="utf-8"), overwrite=True):
+                written.append(dst.relative_to(target_dir).as_posix())
+    for src_file in (tpl_root / "ha-ui").glob("*.ts"):
+        dst = ha_ui_dest / src_file.name
+        if _write_if_missing_or_forced(dst, src_file.read_text(encoding="utf-8"), overwrite=True):
+            written.append(dst.relative_to(target_dir).as_posix())
+    for tok_file in ("faserf-tokens.css", "faserf-themes.css"):
+        src_p = tpl_root / "shared-tokens" / tok_file
+        if src_p.is_file():
+            dst = shared_dir / tok_file
+            if _write_if_missing_or_forced(dst, src_p.read_text(encoding="utf-8"), overwrite=True):
+                written.append(dst.relative_to(target_dir).as_posix())
+
+    # Python frontend package
+    py_fe_dir = target_dir / "custom_components" / domain / "frontend"
+    loader_txt = (scaffold_dir / "panel_loader.py.template").read_text(encoding="utf-8")
+    if _write_if_missing_or_forced(py_fe_dir / "panel_loader.py", loader_txt, overwrite=True):
+        written.append(f"custom_components/{domain}/frontend/panel_loader.py")
+
+    panel_py = (
+        f'"""Embedded HA-UI panel registration for {title}."""\n\n'
+        "from __future__ import annotations\n\n"
+        "from typing import TYPE_CHECKING, Final\n\n"
+        "from .panel_loader import async_setup_ha_panel_frontend\n\n"
+        "if TYPE_CHECKING:\n"
+        "    from homeassistant.core import CALLBACK_TYPE, HomeAssistant\n\n"
+        f'DOMAIN: Final = "{domain}"\n'
+        f'PANEL_URL_PATH: Final = "{slug}"\n'
+        f'PANEL_TITLE: Final = {json.dumps(title)}\n'
+        f'PANEL_ICON: Final = {json.dumps(icon)}\n'
+        f'PANEL_ELEMENT: Final = "{panel_element}"\n'
+        f'PANEL_ENTRY: Final = "{panel_entry}"\n'
+        f"DEFAULT_SHOW_IN_SIDEBAR: Final = {show_in_sidebar}\n\n\n"
+        "async def async_setup_panel(\n"
+        "    hass: HomeAssistant, *, show_in_sidebar: bool | None = None\n"
+        ") -> CALLBACK_TYPE:\n"
+        f'    """Register embedded {title} custom panel."""\n'
+        "    sidebar = DEFAULT_SHOW_IN_SIDEBAR if show_in_sidebar is None else show_in_sidebar\n"
+        "    return await async_setup_ha_panel_frontend(\n"
+        "        hass,\n"
+        "        domain=DOMAIN,\n"
+        "        url_path=PANEL_URL_PATH,\n"
+        "        title=PANEL_TITLE,\n"
+        "        icon=PANEL_ICON,\n"
+        "        element=PANEL_ELEMENT,\n"
+        "        entry=PANEL_ENTRY,\n"
+        "        show_in_sidebar=sidebar,\n"
+        "    )\n"
+    )
+    if _write_if_missing_or_forced(py_fe_dir / "panel.py", panel_py, overwrite=overwrite):
+        written.append(f"custom_components/{domain}/frontend/panel.py")
+
+    fe_init = (
+        f'"""Frontend bootstrap for {title}."""\n\n'
+        "from __future__ import annotations\n\n"
+        "from typing import TYPE_CHECKING\n\n"
+        "from .panel import async_setup_panel\n\n"
+        "if TYPE_CHECKING:\n"
+        "    from homeassistant.core import CALLBACK_TYPE, HomeAssistant\n\n\n"
+        "async def async_setup_frontend(\n"
+        "    hass: HomeAssistant, *, show_in_sidebar: bool | None = None\n"
+        ") -> CALLBACK_TYPE:\n"
+        f'    """Set up the {title} custom panel."""\n'
+        "    return await async_setup_panel(hass, show_in_sidebar=show_in_sidebar)\n"
+    )
+    if _write_if_missing_or_forced(py_fe_dir / "__init__.py", fe_init, overwrite=overwrite):
+        written.append(f"custom_components/{domain}/frontend/__init__.py")
 
     return written
 

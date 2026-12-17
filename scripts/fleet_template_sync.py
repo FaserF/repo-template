@@ -216,6 +216,38 @@ def _sync_frontend_ui_kit(
                 note="Synced canonical @faserf/ha-ui panel kit from repo-template",
             )
         )
+
+    # Scaffold starter panel files if frontend.enabled is true and panel entrypoint is missing
+    if fe_enabled and not (clone_path / "frontend" / "panel" / "src" / "index.ts").is_file():
+        cc_dir = clone_path / "custom_components"
+        if cc_dir.is_dir():
+            for comp in sorted(cc_dir.iterdir()):
+                if comp.is_dir() and (comp / "manifest.json").is_file():
+                    from scripts.scaffold_lib import scaffold_ha_panel
+
+                    panel_cfg = fe.get("panel") if isinstance(fe.get("panel"), dict) else {}
+                    title = str(
+                        (hermes_cfg.get("readme") or {}).get("title")
+                        or comp.name.replace("_", " ").title()
+                    )
+                    scaffolded = scaffold_ha_panel(
+                        clone_path,
+                        domain=comp.name,
+                        title=title,
+                        show_in_sidebar=bool(panel_cfg.get("show_in_sidebar", False)),
+                        icon=str(panel_cfg.get("icon") or "mdi:puzzle"),
+                        overwrite=False,
+                    )
+                    for rel in scaffolded:
+                        if not rel.startswith("frontend/shared/"):
+                            changes.scripts.append(
+                                ChangeEntry(
+                                    name=rel,
+                                    action="added",
+                                    note="Scaffolded unified HA-UI panel",
+                                )
+                            )
+                    break
     return True
 
 
