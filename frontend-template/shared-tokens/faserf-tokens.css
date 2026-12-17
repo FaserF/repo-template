@@ -109,10 +109,43 @@
   animation: faserf-tab-enter 240ms var(--faserf-spring) both;
 }
 
+@keyframes faserf-ambient-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06) translate3d(0, -6px, 0);
+  }
+}
+
+.faserf-ambient-glow {
+  animation: faserf-ambient-glow 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes faserf-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.faserf-vinyl-spin {
+  animation: faserf-vinyl-spin 18s linear infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .faserf-spring,
   .faserf-skeleton::after,
-  .faserf-tab-enter {
+  .faserf-tab-enter,
+  .faserf-ambient-glow,
+  .faserf-vinyl-spin {
     animation: none !important;
     transition: none !important;
   }
