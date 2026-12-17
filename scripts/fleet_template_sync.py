@@ -398,7 +398,7 @@ def _sync_hermes_repo_yml(
         hermes_data: dict[str, Any] = {
             "type": repo_type,
             "profile": "full",
-            "openhands": {
+            "ai_solver": {
                 "enabled": True,
                 "auto_triage": True,
                 "interactive_commands": True,

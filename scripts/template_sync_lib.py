@@ -181,7 +181,7 @@ jobs:
   triage:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-issue-triage.yml@{TEMPLATE_VERSION}
     with:
-      auto_openhands: true
+      auto_ai_solver: true
       issue_number: ${{{{ github.event.inputs.issue_number || '' }}}}
     secrets: inherit
 """

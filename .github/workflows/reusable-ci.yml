@@ -386,7 +386,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Close Superseded OpenHands CI-Fix PRs
+      - name: Close Superseded AI CI-Fix PRs
         uses: actions/github-script@v9
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -400,7 +400,7 @@ jobs:
             const defBranch = context.payload.repository?.default_branch || "main";
             for (const pr of prs) {
               const ref = pr.head?.ref || "";
-              if (!ref.startsWith("openhands/ci-fix-") && !ref.startsWith("openhands/fix-ci-")) continue;
+              if (!ref.startsWith("ai/ci-fix-") && !ref.startsWith("ai/fix-ci-") && !ref.startsWith("openhands/ci-fix-") && !ref.startsWith("openhands/fix-ci-")) continue;
               try {
                 await github.rest.issues.createComment({
                   owner: context.repo.owner,

@@ -106,7 +106,7 @@ jobs:
             if (!issueNumber || !commandText.trim()) return;
 
             const isReviewCmd = /@faserf-hermes-agent\s+(?:review|recheck|deep)|\/(?:review|recheck|deep)|\[x\]\s*(?:🔄\s*)?Request re-review/i.test(commandText);
-            const isResolveCmd = /@faserf-hermes-agent\s+(?:resolve|autofix|fix-ci|rebase|merge)|\/(?:resolve|autofix|fix-ci|rebase|merge)|\[x\]\s*(?:⚡\s*)?Auto-fix|\[x\]\s*(?:🛠️\s*)?Resolve with OpenHands/i.test(commandText);
+            const isResolveCmd = /@faserf-hermes-agent\s+(?:resolve|autofix|fix-ci|rebase|merge)|\/(?:resolve|autofix|fix-ci|rebase|merge)|\[x\]\s*(?:⚡\s*)?Auto-fix|\[x\]\s*(?:🛠️\s*)?Resolve with (?:Hermes AI Solver|AI Solver|OpenHands)/i.test(commandText);
             const isTriageCmd = /@faserf-hermes-agent\s+(?:triage|re-triage|checklist)|\/(?:triage|checklist)|\[x\]\s*(?:📋\s*)?Re-run diagnostic checklist/i.test(commandText);
             const isDocCmd = /@faserf-hermes-agent\s+(?:doc|docs|document)|\/(?:doc|docs|document)|\[x\]\s*(?:📚\s*)?Update docs/i.test(commandText);
             const isPauseCmd = /\[x\]\s*(?:⏸️\s*)?Pause automated reviews|@faserf-hermes-agent\s+pause/i.test(commandText);

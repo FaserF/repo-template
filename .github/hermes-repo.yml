@@ -49,16 +49,16 @@ issue_templates:
 renovate:
   enabled: true
 
-# Profile: full (all workflows, deep testing, OpenHands solver) | minimal (lightweight linter, basic CI)
+# Profile: full (all workflows, deep testing, Hermes AI Solver) | minimal (lightweight linter, basic CI)
 profile: full
 
-# Autonomous AI Agent & OpenHands Integration
-openhands:
+# Autonomous Hermes AI Solver Integration
+ai_solver:
   enabled: true
   auto_triage: true
   auto_solve_labels:
     - bug
-    - "openhands:ready"
+    - "ai:ready"
   interactive_commands: true
 
 # Automated Code Review (FaserF Hermes Agent Bot)

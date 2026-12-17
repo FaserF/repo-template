@@ -1,6 +1,6 @@
 # AI Agent Operational Reference & Guidelines
 
-Mandatory operational guidelines and standards for AI coding agents (Antigravity, Hermes Agent, OpenHands, Claude Code, Paseo) working across `@FaserF` repositories.
+Mandatory operational guidelines and standards for AI coding agents (Antigravity, Hermes Agent, Hermes AI Solver, Claude Code, Paseo) working across `@FaserF` repositories.
 
 ---
 

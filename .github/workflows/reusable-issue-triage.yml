@@ -3,8 +3,12 @@ name: Reusable Issue Triage Workflow
 on:
   workflow_call:
     inputs:
+      auto_ai_solver:
+        description: "Whether to auto-tag ready issues for Hermes AI Solver resolution"
+        type: boolean
+        default: true
       auto_openhands:
-        description: "Whether to auto-tag ready issues for OpenHands resolution"
+        description: "Deprecated alias for auto_ai_solver"
         type: boolean
         default: true
       runner:
@@ -259,7 +263,7 @@ jobs:
             const isFeature = labels.includes("enhancement") || /feature|request|proposal/i.test(issueTitle);
 
             // 3. Assemble Checklist (tailored to Bug vs Feature Request)
-            const autoOpenhands = Boolean(${{ inputs.auto_openhands }});
+            const autoAiSolver = Boolean(${{ inputs.auto_ai_solver }} && ${{ inputs.auto_openhands }});
             const checklistItems = [];
             if (reportedVersion !== "Not explicitly specified") {
               const verLine = !isParsedVersion
@@ -326,25 +330,25 @@ jobs:
 
             if (isBug && !isFeature && !hasLogs && !hasSteps) {
               triageBody += `⚠️ **Limited Diagnostics Detected:**  \n`;
-              triageBody += autoOpenhands
-                ? `Autonomous solver queued anyway; please add debug logs or repro steps if extra context is needed.\n\n`
+              triageBody += autoAiSolver
+                ? `Autonomous Hermes AI Solver queued anyway; please add debug logs or repro steps if extra context is needed.\n\n`
                 : `Please add debug logs or reproduction steps so maintainers can investigate.\n\n`;
               labelsToAdd.push("waiting-for-info");
             } else if (isBug && !isFeature) {
-              triageBody += autoOpenhands
-                ? `✅ **Issue Verified:** Sufficient diagnostics detected. Queued for autonomous OpenHands resolution & PR creation.\n\n`
+              triageBody += autoAiSolver
+                ? `✅ **Issue Verified:** Sufficient diagnostics detected. Queued for autonomous Hermes AI Solver resolution & PR creation.\n\n`
                 : `✅ **Issue Verified:** Sufficient diagnostics detected for maintainer review.\n\n`;
             } else if (isFeature) {
-              triageBody += autoOpenhands
-                ? `💡 **Feature Proposal Received:** Queued for autonomous OpenHands evaluation & implementation.\n\n`
+              triageBody += autoAiSolver
+                ? `💡 **Feature Proposal Received:** Queued for autonomous Hermes AI Solver evaluation & implementation.\n\n`
                 : `💡 **Feature Proposal Received:** Ready for maintainer evaluation.\n\n`;
             } else {
-              triageBody += autoOpenhands
-                ? `🔎 **Issue Received:** Queued for autonomous OpenHands analysis & maintainer review.\n\n`
+              triageBody += autoAiSolver
+                ? `🔎 **Issue Received:** Queued for autonomous Hermes AI Solver analysis & maintainer review.\n\n`
                 : `🔎 **Issue Received:** Ready for maintainer review.\n\n`;
             }
-            if (autoOpenhands) {
-              labelsToAdd.push("openhands:ready");
+            if (autoAiSolver) {
+              labelsToAdd.push("ai:ready");
             }
 
             // Optional AI Initial Analysis & Follow-up Questions via OmniRoute
@@ -467,7 +471,7 @@ jobs:
             triageBody += aiAnalysis;
             triageBody += `---\n`;
             triageBody += `### ⚡ Quick Actions & Interactive Controls\n`;
-            triageBody += `- [ ] 🛠️ Resolve with OpenHands (\`@faserf-hermes-agent resolve\`)\n`;
+            triageBody += `- [ ] 🛠️ Resolve with Hermes AI Solver (\`@faserf-hermes-agent resolve\`)\n`;
             triageBody += `- [ ] 📋 Re-run diagnostic checklist\n\n`;
             triageBody += `*Please note: @FaserF maintains this project as a hobby in personal free time.*\n${TRIAGE_END}`;
 
@@ -485,8 +489,8 @@ jobs:
               );
               if (prevTriage) {
                 const oldBody = prevTriage.body || "";
-                const openhandsMarker = "<!-- hermes-openhands-status -->";
-                const ohIdx = oldBody.indexOf(openhandsMarker);
+                const solverMarkers = ["<!-- hermes-ai-solver-status -->", "<!-- hermes-openhands-status -->"];
+                const ohIdx = solverMarkers.map(m => oldBody.indexOf(m)).find(idx => idx !== -1) ?? -1;
                 const preservedTail = ohIdx !== -1 ? `\n\n---\n${oldBody.slice(ohIdx)}` : "";
                 await github.rest.issues.updateComment({
                   owner: context.repo.owner,
@@ -536,16 +540,26 @@ jobs:
 
             // If GITHUB_TOKEN was used (BOT_APP_ID unavailable), trigger workflow_dispatch directly
             // because GitHub Actions suppresses labeled events emitted by GITHUB_TOKEN.
-            if (!usedAppToken && labelsToAdd.includes("openhands:ready")) {
+            if (!usedAppToken && (labelsToAdd.includes("ai:ready") || labelsToAdd.includes("openhands:ready"))) {
               try {
                 await github.rest.actions.createWorkflowDispatch({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
-                  workflow_id: "openhands-resolver.yml",
+                  workflow_id: "ai-solver.yml",
                   ref: context.payload.repository.default_branch,
                   inputs: { target_number: String(issue.number) }
                 });
               } catch (dispatchErr) {
-                console.log(`Fallback OpenHands dispatch skipped: ${dispatchErr.message}`);
+                try {
+                  await github.rest.actions.createWorkflowDispatch({
+                    owner: context.repo.owner,
+                    repo: context.repo.repo,
+                    workflow_id: "openhands-resolver.yml",
+                    ref: context.payload.repository.default_branch,
+                    inputs: { target_number: String(issue.number) }
+                  });
+                } catch (fallbackErr) {
+                  console.log(`Fallback AI Solver dispatch skipped: ${fallbackErr.message}`);
+                }
               }
             }
