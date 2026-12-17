@@ -145,7 +145,7 @@ export function renderConfigView(
                     style="padding:6px 12px;font-size:0.78rem"
                     @click=${() => {
                       setStoredFaserfTheme(t.id, host);
-                      host.requestUpdate?.();
+                      (host as HTMLElement & { requestUpdate?: () => void }).requestUpdate?.();
                     }}
                   >
                     ${t.label}

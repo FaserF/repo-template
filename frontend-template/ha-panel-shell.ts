@@ -574,7 +574,7 @@ export function renderThemeSwitcher(
             @click=${() => {
               setStoredFaserfTheme(t.id, host);
               onChange?.(t.id);
-              host.requestUpdate?.();
+              (host as HTMLElement & { requestUpdate?: () => void }).requestUpdate?.();
             }}
           >
             ${t.label}
