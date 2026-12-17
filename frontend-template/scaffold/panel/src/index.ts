@@ -117,12 +117,13 @@ export class HaIntegrationPanel extends LitElement {
   }
 
   private async _saveConfig(overrideValues?: Record<string, unknown>): Promise<void> {
-    if (!this.hass || !this._cfg.flow?.flow_id) return;
+    const flowId = this._cfg.flow?.flow_id;
+    if (!this.hass || !flowId) return;
     this._cfg = { ...this._cfg, saving: true, error: "", savedMsg: "" };
     try {
       const next = await submitIntegrationOptionsFlow(
         this.hass,
-        this._cfg.flow.flow_id,
+        flowId,
         overrideValues ?? this._cfg.values,
       );
       if (next.type === "form" || next.type === "menu") {
@@ -265,7 +266,7 @@ export class HaIntegrationPanel extends LitElement {
                     )}
               `}
       </div>
-      ${this._toast ? renderToast(this._toast, "info", () => (this._toast = "")) : nothing}
+      ${this._toast ? renderToast(this._toast, "info", undefined, undefined, () => (this._toast = "")) : nothing}
       ${renderHaNav(tabs, this._tab === "system" ? defaultTab : this._tab, (id) => (this._tab = id), "Navigation", {
         active: this._tab === "system",
         label: "Settings & About",
