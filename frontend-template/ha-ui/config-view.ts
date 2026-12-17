@@ -42,6 +42,7 @@ export interface ConfigViewState {
   flow?: HaOptionsFlowStep | null;
   stepHistory?: string[];
   values: Record<string, unknown>;
+  liveTranslations?: Record<string, string>;
   openInfoKeys?: Record<string, boolean>;
   revealedSecrets?: Record<string, boolean>;
   loading?: boolean;
@@ -52,7 +53,9 @@ export interface ConfigViewState {
 }
 
 export interface ConfigHassApi {
+  language?: string;
   states?: Record<string, { entity_id: string; state: string; attributes?: Record<string, any> }>;
+  callWS?: <T = unknown>(msg: Record<string, unknown>) => Promise<T>;
   callApi: <T = unknown>(method: string, path: string, data?: Record<string, unknown>) => Promise<T>;
 }
 
@@ -308,12 +311,27 @@ export async function loadIntegrationOptionsFlow(
   const flow = await hass.callApi<HaOptionsFlowStep>("POST", "config/config_entries/options/flow", {
     handler: target.entry_id,
   });
+  let liveTranslations: Record<string, string> = {};
+  if (hass.callWS) {
+    try {
+      const res = await hass.callWS<{ resources?: Record<string, string> }>({
+        type: "frontend/get_translations",
+        category: "options",
+        integration: domain,
+        language: hass.language || "en",
+      });
+      liveTranslations = res?.resources ?? {};
+    } catch {
+      liveTranslations = {};
+    }
+  }
   return {
     entries,
     selectedEntryId: target.entry_id,
     flow,
     stepHistory: flow.step_id ? [flow.step_id] : [],
     values: extractFlowValues(flow),
+    liveTranslations,
     loading: false,
     error: "",
   };
@@ -339,11 +357,28 @@ function resolveFieldMeta(
   fieldName: string,
   stepId: string | undefined,
   meta?: HaRepoMeta,
+  domain?: string,
+  liveTranslations?: Record<string, string>,
 ): { label: string; description?: string } {
   const stepDoc = stepId ? meta?.fieldDocs?.steps?.[stepId] : undefined;
-  const label = stepDoc?.data?.[fieldName] || meta?.fieldDocs?.flatLabels?.[fieldName] || prettifyFieldName(fieldName);
+  const liveLabel =
+    domain && stepId
+      ? liveTranslations?.[`component.${domain}.options.step.${stepId}.data.${fieldName}`]
+      : undefined;
+  const liveDesc =
+    domain && stepId
+      ? liveTranslations?.[`component.${domain}.options.step.${stepId}.data_description.${fieldName}`]
+      : undefined;
+  const label =
+    liveLabel ||
+    stepDoc?.data?.[fieldName] ||
+    meta?.fieldDocs?.flatLabels?.[fieldName] ||
+    prettifyFieldName(fieldName);
   const description =
-    stepDoc?.dataDescriptions?.[fieldName] || meta?.fieldDocs?.flatDescriptions?.[fieldName] || undefined;
+    liveDesc ||
+    stepDoc?.dataDescriptions?.[fieldName] ||
+    meta?.fieldDocs?.flatDescriptions?.[fieldName] ||
+    undefined;
   return { label, description };
 }
 
@@ -631,7 +666,13 @@ function renderSchemaField(
   onValueChange: (key: string, val: unknown) => void,
   opts?: ConfigViewRenderOptions,
 ): TemplateResult {
-  const { label, description } = resolveFieldMeta(field.name, stepId, opts?.meta);
+  const { label, description } = resolveFieldMeta(
+    field.name,
+    stepId,
+    opts?.meta,
+    opts?.meta?.domain,
+    state.liveTranslations,
+  );
   const infoOpen = Boolean(state.openInfoKeys?.[field.name]);
   const infoBtn = renderInfoTrigger(field.name, infoOpen, opts?.onToggleInfo);
   const infoBox = renderFieldInfoBlock(field, description, infoOpen, opts);

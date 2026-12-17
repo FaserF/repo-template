@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveInitialPanelRoute } from "./ha-panel-shell.ts";
-import { extractFlowValues } from "./ha-ui/config-view";
+import { extractFlowValues, resolveInitialPanelRoute } from "./ha-ui/index";
 
 describe("resolveInitialPanelRoute", () => {
   it("redirects directly to settings when config_entry query param is present", () => {

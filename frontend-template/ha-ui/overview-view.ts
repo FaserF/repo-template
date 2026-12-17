@@ -276,6 +276,26 @@ async function triggerEntityAction(
   }
 }
 
+function openHaMoreInfo(host: EventTarget | null, entityId: string): void {
+  if (!host) return;
+  host.dispatchEvent(
+    new CustomEvent("hass-more-info", {
+      detail: { entityId },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
+async function copyEntityId(entityId: string, cb: AutoOverviewCallbacks): Promise<void> {
+  try {
+    await navigator.clipboard?.writeText(entityId);
+    cb.onNotify?.(`Copied ${entityId}`);
+  } catch {
+    cb.onNotify?.(entityId);
+  }
+}
+
 function renderEntityControl(
   hass: OverviewHassApi,
   st: HaStateObj | undefined,
@@ -494,13 +514,27 @@ export function renderAutoOverview(
                     return html`
                       <div class="ha-ov-ent-row">
                         <div class="ha-ov-ent-main">
-                          <div class="ha-ov-ent-info">
+                          <div class="ha-ov-ent-info" style="cursor:pointer" @click=${(e: Event) => openHaMoreInfo(e.currentTarget, ent.entity_id)}>
                             <div class="ha-ov-ent-name">${label}</div>
                             <div class="ha-ov-ent-id">${ent.entity_id}</div>
                           </div>
                           <div class="ha-ov-ent-actions">
                             ${hass ? renderEntityControl(hass, st, ent.entity_id, entDomain, state.busyEntityId === ent.entity_id, cb) : nothing}
                             ${renderStatusPill(`${stateText}${unit}`, stateTone(stateText, entDomain))}
+                            <button
+                              class="ha-ov-inline-btn"
+                              title="Copy Entity ID"
+                              @click=${() => void copyEntityId(ent.entity_id, cb)}
+                            >
+                              Copy ID
+                            </button>
+                            <button
+                              class="ha-ov-inline-btn"
+                              title="Open HA History & More Info"
+                              @click=${(e: Event) => openHaMoreInfo(e.currentTarget, ent.entity_id)}
+                            >
+                              Details
+                            </button>
                             <button
                               class="ha-ov-inline-btn"
                               title="Inspect Attributes"
