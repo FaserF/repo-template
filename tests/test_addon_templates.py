@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ def _load_module(rel_path: str, name: str):
     spec = importlib.util.spec_from_file_location(name, ROOT / rel_path)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -39,6 +41,43 @@ def test_addon_auth_session_and_ingress() -> None:
 
     assert mgr.verify_local_password("secret-password")
     assert not mgr.verify_local_password("wrong")
+
+
+def test_addon_auth_pkce_and_allowlists() -> None:
+    auth_mod = _load_module("templates/ha-addon/addon_auth.py", "addon_auth")
+    cfg = auth_mod.AddonAuthConfig(
+        oidc_enabled=True,
+        oidc_force_sso=True,
+        oidc_issuer_url="https://ha.example.com/oidc",
+        oidc_client_id="cid1",
+        oidc_redirect_uri="https://music.example.com/callback",
+        oidc_allowed_emails=("fabian@example.com",),
+        oidc_allowed_groups=("owner", "admin"),
+    )
+    mgr = auth_mod.AddonAuthManager(cfg)
+    summary = mgr.oidc_config_summary()
+    assert summary["enabled"] is True
+    assert summary["force_sso"] is True
+
+    state, nonce = mgr.create_oidc_state(redirect_after="/home")
+    url = mgr.build_authorize_url("https://ha.example.com/oidc/authorize", state, nonce)
+    assert "code_challenge=" in url
+    assert "code_challenge_method=S256" in url
+    assert "groups" in url
+
+    assert mgr.is_claims_allowed({"email": "fabian@example.com", "groups": ["owner"]})
+    assert mgr.is_claims_allowed({"emails": ["fabian@example.com"], "groups": ["admin"]})
+    assert not mgr.is_claims_allowed({"email": "other@example.com", "groups": ["owner"]})
+    assert not mgr.is_claims_allowed({"email": "fabian@example.com", "groups": ["user"]})
+
+    env = auth_mod.SupervisorOidcAutoConfigurator.build_oauth2_proxy_env(
+        {"oidc_issuer_url": "https://ha.example.com/oidc", "oidc_client_id": "cid1"},
+        redis_connection_url="redis://127.0.0.1:6380",
+        allowed_groups=["owner", "admin"],
+    )
+    assert env["OAUTH2_PROXY_SESSION_STORE_TYPE"] == "redis"
+    assert env["OAUTH2_PROXY_COOKIE_NAME"] == "_jarvis_sso"
+    assert env["OAUTH2_PROXY_ALLOWED_GROUPS"] == "owner,admin"
 
 
 @pytest.mark.asyncio
