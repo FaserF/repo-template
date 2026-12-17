@@ -193,13 +193,22 @@ def _sync_frontend_ui_kit(
     tokens_src = template_root / "shared-tokens" / "faserf-tokens.css"
     if tokens_src.is_file():
         pairs.append((tokens_src, shared_dir / "faserf-tokens.css"))
+    themes_src = template_root / "shared-tokens" / "faserf-themes.css"
+    if themes_src.is_file():
+        pairs.append((themes_src, shared_dir / "faserf-themes.css"))
+    fonts_src = template_root / "shared-tokens" / "fonts"
+    if fonts_src.is_dir():
+        (shared_dir / "fonts").mkdir(parents=True, exist_ok=True)
+        for font_file in fonts_src.iterdir():
+            if font_file.is_file():
+                pairs.append((font_file, shared_dir / "fonts" / font_file.name))
 
     for src, dst in pairs:
-        new_txt = src.read_text(encoding="utf-8")
-        if dst.is_file() and dst.read_text(encoding="utf-8") == new_txt:
+        new_bytes = src.read_bytes()
+        if dst.is_file() and dst.read_bytes() == new_bytes:
             continue
         action = "updated" if dst.is_file() else "added"
-        dst.write_text(new_txt, encoding="utf-8")
+        dst.write_bytes(new_bytes)
         changes.scripts.append(
             ChangeEntry(
                 name=f"frontend/shared/{dst.relative_to(shared_dir).as_posix()}",
@@ -239,16 +248,26 @@ def _sync_addon_ui_kit(
     ]
     if tokens_src.is_file():
         pairs.append((tokens_src, dest / "faserf-tokens.css"))
+    themes_src = template_root / "shared-tokens" / "faserf-themes.css"
+    if themes_src.is_file():
+        pairs.append((themes_src, dest / "faserf-themes.css"))
+    fonts_src = template_root / "shared-tokens" / "fonts"
+    if fonts_src.is_dir():
+        (dest / "fonts").mkdir(parents=True, exist_ok=True)
+        for font_file in fonts_src.iterdir():
+            if font_file.is_file():
+                pairs.append((font_file, dest / "fonts" / font_file.name))
 
     for src, dst in pairs:
-        new_txt = src.read_text(encoding="utf-8")
-        if dst.is_file() and dst.read_text(encoding="utf-8") == new_txt:
+        new_bytes = src.read_bytes()
+        if dst.is_file() and dst.read_bytes() == new_bytes:
             continue
         action = "updated" if dst.is_file() else "added"
-        dst.write_text(new_txt, encoding="utf-8")
+        dst.write_bytes(new_bytes)
+        rel_name = dst.relative_to(dest).as_posix()
         changes.scripts.append(
             ChangeEntry(
-                name=f".shared/addon_ui/{dst.name}",
+                name=f".shared/addon_ui/{rel_name}",
                 action=action,
                 note="Synced canonical React addon-ui kit from repo-template",
             )

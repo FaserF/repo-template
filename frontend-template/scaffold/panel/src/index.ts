@@ -112,6 +112,7 @@ export class HaIntegrationPanel extends LitElement {
                     (k, v) => (this._cfg = { ...this._cfg, values: { ...this._cfg.values, [k]: v } }),
                     () => void this._saveConfig(),
                     (eid) => void this._loadConfig(eid),
+                    this,
                   )
                 : renderAboutView(
                     repoMeta,

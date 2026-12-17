@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026.11.2 (2026-12-16)
+## 2026.11.2 (2026-12-17)
 
 - Maintenance and dependency updates.
 ## [1.5.0] - 2026-12-16
