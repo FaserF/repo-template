@@ -73,6 +73,9 @@ async def async_register_ha_panel(
     except (TypeError, ValueError):
         pass
 
+    if url_path in hass.data.get("frontend_panels", {}):
+        frontend.async_remove_panel(hass, url_path, warn_if_unknown=False)
+
     await panel_custom.async_register_panel(hass, **kwargs)
 
     @callback
