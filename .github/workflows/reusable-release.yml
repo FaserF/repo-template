@@ -565,24 +565,24 @@ jobs:
               npm run build --if-present
               npm run test --if-present
               python3 -c "
-import json, pathlib, subprocess
-root_pkg = json.loads(pathlib.Path('package.json').read_text(encoding='utf-8'))
-targets = []
-if not root_pkg.get('private') and isinstance(root_pkg.get('publishConfig'), dict):
-    targets.append(pathlib.Path('.'))
-for ws in root_pkg.get('workspaces', []):
-    for d in sorted(pathlib.Path('.').glob(ws)):
-        pj = d / 'package.json'
-        if pj.is_file():
-            w = json.loads(pj.read_text(encoding='utf-8'))
-            if not w.get('private') and isinstance(w.get('publishConfig'), dict):
-                targets.append(d)
-for t in targets:
-    print(f'Publishing npm package in {t}...')
-    res = subprocess.run(['npm', 'publish', '--access', 'public'], cwd=t, check=False)
-    if res.returncode != 0:
-        print(f'::warning::npm publish in {t} returned {res.returncode} (may already exist at this version)')
-"
+              import json, pathlib, subprocess
+              root_pkg = json.loads(pathlib.Path('package.json').read_text(encoding='utf-8'))
+              targets = []
+              if not root_pkg.get('private') and isinstance(root_pkg.get('publishConfig'), dict):
+                  targets.append(pathlib.Path('.'))
+              for ws in root_pkg.get('workspaces', []):
+                  for d in sorted(pathlib.Path('.').glob(ws)):
+                      pj = d / 'package.json'
+                      if pj.is_file():
+                          w = json.loads(pj.read_text(encoding='utf-8'))
+                          if not w.get('private') and isinstance(w.get('publishConfig'), dict):
+                              targets.append(d)
+              for t in targets:
+                  print(f'Publishing npm package in {t}...')
+                  res = subprocess.run(['npm', 'publish', '--access', 'public'], cwd=t, check=False)
+                  if res.returncode != 0:
+                      print(f'::warning::npm publish in {t} returned {res.returncode} (may already exist at this version)')
+              "
             )
           done
 
