@@ -101,6 +101,7 @@ jobs:
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     permissions:
       contents: write
+      packages: write
     steps:
       - name: Check Bot App Secrets
         id: app-token-check
@@ -246,7 +247,7 @@ jobs:
           fi
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-          git add custom_components/*/manifest.json pyproject.toml package.json config.yaml VERSION Cargo.toml CHANGELOG.md scripts/*.py .github/template-sync.json .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
+          git add custom_components/*/manifest.json pyproject.toml package.json frontend-template/**/package.json packages/*/package.json packages/*/pyproject.toml config.yaml VERSION Cargo.toml CHANGELOG.md scripts/*.py .github/template-sync.json .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
           git diff --staged --quiet || git commit -m "chore(release): ${TARGET_TAG} [skip ci]"
           git tag -f "$TARGET_TAG"
           git push origin "HEAD:${REF_NAME}"
@@ -278,12 +279,16 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
           cache: "npm"
           cache-dependency-path: "frontend/package-lock.json"
 
       - name: Build HA Integration Frontend
         if: steps.meta.outputs.skip_release != 'true' && steps.ha-frontend.outputs.enabled == 'true'
         working-directory: frontend
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           npm ci
@@ -474,6 +479,36 @@ jobs:
             git push origin "HEAD:${{ github.ref_name }}" || true
           fi
 
+      - name: Build Universal Python Packages
+        id: py-packages
+        if: steps.meta.outputs.skip_release != 'true'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, subprocess
+
+          roots = []
+          if pathlib.Path("pyproject.toml").is_file() and "[build-system]" in pathlib.Path("pyproject.toml").read_text(encoding="utf-8"):
+              roots.append(pathlib.Path("."))
+          for p in sorted(pathlib.Path(".").glob("packages/*/pyproject.toml")):
+              if "[build-system]" in p.read_text(encoding="utf-8"):
+                  roots.append(p.parent)
+
+          files = []
+          if roots:
+              subprocess.run(["python3", "-m", "pip", "install", "--quiet", "--upgrade", "build"], check=True)
+              out = pathlib.Path("dist_py")
+              out.mkdir(exist_ok=True)
+              for r in roots:
+                  subprocess.run(["python3", "-m", "build", str(r), "--outdir", str(out)], check=True)
+              files = sorted(str(f) for f in out.glob("*") if f.is_file())
+
+          if gh_out := os.environ.get("GITHUB_OUTPUT"):
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  fh.write("files<<EOF\n" + "\n".join(files) + "\nEOF\n")
+          print(f"Built {len(files)} Python distribution artifact(s).")
+          PY
+
       - name: Publish or Update GitHub Release
         if: steps.meta.outputs.skip_release != 'true'
         uses: softprops/action-gh-release@v3
@@ -482,10 +517,88 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.tag }}
           body_path: /tmp/gh_release_body.md
-          files: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files }}
+          files: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files }}
           draft: ${{ inputs.draft }}
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           overwrite_files: true
+
+      - name: Detect Publishable npm Workspaces / Packages
+        id: npm-pub-detect
+        if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+
+          roots = []
+          for cand in [pathlib.Path("package.json"), pathlib.Path("frontend-template/package.json")]:
+              if cand.is_file():
+                  data = json.loads(cand.read_text(encoding="utf-8"))
+                  if data.get("workspaces") or (isinstance(data.get("publishConfig"), dict) and not data.get("private")):
+                      roots.append(str(cand.parent))
+          if gh_out := os.environ.get("GITHUB_OUTPUT"):
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  fh.write(f"has_npm={'true' if roots else 'false'}\n")
+                  fh.write(f"roots={' '.join(roots)}\n")
+          PY
+
+      - name: Setup Node.js for Package Publish
+        if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
+
+      - name: Build, Test & Publish npm Packages
+        if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_ROOTS: ${{ steps.npm-pub-detect.outputs.roots }}
+        shell: bash
+        run: |
+          for root in $NPM_ROOTS; do
+            (
+              cd "$root"
+              if [ -f package-lock.json ]; then npm ci; else npm install; fi
+              npm run typecheck --if-present
+              npm run build --if-present
+              npm run test --if-present
+              python3 - <<'PY'
+              import json, pathlib, subprocess
+              root_pkg = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
+              targets = []
+              if not root_pkg.get("private") and isinstance(root_pkg.get("publishConfig"), dict):
+                  targets.append(pathlib.Path("."))
+              for ws in root_pkg.get("workspaces", []):
+                  for d in sorted(pathlib.Path(".").glob(ws)):
+                      pj = d / "package.json"
+                      if pj.is_file():
+                          w = json.loads(pj.read_text(encoding="utf-8"))
+                          if not w.get("private") and isinstance(w.get("publishConfig"), dict):
+                              targets.append(d)
+              for t in targets:
+                  print(f"Publishing npm package in {t}...")
+                  res = subprocess.run(["npm", "publish", "--access", "public"], cwd=t, check=False)
+                  if res.returncode != 0:
+                      print(f"::warning::npm publish in {t} returned {res.returncode} (may already exist at this version)")
+              PY
+            )
+          done
+
+      - name: Publish Python Packages to PyPI (if token configured)
+        if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.py-packages.outputs.files != ''
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        shell: bash
+        run: |
+          if [ -z "$TWINE_PASSWORD" ]; then
+            echo "PYPI_API_TOKEN not configured; skipping PyPI upload (wheels/sdists are attached to GitHub Release)."
+            exit 0
+          fi
+          python3 -m pip install --quiet --upgrade twine
+          python3 -m twine upload dist_py/* --skip-existing
 
       - name: Update Floating Major Version Tag
         if: steps.meta.outputs.skip_release != 'true' && inputs.floating_major_tag == true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && !startsWith(steps.meta.outputs.tag, 'v0.')
@@ -586,7 +699,7 @@ jobs:
           fi
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-          git add custom_components/*/manifest.json pyproject.toml package.json config.yaml VERSION Cargo.toml .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
+          git add custom_components/*/manifest.json pyproject.toml package.json frontend-template/**/package.json packages/*/package.json packages/*/pyproject.toml config.yaml VERSION Cargo.toml .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
           if ! git diff --staged --quiet; then
             git commit -m "chore(dev): bump to ${NEW_DEV} [skip ci]"
             git push origin "HEAD:${REF_NAME}"

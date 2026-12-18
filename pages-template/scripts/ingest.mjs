@@ -171,7 +171,8 @@ function detectRepoContext(sourceDir, githubRepo) {
   const addonConfig =
     readYamlSafe(path.join(sourceDir, 'config.yaml')) ||
     readJsonSafe(path.join(sourceDir, 'config.json')) ||
-    readYamlSafe(path.join(sourceDir, 'repository.yaml'));
+    readYamlSafe(path.join(sourceDir, 'repository.yaml')) ||
+    readJsonSafe(path.join(sourceDir, 'repository.json'));
   const pyproject = parsePyproject(path.join(sourceDir, 'pyproject.toml'));
   const readmeMeta = parseReadmeMeta(path.join(sourceDir, 'README.md'));
   const versionFile = fs.existsSync(path.join(sourceDir, 'VERSION'))

@@ -1,0 +1,26 @@
+{
+  "name": "@faserf/tokens",
+  "version": "1.5.0",
+  "description": "Centralized FaserF 120+Hz adaptive glassmorphism CSS tokens, themes, fonts, and Flutter tokens",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FaserF/repo-template.git",
+    "directory": "frontend-template/shared-tokens"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    "./tokens.css": "./faserf-tokens.css",
+    "./themes.css": "./faserf-themes.css",
+    "./fonts/*": "./fonts/*",
+    "./dart": "./faserf_tokens.dart"
+  },
+  "files": [
+    "faserf-tokens.css",
+    "faserf-themes.css",
+    "faserf_tokens.dart",
+    "fonts/"
+  ]
+}

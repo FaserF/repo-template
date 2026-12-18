@@ -1,0 +1,31 @@
+{
+  "name": "@faserf/jellyfin-ui",
+  "version": "1.5.0",
+  "description": "Zero-dependency FaserF Jellyfin plugin Dashboard & configuration UI kit",
+  "license": "MIT",
+  "main": "./jellyfin-ui.js",
+  "types": "./index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FaserF/repo-template.git",
+    "directory": "frontend-template/jellyfin-ui"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./jellyfin-ui.js"
+    },
+    "./style.css": "./faserf-jellyfin-ui.css"
+  },
+  "files": [
+    "faserf-jellyfin-ui.css",
+    "jellyfin-ui.js",
+    "index.d.ts"
+  ],
+  "peerDependencies": {
+    "@faserf/tokens": "^1.5.0"
+  }
+}

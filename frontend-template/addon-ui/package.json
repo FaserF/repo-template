@@ -1,0 +1,37 @@
+{
+  "name": "@faserf/addon-ui",
+  "version": "1.5.0",
+  "description": "Centralized React 19 + Tailwind v4 UI components for FaserF Home Assistant Add-on Ingress UIs",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FaserF/repo-template.git",
+    "directory": "frontend-template/addon-ui"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "files": [
+    "dist/"
+  ],
+  "peerDependencies": {
+    "@faserf/tokens": "^1.5.0",
+    "framer-motion": "^12.0.0",
+    "lucide-react": ">=0.400.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

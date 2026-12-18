@@ -130,6 +130,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
   pull-requests: write
 
 jobs:
@@ -235,6 +236,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
   pull-requests: write
   issues: write
   actions: read
@@ -330,6 +332,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   release:
@@ -359,6 +362,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
 
 jobs:
   dev-bump:
@@ -384,6 +388,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
   pull-requests: read
 
 concurrency:
@@ -408,6 +413,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
   pull-requests: write
   issues: write
 
@@ -432,6 +438,7 @@ concurrency:
 
 permissions:
   contents: write
+  packages: write
   pull-requests: write
   issues: write
 
@@ -527,6 +534,7 @@ on:
 
 permissions:
   contents: write
+  packages: write
   pull-requests: write
 
 jobs:
