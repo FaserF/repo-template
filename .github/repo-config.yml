@@ -32,10 +32,10 @@ sponsors:
 
 # Standardized README Rendering (set managed: false to opt out)
 readme:
-  managed: false # repo-template is the template repository itself; child repos default to true
-  # title: "Example Integration"
-  # tagline: "Short repository description."
-  # docs_url: "https://faserf.github.io/example/"
+  managed: true
+  title: "FaserF Repo Template"
+  tagline: "Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and Astro Starlight GitHub Pages engine for all FaserF repositories."
+  docs_url: "https://faserf.github.io/repo-template/"
   quick_links: true
   show_support: true
   show_agent_commands: true
