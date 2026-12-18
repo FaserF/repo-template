@@ -17,18 +17,21 @@ const enableMermaid = Boolean(cfg.mermaid);
 <Default {...Astro.props}><slot /></Default>
 <ClientRouter />
 
-<style is:inline define:vars={{ faserfAccent: accent }}>
-  :root {
-    --sl-color-accent: var(--faserfAccent);
-    --sl-color-accent-low: color-mix(in srgb, var(--faserfAccent) 18%, #070a0f);
-    --sl-color-accent-high: color-mix(in srgb, var(--faserfAccent) 35%, #ffffff);
+<style is:inline set:html={`
+  :root,
+  :root[data-theme="dark"] {
+    --sl-color-accent: ${accent} !important;
+    --sl-color-accent-low: color-mix(in srgb, ${accent} 18%, #070a0f) !important;
+    --sl-color-accent-high: color-mix(in srgb, ${accent} 35%, #ffffff) !important;
+    --sl-color-text-accent: color-mix(in srgb, ${accent} 35%, #ffffff) !important;
   }
   :root[data-theme="light"] {
-    --sl-color-accent: color-mix(in srgb, var(--faserfAccent) 88%, #000000);
-    --sl-color-accent-low: color-mix(in srgb, var(--faserfAccent) 14%, #ffffff);
-    --sl-color-accent-high: color-mix(in srgb, var(--faserfAccent) 60%, #0f172a);
+    --sl-color-accent: color-mix(in srgb, ${accent} 88%, #000000) !important;
+    --sl-color-accent-low: color-mix(in srgb, ${accent} 14%, #ffffff) !important;
+    --sl-color-accent-high: color-mix(in srgb, ${accent} 60%, #0f172a) !important;
+    --sl-color-text-accent: color-mix(in srgb, ${accent} 88%, #000000) !important;
   }
-</style>
+`} />
 
 {defaultMode !== 'auto' && (
   <script is:inline define:vars={{ defaultMode }}>
@@ -46,7 +49,7 @@ const enableMermaid = Boolean(cfg.mermaid);
 {enableMermaid && (
   <script type="module" is:inline>
     const renderMermaid = async () => {
-      const blocks = document.querySelectorAll('pre > code.language-mermaid, .mermaid');
+      const blocks = document.querySelectorAll('pre[data-language="mermaid"], pre > code.language-mermaid, .mermaid');
       if (!blocks.length) return;
       const { default: mermaid } = await import(
         'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
@@ -54,12 +57,12 @@ const enableMermaid = Boolean(cfg.mermaid);
       const isDark = document.documentElement.dataset.theme !== 'light';
       mermaid.initialize({ startOnLoad: false, theme: isDark ? 'dark' : 'default' });
       for (const el of blocks) {
-        if (el.tagName === 'CODE' && el.parentElement) {
-          const container = document.createElement('div');
-          container.className = 'mermaid';
-          container.textContent = el.textContent || '';
-          el.parentElement.replaceWith(container);
-        }
+        if (el.classList.contains('mermaid')) continue;
+        const container = document.createElement('div');
+        container.className = 'mermaid';
+        container.textContent = (el instanceof HTMLElement ? el.innerText : el.textContent) || '';
+        const target = el.closest('.expressive-code') || (el.tagName === 'CODE' ? el.parentElement : el) || el;
+        target.replaceWith(container);
       }
       await mermaid.run({ querySelector: '.mermaid' });
     };

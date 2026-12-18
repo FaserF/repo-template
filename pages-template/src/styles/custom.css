@@ -46,9 +46,56 @@
 /* Subtle ambient HA-style radial backdrop */
 body {
   background-image:
-    radial-gradient(at 10% 4%, color-mix(in srgb, var(--sl-color-accent) 12%, transparent) 0, transparent 42%),
-    radial-gradient(at 90% 10%, rgba(244, 63, 114, 0.06) 0, transparent 38%);
+    radial-gradient(at 10% 4%, color-mix(in srgb, var(--sl-color-accent) 14%, transparent) 0, transparent 44%),
+    radial-gradient(at 90% 10%, color-mix(in srgb, var(--sl-color-accent) 7%, transparent) 0, transparent 40%);
   background-attachment: fixed;
+}
+
+@keyframes faserf-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero {
+  animation: faserf-fade-up 420ms var(--faserf-spring) both;
+}
+
+.hero .actions a {
+  transition:
+    transform 200ms var(--faserf-spring),
+    box-shadow 220ms var(--faserf-spring),
+    background-color 180ms ease;
+}
+
+.hero .actions a:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--sl-color-accent) 26%, transparent);
+}
+
+.faserf-badge-row {
+  animation: faserf-fade-up 480ms var(--faserf-spring) 60ms both;
+}
+
+.starlight-aside,
+.mermaid {
+  animation: faserf-fade-up 460ms var(--faserf-spring) 80ms both;
+}
+
+.sidebar-content a {
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 180ms var(--faserf-spring);
+}
+
+.sidebar-content a:hover {
+  transform: translate3d(2px, 0, 0);
 }
 
 header.header {
@@ -77,6 +124,8 @@ header.header {
 .faserf-version-pill {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 0.72rem;
@@ -127,9 +176,50 @@ starlight-toc a[aria-current="true"] {
   color: var(--sl-color-accent-high);
 }
 
+/* Responsive tables & clean Starlight cards */
+.sl-markdown-content table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 12px;
+  border: 1px solid var(--sl-color-hairline);
+  background: var(--sl-color-gray-6);
+}
+
+.sl-markdown-content th {
+  background: color-mix(in srgb, var(--sl-color-accent) 12%, transparent);
+  font-weight: 600;
+}
+
+.sl-markdown-content td,
+.sl-markdown-content th {
+  padding: 0.65rem 0.9rem;
+  border-color: var(--sl-color-hairline-light);
+}
+
+/* Mermaid diagram container */
+.mermaid {
+  display: flex;
+  justify-content: center;
+  padding: 1rem;
+  margin: 1.25rem 0;
+  border-radius: 14px;
+  border: 1px solid var(--sl-color-hairline);
+  background: var(--sl-color-gray-6);
+  overflow-x: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .faserf-badge {
+  .faserf-badge,
+  .hero,
+  .hero .actions a,
+  .faserf-badge-row,
+  .starlight-aside,
+  .mermaid,
+  .sidebar-content a {
+    animation: none !important;
     transition: none !important;
     transform: none !important;
   }

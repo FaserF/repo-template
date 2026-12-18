@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import Ajv from 'ajv';
@@ -115,10 +116,15 @@ function parseReadmeMeta(readmePath) {
       !t.startsWith('[![') &&
       !t.startsWith('<') &&
       !t.startsWith('>') &&
+      !t.startsWith('|') &&
+      !/^[-*_]{3,}$/.test(t) &&
       !t.startsWith('-') &&
       !t.startsWith('*')
     ) {
-      description = t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').trim();
+      const cleaned = t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').trim();
+      if (cleaned && !/^[|\s:-]+$/.test(cleaned)) {
+        description = cleaned;
+      }
     }
   }
 
@@ -172,6 +178,18 @@ function detectRepoContext(sourceDir, githubRepo) {
     ? fs.readFileSync(path.join(sourceDir, 'VERSION'), 'utf-8').trim()
     : '';
 
+  let latestStableTag = '';
+  try {
+    const out = execFileSync('git', ['-C', sourceDir, 'tag', '--sort=-v:refname'], {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const tags = out.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+    latestStableTag = tags.find((t) => /^v?\d+\.\d+\.\d+$/.test(t)) || '';
+  } catch {
+    /* ignore if not a git repo */
+  }
+
   let detectedType = 'generic';
   if (manifest || hacsJson) detectedType = 'ha-integration';
   else if (addonConfig) detectedType = 'ha-addon';
@@ -182,6 +200,14 @@ function detectRepoContext(sourceDir, githubRepo) {
     'logo.png',
     'docs/assets/icon.png',
     'docs/assets/logo.png',
+    ...(manifest?.domain
+      ? [
+          `custom_components/${manifest.domain}/brand/icon.png`,
+          `custom_components/${manifest.domain}/brand/logo.png`,
+          `custom_components/${manifest.domain}/icon.png`,
+          `custom_components/${manifest.domain}/logo.png`,
+        ]
+      : []),
     'images/icon.png',
     'docs/favicon.svg',
   ];
@@ -209,6 +235,11 @@ function detectRepoContext(sourceDir, githubRepo) {
     title = pyproject?.name || title;
     description = pyproject?.description || description;
     version = pyproject?.version || version;
+  }
+
+  // Prefer latest stable release tag over -dev / pre-release manifest versions
+  if (latestStableTag && (!version || /(dev|alpha|beta|rc|nightly)/i.test(version))) {
+    version = latestStableTag.replace(/^v/i, '');
   }
 
   return {
@@ -273,10 +304,12 @@ function convertGithubAlerts(markdown) {
     }
     if (!inCodeFence) {
       const m = line.match(/^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
-      if (m) {
-        const kind = ALERT_MAP[m[1].toUpperCase()] || 'note';
+      const legacy = !m && line.match(/^\s*>\s*\*\*(NOTE|TIP|IMPORTANT|WARNING|CAUTION):?\*\*:?\s*(.*)$/i);
+      const hit = m || legacy;
+      if (hit) {
+        const kind = ALERT_MAP[hit[1].toUpperCase()] || 'note';
         const body = [];
-        if (m[2].trim()) body.push(m[2].trim());
+        if (hit[2].trim()) body.push(hit[2].trim());
         i += 1;
         while (i < lines.length && /^\s*>/.test(lines[i])) {
           body.push(lines[i].replace(/^\s*>\s?/, ''));
@@ -294,15 +327,31 @@ function convertGithubAlerts(markdown) {
   return out.join('\n');
 }
 
-function rewriteMdLinks(markdown, currentRelDir, basePrefix) {
+function rewriteMdLinks(markdown, currentRelDir, basePrefix, repoUrl = '') {
   return markdown.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (full, label, href) => {
-    const trimmed = href.trim();
-    if (/^(https?:|mailto:|#|\/)/i.test(trimmed)) return full;
+    let trimmed = href.trim();
+    if (repoUrl) {
+      const ghPagesRe = new RegExp(`^https?://[^/]+${basePrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/([^)#]+\\.html)(#.*)?$`, 'i');
+      const mPages = trimmed.match(ghPagesRe);
+      if (mPages) {
+        const slug = mPages[1].replace(/\.html$/i, '').replace(/(^|\/)index$/i, '').toLowerCase();
+        const anchor = mPages[2] || '';
+        return `[${label}](${(slug ? `${basePrefix}/${slug}/` : `${basePrefix}/`).replace(/\/+/g, '/')}${anchor})`;
+      }
+    }
+    if (/^(https?:|mailto:|#)/i.test(trimmed)) return full;
+    if (trimmed.startsWith('/') && basePrefix && trimmed.startsWith(`${basePrefix}/`) && /\.html(#|$)/i.test(trimmed)) {
+      const [rawPath, hashPart] = trimmed.slice(basePrefix.length).split('#');
+      const slug = rawPath.replace(/\.html$/i, '').replace(/(^|\/)index$/i, '').replace(/^\/+|\/+$/g, '').toLowerCase();
+      const anchor = hashPart ? `#${hashPart}` : '';
+      return `[${label}](${(slug ? `${basePrefix}/${slug}/` : `${basePrefix}/`).replace(/\/+/g, '/')}${anchor})`;
+    }
+    if (trimmed.startsWith('/')) return full;
     const [rawPath, hashPart] = trimmed.split('#');
-    if (!/\.mdx?$/i.test(rawPath)) return full;
+    if (!/\.(mdx?|html)$/i.test(rawPath)) return full;
 
     const resolved = path.posix.normalize(path.posix.join(currentRelDir || '.', rawPath)).replace(/^\.\//, '');
-    let slug = resolved.replace(/\.mdx?$/i, '').replace(/(^|\/)index$/i, '').toLowerCase();
+    let slug = resolved.replace(/\.(mdx?|html)$/i, '').replace(/(^|\/)index$/i, '').toLowerCase();
     slug = slug.replace(/^\/+|\/+$/g, '');
     const anchor = hashPart ? `#${hashPart}` : '';
     const target = slug ? `${basePrefix}/${slug}/${anchor}` : `${basePrefix}/${anchor}`;
@@ -332,23 +381,35 @@ function titleFromContent(filePath, fmData, body) {
   return base.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function normalizeMarkdownFile(srcPath, destPath, currentRelDir, basePrefix, enableAlerts, overrideTitle = '') {
+function normalizeMarkdownFile(srcPath, destPath, currentRelDir, basePrefix, enableAlerts, overrideTitle = '', repoUrl = '') {
   const raw = fs.readFileSync(srcPath, 'utf-8');
   const { data, body: rawBody } = splitFrontmatter(raw);
   let body = rawBody;
   if (enableAlerts) body = convertGithubAlerts(body);
-  body = rewriteMdLinks(body, currentRelDir, basePrefix);
+  body = rewriteMdLinks(body, currentRelDir, basePrefix, repoUrl);
+  // Strip Jekyll Liquid raw tags, MkDocs Material icon shortcodes, and Kramdown attribute lists
+  body = body.replace(/^[ \t]*\{%-?\s*(?:raw|endraw)\s*-?%\}[ \t]*\n?/gm, '');
+  body = body.replace(/:material-[a-z0-9-]+:\s*/gi, '');
+  body = body.replace(/^[ \t]*(?:>[ \t]*|-[ \t]*)?\{:[^}\n]+\}[ \t]*$/gm, '');
+  body = body.replace(/[ \t]*\{:[^}\n]+\}[ \t]*$/gm, '');
   // Map non-standard code fence languages to Expressive Code supported aliases
   body = body.replace(/^([ \t]*```)(env|dotenv)\b/gim, '$1ini');
   body = body.replace(/^([ \t]*```)(path|tree|output)\b/gim, '$1txt');
 
+  const navOrder = typeof data.nav_order === 'number' ? data.nav_order : Number(data.nav_order);
+  const cleanData = { ...data };
+  for (const jekyllKey of ['layout', 'nav_order', 'permalink', 'mermaid', 'has_children', 'parent', 'grand_parent']) {
+    delete cleanData[jekyllKey];
+  }
+
   const fm = {
-    ...data,
-    title: overrideTitle || titleFromContent(srcPath, data, body),
+    ...cleanData,
+    title: overrideTitle || titleFromContent(srcPath, cleanData, body),
   };
   const yamlStr = yaml.dump(fm, { lineWidth: 120 }).trim();
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
   fs.writeFileSync(destPath, `---\n${yamlStr}\n---\n\n${body.trimStart()}`, 'utf-8');
+  return Number.isFinite(navOrder) ? navOrder : null;
 }
 
 function buildSplashIndex({ title, tagline, badges, actions, features, hasLogo, logoSrc }) {
@@ -391,14 +452,15 @@ function buildSplashIndex({ title, tagline, badges, actions, features, hasLogo, 
   return `---\n${yaml.dump(fm, { lineWidth: 120 }).trim()}\n---\n\n${cards}`;
 }
 
-function computeSidebar(docsDest, sidebarOrder) {
+function computeSidebar(docsDest, sidebarOrder, navOrderMap = new Map()) {
   const entries = fs.readdirSync(docsDest, { withFileTypes: true });
   const topMap = new Map();
 
   for (const entry of entries) {
-    if (entry.name.startsWith('.')) continue;
+    if (entry.name.startsWith('.') || entry.name.startsWith('_')) continue;
     if (entry.isDirectory()) {
       const slug = entry.name.toLowerCase();
+      if (slug === 'assets') continue;
       topMap.set(slug, {
         label: entry.name.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
         autogenerate: { directory: entry.name },
@@ -423,7 +485,14 @@ function computeSidebar(docsDest, sidebarOrder) {
   const tailKeys = ['changelog', 'security'];
   const rest = [...topMap.keys()]
     .filter((k) => !used.has(k) && !tailKeys.includes(k))
-    .sort((a, b) => a.localeCompare(b));
+    .sort((a, b) => {
+      const na = navOrderMap.get(a);
+      const nb = navOrderMap.get(b);
+      if (na != null && nb != null && na !== nb) return na - nb;
+      if (na != null && nb == null) return -1;
+      if (na == null && nb != null) return 1;
+      return a.localeCompare(b);
+    });
   for (const k of rest) ordered.push(topMap.get(k));
   for (const tk of tailKeys) {
     if (topMap.has(tk) && !used.has(tk)) ordered.push(topMap.get(tk));
@@ -529,32 +598,39 @@ function detectRealImageExt(filePath) {
   // Ingest docs_dir
   const docsSrc = path.join(sourceDir, resolvedDocsDir);
   const excludeMatchers = (yml.content?.exclude || []).map((g) => picomatch(g));
+  const navOrderMap = new Map();
   let firstPageSlug = '';
   let hasIndex = false;
 
   if (fs.existsSync(docsSrc) && fs.statSync(docsSrc).isDirectory()) {
     const walk = (dir) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name.startsWith('_') || entry.name === '.jekyll-cache') continue;
         const full = path.join(dir, entry.name);
         const relFromRepo = path.relative(sourceDir, full).replace(/\\/g, '/');
         if (excludeMatchers.some((m) => m(relFromRepo))) continue;
         if (entry.isDirectory()) {
+          if (entry.name === 'css' && path.basename(dir) === 'assets') continue;
           walk(full);
           continue;
         }
+        if (entry.name.toLowerCase() === '404.html') continue;
         const relFromDocs = path.relative(docsSrc, full).replace(/\\/g, '/');
         const dest = path.join(docsDest, relFromDocs);
         if (/\.mdx?$/i.test(entry.name)) {
           const slug = relFromDocs.replace(/\.mdx?$/i, '').toLowerCase();
           if (slug === 'index') hasIndex = true;
           else if (!firstPageSlug) firstPageSlug = slug;
-          normalizeMarkdownFile(
+          const navOrder = normalizeMarkdownFile(
             full,
             dest,
             path.posix.dirname(relFromDocs),
             basePrefix,
             featuresCfg.github_alerts,
+            '',
+            ctx.repoUrl,
           );
+          if (navOrder != null) navOrderMap.set(slug, navOrder);
         } else {
           fs.mkdirSync(path.dirname(dest), { recursive: true });
           fs.copyFileSync(full, dest);
@@ -643,7 +719,7 @@ function detectRealImageExt(filePath) {
     fs.writeFileSync(path.join(docsDest, 'index.mdx'), splash, 'utf-8');
   }
 
-  const sidebar = computeSidebar(docsDest, yml.content?.sidebar_order || []);
+  const sidebar = computeSidebar(docsDest, yml.content?.sidebar_order || [], navOrderMap);
   const generatedConfig = {
     site: siteUrl,
     base: basePath,
