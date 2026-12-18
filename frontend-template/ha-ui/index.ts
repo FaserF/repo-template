@@ -93,12 +93,11 @@ export {
   type FaserfThemeId,
 } from "./tokens.css";
 export { HaPanelBase, type HaPrimaryTab, type HaSystemSubTab } from "./panel-base";
-export {
-  haRepoMetaPlugin,
-  type HaFieldDocs,
-  type HaPanelConfig,
-  type HaRepoMeta,
-  type HaStepDoc,
-  type HaSubpageConfig,
-  type ReadmeSection,
+export type {
+  HaFieldDocs,
+  HaPanelConfig,
+  HaRepoMeta,
+  HaStepDoc,
+  HaSubpageConfig,
+  ReadmeSection,
 } from "../vite-repo-meta";
