@@ -20,48 +20,16 @@ Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and
 <!-- readme:header-end -->
 
 <!-- readme:custom-start -->
-<!-- ha-marketplace:exclude-start -->
-<!-- ha-marketplace:exclude-end -->
+## ✨ Features
 
-{{REPO_DESCRIPTION}}
-
----
-
-## Features
-
-- Standardized architecture and rigorous automated quality checks.
-- Continuous Integration, CodeQL security scanning, and modern linting via reusable fleet workflows.
-- Autonomous issue triage, pre-flight verification, and code reviews assisted by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent).
-
----
-
-## Installation & Usage
-
-```bash
-# Clone the repository
-git clone https://github.com/FaserF/{{REPO_NAME}}.git
-cd {{REPO_NAME}}
-```
-
----
-
-## Autonomous Agent Commands
-
-You can interact with `faserf-hermes-agent[bot]` in issues and pull requests using standard commands:
-
-- `@faserf-hermes-agent review` — Request an on-demand, line-by-line automated code review with suggestions.
-- `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation via Hermes AI Solver.
-- `@faserf-hermes-agent help` — Display supported commands and capabilities.
-
----
-
-## Contributing
-
-Contributions, issues, and feature requests are welcome! Feel free to check the [issues page](https://github.com/FaserF/{{REPO_NAME}}/issues).
-
-## License
-
-Distributed under the [MIT License](LICENSE).
+- **Reusable GitHub Actions**: Centralized CI, Linter, Release, CodeQL, Security Scanner, AI Solver, PR Reviewer, and Astro Starlight GitHub Pages workflows.
+- **Centralized UI/UX Packages (`@faserf/*`)**:
+  - `@faserf/tokens` — 120+Hz adaptive glassmorphism CSS tokens, Light/Dark/OLED/Minimal themes, fonts, and Flutter tokens.
+  - `@faserf/ha-ui` — Lit 3 Home Assistant Integration Panel kit, `HaPanelBase`, and `vite-repo-meta` plugin.
+  - `@faserf/addon-ui` — React 19 + Tailwind v4 components for Home Assistant Add-on Ingress Web UIs.
+  - `@faserf/jellyfin-ui` — Zero-dependency Jellyfin plugin Dashboard & configuration UI kit.
+- **Centralized Python Packages**: `faserf-addon-sdk` and `faserf-ha-templates` built and attached to every unified release.
+- **Astro Starlight Documentation Engine (`pages-template`)**: Zero-boilerplate documentation ingestion and deployment for all FaserF repositories.
 <!-- readme:custom-end -->
 
 <!-- readme:install-start -->
