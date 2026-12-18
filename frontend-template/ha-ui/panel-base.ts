@@ -166,7 +166,12 @@ export abstract class HaPanelBase extends LitElement {
     if (!this.hass || !flowId) return;
     this._cfg = { ...this._cfg, saving: true, error: "", savedMsg: "" };
     try {
-      const next = await submitIntegrationOptionsFlow(this.hass, flowId, overrideValues ?? this._cfg.values);
+      const next = await submitIntegrationOptionsFlow(
+        this.hass,
+        flowId,
+        overrideValues ?? this._cfg.values,
+        overrideValues ? undefined : this._cfg.flow?.data_schema,
+      );
       if (next.type === "form" || next.type === "menu") {
         const hist = [...(this._cfg.stepHistory ?? []), next.step_id || next.type];
         this._cfg = {

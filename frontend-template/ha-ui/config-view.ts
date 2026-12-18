@@ -341,8 +341,26 @@ export async function submitIntegrationOptionsFlow(
   hass: ConfigHassApi,
   flowId: string,
   values: Record<string, unknown>,
+  schema?: HaSchemaField[],
 ): Promise<HaOptionsFlowStep> {
-  return hass.callApi<HaOptionsFlowStep>("POST", `config/config_entries/options/flow/${flowId}`, values);
+  const payload = schema ? cleanFlowSubmitValues(schema, values) : values;
+  return hass.callApi<HaOptionsFlowStep>("POST", `config/config_entries/options/flow/${flowId}`, payload);
+}
+
+export function cleanFlowSubmitValues(
+  schema: HaSchemaField[],
+  values: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const byName = new Map(schema.map((f) => [f.name, f]));
+  for (const [k, v] of Object.entries(values)) {
+    const field = byName.get(k);
+    if (field?.optional && (v === "" || v === undefined || v === null)) {
+      continue;
+    }
+    out[k] = v;
+  }
+  return out;
 }
 
 export async function reloadIntegrationConfigEntry(hass: ConfigHassApi, entryId: string): Promise<void> {
@@ -562,6 +580,15 @@ export function renderConfigView(
               actionLabel: "Re-open Options",
               onAction: () => onReload(active.entry_id),
             })
+          : flow?.type === "show_progress"
+            ? renderEmptyState({
+                title: "Operation In Progress",
+                subtitle: flow.progress_action
+                  ? `Step: ${prettifyFieldName(flow.progress_action)}`
+                  : "Home Assistant is applying this configuration step...",
+                actionLabel: "Check Progress",
+                onAction: () => onReload(active.entry_id),
+              })
           : flow?.type === "abort"
             ? renderEmptyState({
                 title: "Options Flow Aborted",
@@ -912,6 +939,41 @@ function renderSchemaField(
         ${errEl}
       </div>
     `;
+  }
+
+  if (field.selector?.entity !== undefined && opts?.hass?.states) {
+    const domainFilter = field.selector.entity?.domain;
+    const allowedDomains = Array.isArray(domainFilter)
+      ? domainFilter.map(String)
+      : domainFilter
+        ? [String(domainFilter)]
+        : null;
+    const entityIds = Object.keys(opts.hass.states)
+      .filter((eid) => !allowedDomains || allowedDomains.some((d) => eid.startsWith(`${d}.`)))
+      .sort();
+    if (entityIds.length > 0) {
+      return html`
+        <div class="ha-cfg-field">
+          <div class="ha-cfg-label-row">
+            <label class="ha-cfg-label">${label}</label>
+            ${infoBtn}
+          </div>
+          ${infoBox}
+          <select
+            class="ha-cfg-select"
+            .value=${String(value ?? "")}
+            @change=${(e: Event) => onValueChange(field.name, (e.target as HTMLSelectElement).value)}
+          >
+            ${field.optional ? html`<option value="">— None —</option>` : nothing}
+            ${entityIds.map((eid) => {
+              const friendly = opts.hass?.states?.[eid]?.attributes?.friendly_name;
+              return html`<option value=${eid}>${friendly ? `${friendly} (${eid})` : eid}</option>`;
+            })}
+          </select>
+          ${errEl}
+        </div>
+      `;
+    }
   }
 
   const isSecret =
