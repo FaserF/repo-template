@@ -249,9 +249,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
 
       - name: Run Node / Frontend Tests & Budget
         if: steps.detect.outputs.is_node == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -f "package.json" ]; then
             npm ci || npm install

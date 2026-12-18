@@ -37,6 +37,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "26"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
 
       - name: Setup Python
         if: steps.detect.outputs.has_python == 'true' || hashFiles('.github/repo-config.yml', '.github/hermes-repo.yml', 'mkdocs.yml') != ''
@@ -106,6 +108,8 @@ jobs:
 
       - name: Web & Frontend Linting
         if: steps.detect.outputs.has_node == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -f "package.json" ]; then
             npm ci --ignore-scripts || npm install --ignore-scripts
