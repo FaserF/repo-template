@@ -10,7 +10,7 @@ function walk(dir) {
     else if (entry.name.endsWith(".js") || entry.name.endsWith(".d.ts")) {
       const src = readFileSync(full, "utf-8");
       const out = src.replace(/(from\s+["'])(\.\.?\/[^"']+?)(["'])/g, (m, pre, spec, post) => {
-        if (spec.endsWith(".js") || spec.endsWith(".json") || spec.endsWith(".css")) return m;
+        if (spec.endsWith(".js") || spec.endsWith(".json")) return m;
         const target = resolve(dirname(full), spec);
         try {
           if (statSync(`${target}.js`).isFile() || statSync(`${target}.d.ts`).isFile()) {
