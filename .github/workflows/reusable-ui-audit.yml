@@ -1,0 +1,113 @@
+name: Reusable UI/UX Contract Audit
+
+on:
+  workflow_call:
+    inputs:
+      dist_dir:
+        description: "Built HTML directory to validate"
+        type: string
+        default: "dist"
+      mode:
+        description: "Contract mode: 'astro' (full shell) or 'pages' (Starlight docs footer)"
+        type: string
+        default: "astro"
+      build_cmd:
+        description: "Optional build command to run before auditing"
+        type: string
+        default: ""
+      working_dir:
+        description: "Working directory for build"
+        type: string
+        default: "."
+      run_playwright:
+        description: "Run headless Playwright E2E checks ('auto', 'true', 'false')"
+        type: string
+        default: "auto"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  ui-audit:
+    name: UI/UX Contract Audit
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Target Repo
+        uses: actions/checkout@v4
+
+      - name: Checkout FaserF/repo-template validator
+        if: github.repository != 'FaserF/repo-template'
+        uses: actions/checkout@v4
+        with:
+          repository: FaserF/repo-template
+          path: .faserf-template
+          sparse-checkout: |
+            scripts/validate_ui_contract.mjs
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
+
+      - name: Install & Build (if build_cmd set)
+        if: inputs.build_cmd != ''
+        working-directory: ${{ inputs.working_dir }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          ${{ inputs.build_cmd }}
+
+      - name: Run Static UI/UX Contract Validator
+        run: |
+          VALIDATOR="scripts/validate_ui_contract.mjs"
+          if [ ! -f "$VALIDATOR" ]; then VALIDATOR=".faserf-template/scripts/validate_ui_contract.mjs"; fi
+          node "$VALIDATOR" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}"
+
+      - name: Run Headless Playwright E2E Gate (main / release only)
+        if: inputs.run_playwright == 'true' || (inputs.run_playwright == 'auto' && github.event_name != 'pull_request')
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node -e '
+            const http = require("node:http");
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const { chromium } = require("playwright");
+            const dist = path.resolve("${{ inputs.dist_dir }}");
+            const mime = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+            const server = http.createServer((req, res) => {
+              const urlPath = (req.url || "/").split("?")[0];
+              let file = path.join(dist, urlPath === "/" ? "index.html" : urlPath);
+              if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, "index.html");
+              res.setHeader("Content-Type", mime[path.extname(file)] || "application/octet-stream");
+              fs.createReadStream(file).pipe(res);
+            });
+            server.listen(0, "127.0.0.1", async () => {
+              const port = server.address().port;
+              const base = `http://127.0.0.1:${port}`;
+              const browser = await chromium.launch();
+              const errs = [];
+              for (const vp of [{ name: "desktop", width: 1440, height: 900 }, { name: "mobile", width: 390, height: 844 }]) {
+                const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+                const page = await ctx.newPage();
+                page.on("pageerror", (e) => errs.push(`[${vp.name} pageerror] ${e.message}`));
+                await page.goto(base, { waitUntil: "networkidle" });
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
+                if (overflow) errs.push(`[${vp.name}] horizontal overflow detected`);
+                await ctx.close();
+              }
+              await browser.close();
+              server.close();
+              if (errs.length) { console.error(errs.join("\n")); process.exit(1); }
+              console.log("✅ Playwright E2E Gate PASS (desktop + mobile)");
+            });
+          '

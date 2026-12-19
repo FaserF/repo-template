@@ -7,10 +7,10 @@ import { ClientRouter } from 'astro:transitions';
 const configPath = path.resolve(process.cwd(), 'generated-config.json');
 const cfg = fs.existsSync(configPath)
   ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
-  : { accentColor: '#03a9f4', defaultMode: 'dark', mermaid: false };
+  : { accentColor: '#03a9f4', defaultMode: 'auto', mermaid: false };
 
 const accent = cfg.accentColor || '#03a9f4';
-const defaultMode = cfg.defaultMode || 'dark';
+const defaultMode = cfg.defaultMode || 'auto';
 const enableMermaid = Boolean(cfg.mermaid);
 ---
 

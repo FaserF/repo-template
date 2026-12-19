@@ -27,8 +27,26 @@ pages:
 sponsors:
   enabled: true
   github: FaserF
-  # paypal: FaserF
-  # kofi: ""
+  paypal: FaserF
+  kofi: faserf
+
+# Centralized UI/UX Contract Configuration (enforced by scripts/validate_ui_contract.mjs & reusable-ui-audit.yml)
+ui:
+  theme_default: auto # auto | dark | oled | light | minimal
+  nav_layout: adaptive # adaptive (top pill desktop + bottom pill dock mobile)
+  languages:
+    - code: en
+      label: English
+    - code: de
+      label: Deutsch
+  repo_url: "https://github.com/FaserF/repo-template"
+  profile_url: "https://github.com/FaserF"
+  sponsor_url: "https://fabiseitz.de/sponsor.html"
+  attribution_url: "https://github.com/FaserF/repo-template"
+  ai_notice: true
+  footer:
+    extra_links: []
+    legal_links: []
 
 # Standardized README Rendering (set managed: false to opt out)
 readme:
