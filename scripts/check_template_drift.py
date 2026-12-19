@@ -11,7 +11,7 @@ from pathlib import Path
 
 __version__ = "1.5.0"
 
-DOCS_URL = "https://faserf.github.io/repo-template/TEMPLATE_DRIFT.html"
+DOCS_URL = "https://faserf.github.io/repo-template/template_drift/"
 BOT_NAME = "faserf-hermes-agent[bot]"
 BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
 

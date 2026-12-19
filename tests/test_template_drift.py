@@ -39,4 +39,4 @@ def test_detects_and_reverts_template_drift(tmp_path: Path) -> None:
         assert had_drift is True
         assert changed == [".github/workflows/ci.yml"]
         commit_call = run_mock.call_args_list[5][0][0]
-        assert "TEMPLATE_DRIFT.html" in commit_call[-1]
+        assert "template_drift/" in commit_call[-1]
