@@ -124,13 +124,18 @@ def _clean_migrated_body(body: str) -> str:
         if not re.match(r"^\s*\[!\[[^\]]*\]\([^)]+\)\]\([^)]+\)\s*$", ln)
     ]
     text = "\n".join(lines).strip()
-    # Strip redundant trailing boilerplate sections if duplicated outside markers
-    text = re.sub(
-        r"\n*##\s+(?:🤖\s*)?Autonomous Agent Commands\b.*$",
-        "",
-        text,
-        flags=re.DOTALL | re.IGNORECASE,
-    ).strip()
+    # Strip duplicate managed sections left inside custom block from older migrations
+    for pattern in (
+        r"(?ms)^##\s+🧭\s*Quick Links\b.*?(?=^##\s|\Z)",
+        r"(?ms)^##\s+📖\s*Documentation\s*&\s*Guides\b.*?(?=^##\s|\Z)",
+        r"(?ms)^##\s+❤️\s*Support This Project\b.*?(?=^##\s|\Z)",
+        r"(?ms)^##\s+🤖\s*Autonomous Agent Commands\b.*?(?=^##\s|\Z)",
+        r"(?ms)^##\s+🤝\s*Contributing\b.*?(?=^##\s|\Z)",
+        r"(?ms)^##\s+📄\s*License\b.*?(?=^##\s|\Z)",
+    ):
+        text = re.sub(pattern, "", text)
+    # Collapse 3+ consecutive newlines to 2 (markdownlint MD012)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return text
 
 
