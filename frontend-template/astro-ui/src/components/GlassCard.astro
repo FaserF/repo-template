@@ -1,0 +1,39 @@
+---
+export interface Props {
+  href?: string;
+  interactive?: boolean;
+  reveal?: boolean;
+  class?: string;
+}
+
+const {
+  href,
+  interactive = true,
+  reveal = true,
+  class: className = "",
+} = Astro.props;
+
+const classes = [
+  "faserf-glass",
+  "faserf-card",
+  interactive ? "faserf-card-interactive" : "",
+  reveal ? "faserf-reveal" : "",
+  className,
+].filter(Boolean).join(" ");
+---
+
+{href ? (
+  <a
+    href={href}
+    class={classes}
+    style="display:block;text-decoration:none;color:inherit;"
+    target={href.startsWith("http") ? "_blank" : undefined}
+    rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
+  >
+    <slot />
+  </a>
+) : (
+  <div class={classes}>
+    <slot />
+  </div>
+)}

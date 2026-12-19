@@ -1,0 +1,175 @@
+---
+export interface NavItem {
+  label: string;
+  href: string;
+  i18nKey?: string;
+}
+
+export interface Props {
+  brand?: string;
+  brandHref?: string;
+  items: NavItem[];
+  currentPath?: string;
+  showThemeToggle?: boolean;
+  showLangToggle?: boolean;
+}
+
+const {
+  brand = "FaserF",
+  brandHref = "/",
+  items = [],
+  currentPath = Astro.url.pathname,
+  showThemeToggle = true,
+  showLangToggle = true,
+} = Astro.props;
+
+const isActive = (href: string) => {
+  if (href === "/" || href === "/index.html") {
+    return currentPath === "/" || currentPath === "/index.html";
+  }
+  return currentPath === href || currentPath === `${href}.html` || currentPath.startsWith(`${href}/`);
+};
+---
+
+<header class="faserf-navbar" data-faserf-navbar transition:persist>
+  <div class="faserf-container faserf-navbar__inner">
+    <a class="faserf-navbar__brand" href={brandHref}>
+      <span class="faserf-navbar__brand-dot" aria-hidden="true"></span>
+      <span>{brand}</span>
+    </a>
+
+    <nav aria-label="Main navigation">
+      <ul class="faserf-navbar__links" id="faserf-nav-links">
+        {items.map((item) => (
+          <li>
+            <a
+              class={`faserf-navbar__link ${isActive(item.href) ? "is-active" : ""}`}
+              href={item.href}
+              data-i18n={item.i18nKey}
+            >
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+
+    <div class="faserf-navbar__actions">
+      {showLangToggle && (
+        <button
+          type="button"
+          class="faserf-icon-btn"
+          id="faserf-lang-toggle"
+          aria-label="Toggle language"
+          title="DE / EN"
+        >
+          <span id="faserf-lang-label">DE</span>
+        </button>
+      )}
+      {showThemeToggle && (
+        <button
+          type="button"
+          class="faserf-icon-btn"
+          id="faserf-theme-toggle"
+          aria-label="Toggle theme"
+          title="Dark / OLED / Light / Minimal"
+        >
+          <span id="faserf-theme-icon" aria-hidden="true">◐</span>
+        </button>
+      )}
+      <button
+        type="button"
+        class="faserf-icon-btn faserf-navbar__toggle"
+        id="faserf-nav-toggle"
+        aria-label="Toggle navigation menu"
+        aria-expanded="false"
+        aria-controls="faserf-nav-links"
+      >
+        ☰
+      </button>
+    </div>
+  </div>
+</header>
+
+<script is:inline>
+  (() => {
+    const THEMES = ["dark", "oled", "light", "minimal"];
+    const ICONS = { dark: "◐", oled: "●", light: "☀", minimal: "▫" };
+
+    const updateActiveNav = () => {
+      const path = window.location.pathname;
+      document.querySelectorAll(".faserf-navbar__link").forEach((link) => {
+        const href = link.getAttribute("href") || "";
+        const active =
+          (href === "/" || href === "/index.html")
+            ? path === "/" || path === "/index.html"
+            : path === href || path === href + ".html";
+        link.classList.toggle("is-active", active);
+      });
+    };
+
+    const bindNavbar = () => {
+      const menuBtn = document.getElementById("faserf-nav-toggle");
+      const menuList = document.getElementById("faserf-nav-links");
+      if (menuBtn && menuList && !menuBtn.dataset.bound) {
+        menuBtn.dataset.bound = "1";
+        menuBtn.addEventListener("click", () => {
+          const open = menuList.classList.toggle("is-open");
+          menuBtn.setAttribute("aria-expanded", String(open));
+        });
+        menuList.querySelectorAll("a").forEach((a) => {
+          a.addEventListener("click", () => {
+            menuList.classList.remove("is-open");
+            menuBtn.setAttribute("aria-expanded", "false");
+          });
+        });
+      }
+
+      const themeBtn = document.getElementById("faserf-theme-toggle");
+      const themeIcon = document.getElementById("faserf-theme-icon");
+      const syncIcon = () => {
+        const cur = document.documentElement.getAttribute("data-faserf-theme") || "dark";
+        if (themeIcon) themeIcon.textContent = ICONS[cur] || "◐";
+      };
+      syncIcon();
+
+      if (themeBtn && !themeBtn.dataset.bound) {
+        themeBtn.dataset.bound = "1";
+        themeBtn.addEventListener("click", () => {
+          const cur = document.documentElement.getAttribute("data-faserf-theme") || "dark";
+          const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+          document.documentElement.setAttribute("data-faserf-theme", next);
+          document.documentElement.setAttribute("data-theme", next === "light" ? "light" : next === "oled" ? "oled" : "dark");
+          try { localStorage.setItem("faserf_theme", next); } catch {}
+          syncIcon();
+        });
+      }
+
+      const langBtn = document.getElementById("faserf-lang-toggle");
+      const langLabel = document.getElementById("faserf-lang-label");
+      const syncLang = () => {
+        const cur = localStorage.getItem("faserf_lang") || localStorage.getItem("preferred-language") || "de";
+        if (langLabel) langLabel.textContent = cur.toUpperCase();
+      };
+      syncLang();
+      if (langBtn && !langBtn.dataset.bound) {
+        langBtn.dataset.bound = "1";
+        langBtn.addEventListener("click", () => {
+          const cur = localStorage.getItem("faserf_lang") || localStorage.getItem("preferred-language") || "de";
+          const next = cur === "de" ? "en" : "de";
+          try {
+            localStorage.setItem("faserf_lang", next);
+            localStorage.setItem("preferred-language", next);
+          } catch {}
+          syncLang();
+          window.dispatchEvent(new CustomEvent("faserf:lang-change", { detail: { lang: next } }));
+        });
+      }
+
+      updateActiveNav();
+    };
+
+    bindNavbar();
+    document.addEventListener("astro:page-load", bindNavbar);
+  })();
+</script>

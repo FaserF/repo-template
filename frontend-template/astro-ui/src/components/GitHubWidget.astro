@@ -1,0 +1,50 @@
+---
+export interface Props {
+  username?: string;
+}
+
+const { username = "FaserF" } = Astro.props;
+---
+
+<div class="faserf-glass faserf-card faserf-reveal" data-faserf-github={username}>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
+    <div>
+      <strong style="font-size:1.05rem;">@{username} on GitHub</strong>
+      <p style="margin:0.25rem 0 0;color:var(--faserf-text-secondary);font-size:var(--faserf-text-sm);" data-gh-bio>
+        Open-Source Developer &amp; Home Assistant Maintainer
+      </p>
+    </div>
+    <a class="faserf-btn faserf-btn--ghost" href={`https://github.com/${username}`} target="_blank" rel="noopener noreferrer">
+      Profile ↗
+    </a>
+  </div>
+  <div style="display:flex;gap:1.5rem;margin-top:1rem;font-size:var(--faserf-text-sm);color:var(--faserf-text-secondary);">
+    <span><strong style="color:var(--faserf-text-primary);" data-gh-repos>—</strong> Repos</span>
+    <span><strong style="color:var(--faserf-text-primary);" data-gh-followers>—</strong> Followers</span>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const loadWidgets = () => {
+      document.querySelectorAll("[data-faserf-github]").forEach(async (el) => {
+        if (el.dataset.loaded) return;
+        el.dataset.loaded = "1";
+        const user = el.getAttribute("data-faserf-github");
+        try {
+          const res = await fetch(`https://api.github.com/users/${encodeURIComponent(user)}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const bio = el.querySelector("[data-gh-bio]");
+          const repos = el.querySelector("[data-gh-repos]");
+          const followers = el.querySelector("[data-gh-followers]");
+          if (bio && data.bio) bio.textContent = data.bio;
+          if (repos && typeof data.public_repos === "number") repos.textContent = String(data.public_repos);
+          if (followers && typeof data.followers === "number") followers.textContent = String(data.followers);
+        } catch {}
+      });
+    };
+    loadWidgets();
+    document.addEventListener("astro:page-load", loadWidgets);
+  })();
+</script>

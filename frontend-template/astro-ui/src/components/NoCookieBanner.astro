@@ -1,0 +1,41 @@
+---
+export interface Props {
+  message?: string;
+  dismissLabel?: string;
+}
+
+const {
+  message = "Diese Website verwendet keine Tracking-Cookies — nur lokalen Speicher für Theme & Sprache.",
+  dismissLabel = "OK",
+} = Astro.props;
+---
+
+<div class="faserf-banner" id="faserf-nocookie-banner" role="status" hidden>
+  <span>{message}</span>
+  <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-nocookie-ok" style="padding:0.42rem 0.9rem;">
+    {dismissLabel}
+  </button>
+</div>
+
+<script is:inline>
+  (() => {
+    const key = "faserf_nocookie_ack";
+    const init = () => {
+      const el = document.getElementById("faserf-nocookie-banner");
+      const btn = document.getElementById("faserf-nocookie-ok");
+      if (!el || !btn) return;
+      try {
+        if (!localStorage.getItem(key)) el.hidden = false;
+      } catch {}
+      if (!btn.dataset.bound) {
+        btn.dataset.bound = "1";
+        btn.addEventListener("click", () => {
+          el.hidden = true;
+          try { localStorage.setItem(key, "1"); } catch {}
+        });
+      }
+    };
+    init();
+    document.addEventListener("astro:page-load", init);
+  })();
+</script>

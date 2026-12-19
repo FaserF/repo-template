@@ -1,0 +1,70 @@
+---
+export interface HeroAction {
+  label: string;
+  href: string;
+  variant?: "primary" | "ghost";
+  i18nKey?: string;
+}
+
+export interface Props {
+  eyebrow?: string;
+  title: string;
+  highlight?: string;
+  subtitle?: string;
+  actions?: HeroAction[];
+  eyebrowI18n?: string;
+  titleI18n?: string;
+  subtitleI18n?: string;
+}
+
+const {
+  eyebrow,
+  title,
+  highlight,
+  subtitle,
+  actions = [],
+  eyebrowI18n,
+  titleI18n,
+  subtitleI18n,
+} = Astro.props;
+---
+
+<section class="faserf-hero">
+  <div class="faserf-container">
+    {eyebrow && (
+      <div class="faserf-hero__eyebrow faserf-reveal" data-i18n={eyebrowI18n}>
+        {eyebrow}
+      </div>
+    )}
+    <h1 class="faserf-hero__title faserf-reveal">
+      <span data-i18n={titleI18n}>{title}</span>
+      {highlight && (
+        <>
+          {" "}
+          <span class="faserf-gradient-text">{highlight}</span>
+        </>
+      )}
+    </h1>
+    {subtitle && (
+      <p class="faserf-hero__subtitle faserf-reveal" data-i18n={subtitleI18n}>
+        {subtitle}
+      </p>
+    )}
+    {actions.length > 0 && (
+      <div class="faserf-btn-row faserf-reveal">
+        {actions.map((action) => (
+          <a
+            href={action.href}
+            class={`faserf-btn ${action.variant === "ghost" ? "faserf-btn--ghost" : "faserf-btn--primary"}`}
+            data-i18n={action.i18nKey}
+            target={action.href.startsWith("http") ? "_blank" : undefined}
+            rel={action.href.startsWith("http") ? "noopener noreferrer" : undefined}
+          >
+            {action.label}
+          </a>
+        ))}
+      </div>
+    )}
+    <slot />
+  </div>
+</section>

@@ -1,14 +1,14 @@
 /* FaserF Universal Jellyfin Plugin UI — Built on shared-tokens/faserf-tokens.css */
 :root {
-  --fj-accent: #00a4dc;
-  --fj-accent-2: #aa5cc3;
-  --fj-ok: #22c55e;
-  --fj-warn: #f59e0b;
-  --fj-err: #ef4444;
-  --fj-text: rgba(255, 255, 255, 0.94);
-  --fj-muted: rgba(255, 255, 255, 0.62);
-  --fj-radius: 16px;
-  --fj-radius-sm: 10px;
+  --fj-accent: var(--faserf-accent, #03a9f4);
+  --fj-accent-2: var(--faserf-accent-2, #6366f1);
+  --fj-ok: var(--faserf-ok, #22c55e);
+  --fj-warn: var(--faserf-warn, #f59e0b);
+  --fj-err: var(--faserf-err, #ef4444);
+  --fj-text: var(--faserf-text-primary, rgba(255, 255, 255, 0.94));
+  --fj-muted: var(--faserf-text-secondary, rgba(255, 255, 255, 0.62));
+  --fj-radius: var(--faserf-radius-lg, 16px);
+  --fj-radius-sm: var(--faserf-radius-sm, 10px);
 }
 
 .fj-shell {

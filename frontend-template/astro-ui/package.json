@@ -1,0 +1,27 @@
+{
+  "name": "@faserf/astro-ui",
+  "version": "2.0.0",
+  "description": "Centralized Astro 5 layout, glassmorphic navbar, footer, View Transitions & UI components for FaserF websites and GitHub Pages",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FaserF/repo-template.git",
+    "directory": "frontend-template/astro-ui"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "exports": {
+    "./styles.css": "./src/styles/astro-ui.css",
+    "./i18n": "./src/lib/i18n.ts",
+    "./components/*": "./src/components/*"
+  },
+  "files": [
+    "src/"
+  ],
+  "peerDependencies": {
+    "@faserf/tokens": "^2.0.0",
+    "astro": "^5.0.0"
+  }
+}

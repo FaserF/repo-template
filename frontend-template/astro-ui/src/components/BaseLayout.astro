@@ -1,0 +1,113 @@
+---
+import { ClientRouter } from "astro:transitions";
+import "@faserf/tokens/tokens.css";
+import "@faserf/tokens/themes.css";
+import "../styles/astro-ui.css";
+
+export interface Props {
+  title: string;
+  description?: string;
+  keywords?: string;
+  author?: string;
+  canonical?: string;
+  lang?: "de" | "en";
+  accentColor?: string;
+  defaultTheme?: "dark" | "light" | "oled" | "minimal";
+  manifest?: string;
+  icon?: string;
+}
+
+const {
+  title,
+  description = "",
+  keywords = "",
+  author = "Fabian Seitz (FaserF)",
+  canonical,
+  lang = "de",
+  accentColor,
+  defaultTheme = "dark",
+  manifest,
+  icon = "/assets/img/favicon/favicon-32x32.png",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang={lang} data-theme={defaultTheme === "light" ? "light" : defaultTheme === "oled" ? "oled" : "dark"} data-faserf-theme={defaultTheme}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {keywords && <meta name="keywords" content={keywords} />}
+    <meta name="author" content={author} />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:type" content="website" />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    {description && <meta name="twitter:description" content={description} />}
+    {icon && <link rel="icon" type="image/png" href={icon} />}
+    {manifest && <link rel="manifest" href={manifest} />}
+    <ClientRouter />
+    <slot name="head" />
+    {accentColor && (
+      <style is:inline set:html={`:root{--primary-color:${accentColor};--faserf-accent:${accentColor};}`} />
+    )}
+    <script is:inline define:vars={{ defaultTheme }}>
+      (() => {
+        const apply = () => {
+          try {
+            const saved = localStorage.getItem("faserf_theme") || defaultTheme;
+            const root = document.documentElement;
+            root.setAttribute("data-theme", saved === "light" ? "light" : saved === "oled" ? "oled" : "dark");
+            root.setAttribute("data-faserf-theme", saved);
+          } catch {}
+        };
+        apply();
+        document.addEventListener("astro:after-swap", apply);
+      })();
+    </script>
+  </head>
+  <body>
+    <slot name="navbar" />
+    <main class="faserf-main">
+      <slot />
+    </main>
+    <slot name="footer" />
+    <slot name="banners" />
+    <script is:inline>
+      (() => {
+        const initObservers = () => {
+          const items = document.querySelectorAll(".faserf-reveal:not(.is-visible)");
+          if (!("IntersectionObserver" in window)) {
+            items.forEach((el) => el.classList.add("is-visible"));
+            return;
+          }
+          const observer = new IntersectionObserver(
+            (entries) => {
+              for (const entry of entries) {
+                if (entry.isIntersecting) {
+                  entry.target.classList.add("is-visible");
+                  observer.unobserve(entry.target);
+                }
+              }
+            },
+            { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+          );
+          items.forEach((el) => observer.observe(el));
+
+          const nav = document.querySelector(".faserf-navbar");
+          if (nav) {
+            const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 12);
+            onScroll();
+            window.addEventListener("scroll", onScroll, { passive: true });
+          }
+        };
+        initObservers();
+        document.addEventListener("astro:page-load", initObservers);
+      })();
+    </script>
+  </body>
+</html>

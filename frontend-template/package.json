@@ -1,17 +1,18 @@
 {
   "name": "@faserf/frontend-workspace",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/ha-ui, @faserf/addon-ui, and @faserf/jellyfin-ui",
+  "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/astro-ui, @faserf/ha-ui, @faserf/addon-ui, and @faserf/jellyfin-ui",
   "workspaces": [
     "shared-tokens",
+    "astro-ui",
     "ha-ui",
     "addon-ui",
     "jellyfin-ui"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "npm --workspace=ha-ui run build && npm --workspace=addon-ui run build",
+    "build": "node shared-tokens/generate-ha-theme.mjs && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build",
     "test": "vitest run"
   },
   "devDependencies": {

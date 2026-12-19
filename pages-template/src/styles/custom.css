@@ -1,24 +1,26 @@
-/* FaserF HA & Add-on Visual Identity mapped onto Starlight Microsoft-Learn 3-column layout */
-:root {
-  --faserf-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --sl-font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-  --sl-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+/* FaserF HA & Add-on Visual Identity mapped onto Starlight Microsoft-Learn 3-column layout (via @faserf/tokens v2.0.0) */
+@import "../../../frontend-template/shared-tokens/faserf-tokens.css";
+@import "../../../frontend-template/shared-tokens/faserf-themes.css";
 
-  /* Default HA Blue accent (overridden dynamically per repo via Head.astro) */
+:root {
+  --sl-font: var(--faserf-font-sans);
+  --sl-font-mono: var(--faserf-font-mono);
+
+  /* Default unified cyan accent (overridden dynamically per repo via Head.astro) */
   --sl-color-accent-low: #082f49;
-  --sl-color-accent: #03a9f4;
+  --sl-color-accent: var(--faserf-accent, #03a9f4);
   --sl-color-accent-high: #bae6fd;
 
-  /* Dark surface palette matching pages-template & faserf-tokens */
-  --sl-color-bg: #070a0f;
-  --sl-color-bg-nav: rgba(14, 18, 26, 0.84);
+  /* Dark surface palette sourced from @faserf/tokens */
+  --sl-color-bg: var(--faserf-surface-1, #070a0f);
+  --sl-color-bg-nav: var(--faserf-nav-bg, rgba(11, 15, 23, 0.78));
   --sl-color-bg-sidebar: rgba(12, 16, 23, 0.78);
   --sl-color-bg-inline-code: rgba(255, 255, 255, 0.07);
-  --sl-color-hairline-light: rgba(255, 255, 255, 0.1);
-  --sl-color-hairline: rgba(255, 255, 255, 0.12);
-  --sl-color-text: #f3f6fb;
+  --sl-color-hairline-light: var(--faserf-glass-border, rgba(255, 255, 255, 0.1));
+  --sl-color-hairline: var(--faserf-glass-border, rgba(255, 255, 255, 0.12));
+  --sl-color-text: var(--faserf-text-primary, #f3f6fb);
   --sl-color-gray-2: #cbd5e1;
-  --sl-color-gray-3: #94a3b8;
+  --sl-color-gray-3: var(--faserf-text-secondary, #94a3b8);
   --sl-color-gray-4: #64748b;
   --sl-color-gray-5: rgba(255, 255, 255, 0.09);
   --sl-color-gray-6: rgba(18, 22, 30, 0.72);

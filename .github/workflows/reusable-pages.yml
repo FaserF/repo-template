@@ -67,12 +67,16 @@ jobs:
           path: template-repo
           sparse-checkout: |
             pages-template
+            frontend-template/shared-tokens
+            frontend-template/astro-ui
 
       - name: Link Self-Build Template
         if: github.repository == 'FaserF/repo-template'
         run: |
-          mkdir -p template-repo
+          mkdir -p template-repo/frontend-template
           ln -s "$GITHUB_WORKSPACE/target-repo/pages-template" "$GITHUB_WORKSPACE/template-repo/pages-template"
+          ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/shared-tokens" "$GITHUB_WORKSPACE/template-repo/frontend-template/shared-tokens"
+          ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/astro-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/astro-ui"
 
       - name: Setup Node.js
         uses: actions/setup-node@v7

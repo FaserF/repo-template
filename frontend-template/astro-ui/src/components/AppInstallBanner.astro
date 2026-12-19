@@ -1,0 +1,55 @@
+---
+export interface Props {
+  label?: string;
+  installText?: string;
+}
+
+const {
+  label = "Als App installieren für schnelleren Zugriff",
+  installText = "Installieren",
+} = Astro.props;
+---
+
+<div class="faserf-banner" id="faserf-pwa-banner" hidden style="bottom:4.75rem;">
+  <span>{label}</span>
+  <div style="display:flex;gap:0.4rem;">
+    <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-pwa-install" style="padding:0.42rem 0.9rem;">
+      {installText}
+    </button>
+    <button type="button" class="faserf-icon-btn" id="faserf-pwa-close" aria-label="Dismiss">✕</button>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      const el = document.getElementById("faserf-pwa-banner");
+      if (el) el.hidden = false;
+    });
+    const init = () => {
+      const el = document.getElementById("faserf-pwa-banner");
+      const installBtn = document.getElementById("faserf-pwa-install");
+      const closeBtn = document.getElementById("faserf-pwa-close");
+      if (!el || !installBtn || !closeBtn) return;
+      if (!installBtn.dataset.bound) {
+        installBtn.dataset.bound = "1";
+        installBtn.addEventListener("click", async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          el.hidden = true;
+        });
+      }
+      if (!closeBtn.dataset.bound) {
+        closeBtn.dataset.bound = "1";
+        closeBtn.addEventListener("click", () => { el.hidden = true; });
+      }
+    };
+    init();
+    document.addEventListener("astro:page-load", init);
+  })();
+</script>

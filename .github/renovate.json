@@ -153,6 +153,41 @@
       "addLabels": [
         "template-sync"
       ]
+    },
+    {
+      "description": "Group & auto-merge FaserF design system packages (@faserf/tokens, @faserf/astro-ui, @faserf/addon-ui, @faserf/ha-ui, @faserf/jellyfin-ui)",
+      "matchPackageNames": [
+        "/^@faserf\\//"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "faserf design system",
+      "schedule": [
+        "at any time"
+      ],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Group major updates for FaserF design system packages for manual review",
+      "matchPackageNames": [
+        "/^@faserf\\//"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "faserf design system (major)",
+      "schedule": [
+        "at any time"
+      ],
+      "automerge": false,
+      "addLabels": [
+        "design-system",
+        "needs-review"
+      ]
     }
   ],
   "customManagers": [
