@@ -190,6 +190,13 @@ jobs:
           $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff pyyaml
           if [ "${{ steps.detect.outputs.is_ha }}" = "true" ]; then
             $INSTALLER pytest-homeassistant-custom-component
+            python - <<'PY' | xargs -r $INSTALLER --no-deps
+import json, pathlib
+for mf in sorted(pathlib.Path("custom_components").glob("*/manifest.json")):
+    for req in json.loads(mf.read_text(encoding="utf-8-sig")).get("requirements", []):
+        if isinstance(req, str) and req.startswith(("faserf-ha-templates", "faserf-addon-sdk")):
+            print(req)
+PY
           fi
 
       - name: Run Mypy Type Check
