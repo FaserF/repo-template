@@ -487,7 +487,7 @@ jobs:
             git push origin "HEAD:${{ github.ref_name }}" || true
           fi
 
-      - name: Build Universal Python Packages
+      - name: Build & Test Universal Python Packages
         id: py-packages
         if: steps.meta.outputs.skip_release != 'true'
         env:
@@ -514,39 +514,55 @@ jobs:
 
           files = []
           if roots:
-              subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "build"], check=True)
+              subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "build", "ruff", "pytest", "pytest-asyncio", "pyyaml", "aiohttp"], check=True)
+              if pathlib.Path("packages").is_dir():
+                  subprocess.run([sys.executable, "-m", "ruff", "check", "packages/"], check=True)
+              pkg_tests = [
+                  t for t in (
+                      "tests/test_ha_templates_pkg.py",
+                      "tests/test_addon_templates.py",
+                      "tests/test_config_flow_base.py",
+                      "tests/test_update_base.py",
+                  )
+                  if pathlib.Path(t).is_file()
+              ]
+              if pkg_tests:
+                  subprocess.run([sys.executable, "-m", "pytest", *pkg_tests], check=True)
               out = pathlib.Path("dist_py")
               out.mkdir(exist_ok=True)
               for r in roots:
                   subprocess.run([sys.executable, "-m", "build", str(r), "--outdir", str(out)], check=True)
               files = sorted(str(f) for f in out.glob("*") if f.is_file())
-              # Smoke-test wheel installation into a clean venv
+              # Smoke-test wheel installation + imports inside a clean isolated venv (never local source)
               wheels = [f for f in files if f.endswith(".whl")]
               if wheels:
                   with tempfile.TemporaryDirectory() as td:
                       venv_py = pathlib.Path(td) / "bin" / "python"
                       subprocess.run([sys.executable, "-m", "venv", td], check=True)
                       subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "--no-deps", *wheels], check=True)
-                      print(f"Smoke-tested {len(wheels)} wheel(s) in isolated venv.")
+                      verify_code = (
+                          "import importlib\n"
+                          "for mod in ('faserf_addon_sdk', 'faserf_ha_templates'):\n"
+                          "    try:\n"
+                          "        m = importlib.import_module(mod)\n"
+                          "    except ImportError:\n"
+                          "        continue\n"
+                          "    print('OK:', mod, getattr(m, '__file__', ''))\n"
+                          "    if mod == 'faserf_ha_templates':\n"
+                          "        skip = {'coordinator_base', 'diagnostics_base'}\n"
+                          "        for sub in m.__all__:\n"
+                          "            if sub in skip: continue\n"
+                          "            importlib.import_module(f'{mod}.{sub}')\n"
+                          "        print('OK: all standalone faserf_ha_templates submodules')\n"
+                      )
+                      subprocess.run([str(venv_py), "-c", verify_code], cwd=td, check=True)
+                      print(f"Smoke-tested {len(wheels)} wheel(s) and imports in isolated venv.")
 
           if gh_out := os.environ.get("GITHUB_OUTPUT"):
               with open(gh_out, "a", encoding="utf-8") as fh:
                   fh.write("files<<EOF\n" + "\n".join(files) + "\nEOF\n")
           print(f"Built {len(files)} Python distribution artifact(s).")
           PY
-
-      - name: Publish or Update GitHub Release
-        if: steps.meta.outputs.skip_release != 'true'
-        uses: softprops/action-gh-release@v3
-        with:
-          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-          tag_name: ${{ steps.meta.outputs.tag }}
-          name: ${{ steps.meta.outputs.tag }}
-          body_path: /tmp/gh_release_body.md
-          files: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files }}
-          draft: ${{ inputs.draft }}
-          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
-          overwrite_files: true
 
       - name: Detect Publishable npm Workspaces / Packages
         id: npm-pub-detect
@@ -568,7 +584,7 @@ jobs:
                   fh.write(f"roots={' '.join(roots)}\n")
           PY
 
-      - name: Setup Node.js for Package Publish
+      - name: Setup Node.js for Package Build & Publish
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
         uses: actions/setup-node@v7
         with:
@@ -576,7 +592,73 @@ jobs:
           registry-url: "https://npm.pkg.github.com"
           scope: "@faserf"
 
-      - name: Build, Test & Publish npm Packages
+      - name: Align, Build & Test npm Packages (Pre-Release Gate)
+        if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_ROOTS: ${{ steps.npm-pub-detect.outputs.roots }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re
+
+          tag_ver = os.environ.get("RELEASE_TAG", "").lstrip("v").strip()
+          if tag_ver and re.match(r"^\d+\.\d+\.\d+$", tag_ver):
+              for root in os.environ.get("NPM_ROOTS", "").split():
+                  rp = pathlib.Path(root) / "package.json"
+                  if rp.is_file():
+                      data = json.loads(rp.read_text(encoding="utf-8"))
+                      if data.get("version") != tag_ver:
+                          data["version"] = tag_ver
+                          rp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+                          print(f"Aligned {rp} -> {tag_ver}")
+                      for ws in data.get("workspaces", []):
+                          for d in sorted(pathlib.Path(root).glob(ws)):
+                              wp = d / "package.json"
+                              if wp.is_file():
+                                  w = json.loads(wp.read_text(encoding="utf-8"))
+                                  changed = False
+                                  if w.get("version") != tag_ver:
+                                      w["version"] = tag_ver
+                                      changed = True
+                                  for dep_key in ("dependencies", "peerDependencies"):
+                                      deps = w.get(dep_key)
+                                      if isinstance(deps, dict):
+                                          for k, v in list(deps.items()):
+                                              if k.startswith("@faserf/") and isinstance(v, str) and re.match(r"^[\^~]?\d+\.\d+\.\d+$", v):
+                                                  prefix = v[0] if v[0] in "^~" else ""
+                                                  if v != f"{prefix}{tag_ver}":
+                                                      deps[k] = f"{prefix}{tag_ver}"
+                                                      changed = True
+                                  if changed:
+                                      wp.write_text(json.dumps(w, indent=2) + "\n", encoding="utf-8")
+                                      print(f"Aligned {wp} -> {tag_ver}")
+          PY
+          for root in $NPM_ROOTS; do
+            (
+              cd "$root"
+              if [ -f package-lock.json ]; then npm ci; else npm install; fi
+              npm run typecheck --if-present
+              npm run build --if-present
+              npm run test --if-present
+            )
+          done
+
+      - name: Publish or Update GitHub Release
+        if: steps.meta.outputs.skip_release != 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          body_path: /tmp/gh_release_body.md
+          files: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files }}
+          draft: ${{ inputs.draft }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          overwrite_files: true
+
+      - name: Publish npm Packages
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -586,29 +668,29 @@ jobs:
           for root in $NPM_ROOTS; do
             (
               cd "$root"
-              if [ -f package-lock.json ]; then npm ci; else npm install; fi
-              npm run typecheck --if-present
-              npm run build --if-present
-              npm run test --if-present
-              python3 -c "
+              python3 - <<'PY'
               import json, pathlib, subprocess
-              root_pkg = json.loads(pathlib.Path('package.json').read_text(encoding='utf-8'))
+
+              root_pkg = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
               targets = []
-              if not root_pkg.get('private') and isinstance(root_pkg.get('publishConfig'), dict):
-                  targets.append(pathlib.Path('.'))
-              for ws in root_pkg.get('workspaces', []):
-                  for d in sorted(pathlib.Path('.').glob(ws)):
-                      pj = d / 'package.json'
+              if not root_pkg.get("private") and isinstance(root_pkg.get("publishConfig"), dict):
+                  targets.append((pathlib.Path("."), root_pkg))
+              for ws in root_pkg.get("workspaces", []):
+                  for d in sorted(pathlib.Path(".").glob(ws)):
+                      pj = d / "package.json"
                       if pj.is_file():
-                          w = json.loads(pj.read_text(encoding='utf-8'))
-                          if not w.get('private') and isinstance(w.get('publishConfig'), dict):
-                              targets.append(d)
-              for t in targets:
-                  print(f'Publishing npm package in {t}...')
-                  res = subprocess.run(['npm', 'publish', '--access', 'public'], cwd=t, check=False)
-                  if res.returncode != 0:
-                      print(f'::warning::npm publish in {t} returned {res.returncode} (may already exist at this version)')
-              "
+                          w = json.loads(pj.read_text(encoding="utf-8"))
+                          if not w.get("private") and isinstance(w.get("publishConfig"), dict):
+                              targets.append((d, w))
+              for t, pkg in targets:
+                  spec = f"{pkg['name']}@{pkg['version']}"
+                  check = subprocess.run(["npm", "view", spec, "version"], capture_output=True, text=True, check=False)
+                  if check.returncode == 0 and check.stdout.strip() == pkg["version"]:
+                      print(f"Skipping {spec} (already published).")
+                      continue
+                  print(f"Publishing {spec} from {t}...")
+                  subprocess.run(["npm", "publish", "--access", "public"], cwd=t, check=True)
+              PY
             )
           done
 
