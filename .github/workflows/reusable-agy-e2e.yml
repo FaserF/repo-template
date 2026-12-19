@@ -131,20 +131,28 @@ jobs:
 
       - name: Run Universal Parameterized Antigravity E2E Suite
         run: |
-          EXTRA_FLAGS=""
-          [ "${{ inputs.cluster_test }}" = "true" ] && EXTRA_FLAGS="$EXTRA_FLAGS --cluster-test" || EXTRA_FLAGS="$EXTRA_FLAGS --no-cluster-test"
-          [ "${{ inputs.ha_integration_test }}" = "true" ] && EXTRA_FLAGS="$EXTRA_FLAGS --ha-integration-test" || EXTRA_FLAGS="$EXTRA_FLAGS --no-ha-integration-test"
+          EXTRA_FLAGS=()
+          if [ "${{ inputs.cluster_test }}" = "true" ]; then
+            EXTRA_FLAGS+=("--cluster-test")
+          else
+            EXTRA_FLAGS+=("--no-cluster-test")
+          fi
+          if [ "${{ inputs.ha_integration_test }}" = "true" ]; then
+            EXTRA_FLAGS+=("--ha-integration-test")
+          else
+            EXTRA_FLAGS+=("--no-ha-integration-test")
+          fi
           python3 "${{ steps.paths.outputs.addons_dir }}/tests/agy_e2e_suite.py" \
             --mode "${{ inputs.mode }}" \
             --addon-image antigravity-headless:ci-addon \
             --standalone-image antigravity-headless:ci-standalone \
             --ha-repo "${{ steps.paths.outputs.ha_dir }}" \
             --json-report "${{ github.workspace }}/agy-e2e-report.json" \
-            $EXTRA_FLAGS
+            "${EXTRA_FLAGS[@]}"
 
       - name: Upload E2E report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: agy-e2e-report
           path: ${{ github.workspace }}/agy-e2e-report.json

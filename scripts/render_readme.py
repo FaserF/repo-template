@@ -231,11 +231,15 @@ def _detect_repo_slug(repo_root: Path, repo_name: str, readme_cfg: dict[str, Any
             return m.group(1).removesuffix(".git")
     except (OSError, subprocess.SubprocessError):
         pass
+    explicit_owner = str(readme_cfg.get("owner") or "").strip()
+    explicit_repo = str(readme_cfg.get("repo_name") or "").strip()
+    if explicit_owner:
+        return f"{explicit_owner}/{explicit_repo or repo_name}"
     env_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     if env_repo and "/" in env_repo:
         return env_repo
-    owner = str(readme_cfg.get("owner") or os.environ.get("GITHUB_REPOSITORY_OWNER") or "FaserF")
-    return f"{owner}/{repo_name}"
+    owner = str(os.environ.get("GITHUB_REPOSITORY_OWNER") or "FaserF")
+    return f"{owner}/{explicit_repo or repo_name}"
 
 
 def render_readme(repo_root: Path) -> str:
