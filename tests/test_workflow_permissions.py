@@ -110,7 +110,9 @@ class WorkflowPermissionsTests(unittest.TestCase):
         self.assertIn("Manifest version mismatch", txt)
 
     def test_reusable_triage_version_regex_avoids_words(self) -> None:
-        txt = (WF_DIR / "reusable-issue-triage.yml").read_text(encoding="utf-8")
+        txt = (Path(__file__).resolve().parent.parent / "scripts" / "issue_triage.js").read_text(
+            encoding="utf-8"
+        )
         self.assertNotIn(r"([\w\.\-]+)", txt)
         self.assertIn(r"(v?\d+\.\d+", txt)
         self.assertIn(r"-\s*\[[xX]\]", txt)
