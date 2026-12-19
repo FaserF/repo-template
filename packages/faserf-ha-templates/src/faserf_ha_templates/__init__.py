@@ -2,6 +2,7 @@
 
 __all__ = [
     "addon_client_base",
+    "addon_discovery",
     "config_flow_base",
     "coordinator_base",
     "dashboard_bundle",

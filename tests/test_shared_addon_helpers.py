@@ -1,0 +1,161 @@
+"""Unit tests for universal release_cache, heartbeat_mutex, and addon_discovery modules."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
+
+import httpx
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "packages" / "faserf-addon-sdk" / "src"))
+sys.path.insert(0, str(REPO_ROOT / "packages" / "faserf-ha-templates" / "src"))
+
+from faserf_addon_sdk.heartbeat_mutex import HeartbeatMutex
+from faserf_addon_sdk.release_cache import ETagReleaseCache
+from faserf_ha_templates.addon_discovery import (
+    async_discover_ha_addon,
+    classify_addon_channel,
+)
+
+
+def _mock_response(status_code: int, data: object = None, headers: dict[str, str] | None = None) -> httpx.Response:
+    return httpx.Response(
+        status_code=status_code,
+        headers=headers or {},
+        content=b"" if status_code == 304 else json.dumps(data).encode("utf-8"),
+    )
+
+
+def test_etag_release_cache_304_ttl_and_cooldown(tmp_path: Path) -> None:
+    cache_file = tmp_path / "etag.json"
+    cache = ETagReleaseCache(cache_file, ttl_seconds=1800, force_cooldown_seconds=60)
+    calls: list[dict[str, str]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(dict(request.headers))
+        if request.headers.get("if-none-match") == '"v1"':
+            return _mock_response(304)
+        return _mock_response(200, {"tag_name": "v1.0.0"}, headers={"ETag": '"v1"'})
+
+    async def _run() -> None:
+        transport = httpx.MockTransport(handler)
+        async with httpx.AsyncClient(transport=transport) as client:
+            url = "https://api.github.com/repos/foo/bar/releases/latest"
+            first = await cache.fetch_json_dict(client, url, github_token="tok", now=1000.0)
+            assert first == {"tag_name": "v1.0.0"}
+            assert len(calls) == 1
+            assert calls[0].get("authorization") == "Bearer tok"
+
+            # Within TTL -> served from cache without HTTP call
+            second = await cache.fetch_json_dict(client, url, now=1200.0)
+            assert second == {"tag_name": "v1.0.0"}
+            assert len(calls) == 1
+
+            # Force within 60s cooldown -> served from cache
+            third = await cache.fetch_json_dict(client, url, force=True, now=1030.0)
+            assert third == {"tag_name": "v1.0.0"}
+            assert len(calls) == 1
+
+            # After cooldown with force=True -> sends If-None-Match and handles 304
+            fourth = await cache.fetch_json_dict(client, url, force=True, now=1100.0)
+            assert fourth == {"tag_name": "v1.0.0"}
+            assert len(calls) == 2
+            assert calls[1].get("if-none-match") == '"v1"'
+
+    asyncio.run(_run())
+    assert cache_file.is_file()
+
+
+def test_heartbeat_mutex_acquire_conflict_and_stale_reclaim(tmp_path: Path) -> None:
+    lock_file = tmp_path / ".sync.lock"
+    mutex = HeartbeatMutex(lock_file, stale_seconds=300, owner="test")
+
+    acquired, data = mutex.acquire(source="cron", run_id="r1", now=1000.0)
+    assert acquired is True
+    assert data is not None and data["run_id"] == "r1"
+
+    # Second acquire while fresh must fail
+    acquired2, active = mutex.acquire(source="manual", run_id="r2", now=1100.0)
+    assert acquired2 is False
+    assert active is not None and active["run_id"] == "r1"
+
+    # Heartbeat extends freshness
+    assert mutex.heartbeat(now=1250.0) is True
+    acquired3, _ = mutex.acquire(source="manual", run_id="r3", now=1500.0)
+    assert acquired3 is False
+
+    # Past stale_seconds -> auto-reclaimed
+    acquired4, data4 = mutex.acquire(source="manual", run_id="r4", now=1600.0)
+    assert acquired4 is True
+    assert data4 is not None and data4["run_id"] == "r4"
+
+    assert mutex.release() is True
+    assert mutex.get_active_lock() is None
+
+
+@pytest.mark.parametrize(
+    ("slug", "expected"),
+    [
+        ("local_automorph", "local"),
+        ("local-automorph", "local"),
+        ("abc123_automorph-edge", "edge"),
+        ("abc123_automorph_edge", "edge"),
+        ("abc123_automorph", "stable"),
+        ("abc123_other-addon", None),
+    ],
+)
+def test_classify_addon_channel(slug: str, expected: str | None) -> None:
+    assert classify_addon_channel(slug, "automorph") == expected
+
+
+def test_async_discover_ha_addon_supervisor_and_fallback() -> None:
+    def _ctx(status: int, payload: object) -> MagicMock:
+        resp = MagicMock()
+        resp.status = status
+        resp.json = AsyncMock(return_value=payload)
+        cm = MagicMock()
+        cm.__aenter__ = AsyncMock(return_value=resp)
+        cm.__aexit__ = AsyncMock(return_value=False)
+        return cm
+
+    session = MagicMock()
+
+    def fake_get(url: str, **_kwargs: object) -> MagicMock:
+        if url.endswith("/addons"):
+            return _ctx(
+                200,
+                {
+                    "data": {
+                        "addons": [
+                            {"slug": "deadbeef_automorph", "name": "AutoMorph", "state": "started", "version": "1.0.0"},
+                            {"slug": "local_automorph", "name": "AutoMorph Local", "state": "started", "version": "1.0.1"},
+                        ]
+                    }
+                },
+            )
+        if "/addons/local_automorph/info" in url:
+            return _ctx(200, {"data": {"hostname": "local-automorph"}})
+        if url == "http://local-automorph:8080/api/status":
+            return _ctx(200, {"is_running": False})
+        return _ctx(404, {})
+
+    session.get.side_effect = fake_get
+
+    async def _run() -> None:
+        found = await async_discover_ha_addon(
+            session,
+            "automorph",
+            8080,
+            supervisor_token="secret-tok",
+        )
+        assert found is not None
+        assert found.slug == "local_automorph"
+        assert found.channel == "local"
+        assert found.base_url == "http://local-automorph:8080"
+
+    asyncio.run(_run())
