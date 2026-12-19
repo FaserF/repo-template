@@ -122,6 +122,76 @@ def test_pages_schema_and_reusable_workflow_contract() -> None:
     assert "actions/deploy-pages" in wf
 
 
+def test_dynamic_banners_and_docs_deeplinks(tmp_path: Path) -> None:
+    gh = tmp_path / ".github"
+    gh.mkdir(parents=True)
+    docs = tmp_path / "docs"
+    docs.mkdir(parents=True)
+    (docs / "faq.md").write_text("# FAQ\n", encoding="utf-8")
+    (docs / "configuration.md").write_text("# Configuration\n", encoding="utf-8")
+    (tmp_path / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
+
+    # Capsule banner + ha-integration + dynamic Starlight subpage links + fabiseitz.de/ha
+    (gh / "repo-config.yml").write_text(
+        "type: ha-integration\n"
+        "ha_integration:\n"
+        "  domain: demo\n"
+        "pages:\n"
+        "  enabled: true\n"
+        "readme:\n"
+        "  owner: FaserF\n"
+        "  repo_name: ha-demo\n"
+        "  title: Demo Integration\n"
+        "  tagline: Dynamic banner test.\n"
+        "  banner:\n"
+        "    mode: capsule\n",
+        encoding="utf-8",
+    )
+    rendered = render_readme(tmp_path)
+    assert "capsule-render.vercel.app/api?" in rendered
+    assert "https://fabiseitz.de/ha" in rendered
+    assert "https://faserf.github.io/ha-demo/faq/" in rendered
+    assert "https://faserf.github.io/ha-demo/configuration/" in rendered
+    assert "https://faserf.github.io/ha-demo/changelog/" in rendered
+    assert "https://fabiseitz.de/sponsor.html" in rendered
+    assert "## 📖 Documentation & Guides" in rendered
+
+    # GitHub OpenGraph banner mode
+    (gh / "repo-config.yml").write_text(
+        "type: jellyfin-plugin\n"
+        "readme:\n"
+        "  owner: FaserF\n"
+        "  repo_name: jellyfin-demo\n"
+        "  banner:\n"
+        "    mode: github\n",
+        encoding="utf-8",
+    )
+    rendered_gh = render_readme(tmp_path)
+    assert "https://opengraph.githubassets.com/1/FaserF/jellyfin-demo" in rendered_gh
+    assert "Jellyfin Dashboard → Plugins → Repositories" in rendered_gh
+
+
+def test_repo_slug_guard_and_bom_cleanup(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("GITHUB_REPOSITORY", "FaserF/repo-template")
+    fake_checkout = tmp_path / "repo"
+    gh = fake_checkout / ".github"
+    gh.mkdir(parents=True)
+    (gh / "repo-config.yml").write_text(
+        "type: python\nreadme:\n  owner: FaserF\n  repo_name: AegisBot\n",
+        encoding="utf-8",
+    )
+    (fake_checkout / "README.md").write_text(
+        "\ufeff<p align=\"center\"><img src=\"logo.png\"></p>\n\n# AegisBot\n\n## Features\n\n- Guard groups\n",
+        encoding="utf-8",
+    )
+    rendered = render_readme(fake_checkout)
+    assert "# AegisBot" in rendered
+    assert "# repo\n" not in rendered
+    assert "\ufeff" not in rendered
+    assert "FaserF/repo-template" not in rendered
+    assert "## Features\n\n- Guard groups" in rendered
+
+
 def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> None:
     from scripts.fleet_template_sync import _sync_hermes_repo_yml
     from scripts.template_sync_lib import SyncChangeSet

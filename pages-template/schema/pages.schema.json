@@ -21,7 +21,20 @@
     },
     "type": {
       "type": "string",
-      "enum": ["auto", "ha-integration", "ha-addon", "python", "generic"],
+      "enum": [
+        "auto",
+        "ha-integration",
+        "ha-addon",
+        "python",
+        "go",
+        "flutter",
+        "android",
+        "jellyfin-plugin",
+        "web-extension",
+        "astro",
+        "docker-stack",
+        "generic"
+      ],
       "default": "auto"
     },
     "theme": {

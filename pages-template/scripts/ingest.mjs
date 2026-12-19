@@ -20,6 +20,13 @@ const TYPE_ACCENTS = {
   'ha-integration': '#03a9f4',
   'ha-addon': '#41bdf5',
   python: '#3b82f6',
+  go: '#00add8',
+  flutter: '#02569b',
+  android: '#3ddc84',
+  'jellyfin-plugin': '#aa5cc3',
+  'web-extension': '#f97316',
+  astro: '#ff5d01',
+  'docker-stack': '#2496ed',
   generic: '#03a9f4',
 };
 
@@ -383,9 +390,11 @@ function titleFromContent(filePath, fmData, body) {
 }
 
 function normalizeMarkdownFile(srcPath, destPath, currentRelDir, basePrefix, enableAlerts, overrideTitle = '', repoUrl = '') {
-  const raw = fs.readFileSync(srcPath, 'utf-8');
+  const raw = fs.readFileSync(srcPath, 'utf-8').replace(/^\uFEFF/, '');
   const { data, body: rawBody } = splitFrontmatter(raw);
   let body = rawBody;
+  // Strip repo-template README markers and HA Marketplace exclude markers so Starlight renders clean prose
+  body = body.replace(/^[ \t]*<!--\s*(?:readme:[a-z0-9-]+|ha-marketplace:exclude-(?:start|end))\s*-->[ \t]*\n?/gim, '');
   if (enableAlerts) body = convertGithubAlerts(body);
   body = rewriteMdLinks(body, currentRelDir, basePrefix, repoUrl);
   // Strip Jekyll Liquid raw tags, MkDocs Material icon shortcodes, and Kramdown attribute lists
