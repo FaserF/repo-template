@@ -147,7 +147,15 @@ function parseReadmeMeta(readmePath) {
       currentHeading = t.replace(/^##\s+/, '').replace(/[^\w\s&/-]/g, '').trim();
       currentBody = [];
     } else if (currentHeading && t && !t.startsWith('#') && !t.startsWith('```') && !t.startsWith('<') && currentBody.length < 2) {
-      const clean = t.replace(/^[-*]\s+/, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').trim();
+      const clean = t
+        .replace(/^[-*]\s+/, '')
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+        .replace(/[*_`]/g, '')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\{/g, '&#123;')
+        .replace(/\}/g, '&#125;')
+        .trim();
       if (clean.length > 10) currentBody.push(clean);
     }
   }
