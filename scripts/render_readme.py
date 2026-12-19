@@ -126,12 +126,13 @@ def _clean_migrated_body(body: str) -> str:
     text = "\n".join(lines).strip()
     # Strip duplicate managed sections left inside custom block from older migrations
     for pattern in (
-        r"(?ms)^##\s+🧭\s*Quick Links\b.*?(?=^##\s|\Z)",
-        r"(?ms)^##\s+📖\s*Documentation\s*&\s*Guides\b.*?(?=^##\s|\Z)",
-        r"(?ms)^##\s+❤️\s*Support This Project\b.*?(?=^##\s|\Z)",
-        r"(?ms)^##\s+🤖\s*Autonomous Agent Commands\b.*?(?=^##\s|\Z)",
-        r"(?ms)^##\s+🤝\s*Contributing\b.*?(?=^##\s|\Z)",
-        r"(?ms)^##\s+📄\s*License\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:🧭\s*)?Quick Links\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:📖\s*)?Documentation\s*&\s*Guides\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:📦\s*)?Installation\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:❤️?\s*|☕\s*)?Support(?:\s+This\s+Project)?\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:🤖\s*)?Autonomous Agent Commands\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:🤝\s*)?Contributing\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:📄\s*)?License\b.*?(?=^##\s|\Z)",
     ):
         text = re.sub(pattern, "", text)
     # Collapse 3+ consecutive newlines to 2 (markdownlint MD012)
