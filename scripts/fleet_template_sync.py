@@ -1127,28 +1127,40 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
             )
 
         branch_name = "chore/standardize-hermes-template"
+        existing_tree = ""
         if primary_pr:
             branch_name = str(primary_pr["headRefName"])
-            f_code, _, f_err = run_cmd(
+            f_code, _, _ = run_cmd(
                 ["git", "fetch", "origin", branch_name, "--depth=1"], cwd=clone_path
             )
             if f_code == 0:
-                run_cmd(
-                    ["git", "checkout", "-B", branch_name, "FETCH_HEAD"], cwd=clone_path
+                _, existing_tree, _ = run_cmd(
+                    ["git", "rev-parse", "FETCH_HEAD^{tree}"], cwd=clone_path
                 )
-            else:
-                log.warning(
-                    "Could not fetch open PR branch %s on %s (%s); using default branch",
-                    branch_name,
-                    repo_full_name,
-                    f_err,
-                )
-                primary_pr = None
+                existing_tree = existing_tree.strip()
+
+        # Renovate-style: always apply sync cleanly on top of latest default branch
+        run_cmd(["git", "checkout", "-B", branch_name], cwd=clone_path)
 
         changes = apply_sync_to_clone(clone_path, repo_full_name)
         _, status_out, _ = run_cmd(["git", "status", "--porcelain"], cwd=clone_path)
         if not status_out.strip():
             log.info("No changes needed for %s (already aligned).", repo_full_name)
+            if primary_pr and apply:
+                pr_num = str(primary_pr["number"])
+                run_cmd(
+                    [
+                        "gh",
+                        "pr",
+                        "close",
+                        pr_num,
+                        "--repo",
+                        repo_full_name,
+                        "--comment",
+                        "Closed automatically: repository is already aligned with `FaserF/repo-template`.",
+                    ],
+                    cwd=clone_path,
+                )
             return True
 
         pr_title, pr_body = build_dynamic_pr_summary(changes)
@@ -1162,18 +1174,32 @@ def sync_repository(repo_full_name: str, apply: bool = True) -> bool:
             )
             return True
 
-        if not primary_pr:
-            run_cmd(["git", "checkout", "-b", branch_name], cwd=clone_path)
         run_cmd(["git", "config", "user.name", BOT_NAME], cwd=clone_path)
         run_cmd(["git", "config", "user.email", BOT_EMAIL], cwd=clone_path)
         run_cmd(["git", "add", "."], cwd=clone_path)
         run_cmd(["git", "commit", "-m", f"{pr_title}\n\n{pr_body}"], cwd=clone_path)
 
-        push_cmd = ["git", "push", "-u", "origin", branch_name]
-        code, _, push_err = run_cmd(push_cmd, cwd=clone_path)
-        if code != 0:
-            log.error("Failed to push branch to %s: %s", repo_full_name, push_err)
-            return False
+        _, new_tree, _ = run_cmd(["git", "rev-parse", "HEAD^{tree}"], cwd=clone_path)
+        new_tree = new_tree.strip()
+
+        # Skip redundant push if the existing PR already has the exact same file tree
+        if primary_pr and existing_tree and new_tree == existing_tree:
+            pr_num = str(primary_pr["number"])
+            log.info(
+                "PR #%s on %s already matches target tree; skipping duplicate push.",
+                pr_num,
+                repo_full_name,
+            )
+        else:
+            push_cmd = (
+                ["git", "push", "--force-with-lease", "-u", "origin", branch_name]
+                if primary_pr
+                else ["git", "push", "-u", "origin", branch_name]
+            )
+            code, _, push_err = run_cmd(push_cmd, cwd=clone_path)
+            if code != 0:
+                log.error("Failed to push branch to %s: %s", repo_full_name, push_err)
+                return False
 
         if primary_pr:
             pr_num = str(primary_pr["number"])

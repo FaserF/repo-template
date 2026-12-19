@@ -290,14 +290,39 @@ jobs:
               print("Silent remediation complete; skipping public issue creation.")
 
           else:
-              # PRIVATE REPO: Create branch and open comprehensive remediation PR
-              print(f"Private repository detected ({repo}). Opening remediation Pull Request...")
-              branch_name = f"security/auto-remediation-{today_str}"
-              subprocess.run(["git", "checkout", "-b", branch_name], check=True)
+              # PRIVATE REPO: Maintain a single rolling remediation PR (Renovate-style)
+              print(f"Private repository detected ({repo}). Updating rolling remediation Pull Request...")
+              branch_name = "security/auto-remediation"
+              existing_prs = []
+              try:
+                  list_req = urllib.request.Request(
+                      f"https://api.github.com/repos/{repo}/pulls?state=open&per_page=100",
+                      headers=headers,
+                  )
+                  with urllib.request.urlopen(list_req) as lr:
+                      for pr_item in json.loads(lr.read().decode()):
+                          head_ref = (pr_item.get("head") or {}).get("ref", "")
+                          if head_ref == branch_name or head_ref.startswith("security/auto-remediation-"):
+                              existing_prs.append(pr_item)
+              except Exception as exc:
+                  print(f"Existing PR lookup note: {exc}")
+
+              existing_prs.sort(
+                  key=lambda p: (
+                      (p.get("head") or {}).get("ref", "") == branch_name,
+                      int(p.get("number") or 0),
+                  ),
+                  reverse=True,
+              )
+              primary_pr = existing_prs[0] if existing_prs else None
+              if primary_pr:
+                  branch_name = (primary_pr.get("head") or {}).get("ref", branch_name)
+
+              subprocess.run(["git", "checkout", "-B", branch_name], check=True)
               if status:
                   subprocess.run(["git", "add", "."], check=True)
                   subprocess.run(["git", "commit", "-m", "fix(security): sanitize exposed credentials, add gitignore rules [skip ci]"], check=True)
-                  subprocess.run(["git", "push", "origin", branch_name, "--force"], check=True)
+                  subprocess.run(["git", "push", "origin", branch_name, "--force-with-lease"], check=True)
 
               pr_body = (
                   f"## 🛡️ AI Security Scanner: Automated Vulnerability & Secret Remediation\n\n"
@@ -321,21 +346,43 @@ jobs:
                   f"> Check the table above and immediately rotate any live tokens or passwords.\n"
               )
 
+              pr_title = "fix(security): automated security findings & credential remediation"
               try:
-                  req = urllib.request.Request(
-                      f"https://api.github.com/repos/{repo}/pulls",
-                      headers=headers,
-                      data=json.dumps({
-                          "title": "fix(security): automated security findings & credential remediation",
-                          "body": pr_body,
-                          "head": branch_name,
-                          "base": default_branch
-                      }).encode()
-                  )
-                  urllib.request.urlopen(req)
-                  print("Opened remediation Pull Request successfully.")
+                  if primary_pr:
+                      pr_num = primary_pr["number"]
+                      req = urllib.request.Request(
+                          f"https://api.github.com/repos/{repo}/pulls/{pr_num}",
+                          headers=headers,
+                          method="PATCH",
+                          data=json.dumps({"title": pr_title, "body": pr_body}).encode(),
+                      )
+                      urllib.request.urlopen(req)
+                      print(f"Updated existing rolling remediation PR #{pr_num}.")
+                      for dup in existing_prs[1:]:
+                          dup_num = dup["number"]
+                          close_req = urllib.request.Request(
+                              f"https://api.github.com/repos/{repo}/pulls/{dup_num}",
+                              headers=headers,
+                              method="PATCH",
+                              data=json.dumps({"state": "closed"}).encode(),
+                          )
+                          urllib.request.urlopen(close_req)
+                          print(f"Closed superseded duplicate security PR #{dup_num}.")
+                  else:
+                      req = urllib.request.Request(
+                          f"https://api.github.com/repos/{repo}/pulls",
+                          headers=headers,
+                          data=json.dumps({
+                              "title": pr_title,
+                              "body": pr_body,
+                              "head": branch_name,
+                              "base": default_branch
+                          }).encode(),
+                      )
+                      urllib.request.urlopen(req)
+                      print("Opened rolling remediation Pull Request successfully.")
               except Exception as exc:
-                  print(f"PR creation note: {exc}")
+                  print(f"PR upsert note: {exc}")
 
           print("Security Scan & Remediation Lifecycle Finished.")
           EOF
