@@ -100,7 +100,8 @@ jobs:
                 const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
                 const page = await ctx.newPage();
                 page.on("pageerror", (e) => errs.push(`[${vp.name} pageerror] ${e.message}`));
-                await page.goto(base, { waitUntil: "networkidle" });
+                await page.goto(base, { waitUntil: "domcontentloaded", timeout: 25000 });
+                await page.waitForTimeout(800);
                 const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
                 if (overflow) errs.push(`[${vp.name}] horizontal overflow detected`);
                 await ctx.close();
