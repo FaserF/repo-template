@@ -41,7 +41,7 @@ jobs:
       - name: Checkout Target Repo
         uses: actions/checkout@v4
 
-      - name: Checkout FaserF/repo-template validator
+      - name: Checkout FaserF/repo-template validators
         if: github.repository != 'FaserF/repo-template'
         uses: actions/checkout@v4
         with:
@@ -49,6 +49,7 @@ jobs:
           path: .faserf-template
           sparse-checkout: |
             scripts/validate_ui_contract.mjs
+            scripts/test_ui_e2e.mjs
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -72,43 +73,16 @@ jobs:
           if [ ! -f "$VALIDATOR" ]; then VALIDATOR=".faserf-template/scripts/validate_ui_contract.mjs"; fi
           node "$VALIDATOR" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}"
 
-      - name: Run Headless Playwright E2E Gate (main / release only)
-        if: inputs.run_playwright == 'true' || (inputs.run_playwright == 'auto' && github.event_name != 'pull_request')
+      - name: Run Headless Playwright E2E Gate (repo-template main/release; other repos release-only)
+        if: >
+          inputs.run_playwright == 'true' ||
+          (inputs.run_playwright == 'auto' && (
+            (github.repository == 'FaserF/repo-template' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main')) ||
+            (github.repository != 'FaserF/repo-template' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')))
+          ))
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
-          node -e '
-            const http = require("node:http");
-            const fs = require("node:fs");
-            const path = require("node:path");
-            const { chromium } = require("playwright");
-            const dist = path.resolve("${{ inputs.dist_dir }}");
-            const mime = { ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
-            const server = http.createServer((req, res) => {
-              const urlPath = (req.url || "/").split("?")[0];
-              let file = path.join(dist, urlPath === "/" ? "index.html" : urlPath);
-              if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(dist, "index.html");
-              res.setHeader("Content-Type", mime[path.extname(file)] || "application/octet-stream");
-              fs.createReadStream(file).pipe(res);
-            });
-            server.listen(0, "127.0.0.1", async () => {
-              const port = server.address().port;
-              const base = `http://127.0.0.1:${port}`;
-              const browser = await chromium.launch();
-              const errs = [];
-              for (const vp of [{ name: "desktop", width: 1440, height: 900 }, { name: "mobile", width: 390, height: 844 }]) {
-                const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
-                const page = await ctx.newPage();
-                page.on("pageerror", (e) => errs.push(`[${vp.name} pageerror] ${e.message}`));
-                await page.goto(base, { waitUntil: "domcontentloaded", timeout: 25000 });
-                await page.waitForTimeout(800);
-                const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
-                if (overflow) errs.push(`[${vp.name}] horizontal overflow detected`);
-                await ctx.close();
-              }
-              await browser.close();
-              server.close();
-              if (errs.length) { console.error(errs.join("\n")); process.exit(1); }
-              console.log("✅ Playwright E2E Gate PASS (desktop + mobile)");
-            });
-          '
+          E2E_SCRIPT="scripts/test_ui_e2e.mjs"
+          if [ ! -f "$E2E_SCRIPT" ]; then E2E_SCRIPT=".faserf-template/scripts/test_ui_e2e.mjs"; fi
+          node "$E2E_SCRIPT" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}"

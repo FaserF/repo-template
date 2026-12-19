@@ -1,0 +1,89 @@
+---
+import BaseLayout from "@faserf/astro-ui/components/BaseLayout.astro";
+import Navbar from "@faserf/astro-ui/components/Navbar.astro";
+import Footer from "@faserf/astro-ui/components/Footer.astro";
+import HeroSection from "@faserf/astro-ui/components/HeroSection.astro";
+import GlassCard from "@faserf/astro-ui/components/GlassCard.astro";
+import StatusBadge from "@faserf/astro-ui/components/StatusBadge.astro";
+import GitHubWidget from "@faserf/astro-ui/components/GitHubWidget.astro";
+import NoCookieBanner from "@faserf/astro-ui/components/NoCookieBanner.astro";
+import AppInstallBanner from "@faserf/astro-ui/components/AppInstallBanner.astro";
+
+const navItems = [
+  { label: "Home", href: "/" },
+  { label: "Components", href: "#components" },
+  { label: "Status", href: "#status" },
+  { label: "GitHub", href: "https://github.com/FaserF/repo-template" },
+];
+
+const languages = [
+  { code: "en", label: "English" },
+  { code: "de", label: "Deutsch" },
+  { code: "fr", label: "Français" },
+];
+---
+
+<BaseLayout
+  title="FaserF Design System Showcase"
+  description="Live verification showcase for all @faserf/astro-ui and @faserf/tokens components"
+  defaultTheme="auto"
+  lang="en"
+>
+  <Navbar slot="navbar" brand="FaserF UI" brandHref="/" items={navItems} languages={languages} />
+
+  <HeroSection
+    eyebrow="Design System v2.2.0"
+    title="Unified"
+    highlight="FaserF UI"
+    subtitle="Every component, adaptive desktop navbar / mobile bottom pill dock, auto theme, dynamic language dropdown, and mandatory footer tested live in CI."
+    actions={[
+      { label: "Components ↓", href: "#components", variant: "primary" },
+      { label: "Sponsor Page ↗", href: "https://fabiseitz.de/sponsor.html", variant: "ghost" },
+    ]}
+  />
+
+  <section class="faserf-section" id="components">
+    <div class="faserf-container">
+      <h2 class="faserf-section__title">Bento Grid &amp; Glass Cards</h2>
+      <p class="faserf-section__lead">120+Hz GPU-composited hover sheen, responsive Bento grid, and status badges.</p>
+      <div class="faserf-bento faserf-bento--3" id="status">
+        <GlassCard>
+          <StatusBadge label="Operational" state="ok" />
+          <h3>Auto Theme</h3>
+          <p>Defaults to OS preference and cycles Auto → Dark → OLED → Light → Minimal.</p>
+        </GlassCard>
+        <GlassCard>
+          <StatusBadge label="Dynamic i18n" state="warn" />
+          <h3>Multi-Language Dropdown</h3>
+          <p>Dynamically populated from configured locales (default EN + DE, demo adds FR).</p>
+        </GlassCard>
+        <GlassCard>
+          <StatusBadge label="Error Sample" state="err" />
+          <h3>Adaptive Navigation</h3>
+          <p>Floating glass pill navbar on desktop, fixed bottom pill dock on mobile.</p>
+        </GlassCard>
+      </div>
+      <div style="margin-top:1.5rem;">
+        <GitHubWidget username="FaserF" />
+      </div>
+    </div>
+  </section>
+
+  <Footer
+    slot="footer"
+    brand="FaserF Design System"
+    tagline="Centralized UI/UX showcase and contract test harness."
+    repoUrl="https://github.com/FaserF/repo-template"
+    profileUrl="https://github.com/FaserF"
+    sponsorUrl="https://fabiseitz.de/sponsor.html"
+    attributionUrl="https://github.com/FaserF/repo-template"
+    showAiNotice={true}
+  >
+    <StatusBadge slot="status" label="CI Showcase" state="ok" />
+  </Footer>
+
+  <Fragment slot="banners">
+    <NoCookieBanner />
+    <AppInstallBanner />
+  </Fragment>
+</BaseLayout>

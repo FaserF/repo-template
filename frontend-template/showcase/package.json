@@ -1,0 +1,17 @@
+{
+  "name": "faserf-ui-showcase",
+  "version": "2.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Live Design-System Showcase for testing every @faserf/astro-ui & @faserf/tokens component in CI",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@faserf/astro-ui": "file:../astro-ui",
+    "@faserf/tokens": "file:../shared-tokens",
+    "astro": "^7.5.2"
+  }
+}

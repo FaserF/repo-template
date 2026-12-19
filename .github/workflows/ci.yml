@@ -37,3 +37,13 @@ jobs:
       build_cmd: "npm run build"
       run_playwright: "auto"
     secrets: inherit
+
+  ui-showcase-audit:
+    uses: ./.github/workflows/reusable-ui-audit.yml
+    with:
+      working_dir: "frontend-template/showcase"
+      dist_dir: "frontend-template/showcase/dist"
+      mode: "astro"
+      build_cmd: "npm run build"
+      run_playwright: "auto"
+    secrets: inherit
