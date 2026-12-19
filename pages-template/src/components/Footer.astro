@@ -2,25 +2,26 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Default from '@astrojs/starlight/components/Footer.astro';
+import meta from '../../../frontend-template/shared-tokens/faserf-meta.json';
 
 const configPath = path.resolve(process.cwd(), 'generated-config.json');
 const cfg = fs.existsSync(configPath)
   ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
-  : { repoUrl: 'https://github.com/FaserF/repo-template' };
+  : { repoUrl: meta.attributionUrl };
 
-const repoUrl = cfg.repoUrl || 'https://github.com/FaserF/repo-template';
+const repoUrl = cfg.repoUrl || meta.attributionUrl;
 ---
 
 <Default {...Astro.props}><slot /></Default>
 <div class="faserf-sl-footer" data-faserf-footer>
   <div class="faserf-sl-footer__links">
     <a href={repoUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-repo>GitHub Repository ↗</a>
-    <a href="https://github.com/FaserF" target="_blank" rel="noopener noreferrer" data-faserf-footer-profile>@FaserF Profile ↗</a>
-    <a href="https://fabiseitz.de/sponsor.html" target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor>♥ Support / Donate</a>
-    <a href="https://github.com/FaserF/repo-template" target="_blank" rel="noopener noreferrer" data-faserf-footer-attribution>FaserF/repo-template</a>
+    <a href={meta.profileUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-profile>@FaserF Profile ↗</a>
+    <a href={meta.sponsorUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor>♥ Support / Donate</a>
+    <a href={meta.attributionUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-attribution>{meta.attributionLabel}</a>
   </div>
   <p class="faserf-sl-footer__ai" data-faserf-ai-notice>
-    AI Transparency: Artificial intelligence assists in developing and maintaining FaserF open-source repositories under human oversight.
+    {meta.aiNotice}
   </p>
   <p class="faserf-sl-footer__copy">
     Unified FaserF Design · Built with Astro &amp; @faserf/astro-ui

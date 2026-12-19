@@ -1,4 +1,6 @@
 ---
+import meta from "@faserf/tokens/meta";
+
 export interface FooterLink {
   label: string;
   href: string;
@@ -22,10 +24,10 @@ const year = new Date().getFullYear();
 const {
   brand = "Fabian Seitz (FaserF)",
   tagline = "IT-Administration, Identity Management & Open-Source Automation.",
-  repoUrl = "https://github.com/FaserF/repo-template",
-  profileUrl = "https://github.com/FaserF",
-  sponsorUrl = "https://fabiseitz.de/sponsor.html",
-  attributionUrl = "https://github.com/FaserF/repo-template",
+  repoUrl = meta.attributionUrl,
+  profileUrl = meta.profileUrl,
+  sponsorUrl = meta.sponsorUrl,
+  attributionUrl = meta.attributionUrl,
   showAiNotice = true,
   links = [
     { label: "Status", href: "/status.html" },
@@ -117,7 +119,7 @@ const isExternal = (href: string) => href.startsWith("http");
 
     {showAiNotice && (
       <p class="faserf-footer__ai-note" data-faserf-ai-notice>
-        AI Transparency: Artificial intelligence assists in developing, reviewing, and maintaining FaserF open-source repositories under human oversight.
+        {meta.aiNotice}
       </p>
     )}
 
@@ -126,7 +128,7 @@ const isExternal = (href: string) => href.startsWith("http");
       <span>
         Design based on{" "}
         <a href={attributionUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-attribution>
-          FaserF/repo-template
+          {meta.attributionLabel}
         </a>{" "}
         · Built with Astro &amp; @faserf/astro-ui
       </span>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { FloatingDock, type DockTabItem } from "./FloatingDock";
+import { FaserfFooter } from "./FaserfFooter";
 
 export interface AddonShellProps<T extends string = string> {
   title: string;
@@ -17,6 +18,9 @@ export interface AddonShellProps<T extends string = string> {
     active?: boolean;
     onClick: () => void;
   };
+  repoUrl?: string;
+  sponsorUrl?: string;
+  showAiNotice?: boolean;
   footer?: ReactNode;
   children: ReactNode;
   className?: string;
@@ -36,6 +40,9 @@ export function AddonShell<T extends string>({
   activeTab,
   onSelectTab,
   dockActionButton,
+  repoUrl,
+  sponsorUrl,
+  showAiNotice = true,
   footer,
   children,
   className = "",
@@ -79,11 +86,9 @@ export function AddonShell<T extends string>({
             {children}
           </motion.div>
         </AnimatePresence>
-        {footer && (
-          <footer className="mt-8 border-t border-[var(--faserf-glass-border)] pt-4 text-center text-xs text-[var(--secondary-text-color)]">
-            {footer}
-          </footer>
-        )}
+        <FaserfFooter repoUrl={repoUrl} sponsorUrl={sponsorUrl} showAiNotice={showAiNotice}>
+          {footer}
+        </FaserfFooter>
       </main>
 
       <FloatingDock

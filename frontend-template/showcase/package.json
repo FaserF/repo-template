@@ -1,6 +1,6 @@
 {
   "name": "faserf-ui-showcase",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "description": "Live Design-System Showcase for testing every @faserf/astro-ui & @faserf/tokens component in CI",
