@@ -43,7 +43,15 @@ jobs:
         with:
           fetch-depth: 25
 
-      - name: Setup Python
+      - name: Setup Python (3.15 with 3.14 fallback)
+        id: setup-py-reusable-ai-verify
+        continue-on-error: true
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Setup Python 3.14 (Fallback)
+        if: steps.setup-py-reusable-ai-verify.outcome != 'success'
         uses: actions/setup-python@v7
         with:
           python-version: "3.14"

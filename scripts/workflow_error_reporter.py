@@ -6,12 +6,14 @@ from __future__ import annotations
 import argparse
 import datetime
 import hashlib
+import io
 import json
 import logging
 import os
 import re
 import subprocess
 import sys
+import zipfile
 from dataclasses import dataclass
 from typing import Any
 
@@ -104,11 +106,26 @@ def _gh_text(endpoint: str) -> str:
     res = subprocess.run(
         ["gh", "api", endpoint],
         capture_output=True,
-        text=True,
+        text=False,
         timeout=30,
         check=False,
     )
-    return res.stdout if res.returncode == 0 else ""
+    if res.returncode != 0 or not res.stdout:
+        return ""
+    raw = res.stdout
+    if raw[:4] == b"PK\x03\x04":
+        chunks: list[str] = []
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                for name in zf.namelist():
+                    if name.endswith(".txt") or name.endswith(".log"):
+                        chunks.append(
+                            zf.read(name).decode("utf-8", errors="replace")
+                        )
+            return "\n".join(chunks)
+        except zipfile.BadZipFile as exc:
+            log.debug("Invalid zip payload for %s: %s", endpoint, exc)
+    return raw.decode("utf-8", errors="replace")
 
 
 def upsert_template_issue(

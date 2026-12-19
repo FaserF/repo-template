@@ -100,7 +100,15 @@ jobs:
               console.log('Bot review request notice:', e.message);
             }
 
-      - name: Setup Python
+      - name: Setup Python (3.15 with 3.14 fallback)
+        id: setup-py-reusable-pr-reviewer
+        continue-on-error: true
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+
+      - name: Setup Python 3.14 (Fallback)
+        if: steps.setup-py-reusable-pr-reviewer.outcome != 'success'
         uses: actions/setup-python@v7
         with:
           python-version: "3.14"

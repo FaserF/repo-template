@@ -10,7 +10,7 @@ on:
       python_version:
         description: "Python version for test runners"
         type: string
-        default: "3.14"
+        default: "3.15"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -159,11 +159,19 @@ jobs:
           category: integration
 
       # --- Python Setup & Pytest ---
-      - name: Setup Python
+      - name: Setup Python (${{ inputs.python_version }} with 3.14 fallback)
+        id: setup-py-primary
         if: steps.detect.outputs.is_python == 'true'
+        continue-on-error: true
         uses: actions/setup-python@v7
         with:
           python-version: ${{ inputs.python_version }}
+
+      - name: Setup Python 3.14 (Fallback)
+        if: steps.detect.outputs.is_python == 'true' && steps.setup-py-primary.outcome != 'success'
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
 
       - name: Install Python Dependencies (uv-accelerated)
         if: steps.detect.outputs.is_python == 'true'

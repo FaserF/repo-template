@@ -95,7 +95,7 @@ def _merge_translation_file(
         return False
     try:
         data = json.loads(file_path.read_text(encoding="utf-8"))
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return False
     if not isinstance(data, dict):
         return False
