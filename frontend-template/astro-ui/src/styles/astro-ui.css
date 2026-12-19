@@ -434,6 +434,10 @@ main.faserf-main {
   .faserf-footer {
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
+
+  .faserf-banner {
+    bottom: calc(4.85rem + env(safe-area-inset-bottom));
+  }
 }
 
 .faserf-footer__ai-note {

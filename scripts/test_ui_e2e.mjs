@@ -28,6 +28,7 @@ const getArg = (flag, def) => {
 const distDir = path.resolve(getArg("--dist", "dist"));
 const mode = getArg("--mode", "astro");
 const routes = getArg("--routes", "/").split(",").map((r) => r.trim()).filter(Boolean);
+const basePrefix = getArg("--base", "").replace(/\/$/, "");
 const screenshotDir = getArg("--screenshots", "");
 
 if (screenshotDir) fs.mkdirSync(path.resolve(screenshotDir), { recursive: true });
@@ -51,7 +52,12 @@ const serverLogs = [];
 const serverErrors = [];
 
 const server = http.createServer((req, res) => {
-  const urlPath = (req.url || "/").split("?")[0];
+  let urlPath = (req.url || "/").split("?")[0];
+  if (basePrefix && urlPath.startsWith(basePrefix + "/")) {
+    urlPath = urlPath.slice(basePrefix.length);
+  } else if (basePrefix && urlPath === basePrefix) {
+    urlPath = "/";
+  }
   let file = path.join(distDir, urlPath === "/" ? "index.html" : urlPath);
   if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     const htmlCand = path.join(distDir, urlPath.replace(/\/$/, "") + ".html");

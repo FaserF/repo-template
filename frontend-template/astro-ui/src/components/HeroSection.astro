@@ -32,11 +32,11 @@ const {
 <section class="faserf-hero">
   <div class="faserf-container">
     {eyebrow && (
-      <div class="faserf-hero__eyebrow faserf-reveal" data-i18n={eyebrowI18n}>
+      <div class="faserf-hero__eyebrow" data-i18n={eyebrowI18n}>
         {eyebrow}
       </div>
     )}
-    <h1 class="faserf-hero__title faserf-reveal">
+    <h1 class="faserf-hero__title">
       <span data-i18n={titleI18n}>{title}</span>
       {highlight && (
         <>
@@ -46,12 +46,12 @@ const {
       )}
     </h1>
     {subtitle && (
-      <p class="faserf-hero__subtitle faserf-reveal" data-i18n={subtitleI18n}>
+      <p class="faserf-hero__subtitle" data-i18n={subtitleI18n}>
         {subtitle}
       </p>
     )}
     {actions.length > 0 && (
-      <div class="faserf-btn-row faserf-reveal">
+      <div class="faserf-btn-row">
         {actions.map((action) => (
           <a
             href={action.href}
