@@ -51,6 +51,7 @@ const starlightConfig = {
   components: {
     Head: './src/components/Head.astro',
     SiteTitle: './src/components/SiteTitle.astro',
+    Footer: './src/components/Footer.astro',
   },
   expressiveCode: {
     themes: ['github-dark', 'github-light'],

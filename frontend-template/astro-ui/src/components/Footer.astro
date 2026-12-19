@@ -8,6 +8,11 @@ export interface FooterLink {
 export interface Props {
   brand?: string;
   tagline?: string;
+  repoUrl?: string;
+  profileUrl?: string;
+  sponsorUrl?: string;
+  attributionUrl?: string;
+  showAiNotice?: boolean;
   links?: FooterLink[];
   legalLinks?: FooterLink[];
   copyright?: string;
@@ -17,20 +22,26 @@ const year = new Date().getFullYear();
 const {
   brand = "Fabian Seitz (FaserF)",
   tagline = "IT-Administration, Identity Management & Open-Source Automation.",
+  repoUrl = "https://github.com/FaserF/repo-template",
+  profileUrl = "https://github.com/FaserF",
+  sponsorUrl = "https://fabiseitz.de/sponsor.html",
+  attributionUrl = "https://github.com/FaserF/repo-template",
+  showAiNotice = true,
   links = [
-    { label: "Status", href: "/status.html", i18nKey: "nav_status" },
+    { label: "Status", href: "/status.html" },
     { label: "Systems", href: "/systems.html" },
-    { label: "GitHub", href: "https://github.com/FaserF" },
   ],
   legalLinks = [
-    { label: "Impressum", href: "/impressum.html", i18nKey: "footer_impressum" },
-    { label: "Datenschutz", href: "/datenschutzerklaerung.html", i18nKey: "footer_privacy" },
+    { label: "Impressum", href: "/impressum.html" },
+    { label: "Datenschutz", href: "/datenschutzerklaerung.html" },
   ],
   copyright = `© ${year} ${brand}`,
 } = Astro.props;
+
+const isExternal = (href: string) => href.startsWith("http");
 ---
 
-<footer class="faserf-footer">
+<footer class="faserf-footer" data-faserf-footer>
   <div class="faserf-container">
     <div class="faserf-footer__grid">
       <div>
@@ -38,7 +49,7 @@ const {
           <span class="faserf-navbar__brand-dot" aria-hidden="true"></span>
           <span>{brand}</span>
         </div>
-        <p style="margin:0.6rem 0 0;color:var(--faserf-text-secondary);font-size:var(--faserf-text-sm);max-width:44ch;line-height:1.6;">
+        <p style="margin:0.6rem 0 0;color:var(--faserf-text-secondary);font-size:var(--faserf-text-sm);max-width:46ch;line-height:1.6;">
           {tagline}
         </p>
         <div style="margin-top:1rem;">
@@ -47,14 +58,35 @@ const {
       </div>
 
       <div>
-        <h3 class="faserf-footer__heading">Navigation</h3>
+        <h3 class="faserf-footer__heading">Project &amp; Support</h3>
         <ul class="faserf-footer__links">
+          <li>
+            <a href={repoUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-repo>
+              GitHub Repository ↗
+            </a>
+          </li>
+          <li>
+            <a href={profileUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-profile>
+              @FaserF on GitHub ↗
+            </a>
+          </li>
+          <li>
+            <a
+              href={sponsorUrl}
+              target={isExternal(sponsorUrl) ? "_blank" : undefined}
+              rel={isExternal(sponsorUrl) ? "noopener noreferrer" : undefined}
+              data-faserf-footer-sponsor
+              style="color:var(--faserf-accent);font-weight:600;"
+            >
+              ♥ Support / Donate
+            </a>
+          </li>
           {links.map((link) => (
             <li>
               <a
                 href={link.href}
-                target={link.href.startsWith("http") ? "_blank" : undefined}
-                rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                target={isExternal(link.href) ? "_blank" : undefined}
+                rel={isExternal(link.href) ? "noopener noreferrer" : undefined}
                 data-i18n={link.i18nKey}
               >
                 {link.label}
@@ -71,8 +103,8 @@ const {
             <li>
               <a
                 href={link.href}
-                target={link.href.startsWith("http") ? "_blank" : undefined}
-                rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                target={isExternal(link.href) ? "_blank" : undefined}
+                rel={isExternal(link.href) ? "noopener noreferrer" : undefined}
                 data-i18n={link.i18nKey}
               >
                 {link.label}
@@ -83,9 +115,21 @@ const {
       </div>
     </div>
 
+    {showAiNotice && (
+      <p class="faserf-footer__ai-note" data-faserf-ai-notice>
+        AI Transparency: Artificial intelligence assists in developing, reviewing, and maintaining FaserF open-source repositories under human oversight.
+      </p>
+    )}
+
     <div class="faserf-footer__bottom">
       <span>{copyright}</span>
-      <span>Built with Astro &amp; @faserf/astro-ui</span>
+      <span>
+        Design based on{" "}
+        <a href={attributionUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-attribution>
+          FaserF/repo-template
+        </a>{" "}
+        · Built with Astro &amp; @faserf/astro-ui
+      </span>
     </div>
   </div>
 </footer>

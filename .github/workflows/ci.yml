@@ -21,8 +21,19 @@ concurrency:
 permissions:
   contents: write
   pull-requests: write
+  packages: read
 
 jobs:
   ci:
     uses: ./.github/workflows/reusable-ci.yml
+    secrets: inherit
+
+  ui-audit:
+    uses: ./.github/workflows/reusable-ui-audit.yml
+    with:
+      working_dir: "pages-template"
+      dist_dir: "pages-template/dist"
+      mode: "pages"
+      build_cmd: "npm run build"
+      run_playwright: "auto"
     secrets: inherit

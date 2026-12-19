@@ -10,9 +10,9 @@ export interface Props {
   keywords?: string;
   author?: string;
   canonical?: string;
-  lang?: "de" | "en";
+  lang?: string;
   accentColor?: string;
-  defaultTheme?: "dark" | "light" | "oled" | "minimal";
+  defaultTheme?: "auto" | "dark" | "light" | "oled" | "minimal";
   manifest?: string;
   icon?: string;
 }
@@ -23,19 +23,19 @@ const {
   keywords = "",
   author = "Fabian Seitz (FaserF)",
   canonical,
-  lang = "de",
+  lang = "en",
   accentColor,
-  defaultTheme = "dark",
+  defaultTheme = "auto",
   manifest,
   icon = "/assets/img/favicon/favicon-32x32.png",
 } = Astro.props;
 ---
 
 <!doctype html>
-<html lang={lang} data-theme={defaultTheme === "light" ? "light" : defaultTheme === "oled" ? "oled" : "dark"} data-faserf-theme={defaultTheme}>
+<html lang={lang} data-theme="dark" data-faserf-theme="dark" data-faserf-theme-pref={defaultTheme}>
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
     {keywords && <meta name="keywords" content={keywords} />}
@@ -57,16 +57,34 @@ const {
     )}
     <script is:inline define:vars={{ defaultTheme }}>
       (() => {
+        const resolve = (pref) => {
+          if (pref === "light") return { theme: "light", faserf: "light" };
+          if (pref === "oled") return { theme: "oled", faserf: "oled" };
+          if (pref === "minimal") return { theme: "dark", faserf: "minimal" };
+          if (pref === "dark") return { theme: "dark", faserf: "dark" };
+          const isLight = typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches;
+          return { theme: isLight ? "light" : "dark", faserf: isLight ? "light" : "dark" };
+        };
         const apply = () => {
           try {
-            const saved = localStorage.getItem("faserf_theme") || defaultTheme;
+            const pref = localStorage.getItem("faserf_theme") || defaultTheme || "auto";
+            const { theme, faserf } = resolve(pref);
             const root = document.documentElement;
-            root.setAttribute("data-theme", saved === "light" ? "light" : saved === "oled" ? "oled" : "dark");
-            root.setAttribute("data-faserf-theme", saved);
+            root.setAttribute("data-theme", theme);
+            root.setAttribute("data-faserf-theme", faserf);
+            root.setAttribute("data-faserf-theme-pref", pref);
           } catch {}
         };
+        window.__faserfApplyTheme = apply;
         apply();
         document.addEventListener("astro:after-swap", apply);
+        if (!window.__faserfThemeMqlBound && typeof window.matchMedia === "function") {
+          window.__faserfThemeMqlBound = true;
+          window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
+            const pref = localStorage.getItem("faserf_theme") || defaultTheme || "auto";
+            if (pref === "auto") apply();
+          });
+        }
       })();
     </script>
   </head>
@@ -86,7 +104,6 @@ const {
     <script is:inline>
       (() => {
         const initInteractive = () => {
-          // Scroll reveal observer
           const items = document.querySelectorAll(".faserf-reveal:not(.is-visible)");
           if (!("IntersectionObserver" in window)) {
             items.forEach((el) => el.classList.add("is-visible"));
@@ -105,7 +122,6 @@ const {
             items.forEach((el) => observer.observe(el));
           }
 
-          // Scroll progress & navbar morph
           const nav = document.querySelector(".faserf-navbar");
           const bar = document.getElementById("faserf-scroll-progress");
           const onScroll = () => {
@@ -122,7 +138,6 @@ const {
             window.addEventListener("scroll", onScroll, { passive: true });
           }
 
-          // Pointer-tracking spotlight sheen on interactive glass cards (desktop/pointer only)
           if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
             document.querySelectorAll(".faserf-card-interactive").forEach((card) => {
               if (card.dataset.spotBound) return;
