@@ -14,6 +14,7 @@ __all__ = [
     "panel_base",
     "panel_loader",
     "repairs_base",
+    "scraping_base",
     "static_files",
     "update_base",
     "ws_api_base",
