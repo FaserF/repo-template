@@ -464,7 +464,7 @@ function computeSidebar(docsDest, sidebarOrder, navOrderMap = new Map()) {
       if (slug === 'assets') continue;
       topMap.set(slug, {
         label: entry.name.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-        autogenerate: { directory: entry.name },
+        items: [{ autogenerate: { directory: entry.name } }],
       });
     } else if (/\.mdx?$/i.test(entry.name)) {
       const slug = entry.name.replace(/\.mdx?$/i, '').toLowerCase();

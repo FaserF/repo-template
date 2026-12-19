@@ -9,6 +9,7 @@ export interface Props {
   brand?: string;
   tagline?: string;
   links?: FooterLink[];
+  legalLinks?: FooterLink[];
   copyright?: string;
 }
 
@@ -18,7 +19,10 @@ const {
   tagline = "IT-Administration, Identity Management & Open-Source Automation.",
   links = [
     { label: "Status", href: "/status.html", i18nKey: "nav_status" },
+    { label: "Systems", href: "/systems.html" },
     { label: "GitHub", href: "https://github.com/FaserF" },
+  ],
+  legalLinks = [
     { label: "Impressum", href: "/impressum.html", i18nKey: "footer_impressum" },
     { label: "Datenschutz", href: "/datenschutzerklaerung.html", i18nKey: "footer_privacy" },
   ],
@@ -34,28 +38,54 @@ const {
           <span class="faserf-navbar__brand-dot" aria-hidden="true"></span>
           <span>{brand}</span>
         </div>
-        <p style="margin:0.5rem 0 0;color:var(--faserf-text-secondary);font-size:var(--faserf-text-sm);max-width:44ch;">
+        <p style="margin:0.6rem 0 0;color:var(--faserf-text-secondary);font-size:var(--faserf-text-sm);max-width:44ch;line-height:1.6;">
           {tagline}
         </p>
+        <div style="margin-top:1rem;">
+          <slot name="status" />
+        </div>
       </div>
-      <ul class="faserf-footer__links">
-        {links.map((link) => (
-          <li>
-            <a
-              href={link.href}
-              target={link.href.startsWith("http") ? "_blank" : undefined}
-              rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
-              data-i18n={link.i18nKey}
-            >
-              {link.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+
+      <div>
+        <h3 class="faserf-footer__heading">Navigation</h3>
+        <ul class="faserf-footer__links">
+          {links.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                target={link.href.startsWith("http") ? "_blank" : undefined}
+                rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                data-i18n={link.i18nKey}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div>
+        <h3 class="faserf-footer__heading">Legal</h3>
+        <ul class="faserf-footer__links">
+          {legalLinks.map((link) => (
+            <li>
+              <a
+                href={link.href}
+                target={link.href.startsWith("http") ? "_blank" : undefined}
+                rel={link.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                data-i18n={link.i18nKey}
+              >
+                {link.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
+
     <div class="faserf-footer__bottom">
       <span>{copyright}</span>
-      <span>Powered by @faserf/astro-ui &amp; @faserf/tokens</span>
+      <span>Built with Astro &amp; @faserf/astro-ui</span>
     </div>
   </div>
 </footer>

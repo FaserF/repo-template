@@ -1,4 +1,4 @@
-/* @faserf/astro-ui v2.0.0 — Modern 120+Hz Glassmorphic Layout & View Transitions */
+/* @faserf/astro-ui v2.1.0 — Flagship 120+Hz Glassmorphic Design System (Astro 7.5.2+) */
 @view-transition {
   navigation: auto;
 }
@@ -8,17 +8,17 @@
 }
 
 ::view-transition-new(root) {
-  animation: 260ms var(--faserf-spring) both faserf-vt-in;
+  animation: 280ms var(--faserf-spring) both faserf-vt-in;
 }
 
 @keyframes faserf-vt-out {
-  from { opacity: 1; transform: translate3d(0, 0, 0); }
-  to { opacity: 0; transform: translate3d(0, -6px, 0); }
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.996); }
 }
 
 @keyframes faserf-vt-in {
-  from { opacity: 0; transform: translate3d(0, 10px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.996); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 *,
@@ -30,10 +30,12 @@
 html {
   scroll-behavior: smooth;
   font-family: var(--faserf-font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   background-color: var(--faserf-surface-1);
   color: var(--faserf-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body {
@@ -41,15 +43,101 @@ body {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  position: relative;
   background-color: var(--faserf-surface-1);
   background-image:
-    radial-gradient(ellipse 70% 50% at 12% 0%, color-mix(in srgb, var(--faserf-accent) 16%, transparent) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 45% at 88% 8%, color-mix(in srgb, var(--faserf-accent-2) 11%, transparent) 0%, transparent 58%),
-    radial-gradient(ellipse 50% 40% at 50% 100%, color-mix(in srgb, var(--faserf-accent) 7%, transparent) 0%, transparent 60%);
+    radial-gradient(ellipse 75% 55% at 12% -5%, color-mix(in srgb, var(--faserf-accent) 18%, transparent) 0%, transparent 60%),
+    radial-gradient(ellipse 65% 48% at 88% 4%, color-mix(in srgb, var(--faserf-accent-2) 13%, transparent) 0%, transparent 58%),
+    radial-gradient(ellipse 55% 42% at 50% 105%, color-mix(in srgb, var(--faserf-accent) 8%, transparent) 0%, transparent 60%);
   background-attachment: fixed;
   color: var(--faserf-text-primary);
   line-height: var(--faserf-leading-normal);
   overflow-x: clip;
+}
+
+/* Subtle Ambient Aurora Mesh Orbs */
+.faserf-aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.faserf-aurora__orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(90px);
+  opacity: 0.24;
+  will-change: transform, opacity;
+  animation: faserf-aurora-drift 18s ease-in-out infinite alternate;
+}
+
+.faserf-aurora__orb--1 {
+  width: 34rem;
+  height: 34rem;
+  top: -12rem;
+  left: -8rem;
+  background: var(--faserf-accent);
+}
+
+.faserf-aurora__orb--2 {
+  width: 28rem;
+  height: 28rem;
+  top: 8rem;
+  right: -10rem;
+  background: var(--faserf-accent-2);
+  animation-delay: -6s;
+  animation-duration: 22s;
+}
+
+@keyframes faserf-aurora-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.2; }
+  100% { transform: translate3d(32px, 24px, 0) scale(1.08); opacity: 0.3; }
+}
+
+[data-theme="light"] .faserf-aurora__orb {
+  opacity: 0.14;
+}
+
+[data-theme="oled"] .faserf-aurora__orb {
+  opacity: 0.12;
+}
+
+/* Accessible Skip Link */
+.faserf-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--faserf-radius-pill);
+  background: var(--faserf-accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: var(--faserf-text-sm);
+  text-decoration: none;
+  box-shadow: var(--faserf-shadow-glow);
+  transition: top 180ms var(--faserf-spring);
+}
+
+.faserf-skip-link:focus {
+  top: 0.75rem;
+}
+
+/* Scroll Progress Hairline */
+.faserf-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--faserf-accent), var(--faserf-accent-light), var(--faserf-accent-2));
+  z-index: 80;
+  pointer-events: none;
+  will-change: transform;
 }
 
 .faserf-container {
@@ -62,47 +150,68 @@ body {
 main.faserf-main {
   flex: 1;
   width: 100%;
-  padding-top: calc(var(--faserf-nav-height) + var(--faserf-space-md));
+  padding-top: calc(var(--faserf-nav-height) + var(--faserf-space-lg));
 }
 
-/* Scroll-aware glassmorphic Navbar */
+/* Scroll-Morphing Floating Glass Pill Navbar */
 .faserf-navbar {
   position: fixed;
   inset-inline: 0;
   top: 0;
   z-index: 50;
   height: var(--faserf-nav-height);
-  background: var(--faserf-nav-bg);
-  border-bottom: 1px solid transparent;
-  backdrop-filter: var(--faserf-nav-blur);
-  -webkit-backdrop-filter: var(--faserf-nav-blur);
-  transition:
-    background-color 240ms var(--faserf-spring),
-    border-color 240ms var(--faserf-spring),
-    box-shadow 240ms var(--faserf-spring),
-    transform 280ms var(--faserf-spring);
+  display: flex;
+  align-items: center;
+  background: transparent;
+  transition: padding 280ms var(--faserf-spring);
 }
 
-.faserf-navbar.is-scrolled {
-  border-bottom-color: var(--faserf-glass-border);
-  box-shadow: var(--faserf-shadow-soft);
+.faserf-navbar__shell {
+  width: 100%;
+  max-width: var(--faserf-container-max);
+  margin: 0 auto;
+  padding-inline: var(--faserf-space-lg);
+  transition: max-width 320ms var(--faserf-spring), padding 280ms var(--faserf-spring);
 }
 
 .faserf-navbar__inner {
-  height: 100%;
+  height: calc(var(--faserf-nav-height) - 0.75rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--faserf-space-md);
+  padding-inline: 0.5rem;
+  border-radius: var(--faserf-radius-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  transition:
+    background-color 280ms var(--faserf-spring),
+    border-color 280ms var(--faserf-spring),
+    box-shadow 280ms var(--faserf-spring),
+    padding 280ms var(--faserf-spring),
+    backdrop-filter 280ms var(--faserf-spring);
+}
+
+.faserf-navbar.is-scrolled {
+  padding-top: 0.5rem;
+}
+
+.faserf-navbar.is-scrolled .faserf-navbar__inner {
+  padding-inline: 1rem 0.65rem;
+  background: var(--faserf-nav-bg);
+  border-color: var(--faserf-glass-border);
+  box-shadow: var(--faserf-glass-highlight), var(--faserf-shadow-float);
+  backdrop-filter: var(--faserf-nav-blur);
+  -webkit-backdrop-filter: var(--faserf-nav-blur);
 }
 
 .faserf-navbar__brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.65rem;
-  font-weight: 700;
-  font-size: 1.05rem;
-  letter-spacing: -0.02em;
+  gap: 0.6rem;
+  font-weight: 800;
+  font-size: 1.02rem;
+  letter-spacing: -0.025em;
   color: var(--faserf-text-primary);
   text-decoration: none;
   white-space: nowrap;
@@ -119,10 +228,14 @@ main.faserf-main {
 .faserf-navbar__links {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.2rem;
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0.25rem;
+  border-radius: var(--faserf-radius-pill);
+  border: 1px solid color-mix(in srgb, var(--faserf-glass-border) 70%, transparent);
+  background: color-mix(in srgb, var(--faserf-surface-2) 48%, transparent);
+  backdrop-filter: blur(14px);
 }
 
 .faserf-navbar__link {
@@ -130,7 +243,7 @@ main.faserf-main {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.48rem 0.82rem;
+  padding: 0.44rem 0.85rem;
   border-radius: var(--faserf-radius-pill);
   font-size: var(--faserf-text-sm);
   font-weight: 500;
@@ -138,7 +251,7 @@ main.faserf-main {
   text-decoration: none;
   transition:
     color 180ms ease,
-    background-color 180ms ease,
+    background-color 200ms var(--faserf-spring),
     transform 180ms var(--faserf-spring);
 }
 
@@ -151,12 +264,43 @@ main.faserf-main {
   color: var(--faserf-accent);
   background: var(--faserf-accent-alpha);
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--faserf-accent) 28%, transparent);
 }
 
 .faserf-navbar__actions {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
+}
+
+/* Segmented Language Pill */
+.faserf-lang-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem;
+  border-radius: var(--faserf-radius-pill);
+  border: 1px solid var(--faserf-glass-border);
+  background: var(--faserf-surface-3);
+}
+
+.faserf-lang-pill__btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--faserf-text-secondary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 0.28rem 0.56rem;
+  border-radius: var(--faserf-radius-pill);
+  cursor: pointer;
+  transition: background-color 180ms var(--faserf-spring), color 180ms ease;
+}
+
+.faserf-lang-pill__btn.is-active {
+  background: var(--faserf-accent);
+  color: #ffffff;
+  box-shadow: 0 2px 10px var(--faserf-accent-glow);
 }
 
 .faserf-icon-btn {
@@ -165,9 +309,9 @@ main.faserf-main {
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  min-width: 2.25rem;
+  width: 2.25rem;
   height: 2.25rem;
-  padding-inline: 0.6rem;
+  padding: 0;
   border-radius: var(--faserf-radius-pill);
   border: 1px solid var(--faserf-glass-border);
   background: var(--faserf-surface-3);
@@ -176,14 +320,25 @@ main.faserf-main {
   font-weight: 600;
   cursor: pointer;
   transition:
-    transform 180ms var(--faserf-spring),
+    transform 200ms var(--faserf-spring),
     border-color 180ms ease,
     background-color 180ms ease;
 }
 
+.faserf-icon-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .faserf-icon-btn:hover {
-  border-color: color-mix(in srgb, var(--faserf-accent) 45%, var(--faserf-glass-border));
+  border-color: color-mix(in srgb, var(--faserf-accent) 48%, var(--faserf-glass-border));
   background: var(--faserf-accent-alpha);
+  color: var(--faserf-accent);
   transform: translate3d(0, -1px, 0);
 }
 
@@ -196,7 +351,7 @@ main.faserf-main {
   display: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   .faserf-navbar__toggle {
     display: inline-flex;
   }
@@ -208,15 +363,15 @@ main.faserf-main {
     flex-direction: column;
     align-items: stretch;
     padding: var(--faserf-space-sm);
-    border-radius: var(--faserf-radius-lg);
+    border-radius: var(--faserf-radius-xl);
     background: var(--faserf-glass-elevated);
     border: 1px solid var(--faserf-glass-border);
     box-shadow: var(--faserf-shadow-float);
     backdrop-filter: var(--faserf-glass-blur);
     opacity: 0;
     pointer-events: none;
-    transform: translate3d(0, -10px, 0) scale(0.98);
-    transition: opacity 220ms var(--faserf-spring), transform 220ms var(--faserf-spring);
+    transform: translate3d(0, -12px, 0) scale(0.97);
+    transition: opacity 240ms var(--faserf-spring), transform 240ms var(--faserf-spring);
   }
 
   .faserf-navbar__links.is-open {
@@ -226,29 +381,29 @@ main.faserf-main {
   }
 
   .faserf-navbar__link {
-    padding: 0.75rem 1rem;
-    border-radius: var(--faserf-radius-sm);
+    padding: 0.78rem 1rem;
+    border-radius: var(--faserf-radius-md);
   }
 }
 
 /* Unified Hero */
 .faserf-hero {
   position: relative;
-  padding-block: clamp(3rem, 7vw, 5.5rem) clamp(2rem, 4vw, 3.5rem);
+  padding-block: clamp(3rem, 7vw, 5.75rem) clamp(2.25rem, 4.5vw, 3.75rem);
 }
 
 .faserf-hero__eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.35rem 0.85rem;
+  padding: 0.36rem 0.9rem;
   border-radius: var(--faserf-radius-pill);
-  border: 1px solid color-mix(in srgb, var(--faserf-accent) 35%, var(--faserf-glass-border));
+  border: 1px solid color-mix(in srgb, var(--faserf-accent) 36%, var(--faserf-glass-border));
   background: var(--faserf-accent-alpha);
   color: var(--faserf-accent);
   font-size: var(--faserf-text-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   margin-bottom: var(--faserf-space-md);
 }
@@ -256,13 +411,13 @@ main.faserf-main {
 .faserf-hero__title {
   margin: 0 0 var(--faserf-space-md);
   font-size: var(--faserf-text-6xl);
-  line-height: var(--faserf-leading-tight);
-  letter-spacing: -0.035em;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
   font-weight: 800;
 }
 
 .faserf-gradient-text {
-  background: linear-gradient(125deg, var(--faserf-accent) 0%, var(--faserf-accent-light) 48%, var(--faserf-accent-2) 100%);
+  background: linear-gradient(120deg, var(--faserf-accent) 0%, var(--faserf-accent-light) 46%, var(--faserf-accent-2) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -271,7 +426,7 @@ main.faserf-main {
 .faserf-hero__subtitle {
   margin: 0 0 var(--faserf-space-xl);
   max-width: 64ch;
-  font-size: var(--faserf-text-lg);
+  font-size: clamp(1.02rem, 1.8vw, 1.2rem);
   color: var(--faserf-text-secondary);
   line-height: var(--faserf-leading-relaxed);
 }
@@ -287,7 +442,7 @@ main.faserf-main {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  padding: 0.72rem 1.35rem;
+  padding: 0.74rem 1.4rem;
   border-radius: var(--faserf-radius-pill);
   font-size: var(--faserf-text-sm);
   font-weight: 600;
@@ -296,7 +451,7 @@ main.faserf-main {
   cursor: pointer;
   transition:
     transform 220ms var(--faserf-spring),
-    box-shadow 220ms var(--faserf-spring),
+    box-shadow 240ms var(--faserf-spring),
     background-color 180ms ease,
     border-color 180ms ease;
 }
@@ -305,12 +460,12 @@ main.faserf-main {
   background: linear-gradient(135deg, var(--faserf-accent), var(--faserf-accent-dark));
   border-color: transparent;
   color: #ffffff;
-  box-shadow: 0 6px 20px var(--faserf-accent-glow);
+  box-shadow: 0 8px 22px var(--faserf-accent-glow);
 }
 
 .faserf-btn--primary:hover {
   transform: translate3d(0, -2px, 0);
-  box-shadow: var(--faserf-shadow-glow);
+  box-shadow: 0 12px 30px var(--faserf-accent-glow);
 }
 
 .faserf-btn--ghost {
@@ -325,16 +480,16 @@ main.faserf-main {
   background: var(--faserf-accent-alpha);
 }
 
-/* Section & Card Helpers */
+/* Section, Grid & Bento Layouts */
 .faserf-section {
-  padding-block: clamp(2.25rem, 5vw, 4rem);
+  padding-block: clamp(2.5rem, 5vw, 4.5rem);
 }
 
 .faserf-section__title {
   margin: 0 0 0.5rem;
   font-size: var(--faserf-text-3xl);
   font-weight: 800;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
 }
 
 .faserf-section__lead {
@@ -349,12 +504,52 @@ main.faserf-main {
   gap: var(--faserf-space-lg);
 }
 
+.faserf-bento {
+  display: grid;
+  gap: var(--faserf-space-md);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+}
+
+.faserf-bento > * {
+  grid-column: span 12;
+}
+
+@media (min-width: 768px) {
+  .faserf-bento--2 > * { grid-column: span 6; }
+  .faserf-bento--3 > * { grid-column: span 4; }
+  .faserf-span-4 { grid-column: span 4 !important; }
+  .faserf-span-6 { grid-column: span 6 !important; }
+  .faserf-span-8 { grid-column: span 8 !important; }
+  .faserf-span-12 { grid-column: span 12 !important; }
+}
+
+/* Glass Card with GPU Pointer Spotlight Sheen */
 .faserf-card {
+  position: relative;
+  overflow: hidden;
   padding: var(--faserf-space-lg);
   border-radius: var(--faserf-radius-lg);
 }
 
-/* Footer */
+.faserf-card-interactive::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--faserf-accent) 14%, transparent),
+    transparent 60%
+  );
+  transition: opacity 280ms var(--faserf-spring);
+}
+
+.faserf-card-interactive:hover::before {
+  opacity: 1;
+}
+
+/* Multi-Column Structured Footer */
 .faserf-footer {
   margin-top: var(--faserf-space-3xl);
   border-top: 1px solid var(--faserf-glass-border);
@@ -364,16 +559,30 @@ main.faserf-main {
 }
 
 .faserf-footer__grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(220px, 1.6fr) repeat(2, minmax(140px, 1fr));
   gap: var(--faserf-space-xl);
+}
+
+@media (max-width: 768px) {
+  .faserf-footer__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.faserf-footer__heading {
+  margin: 0 0 0.75rem;
+  font-size: var(--faserf-text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--faserf-text-primary);
 }
 
 .faserf-footer__links {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--faserf-space-md) var(--faserf-space-lg);
+  flex-direction: column;
+  gap: 0.55rem;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -383,11 +592,13 @@ main.faserf-main {
   color: var(--faserf-text-secondary);
   text-decoration: none;
   font-size: var(--faserf-text-sm);
-  transition: color 180ms ease;
+  transition: color 180ms ease, transform 180ms var(--faserf-spring);
+  display: inline-block;
 }
 
 .faserf-footer__links a:hover {
   color: var(--faserf-accent);
+  transform: translate3d(2px, 0, 0);
 }
 
 .faserf-footer__bottom {
@@ -459,8 +670,12 @@ main.faserf-main {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .faserf-aurora__orb,
   ::view-transition-old(root),
   ::view-transition-new(root) {
     animation: none !important;
+  }
+  .faserf-card-interactive::before {
+    display: none;
   }
 }

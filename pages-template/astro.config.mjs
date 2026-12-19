@@ -40,7 +40,14 @@ const starlightConfig = {
       }
     : undefined,
   favicon: cfg.favicon || undefined,
-  sidebar: cfg.sidebar && cfg.sidebar.length > 0 ? cfg.sidebar : [{ label: 'Documentation', autogenerate: { directory: '.' } }],
+  sidebar: (cfg.sidebar && cfg.sidebar.length > 0
+    ? cfg.sidebar
+    : [{ label: 'Documentation', items: [{ autogenerate: { directory: '.' } }] }]
+  ).map((entry) =>
+    entry && entry.autogenerate && !entry.items
+      ? { label: entry.label, items: [{ autogenerate: entry.autogenerate }] }
+      : entry
+  ),
   components: {
     Head: './src/components/Head.astro',
     SiteTitle: './src/components/SiteTitle.astro',
