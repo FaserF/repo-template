@@ -55,7 +55,7 @@ export const haUiTokens = css`
     );
     --ha-ui-glass-border: var(
       --faserf-glass-border,
-      color-mix(in srgb, var(--primary-text-color, #ffffff) 11%, transparent)
+      var(--ha-card-border-color, color-mix(in srgb, var(--primary-text-color, #ffffff) 11%, transparent))
     );
     --ha-ui-glass-highlight: var(
       --faserf-glass-highlight,

@@ -12,7 +12,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "node shared-tokens/generate-ha-theme.mjs && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build",
+    "build": "npm --workspace=ha-ui run build && npm --workspace=addon-ui run build",
     "test": "vitest run"
   },
   "devDependencies": {

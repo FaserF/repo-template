@@ -17,7 +17,7 @@ export const haPanelShellStyles = css`
     min-height: 100vh;
     background: var(--ha-panel-background, var(--primary-background-color, #111827));
     color: var(--primary-text-color, #f3f4f6);
-    font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, -apple-system, sans-serif);
+    font-family: var(--ha-font-family-body, var(--primary-font-family, var(--paper-font-body1_-_font-family, Roboto, system-ui, -apple-system, sans-serif)));
     -webkit-font-smoothing: antialiased;
     --accent: var(--primary-color, #03a9f4);
     --accent-fg: var(--text-primary-color, #ffffff);
