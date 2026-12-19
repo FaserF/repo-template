@@ -669,6 +669,19 @@ def ensure_renovate_template_rule(clone_path: Path, changes: SyncChangeSet) -> N
         "depNameTemplate": "FaserF/repo-template",
         "datasourceTemplate": "github-releases",
     }
+    wheel_mgr: dict[str, Any] = {
+        "customType": "regex",
+        "description": "Track FaserF/repo-template Python wheel URLs in manifest.json and requirements*.txt",
+        "managerFilePatterns": [
+            r"/^custom_components/[^/]+/manifest\.json$/",
+            r"/^requirements.*\.txt$/",
+        ],
+        "matchStrings": [
+            r"faserf-(?:ha-templates|addon-sdk)\s*@\s*https://github\.com/FaserF/repo-template/releases/download/(?<currentValue>v[^/]+)/"
+        ],
+        "depNameTemplate": "FaserF/repo-template",
+        "datasourceTemplate": "github-releases",
+    }
     for rel in (".github/renovate.json", "renovate.json"):
         rpath = clone_path / rel
         if not rpath.is_file():
@@ -696,12 +709,18 @@ def ensure_renovate_template_rule(clone_path: Path, changes: SyncChangeSet) -> N
         ]
         filtered_rules.extend([gha_no_patch_rule, wf_major_rule, group_rule])
         has_mgr = any(
-            isinstance(m, dict) and m.get("depNameTemplate") == "FaserF/repo-template"
+            isinstance(m, dict) and m.get("description") == custom_mgr["description"]
+            for m in mgrs
+        )
+        has_wheel_mgr = any(
+            isinstance(m, dict) and m.get("description") == wheel_mgr["description"]
             for m in mgrs
         )
         new_mgrs = list(mgrs)
         if not has_mgr:
             new_mgrs.append(custom_mgr)
+        if not has_wheel_mgr:
+            new_mgrs.append(wheel_mgr)
 
         if filtered_rules == rules and new_mgrs == mgrs:
             continue

@@ -490,26 +490,44 @@ jobs:
       - name: Build Universal Python Packages
         id: py-packages
         if: steps.meta.outputs.skip_release != 'true'
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         shell: bash
         run: |
           python3 - <<'PY'
-          import os, pathlib, subprocess
+          import os, pathlib, re, subprocess, sys, tempfile
 
+          tag_ver = os.environ.get("RELEASE_TAG", "").lstrip("v").strip()
           roots = []
           if pathlib.Path("pyproject.toml").is_file() and "[build-system]" in pathlib.Path("pyproject.toml").read_text(encoding="utf-8"):
               roots.append(pathlib.Path("."))
           for p in sorted(pathlib.Path(".").glob("packages/*/pyproject.toml")):
-              if "[build-system]" in p.read_text(encoding="utf-8"):
+              txt = p.read_text(encoding="utf-8")
+              if "[build-system]" in txt:
+                  # Align packages/*/pyproject.toml version with the GitHub release tag so wheel URLs match deterministically
+                  if tag_ver and re.match(r"^\d+\.\d+\.\d+", tag_ver):
+                      updated = re.sub(r'(?m)^version\s*=\s*"[^"]+"', f'version = "{tag_ver}"', txt, count=1)
+                      if updated != txt:
+                          p.write_text(updated, encoding="utf-8")
+                          print(f"Aligned {p} version -> {tag_ver}")
                   roots.append(p.parent)
 
           files = []
           if roots:
-              subprocess.run(["python3", "-m", "pip", "install", "--quiet", "--upgrade", "build"], check=True)
+              subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "build"], check=True)
               out = pathlib.Path("dist_py")
               out.mkdir(exist_ok=True)
               for r in roots:
-                  subprocess.run(["python3", "-m", "build", str(r), "--outdir", str(out)], check=True)
+                  subprocess.run([sys.executable, "-m", "build", str(r), "--outdir", str(out)], check=True)
               files = sorted(str(f) for f in out.glob("*") if f.is_file())
+              # Smoke-test wheel installation into a clean venv
+              wheels = [f for f in files if f.endswith(".whl")]
+              if wheels:
+                  with tempfile.TemporaryDirectory() as td:
+                      venv_py = pathlib.Path(td) / "bin" / "python"
+                      subprocess.run([sys.executable, "-m", "venv", td], check=True)
+                      subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "--no-deps", *wheels], check=True)
+                      print(f"Smoke-tested {len(wheels)} wheel(s) in isolated venv.")
 
           if gh_out := os.environ.get("GITHUB_OUTPUT"):
               with open(gh_out, "a", encoding="utf-8") as fh:
