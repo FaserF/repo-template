@@ -262,7 +262,7 @@ def _detect_docs_links(repo_root: Path, docs_url: str) -> list[tuple[str, str]]:
             stem = entry.stem.lower()
             if stem == "index":
                 continue
-            slug = stem.replace("_", "-")
+            slug = stem
             label = DOC_LABEL_MAP.get(slug) or DOC_LABEL_MAP.get(stem) or f"📄 {entry.stem.replace('-', ' ').replace('_', ' ').title()}"
             found[slug] = (label, f"{base}{slug}/")
 

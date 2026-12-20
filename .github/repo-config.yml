@@ -28,7 +28,7 @@ sponsors:
   enabled: true
   github: FaserF
   paypal: FaserF
-  kofi: faserf
+  kofi: ""
 
 # Centralized UI/UX Contract Configuration (enforced by scripts/validate_ui_contract.mjs & reusable-ui-audit.yml)
 ui:
