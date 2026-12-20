@@ -105,7 +105,8 @@ async def async_register_faserf_integration(
             continue
         try:
             await async_get_integration(hass, target_domain)
-        except Exception:  # noqa: BLE001 — IntegrationNotFound is not a LookupError
+        except Exception as err:  # noqa: BLE001 — IntegrationNotFound is not a LookupError
+            _LOGGER.debug("Optional peer %s not installed: %s", target_domain, err)
             continue
         try:
             if hass.config_entries.async_entries(target_domain):
