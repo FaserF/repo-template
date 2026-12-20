@@ -30,7 +30,7 @@ Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and
 
 > Browse the interactive documentation UI at **[https://faserf.github.io/repo-template/](https://faserf.github.io/repo-template/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[⚙️ Configuration](https://faserf.github.io/repo-template/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/security/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/ci-workflows/) · [📄 Frontend Ui](https://faserf.github.io/repo-template/frontend-ui/) · [📄 Presets](https://faserf.github.io/repo-template/presets/) · [📄 Renovate Sync](https://faserf.github.io/repo-template/renovate-sync/) · [📄 Template Drift](https://faserf.github.io/repo-template/template-drift/)
+[⚙️ Configuration](https://faserf.github.io/repo-template/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/security/) · [📄 CI Workflows](https://faserf.github.io/repo-template/ci_workflows/) · [📄 Frontend UI](https://faserf.github.io/repo-template/frontend_ui/) · [📄 Presets](https://faserf.github.io/repo-template/presets/) · [📄 Renovate Sync](https://faserf.github.io/repo-template/renovate_sync/) · [📄 Template Drift](https://faserf.github.io/repo-template/template_drift/)
 <!-- readme:docs-end -->
 
 <!-- readme:custom-start -->
@@ -63,8 +63,7 @@ cd repo-template
 <div align="center">
 
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF)&nbsp;&nbsp;
-[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)&nbsp;&nbsp;
-[![Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-%23FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/faserf)
+[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
 
 </div>
 

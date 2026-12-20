@@ -12,7 +12,7 @@ PKG_SRC = (
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
-from faserf_ha_templates.opening_hours import (
+from faserf_ha_templates.opening_hours import (  # noqa: E402
     OpeningHoursConfig,
     compute_live_business_hours_status,
     compute_live_opening_status,

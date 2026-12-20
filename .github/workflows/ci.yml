@@ -68,6 +68,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           npm ci
+          npm run build
           npm run typecheck --workspaces --if-present
           npm test --workspaces --if-present
 
@@ -95,7 +96,7 @@ jobs:
       working_dir: "frontend-template/showcase"
       dist_dir: "frontend-template/showcase/dist"
       mode: "astro"
-      build_cmd: "npm run build"
+      build_cmd: "npm --prefix .. ci --no-audit --no-fund && npm --prefix .. run build && npm run build"
       tier: ${{ github.event.inputs.tier || 'auto' }}
       check_offline: true
       run_playwright: "auto"

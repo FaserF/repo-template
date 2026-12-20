@@ -94,6 +94,15 @@ const appleTouchIcon = cfg.favicon || `${basePrefix}/favicon.png`;
         });
     });
   }
+  document.addEventListener('DOMContentLoaded', () => {
+    for (const btn of document.querySelectorAll('button[data-open-modal][aria-label]')) {
+      const label = (btn.getAttribute('aria-label') || '').trim().toLowerCase();
+      const text = (btn.textContent || '').trim().toLowerCase();
+      if (label && text && text.includes(label)) {
+        btn.removeAttribute('aria-label');
+      }
+    }
+  });
 </script>
 
 {enableMermaid && (

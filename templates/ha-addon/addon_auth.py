@@ -20,7 +20,7 @@ except ImportError:
         sys.path.insert(0, str(_sdk_src))
     from faserf_addon_sdk import addon_auth as _impl  # type: ignore[no-redef]
 
-from faserf_addon_sdk.addon_auth import *
+from faserf_addon_sdk.addon_auth import *  # noqa: F403
 
 __all__ = list(
     getattr(_impl, "__all__", [n for n in dir(_impl) if not n.startswith("_")])

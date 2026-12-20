@@ -7,6 +7,73 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
+
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i += 1) {
+    c ^= buf[i];
+    for (let k = 0; k < 8; k += 1) {
+      c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+  }
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+  const t = Buffer.from(type, 'ascii');
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length, 0);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([t, data])), 0);
+  return Buffer.concat([len, t, data, crc]);
+}
+
+function hexToRgb(hex) {
+  const clean = String(hex || '#0d1117').replace('#', '');
+  if (clean.length !== 6) return [13, 17, 23];
+  return [
+    Number.parseInt(clean.slice(0, 2), 16) || 13,
+    Number.parseInt(clean.slice(2, 4), 16) || 17,
+    Number.parseInt(clean.slice(4, 6), 16) || 23,
+  ];
+}
+
+function createSolidIconPng(size, bgHex, fgHex = '#38bdf8', maskable = false) {
+  const [br, bg, bb] = hexToRgb(bgHex);
+  const [fr, fg, fb] = hexToRgb(fgHex);
+  const raw = Buffer.alloc(size * (size * 4 + 1));
+  const half = size / 2;
+  const rInner = size * (maskable ? 0.24 : 0.34);
+  const rOuter = size * (maskable ? 0.34 : 0.44);
+  for (let y = 0; y < size; y += 1) {
+    const rowStart = y * (size * 4 + 1);
+    raw[rowStart] = 0;
+    const dy = y - half;
+    for (let x = 0; x < size; x += 1) {
+      const dx = x - half;
+      const dist = Math.hypot(dx, dy);
+      const isRing = dist >= rInner && dist <= rOuter;
+      const idx = rowStart + 1 + x * 4;
+      raw[idx] = isRing ? fr : br;
+      raw[idx + 1] = isRing ? fg : bg;
+      raw[idx + 2] = isRing ? fb : bb;
+      raw[idx + 3] = 255;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8; // bit depth
+  ihdr[9] = 6; // RGBA
+  const sig = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+  return Buffer.concat([
+    sig,
+    pngChunk('IHDR', ihdr),
+    pngChunk('IDAT', zlib.deflateSync(raw, { level: 6 })),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
 
 export function generateDocsPwaAssets({
   publicDest,
@@ -36,6 +103,48 @@ export function generateDocsPwaAssets({
           ? 'image/webp'
           : 'image/png';
 
+  const icon192Path = path.join(publicDest, 'icon-192.png');
+  const icon512Path = path.join(publicDest, 'icon-512.png');
+  const iconMaskPath = path.join(publicDest, 'icon-maskable-512.png');
+  if (!fs.existsSync(icon192Path)) {
+    fs.writeFileSync(icon192Path, createSolidIconPng(192, backgroundColor, '#38bdf8', false));
+  }
+  if (!fs.existsSync(icon512Path)) {
+    fs.writeFileSync(icon512Path, createSolidIconPng(512, backgroundColor, '#38bdf8', false));
+  }
+  if (!fs.existsSync(iconMaskPath)) {
+    fs.writeFileSync(iconMaskPath, createSolidIconPng(512, backgroundColor, '#38bdf8', true));
+  }
+
+  const icons = [
+    {
+      src: `${scope}icon-192.png`,
+      sizes: '192x192',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: `${scope}icon-512.png`,
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'any',
+    },
+    {
+      src: `${scope}icon-maskable-512.png`,
+      sizes: '512x512',
+      type: 'image/png',
+      purpose: 'maskable',
+    },
+  ];
+  if (iconHref && iconExt === '.svg') {
+    icons.unshift({
+      src: iconHref,
+      sizes: 'any',
+      type: iconType,
+      purpose: 'any',
+    });
+  }
+
   const manifest = {
     id: scope,
     name: title,
@@ -46,16 +155,7 @@ export function generateDocsPwaAssets({
     display: 'standalone',
     theme_color: themeColor,
     background_color: backgroundColor,
-    icons: iconHref
-      ? [
-          {
-            src: iconHref,
-            sizes: iconExt === '.svg' ? 'any' : '192x192 512x512',
-            type: iconType,
-            purpose: 'any',
-          },
-        ]
-      : [],
+    icons,
   };
 
   fs.writeFileSync(path.join(publicDest, 'manifest.webmanifest'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');

@@ -4,8 +4,6 @@ sidebar:
   label: Frontend UI Kits
 ---
 
-# Universal Frontend UI Kits — Design System v5.0.0
-
 Lockstep `@faserf/*` packages (`5.0.0`) built on one oklch token layer (`@faserf/tokens`) and one Lit 3 web component core (`@faserf/ui-core`).
 
 ## Packages

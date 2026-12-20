@@ -514,7 +514,7 @@ jobs:
 
           files = []
           if roots:
-              subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "build", "ruff", "pytest", "pytest-asyncio", "pyyaml", "aiohttp", "voluptuous"], check=True)
+              subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "build", "ruff", "pytest", "pytest-asyncio", "pyyaml", "aiohttp", "httpx", "voluptuous"], check=True)
               if pathlib.Path("packages").is_dir():
                   subprocess.run([sys.executable, "-m", "ruff", "check", "packages/"], check=True)
               pkg_tests = [
@@ -539,7 +539,7 @@ jobs:
                   with tempfile.TemporaryDirectory() as td:
                       venv_py = pathlib.Path(td) / "bin" / "python"
                       subprocess.run([sys.executable, "-m", "venv", td], check=True)
-                      subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "aiohttp", "voluptuous"], check=True)
+                      subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "aiohttp", "httpx", "voluptuous"], check=True)
                       subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "--no-deps", *wheels], check=True)
                       verify_code = (
                           "import importlib\n"
