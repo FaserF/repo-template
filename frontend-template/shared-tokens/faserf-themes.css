@@ -1,4 +1,4 @@
-/* Centralized FaserF Per-Device Theme Presets v2.0.0 (Dark / Light / OLED / Minimal) */
+/* Centralized FaserF Per-Device Theme & Accent Presets v3.0.0 (Dark / Light / OLED / Minimal + Semantic Accents) */
 @font-face {
   font-family: "IBM Plex Sans";
   font-style: normal;
@@ -133,4 +133,64 @@
   --paper-font-body1_-_font-family: "IBM Plex Sans", "Inter", system-ui, -apple-system, sans-serif;
   --paper-font-code_-_font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
   font-family: "IBM Plex Sans", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+/* Light mode contrast polish (inspired by CUSM) */
+[data-theme="light"] .faserf-muted,
+[data-faserf-theme="light"] .faserf-muted {
+  color: #475569;
+}
+
+[data-theme="light"] select,
+[data-faserf-theme="light"] select {
+  color-scheme: light;
+}
+
+[data-theme="dark"] select,
+[data-theme="oled"] select,
+[data-faserf-theme="dark"] select,
+[data-faserf-theme="oled"] select,
+[data-faserf-theme="minimal"] select {
+  color-scheme: dark;
+}
+
+/* Opt-in Semantic Accent Presets (Cyan remains FaserF default) */
+[data-faserf-accent="cyan"] {
+  --faserf-accent: #03a9f4;
+  --faserf-accent-dark: #0284c7;
+  --faserf-accent-light: #7dd3fc;
+  --faserf-accent-alpha: rgba(3, 169, 244, 0.14);
+  --faserf-accent-glow: rgba(3, 169, 244, 0.28);
+}
+
+[data-faserf-accent="emerald"] {
+  --faserf-accent: #10b981;
+  --faserf-accent-dark: #059669;
+  --faserf-accent-light: #6ee7b7;
+  --faserf-accent-alpha: rgba(16, 185, 129, 0.14);
+  --faserf-accent-glow: rgba(16, 185, 129, 0.28);
+}
+
+[data-faserf-accent="indigo"] {
+  --faserf-accent: #6366f1;
+  --faserf-accent-dark: #4f46e5;
+  --faserf-accent-light: #a5b4fc;
+  --faserf-accent-alpha: rgba(99, 102, 241, 0.14);
+  --faserf-accent-glow: rgba(99, 102, 241, 0.28);
+}
+
+[data-faserf-accent="amber"] {
+  --faserf-accent: #f59e0b;
+  --faserf-accent-dark: #d97706;
+  --faserf-accent-light: #fcd34d;
+  --faserf-accent-alpha: rgba(245, 158, 11, 0.14);
+  --faserf-accent-glow: rgba(245, 158, 11, 0.28);
+}
+
+[data-faserf-accent="coral"] {
+  --faserf-accent: #f43f5e;
+  --faserf-accent-dark: #e11d48;
+  --faserf-accent-light: #fda4af;
+  --faserf-accent-alpha: rgba(244, 63, 94, 0.14);
+  --faserf-accent-glow: rgba(244, 63, 94, 0.28);
 }

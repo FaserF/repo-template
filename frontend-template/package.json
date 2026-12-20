@@ -1,10 +1,11 @@
 {
   "name": "@faserf/frontend-workspace",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/astro-ui, @faserf/ha-ui, @faserf/addon-ui, and @faserf/jellyfin-ui",
+  "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/pwa-core, @faserf/astro-ui, @faserf/ha-ui, @faserf/addon-ui, and @faserf/jellyfin-ui",
   "workspaces": [
     "shared-tokens",
+    "pwa-core",
     "astro-ui",
     "ha-ui",
     "addon-ui",
@@ -12,7 +13,7 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "npm --workspace=ha-ui run build && npm --workspace=addon-ui run build",
+    "build": "npm --workspace=pwa-core run build && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build",
     "test": "vitest run"
   },
   "devDependencies": {

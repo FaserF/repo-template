@@ -82,8 +82,10 @@ jobs:
           skip-recent: 5
 
       - name: Clean up old GHCR images
-        if: hashFiles('.github/scripts/cleanup_ghcr.js') != ''
+        if: hashFiles('.github/scripts/cleanup_ghcr.js') != '' || hashFiles('scripts/cleanup_ghcr.js') != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
-        run: node .github/scripts/cleanup_ghcr.js
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          if [ -f .github/scripts/cleanup_ghcr.js ]; then node .github/scripts/cleanup_ghcr.js; else node scripts/cleanup_ghcr.js; fi

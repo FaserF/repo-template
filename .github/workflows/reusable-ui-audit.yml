@@ -8,7 +8,7 @@ on:
         type: string
         default: "dist"
       mode:
-        description: "Contract mode: 'astro' (full shell) or 'pages' (Starlight docs footer)"
+        description: "Contract mode: 'astro', 'pages', 'addon-ui', 'ha-panel', 'web-spa', or 'fullstack'"
         type: string
         default: "astro"
       build_cmd:
@@ -19,8 +19,28 @@ on:
         description: "Working directory for build"
         type: string
         default: "."
+      url:
+        description: "Optional live base URL instead of serving dist_dir"
+        type: string
+        default: ""
+      health_url:
+        description: "Optional health URL to poll before E2E checks"
+        type: string
+        default: ""
+      routes:
+        description: "Comma-separated routes to audit"
+        type: string
+        default: "/"
+      check_offline:
+        description: "Verify offline resilience (no crash on network drop)"
+        type: boolean
+        default: false
       run_playwright:
         description: "Run headless Playwright E2E checks ('auto', 'true', 'false')"
+        type: string
+        default: "auto"
+      tier:
+        description: "Execution tier ('auto', 'short', 'normal', 'full')"
         type: string
         default: "auto"
       runner:
@@ -39,20 +59,21 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout Target Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Checkout FaserF/repo-template validators
         if: github.repository != 'FaserF/repo-template'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: FaserF/repo-template
           path: .faserf-template
           sparse-checkout: |
             scripts/validate_ui_contract.mjs
             scripts/test_ui_e2e.mjs
+            scripts/test_ux_compliance.mjs
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
           registry-url: "https://npm.pkg.github.com"
@@ -68,21 +89,48 @@ jobs:
           ${{ inputs.build_cmd }}
 
       - name: Run Static UI/UX Contract Validator
+        if: inputs.url == ''
         run: |
           VALIDATOR="scripts/validate_ui_contract.mjs"
           if [ ! -f "$VALIDATOR" ]; then VALIDATOR=".faserf-template/scripts/validate_ui_contract.mjs"; fi
           node "$VALIDATOR" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}"
 
-      - name: Run Headless Playwright E2E Gate (repo-template main/release; other repos release-only)
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        if: inputs.tier != 'short'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-v3
+
+      - name: Run Headless Playwright E2E Gate
         if: >
-          inputs.run_playwright == 'true' ||
-          (inputs.run_playwright == 'auto' && (
-            (github.repository == 'FaserF/repo-template' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main')) ||
-            (github.repository != 'FaserF/repo-template' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')))
-          ))
+          inputs.tier != 'short' && (
+            inputs.run_playwright == 'true' ||
+            inputs.tier == 'full' ||
+            (inputs.run_playwright == 'auto' && (
+              (github.repository == 'FaserF/repo-template' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main')) ||
+              (github.repository != 'FaserF/repo-template' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')))
+            ))
+          )
         run: |
           npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          fi
           E2E_SCRIPT="scripts/test_ui_e2e.mjs"
           if [ ! -f "$E2E_SCRIPT" ]; then E2E_SCRIPT=".faserf-template/scripts/test_ui_e2e.mjs"; fi
-          node "$E2E_SCRIPT" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}"
+          TARGET_ARGS="--dist ${{ inputs.dist_dir }}"
+          if [ -n "${{ inputs.url }}" ]; then TARGET_ARGS="--url ${{ inputs.url }}"; fi
+          if [ -n "${{ inputs.health_url }}" ]; then TARGET_ARGS="$TARGET_ARGS --health-url ${{ inputs.health_url }}"; fi
+          OFFLINE_FLAG=""
+          if [ "${{ inputs.check_offline }}" = "true" ]; then OFFLINE_FLAG="--check-offline"; fi
+          node "$E2E_SCRIPT" $TARGET_ARGS --mode "${{ inputs.mode }}" --routes "${{ inputs.routes }}" $OFFLINE_FLAG --screenshots .tmp-ui-shots
+
+      - name: Upload Playwright Screenshots
+        if: always() && hashFiles('.tmp-ui-shots/**') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-audit-screenshots-${{ inputs.mode }}
+          path: .tmp-ui-shots/
+          retention-days: 14

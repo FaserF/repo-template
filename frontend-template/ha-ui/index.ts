@@ -75,9 +75,12 @@ export {
 export { haMarkdownStyles, markdownToSafeHtml, renderRichMarkdown } from "./markdown";
 export {
   haUiPrimitiveStyles,
+  renderCopyableValue,
   renderEmptyState,
   renderGlassModal,
   renderHeroCard,
+  renderKeyboardShortcutsModal,
+  renderNonLinearLoader,
   renderSkeletonCards,
   renderSkeletonRows,
   renderStatusPill,
@@ -86,6 +89,13 @@ export {
   type HaStatusTone,
   type HeroCardOptions,
 } from "./primitives";
+export {
+  attachTableScrollIndicators,
+  HaPanelResilienceController,
+  haResilienceStyles,
+  renderOfflineBanner,
+  type HaResilienceState,
+} from "./resilience";
 export {
   FASERF_THEMES,
   getStoredFaserfTheme,

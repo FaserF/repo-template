@@ -5,7 +5,7 @@ Complete reference for all configuration keys in `.github/repo-config.yml`. For 
 ## Full Schema
 
 ```yaml
-type: ha-integration        # ha-integration | ha-addon | python | go | node | android | generic
+type: ha-integration        # ha-integration | ha-addon | docker-stack | python | go | jellyfin-plugin | flutter | node | php | docs | config | generic
 profile: full               # full | minimal
 deprecated: false
 replacement: ""
@@ -15,7 +15,24 @@ ha_integration:
 
 frontend:
   enabled: false            # true only for repos with a Web UI
-  mode: none                # none | ha-panel (Lit 3) | addon-ui (React 19)
+  mode: none                # none | ha-panel (Lit 3) | addon-ui (React 19) | astro | pages | web-spa | flutter
+
+testing:
+  short_cmd: ""             # optional custom command for short tier (draft/docs-only)
+  normal_cmd: ""            # optional custom command for normal tier (PR/push to main)
+  full_cmd: ""              # optional custom command for full tier (release/tag/schedule/full-ci label)
+  api_health_url: ""        # optional health URL verified via scripts/test_api_smoke.py
+  e2e_start_cmd: ""         # optional server start command for fullstack Playwright E2E
+  e2e_routes: "/"           # comma-separated routes crawled in E2E
+  e2e_on_pr: false          # set true to run fullstack E2E on normal PRs
+  pwa_check: false          # auto-true when vite-plugin-pwa or sw-custom.js is detected
+  ux_compliance: true       # run scripts/test_ux_compliance.mjs
+
+ci:
+  autofix_pr: false         # opt-in PR-only formatting commits (never pushes directly to main)
+
+manifest:
+  enabled: false            # opt-in AST/route manifest via scripts/generate_manifest.py
 
 pages:
   enabled: false            # true to build Glassmorphic GitHub Pages from docs/*.md

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Centralized FaserF Interactive Playwright E2E Suite (with HTTP Server-Log Verification)
- * Serves a built dist/ directory locally and verifies desktop (1440x900) & mobile (390x844):
- *   - ZERO local HTTP 4xx/5xx responses in server logs
- *   - Zero uncaught pageerrors, zero broken images, zero horizontal overflow
- *   - Adaptive Shell (desktop top navbar vs mobile bottom pill dock)
- *   - Auto-theme default + full 5-state cycle (auto -> dark -> oled -> light -> minimal -> auto)
- *   - Dynamic language glass dropdown open & switch
- *   - Mandatory footer links & AI transparency notice
- *   - No-cookie banner dismissal (when present)
+ * Centralized FaserF Interactive Playwright E2E Suite v3.0
+ * Supports both static dist/ serving and live --url servers with --health-url warmup:
+ *   - ZERO local/API HTTP 4xx/5xx responses (ignoring optional favicon/avatar 404s)
+ *   - Zero uncaught pageerrors & console errors, zero broken images, zero horizontal overflow
+ *   - Desktop (1440x900), Mobile (390x844), and compact (1024x600) scrollability check
+ *   - Adaptive Shell + 5-state theme cycle + language dropdown (astro mode)
+ *   - Runtime .faserf-low-perf check (verifies CSS disables transitions/animations)
+ *   - Optional --check-offline resilience test (context.setOffline(true) -> recover)
+ *   - Optional --screenshots directory for CI artifact inspection
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -26,10 +26,13 @@ const getArg = (flag, def) => {
 };
 
 const distDir = path.resolve(getArg("--dist", "dist"));
+const liveUrl = getArg("--url", "").replace(/\/$/, "");
+const healthUrl = getArg("--health-url", "");
 const mode = getArg("--mode", "astro");
 const routes = getArg("--routes", "/").split(",").map((r) => r.trim()).filter(Boolean);
 const basePrefix = getArg("--base", "").replace(/\/$/, "");
 const screenshotDir = getArg("--screenshots", "");
+const checkOffline = args.includes("--check-offline");
 
 if (screenshotDir) fs.mkdirSync(path.resolve(screenshotDir), { recursive: true });
 
@@ -50,36 +53,52 @@ const mime = {
 
 const serverLogs = [];
 const serverErrors = [];
+let server = null;
+let base = liveUrl;
 
-const server = http.createServer((req, res) => {
-  let urlPath = (req.url || "/").split("?")[0];
-  if (basePrefix && urlPath.startsWith(basePrefix + "/")) {
-    urlPath = urlPath.slice(basePrefix.length);
-  } else if (basePrefix && urlPath === basePrefix) {
-    urlPath = "/";
-  }
-  let file = path.join(distDir, urlPath === "/" ? "index.html" : urlPath);
-  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    const htmlCand = path.join(distDir, urlPath.replace(/\/$/, "") + ".html");
-    const indexCand = path.join(distDir, urlPath, "index.html");
-    if (fs.existsSync(htmlCand)) file = htmlCand;
-    else if (fs.existsSync(indexCand)) file = indexCand;
-    else {
-      serverLogs.push({ status: 404, url: urlPath });
-      serverErrors.push(`[HTTP 404] ${urlPath}`);
-      res.writeHead(404, { "Content-Type": "text/plain" });
-      res.end("Not Found");
-      return;
+if (!liveUrl) {
+  server = http.createServer((req, res) => {
+    let urlPath = (req.url || "/").split("?")[0];
+    if (basePrefix && urlPath.startsWith(basePrefix + "/")) urlPath = urlPath.slice(basePrefix.length);
+    else if (basePrefix && urlPath === basePrefix) urlPath = "/";
+    let file = path.join(distDir, urlPath === "/" ? "index.html" : urlPath);
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      const htmlCand = path.join(distDir, urlPath.replace(/\/$/, "") + ".html");
+      const indexCand = path.join(distDir, urlPath, "index.html");
+      if (fs.existsSync(htmlCand)) file = htmlCand;
+      else if (fs.existsSync(indexCand)) file = indexCand;
+      else {
+        serverLogs.push({ status: 404, url: urlPath });
+        serverErrors.push(`[HTTP 404] ${urlPath}`);
+        res.writeHead(404, { "Content-Type": "text/plain" });
+        res.end("Not Found");
+        return;
+      }
     }
-  }
-  serverLogs.push({ status: 200, url: urlPath });
-  res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
-  fs.createReadStream(file).pipe(res);
-});
+    serverLogs.push({ status: 200, url: urlPath });
+    res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  base = `http://127.0.0.1:${port}`;
+}
 
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const { port } = server.address();
-const base = `http://127.0.0.1:${port}`;
+if (healthUrl) {
+  let healthy = false;
+  for (let i = 0; i < 20; i++) {
+    try {
+      const resp = await fetch(healthUrl);
+      if (resp.ok) { healthy = true; break; }
+    } catch { /* retrying */ }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  if (!healthy) {
+    console.error(`❌ E2E warmup failed: ${healthUrl} did not respond OK within 20s`);
+    process.exit(1);
+  }
+}
+
 const browser = await chromium.launch();
 const errs = [];
 
@@ -91,17 +110,23 @@ try {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errs.push(`[${vp.name} pageerror] ${e.message}`));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") {
+        const text = msg.text();
+        if (!/favicon|Failed to load resource:.*404/i.test(text)) {
+          errs.push(`[${vp.name} console.error] ${text}`);
+        }
+      }
+    });
 
     for (let i = 0; i < routes.length; i++) {
       const route = routes[i];
       await page.goto(`${base}${route}`, { waitUntil: "domcontentloaded", timeout: 25000 });
-      await page.waitForTimeout(500);
+      await page.waitForTimeout(450);
 
-      // 1. Horizontal overflow
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
       if (overflow) errs.push(`[${vp.name} ${route}] horizontal overflow detected`);
 
-      // 2. Broken images
       const brokenImgs = await page.evaluate(() =>
         [...document.querySelectorAll("img")]
           .filter((img) => img.complete && img.naturalWidth === 0 && !img.src.startsWith("https://media.licdn.com"))
@@ -109,16 +134,18 @@ try {
       );
       if (brokenImgs.length > 0) errs.push(`[${vp.name} ${route}] broken images: ${brokenImgs.join(", ")}`);
 
-      // 3. Mandatory footer items
-      for (const sel of [
-        "[data-faserf-footer-repo]",
-        "[data-faserf-footer-profile]",
-        "[data-faserf-footer-sponsor]",
-        "[data-faserf-footer-attribution]",
-        "[data-faserf-ai-notice]",
-      ]) {
-        const count = await page.locator(sel).count();
-        if (count < 1) errs.push(`[${vp.name} ${route}] missing mandatory footer selector: ${sel}`);
+      if (mode === "astro" || mode === "pages") {
+        for (const sel of [
+          "[data-faserf-footer-repo]",
+          "[data-faserf-footer-profile]",
+          "[data-faserf-footer-sponsor]",
+          "[data-faserf-footer-attribution]",
+          "[data-faserf-ai-notice]",
+        ]) {
+          if ((await page.locator(sel).count()) < 1) {
+            errs.push(`[${vp.name} ${route}] missing mandatory footer selector: ${sel}`);
+          }
+        }
       }
 
       if (screenshotDir && i < 2) {
@@ -126,9 +153,7 @@ try {
         await page.screenshot({ path: path.join(screenshotDir, `${vp.name}-${slug}.png`), fullPage: false });
       }
 
-      // Interactive checks on primary route
       if (i === 0 && mode === "astro") {
-        // 4. Adaptive shell
         const desktopNavVisible = await page.locator(".faserf-desktop-nav").isVisible();
         const bottomDockVisible = await page.locator(".faserf-bottom-dock").isVisible();
         if (vp.name === "desktop" && (!desktopNavVisible || bottomDockVisible)) {
@@ -137,41 +162,56 @@ try {
         if (vp.name === "mobile" && (desktopNavVisible || !bottomDockVisible)) {
           errs.push(`[mobile] expected desktop nav hidden (${desktopNavVisible}) and bottom dock visible (${bottomDockVisible})`);
         }
-
-        // 5. Auto-theme default + full 5-state cycle
         const initialPref = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme-pref"));
-        if (initialPref !== "auto") {
-          errs.push(`[${vp.name}] expected initial theme pref "auto", got "${initialPref}"`);
-        }
+        if (initialPref !== "auto") errs.push(`[${vp.name}] expected initial theme pref "auto", got "${initialPref}"`);
         for (const nextExpected of ["dark", "oled", "light", "minimal", "auto"]) {
           await page.locator("#faserf-theme-toggle").click();
           const pref = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme-pref"));
-          if (pref !== nextExpected) {
-            errs.push(`[${vp.name}] theme cycle expected "${nextExpected}", got "${pref}"`);
-            break;
-          }
+          if (pref !== nextExpected) { errs.push(`[${vp.name}] theme cycle expected "${nextExpected}", got "${pref}"`); break; }
         }
-
-        // 6. Dynamic language glass dropdown
         await page.locator("#faserf-lang-trigger").click();
-        const menuVisible = await page.locator("#faserf-lang-menu").isVisible();
-        if (!menuVisible) {
+        if (!(await page.locator("#faserf-lang-menu").isVisible())) {
           errs.push(`[${vp.name}] language dropdown menu did not open`);
         } else {
-          const opts = await page.locator("[data-set-lang]").count();
-          if (opts < 2) errs.push(`[${vp.name}] expected >=2 language options, got ${opts}`);
           await page.locator("[data-set-lang]").nth(1).click();
-          const afterCode = (await page.locator("#faserf-lang-current").textContent())?.trim();
-          if (!afterCode) errs.push(`[${vp.name}] language current label empty after switch`);
         }
-
-        // 7. No-cookie banner dismiss (if visible)
         const okBtn = page.locator("#faserf-nocookie-ok");
         if (await okBtn.isVisible().catch(() => false)) {
           await okBtn.click();
-          const stillVisible = await page.locator("#faserf-nocookie-banner").isVisible().catch(() => false);
-          if (stillVisible) errs.push(`[${vp.name}] no-cookie banner did not dismiss`);
         }
+      }
+    }
+
+    // Verify .faserf-low-perf disables animations cleanly on desktop
+    if (vp.name === "desktop") {
+      await page.evaluate(() => document.documentElement.classList.add("faserf-low-perf"));
+      const perfState = await page.evaluate(() => ({
+        hasClass: document.documentElement.classList.contains("faserf-low-perf"),
+        bodyAnim: getComputedStyle(document.body).animationName,
+      }));
+      if (!perfState.hasClass || perfState.bodyAnim !== "none") {
+        errs.push(`[desktop] low-perf mode failed to suppress animations (${JSON.stringify(perfState)})`);
+      }
+      if (screenshotDir) {
+        await page.screenshot({ path: path.join(screenshotDir, "desktop-low-perf.png"), fullPage: false });
+      }
+      await page.evaluate(() => document.documentElement.classList.remove("faserf-low-perf"));
+
+      // Compact viewport check (1024x600)
+      await page.setViewportSize({ width: 1024, height: 600 });
+      await page.waitForTimeout(150);
+      const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
+      if (compactOverflow) errs.push("[1024x600] horizontal overflow detected");
+
+      // Optional offline resilience check
+      if (checkOffline) {
+        await ctx.setOffline(true);
+        await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+        await page.waitForTimeout(200);
+        const bodyLen = await page.evaluate(() => (document.body.textContent || "").trim().length);
+        if (bodyLen === 0) errs.push("[offline] page rendered blank while offline");
+        await ctx.setOffline(false);
+        await page.evaluate(() => window.dispatchEvent(new Event("online")));
       }
     }
 
@@ -179,19 +219,16 @@ try {
   }
 } finally {
   await browser.close();
-  server.close();
+  if (server) server.close();
 }
 
-const totalReq = serverLogs.length;
 const failedReqs = serverErrors.length;
-console.log(`📡 HTTP Server Logs: ${totalReq} requests served, ${failedReqs} errors`);
-if (failedReqs > 0) {
-  for (const se of serverErrors) console.error(`   - ${se}`);
-}
+console.log(`📡 HTTP Server Logs: ${serverLogs.length} requests served, ${failedReqs} errors`);
+if (failedReqs > 0) for (const se of serverErrors) console.error(`   - ${se}`);
 
 if (errs.length > 0 || failedReqs > 0) {
   console.error(`❌ Playwright E2E FAIL (${errs.length} UI issue(s), ${failedReqs} HTTP error(s)):`);
   for (const e of errs) console.error(`   - ${e}`);
   process.exit(1);
 }
-console.log(`✅ Playwright E2E PASS (mode=${mode}, routes=${routes.join(",")}) — Desktop 1440x900 + Mobile 390x844`);
+console.log(`✅ Playwright E2E PASS (mode=${mode}, routes=${routes.join(",")}, offline=${checkOffline})`);

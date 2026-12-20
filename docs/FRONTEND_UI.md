@@ -1,23 +1,27 @@
-# Universal Frontend UI Kits (`ha-ui` & `addon-ui`)
+# Universal Frontend UI Kits (`@faserf/tokens`, `@faserf/pwa-core`, `ha-ui`, `addon-ui`, `astro-ui`) — v3.0.0
 
-Centralized UI primitives inspired by **Revera Media Hub** and **Finance Hub**, shared via `FaserF/repo-template`. See [Configuration](CONFIGURATION.md) to enable opt-in syncing.
+Centralized UI primitives, adaptive performance throttling, and two-tier offline resilience shared via `FaserF/repo-template`. See [Configuration](CONFIGURATION.md) to enable opt-in syncing.
 
-## 1. Shared Design Tokens (`shared-tokens/faserf-tokens.css`)
+## 1. Shared Design Tokens (`@faserf/tokens` v3.0.0)
 
-- **HA-Adaptive Glassmorphism**: Automatically inherits `--primary-background-color`, `--ha-card-background`, and `--primary-color` in Home Assistant Light and Dark themes.
-- **Standalone OLED Dark**: Apply `data-theme="oled"` for standalone Ingress apps (`hassio-addons`).
-- **60fps Spring Physics**: `--faserf-spring: cubic-bezier(0.22, 1, 0.36, 1)`, `.faserf-gpu-layer`, and `.faserf-skeleton` shimmer loaders with automatic `prefers-reduced-motion` support.
+- **HA-Adaptive Glassmorphism & 4 Themes**: Dark, Light, OLED (`data-theme="oled"`), and Minimal, plus semantic accent presets (`[data-faserf-accent="cyan"|"emerald"|"indigo"|"amber"|"coral"]`, Cyan default).
+- **Non-Linear Motion & Feedback**: `.faserf-nonlinear-spin`, `.faserf-nonlinear-pulse`, `.faserf-menu-in/out`, `.faserf-scale-in`, `.faserf-slide-up/down`, `.faserf-shake`, `.faserf-skeleton-glow`, and opt-in Cyan-anchored `.faserf-neon-aura`.
+- **Adaptive Low Performance Mode**: `.faserf-low-perf` (and `.low-perf` alias) suppresses transitions, animations, `backdrop-filter`, and ambient glows on constrained devices, low battery, `saveData`, or sustained main-thread load.
+- **Accessibility & Legibility**: `:focus-visible` accent rings, dark/light `<select>`/`<option>` contrast fixes, horizontal table scroll arrows, and thin scrollbars.
 
-## 2. Lit 3 HA Panel Kit (`frontend-template/ha-ui/`)
+## 2. Two-Tier PWA & Offline Resilience (`@faserf/pwa-core` v3.0.0)
 
-- `ha-panel-shell.ts`: Sticky 56px HA topbar + Revera-style floating bottom thumb pill + detached circular `Config & About` button.
-- `vite-repo-meta.ts`: Build-time `virtual:ha-repo-meta` plugin reading `manifest.json`, `LICENSE`, `THIRD_PARTY_NOTICES.md`, and `README.md` headings.
-- `config-view.ts`: Dynamic Home Assistant `OptionsFlow` renderer (`/api/config/config_entries/options/flow`).
-- `about-view.ts`: Repo metadata, links, license, credits, chaptered README reader, and live Open GitHub Issues.
-- `chat.ts`: Reusable glassmorphic chat thread, streaming/status pills, and prompt composer (`ha-agy-headless`, AI assistants, messaging panels).
+- **Standalone Web/SPA/Add-on/Astro/Pages**: Full Workbox preset (`createFaserfPwaConfig`), scope-safe `sw-custom.js`, `OfflineMutationQueue` (max 50, exponential backoff, fail-fast on 502/503/504, 4xx discard, 5m expiry + 2m decision cache), `NetworkSupervisor`, `FaserfPerformanceEngine`, and dynamic Canvas status favicon.
+- **Embedded HA Panels (`ha-panel`)**: Lightweight resilience controller (`ha-ui/resilience.ts`) with offline queue, reconnect banner, performance engine, and table scroll indicators — **strictly zero Service Worker registration** so Home Assistant keeps sole SW ownership.
 
-## 3. React 19 Add-on Kit (`frontend-template/addon-ui/`)
+## 3. Lit 3 HA Panel Kit (`frontend-template/ha-ui/`)
 
-Synced into `hassio-addons/.shared/addon_ui/` and distributed by `sync_shared_base.py --check`:
+- `ha-panel-shell.ts`, `config-view.ts`, `about-view.ts`, `chat.ts`, `resilience.ts`, plus `renderNonLinearLoader`, `renderCopyableValue`, and `renderKeyboardShortcutsModal`.
 
-- `FloatingDock.tsx`, `GlassCard.tsx`, `SkeletonBlock.tsx`, `AboutModal.tsx`, `OpenIssuesList.tsx`, and `ChatStream.tsx` (ready for `whatsapp`, `AegisBot`, and AI add-ons).
+## 4. React 19 Add-on Kit (`frontend-template/addon-ui/`)
+
+- Existing kit (`FloatingDock`, `GlassCard`, `SkeletonBlock`, `AboutModal`, `OpenIssuesList`, `ChatStream`) plus v3.0 additions: `NonLinearLoader`, `KeyboardShortcutsModal`, `CopyableCell`, `ChangelogModal`, `OfflineStatusBanner`, and hooks (`usePerformanceEngine`, `useNetworkResilience`, `useOptimisticState`, `useUrlState`, `useTableScrollIndicators`).
+
+## 5. Astro & Pages (`astro-ui` & `pages-template`)
+
+- `BaseLayout.astro` supports `accentPreset`, `enablePerfEngine` (default `true`), and optional `pwaSwUrl`.

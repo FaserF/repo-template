@@ -122,11 +122,24 @@ on:
       - ".github/ISSUE_TEMPLATE/**"
   pull_request:
     branches: [main, master]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths-ignore:
       - "docs/**"
       - "*.md"
       - ".github/ISSUE_TEMPLATE/**"
+  release:
+    types: [published]
   workflow_dispatch:
+    inputs:
+      tier:
+        description: "Test execution tier"
+        type: choice
+        default: "full"
+        options:
+          - auto
+          - short
+          - normal
+          - full
 
 permissions:
   contents: write
@@ -138,6 +151,7 @@ jobs:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-ci.yml@{TEMPLATE_VERSION}
     with:
       project_type: "{repo_type}"
+      tier: ${{{{ github.event.inputs.tier || 'auto' }}}}
     secrets: inherit
 """
 

@@ -12,10 +12,12 @@ const cfg = fs.existsSync(configPath)
 const accent = cfg.accentColor || '#03a9f4';
 const defaultMode = cfg.defaultMode || 'auto';
 const enableMermaid = Boolean(cfg.mermaid);
+const manifestUrl = cfg.manifest || '';
 ---
 
 <Default {...Astro.props}><slot /></Default>
 <ClientRouter />
+{manifestUrl && <link rel="manifest" href={manifestUrl} />}
 
 <style is:inline set:html={`
   :root,

@@ -12,8 +12,11 @@ export interface Props {
   canonical?: string;
   lang?: string;
   accentColor?: string;
+  accentPreset?: "cyan" | "emerald" | "indigo" | "amber" | "coral";
   defaultTheme?: "auto" | "dark" | "light" | "oled" | "minimal";
   manifest?: string;
+  pwaSwUrl?: string;
+  enablePerfEngine?: boolean;
   icon?: string;
 }
 
@@ -25,14 +28,17 @@ const {
   canonical,
   lang = "en",
   accentColor,
+  accentPreset = "cyan",
   defaultTheme = "auto",
   manifest,
+  pwaSwUrl,
+  enablePerfEngine = true,
   icon = "/assets/img/favicon/favicon-32x32.png",
 } = Astro.props;
 ---
 
 <!doctype html>
-<html lang={lang} data-theme="dark" data-faserf-theme="dark" data-faserf-theme-pref={defaultTheme}>
+<html lang={lang} data-theme="dark" data-faserf-theme="dark" data-faserf-theme-pref={defaultTheme} data-faserf-accent={accentPreset}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -154,5 +160,50 @@ const {
         document.addEventListener("astro:page-load", initInteractive);
       })();
     </script>
+    {enablePerfEngine && (
+      <script is:inline>
+        (() => {
+          try {
+            const pref = localStorage.getItem("faserf_perf_mode") || "intelligent";
+            const root = document.documentElement;
+            const applyPerf = (active) => {
+              root.classList.toggle("faserf-low-perf", active);
+              root.classList.toggle("low-perf", active);
+            };
+            if (pref === "always-on") return applyPerf(true);
+            if (pref === "always-off") return applyPerf(false);
+            const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            const saveData = navigator.connection && navigator.connection.saveData === true;
+            if (reduced || saveData) applyPerf(true);
+            if ("PerformanceObserver" in window) {
+              let spikes = 0;
+              let last = Date.now();
+              const obs = new PerformanceObserver((list) => {
+                if (document.visibilityState !== "visible") return;
+                const now = Date.now();
+                if (now - last > 10000) spikes = 0;
+                for (const entry of list.getEntries()) {
+                  if (entry.duration > 100) {
+                    spikes += 1;
+                    last = now;
+                    if (spikes >= 4) { applyPerf(true); spikes = 0; }
+                  }
+                }
+              });
+              obs.observe({ entryTypes: ["longtask"] });
+            }
+          } catch {}
+        })();
+      </script>
+    )}
+    {pwaSwUrl && (
+      <script is:inline define:vars={{ pwaSwUrl }}>
+        if ("serviceWorker" in navigator) {
+          window.addEventListener("load", () => {
+            navigator.serviceWorker.register(pwaSwUrl).catch(() => {});
+          });
+        }
+      </script>
+    )}
   </body>
 </html>

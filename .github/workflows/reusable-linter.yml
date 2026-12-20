@@ -3,6 +3,14 @@ name: Reusable Linter Workflow
 on:
   workflow_call:
     inputs:
+      tier:
+        description: "Lint depth ('auto', 'short', 'normal', 'full')"
+        type: string
+        default: "auto"
+      autofix_pr:
+        description: "Opt-in PR-only auto-fix commit (NEVER commits directly to main/master)"
+        type: boolean
+        default: false
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -16,27 +24,34 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
 
       - name: Detect Project Components
         id: detect
         run: |
           has_py="false"
           has_node="false"
-          if find . -name "*.py" -not -path "./.git/*" | grep -q .; then
+          has_sh="false"
+          if find . -name "*.py" -not -path "./.git/*" -not -path "./node_modules/*" | grep -q .; then
             has_py="true"
           fi
-          if [ -f "package.json" ] || [ -f "apps/gamakay-ui/package.json" ]; then
-            has_node="true"
+          for d in . frontend web admin panel; do
+            if [ -f "$d/package.json" ]; then has_node="true"; fi
+          done
+          if find . -name "*.sh" -not -path "./.git/*" -not -path "./node_modules/*" | grep -q .; then
+            has_sh="true"
           fi
           {
             echo "has_python=$has_py"
             echo "has_node=$has_node"
+            echo "has_sh=$has_sh"
           } >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js Environment
         uses: actions/setup-node@v7
         with:
-          node-version: "26"
+          node-version: "22"
           registry-url: "https://npm.pkg.github.com"
           scope: "@faserf"
 
@@ -98,13 +113,16 @@ jobs:
       - name: Ruff Linter & Formatter (Python)
         if: steps.detect.outputs.has_python == 'true'
         run: |
-          if ! command -v ruff >/dev/null 2>&1; then
-            python3 -m pip install --quiet ruff
+          command -v ruff >/dev/null 2>&1 || python3 -m pip install --quiet ruff
+          if [ "${{ inputs.autofix_pr }}" = "true" ] && [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.fork }}" = "false" ] && [ "${{ github.event.pull_request.draft }}" = "false" ]; then
+            ruff check --fix --select E,F,W,I,UP --ignore E501,C901 .
+            ruff format .
+          else
+            ruff check --output-format=github --select E,F,W,I,UP --ignore E501,C901 .
           fi
-          ruff check --output-format=github --select E,F,W,I,UP --ignore E501,C901 .
 
       - name: Ruff Format Check (Python)
-        if: steps.detect.outputs.has_python == 'true'
+        if: steps.detect.outputs.has_python == 'true' && inputs.autofix_pr == false
         run: |
           if [ -f .ruff.toml ] || ([ -f pyproject.toml ] && grep -qE '\[tool\.ruff(\.format)?\]' pyproject.toml); then
             ruff format --check --exclude scripts/generate_changelog.py --exclude scripts/ai_solver.py .
@@ -116,17 +134,48 @@ jobs:
           pyflakes: false
           flags: "-ignore create-github-app-token"
 
-      - name: Web & Frontend Linting
+      - name: ShellCheck (when *.sh present)
+        if: steps.detect.outputs.has_sh == 'true' && inputs.tier != 'short'
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update -y && sudo apt-get install -y shellcheck || true
+          fi
+          if command -v shellcheck >/dev/null 2>&1; then
+            find . -name "*.sh" -not -path "./.git/*" -not -path "./node_modules/*" | sort | while IFS= read -r script; do
+              shellcheck --severity=warning --shell=bash "$script" || echo "::warning::ShellCheck warning in $script"
+            done
+          fi
+
+      - name: Web & Frontend Linting (Multi-Path)
         if: steps.detect.outputs.has_node == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f "package.json" ]; then
-            npm ci --ignore-scripts || npm install --ignore-scripts
-            npm run lint --if-present
-          fi
-          if [ -f "apps/gamakay-ui/package.json" ]; then
-            cd apps/gamakay-ui
-            npm ci --ignore-scripts || npm install --ignore-scripts
-            npm run lint --if-present
+          for d in . frontend web admin panel; do
+            if [ -f "$d/package.json" ]; then
+              (cd "$d" && (npm ci --ignore-scripts || npm install --ignore-scripts) && npm run lint --if-present)
+            fi
+          done
+
+      - name: Bandit Security Lint (full tier, warn-only)
+        if: steps.detect.outputs.has_python == 'true' && inputs.tier == 'full'
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet bandit
+          if [ -f .bandit ]; then bandit -c .bandit -r . -ll; else bandit -r . -x ./tests,./.venv,./node_modules -ll; fi
+
+      - name: Commit Opt-In PR-Only Formatting Fixes
+        if: >-
+          inputs.autofix_pr == true &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.fork == false &&
+          github.event.pull_request.draft == false &&
+          github.head_ref != github.event.repository.default_branch
+        run: |
+          if ! git diff --quiet; then
+            git config --global user.name "faserf-hermes-agent[bot]"
+            git config --global user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
+            git add -u
+            git commit -m "style: auto-fix PR formatting [skip ci]"
+            git push origin "HEAD:${{ github.head_ref }}"
           fi

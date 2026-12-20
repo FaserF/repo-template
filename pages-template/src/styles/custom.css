@@ -1,4 +1,4 @@
-/* FaserF HA & Add-on Visual Identity mapped onto Starlight Microsoft-Learn 3-column layout (via @faserf/tokens v2.0.0) */
+/* FaserF HA & Add-on Visual Identity mapped onto Starlight Microsoft-Learn 3-column layout (via @faserf/tokens v3.0.0) */
 @import "../../../frontend-template/shared-tokens/faserf-tokens.css";
 @import "../../../frontend-template/shared-tokens/faserf-themes.css";
 
@@ -225,4 +225,17 @@ starlight-toc a[aria-current="true"] {
     transition: none !important;
     transform: none !important;
   }
+}
+
+.faserf-low-perf *,
+.low-perf * {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+select option {
+  background-color: var(--sl-color-bg);
+  color: var(--sl-color-text);
 }

@@ -125,19 +125,21 @@ def run_cmd(
 
 
 def detect_repo_type(repo_name: str, work_dir: Path) -> str:
-    """Classify repository type based on name and directory contents."""
+    """Classify repository across all 11 FaserF archetypes."""
+    try:
+        from scripts.ci_matrix_detect import detect_archetype, load_repo_config
+    except ImportError:
+        from ci_matrix_detect import detect_archetype, load_repo_config  # type: ignore[import-not-found,no-redef]
+
+    cfg = load_repo_config(work_dir)
+    if cfg.get("type"):
+        return detect_archetype(work_dir, cfg)
     lower_name = repo_name.lower()
     if lower_name == "hassio-addons" or lower_name.endswith("-addons"):
         return "ha-addon"
-    if lower_name.startswith("ha-") or (work_dir / "custom_components").is_dir():
+    if lower_name.startswith("ha-") and (work_dir / "custom_components").is_dir():
         return "ha-integration"
-    if (work_dir / "go.mod").is_file():
-        return "go"
-    if (work_dir / "Cargo.toml").is_file():
-        return "rust"
-    if (work_dir / "pyproject.toml").is_file() or (work_dir / "setup.py").is_file():
-        return "python"
-    return "generic"
+    return detect_archetype(work_dir, cfg)
 
 
 def sanitize_no_personal_links(content: str) -> str:
@@ -202,6 +204,15 @@ def _sync_frontend_ui_kit(
         for font_file in fonts_src.iterdir():
             if font_file.is_file():
                 pairs.append((font_file, shared_dir / "fonts" / font_file.name))
+    # Sync lightweight @faserf/pwa-core resilience sources (NO Service Worker for ha-panel)
+    pwa_src = template_root / "pwa-core" / "src"
+    if pwa_src.is_dir():
+        pwa_dest = shared_dir / "pwa-core"
+        pwa_dest.mkdir(parents=True, exist_ok=True)
+        for fname in ("offline-queue.ts", "network-supervisor.ts", "performance-engine.ts", "favicon-status.ts"):
+            cand = pwa_src / fname
+            if cand.is_file():
+                pairs.append((cand, pwa_dest / fname))
 
     for src, dst in pairs:
         new_bytes = src.read_bytes()

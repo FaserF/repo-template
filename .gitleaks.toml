@@ -1,0 +1,18 @@
+# Baseline Gitleaks configuration for FaserF repositories (v3.0)
+title = "FaserF Baseline Secret Rules"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore build artifacts, lockfiles, and synthetic test fixtures"
+paths = [
+  '''node_modules/''',
+  '''dist/''',
+  '''\.venv/''',
+  '''package-lock\.json$''',
+  '''tests/fixtures/''',
+]
+regexes = [
+  '''(?i)(?:mock|fake|dummy|example|placeholder)_[a-z0-9_]+''',
+]

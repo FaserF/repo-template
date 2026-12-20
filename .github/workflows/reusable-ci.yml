@@ -4,9 +4,13 @@ on:
   workflow_call:
     inputs:
       project_type:
-        description: "Project type (ha-integration, ha-addon, go, python, generic)"
+        description: "Project archetype hint (ha-integration, ha-addon, docker-stack, python, go, jellyfin-plugin, flutter, node, php, docs, config, generic)"
         type: string
         default: "generic"
+      tier:
+        description: "Execution depth ('auto', 'short', 'normal', 'full')"
+        type: string
+        default: "auto"
       python_version:
         description: "Python version for test runners"
         type: string
@@ -17,30 +21,43 @@ on:
         default: "auto"
 
 jobs:
-  validate:
-    name: Validate & Test
-    if: github.event_name == 'pull_request' || !contains((github.event.head_commit.message || ''), '[skip-tests]')
-    timeout-minutes: 15
+  detect:
+    name: Detect Archetype & CI Tier
+    if: github.event_name == 'pull_request' || github.event_name == 'release' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || !contains((github.event.head_commit.message || ''), '[skip-tests]')
+    timeout-minutes: 5
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    outputs:
+      archetype: ${{ steps.matrix.outputs.archetype }}
+      tier: ${{ steps.matrix.outputs.tier }}
+      is_ha: ${{ steps.matrix.outputs.is_ha }}
+      is_addon: ${{ steps.matrix.outputs.is_addon }}
+      is_python: ${{ steps.matrix.outputs.is_python }}
+      is_go: ${{ steps.matrix.outputs.is_go }}
+      is_dotnet: ${{ steps.matrix.outputs.is_dotnet }}
+      is_flutter: ${{ steps.matrix.outputs.is_flutter }}
+      is_php: ${{ steps.matrix.outputs.is_php }}
+      is_node: ${{ steps.matrix.outputs.is_node }}
+      is_docker: ${{ steps.matrix.outputs.is_docker }}
+      is_shell: ${{ steps.matrix.outputs.is_shell }}
+      is_docs: ${{ steps.matrix.outputs.is_docs }}
+      has_pwa: ${{ steps.matrix.outputs.has_pwa }}
+      has_alembic: ${{ steps.matrix.outputs.has_alembic }}
+      changed_backend: ${{ steps.matrix.outputs.changed_backend }}
+      changed_frontend: ${{ steps.matrix.outputs.changed_frontend }}
+      changed_infra: ${{ steps.matrix.outputs.changed_infra }}
+      changed_shell: ${{ steps.matrix.outputs.changed_shell }}
+      frontend_dirs: ${{ steps.matrix.outputs.frontend_dirs }}
+      testing_short_cmd: ${{ steps.matrix.outputs.testing_short_cmd }}
+      testing_normal_cmd: ${{ steps.matrix.outputs.testing_normal_cmd }}
+      testing_full_cmd: ${{ steps.matrix.outputs.testing_full_cmd }}
+      testing_api_health_url: ${{ steps.matrix.outputs.testing_api_health_url }}
+      testing_e2e_start_cmd: ${{ steps.matrix.outputs.testing_e2e_start_cmd }}
+      testing_e2e_routes: ${{ steps.matrix.outputs.testing_e2e_routes }}
+      testing_e2e_on_pr: ${{ steps.matrix.outputs.testing_e2e_on_pr }}
+      testing_pwa_check: ${{ steps.matrix.outputs.testing_pwa_check }}
+      testing_ux_compliance: ${{ steps.matrix.outputs.testing_ux_compliance }}
     steps:
-      - name: Runner Pre-Flight & Queue Load Gate
-        if: runner.os == 'Linux' && (runner.environment == 'self-hosted' || github.event.repository.private == true)
-        run: |
-          if [ -f /proc/loadavg ]; then
-            LOAD_1M=$(awk '{print $1}' /proc/loadavg)
-            echo "Current node 1m load: $LOAD_1M"
-            WAIT_SECONDS=0
-            while [ "$(awk 'BEGIN {print ('"$LOAD_1M"' > 6.5)}')" -eq 1 ] && [ "$WAIT_SECONDS" -lt 120 ]; do
-              echo "Host load is high ($LOAD_1M). Queuing for capacity (waited ${WAIT_SECONDS}s)..."
-              sleep 10
-              WAIT_SECONDS=$((WAIT_SECONDS + 10))
-              LOAD_1M=$(awk '{print $1}' /proc/loadavg)
-            done
-            echo "Node load acceptable ($LOAD_1M). Proceeding with execution."
-          fi
-
-      - name: Checkout Code
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -58,239 +75,284 @@ jobs:
           fi
           python3 "$GUARD" --self-test --github-event-name "$EVENT_NAME" --github-before "$BEFORE_SHA" --default-branch "$DEFAULT_BRANCH"
 
-      - name: Detect Project Architecture & Test Suites
-        id: detect
+      - name: Resolve Archetype, Stacks & Tier
+        id: matrix
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref }}
+          IS_DRAFT: ${{ github.event.pull_request.draft == true && 'true' || 'false' }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |
-          TYPE="${{ inputs.project_type }}"
-          IS_HA="false"
-          IS_ADDON="false"
-          IS_PYTHON="false"
-          IS_GO="false"
-          IS_NODE="false"
-          IS_DOTNET="false"
-          IS_DOCKER="false"
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          DETECT="scripts/ci_matrix_detect.py"
+          if [ ! -f "$DETECT" ]; then
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ci_matrix_detect.py -o /tmp/ci_matrix_detect.py
+            DETECT="/tmp/ci_matrix_detect.py"
+          fi
+          DRAFT_FLAG=""
+          [ "$IS_DRAFT" = "true" ] && DRAFT_FLAG="--draft"
+          python3 "$DETECT" \
+            --repo-root . \
+            --project-type "${{ inputs.project_type }}" \
+            --tier "${{ inputs.tier }}" \
+            --event "$EVENT_NAME" \
+            --ref "$REF_NAME" \
+            $DRAFT_FLAG \
+            --labels "$PR_LABELS" \
+            --diff-base "$BASE_SHA" \
+            --github-output "$GITHUB_OUTPUT" \
+            --pretty
 
-          if [ -d "custom_components" ] || [ "$TYPE" = "ha-integration" ]; then
-            IS_HA="true"
-            IS_PYTHON="true"
-          fi
-          if [ -f "build.yaml" ] || [ -f "config.yaml" ] && [ -d "addon" ] || [ "$TYPE" = "ha-addon" ]; then
-            IS_ADDON="true"
-          fi
-          if [ -f "pyproject.toml" ] || [ -f "setup.py" ] || [ -f "requirements.txt" ] || [ -f "requirements_test.txt" ] || ls ./*.py >/dev/null 2>&1 || [ "$TYPE" = "python" ]; then
-            IS_PYTHON="true"
-          fi
-          if [ -f "go.mod" ] || [ "$TYPE" = "go" ]; then
-            IS_GO="true"
-          fi
-          if [ -f "package.json" ] || [ -f "frontend/package.json" ] || [ "$TYPE" = "node" ]; then
-            IS_NODE="true"
-          fi
-          if ls ./*.sln >/dev/null 2>&1 || ls ./*/*.csproj >/dev/null 2>&1 || ls ./*.csproj >/dev/null 2>&1 || [ "$TYPE" = "dotnet" ]; then
-            IS_DOTNET="true"
-          fi
-          if [ -f "Dockerfile" ] || [ -f "compose.yaml" ] || [ -f "docker-compose.yml" ]; then
-            IS_DOCKER="true"
-          fi
-
-          {
-            echo "is_ha=$IS_HA"
-            echo "is_addon=$IS_ADDON"
-            echo "is_python=$IS_PYTHON"
-            echo "is_go=$IS_GO"
-            echo "is_node=$IS_NODE"
-            echo "is_dotnet=$IS_DOTNET"
-            echo "is_docker=$IS_DOCKER"
-          } >> "$GITHUB_OUTPUT"
-          echo "Summary: HA=$IS_HA, Addon=$IS_ADDON, Python=$IS_PYTHON, Go=$IS_GO, Node=$IS_NODE, Dotnet=$IS_DOTNET, Docker=$IS_DOCKER"
-
-      # --- Home Assistant Integration Tests ---
-      - name: Normalize Manifest Keys Order
-        if: steps.detect.outputs.is_ha == 'true'
-        run: |
-          python3 -c "
-          import json, glob
-          for p in glob.glob('custom_components/*/manifest.json'):
-              with open(p, 'r', encoding='utf-8') as f:
-                  d = json.load(f)
-              ordered = {}
-              if 'domain' in d: ordered['domain'] = d.pop('domain')
-              if 'name' in d: ordered['name'] = d.pop('name')
-              for k in sorted(d.keys()):
-                  ordered[k] = d[k]
-              with open(p, 'w', encoding='utf-8') as f:
-                  json.dump(ordered, f, indent=2)
-                  f.write('\n')
-          "
-
-      - name: Validate JSON & YAML Syntax
-        if: steps.detect.outputs.is_ha == 'true' || steps.detect.outputs.is_python == 'true'
-        run: |
-          python3 -c "
-          import glob, json, sys
-          try:
-              import yaml
-          except ImportError:
-              yaml = None
-          for f in glob.glob('**/*.json', recursive=True):
-              if '.venv' in f or 'node_modules' in f:
-                  continue
-              raw = open(f, 'rb').read()
-              enc = 'utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
-              json.loads(raw.decode(enc))
-          if yaml is not None:
-              yaml.add_multi_constructor('tag:yaml.org,2002:python/name:', lambda l, s, n: None, Loader=yaml.SafeLoader)
-              yaml.add_multi_constructor('!', lambda l, s, n: None, Loader=yaml.SafeLoader)
-              for f in glob.glob('**/*.yaml', recursive=True) + glob.glob('**/*.yml', recursive=True):
-                  if '.venv' in f or 'node_modules' in f:
-                      continue
-                  with open(f, encoding='utf-8-sig') as fh:
-                      yaml.safe_load(fh)
-          "
+  backend:
+    name: Backend & API (${{ needs.detect.outputs.archetype }} · ${{ needs.detect.outputs.tier }})
+    needs: [detect]
+    if: >-
+      needs.detect.outputs.changed_backend == 'true' &&
+      (needs.detect.outputs.is_python == 'true' || needs.detect.outputs.is_go == 'true' || needs.detect.outputs.is_dotnet == 'true' || needs.detect.outputs.is_flutter == 'true' || needs.detect.outputs.is_php == 'true')
+    timeout-minutes: 25
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
 
       - name: Hassfest Validation
-        if: steps.detect.outputs.is_ha == 'true'
+        if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short'
         uses: home-assistant/actions/hassfest@master
 
-      - name: HACS Action Validation
-        if: steps.detect.outputs.is_ha == 'true' && github.event.repository.private != true
+      - name: HACS Validation
+        if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short' && github.event.repository.private != true
         uses: hacs/action@main
         with:
           category: integration
 
-      # --- Python Setup & Pytest ---
       - name: Setup Python (${{ inputs.python_version }} with 3.14 fallback)
         id: setup-py-primary
-        if: steps.detect.outputs.is_python == 'true'
+        if: needs.detect.outputs.is_python == 'true'
         continue-on-error: true
         uses: actions/setup-python@v7
         with:
           python-version: ${{ inputs.python_version }}
 
       - name: Setup Python 3.14 (Fallback)
-        if: steps.detect.outputs.is_python == 'true' && steps.setup-py-primary.outcome != 'success'
+        if: needs.detect.outputs.is_python == 'true' && steps.setup-py-primary.outcome != 'success'
         uses: actions/setup-python@v7
         with:
           python-version: "3.14"
 
-      - name: Install Python Dependencies (uv-accelerated)
-        if: steps.detect.outputs.is_python == 'true'
+      - name: Python Syntax, Type Check & Tiered Pytest
+        if: needs.detect.outputs.is_python == 'true'
+        env:
+          TIER: ${{ needs.detect.outputs.tier }}
+          IS_HA: ${{ needs.detect.outputs.is_ha }}
+          HAS_ALEMBIC: ${{ needs.detect.outputs.has_alembic }}
+          SHORT_CMD: ${{ needs.detect.outputs.testing_short_cmd }}
+          NORMAL_CMD: ${{ needs.detect.outputs.testing_normal_cmd }}
+          FULL_CMD: ${{ needs.detect.outputs.testing_full_cmd }}
+          API_HEALTH_URL: ${{ needs.detect.outputs.testing_api_health_url }}
         run: |
-          python -m pip install uv || true
-          if command -v uv >/dev/null 2>&1; then
-            INSTALLER="uv pip install --system"
-          else
-            INSTALLER="python -m pip install"
-          fi
-          if [ -f requirements_test.txt ]; then
-            $INSTALLER -r requirements_test.txt
-          elif [ -f requirements.txt ]; then
-            $INSTALLER -r requirements.txt
-          fi
+          python -m pip install --quiet uv || true
+          INSTALLER="python -m pip install --quiet"
+          command -v uv >/dev/null 2>&1 && INSTALLER="uv pip install --system --quiet"
+          if [ -f requirements_test.txt ]; then $INSTALLER -r requirements_test.txt; elif [ -f requirements.txt ]; then $INSTALLER -r requirements.txt; fi
+          if [ -f backend/requirements.txt ]; then $INSTALLER -r backend/requirements.txt; fi
           $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff pyyaml
-          if [ "${{ steps.detect.outputs.is_ha }}" = "true" ]; then
+          if [ "$IS_HA" = "true" ]; then
             $INSTALLER pytest-homeassistant-custom-component
             python -c 'import json, pathlib, subprocess, sys; reqs = [r for mf in sorted(pathlib.Path("custom_components").glob("*/manifest.json")) for r in json.loads(mf.read_text(encoding="utf-8-sig")).get("requirements", []) if isinstance(r, str) and r.startswith(("faserf-ha-templates", "faserf-addon-sdk"))]; reqs and subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", *reqs], check=True)'
           fi
-
-      - name: Run Mypy Type Check
-        if: steps.detect.outputs.is_python == 'true'
-        run: |
-          if [ -f mypy.ini ] || ([ -f pyproject.toml ] && grep -q '\[tool\.mypy\]' pyproject.toml); then
-            if ! command -v mypy >/dev/null 2>&1; then
-              if command -v uv >/dev/null 2>&1; then
-                uv pip install --system mypy
-              else
-                python -m pip install mypy
-              fi
-            fi
-            if [ "${{ steps.detect.outputs.is_ha }}" = "true" ] && [ -d custom_components ]; then
-              mypy custom_components
-            else
-              mypy .
-            fi
+          ruff check --select E,F,W,I,UP --ignore E501,C901 .
+          if [ "$TIER" != "short" ] && { [ -f mypy.ini ] || ([ -f pyproject.toml ] && grep -q '\[tool\.mypy\]' pyproject.toml); }; then
+            $INSTALLER mypy
+            if [ "$IS_HA" = "true" ] && [ -d custom_components ]; then mypy custom_components; else mypy .; fi
           fi
-
-      - name: Check Quality Scale
-        if: steps.detect.outputs.is_ha == 'true'
-        run: |
-          if [ -f script/check_quality_scale.py ]; then
-            if command -v uv >/dev/null 2>&1; then
-              uv pip install --system packaging pyyaml
-            else
-              python -m pip install packaging pyyaml
-            fi
+          if [ "$TIER" != "short" ] && [ "$IS_HA" = "true" ] && [ -f script/check_quality_scale.py ]; then
+            $INSTALLER packaging
             python script/check_quality_scale.py
           fi
-
-      - name: Run Pytest Test Suite
-        if: steps.detect.outputs.is_python == 'true' && hashFiles('tests/**') != ''
-        run: |
-          if [ "${{ steps.detect.outputs.is_ha }}" = "true" ] && [ -d custom_components ]; then
-            PYTHONPATH=".:scripts" python -m pytest tests/ -v --timeout=60 --cov=custom_components --cov-report=xml
-          else
-            PYTHONPATH=".:scripts" python -m pytest tests/ -v --timeout=60
+          if [ "$TIER" != "short" ] && [ "$HAS_ALEMBIC" = "true" ]; then
+            if [ -f backend/alembic.ini ]; then (cd backend && alembic upgrade head || true); else alembic upgrade head || true; fi
+          fi
+          if [ -d tests ]; then
+            if [ "$TIER" = "short" ]; then
+              PYTHONPATH=".:scripts" python -m pytest tests/ -q --maxfail=3 -m "not slow and not e2e and not live" --timeout=30
+            elif [ "$IS_HA" = "true" ] && [ -d custom_components ]; then
+              PYTHONPATH=".:scripts" python -m pytest tests/ -v --timeout=60 --cov=custom_components --cov-report=xml
+            else
+              PYTHONPATH=".:scripts" python -m pytest tests/ -v --timeout=60 --cov-report=xml
+            fi
+          fi
+          if [ "$TIER" = "short" ] && [ -n "$SHORT_CMD" ]; then bash -c "$SHORT_CMD"; fi
+          if [ "$TIER" = "normal" ] && [ -n "$NORMAL_CMD" ]; then bash -c "$NORMAL_CMD"; fi
+          if [ "$TIER" = "full" ] && [ -n "$FULL_CMD" ]; then bash -c "$FULL_CMD"; fi
+          if [ "$TIER" != "short" ] && [ -n "$API_HEALTH_URL" ]; then
+            SMOKE="scripts/test_api_smoke.py"
+            [ -f "$SMOKE" ] || curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/test_api_smoke.py -o /tmp/test_api_smoke.py
+            [ -f "$SMOKE" ] || SMOKE="/tmp/test_api_smoke.py"
+            python "$SMOKE" --health-url "$API_HEALTH_URL"
           fi
 
       - name: Upload Coverage to Codecov
-        if: steps.detect.outputs.is_ha == 'true' && hashFiles('tests/**') != '' && hashFiles('coverage.xml') != ''
+        if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short' && hashFiles('coverage.xml') != ''
         uses: codecov/codecov-action@v7
         with:
           files: ./coverage.xml
           fail_ci_if_error: false
 
-      # --- Go Setup & Tests ---
       - name: Setup Go
-        if: steps.detect.outputs.is_go == 'true'
+        if: needs.detect.outputs.is_go == 'true'
         uses: actions/setup-go@v7
         with:
           go-version: "1.27"
           cache: true
 
-      - name: Run Go Tests
-        if: steps.detect.outputs.is_go == 'true'
+      - name: Go Tiered Validation
+        if: needs.detect.outputs.is_go == 'true'
+        env:
+          TIER: ${{ needs.detect.outputs.tier }}
         run: |
-          go test -v -race ./...
+          go vet ./...
+          if [ "$TIER" = "short" ]; then
+            go test -short ./...
+          elif [ "$TIER" = "full" ]; then
+            go test -v -race -coverprofile=coverage.out ./...
+          else
+            go test -v -race ./...
+          fi
 
-      # --- Node.js & Frontend Panel Tests ---
+      - name: Setup .NET
+        if: needs.detect.outputs.is_dotnet == 'true'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: .NET Tiered Build & Test
+        if: needs.detect.outputs.is_dotnet == 'true'
+        env:
+          TIER: ${{ needs.detect.outputs.tier }}
+        run: |
+          dotnet restore
+          dotnet build -c Release --no-restore
+          if [ "$TIER" != "short" ]; then
+            dotnet test -c Release --no-build
+          fi
+
+      - name: Setup Flutter
+        if: needs.detect.outputs.is_flutter == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          channel: stable
+          cache: true
+
+      - name: Flutter Tiered Analyze & Test
+        if: needs.detect.outputs.is_flutter == 'true'
+        env:
+          TIER: ${{ needs.detect.outputs.tier }}
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos .
+          if [ "$TIER" != "short" ] && [ -d test ]; then
+            flutter test
+          fi
+
+      - name: PHP Tiered Syntax & Unit Test
+        if: needs.detect.outputs.is_php == 'true'
+        run: |
+          if command -v php >/dev/null 2>&1; then
+            find . -name "*.php" -not -path "./vendor/*" -exec php -l {} \;
+          fi
+          if [ -f vendor/bin/phpunit ] && [ "${{ needs.detect.outputs.tier }}" != "short" ]; then
+            ./vendor/bin/phpunit
+          fi
+
+  frontend:
+    name: Frontend & UX (${{ needs.detect.outputs.tier }})
+    needs: [detect]
+    if: needs.detect.outputs.is_node == 'true' && needs.detect.outputs.changed_frontend == 'true'
+    timeout-minutes: 20
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
       - name: Setup Node.js
-        if: steps.detect.outputs.is_node == 'true'
         uses: actions/setup-node@v7
         with:
           node-version: "22"
           registry-url: "https://npm.pkg.github.com"
           scope: "@faserf"
 
-      - name: Run Node / Frontend Tests & Budget
-        if: steps.detect.outputs.is_node == 'true'
+      - name: Multi-Path Frontend Tiered Check & UX Compliance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FRONTEND_DIRS: ${{ needs.detect.outputs.frontend_dirs }}
+          TIER: ${{ needs.detect.outputs.tier }}
+          UX_CHECK: ${{ needs.detect.outputs.testing_ux_compliance }}
+          PWA_CHECK: ${{ needs.detect.outputs.testing_pwa_check }}
         run: |
-          if [ -f "package.json" ]; then
-            npm ci || npm install
-            npm test --if-present
+          UX_SCRIPT="scripts/test_ux_compliance.mjs"
+          if [ ! -f "$UX_SCRIPT" ]; then
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/test_ux_compliance.mjs -o /tmp/test_ux_compliance.mjs || true
+            [ -f /tmp/test_ux_compliance.mjs ] && UX_SCRIPT="/tmp/test_ux_compliance.mjs"
           fi
-          if [ -f "frontend/package.json" ]; then
-            (
-              cd frontend
-              npm ci || npm install
-              npm run lint --if-present
-              npm test --if-present
-              npm run build:release --if-present
-            )
+          node -e '
+            const fs = require("node:fs");
+            const { execSync } = require("node:child_process");
+            const dirs = JSON.parse(process.env.FRONTEND_DIRS || "[]");
+            const tier = process.env.TIER || "normal";
+            for (const entry of dirs) {
+              console.log(`\n=== Frontend: ${entry.dir} (mode=${entry.mode}, tier=${tier}) ===`);
+              const opts = { cwd: entry.dir, stdio: "inherit" };
+              execSync(fs.existsSync(entry.dir + "/package-lock.json") ? "npm ci || npm install" : "npm install", opts);
+              if (entry.has_typecheck) execSync("npm run typecheck --if-present && npm run type-check --if-present", opts);
+              if (entry.has_lint) execSync("npm run lint --if-present", opts);
+              if (tier !== "short") {
+                if (entry.has_test) execSync("npm test --if-present", opts);
+                if (entry.has_build) execSync("npm run build:release --if-present || npm run build --if-present", opts);
+              }
+            }
+          '
+          if [ "$TIER" != "short" ] && [ "$UX_CHECK" = "true" ] && [ -f "$UX_SCRIPT" ]; then
+            PWA_FLAG=""
+            [ "$TIER" = "full" ] && [ "$PWA_CHECK" = "true" ] && PWA_FLAG="--check-pwa"
+            node "$UX_SCRIPT" --dir . $PWA_FLAG
           fi
 
-      # --- Template Documentation & Shared Sync Checks ---
-      - name: Validate Managed README, Pages & Shared Sync
+  infra-and-docker:
+    name: Infra, Docker & Shell (${{ needs.detect.outputs.tier }})
+    needs: [detect]
+    if: needs.detect.outputs.changed_infra == 'true' || needs.detect.outputs.is_docker == 'true' || needs.detect.outputs.is_shell == 'true'
+    timeout-minutes: 20
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Validate JSON/YAML, Managed README & Shared Sync
         run: |
-          CFG=".github/repo-config.yml"
-          [ -f "$CFG" ] || CFG=".github/hermes-repo.yml"
-          if [ -f "scripts/render_readme.py" ] && [ -f "$CFG" ]; then
-            python3 scripts/render_readme.py --root . --check || true
-          fi
-          if [ -f ".scripts/sync_shared_base.py" ]; then
-            python3 .scripts/sync_shared_base.py --check
-          fi
+          python3 -c "
+          import glob, json
+          try: import yaml
+          except ImportError: yaml = None
+          for f in glob.glob('**/*.json', recursive=True):
+              if any(x in f for x in ('.venv', 'node_modules', 'dist/')): continue
+              raw = open(f, 'rb').read()
+              enc = 'utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
+              json.loads(raw.decode(enc))
+          if yaml:
+              yaml.add_multi_constructor('tag:yaml.org,2002:python/name:', lambda l, s, n: None, Loader=yaml.SafeLoader)
+              yaml.add_multi_constructor('!', lambda l, s, n: None, Loader=yaml.SafeLoader)
+              for f in glob.glob('**/*.yaml', recursive=True) + glob.glob('**/*.yml', recursive=True):
+                  if any(x in f for x in ('.venv', 'node_modules', 'dist/')): continue
+                  yaml.safe_load(open(f, encoding='utf-8-sig'))
+          "
+          CFG=".github/repo-config.yml"; [ -f "$CFG" ] || CFG=".github/hermes-repo.yml"
+          if [ -f scripts/render_readme.py ] && [ -f "$CFG" ]; then python3 scripts/render_readme.py --root . --check || true; fi
+          if [ -f .scripts/sync_shared_base.py ]; then python3 .scripts/sync_shared_base.py --check; fi
 
       - name: Template Drift Guard & Auto-Revert
         if: >-
@@ -310,28 +372,93 @@ jobs:
           python3 /tmp/repo-template-guard/scripts/check_template_drift.py --repo-root . --template-root /tmp/repo-template-guard $FLAGS || true
           rm -rf /tmp/repo-template-guard
 
-      # --- .NET Setup & Tests ---
-      - name: Setup .NET
-        if: steps.detect.outputs.is_dotnet == 'true'
-        uses: actions/setup-dotnet@v6
+      - name: Docker Build Smoke Test (normal/full)
+        if: needs.detect.outputs.is_docker == 'true' && needs.detect.outputs.tier != 'short' && hashFiles('Dockerfile') != ''
+        uses: docker/build-push-action@v7
         with:
-          dotnet-version: "11.0.x"
+          context: .
+          push: false
+          load: false
 
-      - name: Run .NET Build & Tests
-        if: steps.detect.outputs.is_dotnet == 'true'
+      - name: ShellCheck & BATS / Installer Suites
+        if: needs.detect.outputs.is_shell == 'true' && needs.detect.outputs.tier != 'short'
         run: |
-          dotnet restore
-          dotnet build -c Release --no-restore
-          dotnet test -c Release --no-build
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update -y && sudo apt-get install -y shellcheck bats || true
+          fi
+          if command -v shellcheck >/dev/null 2>&1; then
+            find . -name "*.sh" ! -path "./.git/*" ! -path "./node_modules/*" | sort | while IFS= read -r script; do
+              shellcheck --severity=warning --shell=bash "$script" || echo "::warning::ShellCheck warning in $script"
+            done
+          fi
+          if [ "${{ needs.detect.outputs.tier }}" = "full" ]; then
+            if [ -d tests/shell ] && command -v bats >/dev/null 2>&1; then
+              bats --tap tests/shell/*.bats
+            fi
+            if [ -f tests/installer/run_tests.sh ]; then
+              chmod +x tests/installer/run_tests.sh
+              bash tests/installer/run_tests.sh
+            fi
+          fi
+
+  e2e:
+    name: Fullstack / Custom E2E (${{ needs.detect.outputs.tier }})
+    needs: [detect, backend, frontend]
+    if: >-
+      always() &&
+      needs.detect.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
+      needs.detect.outputs.testing_e2e_start_cmd != '' &&
+      (needs.detect.outputs.tier == 'full' || (needs.detect.outputs.tier == 'normal' && needs.detect.outputs.testing_e2e_on_pr == 'true'))
+    timeout-minutes: 20
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Cache Playwright Browsers
+        id: cache-pw
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-v3
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright
+          [ "${{ steps.cache-pw.outputs.cache-hit }}" = "true" ] || npx playwright install --with-deps chromium
+      - name: Run Custom E2E Verification
+        env:
+          START_CMD: ${{ needs.detect.outputs.testing_e2e_start_cmd }}
+          HEALTH_URL: ${{ needs.detect.outputs.testing_api_health_url }}
+          ROUTES: ${{ needs.detect.outputs.testing_e2e_routes }}
+        run: |
+          E2E="scripts/test_ui_e2e.mjs"
+          [ -f "$E2E" ] || curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/test_ui_e2e.mjs -o /tmp/test_ui_e2e.mjs
+          [ -f "$E2E" ] || E2E="/tmp/test_ui_e2e.mjs"
+          bash -c "$START_CMD" &
+          APP_PID=$!
+          trap "kill $APP_PID 2>/dev/null || true" EXIT
+          node "$E2E" --url "${HEALTH_URL%/*}" --health-url "$HEALTH_URL" --routes "$ROUTES" --check-offline --screenshots .tmp-e2e-shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-screenshots
+          path: .tmp-e2e-shots/
+          if-no-files-found: ignore
+          retention-days: 14
 
   auto-merge:
     name: Auto Merge Dependency Updates
     timeout-minutes: 5
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
-    needs: [validate]
+    needs: [detect, backend, frontend, infra-and-docker, e2e]
     if: |
       always() &&
-      needs.validate.result == 'success' &&
+      needs.detect.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
       github.event_name == 'pull_request' &&
       !github.event.pull_request.draft &&
       !contains(github.event.pull_request.labels.*.name, 'no-merge') &&
@@ -358,9 +485,8 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
+            echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
           fi
-
       - name: Generate Bot Token
         id: app-token
         if: ${{ steps.app-token-check.outputs.ready == 'true' }}
@@ -369,17 +495,12 @@ jobs:
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-
-
-      - name: Checkout Code
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-
       - name: Auto-Merge Dependency Pull Request
         run: |
           PR_URL="${{ github.event.pull_request.html_url }}"
-          echo "Merging validated dependency PR: $PR_URL"
           TOKEN="${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}"
           GH_TOKEN="$TOKEN" gh pr merge --squash --auto "$PR_URL" || GH_TOKEN="$TOKEN" gh pr merge --squash "$PR_URL"
         env:
@@ -390,19 +511,21 @@ jobs:
     name: Auto-Close Superseded CI-Fix PRs
     timeout-minutes: 5
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
-    needs: [validate]
+    needs: [detect, backend, frontend, infra-and-docker]
     if: |
-      needs.validate.result == 'success' &&
+      always() &&
+      needs.detect.result == 'success' &&
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled') &&
       github.event_name == 'push' &&
       github.ref_name == github.event.repository.default_branch
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - name: Close Superseded AI CI-Fix PRs
+      - name: Close Superseded Bot CI-Fix PRs
         uses: actions/github-script@v9
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
             const { data: prs } = await github.rest.pulls.list({
               owner: context.repo.owner,
@@ -410,31 +533,14 @@ jobs:
               state: "open",
               per_page: 50,
             });
-            const defBranch = context.payload.repository?.default_branch || "main";
             for (const pr of prs) {
-              const ref = pr.head?.ref || "";
-              if (!ref.startsWith("ai/ci-fix-") && !ref.startsWith("ai/fix-ci-") && !ref.startsWith("openhands/ci-fix-") && !ref.startsWith("openhands/fix-ci-")) continue;
-              try {
-                await github.rest.issues.createComment({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issue_number: pr.number,
-                  body: `Closing automatically: CI on \`${defBranch}\` is now passing, so this CI-fix PR is superseded.`
-                });
+              const title = (pr.title || "").toLowerCase();
+              if (title.includes("fix ci") && pr.user?.login === "faserf-hermes-agent[bot]") {
                 await github.rest.pulls.update({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   pull_number: pr.number,
-                  state: "closed"
+                  state: "closed",
                 });
-                await github.rest.git.deleteRef({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  ref: `heads/${ref}`
-                }).catch(() => null);
-                console.log(`Closed superseded PR #${pr.number} (${ref})`);
-              } catch (err) {
-                console.log(`Could not close PR #${pr.number}: ${err.message}`);
               }
             }
-

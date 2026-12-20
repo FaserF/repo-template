@@ -1,6 +1,6 @@
 {
   "name": "@faserf/astro-ui",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "description": "Centralized Astro 5 layout, glassmorphic navbar, footer, View Transitions & UI components for FaserF websites and GitHub Pages",
   "license": "MIT",
   "type": "module",
@@ -21,7 +21,7 @@
     "src/"
   ],
   "peerDependencies": {
-    "@faserf/tokens": "^2.3.0",
+    "@faserf/tokens": "^3.0.0",
     "astro": "^7.5.2"
   }
 }

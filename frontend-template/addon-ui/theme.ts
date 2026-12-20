@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type AddonThemeMode = "auto" | "dark" | "oled" | "light" | "minimal";
+export type FaserfAccentPreset = "cyan" | "emerald" | "indigo" | "amber" | "coral";
 
 export const ADDON_THEME_STORAGE_KEY = "faserf_addon_theme";
+export const ADDON_ACCENT_STORAGE_KEY = "faserf_addon_accent";
 
 function resolveTheme(mode: AddonThemeMode): "dark" | "oled" | "light" {
   if (mode === "light") return "light";
@@ -58,5 +60,43 @@ export function useFaserfTheme(initial: AddonThemeMode = "auto", storageKey = AD
     setThemeState((prev) => order[(order.indexOf(prev) + 1) % order.length]);
   }, []);
 
-  return { theme, setTheme: setThemeState, cycleTheme };
+  const [accent, setAccentState] = useState<FaserfAccentPreset>(() => {
+    try {
+      const saved = globalThis.localStorage?.getItem(ADDON_ACCENT_STORAGE_KEY);
+      if (saved === "cyan" || saved === "emerald" || saved === "indigo" || saved === "amber" || saved === "coral") {
+        return saved;
+      }
+    } catch {
+      // Storage unavailable
+    }
+    return "cyan";
+  });
+
+  const [neonAura, setNeonAuraState] = useState(false);
+
+  useEffect(() => {
+    const root = globalThis.document?.documentElement;
+    if (!root) return;
+    root.setAttribute("data-faserf-accent", accent);
+    try {
+      globalThis.localStorage?.setItem(ADDON_ACCENT_STORAGE_KEY, accent);
+    } catch {
+      // Storage unavailable
+    }
+  }, [accent]);
+
+  useEffect(() => {
+    const root = globalThis.document?.documentElement;
+    root?.classList.toggle("faserf-neon-aura", neonAura);
+  }, [neonAura]);
+
+  return {
+    theme,
+    setTheme: setThemeState,
+    cycleTheme,
+    accent,
+    setAccent: setAccentState,
+    neonAura,
+    setNeonAura: setNeonAuraState,
+  };
 }

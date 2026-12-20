@@ -139,12 +139,58 @@ export const haUiTokens = css`
     }
   }
 
+  @keyframes ha-nl-spin {
+    0% { transform: rotate(0deg); }
+    50% { transform: rotate(270deg); }
+    100% { transform: rotate(360deg); }
+  }
+
+  @keyframes ha-nl-pulse {
+    0%, 100% { opacity: 0.35; transform: scale(0.95); }
+    50% { opacity: 1; transform: scale(1.08); }
+  }
+
+  .ha-nl-spinner {
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    border: 2.5px solid var(--accent, #03a9f4);
+    border-top-color: transparent;
+    animation: ha-nl-spin 1.4s cubic-bezier(0.8, 0, 0.2, 1) infinite;
+    will-change: transform;
+  }
+
+  .ha-nl-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .ha-nl-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--accent, #03a9f4);
+    animation: ha-nl-pulse 1.8s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+  }
+
+  :host(.faserf-low-perf) *,
+  :host(.low-perf) * {
+    animation: none !important;
+    transition: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .ha-ui-spring,
     .ha-tab-enter,
     .ha-skeleton,
     .ha-ui-skeleton,
-    .ha-ui-skeleton::after {
+    .ha-ui-skeleton::after,
+    .ha-nl-spinner,
+    .ha-nl-dot {
       animation: none !important;
       transition: none !important;
     }

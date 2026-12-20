@@ -9,10 +9,24 @@ on:
       - "LICENSE"
   pull_request:
     branches: [main, master]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths-ignore:
       - "docs/**"
       - ".github/ISSUE_TEMPLATE/**"
       - "LICENSE"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "Test execution tier"
+        type: choice
+        default: "full"
+        options:
+          - auto
+          - short
+          - normal
+          - full
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -26,6 +40,8 @@ permissions:
 jobs:
   ci:
     uses: ./.github/workflows/reusable-ci.yml
+    with:
+      tier: ${{ github.event.inputs.tier || 'auto' }}
     secrets: inherit
 
   ui-audit:
@@ -35,6 +51,7 @@ jobs:
       dist_dir: "pages-template/dist"
       mode: "pages"
       build_cmd: "npm run build"
+      tier: ${{ github.event.inputs.tier || 'auto' }}
       run_playwright: "auto"
     secrets: inherit
 
@@ -45,5 +62,7 @@ jobs:
       dist_dir: "frontend-template/showcase/dist"
       mode: "astro"
       build_cmd: "npm run build"
+      tier: ${{ github.event.inputs.tier || 'auto' }}
+      check_offline: true
       run_playwright: "auto"
     secrets: inherit

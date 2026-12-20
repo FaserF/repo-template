@@ -30,6 +30,7 @@ import {
   type OverviewHassApi,
 } from "./overview-view";
 import { haUiPrimitiveStyles } from "./primitives";
+import { HaPanelResilienceController, haResilienceStyles, type HaResilienceState } from "./resilience";
 import { haUiTokens } from "./tokens.css";
 
 export type HaPrimaryTab = "overview" | "custom";
@@ -49,6 +50,7 @@ export abstract class HaPanelBase extends LitElement {
     haOverviewStyles,
     haAboutStyles,
     haConfigStyles,
+    haResilienceStyles,
   ];
 
   @property({ attribute: false }) public hass?: ConfigHassApi & OverviewHassApi;
@@ -72,6 +74,14 @@ export abstract class HaPanelBase extends LitElement {
   @state() protected _cfg: ConfigViewState = { values: {} };
 
   private _toastTimer?: number;
+  private _resilience?: HaPanelResilienceController;
+  @state() protected _resilienceState: HaResilienceState = {
+    status: "online",
+    queuedCount: 0,
+    secondsToRetry: 15,
+    isRetrying: false,
+    lowPerf: false,
+  };
 
   protected abstract get repoMeta(): HaRepoMeta;
 
@@ -98,9 +108,19 @@ export abstract class HaPanelBase extends LitElement {
     this._tab = initial.tab;
     this._sysTab = initial.sysTab;
     this._preferredEntryId = initial.entryId;
+    this._resilience = new HaPanelResilienceController(meta.domain ?? "panel", (state) => {
+      this._resilienceState = state;
+      this.classList.toggle("faserf-low-perf", state.lowPerf);
+    });
+    this._resilience.start((state) => {
+      this._resilienceState = state;
+      this.classList.toggle("faserf-low-perf", state.lowPerf);
+    });
   }
 
   disconnectedCallback(): void {
+    this._resilience?.stop();
+    this._resilience = undefined;
     if (this._toastTimer !== undefined) {
       window.clearTimeout(this._toastTimer);
       this._toastTimer = undefined;
