@@ -1,4 +1,4 @@
-/* Framework-agnostic 120+Hz FaserF Design Tokens v3.0.0 (Unified fabiseitz.de + HA 2026.12+ + CUSM Motion/Perf/Resilience) */
+/* Framework-agnostic 120+Hz FaserF Design Tokens v4.0.0 (Neo-Fintech + Unified fabiseitz.de + HA 2026.12+) */
 :root {
   /* Motion & Spring Physics (120+Hz GPU Composited) */
   --faserf-spring: cubic-bezier(0.22, 1, 0.36, 1);
@@ -91,6 +91,50 @@
   /* HA 2026.12+ list spacing defaults */
   --ha-list-padding: 8px 0;
   --ha-list-gap: 4px;
+
+  /* v4.0 Neo-Fintech Surface Tiers, Hairlines & Semantic Wealth Tokens */
+  --faserf-surface-elevated: color-mix(in srgb, var(--faserf-surface-2) 94%, #ffffff 3%);
+  --faserf-hairline: color-mix(in srgb, var(--faserf-text-primary) 9%, transparent);
+  --faserf-hairline-strong: color-mix(in srgb, var(--faserf-text-primary) 16%, transparent);
+  --faserf-sheet-bg: color-mix(in srgb, var(--faserf-surface-2) 96%, transparent);
+  --faserf-gain: #10b981;
+  --faserf-gain-bg: rgba(16, 185, 129, 0.14);
+  --faserf-loss: #ef4444;
+  --faserf-loss-bg: rgba(239, 68, 68, 0.14);
+  --faserf-neutral-pill: color-mix(in srgb, var(--faserf-text-secondary) 14%, transparent);
+  --faserf-fab-shadow: 0 10px 28px color-mix(in srgb, var(--faserf-accent) 36%, rgba(0, 0, 0, 0.45));
+  --faserf-sheet-shadow: 0 -10px 40px rgba(0, 0, 0, 0.36);
+}
+
+/* Neo-Fintech numeric alignment & privacy blur mask */
+.faserf-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.faserf-privacy-val {
+  transition: filter 160ms ease;
+}
+
+[data-faserf-privacy="hidden"] .faserf-privacy-val,
+.faserf-privacy-hidden .faserf-privacy-val {
+  filter: blur(8px);
+  user-select: none;
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]):not([data-theme="oled"]):not([data-faserf-theme="dark"]):not([data-faserf-theme="oled"]) {
+    --faserf-surface-elevated: #ffffff;
+    --faserf-hairline: rgba(15, 23, 42, 0.08);
+    --faserf-hairline-strong: rgba(15, 23, 42, 0.15);
+    --faserf-sheet-bg: rgba(255, 255, 255, 0.96);
+    --faserf-gain: #059669;
+    --faserf-gain-bg: rgba(5, 150, 105, 0.11);
+    --faserf-loss: #dc2626;
+    --faserf-loss-bg: rgba(220, 38, 38, 0.1);
+    --faserf-sheet-shadow: 0 -10px 34px rgba(15, 23, 42, 0.14);
+  }
 }
 
 [data-theme="oled"] {

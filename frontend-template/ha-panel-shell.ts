@@ -592,6 +592,7 @@ export interface HaTopBarOptions {
   actions?: TemplateResult;
   showSidebarToggle?: boolean;
   showBack?: boolean;
+  standalone?: boolean;
   onBack?: () => void;
 }
 
@@ -600,8 +601,8 @@ export function renderHaTopBar(opts: HaTopBarOptions): TemplateResult {
   if (!opts.host.hasAttribute("data-faserf-theme")) {
     syncHostFaserfTheme(opts.host);
   }
-  const showMenu = opts.showSidebarToggle ?? true;
-  const showBack = opts.showBack ?? true;
+  const showMenu = opts.standalone ? false : (opts.showSidebarToggle ?? true);
+  const showBack = opts.standalone ? false : (opts.showBack ?? true);
   return html`
     <header class="ha-topbar">
       <div class="ha-topbar-left">

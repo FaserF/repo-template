@@ -1,6 +1,6 @@
-# Universal Frontend UI Kits (`@faserf/tokens`, `@faserf/pwa-core`, `ha-ui`, `addon-ui`, `astro-ui`) — v3.0.0
+# Universal Frontend UI Kits (`@faserf/tokens`, `@faserf/pwa-core`, `ha-ui`, `addon-ui`, `astro-ui`) — v4.0.0
 
-Centralized UI primitives, adaptive performance throttling, and two-tier offline resilience shared via `FaserF/repo-template`. See [Configuration](CONFIGURATION.md) to enable opt-in syncing.
+Centralized UI primitives, consumer Neo-Fintech components, standalone HA PWA + configurable OIDC/Ingress auth bridge, adaptive performance throttling, and two-tier offline resilience shared via `FaserF/repo-template`. See [Configuration](CONFIGURATION.md) to enable opt-in syncing.
 
 ## 1. Shared Design Tokens (`@faserf/tokens` v3.0.0)
 
@@ -38,3 +38,13 @@ Centralized UI primitives, adaptive performance throttling, and two-tier offline
 5. Keep embedded `ha-panel` UIs strictly free of Service Worker registration so Home Assistant retains sole SW ownership.
 
 Roll out across `@FaserF` repositories via `scripts/fleet_template_sync.py` (opt-in via `repo-config.yml`).
+
+## 7. v4.0 Neo-Fintech Primitives & Standalone HA PWA Bridge
+
+- **Tokens (`@faserf/tokens` v4.0.0)**: `.faserf-num` (`tabular-nums`), `.faserf-privacy-val` + `[data-faserf-privacy="hidden"]` blur mask, `--faserf-gain/--faserf-loss`, `--faserf-hairline`, calibrated Light/Dark/OLED/Minimal surfaces.
+- **Lit 3 HA UI (`@faserf/ha-ui` v4.0.0)**: `fintech-primitives.ts` (`renderBentoKpiCard`, `renderPrivacyToggle`, `renderSafeToSpendGauge`, `renderGroupedListHeader`, `renderFab`, `renderPullToRefreshBar`), `bottom-sheet.ts` (`renderBottomSheet`), `command-palette.ts` (`renderCommandPalette`), `standalone-bridge.ts` (`createStandaloneHass`).
+- **React 19 Add-on UI (`@faserf/addon-ui` v4.0.0)**: `BentoKpiCard`, `PrivacyValue`, `CommandPalette`.
+- **Python Backend (`faserf-ha-templates` v2.6.0)**: `standalone_pwa.py` (`StandalonePwaConfig`, `async_setup_standalone_pwa`) registers `/api/{domain}/pwa/`, `/manifest.webmanifest`, `/sw.js`, `/session`, and `/rpc` with configurable auth modes:
+  - `ingress_only` (default): requires Home Assistant session / Ingress auth.
+  - `oidc`: cryptographically validates `X-OIDC-Access-Token` via `hass-oidc-server` (`custom_components.oidc_provider.token_validator.validate_access_token`) and enforces `allowed_groups`.
+  - `none`: unauthenticated access (not recommended; logs startup warning).

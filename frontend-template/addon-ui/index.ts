@@ -44,5 +44,8 @@ export {
   type AddonThemeMode,
   type FaserfAccentPreset,
 } from "./theme";
+export { BentoKpiCard, type BentoKpiCardProps } from "./BentoKpiCard";
+export { CommandPalette, type AddonCommandItem, type CommandPaletteProps } from "./CommandPalette";
+export { PrivacyValue, type PrivacyValueProps } from "./PrivacyValue";
 export { ToastBar, type ToastBarProps } from "./ToastBar";
 export { TvShell, type TvNavItem } from "./TvShell";

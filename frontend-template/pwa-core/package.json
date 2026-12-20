@@ -1,6 +1,6 @@
 {
   "name": "@faserf/pwa-core",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "description": "Zero-dependency FaserF PWA, Offline Mutation Queue, Network Supervisor, Adaptive Performance Engine & Dynamic Status Favicon",
   "license": "MIT",
   "type": "module",

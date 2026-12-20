@@ -10,6 +10,33 @@ export const FASERF_THEMES: ReadonlyArray<{ id: FaserfThemeId; label: string }> 
 ];
 
 const THEME_STORAGE_KEY = "faserf_ui_theme";
+const PRIVACY_STORAGE_KEY = "faserf_privacy_hidden";
+
+/** Read persisted per-device privacy mask state (defaults to false). */
+export function getStoredFaserfPrivacy(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(PRIVACY_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Persist and apply privacy blur mask attribute onto a panel host element. */
+export function setStoredFaserfPrivacy(hidden: boolean, host?: HTMLElement | null): boolean {
+  try {
+    globalThis.localStorage?.setItem(PRIVACY_STORAGE_KEY, hidden ? "1" : "0");
+  } catch {
+    // Ignore storage restrictions
+  }
+  if (host) {
+    if (hidden) {
+      host.setAttribute("data-faserf-privacy", "hidden");
+    } else {
+      host.removeAttribute("data-faserf-privacy");
+    }
+  }
+  return hidden;
+}
 
 /** Read persisted per-device FaserF UI theme preset (defaults to "auto"). */
 export function getStoredFaserfTheme(): FaserfThemeId {
@@ -67,6 +94,53 @@ export const haUiTokens = css`
     --ha-ui-focus-ring: var(--faserf-focus-ring, 0 0 0 2px color-mix(in srgb, var(--accent, #03a9f4) 45%, transparent));
     --ha-list-padding: 8px 0;
     --ha-list-gap: 4px;
+    --ha-ui-hairline: var(--faserf-hairline, color-mix(in srgb, var(--primary-text-color, #ffffff) 9%, transparent));
+    --ha-ui-hairline-strong: var(--faserf-hairline-strong, color-mix(in srgb, var(--primary-text-color, #ffffff) 16%, transparent));
+    --ha-ui-sheet-bg: var(--faserf-sheet-bg, var(--ha-card-background, var(--card-background-color, #161b22)));
+    --ha-ui-gain: var(--faserf-gain, #10b981);
+    --ha-ui-gain-bg: var(--faserf-gain-bg, rgba(16, 185, 129, 0.14));
+    --ha-ui-loss: var(--faserf-loss, #ef4444);
+    --ha-ui-loss-bg: var(--faserf-loss-bg, rgba(239, 68, 68, 0.14));
+  }
+
+  .privacy-val,
+  .faserf-privacy-val {
+    transition: filter 160ms ease;
+  }
+
+  :host([data-faserf-privacy="hidden"]) .privacy-val,
+  :host([data-faserf-privacy="hidden"]) .faserf-privacy-val {
+    filter: blur(8px);
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .faserf-num,
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+
+  :host([data-faserf-theme="light"]) {
+    --primary-background-color: #f4f7fb;
+    --ha-panel-background: #f4f7fb;
+    --ha-panel-toolbar-background: rgba(255, 255, 255, 0.88);
+    --card-background-color: #ffffff;
+    --ha-card-background: #ffffff;
+    --secondary-background-color: rgba(15, 23, 42, 0.05);
+    --primary-text-color: #0f172a;
+    --secondary-text-color: #475569;
+    --divider-color: rgba(15, 23, 42, 0.12);
+    --ha-ui-glass-bg: rgba(255, 255, 255, 0.84);
+    --ha-ui-glass-elevated: rgba(255, 255, 255, 0.96);
+    --ha-ui-glass-border: rgba(15, 23, 42, 0.1);
+    --ha-ui-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --ha-ui-hairline: rgba(15, 23, 42, 0.08);
+    --ha-ui-sheet-bg: rgba(255, 255, 255, 0.98);
+    --ha-ui-gain: #059669;
+    --ha-ui-gain-bg: rgba(5, 150, 105, 0.11);
+    --ha-ui-loss: #dc2626;
+    --ha-ui-loss-bg: rgba(220, 38, 38, 0.1);
   }
 
   :host([data-faserf-theme="oled"]) {

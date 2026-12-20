@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-ha-templates"
-version = "2.5.0"
+version = "2.6.0"
 description = "Reusable base classes for FaserF Home Assistant integrations (coordinator, config flow, diagnostics, update, addon client)"
 readme = "README.md"
 license = "MIT"

@@ -98,11 +98,42 @@ export {
 } from "./resilience";
 export {
   FASERF_THEMES,
+  getStoredFaserfPrivacy,
   getStoredFaserfTheme,
   haUiTokens,
+  setStoredFaserfPrivacy,
   setStoredFaserfTheme,
   type FaserfThemeId,
 } from "./tokens.css";
+export {
+  haFintechStyles,
+  renderBentoKpiCard,
+  renderFab,
+  renderGroupedListHeader,
+  renderPrivacyToggle,
+  renderPullToRefreshBar,
+  renderSafeToSpendGauge,
+  type BentoKpiOptions,
+  type SafeToSpendOptions,
+} from "./fintech-primitives";
+export {
+  haBottomSheetStyles,
+  renderBottomSheet,
+  type BottomSheetOptions,
+} from "./bottom-sheet";
+export {
+  filterCommandItems,
+  haCommandPaletteStyles,
+  renderCommandPalette,
+  type CommandPaletteItem,
+  type CommandPaletteOptions,
+} from "./command-palette";
+export {
+  createStandaloneHass,
+  type StandaloneHassConfig,
+  type StandaloneHassLike,
+  type StandaloneSessionInfo,
+} from "./standalone-bridge";
 export { HaPanelBase, type HaPrimaryTab, type HaSystemSubTab } from "./panel-base";
 export type {
   HaFieldDocs,
