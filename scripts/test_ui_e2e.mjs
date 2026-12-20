@@ -38,12 +38,28 @@ const distDir = path.resolve(getArg("--dist", "dist"));
 const liveUrl = getArg("--url", "").replace(/\/$/, "");
 const healthUrl = getArg("--health-url", "");
 const mode = getArg("--mode", "astro");
-const routes = getArg("--routes", "/").split(",").map((r) => r.trim()).filter(Boolean);
+const routesArg = getArg("--routes", "/");
+const autoRoutes = args.includes("--auto-routes");
 const basePrefix = getArg("--base", "").replace(/\/$/, "");
 const screenshotDir = getArg("--screenshots", "");
 const checkOffline = args.includes("--check-offline");
 const skipAxe = args.includes("--skip-axe");
 const checkPwa = args.includes("--check-pwa") || mode === "astro" || mode === "pages";
+
+function buildRoutes() {
+  const set = new Set(routesArg.split(",").map((r) => r.trim()).filter(Boolean));
+  if (autoRoutes && !liveUrl && fs.existsSync(distDir)) {
+    for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
+      if (entry.isFile() && entry.name.endsWith(".html")) {
+        set.add(entry.name === "index.html" ? "/" : `/${entry.name}`);
+      }
+    }
+  }
+  if (set.size === 0) set.add("/");
+  return [...set];
+}
+
+const routes = buildRoutes();
 
 if (screenshotDir) fs.mkdirSync(path.resolve(screenshotDir), { recursive: true });
 
@@ -186,10 +202,21 @@ try {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errs.push(`[${vp.name} pageerror] ${e.message}`));
+    page.on("response", (res) => {
+      try {
+        const resUrl = new URL(res.url());
+        const baseOrigin = new URL(base).origin;
+        if (resUrl.origin === baseOrigin && res.status() >= 400 && !/\/favicon\.ico$/i.test(resUrl.pathname)) {
+          errs.push(`[${vp.name} HTTP ${res.status()}] ${resUrl.pathname}`);
+        }
+      } catch {
+        // Ignore non-HTTP URLs.
+      }
+    });
     page.on("console", (msg) => {
       if (msg.type() === "error") {
         const text = msg.text();
-        if (!/favicon|Failed to load resource:.*404/i.test(text)) {
+        if (!/favicon\.ico/i.test(text)) {
           errs.push(`[${vp.name} console.error] ${text}`);
         }
       }
@@ -199,6 +226,13 @@ try {
       const route = routes[i];
       await page.goto(`${base}${route}`, { waitUntil: "domcontentloaded", timeout: 25000 });
       await page.waitForTimeout(450);
+
+      if (mode === "astro" || mode === "pages") {
+        const sheetCount = await page.evaluate(() => document.styleSheets.length);
+        if (sheetCount === 0) {
+          errs.push(`[${vp.name} ${route}] no stylesheets loaded (document.styleSheets.length === 0)`);
+        }
+      }
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
       if (overflow) errs.push(`[${vp.name} ${route}] horizontal overflow detected`);

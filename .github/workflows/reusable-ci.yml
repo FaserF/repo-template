@@ -335,6 +335,28 @@ jobs:
               }
             }
           '
+          if [ "$TIER" != "short" ]; then
+            CONTRACT_SCRIPT="scripts/validate_ui_contract.mjs"
+            if [ ! -f "$CONTRACT_SCRIPT" ]; then
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/validate_ui_contract.mjs" -o /tmp/validate_ui_contract.mjs || true
+              [ -f /tmp/validate_ui_contract.mjs ] && CONTRACT_SCRIPT="/tmp/validate_ui_contract.mjs"
+            fi
+            if [ -f "$CONTRACT_SCRIPT" ]; then
+              CONTRACT_SCRIPT="$CONTRACT_SCRIPT" node -e '
+                const fs = require("node:fs");
+                const path = require("node:path");
+                const { execFileSync } = require("node:child_process");
+                const dirs = JSON.parse(process.env.FRONTEND_DIRS || "[]");
+                const script = process.env.CONTRACT_SCRIPT;
+                for (const entry of dirs) {
+                  if (entry.mode !== "astro" && entry.mode !== "pages") continue;
+                  const dist = path.join(entry.dir, "dist");
+                  if (!fs.existsSync(dist)) continue;
+                  execFileSync("node", [script, "--dist", dist, "--mode", entry.mode, "--all-pages", "--check-assets"], { stdio: "inherit" });
+                }
+              '
+            fi
+          fi
           if [ "$TIER" != "short" ] && [ "$UX_CHECK" = "true" ] && [ -f "$UX_SCRIPT" ]; then
             PWA_FLAG=""
             [ "$TIER" = "full" ] && [ "$PWA_CHECK" = "true" ] && PWA_FLAG="--check-pwa"

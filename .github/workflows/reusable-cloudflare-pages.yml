@@ -1,0 +1,262 @@
+name: Reusable Cloudflare Pages Deploy (Gated)
+
+on:
+  workflow_call:
+    inputs:
+      project_name:
+        description: "Cloudflare Pages project name (e.g. fabiseitz)"
+        type: string
+        required: true
+      production_branch:
+        description: "Branch deployed to production on Cloudflare Pages"
+        type: string
+        default: "main"
+      dist_dir:
+        description: "Built output directory to validate and deploy"
+        type: string
+        default: "dist"
+      build_cmd:
+        description: "Build command executed before validation and deploy"
+        type: string
+        default: "npm run build"
+      mode:
+        description: "UI contract mode: 'astro', 'pages', 'web-spa', or 'addon-ui'"
+        type: string
+        default: "astro"
+      live_url:
+        description: "Custom production URL for post-deploy verification (e.g. https://fabiseitz.de)"
+        type: string
+        default: ""
+      routes:
+        description: "Optional comma-separated routes to check (empty = auto-discover dist/*.html)"
+        type: string
+        default: ""
+      check_redirects:
+        description: "Optional comma-separated redirect checks (e.g. /go/sponsor=302,/go/tr=302)"
+        type: string
+        default: ""
+      node_version:
+        description: "Node.js version for build and verification"
+        type: string
+        default: "22"
+      template_ref:
+        description: "Ref of FaserF/repo-template for validator scripts"
+        type: string
+        default: "v5"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+      purge_cache:
+        description: "Purge Cloudflare zone cache after production deploy (requires CLOUDFLARE_ZONE_ID)"
+        type: boolean
+        default: true
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+      CLOUDFLARE_ZONE_ID:
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+  deployments: write
+
+jobs:
+  build-and-gate:
+    name: Build, Contract & E2E Gate
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout Target Repo
+        uses: actions/checkout@v7
+
+      - name: Checkout FaserF/repo-template validators
+        if: github.repository != 'FaserF/repo-template'
+        uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: .faserf-template
+          sparse-checkout: |
+            scripts/validate_ui_contract.mjs
+            scripts/test_ux_compliance.mjs
+            scripts/test_ui_e2e.mjs
+            scripts/verify_live_site.mjs
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node_version }}
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
+
+      - name: Install Dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
+
+      - name: Build Site
+        run: ${{ inputs.build_cmd }}
+
+      - name: Run Unit & Lint Tests
+        run: |
+          npm run lint --if-present
+          npm test --if-present
+
+      - name: Validate UI Contract, All Pages & Internal Assets
+        run: |
+          VALIDATOR="scripts/validate_ui_contract.mjs"
+          [ -f "$VALIDATOR" ] || VALIDATOR=".faserf-template/scripts/validate_ui_contract.mjs"
+          node "$VALIDATOR" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}" --all-pages --check-assets
+
+      - name: Run UX & PWA Compliance Scanner
+        run: |
+          UX_SCRIPT="scripts/test_ux_compliance.mjs"
+          [ -f "$UX_SCRIPT" ] || UX_SCRIPT=".faserf-template/scripts/test_ux_compliance.mjs"
+          PWA_FLAG=""
+          if [ "${{ inputs.mode }}" = "pages" ] || [ "${{ inputs.mode }}" = "astro" ]; then PWA_FLAG="--check-pwa"; fi
+          node "$UX_SCRIPT" --dir . $PWA_FLAG
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-v3
+
+      - name: Run Multi-Route Playwright E2E Gate
+        run: |
+          npm install --no-save playwright @axe-core/playwright
+          if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          fi
+          E2E_SCRIPT="scripts/test_ui_e2e.mjs"
+          [ -f "$E2E_SCRIPT" ] || E2E_SCRIPT=".faserf-template/scripts/test_ui_e2e.mjs"
+          ROUTE_ARGS=(--auto-routes)
+          if [ -n "${{ inputs.routes }}" ]; then ROUTE_ARGS=(--routes "${{ inputs.routes }}"); fi
+          node "$E2E_SCRIPT" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}" "${ROUTE_ARGS[@]}" --screenshots .tmp-ui-shots
+
+      - name: Upload Built Site Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: cf-pages-dist
+          path: ${{ inputs.dist_dir }}
+          include-hidden-files: true
+          retention-days: 7
+
+      - name: Upload E2E Screenshots
+        if: always() && hashFiles('.tmp-ui-shots/**') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: cf-pages-e2e-screenshots
+          path: .tmp-ui-shots/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  deploy:
+    name: Deploy to Cloudflare Pages
+    needs: [build-and-gate]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 10
+    outputs:
+      deployment_url: ${{ steps.cf-deploy.outputs.deployment-url }}
+      is_prod: ${{ steps.branch.outputs.is_prod }}
+    steps:
+      - name: Resolve Deploy Branch
+        id: branch
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "name=${{ github.head_ref }}" >> "$GITHUB_OUTPUT"
+            echo "is_prod=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=${{ inputs.production_branch }}" >> "$GITHUB_OUTPUT"
+            echo "is_prod=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Verify Cloudflare Credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret. Store both in Infisical (Jarvis-Fleet) and GitHub repo secrets to enable gated Cloudflare Pages deployment."
+            exit 1
+          fi
+
+      - name: Download Built Site Artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: cf-pages-dist
+          path: ${{ inputs.dist_dir }}
+
+      - name: Deploy dist/ to Cloudflare Pages
+        id: cf-deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy ${{ inputs.dist_dir }} --project-name=${{ inputs.project_name }} --branch=${{ steps.branch.outputs.name }} --commit-dirty=true
+
+  verify-live:
+    name: Purge Cache & Post-Deploy Live Smoke Test
+    needs: [deploy]
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 10
+    steps:
+      - name: Checkout FaserF/repo-template verifier
+        if: github.repository != 'FaserF/repo-template'
+        uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: .faserf-template
+          sparse-checkout: |
+            scripts/verify_live_site.mjs
+
+      - name: Checkout verifier (self)
+        if: github.repository == 'FaserF/repo-template'
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Download Built Site Artifact (route discovery)
+        uses: actions/download-artifact@v7
+        with:
+          name: cf-pages-dist
+          path: ${{ inputs.dist_dir }}
+
+      - name: Purge Cloudflare Zone Cache (production)
+        if: inputs.purge_cache == true && needs.deploy.outputs.is_prod == 'true'
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ZONE: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          if [ -z "$CF_ZONE" ]; then
+            echo "::notice::CLOUDFLARE_ZONE_ID not set; skipping edge cache purge."
+            exit 0
+          fi
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZONE}/purge_cache" \
+            -H "Authorization: Bearer ${CF_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}'
+
+      - name: Verify Live Deployment
+        env:
+          LIVE_URL: ${{ needs.deploy.outputs.is_prod == 'true' && (inputs.live_url || needs.deploy.outputs.deployment_url) || needs.deploy.outputs.deployment_url }}
+          ROUTES: ${{ inputs.routes }}
+          REDIRECTS: ${{ inputs.check_redirects }}
+        run: |
+          VERIFIER="scripts/verify_live_site.mjs"
+          [ -f "$VERIFIER" ] || VERIFIER=".faserf-template/scripts/verify_live_site.mjs"
+          ARGS=(--url "$LIVE_URL" --dist "${{ inputs.dist_dir }}")
+          [ -n "$ROUTES" ] && ARGS+=(--routes "$ROUTES")
+          [ -n "$REDIRECTS" ] && ARGS+=(--check-redirects "$REDIRECTS")
+          node "$VERIFIER" "${ARGS[@]}"
