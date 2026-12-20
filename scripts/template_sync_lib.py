@@ -697,6 +697,29 @@ def ensure_renovate_template_rule(clone_path: Path, changes: SyncChangeSet) -> N
         "depNameTemplate": "FaserF/repo-template",
         "datasourceTemplate": "github-releases",
     }
+    jellyfin_net10_rule: dict[str, Any] = {
+        "description": "Pin Jellyfin 12 (.NET 10) NuGet runtime dependencies below .NET 11 to prevent assembly load failures",
+        "matchManagers": ["nuget"],
+        "matchPackageNames": [
+            "Microsoft.Data.Sqlite",
+            "Npgsql",
+            r"/^Microsoft\.EntityFrameworkCore/",
+            r"/^Microsoft\.Extensions\./",
+        ],
+        "allowedVersions": "<11.0.0",
+    }
+    is_jellyfin_net10 = False
+    for csproj in clone_path.rglob("*.csproj"):
+        if any(p in csproj.parts for p in ("bin", "obj", ".git")):
+            continue
+        try:
+            content = csproj.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if "Jellyfin.Controller" in content and "net10.0" in content:
+            is_jellyfin_net10 = True
+            break
+
     for rel in (".github/renovate.json", "renovate.json"):
         rpath = clone_path / rel
         if not rpath.is_file():
@@ -719,10 +742,13 @@ def ensure_renovate_template_rule(clone_path: Path, changes: SyncChangeSet) -> N
                 and (
                     "repo-template" in str(r.get("matchPackageNames", ""))
                     or r.get("description") == gha_no_patch_rule["description"]
+                    or r.get("description") == jellyfin_net10_rule["description"]
                 )
             )
         ]
         filtered_rules.extend([gha_no_patch_rule, wf_major_rule, group_rule])
+        if is_jellyfin_net10:
+            filtered_rules.append(jellyfin_net10_rule)
         has_mgr = any(
             isinstance(m, dict) and m.get("description") == custom_mgr["description"]
             for m in mgrs
