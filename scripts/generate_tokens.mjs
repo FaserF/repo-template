@@ -236,6 +236,12 @@ ${layoutLines.join("\n")}
     --faserf-nav-bg: color-mix(in oklch, var(--faserf-surface) 78%, transparent);
     --faserf-footer-bg: color-mix(in oklch, var(--faserf-surface) 65%, transparent);
     --faserf-glass-blur: blur(28px) saturate(170%);
+    --faserf-glass-blur-heavy: blur(40px) saturate(190%);
+    --faserf-mesh-1: oklch(0.62 0.18 150 / 0.28);
+    --faserf-mesh-2: oklch(0.55 0.20 275 / 0.24);
+    --faserf-mesh-3: oklch(0.60 0.16 230 / 0.20);
+    --faserf-density-pad: 1rem;
+    --faserf-density-row: 3.25rem;
 
     /* Home Assistant 2026.12+ List Spacing Defaults */
     --ha-list-padding: 8px 0;
@@ -330,6 +336,30 @@ ${layoutLines.join("\n")}
     box-shadow: inset 0 1px 0 var(--faserf-glass-highlight), var(--faserf-shadow-2);
     backdrop-filter: var(--faserf-glass-blur);
     -webkit-backdrop-filter: var(--faserf-glass-blur);
+  }
+
+  .faserf-glass-elevated {
+    background: var(--faserf-glass-surface-3, var(--faserf-glass-elevated));
+    border: 1px solid var(--faserf-glass-border-strong, var(--faserf-glass-border));
+    box-shadow: inset 0 1px 0 var(--faserf-glass-highlight), var(--faserf-shadow-3);
+    backdrop-filter: var(--faserf-glass-blur-heavy, var(--faserf-glass-blur));
+    -webkit-backdrop-filter: var(--faserf-glass-blur-heavy, var(--faserf-glass-blur));
+  }
+
+  [data-density="compact"] {
+    --faserf-density-pad: 0.625rem;
+    --faserf-density-row: 2.5rem;
+  }
+
+  [data-amoled="true"] {
+    color-scheme: dark;
+    --faserf-bg: oklch(0 0 0);
+    --faserf-surface: oklch(0.09 0.005 265);
+    --faserf-surface-2: oklch(0.13 0.008 265);
+    --faserf-surface-3: oklch(0.18 0.010 265);
+    --faserf-glass-surface-1: oklch(1 0 0 / 0.03);
+    --faserf-glass-surface-2: oklch(1 0 0 / 0.055);
+    --faserf-glass-surface-3: oklch(0.07 0.004 265 / 0.92);
   }
 
   .faserf-card-interactive {

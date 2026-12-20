@@ -27,12 +27,24 @@ export { NonLinearLoader, type NonLinearLoaderProps } from "./NonLinearLoader";
 export { OfflineStatusBanner, type OfflineStatusBannerProps } from "./OfflineStatusBanner";
 export { OpenIssuesList, type AddonGitHubIssue, type OpenIssuesListProps } from "./OpenIssuesList";
 export {
+  ResponsiveAppShell,
+  type ResponsiveAppShellProps,
+  type SidebarNavItem,
+} from "./ResponsiveAppShell";
+export {
+  SettingColorPicker,
+  SettingPriorityList,
   SettingRow,
   SettingSelect,
+  SettingSlider,
   SettingsSection,
   SettingToggle,
+  type SettingColorPickerProps,
+  type SettingPriorityItem,
+  type SettingPriorityListProps,
   type SettingRowProps,
   type SettingSelectProps,
+  type SettingSliderProps,
   type SettingsSectionProps,
   type SettingToggleProps,
 } from "./SettingsPanel";

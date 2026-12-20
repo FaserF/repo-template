@@ -69,7 +69,11 @@
     --faserf-on-info: light-dark(oklch(0.99 0 0), oklch(0.12 0.02 240));
     --faserf-glass-bg: light-dark(oklch(1 0 0 / 0.80), oklch(0.19 0.018 255 / 0.74));
     --faserf-glass-elevated: light-dark(oklch(1 0 0 / 0.94), oklch(0.22 0.020 255 / 0.88));
+    --faserf-glass-surface-1: light-dark(oklch(0.99 0.004 250 / 0.62), oklch(1 0 0 / 0.045));
+    --faserf-glass-surface-2: light-dark(oklch(1 0 0 / 0.78), oklch(1 0 0 / 0.075));
+    --faserf-glass-surface-3: light-dark(oklch(1 0 0 / 0.92), oklch(0.19 0.018 255 / 0.82));
     --faserf-glass-border: light-dark(oklch(0.205 0.025 258 / 0.11), oklch(1 0 0 / 0.11));
+    --faserf-glass-border-strong: light-dark(oklch(0.205 0.025 258 / 0.20), oklch(1 0 0 / 0.18));
     --faserf-glass-highlight: light-dark(oklch(1 0 0 / 0.80), oklch(1 0 0 / 0.09));
 
     /* Default Ecosystem Accent (app) */
@@ -163,6 +167,12 @@
     --faserf-nav-bg: color-mix(in oklch, var(--faserf-surface) 78%, transparent);
     --faserf-footer-bg: color-mix(in oklch, var(--faserf-surface) 65%, transparent);
     --faserf-glass-blur: blur(28px) saturate(170%);
+    --faserf-glass-blur-heavy: blur(40px) saturate(190%);
+    --faserf-mesh-1: oklch(0.62 0.18 150 / 0.28);
+    --faserf-mesh-2: oklch(0.55 0.20 275 / 0.24);
+    --faserf-mesh-3: oklch(0.60 0.16 230 / 0.20);
+    --faserf-density-pad: 1rem;
+    --faserf-density-row: 3.25rem;
 
     /* Home Assistant 2026.12+ List Spacing Defaults */
     --ha-list-padding: 8px 0;
@@ -257,6 +267,30 @@
     box-shadow: inset 0 1px 0 var(--faserf-glass-highlight), var(--faserf-shadow-2);
     backdrop-filter: var(--faserf-glass-blur);
     -webkit-backdrop-filter: var(--faserf-glass-blur);
+  }
+
+  .faserf-glass-elevated {
+    background: var(--faserf-glass-surface-3, var(--faserf-glass-elevated));
+    border: 1px solid var(--faserf-glass-border-strong, var(--faserf-glass-border));
+    box-shadow: inset 0 1px 0 var(--faserf-glass-highlight), var(--faserf-shadow-3);
+    backdrop-filter: var(--faserf-glass-blur-heavy, var(--faserf-glass-blur));
+    -webkit-backdrop-filter: var(--faserf-glass-blur-heavy, var(--faserf-glass-blur));
+  }
+
+  [data-density="compact"] {
+    --faserf-density-pad: 0.625rem;
+    --faserf-density-row: 2.5rem;
+  }
+
+  [data-amoled="true"] {
+    color-scheme: dark;
+    --faserf-bg: oklch(0 0 0);
+    --faserf-surface: oklch(0.09 0.005 265);
+    --faserf-surface-2: oklch(0.13 0.008 265);
+    --faserf-surface-3: oklch(0.18 0.010 265);
+    --faserf-glass-surface-1: oklch(1 0 0 / 0.03);
+    --faserf-glass-surface-2: oklch(1 0 0 / 0.055);
+    --faserf-glass-surface-3: oklch(0.07 0.004 265 / 0.92);
   }
 
   .faserf-card-interactive {

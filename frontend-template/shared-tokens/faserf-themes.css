@@ -73,7 +73,11 @@
     --faserf-on-info: oklch(0.99 0 0);
     --faserf-glass-bg: oklch(1 0 0 / 0.80);
     --faserf-glass-elevated: oklch(1 0 0 / 0.94);
+    --faserf-glass-surface-1: oklch(0.99 0.004 250 / 0.62);
+    --faserf-glass-surface-2: oklch(1 0 0 / 0.78);
+    --faserf-glass-surface-3: oklch(1 0 0 / 0.92);
     --faserf-glass-border: oklch(0.205 0.025 258 / 0.11);
+    --faserf-glass-border-strong: oklch(0.205 0.025 258 / 0.20);
     --faserf-glass-highlight: oklch(1 0 0 / 0.80);
     --primary-background-color: var(--faserf-bg);
     --ha-panel-background: var(--faserf-bg);
@@ -118,7 +122,11 @@
     --faserf-on-info: oklch(0.12 0.02 240);
     --faserf-glass-bg: oklch(0.19 0.018 255 / 0.74);
     --faserf-glass-elevated: oklch(0.22 0.020 255 / 0.88);
+    --faserf-glass-surface-1: oklch(1 0 0 / 0.045);
+    --faserf-glass-surface-2: oklch(1 0 0 / 0.075);
+    --faserf-glass-surface-3: oklch(0.19 0.018 255 / 0.82);
     --faserf-glass-border: oklch(1 0 0 / 0.11);
+    --faserf-glass-border-strong: oklch(1 0 0 / 0.18);
     --faserf-glass-highlight: oklch(1 0 0 / 0.09);
     --primary-background-color: var(--faserf-bg);
     --ha-panel-background: var(--faserf-bg);
@@ -152,7 +160,11 @@
     --faserf-border-strong: oklch(0.55 0.020 255);
     --faserf-glass-bg: oklch(0.115 0.008 265 / 0.84);
     --faserf-glass-elevated: oklch(0.16 0.010 265 / 0.92);
+    --faserf-glass-surface-1: oklch(1 0 0 / 0.035);
+    --faserf-glass-surface-2: oklch(1 0 0 / 0.06);
+    --faserf-glass-surface-3: oklch(0.09 0.006 265 / 0.90);
     --faserf-glass-border: oklch(1 0 0 / 0.13);
+    --faserf-glass-border-strong: oklch(1 0 0 / 0.22);
     --faserf-glass-highlight: oklch(1 0 0 / 0.10);
     --primary-background-color: var(--faserf-bg);
     --ha-panel-background: var(--faserf-bg);
@@ -181,7 +193,11 @@
     --faserf-border-strong: oklch(0.55 0.020 255);
     --faserf-glass-bg: oklch(0.115 0.008 265 / 0.84);
     --faserf-glass-elevated: oklch(0.16 0.010 265 / 0.92);
+    --faserf-glass-surface-1: oklch(1 0 0 / 0.035);
+    --faserf-glass-surface-2: oklch(1 0 0 / 0.06);
+    --faserf-glass-surface-3: oklch(0.09 0.006 265 / 0.90);
     --faserf-glass-border: oklch(1 0 0 / 0.13);
+    --faserf-glass-border-strong: oklch(1 0 0 / 0.22);
     --faserf-glass-highlight: oklch(1 0 0 / 0.10);
       --primary-background-color: var(--faserf-bg);
       --ha-panel-background: var(--faserf-bg);
