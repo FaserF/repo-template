@@ -108,7 +108,7 @@ def _candidate_oidc_issuers(
                 base = f"{base}/oidc"
             if base not in issuers:
                 issuers.append(base)
-    except Exception:  # noqa: BLE001
+    except Exception:
         _LOGGER.debug("Could not derive OIDC issuer from request", exc_info=True)
     ext_url = getattr(getattr(hass, "config", None), "external_url", None)
     if isinstance(ext_url, str) and ext_url.strip():
@@ -155,9 +155,8 @@ def _groups_match(
         token_groups = {str(g).strip().lower() for g in raw_groups if g}
         if token_groups & allowed_set:
             return True
-    elif isinstance(raw_groups, str) and raw_groups.strip():
-        if raw_groups.strip().lower() in allowed_set:
-            return True
+    elif isinstance(raw_groups, str) and raw_groups.strip() and raw_groups.strip().lower() in allowed_set:
+        return True
     if ha_user is not None:
         if "owner" in allowed_set and getattr(ha_user, "is_owner", False):
             return True
@@ -242,12 +241,11 @@ class _HttpWsBridgeConnection:
             self.future.set_result((False, {"code": code, "message": message}))
 
     def send_message(self, message: Any) -> None:
-        if isinstance(message, dict) and not self.future.done():
-            if message.get("type") == "result":
-                if message.get("success"):
-                    self.future.set_result((True, message.get("result")))
-                else:
-                    self.future.set_result((False, message.get("error") or {"code": "error", "message": "Failed"}))
+        if isinstance(message, dict) and not self.future.done() and message.get("type") == "result":
+            if message.get("success"):
+                self.future.set_result((True, message.get("result")))
+            else:
+                self.future.set_result((False, message.get("error") or {"code": "error", "message": "Failed"}))
 
     def async_handle_exception(self, msg: dict[str, Any], err: Exception) -> None:
         self.send_error(msg.get("id", 1), "unknown_error", str(err))
@@ -449,7 +447,7 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                     status=504,
                     headers=no_cache,
                 )
-            except Exception as err:  # noqa: BLE001
+            except Exception as err:
                 _LOGGER.exception("Standalone PWA RPC error for %s", cmd)
                 return web.json_response(
                     {"ok": False, "error": {"code": "internal_error", "message": str(err)}},
