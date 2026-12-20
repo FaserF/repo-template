@@ -331,7 +331,7 @@ export const haPanelShellStyles = css`
   .ha-content {
     max-width: 1280px;
     margin: 0 auto;
-    padding: 14px max(12px, env(safe-area-inset-right, 0px)) calc(84px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    padding: 14px max(12px, env(safe-area-inset-right, 0px)) calc(112px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   }
 
   .ha-kpi-grid {

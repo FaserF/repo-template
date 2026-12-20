@@ -98,6 +98,10 @@ export abstract class HaPanelBase extends LitElement {
     return nothing;
   }
 
+  protected get panelIcon(): TemplateResult {
+    return svg`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12h6M12 9v6"/></svg>`;
+  }
+
   protected getOverviewSlots(): AutoOverviewSlots | undefined {
     return undefined;
   }
@@ -340,7 +344,7 @@ export abstract class HaPanelBase extends LitElement {
 
     const defaultTab: HaPrimaryTab = overviewEnabled ? "overview" : "custom";
     const activePrimary: HaPrimaryTab = this._tab === "system" ? defaultTab : this._tab;
-    const icon = svg`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M9 12h6M12 9v6"/></svg>`;
+    const icon = this.panelIcon;
 
     return html`
       ${renderHaTopBar({
