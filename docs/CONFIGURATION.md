@@ -72,3 +72,16 @@ renovate:
 - [Frontend UI Kits](FRONTEND_UI.md)
 - [Renovate Single-PR Sync](RENOVATE_SYNC.md)
 - [Modular CI Workflows](CI_WORKFLOWS.md)
+
+## FaserF Ecosystem (`ecosystem`)
+
+Integrations built on `faserf-ha-templates` v2.5.0+ can opt in to native **HA Sentinel** monitoring and mutual **Peer Capability Discovery**:
+
+```yaml
+ecosystem:
+  sentinel: true        # Register anonymously with ha_sentinel if installed
+  peer_discovery: true  # Publish capabilities on hass.data["faserf_ecosystem"]
+```
+
+Use `async_register_faserf_integration(...)` and `get_ecosystem_peers(hass, capability=...)` from `faserf_ha_templates.ecosystem`.
+
