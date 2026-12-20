@@ -8,18 +8,14 @@ from .ecosystem import (
 )
 
 __all__ = [
-    "ECOSYSTEM_KEY",
-    "EVENT_PEER_REGISTERED",
     "addon_client_base",
     "addon_discovery",
-    "async_register_faserf_integration",
     "config_flow_base",
     "coordinator_base",
     "dashboard_bundle",
     "diagnostics_base",
     "ecosystem",
     "entity_base",
-    "get_ecosystem_peers",
     "google_auth_base",
     "ha_sentinel_discovery",
     "llm_api_base",
@@ -32,3 +28,11 @@ __all__ = [
     "update_base",
     "ws_api_base",
 ]
+
+# Re-export primary ecosystem helpers for convenience
+_ = (
+    ECOSYSTEM_KEY,
+    EVENT_PEER_REGISTERED,
+    async_register_faserf_integration,
+    get_ecosystem_peers,
+)
