@@ -311,8 +311,10 @@ jobs:
               if (entry.has_typecheck) execSync("npm run typecheck --if-present && npm run type-check --if-present", opts);
               if (entry.has_lint) execSync("npm run lint --if-present", opts);
               if (tier !== "short") {
-                if (entry.mode === "pages") execSync("npm run ingest --if-present", opts);
-                if (entry.has_build) execSync("npm run build:release --if-present || npm run build --if-present", opts);
+                const pkgScripts = JSON.parse(fs.readFileSync(entry.dir + "/package.json", "utf8")).scripts || {};
+                if (entry.mode === "pages" && pkgScripts.ingest) execSync("npm run ingest", opts);
+                if (pkgScripts["build:release"]) execSync("npm run build:release", opts);
+                else if (pkgScripts.build) execSync("npm run build", opts);
                 if (entry.has_test) execSync("npm test --if-present", opts);
               }
             }
