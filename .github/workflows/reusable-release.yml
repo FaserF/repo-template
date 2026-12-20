@@ -514,7 +514,7 @@ jobs:
 
           files = []
           if roots:
-              subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "build", "ruff", "pytest", "pytest-asyncio", "pyyaml", "aiohttp"], check=True)
+              subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "build", "ruff", "pytest", "pytest-asyncio", "pyyaml", "aiohttp", "voluptuous"], check=True)
               if pathlib.Path("packages").is_dir():
                   subprocess.run([sys.executable, "-m", "ruff", "check", "packages/"], check=True)
               pkg_tests = [

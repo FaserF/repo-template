@@ -14,12 +14,11 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
-from aiohttp import web
-
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
 
+    from aiohttp import web
     from homeassistant.core import HomeAssistant
 
 _LOGGER = logging.getLogger(__name__)
@@ -297,6 +296,7 @@ def _build_shell_html(config: StandalonePwaConfig, entry_hash: str) -> str:
 
 
 def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
+    from aiohttp import web
     from homeassistant.components.http import HomeAssistantView
 
     base = f"/api/{config.domain}/pwa"
