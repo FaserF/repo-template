@@ -54,6 +54,7 @@ export abstract class HaPanelBase extends LitElement {
   ];
 
   @property({ attribute: false }) public hass?: ConfigHassApi & OverviewHassApi;
+  @property({ attribute: false }) public route?: { path?: string; prefix?: string };
   @property({ type: Boolean }) public narrow = false;
 
   @state() protected _tab: HaPrimaryTab | "system" = "overview";
@@ -75,6 +76,9 @@ export abstract class HaPanelBase extends LitElement {
 
   private _toastTimer?: number;
   private _resilience?: HaPanelResilienceController;
+  private _onLocationChanged = (): void => {
+    this._applyRouteFromLocation(false);
+  };
   @state() protected _resilienceState: HaResilienceState = {
     status: "online",
     queuedCount: 0,
@@ -97,6 +101,33 @@ export abstract class HaPanelBase extends LitElement {
     return undefined;
   }
 
+  protected _applyRouteFromLocation(isInitial = false): void {
+    const pathname =
+      this.route?.path || (typeof window !== "undefined" ? window.location.pathname : "");
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const resolved = resolveInitialPanelRoute(this.repoMeta.panelConfig, search, pathname);
+    const hasExplicitRoute =
+      Boolean(resolved.entryId) ||
+      /[?&](tab|view|config_entry)=/i.test(search) ||
+      /\/(settings|config|about)\/?$/i.test(pathname);
+    if (isInitial || hasExplicitRoute) {
+      this._tab = resolved.tab;
+      this._sysTab = resolved.sysTab;
+      this._preferredEntryId = resolved.entryId;
+      if (
+        !isInitial &&
+        this.hass &&
+        this._tab === "system" &&
+        this._sysTab === "config" &&
+        !this._cfg.loading &&
+        (!this._cfg.entries ||
+          (resolved.entryId && this._cfg.selectedEntryId !== resolved.entryId))
+      ) {
+        void this._loadConfig(resolved.entryId);
+      }
+    }
+  }
+
   connectedCallback(): void {
     super.connectedCallback();
     const meta = this.repoMeta;
@@ -104,10 +135,11 @@ export abstract class HaPanelBase extends LitElement {
       ...this._about,
       readmeSectionId: meta.readmeSections[0]?.id ?? "overview",
     };
-    const initial = resolveInitialPanelRoute(meta.panelConfig);
-    this._tab = initial.tab;
-    this._sysTab = initial.sysTab;
-    this._preferredEntryId = initial.entryId;
+    this._applyRouteFromLocation(true);
+    if (typeof window !== "undefined") {
+      window.addEventListener("location-changed", this._onLocationChanged);
+      window.addEventListener("popstate", this._onLocationChanged);
+    }
     this._resilience = new HaPanelResilienceController(meta.domain ?? "panel", (state) => {
       this._resilienceState = state;
       this.classList.toggle("faserf-low-perf", state.lowPerf);
@@ -119,6 +151,10 @@ export abstract class HaPanelBase extends LitElement {
   }
 
   disconnectedCallback(): void {
+    if (typeof window !== "undefined") {
+      window.removeEventListener("location-changed", this._onLocationChanged);
+      window.removeEventListener("popstate", this._onLocationChanged);
+    }
     this._resilience?.stop();
     this._resilience = undefined;
     if (this._toastTimer !== undefined) {
@@ -129,6 +165,9 @@ export abstract class HaPanelBase extends LitElement {
   }
 
   willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has("route") && changed.get("route") !== undefined) {
+      this._applyRouteFromLocation(false);
+    }
     if (changed.has("hass") && this.hass) {
       if (this._tab === "system" && this._sysTab === "config" && !this._cfg.entries && !this._cfg.loading) {
         void this._loadConfig(this._preferredEntryId);
@@ -174,7 +213,10 @@ export abstract class HaPanelBase extends LitElement {
     if (!this.hass) return;
     this._cfg = { ...this._cfg, loading: true, error: "", savedMsg: "" };
     try {
-      const patch = await loadIntegrationOptionsFlow(this.hass, this.repoMeta.domain, entryId);
+      const patch = await loadIntegrationOptionsFlow(this.hass, this.repoMeta.domain, entryId, {
+        entries: this._cfg.entries,
+        liveTranslations: this._cfg.liveTranslations,
+      });
       this._cfg = { ...this._cfg, ...patch };
     } catch (err) {
       this._cfg = { ...this._cfg, loading: false, error: err instanceof Error ? err.message : String(err) };

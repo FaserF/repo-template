@@ -296,35 +296,54 @@ export async function loadIntegrationOptionsFlow(
   hass: ConfigHassApi,
   domain: string,
   preferredEntryId?: string,
+  cached?: {
+    entries?: HaConfigEntrySummary[];
+    liveTranslations?: Record<string, string>;
+  },
 ): Promise<Partial<ConfigViewState>> {
-  const entries = await hass.callApi<HaConfigEntrySummary[]>(
-    "GET",
-    `config/config_entries/entry?domain=${encodeURIComponent(domain)}`,
-  );
+  const entries =
+    cached?.entries && cached.entries.length > 0
+      ? cached.entries
+      : await hass.callApi<HaConfigEntrySummary[]>(
+          "GET",
+          `config/config_entries/entry?domain=${encodeURIComponent(domain)}`,
+        );
   if (!entries.length) {
     return { entries: [], flow: null, values: {}, stepHistory: [], loading: false };
   }
   const target = entries.find((e) => e.entry_id === preferredEntryId) ?? entries[0];
   if (target.supports_options === false) {
-    return { entries, selectedEntryId: target.entry_id, flow: null, values: {}, stepHistory: [], loading: false };
+    return {
+      entries,
+      selectedEntryId: target.entry_id,
+      flow: null,
+      values: {},
+      stepHistory: [],
+      liveTranslations: cached?.liveTranslations ?? {},
+      loading: false,
+    };
   }
-  const flow = await hass.callApi<HaOptionsFlowStep>("POST", "config/config_entries/options/flow", {
-    handler: target.entry_id,
-  });
-  let liveTranslations: Record<string, string> = {};
-  if (hass.callWS) {
-    try {
-      const res = await hass.callWS<{ resources?: Record<string, string> }>({
-        type: "frontend/get_translations",
-        category: "options",
-        integration: domain,
-        language: hass.language || "en",
-      });
-      liveTranslations = res?.resources ?? {};
-    } catch {
-      liveTranslations = {};
-    }
-  }
+  const hasCachedTranslations =
+    cached?.liveTranslations !== undefined && Object.keys(cached.liveTranslations).length > 0;
+  const translationsPromise: Promise<Record<string, string>> = hasCachedTranslations
+    ? Promise.resolve(cached!.liveTranslations!)
+    : hass.callWS
+      ? hass
+          .callWS<{ resources?: Record<string, string> }>({
+            type: "frontend/get_translations",
+            category: "options",
+            integration: domain,
+            language: hass.language || "en",
+          })
+          .then((res) => res?.resources ?? {})
+          .catch(() => ({}))
+      : Promise.resolve({});
+  const [flow, liveTranslations] = await Promise.all([
+    hass.callApi<HaOptionsFlowStep>("POST", "config/config_entries/options/flow", {
+      handler: target.entry_id,
+    }),
+    translationsPromise,
+  ]);
   return {
     entries,
     selectedEntryId: target.entry_id,

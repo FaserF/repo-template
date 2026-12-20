@@ -719,15 +719,23 @@ export interface HaInitialPanelRoute {
 export function resolveInitialPanelRoute(
   panelConfig?: { startTab?: string; overviewMode?: string; customSubpage?: { enabled?: boolean } },
   search = typeof window !== "undefined" ? window.location.search : "",
+  pathname = typeof window !== "undefined" ? window.location.pathname : "",
 ): HaInitialPanelRoute {
   const params = new URLSearchParams(search);
   const entryId = params.get("config_entry") || undefined;
   const tabParam = (params.get("tab") || params.get("view") || "").toLowerCase();
+  const pathLow = (pathname || "").replace(/\/+$/, "").toLowerCase();
 
-  if (entryId || tabParam === "settings" || tabParam === "config") {
+  if (
+    entryId ||
+    tabParam === "settings" ||
+    tabParam === "config" ||
+    pathLow.endsWith("/settings") ||
+    pathLow.endsWith("/config")
+  ) {
     return { tab: "system", sysTab: "config", entryId };
   }
-  if (tabParam === "about") {
+  if (tabParam === "about" || pathLow.endsWith("/about")) {
     return { tab: "system", sysTab: "about" };
   }
   if (tabParam === "custom" && panelConfig?.customSubpage?.enabled !== false) {
