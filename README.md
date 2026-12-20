@@ -1,4 +1,10 @@
 <!-- readme:header-start -->
+<!-- ha-marketplace:exclude-start -->
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=03a9f4&height=200&section=header&text=FaserF%20Repo%20Template&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Centralized%20GitHub%20Actions%20workflows%2C%20%40faserf/%2A%20UI/UX%20packages%2C%20Python%20SDKs%2C%20and%20Astro...&descAlignY=68&descSize=18" alt="FaserF Repo Template Banner" width="100%">
+</p>
+<!-- ha-marketplace:exclude-end -->
+
 # FaserF Repo Template
 
 <!-- ha-marketplace:exclude-start -->
@@ -18,6 +24,14 @@ Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and
 | [📖 Docs](https://faserf.github.io/repo-template/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/repo-template/issues) |
 | [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
 <!-- readme:header-end -->
+
+<!-- readme:docs-start -->
+## 📖 Documentation & Guides
+
+> Browse the interactive documentation UI at **[https://faserf.github.io/repo-template/](https://faserf.github.io/repo-template/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
+
+[⚙️ Configuration](https://faserf.github.io/repo-template/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/security/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/ci-workflows/) · [📄 Frontend Ui](https://faserf.github.io/repo-template/frontend-ui/) · [📄 Presets](https://faserf.github.io/repo-template/presets/) · [📄 Renovate Sync](https://faserf.github.io/repo-template/renovate-sync/) · [📄 Template Drift](https://faserf.github.io/repo-template/template-drift/)
+<!-- readme:docs-end -->
 
 <!-- readme:custom-start -->
 ## ✨ Features
@@ -49,9 +63,12 @@ cd repo-template
 <div align="center">
 
 [![GitHub Sponsors](https://img.shields.io/badge/Sponsor%20on-GitHub-%23EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/FaserF)&nbsp;&nbsp;
-[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)
+[![PayPal](https://img.shields.io/badge/Donate%20via-PayPal-%2300457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/FaserF)&nbsp;&nbsp;
+[![Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-%23FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/faserf)
 
 </div>
+
+More sponsorship options: [https://fabiseitz.de/sponsor.html](https://fabiseitz.de/sponsor.html)
 <!-- readme:support-end -->
 
 <!-- readme:footer-start -->

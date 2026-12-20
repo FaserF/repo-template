@@ -51,9 +51,13 @@ ui:
 # Standardized README Rendering (set managed: false to opt out)
 readme:
   managed: true
+  owner: FaserF
+  repo_name: repo-template
   title: "FaserF Repo Template"
   tagline: "Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and Astro Starlight GitHub Pages engine for all FaserF repositories."
   docs_url: "https://faserf.github.io/repo-template/"
+  banner:
+    mode: capsule
   quick_links: true
   show_support: true
   show_agent_commands: true

@@ -655,8 +655,6 @@ def render_readme(repo_root: Path) -> str:
 
 def is_readme_managed(repo_root: Path) -> bool:
     """Return True unless .github/repo-config.yml explicitly sets readme.managed: false."""
-    if repo_root.name == "repo-template":
-        return False
     cfg = _load_hermes_config(repo_root)
     if not cfg or cfg.get("deprecated"):
         return False

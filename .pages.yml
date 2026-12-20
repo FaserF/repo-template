@@ -1,0 +1,9 @@
+type: generic
+site:
+  title: FaserF Repo Template
+  description: Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and Astro Starlight GitHub Pages engine.
+features:
+  search: true
+  edit_link: true
+  last_updated: true
+  github_alerts: true
