@@ -84,4 +84,3 @@ ecosystem:
 ```
 
 Use `async_register_faserf_integration(...)` and `get_ecosystem_peers(hass, capability=...)` from `faserf_ha_templates.ecosystem`.
-
