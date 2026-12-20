@@ -1,6 +1,6 @@
 {
   "name": "faserf-ui-showcase",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "private": true,
   "type": "module",
   "description": "Live Design-System v5 Showcase for testing every @faserf/ui-core, @faserf/astro-ui & @faserf/tokens component",

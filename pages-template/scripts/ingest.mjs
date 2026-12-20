@@ -642,15 +642,22 @@ function main() {
   if (!hasIndex) {
     const hasStructuredSplash = Boolean(yml.hero || splashFeatures.length > 0 || quickLinks.length > 0);
     if (hasStructuredSplash) {
-      const actions = [...(yml.hero?.actions || [])];
+      const prefixBase = (raw) => {
+        if (!raw || typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || !basePrefix) return raw;
+        if (raw === basePrefix || raw.startsWith(`${basePrefix}/`)) return raw;
+        return `${basePrefix}${raw}`.replace(/\/+/g, '/');
+      };
+      const actions = (yml.hero?.actions || []).map((a) => ({ ...a, link: prefixBase(a.link) }));
+      const normalizedFeatures = splashFeatures.map((f) => (f.link ? { ...f, link: prefixBase(f.link) } : { ...f }));
+      const normalizedQuickLinks = quickLinks.map((q) => ({ ...q, href: prefixBase(q.href) }));
       if (actions.length === 0) {
         const firstSlug = ingestedPages[0]?.slug || '';
         if (firstSlug) actions.push({ text: 'Get Started', link: `${basePrefix}/${firstSlug}/`.replace(/\/+/g, '/'), variant: 'primary' });
         actions.push({ text: 'View on GitHub', link: ctx.repoUrl, variant: 'secondary', external: true });
       }
       for (const a of actions) validateCtaLink(a.link, validSlugs, basePrefix, `hero.actions "${a.text}"`);
-      for (const f of splashFeatures) if (f.link) validateCtaLink(f.link, validSlugs, basePrefix, `features "${f.title}"`);
-      for (const q of quickLinks) validateCtaLink(q.href, validSlugs, basePrefix, `quick_links "${q.label}"`);
+      for (const f of normalizedFeatures) if (f.link) validateCtaLink(f.link, validSlugs, basePrefix, `features "${f.title}"`);
+      for (const q of normalizedQuickLinks) validateCtaLink(q.href, validSlugs, basePrefix, `quick_links "${q.label}"`);
 
       const badges = (yml.hero?.badges || []).map((b) => ({ ...b }));
       for (const b of badges) {
@@ -665,8 +672,8 @@ function main() {
         tagline: yml.hero?.tagline || resolvedDescription,
         badges,
         actions,
-        features: splashFeatures,
-        quickLinks,
+        features: normalizedFeatures,
+        quickLinks: normalizedQuickLinks,
         hasLogo: Boolean(logoRelFromContent),
         logoSrc: logoRelFromContent,
       });

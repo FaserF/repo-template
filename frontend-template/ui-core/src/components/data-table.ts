@@ -1,6 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { property } from "lit/decorators.js";
-import "./states";
+import "./states.js";
 
 export interface FaserfDataTableColumn {
   key: string;

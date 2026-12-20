@@ -216,14 +216,26 @@ jobs:
         env:
           TIER: ${{ needs.detect.outputs.tier }}
         run: |
-          go vet ./...
-          if [ "$TIER" = "short" ]; then
-            go test -short ./...
-          elif [ "$TIER" = "full" ]; then
-            go test -v -race -coverprofile=coverage.out ./...
-          else
-            go test -v -race ./...
+          MOD_DIRS=$(find . -maxdepth 3 -name "go.mod" -not -path "*/vendor/*" -not -path "*/node_modules/*" -exec dirname {} \; | sort -u)
+          if [ -z "$MOD_DIRS" ]; then
+            echo "::notice::No go.mod found, skipping Go validation."
+            exit 0
           fi
+          for d in $MOD_DIRS; do
+            echo "::group::Go validation in $d"
+            (
+              cd "$d"
+              go vet ./...
+              if [ "$TIER" = "short" ]; then
+                go test -short ./...
+              elif [ "$TIER" = "full" ]; then
+                go test -v -race -coverprofile=coverage.out ./...
+              else
+                go test -v -race ./...
+              fi
+            )
+            echo "::endgroup::"
+          done
 
       - name: Setup .NET
         if: needs.detect.outputs.is_dotnet == 'true'

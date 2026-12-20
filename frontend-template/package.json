@@ -1,6 +1,6 @@
 {
   "name": "@faserf/frontend-workspace",
-  "version": "5.0.0",
+  "version": "5.0.1",
   "private": true,
   "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/ui-core, @faserf/pwa-core, @faserf/astro-ui, @faserf/ha-ui, @faserf/addon-ui, and @faserf/jellyfin-ui",
   "workspaces": [
