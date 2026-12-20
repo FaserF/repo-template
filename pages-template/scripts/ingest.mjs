@@ -424,6 +424,8 @@ function normalizeMarkdownFile(srcPath, destPath, currentRelDir, basePrefix, ena
     ...cleanData,
     title: overrideTitle || titleFromContent(srcPath, cleanData, body),
   };
+  // Avoid duplicate <h1>: Starlight renders frontmatter title as the page <h1>
+  body = body.trimStart().replace(/^#\s+.+(?:\n|$)/, '');
   const yamlStr = yaml.dump(fm, { lineWidth: 120 }).trim();
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
   fs.writeFileSync(destPath, `---\n${yamlStr}\n---\n\n${body.trimStart()}`, 'utf-8');
