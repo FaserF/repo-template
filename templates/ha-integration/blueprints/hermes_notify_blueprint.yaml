@@ -1,0 +1,76 @@
+blueprint:
+  name: "Hermes Single-Bot Notification Template (HA 2026 UI)"
+  description: >
+    Canonical reusable notification blueprint routing alerts through `hermes_agent.notify`
+    with topic routing, quiet-hour silencing, and zero `!secret` dependencies.
+  domain: automation
+  input:
+    trigger_entity:
+      name: Monitored Entity
+      selector:
+        entity: {}
+    target_state:
+      name: Target State
+      default: "on"
+      selector:
+        text: {}
+    notify_title:
+      name: Notification Title
+      default: "Home Assistant Alert"
+      selector:
+        text: {}
+    notify_message:
+      name: Notification Message
+      default: "{{ trigger.to_state.name }} changed to {{ trigger.to_state.state }}."
+      selector:
+        text:
+          multiline: true
+    hermes_thread_id:
+      name: Hermes Telegram Topic Thread ID
+      default: "305748"
+      selector:
+        text: {}
+    telegram_chat_id:
+      name: Target Chat Alias or ID
+      default: "fabian"
+      selector:
+        text: {}
+    enrich:
+      name: AI Enrich via OmniRoute
+      default: false
+      selector:
+        boolean: {}
+    urgent:
+      name: Urgent (bypass quiet hours)
+      default: false
+      selector:
+        boolean: {}
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: state
+    entity_id: !input trigger_entity
+    to: !input target_state
+    not_from:
+      - unavailable
+      - unknown
+
+variables:
+  notify_title: !input notify_title
+  notify_message: !input notify_message
+  hermes_thread_id: !input hermes_thread_id
+  telegram_chat_id: !input telegram_chat_id
+  enrich: !input enrich
+  urgent: !input urgent
+
+actions:
+  - action: hermes_agent.notify
+    data:
+      chat_id: "{{ telegram_chat_id }}"
+      thread_id: "{{ hermes_thread_id }}"
+      title: "{{ notify_title }}"
+      message: "{{ notify_message }}"
+      enrich: "{{ enrich }}"
+      disable_notification: "{{ not urgent and is_state('binary_sensor.quiet_hours_active', 'on') }}"
