@@ -1,0 +1,304 @@
+@layer faserf.components {
+  .faserf-navbar {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    z-index: var(--faserf-z-sticky, 50);
+    height: calc(var(--faserf-nav-height, 4.25rem) + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+    display: flex;
+    align-items: center;
+    background: transparent;
+    transition: padding var(--faserf-duration-base, 240ms) var(--faserf-ease-emphasized);
+  }
+
+  .faserf-navbar__shell {
+    width: 100%;
+    max-width: var(--faserf-container-max, 1200px);
+    margin: 0 auto;
+    padding-inline: max(var(--faserf-space-md, 1rem), env(safe-area-inset-left, 0px));
+  }
+
+  .faserf-navbar__inner {
+    min-height: calc(var(--faserf-nav-height, 4.25rem) - 0.75rem);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--faserf-space-md, 1rem);
+    padding-inline: 0.5rem;
+    border-radius: var(--faserf-radius-full, 999px);
+    border: 1px solid transparent;
+    background: transparent;
+    transition:
+      background-color var(--faserf-duration-base, 240ms) var(--faserf-ease-standard),
+      border-color var(--faserf-duration-base, 240ms) var(--faserf-ease-standard),
+      box-shadow var(--faserf-duration-base, 240ms) var(--faserf-ease-standard);
+  }
+
+  .faserf-navbar.is-scrolled .faserf-navbar__inner {
+    padding-inline: 1rem 0.65rem;
+    background: var(--faserf-surface);
+    border-color: var(--faserf-border);
+    box-shadow: var(--faserf-shadow-3);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+  }
+
+  .faserf-navbar__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-weight: 800;
+    font-size: 1.02rem;
+    letter-spacing: -0.025em;
+    color: var(--faserf-text);
+    text-decoration: none;
+    white-space: nowrap;
+    min-height: var(--faserf-tap-min, 44px);
+  }
+
+  .faserf-navbar__brand-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--faserf-radius-full, 999px);
+    background: var(--faserf-accent);
+  }
+
+  .faserf-navbar__links {
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    list-style: none;
+    margin: 0;
+    padding: 0.25rem;
+    border-radius: var(--faserf-radius-full, 999px);
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface-2);
+  }
+
+  .faserf-navbar__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--faserf-tap-min, 44px);
+    padding: 0 0.9rem;
+    border-radius: var(--faserf-radius-full, 999px);
+    font-size: var(--faserf-text-sm);
+    font-weight: 500;
+    color: var(--faserf-text-muted);
+    text-decoration: none;
+  }
+
+  .faserf-navbar__link:hover {
+    color: var(--faserf-text);
+    background: var(--faserf-surface-3);
+  }
+
+  .faserf-navbar__link.is-active {
+    color: var(--faserf-accent-text);
+    background: var(--faserf-accent-soft);
+    font-weight: 600;
+  }
+
+  .faserf-navbar__link:focus-visible,
+  .faserf-navbar__brand:focus-visible,
+  .faserf-lang-trigger:focus-visible,
+  .faserf-lang-menu__item:focus-visible,
+  .faserf-icon-btn:focus-visible,
+  .faserf-bottom-dock__item:focus-visible {
+    outline: 2px solid var(--faserf-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .faserf-navbar__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .faserf-lang-dropdown {
+    position: relative;
+  }
+
+  .faserf-lang-trigger {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: var(--faserf-tap-min, 44px);
+    min-width: var(--faserf-tap-min, 44px);
+    padding-inline: 0.75rem;
+    border-radius: var(--faserf-radius-full, 999px);
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface-2);
+    color: var(--faserf-text);
+    font-size: var(--faserf-text-xs);
+    font-weight: 700;
+    cursor: pointer;
+    anchor-name: --faserf-lang-anchor;
+  }
+
+  .faserf-lang-trigger svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+  }
+
+  .faserf-lang-menu {
+    min-width: 10rem;
+    margin: 0;
+    padding: 0.35rem;
+    border-radius: var(--faserf-radius-md, 14px);
+    background: var(--faserf-surface-2);
+    border: 1px solid var(--faserf-border);
+    box-shadow: var(--faserf-shadow-3);
+    z-index: var(--faserf-z-dropdown, 40);
+  }
+
+  @supports (position-anchor: --faserf-lang-anchor) {
+    .faserf-lang-menu[popover] {
+      position: fixed;
+      inset: auto;
+      position-anchor: --faserf-lang-anchor;
+      position-area: bottom span-left;
+      margin-top: 0.35rem;
+    }
+  }
+
+  .faserf-lang-menu__item {
+    width: 100%;
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--faserf-text);
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    min-height: var(--faserf-tap-min, 44px);
+    padding: 0 0.75rem;
+    border-radius: var(--faserf-radius-sm, 10px);
+    font-size: var(--faserf-text-sm);
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .faserf-lang-menu__item:hover {
+    background: var(--faserf-surface-3);
+  }
+
+  .faserf-lang-menu__item.is-active {
+    background: var(--faserf-accent-soft);
+    color: var(--faserf-accent-text);
+    font-weight: 600;
+  }
+
+  .faserf-lang-menu__code {
+    font-family: var(--faserf-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    opacity: 0.8;
+  }
+
+  .faserf-icon-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-width: var(--faserf-tap-min, 44px);
+    min-height: var(--faserf-tap-min, 44px);
+    padding: 0;
+    border-radius: var(--faserf-radius-full, 999px);
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface-2);
+    color: var(--faserf-text);
+    font-size: var(--faserf-text-xs);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .faserf-icon-btn svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+  }
+
+  .faserf-icon-btn:hover {
+    border-color: var(--faserf-accent);
+    background: var(--faserf-accent-soft);
+    color: var(--faserf-accent-text);
+  }
+
+  .faserf-bottom-dock {
+    display: none;
+  }
+
+  @media (max-width: 960px) {
+    .faserf-desktop-nav {
+      display: none;
+    }
+
+    .faserf-bottom-dock {
+      display: flex;
+      justify-content: center;
+      position: fixed;
+      inset-inline: 0.75rem;
+      bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+      z-index: var(--faserf-z-sticky, 50);
+      pointer-events: none;
+    }
+
+    .faserf-bottom-dock__pill {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.2rem;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 0.3rem;
+      border-radius: var(--faserf-radius-full, 999px);
+      background: var(--faserf-surface-2);
+      border: 1px solid var(--faserf-border);
+      box-shadow: var(--faserf-shadow-3);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+    }
+
+    .faserf-bottom-dock__pill::-webkit-scrollbar {
+      display: none;
+    }
+
+    .faserf-bottom-dock__item {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      min-height: var(--faserf-tap-min, 44px);
+      padding: 0 0.9rem;
+      border-radius: var(--faserf-radius-full, 999px);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--faserf-text-muted);
+      text-decoration: none;
+    }
+
+    .faserf-bottom-dock__item.is-active {
+      background: var(--faserf-accent-soft);
+      color: var(--faserf-accent-text);
+    }
+
+    .faserf-footer {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+
+    .faserf-banner {
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+}

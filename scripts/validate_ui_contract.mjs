@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Centralized FaserF UI/UX Contract Validator (v3.0)
+ * Centralized FaserF UI/UX Contract Validator (v5.0)
  * Modes: astro | pages | addon-ui | ha-panel | web-spa
  */
 import fs from "node:fs";
@@ -34,19 +34,36 @@ if (/\{\{[A-Z_]+\}\}|__TODO__|FIXME_PLACEHOLDER/.test(html)) {
   errors.push("Found unreplaced template placeholder in index.html");
 }
 
-// Mandatory footer items (astro & pages)
+// Single <h1> and single <footer> structural checks
+const h1Count = (html.match(/<h1\b/gi) || []).length;
+if (h1Count > 1) {
+  errors.push(`Expected at most 1 <h1> element, found ${h1Count}`);
+}
+const footerCount = (html.match(/<footer\b/gi) || []).length;
+if (footerCount > 1) {
+  errors.push(`Expected at most 1 <footer> element, found ${footerCount}`);
+}
+
+// Mandatory footer & v5 contract items (astro & pages)
 if (mode === "astro" || mode === "pages") {
+  requireMatch("v5 theme attribute (data-faserf-theme)", /data-faserf-theme/);
+  requireMatch("web app manifest link (<link rel=\"manifest\">)", /<link\b[^>]*rel=["']manifest["']/i);
   requireMatch("GitHub repository link (data-faserf-footer-repo)", /data-faserf-footer-repo/);
   requireMatch("GitHub @FaserF profile link (github.com/FaserF)", /https:\/\/github\.com\/FaserF["']/);
   requireMatch("Sponsor / Donate link (sponsor.html or github.com/sponsors/FaserF)", /sponsor\.html|github\.com\/sponsors\/FaserF/);
   requireMatch("repo-template design attribution link", /https:\/\/github\.com\/FaserF\/repo-template/);
   requireMatch("AI transparency notice (data-faserf-ai-notice)", /data-faserf-ai-notice/);
+  if (footerCount !== 1) {
+    errors.push(`Expected exactly 1 <footer> in ${mode} mode, found ${footerCount}`);
+  }
 }
 
 // Full Astro shell contract
 if (mode === "astro") {
-  requireMatch("auto theme detection (prefers-color-scheme)", /prefers-color-scheme/);
-  requireMatch("theme toggle button (faserf-theme-toggle)", /faserf-theme-toggle/);
+  requireMatch(
+    "ThemeSelect / theme switch control",
+    /faserf-theme-(?:switch|select|toggle)|data-faserf-theme-select|ThemeSelect/i
+  );
   requireMatch("dynamic language dropdown (faserf-lang-trigger)", /faserf-lang-trigger/);
   requireMatch("dynamic language menu (faserf-lang-menu)", /faserf-lang-menu/);
   requireMatch("desktop navbar (faserf-navbar)", /faserf-navbar/);

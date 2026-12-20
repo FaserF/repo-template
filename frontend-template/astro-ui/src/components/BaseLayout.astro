@@ -1,5 +1,4 @@
 ---
-import { ClientRouter } from "astro:transitions";
 import "@faserf/tokens/tokens.css";
 import "@faserf/tokens/themes.css";
 import "../styles/astro-ui.css";
@@ -12,8 +11,8 @@ export interface Props {
   canonical?: string;
   lang?: string;
   accentColor?: string;
-  accentPreset?: "cyan" | "emerald" | "indigo" | "amber" | "coral";
-  defaultTheme?: "auto" | "dark" | "light" | "oled" | "minimal";
+  eco?: "ha" | "jellyfin" | "infra" | "app";
+  defaultTheme?: "auto" | "dark" | "light";
   manifest?: string;
   pwaSwUrl?: string;
   enablePerfEngine?: boolean;
@@ -28,7 +27,7 @@ const {
   canonical,
   lang = "en",
   accentColor,
-  accentPreset = "cyan",
+  eco = "app",
   defaultTheme = "auto",
   manifest,
   pwaSwUrl,
@@ -38,7 +37,7 @@ const {
 ---
 
 <!doctype html>
-<html lang={lang} data-theme="dark" data-faserf-theme="dark" data-faserf-theme-pref={defaultTheme} data-faserf-accent={accentPreset}>
+<html lang={lang} data-faserf-theme={defaultTheme} data-faserf-eco={eco}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -56,29 +55,49 @@ const {
     {description && <meta name="twitter:description" content={description} />}
     {icon && <link rel="icon" type="image/png" href={icon} />}
     {manifest && <link rel="manifest" href={manifest} />}
-    <ClientRouter />
     <slot name="head" />
     {accentColor && (
       <style is:inline set:html={`:root{--primary-color:${accentColor};--faserf-accent:${accentColor};}`} />
     )}
     <script is:inline define:vars={{ defaultTheme }}>
       (() => {
-        const resolve = (pref) => {
-          if (pref === "light") return { theme: "light", faserf: "light" };
-          if (pref === "oled") return { theme: "oled", faserf: "oled" };
-          if (pref === "minimal") return { theme: "dark", faserf: "minimal" };
-          if (pref === "dark") return { theme: "dark", faserf: "dark" };
-          const isLight = typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: light)").matches;
-          return { theme: isLight ? "light" : "dark", faserf: isLight ? "light" : "dark" };
+        const normalize = (raw) => {
+          if (!raw) return null;
+          const v = String(raw).trim().toLowerCase();
+          if (v === "auto") return { theme: "auto" };
+          if (v === "light" || v === "minimal") return { theme: "light", oled: false };
+          if (v === "dark" || v === "glass") return { theme: "dark", oled: false };
+          if (v === "oled") return { theme: "dark", oled: true };
+          return null;
         };
         const apply = () => {
           try {
-            const pref = localStorage.getItem("faserf_theme") || defaultTheme || "auto";
-            const { theme, faserf } = resolve(pref);
             const root = document.documentElement;
-            root.setAttribute("data-theme", theme);
-            root.setAttribute("data-faserf-theme", faserf);
-            root.setAttribute("data-faserf-theme-pref", pref);
+            let raw = localStorage.getItem("faserf-theme");
+            let parsed = normalize(raw);
+            let oled = localStorage.getItem("faserf-oled") === "1";
+            if (!parsed) {
+              const legacy =
+                normalize(localStorage.getItem("faserf_theme")) ||
+                normalize(localStorage.getItem("faserf_addon_theme")) ||
+                normalize(root.getAttribute("data-theme"));
+              if (legacy) {
+                parsed = legacy;
+                oled = Boolean(legacy.oled);
+                localStorage.setItem("faserf-theme", legacy.theme);
+                localStorage.setItem("faserf-oled", oled ? "1" : "0");
+              }
+            }
+            const theme = (parsed && parsed.theme) || defaultTheme || "auto";
+            const isLight =
+              theme === "light" ||
+              (theme === "auto" &&
+                typeof window.matchMedia === "function" &&
+                window.matchMedia("(prefers-color-scheme: light)").matches);
+            root.setAttribute("data-faserf-theme", theme);
+            root.style.colorScheme = isLight ? "light" : "dark";
+            if (!isLight && oled) root.setAttribute("data-faserf-oled", "");
+            else root.removeAttribute("data-faserf-oled");
           } catch {}
         };
         window.__faserfApplyTheme = apply;
@@ -87,8 +106,7 @@ const {
         if (!window.__faserfThemeMqlBound && typeof window.matchMedia === "function") {
           window.__faserfThemeMqlBound = true;
           window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => {
-            const pref = localStorage.getItem("faserf_theme") || defaultTheme || "auto";
-            if (pref === "auto") apply();
+            if ((localStorage.getItem("faserf-theme") || defaultTheme || "auto") === "auto") apply();
           });
         }
       })();
@@ -110,24 +128,6 @@ const {
     <script is:inline>
       (() => {
         const initInteractive = () => {
-          const items = document.querySelectorAll(".faserf-reveal:not(.is-visible)");
-          if (!("IntersectionObserver" in window)) {
-            items.forEach((el) => el.classList.add("is-visible"));
-          } else {
-            const observer = new IntersectionObserver(
-              (entries) => {
-                for (const entry of entries) {
-                  if (entry.isIntersecting) {
-                    entry.target.classList.add("is-visible");
-                    observer.unobserve(entry.target);
-                  }
-                }
-              },
-              { threshold: 0.06, rootMargin: "0px 0px -20px 0px" }
-            );
-            items.forEach((el) => observer.observe(el));
-          }
-
           const nav = document.querySelector(".faserf-navbar");
           const bar = document.getElementById("faserf-scroll-progress");
           const onScroll = () => {
@@ -142,18 +142,6 @@ const {
           if (!window.__faserfScrollBound) {
             window.__faserfScrollBound = true;
             window.addEventListener("scroll", onScroll, { passive: true });
-          }
-
-          if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-            document.querySelectorAll(".faserf-card-interactive").forEach((card) => {
-              if (card.dataset.spotBound) return;
-              card.dataset.spotBound = "1";
-              card.addEventListener("pointermove", (e) => {
-                const rect = card.getBoundingClientRect();
-                card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
-                card.style.setProperty("--my", `${e.clientY - rect.top}px`);
-              });
-            });
           }
         };
         initInteractive();
@@ -175,23 +163,6 @@ const {
             const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             const saveData = navigator.connection && navigator.connection.saveData === true;
             if (reduced || saveData) applyPerf(true);
-            if ("PerformanceObserver" in window) {
-              let spikes = 0;
-              let last = Date.now();
-              const obs = new PerformanceObserver((list) => {
-                if (document.visibilityState !== "visible") return;
-                const now = Date.now();
-                if (now - last > 10000) spikes = 0;
-                for (const entry of list.getEntries()) {
-                  if (entry.duration > 100) {
-                    spikes += 1;
-                    last = now;
-                    if (spikes >= 4) { applyPerf(true); spikes = 0; }
-                  }
-                }
-              });
-              obs.observe({ entryTypes: ["longtask"] });
-            }
           } catch {}
         })();
       </script>

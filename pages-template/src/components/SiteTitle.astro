@@ -8,10 +8,44 @@ const cfg = fs.existsSync(configPath)
   ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
   : { version: '' };
 
-const version = cfg.version ? String(cfg.version).replace(/^v/i, '') : '';
+const rawVersion = cfg.version ? String(cfg.version).trim().replace(/^v/i, '') : '';
+const pillLabel = rawVersion ? `v${rawVersion}` : 'docs';
 ---
 
-<span class="faserf-site-title-wrap" style="display:inline-flex;align-items:center;">
+<span class="faserf-site-title-wrap">
   <Default {...Astro.props} />
-  {version && <span class="faserf-version-pill">v{version}</span>}
+  <span class="faserf-version-pill" data-faserf-version-pill>{pillLabel}</span>
 </span>
+
+<style is:global>
+  .faserf-site-title-wrap {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    gap: 0.35rem;
+  }
+  .faserf-site-title-wrap .site-title {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .faserf-site-title-wrap .site-title span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  @media (max-width: 480px) {
+    .faserf-site-title-wrap {
+      max-width: calc(100vw - 8.5rem);
+    }
+    .faserf-site-title-wrap .site-title span {
+      font-size: 0.95rem;
+    }
+    .faserf-version-pill {
+      padding: 2px 7px;
+      font-size: 0.68rem;
+      margin-left: 0;
+    }
+  }
+</style>

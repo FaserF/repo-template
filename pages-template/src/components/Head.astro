@@ -2,73 +2,159 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import Default from '@astrojs/starlight/components/Head.astro';
-import { ClientRouter } from 'astro:transitions';
 
 const configPath = path.resolve(process.cwd(), 'generated-config.json');
 const cfg = fs.existsSync(configPath)
   ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
-  : { accentColor: '#03a9f4', defaultMode: 'auto', mermaid: false };
+  : {
+      base: '/',
+      eco: 'app',
+      defaultMode: 'auto',
+      mermaid: false,
+      manifest: '/manifest.webmanifest',
+      favicon: '/favicon.png',
+    };
 
-const accent = cfg.accentColor || '#03a9f4';
-const defaultMode = cfg.defaultMode || 'auto';
+const basePrefix = cfg.base && cfg.base !== '/' ? cfg.base.replace(/\/+$/, '') : '';
+const eco = cfg.eco || 'app';
+const defaultMode = ['auto', 'light', 'dark'].includes(cfg.defaultMode) ? cfg.defaultMode : 'auto';
 const enableMermaid = Boolean(cfg.mermaid);
-const manifestUrl = cfg.manifest || '';
+const manifestUrl = cfg.manifest || `${basePrefix}/manifest.webmanifest`;
+const swUrl = `${basePrefix}/sw.js`;
+const swScope = `${basePrefix}/`;
+const appleTouchIcon = cfg.favicon || `${basePrefix}/favicon.png`;
 ---
 
 <Default {...Astro.props}><slot /></Default>
-<ClientRouter />
-{manifestUrl && <link rel="manifest" href={manifestUrl} />}
 
-<style is:inline set:html={`
-  :root,
-  :root[data-theme="dark"] {
-    --sl-color-accent: ${accent} !important;
-    --sl-color-accent-low: color-mix(in srgb, ${accent} 18%, #070a0f) !important;
-    --sl-color-accent-high: color-mix(in srgb, ${accent} 35%, #ffffff) !important;
-    --sl-color-text-accent: color-mix(in srgb, ${accent} 35%, #ffffff) !important;
-  }
-  :root[data-theme="light"] {
-    --sl-color-accent: color-mix(in srgb, ${accent} 88%, #000000) !important;
-    --sl-color-accent-low: color-mix(in srgb, ${accent} 14%, #ffffff) !important;
-    --sl-color-accent-high: color-mix(in srgb, ${accent} 60%, #0f172a) !important;
-    --sl-color-text-accent: color-mix(in srgb, ${accent} 88%, #000000) !important;
-  }
-`} />
+<meta name="color-scheme" content="dark light" />
+<meta name="theme-color" content="#f5f8fc" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#070a0f" media="(prefers-color-scheme: dark)" />
+<link rel="manifest" href={manifestUrl} />
+{appleTouchIcon && <link rel="apple-touch-icon" href={appleTouchIcon} />}
 
-{defaultMode !== 'auto' && (
-  <script is:inline define:vars={{ defaultMode }}>
-    (() => {
-      try {
-        if (!localStorage.getItem('starlight-theme')) {
-          localStorage.setItem('starlight-theme', defaultMode);
-          document.documentElement.dataset.theme = defaultMode;
-        }
-      } catch {}
-    })();
-  </script>
-)}
+<script is:inline define:vars={{ eco, defaultMode }}>
+  (() => {
+    const html = document.documentElement;
+    html.setAttribute('data-faserf-eco', eco);
+
+    const resolveEffective = (mode) => {
+      if (mode === 'light' || mode === 'dark') return mode;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    };
+
+    let storedTheme = '';
+    let storedOled = '0';
+    try {
+      storedTheme = localStorage.getItem('faserf-theme') || '';
+      // One-time migration from legacy Starlight / v4 attributes & keys
+      if (!storedTheme) {
+        const legacy = localStorage.getItem('starlight-theme') || html.getAttribute('data-theme') || '';
+        if (legacy === 'glass') storedTheme = 'dark';
+        else if (legacy === 'minimal') storedTheme = 'light';
+        else if (legacy === 'light' || legacy === 'dark' || legacy === 'auto') storedTheme = legacy;
+        if (storedTheme) localStorage.setItem('faserf-theme', storedTheme);
+      }
+      storedOled = localStorage.getItem('faserf-oled') || '0';
+    } catch {
+      storedTheme = '';
+    }
+
+    const mode = storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'auto' ? storedTheme : defaultMode;
+    const effective = resolveEffective(mode);
+    html.setAttribute('data-faserf-theme', mode);
+    html.setAttribute('data-theme', effective);
+    if (effective === 'dark' && storedOled === '1') {
+      html.setAttribute('data-faserf-oled', '');
+    } else {
+      html.removeAttribute('data-faserf-oled');
+    }
+  })();
+</script>
+
+<script is:inline define:vars={{ swUrl, swScope }}>
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register(swUrl, { scope: swScope })
+        .then((reg) => {
+          reg.addEventListener('updatefound', () => {
+            const installing = reg.installing;
+            if (!installing) return;
+            installing.addEventListener('statechange', () => {
+              if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+                installing.postMessage({ type: 'SKIP_WAITING' });
+                window.dispatchEvent(new CustomEvent('faserf-sw-update', { detail: { registration: reg } }));
+              }
+            });
+          });
+        })
+        .catch(() => {
+          /* ignore SW registration errors in restricted contexts */
+        });
+    });
+  }
+</script>
 
 {enableMermaid && (
-  <script type="module" is:inline>
-    const renderMermaid = async () => {
-      const blocks = document.querySelectorAll('pre[data-language="mermaid"], pre > code.language-mermaid, .mermaid');
-      if (!blocks.length) return;
-      const { default: mermaid } = await import(
-        'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'
+  <script>
+    const initMermaid = async () => {
+      const codeBlocks = document.querySelectorAll(
+        'pre[data-language="mermaid"], pre > code.language-mermaid'
       );
-      const isDark = document.documentElement.dataset.theme !== 'light';
-      mermaid.initialize({ startOnLoad: false, theme: isDark ? 'dark' : 'default' });
-      for (const el of blocks) {
-        if (el.classList.contains('mermaid')) continue;
+      const existing = document.querySelectorAll('.mermaid[data-mermaid-src]');
+      if (!codeBlocks.length && !existing.length) return;
+
+      const { default: mermaid } = await import('mermaid');
+
+      // Convert raw fenced code blocks into .mermaid containers storing original source
+      for (const el of codeBlocks) {
+        const src = (el instanceof HTMLElement ? el.innerText : el.textContent) || '';
         const container = document.createElement('div');
         container.className = 'mermaid';
-        container.textContent = (el instanceof HTMLElement ? el.innerText : el.textContent) || '';
+        container.setAttribute('data-mermaid-src', src);
+        container.textContent = src;
         const target = el.closest('.expressive-code') || (el.tagName === 'CODE' ? el.parentElement : el) || el;
         target.replaceWith(container);
       }
-      await mermaid.run({ querySelector: '.mermaid' });
+
+      const renderAll = async () => {
+        const nodes = document.querySelectorAll('.mermaid[data-mermaid-src]');
+        if (!nodes.length) return;
+        const isDark = document.documentElement.dataset.theme !== 'light';
+        mermaid.initialize({
+          startOnLoad: false,
+          securityLevel: 'strict',
+          theme: isDark ? 'dark' : 'default',
+        });
+        for (const node of nodes) {
+          const src = node.getAttribute('data-mermaid-src') || '';
+          node.removeAttribute('data-processed');
+          node.textContent = src;
+        }
+        await mermaid.run({ querySelector: '.mermaid[data-mermaid-src]' });
+      };
+
+      await renderAll();
+
+      let lastTheme = document.documentElement.dataset.theme;
+      const observer = new MutationObserver(() => {
+        const current = document.documentElement.dataset.theme;
+        if (current !== lastTheme) {
+          lastTheme = current;
+          void renderAll();
+        }
+      });
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme', 'data-faserf-theme', 'data-faserf-oled'],
+      });
     };
-    document.addEventListener('astro:page-load', renderMermaid);
-    if (document.readyState !== 'loading') renderMermaid();
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => void initMermaid(), { once: true });
+    } else {
+      void initMermaid();
+    }
   </script>
 )}

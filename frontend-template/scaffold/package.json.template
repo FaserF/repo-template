@@ -1,7 +1,7 @@
 {
   "name": "__PKG_NAME__",
   "private": true,
-  "version": "0.1.0",
+  "version": "5.0.0",
   "type": "module",
   "scripts": {
     "lint": "tsc --noEmit",
@@ -17,8 +17,8 @@
   "devDependencies": {
     "@types/node": "26.6.12",
     "happy-dom": "21.0.4",
-    "typescript": "7.0.2",
-    "vite": "8.4.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
     "vite-plugin-compression2": "2.5.4",
     "vitest": "5.1.2"
   }

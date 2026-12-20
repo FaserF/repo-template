@@ -1,0 +1,208 @@
+"""Unit tests for W0-E: version_stamp, fleet_sync v5, codemod, manifest, addon_auth shim."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from scripts import version_stamp
+from scripts.fleet_sync import (
+    TEMPLATE_VERSION,
+    ChangeEntry,
+    SyncChangeSet,
+    apply_v5_frontend_codemod,
+    get_caller_workflow_ci,
+    get_caller_workflow_release,
+    load_fleet_manifest,
+    resolve_all_targets,
+    sync_addon_ui_kit,
+)
+from scripts.fleet_sync.repo_files import sync_repo_config_yml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_template_version_is_v5() -> None:
+    assert TEMPLATE_VERSION == "v5"
+    assert "@v5" in get_caller_workflow_ci("python")
+    assert "@v5" in get_caller_workflow_release()
+
+
+def test_version_stamp_write_and_check(tmp_path: Path) -> None:
+    (tmp_path / "VERSION").write_text("5.0.0\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nname = "faserf-repo-template"\nversion = "1.5.0"\n',
+        encoding="utf-8",
+    )
+    fe_pkg = tmp_path / "frontend-template" / "ha-ui"
+    fe_pkg.mkdir(parents=True)
+    (tmp_path / "frontend-template" / "package.json").write_text(
+        json.dumps({"name": "fe", "version": "3.0.0"}), encoding="utf-8"
+    )
+    (fe_pkg / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "@faserf/ha-ui",
+                "version": "4.0.0",
+                "peerDependencies": {"@faserf/tokens": "^4.0.0"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    pages_dir = tmp_path / "pages-template"
+    pages_dir.mkdir()
+    (pages_dir / "package.json").write_text(
+        json.dumps({"name": "pages", "version": "2.3.0"}), encoding="utf-8"
+    )
+    sdk_dir = tmp_path / "packages" / "faserf-addon-sdk"
+    sdk_dir.mkdir(parents=True)
+    sdk_pyproject = sdk_dir / "pyproject.toml"
+    sdk_pyproject.write_text(
+        '[project]\nname = "faserf-addon-sdk"\nversion = "2.4.0"\n',
+        encoding="utf-8",
+    )
+    sync_py = tmp_path / "scripts" / "fleet_template_sync.py"
+    sync_py.parent.mkdir(parents=True)
+    sync_py.write_text('__version__ = "1.5.0"\n', encoding="utf-8")
+    const_py = tmp_path / "scripts" / "fleet_sync" / "constants.py"
+    const_py.parent.mkdir(parents=True)
+    const_py.write_text('TEMPLATE_VERSION = "v1"\n', encoding="utf-8")
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir()
+    (docs_dir / "FRONTEND_UI.md").write_text(
+        "# Universal Frontend UI Kits (`@faserf/tokens`) — v4.0.0\n",
+        encoding="utf-8",
+    )
+
+    drift_before = version_stamp.stamp_all(root=tmp_path, check=True)
+    assert drift_before
+    version_stamp.stamp_all(root=tmp_path, check=False)
+    drift_after = version_stamp.stamp_all(root=tmp_path, check=True)
+    assert drift_after == []
+
+    # Python SDK keeps its own SemVer line
+    assert 'version = "2.4.0"' in sdk_pyproject.read_text(encoding="utf-8")
+    ha_ui_json = json.loads((fe_pkg / "package.json").read_text(encoding="utf-8"))
+    assert ha_ui_json["version"] == "5.0.0"
+    assert ha_ui_json["peerDependencies"]["@faserf/tokens"] == "^5.0.0"
+    assert 'TEMPLATE_VERSION = "v5"' in const_py.read_text(encoding="utf-8")
+
+
+def test_fleet_manifest_loads_and_warns_missing(tmp_path: Path) -> None:
+    manifest = load_fleet_manifest(ROOT / "fleet.yml")
+    assert manifest["owner"] == "FaserF"
+    assert "repo-template" in manifest["exclude"]
+    assert len(manifest["repos"]) >= 50
+
+    custom = tmp_path / "fleet.yml"
+    custom.write_text(
+        "owner: FaserF\nexclude:\n  - repo-template\nrepos:\n  - name: ha-openwrt\n    type: ha-integration\n    eco: ha\n",
+        encoding="utf-8",
+    )
+
+    def fake_gh(cmd: list[str]) -> tuple[int, str, str]:
+        return (
+            0,
+            json.dumps(
+                [
+                    {"name": "ha-openwrt"},
+                    {"name": "repo-template"},
+                    {"name": "new-unlisted-repo"},
+                ]
+            ),
+            "",
+        )
+
+    targets, missing = resolve_all_targets(manifest_path=custom, gh_runner=fake_gh)
+    assert targets == ["FaserF/ha-openwrt"]
+    assert missing == ["FaserF/new-unlisted-repo"]
+
+
+def test_addon_ui_sync_copies_pwa_core(tmp_path: Path) -> None:
+    tpl = tmp_path / "frontend-template"
+    addon_src = tpl / "addon-ui"
+    addon_src.mkdir(parents=True)
+    (addon_src / "App.tsx").write_text(
+        "export const App = () => null;\n", encoding="utf-8"
+    )
+    pwa_src = tpl / "pwa-core" / "src"
+    pwa_src.mkdir(parents=True)
+    (tpl / "pwa-core" / "package.json").write_text(
+        '{"name":"@faserf/pwa-core"}\n', encoding="utf-8"
+    )
+    (pwa_src / "index.ts").write_text("export const pwa = true;\n", encoding="utf-8")
+
+    clone = tmp_path / "repo"
+    clone.mkdir()
+    changes = SyncChangeSet(repo_full_name="FaserF/hassio-addons", repo_type="ha-addon")
+    enabled = sync_addon_ui_kit(
+        clone,
+        prev_manifest={},
+        repo_cfg={"frontend": {"enabled": True, "mode": "addon-ui"}},
+        changes=changes,
+        template_root=tpl,
+    )
+    assert enabled is True
+    assert (clone / ".shared" / "addon_ui" / "App.tsx").is_file()
+    assert (clone / ".shared" / "pwa-core" / "package.json").is_file()
+    assert (clone / ".shared" / "pwa-core" / "src" / "index.ts").is_file()
+
+
+def test_v5_frontend_codemod_renames_and_package_mode(tmp_path: Path) -> None:
+    pkg = tmp_path / "package.json"
+    pkg.write_text(
+        json.dumps(
+            {
+                "dependencies": {
+                    "@faserf/ha-ui": "^4.0.0",
+                    "@faserf/tokens": "^3.1.0",
+                    "react": "^19.0.0",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    app = tmp_path / "src" / "panel.ts"
+    app.parent.mkdir(parents=True)
+    app.write_text(
+        'import { Shell } from "../../frontend/shared/ha-panel-shell";\n'
+        'const attr = "data-theme";\n'
+        'const el = `<html data-theme="glass">`;\n'
+        'const modes = ["auto", "glass", "minimal"]; // data-faserf-theme\n',
+        encoding="utf-8",
+    )
+    changes = SyncChangeSet(repo_full_name="FaserF/ha-demo", repo_type="ha-integration")
+    count = apply_v5_frontend_codemod(
+        tmp_path,
+        repo_cfg={"frontend": {"package_mode": True}},
+        changes=changes,
+    )
+    assert count == 2
+
+    updated_pkg = json.loads(pkg.read_text(encoding="utf-8"))
+    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == "^5.0.0"
+    assert updated_pkg["dependencies"]["@faserf/tokens"] == "^5.0.0"
+    assert updated_pkg["dependencies"]["react"] == "^19.0.0"
+
+    updated_app = app.read_text(encoding="utf-8")
+    assert "data-theme" not in updated_app
+    assert "data-faserf-theme" in updated_app
+    assert 'data-faserf-theme="dark"' in updated_app
+    assert '"@faserf/ha-ui"' in updated_app
+
+
+def test_legacy_hermes_repo_yml_migrates(tmp_path: Path) -> None:
+    gh_dir = tmp_path / ".github"
+    gh_dir.mkdir()
+    (gh_dir / "hermes-repo.yml").write_text(
+        "type: python\nprofile: full\n", encoding="utf-8"
+    )
+    changes = SyncChangeSet(repo_full_name="FaserF/demo", repo_type="python")
+    sync_repo_config_yml(gh_dir, "FaserF/demo", "python", changes)
+    assert not (gh_dir / "hermes-repo.yml").exists()
+    assert (gh_dir / "repo-config.yml").is_file()
+    assert any(
+        isinstance(c, ChangeEntry)
+        and "hermes-repo.yml -> .github/repo-config.yml" in c.note
+        for c in changes.configs
+    )

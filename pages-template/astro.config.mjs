@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { remarkFaserfDocs } from './src/plugins/remark-faserf-docs.mjs';
+import { createValidateDistIntegration } from './src/plugins/validate-dist.mjs';
 
 const configPath = path.resolve(process.cwd(), 'generated-config.json');
 const cfg = fs.existsSync(configPath)
@@ -12,6 +14,8 @@ const cfg = fs.existsSync(configPath)
       title: 'Documentation',
       description: 'Project documentation',
       repoUrl: 'https://github.com/FaserF/repo-template',
+      branch: 'main',
+      docsDir: 'docs',
       editLink: true,
       lastUpdated: true,
       search: true,
@@ -45,12 +49,13 @@ const starlightConfig = {
     : [{ label: 'Documentation', items: [{ autogenerate: { directory: '.' } }] }]
   ).map((entry) =>
     entry && entry.autogenerate && !entry.items
-      ? { label: entry.label, items: [{ autogenerate: entry.autogenerate }] }
+      ? { label: entry.label, items: [{ autogenerate: { directory: entry.autogenerate } }] }
       : entry
   ),
   components: {
     Head: './src/components/Head.astro',
     SiteTitle: './src/components/SiteTitle.astro',
+    ThemeSelect: './src/components/ThemeSelect.astro',
     Footer: './src/components/Footer.astro',
   },
   expressiveCode: {
@@ -65,5 +70,20 @@ export default defineConfig({
   site: cfg.site,
   base: cfg.base,
   trailingSlash: 'ignore',
-  integrations: [starlight(starlightConfig)],
+  markdown: {
+    remarkPlugins: [
+      [
+        remarkFaserfDocs,
+        {
+          repoUrl: cfg.repoUrl || '',
+          branch: cfg.branch || 'main',
+          docsDir: cfg.docsDir || 'docs',
+        },
+      ],
+    ],
+  },
+  integrations: [
+    starlight(starlightConfig),
+    createValidateDistIntegration({ base: cfg.base || '/' }),
+  ],
 });

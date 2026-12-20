@@ -1,0 +1,178 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+  preprocessMkdocs,
+  convertMkdocsAdmonitions,
+  convertAttrListsAndIcons,
+  stripLeadingDuplicateH1,
+  rewriteRepoRelativeLinks,
+  resolveEco,
+  shortenSidebarLabel,
+} from '../mkdocs-preprocess.mjs';
+import { remarkFaserfDocs } from '../remark-faserf-docs.mjs';
+import { validateDist } from '../validate-dist.mjs';
+
+describe('mkdocs-preprocess', () => {
+  it('maps all MkDocs admonition types to Starlight asides', () => {
+    const cases = [
+      ['note', 'note'],
+      ['info', 'note'],
+      ['abstract', 'note'],
+      ['quote', 'note'],
+      ['tip', 'tip'],
+      ['success', 'tip'],
+      ['example', 'tip'],
+      ['help', 'tip'],
+      ['question', 'tip'],
+      ['important', 'caution'],
+      ['warning', 'caution'],
+      ['danger', 'danger'],
+      ['bug', 'danger'],
+    ];
+    for (const [mk, sl] of cases) {
+      const input = `!!! ${mk} "My Title"\n    Body line 1\n    Body line 2`;
+      const out = convertMkdocsAdmonitions(input);
+      assert.match(out, new RegExp(`^:::${sl}\\[My Title\\]`), `Failed for ${mk}`);
+      assert.match(out, /Body line 1\nBody line 2/);
+      assert.match(out, /:::$/);
+    }
+  });
+
+  it('converts collapsible ??? and ???+ admonitions to <details>', () => {
+    const closed = convertMkdocsAdmonitions('??? info "Click me"\n    Hidden text');
+    assert.match(closed, /^<details class="faserf-collapsible faserf-collapsible--note">/);
+    assert.match(closed, /<summary>Click me<\/summary>/);
+    assert.match(closed, /Hidden text/);
+    assert.match(closed, /<\/details>$/);
+
+    const opened = convertMkdocsAdmonitions('???+ tip "Expanded"\n    Visible text');
+    assert.match(opened, /open>/);
+    assert.match(opened, /<summary>Expanded<\/summary>/);
+  });
+
+  it('converts md-button attr-lists to styled link buttons', () => {
+    const input = '[Entities](entities.md){ .md-button }\n[Start](start.md){ .md-button .md-button--primary }';
+    const out = convertAttrListsAndIcons(input);
+    assert.match(out, /<a class="faserf-md-button" href="entities\.md">Entities<\/a>/);
+    assert.match(out, /<a class="faserf-md-button faserf-md-button--primary" href="start\.md">Start<\/a>/);
+  });
+
+  it('removes fontawesome, material, and octicons icon shortcodes outside code', () => {
+    const input = '### :material-clock-outline: Options {: #general-options }\n- :fontawesome-solid-train: Commuter\n- :octicons-arrow-right-24: Next\n`:material-keep-in-code:`';
+    const out = convertAttrListsAndIcons(input);
+    assert.doesNotMatch(out, /:material-clock-outline:/);
+    assert.doesNotMatch(out, /:fontawesome-solid-train:/);
+    assert.doesNotMatch(out, /:octicons-arrow-right-24:/);
+    assert.doesNotMatch(out, /\{: #general-options \}/);
+    assert.match(out, /`:material-keep-in-code:`/);
+  });
+
+  it('strips leading H1 when normalized match to frontmatter title and keeps different H1', () => {
+    const stripped = stripLeadingDuplicateH1('# DB Infoscreen for Home Assistant 🚆\n\nIntro', 'DB Infoscreen for Home Assistant');
+    assert.equal(stripped, 'Intro');
+
+    const kept = stripLeadingDuplicateH1('# Different Section\n\nBody', 'Overview');
+    assert.equal(kept, '# Different Section\n\nBody');
+  });
+
+  it('rewrites repo-relative links outside docs/ to GitHub URLs', () => {
+    const input = '[Report](../security/advisories/new) and [License](../LICENSE) and [Config](configuration.md)';
+    const out = rewriteRepoRelativeLinks(input, {
+      currentRelDir: '.',
+      basePrefix: '/ha-db_infoscreen',
+      repoUrl: 'https://github.com/FaserF/ha-db_infoscreen',
+      branch: 'main',
+      docsDir: 'docs',
+    });
+    assert.match(out, /\(https:\/\/github\.com\/FaserF\/ha-db_infoscreen\/security\/advisories\/new\)/);
+    assert.match(out, /\(https:\/\/github\.com\/FaserF\/ha-db_infoscreen\/blob\/main\/LICENSE\)/);
+    assert.match(out, /\(\/ha-db_infoscreen\/configuration\/\)/);
+
+    const rootSec = rewriteRepoRelativeLinks('[Report](../../security/advisories/new)', {
+      currentRelDir: '.',
+      basePrefix: '/ha-db_infoscreen',
+      repoUrl: 'https://github.com/FaserF/ha-db_infoscreen',
+      branch: 'main',
+      docsDir: '.',
+    });
+    assert.equal(rootSec, '[Report](https://github.com/FaserF/ha-db_infoscreen/security/advisories/new)');
+  });
+
+  it('leaves fenced code blocks untouched', () => {
+    const input = '```markdown\n!!! tip "Literal"\n    :material-code:\n```';
+    const out = preprocessMkdocs(input);
+    assert.equal(out, input);
+  });
+
+  it('resolves eco accents from explicit value or repo name', () => {
+    assert.equal(resolveEco({ eco: 'jellyfin', repo: 'ha-foo' }), 'jellyfin');
+    assert.equal(resolveEco({ repo: 'ha-db_infoscreen' }), 'ha');
+    assert.equal(resolveEco({ repo: 'hass-foo' }), 'ha');
+    assert.equal(resolveEco({ repo: 'jellyfin-plugin-x' }), 'jellyfin');
+    assert.equal(resolveEco({ repo: 'emby-sync' }), 'jellyfin');
+    assert.equal(resolveEco({ repo: 'ShieldDNS' }), 'infra');
+    assert.equal(resolveEco({ repo: 'NexScore' }), 'app');
+  });
+
+  it('shortens sidebar labels longer than 40 characters', () => {
+    const long = 'Universal Frontend UI Kits (@faserf/tokens, @faserf/pwa-core, ha-ui, addon-ui, astro-ui)';
+    const short = shortenSidebarLabel(long, 40);
+    assert.ok(short.length <= 40, `Expected <= 40 chars, got ${short.length}: ${short}`);
+    assert.ok(short.endsWith('…'));
+  });
+});
+
+describe('remarkFaserfDocs', () => {
+  it('strips matching leading H1 and shortcodes in AST', () => {
+    const plugin = remarkFaserfDocs({
+      repoUrl: 'https://github.com/FaserF/test',
+      branch: 'main',
+      docsDir: 'docs',
+    });
+    const tree = {
+      type: 'root',
+      children: [
+        { type: 'heading', depth: 1, children: [{ type: 'text', value: 'My Page :material-star:' }] },
+        { type: 'paragraph', children: [{ type: 'text', value: 'Hello :octicons-rocket-16:world' }] },
+        { type: 'paragraph', children: [{ type: 'link', url: '../SECURITY.md', children: [{ type: 'text', value: 'Sec' }] }] },
+      ],
+    };
+    plugin(tree, { data: { astro: { frontmatter: { title: 'My Page' } } } });
+    assert.equal(tree.children.length, 2);
+    assert.equal(tree.children[0].children[0].value, 'Hello world');
+    assert.equal(tree.children[1].children[0].url, 'https://github.com/FaserF/test/blob/main/SECURITY.md');
+  });
+});
+
+describe('validateDist', () => {
+  it('passes valid links/images and fails broken internal link or missing image', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'faserf-val-'));
+    try {
+      fs.mkdirSync(path.join(tmp, 'guide'), { recursive: true });
+      fs.mkdirSync(path.join(tmp, 'images'), { recursive: true });
+      fs.writeFileSync(path.join(tmp, 'images', 'ok.png'), 'png');
+      fs.writeFileSync(path.join(tmp, 'guide', 'index.html'), '<html><body>ok</body></html>');
+      fs.writeFileSync(
+        path.join(tmp, 'index.html'),
+        '<a href="/repo/guide/">Guide</a><img src="/repo/images/ok.png"><a href="https://example.com">Ext</a>'
+      );
+      const okRes = validateDist({ distDir: tmp, base: '/repo' });
+      assert.equal(okRes.ok, true);
+
+      fs.writeFileSync(
+        path.join(tmp, 'index.html'),
+        '<a href="/repo/missing/">Broken</a><img src="/repo/images/nope.png">'
+      );
+      const failRes = validateDist({ distDir: tmp, base: '/repo' });
+      assert.equal(failRes.ok, false);
+      assert.equal(failRes.errors.length, 2);
+      assert.equal(failRes.errors[0].kind, 'broken-link');
+      assert.equal(failRes.errors[1].kind, 'missing-image');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});

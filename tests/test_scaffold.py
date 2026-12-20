@@ -36,7 +36,7 @@ class ScaffoldTests(unittest.TestCase):
             self.assertIn(".github/repo-config.yml", written)
             self.assertIn("HEALTHCHECK", (root / "Dockerfile").read_text(encoding="utf-8"))
             ci_yml = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-            self.assertIn("@v1", ci_yml)
+            self.assertIn("@v5", ci_yml)
 
     def test_scaffold_ha_integration_repository(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

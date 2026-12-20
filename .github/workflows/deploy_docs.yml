@@ -6,6 +6,8 @@ on:
     paths:
       - "docs/**"
       - "pages-template/**"
+      - "frontend-template/shared-tokens/**"
+      - "frontend-template/astro-ui/**"
       - "README.md"
       - "CHANGELOG.md"
       - ".pages.yml"

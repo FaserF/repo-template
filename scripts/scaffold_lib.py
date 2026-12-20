@@ -100,7 +100,7 @@ def scaffold_repository(target_dir: Path, payload: dict[str, Any], *, overwrite:
     if _write_if_missing_or_forced(cfg_path, yaml.safe_dump(cfg, sort_keys=False), overwrite=True):
         written.append(".github/repo-config.yml")
 
-    # Caller workflows pinned to @major (@v1)
+    # Caller workflows pinned to @major (@v5)
     callers: dict[str, str] = {
         "ci.yml": get_caller_workflow_ci(repo_type),
         "linter.yml": get_caller_workflow_linter(),

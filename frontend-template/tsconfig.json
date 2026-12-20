@@ -11,10 +11,13 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@faserf/pwa-core": ["./pwa-core/src/index.ts"]
+      "@faserf/pwa-core": ["./pwa-core/src/index.ts"],
+      "@faserf/ui-core": ["./ui-core/src/index.ts"],
+      "@faserf/ui-core/theme": ["./ui-core/src/theme.ts"]
     }
   },
   "include": [
+    "ui-core/src/**/*.ts",
     "pwa-core/src/**/*.ts",
     "ha-ui/**/*.ts",
     "addon-ui/**/*.ts",
@@ -22,6 +25,8 @@
     "ha-panel-shell.ts",
     "vite-repo-meta.ts",
     "ha-ui.test.ts",
-    "pwa-core.test.ts"
+    "pwa-core.test.ts",
+    "ui-core.test.ts",
+    "addon-ui.test.ts"
   ]
 }

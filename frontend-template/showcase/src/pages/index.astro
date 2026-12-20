@@ -8,11 +8,15 @@ import StatusBadge from "@faserf/astro-ui/components/StatusBadge.astro";
 import GitHubWidget from "@faserf/astro-ui/components/GitHubWidget.astro";
 import NoCookieBanner from "@faserf/astro-ui/components/NoCookieBanner.astro";
 import AppInstallBanner from "@faserf/astro-ui/components/AppInstallBanner.astro";
+import pkg from "../../package.json";
+
+const version = pkg.version;
 
 const navItems = [
   { label: "Home", href: "/" },
   { label: "Components", href: "#components" },
-  { label: "Status", href: "#status" },
+  { label: "Ecosystems", href: "#ecosystems" },
+  { label: "Data", href: "#data" },
   { label: "GitHub", href: "https://github.com/FaserF/repo-template" },
 ];
 
@@ -21,48 +25,116 @@ const languages = [
   { code: "de", label: "Deutsch" },
   { code: "fr", label: "Français" },
 ];
+
+const ecos = [
+  { id: "app", label: "App (Default)" },
+  { id: "ha", label: "Home Assistant" },
+  { id: "jellyfin", label: "Jellyfin" },
+  { id: "infra", label: "Infra / Go" },
+];
 ---
 
 <BaseLayout
-  title="FaserF Design System Showcase"
-  description="Live verification showcase for all @faserf/astro-ui and @faserf/tokens components"
+  title={`FaserF Design System v${version} Showcase`}
+  description="Live verification showcase for @faserf/ui-core, @faserf/astro-ui, and @faserf/tokens v5"
   defaultTheme="auto"
+  eco="app"
   lang="en"
+  manifest="./manifest.webmanifest"
 >
   <Navbar slot="navbar" brand="FaserF UI" brandHref="/" items={navItems} languages={languages} />
 
   <HeroSection
-    eyebrow="Design System v2.2.0"
+    eyebrow={`Design System v${version}`}
     title="Unified"
     highlight="FaserF UI"
-    subtitle="Every component, adaptive desktop navbar / mobile bottom pill dock, auto theme, dynamic language dropdown, and mandatory footer tested live in CI."
+    subtitle="One oklch token system, shared Lit 3 web components, Auto / Light / Dark + OLED themes, ecosystem accents, native dialogs, popover menus, and responsive container queries."
     actions={[
       { label: "Components ↓", href: "#components", variant: "primary" },
       { label: "Sponsor Page ↗", href: "https://fabiseitz.de/sponsor.html", variant: "ghost" },
     ]}
   />
 
+  <section class="faserf-section" id="ecosystems">
+    <div class="faserf-container">
+      <h2 class="faserf-section__title">Theme &amp; Ecosystem Matrix</h2>
+      <p class="faserf-section__lead">Toggle Auto / Light / Dark, OLED dark mode, and switch ecosystem accent presets live.</p>
+      <div class="faserf-card" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between;">
+        <faserf-theme-switch></faserf-theme-switch>
+        <div class="faserf-btn-row" role="group" aria-label="Ecosystem accent preset">
+          {ecos.map((eco) => (
+            <button type="button" class="faserf-btn faserf-btn--ghost" data-eco-btn={eco.id}>
+              {eco.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="faserf-section" id="components">
     <div class="faserf-container">
-      <h2 class="faserf-section__title">Bento Grid &amp; Glass Cards</h2>
-      <p class="faserf-section__lead">120+Hz GPU-composited hover sheen, responsive Bento grid, and status badges.</p>
-      <div class="faserf-bento faserf-bento--3" id="status">
+      <h2 class="faserf-section__title">Core Components (@faserf/ui-core)</h2>
+      <p class="faserf-section__lead">Cards, stats, skeletons, empty/error states, status banner, toast, and native about sheet.</p>
+
+      <div class="faserf-bento faserf-bento--3" style="margin-bottom:1.5rem;">
+        <faserf-stat label="Packages" value="7" delta="v5.0.0" trend="ok" subtitle="Lockstep release"></faserf-stat>
+        <faserf-stat label="Tap Target" value="44px" delta="WCAG 2.2 AA" trend="ok" subtitle="--faserf-tap-min"></faserf-stat>
+        <faserf-stat label="Themes" value="3 + OLED" delta="oklch()" trend="neutral" subtitle="Auto / Light / Dark"></faserf-stat>
+      </div>
+
+      <div class="faserf-bento faserf-bento--3" style="margin-bottom:1.5rem;">
         <GlassCard>
           <StatusBadge label="Operational" state="ok" />
           <h3>Auto Theme</h3>
-          <p>Defaults to OS preference and cycles Auto → Dark → OLED → Light → Minimal.</p>
+          <p>Follows OS or Home Assistant theme, persisted via <code>faserf-theme</code> and <code>faserf-oled</code>.</p>
         </GlassCard>
         <GlassCard>
-          <StatusBadge label="Dynamic i18n" state="warn" />
-          <h3>Multi-Language Dropdown</h3>
-          <p>Dynamically populated from configured locales (default EN + DE, demo adds FR).</p>
+          <StatusBadge label="Popover API" state="warn" />
+          <h3>Accessible Menus</h3>
+          <p>Proper <code>aria-haspopup="menu"</code>, arrow-key navigation, and CSS anchor positioning.</p>
         </GlassCard>
         <GlassCard>
-          <StatusBadge label="Error Sample" state="err" />
-          <h3>Adaptive Navigation</h3>
-          <p>Floating glass pill navbar on desktop, fixed bottom pill dock on mobile.</p>
+          <StatusBadge label="Native Dialog" state="err" />
+          <h3>Focus Management</h3>
+          <p>All modals use native <code>&lt;dialog&gt;</code> with <code>showModal()</code> and automatic focus restore.</p>
         </GlassCard>
       </div>
+
+      <div class="faserf-bento faserf-bento--2" style="margin-bottom:1.5rem;">
+        <faserf-card heading="Skeleton Loading" subtitle="Reduced-motion aware shimmer">
+          <faserf-skeleton count="3" height="1.1rem"></faserf-skeleton>
+        </faserf-card>
+        <faserf-card heading="States" subtitle="Mandatory empty &amp; error views">
+          <faserf-empty-state heading="No items yet" description="Empty state rendered by @faserf/ui-core."></faserf-empty-state>
+        </faserf-card>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:1.5rem;">
+        <faserf-error-state heading="Sync failed" message="Example error state with retry event." retry-label="Retry sync"></faserf-error-state>
+        <faserf-status-banner mode="update" message="Design system update ready to reload." auto-listen="false"></faserf-status-banner>
+        <faserf-toast open message="Theme preferences saved locally." tone="ok" action-label="Undo"></faserf-toast>
+      </div>
+
+      <div class="faserf-btn-row" style="margin-bottom:1.5rem;">
+        <button type="button" class="faserf-btn faserf-btn--primary" id="open-about-btn">Open About Sheet</button>
+      </div>
+      <faserf-about-sheet
+        id="demo-about"
+        heading="FaserF Design System"
+        version={version}
+        license="MIT"
+        github-repo="FaserF/repo-template"
+        credits='["@faserf/tokens","@faserf/ui-core","@faserf/astro-ui","@faserf/ha-ui","@faserf/addon-ui"]'
+      ></faserf-about-sheet>
+    </div>
+  </section>
+
+  <section class="faserf-section" id="data">
+    <div class="faserf-container">
+      <h2 class="faserf-section__title">Responsive Data Table &amp; GitHub Widget</h2>
+      <p class="faserf-section__lead">Container queries collapse table rows into stacked cards on narrow screens.</p>
+      <faserf-data-table id="demo-table" caption="FaserF v5 packages"></faserf-data-table>
       <div style="margin-top:1.5rem;">
         <GitHubWidget username="FaserF" />
       </div>
@@ -79,11 +151,47 @@ const languages = [
     attributionUrl="https://github.com/FaserF/repo-template"
     showAiNotice={true}
   >
-    <StatusBadge slot="status" label="CI Showcase" state="ok" />
+    <StatusBadge slot="status" label={`v${version} Showcase`} state="ok" />
   </Footer>
 
   <Fragment slot="banners">
     <NoCookieBanner />
     <AppInstallBanner />
   </Fragment>
+
+  <script>
+    import "@faserf/ui-core";
+
+    const table = document.getElementById("demo-table") as (HTMLElement & {
+      columns: Array<{ key: string; label: string }>;
+      rows: Array<Record<string, string>>;
+    }) | null;
+    if (table) {
+      table.columns = [
+        { key: "pkg", label: "Package" },
+        { key: "ver", label: "Version" },
+        { key: "stack", label: "Stack" },
+      ];
+      table.rows = [
+        { pkg: "@faserf/tokens", ver: "5.0.0", stack: "CSS oklch / DTCG" },
+        { pkg: "@faserf/ui-core", ver: "5.0.0", stack: "Lit 3 Web Components" },
+        { pkg: "@faserf/addon-ui", ver: "5.0.0", stack: "React 19 + Tailwind v4" },
+        { pkg: "@faserf/ha-ui", ver: "5.0.0", stack: "Lit 3 HA Panel" },
+        { pkg: "@faserf/astro-ui", ver: "5.0.0", stack: "Astro 7" },
+        { pkg: "@faserf/jellyfin-ui", ver: "5.0.0", stack: "Copy-mode CSS/JS" },
+      ];
+    }
+
+    const about = document.getElementById("demo-about") as (HTMLElement & { open: boolean }) | null;
+    document.getElementById("open-about-btn")?.addEventListener("click", () => {
+      if (about) about.open = true;
+    });
+
+    document.querySelectorAll("[data-eco-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const eco = btn.getAttribute("data-eco-btn");
+        if (eco) document.documentElement.setAttribute("data-faserf-eco", eco);
+      });
+    });
+  </script>
 </BaseLayout>

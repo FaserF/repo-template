@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * Centralized FaserF Interactive Playwright E2E Suite v3.0
+ * Centralized FaserF Interactive Playwright E2E Suite v5.0
  * Supports both static dist/ serving and live --url servers with --health-url warmup:
  *   - ZERO local/API HTTP 4xx/5xx responses (ignoring optional favicon/avatar 404s)
  *   - Zero uncaught pageerrors & console errors, zero broken images, zero horizontal overflow
  *   - Desktop (1440x900), Mobile (390x844), and compact (1024x600) scrollability check
- *   - Adaptive Shell + 5-state theme cycle + language dropdown (astro mode)
+ *   - @axe-core/playwright WCAG 2.2 AA scan (fails on serious/critical) at 1440 and 390
+ *   - PWA installability check (manifest link, required fields, 192+512 incl. maskable, SW registered)
+ *   - Adaptive Shell + v5 data-faserf-theme + language dropdown (astro mode)
  *   - Runtime .faserf-low-perf check (verifies CSS disables transitions/animations)
  *   - Optional --check-offline resilience test (context.setOffline(true) -> recover)
  *   - Optional --screenshots directory for CI artifact inspection
@@ -18,6 +20,13 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const playwrightPath = process.env.PLAYWRIGHT_PATH || "playwright";
 const { chromium } = require(playwrightPath);
+
+let AxeBuilder = null;
+try {
+  ({ AxeBuilder } = require("@axe-core/playwright"));
+} catch {
+  // Handled when running axe check below.
+}
 
 const args = process.argv.slice(2);
 const getArg = (flag, def) => {
@@ -33,6 +42,8 @@ const routes = getArg("--routes", "/").split(",").map((r) => r.trim()).filter(Bo
 const basePrefix = getArg("--base", "").replace(/\/$/, "");
 const screenshotDir = getArg("--screenshots", "");
 const checkOffline = args.includes("--check-offline");
+const skipAxe = args.includes("--skip-axe");
+const checkPwa = args.includes("--check-pwa") || mode === "astro" || mode === "pages";
 
 if (screenshotDir) fs.mkdirSync(path.resolve(screenshotDir), { recursive: true });
 
@@ -99,6 +110,71 @@ if (healthUrl) {
   }
 }
 
+async function runAxeAudit(page, label, errs) {
+  if (skipAxe) return;
+  if (!AxeBuilder) {
+    errs.push(`[${label}] @axe-core/playwright is not installed (pass --skip-axe to bypass locally)`);
+    return;
+  }
+  const results = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  for (const v of blocking) {
+    const sample = v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join("; ");
+    errs.push(`[${label} axe ${v.impact}] ${v.id}: ${v.help} (${sample})`);
+  }
+}
+
+async function runPwaCheck(page, label, errs) {
+  if (!checkPwa) return;
+  const manifestHref = await page.evaluate(() => {
+    const link = document.querySelector('link[rel="manifest"]');
+    return link ? link.href : "";
+  });
+  if (!manifestHref) {
+    errs.push(`[${label} pwa] missing <link rel="manifest">`);
+    return;
+  }
+  const manifestRes = await page.evaluate(async (href) => {
+    try {
+      const res = await fetch(href);
+      if (!res.ok) return { ok: false, status: res.status };
+      return { ok: true, data: await res.json() };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+  }, manifestHref);
+  if (!manifestRes.ok || !manifestRes.data) {
+    errs.push(`[${label} pwa] failed to fetch/parse manifest at ${manifestHref}`);
+    return;
+  }
+  const m = manifestRes.data;
+  for (const key of ["name", "id", "start_url", "scope"]) {
+    if (!m[key]) errs.push(`[${label} pwa] manifest missing required field "${key}"`);
+  }
+  const icons = Array.isArray(m.icons) ? m.icons : [];
+  const has192 = icons.some((ic) => String(ic.sizes || "").includes("192x192"));
+  const has512 = icons.some((ic) => String(ic.sizes || "").includes("512x512"));
+  const hasMaskable = icons.some((ic) => String(ic.purpose || "").toLowerCase().includes("maskable"));
+  if (!has192) errs.push(`[${label} pwa] manifest missing 192x192 icon`);
+  if (!has512) errs.push(`[${label} pwa] manifest missing 512x512 icon`);
+  if (!hasMaskable) errs.push(`[${label} pwa] manifest missing maskable icon`);
+
+  const swCount = await page.evaluate(async () => {
+    if (!("serviceWorker" in navigator)) return -1;
+    try {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      return regs.length;
+    } catch {
+      return -1;
+    }
+  });
+  if (swCount === 0) {
+    errs.push(`[${label} pwa] no Service Worker registered`);
+  }
+}
+
 const browser = await chromium.launch();
 const errs = [];
 
@@ -148,6 +224,11 @@ try {
         }
       }
 
+      if (i === 0) {
+        await runAxeAudit(page, `${vp.name} ${route}`, errs);
+        await runPwaCheck(page, `${vp.name} ${route}`, errs);
+      }
+
       if (screenshotDir && i < 2) {
         const slug = route === "/" ? "home" : route.replace(/[^a-z0-9]/gi, "_");
         await page.screenshot({ path: path.join(screenshotDir, `${vp.name}-${slug}.png`), fullPage: false });
@@ -162,18 +243,26 @@ try {
         if (vp.name === "mobile" && (desktopNavVisible || !bottomDockVisible)) {
           errs.push(`[mobile] expected desktop nav hidden (${desktopNavVisible}) and bottom dock visible (${bottomDockVisible})`);
         }
-        const initialPref = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme-pref"));
-        if (initialPref !== "auto") errs.push(`[${vp.name}] expected initial theme pref "auto", got "${initialPref}"`);
-        for (const nextExpected of ["dark", "oled", "light", "minimal", "auto"]) {
-          await page.locator("#faserf-theme-toggle").click();
-          const pref = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme-pref"));
-          if (pref !== nextExpected) { errs.push(`[${vp.name}] theme cycle expected "${nextExpected}", got "${pref}"`); break; }
+        const initialTheme = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme"));
+        if (!["auto", "light", "dark"].includes(initialTheme || "")) {
+          errs.push(`[${vp.name}] expected data-faserf-theme in auto|light|dark, got "${initialTheme}"`);
         }
-        await page.locator("#faserf-lang-trigger").click();
-        if (!(await page.locator("#faserf-lang-menu").isVisible())) {
-          errs.push(`[${vp.name}] language dropdown menu did not open`);
-        } else {
-          await page.locator("[data-set-lang]").nth(1).click();
+        const themeToggle = page.locator("#faserf-theme-toggle, [data-faserf-theme-switch] button").first();
+        if ((await themeToggle.count()) > 0 && await themeToggle.isVisible().catch(() => false)) {
+          await themeToggle.click();
+          const afterClick = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme"));
+          if (!["auto", "light", "dark"].includes(afterClick || "")) {
+            errs.push(`[${vp.name}] invalid data-faserf-theme after toggle: "${afterClick}"`);
+          }
+        }
+        const langTrigger = page.locator("#faserf-lang-trigger");
+        if ((await langTrigger.count()) > 0) {
+          await langTrigger.click();
+          if (!(await page.locator("#faserf-lang-menu").isVisible())) {
+            errs.push(`[${vp.name}] language dropdown menu did not open`);
+          } else {
+            await page.locator("[data-set-lang]").nth(1).click();
+          }
         }
         const okBtn = page.locator("#faserf-nocookie-ok");
         if (await okBtn.isVisible().catch(() => false)) {
@@ -182,7 +271,6 @@ try {
       }
     }
 
-    // Verify .faserf-low-perf disables animations cleanly on desktop
     if (vp.name === "desktop") {
       await page.evaluate(() => document.documentElement.classList.add("faserf-low-perf"));
       const perfState = await page.evaluate(() => ({
@@ -197,13 +285,11 @@ try {
       }
       await page.evaluate(() => document.documentElement.classList.remove("faserf-low-perf"));
 
-      // Compact viewport check (1024x600)
       await page.setViewportSize({ width: 1024, height: 600 });
       await page.waitForTimeout(150);
       const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
       if (compactOverflow) errs.push("[1024x600] horizontal overflow detected");
 
-      // Optional offline resilience check
       if (checkOffline) {
         await ctx.setOffline(true);
         await page.evaluate(() => window.dispatchEvent(new Event("offline")));
@@ -231,4 +317,4 @@ if (errs.length > 0 || failedReqs > 0) {
   for (const e of errs) console.error(`   - ${e}`);
   process.exit(1);
 }
-console.log(`✅ Playwright E2E PASS (mode=${mode}, routes=${routes.join(",")}, offline=${checkOffline})`);
+console.log(`✅ Playwright E2E PASS (mode=${mode}, routes=${routes.join(",")}, offline=${checkOffline}, axe=${!skipAxe}, pwa=${checkPwa})`);

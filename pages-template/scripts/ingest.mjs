@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * FaserF Pages Ingestion Engine
- * Resolves 4-tier configuration cascade, validates .pages.yml, normalizes Markdown/alerts/links,
- * generates splash index.mdx if missing, and outputs generated-config.json for Astro Starlight.
+ * FaserF Pages Ingestion Engine (v5.0.0)
+ * Resolves config cascade, validates .pages.yml, preprocesses MkDocs/GitHub Markdown,
+ * builds structured splash or docs fallback index.mdx, generates PWA assets,
+ * and writes generated-config.json for Astro Starlight.
  */
 
 import fs from 'node:fs';
@@ -12,30 +13,24 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 import Ajv from 'ajv';
 import picomatch from 'picomatch';
+import {
+  preprocessMkdocs,
+  resolveEco,
+  shortenSidebarLabel,
+} from '../src/plugins/mkdocs-preprocess.mjs';
+import { generateDocsPwaAssets } from './generate-pwa.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.resolve(__dirname, '../schema/pages.schema.json');
+const DEFAULT_META_PATH = path.resolve(__dirname, '../../frontend-template/shared-tokens/faserf-meta.json');
 
-const TYPE_ACCENTS = {
-  'ha-integration': '#03a9f4',
-  'ha-addon': '#41bdf5',
-  python: '#3b82f6',
-  go: '#00add8',
-  flutter: '#02569b',
-  android: '#3ddc84',
-  'jellyfin-plugin': '#aa5cc3',
-  'web-extension': '#f97316',
-  astro: '#ff5d01',
-  'docker-stack': '#2496ed',
-  generic: '#03a9f4',
-};
-
-const ALERT_MAP = {
-  NOTE: 'note',
-  TIP: 'tip',
-  IMPORTANT: 'note[Important]',
-  WARNING: 'caution',
-  CAUTION: 'danger',
+const DEFAULT_META = {
+  profileUrl: 'https://github.com/FaserF',
+  sponsorUrl: 'https://fabiseitz.de/sponsor.html',
+  attributionUrl: 'https://github.com/FaserF/repo-template',
+  attributionLabel: 'FaserF/repo-template',
+  aiNotice:
+    'AI Transparency: Artificial intelligence assists in developing, reviewing, and maintaining FaserF open-source repositories under human oversight.',
 };
 
 function parseArgs(argv) {
@@ -44,11 +39,13 @@ function parseArgs(argv) {
     out: path.resolve(__dirname, '..'),
     configPath: '.pages.yml',
     repoType: process.env.INPUT_REPO_TYPE || '',
+    eco: process.env.INPUT_ECO || '',
     siteTitle: process.env.INPUT_SITE_TITLE || '',
     accentColor: process.env.INPUT_ACCENT_COLOR || '',
     docsDir: process.env.INPUT_DOCS_DIR || '',
     customDomain: process.env.INPUT_CUSTOM_DOMAIN || '',
     githubRepository: process.env.GITHUB_REPOSITORY || '',
+    branch: process.env.INPUT_BRANCH || '',
   };
   for (let i = 0; i < argv.length; i += 1) {
     const k = argv[i];
@@ -57,11 +54,13 @@ function parseArgs(argv) {
     else if (k === '--out' && v) { args.out = v; i += 1; }
     else if (k === '--config-path' && v) { args.configPath = v; i += 1; }
     else if (k === '--repo-type' && v) { args.repoType = v; i += 1; }
+    else if (k === '--eco' && v) { args.eco = v; i += 1; }
     else if (k === '--site-title' && v) { args.siteTitle = v; i += 1; }
     else if (k === '--accent-color' && v) { args.accentColor = v; i += 1; }
     else if (k === '--docs-dir' && v) { args.docsDir = v; i += 1; }
     else if (k === '--custom-domain' && v) { args.customDomain = v; i += 1; }
     else if (k === '--github-repository' && v) { args.githubRepository = v; i += 1; }
+    else if (k === '--branch' && v) { args.branch = v; i += 1; }
   }
   return args;
 }
@@ -93,21 +92,24 @@ function parsePyproject(filePath) {
     const m = sec.match(new RegExp(`^\\s*${key}\\s*=\\s*["']([^"']+)["']`, 'm'));
     return m ? m[1].trim() : '';
   };
+  return { name: getStr('name'), version: getStr('version'), description: getStr('description') };
+}
+
+function parsePubspec(filePath) {
+  const data = readYamlSafe(filePath);
+  if (!data) return null;
   return {
-    name: getStr('name'),
-    version: getStr('version'),
-    description: getStr('description'),
+    name: data.name ? String(data.name) : '',
+    description: data.description ? String(data.description) : '',
+    version: data.version ? String(data.version).split('+')[0] : '',
   };
 }
 
-function parseReadmeMeta(readmePath) {
-  if (!fs.existsSync(readmePath)) return { title: '', description: '', features: [] };
-  const text = fs.readFileSync(readmePath, 'utf-8').replace(/\r\n/g, '\n');
-  const lines = text.split('\n');
+function parseReadmeIntro(readmePath) {
+  if (!fs.existsSync(readmePath)) return { title: '', description: '' };
+  const lines = fs.readFileSync(readmePath, 'utf-8').replace(/\r\n/g, '\n').split('\n');
   let title = '';
   let description = '';
-  const features = [];
-
   for (const line of lines) {
     const t = line.trim();
     if (!title && /^#\s+/.test(t)) {
@@ -115,54 +117,16 @@ function parseReadmeMeta(readmePath) {
       continue;
     }
     if (
-      title &&
-      !description &&
-      t &&
-      !t.startsWith('#') &&
-      !t.startsWith('![') &&
-      !t.startsWith('[![') &&
-      !t.startsWith('<') &&
-      !t.startsWith('>') &&
-      !t.startsWith('|') &&
-      !/^[-*_]{3,}$/.test(t) &&
-      !t.startsWith('-') &&
-      !t.startsWith('*')
+      title && !description && t &&
+      !t.startsWith('#') && !t.startsWith('![') && !t.startsWith('[![') &&
+      !t.startsWith('<') && !t.startsWith('>') && !t.startsWith('|') &&
+      !/^[-*_]{3,}$/.test(t) && !t.startsWith('-') && !t.startsWith('*')
     ) {
       const cleaned = t.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`]/g, '').trim();
-      if (cleaned && !/^[|\s:-]+$/.test(cleaned)) {
-        description = cleaned;
-      }
+      if (cleaned && !/^[|\s:-]+$/.test(cleaned)) description = cleaned;
     }
   }
-
-  // Extract up to 4 H2 sections as feature cards
-  let currentHeading = '';
-  let currentBody = [];
-  for (const line of lines) {
-    const t = line.trim();
-    if (/^##\s+/.test(t)) {
-      if (currentHeading && currentBody.length > 0 && features.length < 4) {
-        features.push({ title: currentHeading, body: currentBody.join(' ').slice(0, 180) });
-      }
-      currentHeading = t.replace(/^##\s+/, '').replace(/[^\w\s&/-]/g, '').trim();
-      currentBody = [];
-    } else if (currentHeading && t && !t.startsWith('#') && !t.startsWith('```') && !t.startsWith('<') && currentBody.length < 2) {
-      const clean = t
-        .replace(/^[-*]\s+/, '')
-        .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-        .replace(/[*_`]/g, '')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/\{/g, '&#123;')
-        .replace(/\}/g, '&#125;')
-        .trim();
-      if (clean.length > 10) currentBody.push(clean);
-    }
-  }
-  if (currentHeading && currentBody.length > 0 && features.length < 4) {
-    features.push({ title: currentHeading, body: currentBody.join(' ').slice(0, 180) });
-  }
-  return { title, description, features };
+  return { title, description };
 }
 
 function findManifest(sourceDir) {
@@ -177,6 +141,20 @@ function findManifest(sourceDir) {
   return null;
 }
 
+function detectRealImageExt(filePath) {
+  try {
+    const buf = fs.readFileSync(filePath);
+    if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return '.png';
+    if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
+    if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return '.webp';
+    const head = buf.subarray(0, 256).toString('utf-8').trimStart();
+    if (head.startsWith('<svg') || head.startsWith('<?xml')) return '.svg';
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function detectRepoContext(sourceDir, githubRepo) {
   const [ghOwner = 'FaserF', ghName = path.basename(path.resolve(sourceDir))] =
     githubRepo ? githubRepo.split('/') : ['FaserF', path.basename(path.resolve(sourceDir))];
@@ -189,7 +167,9 @@ function detectRepoContext(sourceDir, githubRepo) {
     readYamlSafe(path.join(sourceDir, 'repository.yaml')) ||
     readJsonSafe(path.join(sourceDir, 'repository.json'));
   const pyproject = parsePyproject(path.join(sourceDir, 'pyproject.toml'));
-  const readmeMeta = parseReadmeMeta(path.join(sourceDir, 'README.md'));
+  const pkgJson = fs.existsSync(path.join(sourceDir, 'package.json')) ? readJsonSafe(path.join(sourceDir, 'package.json')) : null;
+  const pubspec = fs.existsSync(path.join(sourceDir, 'pubspec.yaml')) ? parsePubspec(path.join(sourceDir, 'pubspec.yaml')) : null;
+  const readmeIntro = parseReadmeIntro(path.join(sourceDir, 'README.md'));
   const versionFile = fs.existsSync(path.join(sourceDir, 'VERSION'))
     ? fs.readFileSync(path.join(sourceDir, 'VERSION'), 'utf-8').trim()
     : '';
@@ -210,12 +190,14 @@ function detectRepoContext(sourceDir, githubRepo) {
   if (manifest || hacsJson) detectedType = 'ha-integration';
   else if (addonConfig) detectedType = 'ha-addon';
   else if (pyproject) detectedType = 'python';
+  else if (pubspec) detectedType = 'flutter';
 
   const logoCandidates = [
     'icon.png',
     'logo.png',
     'docs/assets/icon.png',
     'docs/assets/logo.png',
+    'docs/images/logo.png',
     ...(manifest?.domain
       ? [
           `custom_components/${manifest.domain}/brand/icon.png`,
@@ -235,9 +217,9 @@ function detectRepoContext(sourceDir, githubRepo) {
     }
   }
 
-  let title = readmeMeta.title || ghName;
-  let description = readmeMeta.description || `${title} documentation`;
-  let version = versionFile;
+  let title = readmeIntro.title || ghName;
+  let description = readmeIntro.description || `${title} documentation`;
+  let version = versionFile || pkgJson?.version || pubspec?.version || '';
 
   if (detectedType === 'ha-integration') {
     const m = manifest?.data || {};
@@ -251,9 +233,10 @@ function detectRepoContext(sourceDir, githubRepo) {
     title = pyproject?.name || title;
     description = pyproject?.description || description;
     version = pyproject?.version || version;
+  } else if (detectedType === 'flutter' && pubspec) {
+    description = pubspec.description || description;
   }
 
-  // Prefer latest stable release tag over -dev / pre-release manifest versions
   if (latestStableTag && (!version || /(dev|alpha|beta|rc|nightly)/i.test(version))) {
     version = latestStableTag.replace(/^v/i, '');
   }
@@ -267,9 +250,6 @@ function detectRepoContext(sourceDir, githubRepo) {
     description,
     version,
     detectedLogo,
-    manifest: manifest?.data || null,
-    addonConfig,
-    readmeMeta,
   };
 }
 
@@ -296,83 +276,11 @@ function loadAndValidatePagesYml(sourceDir, configRelPath) {
   if (!validate(parsed)) {
     console.error(`[ingest] Validation failed for ${configRelPath}:`);
     for (const err of validate.errors || []) {
-      const loc = err.instancePath || '/';
-      console.error(`  - ${loc}: ${err.message}`);
+      console.error(`  - ${err.instancePath || '/'}: ${err.message}`);
     }
     process.exit(1);
   }
   return parsed;
-}
-
-function convertGithubAlerts(markdown) {
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
-  const out = [];
-  let inCodeFence = false;
-  let i = 0;
-
-  while (i < lines.length) {
-    const line = lines[i];
-    if (/^\s*```/.test(line)) {
-      inCodeFence = !inCodeFence;
-      out.push(line);
-      i += 1;
-      continue;
-    }
-    if (!inCodeFence) {
-      const m = line.match(/^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
-      const legacy = !m && line.match(/^\s*>\s*\*\*(NOTE|TIP|IMPORTANT|WARNING|CAUTION):?\*\*:?\s*(.*)$/i);
-      const hit = m || legacy;
-      if (hit) {
-        const kind = ALERT_MAP[hit[1].toUpperCase()] || 'note';
-        const body = [];
-        if (hit[2].trim()) body.push(hit[2].trim());
-        i += 1;
-        while (i < lines.length && /^\s*>/.test(lines[i])) {
-          body.push(lines[i].replace(/^\s*>\s?/, ''));
-          i += 1;
-        }
-        out.push(`:::${kind}`);
-        out.push(...body);
-        out.push(':::');
-        continue;
-      }
-    }
-    out.push(line);
-    i += 1;
-  }
-  return out.join('\n');
-}
-
-function rewriteMdLinks(markdown, currentRelDir, basePrefix, repoUrl = '') {
-  return markdown.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (full, label, href) => {
-    let trimmed = href.trim();
-    if (repoUrl) {
-      const ghPagesRe = new RegExp(`^https?://[^/]+${basePrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/([^)#]+\\.html)(#.*)?$`, 'i');
-      const mPages = trimmed.match(ghPagesRe);
-      if (mPages) {
-        const slug = mPages[1].replace(/\.html$/i, '').replace(/(^|\/)index$/i, '').toLowerCase();
-        const anchor = mPages[2] || '';
-        return `[${label}](${(slug ? `${basePrefix}/${slug}/` : `${basePrefix}/`).replace(/\/+/g, '/')}${anchor})`;
-      }
-    }
-    if (/^(https?:|mailto:|#)/i.test(trimmed)) return full;
-    if (trimmed.startsWith('/') && basePrefix && trimmed.startsWith(`${basePrefix}/`) && /\.html(#|$)/i.test(trimmed)) {
-      const [rawPath, hashPart] = trimmed.slice(basePrefix.length).split('#');
-      const slug = rawPath.replace(/\.html$/i, '').replace(/(^|\/)index$/i, '').replace(/^\/+|\/+$/g, '').toLowerCase();
-      const anchor = hashPart ? `#${hashPart}` : '';
-      return `[${label}](${(slug ? `${basePrefix}/${slug}/` : `${basePrefix}/`).replace(/\/+/g, '/')}${anchor})`;
-    }
-    if (trimmed.startsWith('/')) return full;
-    const [rawPath, hashPart] = trimmed.split('#');
-    if (!/\.(mdx?|html)$/i.test(rawPath)) return full;
-
-    const resolved = path.posix.normalize(path.posix.join(currentRelDir || '.', rawPath)).replace(/^\.\//, '');
-    let slug = resolved.replace(/\.(mdx?|html)$/i, '').replace(/(^|\/)index$/i, '').toLowerCase();
-    slug = slug.replace(/^\/+|\/+$/g, '');
-    const anchor = hashPart ? `#${hashPart}` : '';
-    const target = slug ? `${basePrefix}/${slug}/${anchor}` : `${basePrefix}/${anchor}`;
-    return `[${label}](${target.replace(/\/+/g, '/')})`;
-  });
 }
 
 function splitFrontmatter(markdown) {
@@ -391,28 +299,33 @@ function splitFrontmatter(markdown) {
 function titleFromContent(filePath, fmData, body) {
   if (fmData.title) return String(fmData.title);
   const h1 = body.match(/^#\s+(.+)$/m);
-  if (h1) return h1[1].replace(/[*_`]/g, '').trim();
+  if (h1) {
+    return h1[1]
+      .replace(/:(?:fontawesome-(?:solid|regular|brands)|material|octicons)-[a-z0-9-]+:\s*/gi, '')
+      .replace(/[*_`]/g, '')
+      .replace(/\{:?[^}\n]+\}/g, '')
+      .trim();
+  }
   const base = path.basename(filePath, path.extname(filePath));
   if (base.toLowerCase() === 'index') return 'Home';
   return base.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function normalizeMarkdownFile(srcPath, destPath, currentRelDir, basePrefix, enableAlerts, overrideTitle = '', repoUrl = '') {
+function normalizeMarkdownFile(srcPath, destPath, opts) {
   const raw = fs.readFileSync(srcPath, 'utf-8').replace(/^\uFEFF/, '');
   const { data, body: rawBody } = splitFrontmatter(raw);
-  let body = rawBody;
-  // Strip repo-template README markers and HA Marketplace exclude markers so Starlight renders clean prose
-  body = body.replace(/^[ \t]*<!--\s*(?:readme:[a-z0-9-]+|ha-marketplace:exclude-(?:start|end))\s*-->[ \t]*\n?/gim, '');
-  if (enableAlerts) body = convertGithubAlerts(body);
-  body = rewriteMdLinks(body, currentRelDir, basePrefix, repoUrl);
-  // Strip Jekyll Liquid raw tags, MkDocs Material icon shortcodes, and Kramdown attribute lists
-  body = body.replace(/^[ \t]*\{%-?\s*(?:raw|endraw)\s*-?%\}[ \t]*\n?/gm, '');
-  body = body.replace(/:material-[a-z0-9-]+:\s*/gi, '');
-  body = body.replace(/^[ \t]*(?:>[ \t]*|-[ \t]*)?\{:[^}\n]+\}[ \t]*$/gm, '');
-  body = body.replace(/[ \t]*\{:[^}\n]+\}[ \t]*$/gm, '');
-  // Map non-standard code fence languages to Expressive Code supported aliases
-  body = body.replace(/^([ \t]*```)(env|dotenv)\b/gim, '$1ini');
-  body = body.replace(/^([ \t]*```)(path|tree|output)\b/gim, '$1txt');
+  const resolvedTitle = opts.overrideTitle || titleFromContent(srcPath, data, rawBody);
+
+  const body = preprocessMkdocs(rawBody, {
+    currentRelDir: opts.currentRelDir,
+    basePrefix: opts.basePrefix,
+    repoUrl: opts.repoUrl,
+    branch: opts.branch,
+    docsDir: opts.docsDir,
+    enableAlerts: opts.enableAlerts,
+    frontmatterTitle: resolvedTitle,
+    stripDuplicateH1: true,
+  });
 
   const navOrder = typeof data.nav_order === 'number' ? data.nav_order : Number(data.nav_order);
   const cleanData = { ...data };
@@ -420,19 +333,39 @@ function normalizeMarkdownFile(srcPath, destPath, currentRelDir, basePrefix, ena
     delete cleanData[jekyllKey];
   }
 
+  const sidebar = cleanData.sidebar && typeof cleanData.sidebar === 'object' ? { ...cleanData.sidebar } : {};
+  if (!sidebar.label && resolvedTitle.length > 40) {
+    sidebar.label = shortenSidebarLabel(resolvedTitle, 40);
+  }
+
   const fm = {
     ...cleanData,
-    title: overrideTitle || titleFromContent(srcPath, cleanData, body),
+    title: resolvedTitle,
+    ...(Object.keys(sidebar).length > 0 ? { sidebar } : {}),
   };
-  // Avoid duplicate <h1>: Starlight renders frontmatter title as the page <h1>
-  body = body.trimStart().replace(/^#\s+.+(?:\n|$)/, '');
   const yamlStr = yaml.dump(fm, { lineWidth: 120 }).trim();
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
   fs.writeFileSync(destPath, `---\n${yamlStr}\n---\n\n${body.trimStart()}`, 'utf-8');
-  return Number.isFinite(navOrder) ? navOrder : null;
+  return { navOrder: Number.isFinite(navOrder) ? navOrder : null, title: resolvedTitle };
 }
 
-function buildSplashIndex({ title, tagline, badges, actions, features, hasLogo, logoSrc }) {
+function escapeMdxAttr(str) {
+  return String(str || '').replace(/"/g, '&quot;');
+}
+
+function validateCtaLink(href, validSlugs, basePrefix, label) {
+  const trimmed = String(href || '').trim();
+  if (!trimmed || /^(?:https?:|mailto:|#)/i.test(trimmed)) return;
+  let rel = trimmed.split('#')[0].split('?')[0];
+  if (basePrefix && rel.startsWith(`${basePrefix}/`)) rel = rel.slice(basePrefix.length + 1);
+  else if (rel.startsWith('/')) rel = rel.slice(1);
+  const slug = rel.replace(/^\/+|\/+$/g, '').replace(/\.(mdx?|html)$/i, '').toLowerCase();
+  if (slug && slug !== 'index' && !validSlugs.has(slug)) {
+    throw new Error(`[ingest] Broken CTA target "${href}" (${label}). Valid slugs: ${[...validSlugs].join(', ') || '(none)'}`);
+  }
+}
+
+function buildSplashIndex({ title, tagline, badges, actions, features, quickLinks, hasLogo, logoSrc }) {
   const fm = {
     title,
     description: tagline,
@@ -445,31 +378,61 @@ function buildSplashIndex({ title, tagline, badges, actions, features, hasLogo, 
         text: a.text,
         link: a.link,
         variant: a.variant || 'secondary',
+        ...(a.icon ? { icon: a.icon } : {}),
         ...(a.external ? { attrs: { target: '_blank', rel: 'noopener noreferrer' } } : {}),
       })),
     },
   };
 
-  const badgeHtml =
-    badges.length > 0
-      ? `<div class="faserf-badge-row">\n${badges
-          .map((b) => {
-            const inner = `<span class="faserf-badge-label">${b.label}</span><span>${b.value}</span>`;
-            return b.href
-              ? `  <a class="faserf-badge" href="${b.href}" target="_blank" rel="noopener noreferrer">${inner}</a>`
-              : `  <span class="faserf-badge">${inner}</span>`;
-          })
-          .join('\n')}\n</div>\n\n`
-      : '';
+  const parts = [];
+  if (badges.length > 0) {
+    parts.push(
+      `<div class="faserf-badge-row">\n${badges
+        .map((b) => {
+          const inner = `<span class="faserf-badge-label">${b.label}</span><span>${b.value}</span>`;
+          return b.href
+            ? `  <a class="faserf-badge" href="${escapeMdxAttr(b.href)}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+            : `  <span class="faserf-badge">${inner}</span>`;
+        })
+        .join('\n')}\n</div>`
+    );
+  }
 
-  const cards =
-    features.length > 0
-      ? `import { Card, CardGrid } from '@astrojs/starlight/components';\n\n${badgeHtml}<CardGrid stagger>\n${features
-          .map((f) => `  <Card title="${f.title.replace(/"/g, '&quot;')}">\n    ${f.body}\n  </Card>`)
-          .join('\n')}\n</CardGrid>\n`
-      : badgeHtml;
+  if (features.length > 0) {
+    parts.push(
+      `<CardGrid stagger>\n${features
+        .map((f) => {
+          const bodyHtml = f.link
+            ? `${f.body}\n\n    <a class="faserf-md-button" href="${escapeMdxAttr(f.link)}">Learn more</a>`
+            : f.body;
+          const iconAttr = f.icon ? ` icon="${escapeMdxAttr(f.icon)}"` : '';
+          return `  <Card title="${escapeMdxAttr(f.title)}"${iconAttr}>\n    ${bodyHtml}\n  </Card>`;
+        })
+        .join('\n')}\n</CardGrid>`
+    );
+  }
 
-  return `---\n${yaml.dump(fm, { lineWidth: 120 }).trim()}\n---\n\n${cards}`;
+  if (quickLinks.length > 0) {
+    parts.push(
+      `<div class="faserf-quick-links">\n${quickLinks
+        .map((q) => `  <a class="faserf-md-button" href="${escapeMdxAttr(q.href)}">${q.label}</a>`)
+        .join('\n')}\n</div>`
+    );
+  }
+
+  const imports = features.length > 0 ? "import { Card, CardGrid } from '@astrojs/starlight/components';\n\n" : '';
+  return `---\n${yaml.dump(fm, { lineWidth: 120 }).trim()}\n---\n\n${imports}${parts.join('\n\n')}\n`;
+}
+
+function buildDocsFallbackIndex({ title, description, pages, basePrefix, repoUrl }) {
+  const fm = { title, description };
+  const list = pages
+    .map((p) => `- [${p.title}](${basePrefix}/${p.slug}/)`.replace(/\/+/g, '/'))
+    .join('\n');
+  const body = list
+    ? `${description}\n\n## Documentation\n\n${list}\n`
+    : `${description}\n\nSee the [GitHub repository](${repoUrl}) for source code and details.\n`;
+  return `---\n${yaml.dump(fm, { lineWidth: 120 }).trim()}\n---\n\n${body}`;
 }
 
 function computeSidebar(docsDest, sidebarOrder, navOrderMap = new Map()) {
@@ -482,7 +445,7 @@ function computeSidebar(docsDest, sidebarOrder, navOrderMap = new Map()) {
       const slug = entry.name.toLowerCase();
       if (slug === 'assets') continue;
       topMap.set(slug, {
-        label: entry.name.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        label: shortenSidebarLabel(entry.name.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), 40),
         items: [{ autogenerate: { directory: entry.name } }],
       });
     } else if (/\.mdx?$/i.test(entry.name)) {
@@ -528,30 +491,31 @@ function main() {
   const ctx = detectRepoContext(sourceDir, args.githubRepository);
   const yml = loadAndValidatePagesYml(sourceDir, args.configPath);
 
-  // 4-tier priority resolution
   const resolvedType = args.repoType || (yml.type && yml.type !== 'auto' ? yml.type : '') || ctx.detectedType;
+  const resolvedEco = resolveEco({ eco: args.eco || yml.eco, repo: ctx.repo, repoType: resolvedType });
+  const resolvedBranch = args.branch || yml.branch || 'main';
   const resolvedTitle = args.siteTitle || yml.site?.title || ctx.title;
   const resolvedDescription = yml.site?.description || ctx.description;
   const resolvedCustomDomain = args.customDomain || yml.site?.custom_domain || '';
   const resolvedDocsDir = args.docsDir || yml.content?.docs_dir || 'docs';
-  const resolvedAccent = args.accentColor || yml.theme?.accent_color || TYPE_ACCENTS[resolvedType] || '#03a9f4';
-  const resolvedMode = yml.theme?.default_mode || 'dark';
-  const resolvedLogoRel = yml.site?.logo || ctx.detectedLogo;
+  const resolvedMode = yml.theme?.default_mode || 'auto';
+  const resolvedLogoRel = yml.hero?.image || yml.site?.logo || ctx.detectedLogo;
 
+  const featureFlagsObj = yml.features && !Array.isArray(yml.features) ? yml.features : {};
+  const splashFeatures = Array.isArray(yml.features) ? yml.features : [];
+  const quickLinks = Array.isArray(yml.quick_links) ? yml.quick_links : [];
   const featuresCfg = {
-    search: yml.features?.search ?? true,
-    edit_link: yml.features?.edit_link ?? true,
-    last_updated: yml.features?.last_updated ?? true,
-    github_alerts: yml.features?.github_alerts ?? true,
-    mermaid: yml.features?.mermaid ?? false,
+    search: featureFlagsObj.search ?? true,
+    edit_link: featureFlagsObj.edit_link ?? true,
+    last_updated: featureFlagsObj.last_updated ?? true,
+    github_alerts: featureFlagsObj.github_alerts ?? true,
+    mermaid: featureFlagsObj.mermaid ?? false,
   };
-
   const includeRoot = {
     changelog: yml.content?.include_root_files?.changelog ?? true,
     security: yml.content?.include_root_files?.security ?? true,
   };
 
-  // Site & Base URL resolution
   let siteUrl;
   let basePath;
   const isUserSite = ctx.repo.toLowerCase() === `${ctx.owner.toLowerCase()}.github.io`;
@@ -567,12 +531,11 @@ function main() {
   }
   const basePrefix = basePath === '/' ? '' : basePath;
 
-  // Clean output directories
   const docsDest = path.join(outDir, 'src', 'content', 'docs');
   const assetsDest = path.join(outDir, 'src', 'assets');
   const publicDest = path.join(outDir, 'public');
   fs.rmSync(docsDest, { recursive: true, force: true });
-  fs.rmSync(path.join(publicDest, 'CNAME'), { force: true });
+  fs.rmSync(publicDest, { recursive: true, force: true });
   for (const f of fs.existsSync(assetsDest) ? fs.readdirSync(assetsDest) : []) {
     if (f.startsWith('logo.')) fs.rmSync(path.join(assetsDest, f), { force: true });
   }
@@ -584,24 +547,10 @@ function main() {
     fs.writeFileSync(path.join(publicDest, 'CNAME'), `${resolvedCustomDomain}\n`, 'utf-8');
   }
 
-function detectRealImageExt(filePath) {
-  try {
-    const buf = fs.readFileSync(filePath);
-    if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return '.png';
-    if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return '.jpg';
-    if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return '.webp';
-    const head = buf.subarray(0, 256).toString('utf-8').trimStart();
-    if (head.startsWith('<svg') || head.startsWith('<?xml')) return '.svg';
-    return null;
-  } catch {
-    return null;
-  }
-}
-
   let logoAstroPath = null;
   let logoRelFromContent = null;
   let faviconPath = null;
-  if (resolvedLogoRel) {
+  if (resolvedLogoRel && !/^https?:/i.test(resolvedLogoRel)) {
     const srcLogo = path.join(sourceDir, resolvedLogoRel);
     const realExt = fs.existsSync(srcLogo) ? detectRealImageExt(srcLogo) : null;
     if (realExt) {
@@ -609,17 +558,15 @@ function detectRealImageExt(filePath) {
       fs.copyFileSync(srcLogo, path.join(publicDest, `favicon${realExt}`));
       logoAstroPath = `./src/assets/logo${realExt}`;
       logoRelFromContent = `../../assets/logo${realExt}`;
-      faviconPath = `/favicon${realExt}`;
-    } else if (fs.existsSync(srcLogo)) {
-      console.warn(`[ingest] Skipping invalid/corrupted logo image: ${resolvedLogoRel}`);
+      faviconPath = `${basePrefix}/favicon${realExt}`.replace(/\/+/g, '/');
     }
   }
 
-  // Ingest docs_dir
   const docsSrc = path.join(sourceDir, resolvedDocsDir);
   const excludeMatchers = (yml.content?.exclude || []).map((g) => picomatch(g));
   const navOrderMap = new Map();
-  let firstPageSlug = '';
+  const validSlugs = new Set();
+  const ingestedPages = [];
   let hasIndex = false;
 
   if (fs.existsSync(docsSrc) && fs.statSync(docsSrc).isDirectory()) {
@@ -634,111 +581,118 @@ function detectRealImageExt(filePath) {
           walk(full);
           continue;
         }
-        if (entry.name.toLowerCase() === '404.html') continue;
+        if (entry.name.toLowerCase() === '404.html' || entry.name === '.nojekyll') continue;
         const relFromDocs = path.relative(docsSrc, full).replace(/\\/g, '/');
-        const dest = path.join(docsDest, relFromDocs);
         if (/\.mdx?$/i.test(entry.name)) {
+          const dest = path.join(docsDest, relFromDocs);
           const slug = relFromDocs.replace(/\.mdx?$/i, '').toLowerCase();
-          if (slug === 'index') hasIndex = true;
-          else if (!firstPageSlug) firstPageSlug = slug;
-          const navOrder = normalizeMarkdownFile(
-            full,
-            dest,
-            path.posix.dirname(relFromDocs),
+          const { navOrder, title } = normalizeMarkdownFile(full, dest, {
+            currentRelDir: path.posix.dirname(relFromDocs),
             basePrefix,
-            featuresCfg.github_alerts,
-            '',
-            ctx.repoUrl,
-          );
+            repoUrl: ctx.repoUrl,
+            branch: resolvedBranch,
+            docsDir: resolvedDocsDir,
+            enableAlerts: featuresCfg.github_alerts,
+          });
+          if (slug === 'index') hasIndex = true;
+          else {
+            validSlugs.add(slug);
+            ingestedPages.push({ slug, title });
+          }
           if (navOrder != null) navOrderMap.set(slug, navOrder);
         } else {
-          fs.mkdirSync(path.dirname(dest), { recursive: true });
-          fs.copyFileSync(full, dest);
+          // Serve static doc assets (e.g. docs/images/logo.png) from public/
+          const pubDest = path.join(publicDest, relFromDocs);
+          fs.mkdirSync(path.dirname(pubDest), { recursive: true });
+          fs.copyFileSync(full, pubDest);
         }
       }
     };
     walk(docsSrc);
   }
 
-  // Root files: CHANGELOG.md & SECURITY.md
   if (includeRoot.changelog && fs.existsSync(path.join(sourceDir, 'CHANGELOG.md'))) {
-    normalizeMarkdownFile(
-      path.join(sourceDir, 'CHANGELOG.md'),
-      path.join(docsDest, 'changelog.md'),
-      '.',
+    normalizeMarkdownFile(path.join(sourceDir, 'CHANGELOG.md'), path.join(docsDest, 'changelog.md'), {
+      currentRelDir: '.',
       basePrefix,
-      featuresCfg.github_alerts,
-      'Changelog',
-    );
+      repoUrl: ctx.repoUrl,
+      branch: resolvedBranch,
+      docsDir: '.',
+      enableAlerts: featuresCfg.github_alerts,
+      overrideTitle: 'Changelog',
+    });
+    validSlugs.add('changelog');
+    ingestedPages.push({ slug: 'changelog', title: 'Changelog' });
   }
   if (includeRoot.security && fs.existsSync(path.join(sourceDir, 'SECURITY.md'))) {
-    normalizeMarkdownFile(
-      path.join(sourceDir, 'SECURITY.md'),
-      path.join(docsDest, 'security.md'),
-      '.',
+    normalizeMarkdownFile(path.join(sourceDir, 'SECURITY.md'), path.join(docsDest, 'security.md'), {
+      currentRelDir: '.',
       basePrefix,
-      featuresCfg.github_alerts,
-      'Security Policy',
-    );
+      repoUrl: ctx.repoUrl,
+      branch: resolvedBranch,
+      docsDir: '.',
+      enableAlerts: featuresCfg.github_alerts,
+      overrideTitle: 'Security Policy',
+    });
+    validSlugs.add('security');
+    ingestedPages.push({ slug: 'security', title: 'Security Policy' });
   }
 
-  // Generate splash index.mdx if missing
+  // Generate index.mdx if missing: splash ONLY from structured .pages.yml fields, else clean docs layout
   if (!hasIndex) {
-    const defaultStartLink = firstPageSlug ? `${basePrefix}/${firstPageSlug}/` : `${basePrefix}/changelog/`;
-    const defaultActions = [];
-    if (fs.existsSync(docsDest) && (firstPageSlug || includeRoot.changelog)) {
-      defaultActions.push({ text: 'Get Started', link: defaultStartLink, variant: 'primary' });
-    }
-    if (resolvedType === 'ha-integration') {
-      defaultActions.push({
-        text: 'Open in HACS',
-        link: `https://my.home-assistant.io/redirect/hacs_repository/?owner=${ctx.owner}&repository=${ctx.repo}&category=integration`,
-        variant: 'secondary',
-        external: true,
-      });
-    } else if (resolvedType === 'ha-addon') {
-      defaultActions.push({
-        text: 'Add-on Repository',
-        link: `https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=${encodeURIComponent(ctx.repoUrl)}`,
-        variant: 'secondary',
-        external: true,
-      });
-    } else {
-      defaultActions.push({
-        text: 'View on GitHub',
-        link: ctx.repoUrl,
-        variant: 'secondary',
-        external: true,
-      });
-    }
+    const hasStructuredSplash = Boolean(yml.hero || splashFeatures.length > 0 || quickLinks.length > 0);
+    if (hasStructuredSplash) {
+      const actions = [...(yml.hero?.actions || [])];
+      if (actions.length === 0) {
+        const firstSlug = ingestedPages[0]?.slug || '';
+        if (firstSlug) actions.push({ text: 'Get Started', link: `${basePrefix}/${firstSlug}/`.replace(/\/+/g, '/'), variant: 'primary' });
+        actions.push({ text: 'View on GitHub', link: ctx.repoUrl, variant: 'secondary', external: true });
+      }
+      for (const a of actions) validateCtaLink(a.link, validSlugs, basePrefix, `hero.actions "${a.text}"`);
+      for (const f of splashFeatures) if (f.link) validateCtaLink(f.link, validSlugs, basePrefix, `features "${f.title}"`);
+      for (const q of quickLinks) validateCtaLink(q.href, validSlugs, basePrefix, `quick_links "${q.label}"`);
 
-    const badges = yml.hero?.badges || [];
-    if (badges.length === 0) {
-      if (ctx.version) badges.push({ label: 'Version', value: `v${ctx.version.replace(/^v/i, '')}` });
-      if (resolvedType === 'ha-integration') badges.push({ label: 'HACS', value: 'Integration' });
-      if (resolvedType === 'ha-addon') badges.push({ label: 'Home Assistant', value: 'Add-on' });
-    } else {
+      const badges = (yml.hero?.badges || []).map((b) => ({ ...b }));
       for (const b of badges) {
         if (b.type === 'version') { b.label = b.label || 'Version'; b.value = b.value || `v${ctx.version || '0.0.0'}`; }
-        if (b.type === 'hacs') { b.label = b.label || 'HACS'; b.value = b.value || 'Custom / Default'; }
+        if (b.type === 'hacs') { b.label = b.label || 'HACS'; b.value = b.value || 'Integration'; }
         if (b.type === 'ha-addon') { b.label = b.label || 'Home Assistant'; b.value = b.value || 'Add-on'; }
         if (b.type === 'license') { b.label = b.label || 'License'; b.value = b.value || 'MIT'; }
       }
-    }
 
-    const actions = yml.hero?.actions || defaultActions;
-    const splash = buildSplashIndex({
-      title: resolvedTitle,
-      tagline: yml.hero?.tagline || resolvedDescription,
-      badges,
-      actions,
-      features: ctx.readmeMeta.features,
-      hasLogo: Boolean(logoRelFromContent),
-      logoSrc: logoRelFromContent,
-    });
-    fs.writeFileSync(path.join(docsDest, 'index.mdx'), splash, 'utf-8');
+      const splash = buildSplashIndex({
+        title: yml.hero?.title || resolvedTitle,
+        tagline: yml.hero?.tagline || resolvedDescription,
+        badges,
+        actions,
+        features: splashFeatures,
+        quickLinks,
+        hasLogo: Boolean(logoRelFromContent),
+        logoSrc: logoRelFromContent,
+      });
+      fs.writeFileSync(path.join(docsDest, 'index.mdx'), splash, 'utf-8');
+    } else {
+      const docIndex = buildDocsFallbackIndex({
+        title: resolvedTitle,
+        description: resolvedDescription,
+        pages: ingestedPages,
+        basePrefix,
+        repoUrl: ctx.repoUrl,
+      });
+      fs.writeFileSync(path.join(docsDest, 'index.mdx'), docIndex, 'utf-8');
+    }
   }
 
+  generateDocsPwaAssets({
+    publicDest,
+    title: resolvedTitle,
+    description: resolvedDescription,
+    basePrefix,
+    faviconPath: faviconPath || '',
+    version: ctx.version || '5.0.0',
+  });
+
+  const meta = { ...DEFAULT_META, ...(readJsonSafe(DEFAULT_META_PATH) || {}) };
   const sidebar = computeSidebar(docsDest, yml.content?.sidebar_order || [], navOrderMap);
   const generatedConfig = {
     site: siteUrl,
@@ -746,10 +700,12 @@ function detectRealImageExt(filePath) {
     title: resolvedTitle,
     description: resolvedDescription,
     version: ctx.version,
+    eco: resolvedEco,
+    branch: resolvedBranch,
+    docsDir: resolvedDocsDir,
     repoType: resolvedType,
     repoUrl: ctx.repoUrl,
-    editBaseUrl: `${ctx.repoUrl}/edit/main/${resolvedDocsDir}`,
-    accentColor: resolvedAccent,
+    editBaseUrl: `${ctx.repoUrl}/edit/${resolvedBranch}/${resolvedDocsDir}`,
     defaultMode: resolvedMode,
     search: featuresCfg.search,
     editLink: featuresCfg.edit_link,
@@ -757,11 +713,15 @@ function detectRealImageExt(filePath) {
     mermaid: featuresCfg.mermaid,
     logo: logoAstroPath,
     favicon: faviconPath,
+    manifest: `${basePrefix}/manifest.webmanifest`.replace(/\/+/g, '/'),
+    meta,
     sidebar,
   };
 
   fs.writeFileSync(path.join(outDir, 'generated-config.json'), JSON.stringify(generatedConfig, null, 2), 'utf-8');
-  console.log(`[ingest] Built config for ${ctx.owner}/${ctx.repo} (type=${resolvedType}, site=${siteUrl}, base=${basePath})`);
+  console.log(
+    `[ingest] Built config for ${ctx.owner}/${ctx.repo} (type=${resolvedType}, eco=${resolvedEco}, site=${siteUrl}, base=${basePath})`
+  );
 }
 
 main();

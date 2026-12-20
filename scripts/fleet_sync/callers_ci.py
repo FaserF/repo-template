@@ -1,0 +1,300 @@
+"""Caller workflow generators for CI, release and docs pipelines.
+
+Every caller pins ``FaserF/repo-template`` reusable workflows to the floating major
+tag ``TEMPLATE_VERSION`` (``@v5``).
+"""
+
+from __future__ import annotations
+
+from .constants import TEMPLATE_REPO, TEMPLATE_VERSION
+
+
+def get_caller_workflow_ci(repo_type: str) -> str:
+    return f"""name: CI
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+  pull_request:
+    branches: [main, master]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "Test execution tier"
+        type: choice
+        default: "full"
+        options:
+          - auto
+          - short
+          - normal
+          - full
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+
+jobs:
+  ci:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-ci.yml@{TEMPLATE_VERSION}
+    with:
+      project_type: "{repo_type}"
+      tier: ${{{{ github.event.inputs.tier || 'auto' }}}}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_linter() -> str:
+    return f"""name: Linter
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  lint:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-linter.yml@{TEMPLATE_VERSION}
+"""
+
+
+def get_caller_workflow_release() -> str:
+    return f"""name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Release channel (stable, rc, beta, nightly)"
+        required: true
+        default: "stable"
+        type: choice
+        options:
+          - stable
+          - rc
+          - beta
+          - nightly
+      bump_level:
+        description: "Version increment level (patch, minor, major, hotfix)"
+        required: true
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+          - hotfix
+      version_override:
+        description: "Force explicit version (e.g. 1.2.3 or 2026.11.0b1; overrides auto bump)"
+        required: false
+        default: ""
+        type: string
+      sync_counterpart:
+        description: "Trigger paired counterpart release sync (when enabled)"
+        required: false
+        default: true
+        type: boolean
+      re_release:
+        description: "Re-release / update existing tag & GitHub release without bumping version"
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: "Prerelease override (auto, true, false)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
+      draft:
+        description: "Create as draft release"
+        required: false
+        default: false
+        type: boolean
+      custom_message:
+        description: "Optional highlight note prepended to release changelog"
+        required: false
+        default: ""
+        type: string
+      post_dev_bump:
+        description: "Post-release -dev0 bump ('auto', 'true', 'false')"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-release.yml@{TEMPLATE_VERSION}
+    with:
+      tag_name: ${{{{ github.event_name == 'push' && github.ref_name || '' }}}}
+      channel: ${{{{ github.event_name == 'workflow_dispatch' && inputs.channel || 'stable' }}}}
+      bump_level: ${{{{ github.event_name == 'workflow_dispatch' && inputs.bump_level || 'patch' }}}}
+      version_override: ${{{{ github.event_name == 'workflow_dispatch' && inputs.version_override || '' }}}}
+      sync_counterpart: ${{{{ github.event_name != 'workflow_dispatch' || inputs.sync_counterpart != false }}}}
+      re_release: ${{{{ github.event_name == 'workflow_dispatch' && inputs.re_release || false }}}}
+      prerelease: ${{{{ github.event_name == 'workflow_dispatch' && inputs.prerelease || 'auto' }}}}
+      draft: ${{{{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}}}
+      custom_message: ${{{{ github.event_name == 'workflow_dispatch' && inputs.custom_message || '' }}}}
+      post_dev_bump: ${{{{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || 'auto' }}}}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_dev_bump() -> str:
+    return f"""name: Dev Version Bump
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main, master]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  dev-bump:
+    if: github.event.pull_request.merged == true
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-dev-bump.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_scheduled_beta() -> str:
+    return f"""name: Scheduled Weekly Beta Release
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"  # Every Monday at 05:00 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force beta release regardless of cooldown/commit threshold"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: read
+
+concurrency:
+  group: scheduled-beta-${{{{ github.ref }}}}
+  cancel-in-progress: false
+
+jobs:
+  scheduled-beta:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-scheduled-beta.yml@{TEMPLATE_VERSION}
+    with:
+      force: ${{{{ github.event.inputs.force || false }}}}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_deploy_docs() -> str:
+    return f"""name: Deploy Docs
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "docs/**"
+      - ".pages.yml"
+      - "README.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/deploy_docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-${{{{ github.ref }}}}"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-pages.yml@{TEMPLATE_VERSION}
+"""
+
+
+def get_caller_workflow_template_sync_pr() -> str:
+    return f"""name: Template Sync (Renovate PR)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - ".github/template-sync.json"
+      - ".github/workflows/**"
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+
+jobs:
+  sync-pr:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-template-sync-pr.yml@{TEMPLATE_VERSION}
+"""
+
+
+def get_caller_workflow_ha_config_test(repo_cfg: dict | None = None) -> str:
+    _ = repo_cfg
+    return f"""name: HA Config Check
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: ${{{{ github.ref }}}}-${{{{ github.workflow }}}}
+  cancel-in-progress: true
+
+jobs:
+  ha-config:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-ha-config-test.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""

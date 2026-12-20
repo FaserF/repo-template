@@ -1,50 +1,133 @@
 ---
 export interface Props {
   username?: string;
+  refreshAtRuntime?: boolean;
 }
 
-const { username = "FaserF" } = Astro.props;
+interface GitHubProfile {
+  login: string;
+  bio: string | null;
+  public_repos: number;
+  followers: number;
+}
+
+const { username = "FaserF", refreshAtRuntime = false } = Astro.props;
+
+const cache = (globalThis as typeof globalThis & {
+  __faserfGhCache?: Map<string, { status: "ok" | "rate-limited" | "error"; data?: GitHubProfile; error?: string }>;
+}).__faserfGhCache ?? new Map();
+(globalThis as typeof globalThis & { __faserfGhCache?: typeof cache }).__faserfGhCache = cache;
+
+let result: { status: "ok" | "rate-limited" | "error"; data?: GitHubProfile; error?: string };
+if (cache.has(username)) {
+  result = cache.get(username)!;
+} else {
+  try {
+    const token =
+      (typeof import.meta !== "undefined" && (import.meta.env as Record<string, string | undefined>)?.GITHUB_TOKEN) ||
+      (typeof process !== "undefined" ? process.env.GITHUB_TOKEN : undefined);
+    const headers: Record<string, string> = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "faserf-astro-ui",
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`https://api.github.com/users/${encodeURIComponent(username)}`, { headers });
+    if (res.status === 403 || res.status === 429) {
+      result = { status: "rate-limited", error: `GitHub API rate limit (${res.status})` };
+    } else if (!res.ok) {
+      result = { status: "error", error: `GitHub API returned HTTP ${res.status}` };
+    } else {
+      const json = (await res.json()) as Partial<GitHubProfile>;
+      result = {
+        status: "ok",
+        data: {
+          login: json.login ?? username,
+          bio: json.bio ?? null,
+          public_repos: typeof json.public_repos === "number" ? json.public_repos : 0,
+          followers: typeof json.followers === "number" ? json.followers : 0,
+        },
+      };
+    }
+  } catch (err) {
+    result = { status: "error", error: err instanceof Error ? err.message : "Network error" };
+  }
+  cache.set(username, result);
+}
 ---
 
-<div class="faserf-glass faserf-card faserf-reveal" data-faserf-github={username}>
+<div
+  class="faserf-card"
+  data-faserf-github={username}
+  data-gh-status={result.status}
+  data-gh-refresh={refreshAtRuntime ? "1" : "0"}
+>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;">
     <div>
       <strong style="font-size:1.05rem;">@{username} on GitHub</strong>
-      <p style="margin:0.25rem 0 0;color:var(--faserf-text-secondary);font-size:var(--faserf-text-sm);" data-gh-bio>
-        Open-Source Developer &amp; Home Assistant Maintainer
-      </p>
+      {result.status === "ok" ? (
+        <p style="margin:0.25rem 0 0;color:var(--faserf-text-muted);font-size:var(--faserf-text-sm);" data-gh-bio>
+          {result.data?.bio || "No public bio provided."}
+        </p>
+      ) : result.status === "rate-limited" ? (
+        <p style="margin:0.25rem 0 0;color:var(--faserf-warn);font-size:var(--faserf-text-sm);" role="status" data-gh-state="rate-limited">
+          GitHub profile temporarily rate-limited ({result.error}).
+        </p>
+      ) : (
+        <p style="margin:0.25rem 0 0;color:var(--faserf-err);font-size:var(--faserf-text-sm);" role="alert" data-gh-state="error">
+          Unable to load GitHub profile ({result.error}).
+        </p>
+      )}
     </div>
     <a class="faserf-btn faserf-btn--ghost" href={`https://github.com/${username}`} target="_blank" rel="noopener noreferrer">
       Profile ↗
     </a>
   </div>
-  <div style="display:flex;gap:1.5rem;margin-top:1rem;font-size:var(--faserf-text-sm);color:var(--faserf-text-secondary);">
-    <span><strong style="color:var(--faserf-text-primary);" data-gh-repos>—</strong> Repos</span>
-    <span><strong style="color:var(--faserf-text-primary);" data-gh-followers>—</strong> Followers</span>
-  </div>
+
+  {result.status === "ok" ? (
+    <div class="faserf-gh-stats">
+      <span><strong data-gh-repos>{result.data?.public_repos}</strong> Repos</span>
+      <span><strong data-gh-followers>{result.data?.followers}</strong> Followers</span>
+    </div>
+  ) : (
+    <div class="faserf-gh-stats" data-gh-fallback>
+      <span>Stats unavailable right now</span>
+    </div>
+  )}
 </div>
 
-<script is:inline>
-  (() => {
-    const loadWidgets = () => {
-      document.querySelectorAll("[data-faserf-github]").forEach(async (el) => {
-        if (el.dataset.loaded) return;
-        el.dataset.loaded = "1";
-        const user = el.getAttribute("data-faserf-github");
-        try {
-          const res = await fetch(`https://api.github.com/users/${encodeURIComponent(user)}`);
-          if (!res.ok) return;
-          const data = await res.json();
-          const bio = el.querySelector("[data-gh-bio]");
-          const repos = el.querySelector("[data-gh-repos]");
-          const followers = el.querySelector("[data-gh-followers]");
-          if (bio && data.bio) bio.textContent = data.bio;
-          if (repos && typeof data.public_repos === "number") repos.textContent = String(data.public_repos);
-          if (followers && typeof data.followers === "number") followers.textContent = String(data.followers);
-        } catch {}
-      });
-    };
-    loadWidgets();
-    document.addEventListener("astro:page-load", loadWidgets);
-  })();
-</script>
+{refreshAtRuntime && (
+  <script is:inline>
+    (() => {
+      const refresh = () => {
+        document.querySelectorAll('[data-faserf-github][data-gh-refresh="1"]').forEach(async (el) => {
+          if (el.dataset.refreshed) return;
+          el.dataset.refreshed = "1";
+          const user = el.getAttribute("data-faserf-github");
+          const bioEl = el.querySelector("[data-gh-bio]");
+          const reposEl = el.querySelector("[data-gh-repos]");
+          const followersEl = el.querySelector("[data-gh-followers]");
+          try {
+            const res = await fetch(`https://api.github.com/users/${encodeURIComponent(user)}`);
+            if (res.status === 403 || res.status === 429) {
+              el.setAttribute("data-gh-status", "rate-limited");
+              return;
+            }
+            if (!res.ok) {
+              el.setAttribute("data-gh-status", "error");
+              return;
+            }
+            const data = await res.json();
+            el.setAttribute("data-gh-status", "ok");
+            if (bioEl && data.bio) bioEl.textContent = data.bio;
+            if (reposEl && typeof data.public_repos === "number") reposEl.textContent = String(data.public_repos);
+            if (followersEl && typeof data.followers === "number") followersEl.textContent = String(data.followers);
+          } catch {
+            el.setAttribute("data-gh-status", "error");
+          }
+        });
+      };
+      refresh();
+      document.addEventListener("astro:page-load", refresh);
+    })();
+  </script>
+)}

@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/pages-template/schema/pages.schema.json",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/v5/pages-template/schema/pages.schema.json",
   "title": "FaserF Pages Configuration (.pages.yml)",
-  "description": "Declarative configuration for the FaserF Astro Starlight GitHub Pages platform.",
+  "description": "Declarative configuration for the FaserF Astro Starlight GitHub Pages platform (v5).",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -18,6 +18,17 @@
         },
         "logo": { "type": "string" }
       }
+    },
+    "eco": {
+      "type": "string",
+      "enum": ["ha", "jellyfin", "infra", "app"],
+      "description": "Ecosystem accent palette (auto-derived from repo name when omitted)."
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "default": "main",
+      "description": "Default branch used when rewriting repo-relative links to GitHub URLs."
     },
     "type": {
       "type": "string",
@@ -48,7 +59,7 @@
         "default_mode": {
           "type": "string",
           "enum": ["dark", "light", "auto"],
-          "default": "dark"
+          "default": "auto"
         }
       }
     },
@@ -56,7 +67,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "title": { "type": "string", "minLength": 1 },
         "tagline": { "type": "string" },
+        "image": { "type": "string" },
         "badges": {
           "type": "array",
           "items": {
@@ -94,9 +107,23 @@
                 "enum": ["primary", "secondary", "minimal"],
                 "default": "secondary"
               },
-              "external": { "type": "boolean", "default": false }
+              "external": { "type": "boolean", "default": false },
+              "icon": { "type": "string" }
             }
           }
+        }
+      }
+    },
+    "quick_links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "href"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "href": { "type": "string", "minLength": 1 },
+          "icon": { "type": "string" }
         }
       }
     },
@@ -124,15 +151,33 @@
       }
     },
     "features": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "search": { "type": "boolean", "default": true },
-        "edit_link": { "type": "boolean", "default": true },
-        "last_updated": { "type": "boolean", "default": true },
-        "github_alerts": { "type": "boolean", "default": true },
-        "mermaid": { "type": "boolean", "default": false }
-      }
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "search": { "type": "boolean", "default": true },
+            "edit_link": { "type": "boolean", "default": true },
+            "last_updated": { "type": "boolean", "default": true },
+            "github_alerts": { "type": "boolean", "default": true },
+            "mermaid": { "type": "boolean", "default": false }
+          }
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "body"],
+            "properties": {
+              "title": { "type": "string", "minLength": 1 },
+              "body": { "type": "string", "minLength": 1 },
+              "icon": { "type": "string" },
+              "link": { "type": "string" }
+            }
+          }
+        }
+      ]
     }
   }
 }

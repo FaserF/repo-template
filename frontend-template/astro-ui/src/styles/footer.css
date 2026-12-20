@@ -1,0 +1,91 @@
+@layer faserf.components {
+  .faserf-footer {
+    margin-top: var(--faserf-space-3xl, 3rem);
+    border-top: 1px solid var(--faserf-border);
+    background: var(--faserf-surface);
+    padding-block: var(--faserf-space-2xl, 2.5rem) var(--faserf-space-xl, 2rem);
+  }
+
+  .faserf-footer__grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.6fr) repeat(2, minmax(140px, 1fr));
+    gap: var(--faserf-space-xl, 2rem);
+  }
+
+  @media (max-width: 768px) {
+    .faserf-footer__grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .faserf-footer__heading {
+    margin: 0 0 0.75rem;
+    font-size: var(--faserf-text-xs);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--faserf-text);
+  }
+
+  .faserf-footer__links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .faserf-footer__links a {
+    color: var(--faserf-text-muted);
+    text-decoration: none;
+    font-size: var(--faserf-text-sm);
+    min-height: var(--faserf-tap-min, 44px);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .faserf-footer__links a:hover {
+    color: var(--faserf-accent-text);
+    text-decoration: underline;
+  }
+
+  .faserf-footer__links a:focus-visible,
+  .faserf-footer__bottom a:focus-visible {
+    outline: 2px solid var(--faserf-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .faserf-footer__ai-note {
+    margin: var(--faserf-space-xl, 2rem) 0 0;
+    padding: 0.65rem 0.95rem;
+    border-radius: var(--faserf-radius-md, 14px);
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface-2);
+    font-size: var(--faserf-text-xs);
+    color: var(--faserf-text-muted);
+    line-height: 1.5;
+  }
+
+  .faserf-footer__bottom {
+    margin-top: var(--faserf-space-xl, 2rem);
+    padding-top: var(--faserf-space-md, 1rem);
+    border-top: 1px solid var(--faserf-border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--faserf-space-sm, 0.75rem);
+    font-size: var(--faserf-text-xs);
+    color: var(--faserf-text-muted);
+  }
+
+  .faserf-footer__bottom a {
+    color: var(--faserf-accent-text);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .faserf-footer__bottom a:hover {
+    text-decoration: underline;
+  }
+}

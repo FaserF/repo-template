@@ -1,0 +1,263 @@
+# Explicit FaserF Fleet Manifest (Single Source of Truth for fleet_template_sync.py --all)
+# Regenerate/audit against:
+#   gh repo list FaserF --limit 300 --no-archived --source --json name,primaryLanguage
+version: 1
+owner: FaserF
+
+# Repositories excluded from automated fleet template sync.
+exclude:
+  - repo-template
+  - FaserF
+
+# Source repositories managed across the fleet.
+# eco: ha | jellyfin | infra | app
+repos:
+  # --- Home Assistant Integrations (eco: ha) ---
+  - name: ha-aegisbot
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-agy-headless
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-aldi
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-boulderwelt
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-chefkoch
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-cloudflare
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-crunchyroll
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-db_infoscreen
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-dieliga
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-drillisch
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-edeka
+    type: ha-integration
+    eco: ha
+    language: TypeScript
+  - name: ha-eversports
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-finance-hub
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-foodsharing
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-gamesfree
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-googlehome
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-grocery-deals
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-headscale
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-hermes-agent
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-kadermanager
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-keyforsteam
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-lidl
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-mcphub
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-norma
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-omniroute
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-openwrt
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-oraclecloud
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-paseo
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-penny
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-pepper
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-phoenixbad
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-rclone-backup
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-revera
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-rewe
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-sentinel
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-shielddns
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-speedport
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-tado_aa
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-tasmota-update
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-webserver
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-whatsapp
+    type: ha-integration
+    eco: ha
+    language: Python
+  - name: ha-wurstserver
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+  - name: ha-zorneding
+    type: ha-integration
+    eco: ha
+    language: JavaScript
+
+  # --- Home Assistant Add-ons & Config (eco: ha) ---
+  - name: hassio-addons
+    type: ha-addon
+    eco: ha
+    language: JavaScript
+  - name: homeassistant
+    type: ha-config
+    eco: ha
+    language: null
+
+  # --- Jellyfin Plugins (eco: jellyfin) ---
+  - name: emby-jellyfin
+    type: jellyfin-plugin
+    eco: jellyfin
+    language: C#
+  - name: jellyfin-plugin-issue-reporter
+    type: jellyfin-plugin
+    eco: jellyfin
+    language: C#
+  - name: jellyfin-streamhub
+    type: jellyfin-plugin
+    eco: jellyfin
+    language: C#
+  - name: youtube-jellyfin
+    type: jellyfin-plugin
+    eco: jellyfin
+    language: C#
+
+  # --- Go / Infrastructure (eco: infra) ---
+  - name: ShieldDNS
+    type: go
+    eco: infra
+    language: Go
+
+  # --- Apps / Tools / Websites (eco: app) ---
+  - name: AegisBot
+    type: python
+    eco: app
+    language: Python
+  - name: AI-prompts
+    type: generic
+    eco: app
+    language: Python
+  - name: CUSM
+    type: python
+    eco: app
+    language: Python
+  - name: EntraMirror
+    type: python
+    eco: app
+    language: Python
+  - name: Jarvis
+    type: python
+    eco: app
+    language: Python
+  - name: morphe-autobuilds
+    type: python
+    eco: app
+    language: Python
+  - name: NexScore
+    type: flutter
+    eco: app
+    language: Dart
+  - name: SwitchCraft
+    type: python
+    eco: app
+    language: Python
+  - name: TCL-Discussion-Telegram
+    type: python
+    eco: app
+    language: Python
+  - name: website
+    type: web
+    eco: app
+    language: PHP

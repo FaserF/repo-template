@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en" data-faserf-theme="auto">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f9fc" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1118" />
+    <title>Offline</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --_bg: var(--faserf-bg, light-dark(oklch(0.985 0.004 265), oklch(0.17 0.012 265)));
+        --_surface: var(--faserf-surface, light-dark(oklch(1 0 0), oklch(0.22 0.014 265)));
+        --_text: var(--faserf-text, light-dark(oklch(0.2 0.015 265), oklch(0.95 0.008 265)));
+        --_muted: var(--faserf-text-muted, light-dark(oklch(0.45 0.015 265), oklch(0.72 0.012 265)));
+        --_border: var(--faserf-border, light-dark(oklch(0.88 0.01 265), oklch(0.32 0.016 265)));
+        --_accent: var(--faserf-accent, oklch(0.58 0.17 265));
+        --_on-accent: var(--faserf-on-accent, oklch(0.99 0 0));
+        --_radius: var(--faserf-radius-lg, 1rem);
+        --_space: var(--faserf-space-lg, 1.5rem);
+        --_font: var(
+          --faserf-font-sans,
+          "IBM Plex Sans Variable",
+          "IBM Plex Sans",
+          system-ui,
+          -apple-system,
+          sans-serif
+        );
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        font-family: var(--_font);
+        background: var(--_bg);
+        color: var(--_text);
+      }
+
+      body {
+        display: grid;
+        place-items: center;
+        padding: var(--faserf-space-md, 1rem);
+      }
+
+      main {
+        width: min(100%, 28rem);
+        padding: calc(var(--_space) * 1.25);
+        background: var(--_surface);
+        border: 1px solid var(--_border);
+        border-radius: var(--_radius);
+        text-align: center;
+      }
+
+      .icon {
+        width: 3rem;
+        height: 3rem;
+        margin: 0 auto var(--faserf-space-md, 1rem);
+        color: var(--_muted);
+      }
+
+      h1 {
+        margin: 0 0 var(--faserf-space-xs, 0.5rem);
+        font-size: var(--faserf-text-xl, clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem));
+        line-height: 1.25;
+      }
+
+      p {
+        margin: 0 0 var(--_space);
+        color: var(--_muted);
+        font-size: var(--faserf-text-sm, 0.9375rem);
+        line-height: 1.5;
+      }
+
+      a.retry {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: var(--faserf-tap-min, 44px);
+        padding: 0 var(--faserf-space-lg, 1.5rem);
+        border-radius: var(--faserf-radius-md, 0.625rem);
+        background: var(--_accent);
+        color: var(--_on-accent);
+        text-decoration: none;
+        font-weight: 600;
+        font-size: var(--faserf-text-sm, 0.9375rem);
+      }
+
+      a.retry:focus-visible {
+        outline: 2px solid var(--faserf-focus-ring, var(--_accent));
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main role="main" aria-labelledby="offline-title">
+      <svg
+        class="icon"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 20h.01" />
+        <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+        <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+        <path d="M19 12.859a10 10 0 0 0-2.007-1.523" />
+        <path d="M2 8.82a15 15 0 0 1 4.177-2.643" />
+        <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
+        <path d="m2 2 20 20" />
+      </svg>
+      <h1 id="offline-title">You are offline</h1>
+      <p>The page could not be reached. Check your connection and try again.</p>
+      <a class="retry" href="./">Try again</a>
+    </main>
+  </body>
+</html>

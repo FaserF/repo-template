@@ -1,10 +1,11 @@
 {
   "name": "@faserf/frontend-workspace",
-  "version": "3.0.0",
+  "version": "5.0.0",
   "private": true,
-  "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/pwa-core, @faserf/astro-ui, @faserf/ha-ui, @faserf/addon-ui, and @faserf/jellyfin-ui",
+  "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/ui-core, @faserf/pwa-core, @faserf/astro-ui, @faserf/ha-ui, @faserf/addon-ui, and @faserf/jellyfin-ui",
   "workspaces": [
     "shared-tokens",
+    "ui-core",
     "pwa-core",
     "astro-ui",
     "ha-ui",
@@ -13,22 +14,24 @@
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "npm --workspace=pwa-core run build && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build",
+    "build": "npm --workspace=ui-core run build && npm --workspace=pwa-core run build && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build",
     "test": "vitest run"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "esbuild": "^0.25.0",
-    "framer-motion": "^12.0.0",
-    "lit": "^3.2.1",
-    "lucide-react": "^0.511.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "typescript": "^5.8.0",
-    "vite": "^6.3.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "framer-motion": "^15.0.3",
+    "happy-dom": "^21.0.4",
+    "lit": "^3.3.3",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
     "vite-plugin-compression": "^0.5.1",
-    "vitest": "^3.1.0"
+    "vitest": "^5.1.2"
   }
 }

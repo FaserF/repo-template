@@ -1,0 +1,146 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  FASERF_OLED_ATTR,
+  FASERF_OLED_STORAGE_KEY,
+  FASERF_THEME_ATTR,
+  FASERF_THEME_STORAGE_KEY,
+  applyTheme,
+  getStoredThemeState,
+} from "./ui-core/src/theme";
+import "./ui-core/src/index";
+import type { FaserfAboutSheet, FaserfDataTable, FaserfThemeSwitch } from "./ui-core/src/index";
+
+describe("@faserf/ui-core theme runtime", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.documentElement.removeAttribute(FASERF_THEME_ATTR);
+    document.documentElement.removeAttribute(FASERF_OLED_ATTR);
+    document.documentElement.removeAttribute("data-theme");
+  });
+
+  it("migrates legacy glass -> dark and minimal -> light and oled -> dark+oled", () => {
+    localStorage.setItem("faserf_addon_theme", "glass");
+    expect(getStoredThemeState()).toEqual({ theme: "dark", oled: false });
+    expect(localStorage.getItem(FASERF_THEME_STORAGE_KEY)).toBe("dark");
+
+    localStorage.clear();
+    localStorage.setItem("faserf_theme", "minimal");
+    expect(getStoredThemeState()).toEqual({ theme: "light", oled: false });
+    expect(localStorage.getItem(FASERF_THEME_STORAGE_KEY)).toBe("light");
+
+    localStorage.clear();
+    document.documentElement.setAttribute("data-theme", "oled");
+    expect(getStoredThemeState()).toEqual({ theme: "dark", oled: true });
+    expect(localStorage.getItem(FASERF_THEME_STORAGE_KEY)).toBe("dark");
+    expect(localStorage.getItem(FASERF_OLED_STORAGE_KEY)).toBe("1");
+  });
+
+  it("only applies data-faserf-oled attribute when resolved theme is dark", () => {
+    applyTheme("dark", true);
+    expect(document.documentElement.getAttribute(FASERF_THEME_ATTR)).toBe("dark");
+    expect(document.documentElement.hasAttribute(FASERF_OLED_ATTR)).toBe(true);
+
+    applyTheme("light", true);
+    expect(document.documentElement.getAttribute(FASERF_THEME_ATTR)).toBe("light");
+    expect(document.documentElement.hasAttribute(FASERF_OLED_ATTR)).toBe(false);
+  });
+
+  it("follows HA darkMode when theme is auto", () => {
+    const darkState = applyTheme("auto", false, { hass: { themes: { darkMode: true } } });
+    expect(darkState.resolved).toBe("dark");
+    const lightState = applyTheme("auto", false, { hass: { themes: { darkMode: false } } });
+    expect(lightState.resolved).toBe("light");
+  });
+});
+
+describe("@faserf/ui-core custom elements", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    document.body.innerHTML = "";
+    document.documentElement.removeAttribute(FASERF_THEME_ATTR);
+    document.documentElement.removeAttribute(FASERF_OLED_ATTR);
+  });
+
+  it("faserf-theme-switch updates storage and html attributes", async () => {
+    const el = document.createElement("faserf-theme-switch") as FaserfThemeSwitch;
+    document.body.appendChild(el);
+    await el.updateComplete;
+
+    const darkBtn = el.shadowRoot?.querySelector('[data-theme-option="dark"]') as HTMLButtonElement;
+    darkBtn.click();
+    await el.updateComplete;
+
+    expect(localStorage.getItem(FASERF_THEME_STORAGE_KEY)).toBe("dark");
+    expect(document.documentElement.getAttribute(FASERF_THEME_ATTR)).toBe("dark");
+
+    const oledBtn = el.shadowRoot?.querySelector("[data-oled-toggle]") as HTMLButtonElement;
+    oledBtn.click();
+    await el.updateComplete;
+
+    expect(localStorage.getItem(FASERF_OLED_STORAGE_KEY)).toBe("1");
+    expect(document.documentElement.hasAttribute(FASERF_OLED_ATTR)).toBe(true);
+  });
+
+  it("faserf-about-sheet uses native dialog and restores focus on close", async () => {
+    const trigger = document.createElement("button");
+    trigger.textContent = "Open";
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    const sheet = document.createElement("faserf-about-sheet") as FaserfAboutSheet;
+    sheet.heading = "About Test";
+    document.body.appendChild(sheet);
+    await sheet.updateComplete;
+
+    sheet.open = true;
+    await sheet.updateComplete;
+    const dialog = sheet.shadowRoot?.querySelector("dialog");
+    expect(dialog?.open).toBe(true);
+
+    sheet.open = false;
+    await sheet.updateComplete;
+    expect(dialog?.open).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("faserf-data-table renders loading skeleton, empty state, and error state with retry event", async () => {
+    const table = document.createElement("faserf-data-table") as FaserfDataTable;
+    document.body.appendChild(table);
+
+    table.loading = true;
+    await table.updateComplete;
+    expect(table.shadowRoot?.querySelector("faserf-skeleton")).toBeTruthy();
+
+    table.loading = false;
+    table.rows = [];
+    await table.updateComplete;
+    expect(table.shadowRoot?.querySelector("faserf-empty-state")).toBeTruthy();
+
+    const onRetry = vi.fn();
+    table.addEventListener("retry", onRetry);
+    table.error = "Boom";
+    await table.updateComplete;
+    const errEl = table.shadowRoot?.querySelector("faserf-error-state") as HTMLElement;
+    expect(errEl).toBeTruthy();
+    errEl.dispatchEvent(new CustomEvent("retry", { bubbles: true, composed: true }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("faserf-status-banner reacts to sw custom events", async () => {
+    const banner = document.createElement("faserf-status-banner") as HTMLElement & {
+      updateComplete: Promise<boolean>;
+      mode: string;
+    };
+    document.body.appendChild(banner);
+    await banner.updateComplete;
+
+    window.dispatchEvent(new CustomEvent("faserf:sw-offline-ready", { detail: { message: "Ready" } }));
+    await banner.updateComplete;
+    expect(banner.mode).toBe("offline-ready");
+    expect(banner.shadowRoot?.querySelector('[data-faserf-status-banner="offline-ready"]')).toBeTruthy();
+
+    window.dispatchEvent(new CustomEvent("faserf:sw-need-refresh", { detail: { message: "Update!" } }));
+    await banner.updateComplete;
+    expect(banner.mode).toBe("update");
+  });
+});

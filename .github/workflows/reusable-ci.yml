@@ -19,6 +19,10 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for fetched helper scripts"
+        type: string
+        default: "v5"
 
 jobs:
   detect:
@@ -70,7 +74,7 @@ jobs:
         run: |
           GUARD="scripts/check_private_data.py"
           if [ ! -f "$GUARD" ]; then
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/check_private_data.py -o /tmp/check_private_data.py || exit 0
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/check_private_data.py" -o /tmp/check_private_data.py || exit 0
             GUARD="/tmp/check_private_data.py"
           fi
           python3 "$GUARD" --self-test --github-event-name "$EVENT_NAME" --github-before "$BEFORE_SHA" --default-branch "$DEFAULT_BRANCH"
@@ -87,7 +91,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
           DETECT="scripts/ci_matrix_detect.py"
           if [ ! -f "$DETECT" ]; then
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ci_matrix_detect.py -o /tmp/ci_matrix_detect.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/ci_matrix_detect.py" -o /tmp/ci_matrix_detect.py
             DETECT="/tmp/ci_matrix_detect.py"
           fi
           DRAFT_FLAG=""
@@ -188,7 +192,7 @@ jobs:
           if [ "$TIER" = "full" ] && [ -n "$FULL_CMD" ]; then bash -c "$FULL_CMD"; fi
           if [ "$TIER" != "short" ] && [ -n "$API_HEALTH_URL" ]; then
             SMOKE="scripts/test_api_smoke.py"
-            [ -f "$SMOKE" ] || curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/test_api_smoke.py -o /tmp/test_api_smoke.py
+            [ -f "$SMOKE" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
             [ -f "$SMOKE" ] || SMOKE="/tmp/test_api_smoke.py"
             python "$SMOKE" --health-url "$API_HEALTH_URL"
           fi
@@ -281,7 +285,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
           registry-url: "https://npm.pkg.github.com"
           scope: "@faserf"
 
@@ -295,7 +299,7 @@ jobs:
         run: |
           UX_SCRIPT="scripts/test_ux_compliance.mjs"
           if [ ! -f "$UX_SCRIPT" ]; then
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/test_ux_compliance.mjs -o /tmp/test_ux_compliance.mjs || true
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/test_ux_compliance.mjs" -o /tmp/test_ux_compliance.mjs || true
             [ -f /tmp/test_ux_compliance.mjs ] && UX_SCRIPT="/tmp/test_ux_compliance.mjs"
           fi
           # shellcheck disable=SC2016
@@ -421,7 +425,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
       - name: Cache Playwright Browsers
         id: cache-pw
         uses: actions/cache@v6
@@ -430,7 +434,7 @@ jobs:
           key: ${{ runner.os }}-playwright-v3
       - name: Install Playwright
         run: |
-          npm install --no-save playwright
+          npm install --no-save playwright @axe-core/playwright
           [ "${{ steps.cache-pw.outputs.cache-hit }}" = "true" ] || npx playwright install --with-deps chromium
       - name: Run Custom E2E Verification
         env:
@@ -439,7 +443,7 @@ jobs:
           ROUTES: ${{ needs.detect.outputs.testing_e2e_routes }}
         run: |
           E2E="scripts/test_ui_e2e.mjs"
-          [ -f "$E2E" ] || curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/test_ui_e2e.mjs -o /tmp/test_ui_e2e.mjs
+          [ -f "$E2E" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
           [ -f "$E2E" ] || E2E="/tmp/test_ui_e2e.mjs"
           bash -c "$START_CMD" &
           APP_PID=$!

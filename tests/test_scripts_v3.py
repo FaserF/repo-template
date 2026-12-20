@@ -51,4 +51,4 @@ def test_detect_repo_type_and_caller_workflow(tmp_path: Path) -> None:
     assert "tier:" in caller
     assert "labeled" in caller
     assert "release:" in caller
-    assert "reusable-ci.yml@v1" in caller
+    assert "reusable-ci.yml@v5" in caller

@@ -1,0 +1,187 @@
+---
+// Custom segmented ThemeSelect override (Auto / Light / Dark + OLED toggle).
+// Replaces Starlight's native <select> to eliminate double-chevron rendering
+// and align with the FaserF v5 attribute model.
+---
+
+<div class="faserf-theme-control" role="group" aria-label="Theme mode" data-faserf-theme-control>
+  <div class="faserf-theme-seg">
+    <button type="button" class="faserf-theme-btn" data-theme-choice="auto" aria-pressed="true" title="Follow system theme">
+      Auto
+    </button>
+    <button type="button" class="faserf-theme-btn" data-theme-choice="light" aria-pressed="false" title="Light theme">
+      Light
+    </button>
+    <button type="button" class="faserf-theme-btn" data-theme-choice="dark" aria-pressed="false" title="Dark theme">
+      Dark
+    </button>
+  </div>
+  <button
+    type="button"
+    class="faserf-oled-btn"
+    data-oled-toggle
+    aria-pressed="false"
+    title="Toggle true-black OLED dark mode"
+  >
+    OLED
+  </button>
+</div>
+
+<script>
+  const applyThemeState = (mode: string, oled: boolean) => {
+    const html = document.documentElement;
+    const effective =
+      mode === 'light' || mode === 'dark'
+        ? mode
+        : window.matchMedia('(prefers-color-scheme: light)').matches
+          ? 'light'
+          : 'dark';
+
+    html.setAttribute('data-faserf-theme', mode);
+    html.setAttribute('data-theme', effective);
+    if (effective === 'dark' && oled) {
+      html.setAttribute('data-faserf-oled', '');
+    } else {
+      html.removeAttribute('data-faserf-oled');
+    }
+
+    try {
+      localStorage.setItem('faserf-theme', mode);
+      localStorage.setItem('faserf-oled', oled ? '1' : '0');
+    } catch {
+      /* ignore storage errors */
+    }
+
+    for (const root of document.querySelectorAll('[data-faserf-theme-control]')) {
+      for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-theme-choice]')) {
+        const active = btn.dataset.themeChoice === mode;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('is-active', active);
+      }
+      const oledBtn = root.querySelector<HTMLButtonElement>('[data-oled-toggle]');
+      if (oledBtn) {
+        const enabled = effective === 'dark';
+        oledBtn.disabled = !enabled;
+        oledBtn.setAttribute('aria-pressed', oled && enabled ? 'true' : 'false');
+        oledBtn.classList.toggle('is-active', oled && enabled);
+      }
+    }
+  };
+
+  const initThemeControls = () => {
+    let mode = document.documentElement.getAttribute('data-faserf-theme') || 'auto';
+    let oled = document.documentElement.hasAttribute('data-faserf-oled');
+    try {
+      const savedMode = localStorage.getItem('faserf-theme');
+      if (savedMode === 'auto' || savedMode === 'light' || savedMode === 'dark') mode = savedMode;
+      const savedOled = localStorage.getItem('faserf-oled');
+      if (savedOled === '1' || savedOled === '0') oled = savedOled === '1';
+    } catch {
+      /* ignore storage errors */
+    }
+
+    applyThemeState(mode, oled);
+
+    for (const root of document.querySelectorAll('[data-faserf-theme-control]')) {
+      if (root.getAttribute('data-bound') === '1') continue;
+      root.setAttribute('data-bound', '1');
+      root.addEventListener('click', (ev) => {
+        const target = ev.target as HTMLElement | null;
+        if (!target) return;
+        const choiceBtn = target.closest<HTMLButtonElement>('[data-theme-choice]');
+        if (choiceBtn && choiceBtn.dataset.themeChoice) {
+          mode = choiceBtn.dataset.themeChoice;
+          applyThemeState(mode, oled);
+          return;
+        }
+        const oledBtn = target.closest<HTMLButtonElement>('[data-oled-toggle]');
+        if (oledBtn && !oledBtn.disabled) {
+          oled = !oled;
+          applyThemeState(mode, oled);
+        }
+      });
+    }
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: light)');
+      mq.addEventListener('change', () => {
+        if ((document.documentElement.getAttribute('data-faserf-theme') || 'auto') === 'auto') {
+          applyThemeState('auto', oled);
+        }
+      });
+    }
+  };
+
+  initThemeControls();
+</script>
+
+<style is:global>
+  .faserf-theme-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+  }
+  .faserf-theme-seg {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 999px;
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-gray-6);
+  }
+  .faserf-theme-btn,
+  .faserf-oled-btn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-gray-3);
+    font-family: inherit;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1;
+    padding: 0.34rem 0.55rem;
+    min-height: 28px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+    white-space: nowrap;
+  }
+  .faserf-theme-btn:hover,
+  .faserf-oled-btn:hover:not(:disabled) {
+    color: var(--sl-color-text);
+  }
+  .faserf-theme-btn.is-active {
+    background: var(--sl-color-accent);
+    color: #ffffff;
+  }
+  .faserf-oled-btn {
+    border: 1px solid var(--sl-color-hairline);
+    background: var(--sl-color-gray-6);
+    padding: 0.34rem 0.52rem;
+  }
+  .faserf-oled-btn.is-active {
+    background: #000000;
+    color: #ffffff;
+    border-color: var(--sl-color-accent);
+  }
+  .faserf-oled-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .faserf-theme-btn:focus-visible,
+  .faserf-oled-btn:focus-visible {
+    outline: 2px solid var(--sl-color-accent);
+    outline-offset: 2px;
+  }
+  @media (max-width: 640px) {
+    .faserf-theme-control {
+      gap: 0.25rem;
+    }
+    .faserf-theme-btn,
+    .faserf-oled-btn {
+      font-size: 0.7rem;
+      padding: 0.3rem 0.45rem;
+    }
+  }
+</style>

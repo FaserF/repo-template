@@ -11,6 +11,10 @@ on:
         description: "Override for type (ha-integration, ha-addon, python, generic)"
         type: string
         default: ""
+      eco:
+        description: "Override for eco accent (ha, jellyfin, infra, app)"
+        type: string
+        default: ""
       site_title:
         description: "Override for site.title"
         type: string
@@ -30,7 +34,7 @@ on:
       template_ref:
         description: "Ref of FaserF/repo-template to pull pages-template/ from"
         type: string
-        default: "main"
+        default: "v5"
       node_version:
         description: "Node.js version for building Astro Starlight"
         type: string
@@ -98,6 +102,7 @@ jobs:
         working-directory: template-repo/pages-template
         env:
           INPUT_REPO_TYPE: ${{ inputs.repo_type }}
+          INPUT_ECO: ${{ inputs.eco }}
           INPUT_SITE_TITLE: ${{ inputs.site_title }}
           INPUT_ACCENT_COLOR: ${{ inputs.accent_color }}
           INPUT_DOCS_DIR: ${{ inputs.docs_dir }}

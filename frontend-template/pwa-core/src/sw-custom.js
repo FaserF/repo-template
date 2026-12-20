@@ -3,10 +3,35 @@
  * Supports subdirectory and Home Assistant Ingress hosting via self.registration.scope.
  */
 
+const FASERF_CACHE_PREFIX = "faserf-";
+const FASERF_CACHE_VERSION = "v5";
+const FASERF_ACTIVE_CACHE_PREFIX = `${FASERF_CACHE_PREFIX}${FASERF_CACHE_VERSION}-`;
+
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
   }
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      if (self.caches && typeof self.caches.keys === "function") {
+        const keys = await self.caches.keys();
+        await Promise.all(
+          keys
+            .filter(
+              (key) =>
+                key.startsWith(FASERF_CACHE_PREFIX) && !key.startsWith(FASERF_ACTIVE_CACHE_PREFIX)
+            )
+            .map((key) => self.caches.delete(key))
+        );
+      }
+      if (self.clients && typeof self.clients.claim === "function") {
+        await self.clients.claim();
+      }
+    })()
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
