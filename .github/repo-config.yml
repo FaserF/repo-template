@@ -41,7 +41,7 @@ ui:
       label: Deutsch
   repo_url: "https://github.com/FaserF/repo-template"
   profile_url: "https://github.com/FaserF"
-  sponsor_url: "https://fabiseitz.de/sponsor.html"
+  sponsor_url: "https://github.com/sponsors/FaserF"
   attribution_url: "https://github.com/FaserF/repo-template"
   ai_notice: true
   footer:

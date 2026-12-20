@@ -153,7 +153,7 @@ def test_dynamic_banners_and_docs_deeplinks(tmp_path: Path) -> None:
     assert "https://faserf.github.io/ha-demo/faq/" in rendered
     assert "https://faserf.github.io/ha-demo/configuration/" in rendered
     assert "https://faserf.github.io/ha-demo/changelog/" in rendered
-    assert "https://fabiseitz.de/sponsor.html" in rendered
+    assert "https://github.com/sponsors/FaserF" in rendered
     assert "## 📖 Documentation & Guides" in rendered
 
     # GitHub OpenGraph banner mode

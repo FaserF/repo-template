@@ -38,7 +38,7 @@ if (/\{\{[A-Z_]+\}\}|__TODO__|FIXME_PLACEHOLDER/.test(html)) {
 if (mode === "astro" || mode === "pages") {
   requireMatch("GitHub repository link (data-faserf-footer-repo)", /data-faserf-footer-repo/);
   requireMatch("GitHub @FaserF profile link (github.com/FaserF)", /https:\/\/github\.com\/FaserF["']/);
-  requireMatch("Sponsor / Donate link (sponsor.html)", /sponsor\.html/);
+  requireMatch("Sponsor / Donate link (sponsor.html or github.com/sponsors/FaserF)", /sponsor\.html|github\.com\/sponsors\/FaserF/);
   requireMatch("repo-template design attribution link", /https:\/\/github\.com\/FaserF\/repo-template/);
   requireMatch("AI transparency notice (data-faserf-ai-notice)", /data-faserf-ai-notice/);
 }

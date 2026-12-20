@@ -167,6 +167,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   lint:

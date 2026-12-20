@@ -17,7 +17,7 @@ import yaml
 __version__ = "2.0.0"
 
 HA_OVERVIEW_URL = "https://fabiseitz.de/ha"
-SPONSOR_PAGE_URL = "https://fabiseitz.de/sponsor.html"
+SPONSOR_PAGE_URL = "https://github.com/sponsors/FaserF"
 
 TYPE_ACCENTS: dict[str, str] = {
     "ha-integration": "03a9f4",
