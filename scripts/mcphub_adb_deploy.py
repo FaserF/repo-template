@@ -70,6 +70,8 @@ def _http_json(
     except urllib.error.HTTPError as exc:
         resp_headers = {k.lower(): v for k, v in exc.headers.items()} if exc.headers else {}
         return exc.code, exc.read().decode("utf-8", errors="ignore"), resp_headers
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return 0, f"Network/timeout error: {exc}", {}
 
 
 def _parse_mcp_body(raw: str) -> dict[str, Any]:
