@@ -14,6 +14,7 @@ import {
 } from '../mkdocs-preprocess.mjs';
 import { remarkFaserfDocs } from '../remark-faserf-docs.mjs';
 import { validateDist } from '../validate-dist.mjs';
+import { buildChangelogMdx, escapeMdxText } from '../../../scripts/fetch-changelog.mjs';
 
 describe('mkdocs-preprocess', () => {
   it('maps all MkDocs admonition types to Starlight asides', () => {
@@ -174,5 +175,57 @@ describe('validateDist', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('fetch-changelog', () => {
+  it('escapes JSX-sensitive characters outside code blocks', () => {
+    const input = 'Use {foo} <bar> and `raw {ok} <ok>`\n```\nconst x = { a: 1 };\n```';
+    const out = escapeMdxText(input);
+    assert.ok(out.includes('&#123;foo&#125; &lt;bar&gt;'));
+    assert.ok(out.includes('`raw {ok} <ok>`'));
+    assert.ok(out.includes('const x = { a: 1 };'));
+  });
+
+  it('builds modern release timeline with Latest and Pre-release badges', () => {
+    const mdx = buildChangelogMdx({
+      repoSlug: 'FaserF/repo-template',
+      repoUrl: 'https://github.com/FaserF/repo-template',
+      releases: [
+        {
+          tag_name: 'v5.0.2',
+          published_at: '2026-12-20T12:00:00Z',
+          prerelease: false,
+          html_url: 'https://github.com/FaserF/repo-template/releases/tag/v5.0.2',
+          assets: [{ name: 'pkg.whl' }],
+          body: '### Added\n- Dynamic timeline with {tokens}',
+        },
+        {
+          tag_name: 'v5.0.1-beta.1',
+          published_at: '2026-12-19T12:00:00Z',
+          prerelease: true,
+          html_url: 'https://github.com/FaserF/repo-template/releases/tag/v5.0.1-beta.1',
+          assets: [],
+          body: 'Beta notes',
+        },
+      ],
+    });
+    assert.ok(mdx.includes('faserf-changelog-timeline'));
+    assert.ok(mdx.includes('faserf-release-badge--latest'));
+    assert.ok(mdx.includes('faserf-release-badge--pre'));
+    assert.ok(mdx.includes('## v5.0.2'));
+    assert.ok(mdx.includes('1 asset'));
+    assert.ok(mdx.includes('&#123;tokens&#125;'));
+  });
+
+  it('falls back to CHANGELOG.md when no releases exist', () => {
+    const mdx = buildChangelogMdx({
+      repoSlug: 'FaserF/empty',
+      repoUrl: 'https://github.com/FaserF/empty',
+      releases: [],
+      fallbackMarkdown: '## [1.0.0]\n- Initial release',
+    });
+    assert.ok(mdx.includes('## [1.0.0]'));
+    assert.ok(!mdx.includes('faserf-changelog-timeline'));
   });
 });

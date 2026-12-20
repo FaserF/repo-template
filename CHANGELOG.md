@@ -1,8 +1,24 @@
 # Changelog
 
-## 2026.11.2 (2026-12-17)
+## [5.0.2] - 2026-12-20
 
-- Maintenance and dependency updates.
+### Added
+- Dynamic GitHub Releases timeline on `/changelog/` (`pages-template/scripts/fetch-changelog.mjs`), auto-updated on every published release with `Latest` / `Pre-release` badges, release dates, asset counts, and graceful `CHANGELOG.md` fallback.
+
+## [5.0.1] - 2026-12-20
+
+### Fixed
+- `@faserf/ui-core` ESM `.js` import extension in `data-table.js` for non-inlined Vitest consumers.
+- Auto base-path prefixing for `.pages.yml` splash links in `pages-template/scripts/ingest.mjs`.
+- Multi-module `go.mod` subdirectory discovery in `reusable-ci.yml`.
+
+## [5.0.0] - 2026-12-20
+
+### Added
+- Unified Design System v5.0.0 (`@faserf/tokens`, `@faserf/ui-core`, `@faserf/ha-ui`, `@faserf/addon-ui`, `@faserf/astro-ui`, `@faserf/pwa-core`, `@faserf/jellyfin-ui`) with `oklch` + `light-dark()` tokens, Auto/Light/Dark + OLED themes, and per-ecosystem accents (`ha`, `jellyfin`, `infra`, `app`).
+- Starlight Pages v5 pipeline: MkDocs preprocessor, `validate-dist` link/image gate, structured `.pages.yml` splash cards, segmented `ThemeSelect`, docs PWA with 192/512/maskable icons, and bundled Mermaid.
+- CI quality gates: `@axe-core/playwright` WCAG 2.2 AA scan, PWA installability checks, `version_stamp.py --check`, and `fleet.yml` manifest.
+
 ## [1.5.0] - 2026-12-16
 
 ### Added

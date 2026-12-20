@@ -13,6 +13,8 @@ on:
       - ".pages.yml"
       - ".github/workflows/deploy_docs.yml"
       - ".github/workflows/reusable-pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:

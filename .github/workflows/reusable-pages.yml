@@ -108,6 +108,7 @@ jobs:
           INPUT_DOCS_DIR: ${{ inputs.docs_dir }}
           INPUT_CUSTOM_DOMAIN: ${{ inputs.custom_domain }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           node scripts/ingest.mjs \
             --source "$GITHUB_WORKSPACE/target-repo" \

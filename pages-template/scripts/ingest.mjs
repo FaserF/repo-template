@@ -19,6 +19,7 @@ import {
   shortenSidebarLabel,
 } from '../src/plugins/mkdocs-preprocess.mjs';
 import { generateDocsPwaAssets } from './generate-pwa.mjs';
+import { generateDynamicChangelogFile } from './fetch-changelog.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.resolve(__dirname, '../schema/pages.schema.json');
@@ -483,7 +484,7 @@ function computeSidebar(docsDest, sidebarOrder, navOrderMap = new Map()) {
   return ordered;
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const sourceDir = path.resolve(args.source);
   const outDir = path.resolve(args.out);
@@ -611,18 +612,20 @@ function main() {
     walk(docsSrc);
   }
 
-  if (includeRoot.changelog && fs.existsSync(path.join(sourceDir, 'CHANGELOG.md'))) {
-    normalizeMarkdownFile(path.join(sourceDir, 'CHANGELOG.md'), path.join(docsDest, 'changelog.md'), {
-      currentRelDir: '.',
-      basePrefix,
+  if (includeRoot.changelog) {
+    const wroteChangelog = await generateDynamicChangelogFile({
+      sourceDir,
+      docsDest,
+      repoSlug: args.githubRepository || (ctx.owner && ctx.repo ? `${ctx.owner}/${ctx.repo}` : ''),
       repoUrl: ctx.repoUrl,
+      basePrefix,
       branch: resolvedBranch,
-      docsDir: '.',
-      enableAlerts: featuresCfg.github_alerts,
-      overrideTitle: 'Changelog',
+      token: process.env.GITHUB_TOKEN || '',
     });
-    validSlugs.add('changelog');
-    ingestedPages.push({ slug: 'changelog', title: 'Changelog' });
+    if (wroteChangelog) {
+      validSlugs.add('changelog');
+      ingestedPages.push({ slug: 'changelog', title: 'Changelog' });
+    }
   }
   if (includeRoot.security && fs.existsSync(path.join(sourceDir, 'SECURITY.md'))) {
     normalizeMarkdownFile(path.join(sourceDir, 'SECURITY.md'), path.join(docsDest, 'security.md'), {
@@ -731,4 +734,7 @@ function main() {
   );
 }
 
-main();
+main().catch((err) => {
+  console.error('[ingest] Fatal:', err);
+  process.exit(1);
+});
