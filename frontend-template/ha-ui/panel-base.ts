@@ -6,6 +6,7 @@ import {
   renderHaNav,
   renderHaTopBar,
   resolveInitialPanelRoute,
+  syncPanelUrl,
   type HaNavItem,
 } from "../ha-panel-shell";
 import { fetchOpenGitHubIssues, haAboutStyles, renderAboutView, type AboutViewState } from "./about-view";
@@ -114,6 +115,13 @@ export abstract class HaPanelBase extends LitElement {
       this._tab = resolved.tab;
       this._sysTab = resolved.sysTab;
       this._preferredEntryId = resolved.entryId;
+      if (resolved.aboutSubTab || resolved.readmeSectionId) {
+        this._about = {
+          ...this._about,
+          ...(resolved.aboutSubTab ? { subTab: resolved.aboutSubTab } : {}),
+          ...(resolved.readmeSectionId ? { readmeSectionId: resolved.readmeSectionId } : {}),
+        };
+      }
       if (
         !isInitial &&
         this.hass &&
@@ -198,9 +206,23 @@ export abstract class HaPanelBase extends LitElement {
     }
   }
 
+  protected _syncUrl(): void {
+    syncPanelUrl({
+      tab: this._tab,
+      sysTab: this._sysTab,
+      entryId: this._tab === "system" && this._sysTab === "config"
+        ? this._cfg.selectedEntryId ?? this._preferredEntryId
+        : undefined,
+      aboutSubTab: this._about.subTab,
+      readmeSectionId: this._about.readmeSectionId,
+    });
+  }
+
   protected _openSystem(sub: HaSystemSubTab = "config", entryId?: string): void {
     this._tab = "system";
     this._sysTab = sub;
+    if (entryId) this._preferredEntryId = entryId;
+    this._syncUrl();
     if (sub === "config" && this.hass && (!this._cfg.entries || entryId) && !this._cfg.loading) {
       void this._loadConfig(entryId ?? this._preferredEntryId);
     }
@@ -218,6 +240,9 @@ export abstract class HaPanelBase extends LitElement {
         liveTranslations: this._cfg.liveTranslations,
       });
       this._cfg = { ...this._cfg, ...patch };
+      if (this._tab === "system" && this._sysTab === "config") {
+        this._syncUrl();
+      }
     } catch (err) {
       this._cfg = { ...this._cfg, loading: false, error: err instanceof Error ? err.message : String(err) };
     }
@@ -325,6 +350,7 @@ export abstract class HaPanelBase extends LitElement {
         showBack: this._tab !== defaultTab,
         onBack: () => {
           this._tab = defaultTab;
+          this._syncUrl();
         },
       })}
       <div class="ha-content">
@@ -394,6 +420,7 @@ export abstract class HaPanelBase extends LitElement {
                       this._about,
                       (patch) => {
                         this._about = { ...this._about, ...patch };
+                        this._syncUrl();
                         if (patch.subTab === "issues" && !this._about.issues && !this._about.issuesLoading) {
                           void this._loadIssues();
                         }
@@ -409,6 +436,7 @@ export abstract class HaPanelBase extends LitElement {
         : nothing}
       ${renderHaNav(tabs, activePrimary, (id) => {
         this._tab = id;
+        this._syncUrl();
       }, "Navigation", {
         active: this._tab === "system",
         label: "Settings & About",

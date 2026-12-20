@@ -710,6 +710,8 @@ export interface HaInitialPanelRoute {
   tab: "overview" | "custom" | "system";
   sysTab: "config" | "about";
   entryId?: string;
+  aboutSubTab?: "overview" | "readme" | "issues";
+  readmeSectionId?: string;
 }
 
 /**
@@ -724,6 +726,8 @@ export function resolveInitialPanelRoute(
   const params = new URLSearchParams(search);
   const entryId = params.get("config_entry") || undefined;
   const tabParam = (params.get("tab") || params.get("view") || "").toLowerCase();
+  const subParam = (params.get("sub") || "").toLowerCase();
+  const sectionParam = params.get("section") || undefined;
   const pathLow = (pathname || "").replace(/\/+$/, "").toLowerCase();
 
   if (
@@ -736,7 +740,11 @@ export function resolveInitialPanelRoute(
     return { tab: "system", sysTab: "config", entryId };
   }
   if (tabParam === "about" || pathLow.endsWith("/about")) {
-    return { tab: "system", sysTab: "about" };
+    const aboutSubTab =
+      subParam === "readme" || subParam === "issues" || subParam === "overview"
+        ? subParam
+        : undefined;
+    return { tab: "system", sysTab: "about", aboutSubTab, readmeSectionId: sectionParam };
   }
   if (tabParam === "custom" && panelConfig?.customSubpage?.enabled !== false) {
     return { tab: "custom", sysTab: "config" };
@@ -755,4 +763,53 @@ export function resolveInitialPanelRoute(
     return { tab: "custom", sysTab: "config" };
   }
   return { tab: "overview", sysTab: "config" };
+}
+
+/**
+ * Sync the current panel tab/subtab/entry state back into `window.location.search`
+ * via `history.replaceState` so reloads preserve context and stale `?config_entry=` params clear.
+ */
+export function syncPanelUrl(state: {
+  tab?: string;
+  sysTab?: "config" | "about";
+  entryId?: string;
+  aboutSubTab?: string;
+  readmeSectionId?: string;
+}): void {
+  if (typeof window === "undefined" || !window.history?.replaceState) return;
+  try {
+    const url = new URL(window.location.href);
+    const params = url.searchParams;
+    params.delete("config_entry");
+    params.delete("sub");
+    params.delete("section");
+    if (state.tab === "system") {
+      if (state.sysTab === "about") {
+        params.set("tab", "about");
+        if (state.aboutSubTab && state.aboutSubTab !== "overview") {
+          params.set("sub", state.aboutSubTab);
+          if (state.aboutSubTab === "readme" && state.readmeSectionId) {
+            params.set("section", state.readmeSectionId);
+          }
+        }
+      } else {
+        params.set("tab", "settings");
+        if (state.entryId) {
+          params.set("config_entry", state.entryId);
+        }
+      }
+    } else if (state.tab && state.tab !== "overview") {
+      params.set("tab", state.tab);
+    } else {
+      params.delete("tab");
+    }
+    const nextSearch = params.toString();
+    const nextUrl = `${url.pathname}${nextSearch ? `?${nextSearch}` : ""}${url.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(window.history.state, "", nextUrl);
+    }
+  } catch {
+    // Ignore restricted history API contexts
+  }
 }

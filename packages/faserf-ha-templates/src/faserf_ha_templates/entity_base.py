@@ -4,12 +4,36 @@ from __future__ import annotations
 
 import time
 from typing import Any
+from urllib.parse import urlencode
 
 PLACEHOLDER_ATTRIBUTE_STRINGS: frozenset[str] = frozenset(
     {"unknown", "unavailable", "none", "null", "n/a"}
 )
 
 DEFAULT_STALE_ENTITY_TTL_HOURS = 24.0
+
+
+def build_panel_deep_link(
+    panel_url_path: str,
+    *,
+    tab: str | None = None,
+    config_entry_id: str | None = None,
+    params: dict[str, str] | None = None,
+) -> str:
+    """Build a Home Assistant app deep link pointing to a custom panel tab/entry."""
+    slug = panel_url_path.strip("/")
+    query: dict[str, str] = {}
+    if tab:
+        query["tab"] = tab
+    if config_entry_id:
+        query["config_entry"] = config_entry_id
+    if params:
+        for key, value in params.items():
+            if value:
+                query[key] = value
+    if query:
+        return f"homeassistant://navigate/{slug}?{urlencode(query)}"
+    return f"homeassistant://navigate/{slug}"
 
 
 def build_device_info(
@@ -22,9 +46,12 @@ def build_device_info(
     sw_version: str | None = None,
     configuration_url: str | None = None,
     docs_url: str | None = None,
+    panel_url_path: str | None = None,
+    config_entry_id: str | None = None,
+    panel_tab: str = "settings",
     entry_type: Any = None,
 ) -> dict[str, Any]:
-    """Build a Home Assistant DeviceInfo dict with optional Starlight docs fallback URL."""
+    """Build a Home Assistant DeviceInfo dict with panel deep-link or docs fallback URL."""
     info: dict[str, Any] = {
         "identifiers": {(domain, identifier)},
         "name": name,
@@ -34,7 +61,17 @@ def build_device_info(
         info["model"] = model
     if sw_version:
         info["sw_version"] = sw_version
-    url = configuration_url or docs_url
+    url = (
+        configuration_url
+        or (
+            build_panel_deep_link(
+                panel_url_path, tab=panel_tab, config_entry_id=config_entry_id
+            )
+            if panel_url_path
+            else None
+        )
+        or docs_url
+    )
     if url:
         info["configuration_url"] = url
     if entry_type is not None:
@@ -187,6 +224,7 @@ __all__ = [
     "RestoreCoordinatorMixin",
     "async_prune_stale_entities",
     "build_device_info",
+    "build_panel_deep_link",
     "clean_attributes",
     "should_keep_empty_attributes",
 ]
