@@ -7,7 +7,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-PKG_SRC = Path(__file__).resolve().parent.parent / "packages" / "faserf-ha-templates" / "src"
+PKG_SRC = (
+    Path(__file__).resolve().parent.parent / "packages" / "faserf-ha-templates" / "src"
+)
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
@@ -79,7 +81,10 @@ def test_ws_api_and_panel_config_helpers(tmp_path: Path) -> None:
     from faserf_ha_templates.ws_api_base import get_entry_coordinator, ws_error, ws_ok
 
     assert ws_ok({"x": 1}) == {"ok": True, "data": {"x": 1}}
-    assert ws_error("bad", "oops") == {"ok": False, "error": {"code": "bad", "message": "oops"}}
+    assert ws_error("bad", "oops") == {
+        "ok": False,
+        "error": {"code": "bad", "message": "oops"},
+    }
 
     hass = SimpleNamespace(data={"demo": {"e1": {"coordinator": "coord1"}}})
     assert get_entry_coordinator(hass, "demo", "e1") == "coord1"
@@ -97,3 +102,31 @@ def test_ws_api_and_panel_config_helpers(tmp_path: Path) -> None:
     )
     assert cfg.default_show_in_sidebar is False
     assert cfg.docs_url == "https://faserf.github.io/ha-demo/"
+
+
+def test_repairs_base_thread_safe_dispatch() -> None:
+    from faserf_ha_templates.repairs_base import _dispatch_on_loop
+
+    calls: list[str] = []
+    fake_loop = SimpleNamespace(
+        _thread_id=-1,
+        call_soon_threadsafe=lambda fn: calls.append("threadsafe") or fn(),
+    )
+    fake_hass = SimpleNamespace(loop=fake_loop)
+    _dispatch_on_loop(fake_hass, lambda: calls.append("executed"))
+    assert calls == ["threadsafe", "executed"]
+
+
+def test_options_flow_runtime_tuning_schema() -> None:
+    from faserf_ha_templates.config_flow_base import BaseOptionsFlow
+
+    flow = BaseOptionsFlow()
+    flow.config_entry = SimpleNamespace(data={}, options={"request_timeout": 22})
+    schema = flow.build_runtime_tuning_schema(default_scan_interval=120)
+    keys = {str(k) for k in schema}
+    assert {
+        "scan_interval",
+        "request_timeout",
+        "startup_timeout",
+        "max_backoff",
+    } <= keys

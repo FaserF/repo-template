@@ -23,7 +23,9 @@ from faserf_ha_templates.addon_discovery import (  # noqa: E402
 )
 
 
-def _mock_response(status_code: int, data: object = None, headers: dict[str, str] | None = None) -> httpx.Response:
+def _mock_response(
+    status_code: int, data: object = None, headers: dict[str, str] | None = None
+) -> httpx.Response:
     return httpx.Response(
         status_code=status_code,
         headers=headers or {},
@@ -46,7 +48,9 @@ def test_etag_release_cache_304_ttl_and_cooldown(tmp_path: Path) -> None:
         transport = httpx.MockTransport(handler)
         async with httpx.AsyncClient(transport=transport) as client:
             url = "https://api.github.com/repos/foo/bar/releases/latest"
-            first = await cache.fetch_json_dict(client, url, github_token="tok", now=1000.0)
+            first = await cache.fetch_json_dict(
+                client, url, github_token="tok", now=1000.0
+            )
             assert first == {"tag_name": "v1.0.0"}
             assert len(calls) == 1
             assert calls[0].get("authorization") == "Bearer tok"
@@ -132,8 +136,18 @@ def test_async_discover_ha_addon_supervisor_and_fallback() -> None:
                 {
                     "data": {
                         "addons": [
-                            {"slug": "deadbeef_automorph", "name": "AutoMorph", "state": "started", "version": "1.0.0"},
-                            {"slug": "local_automorph", "name": "AutoMorph Local", "state": "started", "version": "1.0.1"},
+                            {
+                                "slug": "deadbeef_automorph",
+                                "name": "AutoMorph",
+                                "state": "started",
+                                "version": "1.0.0",
+                            },
+                            {
+                                "slug": "local_automorph",
+                                "name": "AutoMorph Local",
+                                "state": "started",
+                                "version": "1.0.1",
+                            },
                         ]
                     }
                 },
@@ -147,11 +161,32 @@ def test_async_discover_ha_addon_supervisor_and_fallback() -> None:
     session.get.side_effect = fake_get
 
     async def _run() -> None:
+        # Default (HA 2027.6+ safe): does NOT call Supervisor /addons endpoints
+        called_urls: list[str] = []
+
+        def tracking_get(url: str, **_kwargs: object) -> MagicMock:
+            called_urls.append(url)
+            return fake_get(url, **_kwargs)
+
+        session.get.side_effect = tracking_get
+        probed = await async_discover_ha_addon(
+            session,
+            "automorph",
+            8080,
+            supervisor_token="secret-tok",
+        )
+        assert probed is not None
+        assert probed.source == "probe"
+        assert probed.base_url == "http://local-automorph:8080"
+        assert not any("/addons" in u for u in called_urls)
+
+        # Opt-in Supervisor API (non-Core add-on-scoped token only)
         found = await async_discover_ha_addon(
             session,
             "automorph",
             8080,
             supervisor_token="secret-tok",
+            allow_supervisor_api=True,
         )
         assert found is not None
         assert found.slug == "local_automorph"

@@ -63,7 +63,11 @@ async def _fetch_supervisor_addons(
             if resp.status != 200:
                 return []
             payload = await resp.json()
-            addons = (payload.get("data") or {}).get("addons") if isinstance(payload, dict) else []
+            addons = (
+                (payload.get("data") or {}).get("addons")
+                if isinstance(payload, dict)
+                else []
+            )
             return addons if isinstance(addons, list) else []
     except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
         _LOGGER.debug("Supervisor /addons query failed: %s", exc)
@@ -126,18 +130,25 @@ async def async_discover_ha_addon(
     extra_hosts: list[str] | None = None,
     supervisor_url: str = "http://supervisor",
     supervisor_token: str | None = None,
+    allow_supervisor_api: bool = False,
     probe_timeout: float = 2.0,
 ) -> DiscoveredAddon | None:
     """Discover a Home Assistant add-on across local, edge, and stable channels.
 
-    First queries the Supervisor API when ``SUPERVISOR_TOKEN`` is available,
-    then falls back to probing candidate Docker/localhost hostnames.
+    By default probes candidate Docker/localhost hostnames without calling
+    Supervisor's ``/addons`` HTTP endpoints using Core's ``SUPERVISOR_TOKEN``
+    (deprecated in HA 2026.x, removed in HA 2027.6.0). Set
+    ``allow_supervisor_api=True`` only when invoked with an add-on-scoped token.
     """
     token = (
-        supervisor_token
-        if supervisor_token is not None
-        else os.environ.get("SUPERVISOR_TOKEN", "")
-    ).strip()
+        (
+            supervisor_token
+            if supervisor_token is not None
+            else os.environ.get("SUPERVISOR_TOKEN", "")
+        ).strip()
+        if allow_supervisor_api
+        else ""
+    )
 
     if token:
         addons = await _fetch_supervisor_addons(session, supervisor_url, token)
@@ -158,8 +169,12 @@ async def async_discover_ha_addon(
         matches.sort(key=lambda item: item[0])
         for _prio, channel, addon in matches:
             slug = str(addon["slug"]).strip()
-            host = await _fetch_supervisor_addon_host(session, supervisor_url, token, slug)
-            if await _probe_http_health(session, host, default_port, health_path, probe_timeout):
+            host = await _fetch_supervisor_addon_host(
+                session, supervisor_url, token, slug
+            )
+            if await _probe_http_health(
+                session, host, default_port, health_path, probe_timeout
+            ):
                 return DiscoveredAddon(
                     slug=slug,
                     name=str(addon.get("name") or slug),
@@ -184,7 +199,9 @@ async def async_discover_ha_addon(
         if not clean or clean in seen:
             continue
         seen.add(clean)
-        if await _probe_http_health(session, clean, default_port, health_path, probe_timeout):
+        if await _probe_http_health(
+            session, clean, default_port, health_path, probe_timeout
+        ):
             return DiscoveredAddon(
                 slug=f"probe_{slug_base}",
                 name=slug_base,

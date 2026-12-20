@@ -685,3 +685,55 @@ class BaseOptionsFlow(ProgressFlowMixin, config_entries.OptionsFlow):
                 )
             ),
         )
+
+    def build_runtime_tuning_schema(
+        self,
+        *,
+        default_scan_interval: int = 300,
+        min_scan_interval: int = 30,
+        max_scan_interval: int = 86400,
+        default_request_timeout: float = 15.0,
+        default_startup_timeout: float = 8.0,
+        default_max_backoff: int = 300,
+        include_scan_interval: bool = True,
+    ) -> dict[Any, Any]:
+        """Return reusable OptionsFlow schema fields for flexible timeout/backoff/polling tuning."""
+        fields: dict[Any, Any] = {}
+        if include_scan_interval:
+            k, v = self.build_scan_interval_field(
+                default=default_scan_interval,
+                min_val=min_scan_interval,
+                max_val=max_scan_interval,
+            )
+            fields[k] = v
+        fields[
+            vol.Optional(
+                "request_timeout",
+                default=float(
+                    self.get_option("request_timeout", default_request_timeout)
+                ),
+            )
+        ] = NumberSelector(
+            NumberSelectorConfig(min=1, max=120, step=1, mode=NumberSelectorMode.BOX)
+        )
+        fields[
+            vol.Optional(
+                "startup_timeout",
+                default=float(
+                    self.get_option("startup_timeout", default_startup_timeout)
+                ),
+            )
+        ] = NumberSelector(
+            NumberSelectorConfig(min=1, max=60, step=1, mode=NumberSelectorMode.BOX)
+        )
+        fields[
+            vol.Optional(
+                "max_backoff",
+                default=int(self.get_option("max_backoff", default_max_backoff)),
+            )
+        ] = NumberSelector(
+            NumberSelectorConfig(
+                min=30, max=86400, step=30, mode=NumberSelectorMode.BOX
+            )
+        )
+        return fields

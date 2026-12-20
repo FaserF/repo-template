@@ -7,20 +7,57 @@ from typing import Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 
-DEFAULT_TO_REDACT = {
+DEFAULT_TO_REDACT: set[str] = {
     "api_key",
+    "access_token",
+    "refresh_token",
     "token",
     "password",
     "secret",
     "cookie",
     "sp_dc",
+    "pin",
     "url",
     "host",
+    "ip",
     "ip_address",
+    "mac",
+    "email",
+    "username",
+    "phone",
+    "iban",
+    "bic",
     "webhook_url",
     "webhook_secret",
 }
-ISSUE_KEYS_TO_REDACT = {"error", "host", "ip", "token"}
+ISSUE_KEYS_TO_REDACT: set[str] = {
+    "error",
+    "host",
+    "ip",
+    "ip_address",
+    "mac",
+    "token",
+    "access_token",
+    "refresh_token",
+    "api_key",
+    "password",
+    "secret",
+    "cookie",
+    "email",
+    "username",
+    "phone",
+    "pin",
+    "iban",
+    "bic",
+}
+
+
+def merge_redact_keys(*groups: set[str] | frozenset[str]) -> set[str]:
+    """Merge default redaction keys with integration-specific sensitive keys."""
+    merged: set[str] = set()
+    for group in groups:
+        merged.update(group)
+    return merged
 
 
 def build_redacted_diagnostics(
