@@ -50,7 +50,7 @@ jobs:
       working_dir: "pages-template"
       dist_dir: "pages-template/dist"
       mode: "pages"
-      build_cmd: "npm run build"
+      build_cmd: "npm run ingest && npm run build"
       tier: ${{ github.event.inputs.tier || 'auto' }}
       run_playwright: "auto"
     secrets: inherit

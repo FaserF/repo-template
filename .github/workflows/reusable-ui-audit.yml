@@ -85,7 +85,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
           ${{ inputs.build_cmd }}
 
       - name: Run Static UI/UX Contract Validator

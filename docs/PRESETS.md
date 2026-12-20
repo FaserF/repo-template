@@ -122,4 +122,4 @@ renovate:
 ```
 
 > [!TIP]
-> Use the interactive [Repo & Add-on Generator](https://faserf.github.io/repo-template/generator.html) (available to `FaserF` and `Eidolf`) to configure any preset and scaffold new or existing repositories automatically via `faserf-hermes-agent[bot]`.
+> Use the interactive [FaserF Repo Template Docs](https://faserf.github.io/repo-template/) (available to `FaserF` and `Eidolf`) to configure any preset and scaffold new or existing repositories automatically via `faserf-hermes-agent[bot]`.

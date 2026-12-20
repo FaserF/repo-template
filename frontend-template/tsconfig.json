@@ -9,14 +9,19 @@
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@faserf/pwa-core": ["./pwa-core/src/index.ts"]
+    }
   },
   "include": [
+    "pwa-core/src/**/*.ts",
     "ha-ui/**/*.ts",
     "addon-ui/**/*.ts",
     "addon-ui/**/*.tsx",
     "ha-panel-shell.ts",
     "vite-repo-meta.ts",
-    "ha-ui.test.ts"
+    "ha-ui.test.ts",
+    "pwa-core.test.ts"
   ]
 }
