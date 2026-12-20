@@ -135,7 +135,15 @@ def _mcphub_call(
     if status >= 400:
         return False, f"HTTP {status}: {raw[:200]}"
     parsed = _parse_mcp_body(raw)
-    if "error" in parsed:
+    result = parsed.get("result") or {}
+    needs_direct = (
+        "error" in parsed
+        or (
+            bool(result.get("isError"))
+            and "not available" in str(result.get("content") or "").lower()
+        )
+    )
+    if needs_direct:
         direct_rpc = {
             "jsonrpc": "2.0",
             "id": req_id + 100,
@@ -148,7 +156,7 @@ def _mcphub_call(
         parsed = _parse_mcp_body(raw2)
         if "error" in parsed:
             return False, str(parsed["error"])[:200]
-    result = parsed.get("result") or {}
+        result = parsed.get("result") or {}
     if result.get("isError"):
         return False, str(result.get("content") or result)[:200]
     return True, str(result.get("content") or "ok")[:200]
