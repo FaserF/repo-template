@@ -737,3 +737,37 @@ class BaseOptionsFlow(ProgressFlowMixin, config_entries.OptionsFlow):
             )
         )
         return fields
+
+    def build_entity_hygiene_schema(
+        self,
+        *,
+        include_pruning: bool = False,
+        default_ttl_hours: float = 24.0,
+    ) -> dict[Any, Any]:
+        """Return reusable OptionsFlow schema fields for attribute hygiene & stale entity pruning."""
+        fields: dict[Any, Any] = {
+            vol.Optional(
+                "keep_empty_attributes",
+                default=bool(self.get_option("keep_empty_attributes", False)),
+            ): BooleanSelector(),
+        }
+        if include_pruning:
+            fields[
+                vol.Optional(
+                    "prune_stale_entities",
+                    default=bool(self.get_option("prune_stale_entities", True)),
+                )
+            ] = BooleanSelector()
+            fields[
+                vol.Optional(
+                    "stale_entity_ttl_hours",
+                    default=float(
+                        self.get_option("stale_entity_ttl_hours", default_ttl_hours)
+                    ),
+                )
+            ] = NumberSelector(
+                NumberSelectorConfig(
+                    min=0, max=720, step=1, mode=NumberSelectorMode.BOX
+                )
+            )
+        return fields

@@ -130,3 +130,31 @@ def test_options_flow_runtime_tuning_schema() -> None:
         "startup_timeout",
         "max_backoff",
     } <= keys
+
+
+def test_clean_attributes_and_hygiene_schema() -> None:
+    from faserf_ha_templates.config_flow_base import BaseOptionsFlow
+    from faserf_ha_templates.entity_base import clean_attributes
+
+    raw = {
+        "ok": "value",
+        "zero": 0,
+        "flag": False,
+        "empty": None,
+        "unk": "unknown",
+        "none_str": "None",
+        "na": "N/A",
+        "unavail": "unavailable",
+    }
+    assert clean_attributes(raw) == {"ok": "value", "zero": 0, "flag": False}
+    assert clean_attributes(raw, keep_empty=True) == raw
+
+    flow = BaseOptionsFlow()
+    flow.config_entry = SimpleNamespace(data={}, options={})
+    schema = flow.build_entity_hygiene_schema(include_pruning=True)
+    keys = {str(k) for k in schema}
+    assert {
+        "keep_empty_attributes",
+        "prune_stale_entities",
+        "stale_entity_ttl_hours",
+    } <= keys
