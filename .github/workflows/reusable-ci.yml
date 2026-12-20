@@ -298,6 +298,7 @@ jobs:
             curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/test_ux_compliance.mjs -o /tmp/test_ux_compliance.mjs || true
             [ -f /tmp/test_ux_compliance.mjs ] && UX_SCRIPT="/tmp/test_ux_compliance.mjs"
           fi
+          # shellcheck disable=SC2016
           node -e '
             const fs = require("node:fs");
             const { execSync } = require("node:child_process");
@@ -310,8 +311,9 @@ jobs:
               if (entry.has_typecheck) execSync("npm run typecheck --if-present && npm run type-check --if-present", opts);
               if (entry.has_lint) execSync("npm run lint --if-present", opts);
               if (tier !== "short") {
-                if (entry.has_test) execSync("npm test --if-present", opts);
+                if (entry.mode === "pages") execSync("npm run ingest --if-present", opts);
                 if (entry.has_build) execSync("npm run build:release --if-present || npm run build --if-present", opts);
+                if (entry.has_test) execSync("npm test --if-present", opts);
               }
             }
           '
@@ -439,7 +441,7 @@ jobs:
           [ -f "$E2E" ] || E2E="/tmp/test_ui_e2e.mjs"
           bash -c "$START_CMD" &
           APP_PID=$!
-          trap "kill $APP_PID 2>/dev/null || true" EXIT
+          trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
           node "$E2E" --url "${HEALTH_URL%/*}" --health-url "$HEALTH_URL" --routes "$ROUTES" --check-offline --screenshots .tmp-e2e-shots
       - uses: actions/upload-artifact@v7
         if: always()

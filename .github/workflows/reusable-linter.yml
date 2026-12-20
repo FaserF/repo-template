@@ -171,11 +171,13 @@ jobs:
           github.event.pull_request.head.repo.fork == false &&
           github.event.pull_request.draft == false &&
           github.head_ref != github.event.repository.default_branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           if ! git diff --quiet; then
             git config --global user.name "faserf-hermes-agent[bot]"
             git config --global user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
             git add -u
             git commit -m "style: auto-fix PR formatting [skip ci]"
-            git push origin "HEAD:${{ github.head_ref }}"
+            git push origin "HEAD:${HEAD_REF}"
           fi

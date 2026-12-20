@@ -7,4 +7,9 @@ export default defineConfig({
     format: "file",
   },
   trailingSlash: "ignore",
+  vite: {
+    resolve: {
+      preserveSymlinks: true,
+    },
+  },
 });

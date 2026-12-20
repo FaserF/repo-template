@@ -669,28 +669,28 @@ jobs:
             (
               cd "$root"
               python3 - <<'PY'
-              import json, pathlib, subprocess
+          import json, pathlib, subprocess
 
-              root_pkg = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
-              targets = []
-              if not root_pkg.get("private") and isinstance(root_pkg.get("publishConfig"), dict):
-                  targets.append((pathlib.Path("."), root_pkg))
-              for ws in root_pkg.get("workspaces", []):
-                  for d in sorted(pathlib.Path(".").glob(ws)):
-                      pj = d / "package.json"
-                      if pj.is_file():
-                          w = json.loads(pj.read_text(encoding="utf-8"))
-                          if not w.get("private") and isinstance(w.get("publishConfig"), dict):
-                              targets.append((d, w))
-              for t, pkg in targets:
-                  spec = f"{pkg['name']}@{pkg['version']}"
-                  check = subprocess.run(["npm", "view", spec, "version"], capture_output=True, text=True, check=False)
-                  if check.returncode == 0 and check.stdout.strip() == pkg["version"]:
-                      print(f"Skipping {spec} (already published).")
-                      continue
-                  print(f"Publishing {spec} from {t}...")
-                  subprocess.run(["npm", "publish", "--access", "public"], cwd=t, check=True)
-              PY
+          root_pkg = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
+          targets = []
+          if not root_pkg.get("private") and isinstance(root_pkg.get("publishConfig"), dict):
+              targets.append((pathlib.Path("."), root_pkg))
+          for ws in root_pkg.get("workspaces", []):
+              for d in sorted(pathlib.Path(".").glob(ws)):
+                  pj = d / "package.json"
+                  if pj.is_file():
+                      w = json.loads(pj.read_text(encoding="utf-8"))
+                      if not w.get("private") and isinstance(w.get("publishConfig"), dict):
+                          targets.append((d, w))
+          for t, pkg in targets:
+              spec = f"{pkg['name']}@{pkg['version']}"
+              check = subprocess.run(["npm", "view", spec, "version"], capture_output=True, text=True, check=False)
+              if check.returncode == 0 and check.stdout.strip() == pkg["version"]:
+                  print(f"Skipping {spec} (already published).")
+                  continue
+              print(f"Publishing {spec} from {t}...")
+              subprocess.run(["npm", "publish", "--access", "public"], cwd=t, check=True)
+          PY
             )
           done
 

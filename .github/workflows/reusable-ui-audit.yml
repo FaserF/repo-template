@@ -35,6 +35,10 @@ on:
         description: "Verify offline resilience (no crash on network drop)"
         type: boolean
         default: false
+      base_path:
+        description: "Optional URL base path prefix to strip when serving dist_dir (e.g. /repo-template)"
+        type: string
+        default: ""
       run_playwright:
         description: "Run headless Playwright E2E checks ('auto', 'true', 'false')"
         type: string
@@ -120,12 +124,14 @@ jobs:
           fi
           E2E_SCRIPT="scripts/test_ui_e2e.mjs"
           if [ ! -f "$E2E_SCRIPT" ]; then E2E_SCRIPT=".faserf-template/scripts/test_ui_e2e.mjs"; fi
-          TARGET_ARGS="--dist ${{ inputs.dist_dir }}"
-          if [ -n "${{ inputs.url }}" ]; then TARGET_ARGS="--url ${{ inputs.url }}"; fi
-          if [ -n "${{ inputs.health_url }}" ]; then TARGET_ARGS="$TARGET_ARGS --health-url ${{ inputs.health_url }}"; fi
-          OFFLINE_FLAG=""
-          if [ "${{ inputs.check_offline }}" = "true" ]; then OFFLINE_FLAG="--check-offline"; fi
-          node "$E2E_SCRIPT" $TARGET_ARGS --mode "${{ inputs.mode }}" --routes "${{ inputs.routes }}" $OFFLINE_FLAG --screenshots .tmp-ui-shots
+          TARGET_ARGS=(--dist "${{ inputs.dist_dir }}")
+          if [ -n "${{ inputs.url }}" ]; then TARGET_ARGS=(--url "${{ inputs.url }}"); fi
+          if [ -n "${{ inputs.health_url }}" ]; then TARGET_ARGS+=(--health-url "${{ inputs.health_url }}"); fi
+          OFFLINE_ARGS=()
+          if [ "${{ inputs.check_offline }}" = "true" ]; then OFFLINE_ARGS=(--check-offline); fi
+          BASE_ARGS=()
+          if [ -n "${{ inputs.base_path }}" ]; then BASE_ARGS=(--base "${{ inputs.base_path }}"); fi
+          node "$E2E_SCRIPT" "${TARGET_ARGS[@]}" --mode "${{ inputs.mode }}" --routes "${{ inputs.routes }}" "${BASE_ARGS[@]}" "${OFFLINE_ARGS[@]}" --screenshots .tmp-ui-shots
 
       - name: Upload Playwright Screenshots
         if: always() && hashFiles('.tmp-ui-shots/**') != ''
