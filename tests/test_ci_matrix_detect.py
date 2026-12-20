@@ -29,7 +29,7 @@ def test_detect_all_archetypes(tmp_path: Path) -> None:
         ("node", {"package.json": '{"name":"demo","scripts":{"test":"vitest"}}'}),
         ("php", {"composer.json": "{}"}),
         ("docs", {"mkdocs.yml": "site_name: Demo"}),
-        ("config", {"configuration.yaml": "homeassistant:"}),
+        ("ha-config", {"configuration.yaml": "homeassistant:"}),
     ]
     for expected, files in cases:
         repo = tmp_path / expected

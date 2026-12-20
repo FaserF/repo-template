@@ -38,6 +38,7 @@ KNOWN_ARCHETYPES = frozenset(
         "php",
         "docs",
         "config",
+        "ha-config",
         "generic",
     }
 )
@@ -219,7 +220,9 @@ def detect_archetype(
         return "node"
     if (repo_root / "mkdocs.yml").is_file():
         return "docs"
-    if (repo_root / "configuration.yaml").is_file() or repo_root.name.lower() in {
+    if (repo_root / "configuration.yaml").is_file():
+        return "ha-config"
+    if repo_root.name.lower() in {
         "homeassistant",
         "faserf",
     }:

@@ -1,0 +1,254 @@
+name: Reusable Home Assistant Config Check
+
+on:
+  workflow_call:
+    inputs:
+      versions:
+        description: "JSON array of Home Assistant Core versions to test"
+        type: string
+        default: '["stable", "beta"]'
+      secrets_file:
+        description: "Path to fake secrets YAML file relative to repo root"
+        type: string
+        default: "secrets.fake.yaml"
+      strip_marker:
+        description: "Marker line in configuration.yaml from which to strip custom components"
+        type: string
+        default: "## Custom Components"
+      auto_merge_ai_pr:
+        description: "Enable squash auto-merge for green AI/Hermes PRs"
+        type: boolean
+        default: true
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  prepare:
+    name: Prepare HA Config Test Matrix
+    timeout-minutes: 5
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    outputs:
+      versions: ${{ steps.cfg.outputs.versions }}
+      secrets_file: ${{ steps.cfg.outputs.secrets_file }}
+      strip_marker: ${{ steps.cfg.outputs.strip_marker }}
+      dummy_files_json: ${{ steps.cfg.outputs.dummy_files_json }}
+      empty_json_files_json: ${{ steps.cfg.outputs.empty_json_files_json }}
+      exclude_files_json: ${{ steps.cfg.outputs.exclude_files_json }}
+      auto_merge: ${{ steps.cfg.outputs.auto_merge }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Load ha_config settings from repo-config.yml
+        id: cfg
+        env:
+          IN_VERSIONS: ${{ inputs.versions }}
+          IN_SECRETS_FILE: ${{ inputs.secrets_file }}
+          IN_STRIP_MARKER: ${{ inputs.strip_marker }}
+          IN_AUTO_MERGE: ${{ inputs.auto_merge_ai_pr }}
+        run: |
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import yaml
+
+          cfg_path = Path(".github/repo-config.yml")
+          ha_cfg = {}
+          if cfg_path.is_file():
+              loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8-sig")) or {}
+              if isinstance(loaded, dict) and isinstance(loaded.get("ha_config"), dict):
+                  ha_cfg = loaded["ha_config"]
+
+          versions = ha_cfg.get("versions")
+          if not isinstance(versions, list) or not versions:
+              versions = json.loads(os.environ.get("IN_VERSIONS") or '["stable", "beta"]')
+
+          secrets_file = str(ha_cfg.get("secrets_file") or os.environ.get("IN_SECRETS_FILE") or "secrets.fake.yaml")
+          strip_marker = str(ha_cfg.get("strip_marker") if "strip_marker" in ha_cfg else os.environ.get("IN_STRIP_MARKER", "## Custom Components"))
+          dummy_files = ha_cfg.get("dummy_files") if isinstance(ha_cfg.get("dummy_files"), dict) else {}
+          empty_json_files = ha_cfg.get("empty_json_files") if isinstance(ha_cfg.get("empty_json_files"), list) else []
+          exclude_files = ha_cfg.get("exclude_files") if isinstance(ha_cfg.get("exclude_files"), list) else []
+          auto_merge = ha_cfg.get("auto_merge")
+          if auto_merge is None:
+              auto_merge = os.environ.get("IN_AUTO_MERGE", "true").lower() == "true"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"versions={json.dumps(versions)}\n")
+              out.write(f"secrets_file={secrets_file}\n")
+              out.write(f"strip_marker={strip_marker}\n")
+              out.write(f"dummy_files_json={json.dumps(dummy_files)}\n")
+              out.write(f"empty_json_files_json={json.dumps(empty_json_files)}\n")
+              out.write(f"exclude_files_json={json.dumps(exclude_files)}\n")
+              out.write(f"auto_merge={'true' if auto_merge else 'false'}\n")
+          PY
+
+  config-check:
+    name: Home Assistant Core ${{ matrix.version }} Configuration Check
+    needs: prepare
+    timeout-minutes: 15
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.prepare.outputs.versions) }}
+    steps:
+      - name: Checkout configuration from GitHub
+        uses: actions/checkout@v7
+
+      - name: Apply dummy swaps and strip custom components
+        env:
+          DUMMY_FILES_JSON: ${{ needs.prepare.outputs.dummy_files_json }}
+          EMPTY_JSON_FILES_JSON: ${{ needs.prepare.outputs.empty_json_files_json }}
+          EXCLUDE_FILES_JSON: ${{ needs.prepare.outputs.exclude_files_json }}
+          STRIP_MARKER: ${{ needs.prepare.outputs.strip_marker }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import shutil
+          from pathlib import Path
+
+          dummy_files = json.loads(os.environ.get("DUMMY_FILES_JSON") or "{}")
+          empty_json_files = json.loads(os.environ.get("EMPTY_JSON_FILES_JSON") or "[]")
+          exclude_files = json.loads(os.environ.get("EXCLUDE_FILES_JSON") or "[]")
+          strip_marker = os.environ.get("STRIP_MARKER", "")
+
+          for src_rel, dst_rel in dummy_files.items():
+              src = Path(src_rel)
+              dst = Path(dst_rel)
+              if src.is_file():
+                  dst.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(src, dst)
+
+          for rel in empty_json_files:
+              target = Path(rel)
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_text("{}\n", encoding="utf-8")
+
+          for rel in exclude_files:
+              target = Path(rel)
+              if target.is_file() or target.is_symlink():
+                  target.unlink()
+              elif target.is_dir():
+                  shutil.rmtree(target)
+
+          cfg_file = Path("configuration.yaml")
+          if strip_marker and cfg_file.is_file():
+              lines = cfg_file.read_text(encoding="utf-8", errors="ignore").splitlines(keepends=True)
+              kept = []
+              for line in lines:
+                  if strip_marker in line:
+                      break
+                  kept.append(line)
+              cfg_file.write_text("".join(kept), encoding="utf-8")
+          PY
+
+      - name: Run Home Assistant Configuration Check
+        uses: frenck/action-home-assistant@v1.4
+        with:
+          path: "."
+          secrets: ./${{ needs.prepare.outputs.secrets_file }}
+          version: ${{ matrix.version }}
+
+  auto-merge-ai-pr:
+    name: Auto-Merge Green AI PR
+    needs: [prepare, config-check]
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request' && needs.prepare.outputs.auto_merge == 'true' && (startsWith(github.head_ref, 'ai/') || github.actor == 'faserf-hermes-agent[bot]')
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check Bot App Secrets
+        id: app-token-check
+        env:
+          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
+          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate Bot Token
+        id: app-token
+        if: steps.app-token-check.outputs.ready == 'true'
+        uses: actions/create-github-app-token@v3
+        continue-on-error: true
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+
+      - name: Enable Squash Auto-Merge
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr merge "$PR_NUMBER" --auto --squash --repo "$GITHUB_REPOSITORY"
+
+  report-beta-failure:
+    name: Report HA Beta Config Failure
+    needs: [prepare, config-check]
+    timeout-minutes: 5
+    if: failure() && (github.event_name == 'schedule' || github.event_name == 'push')
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    permissions:
+      issues: write
+    steps:
+      - name: Create or update deduplicated beta failure issue
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const title = "[HA Beta] Home Assistant configuration check failed";
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              "Automated Home Assistant configuration check failed against the configured matrix (`stable` / `beta`).",
+              "",
+              `- **Workflow Run:** ${runUrl}`,
+              `- **Event:** \`${context.eventName}\``,
+              `- **Ref:** \`${context.ref}\``,
+              `- **Commit:** \`${context.sha}\``,
+              "",
+              "Hermes AI Solver (`ai:ready`) should inspect the failed run logs, open a minimal fix PR, and let auto-merge apply it once both checks pass.",
+            ].join("\n");
+
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              labels: "ha-beta-breaking",
+              per_page: 20,
+            });
+            const existing = issues.find((i) => !i.pull_request && i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: `Config check failed again on \`${context.sha.slice(0, 7)}\`: ${runUrl}`,
+              });
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                labels: ["ai:ready"],
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ["bug", "ha-beta-breaking", "ai:ready"],
+              });
+            }
