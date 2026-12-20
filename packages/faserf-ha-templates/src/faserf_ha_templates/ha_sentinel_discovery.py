@@ -28,7 +28,8 @@ async def async_register_with_ha_sentinel(
     hass: HomeAssistant,
     entry: ConfigEntry,
     *,
-    counters_fn: Callable[[HomeAssistant, list[ConfigEntry]], dict[str, Any]] | None = None,
+    counters_fn: Callable[[HomeAssistant, list[ConfigEntry]], dict[str, Any]]
+    | None = None,
 ) -> None:
     """Trigger HA Sentinel discovery once per domain; safe no-op if unavailable."""
     from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
@@ -46,7 +47,7 @@ async def async_register_with_ha_sentinel(
 
     try:
         await async_get_integration(hass, SENTINEL_DOMAIN)
-    except (ImportError, LookupError, OSError):
+    except Exception:  # noqa: BLE001 — IntegrationNotFound is not a LookupError
         return
 
     try:
