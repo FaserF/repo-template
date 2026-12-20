@@ -16,7 +16,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse, urlunparse
 
 import aiohttp
 
@@ -141,6 +141,45 @@ class AddonAuthManager:
         self._disco_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._jwks_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._secret_cache: bytes | None = None
+        self._backchannel_base_cache: dict[str, str] = {}
+
+    def _backchannel_urls(self, url: str) -> list[str]:
+        """Return candidate URLs for server-to-server OIDC calls (HA hairpin NAT fallback)."""
+        parsed = urlparse(url)
+        issuer = self.config.oidc_issuer_url.strip().rstrip("/")
+        issuer_parsed = urlparse(issuer) if issuer else None
+        same_origin = bool(
+            issuer_parsed
+            and issuer_parsed.scheme
+            and issuer_parsed.netloc
+            and parsed.scheme == issuer_parsed.scheme
+            and parsed.netloc == issuer_parsed.netloc
+        )
+        is_ha_oidc = same_origin or "/oidc" in parsed.path
+        if not is_ha_oidc or parsed.netloc in ("homeassistant:8123", "127.0.0.1:8123"):
+            return [url]
+        candidates: list[str] = [url]
+        for base in ("http://homeassistant:8123", "http://127.0.0.1:8123"):
+            bp = urlparse(base)
+            alt = urlunparse(parsed._replace(scheme=bp.scheme, netloc=bp.netloc))
+            if alt not in candidates:
+                candidates.append(alt)
+        cached_base = self._backchannel_base_cache.get(issuer)
+        if cached_base:
+            bp = urlparse(cached_base)
+            preferred = urlunparse(parsed._replace(scheme=bp.scheme, netloc=bp.netloc))
+            if preferred in candidates:
+                candidates.remove(preferred)
+                candidates.insert(0, preferred)
+        return candidates
+
+    def _record_backchannel_base(self, original_url: str, working_url: str) -> None:
+        issuer = self.config.oidc_issuer_url.strip().rstrip("/")
+        if not issuer or working_url == original_url:
+            return
+        wp = urlparse(working_url)
+        if wp.scheme and wp.netloc:
+            self._backchannel_base_cache[issuer] = f"{wp.scheme}://{wp.netloc}"
 
     def _session_secret(self) -> bytes:
         if self._secret_cache is not None:
@@ -231,11 +270,22 @@ class AddonAuthManager:
         if cached and now - cached[0] < 3600:
             return cached[1]
         url = f"{issuer}/.well-known/openid-configuration"
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-            resp.raise_for_status()
-            data = await resp.json()
-        self._disco_cache[issuer] = (now, data)
-        return dict(data)
+        candidates = self._backchannel_urls(url)
+        timeout = aiohttp.ClientTimeout(total=4 if len(candidates) > 1 else 10)
+        last_err: Exception | None = None
+        for candidate in candidates:
+            try:
+                async with session.get(candidate, timeout=timeout) as resp:
+                    resp.raise_for_status()
+                    data = await resp.json()
+                self._record_backchannel_base(url, candidate)
+                self._disco_cache[issuer] = (now, data)
+                return dict(data)
+            except (aiohttp.ClientError, TimeoutError) as exc:
+                last_err = exc
+        if last_err is not None:
+            raise last_err
+        raise RuntimeError("No OIDC discovery URL candidates available")
 
     def oidc_config_summary(self) -> dict[str, Any]:
         """Return public OIDC configuration summary for frontend login gates."""
@@ -255,11 +305,22 @@ class AddonAuthManager:
         cached = self._jwks_cache.get(jwks_uri)
         if cached and now - cached[0] < 300:
             return cached[1]
-        async with session.get(jwks_uri, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-            resp.raise_for_status()
-            data = await resp.json()
-        self._jwks_cache[jwks_uri] = (now, data)
-        return dict(data)
+        candidates = self._backchannel_urls(jwks_uri)
+        timeout = aiohttp.ClientTimeout(total=4 if len(candidates) > 1 else 10)
+        last_err: Exception | None = None
+        for candidate in candidates:
+            try:
+                async with session.get(candidate, timeout=timeout) as resp:
+                    resp.raise_for_status()
+                    data = await resp.json()
+                self._record_backchannel_base(jwks_uri, candidate)
+                self._jwks_cache[jwks_uri] = (now, data)
+                return dict(data)
+            except (aiohttp.ClientError, TimeoutError) as exc:
+                last_err = exc
+        if last_err is not None:
+            raise last_err
+        raise RuntimeError("No OIDC JWKS URL candidates available")
 
     @staticmethod
     def _b64u_decode(segment: str) -> bytes:
@@ -391,10 +452,17 @@ class AddonAuthManager:
         self, session: aiohttp.ClientSession, code: str, state: str
     ) -> dict[str, Any] | None:
         """Exchange authorization code with PKCE verifier and verify ID token."""
+        claims, _ = await self.exchange_code_with_redirect(session, code, state)
+        return claims
+
+    async def exchange_code_with_redirect(
+        self, session: aiohttp.ClientSession, code: str, state: str
+    ) -> tuple[dict[str, Any] | None, str]:
+        """Exchange authorization code with PKCE verifier and return (claims, redirect_after)."""
         popped = self.pop_oidc_pkce_state(state)
         if not popped or not code:
-            return None
-        nonce, _, verifier, redir = popped
+            return None, "/"
+        nonce, redirect_after, verifier, redir = popped
         disco = await self.discover_oidc(session)
         form: dict[str, str] = {
             "grant_type": "authorization_code",
@@ -405,20 +473,33 @@ class AddonAuthManager:
         }
         if self.config.oidc_client_secret:
             form["client_secret"] = self.config.oidc_client_secret
-        async with session.post(
-            disco["token_endpoint"], data=form, timeout=aiohttp.ClientTimeout(total=10)
-        ) as resp:
-            if resp.status != 200:
-                return None
-            tok_data = await resp.json()
+        token_url = disco["token_endpoint"]
+        candidates = self._backchannel_urls(token_url)
+        timeout = aiohttp.ClientTimeout(total=4 if len(candidates) > 1 else 10)
+        tok_data: dict[str, Any] | None = None
+        last_err: Exception | None = None
+        for candidate in candidates:
+            try:
+                async with session.post(candidate, data=form, timeout=timeout) as resp:
+                    if resp.status != 200:
+                        return None, redirect_after
+                    tok_data = await resp.json()
+                self._record_backchannel_base(token_url, candidate)
+                break
+            except (aiohttp.ClientError, TimeoutError) as exc:
+                last_err = exc
+        if tok_data is None:
+            if last_err is not None:
+                raise last_err
+            return None, redirect_after
         id_tok = tok_data.get("id_token", "")
         if not id_tok:
-            return None
+            return None, redirect_after
         jwks = await self.get_jwks(session, disco["jwks_uri"])
         claims = self.verify_rs256_id_token(id_tok, jwks, nonce=nonce)
         if not claims or not self.is_claims_allowed(claims):
-            return None
-        return claims
+            return None, redirect_after
+        return claims, redirect_after
 
 
 class SupervisorOidcAutoConfigurator:
