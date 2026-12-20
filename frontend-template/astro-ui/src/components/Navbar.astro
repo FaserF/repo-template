@@ -78,7 +78,7 @@ const langCodes = languages.map((l) => l.code);
               aria-haspopup="menu"
               aria-expanded="false"
               aria-controls="faserf-lang-menu"
-              aria-label="Select language"
+              aria-label={`Language: ${languages[0].code.toUpperCase()}`}
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="12" r="9" />

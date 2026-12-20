@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import yaml
+
 from scripts.ci_matrix_detect import KNOWN_ARCHETYPES, detect_archetype
 from scripts.fleet_sync.callers_ci import get_caller_workflow_ha_config_test
 from scripts.fleet_sync.sync_apply import apply_sync_to_clone

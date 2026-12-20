@@ -80,8 +80,10 @@
   }
 
   .faserf-footer__bottom a {
-    color: var(--faserf-accent-text);
-    text-decoration: none;
+    color: var(--faserf-text);
+    text-decoration: underline;
+    text-decoration-color: var(--faserf-accent-text);
+    text-underline-offset: 2px;
     font-weight: 600;
   }
 

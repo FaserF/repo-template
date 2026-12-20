@@ -94,14 +94,19 @@ const appleTouchIcon = cfg.favicon || `${basePrefix}/favicon.png`;
         });
     });
   }
-  document.addEventListener('DOMContentLoaded', () => {
-    for (const btn of document.querySelectorAll('button[data-open-modal][aria-label]')) {
-      const label = (btn.getAttribute('aria-label') || '').trim().toLowerCase();
-      const text = (btn.textContent || '').trim().toLowerCase();
-      if (label && text && text.includes(label)) {
+  const syncSearchButtonA11y = () => {
+    for (const btn of document.querySelectorAll('button[data-open-modal]')) {
+      const inner = (btn instanceof HTMLElement ? btn.innerText : '').trim().replace(/\s+/g, ' ');
+      if (inner && inner.toLowerCase().includes('search')) {
         btn.removeAttribute('aria-label');
+      } else if (!btn.getAttribute('aria-label')) {
+        btn.setAttribute('aria-label', 'Search');
       }
     }
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    syncSearchButtonA11y();
+    window.addEventListener('resize', syncSearchButtonA11y, { passive: true });
   });
 </script>
 
