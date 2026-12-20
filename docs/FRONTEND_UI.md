@@ -25,3 +25,16 @@ Centralized UI primitives, adaptive performance throttling, and two-tier offline
 ## 5. Astro & Pages (`astro-ui` & `pages-template`)
 
 - `BaseLayout.astro` supports `accentPreset`, `enablePerfEngine` (default `true`), and optional `pwaSwUrl`.
+
+## 6. Fleet-Wide PWA Migration Checklist (Standalone Add-ons & Web Apps)
+
+1. Generate icons and `manifest.webmanifest` from the repo's master `icon.png`:
+   ```bash
+   python scripts/generate_pwa_assets.py --source icon.png --out-dir web/public --name "<App Name>" --short-name "<Short>" --theme-color "#03a9f4" --bg-color "#070a0f"
+   ```
+2. Copy `frontend-template/pwa-core/src/sw-custom.js` into `web/public/sw-custom.js` and wire `VitePWA(createFaserfPwaConfig({ ... }))` in `vite.config.ts` with relative `start_url: "."` / `scope: "."` for Home Assistant Ingress compatibility.
+3. In `App.tsx`, wire `usePerformanceEngine()`, `useNetworkResilience()`, `useUrlState()`, `<OfflineStatusBanner />`, and a `beforeinstallprompt` install trigger.
+4. On the backend HTTP server, serve `sw.js`, `sw-custom.js`, `manifest.webmanifest`, and `index.html` with `Cache-Control: no-store, no-cache, must-revalidate`.
+5. Keep embedded `ha-panel` UIs strictly free of Service Worker registration so Home Assistant retains sole SW ownership.
+
+Roll out across `@FaserF` repositories via `scripts/fleet_template_sync.py` (opt-in via `repo-config.yml`).
