@@ -12,7 +12,7 @@ _PKG_SRC = Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templat
 if str(_PKG_SRC) not in sys.path:
     sys.path.insert(0, str(_PKG_SRC))
 
-from faserf_ha_templates.demo_fixtures import (
+from faserf_ha_templates.demo_fixtures import (  # noqa: E402
     apply_demo_scenario,
     build_mock_hass_states,
     load_demo_fixture,
