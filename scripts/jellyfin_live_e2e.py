@@ -133,7 +133,7 @@ def _run_container_e2e(repo_root: Path, image: str, port: int) -> int:
         return 1
 
     container = f"jf-ci-e2e-{os.getpid()}"
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tmp_path = Path(tmp)
         plugins_dir = tmp_path / "config" / "plugins"
         plugins_dir.mkdir(parents=True)
