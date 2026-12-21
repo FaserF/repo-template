@@ -165,3 +165,6 @@ def test_dynamic_pr_summary_is_deterministic_and_collapsible() -> None:
     assert "<!-- faserf-template-sync:v8 -->" in b1
     assert "<details><summary>Show 15 workflow change(s)</summary>" in b1
     assert "| Workflows | 15 |" in b1
+    assert "<!-- rebase-check -->- [ ] If you want to rebase/retry this PR" in b1
+    assert "<!-- auto-merge-check -->- [ ] Enable auto-merge" in b1
+    assert "<!-- close-ignore-check -->- [ ] Close and skip this sync" in b1

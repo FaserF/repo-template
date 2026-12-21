@@ -99,12 +99,17 @@ def sync_repository(
 
         branch_name = SYNC_BRANCH
         existing_tree = ""
+        existing_sha = ""
         if primary_pr:
             branch_name = str(primary_pr["headRefName"])
             f_code, _, _ = run_cmd(
                 ["git", "fetch", "origin", branch_name, "--depth=1"], cwd=clone_path
             )
             if f_code == 0:
+                _, existing_sha, _ = run_cmd(
+                    ["git", "rev-parse", "FETCH_HEAD"], cwd=clone_path
+                )
+                existing_sha = existing_sha.strip()
                 _, existing_tree, _ = run_cmd(
                     ["git", "rev-parse", "FETCH_HEAD^{tree}"], cwd=clone_path
                 )
@@ -178,11 +183,26 @@ def sync_repository(
                         ["git", "push", "origin", "--delete", branch_name],
                         cwd=clone_path,
                     )
-            push_cmd = (
-                ["git", "push", "--force-with-lease", "-u", "origin", branch_name]
-                if primary_pr
-                else ["git", "push", "-u", "origin", branch_name]
-            )
+            if primary_pr and existing_sha:
+                push_cmd = [
+                    "git",
+                    "push",
+                    f"--force-with-lease=refs/heads/{branch_name}:{existing_sha}",
+                    "-u",
+                    "origin",
+                    branch_name,
+                ]
+            elif primary_pr:
+                push_cmd = [
+                    "git",
+                    "push",
+                    "--force-with-lease",
+                    "-u",
+                    "origin",
+                    branch_name,
+                ]
+            else:
+                push_cmd = ["git", "push", "-u", "origin", branch_name]
             code, _, push_err = run_cmd(push_cmd, cwd=clone_path)
             if code != 0:
                 log.error("Failed to push branch to %s: %s", repo_full_name, push_err)
@@ -206,6 +226,35 @@ def sync_repository(
                 )
             existing_title = str(primary_pr.get("title") or "").strip()
             existing_body = str(primary_pr.get("body") or "").strip()
+            if "<!-- auto-merge-check -->- [x]" in existing_body.lower():
+                run_cmd(
+                    [
+                        "gh",
+                        "pr",
+                        "merge",
+                        pr_num,
+                        "--repo",
+                        repo_full_name,
+                        "--squash",
+                        "--auto",
+                    ],
+                    cwd=clone_path,
+                )
+            if "<!-- close-ignore-check -->- [x]" in existing_body.lower():
+                run_cmd(
+                    [
+                        "gh",
+                        "pr",
+                        "close",
+                        pr_num,
+                        "--repo",
+                        repo_full_name,
+                        "--comment",
+                        "Closed as requested via checkbox.",
+                    ],
+                    cwd=clone_path,
+                )
+                return True
             if existing_title == pr_title.strip() and existing_body == pr_body.strip():
                 log.info(
                     "PR #%s on %s title/body already up to date; skipping edit.",

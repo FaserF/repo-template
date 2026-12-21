@@ -116,8 +116,19 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
             )
         )
 
-    lines.append(
-        "> *Updated in-place by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) via `fleet_template_sync.py` (no duplicate PRs or spam comments).*"
+    lines.extend(
+        [
+            "### 🎛️ Controls",
+            "",
+            "<!-- rebase-check -->- [ ] If you want to rebase/retry this PR, check this box",
+            "<!-- auto-merge-check -->- [ ] Enable auto-merge (squash) when required checks pass",
+            "<!-- close-ignore-check -->- [ ] Close and skip this sync until the next template version",
+            "",
+            "---",
+            "",
+            f"> *Managed in-place by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) via `fleet_template_sync.py` ([Release `{TEMPLATE_VERSION}`](https://github.com/{TEMPLATE_REPO}/releases/tag/{TEMPLATE_VERSION})). "
+            "No duplicate PRs or spam comments. Commands: `@faserf-hermes-agent review` · `@faserf-hermes-agent resolve`.*",
+        ]
     )
     return title, "\n".join(lines) + "\n"
 
