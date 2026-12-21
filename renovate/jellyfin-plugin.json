@@ -1,0 +1,47 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shared Jellyfin 12 (.NET 10 / EF Core 10.0.14) host ABI NuGet pins for FaserF Jellyfin plugins",
+  "packageRules": [
+    {
+      "description": "Pin EF Core and Microsoft.Data.Sqlite to Jellyfin 12.4.0 host runtime ABI (10.0.14)",
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "Microsoft.Data.Sqlite",
+        "/^Microsoft\\.EntityFrameworkCore/"
+      ],
+      "allowedVersions": "<=10.0.14"
+    },
+    {
+      "description": "Pin Npgsql.EntityFrameworkCore.PostgreSQL to 10.0.2 (10.0.4+ requires EF Core 10.0.16)",
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "Npgsql.EntityFrameworkCore.PostgreSQL"
+      ],
+      "allowedVersions": "<=10.0.2"
+    },
+    {
+      "description": "Pin Npgsql to 10.0.3 for Jellyfin 12 / Npgsql.EF 10.0.2 compatibility",
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "Npgsql"
+      ],
+      "allowedVersions": "<=10.0.3"
+    },
+    {
+      "description": "Keep Microsoft.Extensions.* on .NET 10 below .NET 11",
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "/^Microsoft\\.Extensions\\./"
+      ],
+      "allowedVersions": "<11.0.0"
+    }
+  ]
+}

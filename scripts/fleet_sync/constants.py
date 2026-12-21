@@ -15,6 +15,7 @@ TEMPLATE_MAJOR = 6
 TEMPLATE_RELEASE_FALLBACK = "6.1.0"
 # Shared Renovate preset every child extends (``renovate/default.json``).
 RENOVATE_PRESET = "github>FaserF/repo-template//renovate/default"
+RENOVATE_JELLYFIN_PRESET = "github>FaserF/repo-template//renovate/jellyfin-plugin"
 RENOVATE_SCHEMA = "https://docs.renovatebot.com/renovate-schema.json"
 
 # Files retired in v6 child repositories (deleted during sync).

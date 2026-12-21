@@ -5,8 +5,14 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scripts.check_template_drift import check_policy_drift
-from scripts.fleet_sync import RENOVATE_PRESET, TEMPLATE_VERSION
+from scripts.check_template_drift import _check_renovate_preset, check_policy_drift
+from scripts.fleet_sync import (
+    RENOVATE_JELLYFIN_PRESET,
+    RENOVATE_PRESET,
+    TEMPLATE_VERSION,
+    SyncChangeSet,
+    ensure_renovate_template_rule,
+)
 from scripts.fleet_sync.sync_apply import apply_sync_to_clone
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -189,3 +195,53 @@ def test_apply_sync_v6_full_ha_integration_converges_with_zero_drift(
 
     # Zero policy drift after sync!
     assert check_policy_drift(repo) == []
+
+
+def test_renovate_jellyfin_plugin_preset_contract(tmp_path: Path) -> None:
+    preset_path = ROOT / "renovate" / "jellyfin-plugin.json"
+    assert preset_path.is_file()
+    cfg = json.loads(preset_path.read_text(encoding="utf-8"))
+
+    rules = cfg["packageRules"]
+    assert any(
+        r.get("allowedVersions") == "<=10.0.14"
+        and "Microsoft.Data.Sqlite" in (r.get("matchPackageNames") or [])
+        and r"/^Microsoft\.EntityFrameworkCore/" in (r.get("matchPackageNames") or [])
+        for r in rules
+    )
+    assert any(
+        r.get("allowedVersions") == "<=10.0.2"
+        and r.get("matchPackageNames") == ["Npgsql.EntityFrameworkCore.PostgreSQL"]
+        for r in rules
+    )
+    assert any(
+        r.get("allowedVersions") == "<=10.0.3"
+        and r.get("matchPackageNames") == ["Npgsql"]
+        for r in rules
+    )
+    assert any(
+        r.get("allowedVersions") == "<11.0.0"
+        and r.get("matchPackageNames") == [r"/^Microsoft\.Extensions\./"]
+        for r in rules
+    )
+
+    repo = tmp_path / "jellyfin-demo"
+    proj = repo / "Jellyfin.Plugin.Demo"
+    proj.mkdir(parents=True)
+    (proj / "Jellyfin.Plugin.Demo.csproj").write_text(
+        "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework>"
+        "</PropertyGroup><ItemGroup>"
+        '<PackageReference Include="Jellyfin.Controller" Version="12.4.0" />'
+        "</ItemGroup></Project>\n",
+        encoding="utf-8",
+    )
+
+    changes = SyncChangeSet(
+        repo_full_name="FaserF/jellyfin-demo", repo_type="jellyfin-plugin"
+    )
+    ensure_renovate_template_rule(repo, changes)
+
+    ren_cfg = json.loads((repo / ".github" / "renovate.json").read_text(encoding="utf-8"))
+    assert ren_cfg["extends"] == [RENOVATE_PRESET, RENOVATE_JELLYFIN_PRESET]
+    assert "packageRules" not in ren_cfg
+    assert _check_renovate_preset(repo, {}) == []

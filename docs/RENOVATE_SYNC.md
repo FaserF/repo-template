@@ -27,6 +27,7 @@ Repo-specific `customManagers` may be added alongside `extends` and are preserve
   - Groups `@faserf/*`, `FaserF/repo-template` (workflow tags + `.github/template-sync.json` `template_ref`), and `faserf-ha-templates` / `faserf-addon-sdk` wheel URLs into **`FaserF stack`** (`schedule: at any time`, `platformAutomerge: true` for minor/patch).
   - Major bumps land in **`FaserF stack (major)`** with label `needs-review` and `automerge: false`.
 - **Runtime dependencies**: Home Assistant `manifest.json` requirements, Dockerfiles, and runtime app dependencies keep Renovate's default individual-PR behavior (with `widen` for HA manifests and `aiohttp` disabled).
+- **Jellyfin `.NET 10` plugins**: Plugins targeting `net10.0` with `Jellyfin.Controller` also extend `github>FaserF/repo-template//renovate/jellyfin-plugin` to pin EF Core, `Microsoft.Data.Sqlite`, and `Npgsql` packages to Jellyfin's host runtime ABI.
 
 ## Automatic Materialization & Panel Rebuild
 

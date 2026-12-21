@@ -12,20 +12,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .constants import RENOVATE_PRESET, RENOVATE_SCHEMA
+from .constants import RENOVATE_JELLYFIN_PRESET, RENOVATE_PRESET, RENOVATE_SCHEMA
 from .models import ChangeEntry, SyncChangeSet
-
-_JELLYFIN_NET10_RULE: dict[str, Any] = {
-    "description": "Pin Jellyfin 12 (.NET 10) NuGet runtime dependencies below .NET 11 to prevent assembly load failures",
-    "matchManagers": ["nuget"],
-    "matchPackageNames": [
-        "Microsoft.Data.Sqlite",
-        "Npgsql",
-        r"/^Microsoft\.EntityFrameworkCore/",
-        r"/^Microsoft\.Extensions\./",
-    ],
-    "allowedVersions": "<11.0.0",
-}
 
 
 def _is_template_managed_custom_manager(mgr: dict[str, Any]) -> bool:
@@ -95,12 +83,14 @@ def ensure_renovate_template_rule(clone_path: Path, changes: SyncChangeSet) -> N
             )
         )
 
+    extends = [RENOVATE_PRESET]
+    if _detect_jellyfin_net10(clone_path):
+        extends.append(RENOVATE_JELLYFIN_PRESET)
+
     desired: dict[str, Any] = {
         "$schema": RENOVATE_SCHEMA,
-        "extends": [RENOVATE_PRESET],
+        "extends": extends,
     }
-    if _detect_jellyfin_net10(clone_path):
-        desired["packageRules"] = [_JELLYFIN_NET10_RULE]
     if preserved_mgrs:
         desired["customManagers"] = preserved_mgrs
 
