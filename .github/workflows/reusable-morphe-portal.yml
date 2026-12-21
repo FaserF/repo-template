@@ -1,0 +1,153 @@
+name: Reusable AutoMorph Portal Deploy (Cloudflare Pages)
+
+on:
+  workflow_call:
+    inputs:
+      project_name:
+        description: "Cloudflare Pages project name"
+        type: string
+        required: true
+      production_branch:
+        description: "Branch deployed to production on Cloudflare Pages"
+        type: string
+        default: "master"
+      live_url:
+        description: "Custom production URL for feed links and post-deploy smoke tests"
+        type: string
+        default: ""
+      release_tag:
+        description: "GitHub Release tag containing patched APKs and manifest.json"
+        type: string
+        default: "latest"
+      template_ref:
+        description: "Ref of FaserF/repo-template providing templates/morphe-portal"
+        type: string
+        default: "v7"
+      node_version:
+        description: "Node.js version for Wrangler and smoke checks"
+        type: string
+        default: "24"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+      purge_cache:
+        description: "Purge Cloudflare zone cache after production deploy (if CLOUDFLARE_ZONE_ID set)"
+        type: boolean
+        default: true
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+      CLOUDFLARE_ZONE_ID:
+        required: false
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy AutoMorph Portal
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Target Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: target-repo
+
+      - name: Checkout FaserF/repo-template Portal Bundle
+        if: github.repository != 'FaserF/repo-template'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: template-repo
+          sparse-checkout: |
+            templates/morphe-portal
+            scripts/generate_morphe_portal.py
+
+      - name: Link Self-Build Template
+        if: github.repository == 'FaserF/repo-template'
+        run: |
+          mkdir -p template-repo/templates template-repo/scripts
+          ln -s "$GITHUB_WORKSPACE/target-repo/templates/morphe-portal" "$GITHUB_WORKSPACE/template-repo/templates/morphe-portal"
+          ln -s "$GITHUB_WORKSPACE/target-repo/scripts/generate_morphe_portal.py" "$GITHUB_WORKSPACE/template-repo/scripts/generate_morphe_portal.py"
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Build Static AutoMorph Portal & Bundle Functions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PORTAL_LIVE_URL: ${{ inputs.live_url }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          rm -rf portal-build
+          mkdir -p portal-build/dist
+          cp -r template-repo/templates/morphe-portal/public/* portal-build/dist/
+          cp -r template-repo/templates/morphe-portal/functions portal-build/functions
+          python3 template-repo/scripts/generate_morphe_portal.py \
+            --source target-repo \
+            --out portal-build/dist \
+            --repo "$GITHUB_REPOSITORY" \
+            --live-url "$PORTAL_LIVE_URL" \
+            --release-tag "$RELEASE_TAG"
+
+      - name: Verify Cloudflare Credentials
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID secret."
+            exit 1
+          fi
+
+      - name: Deploy Portal & Functions to Cloudflare Pages
+        id: cf-deploy
+        working-directory: portal-build
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ inputs.project_name }} --branch=${{ inputs.production_branch }} --commit-dirty=true
+
+      - name: Purge Cloudflare Zone Cache
+        if: inputs.purge_cache == true
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ZONE: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+        run: |
+          ZONE=$(printf '%s' "$CF_ZONE" | tr -d '\r\n ')
+          if [ -z "$ZONE" ]; then
+            echo "::notice::CLOUDFLARE_ZONE_ID not set; skipping cache purge."
+            exit 0
+          fi
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/${ZONE}/purge_cache" \
+            -H "Authorization: Bearer $(printf '%s' "$CF_TOKEN" | tr -d '\r\n ')" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}' >/dev/null
+          echo "Cloudflare cache purged."
+
+      - name: Smoke Test Live Portal
+        env:
+          LIVE_URL: ${{ inputs.live_url || steps.cf-deploy.outputs.deployment-url }}
+        run: |
+          if [ -z "$LIVE_URL" ]; then
+            echo "::notice::No live URL returned; skipping HTTP smoke test."
+            exit 0
+          fi
+          curl -fsS "${LIVE_URL%/}/" | grep -q "AutoMorph"
+          curl -fsS "${LIVE_URL%/}/data/status.json" | grep -q '"apps"'
+          echo "Live smoke test passed for ${LIVE_URL%/}/"

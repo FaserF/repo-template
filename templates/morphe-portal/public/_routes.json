@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "include": [
+    "/api/*",
+    "/repo/index-v2.json",
+    "/repo/files/*"
+  ],
+  "exclude": []
+}
