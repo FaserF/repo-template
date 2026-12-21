@@ -26,7 +26,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v6"
+        default: "v7"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -253,7 +253,7 @@ jobs:
           MODEL: ${{ inputs.model }}
           MAX_ITERATIONS: ${{ inputs.max_iterations }}
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ inputs.template_ref || 'v6' }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
           if [ -f scripts/ai_solver.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_critic_gate.py ] && [ -f scripts/ai_lease.py ]; then
             python3 scripts/ai_solver.py

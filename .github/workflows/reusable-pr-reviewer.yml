@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v6"
+        default: "v7"
 
 jobs:
   review:
@@ -130,7 +130,7 @@ jobs:
           MODEL: ${{ inputs.model }}
           ALLOW_AUTOCOMMIT: ${{ inputs.auto_commit_safe_fixes }}
           SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-          TPL_REF: ${{ inputs.template_ref || 'v6' }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
           if [ -f scripts/pr_reviewer.py ] && [ -f scripts/ai_context_helpers.py ]; then
             python3 scripts/pr_reviewer.py

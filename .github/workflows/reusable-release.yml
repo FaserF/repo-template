@@ -74,7 +74,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v6"
+        default: "v7"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -116,6 +116,17 @@ jobs:
           IN_DRAFT: ${{ inputs.draft }}
         run: |
           CHANNEL="$IN_CHANNEL"
+          if [[ "$IN_TAG" =~ ^v[0-9]+$ ]]; then
+            echo "::notice::Floating major tag '$IN_TAG' — skipping release build & gates."
+            {
+              echo "effective_channel=floating"
+              echo "run_ci_gate=false"
+              echo "ci_tier=short"
+              echo "run_live_e2e=false"
+              echo "run_ai_verify=false"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [[ "$IN_TAG" =~ -(alpha|beta|rc|dev|nightly) ]] || [[ "$IN_TAG" =~ [0-9](a|b|rc)[0-9]+$ ]]; then
             CHANNEL="beta"
           fi
@@ -162,7 +173,7 @@ jobs:
     with:
       tier: ${{ needs.resolve-plan.outputs.ci_tier }}
       run_live_e2e: ${{ needs.resolve-plan.outputs.run_live_e2e }}
-      template_ref: ${{ inputs.template_ref || 'v6' }}
+      template_ref: ${{ inputs.template_ref || 'v7' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
@@ -174,13 +185,13 @@ jobs:
     uses: ./.github/workflows/reusable-ai-verify.yml
     with:
       target_version: ${{ inputs.version_override || inputs.tag_name }}
-      template_ref: ${{ inputs.template_ref || 'v6' }}
+      template_ref: ${{ inputs.template_ref || 'v7' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
   release:
     needs: [resolve-plan, pre-release-ci, ai-verify]
-    if: always() && needs.resolve-plan.result == 'success' && (needs.pre-release-ci.result == 'success' || needs.pre-release-ci.result == 'skipped') && (needs.ai-verify.result == 'success' || needs.ai-verify.result == 'skipped')
+    if: always() && needs.resolve-plan.result == 'success' && needs.resolve-plan.outputs.effective_channel != 'floating' && (needs.pre-release-ci.result == 'success' || needs.pre-release-ci.result == 'skipped') && (needs.ai-verify.result == 'success' || needs.ai-verify.result == 'skipped')
     name: Create GitHub Release
     timeout-minutes: 15
     outputs:
@@ -246,7 +257,7 @@ jobs:
             elif [ -f ".github/scripts/$f" ]; then
               cp ".github/scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
             fi
           done
           cp /tmp/fleet-scripts/generate_changelog.py /tmp/generate_changelog.py 2>/dev/null || true
@@ -976,7 +987,7 @@ jobs:
           HERMES_WEBHOOK_URL: ${{ secrets.HERMES_WEBHOOK_URL }}
           HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
           SKIP_GATES: ${{ inputs.skip_gates }}
-          TPL_REF: ${{ inputs.template_ref || 'v6' }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
           SCRIPT="scripts/post_release_verify.py"
           if [ ! -f "$SCRIPT" ]; then

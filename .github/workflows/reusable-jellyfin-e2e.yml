@@ -18,7 +18,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v6"
+        default: "v7"
 
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
       - name: Verify Plugin Load Inside Official Jellyfin Container
         env:
           JELLYFIN_IMAGE: ${{ inputs.jellyfin_image }}
-          TPL_REF: ${{ inputs.template_ref || 'v6' }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
           SCRIPT="scripts/jellyfin_live_e2e.py"
           if [ ! -f "$SCRIPT" ]; then

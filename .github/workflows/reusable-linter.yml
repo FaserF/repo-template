@@ -18,7 +18,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v6"
+        default: "v7"
 
 jobs:
   lint:
@@ -77,7 +77,7 @@ jobs:
         run: |
           ENC_GUARD="scripts/check_encoding.py"
           if [ ! -f "$ENC_GUARD" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/check_encoding.py" -o /tmp/check_encoding.py || exit 0
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/check_encoding.py" -o /tmp/check_encoding.py || exit 0
             ENC_GUARD="/tmp/check_encoding.py"
           fi
           python3 "$ENC_GUARD" --self-test
@@ -90,8 +90,8 @@ jobs:
           if [ -f "$README_RENDER" ]; then
             python3 "$README_RENDER" --check
           else
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/render_readme.py" -o /tmp/render_readme.py || exit 0
-            python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@${{ inputs.template_ref || 'v6' }} (will be synced on next Fleet Template Sync)."
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/render_readme.py" -o /tmp/render_readme.py || exit 0
+            python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@${{ inputs.template_ref || 'v7' }} (will be synced on next Fleet Template Sync)."
           fi
 
       - name: Markdown & Docs Linter (markdownlint-cli2)
@@ -100,7 +100,7 @@ jobs:
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
             npx --yes "$MD_LINT" "**/*.md"
           else
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
             npx --yes "$MD_LINT" --config /tmp/.markdownlint-cli2.jsonc "**/*.md"
           fi
 
