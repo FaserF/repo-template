@@ -23,8 +23,16 @@ def _perm_rank(val: Any) -> int:
     return 0
 
 
-def _collect_required_permissions(reusable_path: Path) -> dict[str, int]:
-    data = yaml.safe_load(reusable_path.read_text(encoding="utf-8"))
+def _collect_required_permissions(
+    reusable_path: Path, seen: set[Path] | None = None
+) -> dict[str, int]:
+    resolved = reusable_path.resolve()
+    if seen is None:
+        seen = set()
+    if resolved in seen:
+        return {}
+    seen.add(resolved)
+    data = yaml.safe_load(resolved.read_text(encoding="utf-8")) or {}
     required: dict[str, int] = {}
     for perms_block in [data.get("permissions", {})] + [
         job.get("permissions", {})
@@ -34,6 +42,16 @@ def _collect_required_permissions(reusable_path: Path) -> dict[str, int]:
         if isinstance(perms_block, dict):
             for scope, level in perms_block.items():
                 required[scope] = max(required.get(scope, 0), _perm_rank(level))
+    for job in (data.get("jobs") or {}).values():
+        if not isinstance(job, dict):
+            continue
+        uses = str(job.get("uses", ""))
+        m = re.match(r"^\./\.github/workflows/(reusable-[^@\s]+)$", uses)
+        if m:
+            nested = WF_DIR / m.group(1)
+            if nested.is_file():
+                for scope, req_rank in _collect_required_permissions(nested, seen).items():
+                    required[scope] = max(required.get(scope, 0), req_rank)
     return required
 
 
@@ -189,6 +207,13 @@ class WorkflowPermissionsTests(unittest.TestCase):
                 txt,
                 f"{wf_path.name} leaks internal Tailscale IP range 100.64.*",
             )
+
+    def test_reusable_release_keeps_minimal_v6_compatible_permissions(self) -> None:
+        required = _collect_required_permissions(WF_DIR / "reusable-release.yml")
+        self.assertTrue(
+            set(required.keys()).issubset({"contents", "packages"}),
+            f"reusable-release.yml requires scopes beyond v6 compatibility: {required}",
+        )
 
 
 if __name__ == "__main__":

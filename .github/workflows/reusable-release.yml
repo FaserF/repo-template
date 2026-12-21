@@ -74,7 +74,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v6"
+        default: "v7"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -97,7 +97,6 @@ jobs:
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     permissions:
       contents: read
-      actions: read
     outputs:
       run_ci_gate: ${{ steps.plan.outputs.run_ci_gate }}
       ci_tier: ${{ steps.plan.outputs.ci_tier }}
@@ -166,10 +165,9 @@ jobs:
     needs: [resolve-plan]
     if: needs.resolve-plan.outputs.run_ci_gate == 'true'
     permissions:
-      contents: write
-      packages: write
-      pull-requests: write
-    uses: ./.github/workflows/reusable-ci.yml
+      contents: read
+      packages: read
+    uses: ./.github/workflows/reusable-ci-core.yml
     with:
       tier: ${{ needs.resolve-plan.outputs.ci_tier }}
       run_live_e2e: ${{ needs.resolve-plan.outputs.run_live_e2e }}
