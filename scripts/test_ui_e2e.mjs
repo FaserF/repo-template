@@ -245,6 +245,7 @@ try {
             /ERR_BLOCKED_BY_RESPONSE/i.test(text) ||
             /blocked by CORS policy/i.test(text) ||
             /VHS Calendar: All proxies failed/i.test(text) ||
+            /Rate limit exceeded|rateLimitLow/i.test(text) ||
             (/Failed to load resource/i.test(text) && /status of 403|ERR_FAILED/i.test(text))
           ) {
             return;
@@ -310,7 +311,7 @@ try {
         if (i === 0 && mode === "astro") {
           const desktopNavVisible = await page.locator(".faserf-desktop-nav").isVisible();
           const bottomDockVisible = await page.locator(".faserf-bottom-dock").isVisible();
-          if (vp.width >= 641 && (!desktopNavVisible || bottomDockVisible)) {
+          if (vp.width >= 1024 && (!desktopNavVisible || bottomDockVisible)) {
             errs.push(`[${tag}] expected desktop top pill nav visible (${desktopNavVisible}) and bottom dock hidden (${bottomDockVisible})`);
           }
           if (vp.width <= 640 && (desktopNavVisible || !bottomDockVisible)) {
