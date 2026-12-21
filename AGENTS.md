@@ -26,7 +26,7 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
 
 ## 3. Code Quality & Architectural Hygiene
 
-* **File Limits:** Source files should strictly adhere to $\le 600$ lines (ideal target: $< 300$ lines). Break monolithic modules into cohesive sub-modules.
+* **File Limits:** ALL code, tests, docs/Markdown, agent rules, skills, and GitHub workflows must strictly adhere to $\le 500$ lines (ideal target: $< 250$ lines). Split code into cohesive sub-modules with re-exports, docs/rules/skills into a concise index plus linked `docs/` or `references/` sub-pages, and workflow scripts into `scripts/`. Only generated/lock/i18n/legal/binary artifacts are auto-excluded; upstream vendored files require per-file `reason` entries in `.github/hermes-repo.yml` under `line_limit.exclude`.
 * **Exception Hygiene:**
   * NEVER use `raise e`. ALWAYS use `raise ... from e` or a naked `raise` to preserve tracebacks.
   * Silent failures (`except: pass`) are strictly forbidden. Always log at `warning` or `debug` level.

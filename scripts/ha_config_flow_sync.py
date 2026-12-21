@@ -156,9 +156,13 @@ def sync_ha_config_flow_base(
     include_progress = cf_cfg.get("progress_step", True) is not False
     tpl_root = template_root or Path(__file__).resolve().parent.parent
     src_base = tpl_root / "templates" / "ha-integration" / "config_flow_base.py"
+    src_helpers = tpl_root / "templates" / "ha-integration" / "config_flow_helpers.py"
     if not src_base.is_file():
         return
     base_txt = src_base.read_text(encoding="utf-8")
+    helpers_txt = (
+        src_helpers.read_text(encoding="utf-8") if src_helpers.is_file() else ""
+    )
 
     for comp_dir in sorted(custom_components.iterdir()):
         if not comp_dir.is_dir() or not (comp_dir / "manifest.json").is_file():
@@ -174,6 +178,21 @@ def sync_ha_config_flow_base(
                     note="Synced centralized HA ConfigFlow/OptionsFlow & privacy base",
                 )
             )
+        if helpers_txt:
+            dst_helpers = comp_dir / "config_flow_helpers.py"
+            if (
+                not dst_helpers.is_file()
+                or dst_helpers.read_text(encoding="utf-8") != helpers_txt
+            ):
+                action = "updated" if dst_helpers.is_file() else "added"
+                dst_helpers.write_text(helpers_txt, encoding="utf-8", newline="\n")
+                changes.scripts.append(
+                    change_entry_cls(
+                        name=dst_helpers.relative_to(clone_path).as_posix(),
+                        action=action,
+                        note="Synced centralized HA ConfigFlow discovery & privacy helpers",
+                    )
+                )
 
         for rel_path, lang in (
             (comp_dir / "strings.json", "en"),

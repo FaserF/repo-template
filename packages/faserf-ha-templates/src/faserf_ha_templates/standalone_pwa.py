@@ -8,16 +8,22 @@ commands directly into Home Assistant's registered handlers.
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import html
 import logging
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
-    from pathlib import Path
+from .standalone_pwa_assets import (
+    NO_CACHE_HEADERS,
+    StandalonePwaConfig,
+    build_manifest_payload,
+    build_pwa_asset_views,
+    build_session_payload,
+    read_sw_asset,
+)
+from .standalone_pwa_assets import _build_shell_html as _build_shell_html
+from .standalone_pwa_assets import _file_hash as _file_hash
+from .standalone_pwa_assets import _serialize_user as _serialize_user
 
+if TYPE_CHECKING:
     from aiohttp import web
     from homeassistant.core import HomeAssistant
 
@@ -38,39 +44,12 @@ OIDC_HEADER_NAMES: Final = (
 )
 
 
-@dataclass(frozen=True, slots=True)
-class StandalonePwaConfig:
-    """Declarative config for a standalone HA integration PWA."""
-
-    domain: str
-    title: str
-    short_name: str
-    element: str
-    static_pwa_dir: Path
-    entry_js: str
-    ws_prefix: str
-    icon_192_url: str
-    icon_512_url: str
-    get_auth_mode: Callable[[HomeAssistant], str]
-    get_allowed_groups: Callable[[HomeAssistant], tuple[str, ...]]
-    get_oidc_issuer: Callable[[HomeAssistant], str | None] | None = None
-    theme_color: str = "#03a9f4"
-    background_color: str = "#070a0f"
-    version: str = "1.0.0"
-
-
 def normalize_pwa_auth_mode(raw: Any) -> str:
     """Return a valid auth mode string, defaulting safely to ingress_only."""
     val = str(raw or "").strip().lower()
     if val in VALID_PWA_AUTH_MODES:
         return val
     return PWA_AUTH_INGRESS_ONLY
-
-
-def _file_hash(path: Path) -> str | None:
-    if not path.is_file():
-        return None
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
 def _extract_oidc_token(request: web.Request) -> str | None:
@@ -267,59 +246,11 @@ class _HttpWsBridgeConnection:
         self.send_error(msg.get("id", 1), "unknown_error", str(err))
 
 
-def _serialize_user(user: Any | None, claims: dict[str, Any]) -> dict[str, Any]:
-    if user is not None:
-        return {
-            "id": getattr(user, "id", ""),
-            "name": getattr(user, "name", "") or claims.get("name") or "User",
-            "is_admin": bool(
-                getattr(user, "is_admin", False) or getattr(user, "is_owner", False)
-            ),
-        }
-    return {
-        "id": str(claims.get("sub") or ""),
-        "name": str(claims.get("name") or claims.get("email") or "Standalone User"),
-        "is_admin": False,
-    }
-
-
-def _build_shell_html(config: StandalonePwaConfig, entry_hash: str) -> str:
-    title = html.escape(config.title)
-    short = html.escape(config.short_name)
-    theme = html.escape(config.theme_color)
-    bg = html.escape(config.background_color)
-    icon_192 = html.escape(config.icon_192_url)
-    elem = html.escape(config.element)
-    entry_url = f"/api/{config.domain}/static/pwa/{config.entry_js}?v={entry_hash}"
-    return f"""<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="{theme}" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="{short}" />
-  <title>{title}</title>
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="{icon_192}" />
-  <style>
-    html, body {{ margin: 0; padding: 0; min-height: 100%; background: {bg}; color: #f3f6fb; font-family: system-ui, -apple-system, sans-serif; }}
-  </style>
-  <script type="module" src="{entry_url}"></script>
-</head>
-<body>
-  <{elem} standalone></{elem}>
-</body>
-</html>"""
-
-
 def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
     from aiohttp import web
     from homeassistant.components.http import HomeAssistantView
 
     base = f"/api/{config.domain}/pwa"
-    no_cache = {"Cache-Control": "no-store, no-cache, must-revalidate"}
 
     def _auth_error_response(reason: str) -> web.Response:
         status = 403 if reason in ("ingress_only", "forbidden_group") else 401
@@ -329,84 +260,8 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                 "error": {"code": reason, "message": f"Access denied ({reason})"},
             },
             status=status,
-            headers=no_cache,
+            headers=NO_CACHE_HEADERS,
         )
-
-    class StandaloneManifestView(HomeAssistantView):
-        url = f"{base}/manifest.webmanifest"
-        name = f"api:{config.domain}:pwa:manifest"
-        requires_auth = False
-
-        async def get(self, _request: web.Request) -> web.Response:
-            manifest = {
-                "name": config.title,
-                "short_name": config.short_name,
-                "start_url": "/",
-                "scope": "/",
-                "display": "standalone",
-                "background_color": config.background_color,
-                "theme_color": config.theme_color,
-                "icons": [
-                    {
-                        "src": config.icon_192_url,
-                        "sizes": "192x192",
-                        "type": "image/png",
-                        "purpose": "any maskable",
-                    },
-                    {
-                        "src": config.icon_512_url,
-                        "sizes": "512x512",
-                        "type": "image/png",
-                        "purpose": "any maskable",
-                    },
-                ],
-            }
-            return web.json_response(
-                manifest, content_type="application/manifest+json", headers=no_cache
-            )
-
-    class StandaloneShellView(HomeAssistantView):
-        url = f"{base}/"
-        name = f"api:{config.domain}:pwa:shell"
-        requires_auth = False
-
-        async def get(self, request: web.Request) -> web.Response:
-            ok, _ctx, reason = await async_authenticate_pwa_request(
-                hass, request, config
-            )
-            if not ok:
-                return _auth_error_response(reason)
-            entry_path = config.static_pwa_dir / config.entry_js
-            entry_hash = (
-                await hass.async_add_executor_job(_file_hash, entry_path) or "dev"
-            )
-            return web.Response(
-                text=_build_shell_html(config, entry_hash),
-                content_type="text/html",
-                headers=no_cache,
-            )
-
-    class StandaloneSwView(HomeAssistantView):
-        url = f"{base}/sw.js"
-        name = f"api:{config.domain}:pwa:sw"
-        requires_auth = False
-
-        async def get(self, request: web.Request) -> web.Response:
-            ok, _ctx, reason = await async_authenticate_pwa_request(
-                hass, request, config
-            )
-            if not ok:
-                return _auth_error_response(reason)
-            sw_path = config.static_pwa_dir / "sw.js"
-            if not await hass.async_add_executor_job(sw_path.is_file):
-                return web.Response(
-                    status=404, text="sw.js not built", headers=no_cache
-                )
-            body = await hass.async_add_executor_job(sw_path.read_text, "utf-8")
-            headers = {**no_cache, "Service-Worker-Allowed": "/"}
-            return web.Response(
-                text=body, content_type="application/javascript", headers=headers
-            )
 
     class StandaloneSessionView(HomeAssistantView):
         url = f"{base}/session"
@@ -421,15 +276,8 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                 return _auth_error_response(reason)
             lang = getattr(getattr(hass, "config", None), "language", "en") or "en"
             return web.json_response(
-                {
-                    "ok": True,
-                    "domain": config.domain,
-                    "version": config.version,
-                    "auth_mode": ctx["auth_mode"],
-                    "user": _serialize_user(ctx.get("user"), ctx.get("claims") or {}),
-                    "locale": {"language": lang},
-                },
-                headers=no_cache,
+                build_session_payload(config, ctx, lang),
+                headers=NO_CACHE_HEADERS,
             )
 
     class StandaloneRpcView(HomeAssistantView):
@@ -455,7 +303,7 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                         },
                     },
                     status=400,
-                    headers=no_cache,
+                    headers=NO_CACHE_HEADERS,
                 )
             if not isinstance(body, dict):
                 return web.json_response(
@@ -467,7 +315,7 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                         },
                     },
                     status=400,
-                    headers=no_cache,
+                    headers=NO_CACHE_HEADERS,
                 )
             cmd = str(body.get("type") or "")
             if not cmd.startswith(config.ws_prefix):
@@ -480,7 +328,7 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                         },
                     },
                     status=403,
-                    headers=no_cache,
+                    headers=NO_CACHE_HEADERS,
                 )
             handlers = hass.data.get("websocket_api", {})
             entry = handlers.get(cmd) if isinstance(handlers, dict) else None
@@ -494,7 +342,7 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                         },
                     },
                     status=404,
-                    headers=no_cache,
+                    headers=NO_CACHE_HEADERS,
                 )
             handler, schema = entry
             msg = dict(body)
@@ -508,7 +356,7 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                         "error": {"code": "invalid_format", "message": str(err)},
                     },
                     status=400,
-                    headers=no_cache,
+                    headers=NO_CACHE_HEADERS,
                 )
             conn = _HttpWsBridgeConnection(hass, ctx.get("user"))
             try:
@@ -523,7 +371,7 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                         "error": {"code": "timeout", "message": "Command timed out"},
                     },
                     status=504,
-                    headers=no_cache,
+                    headers=NO_CACHE_HEADERS,
                 )
             except Exception as err:
                 _LOGGER.exception("Standalone PWA RPC error for %s", cmd)
@@ -533,19 +381,24 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                         "error": {"code": "internal_error", "message": str(err)},
                     },
                     status=500,
-                    headers=no_cache,
+                    headers=NO_CACHE_HEADERS,
                 )
             if success:
                 return web.json_response(
-                    {"ok": True, "result": payload}, headers=no_cache
+                    {"ok": True, "result": payload}, headers=NO_CACHE_HEADERS
                 )
             return web.json_response(
-                {"ok": False, "error": payload}, status=400, headers=no_cache
+                {"ok": False, "error": payload}, status=400, headers=NO_CACHE_HEADERS
             )
 
-    hass.http.register_view(StandaloneManifestView())
-    hass.http.register_view(StandaloneShellView())
-    hass.http.register_view(StandaloneSwView())
+    for view in build_pwa_asset_views(
+        hass,
+        config,
+        base=base,
+        authenticate_fn=async_authenticate_pwa_request,
+        auth_error_fn=_auth_error_response,
+    ):
+        hass.http.register_view(view)
     hass.http.register_view(StandaloneSessionView())
     hass.http.register_view(StandaloneRpcView())
 
@@ -567,3 +420,21 @@ async def async_setup_standalone_pwa(
         )
     _register_views(hass, config)
     hass.data[reg_key] = True
+
+
+__all__ = [
+    "NO_CACHE_HEADERS",
+    "OIDC_HEADER_NAMES",
+    "PWA_AUTH_INGRESS_ONLY",
+    "PWA_AUTH_NONE",
+    "PWA_AUTH_OIDC",
+    "VALID_PWA_AUTH_MODES",
+    "StandalonePwaConfig",
+    "async_authenticate_pwa_request",
+    "async_setup_standalone_pwa",
+    "build_manifest_payload",
+    "build_pwa_asset_views",
+    "build_session_payload",
+    "normalize_pwa_auth_mode",
+    "read_sw_asset",
+]

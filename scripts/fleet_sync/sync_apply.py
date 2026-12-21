@@ -7,8 +7,6 @@ import logging
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 from .callers_bots import (
     get_caller_workflow_ai_solver,
     get_caller_workflow_bot,
@@ -34,13 +32,7 @@ from .callers_ci import (
     get_caller_workflow_template_sync_pr,
 )
 from .codemod import apply_v6_codemod
-from .constants import (
-    HA_INTEGRATION_RETIRED_FILES,
-    RETIRED_FILES,
-    TEMPLATE_LOCAL_DIR,
-    TEMPLATE_REPO,
-    TEMPLATE_VERSION,
-)
+from .constants import TEMPLATE_LOCAL_DIR, TEMPLATE_REPO, TEMPLATE_VERSION
 from .kits import (
     sync_addon_ui_kit,
     sync_flutter_tokens_kit,
@@ -49,7 +41,6 @@ from .kits import (
     sync_static_web_kit,
 )
 from .models import ChangeEntry, SyncChangeSet, collect_template_script_versions
-from .renovate import ensure_renovate_template_rule
 from .repo_files import (
     detect_repo_type,
     load_sync_manifest,
@@ -58,6 +49,13 @@ from .repo_files import (
     sync_repo_config_yml,
     sync_scripts_and_files,
     write_workflow_tracked,
+)
+from .sync_helpers import (
+    _keep_local_workflows,
+    _load_repo_cfg,
+    _remove_retired_files,
+    _sync_funding_yml,
+    _sync_renovate,
 )
 
 log = logging.getLogger("fleet_template_sync")
@@ -83,160 +81,6 @@ OBSOLETE_WORKFLOWS = (
 )
 
 
-def _load_repo_cfg(github_dir: Path) -> dict[str, Any]:
-    cfg_path = (
-        github_dir / "repo-config.yml"
-        if (github_dir / "repo-config.yml").is_file()
-        else github_dir / "hermes-repo.yml"
-    )
-    if not cfg_path.is_file():
-        return {}
-    try:
-        loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-        return loaded if isinstance(loaded, dict) else {}
-    except yaml.YAMLError as err:
-        log.warning("Could not parse %s: %s", cfg_path, err)
-        return {}
-
-
-def _keep_local_workflows(repo_cfg: dict[str, Any]) -> set[str]:
-    raw = repo_cfg.get("keep_local_workflows")
-    if not isinstance(raw, list):
-        return set()
-    return {str(item).strip() for item in raw if str(item).strip()}
-
-
-def _remove_retired_files(
-    clone_path: Path,
-    repo_full_name: str,
-    repo_type: str,
-    keep_local: set[str],
-    changes: SyncChangeSet,
-) -> None:
-    """Delete retired v6 files in child repositories."""
-    is_template_self = repo_full_name.lower() == TEMPLATE_REPO.lower()
-    retired = list(RETIRED_FILES)
-    if repo_type == "ha-integration":
-        retired.extend(HA_INTEGRATION_RETIRED_FILES)
-
-    for rel in retired:
-        if rel == "renovate.json":
-            # Handled by _sync_renovate so repo-specific customManagers are migrated first.
-            continue
-        if is_template_self and rel == ".github/workflows/fleet-sync.yml":
-            continue
-        if rel.startswith(".github/workflows/"):
-            wf_name = Path(rel).name
-            if wf_name in keep_local:
-                continue
-        target = clone_path / rel
-        if not target.is_file():
-            continue
-        target.unlink()
-        if rel.startswith(".github/workflows/"):
-            changes.workflows.append(
-                ChangeEntry(
-                    name=Path(rel).name,
-                    action="removed",
-                    old_ver="legacy",
-                    new_ver="—",
-                    note="Removed retired v6 workflow file",
-                )
-            )
-        else:
-            changes.configs.append(
-                ChangeEntry(
-                    name=rel,
-                    action="removed",
-                    note="Removed retired v6 config file (centralized in repo-template)",
-                )
-            )
-
-
-def _sync_funding_yml(
-    github_dir: Path,
-    repo_full_name: str,
-    repo_cfg: dict[str, Any],
-    changes: SyncChangeSet,
-) -> None:
-    raw_sponsors = repo_cfg.get("sponsors")
-    sponsors_cfg: dict[str, Any] = (
-        raw_sponsors if isinstance(raw_sponsors, dict) else {}
-    )
-    owner = repo_full_name.split("/", 1)[0] if "/" in repo_full_name else ""
-    sponsors_enabled = (
-        sponsors_cfg.get("enabled")
-        if "enabled" in sponsors_cfg
-        else (owner.lower() == "faserf")
-    )
-    if not sponsors_enabled:
-        return
-    gh_sponsor = str(
-        sponsors_cfg.get("github") or ("FaserF" if owner.lower() == "faserf" else "")
-    ).strip()
-    kofi_sponsor = str(sponsors_cfg.get("kofi") or "").strip()
-    paypal_sponsor = str(
-        sponsors_cfg.get("paypal") or ("FaserF" if owner.lower() == "faserf" else "")
-    ).strip()
-    funding_lines: list[str] = []
-    if gh_sponsor:
-        funding_lines.append(f"github: {gh_sponsor}")
-    if kofi_sponsor:
-        funding_lines.append(f"ko_fi: {kofi_sponsor}")
-    if paypal_sponsor:
-        funding_lines.append(f"custom: ['https://paypal.me/{paypal_sponsor}']")
-    if not funding_lines:
-        return
-    funding_path = github_dir / "FUNDING.yml"
-    funding_txt = "\n".join(funding_lines) + "\n"
-    if (
-        not funding_path.is_file()
-        or funding_path.read_text(encoding="utf-8") != funding_txt
-    ):
-        action = "updated" if funding_path.is_file() else "added"
-        funding_path.write_text(funding_txt, encoding="utf-8", newline="\n")
-        changes.configs.append(ChangeEntry(name=".github/FUNDING.yml", action=action))
-
-
-def _sync_renovate(
-    clone_path: Path,
-    github_dir: Path,
-    repo_cfg: dict[str, Any],
-    changes: SyncChangeSet,
-) -> None:
-    if repo_cfg.get("deprecated"):
-        root_ren = clone_path / "renovate.json"
-        if root_ren.is_file():
-            root_ren.unlink()
-            changes.configs.append(
-                ChangeEntry(
-                    name="renovate.json",
-                    action="removed",
-                    note="Retired root renovate.json on deprecated repository",
-                )
-            )
-        ren_path = github_dir / "renovate.json"
-        disabled_cfg = '{\n  "$schema": "https://docs.renovatebot.com/renovate-schema.json",\n  "enabled": false\n}\n'
-        if (
-            not ren_path.exists()
-            or ren_path.read_text(encoding="utf-8") != disabled_cfg
-        ):
-            ren_path.write_text(disabled_cfg, encoding="utf-8", newline="\n")
-            changes.configs.append(
-                ChangeEntry(
-                    name=".github/renovate.json",
-                    action="updated",
-                    note="Disabled Renovate because repository is marked deprecated",
-                )
-            )
-        return
-    raw_ren = repo_cfg.get("renovate")
-    ren_cfg: dict[str, Any] = raw_ren if isinstance(raw_ren, dict) else {}
-    if ren_cfg.get("enabled") is False:
-        return
-    ensure_renovate_template_rule(clone_path, changes)
-
-
 def _write_caller_if_not_kept(
     workflows_dir: Path,
     filename: str,
@@ -245,9 +89,8 @@ def _write_caller_if_not_kept(
     changes: SyncChangeSet,
     note: str = "",
 ) -> None:
-    if filename in keep_local:
-        return
-    write_workflow_tracked(workflows_dir, filename, content, changes, note=note)
+    if filename not in keep_local:
+        write_workflow_tracked(workflows_dir, filename, content, changes, note=note)
 
 
 def _sync_workflows(
@@ -260,11 +103,10 @@ def _sync_workflows(
     changes: SyncChangeSet,
 ) -> None:
     is_template_self = repo_full_name.lower() == TEMPLATE_REPO.lower()
-
     for obsolete in OBSOLETE_WORKFLOWS:
-        if obsolete in keep_local:
-            continue
-        if is_template_self and obsolete == "fleet-sync.yml":
+        if obsolete in keep_local or (
+            is_template_self and obsolete == "fleet-sync.yml"
+        ):
             continue
         obs_path = workflows_dir / obsolete
         if obs_path.exists():
@@ -443,7 +285,6 @@ def apply_sync_to_clone(
 
     prev_manifest = load_sync_manifest(github_dir)
     template_scripts = collect_template_script_versions(tpl_dir)
-
     sync_repo_config_yml(github_dir, repo_full_name, repo_type, changes)
     repo_cfg = _load_repo_cfg(github_dir)
     keep_local = _keep_local_workflows(repo_cfg)
@@ -474,7 +315,6 @@ def apply_sync_to_clone(
         from scripts.render_readme import is_readme_managed, render_readme
     except ImportError:
         from render_readme import is_readme_managed, render_readme  # type: ignore[import-not-found,no-redef]
-
     if is_readme_managed(clone_path):
         readme_path = clone_path / "README.md"
         old_readme = (
@@ -494,7 +334,6 @@ def apply_sync_to_clone(
             )
 
     _sync_renovate(clone_path, github_dir, repo_cfg, changes)
-
     for f in github_dir.rglob("*.y*ml"):
         try:
             txt = f.read_text(encoding="utf-8")
@@ -505,23 +344,24 @@ def apply_sync_to_clone(
             log.debug("Skipping YAML sanitization for %s: %s", f, err)
 
     fe_root = tpl_dir / "frontend-template"
-    has_frontend_panel = sync_frontend_ui_kit(
-        clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
-    )
-    has_addon_ui = sync_addon_ui_kit(
-        clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
-    )
-    has_flutter_tokens = sync_flutter_tokens_kit(
-        clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
-    )
-    has_kotlin_tokens = sync_kotlin_tokens_kit(
-        clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
-    )
-    has_static_web_kit = sync_static_web_kit(
-        clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
-    )
+    flags = {
+        "has_frontend_panel": sync_frontend_ui_kit(
+            clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
+        ),
+        "has_addon_ui": sync_addon_ui_kit(
+            clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
+        ),
+        "has_flutter_tokens": sync_flutter_tokens_kit(
+            clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
+        ),
+        "has_kotlin_tokens": sync_kotlin_tokens_kit(
+            clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
+        ),
+        "has_static_web_kit": sync_static_web_kit(
+            clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
+        ),
+    }
     apply_v6_codemod(clone_path, repo_type, repo_cfg, changes, template_dir=tpl_dir)
-
     try:
         from scripts.ha_config_flow_sync import sync_ha_config_flow_base
     except ImportError:
@@ -538,22 +378,12 @@ def apply_sync_to_clone(
             "template_ref": TEMPLATE_VERSION,
             "sync_tool_version": sync_tool_version,
             "scripts": template_scripts,
+            **{k: True for k, v in flags.items() if v},
         }
-        if has_frontend_panel:
-            new_manifest["has_frontend_panel"] = True
-        if has_addon_ui:
-            new_manifest["has_addon_ui"] = True
-        if has_flutter_tokens:
-            new_manifest["has_flutter_tokens"] = True
-        if has_kotlin_tokens:
-            new_manifest["has_kotlin_tokens"] = True
-        if has_static_web_kit:
-            new_manifest["has_static_web_kit"] = True
         manifest_txt = json.dumps(new_manifest, indent=2, sort_keys=True) + "\n"
         if (
             not manifest_path.is_file()
             or manifest_path.read_text(encoding="utf-8") != manifest_txt
         ):
             manifest_path.write_text(manifest_txt, encoding="utf-8")
-
     return changes

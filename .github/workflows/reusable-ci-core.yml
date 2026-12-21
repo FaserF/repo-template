@@ -110,27 +110,13 @@ jobs:
           IS_DRAFT: ${{ github.event.pull_request.draft == true && 'true' || 'false' }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          PROJECT_TYPE: ${{ inputs.project_type }}
+          REQ_TIER: ${{ inputs.tier }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
-          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
-          DETECT="scripts/ci_matrix_detect.py"
-          if [ ! -f "$DETECT" ] || [ ! -f "scripts/ci_matrix_capabilities.py" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/ci_matrix_capabilities.py" -o /tmp/ci_matrix_capabilities.py
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/ci_matrix_detect.py" -o /tmp/ci_matrix_detect.py
-            DETECT="/tmp/ci_matrix_detect.py"
-          fi
-          DRAFT_FLAG=""
-          [ "$IS_DRAFT" = "true" ] && DRAFT_FLAG="--draft"
-          python3 "$DETECT" \
-            --repo-root . \
-            --project-type "${{ inputs.project_type }}" \
-            --tier "${{ inputs.tier }}" \
-            --event "$EVENT_NAME" \
-            --ref "$REF_NAME" \
-            $DRAFT_FLAG \
-            --labels "$PR_LABELS" \
-            --diff-base "$BASE_SHA" \
-            --github-output "$GITHUB_OUTPUT" \
-            --pretty
+          INFRA="scripts/ci_infra_runner.py"
+          [ -f "$INFRA" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          python3 "$INFRA" detect-matrix
 
   backend:
     name: Backend & API (${{ needs.detect.outputs.archetype }} · ${{ needs.detect.outputs.tier }})
@@ -179,82 +165,14 @@ jobs:
           NORMAL_CMD: ${{ needs.detect.outputs.testing_normal_cmd }}
           FULL_CMD: ${{ needs.detect.outputs.testing_full_cmd }}
           API_HEALTH_URL: ${{ needs.detect.outputs.testing_api_health_url }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
-          python -m pip install --quiet uv || true
-          INSTALLER="python -m pip install --quiet"
-          command -v uv >/dev/null 2>&1 && INSTALLER="uv pip install --system --quiet"
-          if [ -f requirements_test.txt ]; then $INSTALLER -r requirements_test.txt; elif [ -f requirements.txt ]; then $INSTALLER -r requirements.txt; fi
-          if [ -f backend/requirements.txt ]; then $INSTALLER -r backend/requirements.txt; fi
-          # v6: migrated children pin the whole toolchain via `faserf-ha-templates[test]` / `faserf-addon-sdk[test]`.
-          # Only top up missing tools (never override pinned versions) to keep legacy children working.
-          CENTRAL_TOOLCHAIN=false
-          if [ -f requirements_test.txt ] && grep -Eq '^faserf-(ha-templates|addon-sdk)\[[^]]*test' requirements_test.txt; then CENTRAL_TOOLCHAIN=true; fi
-          if [ "$CENTRAL_TOOLCHAIN" = "true" ]; then
-            for tool in pytest pytest_asyncio pytest_timeout pytest_cov ruff yaml mypy; do
-              python -c "import $tool" 2>/dev/null || { echo "::warning::$tool missing from central toolchain, installing unpinned"; $INSTALLER "$(echo "$tool" | tr _ - | sed 's/^yaml$/pyyaml/')"; }
-            done
-          else
-            $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff pyyaml
+          RUNNER="scripts/ci_backend_runner.py"
+          if [ ! -f "$RUNNER" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_backend_runner.py" -o /tmp/ci_backend_runner.py
+            RUNNER="/tmp/ci_backend_runner.py"
           fi
-          if [ "$IS_HA" = "true" ]; then
-            python -c "import pytest_homeassistant_custom_component" 2>/dev/null || $INSTALLER pytest-homeassistant-custom-component
-            python -c "import habluetooth.util as u; assert hasattr(u, 'recover_adapter')" 2>/dev/null || $INSTALLER "habluetooth<6.0.0"
-            python -c 'import json, pathlib, subprocess, sys; reqs = [r for mf in sorted(pathlib.Path("custom_components").glob("*/manifest.json")) for r in json.loads(mf.read_text(encoding="utf-8-sig")).get("requirements", []) if isinstance(r, str) and r.startswith(("faserf-ha-templates", "faserf-addon-sdk"))]; reqs and subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", *reqs], check=True)'
-            if ! python -c "import faserf_ha_templates" 2>/dev/null && grep -rq "faserf_ha_templates" custom_components/ tests/ 2>/dev/null; then
-              $INSTALLER --no-deps "https://github.com/FaserF/repo-template/releases/download/v7.0.0/faserf_ha_templates-7.0.0-py3-none-any.whl" || $INSTALLER --no-deps "https://github.com/FaserF/repo-template/releases/download/v6.2.0/faserf_ha_templates-6.2.0-py3-none-any.whl" || $INSTALLER --no-deps faserf-ha-templates
-            fi
-          fi
-          if [ -f .github/faserf/ruff.toml ]; then
-            # Migrated: honor repo config (which extends .github/faserf/ruff.toml), or fall back to central config directly
-            if [ -f ruff.toml ] || [ -f .ruff.toml ] || ([ -f pyproject.toml ] && grep -q '\[tool\.ruff' pyproject.toml); then
-              ruff check .
-            else
-              ruff check --config .github/faserf/ruff.toml .
-            fi
-          else
-            ruff check --select E,F,W,I,UP --ignore E501,C901 .
-          fi
-          MYPY_ARGS=()
-          if [ -f .github/faserf/mypy.ini ]; then
-            MYPY_CFG=".github/faserf/mypy.ini"
-            if [ -f mypy.local.ini ]; then
-              # Merge repo-local overrides on top of the central baseline (local keys/sections win)
-              MYPY_CFG="${RUNNER_TEMP:-/tmp}/faserf-mypy.ini"
-              python -c 'import configparser, pathlib, sys; c = configparser.ConfigParser(interpolation=None); c.optionxform = str; c.read([".github/faserf/mypy.ini", "mypy.local.ini"], encoding="utf-8"); f = pathlib.Path(sys.argv[1]).open("w", encoding="utf-8"); c.write(f); f.close()' "$MYPY_CFG"
-            fi
-            MYPY_ARGS=(--config-file "$MYPY_CFG")
-          elif [ -f mypy.local.ini ]; then
-            MYPY_ARGS=(--config-file mypy.local.ini)
-          fi
-          if [ "$TIER" != "short" ] && { [ ${#MYPY_ARGS[@]} -gt 0 ] || [ -f mypy.ini ] || ([ -f pyproject.toml ] && grep -q '\[tool\.mypy\]' pyproject.toml); }; then
-            python -c "import mypy" 2>/dev/null || $INSTALLER mypy
-            if [ "$IS_HA" = "true" ] && [ -d custom_components ]; then mypy --no-warn-unused-ignores "${MYPY_ARGS[@]}" custom_components; else mypy --no-warn-unused-ignores "${MYPY_ARGS[@]}" .; fi
-          fi
-          if [ "$TIER" != "short" ] && [ "$IS_HA" = "true" ] && [ -f script/check_quality_scale.py ]; then
-            $INSTALLER packaging
-            python script/check_quality_scale.py
-          fi
-          if [ "$TIER" != "short" ] && [ "$HAS_ALEMBIC" = "true" ]; then
-            if [ -f backend/alembic.ini ]; then (cd backend && alembic upgrade head || true); else alembic upgrade head || true; fi
-          fi
-          if [ -d tests ]; then
-            if [ "$TIER" = "short" ]; then
-              PYTHONPATH=".:scripts" python -m pytest tests/ -q --maxfail=3 -m "not slow and not e2e and not live" --timeout=30
-            elif [ "$IS_HA" = "true" ] && [ -d custom_components ]; then
-              PYTHONPATH=".:scripts" python -m pytest tests/ -v --timeout=60 --cov=custom_components --cov-report=xml
-            else
-              PYTHONPATH=".:scripts" python -m pytest tests/ -v --timeout=60 --cov-report=xml
-            fi
-          fi
-          if [ "$TIER" = "short" ] && [ -n "$SHORT_CMD" ]; then bash -c "$SHORT_CMD"; fi
-          if [ "$TIER" = "normal" ] && [ -n "$NORMAL_CMD" ]; then bash -c "$NORMAL_CMD"; fi
-          if [ "$TIER" = "full" ] && [ -n "$FULL_CMD" ]; then bash -c "$FULL_CMD"; fi
-          if [ "$TIER" != "short" ] && [ -n "$API_HEALTH_URL" ]; then
-            SMOKE="scripts/test_api_smoke.py"
-            [ -f "$SMOKE" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
-            [ -f "$SMOKE" ] || SMOKE="/tmp/test_api_smoke.py"
-            python "$SMOKE" --health-url "$API_HEALTH_URL"
-          fi
+          python "$RUNNER"
 
       - name: Upload Coverage to Codecov
         if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short' && hashFiles('coverage.xml') != ''
@@ -275,25 +193,8 @@ jobs:
         env:
           TIER: ${{ needs.detect.outputs.tier }}
         run: |
-          MOD_DIRS=$(find . -maxdepth 3 -name "go.mod" -not -path "*/vendor/*" -not -path "*/node_modules/*" -exec dirname {} \; | sort -u)
-          if [ -z "$MOD_DIRS" ]; then
-            echo "::notice::No go.mod found, skipping Go validation."
-            exit 0
-          fi
-          for d in $MOD_DIRS; do
-            echo "::group::Go validation in $d"
-            (
-              cd "$d"
-              go vet ./...
-              if [ "$TIER" = "short" ]; then
-                go test -short ./...
-              elif [ "$TIER" = "full" ]; then
-                go test -v -race -coverprofile=coverage.out ./...
-              else
-                go test -v -race ./...
-              fi
-            )
-            echo "::endgroup::"
+          for d in $(find . -maxdepth 3 -name "go.mod" -not -path "*/vendor/*" -not -path "*/node_modules/*" -exec dirname {} \; | sort -u); do
+            (cd "$d" && go vet ./... && if [ "$TIER" = "short" ]; then go test -short ./...; elif [ "$TIER" = "full" ]; then go test -v -race -coverprofile=coverage.out ./...; else go test -v -race ./...; fi)
           done
 
       - name: Setup .NET
@@ -393,60 +294,24 @@ jobs:
           TIER: ${{ needs.detect.outputs.tier }}
           UX_CHECK: ${{ needs.detect.outputs.testing_ux_compliance }}
           PWA_CHECK: ${{ needs.detect.outputs.testing_pwa_check }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
           UX_SCRIPT="scripts/test_ux_compliance.mjs"
           if [ ! -f "$UX_SCRIPT" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/test_ux_compliance.mjs" -o /tmp/test_ux_compliance.mjs || true
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_ux_compliance.mjs" -o /tmp/test_ux_compliance.mjs || true
             [ -f /tmp/test_ux_compliance.mjs ] && UX_SCRIPT="/tmp/test_ux_compliance.mjs"
           fi
-          # shellcheck disable=SC2016
-          node -e '
-            const fs = require("node:fs");
-            const { execSync } = require("node:child_process");
-            const dirs = JSON.parse(process.env.FRONTEND_DIRS || "[]");
-            const tier = process.env.TIER || "normal";
-            for (const entry of dirs) {
-              console.log(`\n=== Frontend: ${entry.dir} (mode=${entry.mode}, tier=${tier}) ===`);
-              const opts = { cwd: entry.dir, stdio: "inherit" };
-              execSync(fs.existsSync(entry.dir + "/package-lock.json") ? "npm ci || npm install" : "npm install", opts);
-              if (entry.has_typecheck) execSync("npm run typecheck --if-present && npm run type-check --if-present", opts);
-              if (entry.has_lint) execSync("npm run lint --if-present", opts);
-              if (tier !== "short") {
-                const pkgScripts = JSON.parse(fs.readFileSync(entry.dir + "/package.json", "utf8")).scripts || {};
-                if (entry.mode === "pages" && pkgScripts.ingest) execSync("npm run ingest", opts);
-                if (pkgScripts["build:release"]) execSync("npm run build:release", opts);
-                else if (pkgScripts.build) execSync("npm run build", opts);
-                if (entry.has_test) execSync("npm test --if-present", opts);
-              }
-            }
-          '
-          if [ "$TIER" != "short" ]; then
-            CONTRACT_SCRIPT="scripts/validate_ui_contract.mjs"
-            if [ ! -f "$CONTRACT_SCRIPT" ]; then
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/validate_ui_contract.mjs" -o /tmp/validate_ui_contract.mjs || true
-              [ -f /tmp/validate_ui_contract.mjs ] && CONTRACT_SCRIPT="/tmp/validate_ui_contract.mjs"
-            fi
-            if [ -f "$CONTRACT_SCRIPT" ]; then
-              CONTRACT_SCRIPT="$CONTRACT_SCRIPT" node -e '
-                const fs = require("node:fs");
-                const path = require("node:path");
-                const { execFileSync } = require("node:child_process");
-                const dirs = JSON.parse(process.env.FRONTEND_DIRS || "[]");
-                const script = process.env.CONTRACT_SCRIPT;
-                for (const entry of dirs) {
-                  if (entry.mode !== "astro" && entry.mode !== "pages") continue;
-                  const dist = path.join(entry.dir, "dist");
-                  if (!fs.existsSync(dist)) continue;
-                  execFileSync("node", [script, "--dist", dist, "--mode", entry.mode, "--all-pages", "--check-assets"], { stdio: "inherit" });
-                }
-              '
-            fi
+          CONTRACT_SCRIPT="scripts/validate_ui_contract.mjs"
+          if [ ! -f "$CONTRACT_SCRIPT" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/validate_ui_contract.mjs" -o /tmp/validate_ui_contract.mjs || true
+            [ -f /tmp/validate_ui_contract.mjs ] && CONTRACT_SCRIPT="/tmp/validate_ui_contract.mjs"
           fi
-          if [ "$TIER" != "short" ] && [ "$UX_CHECK" = "true" ] && [ -f "$UX_SCRIPT" ]; then
-            PWA_FLAG=""
-            [ "$TIER" = "full" ] && [ "$PWA_CHECK" = "true" ] && PWA_FLAG="--check-pwa"
-            node "$UX_SCRIPT" --dir . $PWA_FLAG
+          FE_RUNNER="scripts/ci_frontend_runner.mjs"
+          if [ ! -f "$FE_RUNNER" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_frontend_runner.mjs" -o /tmp/ci_frontend_runner.mjs
+            FE_RUNNER="/tmp/ci_frontend_runner.mjs"
           fi
+          UX_SCRIPT="$UX_SCRIPT" CONTRACT_SCRIPT="$CONTRACT_SCRIPT" node "$FE_RUNNER"
 
   infra-and-docker:
     name: Infra, Docker & Shell (${{ needs.detect.outputs.tier }})
@@ -460,26 +325,12 @@ jobs:
           fetch-depth: 1
 
       - name: Validate JSON/YAML, Managed README & Shared Sync
+        env:
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
-          python3 -c "
-          import glob, json
-          try: import yaml
-          except ImportError: yaml = None
-          for f in glob.glob('**/*.json', recursive=True):
-              if any(x in f for x in ('.venv', 'node_modules', 'dist/')): continue
-              raw = open(f, 'rb').read()
-              enc = 'utf-16' if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else 'utf-8-sig'
-              json.loads(raw.decode(enc))
-          if yaml:
-              yaml.add_multi_constructor('tag:yaml.org,2002:python/name:', lambda l, s, n: None, Loader=yaml.SafeLoader)
-              yaml.add_multi_constructor('!', lambda l, s, n: None, Loader=yaml.SafeLoader)
-              for f in glob.glob('**/*.yaml', recursive=True) + glob.glob('**/*.yml', recursive=True):
-                  if any(x in f for x in ('.venv', 'node_modules', 'dist/')): continue
-                  yaml.safe_load(open(f, encoding='utf-8-sig'))
-          "
-          CFG=".github/repo-config.yml"; [ -f "$CFG" ] || CFG=".github/hermes-repo.yml"
-          if [ -f scripts/render_readme.py ] && [ -f "$CFG" ]; then python3 scripts/render_readme.py --root . --check || true; fi
-          if [ -f .scripts/sync_shared_base.py ]; then python3 .scripts/sync_shared_base.py --check; fi
+          INFRA="scripts/ci_infra_runner.py"
+          [ -f "$INFRA" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          python3 "$INFRA" validate-config
 
       - name: Template Drift Guard & Auto-Revert
         if: >-
@@ -509,24 +360,13 @@ jobs:
 
       - name: ShellCheck & BATS / Installer Suites
         if: needs.detect.outputs.is_shell == 'true' && needs.detect.outputs.tier != 'short'
+        env:
+          TIER: ${{ needs.detect.outputs.tier }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
-          if ! command -v shellcheck >/dev/null 2>&1; then
-            sudo apt-get update -y && sudo apt-get install -y shellcheck bats || true
-          fi
-          if command -v shellcheck >/dev/null 2>&1; then
-            find . -name "*.sh" ! -path "./.git/*" ! -path "./node_modules/*" | sort | while IFS= read -r script; do
-              shellcheck --severity=warning --shell=bash "$script" || echo "::warning::ShellCheck warning in $script"
-            done
-          fi
-          if [ "${{ needs.detect.outputs.tier }}" = "full" ]; then
-            if [ -d tests/shell ] && command -v bats >/dev/null 2>&1; then
-              bats --tap tests/shell/*.bats
-            fi
-            if [ -f tests/installer/run_tests.sh ]; then
-              chmod +x tests/installer/run_tests.sh
-              bash tests/installer/run_tests.sh
-            fi
-          fi
+          INFRA="scripts/ci_infra_runner.py"
+          [ -f "$INFRA" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          python3 "$INFRA" shell-checks
 
   e2e:
     name: Fullstack / Custom E2E (${{ needs.detect.outputs.tier }})

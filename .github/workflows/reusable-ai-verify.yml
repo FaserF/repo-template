@@ -82,9 +82,11 @@ jobs:
           TARGET_VERSION: ${{ inputs.target_version }}
           TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
-          if [ -f scripts/ai_release_verify.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_critic_gate.py ]; then
+          if [ -f scripts/ai_release_verify.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_omniroute.py ] && [ -f scripts/ai_critic_gate.py ] && [ -f scripts/check_file_line_limit.py ]; then
             python3 scripts/ai_release_verify.py
           else
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_omniroute.py" -o /tmp/ai_omniroute.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_context_helpers.py" -o /tmp/ai_context_helpers.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_critic_gate.py" -o /tmp/ai_critic_gate.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_release_verify.py" -o /tmp/ai_release_verify.py

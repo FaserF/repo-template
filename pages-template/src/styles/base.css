@@ -1,0 +1,199 @@
+/* Ecosystem accent hues (Token Contract v5) */
+:root,
+:root[data-faserf-eco="app"] {
+  --faserf-eco-accent: oklch(0.58 0.17 265);
+}
+:root[data-faserf-eco="ha"] {
+  --faserf-eco-accent: oklch(0.60 0.15 240);
+}
+:root[data-faserf-eco="jellyfin"] {
+  --faserf-eco-accent: oklch(0.55 0.20 300);
+}
+:root[data-faserf-eco="infra"] {
+  --faserf-eco-accent: oklch(0.60 0.11 190);
+}
+
+:root {
+  --sl-font: var(--faserf-font-sans, "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif);
+  --sl-font-mono: var(--faserf-font-mono, "IBM Plex Mono", ui-monospace, monospace);
+  --faserf-tap-min: 44px;
+
+  --sl-color-accent: var(--faserf-eco-accent, var(--faserf-accent, oklch(0.60 0.15 240)));
+  --sl-color-accent-low: color-mix(in oklch, var(--sl-color-accent) 18%, #070a0f);
+  --sl-color-accent-high: color-mix(in oklch, var(--sl-color-accent) 42%, #ffffff);
+  --sl-color-text-accent: var(--sl-color-accent-high);
+
+  --sl-color-bg: var(--faserf-bg);
+  --sl-color-bg-nav: var(--faserf-glass-elevated);
+  --sl-color-bg-sidebar: var(--faserf-glass-bg);
+  --sl-color-bg-inline-code: var(--faserf-surface-2);
+  --sl-color-hairline-light: var(--faserf-border);
+  --sl-color-hairline: var(--faserf-border);
+  --sl-color-text: var(--faserf-text);
+  --sl-color-gray-2: var(--faserf-text-muted);
+  --sl-color-gray-3: var(--faserf-text-muted);
+  --sl-color-gray-4: var(--faserf-text-subtle);
+  --sl-color-gray-5: var(--faserf-surface-2);
+  --sl-color-gray-6: var(--faserf-surface);
+  --faserf-inner-highlight: inset 0 1px 0 var(--faserf-glass-highlight);
+}
+
+:root[data-theme="light"],
+:root[data-faserf-theme="light"] {
+  --sl-color-accent: color-mix(in oklch, var(--faserf-eco-accent) 88%, #000000);
+  --sl-color-accent-low: var(--faserf-accent-soft);
+  --sl-color-accent-high: var(--faserf-accent-text);
+  --sl-color-text-accent: var(--faserf-accent-text);
+
+  --sl-color-bg: var(--faserf-bg);
+  --sl-color-bg-nav: var(--faserf-glass-elevated);
+  --sl-color-bg-sidebar: var(--faserf-glass-bg);
+  --sl-color-bg-inline-code: var(--faserf-surface-2);
+  --sl-color-hairline-light: var(--faserf-border);
+  --sl-color-hairline: var(--faserf-border);
+  --sl-color-text: var(--faserf-text);
+  --sl-color-gray-2: var(--faserf-text-muted);
+  --sl-color-gray-3: var(--faserf-text-muted);
+  --sl-color-gray-4: var(--faserf-text-subtle);
+  --sl-color-gray-5: var(--faserf-surface-2);
+  --sl-color-gray-6: var(--faserf-surface);
+  --faserf-inner-highlight: inset 0 1px 0 var(--faserf-glass-highlight);
+}
+
+:root[data-theme="dark"][data-faserf-oled] {
+  --sl-color-bg: var(--faserf-bg);
+  --sl-color-bg-nav: var(--faserf-glass-elevated);
+  --sl-color-bg-sidebar: var(--faserf-glass-bg);
+  --sl-color-gray-6: var(--faserf-surface);
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 65% 40% at 15% 0%, color-mix(in oklch, var(--sl-color-accent) 16%, transparent), transparent 60%),
+    radial-gradient(ellipse 50% 35% at 88% 8%, color-mix(in oklch, var(--sl-color-accent) 9%, transparent), transparent 55%);
+  background-repeat: no-repeat;
+}
+
+@keyframes faserf-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+header.header {
+  background: var(--sl-color-bg-nav);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+
+.hero {
+  animation: faserf-fade-up 420ms var(--faserf-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  padding-block: clamp(2rem, 5vw, 4rem);
+}
+
+.hero h1 {
+  font-size: clamp(2.1rem, 4.4vw, 3.6rem);
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  background: linear-gradient(135deg, var(--sl-color-text) 55%, var(--sl-color-accent-high));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+:root[data-theme="light"] .hero h1 {
+  background: linear-gradient(135deg, #0f172a 55%, var(--sl-color-accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hero .tagline {
+  font-size: clamp(1rem, 1.35vw, 1.2rem);
+  line-height: 1.55;
+  color: var(--sl-color-gray-3);
+  max-width: 60ch;
+}
+
+.hero .actions a,
+.faserf-md-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  min-height: var(--faserf-tap-min, 44px);
+  padding: 0.5rem 1.25rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid var(--sl-color-hairline);
+  background: var(--sl-color-gray-6);
+  color: var(--sl-color-text);
+  transition:
+    transform 200ms var(--faserf-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 220ms var(--faserf-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms ease;
+}
+
+.faserf-md-button--primary {
+  background: var(--sl-color-accent);
+  border-color: var(--sl-color-accent);
+  color: #ffffff;
+}
+
+.hero .actions a:hover,
+.faserf-md-button:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: 0 10px 26px color-mix(in oklch, var(--sl-color-accent) 28%, transparent);
+}
+
+.hero .actions a:focus-visible,
+.faserf-md-button:focus-visible,
+.faserf-badge:focus-visible,
+.sidebar-content a:focus-visible {
+  outline: 2px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}
+
+/* Collapsible MkDocs admonitions (??? / ???+) */
+details.faserf-collapsible {
+  margin: 1rem 0;
+  padding: 0.85rem 1.1rem;
+  border-radius: 14px;
+  border: 1px solid var(--sl-color-hairline);
+  border-left: 4px solid var(--sl-color-accent);
+  background: var(--sl-color-gray-6);
+  box-shadow: var(--faserf-inner-highlight);
+}
+details.faserf-collapsible--tip {
+  border-left-color: #22c55e;
+}
+details.faserf-collapsible--caution {
+  border-left-color: #f59e0b;
+}
+details.faserf-collapsible--danger {
+  border-left-color: #ef4444;
+}
+details.faserf-collapsible > summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--sl-color-text);
+  min-height: 28px;
+}
+details.faserf-collapsible[open] > summary {
+  margin-bottom: 0.65rem;
+}
+
+/* Structured Quick Links row */
+.faserf-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.25rem 0 0;
+}

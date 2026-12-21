@@ -25,7 +25,22 @@ All fleet repositories invoke **thin caller workflows** pointing to `FaserF/repo
 | `reusable-ai-solver.yml` | Scoped OmniRoute Issue/PR Solver | Multi-stack `ai_critic_gate.py`, shared `ai_lease.py` lock preventing Oracle Hermes collisions, auto `hermes:escalate` handoff |
 | `reusable-ai-verify.yml` | Pre-Release AI Verification Gate | Inspects `last_tag..HEAD` diff, enforces risk gate (`risk_level=high` blocks) |
 | `reusable-security-scanner.yml` | Secret & Credential Remediation | Extracted `scripts/security_scanner.py`, bot identity aligned, HMAC webhook alert on secret hits |
-| `reusable-linter.yml` | Tiered Code Quality | Ruff, Mypy, ESLint, Actionlint, Markdownlint, ShellCheck, Encoding, Bandit (all helper fetches pinned to `template_ref`) |
+| `reusable-linter.yml` | Tiered Code Quality | Ruff, Mypy, ESLint, Actionlint, Markdownlint, ShellCheck, Encoding, **File Line Limit Guard (≤ 500L)**, Bandit (all helper fetches pinned to `template_ref`) |
+
+## Universal ≤ 500-Line Limit Guard
+
+`scripts/check_file_line_limit.py` runs as a blocking check in both `reusable-linter.yml` (full repo) and `scripts/ai_critic_gate.py` (changed files in `ai-verify` / `ai-solver` / `pr-reviewer`).
+
+- **Scope**: ALL git-tracked code, tests, docs/Markdown, agent rules, skills, and GitHub workflows must stay **≤ 500 lines** (target `< 250`).
+- **Auto-exclusions**: `CHANGELOG.md`, lockfiles, `LICENSE*`/`NOTICE*`, `**/translations/*.json`, `**/locales/*.json`, `**/i18n/*.json`, `strings.json`, `demo-data.json`, `project_manifest.json`, `**/vendor/**`, `**/static/assets/**`, `publish/*.xml`, `*.min.*`, `*.bundle.*`, `*.map`, `*.d.ts`, `*.svg`, and binaries.
+- **Explicit exemptions**: Only concrete per-file paths with a mandatory `reason` (≥ 8 chars) in `.github/hermes-repo.yml` (`wildcards` and `max_lines > 500` are rejected):
+
+  ```yaml
+  line_limit:
+    exclude:
+      - path: vendor_upstream/script.pl
+        reason: "Upstream vendored script maintained externally"
+  ```
 
 ## Runner Routing & Quota Conservation
 

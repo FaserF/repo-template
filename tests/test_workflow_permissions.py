@@ -132,8 +132,11 @@ class WorkflowPermissionsTests(unittest.TestCase):
 
     def test_reusable_release_verifies_hacs_manifest_version(self) -> None:
         txt = (WF_DIR / "reusable-release.yml").read_text(encoding="utf-8")
+        pkg_txt = (REPO_ROOT / "scripts" / "release_packaging.py").read_text(
+            encoding="utf-8"
+        )
         self.assertIn("ref: ${{ inputs.tag_name || '' }}", txt)
-        self.assertIn("Manifest version mismatch", txt)
+        self.assertIn("Manifest version mismatch", pkg_txt)
 
     def test_reusable_triage_version_regex_avoids_words(self) -> None:
         txt = (

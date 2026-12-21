@@ -341,8 +341,10 @@ def sync_scripts_and_files(
     keep_local = repo_type == "ha-addon"
     addon_helpers = (
         "generate_changelog.py",
+        "changelog_format.py",
         "changelog_lib.py",
         "version_manager.py",
+        "version_bumpers.py",
         "release_sync.py",
     )
 

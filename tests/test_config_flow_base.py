@@ -210,6 +210,7 @@ class ConfigFlowBaseTests(unittest.TestCase):
                 repo, "ha-integration", {}, changes, ChangeEntry, REPO_ROOT
             )
             self.assertTrue((comp / "config_flow_base.py").is_file())
+            self.assertTrue((comp / "config_flow_helpers.py").is_file())
             strings = json.loads((comp / "strings.json").read_text(encoding="utf-8"))
             self.assertIn("privacy", strings["config"]["step"])
             self.assertIn("privacy_required", strings["config"]["error"])

@@ -286,6 +286,39 @@ def codemod_requirements_test(
     return True
 
 
+def update_agent_file_line_limit(clone_path: Path, changes: SyncChangeSet) -> int:
+    """Non-destructively update 600-line rules to 500-line universal rules in AGENTS.md/CLAUDE.md."""
+    updated = 0
+    replacements = (
+        (
+            r"$\le 600$ lines (ideal target: $< 300$ lines)",
+            r"$\le 500$ lines (ideal target: $< 250$ lines)",
+        ),
+        ("<= 600 lines", "<= 500 lines"),
+        ("≤ 600 lines", "≤ 500 lines"),
+        ("600-line limit", "500-line limit"),
+    )
+    for name in ("AGENTS.md", "CLAUDE.md", "GEMINI.md"):
+        doc = clone_path / name
+        if not doc.is_file():
+            continue
+        original = doc.read_text(encoding="utf-8", errors="ignore")
+        patched = original
+        for old, new in replacements:
+            patched = patched.replace(old, new)
+        if patched != original:
+            doc.write_text(patched, encoding="utf-8", newline="\n")
+            updated += 1
+            changes.configs.append(
+                ChangeEntry(
+                    name=name,
+                    action="updated",
+                    note="v7 codemod: updated line-limit guideline from 600 to 500 lines",
+                )
+            )
+    return updated
+
+
 def apply_v6_codemod(
     clone_path: Path,
     repo_type: str,
@@ -332,6 +365,7 @@ def apply_v6_codemod(
         clone_path, repo_type, changes, template_dir=template_dir
     ):
         modified += 1
+    modified += update_agent_file_line_limit(clone_path, changes)
 
     return modified
 

@@ -224,7 +224,7 @@ class AICriticGateTests(unittest.TestCase):
             with patch.object(gate, "_run", return_value=(0, "")):
                 ok, report = gate.run_programmatic_checks(root, ["big.py"])
             self.assertFalse(ok)
-            self.assertIn("exceeds 600-line limit", report)
+            self.assertIn("exceeds 500-line limit", report)
 
     def test_rejects_silent_except_pass_and_raise_e(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

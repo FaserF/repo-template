@@ -255,12 +255,15 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
-          if [ -f scripts/ai_solver.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_critic_gate.py ] && [ -f scripts/ai_lease.py ]; then
+          if [ -f scripts/ai_solver.py ] && [ -f scripts/ai_solver_tools.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_omniroute.py ] && [ -f scripts/ai_critic_gate.py ] && [ -f scripts/ai_lease.py ] && [ -f scripts/check_file_line_limit.py ]; then
             python3 scripts/ai_solver.py
           else
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_omniroute.py" -o /tmp/ai_omniroute.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_context_helpers.py" -o /tmp/ai_context_helpers.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_critic_gate.py" -o /tmp/ai_critic_gate.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_lease.py" -o /tmp/ai_lease.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_solver_tools.py" -o /tmp/ai_solver_tools.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_solver.py" -o /tmp/ai_solver.py
             PYTHONPATH=/tmp python3 /tmp/ai_solver.py
           fi

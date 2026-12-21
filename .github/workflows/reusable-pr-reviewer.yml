@@ -132,10 +132,12 @@ jobs:
           SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
           TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
-          if [ -f scripts/pr_reviewer.py ] && [ -f scripts/ai_context_helpers.py ]; then
+          if [ -f scripts/pr_reviewer.py ] && [ -f scripts/pr_reviewer_gh.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_omniroute.py ]; then
             python3 scripts/pr_reviewer.py
           else
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_omniroute.py" -o /tmp/ai_omniroute.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_context_helpers.py" -o /tmp/ai_context_helpers.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/pr_reviewer_gh.py" -o /tmp/pr_reviewer_gh.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/pr_reviewer.py" -o /tmp/pr_reviewer.py
             PYTHONPATH=/tmp python3 /tmp/pr_reviewer.py
           fi

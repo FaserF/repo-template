@@ -22,16 +22,18 @@ if __package__:
         call_omniroute,
         soft_fail,
     )
+    from .check_file_line_limit import check_paths as check_line_limits
 else:
     from ai_context_helpers import (
         OmniRouteUnavailableError,
         call_omniroute,
         soft_fail,
     )
+    from check_file_line_limit import check_paths as check_line_limits
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
-MAX_FILE_LINES = 600
+MAX_FILE_LINES = 500
 SOURCE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go"}
 SECRET_PATTERNS = (
     re.compile(r"gh[pousr]_[A-Za-z0-9_]{20,}"),
@@ -114,16 +116,16 @@ def run_programmatic_checks(
     failures: list[str] = []
     notes: list[str] = []
 
+    violations, config_errors = check_line_limits(
+        repo_root, files, max_lines=MAX_FILE_LINES
+    )
+    failures.extend(config_errors)
+    for v in violations:
+        failures.append(f"{v.path}: {v.lines} lines exceeds {v.limit}-line limit")
+
     for rel in files:
         p = (repo_root / rel).resolve()
-        if not p.is_file() or p.suffix.lower() not in SOURCE_EXTS:
-            continue
-        lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
-        if len(lines) > MAX_FILE_LINES:
-            failures.append(
-                f"{rel}: {len(lines)} lines exceeds {MAX_FILE_LINES}-line limit"
-            )
-        if p.suffix.lower() == ".py":
+        if p.is_file() and p.suffix.lower() == ".py":
             failures.extend(_check_python_ast(p))
 
     _, diff_out = _run(["git", "diff", "HEAD"], repo_root, timeout=20)

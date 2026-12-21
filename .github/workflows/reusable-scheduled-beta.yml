@@ -83,7 +83,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in version_manager.py smart_beta.py; do
+          for f in version_manager.py version_bumpers.py smart_beta.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             else

@@ -3,92 +3,29 @@ name: Release & Changelog
 on:
   workflow_call:
     inputs:
-      tag_name:
-        description: "Explicit tag name (for v* tag pushes or re_release target)"
-        type: string
-        default: ""
-      channel:
-        description: "Release channel (stable, rc, beta, nightly)"
-        type: string
-        default: "stable"
-      bump_level:
-        description: "Version increment (patch, minor, major, hotfix)"
-        type: string
-        default: "patch"
-      release_type:
-        description: "Legacy alias for bump_level or channel"
-        type: string
-        default: ""
-      version_override:
-        description: "Force explicit target version (e.g. 1.2.3 or 2026.11.0b1)"
-        type: string
-        default: ""
-      re_release:
-        description: "Re-release / update existing tag & GitHub release without bumping version"
-        type: boolean
-        default: false
-      sync_counterpart:
-        description: "Trigger paired counterpart release sync (when enabled in .github/hermes-repo.yml)"
-        type: boolean
-        default: true
-      update_changelog_file:
-        description: "Prepend generated entry to CHANGELOG.md (also controlled by hermes-repo.yml)"
-        type: boolean
-        default: false
-      custom_message:
-        description: "Optional highlight message prepended to release notes"
-        type: string
-        default: ""
-      draft:
-        description: "Create as draft release"
-        type: boolean
-        default: false
-      extra_files:
-        description: "Optional extra release asset glob/paths"
-        type: string
-        default: ""
-      prerelease:
-        description: "Prerelease flag override (auto, true, false)"
-        type: string
-        default: "auto"
-      floating_major_tag:
-        description: "Update floating major version tag (e.g. v1) on stable releases"
-        type: boolean
-        default: false
-      post_dev_bump:
-        description: "Post-release -dev0 bump ('auto', 'true', or 'false'; auto respects hermes-repo.yml)"
-        type: string
-        default: "auto"
-      ai_verify:
-        description: "Run pre-release AI & deterministic verification gate before releasing"
-        type: boolean
-        default: false
-      verify_mode:
-        description: "Release gate mode ('auto': full on stable & fast on pre-release; 'full', 'fast', 'skip')"
-        type: string
-        default: "auto"
-      skip_gates:
-        description: "Emergency hotfix bypass for pre-release gates (logged loudly in release & webhook)"
-        type: boolean
-        default: false
-      template_ref:
-        description: "Pinned FaserF/repo-template ref for helper scripts"
-        type: string
-        default: "v7"
-      runner:
-        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
-        type: string
-        default: "auto"
+      tag_name: { description: "Explicit tag name", type: string, default: "" }
+      channel: { description: "Release channel (stable, rc, beta, nightly)", type: string, default: "stable" }
+      bump_level: { description: "Version increment (patch, minor, major, hotfix)", type: string, default: "patch" }
+      release_type: { description: "Legacy alias for bump_level or channel", type: string, default: "" }
+      version_override: { description: "Force explicit target version", type: string, default: "" }
+      re_release: { description: "Update existing tag/release without bumping", type: boolean, default: false }
+      sync_counterpart: { description: "Trigger paired counterpart release sync", type: boolean, default: true }
+      update_changelog_file: { description: "Prepend generated entry to CHANGELOG.md", type: boolean, default: false }
+      custom_message: { description: "Optional highlight prepended to release notes", type: string, default: "" }
+      draft: { description: "Create as draft release", type: boolean, default: false }
+      extra_files: { description: "Optional extra release asset glob/paths", type: string, default: "" }
+      prerelease: { description: "Prerelease override (auto, true, false)", type: string, default: "auto" }
+      floating_major_tag: { description: "Update floating major tag (e.g. v1) on stable", type: boolean, default: false }
+      post_dev_bump: { description: "Post-release -dev0 bump (auto, true, false)", type: string, default: "auto" }
+      ai_verify: { description: "Run pre-release AI & deterministic verification gate", type: boolean, default: false }
+      verify_mode: { description: "Gate mode (auto, full, fast, skip)", type: string, default: "auto" }
+      skip_gates: { description: "Emergency hotfix bypass for pre-release gates", type: boolean, default: false }
+      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v7" }
+      runner: { description: "Runner (ubuntu-latest, self-hosted, auto)", type: string, default: "auto" }
     outputs:
-      version:
-        description: "Resolved release version"
-        value: ${{ jobs.release.outputs.version }}
-      tag:
-        description: "Resolved git tag"
-        value: ${{ jobs.release.outputs.tag }}
-      is_latest:
-        description: "Whether this release is the latest stable release"
-        value: ${{ jobs.release.outputs.is_latest }}
+      version: { description: "Resolved release version", value: "${{ jobs.release.outputs.version }}" }
+      tag: { description: "Resolved git tag", value: "${{ jobs.release.outputs.tag }}" }
+      is_latest: { description: "Whether this is the latest stable release", value: "${{ jobs.release.outputs.is_latest }}" }
 
 jobs:
   resolve-plan:
@@ -113,53 +50,14 @@ jobs:
           IN_SKIP_GATES: ${{ inputs.skip_gates }}
           IN_AI_VERIFY: ${{ inputs.ai_verify }}
           IN_DRAFT: ${{ inputs.draft }}
+          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v7' }}
         run: |
-          CHANNEL="$IN_CHANNEL"
-          if [[ "$IN_TAG" =~ ^v[0-9]+$ ]]; then
-            echo "::notice::Floating major tag '$IN_TAG' — skipping release build & gates."
-            {
-              echo "effective_channel=floating"
-              echo "run_ci_gate=false"
-              echo "ci_tier=short"
-              echo "run_live_e2e=false"
-              echo "run_ai_verify=false"
-            } >> "$GITHUB_OUTPUT"
-            exit 0
+          SCRIPT="scripts/release_packaging.py"
+          if [ ! -f "$SCRIPT" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/release_packaging.py" -o /tmp/release_packaging.py
+            SCRIPT="/tmp/release_packaging.py"
           fi
-          if [[ "$IN_TAG" =~ -(alpha|beta|rc|dev|nightly) ]] || [[ "$IN_TAG" =~ [0-9](a|b|rc)[0-9]+$ ]]; then
-            CHANNEL="beta"
-          fi
-          MODE="$IN_VERIFY_MODE"
-          if [ "$IN_SKIP_GATES" = "true" ] || [ "$MODE" = "skip" ]; then
-            echo "::warning::skip_gates enabled — bypassing pre-release CI/E2E/AI verification gates!"
-            {
-              echo "effective_channel=$CHANNEL"
-              echo "run_ci_gate=false"
-              echo "ci_tier=short"
-              echo "run_live_e2e=false"
-              echo "run_ai_verify=false"
-            } >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$MODE" = "full" ] || { [ "$MODE" = "auto" ] && [ "$CHANNEL" = "stable" ]; }; then
-            CI_TIER="full"
-            LIVE_E2E="true"
-            AI_VERIFY="true"
-          else
-            CI_TIER="normal"
-            LIVE_E2E="false"
-            AI_VERIFY="$IN_AI_VERIFY"
-          fi
-          if [ "$IN_DRAFT" = "true" ] && [ "$MODE" = "auto" ]; then
-            LIVE_E2E="false"
-          fi
-          {
-            echo "effective_channel=$CHANNEL"
-            echo "run_ci_gate=true"
-            echo "ci_tier=$CI_TIER"
-            echo "run_live_e2e=$LIVE_E2E"
-            echo "run_ai_verify=$AI_VERIFY"
-          } >> "$GITHUB_OUTPUT"
+          python3 "$SCRIPT" resolve-plan
 
   pre-release-ci:
     needs: [resolve-plan]
@@ -249,7 +147,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in version_manager.py release_details.py generate_changelog.py changelog_lib.py update_templates.py release_sync.py; do
+          for f in version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             elif [ -f ".github/scripts/$f" ]; then
@@ -258,7 +156,7 @@ jobs:
               curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
             fi
           done
-          cp /tmp/fleet-scripts/generate_changelog.py /tmp/generate_changelog.py 2>/dev/null || true
+          cp /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
 
       - name: Resolve Version, Channel & Changelog Details
         id: meta
@@ -282,59 +180,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         shell: bash
-        run: |
-          python3 - <<'PY'
-          import json, os, urllib.request
-          from pathlib import Path
-
-          repo = os.environ.get("REPO", "")
-          token = os.environ.get("GH_TOKEN", "")
-          if not repo:
-              raise SystemExit(0)
-          req = urllib.request.Request(
-              f"https://api.github.com/repos/{repo}",
-              headers={
-                  "Accept": "application/vnd.github+json",
-                  **({"Authorization": f"Bearer {token}"} if token else {}),
-              },
-          )
-          try:
-              with urllib.request.urlopen(req, timeout=15) as r:
-                  data = json.loads(r.read().decode("utf-8"))
-          except Exception as exc:
-              print(f"Could not query repo topics: {exc}")
-              raise SystemExit(0)
-
-          topics = [str(t).lower() for t in (data.get("topics") or [])]
-          if "deprecated" not in topics:
-              raise SystemExit(0)
-
-          owner = repo.split("/")[0] if "/" in repo else "FaserF"
-          moved = next((t[len("moved-to-"):] for t in topics if t.startswith("moved-to-")), "")
-          target = f"{owner}/{moved}" if moved and "/" not in moved else moved
-          target_link = f"[`{target}`](https://github.com/{target})" if target else "the unified successor repository"
-          banner = (
-              "> [!CAUTION]\n"
-              "> **This repository is deprecated and no longer receives feature updates.**\n"
-              f"> Please migrate to {target_link} (existing installations migrate automatically).\n\n"
-          )
-
-          body_file = Path("/tmp/gh_release_body.md")
-          if body_file.is_file():
-              body_txt = body_file.read_text(encoding="utf-8")
-              if "This repository is deprecated" not in body_txt:
-                  body_file.write_text(banner + body_txt, encoding="utf-8")
-
-          cl_file = Path("CHANGELOG.md")
-          if cl_file.is_file():
-              cl_txt = cl_file.read_text(encoding="utf-8")
-              if "This repository is deprecated" not in cl_txt[:600]:
-                  lines = cl_txt.splitlines(keepends=True)
-                  idx = next((i + 1 for i, l in enumerate(lines) if l.startswith("## ")), 0)
-                  lines.insert(idx, "\n" + banner)
-                  cl_file.write_text("".join(lines), encoding="utf-8")
-          print(f"Injected dynamic deprecation notice (target={target or 'none'})")
-          PY
+        run: python3 /tmp/fleet-scripts/release_packaging.py deprecation-notice
       - name: Bump Version, Templates & Tag (When Not Re-Release)
         id: tagstep
         if: steps.meta.outputs.skip_release != 'true' && inputs.re_release != true && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (inputs.tag_name == '' || inputs.version_override != '')
@@ -343,22 +189,7 @@ jobs:
           TARGET_TAG: ${{ steps.meta.outputs.tag }}
           REF_NAME: ${{ github.ref_name }}
         shell: bash
-        run: |
-          PYTHONPATH=/tmp/fleet-scripts DRY_RUN="" python3 -c "
-          import os, version_manager
-          version_manager.write_version(os.environ['TARGET_VER'])
-          "
-          if [ -f /tmp/fleet-scripts/update_templates.py ]; then
-            python3 /tmp/fleet-scripts/update_templates.py "$TARGET_VER" || true
-          fi
-          git config user.name "faserf-hermes-agent[bot]"
-          git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-          git add custom_components/*/manifest.json pyproject.toml package.json frontend-template/**/package.json packages/*/package.json packages/*/pyproject.toml config.yaml VERSION Cargo.toml CHANGELOG.md scripts/*.py .github/template-sync.json .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
-          git diff --staged --quiet || git commit -m "chore(release): ${TARGET_TAG} [skip ci]"
-          git tag -f "$TARGET_TAG"
-          git push origin "HEAD:${REF_NAME}"
-          git push origin "$TARGET_TAG" --force
-          echo "created_tag=${TARGET_TAG}" >> "$GITHUB_OUTPUT"
+        run: python3 /tmp/fleet-scripts/release_publish_pkgs.py git-bump-tag
 
       - name: Checkout Re-Release Tag
         if: steps.meta.outputs.skip_release != 'true' && inputs.re_release == true && steps.meta.outputs.tag != ''
@@ -409,38 +240,7 @@ jobs:
         env:
           TARGET_VER: ${{ steps.meta.outputs.version }}
         shell: bash
-        run: |
-          python3 - <<'PY'
-          import glob, json, os, zipfile
-          from pathlib import Path
-
-          files_out = ""
-          if Path("hacs.json").is_file():
-              hacs_cfg = json.loads(Path("hacs.json").read_text(encoding="utf-8"))
-              if hacs_cfg.get("zip_release"):
-                  manifests = glob.glob("custom_components/*/manifest.json")
-                  if manifests:
-                      manifest_data = json.loads(Path(manifests[0]).read_text(encoding="utf-8"))
-                      domain = manifest_data["domain"]
-                      expected_ver = os.environ.get("TARGET_VER", "").lstrip("vV")
-                      actual_ver = str(manifest_data.get("version", "")).lstrip("vV")
-                      if expected_ver and actual_ver != expected_ver:
-                          print(f"::warning::Manifest version mismatch in {manifests[0]}: expected {expected_ver!r}, found {actual_ver!r}; syncing manifest in zip.")
-                          manifest_data["version"] = expected_ver
-                          Path(manifests[0]).write_text(json.dumps(manifest_data, indent=2) + "\n", encoding="utf-8")
-                          actual_ver = expected_ver
-                      zip_name = hacs_cfg.get("filename") or f"{domain}.zip"
-                      comp_dir = Path(manifests[0]).parent
-                      with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as zf:
-                          for p in sorted(comp_dir.rglob("*")):
-                              if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc":
-                                  zf.write(p, p.relative_to(comp_dir))
-                      files_out = zip_name
-                      print(f"Packaged HACS release archive: {zip_name} (version {actual_ver})")
-          if gh_out := os.environ.get("GITHUB_OUTPUT"):
-              with open(gh_out, "a", encoding="utf-8") as fh:
-                  fh.write(f"files={files_out}\n")
-          PY
+        run: python3 /tmp/fleet-scripts/release_packaging.py hacs-zip
 
       - name: Package Jellyfin Plugin Release
         id: jellyfin-zip
@@ -455,8 +255,6 @@ jobs:
             echo "files=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-
-          # Ensure .NET 10 SDK is available
           if ! command -v dotnet >/dev/null 2>&1 || ! dotnet --list-sdks | grep -q "^10\."; then
             curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
             chmod +x /tmp/dotnet-install.sh
@@ -464,119 +262,7 @@ jobs:
             export PATH="$HOME/.dotnet:$PATH"
             export DOTNET_ROOT="$HOME/.dotnet"
           fi
-
-          python3 - <<'PY'
-          import datetime, glob, hashlib, json, os, re, shutil, subprocess, zipfile
-          from pathlib import Path
-
-          raw_ver = os.environ["TARGET_VER"].lstrip("vV")
-          tag = os.environ["TARGET_TAG"]
-          repo = os.environ["GITHUB_REPOSITORY"]
-          base_ver = raw_ver.split("-")[0].split("+")[0]
-          parts = [re.sub(r"[^0-9]", "", p) or "0" for p in base_ver.split(".")]
-          while len(parts) < 4:
-              parts.append("0")
-          ver4 = ".".join(parts[:4])
-
-          def format_jellyfin_changelog(raw_md: str, fallback: str) -> str:
-              bullets = []
-              for line in raw_md.splitlines():
-                  s = line.strip()
-                  if not s or s.startswith("#") or s.startswith(">") or s.startswith("![") or s.startswith("**Affected"):
-                      continue
-                  if s.startswith("- ") or s.startswith("* "):
-                      item = s[2:].strip()
-                      # Strip trailing commit link ([abc1234](https://...))
-                      item = re.sub(r"\s*\(\[[0-9a-f]{7,}\]\([^)]+\)\)", "", item)
-                      # Convert remaining [text](url) to text and strip bold **scope:**
-                      item = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", item)
-                      item = re.sub(r"\*\*([^:*]+):\*\*\s*", r"\1: ", item)
-                      low = item.lower()
-                      if any(k in low for k in ("dependency dashboard", "update dependency", "update actions/", "deps:", "ci:", "chore(release)")):
-                          continue
-                      bullets.append(f"- {item}")
-              if not bullets:
-                  return fallback
-              return "\n".join(bullets[:12])
-
-          changelog = f"Release {raw_ver}"
-          body_file = Path("/tmp/gh_release_body.md")
-          if body_file.is_file():
-              changelog = format_jellyfin_changelog(body_file.read_text(encoding="utf-8"), changelog)
-          now_iso = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-          # Update meta.json BEFORE packaging so zip contains updated meta.json
-          meta_path = Path("meta.json")
-          meta = json.loads(meta_path.read_text(encoding="utf-8"))
-          meta["version"] = ver4
-          meta["changelog"] = changelog
-          meta["timestamp"] = now_iso
-          meta_path.write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-          # Build plugin (Release)
-          subprocess.run(["dotnet", "restore"], check=True)
-          subprocess.run([
-              "dotnet", "build", "-c", "Release", "--no-restore",
-              f"-p:Version={ver4}", f"-p:AssemblyVersion={ver4}", f"-p:FileVersion={ver4}"
-          ], check=True)
-
-          # Determine zip name from manifest.json or assemblies
-          manifest_path = Path("manifest.json")
-          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-          zip_name = "plugin.zip"
-          guid = str(meta.get("guid", "")).lower()
-          for entry in manifest:
-              if str(entry.get("guid", "")).lower() == guid and entry.get("versions"):
-                  src_url = entry["versions"][0].get("sourceUrl", "")
-                  if src_url.endswith(".zip"):
-                      zip_name = Path(src_url).name
-                      break
-
-          dist = Path("dist_jf")
-          if dist.exists():
-              shutil.rmtree(dist)
-          dist.mkdir(parents=True)
-
-          plugin_proj = sorted(p for p in Path(".").glob("Jellyfin.Plugin.*") if p.is_dir() and not p.name.endswith(".Tests"))[0]
-          out_dir = sorted((plugin_proj / "bin" / "Release").glob("net*"))[0]
-          for ext in ("*.dll", "*.pdb"):
-              for f in out_dir.glob(ext):
-                  shutil.copy2(f, dist / f.name)
-          for png in plugin_proj.glob("*.png"):
-              shutil.copy2(png, dist / png.name)
-          shutil.copy2(meta_path, dist / "meta.json")
-
-          with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as zf:
-              for f in sorted(dist.rglob("*")):
-                  if f.is_file():
-                      zf.write(f, f.relative_to(dist))
-
-          md5 = hashlib.md5(Path(zip_name).read_bytes()).hexdigest()
-          sha256 = hashlib.sha256(Path(zip_name).read_bytes()).hexdigest()
-          Path("checksums.txt").write_text(f"{md5}  {zip_name}\n{sha256}  {zip_name}\n", encoding="utf-8")
-
-          source_url = f"https://github.com/{repo}/releases/download/{tag}/{zip_name}"
-          for entry in manifest:
-              if str(entry.get("guid", "")).lower() == guid:
-                  existing = [v for v in entry.get("versions", []) if v.get("version") != ver4]
-                  for abi in ("12.0.0.0", "10.10.0.0"):
-                      existing.insert(0, {
-                          "version": ver4,
-                          "changelog": changelog,
-                          "targetAbi": abi,
-                          "sourceUrl": source_url,
-                          "checksum": md5,
-                          "timestamp": now_iso,
-                      })
-                  entry["versions"] = existing
-          manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-
-          if gh_out := os.environ.get("GITHUB_OUTPUT"):
-              with open(gh_out, "a", encoding="utf-8") as fh:
-                  fh.write(f"files<<EOF\n{zip_name}\nchecksums.txt\nEOF\n")
-          print(f"Packaged Jellyfin plugin {zip_name} v{ver4} (MD5={md5})")
-          PY
-
+          python3 /tmp/fleet-scripts/release_packaging.py jellyfin-zip
           if [ -n "$(git status --porcelain manifest.json meta.json)" ]; then
             git config user.name "faserf-hermes-agent[bot]"
             git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
@@ -591,104 +277,13 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         shell: bash
-        run: |
-          python3 - <<'PY'
-          import os, pathlib, re, subprocess, sys, tempfile
-
-          tag_ver = os.environ.get("RELEASE_TAG", "").lstrip("v").strip()
-          roots = []
-          if pathlib.Path("pyproject.toml").is_file() and "[build-system]" in pathlib.Path("pyproject.toml").read_text(encoding="utf-8"):
-              roots.append(pathlib.Path("."))
-          for p in sorted(pathlib.Path(".").glob("packages/*/pyproject.toml")):
-              txt = p.read_text(encoding="utf-8")
-              if "[build-system]" in txt:
-                  # Align packages/*/pyproject.toml version with the GitHub release tag so wheel URLs match deterministically
-                  if tag_ver and re.match(r"^\d+\.\d+\.\d+", tag_ver):
-                      updated = re.sub(r'(?m)^version\s*=\s*"[^"]+"', f'version = "{tag_ver}"', txt, count=1)
-                      if updated != txt:
-                          p.write_text(updated, encoding="utf-8")
-                          print(f"Aligned {p} version -> {tag_ver}")
-                  roots.append(p.parent)
-
-          files = []
-          if roots:
-              subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade", "build", "ruff", "pytest", "pytest-asyncio", "pyyaml", "aiohttp", "httpx", "voluptuous"], check=True)
-              if pathlib.Path("packages").is_dir():
-                  subprocess.run([sys.executable, "-m", "ruff", "check", "packages/"], check=True)
-              pkg_tests = [
-                  t for t in (
-                      "tests/test_ha_templates_pkg.py",
-                      "tests/test_addon_templates.py",
-                      "tests/test_config_flow_base.py",
-                      "tests/test_update_base.py",
-                  )
-                  if pathlib.Path(t).is_file()
-              ]
-              if pkg_tests:
-                  subprocess.run([sys.executable, "-m", "pytest", *pkg_tests], check=True)
-              out = pathlib.Path("dist_py")
-              out.mkdir(exist_ok=True)
-              for r in roots:
-                  subprocess.run([sys.executable, "-m", "build", str(r), "--outdir", str(out)], check=True)
-              files = sorted(str(f) for f in out.glob("*") if f.is_file())
-              # Smoke-test wheel installation + imports inside a clean isolated venv (never local source)
-              wheels = [f for f in files if f.endswith(".whl")]
-              if wheels:
-                  with tempfile.TemporaryDirectory() as td:
-                      venv_py = pathlib.Path(td) / "bin" / "python"
-                      subprocess.run([sys.executable, "-m", "venv", td], check=True)
-                      subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "aiohttp", "httpx", "voluptuous"], check=True)
-                      subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "--no-deps", *wheels], check=True)
-                      verify_code = (
-                          "import importlib, importlib.metadata\n"
-                          "for mod, dist, expected_extras in (\n"
-                          "    ('faserf_addon_sdk', 'faserf-addon-sdk', {'test'}),\n"
-                          "    ('faserf_ha_templates', 'faserf-ha-templates', {'test', 'lint'}),\n"
-                          "):\n"
-                          "    try:\n"
-                          "        m = importlib.import_module(mod)\n"
-                          "    except ImportError:\n"
-                          "        continue\n"
-                          "    print('OK:', mod, getattr(m, '__file__', ''))\n"
-                          "    extras = set(importlib.metadata.metadata(dist).get_all('Provides-Extra') or [])\n"
-                          "    missing = expected_extras - extras\n"
-                          "    assert not missing, f'{dist} missing wheel extras: {missing} (found: {extras})'\n"
-                          "    print('OK:', dist, 'extras=', sorted(extras))\n"
-                          "    if mod == 'faserf_ha_templates':\n"
-                          "        skip = {'coordinator_base', 'diagnostics_base'}\n"
-                          "        for sub in m.__all__:\n"
-                          "            if sub in skip: continue\n"
-                          "            importlib.import_module(f'{mod}.{sub}')\n"
-                          "        print('OK: all standalone faserf_ha_templates submodules')\n"
-                      )
-                      subprocess.run([str(venv_py), "-c", verify_code], cwd=td, check=True)
-                      print(f"Smoke-tested {len(wheels)} wheel(s) and imports in isolated venv.")
-
-          if gh_out := os.environ.get("GITHUB_OUTPUT"):
-              with open(gh_out, "a", encoding="utf-8") as fh:
-                  fh.write("files<<EOF\n" + "\n".join(files) + "\nEOF\n")
-          print(f"Built {len(files)} Python distribution artifact(s).")
-          PY
+        run: python3 /tmp/fleet-scripts/release_publish_pkgs.py py-packages
 
       - name: Detect Publishable npm Workspaces / Packages
         id: npm-pub-detect
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true
         shell: bash
-        run: |
-          python3 - <<'PY'
-          import json, os, pathlib
-
-          roots = []
-          for cand in [pathlib.Path("package.json"), pathlib.Path("frontend-template/package.json")]:
-              if cand.is_file():
-                  data = json.loads(cand.read_text(encoding="utf-8"))
-                  if data.get("workspaces") or (isinstance(data.get("publishConfig"), dict) and not data.get("private")):
-                      roots.append(str(cand.parent))
-          if gh_out := os.environ.get("GITHUB_OUTPUT"):
-              with open(gh_out, "a", encoding="utf-8") as fh:
-                  fh.write(f"has_npm={'true' if roots else 'false'}\n")
-                  fh.write(f"roots={' '.join(roots)}\n")
-          PY
+        run: python3 /tmp/fleet-scripts/release_publish_pkgs.py npm-detect
 
       - name: Setup Node.js for Package Build & Publish
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
@@ -706,41 +301,7 @@ jobs:
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         shell: bash
         run: |
-          python3 - <<'PY'
-          import json, os, pathlib, re
-
-          tag_ver = os.environ.get("RELEASE_TAG", "").lstrip("v").strip()
-          if tag_ver and re.match(r"^\d+\.\d+\.\d+$", tag_ver):
-              for root in os.environ.get("NPM_ROOTS", "").split():
-                  rp = pathlib.Path(root) / "package.json"
-                  if rp.is_file():
-                      data = json.loads(rp.read_text(encoding="utf-8"))
-                      if data.get("version") != tag_ver:
-                          data["version"] = tag_ver
-                          rp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-                          print(f"Aligned {rp} -> {tag_ver}")
-                      for ws in data.get("workspaces", []):
-                          for d in sorted(pathlib.Path(root).glob(ws)):
-                              wp = d / "package.json"
-                              if wp.is_file():
-                                  w = json.loads(wp.read_text(encoding="utf-8"))
-                                  changed = False
-                                  if w.get("version") != tag_ver:
-                                      w["version"] = tag_ver
-                                      changed = True
-                                  for dep_key in ("dependencies", "peerDependencies"):
-                                      deps = w.get(dep_key)
-                                      if isinstance(deps, dict):
-                                          for k, v in list(deps.items()):
-                                              if k.startswith("@faserf/") and isinstance(v, str) and re.match(r"^[\^~]?\d+\.\d+\.\d+$", v):
-                                                  prefix = v[0] if v[0] in "^~" else ""
-                                                  if v != f"{prefix}{tag_ver}":
-                                                      deps[k] = f"{prefix}{tag_ver}"
-                                                      changed = True
-                                  if changed:
-                                      wp.write_text(json.dumps(w, indent=2) + "\n", encoding="utf-8")
-                                      print(f"Aligned {wp} -> {tag_ver}")
-          PY
+          python3 /tmp/fleet-scripts/release_publish_pkgs.py npm-align
           for root in $NPM_ROOTS; do
             (
               cd "$root"
@@ -757,49 +318,7 @@ jobs:
         env:
           FILES: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files }}
         shell: bash
-        run: |
-          python3 - <<'PY'
-          import glob
-          import hashlib
-          import os
-          import pathlib
-
-          raw = os.environ.get("FILES", "")
-          seen: set[str] = set()
-          resolved: list[str] = []
-          for line in raw.splitlines():
-              for token in line.strip().split():
-                  if not token:
-                      continue
-                  matches = sorted(glob.glob(token)) if any(ch in token for ch in "*?[") else [token]
-                  for m in matches:
-                      if m not in seen and pathlib.Path(m).is_file():
-                          seen.add(m)
-                          resolved.append(m)
-
-          out_files = list(resolved)
-          sums_path = pathlib.Path("SHA256SUMS.txt")
-          sums_path.unlink(missing_ok=True)
-          if resolved:
-              lines = []
-              for f in resolved:
-                  h = hashlib.sha256()
-                  with open(f, "rb") as fh:
-                      for chunk in iter(lambda: fh.read(65536), b""):
-                          h.update(chunk)
-                  lines.append(f"{h.hexdigest()}  {f}")
-              sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-              if "SHA256SUMS.txt" not in seen:
-                  out_files.append("SHA256SUMS.txt")
-
-          if gh_out := os.environ.get("GITHUB_OUTPUT"):
-              with open(gh_out, "a", encoding="utf-8") as fh:
-                  if out_files:
-                      fh.write("files<<EOF_SHA256\n" + "\n".join(out_files) + "\nEOF_SHA256\n")
-                  else:
-                      fh.write("files=\n")
-          print(f"SHA256SUMS generated for {len(resolved)} file(s).")
-          PY
+        run: python3 /tmp/fleet-scripts/release_packaging.py sha256sums
 
       - name: Publish or Update GitHub Release
         if: steps.meta.outputs.skip_release != 'true'
@@ -820,45 +339,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_ROOTS: ${{ steps.npm-pub-detect.outputs.roots }}
         shell: bash
-        run: |
-          for root in $NPM_ROOTS; do
-            (
-              cd "$root"
-              python3 - <<'PY'
-          import json, pathlib, subprocess
-
-          root_pkg = json.loads(pathlib.Path("package.json").read_text(encoding="utf-8"))
-          targets = []
-          if not root_pkg.get("private") and isinstance(root_pkg.get("publishConfig"), dict):
-              targets.append((pathlib.Path("."), root_pkg))
-          for ws in root_pkg.get("workspaces", []):
-              for d in sorted(pathlib.Path(".").glob(ws)):
-                  pj = d / "package.json"
-                  if pj.is_file():
-                      w = json.loads(pj.read_text(encoding="utf-8"))
-                      if not w.get("private") and isinstance(w.get("publishConfig"), dict):
-                          targets.append((d, w))
-          for t, pkg in targets:
-              spec = f"{pkg['name']}@{pkg['version']}"
-              check = subprocess.run(["npm", "view", spec, "version"], capture_output=True, text=True, check=False)
-              if check.returncode == 0 and check.stdout.strip() == pkg["version"]:
-                  print(f"Skipping {spec} (already published).")
-                  continue
-              print(f"Publishing {spec} from {t}...")
-              pub = subprocess.run(["npm", "publish", "--access", "public"], cwd=t, capture_output=True, text=True, check=False)
-              if pub.stdout:
-                  print(pub.stdout)
-              if pub.stderr:
-                  print(pub.stderr)
-              if pub.returncode != 0:
-                  combined = f"{pub.stdout}\n{pub.stderr}"
-                  if "E409" in combined or "cannot overwrite existing version" in combined:
-                      print(f"Skipping {spec} (409 already published on registry).")
-                      continue
-                  raise subprocess.CalledProcessError(pub.returncode, pub.args)
-          PY
-            )
-          done
+        run: python3 /tmp/fleet-scripts/release_publish_pkgs.py npm-publish
 
       - name: Publish Python Packages to PyPI (if token configured)
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.py-packages.outputs.files != ''
@@ -876,44 +357,16 @@ jobs:
 
       - name: Update Floating Major Version Tag
         if: steps.meta.outputs.skip_release != 'true' && inputs.floating_major_tag == true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && !startsWith(steps.meta.outputs.tag, 'v0.')
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         shell: bash
-        run: |
-          TAG="${{ steps.meta.outputs.tag }}"
-          if [[ "$TAG" =~ ^v([0-9]+)\. ]]; then
-            MAJOR="v${BASH_REMATCH[1]}"
-            echo "Updating floating major tag $MAJOR -> $TAG"
-            git config user.name "faserf-hermes-agent[bot]"
-            git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-            git tag -fa "$MAJOR" -m "Release $TAG (floating major tag $MAJOR)"
-            git push origin "$MAJOR" --force
-          fi
+        run: python3 /tmp/fleet-scripts/release_publish_pkgs.py floating-tag
 
       - name: Resolve Counterpart Sync Target
         id: sync-target
         if: steps.meta.outputs.skip_release != 'true' && inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false
         shell: bash
-        run: |
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-          import yaml
-
-          owner = ""
-          repo = ""
-          cfg_path = Path(".github/hermes-repo.yml")
-          if cfg_path.is_file():
-              data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-              releases = data.get("releases") if isinstance(data, dict) else None
-              sync_cfg = releases.get("release_sync") if isinstance(releases, dict) else None
-              if isinstance(sync_cfg, dict) and sync_cfg.get("enabled"):
-                  target = str(sync_cfg.get("counterpart_repo", "")).strip()
-                  if "/" in target:
-                      owner, repo = target.split("/", 1)
-          if gh_out := os.environ.get("GITHUB_OUTPUT"):
-              with open(gh_out, "a", encoding="utf-8") as fh:
-                  fh.write(f"owner={owner}\n")
-                  fh.write(f"repo={repo}\n")
-          PY
+        run: python3 /tmp/fleet-scripts/release_packaging.py sync-target
 
       - name: Check Bot App Secrets
         id: app-token-check-2
@@ -961,23 +414,7 @@ jobs:
           REF_NAME: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && github.event.repository.default_branch || github.ref_name }}
           POST_DEV_FLAG: ${{ inputs.post_dev_bump }}
         shell: bash
-        run: |
-          ELIGIBLE=$(PYTHONPATH=/tmp/fleet-scripts python3 -c "import os, version_manager; print('true' if version_manager.should_post_dev_bump(os.environ.get('POST_DEV_FLAG', 'auto')) else 'false')")
-          if [ "$ELIGIBLE" != "true" ]; then
-            echo "post_dev_bump skipped by repository configuration."
-            exit 0
-          fi
-          NEW_DEV=$(PYTHONPATH=/tmp/fleet-scripts python3 /tmp/fleet-scripts/version_manager.py bump --type dev --level patch)
-          if [ -f /tmp/fleet-scripts/update_templates.py ]; then
-            python3 /tmp/fleet-scripts/update_templates.py "$NEW_DEV" || true
-          fi
-          git config user.name "faserf-hermes-agent[bot]"
-          git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-          git add custom_components/*/manifest.json pyproject.toml package.json frontend-template/**/package.json packages/*/package.json packages/*/pyproject.toml config.yaml VERSION Cargo.toml .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
-          if ! git diff --staged --quiet; then
-            git commit -m "chore(dev): bump to ${NEW_DEV} [skip ci]"
-            git push origin "HEAD:${REF_NAME}"
-          fi
+        run: python3 /tmp/fleet-scripts/release_publish_pkgs.py post-dev-bump
 
       - name: Rollback Created Tag on Failure
         if: failure() && steps.tagstep.outcome == 'success' && steps.tagstep.outputs.created_tag != '' && inputs.re_release != true

@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
-"""Universal FaserF 11-Archetype Capability & 3-Tier CI Matrix Detector.
-
-Reads `.github/repo-config.yml` (or `.github/hermes-repo.yml`), inspects the
-repository layout, and optionally checks changed files to emit deterministic
-GitHub Actions outputs for `short` / `normal` / `full` test tiers.
-"""
+"""Universal FaserF 11-Archetype Capability & 3-Tier CI Matrix Detector."""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -27,10 +21,44 @@ if str(_HERE) not in sys.path:
 
 try:
     from ci_matrix_capabilities import build_extended_outputs
+    from ci_matrix_paths import (
+        FRONTEND_CANDIDATES,
+        _classify_ui_mode,
+        _compute_changed_domains,
+        _git_changed_files,
+        _has_glob,
+        _has_shell_scripts,
+        _is_flutter_pubspec,
+        discover_frontends,
+    )
 except ImportError:
     from scripts.ci_matrix_capabilities import build_extended_outputs  # type: ignore[import-not-found,no-redef]
+    from scripts.ci_matrix_paths import (  # type: ignore[import-not-found,no-redef]
+        FRONTEND_CANDIDATES,
+        _classify_ui_mode,
+        _compute_changed_domains,
+        _git_changed_files,
+        _has_glob,
+        _has_shell_scripts,
+        _is_flutter_pubspec,
+        discover_frontends,
+    )
 
 __version__ = "4.0.0"
+
+__all__ = [
+    "FRONTEND_CANDIDATES",
+    "KNOWN_ARCHETYPES",
+    "_classify_ui_mode",
+    "_compute_changed_domains",
+    "_git_changed_files",
+    "detect_archetype",
+    "detect_matrix",
+    "discover_frontends",
+    "load_repo_config",
+    "main",
+    "resolve_tier",
+]
 
 KNOWN_ARCHETYPES = frozenset(
     {
@@ -54,18 +82,6 @@ KNOWN_ARCHETYPES = frozenset(
         "generic",
     }
 )
-
-FRONTEND_CANDIDATES = (
-    ".",
-    "frontend",
-    "web",
-    "admin",
-    "panel",
-    "pages-template",
-    "frontend-template",
-    "frontend-template/showcase",
-)
-
 DOCS_ONLY_SUFFIXES = (".md", ".mdx", ".rst", ".txt")
 DOCS_ONLY_PREFIXES = (
     "docs/",
@@ -90,122 +106,7 @@ def load_repo_config(repo_root: Path) -> dict[str, Any]:
     return {}
 
 
-def _has_glob(repo_root: Path, pattern: str) -> bool:
-    return any(repo_root.glob(pattern))
-
-
-def _has_shell_scripts(repo_root: Path) -> bool:
-    if (repo_root / "tests" / "shell").is_dir() or (
-        repo_root / "tests" / "installer"
-    ).is_dir():
-        return True
-    skip_dirs = {
-        ".git",
-        "node_modules",
-        ".venv",
-        "venv",
-        "dist",
-        "build",
-        ".dart_tool",
-        "target",
-        "__pycache__",
-        ".astro",
-    }
-    try:
-        for _root, dirs, files in os.walk(repo_root, followlinks=False):
-            dirs[:] = [d for d in dirs if d not in skip_dirs]
-            if any(f.endswith(".sh") for f in files):
-                return True
-    except OSError:
-        return False
-    return False
-
-
-def _is_flutter_pubspec(pubspec: Path) -> bool:
-    if not pubspec.is_file():
-        return False
-    try:
-        content = pubspec.read_text(encoding="utf-8", errors="ignore")
-    except OSError:
-        return False
-    return "flutter:" in content or "sdk: flutter" in content
-
-
-def _classify_ui_mode(pkg_dir: Path, pkg_data: dict[str, Any], cfg_mode: str) -> str:
-    if cfg_mode and cfg_mode != "none":
-        return cfg_mode
-    deps: dict[str, Any] = {}
-    for section in ("dependencies", "devDependencies", "peerDependencies"):
-        part = pkg_data.get(section)
-        if isinstance(part, dict):
-            deps.update(part)
-    if "@astrojs/starlight" in deps:
-        return "pages"
-    if "astro" in deps:
-        return "astro"
-    if "@faserf/ha-ui" in deps or "lit" in deps:
-        return "ha-panel"
-    if "@faserf/addon-ui" in deps:
-        return "addon-ui"
-    if "react" in deps or "vue" in deps or "vite" in deps:
-        return "web-spa"
-    if (pkg_dir / "vite.config.ts").is_file() or (pkg_dir / "vite.config.js").is_file():
-        return "web-spa"
-    return "node-lib"
-
-
-def discover_frontends(repo_root: Path, cfg: dict[str, Any]) -> list[dict[str, Any]]:
-    """Discover JS/TS/Astro/SPA package directories across common repo layouts."""
-    raw_fe = cfg.get("frontend")
-    fe_cfg: dict[str, Any] = raw_fe if isinstance(raw_fe, dict) else {}
-    cfg_mode = str(fe_cfg.get("mode") or "")
-    found: list[dict[str, Any]] = []
-    seen: set[str] = set()
-
-    for rel in FRONTEND_CANDIDATES:
-        pkg_dir = repo_root if rel == "." else repo_root / rel
-        pkg_file = pkg_dir / "package.json"
-        if not pkg_file.is_file():
-            continue
-        key = "." if rel == "." else rel
-        if key in seen:
-            continue
-        seen.add(key)
-        try:
-            data = json.loads(pkg_file.read_text(encoding="utf-8-sig"))
-            if not isinstance(data, dict):
-                data = {}
-        except (OSError, json.JSONDecodeError):
-            data = {}
-        raw_scripts = data.get("scripts")
-        scripts: dict[str, Any] = raw_scripts if isinstance(raw_scripts, dict) else {}
-        deps_all: dict[str, Any] = {}
-        for sec in ("dependencies", "devDependencies"):
-            if isinstance(data.get(sec), dict):
-                deps_all.update(data[sec])
-        found.append(
-            {
-                "dir": key,
-                "mode": _classify_ui_mode(
-                    pkg_dir, data, cfg_mode if rel != "." else ""
-                ),
-                "has_test": "test" in scripts,
-                "has_lint": "lint" in scripts,
-                "has_typecheck": "typecheck" in scripts or "type-check" in scripts,
-                "has_build": "build" in scripts or "build:release" in scripts,
-                "has_pwa": "vite-plugin-pwa" in deps_all
-                or (pkg_dir / "public" / "sw-custom.js").is_file()
-                or (pkg_dir / "public" / "manifest.webmanifest").is_file(),
-            }
-        )
-    return found
-
-
-def detect_archetype(
-    repo_root: Path,
-    cfg: dict[str, Any],
-    hint_type: str = "",
-) -> str:
+def detect_archetype(repo_root: Path, cfg: dict[str, Any], hint_type: str = "") -> str:
     """Resolve one canonical FaserF archetype (honoring repo-config.yml first)."""
     cfg_type = str(cfg.get("type") or "").strip().lower()
     if cfg_type in KNOWN_ARCHETYPES and cfg_type != "generic":
@@ -216,7 +117,6 @@ def detect_archetype(
         and hint_type.lower() != "generic"
     ):
         return "jellyfin-plugin" if hint_type.lower() == "dotnet" else hint_type.lower()
-
     if (repo_root / "custom_components").is_dir():
         return "ha-integration"
     if (repo_root / "build.yaml").is_file() or (
@@ -240,11 +140,14 @@ def detect_archetype(
         or (repo_root / "docker-compose.yml").is_file()
     ):
         return "docker-stack"
-    if (
-        (repo_root / "pyproject.toml").is_file()
-        or (repo_root / "setup.py").is_file()
-        or (repo_root / "requirements.txt").is_file()
-        or (repo_root / "requirements_test.txt").is_file()
+    if any(
+        (repo_root / m).is_file()
+        for m in (
+            "pyproject.toml",
+            "setup.py",
+            "requirements.txt",
+            "requirements_test.txt",
+        )
     ):
         return "python"
     if (repo_root / "package.json").is_file() or (
@@ -255,10 +158,7 @@ def detect_archetype(
         return "docs"
     if (repo_root / "configuration.yaml").is_file():
         return "ha-config"
-    if repo_root.name.lower() in {
-        "homeassistant",
-        "faserf",
-    }:
+    if repo_root.name.lower() in {"homeassistant", "faserf"}:
         return "config"
     return "generic"
 
@@ -275,7 +175,6 @@ def resolve_tier(
     req = (requested or "auto").strip().lower()
     if req in {"short", "normal", "full"}:
         return req
-
     label_set = {lbl.strip().lower() for lbl in labels if lbl.strip()}
     if (
         event_name in {"release", "schedule"}
@@ -293,135 +192,6 @@ def resolve_tier(
     ):
         return "short"
     return "normal"
-
-
-def _compute_changed_domains(
-    changed_files: list[str],
-    tier: str,
-    caps: dict[str, bool],
-) -> dict[str, bool]:
-    if tier == "full" or not changed_files:
-        return {
-            "backend": caps["is_python"]
-            or caps["is_go"]
-            or caps["is_dotnet"]
-            or caps["is_flutter"]
-            or caps["is_php"],
-            "frontend": caps["is_node"],
-            "infra": caps["is_docker"] or caps["is_shell"] or caps["is_docs"],
-            "shell": caps["is_shell"],
-        }
-
-    wf_touched = any(
-        f.startswith((".github/workflows/", "scripts/")) for f in changed_files
-    )
-    if wf_touched:
-        return {
-            "backend": caps["is_python"]
-            or caps["is_go"]
-            or caps["is_dotnet"]
-            or caps["is_flutter"]
-            or caps["is_php"],
-            "frontend": caps["is_node"],
-            "infra": True,
-            "shell": caps["is_shell"],
-        }
-
-    fe_touched = any(
-        f.startswith(
-            (
-                "frontend/",
-                "web/",
-                "admin/",
-                "panel/",
-                "pages-template/",
-                "frontend-template/",
-            )
-        )
-        or f.endswith(
-            (
-                ".ts",
-                ".tsx",
-                ".js",
-                ".jsx",
-                ".css",
-                ".astro",
-                ".mjs",
-                "package.json",
-                "package-lock.json",
-            )
-        )
-        for f in changed_files
-    )
-    be_touched = any(
-        f.endswith(
-            (
-                ".py",
-                ".go",
-                ".cs",
-                ".csproj",
-                ".sln",
-                ".dart",
-                ".php",
-                "pyproject.toml",
-                "go.mod",
-                "go.sum",
-                "Directory.Packages.props",
-                "pubspec.yaml",
-                "composer.json",
-            )
-        )
-        or Path(f).name.startswith("requirements")
-        and f.endswith(".txt")
-        or f.startswith(
-            ("app/", "backend/", "custom_components/", "src/", "lib/", "tests/")
-        )
-        for f in changed_files
-    )
-    shell_touched = any(
-        f.endswith(".sh") or f.startswith(("tests/shell/", "tests/installer/"))
-        for f in changed_files
-    )
-    infra_touched = shell_touched or any(
-        f.startswith(("docs/", ".github/"))
-        or f.endswith((".yml", ".yaml", ".md", "Dockerfile"))
-        or "compose" in f
-        for f in changed_files
-    )
-    return {
-        "backend": be_touched
-        and (
-            caps["is_python"]
-            or caps["is_go"]
-            or caps["is_dotnet"]
-            or caps["is_flutter"]
-            or caps["is_php"]
-        ),
-        "frontend": fe_touched and caps["is_node"],
-        "infra": infra_touched,
-        "shell": shell_touched and caps["is_shell"],
-    }
-
-
-def _git_changed_files(repo_root: Path, base_ref: str) -> list[str]:
-    if not base_ref:
-        return []
-    res = subprocess.run(
-        ["git", "diff", "--name-only", base_ref, "HEAD"],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
-    if res.returncode != 0:
-        return []
-    return [
-        line.strip().replace("\\", "/")
-        for line in res.stdout.splitlines()
-        if line.strip()
-    ]
 
 
 def detect_matrix(
@@ -450,18 +220,24 @@ def detect_matrix(
     )
     is_python = (
         is_ha
-        or archetype in {"python", "docker-stack"}
-        and (
-            (repo_root / "pyproject.toml").is_file()
-            or (repo_root / "requirements.txt").is_file()
-            or (repo_root / "requirements_test.txt").is_file()
-            or (repo_root / "app").is_dir()
-            or (repo_root / "backend").is_dir()
+        or (
+            archetype in {"python", "docker-stack"}
+            and any(
+                (repo_root / p).exists()
+                for p in (
+                    "pyproject.toml",
+                    "requirements.txt",
+                    "requirements_test.txt",
+                    "app",
+                    "backend",
+                )
+            )
         )
         or _has_glob(repo_root, "*.py")
-        or (repo_root / "pyproject.toml").is_file()
-        or (repo_root / "requirements_test.txt").is_file()
-        or (repo_root / "requirements.txt").is_file()
+        or any(
+            (repo_root / p).is_file()
+            for p in ("pyproject.toml", "requirements_test.txt", "requirements.txt")
+        )
     )
     is_go = (repo_root / "go.mod").is_file() or archetype == "go"
     is_dotnet = (
@@ -479,10 +255,9 @@ def detect_matrix(
         or archetype == "php"
     )
     is_node = bool(frontends) or archetype in {"node", "astro"}
-    is_docker = (
-        (repo_root / "Dockerfile").is_file()
-        or (repo_root / "compose.yaml").is_file()
-        or (repo_root / "docker-compose.yml").is_file()
+    is_docker = any(
+        (repo_root / p).is_file()
+        for p in ("Dockerfile", "compose.yaml", "docker-compose.yml")
     )
     is_shell = _has_shell_scripts(repo_root)
     is_docs = (repo_root / "mkdocs.yml").is_file() or archetype == "docs"
@@ -501,16 +276,18 @@ def detect_matrix(
         "is_shell": is_shell,
         "is_docs": is_docs,
         "is_config_only": archetype == "config"
-        or not (
-            is_ha
-            or is_addon
-            or is_python
-            or is_go
-            or is_dotnet
-            or is_flutter
-            or is_php
-            or is_node
-            or is_docker
+        or not any(
+            (
+                is_ha,
+                is_addon,
+                is_python,
+                is_go,
+                is_dotnet,
+                is_flutter,
+                is_php,
+                is_node,
+                is_docker,
+            )
         ),
         "has_pwa": has_pwa,
     }
@@ -525,7 +302,6 @@ def detect_matrix(
         frontends=frontends,
         testing=testing,
     )
-
     return {
         "archetype": archetype,
         "tier": tier,
@@ -649,7 +425,6 @@ def main(argv: list[str] | None = None) -> int:
     if not files and args.diff_base:
         files = _git_changed_files(root, args.diff_base)
     labels = [lbl.strip() for lbl in args.labels.split(",") if lbl.strip()]
-
     matrix = detect_matrix(
         root,
         hint_type=args.project_type,
