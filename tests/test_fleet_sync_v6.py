@@ -177,7 +177,8 @@ def test_apply_sync_v6_full_ha_integration_converges_with_zero_drift(
     # requirements_test.txt rewritten preserving curl_cffi
     reqs = (repo / "requirements_test.txt").read_text(encoding="utf-8")
     assert "faserf-ha-templates[test] @" in reqs
-    assert "/v6.0.1/faserf_ha_templates-6.0.1-py3-none-any.whl" in reqs
+    expected_v = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    assert f"/v{expected_v}/faserf_ha_templates-{expected_v}-py3-none-any.whl" in reqs
     assert "curl_cffi==0.17.1" in reqs
     assert "pytest==" not in reqs
     assert "ruff==" not in reqs

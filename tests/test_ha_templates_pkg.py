@@ -175,7 +175,8 @@ def test_ha_templates_pyproject_test_and_lint_extras() -> None:
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
     project = data["project"]
     assert project["name"] == "faserf-ha-templates"
-    assert project["version"] == "6.0.1"
+    expected_version = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    assert project["version"] == expected_version
 
     extras = project["optional-dependencies"]
     assert "test" in extras
@@ -202,7 +203,8 @@ def test_addon_sdk_pyproject_test_extra() -> None:
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
     project = data["project"]
     assert project["name"] == "faserf-addon-sdk"
-    assert project["version"] == "6.0.1"
+    expected_version = (REPO_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    assert project["version"] == expected_version
 
     extras = project["optional-dependencies"]
     assert "test" in extras
