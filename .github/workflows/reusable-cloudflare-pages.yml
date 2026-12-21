@@ -193,14 +193,14 @@ jobs:
           fi
 
       - name: Download Built Site Artifact
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: cf-pages-dist
           path: ${{ inputs.dist_dir }}
 
       - name: Deploy dist/ to Cloudflare Pages
         id: cf-deploy
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -232,7 +232,7 @@ jobs:
           node-version: ${{ inputs.node_version }}
 
       - name: Download Built Site Artifact (route discovery)
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: cf-pages-dist
           path: ${{ inputs.dist_dir }}
