@@ -63,7 +63,7 @@ jobs:
       - name: Install Verification Dependencies
         run: |
           python3 -m pip install --quiet --upgrade pip || true
-          python3 -m pip install --quiet --prefer-binary --timeout 60 ruff pytest || true
+          python3 -m pip install --quiet --prefer-binary --timeout 60 ruff pytest pytest-asyncio || true
           if [ -f requirements_test.txt ]; then
             python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements_test.txt || true
           elif [ -f requirements-test.txt ]; then
