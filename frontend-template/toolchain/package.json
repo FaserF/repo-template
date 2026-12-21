@@ -1,6 +1,6 @@
 {
   "name": "@faserf/toolchain",
-  "version": "8.0.0",
+  "version": "8.0.6",
   "description": "Centralized Vite, Vitest, TypeScript, ESLint, Prettier, Lit, Tailwind, and bundle-size toolchain for @FaserF repositories",
   "license": "MIT",
   "type": "module",
@@ -69,7 +69,7 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@faserf/ha-ui": "^8.0.0"
+    "@faserf/ha-ui": "^8.0.6"
   },
   "peerDependenciesMeta": {
     "@faserf/ha-ui": {
