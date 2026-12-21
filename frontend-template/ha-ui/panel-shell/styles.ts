@@ -7,6 +7,7 @@ import { css } from "lit";
  */
 export const haPanelShellStyles = css`
   :host {
+    position: relative;
     display: block;
     min-height: 100dvh;
     background: var(--ha-panel-background, var(--primary-background-color, var(--faserf-bg)));
@@ -26,6 +27,26 @@ export const haPanelShellStyles = css`
     --ha-rail-width: 224px;
   }
 
+  :host::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background: var(--ha-ui-ambient-mesh, none);
+  }
+
+  :host([data-faserf-oled])::before,
+  :host([data-faserf-eco])::before {
+    background: none;
+  }
+
+  .ha-topbar,
+  .ha-content {
+    position: relative;
+    z-index: 1;
+  }
+
   * {
     box-sizing: border-box;
   }
@@ -43,8 +64,17 @@ export const haPanelShellStyles = css`
     background: var(--ha-panel-toolbar-background, var(--ha-ui-glass-elevated, var(--surface)));
     color: var(--app-header-text-color, var(--primary-text-color));
     border-bottom: 1px solid var(--ha-ui-glass-border, var(--border));
-    backdrop-filter: var(--ha-ui-glass-blur, blur(24px) saturate(165%));
-    -webkit-backdrop-filter: var(--ha-ui-glass-blur, blur(24px) saturate(165%));
+    backdrop-filter: var(--ha-ui-glass-blur, blur(28px) saturate(185%));
+    -webkit-backdrop-filter: var(--ha-ui-glass-blur, blur(28px) saturate(185%));
+    transition:
+      height 260ms var(--ha-ui-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+      box-shadow 220ms ease,
+      background 220ms ease;
+  }
+
+  :host([data-scroll-compact]) .ha-topbar {
+    height: calc(46px + env(safe-area-inset-top, 0px));
+    box-shadow: var(--ha-ui-glass-highlight), var(--ha-ui-shadow-soft);
   }
 
   .ha-topbar-left,
@@ -213,6 +243,29 @@ export const haPanelShellStyles = css`
     justify-content: center;
     gap: 10px;
     pointer-events: none;
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    will-change: transform, opacity;
+    transition:
+      transform 320ms var(--ha-ui-spring, cubic-bezier(0.22, 1, 0.36, 1)),
+      opacity 220ms ease;
+  }
+
+  :host([data-scroll-hidden]) .ha-dock {
+    transform: translate3d(0, calc(100% + 28px), 0) scale(0.94);
+    opacity: 0;
+  }
+
+  :host([data-scroll-hidden]) .ha-dock .ha-nav-strip,
+  :host([data-scroll-hidden]) .ha-dock .ha-dock-action {
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ha-topbar,
+    .ha-dock {
+      transition: none !important;
+    }
   }
 
   .ha-nav-strip {
@@ -449,6 +502,8 @@ export const haPanelShellStyles = css`
       -webkit-backdrop-filter: var(--ha-ui-glass-blur, blur(28px) saturate(180%));
       pointer-events: auto;
       gap: 12px;
+      transform: none !important;
+      opacity: 1 !important;
     }
     .ha-nav-strip {
       max-width: none;

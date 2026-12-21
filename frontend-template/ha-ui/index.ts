@@ -31,12 +31,14 @@ export {
   renderHaTopBar,
   renderThemeSwitcher,
   resolveInitialPanelRoute,
+  ScrollChromeController,
   syncHostFaserfTheme,
   toggleHaSidebar,
   type HaDockOptions,
   type HaInitialPanelRoute,
   type HaNavItem,
   type HaTopBarOptions,
+  type ScrollChromeOptions,
 } from "../ha-panel-shell";
 export {
   fetchOpenGitHubIssues,
@@ -49,9 +51,14 @@ export {
 export {
   haChatStyles,
   renderChatComposer,
+  renderChatMasterDetail,
   renderChatThread,
+  smartScrollToBottom,
+  syncChatUrlParam,
   type HaChatComposerOptions,
+  type HaChatMasterDetailOptions,
   type HaChatMessage,
+  type HaChatSessionItem,
   type HaChatStep,
   type HaChatToolCall,
 } from "./chat";
@@ -139,8 +146,10 @@ export {
   renderPrivacyToggle,
   renderPullToRefreshBar,
   renderSafeToSpendGauge,
+  SilentRefreshController,
   type BentoKpiOptions,
   type SafeToSpendOptions,
+  type SilentRefreshOptions,
 } from "./fintech-primitives";
 export {
   haBottomSheetStyles,

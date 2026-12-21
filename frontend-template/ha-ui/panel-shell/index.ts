@@ -15,3 +15,4 @@ export {
   syncPanelUrl,
   type HaInitialPanelRoute,
 } from "./routing";
+export { ScrollChromeController, type ScrollChromeOptions } from "./scroll-chrome";
