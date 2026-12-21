@@ -15,5 +15,5 @@ permissions:
 
 jobs:
   security-scan:
-    uses: FaserF/repo-template/.github/workflows/reusable-security-scanner.yml@v6
+    uses: ./.github/workflows/reusable-security-scanner.yml
     secrets: inherit

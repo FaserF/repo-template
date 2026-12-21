@@ -34,7 +34,7 @@ on:
       template_ref:
         description: "Ref of FaserF/repo-template to pull pages-template/ from"
         type: string
-        default: "v6"
+        default: "v7"
       node_version:
         description: "Node.js version for building Astro Starlight"
         type: string

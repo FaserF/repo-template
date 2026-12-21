@@ -756,27 +756,52 @@ jobs:
       - name: Generate Release SHA256SUMS.txt
         id: sha256sums
         if: steps.meta.outputs.skip_release != 'true'
+        env:
+          FILES: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files }}
         shell: bash
         run: |
-          FILES="${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files }}"
-          if [ -z "$FILES" ]; then
-            echo "files=" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          rm -f SHA256SUMS.txt
-          echo "$FILES" | tr ' ' '\n' | while IFS= read -r f; do
-            [ -n "$f" ] && [ -f "$f" ] && sha256sum "$f" >> SHA256SUMS.txt
-          done
-          if [ -s SHA256SUMS.txt ]; then
-            {
-              echo "files<<EOF"
-              echo "$FILES"
-              echo "SHA256SUMS.txt"
-              echo "EOF"
-            } >> "$GITHUB_OUTPUT"
-          else
-            echo "files=$FILES" >> "$GITHUB_OUTPUT"
-          fi
+          python3 - <<'PY'
+          import glob
+          import hashlib
+          import os
+          import pathlib
+
+          raw = os.environ.get("FILES", "")
+          seen: set[str] = set()
+          resolved: list[str] = []
+          for line in raw.splitlines():
+              for token in line.strip().split():
+                  if not token:
+                      continue
+                  matches = sorted(glob.glob(token)) if any(ch in token for ch in "*?[") else [token]
+                  for m in matches:
+                      if m not in seen and pathlib.Path(m).is_file():
+                          seen.add(m)
+                          resolved.append(m)
+
+          out_files = list(resolved)
+          sums_path = pathlib.Path("SHA256SUMS.txt")
+          sums_path.unlink(missing_ok=True)
+          if resolved:
+              lines = []
+              for f in resolved:
+                  h = hashlib.sha256()
+                  with open(f, "rb") as fh:
+                      for chunk in iter(lambda: fh.read(65536), b""):
+                          h.update(chunk)
+                  lines.append(f"{h.hexdigest()}  {f}")
+              sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+              if "SHA256SUMS.txt" not in seen:
+                  out_files.append("SHA256SUMS.txt")
+
+          if gh_out := os.environ.get("GITHUB_OUTPUT"):
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  if out_files:
+                      fh.write("files<<EOF_SHA256\n" + "\n".join(out_files) + "\nEOF_SHA256\n")
+                  else:
+                      fh.write("files=\n")
+          print(f"SHA256SUMS generated for {len(resolved)} file(s).")
+          PY
 
       - name: Publish or Update GitHub Release
         if: steps.meta.outputs.skip_release != 'true'

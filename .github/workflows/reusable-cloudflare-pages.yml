@@ -42,7 +42,7 @@ on:
       template_ref:
         description: "Ref of FaserF/repo-template for validator scripts"
         type: string
-        default: "v6"
+        default: "v7"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string

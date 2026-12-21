@@ -36,7 +36,7 @@ jobs:
       - name: Resolve Target Template Ref
         id: ref
         run: |
-          TAG=$(python3 -c 'import json, pathlib; p = pathlib.Path(".github/template-sync.json"); print(json.loads(p.read_text()).get("template_ref", "v6") if p.is_file() else "v6")')
+          TAG=$(python3 -c 'import json, pathlib; p = pathlib.Path(".github/template-sync.json"); print(json.loads(p.read_text()).get("template_ref", "v7") if p.is_file() else "v7")')
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Checkout FaserF/repo-template

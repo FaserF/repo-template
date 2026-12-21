@@ -28,5 +28,5 @@ jobs:
   deploy:
     uses: ./.github/workflows/reusable-pages.yml
     with:
-      template_ref: "v6"
+      template_ref: "v7"
       node_version: "24"
