@@ -18,7 +18,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v8"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -43,20 +43,20 @@ jobs:
       contents: read
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 25
 
       - name: Setup Python (3.15 with 3.14 fallback)
         id: setup-py-reusable-ai-verify
         continue-on-error: true
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
         if: steps.setup-py-reusable-ai-verify.outcome != 'success'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
@@ -80,7 +80,7 @@ jobs:
           OMNIROUTE_MODELS: ${{ vars.OMNIROUTE_MODELS || '' }}
           MODEL: ${{ inputs.model }}
           TARGET_VERSION: ${{ inputs.target_version }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           if [ -f scripts/ai_release_verify.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_omniroute.py ] && [ -f scripts/ai_critic_gate.py ] && [ -f scripts/check_file_line_limit.py ]; then
             python3 scripts/ai_release_verify.py

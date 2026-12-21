@@ -1,0 +1,144 @@
+"""Unit tests for v8 workflow optimizations: green-SHA CI reuse, fleet_sweep, deprecated-only sync."""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+from scripts import fleet_sweep, release_packaging
+from scripts.fleet_sync.callers_bots import (
+    get_caller_workflow_close_fixed_issues,
+    get_caller_workflow_maintenance,
+    get_caller_workflow_security_scanner,
+)
+from scripts.fleet_sync.callers_ci import (
+    get_caller_workflow_codeql,
+    get_caller_workflow_scheduled_beta,
+)
+from scripts.fleet_sync.sync_apply import apply_sync_to_clone
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_load_active_repos_skips_excluded_ignored_deprecated_and_forks(
+    tmp_path: Path,
+) -> None:
+    manifest = tmp_path / "fleet.yml"
+    manifest.write_text(
+        "owner: FaserF\n"
+        "exclude:\n  - repo-template\n"
+        "ignored:\n  - name: SwitchCraft\n    reason: ignored\n"
+        "repos:\n"
+        "  - name: ha-openwrt\n"
+        "  - name: ha-aldi\n    deprecated: true\n"
+        "  - name: hass-valetudo\n    fork: true\n"
+        "  - name: SwitchCraft\n"
+        "  - name: repo-template\n",
+        encoding="utf-8",
+    )
+    assert fleet_sweep.load_active_repos(manifest) == ["FaserF/ha-openwrt"]
+
+
+def test_resolve_plan_reuses_green_ci_for_exact_sha(tmp_path: Path, monkeypatch) -> None:
+    out_file = tmp_path / "gh_output.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
+    monkeypatch.setenv("IN_CHANNEL", "stable")
+    monkeypatch.setenv("IN_TAG", "v1.2.3")
+    monkeypatch.setenv("IN_VERIFY_MODE", "auto")
+    monkeypatch.setenv("HEAD_SHA", "a" * 40)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "FaserF/demo")
+    monkeypatch.setenv("GH_TOKEN", "tok")
+
+    fake_resp = io.BytesIO(
+        json.dumps(
+            {
+                "workflow_runs": [
+                    {
+                        "name": "CI",
+                        "path": ".github/workflows/ci.yml",
+                        "event": "push",
+                        "conclusion": "success",
+                        "run_number": 42,
+                    }
+                ]
+            }
+        ).encode("utf-8")
+    )
+
+    class _Ctx:
+        def __enter__(self):
+            return fake_resp
+
+        def __exit__(self, *args):
+            return False
+
+    with patch("urllib.request.urlopen", return_value=_Ctx()):
+        assert release_packaging.cmd_resolve_plan() == 0
+
+    data = dict(
+        line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines()
+    )
+    assert data["run_ci_gate"] == "false"
+    assert data["effective_channel"] == "stable"
+
+
+def test_resolve_plan_force_full_ignores_green_ci(tmp_path: Path, monkeypatch) -> None:
+    out_file = tmp_path / "gh_output.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
+    monkeypatch.setenv("IN_CHANNEL", "stable")
+    monkeypatch.setenv("IN_TAG", "v1.2.3")
+    monkeypatch.setenv("IN_VERIFY_MODE", "full")
+    monkeypatch.setenv("HEAD_SHA", "a" * 40)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "FaserF/demo")
+    monkeypatch.setenv("GH_TOKEN", "tok")
+
+    assert release_packaging.cmd_resolve_plan() == 0
+    data = dict(
+        line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines()
+    )
+    assert data["run_ci_gate"] == "true"
+    assert data["ci_tier"] == "full"
+
+
+def test_staggered_crons_are_deterministic_and_varied() -> None:
+    b1 = get_caller_workflow_scheduled_beta("FaserF/ha-openwrt")
+    b2 = get_caller_workflow_scheduled_beta("FaserF/AegisBot")
+    assert b1 == get_caller_workflow_scheduled_beta("FaserF/ha-openwrt")
+    assert b1 != b2
+    c1 = get_caller_workflow_codeql("python", "FaserF/ha-openwrt")
+    c2 = get_caller_workflow_codeql("python", "FaserF/AegisBot")
+    assert c1 != c2
+    s1 = get_caller_workflow_security_scanner("FaserF/ha-openwrt")
+    s2 = get_caller_workflow_security_scanner("FaserF/AegisBot")
+    assert s1 != s2
+    assert "mode: " in s1
+    assert "schedule:" not in get_caller_workflow_close_fixed_issues()
+    assert "schedule:" not in get_caller_workflow_maintenance()
+    assert "pull_request:" not in get_caller_workflow_maintenance()
+
+
+def test_deprecated_repo_sync_keeps_only_guard(tmp_path: Path) -> None:
+    repo = tmp_path / "ha-aldi"
+    gh = repo / ".github"
+    wf = gh / "workflows"
+    wf.mkdir(parents=True)
+    (gh / "repo-config.yml").write_text(
+        "type: ha-integration\n"
+        "deprecated: true\n"
+        "replacement: FaserF/ha-grocery-deals\n"
+        "readme:\n  managed: false\n",
+        encoding="utf-8",
+    )
+    (wf / "ci.yml").write_text("name: CI\non: push\n", encoding="utf-8")
+    (wf / "security-scanner.yml").write_text("name: Sec\non: schedule\n", encoding="utf-8")
+    (wf / "release.yml").write_text("name: Rel\non: push\n", encoding="utf-8")
+
+    apply_sync_to_clone(repo, "FaserF/ha-aldi", template_dir=REPO_ROOT)
+
+    remaining = sorted(p.name for p in wf.glob("*.y*ml"))
+    assert remaining == ["deprecated-guard.yml"]
+    assert "@v8" in (wf / "deprecated-guard.yml").read_text(encoding="utf-8")
+    _ = dt.datetime.now(dt.UTC)

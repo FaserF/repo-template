@@ -172,8 +172,8 @@ def test_apply_sync_v6_full_ha_integration_converges_with_zero_drift(
     pkg = json.loads((fe / "package.json").read_text(encoding="utf-8"))
     assert "lit" not in pkg.get("dependencies", {})
     assert "vite" not in pkg.get("devDependencies", {})
-    assert pkg["dependencies"]["@faserf/ha-ui"] == "^7.0.0"
-    assert pkg["devDependencies"]["@faserf/toolchain"] == "^7.0.0"
+    assert pkg["dependencies"]["@faserf/ha-ui"] == "^8.0.0"
+    assert pkg["devDependencies"]["@faserf/toolchain"] == "^8.0.0"
 
     # vite.panel.config.ts replaced with 3-line helper
     vite_cfg = (fe / "vite.panel.config.ts").read_text(encoding="utf-8")
@@ -189,9 +189,9 @@ def test_apply_sync_v6_full_ha_integration_converges_with_zero_drift(
     assert "pytest==" not in reqs
     assert "ruff==" not in reqs
 
-    # template-sync.json pinned to v7
+    # template-sync.json pinned to v8
     manifest = json.loads((gh / "template-sync.json").read_text(encoding="utf-8"))
-    assert manifest["template_ref"] == "v7"
+    assert manifest["template_ref"] == "v8"
 
     # Zero policy drift after sync!
     assert check_policy_drift(repo) == []

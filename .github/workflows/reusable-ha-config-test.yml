@@ -44,7 +44,7 @@ jobs:
       auto_merge: ${{ steps.cfg.outputs.auto_merge }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Load ha_config settings from repo-config.yml
         id: cfg
@@ -102,7 +102,7 @@ jobs:
         version: ${{ fromJSON(needs.prepare.outputs.versions) }}
     steps:
       - name: Checkout configuration from GitHub
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Apply dummy swaps and strip custom components
         env:
@@ -153,7 +153,7 @@ jobs:
           PY
 
       - name: Run Home Assistant Configuration Check
-        uses: frenck/action-home-assistant@v1.4
+        uses: frenck/action-home-assistant@941d5d917f4c1c7a7e7d4087526daf90d53f4437 # v1.4
         with:
           path: "."
           secrets: ./${{ needs.prepare.outputs.secrets_file }}
@@ -184,7 +184,7 @@ jobs:
       - name: Generate Bot Token
         id: app-token
         if: steps.app-token-check.outputs.ready == 'true'
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -206,7 +206,7 @@ jobs:
       issues: write
     steps:
       - name: Create or update deduplicated beta failure issue
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             const title = "[HA Beta] Home Assistant configuration check failed";

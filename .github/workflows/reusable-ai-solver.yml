@@ -26,7 +26,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v8"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -70,7 +70,7 @@ jobs:
       - name: Generate Bot Token
         id: app-token
         if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -78,7 +78,7 @@ jobs:
 
       - name: Resolve Target Context
         id: target
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
@@ -164,7 +164,7 @@ jobs:
 
       - name: Checkout Target Repository
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           ref: ${{ steps.target.outputs.head_ref || github.event.repository.default_branch }}
@@ -180,31 +180,31 @@ jobs:
         id: setup-py-reusable-ai-solver
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
         continue-on-error: true
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
         if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && steps.setup-py-reusable-ai-solver.outcome != 'success'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
       - name: Setup .NET (if .NET project)
         if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('**/*.csproj', '**/*.sln') != ''
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: "10.0.x"
 
       - name: Setup Go (if Go project)
         if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('**/go.mod') != ''
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.27"
 
       - name: Setup Node.js (if JS/TS project)
         if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('package.json', 'frontend/package.json', 'web/package.json') != ''
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
           registry-url: "https://npm.pkg.github.com"
@@ -213,7 +213,7 @@ jobs:
       - name: Setup Flutter (if Flutter project)
         if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('pubspec.yaml') != ''
         continue-on-error: true
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: "3.50.2"
           channel: stable
@@ -253,7 +253,7 @@ jobs:
           MODEL: ${{ inputs.model }}
           MAX_ITERATIONS: ${{ inputs.max_iterations }}
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           if [ -f scripts/ai_solver.py ] && [ -f scripts/ai_solver_tools.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_omniroute.py ] && [ -f scripts/ai_critic_gate.py ] && [ -f scripts/ai_lease.py ] && [ -f scripts/check_file_line_limit.py ]; then
             python3 scripts/ai_solver.py
@@ -270,7 +270,7 @@ jobs:
 
       - name: Cleanup Ready Label & Post Summary
         if: always() && steps.target.outputs.number != '0'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
           TARGET_NUM: ${{ steps.target.outputs.number }}
           RESOLVER_STATUS: ${{ steps.solver.outputs.resolver_status || 'blocked' }}

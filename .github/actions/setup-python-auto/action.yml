@@ -1,0 +1,36 @@
+name: "Setup Python (Auto)"
+description: "Configures Python cleanly with 3.14 default (or requested version with 3.14 fallback) and optional pip caching."
+
+inputs:
+  python_version:
+    description: "Preferred Python version"
+    required: false
+    default: "3.14"
+  enable_cache:
+    description: "Enable pip cache when dependency manifests exist"
+    required: false
+    default: "false"
+
+outputs:
+  python_version:
+    description: "Resolved Python version"
+    value: ${{ steps.fallback.outputs.python-version || steps.primary.outputs.python-version }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Python (${{ inputs.python_version }})
+      id: primary
+      continue-on-error: true
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: ${{ inputs.python_version }}
+        cache: ${{ inputs.enable_cache == 'true' && 'pip' || '' }}
+
+    - name: Setup Python 3.14 (Fallback)
+      id: fallback
+      if: steps.primary.outcome != 'success' && inputs.python_version != '3.14'
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: "3.14"
+        cache: ${{ inputs.enable_cache == 'true' && 'pip' || '' }}

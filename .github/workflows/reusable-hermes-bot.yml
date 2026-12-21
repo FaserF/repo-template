@@ -43,13 +43,13 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
+            echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
           fi
 
       - name: Generate Bot Token
         id: app-token
         if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -60,7 +60,7 @@ jobs:
         env:
           OMNIROUTE_BASE_URL: ${{ inputs.omniroute_base_url != '' && inputs.omniroute_base_url || secrets.OMNIROUTE_BASE_URL }}
           OMNIROUTE_MODEL: ${{ inputs.model }}
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |

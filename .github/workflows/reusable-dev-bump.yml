@@ -10,7 +10,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v8"
 
 jobs:
   dev-bump:
@@ -31,13 +31,13 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
+            echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
           fi
 
       - name: Generate Bot Token
         id: app-token
         if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -45,7 +45,7 @@ jobs:
 
 
       - name: Checkout Default Branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           ref: ${{ github.event.pull_request.base.ref || github.ref_name }}
@@ -54,13 +54,13 @@ jobs:
       - name: Setup Python (3.15 with 3.14 fallback)
         id: setup-py-reusable-dev-bump
         continue-on-error: true
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
         if: steps.setup-py-reusable-dev-bump.outcome != 'success'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
@@ -73,7 +73,7 @@ jobs:
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
             fi
           done
 

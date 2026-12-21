@@ -18,13 +18,17 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v8"
 
 permissions:
   contents: write
   packages: write
   pull-requests: write
   actions: read
+
+concurrency:
+  group: scheduled-beta-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   evaluate:
@@ -36,8 +40,42 @@ jobs:
       version: ${{ steps.eval.outputs.version }}
       reason: ${{ steps.eval.outputs.reason }}
     steps:
+      - name: Fast API Cooldown Pre-Check
+        id: precheck
+        if: inputs.force != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          COOLDOWN_DAYS: ${{ inputs.cooldown_days }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt, json, os, urllib.request
+          repo = os.environ["REPO"]
+          days = float(os.environ.get("COOLDOWN_DAYS") or 7)
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/releases?per_page=1",
+              headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {os.environ['GH_TOKEN']}"},
+          )
+          skip = False
+          try:
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  rels = json.loads(r.read().decode())
+              if rels:
+                  pub = rels[0].get("published_at") or rels[0].get("created_at")
+                  if pub:
+                      age = (dt.datetime.now(dt.UTC) - dt.datetime.fromisoformat(pub.replace("Z", "+00:00"))).total_seconds() / 86400
+                      if age < days:
+                          print(f"Latest release is {age:.1f}d old (< {days}d cooldown); skipping full checkout.")
+                          skip = True
+          except Exception as exc:
+              print(f"Pre-check inconclusive ({exc}); continuing to full evaluation.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"skip={'true' if skip else 'false'}\n")
+          PY
+
       - name: Check Bot App Secrets
         id: app-token-check
+        if: steps.precheck.outputs.skip != 'true'
         env:
           BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
           BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
@@ -46,13 +84,13 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
+            echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
           fi
 
       - name: Generate Bot Token
         id: app-token
-        if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
+        if: steps.precheck.outputs.skip != 'true' && steps.app-token-check.outputs.ready == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -60,25 +98,20 @@ jobs:
 
 
       - name: Checkout Code
-        uses: actions/checkout@v7
+        if: steps.precheck.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           fetch-depth: 0
 
-      - name: Setup Python (3.15 with 3.14 fallback)
-        id: setup-py-reusable-scheduled-beta
-        continue-on-error: true
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.15"
-
-      - name: Setup Python 3.14 (Fallback)
-        if: steps.setup-py-reusable-scheduled-beta.outcome != 'success'
-        uses: actions/setup-python@v7
+      - name: Setup Python
+        if: steps.precheck.outputs.skip != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
       - name: Load Central Smart Beta Evaluator
+        if: steps.precheck.outputs.skip != 'true'
         shell: bash
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
@@ -87,12 +120,13 @@ jobs:
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/$f" -o "/tmp/fleet-scripts/$f"
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/$f" -o "/tmp/fleet-scripts/$f"
             fi
           done
 
       - name: Evaluate Commits & Cooldown
         id: eval
+        if: steps.precheck.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           FORCE_FLAG: ${{ inputs.force }}

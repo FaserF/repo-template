@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for fetched helper scripts"
         type: string
-        default: "v7"
+        default: "v8"
       run_live_e2e:
         description: "Run live HA Dev / Jellyfin / Container E2E ('auto', 'true', 'false')"
         type: string
@@ -39,7 +39,7 @@ jobs:
       tier: ${{ inputs.tier }}
       python_version: ${{ inputs.python_version }}
       runner: ${{ inputs.runner }}
-      template_ref: ${{ inputs.template_ref || 'v7' }}
+      template_ref: ${{ inputs.template_ref || 'v8' }}
       run_live_e2e: ${{ inputs.run_live_e2e }}
     secrets: inherit
 
@@ -82,12 +82,12 @@ jobs:
       - name: Generate Bot Token
         id: app-token
         if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
       - name: Auto-Merge Dependency Pull Request
@@ -114,7 +114,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Close Superseded Bot CI-Fix PRs
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             const { data: prs } = await github.rest.pulls.list({

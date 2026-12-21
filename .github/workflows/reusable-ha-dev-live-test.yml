@@ -34,7 +34,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v8"
     secrets:
       HA_DEV_URL:
         required: false
@@ -57,7 +57,7 @@ jobs:
     continue-on-error: ${{ inputs.blocking != true }}
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && (vars.RUNNER_ROUTING_V2 == 'true' && fromJSON('["self-hosted", "linux", "heavy"]') || fromJSON('["self-hosted", "linux"]')) || 'ubuntu-latest') }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.sha }}
 
@@ -92,7 +92,7 @@ jobs:
           TARGET_TYPE: ${{ inputs.target_type }}
           DOMAIN: ${{ steps.meta.outputs.domain }}
           TARGET_REF: ${{ inputs.ref || github.sha }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           SCRIPT="scripts/ha_dev_live_verify.py"
           if [ ! -f "$SCRIPT" ]; then
@@ -187,7 +187,7 @@ jobs:
 
       - name: Upload HA Live Test Logs & Report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ha-dev-live-report
           path: |

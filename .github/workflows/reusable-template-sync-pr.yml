@@ -10,12 +10,16 @@ on:
       node_version:
         description: "Node.js major version used to rebuild frontend panel bundles"
         type: string
-        default: "24"
+        default: "26"
 
 permissions:
   contents: write
   packages: read
   pull-requests: write
+
+concurrency:
+  group: template-sync-pr-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   sync-pr:
@@ -28,7 +32,7 @@ jobs:
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Checkout PR Branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.head_ref }}
           fetch-depth: 1
@@ -40,7 +44,7 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Checkout FaserF/repo-template
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
           ref: ${{ steps.ref.outputs.tag }}
@@ -49,13 +53,13 @@ jobs:
       - name: Setup Python (3.15 with 3.14 fallback)
         id: setup-py-reusable-template-sync-pr
         continue-on-error: true
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
         if: steps.setup-py-reusable-template-sync-pr.outcome != 'success'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
@@ -78,7 +82,7 @@ jobs:
 
       - name: Setup Node.js for Frontend Rebuild
         if: steps.frontend.outputs.exists == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
           registry-url: "https://npm.pkg.github.com"
@@ -101,6 +105,7 @@ jobs:
           fi
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
-          git add -A
+          mapfile -t changed_files < <(git status --porcelain | cut -c4- | sed 's/^.* -> //')
+          git add -- "${changed_files[@]}"
           git commit -m "chore(template): materialize synced files and panel bundles for ${{ steps.ref.outputs.tag }}"
           git push

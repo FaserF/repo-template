@@ -22,7 +22,11 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v8"
+
+concurrency:
+  group: pr-reviewer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   review:
@@ -31,6 +35,7 @@ jobs:
     if: |
       (github.actor != 'faserf-hermes-agent[bot]' || startsWith(github.event.pull_request.head.ref, 'fix/') || startsWith(github.event.pull_request.head.ref, 'ai/') || startsWith(github.event.pull_request.head.ref, 'openhands/')) &&
       (github.event_name == 'pull_request' || github.event_name == 'pull_request_target') &&
+      (github.event.action == 'review_requested' || github.event.pull_request.draft != true) &&
       !contains(github.event.pull_request.title, '[skip hermes]') &&
       !contains(github.event.pull_request.title, '[skip review]') &&
       !contains(github.event.pull_request.title, '[skip ci]') &&
@@ -71,7 +76,7 @@ jobs:
       - name: Generate Bot Token
         id: app-token
         if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -79,7 +84,7 @@ jobs:
 
       - name: Checkout PR Branch for Verification & Safe Auto-Fix
         if: github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         continue-on-error: true
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
@@ -88,7 +93,7 @@ jobs:
 
       - name: Request Hermes Bot as Reviewer
         if: github.event.action == 'opened' || github.event.action == 'reopened'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         continue-on-error: true
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
@@ -107,13 +112,13 @@ jobs:
       - name: Setup Python (3.15 with 3.14 fallback)
         id: setup-py-reusable-pr-reviewer
         continue-on-error: true
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
         if: steps.setup-py-reusable-pr-reviewer.outcome != 'success'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
@@ -130,7 +135,7 @@ jobs:
           MODEL: ${{ inputs.model }}
           ALLOW_AUTOCOMMIT: ${{ inputs.auto_commit_safe_fixes }}
           SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           if [ -f scripts/pr_reviewer.py ] && [ -f scripts/pr_reviewer_gh.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_omniroute.py ]; then
             python3 scripts/pr_reviewer.py
@@ -144,7 +149,7 @@ jobs:
 
       - name: Finalize Stuck Review Status on Failure
         if: failure() || cancelled()
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |

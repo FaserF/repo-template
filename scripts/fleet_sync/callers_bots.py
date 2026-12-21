@@ -1,12 +1,22 @@
 """Caller workflow generators for bots, triage, review and maintenance.
 
 Every caller pins ``FaserF/repo-template`` reusable workflows to the floating major
-tag ``TEMPLATE_VERSION`` (``@v6``).
+tag ``TEMPLATE_VERSION`` (``@v8``).
 """
 
 from __future__ import annotations
 
+import hashlib
+
 from .constants import TEMPLATE_REPO, TEMPLATE_VERSION
+
+
+def _stagger_cron(seed: str, *, hour_start: int, hour_span: int, dow: str) -> str:
+    """Return a deterministic weekly cron spread across hours & minutes."""
+    digest = hashlib.sha256(seed.encode("utf-8")).digest()
+    minute = digest[0] % 60
+    hour = hour_start + (digest[1] % max(1, hour_span))
+    return f"{minute} {hour} * * {dow}"
 
 
 def get_caller_workflow_issue_triage() -> str:
@@ -21,6 +31,10 @@ on:
         description: "Issue number to triage"
         required: true
         type: string
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.event.issue.number || github.event.inputs.issue_number || github.ref }}}}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -51,6 +65,10 @@ on:
     types: [edited]
   pull_request:
     types: [edited]
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.event.issue.number || github.event.pull_request.number || github.ref }}}}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -83,6 +101,10 @@ on:
         required: true
         type: string
 
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.event.pull_request.number || github.event.issue.number || github.ref }}}}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   packages: write
@@ -112,31 +134,14 @@ def get_caller_workflow_pr_reviewer() -> str:
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, review_requested]
-
-permissions:
-  contents: write
-  packages: write
-  pull-requests: write
-  issues: write
-
-jobs:
-  review:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-pr-reviewer.yml@{TEMPLATE_VERSION}
-    secrets: inherit
-"""
-
-
-def get_caller_workflow_security_scanner() -> str:
-    return f"""name: Security Scanner
-
-on:
-  schedule:
-    - cron: "0 3 * * *"
-  workflow_dispatch:
+    types: [opened, synchronize, reopened, ready_for_review, review_requested]
+    paths-ignore:
+      - "**/*.lock"
+      - "package-lock.json"
+      - ".github/ISSUE_TEMPLATE/**"
 
 concurrency:
-  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
+  group: ${{{{ github.workflow }}}}-${{{{ github.event.pull_request.number || github.ref }}}}
   cancel-in-progress: true
 
 permissions:
@@ -146,8 +151,51 @@ permissions:
   issues: write
 
 jobs:
+  review:
+    if: github.event.action == 'review_requested' || github.event.pull_request.draft != true
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-pr-reviewer.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_security_scanner(repo_name: str = "") -> str:
+    cron = (
+        _stagger_cron(repo_name, hour_start=1, hour_span=5, dow="3")
+        if repo_name
+        else "17 3 * * 3"
+    )
+    return f"""name: Security Scanner
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+  pull_request:
+    branches: [main, master]
+    paths-ignore:
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
+  schedule:
+    - cron: "{cron}"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
+  cancel-in-progress: ${{{{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}}}
+
+permissions:
+  contents: write
+  packages: read
+  pull-requests: write
+  issues: write
+
+jobs:
   security-scan:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-security-scanner.yml@{TEMPLATE_VERSION}
+    with:
+      mode: ${{{{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'diff' }}}}
     secrets: inherit
 """
 
@@ -167,22 +215,31 @@ on:
       - "**/*.md"
   workflow_dispatch:
 
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
+  cancel-in-progress: ${{{{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}}}
+
 permissions:
   contents: read
 
 jobs:
   link-checker:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-link-checker.yml@{TEMPLATE_VERSION}
 """
 
 
 def get_caller_workflow_close_fixed_issues() -> str:
+    # Daily sweeping is centralized in FaserF/repo-template/.github/workflows/fleet-sweep.yml.
+    # Keep this caller manual-only for ad-hoc single-repo execution.
     return f"""name: Auto-Close Fixed Issues
 
 on:
-  schedule:
-    - cron: "0 4 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
+  cancel-in-progress: true
 
 permissions:
   issues: write
@@ -199,9 +256,13 @@ def get_caller_workflow_labeler() -> str:
 
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
   issues:
     types: [opened, edited]
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.event.pull_request.number || github.event.issue.number || github.ref }}}}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -224,6 +285,10 @@ on:
   pull_request_target:
     types: [opened, reopened]
 
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.event.pull_request.number || github.event.issue.number || github.ref }}}}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   issues: write
@@ -237,13 +302,11 @@ jobs:
 
 
 def get_caller_workflow_maintenance() -> str:
+    # Weekly run/artifact cleanup is centralized in FaserF/repo-template/.github/workflows/fleet-sweep.yml.
+    # Keep this caller manual-only for ad-hoc single-repo execution (no PR-close runner waste).
     return f"""name: Maintenance & Artifact Cleanup
 
 on:
-  pull_request:
-    types: [closed]
-  schedule:
-    - cron: "0 2 * * 0"
   workflow_dispatch:
 
 permissions:

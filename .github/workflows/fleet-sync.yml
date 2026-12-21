@@ -36,33 +36,33 @@ jobs:
           BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
         run: |
           if [ -z "$BOT_APP_ID" ] || [ -z "$BOT_PRIVATE_KEY" ]; then
-            echo "::error::BOT_APP_ID or BOT_PRIVATE_KEY secret is missing. Configure them under Settings -> Secrets -> Actions or Infisical (Jarvis-Fleet)."
+            echo "::error::BOT_APP_ID or BOT_PRIVATE_KEY secret is missing. Configure them under Settings -> Secrets -> Actions."
             exit 1
           fi
 
       - name: Generate Bot Token
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: FaserF
 
       - name: Checkout Template Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ steps.app-token.outputs.token }}
 
       - name: Setup Python (3.15 with 3.14 fallback)
         id: setup-py-fleet-sync
         continue-on-error: true
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
         if: steps.setup-py-fleet-sync.outcome != 'success'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 

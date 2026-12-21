@@ -51,13 +51,13 @@ jobs:
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Checkout caller repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           path: caller
 
       - name: Checkout hassio-addons
         if: github.repository != inputs.addons_repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ inputs.addons_repo }}
           ref: ${{ inputs.addons_ref || 'master' }}
@@ -65,7 +65,7 @@ jobs:
 
       - name: Checkout ha-agy-headless
         if: github.repository != inputs.integration_repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ inputs.integration_repo }}
           ref: ${{ inputs.integration_ref || 'main' }}
@@ -86,11 +86,11 @@ jobs:
           fi
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
 
       - name: Build antigravity-headless Add-on Docker image
         if: inputs.build_addon_docker
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ steps.paths.outputs.addons_dir }}/antigravity-headless
           file: ${{ steps.paths.outputs.addons_dir }}/antigravity-headless/Dockerfile
@@ -101,7 +101,7 @@ jobs:
 
       - name: Build antigravity-headless Standalone Docker image
         if: inputs.build_standalone_docker
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ steps.paths.outputs.addons_dir }}/antigravity-headless
           file: ${{ steps.paths.outputs.addons_dir }}/antigravity-headless/Dockerfile-standalone
@@ -113,13 +113,13 @@ jobs:
       - name: Set up Python 3.15 (3.15 with 3.14 fallback)
         id: setup-py-reusable-agy-e2e
         continue-on-error: true
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
         if: steps.setup-py-reusable-agy-e2e.outcome != 'success'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
@@ -152,7 +152,7 @@ jobs:
 
       - name: Upload E2E report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: agy-e2e-report
           path: ${{ github.workspace }}/agy-e2e-report.json

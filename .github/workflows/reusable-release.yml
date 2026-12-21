@@ -20,7 +20,7 @@ on:
       ai_verify: { description: "Run pre-release AI & deterministic verification gate", type: boolean, default: false }
       verify_mode: { description: "Gate mode (auto, full, fast, skip)", type: string, default: "auto" }
       skip_gates: { description: "Emergency hotfix bypass for pre-release gates", type: boolean, default: false }
-      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v7" }
+      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v8" }
       runner: { description: "Runner (ubuntu-latest, self-hosted, auto)", type: string, default: "auto" }
     outputs:
       version: { description: "Resolved release version", value: "${{ jobs.release.outputs.version }}" }
@@ -50,7 +50,10 @@ jobs:
           IN_SKIP_GATES: ${{ inputs.skip_gates }}
           IN_AI_VERIFY: ${{ inputs.ai_verify }}
           IN_DRAFT: ${{ inputs.draft }}
-          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v7' }}
+          HEAD_SHA: ${{ github.sha }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v8' }}
         run: |
           SCRIPT="scripts/release_packaging.py"
           if [ ! -f "$SCRIPT" ]; then
@@ -69,7 +72,7 @@ jobs:
     with:
       tier: ${{ needs.resolve-plan.outputs.ci_tier }}
       run_live_e2e: ${{ needs.resolve-plan.outputs.run_live_e2e }}
-      template_ref: ${{ inputs.template_ref || 'v7' }}
+      template_ref: ${{ inputs.template_ref || 'v8' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
@@ -81,7 +84,7 @@ jobs:
     uses: ./.github/workflows/reusable-ai-verify.yml
     with:
       target_version: ${{ inputs.version_override || inputs.tag_name }}
-      template_ref: ${{ inputs.template_ref || 'v7' }}
+      template_ref: ${{ inputs.template_ref || 'v8' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
@@ -109,13 +112,13 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
+            echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
           fi
 
       - name: Generate Bot Token
         id: app-token
         if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -123,7 +126,7 @@ jobs:
 
 
       - name: Checkout Code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           ref: ${{ inputs.tag_name || '' }}
@@ -132,13 +135,13 @@ jobs:
       - name: Setup Python (3.15 with 3.14 fallback)
         id: setup-py-reusable-release
         continue-on-error: true
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
         if: steps.setup-py-reusable-release.outcome != 'success'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
@@ -153,7 +156,7 @@ jobs:
             elif [ -f ".github/scripts/$f" ]; then
               cp ".github/scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
             fi
           done
           cp /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
@@ -213,7 +216,7 @@ jobs:
 
       - name: Setup Node.js for HA Frontend Release
         if: steps.meta.outputs.skip_release != 'true' && steps.ha-frontend.outputs.enabled == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
           registry-url: "https://npm.pkg.github.com"
@@ -242,6 +245,12 @@ jobs:
         shell: bash
         run: python3 /tmp/fleet-scripts/release_packaging.py hacs-zip
 
+      - name: Setup .NET for Jellyfin Plugin Release
+        if: steps.meta.outputs.skip_release != 'true' && hashFiles('meta.json') != '' && hashFiles('manifest.json') != '' && hashFiles('*.sln') != ''
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: "10.0.x"
+
       - name: Package Jellyfin Plugin Release
         id: jellyfin-zip
         if: steps.meta.outputs.skip_release != 'true'
@@ -254,13 +263,6 @@ jobs:
           if [ ! -f "meta.json" ] || [ ! -f "manifest.json" ] || ! ls ./*.sln >/dev/null 2>&1; then
             echo "files=" >> "$GITHUB_OUTPUT"
             exit 0
-          fi
-          if ! command -v dotnet >/dev/null 2>&1 || ! dotnet --list-sdks | grep -q "^10\."; then
-            curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
-            chmod +x /tmp/dotnet-install.sh
-            /tmp/dotnet-install.sh --channel 10.0 --install-dir "$HOME/.dotnet"
-            export PATH="$HOME/.dotnet:$PATH"
-            export DOTNET_ROOT="$HOME/.dotnet"
           fi
           python3 /tmp/fleet-scripts/release_packaging.py jellyfin-zip
           if [ -n "$(git status --porcelain manifest.json meta.json)" ]; then
@@ -287,7 +289,7 @@ jobs:
 
       - name: Setup Node.js for Package Build & Publish
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
           registry-url: "https://npm.pkg.github.com"
@@ -322,7 +324,7 @@ jobs:
 
       - name: Publish or Update GitHub Release
         if: steps.meta.outputs.skip_release != 'true'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           tag_name: ${{ steps.meta.outputs.tag }}
@@ -378,13 +380,13 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable (missing BOT_APP_ID or BOT_PRIVATE_KEY in this workflow context); falling back to GITHUB_TOKEN. Configure repo secrets or sync from Infisical (Jarvis-Fleet)."
+            echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
           fi
 
       - name: Generate Counterpart Sync Token
         id: sync-token
         if: ${{ steps.meta.outputs.skip_release != 'true' && (inputs.re_release != true && inputs.draft != true && steps.meta.outputs.is_prerelease != 'true' && steps.meta.outputs.is_hotfix != 'true' && inputs.sync_counterpart != false && steps.sync-target.outputs.repo != '') && (steps.app-token-check-2.outputs.ready == 'true') }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
@@ -435,7 +437,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.release.outputs.tag }}
 
@@ -447,7 +449,7 @@ jobs:
           HERMES_WEBHOOK_URL: ${{ secrets.HERMES_WEBHOOK_URL }}
           HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
           SKIP_GATES: ${{ inputs.skip_gates }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           SCRIPT="scripts/post_release_verify.py"
           if [ ! -f "$SCRIPT" ]; then

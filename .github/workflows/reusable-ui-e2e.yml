@@ -54,7 +54,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for E2E script"
         type: string
-        default: "v7"
+        default: "v8"
 
 permissions:
   contents: read
@@ -67,20 +67,20 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Checkout Target Repo
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Checkout FaserF/repo-template E2E script
         if: github.repository != 'FaserF/repo-template'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: ${{ inputs.template_ref || 'v7' }}
+          ref: ${{ inputs.template_ref || 'v8' }}
           path: .faserf-template
           sparse-checkout: |
             scripts/test_ui_e2e.mjs
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
           registry-url: "https://npm.pkg.github.com"
@@ -97,7 +97,7 @@ jobs:
 
       - name: Cache Playwright Browsers
         id: cache-playwright
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-v4
@@ -121,7 +121,7 @@ jobs:
 
       - name: Upload E2E Screenshots
         if: always() && hashFiles('.tmp-ui-e2e-shots/**') != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ui-e2e-screenshots-${{ inputs.mode }}
           path: .tmp-ui-e2e-shots/

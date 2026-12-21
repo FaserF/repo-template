@@ -102,6 +102,6 @@ jobs:
       post_dev_bump: ${{ inputs.post_dev_bump || 'auto' }}
       verify_mode: ${{ inputs.verify_mode || 'auto' }}
       skip_gates: ${{ inputs.skip_gates || false }}
-      template_ref: "v7"
+      template_ref: "v8"
       floating_major_tag: true
     secrets: inherit

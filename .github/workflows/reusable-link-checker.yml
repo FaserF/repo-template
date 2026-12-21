@@ -7,18 +7,29 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      extra_excludes:
+        description: "Optional newline-separated regex patterns passed to lychee --exclude"
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
+concurrency:
+  group: link-checker-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+
 jobs:
   link-checker:
     name: Link Checker
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     timeout-minutes: 10
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Check out code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
 
       - name: Check HTML hrefs in Docs
         run: |
@@ -37,9 +48,29 @@ jobs:
               sys.exit(1)
           EOF
 
+      - name: Build Optional Exclude Flags
+        id: excludes
+        env:
+          EXTRA_EXCLUDES: ${{ inputs.extra_excludes }}
+        run: |
+          flags=""
+          if [ -f ".github/link-checker-exclude.txt" ]; then
+            while IFS= read -r line; do
+              [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+              flags="$flags --exclude \"$line\""
+            done < .github/link-checker-exclude.txt
+          fi
+          if [ -n "$EXTRA_EXCLUDES" ]; then
+            while IFS= read -r line; do
+              [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+              flags="$flags --exclude \"$line\""
+            done <<< "$EXTRA_EXCLUDES"
+          fi
+          echo "flags=$flags" >> "$GITHUB_OUTPUT"
+
       - name: Check Links
         if: github.event.repository.private != true || vars.ENABLE_PRIVATE_LINK_CHECK == 'true'
-        uses: lycheeverse/lychee-action@v2
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
         with:
           args: >-
             --verbose --no-progress
@@ -48,8 +79,6 @@ jobs:
             --exclude "%7B%7BREPO_NAME%7D%7D"
             --exclude "\{\{REPO_NAME\}\}"
             --exclude "/security/advisories/new"
-            --exclude "tailnet\.fabiseitz\.de"
-            --exclude "github\.com/FaserF/(AegisBot|EntraMirror|AI-prompts|Jarvis|ha-wurstserver|ha-zorneding|website)"
             --exclude "^https?://my\.home-assistant\.io/"
             --exclude "^https?://img\.shields\.io/"
             --exclude "^https?://capsule-render\.vercel\.app/"
@@ -61,6 +90,7 @@ jobs:
             --exclude "^https?://(www\.)?ko-fi\.com/"
             --exclude "^https?://(www\.)?reddit\.com/"
             --exclude "^https?://(localhost|127\.0\.0\.1)(:|/|$)"
+            ${{ steps.excludes.outputs.flags }}
             "**/*.md"
           fail: true
         env:

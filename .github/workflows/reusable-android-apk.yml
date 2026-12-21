@@ -168,6 +168,8 @@ jobs:
     name: Post-Build Virtual Android E2E
     needs: [build-apk]
     if: ${{ inputs.run_virtual_e2e == true }}
+    permissions:
+      contents: read
     uses: ./.github/workflows/reusable-android-e2e.yml
     with:
       apk_artifact_name: ${{ inputs.artifact_name }}

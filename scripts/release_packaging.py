@@ -303,6 +303,64 @@ def cmd_sha256sums() -> int:
     return 0
 
 
+def _has_green_ci_for_sha(
+    repo: str,
+    sha: str,
+    token: str,
+    required_channel: str,
+) -> bool:
+    """Return True if a passing CI workflow run already verified this exact commit SHA."""
+    if not repo or not sha or not token:
+        return False
+    url = (
+        f"https://api.github.com/repos/{repo}/actions/runs"
+        f"?head_sha={sha}&status=completed&per_page=30"
+    )
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        print(f"Could not query prior CI runs for {sha[:7]}: {exc}")
+        return False
+    for run in data.get("workflow_runs") or []:
+        if run.get("conclusion") != "success":
+            continue
+        name = str(run.get("name") or "").strip().lower()
+        path = str(run.get("path") or "").lower()
+        if name not in {"ci", "nex ci orchestrator"} and not path.endswith("/ci.yml"):
+            continue
+        event = str(run.get("event") or "")
+        # Require full/release or push/PR CI success on exact commit SHA.
+        if required_channel == "stable" and event in {
+            "push",
+            "pull_request",
+            "release",
+            "workflow_dispatch",
+        }:
+            print(
+                f"::notice::Reusing green CI run #{run.get('run_number')} ({event}) for SHA {sha[:7]} — skipping duplicate pre-release CI."
+            )
+            return True
+        if required_channel != "stable" and event in {
+            "push",
+            "pull_request",
+            "workflow_dispatch",
+        }:
+            print(
+                f"::notice::Reusing green CI run #{run.get('run_number')} ({event}) for SHA {sha[:7]} — skipping duplicate pre-release CI."
+            )
+            return True
+    return False
+
+
 def cmd_resolve_plan() -> int:
     channel = os.environ.get("IN_CHANNEL", "stable")
     tag = os.environ.get("IN_TAG", "")
@@ -310,6 +368,9 @@ def cmd_resolve_plan() -> int:
     skip = os.environ.get("IN_SKIP_GATES", "false").lower() == "true"
     ai_verify_in = os.environ.get("IN_AI_VERIFY", "false").lower() == "true"
     draft = os.environ.get("IN_DRAFT", "false").lower() == "true"
+    head_sha = os.environ.get("HEAD_SHA", "").strip()
+    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    token = os.environ.get("GH_TOKEN", "").strip()
 
     if re.match(r"^v[0-9]+$", tag):
         print(f"::notice::Floating major tag '{tag}' — skipping release build & gates.")
@@ -349,9 +410,12 @@ def cmd_resolve_plan() -> int:
         )
     if draft and mode == "auto":
         live_e2e = "false"
+    run_ci_gate = "true"
+    if mode == "auto" and _has_green_ci_for_sha(repo, head_sha, token, channel):
+        run_ci_gate = "false"
     for k, v in (
         ("effective_channel", channel),
-        ("run_ci_gate", "true"),
+        ("run_ci_gate", run_ci_gate),
         ("ci_tier", ci_tier),
         ("run_live_e2e", live_e2e),
         ("run_ai_verify", ai_verify),

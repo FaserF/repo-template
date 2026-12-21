@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import Any
 
 TEMPLATE_REPO = "FaserF/repo-template"
-# Floating major tag that downstream caller workflows pin to (``@v7``).
-TEMPLATE_VERSION = "v7"
-TEMPLATE_MAJOR = 7
+# Floating major tag that downstream caller workflows pin to (``@v8``).
+TEMPLATE_VERSION = "v8"
+TEMPLATE_MAJOR = 8
 # Fallback full release used for wheel URLs / ``template_version`` when the
 # repository ``VERSION`` file is still on an older major (pre-release window).
-TEMPLATE_RELEASE_FALLBACK = "7.0.0"
+TEMPLATE_RELEASE_FALLBACK = "8.0.0"
 # Shared Renovate preset every child extends (``renovate/default.json``).
 RENOVATE_PRESET = "github>FaserF/repo-template//renovate/default"
 RENOVATE_JELLYFIN_PRESET = "github>FaserF/repo-template//renovate/jellyfin-plugin"

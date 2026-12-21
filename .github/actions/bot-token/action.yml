@@ -1,0 +1,51 @@
+name: "Generate Bot Token (with fallback)"
+description: "Creates a GitHub App installation token when BOT_APP_ID and BOT_PRIVATE_KEY are available, otherwise leaves token empty so callers fall back to GITHUB_TOKEN."
+
+inputs:
+  app_id:
+    description: "GitHub App client ID (BOT_APP_ID secret)"
+    required: false
+    default: ""
+  private_key:
+    description: "GitHub App private key (BOT_PRIVATE_KEY secret)"
+    required: false
+    default: ""
+  owner:
+    description: "Optional organization/user owner for multi-repo installation tokens"
+    required: false
+    default: ""
+
+outputs:
+  token:
+    description: "Generated GitHub App installation token (empty if unavailable)"
+    value: ${{ steps.app-token.outputs.token }}
+  ready:
+    description: "Whether app token credentials were provided"
+    value: ${{ steps.check.outputs.ready }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Check Bot App Credentials
+      id: check
+      shell: bash
+      env:
+        BOT_APP_ID: ${{ inputs.app_id }}
+        BOT_PRIVATE_KEY: ${{ inputs.private_key }}
+      run: |
+        if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
+        fi
+
+    - name: Generate Bot Token
+      id: app-token
+      if: steps.check.outputs.ready == 'true'
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+      continue-on-error: true
+      with:
+        client-id: ${{ inputs.app_id }}
+        private-key: ${{ inputs.private_key }}
+        owner: ${{ inputs.owner }}

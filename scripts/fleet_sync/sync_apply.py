@@ -136,6 +136,31 @@ def _sync_workflows(
                 )
             )
 
+    if repo_cfg.get("deprecated") is True:
+        _write_caller_if_not_kept(
+            workflows_dir,
+            "deprecated-guard.yml",
+            get_caller_workflow_deprecated_guard(),
+            keep_local,
+            changes,
+            note="Deprecated repository: keep guard only and disable active CI/crons",
+        )
+        if workflows_dir.is_dir():
+            for wf in sorted(workflows_dir.glob("*.y*ml")):
+                if wf.name == "deprecated-guard.yml" or wf.name in keep_local:
+                    continue
+                wf.unlink()
+                changes.workflows.append(
+                    ChangeEntry(
+                        name=wf.name,
+                        action="removed",
+                        old_ver="active",
+                        new_ver="deprecated",
+                        note="Removed active workflow from deprecated repository",
+                    )
+                )
+        return
+
     if repo_type == "ha-config":
         _write_caller_if_not_kept(
             workflows_dir,
@@ -203,10 +228,10 @@ def _sync_workflows(
         _write_caller_if_not_kept(
             workflows_dir,
             "scheduled-beta.yml",
-            get_caller_workflow_scheduled_beta(),
+            get_caller_workflow_scheduled_beta(repo_full_name),
             keep_local,
             changes,
-            note="Intelligent weekly Beta release evaluator (7d cooldown + meaningful commits)",
+            note="Intelligent weekly Beta release evaluator (7d cooldown + staggered cron + API precheck)",
         )
 
     legacy_oh = workflows_dir / "openhands-resolver.yml"
@@ -226,7 +251,7 @@ def _sync_workflows(
         ("hermes-bot.yml", get_caller_workflow_bot()),
         ("ai-solver.yml", get_caller_workflow_ai_solver()),
         ("pr-reviewer.yml", get_caller_workflow_pr_reviewer()),
-        ("security-scanner.yml", get_caller_workflow_security_scanner()),
+        ("security-scanner.yml", get_caller_workflow_security_scanner(repo_full_name)),
         ("link-checker.yaml", get_caller_workflow_link_checker()),
         ("close-fixed-issues.yaml", get_caller_workflow_close_fixed_issues()),
         ("template-sync-pr.yml", get_caller_workflow_template_sync_pr()),
@@ -234,7 +259,7 @@ def _sync_workflows(
         ("deprecated-guard.yml", get_caller_workflow_deprecated_guard()),
         ("maintenance.yml", get_caller_workflow_maintenance()),
         ("pr-automation.yml", get_caller_workflow_pr_automation()),
-        ("codeql.yml", get_caller_workflow_codeql(repo_type)),
+        ("codeql.yml", get_caller_workflow_codeql(repo_type, repo_full_name)),
     ):
         _write_caller_if_not_kept(
             workflows_dir, wf_name, wf_content, keep_local, changes

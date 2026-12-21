@@ -1,0 +1,94 @@
+name: Centralized Fleet Sweep
+
+on:
+  schedule:
+    # Daily fixed-issue cleanup (04:17 UTC — avoids top-of-hour burst)
+    - cron: "17 4 * * *"
+    # Weekly run/artifact maintenance (Sunday 02:23 UTC)
+    - cron: "23 2 * * 0"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Sweep mode"
+        type: choice
+        default: "all"
+        options:
+          - all
+          - issues
+          - maintenance
+      repo:
+        description: "Optional single owner/repo filter"
+        type: string
+        default: ""
+      dry_run:
+        description: "Report actions without modifying issues/runs/artifacts"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: fleet-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Fleet Issues & Maintenance Sweep
+    timeout-minutes: 25
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    steps:
+      - name: Check Bot App Credentials
+        id: app-token-check
+        env:
+          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
+          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          if [ -z "$BOT_APP_ID" ] || [ -z "$BOT_PRIVATE_KEY" ]; then
+            echo "::error::BOT_APP_ID and BOT_PRIVATE_KEY are required for multi-repo fleet sweep."
+            exit 1
+          fi
+
+      - name: Generate Multi-Repo Bot Token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
+      - name: Install PyYAML
+        run: python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+
+      - name: Run Centralized Fleet Sweep
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+          INPUT_REPO: ${{ github.event.inputs.repo }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+        run: |
+          MODE="${INPUT_MODE:-}"
+          if [ -z "$MODE" ]; then
+            if [ "$EVENT_SCHEDULE" = "23 2 * * 0" ]; then
+              MODE="all"
+            else
+              MODE="issues"
+            fi
+          fi
+          ARGS=(--manifest fleet.yml --owner "${{ github.repository_owner }}" --mode "$MODE")
+          [ -n "$INPUT_REPO" ] && ARGS+=(--repo "$INPUT_REPO")
+          [ "$INPUT_DRY_RUN" = "true" ] && ARGS+=(--dry-run)
+          python3 scripts/fleet_sweep.py "${ARGS[@]}"
