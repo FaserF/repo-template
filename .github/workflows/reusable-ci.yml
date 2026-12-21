@@ -167,7 +167,7 @@ jobs:
           if [ -f requirements_test.txt ] && grep -Eq '^faserf-(ha-templates|addon-sdk)\[[^]]*test' requirements_test.txt; then CENTRAL_TOOLCHAIN=true; fi
           if [ "$CENTRAL_TOOLCHAIN" = "true" ]; then
             for tool in pytest pytest_asyncio pytest_timeout pytest_cov ruff yaml mypy; do
-              python -c "import $tool" 2>/dev/null || { echo "::warning::$tool missing from central toolchain, installing unpinned"; $INSTALLER "$(echo $tool | tr _ - | sed 's/^yaml$/pyyaml/')"; }
+              python -c "import $tool" 2>/dev/null || { echo "::warning::$tool missing from central toolchain, installing unpinned"; $INSTALLER "$(echo "$tool" | tr _ - | sed 's/^yaml$/pyyaml/')"; }
             done
           else
             $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff pyyaml
@@ -186,7 +186,7 @@ jobs:
           else
             ruff check --select E,F,W,I,UP --ignore E501,C901 .
           fi
-          MYPY_ARGS=""
+          MYPY_ARGS=()
           if [ -f .github/faserf/mypy.ini ]; then
             MYPY_CFG=".github/faserf/mypy.ini"
             if [ -f mypy.local.ini ]; then
@@ -194,13 +194,13 @@ jobs:
               MYPY_CFG="${RUNNER_TEMP:-/tmp}/faserf-mypy.ini"
               python -c 'import configparser, pathlib, sys; c = configparser.ConfigParser(interpolation=None); c.optionxform = str; c.read([".github/faserf/mypy.ini", "mypy.local.ini"], encoding="utf-8"); f = pathlib.Path(sys.argv[1]).open("w", encoding="utf-8"); c.write(f); f.close()' "$MYPY_CFG"
             fi
-            MYPY_ARGS="--config-file $MYPY_CFG"
+            MYPY_ARGS=(--config-file "$MYPY_CFG")
           elif [ -f mypy.local.ini ]; then
-            MYPY_ARGS="--config-file mypy.local.ini"
+            MYPY_ARGS=(--config-file mypy.local.ini)
           fi
-          if [ "$TIER" != "short" ] && { [ -n "$MYPY_ARGS" ] || [ -f mypy.ini ] || ([ -f pyproject.toml ] && grep -q '\[tool\.mypy\]' pyproject.toml); }; then
+          if [ "$TIER" != "short" ] && { [ ${#MYPY_ARGS[@]} -gt 0 ] || [ -f mypy.ini ] || ([ -f pyproject.toml ] && grep -q '\[tool\.mypy\]' pyproject.toml); }; then
             python -c "import mypy" 2>/dev/null || $INSTALLER mypy
-            if [ "$IS_HA" = "true" ] && [ -d custom_components ]; then mypy $MYPY_ARGS custom_components; else mypy $MYPY_ARGS .; fi
+            if [ "$IS_HA" = "true" ] && [ -d custom_components ]; then mypy "${MYPY_ARGS[@]}" custom_components; else mypy "${MYPY_ARGS[@]}" .; fi
           fi
           if [ "$TIER" != "short" ] && [ "$IS_HA" = "true" ] && [ -f script/check_quality_scale.py ]; then
             $INSTALLER packaging
