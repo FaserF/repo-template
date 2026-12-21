@@ -116,9 +116,9 @@ jobs:
 
       - name: Deploy Portal & Functions to Cloudflare Pages
         id: cf-deploy
-        working-directory: portal-build
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         with:
+          workingDirectory: portal-build
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ inputs.project_name }} --branch=${{ inputs.production_branch }} --commit-dirty=true
