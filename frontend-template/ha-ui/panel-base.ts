@@ -76,6 +76,7 @@ export abstract class HaPanelBase extends LitElement {
   @property({ attribute: false }) public hass?: ConfigHassApi & OverviewHassApi;
   @property({ attribute: false }) public route?: { path?: string; prefix?: string };
   @property({ type: Boolean }) public narrow = false;
+  @property({ type: Boolean }) public standalone = false;
 
   @state() protected _tab: string = "overview";
   @state() protected _sysTab: HaSystemSubTab = "config";
@@ -359,8 +360,9 @@ export abstract class HaPanelBase extends LitElement {
         host: this,
         title: meta.name || cfg?.title || meta.domain,
         icon,
+        standalone: this.standalone,
         actions: topBarActions === nothing ? undefined : topBarActions,
-        showBack: this._tab !== defaultTab,
+        showBack: !this.standalone && this._tab !== defaultTab,
         onBack: () => {
           this._tab = defaultTab;
           this._syncUrl();
@@ -416,6 +418,7 @@ export abstract class HaPanelBase extends LitElement {
                           meta,
                           hass: this.hass,
                           locale: this.isGerman ? "de" : "en",
+                          standalone: this.standalone,
                           onToggleInfo: (key) => {
                             this._cfg = {
                               ...this._cfg,
@@ -452,6 +455,7 @@ export abstract class HaPanelBase extends LitElement {
                         () => void this._loadIssues(),
                         {
                           locale: this.isGerman ? "de" : "en",
+                          standalone: this.standalone,
                           onNavigateHa: (path) => navigateToHaPath(path),
                           onCopyText: (text) => void this.copyText(text),
                           onOpenSettings: () => this._openSystem("config"),

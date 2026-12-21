@@ -24,6 +24,7 @@ __all__ = [
     "panel_api_base",
     "panel_base",
     "panel_loader",
+    "portal_ast",
     "repairs_base",
     "scraping_base",
     "static_files",

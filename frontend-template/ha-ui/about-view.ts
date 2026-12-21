@@ -27,6 +27,7 @@ export interface AboutViewState {
 
 export interface AboutViewRenderOptions {
   locale?: "en" | "de";
+  standalone?: boolean;
   onNavigateHa?: (path: string) => void;
   onCopyText?: (text: string) => void;
   onOpenSettings?: () => void;
@@ -170,21 +171,25 @@ export function renderAboutView(
                     </a>
                   `
                 : nothing}
-              <a
-                class="ha-link-tile"
-                href=${haSettingsUrl}
-                target="_top"
-                @click=${(e: Event) => {
-                  if (opts?.onNavigateHa) {
-                    e.preventDefault();
-                    goHa(haSettingsUrl);
-                  }
-                }}
-              >
-                <span class="ha-hero-eyebrow">Home Assistant</span>
-                <strong>${de ? "Geräte & Dienste ↗" : "Devices & Services ↗"}</strong>
-                <span class="ha-link-tile-sub">${meta.domain}</span>
-              </a>
+              ${!opts?.standalone
+                ? html`
+                    <a
+                      class="ha-link-tile"
+                      href=${haSettingsUrl}
+                      target="_top"
+                      @click=${(e: Event) => {
+                        if (opts?.onNavigateHa) {
+                          e.preventDefault();
+                          goHa(haSettingsUrl);
+                        }
+                      }}
+                    >
+                      <span class="ha-hero-eyebrow">Home Assistant</span>
+                      <strong>${de ? "Geräte & Dienste ↗" : "Devices & Services ↗"}</strong>
+                      <span class="ha-link-tile-sub">${meta.domain}</span>
+                    </a>
+                  `
+                : nothing}
               ${opts?.onCopyText
                 ? html`
                     <button

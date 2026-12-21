@@ -64,6 +64,7 @@ export interface ConfigViewRenderOptions {
   meta?: HaRepoMeta;
   hass?: ConfigHassApi;
   locale?: "en" | "de";
+  standalone?: boolean;
   onToggleInfo?: (key: string) => void;
   onToggleSecret?: (key: string) => void;
   onSelectMenu?: (nextStepId: string) => void;

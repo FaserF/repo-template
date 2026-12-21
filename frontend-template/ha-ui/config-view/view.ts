@@ -164,19 +164,23 @@ export function renderConfigView(
                 </button>
               `
             : nothing}
-          <a
-            class="ha-ui-btn"
-            href=${haEntryUrl}
-            target="_top"
-            @click=${(e: Event) => {
-              if (opts?.onNavigateHa) {
-                e.preventDefault();
-                goHa(haEntryUrl);
-              }
-            }}
-          >
-            ${de ? "HA-Einstellungen ↗" : "HA Settings ↗"}
-          </a>
+          ${!opts?.standalone
+            ? html`
+                <a
+                  class="ha-ui-btn"
+                  href=${haEntryUrl}
+                  target="_top"
+                  @click=${(e: Event) => {
+                    if (opts?.onNavigateHa) {
+                      e.preventDefault();
+                      goHa(haEntryUrl);
+                    }
+                  }}
+                >
+                  ${de ? "HA-Einstellungen ↗" : "HA Settings ↗"}
+                </a>
+              `
+            : nothing}
         `,
       })}
 
