@@ -133,8 +133,11 @@ def sync_frontend_ui_kit(
             pairs.append((src_p, shared_dir / root_file))
     ha_ui_src = template_root / "ha-ui"
     if ha_ui_src.is_dir():
-        for src_file in sorted(ha_ui_src.glob("*.ts")):
-            pairs.append((src_file, shared_dir / "ha-ui" / src_file.name))
+        for src_file in sorted(ha_ui_src.rglob("*.ts")):
+            if "dist" in src_file.parts or "node_modules" in src_file.parts:
+                continue
+            rel = src_file.relative_to(ha_ui_src)
+            pairs.append((src_file, shared_dir / "ha-ui" / rel))
     pairs.extend(_token_pairs(template_root, shared_dir))
     # Lightweight pwa-core resilience sources (no Service Worker inside HA panels).
     pwa_src = template_root / "pwa-core" / "src"
