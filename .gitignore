@@ -32,6 +32,8 @@ pages-template/public/favicon.*
 
 # .NET build artifacts
 bin/
+!frontend-template/toolchain/src/bin/
+!frontend-template/toolchain/src/bin/**
 obj/
 *.user
 *.suo
