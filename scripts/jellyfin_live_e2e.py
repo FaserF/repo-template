@@ -133,8 +133,8 @@ def _run_container_e2e(repo_root: Path, image: str, port: int) -> int:
         return 1
 
     container = f"jf-ci-e2e-{os.getpid()}"
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        tmp_path = Path(tmp)
+    tmp_path = Path(tempfile.mkdtemp(prefix="jf-e2e-"))
+    try:
         plugins_dir = tmp_path / "config" / "plugins"
         plugins_dir.mkdir(parents=True)
         cache_dir = tmp_path / "cache"
@@ -145,69 +145,75 @@ def _run_container_e2e(repo_root: Path, image: str, port: int) -> int:
         subprocess.run(
             ["docker", "rm", "-f", container], capture_output=True, check=False
         )
-        try:
-            start = subprocess.run(
-                [
-                    "docker",
-                    "run",
-                    "-d",
-                    "--name",
-                    container,
-                    "-p",
-                    f"127.0.0.1:{port}:8096",
-                    "-v",
-                    f"{tmp_path / 'config'}:/config",
-                    "-v",
-                    f"{cache_dir}:/cache",
-                    image,
-                ],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            if start.returncode != 0:
-                print(f"::error::Failed to start Jellyfin container: {start.stderr}")
-                return 1
-            booted = _wait_jellyfin_public(port, timeout_s=90)
-            time.sleep(4)
-            logs_res = subprocess.run(
-                ["docker", "logs", container],
-                capture_output=True,
-                text=True,
-                errors="replace",
-                check=False,
-            )
-            logs = (logs_res.stdout or "") + "\n" + (logs_res.stderr or "")
-            plugin_ok, fatal_lines, loaded = parse_jellyfin_logs(
-                logs, meta_info["name"], assembly_stem
-            )
-            summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-            if summary_path:
-                with open(summary_path, "a", encoding="utf-8") as fh:
-                    fh.write(
-                        f"### Jellyfin Live Container E2E (`{image}`): `{'PASS' if (booted and plugin_ok) else 'FAIL'}`\n"
-                        f"- **Plugin**: `{meta_info['name']}` v`{meta_info['version']}`\n"
-                        f"- **Server Booted**: `{booted}` | **Plugin Loaded**: `{loaded}` | **Fatal Errors**: `{len(fatal_lines)}`\n\n"
-                    )
-            if not booted:
-                print("::error::Jellyfin did not become healthy within 90s.")
-                print(logs[-3000:])
-                return 1
-            if not plugin_ok:
-                print(
-                    f"::error::Plugin verification failed (loaded={loaded}, errors={len(fatal_lines)})."
+        start = subprocess.run(
+            [
+                "docker",
+                "run",
+                "-d",
+                "--name",
+                container,
+                "-p",
+                f"127.0.0.1:{port}:8096",
+                "-v",
+                f"{tmp_path / 'config'}:/config",
+                "-v",
+                f"{cache_dir}:/cache",
+                image,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if start.returncode != 0:
+            print(f"::error::Failed to start Jellyfin container: {start.stderr}")
+            return 1
+        booted = _wait_jellyfin_public(port, timeout_s=90)
+        time.sleep(4)
+        logs_res = subprocess.run(
+            ["docker", "logs", container],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=False,
+        )
+        logs = (logs_res.stdout or "") + "\n" + (logs_res.stderr or "")
+        plugin_ok, fatal_lines, loaded = parse_jellyfin_logs(
+            logs, meta_info["name"], assembly_stem
+        )
+        summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary_path:
+            with open(summary_path, "a", encoding="utf-8") as fh:
+                fh.write(
+                    f"### Jellyfin Live Container E2E (`{image}`): `{'PASS' if (booted and plugin_ok) else 'FAIL'}`\n"
+                    f"- **Plugin**: `{meta_info['name']}` v`{meta_info['version']}`\n"
+                    f"- **Server Booted**: `{booted}` | **Plugin Loaded**: `{loaded}` | **Fatal Errors**: `{len(fatal_lines)}`\n\n"
                 )
-                for line in fatal_lines[:20]:
-                    print(f"  {line}")
-                if not loaded:
-                    print(logs[-3000:])
-                return 1
-            print(f"Jellyfin plugin E2E PASSED for {meta_info['name']}.")
-            return 0
-        finally:
-            subprocess.run(
-                ["docker", "rm", "-f", container], capture_output=True, check=False
+        if not booted:
+            print("::error::Jellyfin did not become healthy within 90s.")
+            print(logs[-3000:])
+            return 1
+        if not plugin_ok:
+            print(
+                f"::error::Plugin verification failed (loaded={loaded}, errors={len(fatal_lines)})."
             )
+            for line in fatal_lines[:20]:
+                print(f"  {line}")
+            if not loaded:
+                print(logs[-3000:])
+            return 1
+        print(f"Jellyfin plugin E2E PASSED for {meta_info['name']}.")
+        return 0
+    finally:
+        # Remove container-owned files (e.g. /config/root) before removing host temp dir.
+        subprocess.run(
+            ["docker", "exec", container, "rm", "-rf", "/config", "/cache"],
+            capture_output=True,
+            check=False,
+        )
+        subprocess.run(
+            ["docker", "rm", "-f", container], capture_output=True, check=False
+        )
+        shutil.rmtree(tmp_path, ignore_errors=True)
 
 
 def main(argv: list[str] | None = None) -> int:
