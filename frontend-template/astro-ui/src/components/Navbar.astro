@@ -188,7 +188,10 @@ const langCodes = languages.map((l) => l.code);
 
     const detectLang = () => {
       try {
-        const stored = localStorage.getItem("faserf_lang") || localStorage.getItem("preferred-language");
+        const stored =
+          localStorage.getItem("faserf-lang") ||
+          localStorage.getItem("faserf_lang") ||
+          localStorage.getItem("preferred-language");
         if (stored && langCodes.includes(stored)) return stored;
       } catch {}
       const nav = (navigator.language || "en").slice(0, 2).toLowerCase();
@@ -301,6 +304,7 @@ const langCodes = languages.map((l) => l.code);
         btn.addEventListener("click", () => {
           const next = btn.getAttribute("data-set-lang") || "en";
           try {
+            localStorage.setItem("faserf-lang", next);
             localStorage.setItem("faserf_lang", next);
             localStorage.setItem("preferred-language", next);
           } catch {}

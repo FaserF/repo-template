@@ -13,9 +13,9 @@ export interface Props {
 
 const {
   variant = "minimal",
-  title = "No cookies here!",
-  message = "This site uses no tracking cookies — only local storage for theme and language.",
-  acceptLabel = "Sure, I'll follow!",
+  title = "No tracking cookies",
+  message = "No tracking cookies — local storage is used only for theme and language preferences.",
+  acceptLabel = "Follow on GitHub",
   declineLabel = "No thanks",
   dismissLabel = "OK",
   ctaUrl = "",
@@ -55,8 +55,8 @@ const {
     </>
   ) : (
     <>
-      <span data-i18n={`${i18nPrefix}.description`}>{message}</span>
-      <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-nocookie-ok" data-i18n={`${i18nPrefix}.ok`} style="padding:0.42rem 0.9rem;">
+      <span class="faserf-banner__text" data-i18n={`${i18nPrefix}.description`}>{message}</span>
+      <button type="button" class="faserf-btn faserf-btn--primary faserf-banner__btn" id="faserf-nocookie-ok" data-i18n={`${i18nPrefix}.ok`}>
         {dismissLabel}
       </button>
     </>

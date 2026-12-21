@@ -15,21 +15,27 @@ const {
 ---
 
 <div
-  class="faserf-banner"
+  class="faserf-banner faserf-banner--pwa"
   id="faserf-pwa-banner"
   hidden
-  style="bottom:4.75rem;"
   data-dismiss-days={dismissDays}
   data-ios-hint={iosHint}
 >
-  <span id="faserf-pwa-label" data-i18n="pwa.installTitle">{label}</span>
-  <div style="display:flex;gap:0.4rem;align-items:center;">
-    <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-pwa-install" data-i18n="pwa.installBtn" style="padding:0.42rem 0.9rem;">
+  <span class="faserf-banner__text" id="faserf-pwa-label" data-i18n="pwa.installTitle">{label}</span>
+  <div class="faserf-banner__actions">
+    <button type="button" class="faserf-btn faserf-btn--primary faserf-banner__btn" id="faserf-pwa-install" data-i18n="pwa.installBtn">
       {installText}
     </button>
-    <button type="button" class="faserf-icon-btn" id="faserf-pwa-close" aria-label="Dismiss install banner">✕</button>
+    <button type="button" class="faserf-icon-btn faserf-banner__close" id="faserf-pwa-close" aria-label="Dismiss install banner">✕</button>
   </div>
 </div>
+
+<style is:inline>
+  .faserf-banner__text { flex: 1 1 180px; }
+  .faserf-banner__actions { display: flex; align-items: center; gap: 0.45rem; flex-shrink: 0; margin-left: auto; }
+  .faserf-banner__btn { min-height: 36px; padding: 0.4rem 0.9rem; font-size: 0.82rem; }
+  .faserf-banner__close { min-width: 36px; min-height: 36px; width: 36px; height: 36px; }
+</style>
 
 <script is:inline>
   (() => {
@@ -73,7 +79,10 @@ const {
       if (!isStandalone() && !isDismissed(days) && isIosSafari() && !deferredPrompt) {
         if (labelEl) {
           labelEl.setAttribute("data-i18n", "pwa.iosHint");
-          if (el.dataset.iosHint) labelEl.textContent = el.dataset.iosHint;
+          const i18nHint =
+            window.i18n && typeof window.i18n.t === "function" ? window.i18n.t("pwa.iosHint") : "";
+          if (i18nHint && i18nHint !== "pwa.iosHint") labelEl.textContent = i18nHint;
+          else if (el.dataset.iosHint) labelEl.textContent = el.dataset.iosHint;
         }
         installBtn.hidden = true;
         el.hidden = false;

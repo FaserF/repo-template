@@ -128,7 +128,7 @@ const {
     </script>
   </head>
   <body>
-    <a class="faserf-skip-link" href="#main-content">Skip to content</a>
+    <a class="faserf-skip-link" href="#main-content" data-i18n="a11y.skipToContent">Skip to content</a>
     <div class="faserf-scroll-progress" id="faserf-scroll-progress" aria-hidden="true"></div>
     <div class="faserf-aurora" aria-hidden="true">
       <div class="faserf-aurora__orb faserf-aurora__orb--1"></div>
@@ -139,7 +139,9 @@ const {
       <slot />
     </main>
     <slot name="footer" />
-    <slot name="banners" />
+    <div class="faserf-banner-stack" data-faserf-banner-stack>
+      <slot name="banners" />
+    </div>
     <script is:inline>
       (() => {
         const initInteractive = () => {

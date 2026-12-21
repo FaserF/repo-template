@@ -173,6 +173,29 @@
     background: var(--faserf-err);
   }
 
+  .faserf-banner-stack {
+    position: fixed;
+    bottom: calc(var(--faserf-space-md, 1rem) + env(safe-area-inset-bottom, 0px));
+    inset-inline: var(--faserf-space-md, 1rem);
+    max-width: 600px;
+    margin-inline: auto;
+    z-index: var(--faserf-z-toast, 100);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    pointer-events: none;
+  }
+
+  .faserf-banner-stack > * {
+    pointer-events: auto;
+  }
+
+  @media (max-width: 640px) {
+    .faserf-banner-stack {
+      bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
   .faserf-banner {
     position: fixed;
     bottom: 1rem;
@@ -183,13 +206,24 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--faserf-space-md, 1rem);
-    padding: 0.85rem 1.15rem;
+    flex-wrap: wrap;
+    gap: 0.65rem var(--faserf-space-md, 1rem);
+    padding: 0.8rem 1.05rem;
     border-radius: var(--faserf-radius-lg, 18px);
     background: var(--faserf-surface-2);
     border: 1px solid var(--faserf-border);
     box-shadow: var(--faserf-shadow-3);
     font-size: var(--faserf-text-sm);
+    line-height: 1.45;
+  }
+
+  .faserf-banner-stack .faserf-banner {
+    position: relative;
+    bottom: auto;
+    inset-inline: auto;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
   }
 
   .faserf-banner[hidden] {
