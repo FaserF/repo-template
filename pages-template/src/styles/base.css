@@ -141,10 +141,19 @@ header.header {
     background-color 180ms ease;
 }
 
+@view-transition {
+  navigation: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
 .faserf-md-button--primary {
   background: var(--sl-color-accent);
   border-color: var(--sl-color-accent);
-  color: #ffffff;
+  color: var(--faserf-on-accent, #0b0e14);
 }
 
 .hero .actions a:hover,
@@ -184,7 +193,9 @@ details.faserf-collapsible > summary {
   cursor: pointer;
   font-weight: 600;
   color: var(--sl-color-text);
-  min-height: 28px;
+  min-height: var(--faserf-tap-min, 44px);
+  display: flex;
+  align-items: center;
 }
 details.faserf-collapsible[open] > summary {
   margin-bottom: 0.65rem;

@@ -75,6 +75,17 @@ function createSolidIconPng(size, bgHex, fgHex = '#38bdf8', maskable = false) {
   ]);
 }
 
+const ECO_ACCENT_HEX = {
+  ha: '#03a9f4',
+  jellyfin: '#aa5cc3',
+  infra: '#14b8a6',
+  app: '#6366f1',
+};
+
+function stripInlineMarkdown(str) {
+  return String(str || '').replace(/[`*_~]/g, '').replace(/\s+/g, ' ').trim();
+}
+
 export function generateDocsPwaAssets({
   publicDest,
   title,
@@ -84,9 +95,14 @@ export function generateDocsPwaAssets({
   faviconPath = '/favicon.png',
   themeColor = '#0b0e14',
   backgroundColor = '#0b0e14',
-  version = '6.0.0',
+  version = '7.0.0',
   repoUrl = 'https://github.com/FaserF/repo-template',
+  eco = 'app',
 }) {
+  const cleanTitle = stripInlineMarkdown(title) || 'Documentation';
+  const cleanShortName = stripInlineMarkdown(shortName || cleanTitle).slice(0, 24);
+  const cleanDesc = stripInlineMarkdown(description || `${cleanTitle} documentation`);
+  const ecoAccent = ECO_ACCENT_HEX[eco] || ECO_ACCENT_HEX.app;
   fs.mkdirSync(publicDest, { recursive: true });
   const scope = basePrefix ? `${basePrefix}/` : '/';
   const iconHref = faviconPath
@@ -110,19 +126,19 @@ export function generateDocsPwaAssets({
   const faviconPngPath = path.join(publicDest, 'favicon.png');
   const faviconSvgPath = path.join(publicDest, 'favicon.svg');
   if (!fs.existsSync(icon192Path)) {
-    fs.writeFileSync(icon192Path, createSolidIconPng(192, backgroundColor, '#38bdf8', false));
+    fs.writeFileSync(icon192Path, createSolidIconPng(192, backgroundColor, ecoAccent, false));
   }
   if (!fs.existsSync(icon512Path)) {
-    fs.writeFileSync(icon512Path, createSolidIconPng(512, backgroundColor, '#38bdf8', false));
+    fs.writeFileSync(icon512Path, createSolidIconPng(512, backgroundColor, ecoAccent, false));
   }
   if (!fs.existsSync(iconMaskPath)) {
-    fs.writeFileSync(iconMaskPath, createSolidIconPng(512, backgroundColor, '#38bdf8', true));
+    fs.writeFileSync(iconMaskPath, createSolidIconPng(512, backgroundColor, ecoAccent, true));
   }
   if (!fs.existsSync(faviconPngPath)) {
-    fs.writeFileSync(faviconPngPath, createSolidIconPng(32, backgroundColor, '#38bdf8', false));
+    fs.writeFileSync(faviconPngPath, createSolidIconPng(32, backgroundColor, ecoAccent, false));
   }
   if (!fs.existsSync(faviconSvgPath)) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${backgroundColor}"/><circle cx="32" cy="32" r="18" fill="none" stroke="#38bdf8" stroke-width="6"/></svg>\n`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${backgroundColor}"/><circle cx="32" cy="32" r="18" fill="none" stroke="${ecoAccent}" stroke-width="6"/></svg>\n`;
     fs.writeFileSync(faviconSvgPath, svg, 'utf-8');
   }
 
@@ -157,9 +173,9 @@ export function generateDocsPwaAssets({
 
   const manifest = {
     id: scope,
-    name: title,
-    short_name: (shortName || title).slice(0, 24),
-    description: description || `${title} documentation`,
+    name: cleanTitle,
+    short_name: cleanShortName,
+    description: cleanDesc,
     start_url: scope,
     scope,
     display: 'standalone',
@@ -189,11 +205,11 @@ export function generateDocsPwaAssets({
   <meta name="color-scheme" content="dark light" />
   <link rel="manifest" href="${scope}manifest.webmanifest" />
   <style>
-    :root { color-scheme: dark light; font-family: system-ui, -apple-system, sans-serif; --faserf-tap-min: 44px; }
+    :root { color-scheme: dark light; font-family: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, sans-serif; --faserf-tap-min: 44px; }
     body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: max(1.5rem, env(safe-area-inset-top, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)) max(1.5rem, env(safe-area-inset-bottom, 0px)) max(1.5rem, env(safe-area-inset-left, 0px)); background: #0b0e14; color: #f3f6fb; }
     @media (prefers-color-scheme: light) { body { background: #f5f8fc; color: #0f172a; } }
     main { max-width: 32rem; padding: 2rem; border-radius: 18px; border: 1px solid rgba(148,163,184,0.28); text-align: center; }
-    a.retry { display: inline-flex; align-items: center; justify-content: center; min-height: var(--faserf-tap-min, 44px); padding: 0 1.25rem; border-radius: 999px; background: #03a9f4; color: #0b0e14; text-decoration: none; font-weight: 700; margin-top: 1rem; }
+    a.retry { display: inline-flex; align-items: center; justify-content: center; min-height: var(--faserf-tap-min, 44px); padding: 0 1.25rem; border-radius: 999px; background: ${ecoAccent}; color: #0b0e14; text-decoration: none; font-weight: 700; margin-top: 1rem; }
     a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     footer { max-width: 36rem; text-align: center; font-size: 0.8rem; opacity: 0.8; line-height: 1.5; }
     footer a { color: inherit; }

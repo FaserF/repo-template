@@ -1,12 +1,22 @@
 """Caller workflow generators for CI, release and docs pipelines.
 
 Every caller pins ``FaserF/repo-template`` reusable workflows to the floating major
-tag ``TEMPLATE_VERSION`` (``@v6``).
+tag ``TEMPLATE_VERSION`` (``@v8``).
 """
 
 from __future__ import annotations
 
+import hashlib
+
 from .constants import TEMPLATE_REPO, TEMPLATE_VERSION
+
+
+def _stagger_cron(seed: str, *, hour_start: int, hour_span: int, dow: str) -> str:
+    """Return a deterministic weekly cron spread across hours & minutes."""
+    digest = hashlib.sha256(seed.encode("utf-8")).digest()
+    minute = digest[0] % 60
+    hour = hour_start + (digest[1] % max(1, hour_span))
+    return f"{minute} {hour} * * {dow}"
 
 
 def get_caller_workflow_ci(repo_type: str) -> str:
@@ -48,9 +58,13 @@ on:
           - "true"
           - "false"
 
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
+  cancel-in-progress: ${{{{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}}}
+
 permissions:
   contents: write
-  packages: write
+  packages: read
   pull-requests: write
 
 jobs:
@@ -71,8 +85,18 @@ def get_caller_workflow_linter() -> str:
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
   pull_request:
     branches: [main, master]
+    paths-ignore:
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
+  cancel-in-progress: ${{{{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}}}
 
 permissions:
   contents: read
@@ -174,6 +198,10 @@ on:
         default: false
         type: boolean
 
+concurrency:
+  group: release-${{{{ github.ref }}}}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   packages: write
@@ -209,6 +237,10 @@ on:
     types: [closed]
     branches: [main, master]
 
+concurrency:
+  group: dev-bump-${{{{ github.event.pull_request.base.ref || github.ref }}}}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   packages: write
@@ -221,12 +253,17 @@ jobs:
 """
 
 
-def get_caller_workflow_scheduled_beta() -> str:
+def get_caller_workflow_scheduled_beta(repo_name: str = "") -> str:
+    cron = (
+        _stagger_cron(repo_name, hour_start=1, hour_span=6, dow="1")
+        if repo_name
+        else "17 5 * * 1"
+    )
     return f"""name: Scheduled Weekly Beta Release
 
 on:
   schedule:
-    - cron: "0 5 * * 1"  # Every Monday at 05:00 UTC
+    - cron: "{cron}"  # Weekly Monday (staggered)
   workflow_dispatch:
     inputs:
       force:
@@ -262,6 +299,8 @@ on:
     branches: [main, master]
     paths:
       - "docs/**"
+      - "frontend/**"
+      - "custom_components/*/static/**"
       - ".pages.yml"
       - "README.md"
       - "CHANGELOG.md"
@@ -296,6 +335,10 @@ on:
       - "frontend/package.json"
       - "package.json"
 
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   packages: read
@@ -308,7 +351,9 @@ jobs:
 """
 
 
-def get_caller_workflow_codeql(repo_type: str = "python") -> str:
+def get_caller_workflow_codeql(
+    repo_type: str = "python", repo_name: str = ""
+) -> str:
     lang_map = {
         "go": "go",
         "jellyfin-plugin": "csharp",
@@ -316,27 +361,27 @@ def get_caller_workflow_codeql(repo_type: str = "python") -> str:
         "web": "javascript-typescript",
     }
     language = lang_map.get(repo_type, "python")
+    cron = (
+        _stagger_cron(repo_name, hour_start=0, hour_span=6, dow="0")
+        if repo_name
+        else "30 1 * * 0"
+    )
     return f"""name: CodeQL
 
 on:
-  push:
-    branches: [main, master]
-    paths-ignore:
-      - "*.md"
-      - "docs/**"
-      - ".github/workflows/**"
   pull_request:
     branches: [main, master]
     paths-ignore:
       - "*.md"
       - "docs/**"
       - ".github/workflows/**"
+      - ".github/ISSUE_TEMPLATE/**"
   schedule:
-    - cron: "30 1 * * 0"
+    - cron: "{cron}"
 
 concurrency:
   group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}-codeql
-  cancel-in-progress: true
+  cancel-in-progress: ${{{{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}}}
 
 permissions:
   security-events: write
@@ -345,6 +390,7 @@ permissions:
 
 jobs:
   codeql:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-codeql.yml@{TEMPLATE_VERSION}
     with:
       language: "{language}"

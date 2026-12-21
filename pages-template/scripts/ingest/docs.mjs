@@ -35,12 +35,43 @@ export function titleFromContent(filePath, fmData, body) {
   return base.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+export function hasMermaidFence(markdown) {
+  return /(?:^|\n)[ \t]*(?:`{3,}|~{3,})[ \t]*mermaid\b/i.test(String(markdown || ''));
+}
+
+export function stripLeadingBadgeRows(markdown) {
+  const lines = String(markdown || '').replace(/\r\n/g, '\n').split('\n');
+  let i = 0;
+  let skippedBadges = false;
+  while (i < lines.length) {
+    const t = lines[i].trim();
+    if (!t) {
+      i += 1;
+      continue;
+    }
+    const isBadgeLine =
+      /^(?:!\[[^\]]*\]\([^)]+\)|\[!\[[^\]]*\]\([^)]+\)\]\([^)]+\))(?:\s+(?:!\[[^\]]*\]\([^)]+\)|\[!\[[^\]]*\]\([^)]+\)\]\([^)]+\)))*$/.test(t) ||
+      /^<\/?(?:p|div|center)\b[^>]*>$/i.test(t) ||
+      (/^<a\b[^>]*>\s*<img\b[^>]*\/?>\s*<\/a>$/i.test(t) && /shields\.io|badge|hacs|license/i.test(t)) ||
+      (/^<img\b[^>]*\/?>$/i.test(t) && /shields\.io|badge/i.test(t));
+    if (isBadgeLine) {
+      skippedBadges = true;
+      i += 1;
+      continue;
+    }
+    break;
+  }
+  return skippedBadges ? lines.slice(i).join('\n') : String(markdown || '');
+}
+
 export function normalizeMarkdownFile(srcPath, destPath, opts) {
   const raw = fs.readFileSync(srcPath, 'utf-8').replace(/^\uFEFF/, '');
   const { data, body: rawBody } = splitFrontmatter(raw);
   const resolvedTitle = opts.overrideTitle || titleFromContent(srcPath, data, rawBody);
+  const cleanedRaw = opts.stripBadgeRows ? stripLeadingBadgeRows(rawBody) : rawBody;
+  const hasMermaid = hasMermaidFence(cleanedRaw);
 
-  const body = preprocessMkdocs(rawBody, {
+  const body = preprocessMkdocs(cleanedRaw, {
     currentRelDir: opts.currentRelDir,
     basePrefix: opts.basePrefix,
     repoUrl: opts.repoUrl,
@@ -70,7 +101,79 @@ export function normalizeMarkdownFile(srcPath, destPath, opts) {
   const yamlStr = yaml.dump(fm, { lineWidth: 120 }).trim();
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
   fs.writeFileSync(destPath, `---\n${yamlStr}\n---\n\n${body.trimStart()}`, 'utf-8');
-  return { navOrder: Number.isFinite(navOrder) ? navOrder : null, title: resolvedTitle };
+  return { navOrder: Number.isFinite(navOrder) ? navOrder : null, title: resolvedTitle, hasMermaid };
+}
+
+export function rewriteReadmeRelativeTargets(markdown, { sourceDir, repoUrl, branch, docsDir = 'docs', basePrefix = '', validSlugs = new Set() }) {
+  const cleanRepo = String(repoUrl || '').replace(/\/+$/, '');
+  const rawBase = cleanRepo.replace('https://github.com/', 'https://raw.githubusercontent.com/');
+  const dPrefix = `${String(docsDir || 'docs').replace(/^\/+|\/+$/g, '')}/`;
+  const isExternal = (u) => /^(?:https?:|\/\/|mailto:|tel:|data:|javascript:|#)/i.test(u.trim());
+  const mapTarget = (raw, isImg) => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed || isExternal(trimmed)) return raw;
+    const [pPart, hashPart] = trimmed.split('#');
+    const [filePart] = pPart.split('?');
+    const cleanRel = filePart.replace(/^\.\//, '').replace(/^\/+/, '');
+    if (!cleanRel) return raw;
+    if (isImg) return `${rawBase}/${branch}/${cleanRel}`;
+    const anchor = hashPart ? `#${hashPart}` : '';
+    const lower = cleanRel.toLowerCase();
+    if (lower === 'security.md' && validSlugs.has('security')) return `${basePrefix}/security/${anchor}`.replace(/\/+/g, '/');
+    if (lower === 'changelog.md' && validSlugs.has('changelog')) return `${basePrefix}/changelog/${anchor}`.replace(/\/+/g, '/');
+    if (cleanRel.startsWith(dPrefix) && /\.mdx?$/i.test(cleanRel)) {
+      const slug = cleanRel.slice(dPrefix.length).replace(/\.mdx?$/i, '').toLowerCase();
+      if (validSlugs.has(slug)) return `${basePrefix}/${slug}/${anchor}`.replace(/\/+/g, '/');
+    }
+    const localAbs = path.join(sourceDir || '', cleanRel);
+    const isDir = cleanRel.endsWith('/') || (sourceDir && fs.existsSync(localAbs) && fs.statSync(localAbs).isDirectory());
+    return `${cleanRepo}/${isDir ? 'tree' : 'blob'}/${branch}/${cleanRel.replace(/\/+$/, '')}${anchor}`;
+  };
+  let inFence = false;
+  return String(markdown || '').split('\n').map((line) => {
+    if (/^\s*(?:`{3,}|~{3,})/.test(line)) { inFence = !inFence; return line; }
+    if (inFence) return line;
+    return line
+      .replace(/(\[!\[[^\]]*\]\([^)]+\)\]\()([^)\s]+)([^)]*\))/g, (_, p, u, r) => `${p}${mapTarget(u, false)}${r}`)
+      .replace(/!\[([^\]]*)\]\(([^)\s]+)([^)]*)\)/g, (_, a, u, r) => `![${a}](${mapTarget(u, true)}${r})`)
+      .replace(/(?<!!)\[([^\[\]]*)\]\(([^)\s]+)([^)]*)\)/g, (_, a, u, r) => `[${a}](${mapTarget(u, false)}${r})`)
+      .replace(/(<img\b[^>]*?\bsrc=["'])([^"']+)(["'])/gi, (_, p, u, q) => `${p}${mapTarget(u, true)}${q}`)
+      .replace(/(<a\b[^>]*?\bhref=["'])([^"']+)(["'])/gi, (_, p, u, q) => `${p}${mapTarget(u, false)}${q}`);
+  }).join('\n');
+}
+
+export function ingestReadmeAsOverview({
+  sourceDir,
+  docsDest,
+  basePrefix,
+  repoUrl,
+  branch,
+  docsDir = 'docs',
+  enableAlerts,
+  validSlugs,
+  ingestedPages,
+  navOrderMap,
+}) {
+  const readmePath = path.join(sourceDir, 'README.md');
+  if (!fs.existsSync(readmePath) || validSlugs.has('overview')) return { ingested: false, hasMermaid: false };
+  const raw = fs.readFileSync(readmePath, 'utf-8').replace(/^\uFEFF/, '');
+  const { body: rawBody } = splitFrontmatter(raw);
+  const rewritten = rewriteReadmeRelativeTargets(stripLeadingBadgeRows(rawBody), {
+    sourceDir, repoUrl, branch, docsDir, basePrefix, validSlugs,
+  });
+  const tmpDest = path.join(docsDest, 'overview.md');
+  const hasMermaid = hasMermaidFence(rewritten);
+  const body = preprocessMkdocs(rewritten, {
+    currentRelDir: '.', basePrefix, repoUrl, branch, docsDir: '.', enableAlerts,
+    frontmatterTitle: 'Overview', stripDuplicateH1: true,
+  });
+  const fm = yaml.dump({ title: 'Overview', sidebar: { order: 0 } }, { lineWidth: 120 }).trim();
+  fs.mkdirSync(path.dirname(tmpDest), { recursive: true });
+  fs.writeFileSync(tmpDest, `---\n${fm}\n---\n\n${body.trimStart()}`, 'utf-8');
+  validSlugs.add('overview');
+  ingestedPages.unshift({ slug: 'overview', title: 'Overview' });
+  navOrderMap.set('overview', 0);
+  return { ingested: true, hasMermaid };
 }
 
 export function ingestDocsDirectory({
@@ -90,6 +193,7 @@ export function ingestDocsDirectory({
   const validSlugs = new Set();
   const ingestedPages = [];
   let hasIndex = false;
+  let hasMermaid = false;
 
   if (fs.existsSync(docsSrc) && fs.statSync(docsSrc).isDirectory()) {
     const walk = (dir) => {
@@ -108,7 +212,7 @@ export function ingestDocsDirectory({
         if (/\.mdx?$/i.test(entry.name)) {
           const dest = path.join(docsDest, relFromDocs);
           const slug = relFromDocs.replace(/\.mdx?$/i, '').toLowerCase();
-          const { navOrder, title } = normalizeMarkdownFile(full, dest, {
+          const { navOrder, title, hasMermaid: fileHasMermaid } = normalizeMarkdownFile(full, dest, {
             currentRelDir: path.posix.dirname(relFromDocs),
             basePrefix,
             repoUrl,
@@ -116,6 +220,7 @@ export function ingestDocsDirectory({
             docsDir,
             enableAlerts,
           });
+          if (fileHasMermaid) hasMermaid = true;
           if (slug === 'index') hasIndex = true;
           else {
             validSlugs.add(slug);
@@ -133,7 +238,7 @@ export function ingestDocsDirectory({
     walk(docsSrc);
   }
 
-  return { navOrderMap, validSlugs, ingestedPages, hasIndex };
+  return { navOrderMap, validSlugs, ingestedPages, hasIndex, hasMermaid };
 }
 
 export function escapeMdxAttr(str) {
@@ -222,6 +327,33 @@ export function buildDocsFallbackIndex({ title, description, pages, basePrefix, 
   return `---\n${yaml.dump(fm, { lineWidth: 120 }).trim()}\n---\n\n${body}`;
 }
 
+function describePageCard(slug, title) {
+  const s = slug.toLowerCase();
+  if (s === 'overview') return { icon: 'open-book', body: 'Complete README overview, features, and quick-start instructions.' };
+  if (s === 'preview') return { icon: 'laptop', body: 'Explore the interactive Web UI live in your browser with mock data.' };
+  if (s.includes('install')) return { icon: 'rocket', body: 'Step-by-step setup and installation guide.' };
+  if (s.includes('config')) return { icon: 'setting', body: 'Options, parameters, and recommended configuration.' };
+  if (s === 'changelog') return { icon: 'list-format', body: 'Version history, release highlights, and upgrade notes.' };
+  if (s === 'security') return { icon: 'warning', body: 'Supported versions and vulnerability reporting policy.' };
+  return { icon: 'document', body: `Documentation for ${title}.` };
+}
+
+function buildAutoBadges(ctx, sourceDir) {
+  const badges = [];
+  if (ctx.version) badges.push({ label: 'Version', value: `v${String(ctx.version).replace(/^v/i, '')}` });
+  const typeMap = {
+    'ha-integration': ['HACS', 'HA Integration'],
+    'ha-addon': ['Home Assistant', 'Add-on'],
+    'jellyfin-plugin': ['Jellyfin', 'Plugin'],
+    go: ['Stack', 'Go'],
+    flutter: ['Stack', 'Flutter'],
+    python: ['Stack', 'Python'],
+  };
+  if (typeMap[ctx.detectedType]) badges.push({ label: typeMap[ctx.detectedType][0], value: typeMap[ctx.detectedType][1] });
+  if (fs.existsSync(path.join(sourceDir || '', 'LICENSE'))) badges.push({ label: 'License', value: 'Open Source' });
+  return badges;
+}
+
 export function writeIndexMdx({
   docsDest,
   yml,
@@ -237,26 +369,27 @@ export function writeIndexMdx({
   logoRelFromContent,
 }) {
   const hasStructuredSplash = Boolean(yml.hero || splashFeatures.length > 0 || quickLinks.length > 0);
+  const prefixBase = (raw) => {
+    if (!raw || typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || !basePrefix) return raw;
+    if (raw === basePrefix || raw.startsWith(`${basePrefix}/`)) return raw;
+    return `${basePrefix}${raw}`.replace(/\/+/g, '/');
+  };
+  const pageHref = (slug) => `${basePrefix}/${slug}/`.replace(/\/+/g, '/');
+
   if (hasStructuredSplash) {
-    const prefixBase = (raw) => {
-      if (!raw || typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || !basePrefix) return raw;
-      if (raw === basePrefix || raw.startsWith(`${basePrefix}/`)) return raw;
-      return `${basePrefix}${raw}`.replace(/\/+/g, '/');
-    };
     const actions = (yml.hero?.actions || []).map((a) => ({ ...a, link: prefixBase(a.link) }));
     const normalizedFeatures = splashFeatures.map((f) => (f.link ? { ...f, link: prefixBase(f.link) } : { ...f }));
     const normalizedQuickLinks = quickLinks.map((q) => ({ ...q, href: prefixBase(q.href) }));
     if (previewResult.enabled && !actions.some((a) => a.link && a.link.includes('/preview'))) {
-      const previewHref = `${basePrefix}/preview/`.replace(/\/+/g, '/');
       actions.splice(Math.min(1, actions.length), 0, {
         text: 'Live UI Preview',
-        link: previewHref,
+        link: pageHref('preview'),
         variant: 'secondary',
       });
     }
     if (actions.length === 0) {
       const firstSlug = ingestedPages[0]?.slug || '';
-      if (firstSlug) actions.push({ text: 'Get Started', link: `${basePrefix}/${firstSlug}/`.replace(/\/+/g, '/'), variant: 'primary' });
+      if (firstSlug) actions.push({ text: 'Get Started', link: pageHref(firstSlug), variant: 'primary' });
       actions.push({ text: 'View on GitHub', link: ctx.repoUrl, variant: 'secondary', external: true });
     }
     for (const a of actions) validateCtaLink(a.link, validSlugs, basePrefix, `hero.actions "${a.text}"`);
@@ -285,14 +418,33 @@ export function writeIndexMdx({
     return;
   }
 
-  const docIndex = buildDocsFallbackIndex({
+  // Modern auto-generated Starlight splash page (replaces bare fallback list)
+  const prioritySlugs = ['getting_started', 'installation', 'overview', 'configuration'];
+  const primarySlug = prioritySlugs.find((s) => validSlugs.has(s)) || ingestedPages[0]?.slug || '';
+  const actions = [];
+  if (primarySlug) actions.push({ text: 'Get Started', link: pageHref(primarySlug), variant: 'primary' });
+  if (previewResult.enabled) actions.push({ text: 'Live UI Preview', link: pageHref('preview'), variant: 'secondary' });
+  actions.push({ text: 'GitHub', link: ctx.repoUrl, variant: 'minimal', external: true });
+
+  const orderedCards = [...ingestedPages]
+    .sort((a, b) => {
+      const rank = (s) => (s === 'overview' ? 0 : s === 'preview' ? 1 : s.includes('install') || s === 'getting_started' ? 2 : s.includes('config') ? 3 : s === 'changelog' ? 8 : s === 'security' ? 9 : 5);
+      return rank(a.slug) - rank(b.slug);
+    })
+    .slice(0, 6)
+    .map((p) => ({ title: p.title, ...describePageCard(p.slug, p.title), link: pageHref(p.slug) }));
+
+  const autoSplash = buildSplashIndex({
     title: resolvedTitle,
-    description: resolvedDescription,
-    pages: ingestedPages,
-    basePrefix,
-    repoUrl: ctx.repoUrl,
+    tagline: resolvedDescription,
+    badges: buildAutoBadges(ctx, ''),
+    actions,
+    features: orderedCards,
+    quickLinks: [],
+    hasLogo: Boolean(logoRelFromContent),
+    logoSrc: logoRelFromContent,
   });
-  fs.writeFileSync(path.join(docsDest, 'index.mdx'), docIndex, 'utf-8');
+  fs.writeFileSync(path.join(docsDest, 'index.mdx'), autoSplash, 'utf-8');
 }
 
 export function computeSidebar(docsDest, sidebarOrder, navOrderMap = new Map()) {

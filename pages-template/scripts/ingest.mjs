@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * FaserF Pages Ingestion Engine (v5.0.0)
+ * FaserF Pages Ingestion Engine (v7.0.0)
  * Resolves config cascade, validates .pages.yml, preprocesses MkDocs/GitHub Markdown,
- * builds structured splash or docs fallback index.mdx, generates PWA assets,
- * and writes generated-config.json for Astro Starlight.
+ * auto-ingests README overview + detects Mermaid, builds modern Starlight splash landing pages,
+ * generates eco-tinted PWA assets, and writes generated-config.json for Astro Starlight.
  */
 
 import fs from 'node:fs';
@@ -14,6 +14,7 @@ import { ingestRootFiles } from './ingest/changelog.mjs';
 import {
   computeSidebar,
   ingestDocsDirectory,
+  ingestReadmeAsOverview,
   writeIndexMdx,
 } from './ingest/docs.mjs';
 import {
@@ -77,14 +78,18 @@ async function main() {
   const resolvedLogoRel = yml.hero?.image || yml.site?.logo || ctx.detectedLogo;
 
   const featureFlagsObj = yml.features && !Array.isArray(yml.features) ? yml.features : {};
-  const splashFeatures = Array.isArray(yml.features) ? yml.features : [];
+  const splashFeatures = Array.isArray(yml.cards)
+    ? yml.cards
+    : Array.isArray(yml.features)
+      ? yml.features
+      : [];
   const quickLinks = Array.isArray(yml.quick_links) ? yml.quick_links : [];
   const featuresCfg = {
     search: featureFlagsObj.search ?? true,
     edit_link: featureFlagsObj.edit_link ?? true,
     last_updated: featureFlagsObj.last_updated ?? true,
     github_alerts: featureFlagsObj.github_alerts ?? true,
-    mermaid: featureFlagsObj.mermaid ?? false,
+    mermaid: featureFlagsObj.mermaid,
   };
   const includeRoot = {
     changelog: yml.content?.include_root_files?.changelog ?? true,
@@ -118,7 +123,7 @@ async function main() {
   fs.mkdirSync(assetsDest, { recursive: true });
   fs.mkdirSync(publicDest, { recursive: true });
 
-  const { logoAstroPath, logoRelFromContent, faviconPath } = copyLogoAndCname({
+  const { logoAstroPath, logoRelFromContent, faviconPath, faviconUrl } = copyLogoAndCname({
     sourceDir,
     assetsDest,
     publicDest,
@@ -127,7 +132,7 @@ async function main() {
     basePrefix,
   });
 
-  const { navOrderMap, validSlugs, ingestedPages, hasIndex } = ingestDocsDirectory({
+  const { navOrderMap, validSlugs, ingestedPages, hasIndex, hasMermaid: docsHasMermaid } = ingestDocsDirectory({
     sourceDir,
     docsSrc: path.join(sourceDir, resolvedDocsDir),
     docsDest,
@@ -152,6 +157,25 @@ async function main() {
     validSlugs,
     ingestedPages,
   });
+
+  let detectedMermaid = Boolean(docsHasMermaid);
+  if (!hasIndex && !validSlugs.has('overview')) {
+    const readmeRes = ingestReadmeAsOverview({
+      sourceDir,
+      docsDest,
+      basePrefix,
+      repoUrl: ctx.repoUrl,
+      branch: resolvedBranch,
+      docsDir: resolvedDocsDir,
+      enableAlerts: featuresCfg.github_alerts,
+      validSlugs,
+      ingestedPages,
+      navOrderMap,
+    });
+    if (readmeRes.hasMermaid) detectedMermaid = true;
+  }
+
+  const enableMermaid = featuresCfg.mermaid === true || (featuresCfg.mermaid !== false && detectedMermaid);
 
   const previewResult = ingestPreviewSection({
     sourceDir,
@@ -188,12 +212,14 @@ async function main() {
     resolvedTitle,
     resolvedDescription,
     basePrefix,
-    faviconPath,
+    faviconPath: faviconUrl,
     version: ctx.version,
     repoUrl: ctx.repoUrl,
+    eco: resolvedEco,
   });
 
   const sidebar = computeSidebar(docsDest, yml.content?.sidebar_order || [], navOrderMap);
+  const ogImageUrl = `${siteUrl}${`${basePrefix}/icon-512.png`.replace(/\/+/g, '/')}`;
   const generatedConfig = {
     site: siteUrl,
     base: basePath,
@@ -210,9 +236,11 @@ async function main() {
     search: featuresCfg.search,
     editLink: featuresCfg.edit_link,
     lastUpdated: featuresCfg.last_updated,
-    mermaid: featuresCfg.mermaid,
+    mermaid: enableMermaid,
     logo: logoAstroPath,
     favicon: faviconPath,
+    faviconUrl,
+    ogImageUrl,
     manifest: `${basePrefix}/manifest.webmanifest`.replace(/\/+/g, '/'),
     meta,
     sidebar,
@@ -220,7 +248,7 @@ async function main() {
 
   fs.writeFileSync(path.join(outDir, 'generated-config.json'), JSON.stringify(generatedConfig, null, 2), 'utf-8');
   console.log(
-    `[ingest] Built config for ${ctx.owner}/${ctx.repo} (type=${resolvedType}, eco=${resolvedEco}, site=${siteUrl}, base=${basePath})`
+    `[ingest] Built config for ${ctx.owner}/${ctx.repo} (type=${resolvedType}, eco=${resolvedEco}, mermaid=${enableMermaid}, site=${siteUrl}, base=${basePath})`
   );
 }
 

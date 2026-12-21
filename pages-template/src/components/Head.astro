@@ -7,12 +7,15 @@ const configPath = path.resolve(process.cwd(), 'generated-config.json');
 const cfg = fs.existsSync(configPath)
   ? JSON.parse(fs.readFileSync(configPath, 'utf-8'))
   : {
+      site: 'https://faserf.github.io',
       base: '/',
       eco: 'app',
       defaultMode: 'auto',
       mermaid: false,
       manifest: '/manifest.webmanifest',
       favicon: '/favicon.png',
+      faviconUrl: '/favicon.png',
+      ogImageUrl: '',
     };
 
 const basePrefix = cfg.base && cfg.base !== '/' ? cfg.base.replace(/\/+$/, '') : '';
@@ -22,14 +25,18 @@ const enableMermaid = Boolean(cfg.mermaid);
 const manifestUrl = cfg.manifest || `${basePrefix}/manifest.webmanifest`;
 const swUrl = `${basePrefix}/sw.js`;
 const swScope = `${basePrefix}/`;
-const appleTouchIcon = cfg.favicon || `${basePrefix}/favicon.png`;
+const appleTouchIcon = cfg.faviconUrl || `${basePrefix}/favicon.png`;
+const ogImageUrl = cfg.ogImageUrl || `${(cfg.site || 'https://faserf.github.io').replace(/\/+$/, '')}${basePrefix}/icon-512.png`;
 ---
 
 <Default {...Astro.props}><slot /></Default>
 
 <meta name="color-scheme" content="dark light" />
 <meta name="theme-color" content="#f5f8fc" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#070a0f" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)" />
+<meta property="og:image" content={ogImageUrl} />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:image" content={ogImageUrl} />
 <link rel="manifest" href={manifestUrl} />
 {appleTouchIcon && <link rel="apple-touch-icon" href={appleTouchIcon} />}
 

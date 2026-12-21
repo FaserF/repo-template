@@ -7,29 +7,29 @@
   <style>
     :root, [data-theme="dark"] {
       color-scheme: dark;
-      --primary-background-color: #0b1020;
-      --secondary-background-color: #121a30;
-      --card-background-color: #16203a;
+      --primary-background-color: #0b0e14;
+      --secondary-background-color: #121722;
+      --card-background-color: #161c2a;
       --primary-text-color: #f1f5f9;
       --secondary-text-color: #94a3b8;
       --divider-color: rgba(148, 163, 184, 0.18);
       --primary-color: #03a9f4;
-      --faserf-bg: #0b1020;
-      --faserf-surface: #16203a;
+      --faserf-bg: #0b0e14;
+      --faserf-surface: #161c2a;
       --faserf-text: #f1f5f9;
       --faserf-text-muted: #94a3b8;
       --faserf-border: rgba(148, 163, 184, 0.2);
     }
     [data-theme="light"] {
       color-scheme: light;
-      --primary-background-color: #f8fafc;
-      --secondary-background-color: #f1f5f9;
+      --primary-background-color: #f5f8fc;
+      --secondary-background-color: #eef2f7;
       --card-background-color: #ffffff;
       --primary-text-color: #0f172a;
       --secondary-text-color: #475569;
       --divider-color: rgba(15, 23, 42, 0.12);
       --primary-color: #0284c7;
-      --faserf-bg: #f8fafc;
+      --faserf-bg: #f5f8fc;
       --faserf-surface: #ffffff;
       --faserf-text: #0f172a;
       --faserf-text-muted: #475569;
@@ -57,7 +57,7 @@
       min-height: 100vh;
       background: var(--primary-background-color);
       color: var(--primary-text-color);
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     #preview-root { min-height: 100vh; display: block; }
     .preview-status {
@@ -80,10 +80,13 @@
     const applyTheme = (mode) => {
       const normalized = mode === 'light' || mode === 'oled' ? mode : 'dark';
       document.documentElement.setAttribute('data-theme', normalized);
+      document.documentElement.setAttribute('data-faserf-theme', normalized === 'oled' ? 'dark' : normalized);
       if (normalized === 'oled') {
         document.documentElement.setAttribute('data-oled', 'true');
+        document.documentElement.setAttribute('data-faserf-oled', '');
       } else {
         document.documentElement.removeAttribute('data-oled');
+        document.documentElement.removeAttribute('data-faserf-oled');
       }
       try {
         localStorage.setItem('faserf-theme', normalized === 'oled' ? 'dark' : normalized);

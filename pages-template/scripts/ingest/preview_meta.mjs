@@ -68,7 +68,7 @@ function parseReadmeIntro(readmePath) {
   for (const line of lines) {
     const t = line.trim();
     if (!title && /^#\s+/.test(t)) {
-      title = t.replace(/^#\s+/, '').replace(/<[^>]+>/g, '').trim();
+      title = t.replace(/^#\s+/, '').replace(/<[^>]+>/g, '').replace(/`/g, '').trim();
       continue;
     }
     if (
@@ -152,7 +152,12 @@ export function detectRepoContext(sourceDir, githubRepo) {
     'logo.png',
     'docs/assets/icon.png',
     'docs/assets/logo.png',
+    'docs/assets/favicon.png',
     'docs/images/logo.png',
+    'brand/icon.png',
+    'brand/logo.png',
+    'assets/icon.png',
+    'assets/logo.png',
     ...(manifest?.domain
       ? [
           `custom_components/${manifest.domain}/brand/icon.png`,
@@ -255,6 +260,7 @@ export function copyLogoAndCname({
   let logoAstroPath = null;
   let logoRelFromContent = null;
   let faviconPath = null;
+  let faviconUrl = null;
   if (resolvedLogoRel && !/^https?:/i.test(resolvedLogoRel)) {
     const srcLogo = path.join(sourceDir, resolvedLogoRel);
     const realExt = fs.existsSync(srcLogo) ? detectRealImageExt(srcLogo) : null;
@@ -263,10 +269,12 @@ export function copyLogoAndCname({
       fs.copyFileSync(srcLogo, path.join(publicDest, `favicon${realExt}`));
       logoAstroPath = `./src/assets/logo${realExt}`;
       logoRelFromContent = `../../assets/logo${realExt}`;
-      faviconPath = `${basePrefix}/favicon${realExt}`.replace(/\/+/g, '/');
+      // Starlight prepends `base` to `favicon`, so keep `faviconPath` root-relative.
+      faviconPath = `/favicon${realExt}`;
+      faviconUrl = `${basePrefix}/favicon${realExt}`.replace(/\/+/g, '/');
     }
   }
-  return { logoAstroPath, logoRelFromContent, faviconPath };
+  return { logoAstroPath, logoRelFromContent, faviconPath, faviconUrl };
 }
 
 export function ingestPreviewSection({
@@ -306,6 +314,7 @@ export function generatePwaAssetsAndMeta({
   faviconPath,
   version,
   repoUrl,
+  eco = 'app',
 }) {
   generateDocsPwaAssets({
     publicDest,
@@ -313,8 +322,9 @@ export function generatePwaAssetsAndMeta({
     description: resolvedDescription,
     basePrefix,
     faviconPath: faviconPath || '',
-    version: version || '6.0.0',
+    version: version || '7.0.0',
     repoUrl: repoUrl || 'https://github.com/FaserF/repo-template',
+    eco,
   });
   return { ...DEFAULT_META, ...(readJsonSafe(DEFAULT_META_PATH) || {}) };
 }

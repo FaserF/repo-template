@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/v5/pages-template/schema/pages.schema.json",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/v7/pages-template/schema/pages.schema.json",
   "title": "FaserF Pages Configuration (.pages.yml)",
-  "description": "Declarative configuration for the FaserF Astro Starlight GitHub Pages platform (v5).",
+  "description": "Declarative configuration for the FaserF Astro Starlight GitHub Pages platform (v7).",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -191,6 +191,21 @@
               "dist_dir": { "type": "string" }
             }
           }
+        }
+      }
+    },
+    "cards": {
+      "type": "array",
+      "description": "Bento feature cards displayed on the splash landing page (preferred over array-form features).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "body"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1 },
+          "body": { "type": "string", "minLength": 1 },
+          "icon": { "type": "string" },
+          "link": { "type": "string" }
         }
       }
     },

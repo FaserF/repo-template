@@ -118,6 +118,15 @@ export function validateDist({ distDir, base = '/' } = {}) {
         errors.push({ page: relPage, kind: 'missing-image', target: src });
       }
     }
+
+    const iconRe = /<link\b[^>]*?\brel=["'](?:icon|shortcut icon|apple-touch-icon|manifest)["'][^>]*?\bhref=["']([^"']+)["']/gi;
+    while ((m = iconRe.exec(sanitized)) !== null) {
+      const href = m[1];
+      if (isSkippableUrl(href)) continue;
+      if (!targetExists(absDist, basePrefix, htmlFile, href)) {
+        errors.push({ page: relPage, kind: 'missing-head-asset', target: href });
+      }
+    }
   }
 
   return { ok: errors.length === 0, errors };

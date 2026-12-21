@@ -60,17 +60,17 @@ const {
 
     <div class="fpw-group fpw-actions">
       <div class="fpw-segmented" role="group" aria-label="Theme">
-        <button type="button" class="fpw-btn active" data-fpw-theme="dark">Dark</button>
-        <button type="button" class="fpw-btn" data-fpw-theme="light">Light</button>
-        <button type="button" class="fpw-btn" data-fpw-theme="oled">OLED</button>
+        <button type="button" class="fpw-btn active" data-fpw-theme="dark" aria-pressed="true">Dark</button>
+        <button type="button" class="fpw-btn" data-fpw-theme="light" aria-pressed="false">Light</button>
+        <button type="button" class="fpw-btn" data-fpw-theme="oled" aria-pressed="false">OLED</button>
       </div>
       <div class="fpw-segmented" role="group" aria-label="Viewport">
-        <button type="button" class="fpw-btn active" data-fpw-vp="desktop">Desktop</button>
-        <button type="button" class="fpw-btn" data-fpw-vp="mobile">Mobile</button>
+        <button type="button" class="fpw-btn active" data-fpw-vp="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" class="fpw-btn" data-fpw-vp="mobile" aria-pressed="false">Mobile</button>
       </div>
       <button type="button" class="fpw-btn" data-fpw-reset>Reset</button>
       <button type="button" class="fpw-btn" data-fpw-fullscreen>Fullscreen</button>
-      <button type="button" class="fpw-btn" data-fpw-log-toggle>Mock Log (0)</button>
+      <button type="button" class="fpw-btn" data-fpw-log-toggle aria-expanded="false">Mock Log (0)</button>
     </div>
   </div>
 
@@ -145,6 +145,7 @@ const {
     border: 1px solid var(--sl-color-gray-5);
     border-radius: 6px;
     padding: 0.25rem 0.45rem;
+    min-height: 36px;
     font-size: 0.78rem;
   }
   .fpw-segmented {
@@ -158,7 +159,8 @@ const {
     color: var(--sl-color-text);
     border: 1px solid var(--sl-color-gray-5);
     border-radius: 7px;
-    padding: 0.25rem 0.55rem;
+    padding: 0.25rem 0.6rem;
+    min-height: 36px;
     cursor: pointer;
     font-size: 0.76rem;
     font-weight: 500;
@@ -175,8 +177,9 @@ const {
   .fpw-stage {
     display: flex;
     justify-content: center;
-    background: #060913;
+    background: var(--faserf-bg, #0b0e14);
     padding: 0;
+    overflow-x: hidden;
     transition: padding 150ms ease;
   }
   .fpw-stage.is-mobile {
@@ -184,16 +187,32 @@ const {
   }
   .fpw-frame {
     width: 100%;
-    height: 760px;
+    height: clamp(460px, 72dvh, 760px);
     border: 0;
-    background: #0b1020;
+    background: var(--faserf-bg, #0b0e14);
     transition: width 180ms ease;
   }
   .fpw-stage.is-mobile .fpw-frame {
-    width: 390px;
-    height: 760px;
-    border-radius: 22px;
+    width: min(390px, 100%);
+    max-width: 100%;
+    height: clamp(460px, 72dvh, 760px);
+    border-radius: 20px;
     box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+  }
+  @media (max-width: 640px), (pointer: coarse) {
+    .fpw-btn,
+    .fpw-select {
+      min-height: 44px;
+      padding: 0.4rem 0.7rem;
+    }
+  }
+  @media (max-width: 480px) {
+    .fpw-stage.is-mobile {
+      padding: 0.5rem 0;
+    }
+    .fpw-stage.is-mobile .fpw-frame {
+      border-radius: 14px;
+    }
   }
   .fpw-log {
     border-top: 1px solid var(--sl-color-gray-5);
@@ -232,8 +251,25 @@ const {
     const resetBtn = wb.querySelector('[data-fpw-reset]') as HTMLButtonElement | null;
     const fsBtn = wb.querySelector('[data-fpw-fullscreen]') as HTMLButtonElement | null;
 
+    const readParentTheme = () => {
+      const root = document.documentElement;
+      if (root.dataset.theme === 'light') return 'light';
+      if (root.hasAttribute('data-faserf-oled')) return 'oled';
+      return 'dark';
+    };
+
     let logCount = 0;
-    let currentTheme = 'dark';
+    let currentTheme = readParentTheme();
+
+    const setThemeButtons = (theme) => {
+      currentTheme = theme;
+      wb.querySelectorAll('[data-fpw-theme]').forEach((b) => {
+        const active = (b as HTMLElement).dataset.fpwTheme === theme;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    };
+    setThemeButtons(currentTheme);
 
     const post = (msg: Record<string, unknown>) => {
       try {
@@ -243,19 +279,35 @@ const {
 
     wb.querySelectorAll<HTMLButtonElement>('[data-fpw-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        currentTheme = btn.dataset.fpwTheme || 'dark';
-        wb.querySelectorAll('[data-fpw-theme]').forEach((b) => b.classList.toggle('active', b === btn));
-        post({ type: 'theme', theme: currentTheme });
+        const next = btn.dataset.fpwTheme || 'dark';
+        setThemeButtons(next);
+        post({ type: 'theme', theme: next });
       });
     });
 
     wb.querySelectorAll<HTMLButtonElement>('[data-fpw-vp]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const isMobile = btn.dataset.fpwVp === 'mobile';
-        wb.querySelectorAll('[data-fpw-vp]').forEach((b) => b.classList.toggle('active', b === btn));
+        wb.querySelectorAll('[data-fpw-vp]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('active', active);
+          b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
         stage?.classList.toggle('is-mobile', isMobile);
         post({ type: 'viewport', narrow: isMobile });
       });
+    });
+
+    const themeObs = new MutationObserver(() => {
+      const next = readParentTheme();
+      if (next !== currentTheme) {
+        setThemeButtons(next);
+        post({ type: 'theme', theme: next });
+      }
+    });
+    themeObs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme', 'data-faserf-oled'],
     });
 
     appSel?.addEventListener('change', () => {
@@ -280,7 +332,10 @@ const {
     });
 
     logToggle?.addEventListener('click', () => {
-      if (logBox) logBox.hidden = !logBox.hidden;
+      if (logBox) {
+        logBox.hidden = !logBox.hidden;
+        logToggle.setAttribute('aria-expanded', logBox.hidden ? 'false' : 'true');
+      }
     });
 
     logClear?.addEventListener('click', () => {

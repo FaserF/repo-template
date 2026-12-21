@@ -88,6 +88,9 @@
     if (msg.type === 'theme') {
       var t = msg.theme === 'light' || msg.theme === 'oled' ? msg.theme : 'dark';
       document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-faserf-theme', t === 'oled' ? 'dark' : t);
+      if (t === 'oled') document.documentElement.setAttribute('data-faserf-oled', '');
+      else document.documentElement.removeAttribute('data-faserf-oled');
       try {
         localStorage.setItem('faserf-theme', t === 'oled' ? 'dark' : t);
         localStorage.setItem('faserf-oled', t === 'oled' ? '1' : '0');

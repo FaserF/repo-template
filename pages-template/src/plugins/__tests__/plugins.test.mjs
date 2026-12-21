@@ -15,6 +15,12 @@ import {
 import { remarkFaserfDocs } from '../remark-faserf-docs.mjs';
 import { validateDist } from '../validate-dist.mjs';
 import { buildChangelogMdx, escapeMdxText } from '../../../scripts/fetch-changelog.mjs';
+import {
+  hasMermaidFence,
+  rewriteReadmeRelativeTargets,
+  stripLeadingBadgeRows,
+  writeIndexMdx,
+} from '../../../scripts/ingest/docs.mjs';
 
 describe('mkdocs-preprocess', () => {
   it('maps all MkDocs admonition types to Starlight asides', () => {
@@ -227,5 +233,74 @@ describe('fetch-changelog', () => {
     });
     assert.ok(mdx.includes('## [1.0.0]'));
     assert.ok(!mdx.includes('faserf-changelog-timeline'));
+  });
+});
+
+describe('v7 auto-splash, mermaid & head asset validation', () => {
+  it('detects mermaid fenced code blocks', () => {
+    assert.equal(hasMermaidFence('```mermaid\ngraph TD\n  A-->B\n```'), true);
+    assert.equal(hasMermaidFence('```yaml\nkey: val\n```'), false);
+  });
+
+  it('strips leading shields badge rows without touching content', () => {
+    const out = stripLeadingBadgeRows('[![CI](https://img.shields.io/badge/ci-pass-green)](https://x)\n\n# Title\nBody');
+    assert.ok(!out.includes('shields.io'));
+    assert.ok(out.includes('# Title'));
+    assert.ok(out.includes('Body'));
+  });
+
+  it('generates a Starlight splash landing page with CardGrid when no .pages.yml hero exists', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'faserf-splash-'));
+    try {
+      writeIndexMdx({
+        docsDest: tmp,
+        yml: {},
+        splashFeatures: [],
+        quickLinks: [],
+        basePrefix: '/ha-demo',
+        previewResult: { enabled: true },
+        ingestedPages: [
+          { slug: 'overview', title: 'Overview' },
+          { slug: 'preview', title: 'Live UI Preview' },
+          { slug: 'changelog', title: 'Changelog' },
+        ],
+        validSlugs: new Set(['overview', 'preview', 'changelog']),
+        ctx: { detectedType: 'ha-integration', version: '1.2.3', repoUrl: 'https://github.com/FaserF/ha-demo' },
+        resolvedTitle: 'Demo Integration',
+        resolvedDescription: 'Awesome demo integration',
+        logoRelFromContent: null,
+      });
+      const mdx = fs.readFileSync(path.join(tmp, 'index.mdx'), 'utf-8');
+      assert.ok(mdx.includes('template: splash'));
+      assert.ok(mdx.includes('<CardGrid stagger>'));
+      assert.ok(mdx.includes('/ha-demo/preview/'));
+      assert.ok(mdx.includes('v1.2.3'));
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('rewrites nested badge links like [![License](img)](LICENSE) cleanly', () => {
+    const out = rewriteReadmeRelativeTargets('[![License](https://img.shields.io/badge/mit-blue)](LICENSE)', {
+      sourceDir: '',
+      repoUrl: 'https://github.com/FaserF/demo',
+      branch: 'main',
+      basePrefix: '/demo',
+      validSlugs: new Set(),
+    });
+    assert.ok(out.includes('](https://github.com/FaserF/demo/blob/main/LICENSE)'));
+  });
+
+  it('catches doubled base-prefix favicon links in validateDist', () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'faserf-fav-'));
+    try {
+      fs.writeFileSync(path.join(tmp, 'favicon.png'), 'png');
+      fs.writeFileSync(path.join(tmp, 'index.html'), '<head><link rel="icon" href="/ha-demo/ha-demo/favicon.png"></head>');
+      const res = validateDist({ distDir: tmp, base: '/ha-demo' });
+      assert.equal(res.ok, false);
+      assert.equal(res.errors[0].kind, 'missing-head-asset');
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

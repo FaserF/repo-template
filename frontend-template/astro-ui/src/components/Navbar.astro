@@ -177,12 +177,13 @@ const langCodes = languages.map((l) => l.code);
 
 <script is:inline define:vars={{ langCodes }}>
   (() => {
-    const THEMES = ["auto", "light", "dark"];
-    const LABELS = { auto: "Auto", light: "Light", dark: "Dark" };
+    const THEMES = ["auto", "light", "dark", "oled"];
+    const LABELS = { auto: "Auto", light: "Light", dark: "Dark", oled: "OLED" };
     const SVG_PATHS = {
       auto: '<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/>',
       light: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>',
       dark: '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>',
+      oled: '<circle cx="12" cy="12" r="9" fill="currentColor" stroke="currentColor"/><circle cx="12" cy="12" r="3" fill="none" stroke="var(--faserf-surface, #000)"/>',
     };
 
     const detectLang = () => {
@@ -211,8 +212,13 @@ const langCodes = languages.map((l) => l.code);
     const bindNavbar = () => {
       const themeBtn = document.getElementById("faserf-theme-toggle");
       const themeSvg = document.getElementById("faserf-theme-svg");
-      const syncIcon = () => {
+      const currentMode = () => {
         const pref = document.documentElement.getAttribute("data-faserf-theme") || "auto";
+        if (pref === "dark" && document.documentElement.hasAttribute("data-faserf-oled")) return "oled";
+        return pref;
+      };
+      const syncIcon = () => {
+        const pref = currentMode();
         if (themeSvg) themeSvg.innerHTML = SVG_PATHS[pref] || SVG_PATHS.auto;
         if (themeBtn) themeBtn.setAttribute("title", `Theme: ${LABELS[pref] || "Auto"} (click to cycle)`);
       };
@@ -221,16 +227,25 @@ const langCodes = languages.map((l) => l.code);
       if (themeBtn && !themeBtn.dataset.bound) {
         themeBtn.dataset.bound = "1";
         themeBtn.addEventListener("click", () => {
-          const cur = document.documentElement.getAttribute("data-faserf-theme") || "auto";
+          const cur = currentMode();
           const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
-          try { localStorage.setItem("faserf-theme", next); } catch {}
+          try {
+            if (next === "oled") {
+              localStorage.setItem("faserf-theme", "dark");
+              localStorage.setItem("faserf-oled", "1");
+            } else {
+              localStorage.setItem("faserf-theme", next);
+              localStorage.setItem("faserf-oled", "0");
+            }
+          } catch {}
           if (typeof window.__faserfApplyTheme === "function") {
             window.__faserfApplyTheme();
           } else {
             const isLight = next === "light" || (next === "auto" && window.matchMedia("(prefers-color-scheme: light)").matches);
-            document.documentElement.setAttribute("data-faserf-theme", next);
+            document.documentElement.setAttribute("data-faserf-theme", next === "oled" ? "dark" : next);
             document.documentElement.style.colorScheme = isLight ? "light" : "dark";
-            if (isLight) document.documentElement.removeAttribute("data-faserf-oled");
+            if (!isLight && next === "oled") document.documentElement.setAttribute("data-faserf-oled", "");
+            else document.documentElement.removeAttribute("data-faserf-oled");
           }
           syncIcon();
         });
