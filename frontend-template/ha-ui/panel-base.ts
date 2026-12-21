@@ -389,13 +389,14 @@ export abstract class HaPanelBase extends LitElement {
     const activeDomainTab = domainTabs.find((dt) => dt.id === this._tab);
     const activePrimary: string = this._tab === "system" ? "" : this._tab;
     const icon = this.panelIcon;
+    const topBarActions = this.topBarActions;
 
     return html`
       ${renderHaTopBar({
         host: this,
         title: meta.name || cfg?.title || meta.domain,
         icon,
-        actions: this.topBarActions,
+        actions: topBarActions === nothing ? undefined : topBarActions,
         showBack: this._tab !== defaultTab,
         onBack: () => {
           this._tab = defaultTab;
