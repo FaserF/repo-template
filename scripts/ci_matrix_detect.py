@@ -32,17 +32,40 @@ try:
         discover_frontends,
     )
 except ImportError:
-    from scripts.ci_matrix_capabilities import build_extended_outputs  # type: ignore[import-not-found,no-redef]
-    from scripts.ci_matrix_paths import (  # type: ignore[import-not-found,no-redef]
-        FRONTEND_CANDIDATES,
-        _classify_ui_mode,
-        _compute_changed_domains,
-        _git_changed_files,
-        _has_glob,
-        _has_shell_scripts,
-        _is_flutter_pubspec,
-        discover_frontends,
-    )
+    if __package__:
+        from scripts.ci_matrix_capabilities import build_extended_outputs  # type: ignore[import-not-found,no-redef]
+        from scripts.ci_matrix_paths import (  # type: ignore[import-not-found,no-redef]
+            FRONTEND_CANDIDATES,
+            _classify_ui_mode,
+            _compute_changed_domains,
+            _git_changed_files,
+            _has_glob,
+            _has_shell_scripts,
+            _is_flutter_pubspec,
+            discover_frontends,
+        )
+    else:
+        import urllib.request
+
+        _ref = os.environ.get("TPL_REF") or "v8"
+        for _mod in ("ci_matrix_capabilities.py", "ci_matrix_paths.py"):
+            _dest = _HERE / _mod
+            if not _dest.is_file():
+                urllib.request.urlretrieve(
+                    f"https://raw.githubusercontent.com/FaserF/repo-template/{_ref}/scripts/{_mod}",
+                    _dest,
+                )
+        from ci_matrix_capabilities import build_extended_outputs
+        from ci_matrix_paths import (
+            FRONTEND_CANDIDATES,
+            _classify_ui_mode,
+            _compute_changed_domains,
+            _git_changed_files,
+            _has_glob,
+            _has_shell_scripts,
+            _is_flutter_pubspec,
+            discover_frontends,
+        )
 
 __version__ = "4.0.0"
 

@@ -15,14 +15,17 @@ _INT_INTERVAL_RE = re.compile(
     r"(?:DEFAULT_SCAN_INTERVAL|DEFAULT_UPDATE_INTERVAL|SCAN_INTERVAL)\s*[:=][^0-9\n]*(\d+)"
 )
 _REDACT_RE = re.compile(r"(?:ISSUE_KEYS_TO_REDACT|TO_REDACT)\s*[=:]")
-_SKIP_PY_FILES = frozenset({
-    "config_flow_base.py",
-    "config_flow_helpers.py",
-    "config_flow_introspection.py",
-    "config_flow_privacy.py",
-    "update_base.py",
-    "demo_fixtures.py",
-})
+_SKIP_PY_FILES = frozenset(
+    {
+        "config_flow_base.py",
+        "config_flow_helpers.py",
+        "config_flow_introspection.py",
+        "config_flow_privacy.py",
+        "update_base.py",
+        "demo_fixtures.py",
+    }
+)
+
 
 def _get_intro():
     if __package__:
@@ -30,6 +33,7 @@ def _get_intro():
     else:
         import config_flow_introspection as _mod  # type: ignore[import-not-found]
     return _mod
+
 
 def _registrable_root(host: str) -> str:
     """Reduce a hostname to its registrable root domain for clean grouping."""
@@ -114,7 +118,9 @@ def _extract_destinations(
 ) -> str:
     """Determine truthful data destination string combining entry_data, code, and iot_class."""
     selected = _extract_entry_hosts(entry_data, extra_hosts)
-    discovered = _get_intro().introspect_integration_package(package_dir)["external_hosts"]
+    discovered = _get_intro().introspect_integration_package(package_dir)[
+        "external_hosts"
+    ]
     iot_class = str(manifest.get("iot_class") or "").lower()
     is_de = lang.lower().startswith("de")
 
@@ -339,5 +345,3 @@ def build_start_screen_summary(
         f"- **{lbl[2]}:** {summary['storage']}"
     )
     return summary
-
-

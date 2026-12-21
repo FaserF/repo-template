@@ -42,7 +42,9 @@ def test_load_active_repos_skips_excluded_ignored_deprecated_and_forks(
     assert fleet_sweep.load_active_repos(manifest) == ["FaserF/ha-openwrt"]
 
 
-def test_resolve_plan_reuses_green_ci_for_exact_sha(tmp_path: Path, monkeypatch) -> None:
+def test_resolve_plan_reuses_green_ci_for_exact_sha(
+    tmp_path: Path, monkeypatch
+) -> None:
     out_file = tmp_path / "gh_output.txt"
     monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
     monkeypatch.setenv("IN_CHANNEL", "stable")
@@ -133,7 +135,9 @@ def test_deprecated_repo_sync_keeps_only_guard(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     (wf / "ci.yml").write_text("name: CI\non: push\n", encoding="utf-8")
-    (wf / "security-scanner.yml").write_text("name: Sec\non: schedule\n", encoding="utf-8")
+    (wf / "security-scanner.yml").write_text(
+        "name: Sec\non: schedule\n", encoding="utf-8"
+    )
     (wf / "release.yml").write_text("name: Rel\non: push\n", encoding="utf-8")
 
     apply_sync_to_clone(repo, "FaserF/ha-aldi", template_dir=REPO_ROOT)

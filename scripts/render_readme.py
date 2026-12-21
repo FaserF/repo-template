@@ -34,23 +34,51 @@ if __package__:
         _resolve_sponsors,
     )
 else:
-    from readme_sections import (
-        DOC_LABEL_MAP,
-        HA_OVERVIEW_URL,
-        PRIORITY_DOC_KEYS,
-        SPONSOR_PAGE_URL,
-        TYPE_ACCENTS,
-        _build_badges,
-        _build_banner,
-        _build_docs_callout,
-        _build_installation,
-        _build_quick_links,
-        _build_support_section,
-        _detect_ci_workflow,
-        _detect_docs_links,
-        _detect_repo_slug,
-        _resolve_sponsors,
-    )
+    try:
+        from readme_sections import (
+            DOC_LABEL_MAP,
+            HA_OVERVIEW_URL,
+            PRIORITY_DOC_KEYS,
+            SPONSOR_PAGE_URL,
+            TYPE_ACCENTS,
+            _build_badges,
+            _build_banner,
+            _build_docs_callout,
+            _build_installation,
+            _build_quick_links,
+            _build_support_section,
+            _detect_ci_workflow,
+            _detect_docs_links,
+            _detect_repo_slug,
+            _resolve_sponsors,
+        )
+    except ModuleNotFoundError:
+        import os
+        import urllib.request
+
+        _dest = _HERE / "readme_sections.py"
+        if not _dest.is_file():
+            urllib.request.urlretrieve(
+                f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v8'}/scripts/readme_sections.py",
+                _dest,
+            )
+        from readme_sections import (
+            DOC_LABEL_MAP,
+            HA_OVERVIEW_URL,
+            PRIORITY_DOC_KEYS,
+            SPONSOR_PAGE_URL,
+            TYPE_ACCENTS,
+            _build_badges,
+            _build_banner,
+            _build_docs_callout,
+            _build_installation,
+            _build_quick_links,
+            _build_support_section,
+            _detect_ci_workflow,
+            _detect_docs_links,
+            _detect_repo_slug,
+            _resolve_sponsors,
+        )
 
 __version__ = "2.0.0"
 

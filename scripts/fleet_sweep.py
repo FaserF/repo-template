@@ -140,11 +140,7 @@ def sweep_fixed_issues(
         for c in comments:
             user = c.get("user") or {}
             login = str(user.get("login", "")).lower()
-            if (
-                user.get("type") == "Bot"
-                or login.endswith("[bot]")
-                or login == owner
-            ):
+            if user.get("type") == "Bot" or login.endswith("[bot]") or login == owner:
                 continue
             c_time = _parse_iso(c.get("created_at"))
             if c_time and c_time > fixed_at:
@@ -191,7 +187,9 @@ def sweep_old_runs_and_artifacts(
     arts_deleted = 0
 
     runs = _gh_paginate(
-        token, f"/repos/{full_repo}/actions/runs?status=completed", item_key="workflow_runs"
+        token,
+        f"/repos/{full_repo}/actions/runs?status=completed",
+        item_key="workflow_runs",
     )
     runs.sort(key=lambda r: r.get("created_at") or "", reverse=True)
     for run in runs[keep_min:]:
@@ -201,10 +199,14 @@ def sweep_old_runs_and_artifacts(
         run_id = run["id"]
         if not dry_run:
             try:
-                _gh_request(token, "DELETE", f"/repos/{full_repo}/actions/runs/{run_id}")
+                _gh_request(
+                    token, "DELETE", f"/repos/{full_repo}/actions/runs/{run_id}"
+                )
                 runs_deleted += 1
             except urllib.error.HTTPError as exc:
-                print(f"::warning::Failed deleting run {run_id} in {full_repo}: {exc.code}")
+                print(
+                    f"::warning::Failed deleting run {run_id} in {full_repo}: {exc.code}"
+                )
         else:
             runs_deleted += 1
 
@@ -253,7 +255,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=Path("fleet.yml"))
     parser.add_argument("--owner", default="")
-    parser.add_argument("--mode", choices=("issues", "maintenance", "all"), default="all")
+    parser.add_argument(
+        "--mode", choices=("issues", "maintenance", "all"), default="all"
+    )
     parser.add_argument("--retain-days", type=int, default=DEFAULT_RETAIN_DAYS)
     parser.add_argument("--inactive-days", type=int, default=THREE_WEEKS_DAYS)
     parser.add_argument("--dry-run", action="store_true")
@@ -300,7 +304,9 @@ def main(argv: list[str] | None = None) -> int:
         except (urllib.error.URLError, TimeoutError) as exc:
             status = f"net-err ({type(exc).__name__})"
             errors += 1
-        rows.append(f"| `{repo}` | {issues_closed} | {runs_del} | {arts_del} | {status} |")
+        rows.append(
+            f"| `{repo}` | {issues_closed} | {runs_del} | {arts_del} | {status} |"
+        )
         print(
             f"[{repo}] issues_closed={issues_closed} runs_pruned={runs_del} "
             f"artifacts_pruned={arts_del} status={status}"

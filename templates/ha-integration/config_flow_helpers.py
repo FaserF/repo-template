@@ -427,8 +427,6 @@ async def async_ensure_application_credentials(
         return False
 
 
-
-
 if __package__:
     from .config_flow_selectors import (
         build_boolean_selector,

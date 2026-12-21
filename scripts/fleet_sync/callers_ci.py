@@ -351,9 +351,7 @@ jobs:
 """
 
 
-def get_caller_workflow_codeql(
-    repo_type: str = "python", repo_name: str = ""
-) -> str:
+def get_caller_workflow_codeql(repo_type: str = "python", repo_name: str = "") -> str:
     lang_map = {
         "go": "go",
         "jellyfin-plugin": "csharp",

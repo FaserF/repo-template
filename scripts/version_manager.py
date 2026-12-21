@@ -25,14 +25,32 @@ if __package__:
         write_version_files,
     )
 else:
-    from version_bumpers import (  # type: ignore[import-not-found,no-redef]
-        _read_cargo_version,
-        _write_cargo_version,
-        _write_pubspec_version,
-        find_manifest,
-        get_file_version,
-        write_version_files,
-    )
+    try:
+        from version_bumpers import (  # type: ignore[import-not-found,no-redef]
+            _read_cargo_version,
+            _write_cargo_version,
+            _write_pubspec_version,
+            find_manifest,
+            get_file_version,
+            write_version_files,
+        )
+    except ModuleNotFoundError:
+        import urllib.request
+
+        _dest = _HERE / "version_bumpers.py"
+        if not _dest.is_file():
+            urllib.request.urlretrieve(
+                f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v8'}/scripts/version_bumpers.py",
+                _dest,
+            )
+        from version_bumpers import (  # type: ignore[import-not-found,no-redef]
+            _read_cargo_version,
+            _write_cargo_version,
+            _write_pubspec_version,
+            find_manifest,
+            get_file_version,
+            write_version_files,
+        )
 
 __version__ = "1.5.0"
 

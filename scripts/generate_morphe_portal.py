@@ -18,6 +18,7 @@ from typing import Any
 
 __version__ = "1.0.0"
 
+
 def _load_json(path: Path, default: Any) -> Any:
     if not path.is_file():
         return default
@@ -33,7 +34,9 @@ def _safe_apk_name(name: str) -> bool:
     return name.lower().endswith(".apk")
 
 
-def _fetch_release_manifest(repo: str, tag: str, token: str) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+def _fetch_release_manifest(
+    repo: str, tag: str, token: str
+) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     """Fetch manifest.json and asset metadata from GitHub Releases if token & repo are available."""
     if not repo or not token:
         return {}, {}
@@ -102,7 +105,9 @@ def _build_fdroid_index(
         packages[pkg_id] = {
             "metadata": {
                 "name": {"en-US": app_name.replace("-", " ").title()},
-                "summary": {"en-US": f"Patched {app_name} ({item['arch']}) from {item['source']}"},
+                "summary": {
+                    "en-US": f"Patched {app_name} ({item['arch']}) from {item['source']}"
+                },
                 "added": timestamp_ms,
                 "lastUpdated": timestamp_ms,
             },
@@ -169,14 +174,20 @@ def _render_report_html(
         name = str(app.get("app_name") or "")
         src = str(app.get("source") or "")
         entry = by_app.get(name.lower())
-        ver = html.escape(entry["version"]) if entry and entry.get("version") else "Pending"
+        ver = (
+            html.escape(entry["version"])
+            if entry and entry.get("version")
+            else "Pending"
+        )
         arch = html.escape(entry["arch"]) if entry else "—"
         apk = html.escape(entry["apk"]) if entry else "Not built yet"
         rows.append(
             f"<tr><td>{html.escape(name)}</td><td>{html.escape(src)}</td>"
             f"<td>{arch}</td><td>{ver}</td><td><code>{apk}</code></td></tr>"
         )
-    table_body = "\n".join(rows) or "<tr><td colspan='5'>No managed apps configured.</td></tr>"
+    table_body = (
+        "\n".join(rows) or "<tr><td colspan='5'>No managed apps configured.</td></tr>"
+    )
     return (
         "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
         f"<title>{html.escape(repo_slug or 'AutoMorph')} Build Report</title>"
@@ -211,7 +222,9 @@ def generate_portal_data(
         arch_cfg = []
 
     local_manifest = _load_json(source_dir / "manifest.json", {})
-    remote_manifest, assets_by_name = _fetch_release_manifest(repo_slug, release_tag, github_token)
+    remote_manifest, assets_by_name = _fetch_release_manifest(
+        repo_slug, release_tag, github_token
+    )
     manifest = remote_manifest if remote_manifest.get("entries") else local_manifest
     entries = manifest.get("entries") if isinstance(manifest, dict) else {}
     if not isinstance(entries, dict):
@@ -232,7 +245,9 @@ def generate_portal_data(
                 "app_name": str(entry.get("app_name") or ""),
                 "source": str(entry.get("source") or ""),
                 "arch": str(entry.get("arch") or "arm64-v8a"),
-                "version": str(entry.get("built_version") or entry.get("config_version") or ""),
+                "version": str(
+                    entry.get("built_version") or entry.get("config_version") or ""
+                ),
                 "apk": apk,
                 "size": int(asset_meta.get("size") or 0),
                 "sha256": sha256,
@@ -242,7 +257,9 @@ def generate_portal_data(
         )
     files.sort(key=lambda x: (x["app_name"].lower(), x["arch"]))
 
-    sources = sorted({str(a.get("source") or "") for a in patch_list if a.get("source")})
+    sources = sorted(
+        {str(a.get("source") or "") for a in patch_list if a.get("source")}
+    )
     now = datetime.now(UTC)
     now_iso = now.isoformat().replace("+00:00", "Z")
     timestamp_ms = int(now.timestamp() * 1000)
@@ -266,7 +283,8 @@ def generate_portal_data(
         json.dumps(status, indent=2) + "\n", encoding="utf-8"
     )
     (out_dir / "data" / "files.json").write_text(
-        json.dumps({"files": files, "updated_at": now_iso}, indent=2) + "\n", encoding="utf-8"
+        json.dumps({"files": files, "updated_at": now_iso}, indent=2) + "\n",
+        encoding="utf-8",
     )
     (out_dir / "data" / "versions.json").write_text(
         json.dumps(
@@ -295,12 +313,20 @@ def generate_portal_data(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate static AutoMorph portal artifacts.")
-    parser.add_argument("--source", type=Path, required=True, help="Target repo root directory")
-    parser.add_argument("--out", type=Path, required=True, help="Portal dist output directory")
+    parser = argparse.ArgumentParser(
+        description="Generate static AutoMorph portal artifacts."
+    )
+    parser.add_argument(
+        "--source", type=Path, required=True, help="Target repo root directory"
+    )
+    parser.add_argument(
+        "--out", type=Path, required=True, help="Portal dist output directory"
+    )
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     parser.add_argument("--live-url", default=os.environ.get("PORTAL_LIVE_URL", ""))
-    parser.add_argument("--release-tag", default=os.environ.get("RELEASE_TAG", "latest"))
+    parser.add_argument(
+        "--release-tag", default=os.environ.get("RELEASE_TAG", "latest")
+    )
     args = parser.parse_args()
 
     status = generate_portal_data(

@@ -271,8 +271,6 @@ def introspect_integration_package(package_dir: Path | str | None) -> dict[str, 
     return _introspect_cached(str(pkg), _package_fingerprint(pkg))
 
 
-
-
 if __package__:
     from .config_flow_privacy import (
         _extract_destinations,

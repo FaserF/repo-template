@@ -129,5 +129,3 @@ def build_panel_deep_link(
     if step_id:
         params["step"] = step_id
     return f"/{url_path.strip('/')}?{urlencode(params)}"
-
-

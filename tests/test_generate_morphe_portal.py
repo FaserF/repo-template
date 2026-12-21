@@ -31,7 +31,11 @@ class GenerateMorphePortalTests(unittest.TestCase):
             (src / "arch-config.json").write_text(
                 json.dumps(
                     [
-                        {"app_name": "youtube", "source": "morphe", "arches": ["arm64-v8a"]},
+                        {
+                            "app_name": "youtube",
+                            "source": "morphe",
+                            "arches": ["arm64-v8a"],
+                        },
                     ]
                 ),
                 encoding="utf-8",
@@ -67,17 +71,23 @@ class GenerateMorphePortalTests(unittest.TestCase):
             self.assertEqual(status["apks"], 1)
             self.assertEqual(status["sources"], 1)
 
-            files_json = json.loads((out / "data" / "files.json").read_text(encoding="utf-8"))
+            files_json = json.loads(
+                (out / "data" / "files.json").read_text(encoding="utf-8")
+            )
             self.assertEqual(len(files_json["files"]), 1)
             self.assertEqual(
                 files_json["files"][0]["download_url"],
                 "/api/download/youtube-arm64-v8a-morphe-v20.14.43.apk",
             )
 
-            fdroid = json.loads((out / "repo" / "index-v2.json").read_text(encoding="utf-8"))
+            fdroid = json.loads(
+                (out / "repo" / "index-v2.json").read_text(encoding="utf-8")
+            )
             self.assertIn("automorph.youtube", fdroid["packages"])
             self.assertEqual(
-                fdroid["packages"]["automorph.youtube"]["versions"]["20.14.43"]["file"]["name"],
+                fdroid["packages"]["automorph.youtube"]["versions"]["20.14.43"]["file"][
+                    "name"
+                ],
                 "https://example.org/api/download/youtube-arm64-v8a-morphe-v20.14.43.apk",
             )
 

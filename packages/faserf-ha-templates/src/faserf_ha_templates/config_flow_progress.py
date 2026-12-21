@@ -128,5 +128,3 @@ class ProgressFlowMixin:
         if description_placeholders is not None:
             kw["description_placeholders"] = description_placeholders
         return self.async_show_menu(**kw)
-
-
