@@ -104,7 +104,7 @@ jobs:
     name: Publish Weekly Beta Release
     needs: evaluate
     if: needs.evaluate.outputs.should_release == 'true'
-    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v5
+    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v6
     with:
       channel: "beta"
       version_override: ${{ needs.evaluate.outputs.version }}

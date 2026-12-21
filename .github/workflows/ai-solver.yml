@@ -36,7 +36,7 @@ jobs:
         (github.event.label.name == 'ai:ready' || github.event.label.name == 'openhands:ready') &&
         (github.event.issue == null || (!contains(github.event.issue.title, 'Dependency Dashboard') && !contains(github.event.issue.title, 'Renovate') && !contains(github.event.issue.title, 'Dependabot')))
       )
-    uses: FaserF/repo-template/.github/workflows/reusable-ai-solver.yml@v5
+    uses: FaserF/repo-template/.github/workflows/reusable-ai-solver.yml@v6
     with:
       target_number: ${{ github.event.inputs.target_number || '' }}
     secrets: inherit
