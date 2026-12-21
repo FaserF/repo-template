@@ -36,6 +36,7 @@ export interface HaDeviceRegistryEntry {
 
 export interface OverviewHassApi {
   states?: Record<string, HaStateObj>;
+  locale?: { language?: string };
   callWS?: <T = unknown>(msg: Record<string, unknown>) => Promise<T>;
   callService?: (domain: string, service: string, data?: Record<string, unknown>) => Promise<unknown>;
   callApi?: <T = unknown>(method: string, path: string, data?: Record<string, unknown>) => Promise<T>;

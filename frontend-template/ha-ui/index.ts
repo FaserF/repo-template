@@ -61,6 +61,7 @@ export {
   renderHaTopBar,
   renderThemeSwitcher,
   resolveInitialPanelRoute,
+  syncPanelUrl,
   ScrollChromeController,
   syncHostFaserfTheme,
   toggleHaSidebar,
@@ -208,7 +209,7 @@ export {
   type MockHassController,
   type MockHassInstance,
 } from "./mock-hass";
-export { HaPanelBase, type HaPrimaryTab, type HaSystemSubTab } from "./panel-base";
+export { HaPanelBase, type HaPanelTabDef, type HaPrimaryTab, type HaSystemSubTab } from "./panel-base";
 export {
   CHART_PALETTE,
   buildSmoothPath,

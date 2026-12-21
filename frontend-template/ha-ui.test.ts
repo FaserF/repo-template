@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractFlowValues, resolveInitialPanelRoute } from "./ha-ui/index";
+import { extractFlowValues, resolveInitialPanelRoute, syncPanelUrl, HaPanelBase, type HaPanelTabDef } from "./ha-ui/index";
 
 describe("resolveInitialPanelRoute", () => {
   it("redirects directly to settings when config_entry query param is present", () => {
@@ -39,5 +39,22 @@ describe("extractFlowValues", () => {
       ],
     });
     expect(vals).toEqual({ interval: 60, enabled: false, tags: [] });
+  });
+});
+
+describe("HaPanelBase domain tabs", () => {
+  it("exports HaPanelBase and HaPanelTabDef and syncs custom domain tab URLs", () => {
+    expect(typeof HaPanelBase).toBe("function");
+    const tab: HaPanelTabDef<"clients"> = {
+      id: "clients",
+      label: "Clients",
+      icon: null as never,
+      render: () => null as never,
+    };
+    expect(tab.id).toBe("clients");
+    syncPanelUrl({ tab: "clients" });
+    if (typeof window !== "undefined") {
+      expect(window.location.search).toContain("tab=clients");
+    }
   });
 });
