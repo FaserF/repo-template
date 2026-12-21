@@ -18,7 +18,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v6"
 
 permissions:
   contents: write
@@ -87,7 +87,7 @@ jobs:
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/$f" -o "/tmp/fleet-scripts/$f"
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/$f" -o "/tmp/fleet-scripts/$f"
             fi
           done
 

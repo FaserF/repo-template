@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v6"
 
 jobs:
   triage:
@@ -79,7 +79,7 @@ jobs:
           INPUT_AUTO_OPENHANDS: ${{ inputs.auto_openhands }}
           INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
           USED_APP_TOKEN: ${{ steps.app-token.outputs.token != '' }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v6' }}
         uses: actions/github-script@v9
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}

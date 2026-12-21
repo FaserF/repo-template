@@ -34,7 +34,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v6"
     secrets:
       HA_DEV_URL:
         required: false
@@ -92,7 +92,7 @@ jobs:
           TARGET_TYPE: ${{ inputs.target_type }}
           DOMAIN: ${{ steps.meta.outputs.domain }}
           TARGET_REF: ${{ inputs.ref || github.sha }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v6' }}
         run: |
           SCRIPT="scripts/ha_dev_live_verify.py"
           if [ ! -f "$SCRIPT" ]; then

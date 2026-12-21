@@ -74,7 +74,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v6"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -162,7 +162,7 @@ jobs:
     with:
       tier: ${{ needs.resolve-plan.outputs.ci_tier }}
       run_live_e2e: ${{ needs.resolve-plan.outputs.run_live_e2e }}
-      template_ref: ${{ inputs.template_ref || 'v7' }}
+      template_ref: ${{ inputs.template_ref || 'v6' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
@@ -174,7 +174,7 @@ jobs:
     uses: ./.github/workflows/reusable-ai-verify.yml
     with:
       target_version: ${{ inputs.version_override || inputs.tag_name }}
-      template_ref: ${{ inputs.template_ref || 'v7' }}
+      template_ref: ${{ inputs.template_ref || 'v6' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
@@ -246,7 +246,7 @@ jobs:
             elif [ -f ".github/scripts/$f" ]; then
               cp ".github/scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
             fi
           done
           cp /tmp/fleet-scripts/generate_changelog.py /tmp/generate_changelog.py 2>/dev/null || true
@@ -976,7 +976,7 @@ jobs:
           HERMES_WEBHOOK_URL: ${{ secrets.HERMES_WEBHOOK_URL }}
           HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
           SKIP_GATES: ${{ inputs.skip_gates }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v6' }}
         run: |
           SCRIPT="scripts/post_release_verify.py"
           if [ ! -f "$SCRIPT" ]; then

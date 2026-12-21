@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for fetched helper scripts"
         type: string
-        default: "v7"
+        default: "v6"
       run_live_e2e:
         description: "Run live HA Dev / Jellyfin / Container E2E ('auto', 'true', 'false')"
         type: string
@@ -88,7 +88,7 @@ jobs:
         run: |
           GUARD="scripts/check_private_data.py"
           if [ ! -f "$GUARD" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/check_private_data.py" -o /tmp/check_private_data.py || exit 0
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/check_private_data.py" -o /tmp/check_private_data.py || exit 0
             GUARD="/tmp/check_private_data.py"
           fi
           python3 "$GUARD" --self-test --github-event-name "$EVENT_NAME" --github-before "$BEFORE_SHA" --default-branch "$DEFAULT_BRANCH"
@@ -104,9 +104,9 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           DETECT="scripts/ci_matrix_detect.py"
-          if [ ! -f "$DETECT" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/ci_matrix_capabilities.py" -o /tmp/ci_matrix_capabilities.py
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/ci_matrix_detect.py" -o /tmp/ci_matrix_detect.py
+          if [ ! -f "$DETECT" ] || [ ! -f "scripts/ci_matrix_capabilities.py" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/ci_matrix_capabilities.py" -o /tmp/ci_matrix_capabilities.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/ci_matrix_detect.py" -o /tmp/ci_matrix_detect.py
             DETECT="/tmp/ci_matrix_detect.py"
           fi
           DRAFT_FLAG=""
@@ -242,7 +242,7 @@ jobs:
           if [ "$TIER" = "full" ] && [ -n "$FULL_CMD" ]; then bash -c "$FULL_CMD"; fi
           if [ "$TIER" != "short" ] && [ -n "$API_HEALTH_URL" ]; then
             SMOKE="scripts/test_api_smoke.py"
-            [ -f "$SMOKE" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
+            [ -f "$SMOKE" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
             [ -f "$SMOKE" ] || SMOKE="/tmp/test_api_smoke.py"
             python "$SMOKE" --health-url "$API_HEALTH_URL"
           fi
@@ -387,7 +387,7 @@ jobs:
         run: |
           UX_SCRIPT="scripts/test_ux_compliance.mjs"
           if [ ! -f "$UX_SCRIPT" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/test_ux_compliance.mjs" -o /tmp/test_ux_compliance.mjs || true
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/test_ux_compliance.mjs" -o /tmp/test_ux_compliance.mjs || true
             [ -f /tmp/test_ux_compliance.mjs ] && UX_SCRIPT="/tmp/test_ux_compliance.mjs"
           fi
           # shellcheck disable=SC2016
@@ -414,7 +414,7 @@ jobs:
           if [ "$TIER" != "short" ]; then
             CONTRACT_SCRIPT="scripts/validate_ui_contract.mjs"
             if [ ! -f "$CONTRACT_SCRIPT" ]; then
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/validate_ui_contract.mjs" -o /tmp/validate_ui_contract.mjs || true
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/validate_ui_contract.mjs" -o /tmp/validate_ui_contract.mjs || true
               [ -f /tmp/validate_ui_contract.mjs ] && CONTRACT_SCRIPT="/tmp/validate_ui_contract.mjs"
             fi
             if [ -f "$CONTRACT_SCRIPT" ]; then
@@ -553,7 +553,7 @@ jobs:
           ROUTES: ${{ needs.detect.outputs.testing_e2e_routes }}
         run: |
           E2E="scripts/test_ui_e2e.mjs"
-          [ -f "$E2E" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
+          [ -f "$E2E" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
           [ -f "$E2E" ] || E2E="/tmp/test_ui_e2e.mjs"
           bash -c "$START_CMD" &
           APP_PID=$!
@@ -587,7 +587,7 @@ jobs:
       allow_docker_fallback: true
       check_panel: ${{ needs.detect.outputs.has_ha_panel == 'true' && 'true' || 'auto' }}
       runner: ${{ inputs.runner }}
-      template_ref: ${{ inputs.template_ref || 'v7' }}
+      template_ref: ${{ inputs.template_ref || 'v6' }}
     secrets: inherit
 
   jellyfin-e2e:
@@ -606,7 +606,7 @@ jobs:
     uses: ./.github/workflows/reusable-jellyfin-e2e.yml
     with:
       runner: ${{ inputs.runner }}
-      template_ref: ${{ inputs.template_ref || 'v7' }}
+      template_ref: ${{ inputs.template_ref || 'v6' }}
     secrets: inherit
 
   container-e2e:
@@ -629,7 +629,7 @@ jobs:
       routes: ${{ needs.detect.outputs.testing_e2e_routes }}
       env_json: ${{ needs.detect.outputs.testing_container_env }}
       runner: ${{ inputs.runner }}
-      template_ref: ${{ inputs.template_ref || 'v7' }}
+      template_ref: ${{ inputs.template_ref || 'v6' }}
     secrets: inherit
 
   auto-merge:

@@ -38,7 +38,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v7"
+        default: "v6"
 
 permissions:
   contents: read
@@ -70,7 +70,7 @@ jobs:
           IN_PORT: ${{ inputs.port }}
           IN_HEALTH: ${{ inputs.health_url }}
           IN_ENV_JSON: ${{ inputs.env_json }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v6' }}
         run: |
           CONTAINER="faserf-ci-e2e-${GITHUB_RUN_ID}"
           docker rm -f "$CONTAINER" 2>/dev/null || true
@@ -106,7 +106,7 @@ jobs:
         env:
           HEALTH_URL: ${{ steps.boot.outputs.health_url }}
           ROUTES: ${{ inputs.routes }}
-          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+          TPL_REF: ${{ inputs.template_ref || 'v6' }}
         run: |
           if [ -z "$HEALTH_URL" ]; then exit 0; fi
           BASE_URL=$(python3 -c 'import os, urllib.parse; u = urllib.parse.urlparse(os.environ["HEALTH_URL"]); print(f"{u.scheme}://{u.netloc}")')
