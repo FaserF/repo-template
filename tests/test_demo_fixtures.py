@@ -57,3 +57,36 @@ def test_load_demo_fixture_and_scenario(tmp_path: Path) -> None:
 
     with pytest.raises(KeyError):
         apply_demo_scenario(loaded, "nonexistent")
+
+
+def test_seed_demo_fixture_if_missing_non_destructive(tmp_path: Path) -> None:
+    repo_root = Path(__file__).resolve().parents[1]
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from scripts.fleet_sync.models import SyncChangeSet
+    from scripts.fleet_sync.repo_files import seed_demo_fixture_if_missing
+
+    manifest_dir = tmp_path / "custom_components" / "demo_int"
+    manifest_dir.mkdir(parents=True)
+    (manifest_dir / "manifest.json").write_text(
+        json.dumps({"domain": "demo_int", "name": "Demo Integration"}),
+        encoding="utf-8",
+    )
+
+    changes = SyncChangeSet(repo_full_name="FaserF/ha-demo", repo_type="ha-integration")
+    seed_demo_fixture_if_missing(tmp_path, "ha-integration", changes, repo_root)
+
+    dst = tmp_path / "tests" / "fixtures" / "demo-data.json"
+    assert dst.is_file()
+    seeded = json.loads(dst.read_text(encoding="utf-8"))
+    assert seeded["domain"] == "demo_int"
+    assert seeded["integration_name"] == "Demo Integration"
+    assert seeded["panel"]["element"] == "demo-int-panel"
+    assert any(c.name == "tests/fixtures/demo-data.json" for c in changes.configs)
+
+    # Non-destructive: custom edits must not be overwritten
+    dst.write_text('{"custom": true}\n', encoding="utf-8")
+    changes2 = SyncChangeSet(repo_full_name="FaserF/ha-demo", repo_type="ha-integration")
+    seed_demo_fixture_if_missing(tmp_path, "ha-integration", changes2, repo_root)
+    assert json.loads(dst.read_text(encoding="utf-8")) == {"custom": True}
+    assert not changes2.configs

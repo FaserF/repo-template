@@ -54,6 +54,7 @@ from .repo_files import (
     detect_repo_type,
     load_sync_manifest,
     sanitize_no_personal_links,
+    seed_demo_fixture_if_missing,
     sync_repo_config_yml,
     sync_scripts_and_files,
     write_workflow_tracked,
@@ -528,6 +529,7 @@ def apply_sync_to_clone(
     sync_ha_config_flow_base(
         clone_path, repo_type, repo_cfg, changes, ChangeEntry, tpl_dir
     )
+    seed_demo_fixture_if_missing(clone_path, repo_type, changes, tpl_dir)
 
     manifest_path = github_dir / "template-sync.json"
     if changes.has_changes() or not manifest_path.is_file():
