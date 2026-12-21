@@ -168,13 +168,7 @@ export function ingestReadmeAsOverview({
     frontmatterTitle: 'Overview', stripDuplicateH1: true,
   });
   let inFence = false;
-  const body = rawBodyProcessed.split('\n').map((line) => {
-    if (/^\s*(?:```|~~~)/.test(line)) {
-      inFence = !inFence;
-      return line;
-    }
-    return !inFence && /^#\s+/.test(line) ? `#${line}` : line;
-  }).join('\n');
+  const body = rawBodyProcessed.split('\n').map((l) => (/^\s*(?:```|~~~)/.test(l) ? (inFence = !inFence, l) : (!inFence && /^#\s+/.test(l) ? `#${l}` : l))).join('\n');
   const fm = yaml.dump({ title: 'Overview', sidebar: { order: 0 } }, { lineWidth: 120 }).trim();
   fs.mkdirSync(path.dirname(tmpDest), { recursive: true });
   fs.writeFileSync(tmpDest, `---\n${fm}\n---\n\n${body.trimStart()}`, 'utf-8');

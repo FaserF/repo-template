@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+__version__ = "1.0.0"
 
 def _load_json(path: Path, default: Any) -> Any:
     if not path.is_file():
