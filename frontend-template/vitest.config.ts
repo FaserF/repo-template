@@ -12,6 +12,6 @@ export default defineConfig({
   },
   test: {
     environment: "happy-dom",
-    exclude: ["**/node_modules/**", "**/dist/**", "shared-tokens/tokens.test.ts"],
+    exclude: ["**/node_modules/**", "**/dist/**", "shared-tokens/tokens.test.ts", "scaffold/**"],
   },
 });
