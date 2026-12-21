@@ -163,10 +163,18 @@ export function ingestReadmeAsOverview({
   });
   const tmpDest = path.join(docsDest, 'overview.md');
   const hasMermaid = hasMermaidFence(rewritten);
-  const body = preprocessMkdocs(rewritten, {
+  const rawBodyProcessed = preprocessMkdocs(rewritten, {
     currentRelDir: '.', basePrefix, repoUrl, branch, docsDir: '.', enableAlerts,
     frontmatterTitle: 'Overview', stripDuplicateH1: true,
   });
+  let inFence = false;
+  const body = rawBodyProcessed.split('\n').map((line) => {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      inFence = !inFence;
+      return line;
+    }
+    return !inFence && /^#\s+/.test(line) ? `#${line}` : line;
+  }).join('\n');
   const fm = yaml.dump({ title: 'Overview', sidebar: { order: 0 } }, { lineWidth: 120 }).trim();
   fs.mkdirSync(path.dirname(tmpDest), { recursive: true });
   fs.writeFileSync(tmpDest, `---\n${fm}\n---\n\n${body.trimStart()}`, 'utf-8');
