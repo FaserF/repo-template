@@ -697,7 +697,17 @@ jobs:
                   print(f"Skipping {spec} (already published).")
                   continue
               print(f"Publishing {spec} from {t}...")
-              subprocess.run(["npm", "publish", "--access", "public"], cwd=t, check=True)
+              pub = subprocess.run(["npm", "publish", "--access", "public"], cwd=t, capture_output=True, text=True, check=False)
+              if pub.stdout:
+                  print(pub.stdout)
+              if pub.stderr:
+                  print(pub.stderr)
+              if pub.returncode != 0:
+                  combined = f"{pub.stdout}\n{pub.stderr}"
+                  if "E409" in combined or "cannot overwrite existing version" in combined:
+                      print(f"Skipping {spec} (409 already published on registry).")
+                      continue
+                  raise subprocess.CalledProcessError(pub.returncode, pub.args)
           PY
             )
           done
