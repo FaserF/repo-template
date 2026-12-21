@@ -97,3 +97,100 @@ def async_delete_repair_issue(
         hass,
         lambda: ir.async_delete_issue(hass, domain, issue_id),
     )
+
+
+def async_create_auth_expired_issue(
+    hass: HomeAssistant,
+    domain: str,
+    entry_id: str,
+    *,
+    issue_id: str | None = None,
+    translation_key: str = "auth_expired",
+    translation_placeholders: dict[str, str] | None = None,
+    learn_more_url: str | None = None,
+    data: dict[str, Any] | None = None,
+) -> None:
+    """Create a fixable authentication-expired repair issue (HA 2026.12+ safe)."""
+    resolved_id = issue_id or f"auth_expired_{entry_id}"
+    payload: dict[str, Any] = {"entry_id": entry_id, "domain": domain}
+    if data:
+        payload.update(data)
+    async_create_repair_issue(
+        hass,
+        domain,
+        resolved_id,
+        translation_key=translation_key,
+        translation_placeholders=translation_placeholders,
+        config_entry_id=entry_id,
+        is_fixable=True,
+        is_persistent=True,
+        learn_more_url=learn_more_url,
+        data=payload,
+    )
+
+
+def build_auth_expired_repair_flow_class() -> type[Any]:
+    """Return a reusable RepairsFlow subclass for fixable auth_expired issues."""
+    from homeassistant.components.repairs import RepairsFlow
+
+    class AuthExpiredRepairFlow(RepairsFlow):
+        """Actionable repair flow allowing immediate re-auth, retry, or dismissal."""
+
+        async def async_step_init(
+            self, user_input: dict[str, Any] | None = None
+        ) -> Any:
+            """Show action menu for the expired authentication repair."""
+            return self.async_show_menu(
+                step_id="init",
+                menu_options=["reauth", "retry", "dismiss"],
+                description_placeholders={
+                    "store": str((self.data or {}).get("store", "")),
+                    "error": str((self.data or {}).get("error", "")),
+                },
+            )
+
+        async def async_step_reauth(
+            self, user_input: dict[str, Any] | None = None
+        ) -> Any:
+            """Trigger the integration's native config-entry re-auth flow."""
+            entry_id = str((self.data or {}).get("entry_id", ""))
+            entry = self.hass.config_entries.async_get_entry(entry_id) if entry_id else None
+            if entry is not None and hasattr(entry, "async_start_reauth"):
+                entry.async_start_reauth(self.hass)
+                return self.async_create_entry(data={})
+            return self.async_show_form(step_id="reauth", data_schema=None)
+
+        async def async_step_retry(
+            self, user_input: dict[str, Any] | None = None
+        ) -> Any:
+            """Refresh coordinator/entry and clear the repair if authentication recovered."""
+            entry_id = str((self.data or {}).get("entry_id", ""))
+            domain = str((self.data or {}).get("domain", self.handler))
+            if entry_id:
+                await self.hass.config_entries.async_reload(entry_id)
+                if self.issue_id:
+                    async_delete_repair_issue(self.hass, domain, self.issue_id)
+            return self.async_create_entry(data={})
+
+        async def async_step_dismiss(
+            self, user_input: dict[str, Any] | None = None
+        ) -> Any:
+            """Dismiss the repair issue without modifying credentials."""
+            domain = str((self.data or {}).get("domain", self.handler))
+            if self.issue_id:
+                async_delete_repair_issue(self.hass, domain, self.issue_id)
+            return self.async_create_entry(data={})
+
+    return AuthExpiredRepairFlow
+
+
+async def async_build_auth_repair_flow(
+    hass: HomeAssistant,
+    issue_id: str,
+    data: dict[str, Any] | None,
+) -> Any:
+    """Factory returning an AuthExpiredRepairFlow instance."""
+    del hass, issue_id, data
+    cls = build_auth_expired_repair_flow_class()
+    return cls()
+
