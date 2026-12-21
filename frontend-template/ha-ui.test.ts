@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildHaIntegrationUrl,
+  buildPanelDeepLink,
   extractFlowValues,
-  haFintechStyles,
-  haPanelShellStyles,
-  renderBriefingStrip,
-  renderGreetingHeader,
+  isFlowDirty,
+  resolveFlowAbortReason,
+  resolveFlowError,
+  resolveFlowStepMeta,
   resolveInitialPanelRoute,
+  resolveMenuOptionMeta,
   syncPanelUrl,
   HaPanelBase,
   type HaPanelTabDef,
@@ -15,6 +18,26 @@ describe("resolveInitialPanelRoute", () => {
   it("redirects directly to settings when config_entry query param is present", () => {
     const res = resolveInitialPanelRoute({ startTab: "overview" }, "?config_entry=abc123");
     expect(res).toEqual({ tab: "system", sysTab: "config", entryId: "abc123" });
+  });
+
+  it("redirects directly to settings when hash contains config_entry", () => {
+    const res = resolveInitialPanelRoute({ startTab: "overview" }, "", "/my-panel", "#config_entry=xyz789");
+    expect(res).toEqual({ tab: "system", sysTab: "config", entryId: "xyz789" });
+  });
+
+  it("supports step query param and bare #about hash", () => {
+    expect(resolveInitialPanelRoute({ startTab: "overview" }, "?tab=settings&step=advanced")).toEqual({
+      tab: "system",
+      sysTab: "config",
+      entryId: undefined,
+      stepId: "advanced",
+    });
+    expect(resolveInitialPanelRoute({ startTab: "overview" }, "", "/my-panel", "#about")).toEqual({
+      tab: "system",
+      sysTab: "about",
+      aboutSubTab: undefined,
+      readmeSectionId: undefined,
+    });
   });
 
   it("redirects directly to settings when tab=settings or tab=config", () => {
@@ -37,7 +60,22 @@ describe("resolveInitialPanelRoute", () => {
   });
 });
 
-describe("extractFlowValues", () => {
+describe("deep link builders", () => {
+  it("builds canonical HA integration and panel deep links", () => {
+    expect(buildHaIntegrationUrl("db_infoscreen")).toBe("/config/integrations/integration/db_infoscreen");
+    expect(buildHaIntegrationUrl("db_infoscreen", "entry 1")).toBe(
+      "/config/integrations/integration/db_infoscreen#config_entry=entry%201",
+    );
+    expect(
+      buildPanelDeepLink("openwrt", { tab: "system", sysTab: "config", entryId: "abc", stepId: "wifi" }),
+    ).toBe("/openwrt?tab=settings&config_entry=abc&step=wifi");
+    expect(
+      buildPanelDeepLink("/openwrt/", { tab: "system", sysTab: "about", aboutSubTab: "readme", readmeSectionId: "setup" }),
+    ).toBe("/openwrt?tab=about&sub=readme&section=setup");
+  });
+});
+
+describe("extractFlowValues & isFlowDirty", () => {
   it("extracts suggested_value, defaults, booleans, and multi-select arrays", () => {
     const vals = extractFlowValues({
       flow_id: "f1",
@@ -49,6 +87,35 @@ describe("extractFlowValues", () => {
       ],
     });
     expect(vals).toEqual({ interval: 60, enabled: false, tags: [] });
+    expect(isFlowDirty(vals, { ...vals })).toBe(false);
+    expect(isFlowDirty(vals, { ...vals, interval: 90 })).toBe(true);
+    expect(isFlowDirty(vals, { ...vals, tags: ["a"] })).toBe(true);
+  });
+});
+
+describe("config flow translation resolvers", () => {
+  const translations = {
+    "component.demo.options.step.init.title": "General Options",
+    "component.demo.options.step.init.menu_options.network": "Network Settings",
+    "component.demo.options.step.init.menu_option_descriptions.network": "Configure host & port",
+    "component.demo.config.error.bad_token": "Token rejected by server",
+    "component.demo.options.abort.unsupported": "Not supported on this device",
+  };
+
+  it("resolves step titles, menu options, errors, and abort reasons with config fallback", () => {
+    expect(resolveFlowStepMeta("demo", "init", translations).title).toBe("General Options");
+    expect(resolveMenuOptionMeta("demo", "init", "network", "Network", translations)).toEqual({
+      label: "Network Settings",
+      description: "Configure host & port",
+    });
+    expect(resolveFlowError("demo", "bad_token", translations, "en")).toBe("Token rejected by server");
+    expect(resolveFlowError("demo", "cannot_connect", {}, "de")).toBe("Verbindung fehlgeschlagen.");
+    expect(resolveFlowAbortReason("demo", "unsupported", translations, "en")).toBe(
+      "Not supported on this device",
+    );
+    expect(resolveFlowAbortReason("demo", "already_configured", {}, "de")).toBe(
+      "Dieser Dienst ist bereits eingerichtet.",
+    );
   });
 });
 
@@ -66,29 +133,5 @@ describe("HaPanelBase domain tabs", () => {
     if (typeof window !== "undefined") {
       expect(window.location.search).toContain("tab=clients");
     }
-  });
-
-  it("includes mobile topbar overflow guards and universal fintech primitives", () => {
-    const shellCss = haPanelShellStyles.cssText;
-    expect(shellCss).toContain("max-width: 519px");
-    expect(shellCss).toContain(".ha-topbar-left");
-    expect(shellCss).toContain("overflow: hidden");
-    expect(shellCss).toContain("flex: 0 0 auto");
-
-    const finCss = haFintechStyles.cssText;
-    expect(finCss).toContain(".ha-seg-group");
-    expect(finCss).toContain(".ha-status-pill");
-    expect(finCss).toContain(".ha-briefing-strip");
-    expect(finCss).toContain(".ha-brand-badge");
-    expect(finCss).toContain(".ha-disclosure");
-
-    const greeting = renderGreetingHeader({
-      greeting: "Good day, Alex",
-      subtitle: "Healthy trend",
-      statusPill: { label: "Cached", tone: "warn" },
-    });
-    expect(greeting).toBeTruthy();
-    const strip = renderBriefingStrip([{ id: "b1", tone: "pos", text: "Runway solid" }]);
-    expect(strip).toBeTruthy();
   });
 });

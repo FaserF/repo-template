@@ -771,3 +771,22 @@ class BaseOptionsFlow(ProgressFlowMixin, config_entries.OptionsFlow):
                 )
             )
         return fields
+
+
+def build_panel_deep_link(
+    url_path: str,
+    *,
+    tab: str = "settings",
+    entry_id: str | None = None,
+    step_id: str | None = None,
+) -> str:
+    """Build a canonical deep link into an embedded HA-UI panel section."""
+    from urllib.parse import urlencode
+
+    clean_path = f"/{url_path.strip('/')}"
+    params: dict[str, str] = {"tab": tab}
+    if entry_id:
+        params["config_entry"] = entry_id
+    if step_id:
+        params["step"] = step_id
+    return f"{clean_path}?{urlencode(params)}"

@@ -3,9 +3,11 @@ import { property, state } from "lit/decorators.js";
 import type { HaRepoMeta } from "../vite-repo-meta";
 import {
   haPanelShellStyles,
+  navigateToHaPath,
   renderHaNav,
   renderHaTopBar,
   resolveInitialPanelRoute,
+  syncHostFaserfTheme,
   syncPanelUrl,
   type HaNavItem,
 } from "../ha-panel-shell";
@@ -13,6 +15,7 @@ import { fetchOpenGitHubIssues, haAboutStyles, renderAboutView, type AboutViewSt
 import {
   extractFlowValues,
   haConfigStyles,
+  isFlowDirty,
   loadIntegrationOptionsFlow,
   reloadIntegrationConfigEntry,
   renderConfigView,
@@ -142,10 +145,12 @@ export abstract class HaPanelBase extends LitElement {
     const pathname =
       this.route?.path || (typeof window !== "undefined" ? window.location.pathname : "");
     const search = typeof window !== "undefined" ? window.location.search : "";
-    const resolved = resolveInitialPanelRoute(this.repoMeta.panelConfig, search, pathname);
+    const hash = typeof window !== "undefined" ? window.location.hash : "";
+    const resolved = resolveInitialPanelRoute(this.repoMeta.panelConfig, search, pathname, hash);
     const hasExplicitRoute =
       Boolean(resolved.entryId) ||
-      /[?&](tab|view|config_entry)=/i.test(search) ||
+      /[?&](tab|view|config_entry|step)=/i.test(search) ||
+      /(config_entry=|tab=|settings|about)/i.test(hash) ||
       /\/(settings|config|about)\/?$/i.test(pathname);
     if (isInitial || hasExplicitRoute) {
       const tabMatch = /[?&]tab=([a-z0-9_-]+)/i.exec(search);
@@ -182,6 +187,7 @@ export abstract class HaPanelBase extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     const meta = this.repoMeta;
+    syncHostFaserfTheme(this);
     this._about = {
       ...this._about,
       readmeSectionId: meta.readmeSections[0]?.id ?? "overview",
@@ -236,6 +242,21 @@ export abstract class HaPanelBase extends LitElement {
       this._toast = "";
       this._toastTimer = undefined;
     }, durationMs);
+  }
+
+  protected async copyText(text: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text);
+      this.showToast(this.isGerman ? "In Zwischenablage kopiert." : "Copied to clipboard.");
+    } catch {
+      this.showToast(this.isGerman ? "Kopieren fehlgeschlagen." : "Copy failed.");
+    }
+  }
+
+  protected _goBackConfigStep(): void {
+    const hist = this._cfg.stepHistory ?? [];
+    if (hist.length <= 1) return;
+    void this._loadConfig(this._cfg.selectedEntryId ?? this._preferredEntryId);
   }
 
   protected async _loadOverview(): Promise<void> {
@@ -304,15 +325,24 @@ export abstract class HaPanelBase extends LitElement {
       );
       if (next.type === "form" || next.type === "menu") {
         const hist = [...(this._cfg.stepHistory ?? []), next.step_id || next.type];
+        const nextInitial = next.type === "form" ? extractFlowValues(next) : this._cfg.initialValues;
         this._cfg = {
           ...this._cfg,
           saving: false,
           flow: next,
           stepHistory: hist,
-          values: next.type === "form" ? extractFlowValues(next) : this._cfg.values,
+          values: next.type === "form" ? { ...nextInitial } : this._cfg.values,
+          initialValues: nextInitial,
+          dirty: false,
         };
       } else {
-        this._cfg = { ...this._cfg, saving: false, flow: next, savedMsg: "Settings saved." };
+        this._cfg = {
+          ...this._cfg,
+          saving: false,
+          flow: next,
+          dirty: false,
+          savedMsg: this.isGerman ? "Einstellungen gespeichert." : "Settings saved.",
+        };
       }
     } catch (err) {
       this._cfg = { ...this._cfg, saving: false, error: err instanceof Error ? err.message : String(err) };
@@ -439,7 +469,12 @@ export abstract class HaPanelBase extends LitElement {
                         meta.domain,
                         this._cfg,
                         (k, v) => {
-                          this._cfg = { ...this._cfg, values: { ...this._cfg.values, [k]: v } };
+                          const nextValues = { ...this._cfg.values, [k]: v };
+                          this._cfg = {
+                            ...this._cfg,
+                            values: nextValues,
+                            dirty: isFlowDirty(this._cfg.initialValues, nextValues),
+                          };
                         },
                         () => void this._saveConfig(),
                         (eid) => void this._loadConfig(eid),
@@ -447,6 +482,7 @@ export abstract class HaPanelBase extends LitElement {
                         {
                           meta,
                           hass: this.hass,
+                          locale: this.isGerman ? "de" : "en",
                           onToggleInfo: (key) => {
                             this._cfg = {
                               ...this._cfg,
@@ -460,11 +496,14 @@ export abstract class HaPanelBase extends LitElement {
                             };
                           },
                           onSelectMenu: (nextStepId) => void this._saveConfig({ next_step_id: nextStepId }),
+                          onBackStep: () => this._goBackConfigStep(),
                           onOpenReadme: (sectionId) => {
                             this._about = { ...this._about, subTab: "readme", readmeSectionId: sectionId };
                             this._openSystem("about");
                           },
                           onReloadEntry: (eid) => void this._reloadEntry(eid),
+                          onNavigateHa: (path) => navigateToHaPath(path),
+                          onCopyDeepLink: (url) => void this.copyText(url),
                         },
                       )
                     : renderAboutView(
@@ -478,6 +517,12 @@ export abstract class HaPanelBase extends LitElement {
                           }
                         },
                         () => void this._loadIssues(),
+                        {
+                          locale: this.isGerman ? "de" : "en",
+                          onNavigateHa: (path) => navigateToHaPath(path),
+                          onCopyText: (text) => void this.copyText(text),
+                          onOpenSettings: () => this._openSystem("config"),
+                        },
                       )}
                 `}
       </div>

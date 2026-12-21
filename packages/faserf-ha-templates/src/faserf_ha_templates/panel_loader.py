@@ -72,8 +72,13 @@ async def async_register_ha_panel(
         "config_panel_domain": domain,
         "handle_safe_area": True,
     }
+    panel_config: dict[str, Any] = {
+        "settings_url": f"/{url_path}?tab=settings",
+        "about_url": f"/{url_path}?tab=about",
+    }
     if docs_url:
-        kwargs["config"] = {"docs_url": docs_url}
+        panel_config["docs_url"] = docs_url
+    kwargs["config"] = panel_config
 
     try:
         sig = inspect.signature(panel_custom.async_register_panel)
