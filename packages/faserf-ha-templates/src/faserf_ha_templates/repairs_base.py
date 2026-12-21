@@ -154,7 +154,9 @@ def build_auth_expired_repair_flow_class() -> type[Any]:
         ) -> Any:
             """Trigger the integration's native config-entry re-auth flow."""
             entry_id = str((self.data or {}).get("entry_id", ""))
-            entry = self.hass.config_entries.async_get_entry(entry_id) if entry_id else None
+            entry = (
+                self.hass.config_entries.async_get_entry(entry_id) if entry_id else None
+            )
             if entry is not None and hasattr(entry, "async_start_reauth"):
                 entry.async_start_reauth(self.hass)
                 return self.async_create_entry(data={})
@@ -193,4 +195,3 @@ async def async_build_auth_repair_flow(
     del hass, issue_id, data
     cls = build_auth_expired_repair_flow_class()
     return cls()
-

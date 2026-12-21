@@ -27,57 +27,55 @@
   --sl-color-accent-high: color-mix(in oklch, var(--sl-color-accent) 42%, #ffffff);
   --sl-color-text-accent: var(--sl-color-accent-high);
 
-  --sl-color-bg: var(--faserf-bg, var(--faserf-surface-1, #06090f));
-  --sl-color-bg-nav: rgba(6, 9, 15, 0.9);
-  --sl-color-bg-sidebar: rgba(10, 14, 22, 0.74);
-  --sl-color-bg-inline-code: rgba(255, 255, 255, 0.08);
-  --sl-color-hairline-light: rgba(255, 255, 255, 0.08);
-  --sl-color-hairline: rgba(255, 255, 255, 0.12);
-  --sl-color-text: var(--faserf-text, var(--faserf-text-primary, #f3f6fb));
-  --sl-color-gray-2: #cbd5e1;
-  --sl-color-gray-3: var(--faserf-text-muted, var(--faserf-text-secondary, #94a3b8));
-  --sl-color-gray-4: #64748b;
-  --sl-color-gray-5: rgba(255, 255, 255, 0.09);
-  --sl-color-gray-6: rgba(15, 20, 30, 0.68);
-  --faserf-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --sl-color-bg: var(--faserf-bg);
+  --sl-color-bg-nav: var(--faserf-glass-elevated);
+  --sl-color-bg-sidebar: var(--faserf-glass-bg);
+  --sl-color-bg-inline-code: var(--faserf-surface-2);
+  --sl-color-hairline-light: var(--faserf-border);
+  --sl-color-hairline: var(--faserf-border);
+  --sl-color-text: var(--faserf-text);
+  --sl-color-gray-2: var(--faserf-text-muted);
+  --sl-color-gray-3: var(--faserf-text-muted);
+  --sl-color-gray-4: var(--faserf-text-subtle);
+  --sl-color-gray-5: var(--faserf-surface-2);
+  --sl-color-gray-6: var(--faserf-surface);
+  --faserf-inner-highlight: inset 0 1px 0 var(--faserf-glass-highlight);
 }
 
 :root[data-theme="light"],
 :root[data-faserf-theme="light"] {
   --sl-color-accent: color-mix(in oklch, var(--faserf-eco-accent) 88%, #000000);
-  --sl-color-accent-low: color-mix(in oklch, var(--faserf-eco-accent) 14%, #ffffff);
-  --sl-color-accent-high: color-mix(in oklch, var(--faserf-eco-accent) 62%, #0f172a);
-  --sl-color-text-accent: var(--sl-color-accent);
+  --sl-color-accent-low: var(--faserf-accent-soft);
+  --sl-color-accent-high: var(--faserf-accent-text);
+  --sl-color-text-accent: var(--faserf-accent-text);
 
-  --sl-color-bg: #f5f8fc;
-  --sl-color-bg-nav: rgba(248, 250, 252, 0.92);
-  --sl-color-bg-sidebar: rgba(255, 255, 255, 0.78);
-  --sl-color-bg-inline-code: rgba(15, 23, 42, 0.06);
-  --sl-color-hairline-light: rgba(15, 23, 42, 0.08);
-  --sl-color-hairline: rgba(15, 23, 42, 0.12);
-  --sl-color-text: #0f172a;
-  --sl-color-gray-2: #334155;
-  --sl-color-gray-3: #475569;
-  --sl-color-gray-4: #64748b;
-  --sl-color-gray-5: rgba(15, 23, 42, 0.08);
-  --sl-color-gray-6: rgba(255, 255, 255, 0.82);
-  --faserf-inner-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --sl-color-bg: var(--faserf-bg);
+  --sl-color-bg-nav: var(--faserf-glass-elevated);
+  --sl-color-bg-sidebar: var(--faserf-glass-bg);
+  --sl-color-bg-inline-code: var(--faserf-surface-2);
+  --sl-color-hairline-light: var(--faserf-border);
+  --sl-color-hairline: var(--faserf-border);
+  --sl-color-text: var(--faserf-text);
+  --sl-color-gray-2: var(--faserf-text-muted);
+  --sl-color-gray-3: var(--faserf-text-muted);
+  --sl-color-gray-4: var(--faserf-text-subtle);
+  --sl-color-gray-5: var(--faserf-surface-2);
+  --sl-color-gray-6: var(--faserf-surface);
+  --faserf-inner-highlight: inset 0 1px 0 var(--faserf-glass-highlight);
 }
 
 :root[data-theme="dark"][data-faserf-oled] {
-  --sl-color-bg: #000000;
-  --sl-color-bg-nav: rgba(0, 0, 0, 0.94);
-  --sl-color-bg-sidebar: rgba(0, 0, 0, 0.92);
-  --sl-color-gray-6: rgba(10, 10, 12, 0.92);
+  --sl-color-bg: var(--faserf-bg);
+  --sl-color-bg-nav: var(--faserf-glass-elevated);
+  --sl-color-bg-sidebar: var(--faserf-glass-bg);
+  --sl-color-gray-6: var(--faserf-surface);
 }
 
 body {
   background-image:
-    radial-gradient(ellipse 65% 40% at 15% 0%, color-mix(in oklch, var(--sl-color-accent) 18%, transparent), transparent 60%),
-    radial-gradient(ellipse 50% 35% at 88% 8%, color-mix(in oklch, var(--sl-color-accent) 10%, transparent), transparent 55%),
-    radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 28px 28px;
-  background-attachment: fixed;
+    radial-gradient(ellipse 65% 40% at 15% 0%, color-mix(in oklch, var(--sl-color-accent) 16%, transparent), transparent 60%),
+    radial-gradient(ellipse 50% 35% at 88% 8%, color-mix(in oklch, var(--sl-color-accent) 9%, transparent), transparent 55%);
+  background-repeat: no-repeat;
 }
 
 @keyframes faserf-fade-up {

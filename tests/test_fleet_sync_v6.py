@@ -241,7 +241,9 @@ def test_renovate_jellyfin_plugin_preset_contract(tmp_path: Path) -> None:
     )
     ensure_renovate_template_rule(repo, changes)
 
-    ren_cfg = json.loads((repo / ".github" / "renovate.json").read_text(encoding="utf-8"))
+    ren_cfg = json.loads(
+        (repo / ".github" / "renovate.json").read_text(encoding="utf-8")
+    )
     assert ren_cfg["extends"] == [RENOVATE_PRESET, RENOVATE_JELLYFIN_PRESET]
     assert "packageRules" not in ren_cfg
     assert _check_renovate_preset(repo, {}) == []

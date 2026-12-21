@@ -46,7 +46,7 @@
     },
     {
       "name": "auth_header",
-      "pattern": "((?:Authorization|X-Api-Key|X-Auth-Token|Cookie|Set-Cookie)\\s*[:=]\\s*(?:Bearer|Basic|Token)?\\s*)([^\\r\\n;\"']+)",
+      "pattern": "((?:Authorization|X-Api-Key|X-Auth-Token|Cookie|Set-Cookie)\\s*[:=]\\s*(?:(?:Bearer|Basic|Token)\\s+)?)([^\\s;\"']+)",
       "replacement": "$1[REDACTED_TOKEN]",
       "ignore_case": true
     },

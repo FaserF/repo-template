@@ -15,9 +15,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "packages" / "faserf-addon-sdk" / "src"))
 sys.path.insert(0, str(REPO_ROOT / "packages" / "faserf-ha-templates" / "src"))
 
-from faserf_addon_sdk.heartbeat_mutex import HeartbeatMutex  # noqa: E402
-from faserf_addon_sdk.release_cache import ETagReleaseCache  # noqa: E402
-from faserf_ha_templates.addon_discovery import (  # noqa: E402
+from faserf_addon_sdk.heartbeat_mutex import HeartbeatMutex
+from faserf_addon_sdk.release_cache import ETagReleaseCache
+from faserf_ha_templates.addon_discovery import (
     async_discover_ha_addon,
     classify_addon_channel,
 )

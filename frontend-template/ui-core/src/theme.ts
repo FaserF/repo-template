@@ -77,6 +77,16 @@ function parseColorLuminance(color: string): number | null {
     const b = Number(rgbMatch[3]) / 255;
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   }
+  const oklchMatch = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)/.exec(value);
+  if (oklchMatch) {
+    const l = oklchMatch[2] === "%" ? Number(oklchMatch[1]) / 100 : Number(oklchMatch[1]);
+    return Math.max(0, Math.min(1, l * l));
+  }
+  const hslMatch = /^hsla?\(\s*[\d.]+(?:deg|rad|turn|grad)?[\s,]+([\d.]+)%[\s,]+([\d.]+)%/.exec(value);
+  if (hslMatch) {
+    const l = Number(hslMatch[2]) / 100;
+    return Math.max(0, Math.min(1, l));
+  }
   return null;
 }
 

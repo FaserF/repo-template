@@ -3,6 +3,25 @@
 ## 2026.11.2 (2026-12-21)
 
 - Maintenance and dependency updates.
+## [6.2.0] - 2026-12-21
+
+### Added
+- Harvested and standardized reusable UI/UX components across `@faserf/ui-core`, `@faserf/ha-ui`, `@faserf/addon-ui`, and `@faserf/toolchain`:
+  - Zero-dependency accessible SVG charts (`Sparkline`, `AreaTimeChart`, `DonutAllocationChart`, `BarComparisonChart`).
+  - Lovelace custom card kit (`HaDashboardCardBase`, `registerFaserfCustomCard`, `defineHaDashboardConfig`).
+  - Hierarchical `FileExplorer` / `TreeExplorer`, redacted `IssueReporter`, `LogViewer`, `ErrorBoundary`, `ConfirmModal` (`<dialog>`), `UnsavedChangesBanner`, `SecretTokenField`, `MeshBackdrop`, `usePwaInstall`, and `initTelegramMiniAppChrome`.
+- Added `.shared/ui-core` sync to `sync_addon_ui_kit` plus `sync_kotlin_tokens_kit` and `sync_static_web_kit` in `scripts/fleet_sync/kits.py`.
+
+### Fixed
+- Eliminated legacy v5 `--ha-ui-glass-bg` / `color-mix(in srgb, ...)` drift on data cards across `@faserf/ha-ui` and `@faserf/addon-ui` (solid `--faserf-surface` for data, glass blur strictly for chrome).
+- Unified `@faserf/addon-ui` `ResponsiveAppShell` breakpoint to `641px` (tablet/desktop rail vs mobile floating dock), fixed `data-faserf-oled`, and enforced `44px` tap targets.
+- Replaced dark-only hardcoded colors in `@faserf/jellyfin-ui` and `pages-template` with semantic `light-dark()` tokens and removed `background-attachment: fixed` scroll jank.
+- Extended `@faserf/ui-core` `parseColorLuminance()` to support `oklch(...)` and `hsl(...)` for HA 2026.12+ auto-theme detection.
+- Fixed `Deploy GitHub Pages` default `template_ref` (`v6`), `node_version` (`24`), and release-tag trigger failure.
+
+## [6.1.1] - 2026-12-21
+
+- Maintenance and dependency updates.
 ## [5.0.2] - 2026-12-20
 
 ### Added

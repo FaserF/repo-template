@@ -213,6 +213,27 @@ def sync_addon_ui_kit(
         "Synced @faserf/pwa-core (addon-ui dependency) from repo-template",
         changes,
     )
+    ui_core_root = template_root / "ui-core"
+    ui_core_dest = shared_root / "ui-core"
+    ui_core_pairs: list[tuple[Path, Path]] = []
+    if (ui_core_root / "package.json").is_file():
+        ui_core_pairs.append(
+            (ui_core_root / "package.json", ui_core_dest / "package.json")
+        )
+    ui_src = ui_core_root / "src"
+    if ui_src.is_dir():
+        for f in sorted(ui_src.rglob("*")):
+            if f.is_file() and f.suffix in {".ts", ".js", ".css"}:
+                rel = f.relative_to(ui_src)
+                ui_core_pairs.append((f, ui_core_dest / "src" / rel))
+    if ui_core_pairs:
+        copy_pairs(
+            ui_core_pairs,
+            ui_core_dest,
+            ".shared/ui-core/",
+            "Synced @faserf/ui-core (addon-ui dependency) from repo-template",
+            changes,
+        )
     return True
 
 
@@ -246,4 +267,67 @@ def sync_flutter_tokens_kit(
                 note="Synced canonical FaserF Flutter design tokens from repo-template",
             )
         )
+    return True
+
+
+def sync_kotlin_tokens_kit(
+    clone_path: Path,
+    prev_manifest: dict[str, Any],
+    repo_cfg: dict[str, Any],
+    changes: SyncChangeSet,
+    template_root: Path = FRONTEND_TEMPLATE_DIR,
+) -> bool:
+    """Sync ``faserf_tokens.kt`` into Android/Kotlin repos when ``frontend.kotlin_tokens_path`` is set."""
+    fe = frontend_cfg(repo_cfg)
+    rel_target = fe.get("kotlin_tokens_path")
+    if not (isinstance(rel_target, str) and rel_target.strip()):
+        if prev_manifest.get("has_kotlin_tokens") is not True:
+            return False
+        rel_target = "app/src/main/java/com/faserf/theme/FaserfTokens.kt"
+    tokens_src = template_root / "shared-tokens" / "faserf_tokens.kt"
+    if not tokens_src.is_file():
+        return True
+    dst = clone_path / rel_target.strip()
+    new_txt = tokens_src.read_text(encoding="utf-8")
+    if not dst.is_file() or dst.read_text(encoding="utf-8") != new_txt:
+        action = "updated" if dst.is_file() else "added"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(new_txt, encoding="utf-8")
+        changes.scripts.append(
+            ChangeEntry(
+                name=rel_target.strip(),
+                action=action,
+                note="Synced canonical FaserF Kotlin design tokens from repo-template",
+            )
+        )
+    return True
+
+
+def sync_static_web_kit(
+    clone_path: Path,
+    prev_manifest: dict[str, Any],
+    repo_cfg: dict[str, Any],
+    changes: SyncChangeSet,
+    template_root: Path = FRONTEND_TEMPLATE_DIR,
+) -> bool:
+    """Sync copy-mode ``@faserf/tokens`` + ``@faserf/ui-core`` bundle for non-Node web repos."""
+    fe = frontend_cfg(repo_cfg)
+    fe_enabled = bool(fe.get("enabled") is True and fe.get("mode") == "static-bundle")
+    if not (fe_enabled or prev_manifest.get("has_static_web_kit") is True):
+        return False
+    dest_rel = str(fe.get("static_assets_path") or "assets/faserf").strip("/")
+    dest = clone_path / dest_rel
+    pairs = _token_pairs(template_root, dest)
+    ui_dist = template_root / "ui-core" / "dist"
+    for fname in ("ui-core.js", "ui-core.css"):
+        cand = ui_dist / fname
+        if cand.is_file():
+            pairs.append((cand, dest / fname))
+    copy_pairs(
+        pairs,
+        dest,
+        f"{dest_rel}/",
+        "Synced canonical @faserf/tokens + @faserf/ui-core static bundle from repo-template",
+        changes,
+    )
     return True

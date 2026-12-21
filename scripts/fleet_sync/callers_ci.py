@@ -233,8 +233,6 @@ on:
       - "README.md"
       - "CHANGELOG.md"
       - ".github/workflows/deploy_docs.yml"
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:

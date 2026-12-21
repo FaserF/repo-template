@@ -13,8 +13,6 @@ on:
       - ".pages.yml"
       - ".github/workflows/deploy_docs.yml"
       - ".github/workflows/reusable-pages.yml"
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -29,3 +27,6 @@ concurrency:
 jobs:
   deploy:
     uses: ./.github/workflows/reusable-pages.yml
+    with:
+      template_ref: "v6"
+      node_version: "24"

@@ -144,7 +144,8 @@ def _classify_ui_mode(pkg_dir: Path, pkg_data: dict[str, Any], cfg_mode: str) ->
 
 def discover_frontends(repo_root: Path, cfg: dict[str, Any]) -> list[dict[str, Any]]:
     """Discover JS/TS/Astro/SPA package directories across common repo layouts."""
-    fe_cfg = cfg.get("frontend") if isinstance(cfg.get("frontend"), dict) else {}
+    raw_fe = cfg.get("frontend")
+    fe_cfg: dict[str, Any] = raw_fe if isinstance(raw_fe, dict) else {}
     cfg_mode = str(fe_cfg.get("mode") or "")
     found: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -164,7 +165,8 @@ def discover_frontends(repo_root: Path, cfg: dict[str, Any]) -> list[dict[str, A
                 data = {}
         except (OSError, json.JSONDecodeError):
             data = {}
-        scripts = data.get("scripts") if isinstance(data.get("scripts"), dict) else {}
+        raw_scripts = data.get("scripts")
+        scripts: dict[str, Any] = raw_scripts if isinstance(raw_scripts, dict) else {}
         deps_all: dict[str, Any] = {}
         for sec in ("dependencies", "devDependencies"):
             if isinstance(data.get(sec), dict):
@@ -471,7 +473,8 @@ def detect_matrix(
         "has_pwa": has_pwa,
     }
     changed = _compute_changed_domains(files, tier, caps)
-    testing = cfg.get("testing") if isinstance(cfg.get("testing"), dict) else {}
+    raw_testing = cfg.get("testing")
+    testing: dict[str, Any] = raw_testing if isinstance(raw_testing, dict) else {}
 
     return {
         "archetype": archetype,

@@ -45,6 +45,8 @@ from .kits import (
     sync_addon_ui_kit,
     sync_flutter_tokens_kit,
     sync_frontend_ui_kit,
+    sync_kotlin_tokens_kit,
+    sync_static_web_kit,
 )
 from .models import ChangeEntry, SyncChangeSet, collect_template_script_versions
 from .renovate import ensure_renovate_template_rule
@@ -511,6 +513,12 @@ def apply_sync_to_clone(
     has_flutter_tokens = sync_flutter_tokens_kit(
         clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
     )
+    has_kotlin_tokens = sync_kotlin_tokens_kit(
+        clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
+    )
+    has_static_web_kit = sync_static_web_kit(
+        clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
+    )
     apply_v6_codemod(clone_path, repo_type, repo_cfg, changes, template_dir=tpl_dir)
 
     try:
@@ -535,6 +543,10 @@ def apply_sync_to_clone(
             new_manifest["has_addon_ui"] = True
         if has_flutter_tokens:
             new_manifest["has_flutter_tokens"] = True
+        if has_kotlin_tokens:
+            new_manifest["has_kotlin_tokens"] = True
+        if has_static_web_kit:
+            new_manifest["has_static_web_kit"] = True
         manifest_txt = json.dumps(new_manifest, indent=2, sort_keys=True) + "\n"
         if (
             not manifest_path.is_file()

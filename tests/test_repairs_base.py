@@ -6,7 +6,12 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"))
+sys.path.insert(
+    0,
+    str(
+        Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"
+    ),
+)
 
 from faserf_ha_templates.repairs_base import async_create_auth_expired_issue
 
@@ -20,7 +25,9 @@ def test_async_create_auth_expired_issue_sets_fixable() -> None:
     mock_ir.async_create_issue = MagicMock()
 
     with (
-        patch.dict("sys.modules", {"homeassistant.helpers": MagicMock(issue_registry=mock_ir)}),
+        patch.dict(
+            "sys.modules", {"homeassistant.helpers": MagicMock(issue_registry=mock_ir)}
+        ),
         patch.dict("sys.modules", {"homeassistant.helpers.issue_registry": mock_ir}),
     ):
         async_create_auth_expired_issue(

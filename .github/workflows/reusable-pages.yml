@@ -34,11 +34,11 @@ on:
       template_ref:
         description: "Ref of FaserF/repo-template to pull pages-template/ from"
         type: string
-        default: "v5"
+        default: "v6"
       node_version:
         description: "Node.js version for building Astro Starlight"
         type: string
-        default: "22"
+        default: "24"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string

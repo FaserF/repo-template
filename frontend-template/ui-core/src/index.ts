@@ -11,3 +11,19 @@ export { FaserfToast, type ToastTone } from "./components/toast";
 export { FaserfCard } from "./components/card";
 export { FaserfStat, type StatTrend } from "./components/stat";
 export { FaserfDataTable, type FaserfDataTableColumn } from "./components/data-table";
+export {
+  CHART_PALETTE,
+  buildSmoothPath,
+  buildSparklinePoints,
+  renderAreaTimeChartSvg,
+  renderBarComparison,
+  renderDonutChartSvg,
+  renderSparklineSvg,
+  type AreaTimeChartOptions,
+  type BarComparisonItem,
+  type BarComparisonOptions,
+  type ChartPoint,
+  type DonutChartOptions,
+  type DonutSegment,
+  type SparklineOptions,
+} from "./components/charts";

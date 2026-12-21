@@ -100,6 +100,49 @@
     container.appendChild(grid);
   }
 
+  function fmtValue(val, fallback) {
+    var fb = fallback == null ? '—' : fallback;
+    if (val === null || val === undefined) return fb;
+    if (typeof val === 'number') return Number.isFinite(val) ? String(val) : fb;
+    if (typeof val === 'string') return val.trim() ? val : fb;
+    if (val instanceof Date) return Number.isNaN(val.getTime()) ? fb : val.toLocaleDateString();
+    if (typeof val === 'object') return fb;
+    return String(val);
+  }
+
+  function renderState(container, state, opts) {
+    if (!container) return;
+    container.innerHTML = '';
+    var box = document.createElement('div');
+    box.className = 'fj-card';
+    box.setAttribute('role', state === 'error' ? 'alert' : 'status');
+    var options = opts || {};
+    if (state === 'loading') {
+      box.textContent = options.message || 'Loading...';
+      box.classList.add('fj-skeleton-box');
+    } else if (state === 'error') {
+      var errTitle = document.createElement('strong');
+      errTitle.textContent = options.title || 'Failed to load data';
+      errTitle.style.color = 'var(--faserf-err)';
+      var errMsg = document.createElement('p');
+      errMsg.className = 'fj-card-sub';
+      errMsg.textContent = fmtValue(options.message, 'An unexpected error occurred.');
+      box.appendChild(errTitle);
+      box.appendChild(errMsg);
+      if (typeof options.onRetry === 'function') {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fj-btn fj-btn-primary';
+        btn.textContent = options.retryLabel || 'Retry';
+        btn.addEventListener('click', options.onRetry);
+        box.appendChild(btn);
+      }
+    } else {
+      box.textContent = options.message || 'No data available.';
+    }
+    container.appendChild(box);
+  }
+
   function escHtml(val) {
     return String(val == null ? '' : val)
       .replace(/&/g, '&amp;')
@@ -113,6 +156,8 @@
     showToast: showToast,
     apiFetch: apiFetch,
     renderStatsGrid: renderStatsGrid,
+    renderState: renderState,
+    fmt: fmtValue,
     escHtml: escHtml
   };
 })(typeof window !== 'undefined' ? window : globalThis);

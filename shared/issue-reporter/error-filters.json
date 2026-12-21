@@ -17,7 +17,11 @@
     "\\((?:101|104|110|111|113):\\s*(?:Connection reset|Connection refused|Connection timed out|No route to host|Network is unreachable)",
     "SSL_(?:write|read|do_handshake)\\(\\)\\s+failed|SSL:\\s*RECORD_LAYER_FAILURE|upstream prematurely closed connection|while connecting to upstream|while sending to client",
     "\\b(?:Error|Timeout(?:\\s+error)?)\\s+(?:communicating with|connecting to|fetching)\\b|\\bRequest timeout\\b|\\bConnection timeout\\b|\\bi/o timeout\\b|\\bdial tcp\\b|Network error contacting\\b|\\bTimeout fetching\\b",
-    "\\bAttempt \\d+ failed (?:fetching|updating|connecting)\\b|\\bBackground (?:provider )?refresh failed\\b|\\bConnection closed event received\\b"
+    "\\bAttempt \\d+ failed (?:fetching|updating|connecting)\\b|\\bBackground (?:provider )?refresh failed\\b|\\bConnection closed event received\\b",
+    "request was canceled due to the configured HttpClient\\.Timeout"
+  ],
+  "media_probe": [
+    "MediaBrowser\\.Common\\.FfmpegException: Error (?:extracting chapter images|in \"Probe Provider\")"
   ],
   "auth": [
     "\\b(?:ConfigEntryAuthFailed|InvalidAuth|AuthenticationError)\\b",

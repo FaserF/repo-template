@@ -147,11 +147,8 @@ def sync_ha_config_flow_base(
     if not custom_components.is_dir():
         return
 
-    cf_cfg = (
-        hermes_cfg.get("config_flow")
-        if isinstance(hermes_cfg.get("config_flow"), dict)
-        else {}
-    )
+    raw_cf = hermes_cfg.get("config_flow")
+    cf_cfg: dict[str, Any] = raw_cf if isinstance(raw_cf, dict) else {}
     if cf_cfg.get("sync_base", True) is False:
         return
 
