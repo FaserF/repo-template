@@ -1,0 +1,163 @@
+name: Reusable Virtual Android E2E (Maestro / UIAutomator)
+
+on:
+  workflow_call:
+    inputs:
+      apk_artifact_name:
+        description: "Optional workflow artifact name containing the APK to install"
+        type: string
+        default: ""
+      apk_path:
+        description: "Optional direct path to APK file inside workspace/artifact"
+        type: string
+        default: ""
+      package_name:
+        description: "Android application package name for version check and launch"
+        type: string
+        default: ""
+      maestro_flows_dir:
+        description: "Directory containing Maestro YAML flows (runs if directory exists)"
+        type: string
+        default: ".maestro"
+      uiautomator_test_package:
+        description: "Optional instrumentation runner target (e.g. com.example.test/androidx.test.runner.AndroidJUnitRunner)"
+        type: string
+        default: ""
+      adb_target:
+        description: "Virtual Android ADB endpoint override (falls back to VIRTUAL_ANDROID_ADB var/secret)"
+        type: string
+        default: ""
+      continue_on_unavailable:
+        description: "Warn, report in summary, and succeed when Virtual Android / ADB is offline"
+        type: boolean
+        default: true
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+    secrets:
+      VIRTUAL_ANDROID_ADB:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  android-e2e:
+    name: Virtual Android E2E (Maestro / UIAutomator)
+    timeout-minutes: 25
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Download APK Artifact
+        if: ${{ inputs.apk_artifact_name != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.apk_artifact_name }}
+          path: .e2e-apk
+
+      - name: Ensure ADB & Check Virtual Android Availability
+        id: adb-check
+        env:
+          INPUT_ADB_TARGET: ${{ inputs.adb_target }}
+          SECRET_ADB_TARGET: ${{ secrets.VIRTUAL_ANDROID_ADB }}
+          VAR_ADB_TARGET: ${{ vars.VIRTUAL_ANDROID_ADB }}
+          CONTINUE_UNAVAILABLE: ${{ inputs.continue_on_unavailable }}
+        run: |
+          if ! command -v adb >/dev/null 2>&1; then
+            if command -v apt-get >/dev/null 2>&1; then
+              sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends adb || true
+            fi
+          fi
+          TARGET="${INPUT_ADB_TARGET:-${SECRET_ADB_TARGET:-${VAR_ADB_TARGET:-}}}"
+          if ! command -v adb >/dev/null 2>&1 || [ -z "$TARGET" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            MSG="Virtual Android ADB unavailable (adb binary or VIRTUAL_ANDROID_ADB missing)."
+            echo "::warning::$MSG"
+            echo "### Virtual Android E2E: Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$CONTINUE_UNAVAILABLE" != "true" ]; then exit 1; fi
+            exit 0
+          fi
+          if ! timeout 15 adb connect "$TARGET" >/dev/null 2>&1 || ! timeout 15 adb -s "$TARGET" shell getprop ro.build.version.release >/tmp/android_ver.txt 2>/dev/null; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            MSG="Virtual Android target '$TARGET' unreachable."
+            echo "::warning::$MSG"
+            echo "### Virtual Android E2E: Skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$CONTINUE_UNAVAILABLE" != "true" ]; then exit 1; fi
+            exit 0
+          fi
+          VER="$(tr -d '\r\n' < /tmp/android_ver.txt)"
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "target=$TARGET" >> "$GITHUB_OUTPUT"
+          echo "android_version=$VER" >> "$GITHUB_OUTPUT"
+          echo "Connected to Virtual Android ($TARGET, Android $VER)"
+
+      - name: Install APK & Verify Package Version
+        if: steps.adb-check.outputs.available == 'true'
+        env:
+          ADB_TARGET: ${{ steps.adb-check.outputs.target }}
+          INPUT_APK_PATH: ${{ inputs.apk_path }}
+          PACKAGE_NAME: ${{ inputs.package_name }}
+        run: |
+          mkdir -p .e2e-out
+          APK_FILE=""
+          if [ -n "$INPUT_APK_PATH" ] && [ -f "$INPUT_APK_PATH" ]; then
+            APK_FILE="$INPUT_APK_PATH"
+          elif [ -d .e2e-apk ]; then
+            APK_FILE="$(find .e2e-apk -name '*.apk' | head -n 1 || true)"
+          fi
+          if [ -n "$APK_FILE" ]; then
+            echo "Installing APK: $APK_FILE"
+            adb -s "$ADB_TARGET" install -r -g "$APK_FILE"
+          fi
+          if [ -n "$PACKAGE_NAME" ]; then
+            adb -s "$ADB_TARGET" shell dumpsys package "$PACKAGE_NAME" | grep -m1 versionName | tee .e2e-out/version.txt || true
+          fi
+
+      - name: Run Maestro or UIAutomator Scenarios
+        if: steps.adb-check.outputs.available == 'true'
+        env:
+          ADB_TARGET: ${{ steps.adb-check.outputs.target }}
+          FLOWS_DIR: ${{ inputs.maestro_flows_dir }}
+          UI_RUNNER: ${{ inputs.uiautomator_test_package }}
+          PACKAGE_NAME: ${{ inputs.package_name }}
+        run: |
+          mkdir -p .e2e-out
+          adb -s "$ADB_TARGET" logcat -c || true
+          if [ -n "$FLOWS_DIR" ] && [ -d "$FLOWS_DIR" ] && find "$FLOWS_DIR" -name '*.yaml' -o -name '*.yml' | grep -q .; then
+            if ! command -v maestro >/dev/null 2>&1; then
+              curl -Ls "https://get.maestro.mobile.dev" | bash || true
+              export PATH="$PATH:$HOME/.maestro/bin"
+            fi
+            if command -v maestro >/dev/null 2>&1; then
+              echo "Running Maestro flows from $FLOWS_DIR"
+              maestro --device "$ADB_TARGET" test "$FLOWS_DIR" --format junit --output .e2e-out/maestro-report.xml
+            else
+              echo "::warning::Maestro CLI could not be installed; falling back to smoke launch."
+            fi
+          elif [ -n "$UI_RUNNER" ]; then
+            echo "Running UIAutomator runner: $UI_RUNNER"
+            adb -s "$ADB_TARGET" shell am instrument -w "$UI_RUNNER" | tee .e2e-out/uiautomator.log
+          fi
+          if [ -n "$PACKAGE_NAME" ]; then
+            adb -s "$ADB_TARGET" shell monkey -p "$PACKAGE_NAME" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+            sleep 5
+          fi
+          adb -s "$ADB_TARGET" exec-out screencap -p > .e2e-out/e2e-screen.png || true
+          adb -s "$ADB_TARGET" logcat -d -t 500 > .e2e-out/logcat.txt || true
+          if grep -Eq "FATAL EXCEPTION|ANR in " .e2e-out/logcat.txt; then
+            echo "::warning::Crash or ANR pattern detected in logcat; inspect artifact .e2e-out/logcat.txt"
+          fi
+
+      - name: Upload E2E Artifacts
+        if: always() && hashFiles('.e2e-out/**') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: virtual-android-e2e-artifacts
+          path: .e2e-out/
+          if-no-files-found: ignore
+          retention-days: 14

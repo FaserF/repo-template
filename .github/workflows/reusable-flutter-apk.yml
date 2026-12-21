@@ -47,6 +47,22 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      run_virtual_e2e:
+        description: "Run optional Virtual Android E2E job after APK build"
+        type: boolean
+        default: false
+      package_name:
+        description: "Android application package name for post-build E2E"
+        type: string
+        default: ""
+      maestro_flows_dir:
+        description: "Maestro YAML flows directory for post-build E2E"
+        type: string
+        default: ".maestro"
+      continue_on_unavailable:
+        description: "Pass E2E job with warning when Virtual Android is offline"
+        type: boolean
+        default: true
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -59,6 +75,8 @@ on:
       BOT_APP_ID:
         required: false
       BOT_PRIVATE_KEY:
+        required: false
+      VIRTUAL_ANDROID_ADB:
         required: false
 
 permissions:
@@ -87,25 +105,25 @@ jobs:
       - name: Generate Bot Token
         id: app-token
         if: ${{ steps.app-token-check.outputs.ready == 'true' }}
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.ref_name }}
           fetch-depth: 0
 
       - run: git config --global --add safe.directory "*"
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: ${{ inputs.java_version }}
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: ${{ inputs.flutter_version }}
           channel: "stable"
@@ -178,7 +196,7 @@ jobs:
           ls -lh "dist-apk/${{ inputs.apk_filename }}"
 
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.artifact_name }}
           path: ${{ inputs.project_dir }}/dist-apk/${{ inputs.apk_filename }}
@@ -192,3 +210,16 @@ jobs:
           if [ -n "$TAG" ]; then
             gh release upload "$TAG" "${{ inputs.project_dir }}/dist-apk/${{ inputs.apk_filename }}" --clobber
           fi
+
+  virtual-e2e:
+    name: Post-Build Virtual Android E2E
+    needs: [build-flutter-apk]
+    if: ${{ inputs.run_virtual_e2e == true }}
+    uses: ./.github/workflows/reusable-android-e2e.yml
+    with:
+      apk_artifact_name: ${{ inputs.artifact_name }}
+      package_name: ${{ inputs.package_name }}
+      maestro_flows_dir: ${{ inputs.maestro_flows_dir }}
+      continue_on_unavailable: ${{ inputs.continue_on_unavailable }}
+      runner: ${{ inputs.runner }}
+    secrets: inherit

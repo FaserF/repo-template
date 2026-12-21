@@ -47,6 +47,22 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      run_virtual_e2e:
+        description: "Run optional Virtual Android E2E job after APK build"
+        type: boolean
+        default: false
+      package_name:
+        description: "Android application package name for post-build E2E"
+        type: string
+        default: ""
+      maestro_flows_dir:
+        description: "Maestro YAML flows directory for post-build E2E"
+        type: string
+        default: ".maestro"
+      continue_on_unavailable:
+        description: "Pass E2E job with warning when Virtual Android is offline"
+        type: boolean
+        default: true
     secrets:
       ANDROID_KEYSTORE_BASE64:
         required: false
@@ -58,6 +74,8 @@ on:
         required: false
       BOT_PAT:
         required: false
+      VIRTUAL_ANDROID_ADB:
+        required: false
 
 jobs:
   build-apk:
@@ -66,14 +84,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: ${{ inputs.java_version }}
 
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
         with:
           gradle-version: ${{ inputs.gradle_version }}
           cache-read-only: false
@@ -125,14 +143,14 @@ jobs:
           fi
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ inputs.artifact_name }}
           path: ${{ inputs.project_dir }}/${{ inputs.apk_filename }}
 
       - name: Attach APK to GitHub Release
         if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           files: ${{ inputs.project_dir }}/${{ inputs.apk_filename }}
 
@@ -145,3 +163,16 @@ jobs:
           if [ -n "$GH_TOKEN" ] && [ -n "$TARGET_TAG" ] && gh release view "$TARGET_TAG" --repo "${{ inputs.sync_repo }}" >/dev/null 2>&1; then
             gh release upload "$TARGET_TAG" "${{ inputs.project_dir }}/${{ inputs.apk_filename }}" --repo "${{ inputs.sync_repo }}" --clobber
           fi
+
+  virtual-e2e:
+    name: Post-Build Virtual Android E2E
+    needs: [build-apk]
+    if: ${{ inputs.run_virtual_e2e == true }}
+    uses: ./.github/workflows/reusable-android-e2e.yml
+    with:
+      apk_artifact_name: ${{ inputs.artifact_name }}
+      package_name: ${{ inputs.package_name }}
+      maestro_flows_dir: ${{ inputs.maestro_flows_dir }}
+      continue_on_unavailable: ${{ inputs.continue_on_unavailable }}
+      runner: ${{ inputs.runner }}
+    secrets: inherit
