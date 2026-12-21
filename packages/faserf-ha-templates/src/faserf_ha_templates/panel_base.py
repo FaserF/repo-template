@@ -35,7 +35,9 @@ async def async_setup_panel_from_config(
     show_in_sidebar: bool | None = None,
 ) -> CALLBACK_TYPE:
     """Register an embedded panel using a declarative PanelConfig."""
-    sidebar = config.default_show_in_sidebar if show_in_sidebar is None else show_in_sidebar
+    sidebar = (
+        config.default_show_in_sidebar if show_in_sidebar is None else show_in_sidebar
+    )
     return await async_setup_ha_panel_frontend(
         hass,
         domain=config.domain,

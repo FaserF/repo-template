@@ -71,7 +71,8 @@ def _scan_python_ast(path: Path) -> dict[str, list[dict[str, str]]]:
                 if (
                     isinstance(dec, ast.Call)
                     and isinstance(dec.func, ast.Attribute)
-                    and dec.func.attr in {"get", "post", "put", "delete", "patch", "websocket"}
+                    and dec.func.attr
+                    in {"get", "post", "put", "delete", "patch", "websocket"}
                 ):
                     route_path = (
                         str(dec.args[0].value)
@@ -79,7 +80,11 @@ def _scan_python_ast(path: Path) -> dict[str, list[dict[str, str]]]:
                         else "/"
                     )
                     routes.append(
-                        {"method": dec.func.attr.upper(), "path": route_path, "fn": node.name}
+                        {
+                            "method": dec.func.attr.upper(),
+                            "path": route_path,
+                            "fn": node.name,
+                        }
                     )
     return {"routes": routes, "classes": classes}
 
@@ -90,12 +95,18 @@ def build_manifest(repo_root: Path) -> dict[str, Any]:
     classes: list[dict[str, str]] = []
 
     for root_str, dirs, files in os.walk(repo_root):
-        dirs[:] = sorted(d for d in dirs if d not in IGNORE_DIRS and not d.startswith("."))
+        dirs[:] = sorted(
+            d for d in dirs if d not in IGNORE_DIRS and not d.startswith(".")
+        )
         rel_dir = Path(root_str).relative_to(repo_root).as_posix()
         valid: list[str] = []
         for fname in sorted(files):
             p = Path(root_str) / fname
-            if p.suffix.lower() in ALLOWED_EXTS or fname in {"Dockerfile", "Makefile", "VERSION"}:
+            if p.suffix.lower() in ALLOWED_EXTS or fname in {
+                "Dockerfile",
+                "Makefile",
+                "VERSION",
+            }:
                 valid.append(fname)
                 if p.suffix == ".py":
                     info = _scan_python_ast(p)
@@ -117,7 +128,9 @@ def build_manifest(repo_root: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate opt-in project_manifest.json.")
+    parser = argparse.ArgumentParser(
+        description="Generate opt-in project_manifest.json."
+    )
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--out", default="project_manifest.json")
     args = parser.parse_args(argv)
@@ -126,7 +139,9 @@ def main(argv: list[str] | None = None) -> int:
     manifest = build_manifest(root)
     out_path = Path(args.out) if Path(args.out).is_absolute() else root / args.out
     out_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"✅ Wrote {out_path} ({len(manifest['tree'])} dirs, {len(manifest['routes'])} routes)")
+    print(
+        f"✅ Wrote {out_path} ({len(manifest['tree'])} dirs, {len(manifest['routes'])} routes)"
+    )
     return 0
 
 

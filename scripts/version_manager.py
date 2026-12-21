@@ -260,9 +260,12 @@ def get_file_version(manifest_path: str | None = None) -> str | None:
         pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))
         if pkg.get("version"):
             return str(pkg["version"])
+
     def _write_pubspec_version(path: Path, ver: str) -> None:
         txt = path.read_text(encoding="utf-8")
-        new_txt = re.sub(r"^version:\s*.*$", f"version: {ver}", txt, count=1, flags=re.MULTILINE)
+        new_txt = re.sub(
+            r"^version:\s*.*$", f"version: {ver}", txt, count=1, flags=re.MULTILINE
+        )
         if new_txt != txt:
             path.write_text(new_txt, encoding="utf-8")
 
@@ -398,7 +401,9 @@ def write_version(ver: str, manifest_path: str | None = None) -> None:
 
     def _write_pubspec_version(path: Path, ver: str) -> None:
         txt = path.read_text(encoding="utf-8")
-        new_txt = re.sub(r"^version:\s*.*$", f"version: {ver}", txt, count=1, flags=re.MULTILINE)
+        new_txt = re.sub(
+            r"^version:\s*.*$", f"version: {ver}", txt, count=1, flags=re.MULTILINE
+        )
         if new_txt != txt:
             path.write_text(new_txt, encoding="utf-8")
 

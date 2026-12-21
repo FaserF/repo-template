@@ -161,15 +161,46 @@ jobs:
           command -v uv >/dev/null 2>&1 && INSTALLER="uv pip install --system --quiet"
           if [ -f requirements_test.txt ]; then $INSTALLER -r requirements_test.txt; elif [ -f requirements.txt ]; then $INSTALLER -r requirements.txt; fi
           if [ -f backend/requirements.txt ]; then $INSTALLER -r backend/requirements.txt; fi
-          $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff pyyaml
+          # v6: migrated children pin the whole toolchain via `faserf-ha-templates[test]` / `faserf-addon-sdk[test]`.
+          # Only top up missing tools (never override pinned versions) to keep legacy children working.
+          CENTRAL_TOOLCHAIN=false
+          if [ -f requirements_test.txt ] && grep -Eq '^faserf-(ha-templates|addon-sdk)\[[^]]*test' requirements_test.txt; then CENTRAL_TOOLCHAIN=true; fi
+          if [ "$CENTRAL_TOOLCHAIN" = "true" ]; then
+            for tool in pytest pytest_asyncio pytest_timeout pytest_cov ruff yaml mypy; do
+              python -c "import $tool" 2>/dev/null || { echo "::warning::$tool missing from central toolchain, installing unpinned"; $INSTALLER "$(echo $tool | tr _ - | sed 's/^yaml$/pyyaml/')"; }
+            done
+          else
+            $INSTALLER pytest pytest-asyncio pytest-timeout pytest-cov ruff pyyaml
+          fi
           if [ "$IS_HA" = "true" ]; then
-            $INSTALLER pytest-homeassistant-custom-component
+            python -c "import pytest_homeassistant_custom_component" 2>/dev/null || $INSTALLER pytest-homeassistant-custom-component
             python -c 'import json, pathlib, subprocess, sys; reqs = [r for mf in sorted(pathlib.Path("custom_components").glob("*/manifest.json")) for r in json.loads(mf.read_text(encoding="utf-8-sig")).get("requirements", []) if isinstance(r, str) and r.startswith(("faserf-ha-templates", "faserf-addon-sdk"))]; reqs and subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", *reqs], check=True)'
           fi
-          ruff check --select E,F,W,I,UP --ignore E501,C901 .
-          if [ "$TIER" != "short" ] && { [ -f mypy.ini ] || ([ -f pyproject.toml ] && grep -q '\[tool\.mypy\]' pyproject.toml); }; then
-            $INSTALLER mypy
-            if [ "$IS_HA" = "true" ] && [ -d custom_components ]; then mypy custom_components; else mypy .; fi
+          if [ -f .github/faserf/ruff.toml ]; then
+            # Migrated: honor repo config (which extends .github/faserf/ruff.toml), or fall back to central config directly
+            if [ -f ruff.toml ] || [ -f .ruff.toml ] || ([ -f pyproject.toml ] && grep -q '\[tool\.ruff' pyproject.toml); then
+              ruff check .
+            else
+              ruff check --config .github/faserf/ruff.toml .
+            fi
+          else
+            ruff check --select E,F,W,I,UP --ignore E501,C901 .
+          fi
+          MYPY_ARGS=""
+          if [ -f .github/faserf/mypy.ini ]; then
+            MYPY_CFG=".github/faserf/mypy.ini"
+            if [ -f mypy.local.ini ]; then
+              # Merge repo-local overrides on top of the central baseline (local keys/sections win)
+              MYPY_CFG="${RUNNER_TEMP:-/tmp}/faserf-mypy.ini"
+              python -c 'import configparser, pathlib, sys; c = configparser.ConfigParser(interpolation=None); c.optionxform = str; c.read([".github/faserf/mypy.ini", "mypy.local.ini"], encoding="utf-8"); f = pathlib.Path(sys.argv[1]).open("w", encoding="utf-8"); c.write(f); f.close()' "$MYPY_CFG"
+            fi
+            MYPY_ARGS="--config-file $MYPY_CFG"
+          elif [ -f mypy.local.ini ]; then
+            MYPY_ARGS="--config-file mypy.local.ini"
+          fi
+          if [ "$TIER" != "short" ] && { [ -n "$MYPY_ARGS" ] || [ -f mypy.ini ] || ([ -f pyproject.toml ] && grep -q '\[tool\.mypy\]' pyproject.toml); }; then
+            python -c "import mypy" 2>/dev/null || $INSTALLER mypy
+            if [ "$IS_HA" = "true" ] && [ -d custom_components ]; then mypy $MYPY_ARGS custom_components; else mypy $MYPY_ARGS .; fi
           fi
           if [ "$TIER" != "short" ] && [ "$IS_HA" = "true" ] && [ -f script/check_quality_scale.py ]; then
             $INSTALLER packaging

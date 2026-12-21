@@ -124,7 +124,7 @@
       "enabled": false
     },
     {
-      "description": "Pin FaserF/repo-template reusable workflows to @major only (e.g. @v1); skip minor/patch PRs",
+      "description": "Pin FaserF/repo-template reusable workflows to @major only (e.g. @v6); skip minor/patch PRs",
       "matchManagers": [
         "github-actions"
       ],
@@ -155,7 +155,7 @@
       ]
     },
     {
-      "description": "Group & auto-merge FaserF design system packages (@faserf/tokens, @faserf/astro-ui, @faserf/addon-ui, @faserf/ha-ui, @faserf/jellyfin-ui)",
+      "description": "Group & auto-merge FaserF design system & toolchain packages (@faserf/*)",
       "matchPackageNames": [
         "/^@faserf\\//"
       ],
@@ -163,7 +163,7 @@
         "minor",
         "patch"
       ],
-      "groupName": "faserf design system",
+      "groupName": "FaserF stack",
       "schedule": [
         "at any time"
       ],
@@ -172,14 +172,14 @@
       "platformAutomerge": true
     },
     {
-      "description": "Group major updates for FaserF design system packages for manual review",
+      "description": "Group major updates for FaserF design system & toolchain packages for manual review",
       "matchPackageNames": [
         "/^@faserf\\//"
       ],
       "matchUpdateTypes": [
         "major"
       ],
-      "groupName": "faserf design system (major)",
+      "groupName": "FaserF stack (major)",
       "schedule": [
         "at any time"
       ],

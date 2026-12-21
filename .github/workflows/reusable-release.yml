@@ -542,13 +542,20 @@ jobs:
                       subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "aiohttp", "httpx", "voluptuous"], check=True)
                       subprocess.run([str(venv_py), "-m", "pip", "install", "--quiet", "--no-deps", *wheels], check=True)
                       verify_code = (
-                          "import importlib\n"
-                          "for mod in ('faserf_addon_sdk', 'faserf_ha_templates'):\n"
+                          "import importlib, importlib.metadata\n"
+                          "for mod, dist, expected_extras in (\n"
+                          "    ('faserf_addon_sdk', 'faserf-addon-sdk', {'test'}),\n"
+                          "    ('faserf_ha_templates', 'faserf-ha-templates', {'test', 'lint'}),\n"
+                          "):\n"
                           "    try:\n"
                           "        m = importlib.import_module(mod)\n"
                           "    except ImportError:\n"
                           "        continue\n"
                           "    print('OK:', mod, getattr(m, '__file__', ''))\n"
+                          "    extras = set(importlib.metadata.metadata(dist).get_all('Provides-Extra') or [])\n"
+                          "    missing = expected_extras - extras\n"
+                          "    assert not missing, f'{dist} missing wheel extras: {missing} (found: {extras})'\n"
+                          "    print('OK:', dist, 'extras=', sorted(extras))\n"
                           "    if mod == 'faserf_ha_templates':\n"
                           "        skip = {'coordinator_base', 'diagnostics_base'}\n"
                           "        for sub in m.__all__:\n"

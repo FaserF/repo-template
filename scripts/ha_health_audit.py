@@ -22,17 +22,19 @@ from typing import Any
 
 __version__ = "1.0.0"
 
-STATELESS_DOMAINS = frozenset({
-    "button",
-    "notify",
-    "scene",
-    "event",
-    "conversation",
-    "tts",
-    "stt",
-    "ai_task",
-    "input_button",
-})
+STATELESS_DOMAINS = frozenset(
+    {
+        "button",
+        "notify",
+        "scene",
+        "event",
+        "conversation",
+        "tts",
+        "stt",
+        "ai_task",
+        "input_button",
+    }
+)
 
 LOG_RE = re.compile(r"\b(WARNING|ERROR)\b.*?\(([^)]+)\)\s*\[([^\]]+)\]\s*(.*)")
 
@@ -49,7 +51,9 @@ def scan_manifests(config_dir: pathlib.Path) -> dict[str, str]:
         except (OSError, json.JSONDecodeError):
             continue
         reqs = data.get("requirements") or []
-        wheel = next((str(r) for r in reqs if str(r).startswith("faserf-ha-templates")), "")
+        wheel = next(
+            (str(r) for r in reqs if str(r).startswith("faserf-ha-templates")), ""
+        )
         result[mf.parent.name] = wheel
     return result
 
@@ -128,13 +132,18 @@ def scan_states(api_url: str = "http://supervisor/core/api/states") -> dict[str,
     return {
         "total": len(states),
         "bad_non_stateless": len(bad),
-        "by_domain": {k: sorted(v) for k, v in sorted(by_domain.items(), key=lambda kv: -len(kv[1]))},
+        "by_domain": {
+            k: sorted(v)
+            for k, v in sorted(by_domain.items(), key=lambda kv: -len(kv[1]))
+        },
     }
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config-dir", type=pathlib.Path, default=pathlib.Path("/config"))
+    parser.add_argument(
+        "--config-dir", type=pathlib.Path, default=pathlib.Path("/config")
+    )
     parser.add_argument("--log-lines", type=int, default=1500)
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args(argv)
@@ -150,7 +159,11 @@ def main(argv: list[str] | None = None) -> int:
         "with_faserf_wheel": with_wheel,
         "active_repairs": len(repairs),
         "repairs": [
-            {"domain": r.get("domain"), "issue_id": r.get("issue_id"), "severity": r.get("severity")}
+            {
+                "domain": r.get("domain"),
+                "issue_id": r.get("issue_id"),
+                "severity": r.get("severity"),
+            }
             for r in repairs
         ],
         "log_issues": [{"logger": k, "count": c, "sample": s} for k, c, s in logs],
@@ -161,17 +174,23 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2))
         return 0
 
-    print(f"=== Custom Components: {len(manifests)} ({with_wheel} using faserf-ha-templates wheel) ===")
+    print(
+        f"=== Custom Components: {len(manifests)} ({with_wheel} using faserf-ha-templates wheel) ==="
+    )
     print(f"=== Active Repairs: {len(repairs)} ===")
-    for r in report["repairs"]:
+    for r in repairs:
         print(f"  - {r['domain']} | {r['issue_id']} | severity={r['severity']}")
-    print(f"=== Log WARNING/ERROR ({len(logs)} loggers in last {args.log_lines} lines) ===")
-    for entry in report["log_issues"]:
+    print(
+        f"=== Log WARNING/ERROR ({len(logs)} loggers in last {args.log_lines} lines) ==="
+    )
+    for entry in logs:
         print(f"  [{entry['count']:4d}] {entry['logger']}: {entry['sample']}")
     if "error" in states:
         print(f"=== States: {states['error']} ===")
     else:
-        print(f"=== States: {states['total']} total | {states['bad_non_stateless']} non-stateless unavailable/unknown ===")
+        print(
+            f"=== States: {states['total']} total | {states['bad_non_stateless']} non-stateless unavailable/unknown ==="
+        )
         for dom, items in list(states["by_domain"].items())[:25]:
             print(f"  [{len(items):4d}] {dom}: {', '.join(items[:3])}")
     return 0

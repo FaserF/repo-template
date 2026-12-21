@@ -1,0 +1,20 @@
+# FaserF fleet-wide pytest baseline (centrally managed by FaserF/repo-template).
+# Copy this block into the child's pyproject.toml (pytest reads only one config source;
+# it cannot `extend` a shared file). Delete pytest.ini / setup.cfg [tool:pytest] afterwards.
+# Requires: faserf-ha-templates[test] (pytest-asyncio, pytest-socket, pytest-timeout).
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+norecursedirs = [".git", "testing_config", "scratch", "node_modules"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "allow_sockets: Allow network sockets for tests",
+    "slow: long-running test (skipped in CI short tier)",
+    "e2e: end-to-end test (skipped in CI short tier)",
+    "live: hits real external services (skipped in CI short tier)",
+]
+filterwarnings = [
+    "ignore:A test tried to use socket.socket.connect():UserWarning",
+]

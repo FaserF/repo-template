@@ -4,12 +4,28 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-addon-sdk"
-version = "2.4.0"
+version = "6.0.0"
 description = "Standardized auth, HA Supervisor discovery, and terminal bridge helpers for FaserF Home Assistant Add-ons"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = []
+
+[project.optional-dependencies]
+# Centralized fleet test/lint toolchain for Home Assistant add-on repositories
+# (no Home Assistant core / pytest-homeassistant-custom-component needed).
+test = [
+    "bandit==1.9.4",
+    "mypy==2.5.0",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "pytest-timeout==2.4.0",
+    "pyyaml>=6.0",
+    "ruff==0.17.8",
+    "types-PyYAML==6.0.12.20261220",
+    "types-requests==2.33.0.20261030",
+]
 
 [project.urls]
 Homepage = "https://github.com/FaserF/repo-template"

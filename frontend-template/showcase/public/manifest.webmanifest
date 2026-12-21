@@ -2,14 +2,27 @@
   "id": "./",
   "name": "FaserF Design System Showcase",
   "short_name": "FaserF UI",
-  "description": "Live showcase for @faserf/ui-core, @faserf/astro-ui, and @faserf/tokens v5",
+  "description": "Live showcase for @faserf/ui-core, @faserf/astro-ui, and @faserf/tokens v6",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#0d1117",
-  "theme_color": "#5865f2",
+  "theme_color": "#0d1117",
+  "shortcuts": [
+    {
+      "name": "Components",
+      "short_name": "Components",
+      "url": "./#components"
+    },
+    {
+      "name": "Data Table",
+      "short_name": "Data",
+      "url": "./#data"
+    }
+  ],
+  "screenshots": [],
   "icons": [
     {
       "src": "./icon-192.png",

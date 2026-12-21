@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, "packages/faserf-ha-templates/src")
 
-from faserf_ha_templates.ecosystem import (  # noqa: E402
+from faserf_ha_templates.ecosystem import (
     ECOSYSTEM_KEY,
     EVENT_PEER_REGISTERED,
     async_register_faserf_integration,

@@ -25,10 +25,13 @@ _LOGGER = logging.getLogger(__name__)
 MUTABLE_BRANCH_TAGS: frozenset[str] = frozenset(
     {"master", "main", "latest", "dev", "edge", "nightly", "snapshot", "canary"}
 )
-_VARIANT_SUFFIX_RE = re.compile(r"-(alpine|slim|bookworm|bullseye|jammy|noble)$", re.I)
+_VARIANT_SUFFIX_RE = re.compile(
+    r"-(alpine|slim|bookworm|bullseye|jammy|noble)$", re.IGNORECASE
+)
 _BRACKET_META_RE = re.compile(r"\s*[\(\[].*?[\)\]]")
 _VER_SPLIT_RE = re.compile(
-    r"^([0-9]+(?:\.[0-9]+)*)(?:[-.]?(alpha|a|beta|b|rc|dev|post)([0-9]*))?", re.I
+    r"^([0-9]+(?:\.[0-9]+)*)(?:[-.]?(alpha|a|beta|b|rc|dev|post)([0-9]*))?",
+    re.IGNORECASE,
 )
 _STAGE_RANK = {
     "dev": 0,
@@ -130,8 +133,8 @@ def version_is_newer(
             av_installed = AwesomeVersion(norm_installed)
             if av_latest.valid and av_installed.valid:
                 return bool(av_latest > av_installed)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("AwesomeVersion comparison failed: %s", err)
     else:
         key_latest = _fallback_version_key(norm_latest)
         key_installed = _fallback_version_key(norm_installed)
@@ -232,10 +235,9 @@ async def async_fetch_github_release(
                 cache.latest_version = str(tag).strip()
             if html_url := data.get("html_url"):
                 cache.release_url = str(html_url)
-            if body := data.get("body"):
-                if isinstance(body, str) and body.strip():
-                    cache.release_notes = body
-                    cache.release_summary = extract_release_summary(body)
+            if (body := data.get("body")) and isinstance(body, str) and body.strip():
+                cache.release_notes = body
+                cache.release_summary = extract_release_summary(body)
     except (TimeoutError, aiohttp.ClientError) as err:
         _LOGGER.debug(
             "Network error fetching GitHub release for %s: %s", owner_repo, err

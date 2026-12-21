@@ -1,0 +1,183 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shared FaserF v6 release-train Renovate preset for downstream fleet repositories",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    ":prHourlyLimitNone",
+    ":prConcurrentLimitNone"
+  ],
+  "timezone": "Europe/Berlin",
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "assignees": [
+    "FaserF"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "docs/requirements.txt",
+    "mkdocs.yml"
+  ],
+  "packageRules": [
+    {
+      "description": "Disable non-FaserF npm devDependencies (centralized in @faserf/toolchain)",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchPackageNames": [
+        "!/^@faserf\\//"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Disable test/dev Python requirement updates except faserf-ha-templates / faserf-addon-sdk",
+      "matchFileNames": [
+        "requirements_test.txt",
+        "requirements-dev.txt",
+        "**/requirements_test.txt",
+        "**/requirements-dev.txt"
+      ],
+      "matchPackageNames": [
+        "!/^faserf-(ha-templates|addon-sdk)$/i",
+        "!/^FaserF\\/repo-template$/"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Disable third-party GitHub Actions updates (centralized in FaserF/repo-template reusable workflows)",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "!/^FaserF\\/repo-template/"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Keep explicit Python 3.14 fallback steps pinned in setup-python workflows",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "matchCurrentValue": "3.14",
+      "enabled": false
+    },
+    {
+      "description": "Avoid pinning Home Assistant manifest.json and test requirements (Hassfest & HA Core compatibility)",
+      "matchFileNames": [
+        "custom_components/*/manifest.json",
+        "requirements*.txt"
+      ],
+      "rangeStrategy": "widen"
+    },
+    {
+      "description": "Do not manage Home Assistant built-in aiohttp in manifest.json",
+      "matchFileNames": [
+        "custom_components/*/manifest.json"
+      ],
+      "matchPackageNames": [
+        "aiohttp"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Group all FaserF stack minor/patch/pin/digest updates into one release-train PR with automerge",
+      "matchPackageNames": [
+        "/^@faserf\\//",
+        "/^FaserF\\/repo-template/",
+        "/^faserf-(ha-templates|addon-sdk)$/i"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "groupName": "FaserF stack",
+      "schedule": [
+        "at any time"
+      ],
+      "pinDigests": false,
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true,
+      "addLabels": [
+        "template-sync"
+      ]
+    },
+    {
+      "description": "Group all FaserF stack major updates into one release-train PR requiring manual review",
+      "matchPackageNames": [
+        "/^@faserf\\//",
+        "/^FaserF\\/repo-template/",
+        "/^faserf-(ha-templates|addon-sdk)$/i"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "FaserF stack (major)",
+      "schedule": [
+        "at any time"
+      ],
+      "pinDigests": false,
+      "automerge": false,
+      "addLabels": [
+        "template-sync",
+        "needs-review"
+      ]
+    },
+    {
+      "description": "Never auto-merge pre-release updates (alpha/beta/dev/next/canary/nightly); require manual review",
+      "matchNewValue": "/-(alpha|beta|dev|next|canary|nightly)(\\.?\\d+)?$/i",
+      "automerge": false,
+      "addLabels": [
+        "prerelease",
+        "needs-review"
+      ]
+    },
+    {
+      "description": "Never auto-merge Release Candidate (-rc*) updates; flag for manual testing",
+      "matchNewValue": "/-rc(\\.?\\d+)?$/i",
+      "automerge": false,
+      "addLabels": [
+        "rc",
+        "needs-review"
+      ]
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track FaserF/repo-template release version in .github/template-sync.json",
+      "managerFilePatterns": [
+        "/^\\.github/template-sync\\.json$/"
+      ],
+      "matchStrings": [
+        "\"template_ref\":\\s*\"(?<currentValue>v[^\"]+)\""
+      ],
+      "depNameTemplate": "FaserF/repo-template",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Track faserf-ha-templates and faserf-addon-sdk wheel URLs in requirements*.txt and manifest.json",
+      "managerFilePatterns": [
+        "/^requirements.*\\.txt$/",
+        "/^custom_components/[^/]+/manifest\\.json$/"
+      ],
+      "matchStrings": [
+        "(?<depName>faserf-(?:ha-templates|addon-sdk))(?:\\[[^\\]]+\\])?\\s*@\\s*https://github\\.com/FaserF/repo-template/releases/download/v(?<currentValue>[^/]+)/"
+      ],
+      "packageNameTemplate": "FaserF/repo-template",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
+    }
+  ]
+}

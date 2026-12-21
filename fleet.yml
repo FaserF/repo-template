@@ -9,6 +9,29 @@ exclude:
   - repo-template
   - FaserF
 
+# Repositories permanently ignored or superseded (skipped by fleet_template_sync and gh audit).
+ignored:
+  - name: ha-aldi
+    reason: replaced by ha-grocery-deals (Grocery Hub)
+  - name: ha-edeka
+    reason: replaced by ha-grocery-deals (Grocery Hub)
+  - name: ha-lidl
+    reason: replaced by ha-grocery-deals (Grocery Hub)
+  - name: ha-norma
+    reason: replaced by ha-grocery-deals (Grocery Hub)
+  - name: ha-penny
+    reason: replaced by ha-grocery-deals (Grocery Hub)
+  - name: ha-rewe
+    reason: replaced by ha-grocery-deals (Grocery Hub)
+  - name: CUSM
+    reason: permanently ignored
+  - name: SwitchCraft
+    reason: permanently ignored
+  - name: ha-komodo
+    reason: excluded from fleet
+  - name: hass-oidc-server
+    reason: excluded from fleet
+
 # Source repositories managed across the fleet.
 # eco: ha | jellyfin | infra | app
 repos:
@@ -18,10 +41,6 @@ repos:
     eco: ha
     language: Python
   - name: ha-agy-headless
-    type: ha-integration
-    eco: ha
-    language: Python
-  - name: ha-aldi
     type: ha-integration
     eco: ha
     language: Python
@@ -53,10 +72,6 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
-  - name: ha-edeka
-    type: ha-integration
-    eco: ha
-    language: TypeScript
   - name: ha-eversports
     type: ha-integration
     eco: ha
@@ -81,6 +96,13 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
+    replaces:
+      - ha-aldi
+      - ha-edeka
+      - ha-lidl
+      - ha-norma
+      - ha-penny
+      - ha-rewe
   - name: ha-headscale
     type: ha-integration
     eco: ha
@@ -97,18 +119,10 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
-  - name: ha-lidl
-    type: ha-integration
-    eco: ha
-    language: Python
   - name: ha-mcphub
     type: ha-integration
     eco: ha
     language: Python
-  - name: ha-norma
-    type: ha-integration
-    eco: ha
-    language: JavaScript
   - name: ha-omniroute
     type: ha-integration
     eco: ha
@@ -122,10 +136,6 @@ repos:
     eco: ha
     language: Python
   - name: ha-paseo
-    type: ha-integration
-    eco: ha
-    language: Python
-  - name: ha-penny
     type: ha-integration
     eco: ha
     language: Python
@@ -145,10 +155,6 @@ repos:
     type: ha-integration
     eco: ha
     language: JavaScript
-  - name: ha-rewe
-    type: ha-integration
-    eco: ha
-    language: Python
   - name: ha-sentinel
     type: ha-integration
     eco: ha
@@ -191,6 +197,12 @@ repos:
     type: ha-addon
     eco: ha
     language: JavaScript
+  - name: hass-valetudo
+    type: ha-integration
+    eco: ha
+    language: Python
+    fork: true
+    readme_managed: false
   - name: homeassistant
     type: ha-config
     eco: ha
@@ -229,14 +241,16 @@ repos:
     type: generic
     eco: app
     language: Python
-  - name: CUSM
-    type: python
-    eco: app
-    language: Python
   - name: EntraMirror
     type: python
     eco: app
     language: Python
+  - name: fabiseitz.de
+    type: web
+    eco: app
+    language: TypeScript
+    fork: true
+    readme_managed: false
   - name: Jarvis
     type: python
     eco: app
@@ -249,10 +263,6 @@ repos:
     type: flutter
     eco: app
     language: Dart
-  - name: SwitchCraft
-    type: python
-    eco: app
-    language: Python
   - name: TCL-Discussion-Telegram
     type: python
     eco: app

@@ -1,7 +1,7 @@
 """Caller workflow generators for CI, release and docs pipelines.
 
 Every caller pins ``FaserF/repo-template`` reusable workflows to the floating major
-tag ``TEMPLATE_VERSION`` (``@v5``).
+tag ``TEMPLATE_VERSION`` (``@v6``).
 """
 
 from __future__ import annotations
@@ -261,15 +261,62 @@ on:
     paths:
       - ".github/template-sync.json"
       - ".github/workflows/**"
+      - "requirements*.txt"
+      - "frontend/package.json"
+      - "package.json"
 
 permissions:
   contents: write
-  packages: write
+  packages: read
   pull-requests: write
 
 jobs:
   sync-pr:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-template-sync-pr.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_codeql(repo_type: str = "python") -> str:
+    lang_map = {
+        "go": "go",
+        "jellyfin-plugin": "csharp",
+        "node": "javascript-typescript",
+        "web": "javascript-typescript",
+    }
+    language = lang_map.get(repo_type, "python")
+    return f"""name: CodeQL
+
+on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".github/workflows/**"
+  pull_request:
+    branches: [main, master]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".github/workflows/**"
+  schedule:
+    - cron: "30 1 * * 0"
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}-codeql
+  cancel-in-progress: true
+
+permissions:
+  security-events: write
+  actions: read
+  contents: read
+
+jobs:
+  codeql:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-codeql.yml@{TEMPLATE_VERSION}
+    with:
+      language: "{language}"
 """
 
 

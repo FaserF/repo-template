@@ -13,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-import generate_pwa_assets as gpa  # noqa: E402
+import generate_pwa_assets as gpa
 
 
 def _rgba(im: Image.Image, x: int, y: int) -> tuple[int, int, int, int]:

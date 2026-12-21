@@ -22,10 +22,10 @@ from scripts.fleet_sync.repo_files import sync_repo_config_yml
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_template_version_is_v5() -> None:
-    assert TEMPLATE_VERSION == "v5"
-    assert "@v5" in get_caller_workflow_ci("python")
-    assert "@v5" in get_caller_workflow_release()
+def test_template_version_is_v6() -> None:
+    assert TEMPLATE_VERSION == "v6"
+    assert "@v6" in get_caller_workflow_ci("python")
+    assert "@v6" in get_caller_workflow_release()
 
 
 def test_version_stamp_write_and_check(tmp_path: Path) -> None:
@@ -92,11 +92,39 @@ def test_fleet_manifest_loads_and_warns_missing(tmp_path: Path) -> None:
     manifest = load_fleet_manifest(ROOT / "fleet.yml")
     assert manifest["owner"] == "FaserF"
     assert "repo-template" in manifest["exclude"]
-    assert len(manifest["repos"]) >= 50
+    assert len(manifest["repos"]) >= 45
+    ignored_names = {entry["name"] for entry in manifest["ignored"]}
+    for expected_ignored in (
+        "ha-aldi",
+        "ha-edeka",
+        "ha-lidl",
+        "ha-norma",
+        "ha-penny",
+        "ha-rewe",
+        "CUSM",
+        "SwitchCraft",
+        "ha-komodo",
+        "hass-oidc-server",
+    ):
+        assert expected_ignored in ignored_names
+    active_names = {entry["name"] for entry in manifest["repos"]}
+    for expected_active in ("hass-valetudo", "fabiseitz.de", "morphe-autobuilds"):
+        assert expected_active in active_names
+    for excluded_active in ("ha-komodo", "hass-oidc-server", "ha-aldi", "CUSM"):
+        assert excluded_active not in active_names
+    grocery = next(e for e in manifest["repos"] if e["name"] == "ha-grocery-deals")
+    assert set(grocery["replaces"]) == {
+        "ha-aldi",
+        "ha-edeka",
+        "ha-lidl",
+        "ha-norma",
+        "ha-penny",
+        "ha-rewe",
+    }
 
     custom = tmp_path / "fleet.yml"
     custom.write_text(
-        "owner: FaserF\nexclude:\n  - repo-template\nrepos:\n  - name: ha-openwrt\n    type: ha-integration\n    eco: ha\n",
+        "owner: FaserF\nexclude:\n  - repo-template\nignored:\n  - name: ha-aldi\n    reason: replaced\nrepos:\n  - name: ha-openwrt\n    type: ha-integration\n    eco: ha\n",
         encoding="utf-8",
     )
 
@@ -107,6 +135,7 @@ def test_fleet_manifest_loads_and_warns_missing(tmp_path: Path) -> None:
                 [
                     {"name": "ha-openwrt"},
                     {"name": "repo-template"},
+                    {"name": "ha-aldi"},
                     {"name": "new-unlisted-repo"},
                 ]
             ),
@@ -180,8 +209,8 @@ def test_v5_frontend_codemod_renames_and_package_mode(tmp_path: Path) -> None:
     assert count == 2
 
     updated_pkg = json.loads(pkg.read_text(encoding="utf-8"))
-    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == "^5.0.0"
-    assert updated_pkg["dependencies"]["@faserf/tokens"] == "^5.0.0"
+    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == "^6.0.0"
+    assert updated_pkg["dependencies"]["@faserf/tokens"] == "^6.0.0"
     assert updated_pkg["dependencies"]["react"] == "^19.0.0"
 
     updated_app = app.read_text(encoding="utf-8")

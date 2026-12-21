@@ -14,7 +14,9 @@ def json_ok(data: Any = None, *, status: int = 200) -> web.Response:
 
 def json_error(message: str, *, status: int = 400, code: str = "error") -> web.Response:
     """Return standardized JSON error response."""
-    return web.json_response({"ok": False, "error": {"code": code, "message": message}}, status=status)
+    return web.json_response(
+        {"ok": False, "error": {"code": code, "message": message}}, status=status
+    )
 
 
 async def read_json_body(request: web.Request) -> dict[str, Any]:

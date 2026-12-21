@@ -343,7 +343,7 @@ export abstract class HaPanelBase extends LitElement {
     if (customEnabled) tabs.push(customItem);
 
     const defaultTab: HaPrimaryTab = overviewEnabled ? "overview" : "custom";
-    const activePrimary: HaPrimaryTab = this._tab === "system" ? defaultTab : this._tab;
+    const activePrimary: HaPrimaryTab = this._tab === "system" ? ("" as HaPrimaryTab) : this._tab;
     const icon = this.panelIcon;
 
     return html`

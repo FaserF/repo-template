@@ -101,7 +101,10 @@ class TerminalBridge:
                     "type": "object",
                     "properties": {
                         "command": {"type": "string"},
-                        "target": {"type": "string", "enum": ["paseo", "ssh", "vscode"]},
+                        "target": {
+                            "type": "string",
+                            "enum": ["paseo", "ssh", "vscode"],
+                        },
                     },
                     "required": ["command"],
                 },

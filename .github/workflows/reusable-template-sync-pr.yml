@@ -7,18 +7,24 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      node_version:
+        description: "Node.js major version used to rebuild frontend panel bundles"
+        type: string
+        default: "24"
 
 permissions:
   contents: write
+  packages: read
   pull-requests: write
 
 jobs:
   sync-pr:
-    name: Materialize Template Files in Renovate PR
+    name: Materialize Template Files & Panel Bundles in Renovate PR
     if: >-
       github.event_name == 'pull_request' &&
-      startsWith(github.head_ref, 'renovate/faserf-repo-template')
-    timeout-minutes: 10
+      (startsWith(github.head_ref, 'renovate/faserf-stack') ||
+       startsWith(github.head_ref, 'renovate/faserf-repo-template'))
+    timeout-minutes: 15
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Checkout PR Branch
@@ -30,7 +36,7 @@ jobs:
       - name: Resolve Target Template Ref
         id: ref
         run: |
-          TAG=$(python3 -c 'import json; print(json.load(open(".github/template-sync.json")).get("template_ref", "main"))')
+          TAG=$(python3 -c 'import json, pathlib; p = pathlib.Path(".github/template-sync.json"); print(json.loads(p.read_text()).get("template_ref", "v6") if p.is_file() else "v6")')
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Checkout FaserF/repo-template
@@ -61,14 +67,40 @@ jobs:
           python .repo-template/scripts/fleet_template_sync.py --local --repo-path . --apply
           rm -rf .repo-template
 
-      - name: Commit Synced Files to Renovate PR
+      - name: Check Frontend Package
+        id: frontend
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js for Frontend Rebuild
+        if: steps.frontend.outputs.exists == 'true'
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ inputs.node_version }}
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
+
+      - name: Rebuild Frontend Panel Bundles
+        if: steps.frontend.outputs.exists == 'true'
+        working-directory: frontend
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Commit Synced Files & Panel Bundles to Renovate PR
         run: |
           if [ -z "$(git status --porcelain)" ]; then
-            echo "No additional template file changes for this repository."
+            echo "No additional template file or bundle changes for this repository."
             exit 0
           fi
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "chore(template): materialize synced files for ${{ steps.ref.outputs.tag }}"
+          git commit -m "chore(template): materialize synced files and panel bundles for ${{ steps.ref.outputs.tag }}"
           git push

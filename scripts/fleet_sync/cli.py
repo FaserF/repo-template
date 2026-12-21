@@ -10,7 +10,8 @@ from pathlib import Path
 
 from .constants import FLEET_MANIFEST, PILOT_REPOS
 from .github_ops import sync_repository
-from .manifest import resolve_all_targets
+from .manifest import ignored_repo_names, resolve_all_targets
+from .models import SyncChangeSet
 from .repo_files import run_cmd
 from .summary import build_dynamic_pr_summary
 from .sync_apply import apply_sync_to_clone
@@ -18,7 +19,32 @@ from .sync_apply import apply_sync_to_clone
 log = logging.getLogger("fleet_template_sync")
 
 
-def main(sync_tool_version: str = "5.0.0") -> None:
+def _log_local_changes(mode: str, repo_name: str, changes: SyncChangeSet) -> None:
+    title, _ = build_dynamic_pr_summary(changes)
+    log.info(
+        "[%s] %s (%s) -> %s (changes=%s)",
+        mode,
+        repo_name,
+        changes.repo_type,
+        title,
+        changes.has_changes(),
+    )
+    for section, entries in (
+        ("workflows", changes.workflows),
+        ("scripts", changes.scripts),
+        ("configs", changes.configs),
+    ):
+        for entry in entries:
+            suffix = f" — {entry.note}" if entry.note else ""
+            ver_part = (
+                f" ({entry.old_ver} -> {entry.new_ver})"
+                if entry.old_ver != "—" or entry.new_ver != "—"
+                else ""
+            )
+            print(f"  [{section}:{entry.action}] {entry.name}{ver_part}{suffix}")
+
+
+def main(sync_tool_version: str = "6.0.0") -> None:
     parser = argparse.ArgumentParser(description="Fleet Template Synchronizer")
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {sync_tool_version}"
@@ -75,31 +101,27 @@ def main(sync_tool_version: str = "5.0.0") -> None:
                 changes = apply_sync_to_clone(
                     tmp_repo, repo_name, sync_tool_version=sync_tool_version
                 )
-                title, _ = build_dynamic_pr_summary(changes)
-                log.info(
-                    "[LOCAL DRY-RUN] %s -> %s (changes=%s)",
-                    repo_name,
-                    title,
-                    changes.has_changes(),
-                )
+                _log_local_changes("LOCAL DRY-RUN", repo_name, changes)
         else:
             changes = apply_sync_to_clone(
                 repo_path, repo_name, sync_tool_version=sync_tool_version
             )
-            title, _ = build_dynamic_pr_summary(changes)
-            log.info(
-                "[LOCAL APPLY] %s -> %s (changes=%s)",
-                repo_name,
-                title,
-                changes.has_changes(),
-            )
+            _log_local_changes("LOCAL APPLY", repo_name, changes)
         return
 
+    ignored = ignored_repo_names(args.manifest)
     targets: list[str]
     if args.pilot:
         targets = PILOT_REPOS
     elif args.repos:
-        targets = [r for item in args.repos for r in item.split() if r.strip()]
+        raw_targets = [r for item in args.repos for r in item.split() if r.strip()]
+        targets = []
+        for t in raw_targets:
+            full = t if "/" in t else f"FaserF/{t}"
+            if full.lower() in ignored:
+                log.info("Skipping ignored repository from %s: %s", args.manifest, full)
+                continue
+            targets.append(t)
     elif args.all:
         targets, missing = resolve_all_targets(
             manifest_path=args.manifest, gh_runner=run_cmd

@@ -34,7 +34,13 @@ DEFAULT_PACKAGE_MAP: dict[str, str] = {
 
 class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     def redirect_request(
-        self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str
+        self,
+        req: urllib.request.Request,
+        fp: Any,
+        code: int,
+        msg: str,
+        headers: Any,
+        newurl: str,
     ) -> None:
         return None
 
@@ -68,9 +74,15 @@ def _http_json(
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             resp_headers = {k.lower(): v for k, v in resp.headers.items()}
-            return resp.status, resp.read().decode("utf-8", errors="ignore"), resp_headers
+            return (
+                resp.status,
+                resp.read().decode("utf-8", errors="ignore"),
+                resp_headers,
+            )
     except urllib.error.HTTPError as exc:
-        resp_headers = {k.lower(): v for k, v in exc.headers.items()} if exc.headers else {}
+        resp_headers = (
+            {k.lower(): v for k, v in exc.headers.items()} if exc.headers else {}
+        )
         return exc.code, exc.read().decode("utf-8", errors="ignore"), resp_headers
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         return 0, f"Network/timeout error: {exc}", {}
@@ -103,7 +115,9 @@ def _init_mcphub_session(mcphub_url: str, headers: dict[str, str]) -> str:
             "clientInfo": {"name": "repo-template-adb-deployer", "version": "1.0.0"},
         },
     }
-    status, _raw, resp_headers = _http_json(mcphub_url, init_payload, headers=headers, timeout=30)
+    status, _raw, resp_headers = _http_json(
+        mcphub_url, init_payload, headers=headers, timeout=30
+    )
     if status >= 400:
         return ""
     return resp_headers.get("mcp-session-id", "")
@@ -138,12 +152,9 @@ def _mcphub_call(
         return False, f"HTTP {status}: {raw[:200]}"
     parsed = _parse_mcp_body(raw)
     result = parsed.get("result") or {}
-    needs_direct = (
-        "error" in parsed
-        or (
-            bool(result.get("isError"))
-            and "not available" in str(result.get("content") or "").lower()
-        )
+    needs_direct = "error" in parsed or (
+        bool(result.get("isError"))
+        and "not available" in str(result.get("content") or "").lower()
     )
     if needs_direct:
         direct_rpc = {
@@ -152,7 +163,9 @@ def _mcphub_call(
             "method": "tools/call",
             "params": {"name": tool_name, "arguments": arguments},
         }
-        status2, raw2, _hdrs2 = _http_json(mcphub_url, direct_rpc, headers=headers, timeout=180)
+        status2, raw2, _hdrs2 = _http_json(
+            mcphub_url, direct_rpc, headers=headers, timeout=180
+        )
         if status2 >= 400:
             return False, f"HTTP {status2}: {raw2[:200]}"
         parsed = _parse_mcp_body(raw2)
@@ -257,7 +270,9 @@ def main() -> int:
     tag = os.environ.get("RELEASE_TAG", "latest").strip() or "latest"
     pkg_map = _load_package_map()
 
-    apk_files = sorted(p.name for p in apks_dir.glob("*.apk")) if apks_dir.is_dir() else []
+    apk_files = (
+        sorted(p.name for p in apks_dir.glob("*.apk")) if apks_dir.is_dir() else []
+    )
     if not apk_files:
         print("No APKs found to deploy.")
         return 0
@@ -272,7 +287,12 @@ def main() -> int:
     auth_headers = {"Authorization": f"Bearer {mcphub_token}"} if mcphub_token else {}
     session_id = _init_mcphub_session(mcphub_url, auth_headers)
     ok_dev, dev_msg = _mcphub_call(
-        mcphub_url, mcphub_token, "android-adb-adb_devices", {}, session_id=session_id, req_id=1
+        mcphub_url,
+        mcphub_token,
+        "android-adb-adb_devices",
+        {},
+        session_id=session_id,
+        req_id=1,
     )
     if not ok_dev:
         lines.append(f"ADB check failed: `{dev_msg}`")
@@ -315,7 +335,9 @@ def main() -> int:
                 req_id=idx + 50,
             )
             if ok_v and "versionName=" in ver_msg:
-                ver_note = f" ({ver_msg.split('versionName=', 1)[1].split()[0].strip('\"\'')})"
+                ver_note = (
+                    f" ({ver_msg.split('versionName=', 1)[1].split()[0].strip('"\'')})"
+                )
         status_label = f"installed{ver_note}" if ok else f"failed (`{msg}`)"
         lines.append(f"- `{apk_name}`: {status_label}")
         print(f"Deploy {apk_name}: {status_label}")

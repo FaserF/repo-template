@@ -25,10 +25,13 @@ _LOGGER = logging.getLogger(__name__)
 MUTABLE_BRANCH_TAGS: frozenset[str] = frozenset(
     {"master", "main", "latest", "dev", "edge", "nightly", "snapshot", "canary"}
 )
-_VARIANT_SUFFIX_RE = re.compile(r"-(alpine|slim|bookworm|bullseye|jammy|noble)$", re.IGNORECASE)
+_VARIANT_SUFFIX_RE = re.compile(
+    r"-(alpine|slim|bookworm|bullseye|jammy|noble)$", re.IGNORECASE
+)
 _BRACKET_META_RE = re.compile(r"\s*[\(\[].*?[\)\]]")
 _VER_SPLIT_RE = re.compile(
-    r"^([0-9]+(?:\.[0-9]+)*)(?:[-.]?(alpha|a|beta|b|rc|dev|post)([0-9]*))?", re.IGNORECASE
+    r"^([0-9]+(?:\.[0-9]+)*)(?:[-.]?(alpha|a|beta|b|rc|dev|post)([0-9]*))?",
+    re.IGNORECASE,
 )
 _STAGE_RANK = {
     "dev": 0,

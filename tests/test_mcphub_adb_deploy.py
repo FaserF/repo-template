@@ -23,7 +23,9 @@ def test_parse_mcp_body_json_and_sse() -> None:
         "jsonrpc": "2.0",
         "result": {"ok": True},
     }
-    sse = 'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"content":"done"}}\n\n'
+    sse = (
+        'event: message\ndata: {"jsonrpc":"2.0","id":1,"result":{"content":"done"}}\n\n'
+    )
     assert _parse_mcp_body(sse)["result"]["content"] == "done"
     assert _parse_mcp_body("") == {}
 
@@ -32,10 +34,19 @@ def test_parse_mcp_body_json_and_sse() -> None:
     ("apk", "expected"),
     [
         ("youtube-arm64-v8a-morphe-v21.35.448.apk", "app.morphe.android.youtube"),
-        ("youtube-music-arm64-v8a-morphe-v9.35.54.apk", "app.morphe.android.apps.youtube.music"),
+        (
+            "youtube-music-arm64-v8a-morphe-v9.35.54.apk",
+            "app.morphe.android.apps.youtube.music",
+        ),
         ("reddit-arm64-v8a-morphe-v2026.40.0.apk", "com.reddit.frontpage"),
-        ("soundcloud-arm64-v8a-longthree1-v2026.12.03-release.apk", "com.soundcloud.android"),
-        ("google-photos-arm64-v8a-akash-photos-v8.3.0.apk", "app.morphe.android.apps.photos"),
+        (
+            "soundcloud-arm64-v8a-longthree1-v2026.12.03-release.apk",
+            "com.soundcloud.android",
+        ),
+        (
+            "google-photos-arm64-v8a-akash-photos-v8.3.0.apk",
+            "app.morphe.android.apps.photos",
+        ),
         ("unknown-app-v1.0.apk", ""),
     ],
 )
@@ -73,7 +84,9 @@ def test_resolve_signed_asset_url_redirect() -> None:
     assert resolved == "https://objects.githubusercontent.com/signed-apk"
 
 
-def test_main_disabled_still_notifies_ha(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_main_disabled_still_notifies_ha(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     (tmp_path / "youtube-arm64-v8a-morphe-v21.apk").write_bytes(b"apk")
     monkeypatch.setenv("APKS_DIR", str(tmp_path))
     monkeypatch.setenv("ADB_DEPLOY_ENABLED", "false")
@@ -82,7 +95,9 @@ def test_main_disabled_still_notifies_ha(tmp_path: Path, monkeypatch: pytest.Mon
 
     captured: list[dict[str, object]] = []
 
-    def fake_http(url: str, payload: dict[str, object], **_kwargs: object) -> tuple[int, str, dict[str, str]]:
+    def fake_http(
+        url: str, payload: dict[str, object], **_kwargs: object
+    ) -> tuple[int, str, dict[str, str]]:
         captured.append({"url": url, "payload": payload})
         return 200, json.dumps({"ok": True}), {}
 

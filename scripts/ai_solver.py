@@ -22,21 +22,42 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 try:
-    import ai_context_helpers as _helpers
-    from ai_context_helpers import (
-        REPO_ROOT,
-        TOOLS,
-        build_context_prompt,
-        call_omniroute,
-        exec_tool,
-        gh_api,
-        run_cmd,
-    )
-    from ai_critic_gate import (
-        extract_critic_target,
-        run_critic_review,
-        run_programmatic_checks,
-    )
+    if __package__:
+        from . import ai_context_helpers as _helpers
+        from .ai_context_helpers import (
+            REPO_ROOT,
+            TOOLS,
+            OmniRouteUnavailableError,
+            build_context_prompt,
+            call_omniroute,
+            exec_tool,
+            gh_api,
+            run_cmd,
+            soft_fail,
+        )
+        from .ai_critic_gate import (
+            extract_critic_target,
+            run_critic_review,
+            run_programmatic_checks,
+        )
+    else:
+        import ai_context_helpers as _helpers
+        from ai_context_helpers import (
+            REPO_ROOT,
+            TOOLS,
+            OmniRouteUnavailableError,
+            build_context_prompt,
+            call_omniroute,
+            exec_tool,
+            gh_api,
+            run_cmd,
+            soft_fail,
+        )
+        from ai_critic_gate import (
+            extract_critic_target,
+            run_critic_review,
+            run_programmatic_checks,
+        )
 except ModuleNotFoundError:
     for _mod in ("ai_context_helpers.py", "ai_critic_gate.py"):
         urllib.request.urlretrieve(
@@ -47,11 +68,13 @@ except ModuleNotFoundError:
     from ai_context_helpers import (
         REPO_ROOT,
         TOOLS,
+        OmniRouteUnavailableError,
         build_context_prompt,
         call_omniroute,
         exec_tool,
         gh_api,
         run_cmd,
+        soft_fail,
     )
     from ai_critic_gate import (
         extract_critic_target,
@@ -76,7 +99,9 @@ def count_recent_auto_commits() -> int:
     code, out, _ = run_cmd(["git", "log", "-n", "5", "--pretty=%s"])
     if code != 0:
         return 0
-    return sum(1 for line in out.splitlines() if any(tag in line for tag in AUTO_COMMIT_TAGS))
+    return sum(
+        1 for line in out.splitlines() if any(tag in line for tag in AUTO_COMMIT_TAGS)
+    )
 
 
 def _handle_finish(
@@ -301,8 +326,13 @@ def run_agent_loop(
                         ),
                         str(args.get("summary") or "Completed at iteration budget."),
                     )
-        except (urllib.error.URLError, TimeoutError, OSError):
-            pass
+        except (
+            OmniRouteUnavailableError,
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+        ) as exc:
+            print(f"[AI-Solver] Final finish summary skipped: {exc}")
 
     return (
         "blocked",
@@ -382,7 +412,9 @@ def main() -> int:
         msg = _build_blocked_details(
             "Missing target PR, Issue, or Failed Workflow Run.",
             cause="Neither TARGET_NUMBER nor FAILED_RUN_ID was resolved from the trigger event.",
-            remediation=["Trigger via `workflow_dispatch` with `target_number`, or apply the `ai:ready` label."],
+            remediation=[
+                "Trigger via `workflow_dispatch` with `target_number`, or apply the `ai:ready` label."
+            ],
             repo=repo,
         )
         write_outcome("blocked", msg)
@@ -413,40 +445,67 @@ def main() -> int:
             ],
             repo=repo,
         )
-        print(f"Solver blocked:\n{msg}")
-        write_outcome("blocked", msg)
-        return 1
+        soft_fail("AI Solver skipped (missing OmniRoute credentials)", msg)
+        write_outcome("unavailable", msg)
+        return 0
     if is_pr and count_recent_auto_commits() >= MAX_AUTO_COMMITS_PER_PR:
         msg = _build_blocked_details(
             f"Loop guard triggered on PR #{number}",
             cause=f"PR #{number} already has {MAX_AUTO_COMMITS_PER_PR} consecutive autonomous fix commits.",
-            remediation=["Review the latest autonomous commits and push a human commit to reset."],
+            remediation=[
+                "Review the latest autonomous commits and push a human commit to reset."
+            ],
             repo=repo,
         )
         write_outcome("blocked", msg)
         return 0
     if not is_pr:
-        branch_name = f"ai/issue-{number}" if number > 0 else f"ai/ci-fix-{failed_run_id}"
+        branch_name = (
+            f"ai/issue-{number}" if number > 0 else f"ai/ci-fix-{failed_run_id}"
+        )
         code, _, err = run_cmd(["git", "checkout", "-B", branch_name])
         if code != 0:
             msg = _build_blocked_details(
                 f"Failed to create branch `{branch_name}`",
                 cause=err.strip() or f"git checkout -B exited with code {code}.",
-                remediation=["Verify workflow `contents: write` permission and branch protection rules."],
+                remediation=[
+                    "Verify workflow `contents: write` permission and branch protection rules."
+                ],
                 repo=repo,
             )
             write_outcome("blocked", msg)
             return 1
         head_ref = branch_name
 
-    prompt_ctx, _ = build_context_prompt(repo, token, is_pr, number, title, body, base_ref, failed_run_id)
+    prompt_ctx, _ = build_context_prompt(
+        repo, token, is_pr, number, title, body, base_ref, failed_run_id
+    )
     try:
         status, summary = run_agent_loop(base_url, api_key, model, prompt_ctx, max_iter)
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, RuntimeError) as exc:
+    except (
+        OmniRouteUnavailableError,
+        urllib.error.URLError,
+        TimeoutError,
+        OSError,
+    ) as exc:
         msg = _build_blocked_details(
-            "OmniRoute API request failed or timed out",
+            "OmniRoute provider/infrastructure unavailable",
             cause=f"{type(exc).__name__}: {exc} (model: `{model}`).",
-            remediation=["Verify OmniRoute is reachable and re-trigger (`ai:ready` or `workflow_dispatch`)."],
+            remediation=[
+                "Verify OmniRoute is reachable and re-trigger (`ai:ready` or `workflow_dispatch`)."
+            ],
+            repo=repo,
+        )
+        soft_fail("AI Solver skipped (OmniRoute unavailable)", msg)
+        write_outcome("unavailable", msg)
+        return 0
+    except (json.JSONDecodeError, RuntimeError) as exc:
+        msg = _build_blocked_details(
+            "AI Solver internal error",
+            cause=f"{type(exc).__name__}: {exc} (model: `{model}`).",
+            remediation=[
+                "Inspect the workflow run logs for the underlying solver logic error."
+            ],
             repo=repo,
         )
         print(f"Solver blocked:\n{msg}")
@@ -458,7 +517,9 @@ def main() -> int:
         msg = _build_blocked_details(
             "Unresolved merge conflict markers remained",
             cause="Git detected unmerged conflict markers after solver execution; merge was aborted safely.",
-            remediation=["Rebase or merge the base branch manually and re-trigger `ai:ready`."],
+            remediation=[
+                "Rebase or merge the base branch manually and re-trigger `ai:ready`."
+            ],
             repo=repo,
         )
         write_outcome("blocked", msg)
@@ -487,16 +548,37 @@ def main() -> int:
         )
         c_code, _, c_err = run_cmd(["git", "commit", "-m", commit_msg])
         if c_code != 0:
-            write_outcome("blocked", _build_blocked_details("git commit failed", cause=c_err.strip(), remediation=[], repo=repo))
+            write_outcome(
+                "blocked",
+                _build_blocked_details(
+                    "git commit failed", cause=c_err.strip(), remediation=[], repo=repo
+                ),
+            )
             return 1
         target_branch = head_ref or default_branch
         p_code, _, p_err = run_cmd(["git", "push", "origin", f"HEAD:{target_branch}"])
         if p_code != 0:
-            write_outcome("blocked", _build_blocked_details(f"git push to `{target_branch}` failed", cause=p_err.strip(), remediation=[], repo=repo))
+            write_outcome(
+                "blocked",
+                _build_blocked_details(
+                    f"git push to `{target_branch}` failed",
+                    cause=p_err.strip(),
+                    remediation=[],
+                    repo=repo,
+                ),
+            )
             return 1
         if not is_pr:
-            pr_title = f"fix: resolve #{number} - {title[:90]}" if number > 0 else f"fix(ci): repair failing workflow run #{failed_run_id}"
-            closes_line = f"Closes #{number}\n\n" if number > 0 else f"Fixes failing run #{failed_run_id}.\n\n"
+            pr_title = (
+                f"fix: resolve #{number} - {title[:90]}"
+                if number > 0
+                else f"fix(ci): repair failing workflow run #{failed_run_id}"
+            )
+            closes_line = (
+                f"Closes #{number}\n\n"
+                if number > 0
+                else f"Fixes failing run #{failed_run_id}.\n\n"
+            )
             pr_body = f"{closes_line}{summary}\n\n### Verification Gate\n- Programmatic Checks: Passed\n- Independent AI Critic: Approved"
             created_via_api = False
             if repo and token:
@@ -505,13 +587,32 @@ def main() -> int:
                         f"repos/{repo}/pulls",
                         token,
                         method="POST",
-                        body={"title": pr_title, "head": target_branch, "base": default_branch, "body": pr_body},
+                        body={
+                            "title": pr_title,
+                            "head": target_branch,
+                            "base": default_branch,
+                            "body": pr_body,
+                        },
                     )
                     created_via_api = True
                 except (urllib.error.URLError, json.JSONDecodeError, OSError):
                     created_via_api = False
             if not created_via_api:
-                run_cmd(["gh", "pr", "create", "--title", pr_title, "--body", pr_body, "--head", target_branch, "--base", default_branch])
+                run_cmd(
+                    [
+                        "gh",
+                        "pr",
+                        "create",
+                        "--title",
+                        pr_title,
+                        "--body",
+                        pr_body,
+                        "--head",
+                        target_branch,
+                        "--base",
+                        default_branch,
+                    ]
+                )
 
     write_outcome(status, summary)
     print(f"Solver finished: status={status} summary={summary}")

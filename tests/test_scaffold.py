@@ -34,9 +34,13 @@ class ScaffoldTests(unittest.TestCase):
             self.assertIn("Dockerfile", written)
             self.assertIn("compose.yaml", written)
             self.assertIn(".github/repo-config.yml", written)
-            self.assertIn("HEALTHCHECK", (root / "Dockerfile").read_text(encoding="utf-8"))
-            ci_yml = (root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-            self.assertIn("@v5", ci_yml)
+            self.assertIn(
+                "HEALTHCHECK", (root / "Dockerfile").read_text(encoding="utf-8")
+            )
+            ci_yml = (root / ".github" / "workflows" / "ci.yml").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("@v6", ci_yml)
 
     def test_scaffold_ha_integration_repository(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -54,7 +58,11 @@ class ScaffoldTests(unittest.TestCase):
             self.assertIn("custom_components/sensor_hub/manifest.json", written)
             self.assertIn("frontend/panel/src/views/custom-view.ts", written)
             self.assertIn("custom_components/sensor_hub/frontend/panel.py", written)
-            manifest = json.loads((root / "custom_components" / "sensor_hub" / "manifest.json").read_text(encoding="utf-8"))
+            manifest = json.loads(
+                (root / "custom_components" / "sensor_hub" / "manifest.json").read_text(
+                    encoding="utf-8"
+                )
+            )
             self.assertEqual(manifest["dependencies"], ["http", "panel_custom"])
 
     def test_scaffold_hassio_addon(self) -> None:
@@ -72,13 +80,19 @@ class ScaffoldTests(unittest.TestCase):
             )
             self.assertIn("my-app/config.yaml", written)
             self.assertIn("my-app/Dockerfile", written)
-            cfg = yaml.safe_load((root / "my-app" / "config.yaml").read_text(encoding="utf-8"))
+            cfg = yaml.safe_load(
+                (root / "my-app" / "config.yaml").read_text(encoding="utf-8")
+            )
             self.assertEqual(cfg["slug"], "my-app")
             self.assertEqual(cfg["ingress_port"], 8099)
 
     def test_workflow_actor_restrictions(self) -> None:
-        repo_wf = (REPO_ROOT / ".github" / "workflows" / "scaffold-repo.yml").read_text(encoding="utf-8")
-        addon_wf = (REPO_ROOT / ".github" / "workflows" / "scaffold-addon.yml").read_text(encoding="utf-8")
+        repo_wf = (REPO_ROOT / ".github" / "workflows" / "scaffold-repo.yml").read_text(
+            encoding="utf-8"
+        )
+        addon_wf = (
+            REPO_ROOT / ".github" / "workflows" / "scaffold-addon.yml"
+        ).read_text(encoding="utf-8")
         self.assertIn("github.actor == 'FaserF' || github.actor == 'Eidolf'", repo_wf)
         self.assertIn("github.actor == 'FaserF'", addon_wf)
 

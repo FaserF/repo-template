@@ -1,5 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { property } from "lit/decorators.js";
+import { fmtValue } from "../format.js";
 
 export type StatTrend = "neutral" | "ok" | "warn" | "err";
 
@@ -68,7 +69,7 @@ export class FaserfStat extends LitElement {
     return html`
       <div class="stat" data-faserf-stat>
         <div class="label">${this.label}</div>
-        <div class="value">${this.value}</div>
+        <div class="value">${fmtValue(this.value)}</div>
         ${this.delta || this.subtitle
           ? html`
               <div class="meta">

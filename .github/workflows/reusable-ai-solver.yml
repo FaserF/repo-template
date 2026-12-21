@@ -221,6 +221,7 @@ jobs:
           IS_FORK_PR: ${{ github.event.pull_request != null && github.event.pull_request.head.repo.full_name != github.repository }}
           OMNIROUTE_API_KEY: ${{ secrets.OMNIROUTE_OPENHANDS_API_KEY || secrets.OMNIROUTE_API_KEY }}
           OMNIROUTE_BASE_URL: ${{ inputs.omniroute_base_url != '' && inputs.omniroute_base_url || secrets.OMNIROUTE_BASE_URL }}
+          OMNIROUTE_MODELS: ${{ vars.OMNIROUTE_MODELS || '' }}
           MODEL: ${{ inputs.model }}
           MAX_ITERATIONS: ${{ inputs.max_iterations }}
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
@@ -258,8 +259,10 @@ jobs:
               } catch (e) {}
             }
             const isTransientUpstreamError =
-              status === "blocked" &&
-              /502|503|504|bad gateway|service unavailable|timed out|timeout/i.test(summary);
+              status === "unavailable" ||
+              status === "skipped" ||
+              (status === "blocked" &&
+                /502|503|504|429|401|403|cloudflare|error code: 1010|bad gateway|service unavailable|timed out|timeout|unavailable/i.test(summary));
             if (status === "blocked" && !isTransientUpstreamError) {
               try {
                 await github.rest.issues.addLabels({
@@ -272,7 +275,7 @@ jobs:
             }
 
             if (isTransientUpstreamError) {
-              core.warning(`AI Solver skipped comment due to transient upstream error: ${summary}`);
+              core.warning(`AI Solver skipped comment due to provider/infra unavailability (${status}): ${summary}`);
               return;
             }
 

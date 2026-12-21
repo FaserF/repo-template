@@ -248,9 +248,6 @@ def sync_scripts_and_files(
         ".github/PULL_REQUEST_TEMPLATE.md",
         ".github/changelog-config.json",
         ".github/labeler.yml",
-        ".github/workflows/labeler.yml",
-        ".github/workflows/deprecated-guard.yml",
-        ".github/renovate.json",
         ".github/ISSUE_TEMPLATE/bug_report.yml",
         ".github/ISSUE_TEMPLATE/feature_request.yml",
         ".github/ISSUE_TEMPLATE/config.yml",
@@ -258,11 +255,6 @@ def sync_scripts_and_files(
         src_path = template_dir / src_rel
         dst_path = clone_path / src_rel
         if not src_path.exists():
-            continue
-        if (
-            src_rel == ".github/renovate.json"
-            and (clone_path / "renovate.json").exists()
-        ):
             continue
         raw_issue_tpl = repo_cfg.get("issue_templates")
         issue_tpl_cfg: dict[str, Any] = (
@@ -279,7 +271,6 @@ def sync_scripts_and_files(
             "SECURITY.md",
             ".gitignore",
             ".markdownlint-cli2.jsonc",
-            ".github/renovate.json",
         ):
             continue
 
@@ -307,6 +298,39 @@ def sync_scripts_and_files(
             changes.configs.append(ChangeEntry(name=src_rel, action="added"))
         elif new_txt != old_txt:
             changes.configs.append(ChangeEntry(name=src_rel, action="updated"))
+
+    # Sync centralized Python lint/type configs into .github/faserf/
+    py_cfg_dir = template_dir / "templates" / "python-config"
+    is_python_repo = repo_type in ("ha-integration", "python", "ha-addon") or any(
+        (clone_path / marker).exists()
+        for marker in (
+            "pyproject.toml",
+            "custom_components",
+            "requirements.txt",
+            "requirements_test.txt",
+        )
+    )
+    if is_python_repo and py_cfg_dir.is_dir():
+        for cfg_name in ("ruff.toml", "mypy.ini"):
+            src_cfg = py_cfg_dir / cfg_name
+            if not src_cfg.is_file():
+                continue
+            dst_cfg = clone_path / ".github" / "faserf" / cfg_name
+            had_cfg = dst_cfg.is_file()
+            old_cfg = (
+                dst_cfg.read_text(encoding="utf-8", errors="ignore") if had_cfg else ""
+            )
+            new_cfg = src_cfg.read_text(encoding="utf-8")
+            if old_cfg != new_cfg:
+                dst_cfg.parent.mkdir(parents=True, exist_ok=True)
+                dst_cfg.write_text(new_cfg, encoding="utf-8", newline="\n")
+                changes.configs.append(
+                    ChangeEntry(
+                        name=f".github/faserf/{cfg_name}",
+                        action="updated" if had_cfg else "added",
+                        note="Synced centralized Python toolchain config from repo-template",
+                    )
+                )
 
     prev_scripts: dict[str, str] = (
         prev_manifest.get("scripts", {})

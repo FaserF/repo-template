@@ -110,7 +110,10 @@ TOOLS: list[dict[str, Any]] = [
     _tool(
         "write_file",
         "Write full content to a repository file.",
-        {"path": {"type": "string", "content": {"type": "string"}}, "content": {"type": "string"}},
+        {
+            "path": {"type": "string", "content": {"type": "string"}},
+            "content": {"type": "string"},
+        },
         ["path", "content"],
     ),
     _tool(
@@ -294,7 +297,9 @@ def fetch_failed_run_logs(repo: str, failed_run_id: str, token: str) -> str:
     if not repo or not token:
         return ""
     try:
-        jobs_data = gh_api(f"repos/{repo}/actions/runs/{failed_run_id}/jobs", token) or {}
+        jobs_data = (
+            gh_api(f"repos/{repo}/actions/runs/{failed_run_id}/jobs", token) or {}
+        )
         failed_jobs = [
             j for j in (jobs_data.get("jobs") or []) if j.get("conclusion") == "failure"
         ]
@@ -310,14 +315,23 @@ def fetch_failed_run_logs(repo: str, failed_run_id: str, token: str) -> str:
             log_tail = ""
             if job.get("id"):
                 try:
-                    raw_log = gh_api_text(f"repos/{repo}/actions/jobs/{job['id']}/logs", token)
+                    raw_log = gh_api_text(
+                        f"repos/{repo}/actions/jobs/{job['id']}/logs", token
+                    )
                     lines = raw_log.splitlines()
                     important = [
                         ln
                         for ln in lines
                         if any(
                             k in ln.lower()
-                            for k in ("##[error]", "##[warning]", "error ", "warning:", "failed", "exit code")
+                            for k in (
+                                "##[error]",
+                                "##[warning]",
+                                "error ",
+                                "warning:",
+                                "failed",
+                                "exit code",
+                            )
                         )
                     ]
                     chosen = important[-25:] if important else lines[-40:]
@@ -328,6 +342,77 @@ def fetch_failed_run_logs(repo: str, failed_run_id: str, token: str) -> str:
         return "\n\n".join(snippets)[-5000:]
     except (urllib.error.URLError, json.JSONDecodeError, OSError):
         return ""
+
+
+DEFAULT_OMNIROUTE_MODELS = "auto/coding,auto"
+OMNIROUTE_USER_AGENT = (
+    "faserf-fleet-ci/6.0.0 (+https://github.com/FaserF/repo-template)"
+)
+
+
+class OmniRouteUnavailableError(RuntimeError):
+    """Provider/infra failure (auth, edge block, rate limit, 5xx, timeout): soft-fail, not a logic bug."""
+
+    def __init__(
+        self,
+        kind: str,
+        detail: str,
+        *,
+        status: int = 0,
+        models: list[str] | None = None,
+    ) -> None:
+        self.kind, self.detail, self.status, self.models = (
+            kind,
+            detail,
+            status,
+            list(models or []),
+        )
+        tried = f" (models tried: {', '.join(self.models)})" if self.models else ""
+        super().__init__(f"{kind}: {detail}{tried}")
+
+
+def omniroute_models(primary: str = "") -> list[str]:
+    """Ordered, de-duplicated model fallback list: primary, then env OMNIROUTE_MODELS."""
+    extra = (os.environ.get("OMNIROUTE_MODELS") or DEFAULT_OMNIROUTE_MODELS).split(",")
+    return list(dict.fromkeys(m.strip() for m in [primary, *extra] if m and m.strip()))
+
+
+def omniroute_headers(api_key: str) -> dict[str, str]:
+    """Explicit headers: Cloudflare BIC (error 1010) blocks the default Python-urllib User-Agent."""
+    return {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": os.environ.get("OMNIROUTE_USER_AGENT") or OMNIROUTE_USER_AGENT,
+    }
+
+
+def describe_http_error(exc: urllib.error.HTTPError) -> str:
+    """Summarise an HTTPError, flagging Cloudflare edge blocks explicitly."""
+    try:
+        body = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
+    except (OSError, ValueError):
+        body = ""
+    hint = ""
+    low = body.lower()
+    if "error code: 1010" in low or "1010" in low and "cloudflare" in low:
+        hint = " [Cloudflare edge block, error 1010: browser-integrity check rejected the client User-Agent]"
+    elif "cloudflare" in low or "<html" in low:
+        hint = " [Cloudflare/edge HTML response, request did not reach OmniRoute]"
+    snippet = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body)).strip()[:200]
+    return f"HTTP {exc.code} {exc.reason}{hint}" + (f": {snippet}" if snippet else "")
+
+
+def soft_fail(title: str, detail: str) -> None:
+    """Emit ::warning:: plus a job-summary block for neutral (exit 0) provider failures."""
+    clean = detail.replace("\r", " ").replace("\n", " ")[:900]
+    print(f"::warning title={title}::{clean}")
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as fh:
+            fh.write(
+                f"### ⚠️ {title}\n\n{detail}\n\n_Provider/infra failure: job marked neutral (exit 0)._\n\n"
+            )
 
 
 def call_omniroute(
@@ -341,15 +426,21 @@ def call_omniroute(
     max_tokens: int | None = None,
     response_format: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    """Call OmniRoute chat completions with Cloudflare 522/5xx/429 retry & model escalation."""
-    url = f"{base_url.rstrip('/')}/chat/completions"
-    candidates = list(
-        dict.fromkeys(
-            [model, "auto/coding", "auto/smart", "auto/fast", "auto/system1-router"]
+    """Call OmniRoute chat completions with 429/5xx retry and OMNIROUTE_MODELS fallback.
+
+    Raises OmniRouteUnavailableError for provider/infra failures (auth, edge block,
+    unknown model, rate limit, 5xx, timeouts) after exhausting the fallback list.
+    """
+    if not base_url or not api_key:
+        raise OmniRouteUnavailableError(
+            "missing-credentials", "OMNIROUTE_BASE_URL or OMNIROUTE_API_KEY is empty"
         )
-    )
-    last_exc: Exception | None = None
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    candidates = omniroute_models(model)
+    last_detail, last_kind, last_status = "no response", "unavailable", 0
+    tried: list[str] = []
     for candidate_model in candidates:
+        tried.append(candidate_model)
         for attempt in range(3):
             payload: dict[str, Any] = {
                 "model": candidate_model,
@@ -368,20 +459,23 @@ def call_omniroute(
             req = urllib.request.Request(
                 url,
                 data=json.dumps(payload).encode("utf-8"),
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                    "User-Agent": "FaserF-AI-Suite",
-                },
+                headers=omniroute_headers(api_key),
                 method="POST",
             )
             try:
                 with urllib.request.urlopen(req, timeout=120) as resp:
                     return json.loads(resp.read().decode("utf-8"))
             except urllib.error.HTTPError as exc:
-                last_exc = exc
+                last_detail, last_status = describe_http_error(exc), exc.code
+                if exc.code in (401, 403):
+                    last_kind = "auth-or-edge-block"
+                    break  # credential/edge problem: next model (cheap), no retries
+                if exc.code in (400, 404, 422):
+                    last_kind = "model-unavailable"
+                    break  # likely unknown/disabled model combo: try next fallback
                 if exc.code < 500 and exc.code != 429:
-                    raise
+                    raise  # genuine client/logic error: stay red
+                last_kind = "rate-limited" if exc.code == 429 else "upstream-5xx"
                 if attempt < 2:
                     retry_after = 0
                     if exc.code in (429, 502, 503, 504) and exc.headers:
@@ -394,17 +488,29 @@ def call_omniroute(
                     base_delay = (
                         15 * (attempt + 1)
                         if exc.code == 429
-                        else (5 * (attempt + 1) if exc.code in (502, 503, 504) else 2**attempt)
+                        else (
+                            5 * (attempt + 1)
+                            if exc.code in (502, 503, 504)
+                            else 2**attempt
+                        )
                     )
-                    jitter = random.uniform(2.0, 8.0) if exc.code in (429, 502, 503, 504) else 0.0
+                    jitter = (
+                        random.uniform(2.0, 8.0)
+                        if exc.code in (429, 502, 503, 504)
+                        else 0.0
+                    )
                     time.sleep(min(max(retry_after, base_delay) + jitter, 60))
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                last_exc = exc
+                last_kind, last_detail, last_status = (
+                    "network-timeout",
+                    f"{type(exc).__name__}: {exc}",
+                    0,
+                )
                 if attempt < 2:
                     time.sleep(2**attempt)
-    if last_exc is not None:
-        raise last_exc
-    raise RuntimeError("No OmniRoute candidate models available")
+    raise OmniRouteUnavailableError(
+        last_kind, last_detail, status=last_status, models=tried
+    )
 
 
 def fetch_unresolved_threads(repo: str, pr_num: int, token: str) -> list[str]:
@@ -435,17 +541,14 @@ def fetch_unresolved_threads(repo: str, pr_num: int, token: str) -> list[str]:
             "graphql",
             token,
             method="POST",
-            body={"query": query, "variables": {"owner": owner, "name": name, "pr": pr_num}},
+            body={
+                "query": query,
+                "variables": {"owner": owner, "name": name, "pr": pr_num},
+            },
         )
-        nodes = (
-            (res or {})
-            .get("data", {})
-            .get("repository", {})
-            .get("pullRequest", {})
-            .get("reviewThreads", {})
-            .get("nodes")
-            or []
-        )
+        nodes = (res or {}).get("data", {}).get("repository", {}).get(
+            "pullRequest", {}
+        ).get("reviewThreads", {}).get("nodes") or []
         out = []
         for n in nodes:
             if n.get("isResolved"):
@@ -482,15 +585,25 @@ def build_context_prompt(
 
     if is_pr:
         run_cmd(["git", "fetch", "origin", base_ref])
-        merge_res = run_cmd(["git", "merge", f"origin/{base_ref}", "--no-commit", "--no-ff"])
+        merge_res = run_cmd(
+            ["git", "merge", f"origin/{base_ref}", "--no-commit", "--no-ff"]
+        )
         if merge_res[0] != 0:
-            _, status_out, _ = run_cmd(["git", "diff", "--name-only", "--diff-filter=U"])
+            _, status_out, _ = run_cmd(
+                ["git", "diff", "--name-only", "--diff-filter=U"]
+            )
             conflict_files = [f for f in status_out.splitlines() if f.strip()]
-            sections.append(f"MERGE CONFLTS DETECTED against {base_ref}: {conflict_files}".replace("CONFLTS", "CONFLICTS"))
+            sections.append(
+                f"MERGE CONFLTS DETECTED against {base_ref}: {conflict_files}".replace(
+                    "CONFLTS", "CONFLICTS"
+                )
+            )
         else:
             run_cmd(["git", "merge", "--abort"])
 
-        _, diff_stat, _ = run_cmd(["git", "diff", f"origin/{base_ref}...HEAD", "--stat"])
+        _, diff_stat, _ = run_cmd(
+            ["git", "diff", f"origin/{base_ref}...HEAD", "--stat"]
+        )
         sections.append(f"PR Diff Stat:\n{diff_stat[:2000]}")
 
         if repo and number > 0:
@@ -503,17 +616,24 @@ def build_context_prompt(
                     f"- [{((item.get('user') or {}).get('login') or '').lower()}] {(item.get('body') or '').strip()[:400]}"
                     for item in comments[-8:]
                     if (item.get("body") or "").strip()
-                    and any(k in ((item.get("user") or {}).get("login") or "").lower() for k in ("coderabbit", "hermes", "faserf", "github-actions"))
+                    and any(
+                        k in ((item.get("user") or {}).get("login") or "").lower()
+                        for k in ("coderabbit", "hermes", "faserf", "github-actions")
+                    )
                 ]
                 if fb_lines:
-                    sections.append("Recent Bot/Maintainer Comments:\n" + "\n".join(fb_lines[:10]))
+                    sections.append(
+                        "Recent Bot/Maintainer Comments:\n" + "\n".join(fb_lines[:10])
+                    )
             except (urllib.error.URLError, json.JSONDecodeError, OSError) as exc:
                 sections.append(f"(Could not load PR comments cleanly: {exc})")
 
         if failed_run_id:
             log_tail = fetch_failed_run_logs(repo, failed_run_id, token)
             if log_tail:
-                sections.append(f"Failing Workflow Run #{failed_run_id} Log Tail:\n{log_tail}")
+                sections.append(
+                    f"Failing Workflow Run #{failed_run_id} Log Tail:\n{log_tail}"
+                )
     elif repo and number > 0:
         try:
             comments = gh_api(f"repos/{repo}/issues/{number}/comments", token) or []

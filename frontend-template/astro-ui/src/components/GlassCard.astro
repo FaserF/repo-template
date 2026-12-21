@@ -3,6 +3,8 @@ export interface Props {
   href?: string;
   interactive?: boolean;
   reveal?: boolean;
+  /** Apply translucent glass blur (chrome only). Data cards default to solid `--faserf-surface`. */
+  chrome?: boolean;
   class?: string;
 }
 
@@ -10,11 +12,12 @@ const {
   href,
   interactive = true,
   reveal = false,
+  chrome = false,
   class: className = "",
 } = Astro.props;
 
 const classes = [
-  "faserf-glass",
+  chrome ? "faserf-glass" : "",
   "faserf-card",
   interactive ? "faserf-card-interactive" : "",
   reveal ? "faserf-reveal" : "",

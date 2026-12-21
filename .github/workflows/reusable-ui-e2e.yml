@@ -1,0 +1,128 @@
+name: Reusable UI E2E (Playwright + Axe + PWA)
+
+on:
+  workflow_call:
+    inputs:
+      dist_dir:
+        description: "Built dist directory to serve (used when url is empty)"
+        type: string
+        default: "dist"
+      url:
+        description: "Optional live base URL to test instead of serving dist_dir"
+        type: string
+        default: ""
+      health_url:
+        description: "Optional health URL to poll before starting Playwright"
+        type: string
+        default: ""
+      mode:
+        description: "App mode: 'astro', 'pages', 'addon-ui', 'ha-panel', 'web-spa', or 'fullstack'"
+        type: string
+        default: "astro"
+      routes:
+        description: "Comma-separated routes to verify"
+        type: string
+        default: "/"
+      base_path:
+        description: "Optional URL base path prefix to strip when serving dist_dir"
+        type: string
+        default: ""
+      themes:
+        description: "Comma-separated color schemes to test ('light,dark')"
+        type: string
+        default: "light,dark"
+      check_offline:
+        description: "Verify offline resilience (no blank screen on network drop)"
+        type: boolean
+        default: false
+      check_pwa:
+        description: "Force PWA installability check (manifest + SW; skipped automatically for ha-panel)"
+        type: boolean
+        default: false
+      build_cmd:
+        description: "Optional build command to run before Playwright E2E"
+        type: string
+        default: ""
+      working_dir:
+        description: "Working directory for build_cmd"
+        type: string
+        default: "."
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for E2E script"
+        type: string
+        default: "v6"
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  ui-e2e:
+    name: UI E2E (${{ inputs.mode }})
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Target Repo
+        uses: actions/checkout@v7
+
+      - name: Checkout FaserF/repo-template E2E script
+        if: github.repository != 'FaserF/repo-template'
+        uses: actions/checkout@v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref || 'v6' }}
+          path: .faserf-template
+          sparse-checkout: |
+            scripts/test_ui_e2e.mjs
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
+
+      - name: Build Target (optional)
+        if: inputs.build_cmd != ''
+        working-directory: ${{ inputs.working_dir }}
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
+          ${{ inputs.build_cmd }}
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-v4
+
+      - name: Run Playwright E2E (390x844, 820x1180, 1440x900 × light/dark + axe-core + PWA)
+        run: |
+          npm install --no-save playwright @axe-core/playwright
+          if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          fi
+          E2E_SCRIPT="scripts/test_ui_e2e.mjs"
+          if [ ! -f "$E2E_SCRIPT" ]; then E2E_SCRIPT=".faserf-template/scripts/test_ui_e2e.mjs"; fi
+          TARGET_ARGS=(--dist "${{ inputs.dist_dir }}")
+          if [ -n "${{ inputs.url }}" ]; then TARGET_ARGS=(--url "${{ inputs.url }}"); fi
+          if [ -n "${{ inputs.health_url }}" ]; then TARGET_ARGS+=(--health-url "${{ inputs.health_url }}"); fi
+          EXTRA_ARGS=(--themes "${{ inputs.themes }}")
+          if [ -n "${{ inputs.base_path }}" ]; then EXTRA_ARGS+=(--base "${{ inputs.base_path }}"); fi
+          if [ "${{ inputs.check_offline }}" = "true" ]; then EXTRA_ARGS+=(--check-offline); fi
+          if [ "${{ inputs.check_pwa }}" = "true" ] && [ "${{ inputs.mode }}" != "ha-panel" ]; then EXTRA_ARGS+=(--check-pwa); fi
+          node "$E2E_SCRIPT" "${TARGET_ARGS[@]}" --mode "${{ inputs.mode }}" --routes "${{ inputs.routes }}" "${EXTRA_ARGS[@]}" --screenshots .tmp-ui-e2e-shots
+
+      - name: Upload E2E Screenshots
+        if: always() && hashFiles('.tmp-ui-e2e-shots/**') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-e2e-screenshots-${{ inputs.mode }}
+          path: .tmp-ui-e2e-shots/
+          retention-days: 14

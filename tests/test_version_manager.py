@@ -149,21 +149,27 @@ class VersionChannelTests(unittest.TestCase):
     def test_get_current_version_never_regresses_below_tag_or_file(self) -> None:
         from unittest import mock
 
-        with mock.patch(
-            "scripts.version_manager.get_file_version", return_value="2.1.0"
-        ), mock.patch(
-            "scripts.version_manager.subprocess.check_output",
-            return_value="v2.0.8\nv2.1.0b0\n",
+        with (
+            mock.patch(
+                "scripts.version_manager.get_file_version", return_value="2.1.0"
+            ),
+            mock.patch(
+                "scripts.version_manager.subprocess.check_output",
+                return_value="v2.0.8\nv2.1.0b0\n",
+            ),
         ):
             self.assertEqual(vm.get_current_version(from_files=False), "2.1.0")
             self.assertEqual(
                 vm.calculate_version("stable", "patch", from_files=False), "2.1.1"
             )
-        with mock.patch(
-            "scripts.version_manager.get_file_version", return_value="2.0.8"
-        ), mock.patch(
-            "scripts.version_manager.subprocess.check_output",
-            return_value="v2.0.8\nv2.1.0b0\n",
+        with (
+            mock.patch(
+                "scripts.version_manager.get_file_version", return_value="2.0.8"
+            ),
+            mock.patch(
+                "scripts.version_manager.subprocess.check_output",
+                return_value="v2.0.8\nv2.1.0b0\n",
+            ),
         ):
             self.assertEqual(vm.get_current_version(from_files=False), "2.1.0b0")
             self.assertEqual(

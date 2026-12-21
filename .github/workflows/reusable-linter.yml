@@ -33,13 +33,13 @@ jobs:
           has_py="false"
           has_node="false"
           has_sh="false"
-          if find . -name "*.py" -not -path "./.git/*" -not -path "./node_modules/*" | grep -q .; then
+          if [ -n "$(find . -name '*.py' -not -path './.git/*' -not -path './node_modules/*' -print -quit)" ]; then
             has_py="true"
           fi
           for d in . frontend web admin panel; do
             if [ -f "$d/package.json" ]; then has_node="true"; fi
           done
-          if find . -name "*.sh" -not -path "./.git/*" -not -path "./node_modules/*" | grep -q .; then
+          if [ -n "$(find . -name '*.sh' -not -path './.git/*' -not -path './node_modules/*' -print -quit)" ]; then
             has_sh="true"
           fi
           {
@@ -92,11 +92,12 @@ jobs:
 
       - name: Markdown & Docs Linter (markdownlint-cli2)
         run: |
+          MD_LINT="markdownlint-cli2@0.25.0"
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
-            npx --yes markdownlint-cli2 "**/*.md"
+            npx --yes "$MD_LINT" "**/*.md"
           else
             curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/.markdownlint-cli2.jsonc -o /tmp/.markdownlint-cli2.jsonc
-            npx --yes markdownlint-cli2 --config /tmp/.markdownlint-cli2.jsonc "**/*.md"
+            npx --yes "$MD_LINT" --config /tmp/.markdownlint-cli2.jsonc "**/*.md"
           fi
 
       - name: MkDocs Strict Build Check
@@ -113,7 +114,7 @@ jobs:
       - name: Ruff Linter & Formatter (Python)
         if: steps.detect.outputs.has_python == 'true'
         run: |
-          command -v ruff >/dev/null 2>&1 || python3 -m pip install --quiet ruff
+          python3 -m pip install --quiet "ruff==0.17.8"
           if [ "${{ inputs.autofix_pr }}" = "true" ] && [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.fork }}" = "false" ] && [ "${{ github.event.pull_request.draft }}" = "false" ]; then
             ruff check --fix --select E,F,W,I,UP --ignore E501,C901 .
             ruff format .
@@ -129,19 +130,35 @@ jobs:
           fi
 
       - name: Actionlint (GitHub Actions Workflows)
-        uses: raven-actions/actionlint@v2
-        with:
-          pyflakes: false
-          flags: "-ignore create-github-app-token"
+        if: hashFiles('.github/workflows/*.yml', '.github/workflows/*.yaml') != ''
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            (sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck) || true
+          fi
+          arch="$(uname -m)"
+          case "$arch" in
+            x86_64|amd64) al_arch="amd64" ;;
+            aarch64|arm64) al_arch="arm64" ;;
+            *) echo "::warning::Unsupported architecture for actionlint: $arch"; exit 0 ;;
+          esac
+          mkdir -p /tmp/actionlint-bin
+          curl -fsSL --retry 3 \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${al_arch}.tar.gz" \
+            -o /tmp/actionlint.tar.gz
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp/actionlint-bin actionlint
+          chmod +x /tmp/actionlint-bin/actionlint
+          /tmp/actionlint-bin/actionlint -pyflakes="" -ignore "create-github-app-token"
 
       - name: ShellCheck (when *.sh present)
         if: steps.detect.outputs.has_sh == 'true' && inputs.tier != 'short'
         run: |
           if ! command -v shellcheck >/dev/null 2>&1; then
-            sudo apt-get update -y && sudo apt-get install -y shellcheck || true
+            (sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck) || true
           fi
           if command -v shellcheck >/dev/null 2>&1; then
-            find . -name "*.sh" -not -path "./.git/*" -not -path "./node_modules/*" | sort | while IFS= read -r script; do
+            find . -name "*.sh" -not -path "./.git/*" -not -path "./node_modules/*" -print0 | sort -z | while IFS= read -r -d '' script; do
               shellcheck --severity=warning --shell=bash "$script" || echo "::warning::ShellCheck warning in $script"
             done
           fi

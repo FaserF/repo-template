@@ -1,5 +1,6 @@
 import { LitElement, css, html } from "lit";
 import { property } from "lit/decorators.js";
+import { errorMessage, fmtValue } from "../format.js";
 import "./states.js";
 
 export interface FaserfDataTableColumn {
@@ -92,7 +93,7 @@ export class FaserfDataTable extends LitElement {
       return html`
         <faserf-error-state
           heading="Failed to load data"
-          .message=${this.error}
+          .message=${errorMessage(this.error)}
           @retry=${(e: Event) => {
             e.stopPropagation();
             this.dispatchEvent(new CustomEvent("retry", { bubbles: true, composed: true }));
@@ -127,7 +128,7 @@ export class FaserfDataTable extends LitElement {
                   ${this.columns.map(
                     (col) => html`
                       <td data-label=${col.label} style=${`text-align:${col.align ?? "left"}`}>
-                        ${String(row[col.key] ?? "—")}
+                        ${fmtValue(row[col.key])}
                       </td>
                     `,
                   )}

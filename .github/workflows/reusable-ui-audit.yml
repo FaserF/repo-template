@@ -54,7 +54,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for validator scripts"
         type: string
-        default: "v5"
+        default: "v6"
 
 permissions:
   contents: read
@@ -74,7 +74,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: FaserF/repo-template
-          ref: ${{ inputs.template_ref || 'v5' }}
+          ref: ${{ inputs.template_ref || 'v6' }}
           path: .faserf-template
           sparse-checkout: |
             scripts/validate_ui_contract.mjs
@@ -102,7 +102,9 @@ jobs:
         run: |
           VALIDATOR="scripts/validate_ui_contract.mjs"
           if [ ! -f "$VALIDATOR" ]; then VALIDATOR=".faserf-template/scripts/validate_ui_contract.mjs"; fi
-          node "$VALIDATOR" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}"
+          BASE_ARGS=()
+          if [ -n "${{ inputs.base_path }}" ]; then BASE_ARGS=(--base "${{ inputs.base_path }}"); fi
+          node "$VALIDATOR" --dist "${{ inputs.dist_dir }}" --mode "${{ inputs.mode }}" "${BASE_ARGS[@]}"
 
       - name: Run UX & PWA Compliance Scanner
         run: |

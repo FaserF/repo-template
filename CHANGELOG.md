@@ -1,5 +1,8 @@
 # Changelog
 
+## 2026.11.2 (2026-12-21)
+
+- Maintenance and dependency updates.
 ## [5.0.2] - 2026-12-20
 
 ### Added

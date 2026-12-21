@@ -292,7 +292,9 @@ def _fetch_release_stats(repo: str, token: str = "") -> dict[str, int] | None:
         for asset in (rel.get("assets") or [])
         if isinstance(asset, dict)
     )
-    latest_assets = releases[0].get("assets") or [] if isinstance(releases[0], dict) else []
+    latest_assets = (
+        releases[0].get("assets") or [] if isinstance(releases[0], dict) else []
+    )
     latest_downloads = sum(
         int(a.get("download_count") or 0) for a in latest_assets if isinstance(a, dict)
     )

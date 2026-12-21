@@ -1,0 +1,43 @@
+{
+  "id": "/pages-template/",
+  "name": "FaserF GitHub Pages Platform (`pages-template`)",
+  "short_name": "FaserF GitHub Pages Plat",
+  "description": "Lean, Microsoft-Learn-style documentation engine powered by Astro Starlight and Pagefind. Downstream repositories require zero Node.js/Astro boilerplate.",
+  "start_url": "/pages-template/",
+  "scope": "/pages-template/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
+  "theme_color": "#0b0e14",
+  "background_color": "#0b0e14",
+  "icons": [
+    {
+      "src": "/pages-template/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pages-template/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pages-template/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Home",
+      "short_name": "Home",
+      "url": "/pages-template/"
+    }
+  ],
+  "screenshots": []
+}

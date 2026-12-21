@@ -82,11 +82,27 @@ export class FaserfStatusBanner extends LitElement {
     this.message = detail?.message ?? "App is ready to work offline.";
   };
 
+  private _onOffline = () => {
+    this.mode = "offline";
+    this.message = "You are offline. Changes will sync when reconnected.";
+  };
+
+  private _onOnline = () => {
+    if (this.mode === "offline") {
+      this.mode = "hidden";
+    }
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.autoListen && typeof globalThis.window !== "undefined") {
       globalThis.window.addEventListener("faserf:sw-need-refresh", this._onNeedRefresh);
       globalThis.window.addEventListener("faserf:sw-offline-ready", this._onOfflineReady);
+      globalThis.window.addEventListener("offline", this._onOffline);
+      globalThis.window.addEventListener("online", this._onOnline);
+      if (typeof globalThis.navigator !== "undefined" && globalThis.navigator.onLine === false && this.mode === "hidden") {
+        this._onOffline();
+      }
     }
   }
 
@@ -95,6 +111,8 @@ export class FaserfStatusBanner extends LitElement {
     if (typeof globalThis.window !== "undefined") {
       globalThis.window.removeEventListener("faserf:sw-need-refresh", this._onNeedRefresh);
       globalThis.window.removeEventListener("faserf:sw-offline-ready", this._onOfflineReady);
+      globalThis.window.removeEventListener("offline", this._onOffline);
+      globalThis.window.removeEventListener("online", this._onOnline);
     }
   }
 

@@ -197,7 +197,11 @@ def dispatch_counterpart_sync(
         if counterpart_type == "ha-addon":
             if not counterpart_app:
                 return False, "counterpart_app missing for ha-addon sync"
-            ver_flag = f"version={bump_level}" if cross_scheme else f"custom_version={clean_ver}"
+            ver_flag = (
+                f"version={bump_level}"
+                if cross_scheme
+                else f"custom_version={clean_ver}"
+            )
             cmd = [
                 "gh",
                 "workflow",

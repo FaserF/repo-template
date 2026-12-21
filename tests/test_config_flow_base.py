@@ -47,7 +47,9 @@ def _load_config_flow_base() -> types.ModuleType:
             def async_abort(self, **kwargs: Any) -> dict[str, Any]:
                 return {"type": "abort", **kwargs}
 
-            def async_update_reload_and_abort(self, entry: Any, **kwargs: Any) -> dict[str, Any]:
+            def async_update_reload_and_abort(
+                self, entry: Any, **kwargs: Any
+            ) -> dict[str, Any]:
                 return {"type": "abort", "reason": "reconfigure_successful", **kwargs}
 
         class _OptionsFlow:
@@ -161,7 +163,9 @@ class ConfigFlowBaseTests(unittest.TestCase):
         class OptOutFlow(self.mod.BaseConfigFlow):
             PRIVACY_STEP_ENABLED = False
 
-        res_skip = asyncio.run(OptOutFlow().async_finish_with_privacy("Local", {"host": "10.0.0.2"}))
+        res_skip = asyncio.run(
+            OptOutFlow().async_finish_with_privacy("Local", {"host": "10.0.0.2"})
+        )
         self.assertEqual(res_skip["type"], "create_entry")
         self.assertEqual(res_skip["data"], {"host": "10.0.0.2"})
 
@@ -175,7 +179,9 @@ class ConfigFlowBaseTests(unittest.TestCase):
         self.assertEqual(opt.get_option("host"), "a")
         self.assertEqual(opt.get_option("missing", 42), 42)
 
-        self.assertEqual(self.mod.map_connection_error(TimeoutError("t")), "cannot_connect")
+        self.assertEqual(
+            self.mod.map_connection_error(TimeoutError("t")), "cannot_connect"
+        )
         self.assertEqual(
             self.mod.map_connection_error(RuntimeError("HTTP 401 Unauthorized")),
             "invalid_auth",
@@ -197,8 +203,12 @@ class ConfigFlowBaseTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            changes = SyncChangeSet(repo_full_name="FaserF/demo", repo_type="ha-integration")
-            sync_ha_config_flow_base(repo, "ha-integration", {}, changes, ChangeEntry, REPO_ROOT)
+            changes = SyncChangeSet(
+                repo_full_name="FaserF/demo", repo_type="ha-integration"
+            )
+            sync_ha_config_flow_base(
+                repo, "ha-integration", {}, changes, ChangeEntry, REPO_ROOT
+            )
             self.assertTrue((comp / "config_flow_base.py").is_file())
             strings = json.loads((comp / "strings.json").read_text(encoding="utf-8"))
             self.assertIn("privacy", strings["config"]["step"])
@@ -208,9 +218,13 @@ class ConfigFlowBaseTests(unittest.TestCase):
             repo2 = Path(tmp) / "optout"
             comp2 = repo2 / "custom_components" / "demo2"
             comp2.mkdir(parents=True)
-            (comp2 / "manifest.json").write_text('{"domain": "demo2"}', encoding="utf-8")
+            (comp2 / "manifest.json").write_text(
+                '{"domain": "demo2"}', encoding="utf-8"
+            )
             (comp2 / "strings.json").write_text('{"config": {}}', encoding="utf-8")
-            changes2 = SyncChangeSet(repo_full_name="FaserF/demo2", repo_type="ha-integration")
+            changes2 = SyncChangeSet(
+                repo_full_name="FaserF/demo2", repo_type="ha-integration"
+            )
             sync_ha_config_flow_base(
                 repo2,
                 "ha-integration",
@@ -236,7 +250,9 @@ class ConfigFlowBaseTests(unittest.TestCase):
             loop = asyncio.get_running_loop()
 
             class _FakeHass:
-                def async_create_task(self, coro: Any, name: str = "") -> asyncio.Task[Any]:
+                def async_create_task(
+                    self, coro: Any, name: str = ""
+                ) -> asyncio.Task[Any]:
                     return loop.create_task(coro, name=name)
 
             flow.hass = _FakeHass()

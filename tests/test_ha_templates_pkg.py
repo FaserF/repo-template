@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import configparser
 import importlib
 import sys
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 
-PKG_SRC = (
-    Path(__file__).resolve().parent.parent / "packages" / "faserf-ha-templates" / "src"
-)
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PKG_SRC = REPO_ROOT / "packages" / "faserf-ha-templates" / "src"
 if str(PKG_SRC) not in sys.path:
     sys.path.insert(0, str(PKG_SRC))
 
@@ -158,3 +159,110 @@ def test_clean_attributes_and_hygiene_schema() -> None:
         "prune_stale_entities",
         "stale_entity_ttl_hours",
     } <= keys
+
+
+def _dep_names(deps: list[str]) -> set[str]:
+    names: set[str] = set()
+    for dep in deps:
+        for sep in ("==", ">=", "<=", "~=", "!=", ";", " "):
+            dep = dep.split(sep, 1)[0]
+        names.add(dep.strip().lower())
+    return names
+
+
+def test_ha_templates_pyproject_test_and_lint_extras() -> None:
+    pyproject = REPO_ROOT / "packages" / "faserf-ha-templates" / "pyproject.toml"
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    project = data["project"]
+    assert project["name"] == "faserf-ha-templates"
+    assert project["version"] == "6.0.0"
+
+    extras = project["optional-dependencies"]
+    assert "test" in extras
+    assert "lint" in extras
+
+    test_names = _dep_names(extras["test"])
+    assert {
+        "bandit",
+        "freezegun",
+        "mypy",
+        "pytest",
+        "pytest-asyncio",
+        "pytest-cov",
+        "pytest-homeassistant-custom-component",
+        "pytest-socket",
+        "pytest-timeout",
+        "pytest-xdist",
+        "pyyaml",
+        "ruff",
+        "syrupy",
+        "types-pyyaml",
+        "types-requests",
+    } <= test_names
+
+    lint_names = _dep_names(extras["lint"])
+    assert {"bandit", "mypy", "ruff", "types-pyyaml", "types-requests"} <= lint_names
+    assert "pytest-homeassistant-custom-component" not in lint_names
+
+
+def test_addon_sdk_pyproject_test_extra() -> None:
+    pyproject = REPO_ROOT / "packages" / "faserf-addon-sdk" / "pyproject.toml"
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    project = data["project"]
+    assert project["name"] == "faserf-addon-sdk"
+    assert project["version"] == "6.0.0"
+
+    extras = project["optional-dependencies"]
+    assert "test" in extras
+    test_names = _dep_names(extras["test"])
+    assert {
+        "bandit",
+        "mypy",
+        "pytest",
+        "pytest-asyncio",
+        "pytest-cov",
+        "pytest-timeout",
+        "pyyaml",
+        "ruff",
+        "types-pyyaml",
+        "types-requests",
+    } <= test_names
+    assert "pytest-homeassistant-custom-component" not in test_names
+
+
+def test_python_config_templates_parse_and_merge(tmp_path: Path) -> None:
+    cfg_dir = REPO_ROOT / "templates" / "python-config"
+
+    ruff_data = tomllib.loads((cfg_dir / "ruff.toml").read_text(encoding="utf-8"))
+    assert ruff_data["target-version"] in {"py313", "py314"}
+    assert ruff_data["line-length"] == 88
+    assert {"E", "F", "W", "I", "UP", "B", "C4"} <= set(ruff_data["lint"]["select"])
+    assert ruff_data["format"]["quote-style"] == "double"
+
+    pytest_data = tomllib.loads((cfg_dir / "pytest.toml").read_text(encoding="utf-8"))
+    ini_opts = pytest_data["tool"]["pytest"]["ini_options"]
+    assert ini_opts["testpaths"] == ["tests"]
+    assert ini_opts["asyncio_mode"] == "auto"
+    assert any(m.startswith("slow:") for m in ini_opts["markers"])
+
+    mypy_path = cfg_dir / "mypy.ini"
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.optionxform = str  # type: ignore[assignment]
+    assert parser.read(mypy_path, encoding="utf-8") == [str(mypy_path)]
+    assert parser.has_section("mypy")
+    assert parser.getboolean("mypy", "ignore_missing_imports") is True
+    assert parser.getboolean("mypy", "disallow_untyped_defs") is True
+    assert parser.has_section("mypy-homeassistant.*")
+
+    # Verify mypy.local.ini merge semantics used by reusable-ci.yml
+    local_ini = tmp_path / "mypy.local.ini"
+    local_ini.write_text(
+        "[mypy]\npython_version = 3.13\n\n[mypy-custom_mod.*]\nignore_errors = True\n",
+        encoding="utf-8",
+    )
+    merged = configparser.ConfigParser(interpolation=None)
+    merged.optionxform = str  # type: ignore[assignment]
+    merged.read([mypy_path, local_ini], encoding="utf-8")
+    assert merged.get("mypy", "python_version") == "3.13"
+    assert merged.getboolean("mypy", "strict_equality") is True
+    assert merged.getboolean("mypy-custom_mod.*", "ignore_errors") is True

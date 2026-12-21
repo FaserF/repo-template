@@ -1,11 +1,15 @@
-"""v5 frontend codemod for downstream repositories.
+"""v6 codemod for downstream repositories.
 
 Applies idempotent migrations during template sync:
   - ``data-theme`` attribute -> ``data-faserf-theme`` in HTML/TS/JS/CSS/Astro
   - Legacy theme ids ``glass`` -> ``dark`` and ``minimal`` -> ``light`` in theme refs
-  - Internal ``@faserf/*`` dependency ranges ``^2``/``^3``/``^4`` -> ``^5.0.0``
   - Replaces copied ``frontend/shared/...`` kit imports with ``@faserf/ha-ui`` package
-    imports when ``frontend.package_mode: true`` (or ``frontend.mode: package``) is set.
+    imports when ``frontend.package_mode: true`` (or ``frontend.mode: package``) is set
+  - Rewrites ``frontend/package.json``: drops deps provided by ``@faserf/toolchain``,
+    adds ``"@faserf/toolchain": "^6.0.0"``, and bumps all ``@faserf/*`` deps to ``^6.0.0``
+  - Replaces ``frontend/vite.panel.config.ts`` with the 3-line ``@faserf/toolchain`` helper
+  - Rewrites ``requirements_test.txt`` to the single ``faserf-ha-templates[test]`` wheel
+    URL while preserving non-toolchain repo extras
 """
 
 from __future__ import annotations
@@ -15,6 +19,11 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .constants import (
+    TOOLCHAIN_PROVIDED_NPM_DEPS,
+    TOOLCHAIN_PROVIDED_PY_TEST_DEPS,
+    resolve_template_release,
+)
 from .models import ChangeEntry, SyncChangeSet
 
 IGNORED_DIRS = frozenset(
@@ -47,11 +56,12 @@ _THEME_MINIMAL_ATTR_RE = re.compile(r'(data-faserf-theme\s*=\s*["\'])minimal(["\
 _THEME_ID_MAP_RE = re.compile(
     r"""(["'])(glass|minimal)\1(?=\s*[,\]\)\}]|\s*;\s*|\s*$)"""
 )
-_FASERF_OLD_RANGE_RE = re.compile(r"^\^[234](?:\.\d+){0,2}$")
+_FASERF_OLD_RANGE_RE = re.compile(r"^\^[1-5](?:\.\d+){0,2}$")
 _SHARED_KIT_IMPORT_RE = re.compile(
     r"""(from\s+["'])(?:\.\.?/)+(?:frontend/)?shared/(?:ha-ui/)?(?:ha-panel-shell|index|tokens\.css)(?:\.ts|\.js)?(["'])"""
 )
-_TARGET_FASERF_RANGE = "^5.0.0"
+_REQ_NAME_RE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
+_TARGET_FASERF_RANGE = "^6.0.0"
 
 
 def _iter_source_files(root: Path) -> list[Path]:
@@ -75,7 +85,35 @@ def _codemod_package_json(
     if not isinstance(data, dict):
         return
 
-    updated: list[str] = []
+    rel = pkg_path.relative_to(clone_path).as_posix()
+    is_frontend_pkg = rel == "frontend/package.json"
+    notes: list[str] = []
+
+    if is_frontend_pkg:
+        dropped: list[str] = []
+        for section in ("dependencies", "devDependencies"):
+            deps = data.get(section)
+            if not isinstance(deps, dict):
+                continue
+            for dep_name in list(deps):
+                if dep_name in TOOLCHAIN_PROVIDED_NPM_DEPS:
+                    del deps[dep_name]
+                    dropped.append(dep_name)
+        if dropped:
+            notes.append("dropped toolchain deps: " + ", ".join(sorted(dropped)))
+
+        dev_deps = data.get("devDependencies")
+        if not isinstance(dev_deps, dict):
+            dev_deps = {}
+            data["devDependencies"] = dev_deps
+        current_tc = dev_deps.get("@faserf/toolchain")
+        if not isinstance(current_tc, str) or _FASERF_OLD_RANGE_RE.match(
+            current_tc.strip()
+        ):
+            dev_deps["@faserf/toolchain"] = _TARGET_FASERF_RANGE
+            notes.append(f"set @faserf/toolchain: {_TARGET_FASERF_RANGE}")
+
+    bumped: list[str] = []
     for section in DEP_SECTIONS:
         deps = data.get(section)
         if not isinstance(deps, dict):
@@ -85,17 +123,19 @@ def _codemod_package_json(
                 continue
             if _FASERF_OLD_RANGE_RE.match(spec.strip()):
                 deps[dep_name] = _TARGET_FASERF_RANGE
-                updated.append(f"{dep_name}: {spec} -> {_TARGET_FASERF_RANGE}")
+                bumped.append(f"{dep_name}: {spec} -> {_TARGET_FASERF_RANGE}")
 
-    if not updated:
+    if bumped:
+        notes.append("bumped " + ", ".join(bumped))
+
+    if not notes:
         return
     pkg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    rel = pkg_path.relative_to(clone_path).as_posix()
     changes.configs.append(
         ChangeEntry(
             name=rel,
             action="updated",
-            note="v5 codemod: bumped " + ", ".join(updated),
+            note="v6 codemod: " + "; ".join(notes),
         )
     )
 
@@ -135,12 +175,124 @@ def _rewrite_source_text(text: str, package_mode: bool) -> tuple[str, list[str]]
     return new_text, notes
 
 
-def apply_v5_frontend_codemod(
+def _resolve_ha_domain(clone_path: Path, repo_cfg: dict[str, Any]) -> str:
+    ha_cfg = repo_cfg.get("ha_integration")
+    if isinstance(ha_cfg, dict) and ha_cfg.get("domain"):
+        return str(ha_cfg["domain"]).strip()
+    cc_dir = clone_path / "custom_components"
+    if cc_dir.is_dir():
+        for comp in sorted(cc_dir.iterdir()):
+            if comp.is_dir() and (comp / "manifest.json").is_file():
+                return comp.name
+    name = clone_path.name.removeprefix("ha-")
+    return name.replace("-", "_")
+
+
+def sync_vite_panel_config(
     clone_path: Path,
     repo_cfg: dict[str, Any],
     changes: SyncChangeSet,
+) -> bool:
+    """Replace ``frontend/vite.panel.config.ts`` with the 3-line ``@faserf/toolchain`` config."""
+    fe_dir = clone_path / "frontend"
+    cfg_path = fe_dir / "vite.panel.config.ts"
+    raw_fe = repo_cfg.get("frontend")
+    fe: dict[str, Any] = raw_fe if isinstance(raw_fe, dict) else {}
+    ha_panel_enabled = bool(
+        fe.get("enabled") is True
+        and fe.get("mode", "ha-panel") == "ha-panel"
+        and (fe_dir / "package.json").is_file()
+    )
+    if not (cfg_path.is_file() or ha_panel_enabled):
+        return False
+
+    domain = _resolve_ha_domain(clone_path, repo_cfg)
+    desired = (
+        'import { defineHaPanelConfig } from "@faserf/toolchain/vite/ha-panel";\n\n'
+        f'export default defineHaPanelConfig({{ domain: "{domain}" }});\n'
+    )
+    had_file = cfg_path.is_file()
+    old_txt = cfg_path.read_text(encoding="utf-8", errors="ignore") if had_file else ""
+    if old_txt == desired:
+        return False
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_path.write_text(desired, encoding="utf-8", newline="\n")
+    changes.configs.append(
+        ChangeEntry(
+            name="frontend/vite.panel.config.ts",
+            action="updated" if had_file else "added",
+            note=f"Centralized Vite HA panel config via @faserf/toolchain (domain={domain})",
+        )
+    )
+    return True
+
+
+def codemod_requirements_test(
+    clone_path: Path,
+    repo_type: str,
+    changes: SyncChangeSet,
+    template_dir: Path | None = None,
+) -> bool:
+    """Rewrite ``requirements_test.txt`` to the single ``faserf-ha-templates[test]`` wheel + repo extras."""
+    req_path = clone_path / "requirements_test.txt"
+    if not req_path.is_file():
+        return False
+
+    original = req_path.read_text(encoding="utf-8", errors="ignore")
+    kept_lines: list[str] = []
+    had_toolchain_dep = False
+    for raw_line in original.splitlines():
+        stripped = raw_line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            kept_lines.append(raw_line)
+            continue
+        m = _REQ_NAME_RE.match(stripped)
+        if not m:
+            kept_lines.append(raw_line)
+            continue
+        norm = m.group(1).lower().replace("_", "-")
+        if norm == "faserf-ha-templates" or norm in TOOLCHAIN_PROVIDED_PY_TEST_DEPS:
+            had_toolchain_dep = True
+            continue
+        kept_lines.append(stripped)
+
+    if repo_type != "ha-integration" and not had_toolchain_dep:
+        return False
+
+    release = resolve_template_release(template_dir)
+    wheel_line = (
+        f"faserf-ha-templates[test] @ "
+        f"https://github.com/FaserF/repo-template/releases/download/v{release}/"
+        f"faserf_ha_templates-{release}-py3-none-any.whl"
+    )
+    comments = [line for line in kept_lines if line.strip().startswith("#")]
+    extras = [line for line in kept_lines if not line.strip().startswith("#")]
+    new_lines = [*comments, wheel_line, *extras]
+    new_txt = "\n".join(new_lines) + "\n"
+    if new_txt == original:
+        return False
+
+    req_path.write_text(new_txt, encoding="utf-8", newline="\n")
+    changes.configs.append(
+        ChangeEntry(
+            name="requirements_test.txt",
+            action="updated",
+            note=f"v6 codemod: centralized test toolchain via faserf-ha-templates[test] v{release}",
+        )
+    )
+    return True
+
+
+def apply_v6_codemod(
+    clone_path: Path,
+    repo_type: str,
+    repo_cfg: dict[str, Any],
+    changes: SyncChangeSet,
+    template_dir: Path | None = None,
 ) -> int:
-    """Run v5 frontend renames across a cloned repo. Returns count of modified files."""
+    """Run v6 codemods across a cloned repo. Returns count of modified files."""
     raw_fe = repo_cfg.get("frontend")
     fe: dict[str, Any] = raw_fe if isinstance(raw_fe, dict) else {}
     package_mode = bool(fe.get("package_mode") is True or fe.get("mode") == "package")
@@ -169,8 +321,29 @@ def apply_v5_frontend_codemod(
             ChangeEntry(
                 name=rel,
                 action="updated",
-                note="v5 codemod: " + ", ".join(notes),
+                note="v6 codemod: " + ", ".join(notes),
             )
         )
 
+    if sync_vite_panel_config(clone_path, repo_cfg, changes):
+        modified += 1
+    if codemod_requirements_test(
+        clone_path, repo_type, changes, template_dir=template_dir
+    ):
+        modified += 1
+
     return modified
+
+
+def apply_v5_frontend_codemod(
+    clone_path: Path,
+    repo_cfg: dict[str, Any],
+    changes: SyncChangeSet,
+) -> int:
+    """Backward-compatible wrapper invoking the v6 frontend codemod."""
+    return apply_v6_codemod(
+        clone_path,
+        repo_type=changes.repo_type,
+        repo_cfg=repo_cfg,
+        changes=changes,
+    )

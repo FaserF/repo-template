@@ -14,8 +14,12 @@ from scripts.template_sync_lib import get_caller_workflow_ci
 def test_collect_stats_counts_multi_language(tmp_path: Path) -> None:
     (tmp_path / "VERSION").write_text("1.2.3\n", encoding="utf-8")
     (tmp_path / "app.py").write_text("def hello():\n    return 1\n", encoding="utf-8")
-    (tmp_path / "test_app.py").write_text("def test_one():\n    assert True\n", encoding="utf-8")
-    (tmp_path / "main_test.go").write_text("package main\nfunc TestA(t *testing.T) {}\n", encoding="utf-8")
+    (tmp_path / "test_app.py").write_text(
+        "def test_one():\n    assert True\n", encoding="utf-8"
+    )
+    (tmp_path / "main_test.go").write_text(
+        "package main\nfunc TestA(t *testing.T) {}\n", encoding="utf-8"
+    )
     stats = collect_stats(tmp_path)
     assert stats["version"] == "1.2.3"
     assert stats["tests"]["files"] == 2
@@ -30,7 +34,9 @@ def test_generate_manifest_extracts_routes(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     manifest = build_manifest(tmp_path)
-    assert any(r["method"] == "GET" and r["path"] == "/health" for r in manifest["routes"])
+    assert any(
+        r["method"] == "GET" and r["path"] == "/health" for r in manifest["routes"]
+    )
 
 
 def test_preflight_plan_respects_tiers(tmp_path: Path) -> None:
@@ -45,10 +51,12 @@ def test_preflight_plan_respects_tiers(tmp_path: Path) -> None:
 
 
 def test_detect_repo_type_and_caller_workflow(tmp_path: Path) -> None:
-    (tmp_path / "pubspec.yaml").write_text("dependencies:\n  flutter:\n    sdk: flutter\n", encoding="utf-8")
+    (tmp_path / "pubspec.yaml").write_text(
+        "dependencies:\n  flutter:\n    sdk: flutter\n", encoding="utf-8"
+    )
     assert detect_repo_type("NexScore", tmp_path) == "flutter"
     caller = get_caller_workflow_ci("flutter")
     assert "tier:" in caller
     assert "labeled" in caller
     assert "release:" in caller
-    assert "reusable-ci.yml@v5" in caller
+    assert "reusable-ci.yml@v6" in caller

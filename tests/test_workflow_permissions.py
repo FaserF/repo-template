@@ -87,6 +87,12 @@ class WorkflowPermissionsTests(unittest.TestCase):
             ("scheduled-beta.yml", sync.get_caller_workflow_scheduled_beta()),
             ("pr-reviewer.yml", sync.get_caller_workflow_pr_reviewer()),
             ("security-scanner.yml", sync.get_caller_workflow_security_scanner()),
+            ("labeler.yml", sync.get_caller_workflow_labeler()),
+            ("deprecated-guard.yml", sync.get_caller_workflow_deprecated_guard()),
+            ("maintenance.yml", sync.get_caller_workflow_maintenance()),
+            ("pr-automation.yml", sync.get_caller_workflow_pr_automation()),
+            ("codeql.yml", sync.get_caller_workflow_codeql("ha-integration")),
+            ("template-sync-pr.yml", sync.get_caller_workflow_template_sync_pr()),
         ]
         for label, content in generators:
             data = yaml.safe_load(content)
@@ -110,9 +116,9 @@ class WorkflowPermissionsTests(unittest.TestCase):
         self.assertIn("Manifest version mismatch", txt)
 
     def test_reusable_triage_version_regex_avoids_words(self) -> None:
-        txt = (Path(__file__).resolve().parent.parent / "scripts" / "issue_triage.js").read_text(
-            encoding="utf-8"
-        )
+        txt = (
+            Path(__file__).resolve().parent.parent / "scripts" / "issue_triage.js"
+        ).read_text(encoding="utf-8")
         self.assertNotIn(r"([\w\.\-]+)", txt)
         self.assertIn(r"(v?\d+\.\d+", txt)
         self.assertIn(r"-\s*\[[xX]\]", txt)

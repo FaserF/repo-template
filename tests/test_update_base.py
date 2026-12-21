@@ -9,7 +9,7 @@ sys.path.insert(
     0, str(Path(__file__).resolve().parents[1] / "templates" / "ha-integration")
 )
 
-from update_base import (  # noqa: E402
+from update_base import (
     GitHubReleaseCache,
     clamp_latest_version,
     extract_release_summary,

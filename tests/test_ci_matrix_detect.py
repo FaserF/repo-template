@@ -11,10 +11,19 @@ def test_tier_resolution_matrix() -> None:
     assert resolve_tier("full", "pull_request", "", True, [], ["README.md"]) == "full"
     assert resolve_tier("auto", "release", "refs/tags/v1.0.0", False, [], []) == "full"
     assert resolve_tier("auto", "schedule", "refs/heads/main", False, [], []) == "full"
-    assert resolve_tier("auto", "pull_request", "", False, ["full-ci"], ["a.py"]) == "full"
+    assert (
+        resolve_tier("auto", "pull_request", "", False, ["full-ci"], ["a.py"]) == "full"
+    )
     assert resolve_tier("auto", "pull_request", "", True, [], ["a.py"]) == "short"
-    assert resolve_tier("auto", "push", "refs/heads/main", False, [], ["docs/a.md", "README.md"]) == "short"
-    assert resolve_tier("auto", "pull_request", "", False, [], ["app/main.py"]) == "normal"
+    assert (
+        resolve_tier(
+            "auto", "push", "refs/heads/main", False, [], ["docs/a.md", "README.md"]
+        )
+        == "short"
+    )
+    assert (
+        resolve_tier("auto", "pull_request", "", False, [], ["app/main.py"]) == "normal"
+    )
 
 
 def test_detect_all_archetypes(tmp_path: Path) -> None:
@@ -38,7 +47,9 @@ def test_detect_all_archetypes(tmp_path: Path) -> None:
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(content, encoding="utf-8")
         res = detect_matrix(repo, requested_tier="full")
-        assert res["archetype"] == expected, f"Expected {expected}, got {res['archetype']}"
+        assert res["archetype"] == expected, (
+            f"Expected {expected}, got {res['archetype']}"
+        )
         assert res["tier"] == "full"
 
 
@@ -59,7 +70,9 @@ testing:
         '{"name":"web","dependencies":{"react":"^19.0.0"},"devDependencies":{"vite-plugin-pwa":"^1.0.0"},"scripts":{"build":"vite build"}}',
         encoding="utf-8",
     )
-    res = detect_matrix(tmp_path, requested_tier="normal", changed_files=["web/src/App.tsx"])
+    res = detect_matrix(
+        tmp_path, requested_tier="normal", changed_files=["web/src/App.tsx"]
+    )
     assert res["archetype"] == "docker-stack"
     assert res["is_node"] is True
     assert res["has_pwa"] is True

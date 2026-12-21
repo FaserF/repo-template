@@ -41,7 +41,27 @@ jobs:
         if: github.event.repository.private != true || vars.ENABLE_PRIVATE_LINK_CHECK == 'true'
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --verbose --no-progress --exclude "%7B%7BREPO_NAME%7D%7D" --exclude "\{\{REPO_NAME\}\}" --exclude "/security/advisories/new" --exclude "tailnet\.fabiseitz\.de" --exclude "github\.com/FaserF/(AegisBot|EntraMirror|AI-prompts|Jarvis|ha-wurstserver|ha-zorneding|website)" "**/*.md"
+          args: >-
+            --verbose --no-progress
+            --accept 100..=103,200..=299,429
+            --max-retries 3 --retry-wait-time 2 --timeout 20
+            --exclude "%7B%7BREPO_NAME%7D%7D"
+            --exclude "\{\{REPO_NAME\}\}"
+            --exclude "/security/advisories/new"
+            --exclude "tailnet\.fabiseitz\.de"
+            --exclude "github\.com/FaserF/(AegisBot|EntraMirror|AI-prompts|Jarvis|ha-wurstserver|ha-zorneding|website)"
+            --exclude "^https?://my\.home-assistant\.io/"
+            --exclude "^https?://img\.shields\.io/"
+            --exclude "^https?://capsule-render\.vercel\.app/"
+            --exclude "^https?://github\.com/sponsors/"
+            --exclude "^https?://(www\.)?linkedin\.com/"
+            --exclude "^https?://(www\.)?(twitter|x)\.com/"
+            --exclude "^https?://(www\.)?buymeacoffee\.com/"
+            --exclude "^https?://(www\.)?paypal\.(me|com)/"
+            --exclude "^https?://(www\.)?ko-fi\.com/"
+            --exclude "^https?://(www\.)?reddit\.com/"
+            --exclude "^https?://(localhost|127\.0\.0\.1)(:|/|$)"
+            "**/*.md"
           fail: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

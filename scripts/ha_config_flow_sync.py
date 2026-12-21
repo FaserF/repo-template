@@ -77,9 +77,12 @@ def _merge_missing(target: dict[str, Any], defaults: dict[str, Any]) -> bool:
         if key not in target:
             target[key] = val
             changed = True
-        elif isinstance(val, dict) and isinstance(target[key], dict):
-            if _merge_missing(target[key], val):
-                changed = True
+        elif (
+            isinstance(val, dict)
+            and isinstance(target[key], dict)
+            and _merge_missing(target[key], val)
+        ):
+            changed = True
     return changed
 
 

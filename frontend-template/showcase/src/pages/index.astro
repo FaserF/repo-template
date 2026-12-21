@@ -36,10 +36,11 @@ const ecos = [
 
 <BaseLayout
   title={`FaserF Design System v${version} Showcase`}
-  description="Live verification showcase for @faserf/ui-core, @faserf/astro-ui, and @faserf/tokens v5"
+  description="Live verification showcase for @faserf/ui-core, @faserf/astro-ui, and @faserf/tokens v6"
   defaultTheme="auto"
   eco="app"
   lang="en"
+  icon="./icon-192.png"
   manifest="./manifest.webmanifest"
   pwaSwUrl="./sw.js"
 >
@@ -79,7 +80,7 @@ const ecos = [
       <p class="faserf-section__lead">Cards, stats, skeletons, empty/error states, status banner, toast, and native about sheet.</p>
 
       <div class="faserf-bento faserf-bento--3" style="margin-bottom:1.5rem;">
-        <faserf-stat label="Packages" value="7" delta="v5.0.0" trend="ok" subtitle="Lockstep release"></faserf-stat>
+        <faserf-stat label="Packages" value="7" delta={`v${version}`} trend="ok" subtitle="Lockstep release"></faserf-stat>
         <faserf-stat label="Tap Target" value="44px" delta="WCAG 2.2 AA" trend="ok" subtitle="--faserf-tap-min"></faserf-stat>
         <faserf-stat label="Themes" value="3 + OLED" delta="oklch()" trend="neutral" subtitle="Auto / Light / Dark"></faserf-stat>
       </div>
@@ -135,7 +136,7 @@ const ecos = [
     <div class="faserf-container">
       <h2 class="faserf-section__title">Responsive Data Table &amp; GitHub Widget</h2>
       <p class="faserf-section__lead">Container queries collapse table rows into stacked cards on narrow screens.</p>
-      <faserf-data-table id="demo-table" caption="FaserF v5 packages"></faserf-data-table>
+      <faserf-data-table id="demo-table" caption="FaserF v6 packages"></faserf-data-table>
       <div style="margin-top:1.5rem;">
         <GitHubWidget username="FaserF" />
       </div>
@@ -174,12 +175,13 @@ const ecos = [
         { key: "stack", label: "Stack" },
       ];
       table.rows = [
-        { pkg: "@faserf/tokens", ver: "5.0.0", stack: "CSS oklch / DTCG" },
-        { pkg: "@faserf/ui-core", ver: "5.0.0", stack: "Lit 3 Web Components" },
-        { pkg: "@faserf/addon-ui", ver: "5.0.0", stack: "React 19 + Tailwind v4" },
-        { pkg: "@faserf/ha-ui", ver: "5.0.0", stack: "Lit 3 HA Panel" },
-        { pkg: "@faserf/astro-ui", ver: "5.0.0", stack: "Astro 7" },
-        { pkg: "@faserf/jellyfin-ui", ver: "5.0.0", stack: "Copy-mode CSS/JS" },
+        { pkg: "@faserf/tokens", ver: "6.0.0", stack: "CSS oklch / DTCG" },
+        { pkg: "@faserf/ui-core", ver: "6.0.0", stack: "Lit 3 Web Components" },
+        { pkg: "@faserf/pwa-core", ver: "6.0.0", stack: "Workbox / Vite PWA" },
+        { pkg: "@faserf/addon-ui", ver: "6.0.0", stack: "React 19 + Tailwind v4" },
+        { pkg: "@faserf/ha-ui", ver: "6.0.0", stack: "Lit 3 HA Panel" },
+        { pkg: "@faserf/astro-ui", ver: "6.0.0", stack: "Astro 7" },
+        { pkg: "@faserf/jellyfin-ui", ver: "6.0.0", stack: "Copy-mode CSS/JS" },
       ];
     }
 

@@ -47,10 +47,16 @@ def _write_valid_dist(dist: Path) -> None:
     (dist / "index.html").write_text(VALID_ASTRO_HTML, encoding="utf-8")
     (dist / "impressum.html").write_text(VALID_ASTRO_HTML, encoding="utf-8")
     (dist / "sponsor.html").write_text(VALID_ASTRO_HTML, encoding="utf-8")
-    (dist / "site.webmanifest").write_text('{"name":"Test","id":"/","start_url":"/","scope":"/"}', encoding="utf-8")
-    (dist / "assets" / "style.css").write_text("body { color: black; }\n", encoding="utf-8")
+    (dist / "site.webmanifest").write_text(
+        '{"name":"Test","id":"/","start_url":"/","scope":"/"}', encoding="utf-8"
+    )
+    (dist / "assets" / "style.css").write_text(
+        "body { color: black; }\n", encoding="utf-8"
+    )
     (dist / "assets" / "app.js").write_text("console.log('ok');\n", encoding="utf-8")
-    (dist / "_redirects").write_text("/go/sponsor https://github.com/sponsors/FaserF 302\n", encoding="utf-8")
+    (dist / "_redirects").write_text(
+        "/go/sponsor https://github.com/sponsors/FaserF 302\n", encoding="utf-8"
+    )
 
 
 def _run_node(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -66,7 +72,15 @@ def _run_node(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
 def test_validate_ui_contract_passes_valid_multipage_dist(tmp_path: Path) -> None:
     dist = tmp_path / "dist"
     _write_valid_dist(dist)
-    res = _run_node(CONTRACT_SCRIPT, "--dist", str(dist), "--mode", "astro", "--all-pages", "--check-assets")
+    res = _run_node(
+        CONTRACT_SCRIPT,
+        "--dist",
+        str(dist),
+        "--mode",
+        "astro",
+        "--all-pages",
+        "--check-assets",
+    )
     assert res.returncode == 0, res.stdout + res.stderr
     assert "PASS" in res.stdout
 
@@ -76,7 +90,15 @@ def test_validate_ui_contract_fails_on_missing_subpage_asset(tmp_path: Path) -> 
     _write_valid_dist(dist)
     broken = VALID_ASTRO_HTML.replace("/assets/style.css", "/assets/missing.css")
     (dist / "impressum.html").write_text(broken, encoding="utf-8")
-    res = _run_node(CONTRACT_SCRIPT, "--dist", str(dist), "--mode", "astro", "--all-pages", "--check-assets")
+    res = _run_node(
+        CONTRACT_SCRIPT,
+        "--dist",
+        str(dist),
+        "--mode",
+        "astro",
+        "--all-pages",
+        "--check-assets",
+    )
     assert res.returncode != 0
     assert "/assets/missing.css" in res.stderr
 
@@ -86,7 +108,15 @@ def test_validate_ui_contract_fails_on_broken_internal_link(tmp_path: Path) -> N
     _write_valid_dist(dist)
     broken = VALID_ASTRO_HTML.replace("/impressum.html", "/nonexistent.html")
     (dist / "index.html").write_text(broken, encoding="utf-8")
-    res = _run_node(CONTRACT_SCRIPT, "--dist", str(dist), "--mode", "astro", "--all-pages", "--check-assets")
+    res = _run_node(
+        CONTRACT_SCRIPT,
+        "--dist",
+        str(dist),
+        "--mode",
+        "astro",
+        "--all-pages",
+        "--check-assets",
+    )
     assert res.returncode != 0
     assert "/nonexistent.html" in res.stderr
 
@@ -101,7 +131,7 @@ def test_validate_ui_contract_fails_on_source_leak(tmp_path: Path) -> None:
 
 
 class _RedirectHandler(http.server.SimpleHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path == "/go/sponsor":
             self.send_response(302)
             self.send_header("Location", "https://github.com/sponsors/FaserF")
@@ -109,7 +139,7 @@ class _RedirectHandler(http.server.SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
-    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+    def log_message(self, format: str, *args: object) -> None:
         return
 
 
@@ -153,7 +183,9 @@ def test_verify_live_site_fails_on_missing_impressum_and_asset(tmp_path: Path) -
     (serve_dir / "assets" / "style.css").unlink()
     server, url = _start_server(serve_dir)
     try:
-        res = _run_node(LIVE_SCRIPT, "--url", url, "--dist", str(dist), "--retries", "1")
+        res = _run_node(
+            LIVE_SCRIPT, "--url", url, "--dist", str(dist), "--retries", "1"
+        )
         assert res.returncode != 0
         assert "/impressum.html" in res.stderr
         assert "/assets/style.css" in res.stderr
@@ -169,7 +201,9 @@ def test_verify_live_site_fails_on_leaked_package_json(tmp_path: Path) -> None:
     (serve_dir / "package.json").write_text('{"name":"exposed"}', encoding="utf-8")
     server, url = _start_server(serve_dir)
     try:
-        res = _run_node(LIVE_SCRIPT, "--url", url, "--dist", str(dist), "--retries", "1")
+        res = _run_node(
+            LIVE_SCRIPT, "--url", url, "--dist", str(dist), "--retries", "1"
+        )
         assert res.returncode != 0
         assert "/package.json" in res.stderr
     finally:

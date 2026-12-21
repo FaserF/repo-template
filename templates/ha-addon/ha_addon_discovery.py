@@ -31,7 +31,11 @@ class SupervisorDiscoveryClient:
         self._token = token
 
     def _get_token(self) -> str:
-        return (self._token if self._token is not None else os.environ.get("SUPERVISOR_TOKEN", "")).strip()
+        return (
+            self._token
+            if self._token is not None
+            else os.environ.get("SUPERVISOR_TOKEN", "")
+        ).strip()
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -39,7 +43,9 @@ class SupervisorDiscoveryClient:
             "Content-Type": "application/json",
         }
 
-    async def _get_json(self, session: aiohttp.ClientSession, path: str) -> dict[str, Any]:
+    async def _get_json(
+        self, session: aiohttp.ClientSession, path: str
+    ) -> dict[str, Any]:
         if not self._get_token():
             return {}
         try:
@@ -66,7 +72,9 @@ class SupervisorDiscoveryClient:
     ) -> bool:
         """Register an add-on discovery payload with Supervisor /discovery."""
         if not self._get_token():
-            _LOGGER.debug("No SUPERVISOR_TOKEN; skipping discovery publish for %s", service)
+            _LOGGER.debug(
+                "No SUPERVISOR_TOKEN; skipping discovery publish for %s", service
+            )
             return False
 
         payload = {"service": service, "config": config}
@@ -80,15 +88,26 @@ class SupervisorDiscoveryClient:
                         timeout=aiohttp.ClientTimeout(total=5),
                     ) as resp:
                         if resp.status in (200, 201):
-                            _LOGGER.info("Published Supervisor discovery %s (attempt %d)", service, attempt)
+                            _LOGGER.info(
+                                "Published Supervisor discovery %s (attempt %d)",
+                                service,
+                                attempt,
+                            )
                             return True
                 except (aiohttp.ClientError, TimeoutError) as exc:
-                    _LOGGER.debug("Discovery publish %s attempt %d failed: %s", service, attempt, exc)
+                    _LOGGER.debug(
+                        "Discovery publish %s attempt %d failed: %s",
+                        service,
+                        attempt,
+                        exc,
+                    )
                 if attempt < attempts:
                     await asyncio.sleep(delay_seconds)
         return False
 
-    async def list_addons(self, session: aiohttp.ClientSession | None = None) -> list[dict[str, Any]]:
+    async def list_addons(
+        self, session: aiohttp.ClientSession | None = None
+    ) -> list[dict[str, Any]]:
         """Return installed Supervisor add-ons."""
         owns = session is None
         sess = session or aiohttp.ClientSession()
@@ -100,7 +119,9 @@ class SupervisorDiscoveryClient:
             if owns:
                 await sess.close()
 
-    async def list_discovery_services(self, session: aiohttp.ClientSession | None = None) -> list[dict[str, Any]]:
+    async def list_discovery_services(
+        self, session: aiohttp.ClientSession | None = None
+    ) -> list[dict[str, Any]]:
         """Return Supervisor /discovery service registrations."""
         owns = session is None
         sess = session or aiohttp.ClientSession()
@@ -112,7 +133,9 @@ class SupervisorDiscoveryClient:
             if owns:
                 await sess.close()
 
-    async def list_core_services(self, session: aiohttp.ClientSession | None = None) -> list[dict[str, Any]]:
+    async def list_core_services(
+        self, session: aiohttp.ClientSession | None = None
+    ) -> list[dict[str, Any]]:
         """Return Home Assistant Core /api/services domains."""
         if not self._get_token():
             return []
@@ -168,10 +191,15 @@ class SupervisorDiscoveryClient:
                         },
                     )
             if "mcphub" in slug:
-                companions.setdefault("mcphub", {"slug": slug, "host": hostname, "port": 3000})
+                companions.setdefault(
+                    "mcphub", {"slug": slug, "host": hostname, "port": 3000}
+                )
 
         for domain_entry in core_services:
-            if isinstance(domain_entry, dict) and domain_entry.get("domain") == "oidc_provider":
+            if (
+                isinstance(domain_entry, dict)
+                and domain_entry.get("domain") == "oidc_provider"
+            ):
                 companions["oidc_provider"] = {
                     "domain": "oidc_provider",
                     "services": list((domain_entry.get("services") or {}).keys()),

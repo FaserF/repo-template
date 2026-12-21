@@ -67,6 +67,7 @@
 
 .fj-tab {
   appearance: none;
+  min-height: var(--faserf-tap-min, 44px);
   border: 1px solid transparent;
   background: transparent;
   color: var(--fj-muted);
@@ -108,9 +109,9 @@
 .fj-card {
   padding: 18px 20px;
   border-radius: var(--fj-radius);
-  background: var(--faserf-glass-bg, rgba(20, 20, 24, 0.76));
-  border: 1px solid var(--faserf-glass-border, rgba(255, 255, 255, 0.11));
-  box-shadow: var(--faserf-glass-highlight, inset 0 1px 0 rgba(255, 255, 255, 0.09)), var(--faserf-shadow-soft, 0 8px 28px rgba(0, 0, 0, 0.16));
+  background: var(--faserf-surface, #151922);
+  border: 1px solid var(--faserf-border, rgba(255, 255, 255, 0.12));
+  box-shadow: var(--faserf-shadow-1, 0 2px 8px rgba(0, 0, 0, 0.12));
   margin-bottom: 14px;
 }
 

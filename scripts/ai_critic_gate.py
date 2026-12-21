@@ -7,10 +7,26 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import urllib.error
-import urllib.request
 from pathlib import Path
-from typing import Any
+
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+if __package__:
+    from .ai_context_helpers import (
+        OmniRouteUnavailableError,
+        call_omniroute,
+        soft_fail,
+    )
+else:
+    from ai_context_helpers import (
+        OmniRouteUnavailableError,
+        call_omniroute,
+        soft_fail,
+    )
 
 __version__ = "2.0.0"
 
@@ -111,14 +127,15 @@ def run_programmatic_checks(
 
     _, diff_out = _run(["git", "diff", "HEAD"], repo_root, timeout=20)
     for line in diff_out.splitlines():
-        if line.startswith("+") and not line.startswith("+++"):
-            if any(pat.search(line) for pat in SECRET_PATTERNS):
-                failures.append("Detected potential hardcoded secret in added diff line")
-                break
+        if (
+            line.startswith("+")
+            and not line.startswith("+++")
+            and any(pat.search(line) for pat in SECRET_PATTERNS)
+        ):
+            failures.append("Detected potential hardcoded secret in added diff line")
+            break
 
-    py_files = [
-        f for f in files if f.endswith(".py") and (repo_root / f).is_file()
-    ]
+    py_files = [f for f in files if f.endswith(".py") and (repo_root / f).is_file()]
     if py_files and shutil.which("ruff"):
         rc, out = _run(["ruff", "check", *py_files], repo_root, timeout=60)
         if rc != 0:
@@ -194,31 +211,21 @@ def run_critic_review(
         "Inspect the proposed git diff against the objective and programmatic check report.\n"
         "Reject ONLY for real defects: unresolved issue requirements, broken edge cases, "
         "introduced stubs/placeholders, downgraded versions, leaked secrets, or out-of-scope edits.\n"
-        "Return strict JSON: {\"approved\": true|false, \"blocking_issues\": [\"...\"], \"summary\": \"...\"}\n\n"
+        'Return strict JSON: {"approved": true|false, "blocking_issues": ["..."], "summary": "..."}\n\n'
         f"Objective:\n{target_summary[:3500]}\n\n"
         f"Programmatic Checks:\n{programmatic_report[:1000]}\n\n"
         f"Git Diff:\n{diff_text[:12000]}"
     )
-    url = f"{base_url.rstrip('/')}/chat/completions"
-    payload: dict[str, Any] = {
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.0,
-        "response_format": {"type": "json_object"},
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "FaserF-AI-Critic-Gate",
-        },
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        data = call_omniroute(
+            base_url,
+            api_key,
+            model,
+            [{"role": "user", "content": prompt}],
+            tools=[],
+            temperature=0.0,
+            response_format={"type": "json_object"},
+        )
         raw = ((data.get("choices") or [{}])[0].get("message") or {}).get(
             "content"
         ) or "{}"
@@ -230,5 +237,8 @@ def run_critic_review(
         if not approved and blocking:
             return False, "; ".join(str(b) for b in blocking[:5])
         return approved, summary
+    except OmniRouteUnavailableError as exc:
+        soft_fail("AI Critic Gate skipped (OmniRoute unavailable)", str(exc))
+        return True, f"Critic bypassed (OmniRoute unavailable): {exc}"
     except (urllib.error.URLError, json.JSONDecodeError, OSError, TimeoutError) as exc:
         return True, f"Critic bypassed on transport error: {exc}"

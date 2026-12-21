@@ -37,11 +37,11 @@
 
   .faserf-navbar.is-scrolled .faserf-navbar__inner {
     padding-inline: 1rem 0.65rem;
-    background: var(--faserf-surface);
-    border-color: var(--faserf-border);
+    background: var(--faserf-glass-elevated, var(--faserf-surface));
+    border-color: var(--faserf-glass-border, var(--faserf-border));
     box-shadow: var(--faserf-shadow-3);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: var(--faserf-nav-blur, blur(24px) saturate(180%));
+    -webkit-backdrop-filter: var(--faserf-nav-blur, blur(24px) saturate(180%));
   }
 
   .faserf-navbar__brand {
@@ -238,7 +238,7 @@
     display: none;
   }
 
-  @media (max-width: 960px) {
+  @media (max-width: 640px) {
     .faserf-desktop-nav {
       display: none;
     }
@@ -263,11 +263,11 @@
       scrollbar-width: none;
       padding: 0.3rem;
       border-radius: var(--faserf-radius-full, 999px);
-      background: var(--faserf-surface-2);
-      border: 1px solid var(--faserf-border);
+      background: var(--faserf-glass-elevated, var(--faserf-surface-2));
+      border: 1px solid var(--faserf-glass-border, var(--faserf-border));
       box-shadow: var(--faserf-shadow-3);
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      backdrop-filter: var(--faserf-nav-blur, blur(24px) saturate(180%));
+      -webkit-backdrop-filter: var(--faserf-nav-blur, blur(24px) saturate(180%));
     }
 
     .faserf-bottom-dock__pill::-webkit-scrollbar {

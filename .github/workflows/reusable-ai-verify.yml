@@ -73,6 +73,7 @@ jobs:
         env:
           OMNIROUTE_API_KEY: ${{ secrets.OMNIROUTE_OPENHANDS_API_KEY || secrets.OMNIROUTE_API_KEY }}
           OMNIROUTE_BASE_URL: ${{ inputs.omniroute_base_url != '' && inputs.omniroute_base_url || secrets.OMNIROUTE_BASE_URL }}
+          OMNIROUTE_MODELS: ${{ vars.OMNIROUTE_MODELS || '' }}
           MODEL: ${{ inputs.model }}
           TARGET_VERSION: ${{ inputs.target_version }}
         run: |

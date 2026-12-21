@@ -290,7 +290,9 @@ class AddonAuthManager:
     def oidc_config_summary(self) -> dict[str, Any]:
         """Return public OIDC configuration summary for frontend login gates."""
         issuer = self.config.oidc_issuer_url.strip().rstrip("/")
-        enabled = bool(self.config.oidc_enabled and issuer and self.config.oidc_client_id)
+        enabled = bool(
+            self.config.oidc_enabled and issuer and self.config.oidc_client_id
+        )
         return {
             "enabled": enabled,
             "force_sso": bool(enabled and self.config.oidc_force_sso),
@@ -299,7 +301,9 @@ class AddonAuthManager:
             "issuer_url": issuer if enabled else "",
         }
 
-    async def get_jwks(self, session: aiohttp.ClientSession, jwks_uri: str) -> dict[str, Any]:
+    async def get_jwks(
+        self, session: aiohttp.ClientSession, jwks_uri: str
+    ) -> dict[str, Any]:
         """Fetch and cache OIDC JWKS metadata."""
         now = time.time()
         cached = self._jwks_cache.get(jwks_uri)
@@ -365,7 +369,9 @@ class AddonAuthManager:
             return None
         if int(claims.get("exp") or 0) + 30 < int(time.time()):
             return None
-        if str(claims.get("iss") or "").rstrip("/") != self.config.oidc_issuer_url.rstrip("/"):
+        if str(claims.get("iss") or "").rstrip(
+            "/"
+        ) != self.config.oidc_issuer_url.rstrip("/"):
             return None
         aud = claims.get("aud")
         client_id = self.config.oidc_client_id
@@ -387,7 +393,11 @@ class AddonAuthManager:
                 return False
         if self.config.oidc_allowed_groups:
             raw_groups = claims.get("groups") or []
-            groups = {str(g).strip().lower() for g in raw_groups} if isinstance(raw_groups, list) else set()
+            groups = (
+                {str(g).strip().lower() for g in raw_groups}
+                if isinstance(raw_groups, list)
+                else set()
+            )
             if not any(g in self.config.oidc_allowed_groups for g in groups):
                 return False
         return True
@@ -427,7 +437,9 @@ class AddonAuthManager:
         """Build OIDC authorization redirect URL with PKCE S256."""
         entry = self._states.get(state)
         verifier = entry[3] if entry else ""
-        redir = (entry[4] if entry and entry[4] else self.config.oidc_redirect_uri) or ""
+        redir = (
+            entry[4] if entry and entry[4] else self.config.oidc_redirect_uri
+        ) or ""
         query: dict[str, str] = {
             "response_type": "code",
             "client_id": self.config.oidc_client_id,
@@ -438,7 +450,9 @@ class AddonAuthManager:
         }
         if verifier:
             challenge = (
-                base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
+                base64.urlsafe_b64encode(
+                    hashlib.sha256(verifier.encode("ascii")).digest()
+                )
                 .rstrip(b"=")
                 .decode("ascii")
             )

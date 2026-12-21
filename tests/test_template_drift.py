@@ -1,29 +1,44 @@
-"""Tests for scripts/check_template_drift.py."""
+"""Tests for scripts/check_template_drift.py (auto-revert + v6 policy checks)."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from unittest import mock
 
-from scripts.check_template_drift import check_and_revert_drift, is_exempt_context
+from scripts.check_template_drift import (
+    check_and_revert_drift,
+    check_policy_drift,
+    is_exempt_context,
+)
+from scripts.fleet_sync.constants import RENOVATE_PRESET
 
 
 def test_exempt_contexts() -> None:
     assert is_exempt_context("FaserF/repo-template", "FaserF", "main") is True
     assert is_exempt_context("FaserF/ha-openwrt", "renovate[bot]", "main") is True
-    assert is_exempt_context("FaserF/ha-openwrt", "FaserF", "renovate/faserf-repo-template") is True
+    assert (
+        is_exempt_context(
+            "FaserF/ha-openwrt", "FaserF", "renovate/faserf-repo-template"
+        )
+        is True
+    )
     assert is_exempt_context("FaserF/ha-openwrt", "FaserF", "main") is False
 
 
 def test_detects_and_reverts_template_drift(tmp_path: Path) -> None:
     tpl_root = tmp_path / "tpl"
     (tpl_root / "scripts").mkdir(parents=True)
-    (tpl_root / "scripts" / "fleet_template_sync.py").write_text("# mock", encoding="utf-8")
+    (tpl_root / "scripts" / "fleet_template_sync.py").write_text(
+        "# mock", encoding="utf-8"
+    )
 
     with mock.patch("scripts.check_template_drift.subprocess.run") as run_mock:
         run_mock.side_effect = [
             mock.Mock(returncode=0, stderr=""),  # fleet_template_sync.py
-            mock.Mock(returncode=0, stdout=" M .github/workflows/ci.yml\n"),  # git status
+            mock.Mock(
+                returncode=0, stdout=" M .github/workflows/ci.yml\n"
+            ),  # git status
             mock.Mock(returncode=0),  # git config name
             mock.Mock(returncode=0),  # git config email
             mock.Mock(returncode=0),  # git add
@@ -40,3 +55,95 @@ def test_detects_and_reverts_template_drift(tmp_path: Path) -> None:
         assert changed == [".github/workflows/ci.yml"]
         commit_call = run_mock.call_args_list[5][0][0]
         assert "template_drift/" in commit_call[-1]
+
+
+def test_policy_drift_detects_all_v6_violations(tmp_path: Path) -> None:
+    gh = tmp_path / ".github"
+    wf = gh / "workflows"
+    fe = tmp_path / "frontend"
+    wf.mkdir(parents=True)
+    fe.mkdir(parents=True)
+
+    # 1. renovate-preset violation: root renovate.json + missing preset
+    (tmp_path / "renovate.json").write_text("{}", encoding="utf-8")
+    (gh / "renovate.json").write_text(
+        json.dumps({"extends": ["config:recommended"]}), encoding="utf-8"
+    )
+
+    # 2. no-duplicate-toolchain-deps + 3. faserf-version-floor
+    (fe / "package.json").write_text(
+        json.dumps(
+            {
+                "dependencies": {"@faserf/ha-ui": "^5.0.0", "lit": "3.3.3"},
+                "devDependencies": {"vite": "8.4.4", "vitest": "5.1.2"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "requirements_test.txt").write_text(
+        "pytest==9.0.0\nfaserf-ha-templates @ https://github.com/FaserF/repo-template/releases/download/v2.8.0/faserf_ha_templates-2.8.0-py3-none-any.whl\n",
+        encoding="utf-8",
+    )
+    (gh / "template-sync.json").write_text(
+        json.dumps({"template_ref": "v5"}), encoding="utf-8"
+    )
+
+    # 4. caller-only-workflows (inline steps not in keep_local_workflows)
+    (wf / "custom.yml").write_text(
+        "name: Custom\non: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n",
+        encoding="utf-8",
+    )
+
+    findings = check_policy_drift(tmp_path)
+    checks = {f.check for f in findings}
+    assert checks == {
+        "renovate-preset",
+        "no-duplicate-toolchain-deps",
+        "faserf-version-floor",
+        "caller-only-workflows",
+    }
+
+
+def test_policy_drift_passes_clean_v6_repo_with_keep_local_workflows(
+    tmp_path: Path,
+) -> None:
+    gh = tmp_path / ".github"
+    wf = gh / "workflows"
+    fe = tmp_path / "frontend"
+    wf.mkdir(parents=True)
+    fe.mkdir(parents=True)
+
+    (gh / "repo-config.yml").write_text(
+        "type: ha-integration\nkeep_local_workflows:\n  - update_rewe_certs.yml\n",
+        encoding="utf-8",
+    )
+    (gh / "renovate.json").write_text(
+        json.dumps({"extends": [RENOVATE_PRESET]}), encoding="utf-8"
+    )
+    (gh / "template-sync.json").write_text(
+        json.dumps({"template_ref": "v6"}), encoding="utf-8"
+    )
+    (fe / "package.json").write_text(
+        json.dumps(
+            {
+                "dependencies": {"@faserf/ha-ui": "^6.0.0"},
+                "devDependencies": {"@faserf/toolchain": "^6.0.0"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "requirements_test.txt").write_text(
+        "faserf-ha-templates[test] @ https://github.com/FaserF/repo-template/releases/download/v6.0.0/faserf_ha_templates-6.0.0-py3-none-any.whl\n"
+        "curl_cffi==0.17.1\n",
+        encoding="utf-8",
+    )
+    (wf / "ci.yml").write_text(
+        "name: CI\non: push\njobs:\n  ci:\n    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v6\n",
+        encoding="utf-8",
+    )
+    (wf / "update_rewe_certs.yml").write_text(
+        "name: Certs\non: workflow_dispatch\njobs:\n  run:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n",
+        encoding="utf-8",
+    )
+
+    assert check_policy_drift(tmp_path) == []

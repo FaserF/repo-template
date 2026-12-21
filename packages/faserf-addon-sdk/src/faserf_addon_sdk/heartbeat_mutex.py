@@ -47,7 +47,9 @@ class HeartbeatMutex:
             try:
                 self.lock_path.unlink(missing_ok=True)
             except OSError as unlink_exc:
-                _LOGGER.debug("Failed removing corrupted lock %s: %s", self.lock_path, unlink_exc)
+                _LOGGER.debug(
+                    "Failed removing corrupted lock %s: %s", self.lock_path, unlink_exc
+                )
             return None
 
         ts = time.time() if now is None else now
@@ -64,7 +66,9 @@ class HeartbeatMutex:
             try:
                 self.lock_path.unlink(missing_ok=True)
             except OSError as unlink_exc:
-                _LOGGER.debug("Failed reclaiming stale lock %s: %s", self.lock_path, unlink_exc)
+                _LOGGER.debug(
+                    "Failed reclaiming stale lock %s: %s", self.lock_path, unlink_exc
+                )
             return None
         return data
 

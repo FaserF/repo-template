@@ -73,17 +73,23 @@ def run_smoke_checks(
     for url in protected_urls or []:
         status, _ = _fetch(url)
         if status not in {401, 403}:
-            errors.append(f"Protected endpoint {url} expected 401/403, got HTTP {status}")
+            errors.append(
+                f"Protected endpoint {url} expected 401/403, got HTTP {status}"
+            )
 
     return errors
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Universal API health & smoke verifier.")
+    parser = argparse.ArgumentParser(
+        description="Universal API health & smoke verifier."
+    )
     parser.add_argument("--health-url", required=True, help="Health URL to poll")
     parser.add_argument("--openapi-url", default="", help="Optional OpenAPI JSON URL")
     parser.add_argument("--smoke-urls", default="", help="Comma-separated smoke URLs")
-    parser.add_argument("--protected-urls", default="", help="Comma-separated URLs requiring 401/403")
+    parser.add_argument(
+        "--protected-urls", default="", help="Comma-separated URLs requiring 401/403"
+    )
     parser.add_argument("--retries", type=int, default=20)
     parser.add_argument("--delay", type=float, default=1.0)
     args = parser.parse_args(argv)

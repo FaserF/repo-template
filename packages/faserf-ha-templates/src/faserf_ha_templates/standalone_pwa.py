@@ -129,7 +129,9 @@ def _validate_oidc_claims(
             validate_access_token,
         )
     except ImportError:
-        _LOGGER.error("oidc_provider integration is not installed; rejecting OIDC token")
+        _LOGGER.error(
+            "oidc_provider integration is not installed; rejecting OIDC token"
+        )
         return None
 
     for issuer in _candidate_oidc_issuers(hass, request, config):
@@ -154,7 +156,11 @@ def _groups_match(
         token_groups = {str(g).strip().lower() for g in raw_groups if g}
         if token_groups & allowed_set:
             return True
-    elif isinstance(raw_groups, str) and raw_groups.strip() and raw_groups.strip().lower() in allowed_set:
+    elif (
+        isinstance(raw_groups, str)
+        and raw_groups.strip()
+        and raw_groups.strip().lower() in allowed_set
+    ):
         return True
     if ha_user is not None:
         if "owner" in allowed_set and getattr(ha_user, "is_owner", False):
@@ -229,7 +235,9 @@ class _HttpWsBridgeConnection:
         self.user = user
         self.logger = _LOGGER
         self.subscriptions: dict[Any, Any] = {}
-        self.future: asyncio.Future[tuple[bool, Any]] = asyncio.get_running_loop().create_future()
+        self.future: asyncio.Future[tuple[bool, Any]] = (
+            asyncio.get_running_loop().create_future()
+        )
 
     def send_result(self, msg_id: Any, result: Any = None) -> None:
         if not self.future.done():
@@ -240,11 +248,20 @@ class _HttpWsBridgeConnection:
             self.future.set_result((False, {"code": code, "message": message}))
 
     def send_message(self, message: Any) -> None:
-        if isinstance(message, dict) and not self.future.done() and message.get("type") == "result":
+        if (
+            isinstance(message, dict)
+            and not self.future.done()
+            and message.get("type") == "result"
+        ):
             if message.get("success"):
                 self.future.set_result((True, message.get("result")))
             else:
-                self.future.set_result((False, message.get("error") or {"code": "error", "message": "Failed"}))
+                self.future.set_result(
+                    (
+                        False,
+                        message.get("error") or {"code": "error", "message": "Failed"},
+                    )
+                )
 
     def async_handle_exception(self, msg: dict[str, Any], err: Exception) -> None:
         self.send_error(msg.get("id", 1), "unknown_error", str(err))
@@ -255,7 +272,9 @@ def _serialize_user(user: Any | None, claims: dict[str, Any]) -> dict[str, Any]:
         return {
             "id": getattr(user, "id", ""),
             "name": getattr(user, "name", "") or claims.get("name") or "User",
-            "is_admin": bool(getattr(user, "is_admin", False) or getattr(user, "is_owner", False)),
+            "is_admin": bool(
+                getattr(user, "is_admin", False) or getattr(user, "is_owner", False)
+            ),
         }
     return {
         "id": str(claims.get("sub") or ""),
@@ -305,7 +324,10 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
     def _auth_error_response(reason: str) -> web.Response:
         status = 403 if reason in ("ingress_only", "forbidden_group") else 401
         return web.json_response(
-            {"ok": False, "error": {"code": reason, "message": f"Access denied ({reason})"}},
+            {
+                "ok": False,
+                "error": {"code": reason, "message": f"Access denied ({reason})"},
+            },
             status=status,
             headers=no_cache,
         )
@@ -325,11 +347,23 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                 "background_color": config.background_color,
                 "theme_color": config.theme_color,
                 "icons": [
-                    {"src": config.icon_192_url, "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-                    {"src": config.icon_512_url, "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+                    {
+                        "src": config.icon_192_url,
+                        "sizes": "192x192",
+                        "type": "image/png",
+                        "purpose": "any maskable",
+                    },
+                    {
+                        "src": config.icon_512_url,
+                        "sizes": "512x512",
+                        "type": "image/png",
+                        "purpose": "any maskable",
+                    },
                 ],
             }
-            return web.json_response(manifest, content_type="application/manifest+json", headers=no_cache)
+            return web.json_response(
+                manifest, content_type="application/manifest+json", headers=no_cache
+            )
 
     class StandaloneShellView(HomeAssistantView):
         url = f"{base}/"
@@ -337,11 +371,15 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
         requires_auth = False
 
         async def get(self, request: web.Request) -> web.Response:
-            ok, _ctx, reason = await async_authenticate_pwa_request(hass, request, config)
+            ok, _ctx, reason = await async_authenticate_pwa_request(
+                hass, request, config
+            )
             if not ok:
                 return _auth_error_response(reason)
             entry_path = config.static_pwa_dir / config.entry_js
-            entry_hash = await hass.async_add_executor_job(_file_hash, entry_path) or "dev"
+            entry_hash = (
+                await hass.async_add_executor_job(_file_hash, entry_path) or "dev"
+            )
             return web.Response(
                 text=_build_shell_html(config, entry_hash),
                 content_type="text/html",
@@ -354,15 +392,21 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
         requires_auth = False
 
         async def get(self, request: web.Request) -> web.Response:
-            ok, _ctx, reason = await async_authenticate_pwa_request(hass, request, config)
+            ok, _ctx, reason = await async_authenticate_pwa_request(
+                hass, request, config
+            )
             if not ok:
                 return _auth_error_response(reason)
             sw_path = config.static_pwa_dir / "sw.js"
             if not await hass.async_add_executor_job(sw_path.is_file):
-                return web.Response(status=404, text="sw.js not built", headers=no_cache)
+                return web.Response(
+                    status=404, text="sw.js not built", headers=no_cache
+                )
             body = await hass.async_add_executor_job(sw_path.read_text, "utf-8")
             headers = {**no_cache, "Service-Worker-Allowed": "/"}
-            return web.Response(text=body, content_type="application/javascript", headers=headers)
+            return web.Response(
+                text=body, content_type="application/javascript", headers=headers
+            )
 
     class StandaloneSessionView(HomeAssistantView):
         url = f"{base}/session"
@@ -370,7 +414,9 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
         requires_auth = False
 
         async def get(self, request: web.Request) -> web.Response:
-            ok, ctx, reason = await async_authenticate_pwa_request(hass, request, config)
+            ok, ctx, reason = await async_authenticate_pwa_request(
+                hass, request, config
+            )
             if not ok or ctx is None:
                 return _auth_error_response(reason)
             lang = getattr(getattr(hass, "config", None), "language", "en") or "en"
@@ -392,27 +438,47 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
         requires_auth = False
 
         async def post(self, request: web.Request) -> web.Response:
-            ok, ctx, reason = await async_authenticate_pwa_request(hass, request, config)
+            ok, ctx, reason = await async_authenticate_pwa_request(
+                hass, request, config
+            )
             if not ok or ctx is None:
                 return _auth_error_response(reason)
             try:
                 body = await request.json()
             except (ValueError, TypeError, UnicodeDecodeError):
                 return web.json_response(
-                    {"ok": False, "error": {"code": "invalid_json", "message": "Invalid JSON body"}},
+                    {
+                        "ok": False,
+                        "error": {
+                            "code": "invalid_json",
+                            "message": "Invalid JSON body",
+                        },
+                    },
                     status=400,
                     headers=no_cache,
                 )
             if not isinstance(body, dict):
                 return web.json_response(
-                    {"ok": False, "error": {"code": "invalid_payload", "message": "Expected JSON object"}},
+                    {
+                        "ok": False,
+                        "error": {
+                            "code": "invalid_payload",
+                            "message": "Expected JSON object",
+                        },
+                    },
                     status=400,
                     headers=no_cache,
                 )
             cmd = str(body.get("type") or "")
             if not cmd.startswith(config.ws_prefix):
                 return web.json_response(
-                    {"ok": False, "error": {"code": "forbidden_command", "message": f"Command not allowed: {cmd}"}},
+                    {
+                        "ok": False,
+                        "error": {
+                            "code": "forbidden_command",
+                            "message": f"Command not allowed: {cmd}",
+                        },
+                    },
                     status=403,
                     headers=no_cache,
                 )
@@ -420,7 +486,13 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
             entry = handlers.get(cmd) if isinstance(handlers, dict) else None
             if entry is None:
                 return web.json_response(
-                    {"ok": False, "error": {"code": "unknown_command", "message": f"Unknown command: {cmd}"}},
+                    {
+                        "ok": False,
+                        "error": {
+                            "code": "unknown_command",
+                            "message": f"Unknown command: {cmd}",
+                        },
+                    },
                     status=404,
                     headers=no_cache,
                 )
@@ -431,7 +503,10 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                 validated = schema(msg) if callable(schema) else msg
             except Exception as err:  # noqa: BLE001
                 return web.json_response(
-                    {"ok": False, "error": {"code": "invalid_format", "message": str(err)}},
+                    {
+                        "ok": False,
+                        "error": {"code": "invalid_format", "message": str(err)},
+                    },
                     status=400,
                     headers=no_cache,
                 )
@@ -443,20 +518,30 @@ def _register_views(hass: HomeAssistant, config: StandalonePwaConfig) -> None:
                 success, payload = await asyncio.wait_for(conn.future, timeout=30.0)
             except TimeoutError:
                 return web.json_response(
-                    {"ok": False, "error": {"code": "timeout", "message": "Command timed out"}},
+                    {
+                        "ok": False,
+                        "error": {"code": "timeout", "message": "Command timed out"},
+                    },
                     status=504,
                     headers=no_cache,
                 )
             except Exception as err:
                 _LOGGER.exception("Standalone PWA RPC error for %s", cmd)
                 return web.json_response(
-                    {"ok": False, "error": {"code": "internal_error", "message": str(err)}},
+                    {
+                        "ok": False,
+                        "error": {"code": "internal_error", "message": str(err)},
+                    },
                     status=500,
                     headers=no_cache,
                 )
             if success:
-                return web.json_response({"ok": True, "result": payload}, headers=no_cache)
-            return web.json_response({"ok": False, "error": payload}, status=400, headers=no_cache)
+                return web.json_response(
+                    {"ok": True, "result": payload}, headers=no_cache
+                )
+            return web.json_response(
+                {"ok": False, "error": payload}, status=400, headers=no_cache
+            )
 
     hass.http.register_view(StandaloneManifestView())
     hass.http.register_view(StandaloneShellView())

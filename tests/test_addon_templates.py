@@ -66,9 +66,15 @@ def test_addon_auth_pkce_and_allowlists() -> None:
     assert "groups" in url
 
     assert mgr.is_claims_allowed({"email": "fabian@example.com", "groups": ["owner"]})
-    assert mgr.is_claims_allowed({"emails": ["fabian@example.com"], "groups": ["admin"]})
-    assert not mgr.is_claims_allowed({"email": "other@example.com", "groups": ["owner"]})
-    assert not mgr.is_claims_allowed({"email": "fabian@example.com", "groups": ["user"]})
+    assert mgr.is_claims_allowed(
+        {"emails": ["fabian@example.com"], "groups": ["admin"]}
+    )
+    assert not mgr.is_claims_allowed(
+        {"email": "other@example.com", "groups": ["owner"]}
+    )
+    assert not mgr.is_claims_allowed(
+        {"email": "fabian@example.com", "groups": ["user"]}
+    )
 
     env = auth_mod.SupervisorOidcAutoConfigurator.build_oauth2_proxy_env(
         {"oidc_issuer_url": "https://ha.example.com/oidc", "oidc_client_id": "cid1"},
@@ -82,7 +88,9 @@ def test_addon_auth_pkce_and_allowlists() -> None:
 
 @pytest.mark.asyncio
 async def test_addon_client_base_headers_and_url() -> None:
-    client_mod = _load_module("templates/ha-integration/addon_client_base.py", "addon_client_base")
+    client_mod = _load_module(
+        "templates/ha-integration/addon_client_base.py", "addon_client_base"
+    )
     client = client_mod.AddonHttpClient("http://localhost:7681/", api_token="tok123")
     assert client.build_url("api/health") == "http://localhost:7681/api/health"
     headers = client._build_headers({"X-Custom": "1"})
@@ -93,15 +101,23 @@ async def test_addon_client_base_headers_and_url() -> None:
 
 
 def test_discovery_mcp_and_terminal_bridge() -> None:
-    disc_mod = _load_module("templates/ha-addon/ha_addon_discovery.py", "ha_addon_discovery")
+    disc_mod = _load_module(
+        "templates/ha-addon/ha_addon_discovery.py", "ha_addon_discovery"
+    )
     term_mod = _load_module("templates/ha-addon/terminal_bridge.py", "terminal_bridge")
-    cf_mod = _load_module("templates/ha-integration/config_flow_base.py", "config_flow_base")
+    cf_mod = _load_module(
+        "templates/ha-integration/config_flow_base.py", "config_flow_base"
+    )
 
     companions = {
         "mcphub": {"host": "mcphub", "port": 3000, "api_key": "k1"},
         "paseo": {"host": "local-paseo", "port": 6767, "api_key": "k2"},
         "terminal_ssh": {"host": "core-ssh", "port": 7681, "slug": "core_ssh"},
-        "terminal_vscode": {"host": "a0d7b954-vscode", "port": 8080, "slug": "a0d7b954_vscode"},
+        "terminal_vscode": {
+            "host": "a0d7b954-vscode",
+            "port": 8080,
+            "slug": "a0d7b954_vscode",
+        },
     }
     mcp = disc_mod.build_mcp_config(
         companions,
@@ -109,7 +125,12 @@ def test_discovery_mcp_and_terminal_bridge() -> None:
         ha_mcp_url="http://supervisor/core/mcp_server/sse",
         ha_mcp_token="ha-tok",
     )
-    assert set(mcp["mcpServers"].keys()) == {"custom", "mcphub", "paseo", "home-assistant"}
+    assert set(mcp["mcpServers"].keys()) == {
+        "custom",
+        "mcphub",
+        "paseo",
+        "home-assistant",
+    }
     assert mcp["mcpServers"]["mcphub"]["headers"]["Authorization"] == "Bearer k1"
 
     bridge = term_mod.TerminalBridge(companions)
@@ -117,7 +138,9 @@ def test_discovery_mcp_and_terminal_bridge() -> None:
     assert [t.kind for t in targets] == ["paseo", "ssh", "vscode"]
     assert bridge.select_primary().kind == "paseo"
 
-    assert cf_mod.normalize_hassio_discovery({"config": {"host": "wa", "port": 8066}}) == {
+    assert cf_mod.normalize_hassio_discovery(
+        {"config": {"host": "wa", "port": 8066}}
+    ) == {
         "host": "wa",
         "port": 8066,
     }
@@ -125,7 +148,9 @@ def test_discovery_mcp_and_terminal_bridge() -> None:
 
 
 def test_google_auth_base(tmp_path: Path) -> None:
-    gauth = _load_module("templates/ha-integration/google_auth_base.py", "google_auth_base")
+    gauth = _load_module(
+        "templates/ha-integration/google_auth_base.py", "google_auth_base"
+    )
     key = "0x" + ("AB" * 32)
     assert gauth.normalize_hex_key(key) == "ab" * 32
     assert gauth.normalize_hex_key("not-hex") is None

@@ -7,8 +7,74 @@ from pathlib import Path
 from typing import Any
 
 TEMPLATE_REPO = "FaserF/repo-template"
-# Floating major tag that downstream caller workflows pin to (``@v5``).
-TEMPLATE_VERSION = "v5"
+# Floating major tag that downstream caller workflows pin to (``@v6``).
+TEMPLATE_VERSION = "v6"
+TEMPLATE_MAJOR = 6
+# Fallback full release used for wheel URLs / ``template_version`` when the
+# repository ``VERSION`` file is still on an older major (pre-release window).
+TEMPLATE_RELEASE_FALLBACK = "6.0.0"
+# Shared Renovate preset every child extends (``renovate/default.json``).
+RENOVATE_PRESET = "github>FaserF/repo-template//renovate/default"
+RENOVATE_SCHEMA = "https://docs.renovatebot.com/renovate-schema.json"
+
+# Files retired in v6 child repositories (deleted during sync).
+RETIRED_FILES: tuple[str, ...] = (
+    "renovate.json",
+    ".github/workflows/auto-labeler.yml",
+    ".github/workflows/fleet-sync.yml",
+    "uv.lock",
+    "mypy.ini",
+    "pytest.ini",
+)
+
+# Extra retired files deleted only in ``ha-integration`` child repositories.
+HA_INTEGRATION_RETIRED_FILES: tuple[str, ...] = (".pre-commit-config.yaml",)
+
+# npm packages centralized inside ``@faserf/toolchain`` (dropped from child frontend/package.json).
+TOOLCHAIN_PROVIDED_NPM_DEPS: frozenset[str] = frozenset(
+    {
+        "typescript",
+        "@types/node",
+        "vitest",
+        "vite",
+        "lit",
+        "happy-dom",
+        "vite-plugin-compression2",
+        "eslint",
+        "@eslint/js",
+        "globals",
+        "prettier",
+        "@vitest/coverage-v8",
+        "typescript-eslint",
+        "@vitejs/plugin-react",
+        "tailwindcss",
+        "@tailwindcss/vite",
+    }
+)
+
+# Python test/lint packages centralized inside ``faserf-ha-templates[test]``.
+TOOLCHAIN_PROVIDED_PY_TEST_DEPS: frozenset[str] = frozenset(
+    {
+        "bandit",
+        "coverage",
+        "freezegun",
+        "homeassistant",
+        "mypy",
+        "pre-commit",
+        "pytest",
+        "pytest-asyncio",
+        "pytest-cov",
+        "pytest-homeassistant-custom-component",
+        "pytest-socket",
+        "pytest-timeout",
+        "pytest-xdist",
+        "ruff",
+        "syrupy",
+        "types-python-dateutil",
+        "types-pyyaml",
+        "types-requests",
+    }
+)
 
 BOT_NAME = "faserf-hermes-agent[bot]"
 BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
@@ -76,3 +142,24 @@ def _default_template_dir() -> Path:
 TEMPLATE_LOCAL_DIR = _default_template_dir()
 FRONTEND_TEMPLATE_DIR = REPO_ROOT / "frontend-template"
 FLEET_MANIFEST = REPO_ROOT / "fleet.yml"
+
+
+def resolve_template_release(template_dir: Path | None = None) -> str:
+    """Return the full template release (``X.Y.Z``) used for pinned wheel URLs.
+
+    Reads ``VERSION`` from the template checkout; falls back to
+    ``TEMPLATE_RELEASE_FALLBACK`` when the file is missing or still on an
+    older major than ``TEMPLATE_MAJOR``.
+    """
+    version_file = (template_dir or REPO_ROOT) / "VERSION"
+    try:
+        raw = version_file.read_text(encoding="utf-8").strip().lstrip("v")
+    except OSError:
+        return TEMPLATE_RELEASE_FALLBACK
+    core = raw.split("-", 1)[0]
+    parts = core.split(".")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        return TEMPLATE_RELEASE_FALLBACK
+    if int(parts[0]) < TEMPLATE_MAJOR:
+        return TEMPLATE_RELEASE_FALLBACK
+    return core

@@ -13,13 +13,18 @@ from .callers_bots import (
     get_caller_workflow_ai_solver,
     get_caller_workflow_bot,
     get_caller_workflow_close_fixed_issues,
+    get_caller_workflow_deprecated_guard,
     get_caller_workflow_issue_triage,
+    get_caller_workflow_labeler,
     get_caller_workflow_link_checker,
+    get_caller_workflow_maintenance,
+    get_caller_workflow_pr_automation,
     get_caller_workflow_pr_reviewer,
     get_caller_workflow_security_scanner,
 )
 from .callers_ci import (
     get_caller_workflow_ci,
+    get_caller_workflow_codeql,
     get_caller_workflow_deploy_docs,
     get_caller_workflow_dev_bump,
     get_caller_workflow_ha_config_test,
@@ -28,8 +33,14 @@ from .callers_ci import (
     get_caller_workflow_scheduled_beta,
     get_caller_workflow_template_sync_pr,
 )
-from .codemod import apply_v5_frontend_codemod
-from .constants import TEMPLATE_LOCAL_DIR, TEMPLATE_REPO, TEMPLATE_VERSION
+from .codemod import apply_v6_codemod
+from .constants import (
+    HA_INTEGRATION_RETIRED_FILES,
+    RETIRED_FILES,
+    TEMPLATE_LOCAL_DIR,
+    TEMPLATE_REPO,
+    TEMPLATE_VERSION,
+)
 from .kits import (
     sync_addon_ui_kit,
     sync_flutter_tokens_kit,
@@ -65,6 +76,7 @@ OBSOLETE_WORKFLOWS = (
     "issue-labeler.yaml",
     "mega-linter.yml",
     "automerge-dependabot.yml",
+    "fleet-sync.yml",
 )
 
 
@@ -82,6 +94,60 @@ def _load_repo_cfg(github_dir: Path) -> dict[str, Any]:
     except yaml.YAMLError as err:
         log.warning("Could not parse %s: %s", cfg_path, err)
         return {}
+
+
+def _keep_local_workflows(repo_cfg: dict[str, Any]) -> set[str]:
+    raw = repo_cfg.get("keep_local_workflows")
+    if not isinstance(raw, list):
+        return set()
+    return {str(item).strip() for item in raw if str(item).strip()}
+
+
+def _remove_retired_files(
+    clone_path: Path,
+    repo_full_name: str,
+    repo_type: str,
+    keep_local: set[str],
+    changes: SyncChangeSet,
+) -> None:
+    """Delete retired v6 files in child repositories."""
+    is_template_self = repo_full_name.lower() == TEMPLATE_REPO.lower()
+    retired = list(RETIRED_FILES)
+    if repo_type == "ha-integration":
+        retired.extend(HA_INTEGRATION_RETIRED_FILES)
+
+    for rel in retired:
+        if rel == "renovate.json":
+            # Handled by _sync_renovate so repo-specific customManagers are migrated first.
+            continue
+        if is_template_self and rel == ".github/workflows/fleet-sync.yml":
+            continue
+        if rel.startswith(".github/workflows/"):
+            wf_name = Path(rel).name
+            if wf_name in keep_local:
+                continue
+        target = clone_path / rel
+        if not target.is_file():
+            continue
+        target.unlink()
+        if rel.startswith(".github/workflows/"):
+            changes.workflows.append(
+                ChangeEntry(
+                    name=Path(rel).name,
+                    action="removed",
+                    old_ver="legacy",
+                    new_ver="—",
+                    note="Removed retired v6 workflow file",
+                )
+            )
+        else:
+            changes.configs.append(
+                ChangeEntry(
+                    name=rel,
+                    action="removed",
+                    note="Removed retired v6 config file (centralized in repo-template)",
+                )
+            )
 
 
 def _sync_funding_yml(
@@ -133,10 +199,19 @@ def _sync_renovate(
     clone_path: Path,
     github_dir: Path,
     repo_cfg: dict[str, Any],
-    tpl_dir: Path,
     changes: SyncChangeSet,
 ) -> None:
     if repo_cfg.get("deprecated"):
+        root_ren = clone_path / "renovate.json"
+        if root_ren.is_file():
+            root_ren.unlink()
+            changes.configs.append(
+                ChangeEntry(
+                    name="renovate.json",
+                    action="removed",
+                    note="Retired root renovate.json on deprecated repository",
+                )
+            )
         ren_path = github_dir / "renovate.json"
         disabled_cfg = '{\n  "$schema": "https://docs.renovatebot.com/renovate-schema.json",\n  "enabled": false\n}\n'
         if (
@@ -156,23 +231,20 @@ def _sync_renovate(
     ren_cfg: dict[str, Any] = raw_ren if isinstance(raw_ren, dict) else {}
     if ren_cfg.get("enabled") is False:
         return
-    if (
-        not (github_dir / "renovate.json").is_file()
-        and not (clone_path / "renovate.json").is_file()
-    ):
-        tpl_ren = tpl_dir / ".github" / "renovate.json"
-        if tpl_ren.is_file():
-            (github_dir / "renovate.json").write_text(
-                tpl_ren.read_text(encoding="utf-8"), encoding="utf-8"
-            )
-            changes.configs.append(
-                ChangeEntry(
-                    name=".github/renovate.json",
-                    action="added",
-                    note="Onboarded Renovate config",
-                )
-            )
     ensure_renovate_template_rule(clone_path, changes)
+
+
+def _write_caller_if_not_kept(
+    workflows_dir: Path,
+    filename: str,
+    content: str,
+    keep_local: set[str],
+    changes: SyncChangeSet,
+    note: str = "",
+) -> None:
+    if filename in keep_local:
+        return
+    write_workflow_tracked(workflows_dir, filename, content, changes, note=note)
 
 
 def _sync_workflows(
@@ -181,9 +253,16 @@ def _sync_workflows(
     repo_full_name: str,
     repo_type: str,
     repo_cfg: dict[str, Any],
+    keep_local: set[str],
     changes: SyncChangeSet,
 ) -> None:
+    is_template_self = repo_full_name.lower() == TEMPLATE_REPO.lower()
+
     for obsolete in OBSOLETE_WORKFLOWS:
+        if obsolete in keep_local:
+            continue
+        if is_template_self and obsolete == "fleet-sync.yml":
+            continue
         obs_path = workflows_dir / obsolete
         if obs_path.exists():
             obs_path.unlink()
@@ -197,8 +276,10 @@ def _sync_workflows(
                 )
             )
 
-    if repo_full_name.lower() != TEMPLATE_REPO.lower() and workflows_dir.is_dir():
+    if not is_template_self and workflows_dir.is_dir():
         for local_reusable in sorted(workflows_dir.glob("reusable-*.y*ml")):
+            if local_reusable.name in keep_local:
+                continue
             local_reusable.unlink()
             changes.workflows.append(
                 ChangeEntry(
@@ -211,15 +292,16 @@ def _sync_workflows(
             )
 
     if repo_type == "ha-config":
-        write_workflow_tracked(
+        _write_caller_if_not_kept(
             workflows_dir,
             "ha-config-test.yml",
             get_caller_workflow_ha_config_test(repo_cfg),
+            keep_local,
             changes,
             note="Centralized HA stable/beta config check with auto-merge & beta failure issue reporting",
         )
     elif repo_type != "ha-addon":
-        has_custom_ci = bool(repo_cfg.get("custom_ci"))
+        has_custom_ci = bool(repo_cfg.get("custom_ci")) or "ci.yml" in keep_local
         ci_path = workflows_dir / "ci.yml"
         if (
             not has_custom_ci
@@ -237,11 +319,17 @@ def _sync_workflows(
                     has_custom_ci = True
                     break
         if not has_custom_ci:
-            write_workflow_tracked(
-                workflows_dir, "ci.yml", get_caller_workflow_ci(repo_type), changes
+            _write_caller_if_not_kept(
+                workflows_dir,
+                "ci.yml",
+                get_caller_workflow_ci(repo_type),
+                keep_local,
+                changes,
             )
 
-        has_custom_release = bool(repo_cfg.get("custom_release"))
+        has_custom_release = (
+            bool(repo_cfg.get("custom_release")) or "release.yml" in keep_local
+        )
         rel_path = workflows_dir / "release.yml"
         if (
             not has_custom_release
@@ -251,42 +339,33 @@ def _sync_workflows(
         ):
             has_custom_release = True
         if not has_custom_release:
-            write_workflow_tracked(
+            _write_caller_if_not_kept(
                 workflows_dir,
                 "release.yml",
                 get_caller_workflow_release(),
+                keep_local,
                 changes,
                 note="Supports SemVer, CalVer, X.Y.Z.N hotfix, post_dev_bump & optional counterpart sync",
             )
-        write_workflow_tracked(
+        _write_caller_if_not_kept(
             workflows_dir,
             "dev-bump.yml",
             get_caller_workflow_dev_bump(),
+            keep_local,
             changes,
             note="Increments X.Y.(Z+1)-devN -> -dev(N+1) on merged code PRs",
         )
-        write_workflow_tracked(
+        _write_caller_if_not_kept(
             workflows_dir,
             "scheduled-beta.yml",
             get_caller_workflow_scheduled_beta(),
+            keep_local,
             changes,
             note="Intelligent weekly Beta release evaluator (7d cooldown + meaningful commits)",
         )
 
-    write_workflow_tracked(
-        workflows_dir, "linter.yml", get_caller_workflow_linter(), changes
-    )
-    write_workflow_tracked(
-        workflows_dir, "issue-triage.yml", get_caller_workflow_issue_triage(), changes
-    )
-    write_workflow_tracked(
-        workflows_dir, "hermes-bot.yml", get_caller_workflow_bot(), changes
-    )
-    write_workflow_tracked(
-        workflows_dir, "ai-solver.yml", get_caller_workflow_ai_solver(), changes
-    )
     legacy_oh = workflows_dir / "openhands-resolver.yml"
-    if legacy_oh.is_file():
+    if legacy_oh.is_file() and "openhands-resolver.yml" not in keep_local:
         legacy_oh.unlink()
         changes.workflows.append(
             ChangeEntry(
@@ -295,35 +374,36 @@ def _sync_workflows(
                 note="Replaced by ai-solver.yml",
             )
         )
-    write_workflow_tracked(
-        workflows_dir, "pr-reviewer.yml", get_caller_workflow_pr_reviewer(), changes
-    )
-    write_workflow_tracked(
-        workflows_dir,
-        "security-scanner.yml",
-        get_caller_workflow_security_scanner(),
-        changes,
-    )
-    write_workflow_tracked(
-        workflows_dir, "link-checker.yaml", get_caller_workflow_link_checker(), changes
-    )
-    write_workflow_tracked(
-        workflows_dir,
-        "close-fixed-issues.yaml",
-        get_caller_workflow_close_fixed_issues(),
-        changes,
-    )
-    write_workflow_tracked(
-        workflows_dir,
-        "template-sync-pr.yml",
-        get_caller_workflow_template_sync_pr(),
-        changes,
-    )
+
+    for wf_name, wf_content in (
+        ("linter.yml", get_caller_workflow_linter()),
+        ("issue-triage.yml", get_caller_workflow_issue_triage()),
+        ("hermes-bot.yml", get_caller_workflow_bot()),
+        ("ai-solver.yml", get_caller_workflow_ai_solver()),
+        ("pr-reviewer.yml", get_caller_workflow_pr_reviewer()),
+        ("security-scanner.yml", get_caller_workflow_security_scanner()),
+        ("link-checker.yaml", get_caller_workflow_link_checker()),
+        ("close-fixed-issues.yaml", get_caller_workflow_close_fixed_issues()),
+        ("template-sync-pr.yml", get_caller_workflow_template_sync_pr()),
+        ("labeler.yml", get_caller_workflow_labeler()),
+        ("deprecated-guard.yml", get_caller_workflow_deprecated_guard()),
+        ("maintenance.yml", get_caller_workflow_maintenance()),
+        ("pr-automation.yml", get_caller_workflow_pr_automation()),
+        ("codeql.yml", get_caller_workflow_codeql(repo_type)),
+    ):
+        _write_caller_if_not_kept(
+            workflows_dir, wf_name, wf_content, keep_local, changes
+        )
+
     raw_pages = repo_cfg.get("pages")
     pages_cfg: dict[str, Any] = raw_pages if isinstance(raw_pages, dict) else {}
     if (clone_path / "mkdocs.yml").is_file() or pages_cfg.get("enabled") is True:
-        write_workflow_tracked(
-            workflows_dir, "deploy_docs.yml", get_caller_workflow_deploy_docs(), changes
+        _write_caller_if_not_kept(
+            workflows_dir,
+            "deploy_docs.yml",
+            get_caller_workflow_deploy_docs(),
+            keep_local,
+            changes,
         )
         if pages_cfg.get("legacy_mkdocs") is not True:
             for legacy_doc in (
@@ -345,7 +425,7 @@ def apply_sync_to_clone(
     clone_path: Path,
     repo_full_name: str,
     template_dir: Path | None = None,
-    sync_tool_version: str = "5.0.0",
+    sync_tool_version: str = "6.0.0",
 ) -> SyncChangeSet:
     """Apply template sync updates inside a checked-out repo and return SyncChangeSet."""
     tpl_dir = template_dir or TEMPLATE_LOCAL_DIR
@@ -363,6 +443,9 @@ def apply_sync_to_clone(
 
     sync_repo_config_yml(github_dir, repo_full_name, repo_type, changes)
     repo_cfg = _load_repo_cfg(github_dir)
+    keep_local = _keep_local_workflows(repo_cfg)
+
+    _remove_retired_files(clone_path, repo_full_name, repo_type, keep_local, changes)
     sync_scripts_and_files(
         clone_path,
         repo_full_name,
@@ -374,7 +457,13 @@ def apply_sync_to_clone(
         tpl_dir,
     )
     _sync_workflows(
-        clone_path, workflows_dir, repo_full_name, repo_type, repo_cfg, changes
+        clone_path,
+        workflows_dir,
+        repo_full_name,
+        repo_type,
+        repo_cfg,
+        keep_local,
+        changes,
     )
     _sync_funding_yml(github_dir, repo_full_name, repo_cfg, changes)
 
@@ -401,7 +490,7 @@ def apply_sync_to_clone(
                 )
             )
 
-    _sync_renovate(clone_path, github_dir, repo_cfg, tpl_dir, changes)
+    _sync_renovate(clone_path, github_dir, repo_cfg, changes)
 
     for f in github_dir.rglob("*.y*ml"):
         try:
@@ -422,7 +511,7 @@ def apply_sync_to_clone(
     has_flutter_tokens = sync_flutter_tokens_kit(
         clone_path, prev_manifest, repo_cfg, changes, template_root=fe_root
     )
-    apply_v5_frontend_codemod(clone_path, repo_cfg, changes)
+    apply_v6_codemod(clone_path, repo_type, repo_cfg, changes, template_dir=tpl_dir)
 
     try:
         from scripts.ha_config_flow_sync import sync_ha_config_flow_base

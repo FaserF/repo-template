@@ -1,15 +1,37 @@
-# Renovate Single-PR Template Sync
+# Renovate Single-PR Release Train (`v6`)
 
-`FaserF/repo-template` tracks updates via semantic GitHub Releases (`v1.x.y`) so **Renovate** manages template upgrades identically to package dependencies. See [CI Workflows](CI_WORKFLOWS.md) for validation details.
+`FaserF/repo-template` ships a shared Renovate preset (`renovate/default.json`) so every child repository receives **one consolidated release-train PR** (`FaserF stack`) for all FaserF toolchain, UI kit, wheel, and template updates. See [CI Workflows](CI_WORKFLOWS.md) for validation details.
 
-## How It Works
+## Child Configuration
 
-1. `.github/renovate.json` defines a `customManagers` regex rule watching `"template_ref"` in `.github/template-sync.json` (`datasource: github-releases`, `depName: FaserF/repo-template`).
-2. A grouped `packageRules` entry (`"groupName": "FaserF/repo-template"`) combines `github-actions` reusable workflow tags (`reusable-*.yml@v1.x.y`) and `template-sync.json` into **one single PR** per release.
-3. When Renovate opens that PR, `.github/workflows/template-sync-pr.yml` invokes `reusable-template-sync-pr.yml`, which runs `fleet_template_sync.py --local --repo-path . --apply` using your repo's `.github/repo-config.yml`.
-4. Any updated scripts, `frontend/shared/` kits, `README.md`, `FUNDING.yml`, or `ISSUE_TEMPLATE`s are committed directly onto the same Renovate PR branch.
+Every downstream repository uses a minimal `.github/renovate.json` (root-level `renovate.json` is retired and removed during sync):
 
-## Zero-Touch Onboarding
+```json
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>FaserF/repo-template//renovate/default"
+  ]
+}
+```
 
-- Any repository containing `.github/repo-config.yml` and `.github/renovate.json` (or onboarded once via `fleet-sync.yml`) receives the grouped rule + `template-sync-pr.yml`.
-- Any future SemVer release on `FaserF/repo-template` is immediately recognized by Renovate as an update.
+Repo-specific `customManagers` may be added alongside `extends` and are preserved by `fleet_template_sync.py`.
+
+## What `renovate/default.json` Does
+
+- **Disables child toolchain churn**:
+  - npm `devDependencies` except `/^@faserf\//` (centralized in `@faserf/toolchain`).
+  - `requirements_test.txt` / `requirements-dev.txt` except `faserf-ha-templates` / `faserf-addon-sdk`.
+  - `github-actions` updates except `FaserF/repo-template` reusable workflows.
+- **Release-train grouping**:
+  - Groups `@faserf/*`, `FaserF/repo-template` (workflow tags + `.github/template-sync.json` `template_ref`), and `faserf-ha-templates` / `faserf-addon-sdk` wheel URLs into **`FaserF stack`** (`schedule: at any time`, `platformAutomerge: true` for minor/patch).
+  - Major bumps land in **`FaserF stack (major)`** with label `needs-review` and `automerge: false`.
+- **Runtime dependencies**: Home Assistant `manifest.json` requirements, Dockerfiles, and runtime app dependencies keep Renovate's default individual-PR behavior (with `widen` for HA manifests and `aiohttp` disabled).
+
+## Automatic Materialization & Panel Rebuild
+
+When Renovate opens a `FaserF stack` PR (`renovate/faserf-stack*`), `.github/workflows/template-sync-pr.yml` invokes `reusable-template-sync-pr.yml@v6`:
+
+1. Runs `python .repo-template/scripts/fleet_template_sync.py --local --repo-path . --apply`.
+2. If `frontend/package.json` exists, authenticates against GitHub Packages (`@faserf`), runs `npm ci && npm run build`, and regenerates panel bundles (`custom_components/*/static/panel/*.js{,.br,.gz}`).
+3. Commits all synced files and rebuilt bundles directly onto the Renovate PR branch.

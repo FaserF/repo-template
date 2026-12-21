@@ -28,16 +28,38 @@ def _run(label: str, cmd: list[str], cwd: Path) -> bool:
     return True
 
 
-def build_preflight_plan(repo_root: Path, tier: str) -> list[tuple[str, list[str], Path]]:
+def build_preflight_plan(
+    repo_root: Path, tier: str
+) -> list[tuple[str, list[str], Path]]:
     matrix = detect_matrix(repo_root, requested_tier=tier)
     steps: list[tuple[str, list[str], Path]] = []
 
     enc = repo_root / "scripts" / "check_encoding.py"
     if enc.is_file():
-        steps.append(("UTF-8 Encoding Guard", [sys.executable, str(enc), "--self-test"], repo_root))
+        steps.append(
+            (
+                "UTF-8 Encoding Guard",
+                [sys.executable, str(enc), "--self-test"],
+                repo_root,
+            )
+        )
 
     if matrix["is_python"] and shutil.which("ruff"):
-        steps.append(("Ruff Lint", ["ruff", "check", "--select", "E,F,W,I,UP", "--ignore", "E501,C901", "."], repo_root))
+        steps.append(
+            (
+                "Ruff Lint",
+                [
+                    "ruff",
+                    "check",
+                    "--select",
+                    "E,F,W,I,UP",
+                    "--ignore",
+                    "E501,C901",
+                    ".",
+                ],
+                repo_root,
+            )
+        )
     if matrix["is_python"] and (repo_root / "tests").is_dir():
         pytest_cmd = [sys.executable, "-m", "pytest", "tests/"]
         if tier == "short":
@@ -48,16 +70,28 @@ def build_preflight_plan(repo_root: Path, tier: str) -> list[tuple[str, list[str
 
     if matrix["is_go"] and shutil.which("go"):
         steps.append(("Go Vet", ["go", "vet", "./..."], repo_root))
-        go_cmd = ["go", "test", "-short", "./..."] if tier == "short" else ["go", "test", "-race", "./..."]
+        go_cmd = (
+            ["go", "test", "-short", "./..."]
+            if tier == "short"
+            else ["go", "test", "-race", "./..."]
+        )
         steps.append(("Go Test", go_cmd, repo_root))
 
     if matrix["is_dotnet"] and shutil.which("dotnet"):
         steps.append((".NET Build", ["dotnet", "build", "-c", "Release"], repo_root))
         if tier != "short":
-            steps.append((".NET Test", ["dotnet", "test", "-c", "Release", "--no-build"], repo_root))
+            steps.append(
+                (
+                    ".NET Test",
+                    ["dotnet", "test", "-c", "Release", "--no-build"],
+                    repo_root,
+                )
+            )
 
     if matrix["is_flutter"] and shutil.which("flutter"):
-        steps.append(("Flutter Analyze", ["flutter", "analyze", "--fatal-infos"], repo_root))
+        steps.append(
+            ("Flutter Analyze", ["flutter", "analyze", "--fatal-infos"], repo_root)
+        )
         if tier != "short" and (repo_root / "test").is_dir():
             steps.append(("Flutter Test", ["flutter", "test"], repo_root))
 
@@ -66,7 +100,9 @@ def build_preflight_plan(repo_root: Path, tier: str) -> list[tuple[str, list[str
         for fe in matrix["frontend_dirs"]:
             fe_dir = repo_root if fe["dir"] == "." else repo_root / fe["dir"]
             if fe["has_typecheck"]:
-                steps.append((f"Typecheck ({fe['dir']})", [npm, "run", "typecheck"], fe_dir))
+                steps.append(
+                    (f"Typecheck ({fe['dir']})", [npm, "run", "typecheck"], fe_dir)
+                )
             if fe["has_lint"]:
                 steps.append((f"Lint ({fe['dir']})", [npm, "run", "lint"], fe_dir))
             if tier != "short" and fe["has_test"]:

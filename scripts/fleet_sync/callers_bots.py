@@ -1,7 +1,7 @@
 """Caller workflow generators for bots, triage, review and maintenance.
 
 Every caller pins ``FaserF/repo-template`` reusable workflows to the floating major
-tag ``TEMPLATE_VERSION`` (``@v5``).
+tag ``TEMPLATE_VERSION`` (``@v6``).
 """
 
 from __future__ import annotations
@@ -189,5 +189,95 @@ permissions:
 jobs:
   close-fixed:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-close-fixed-issues.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_labeler() -> str:
+    return f"""name: Labeler
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  label:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-labeler.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_deprecated_guard() -> str:
+    return f"""name: Deprecated Repository Guard
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  guard:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-deprecated-guard.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_maintenance() -> str:
+    return f"""name: Maintenance & Artifact Cleanup
+
+on:
+  pull_request:
+    types: [closed]
+  schedule:
+    - cron: "0 2 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  packages: write
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}-maintenance
+  cancel-in-progress: true
+
+jobs:
+  maintenance:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-maintenance.yml@{TEMPLATE_VERSION}
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_pr_automation() -> str:
+    return f"""name: PR Automation
+
+on:
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}-pr-auto
+  cancel-in-progress: true
+
+jobs:
+  automate:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-pr-automation.yml@{TEMPLATE_VERSION}
     secrets: inherit
 """

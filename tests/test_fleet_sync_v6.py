@@ -1,0 +1,190 @@
+"""End-to-end v6 release-train tests: Renovate preset, fleet_template_sync, codemods, and drift."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from scripts.check_template_drift import check_policy_drift
+from scripts.fleet_sync import RENOVATE_PRESET, TEMPLATE_VERSION
+from scripts.fleet_sync.sync_apply import apply_sync_to_clone
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_renovate_default_preset_contract() -> None:
+    preset_path = ROOT / "renovate" / "default.json"
+    assert preset_path.is_file()
+    cfg = json.loads(preset_path.read_text(encoding="utf-8"))
+
+    assert "config:recommended" in cfg["extends"]
+    assert ":semanticCommits" in cfg["extends"]
+    assert ":dependencyDashboard" in cfg["extends"]
+    assert cfg["timezone"] == "Europe/Berlin"
+
+    rules = cfg["packageRules"]
+    groups = {r.get("groupName"): r for r in rules if r.get("groupName")}
+    assert "FaserF stack" in groups
+    assert groups["FaserF stack"]["platformAutomerge"] is True
+    assert groups["FaserF stack"]["schedule"] == ["at any time"]
+    assert "FaserF stack (major)" in groups
+    assert groups["FaserF stack (major)"]["automerge"] is False
+    assert "needs-review" in groups["FaserF stack (major)"]["addLabels"]
+
+    # Check disabling rules exist for npm devDeps, requirements_test/dev, github-actions
+    disabled_rules = [r for r in rules if r.get("enabled") is False]
+    assert any(
+        r.get("matchManagers") == ["npm"]
+        and r.get("matchDepTypes") == ["devDependencies"]
+        for r in disabled_rules
+    )
+    assert any(
+        "requirements_test.txt" in (r.get("matchFileNames") or [])
+        for r in disabled_rules
+    )
+    assert any(
+        r.get("matchManagers") == ["github-actions"]
+        and "!/^FaserF\\/repo-template/" in (r.get("matchPackageNames") or [])
+        for r in disabled_rules
+    )
+
+    mgrs = cfg["customManagers"]
+    assert any("template-sync" in str(m.get("managerFilePatterns")) for m in mgrs)
+    assert any("releases/download/v" in str(m.get("matchStrings")) for m in mgrs)
+
+
+def test_apply_sync_v6_full_ha_integration_converges_with_zero_drift(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "ha-demo"
+    gh = repo / ".github"
+    wf = gh / "workflows"
+    cc = repo / "custom_components" / "demo_hub"
+    fe = repo / "frontend"
+    wf.mkdir(parents=True)
+    cc.mkdir(parents=True)
+    fe.mkdir(parents=True)
+
+    (cc / "manifest.json").write_text(
+        json.dumps({"domain": "demo_hub", "name": "Demo Hub", "version": "1.0.0"}),
+        encoding="utf-8",
+    )
+    (gh / "repo-config.yml").write_text(
+        "type: ha-integration\n"
+        "ha_integration:\n"
+        "  domain: demo_hub\n"
+        "keep_local_workflows:\n"
+        "  - custom_sync.yml\n"
+        "frontend:\n"
+        "  enabled: true\n"
+        "  mode: ha-panel\n"
+        "readme:\n"
+        "  managed: false\n",
+        encoding="utf-8",
+    )
+    # Retired files to be deleted
+    (repo / "renovate.json").write_text("{}", encoding="utf-8")
+    (repo / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+    (repo / "mypy.ini").write_text("[mypy]\n", encoding="utf-8")
+    (repo / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    (repo / ".pre-commit-config.yaml").write_text("repos: []\n", encoding="utf-8")
+    (wf / "auto-labeler.yml").write_text("name: old\n", encoding="utf-8")
+    (wf / "fleet-sync.yml").write_text("name: old\n", encoding="utf-8")
+    (wf / "custom_sync.yml").write_text(
+        "name: Custom\non: workflow_dispatch\njobs:\n  run:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n",
+        encoding="utf-8",
+    )
+
+    # Frontend package.json & legacy vite config
+    (fe / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "demo-panel",
+                "dependencies": {"lit": "3.3.3", "@faserf/ha-ui": "^5.0.1"},
+                "devDependencies": {
+                    "vite": "8.4.4",
+                    "vitest": "5.1.2",
+                    "typescript": "7.1.2",
+                    "happy-dom": "21.0.4",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    (fe / "vite.panel.config.ts").write_text(
+        "// legacy 100-line vite config\nexport default {};\n", encoding="utf-8"
+    )
+    (repo / "requirements_test.txt").write_text(
+        "curl_cffi==0.17.1\n"
+        "pytest==9.0.0\n"
+        "ruff==0.17.0\n"
+        "faserf-ha-templates@https://github.com/FaserF/repo-template/releases/download/v2.8.0/faserf_ha_templates-2.8.0-py3-none-any.whl\n",
+        encoding="utf-8",
+    )
+
+    changes = apply_sync_to_clone(repo, "FaserF/ha-demo", template_dir=ROOT)
+    assert changes.has_changes()
+
+    # Retired files deleted
+    for retired in (
+        "renovate.json",
+        "uv.lock",
+        "mypy.ini",
+        "pytest.ini",
+        ".pre-commit-config.yaml",
+        ".github/workflows/auto-labeler.yml",
+        ".github/workflows/fleet-sync.yml",
+    ):
+        assert not (repo / retired).exists(), f"{retired} should be deleted"
+
+    # keep_local_workflows preserved
+    assert (wf / "custom_sync.yml").is_file()
+
+    # Thin callers generated at @v6
+    for caller in (
+        "ci.yml",
+        "linter.yml",
+        "labeler.yml",
+        "deprecated-guard.yml",
+        "maintenance.yml",
+        "pr-automation.yml",
+        "codeql.yml",
+        "template-sync-pr.yml",
+    ):
+        txt = (wf / caller).read_text(encoding="utf-8")
+        assert f"@{TEMPLATE_VERSION}" in txt
+
+    # Python config synced
+    assert (gh / "faserf" / "ruff.toml").is_file()
+    assert (gh / "faserf" / "mypy.ini").is_file()
+
+    # Renovate preset written
+    ren_cfg = json.loads((gh / "renovate.json").read_text(encoding="utf-8"))
+    assert ren_cfg["extends"] == [RENOVATE_PRESET]
+
+    # frontend/package.json rewritten
+    pkg = json.loads((fe / "package.json").read_text(encoding="utf-8"))
+    assert "lit" not in pkg.get("dependencies", {})
+    assert "vite" not in pkg.get("devDependencies", {})
+    assert pkg["dependencies"]["@faserf/ha-ui"] == "^6.0.0"
+    assert pkg["devDependencies"]["@faserf/toolchain"] == "^6.0.0"
+
+    # vite.panel.config.ts replaced with 3-line helper
+    vite_cfg = (fe / "vite.panel.config.ts").read_text(encoding="utf-8")
+    assert "@faserf/toolchain/vite/ha-panel" in vite_cfg
+    assert 'defineHaPanelConfig({ domain: "demo_hub" })' in vite_cfg
+
+    # requirements_test.txt rewritten preserving curl_cffi
+    reqs = (repo / "requirements_test.txt").read_text(encoding="utf-8")
+    assert "faserf-ha-templates[test] @" in reqs
+    assert "/v6.0.0/faserf_ha_templates-6.0.0-py3-none-any.whl" in reqs
+    assert "curl_cffi==0.17.1" in reqs
+    assert "pytest==" not in reqs
+    assert "ruff==" not in reqs
+
+    # template-sync.json pinned to v6
+    manifest = json.loads((gh / "template-sync.json").read_text(encoding="utf-8"))
+    assert manifest["template_ref"] == "v6"
+
+    # Zero policy drift after sync!
+    assert check_policy_drift(repo) == []

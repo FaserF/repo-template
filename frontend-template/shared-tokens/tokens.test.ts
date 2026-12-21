@@ -64,12 +64,31 @@ for (const themeName of THEMES) {
     test(`WCAG contrast: ${themeName} × ${ecoName}`, () => {
       const checks: Array<[string, string, string, number]> = [
         ["text/bg", theme.text.$value, theme.bg.$value, 4.5],
-        ["text-muted/bg", theme["text-muted"].$value, theme.bg.$value, 4.5],
         ["text/surface", theme.text.$value, theme.surface.$value, 4.5],
+        ["text/surface-2", theme.text.$value, theme["surface-2"].$value, 4.5],
+        ["text-muted/bg", theme["text-muted"].$value, theme.bg.$value, 4.5],
+        ["text-muted/surface", theme["text-muted"].$value, theme.surface.$value, 4.5],
+        ["text-subtle/bg", theme["text-subtle"].$value, theme.bg.$value, 4.5],
+        ["text-subtle/surface", theme["text-subtle"].$value, theme.surface.$value, 4.5],
+        ["ok/bg", theme.ok.$value, theme.bg.$value, 4.5],
+        ["ok/surface", theme.ok.$value, theme.surface.$value, 4.5],
+        ["on-ok/ok", theme["on-ok"].$value, theme.ok.$value, 4.5],
+        ["warn/bg", theme.warn.$value, theme.bg.$value, 4.5],
+        ["warn/surface", theme.warn.$value, theme.surface.$value, 4.5],
+        ["on-warn/warn", theme["on-warn"].$value, theme.warn.$value, 4.5],
+        ["err/bg", theme.err.$value, theme.bg.$value, 4.5],
+        ["err/surface", theme.err.$value, theme.surface.$value, 4.5],
+        ["on-err/err", theme["on-err"].$value, theme.err.$value, 4.5],
+        ["info/bg", theme.info.$value, theme.bg.$value, 4.5],
+        ["info/surface", theme.info.$value, theme.surface.$value, 4.5],
+        ["on-info/info", theme["on-info"].$value, theme.info.$value, 4.5],
         ["on-accent/accent", eco["on-accent"].$value, eco.accent.$value, 4.5],
         ["accent-text/bg", accentText, theme.bg.$value, 4.5],
+        ["accent-text/surface", accentText, theme.surface.$value, 4.5],
         ["border-strong/bg", theme["border-strong"].$value, theme.bg.$value, 3.0],
+        ["border-strong/surface", theme["border-strong"].$value, theme.surface.$value, 3.0],
         ["focus-ring/bg", focusRing, theme.bg.$value, 3.0],
+        ["focus-ring/surface", focusRing, theme.surface.$value, 3.0],
       ];
 
       for (const [label, fg, bg, min] of checks) {
@@ -82,6 +101,15 @@ for (const themeName of THEMES) {
     });
   }
 }
+
+test("Fluid type scale uses clamp() and density tokens are defined", () => {
+  for (const [step, def] of Object.entries(tokens.typography.scale) as Array<[string, { $value: string }]>) {
+    assert.match(def.$value, /^clamp\(/, `typography.scale.${step} must use clamp(): ${def.$value}`);
+  }
+  const baseCss = fs.readFileSync(path.join(__dirname, "faserf-base.css"), "utf-8");
+  assert.match(baseCss, /\[data-faserf-density="comfortable"\]/);
+  assert.match(baseCss, /\[data-faserf-density="compact"\]/);
+});
 
 test("Generated files exist, use v5 layers, and have no Inter or hardcoded hex in ha-ui tokens", () => {
   const tokensCss = fs.readFileSync(path.join(__dirname, "faserf-tokens.css"), "utf-8");

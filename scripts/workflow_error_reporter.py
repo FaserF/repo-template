@@ -20,15 +20,29 @@ from typing import Any
 __version__ = "1.5.0"
 
 log = logging.getLogger("workflow_error_reporter")
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
+)
 
 TEMPLATE_REPO = "FaserF/repo-template"
 MAX_NEW_ISSUES_PER_RUN = 3
 
 # Patterns that indicate a bug inside repo-template itself (not target repo code/config)
 TEMPLATE_BUG_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
-    ("workflow_syntax", re.compile(r"Invalid workflow file|Unrecognized named-value|workflow_call", re.IGNORECASE)),
-    ("broken_action_ref", re.compile(r"Unable to resolve action `[^`]+`|Error: Can't find 'action\.yml'", re.IGNORECASE)),
+    (
+        "workflow_syntax",
+        re.compile(
+            r"Invalid workflow file|Unrecognized named-value|workflow_call",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "broken_action_ref",
+        re.compile(
+            r"Unable to resolve action `[^`]+`|Error: Can't find 'action\.yml'",
+            re.IGNORECASE,
+        ),
+    ),
     (
         "template_script_crash",
         re.compile(
@@ -36,13 +50,24 @@ TEMPLATE_BUG_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
             re.IGNORECASE | re.DOTALL,
         ),
     ),
-    ("template_shell_error", re.compile(r"unbound variable|unexpected EOF while looking for matching", re.IGNORECASE)),
+    (
+        "template_shell_error",
+        re.compile(
+            r"unbound variable|unexpected EOF while looking for matching", re.IGNORECASE
+        ),
+    ),
 ]
 
 # Patterns that clearly belong to the target repo's own code, tests, or secrets
 REPO_FAILURE_PATTERNS: list[re.Pattern[str]] = [
-    re.compile(r"FAILED tests/|AssertionError|pytest|vitest|npm ERR!|tsc --noEmit|mypy|ruff check", re.IGNORECASE),
-    re.compile(r"hassfest|hacs/action|BOT_APP_ID or BOT_PRIVATE_KEY secret is missing", re.IGNORECASE),
+    re.compile(
+        r"FAILED tests/|AssertionError|pytest|vitest|npm ERR!|tsc --noEmit|mypy|ruff check",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"hassfest|hacs/action|BOT_APP_ID or BOT_PRIVATE_KEY secret is missing",
+        re.IGNORECASE,
+    ),
 ]
 
 
@@ -54,7 +79,9 @@ class FailureClassification:
     excerpt: str
 
 
-def classify_failure(workflow_name: str, log_text: str, failed_step: str = "") -> FailureClassification:
+def classify_failure(
+    workflow_name: str, log_text: str, failed_step: str = ""
+) -> FailureClassification:
     """Classify whether a failed run is a template workflow bug or a target repo failure."""
     for cat, pat in TEMPLATE_BUG_PATTERNS:
         m = pat.search(log_text)
@@ -118,10 +145,8 @@ def _gh_text(endpoint: str) -> str:
         try:
             with zipfile.ZipFile(io.BytesIO(raw)) as zf:
                 for name in zf.namelist():
-                    if name.endswith(".txt") or name.endswith(".log"):
-                        chunks.append(
-                            zf.read(name).decode("utf-8", errors="replace")
-                        )
+                    if name.endswith((".txt", ".log")):
+                        chunks.append(zf.read(name).decode("utf-8", errors="replace"))
             return "\n".join(chunks)
         except zipfile.BadZipFile as exc:
             log.debug("Invalid zip payload for %s: %s", endpoint, exc)
@@ -164,9 +189,14 @@ def upsert_template_issue(
         if not dry_run:
             subprocess.run(
                 [
-                    "gh", "issue", "edit", str(issue["number"]),
-                    "--repo", TEMPLATE_REPO,
-                    "--body", updated_body,
+                    "gh",
+                    "issue",
+                    "edit",
+                    str(issue["number"]),
+                    "--repo",
+                    TEMPLATE_REPO,
+                    "--body",
+                    updated_body,
                 ],
                 check=False,
                 capture_output=True,
@@ -188,11 +218,17 @@ def upsert_template_issue(
     if not dry_run:
         subprocess.run(
             [
-                "gh", "issue", "create",
-                "--repo", TEMPLATE_REPO,
-                "--title", title,
-                "--body", body,
-                "--label", "workflow-bug,automated",
+                "gh",
+                "issue",
+                "create",
+                "--repo",
+                TEMPLATE_REPO,
+                "--title",
+                title,
+                "--body",
+                body,
+                "--label",
+                "workflow-bug,automated",
             ],
             check=False,
             capture_output=True,
@@ -201,7 +237,12 @@ def upsert_template_issue(
 
 
 def scan_repositories(repos: list[str], *, dry_run: bool = True) -> dict[str, int]:
-    existing = _gh_api(f"repos/{TEMPLATE_REPO}/issues?state=all&labels=workflow-bug&per_page=50") or []
+    existing = (
+        _gh_api(
+            f"repos/{TEMPLATE_REPO}/issues?state=all&labels=workflow-bug&per_page=50"
+        )
+        or []
+    )
     stats = {"scanned": 0, "created": 0, "updated": 0, "ignored": 0}
     created_count = 0
 
@@ -251,15 +292,30 @@ def scan_repositories(repos: list[str], *, dry_run: bool = True) -> dict[str, in
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repos", nargs="*", help="Repositories to scan (default: all non-fork FaserF repos)")
-    parser.add_argument("--dry-run", action="store_true", help="Do not create or edit GitHub issues")
+    parser.add_argument(
+        "--repos",
+        nargs="*",
+        help="Repositories to scan (default: all non-fork FaserF repos)",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Do not create or edit GitHub issues"
+    )
     args = parser.parse_args(argv)
 
     repos = args.repos
     if not repos:
         owner = os.environ.get("GITHUB_REPOSITORY_OWNER", "FaserF")
         res = subprocess.run(
-            ["gh", "repo", "list", owner, "--limit", "100", "--json", "nameWithOwner,isFork,isArchived"],
+            [
+                "gh",
+                "repo",
+                "list",
+                owner,
+                "--limit",
+                "100",
+                "--json",
+                "nameWithOwner,isFork,isArchived",
+            ],
             capture_output=True,
             text=True,
             check=False,

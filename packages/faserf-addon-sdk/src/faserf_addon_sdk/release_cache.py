@@ -74,7 +74,9 @@ class ETagReleaseCache:
                 try:
                     self.cache_path.unlink(missing_ok=True)
                 except OSError as exc:
-                    _LOGGER.debug("Failed to remove ETag cache %s: %s", self.cache_path, exc)
+                    _LOGGER.debug(
+                        "Failed to remove ETag cache %s: %s", self.cache_path, exc
+                    )
 
     def get_entry(self, url: str) -> dict[str, Any] | None:
         with self._lock:
@@ -91,7 +93,11 @@ class ETagReleaseCache:
         headers: dict[str, str] = {"User-Agent": self.user_agent}
         if extra_headers:
             headers.update(extra_headers)
-        if github_token and "Authorization" not in headers and "authorization" not in headers:
+        if (
+            github_token
+            and "Authorization" not in headers
+            and "authorization" not in headers
+        ):
             headers["Authorization"] = f"Bearer {github_token}"
         if etag:
             headers["If-None-Match"] = etag
@@ -145,14 +151,18 @@ class ETagReleaseCache:
         etag = str(entry.get("etag") or "") if entry else ""
         req_headers = self._build_headers(headers, github_token=github_token, etag=etag)
         try:
-            resp = await client.get(url, headers=req_headers, timeout=self.timeout_seconds)
+            resp = await client.get(
+                url, headers=req_headers, timeout=self.timeout_seconds
+            )
             if resp.status_code == 304 and entry is not None and "data" in entry:
                 self._touch(url, ts)
                 return entry["data"]
             if resp.status_code >= 400:
                 if entry is not None and "data" in entry:
                     _LOGGER.debug(
-                        "HTTP %d for %s; returning stale cached payload", resp.status_code, url
+                        "HTTP %d for %s; returning stale cached payload",
+                        resp.status_code,
+                        url,
                     )
                     return entry["data"]
                 return None

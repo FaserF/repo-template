@@ -699,7 +699,8 @@ async function main() {
     description: resolvedDescription,
     basePrefix,
     faviconPath: faviconPath || '',
-    version: ctx.version || '5.0.0',
+    version: ctx.version || '6.0.0',
+    repoUrl: ctx.repoUrl || 'https://github.com/FaserF/repo-template',
   });
 
   const meta = { ...DEFAULT_META, ...(readJsonSafe(DEFAULT_META_PATH) || {}) };

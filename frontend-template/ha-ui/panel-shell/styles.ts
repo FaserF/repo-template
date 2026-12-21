@@ -265,8 +265,13 @@ export const haPanelShellStyles = css`
 
   @media (prefers-reduced-motion: reduce) {
     .ha-topbar,
-    .ha-dock {
+    .ha-dock,
+    .ha-icon-btn,
+    .ha-nav-strip button,
+    .ha-dock-action,
+    .ha-skeleton {
       transition: none !important;
+      animation: none !important;
     }
   }
 
@@ -464,7 +469,7 @@ export const haPanelShellStyles = css`
     border-left-color: var(--neg);
   }
 
-  @media (min-width: 640px) {
+  @media (min-width: 641px) {
     .ha-kpi-grid {
       grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
       gap: 12px;
@@ -474,6 +479,14 @@ export const haPanelShellStyles = css`
     }
     .ha-mobile-only {
       display: none;
+    }
+    .ha-dock {
+      top: calc(56px + env(safe-area-inset-top, 0px) + 10px);
+      bottom: auto;
+    }
+    .ha-content {
+      padding-top: 76px;
+      padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
     }
     .ha-toast {
       left: auto;

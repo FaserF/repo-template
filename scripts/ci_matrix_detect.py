@@ -55,7 +55,11 @@ FRONTEND_CANDIDATES = (
 )
 
 DOCS_ONLY_SUFFIXES = (".md", ".mdx", ".rst", ".txt")
-DOCS_ONLY_PREFIXES = ("docs/", ".github/ISSUE_TEMPLATE/", ".github/PULL_REQUEST_TEMPLATE")
+DOCS_ONLY_PREFIXES = (
+    "docs/",
+    ".github/ISSUE_TEMPLATE/",
+    ".github/PULL_REQUEST_TEMPLATE",
+)
 
 
 def load_repo_config(repo_root: Path) -> dict[str, Any]:
@@ -79,7 +83,9 @@ def _has_glob(repo_root: Path, pattern: str) -> bool:
 
 
 def _has_shell_scripts(repo_root: Path) -> bool:
-    if (repo_root / "tests" / "shell").is_dir() or (repo_root / "tests" / "installer").is_dir():
+    if (repo_root / "tests" / "shell").is_dir() or (
+        repo_root / "tests" / "installer"
+    ).is_dir():
         return True
     skip_dirs = {
         ".git",
@@ -166,7 +172,9 @@ def discover_frontends(repo_root: Path, cfg: dict[str, Any]) -> list[dict[str, A
         found.append(
             {
                 "dir": key,
-                "mode": _classify_ui_mode(pkg_dir, data, cfg_mode if rel != "." else ""),
+                "mode": _classify_ui_mode(
+                    pkg_dir, data, cfg_mode if rel != "." else ""
+                ),
                 "has_test": "test" in scripts,
                 "has_lint": "lint" in scripts,
                 "has_typecheck": "typecheck" in scripts or "type-check" in scripts,
@@ -188,7 +196,11 @@ def detect_archetype(
     cfg_type = str(cfg.get("type") or "").strip().lower()
     if cfg_type in KNOWN_ARCHETYPES and cfg_type != "generic":
         return "jellyfin-plugin" if cfg_type == "dotnet" else cfg_type
-    if hint_type and hint_type.lower() in KNOWN_ARCHETYPES and hint_type.lower() != "generic":
+    if (
+        hint_type
+        and hint_type.lower() in KNOWN_ARCHETYPES
+        and hint_type.lower() != "generic"
+    ):
         return "jellyfin-plugin" if hint_type.lower() == "dotnet" else hint_type.lower()
 
     if (repo_root / "custom_components").is_dir():
@@ -199,14 +211,19 @@ def detect_archetype(
         return "ha-addon"
     if _is_flutter_pubspec(repo_root / "pubspec.yaml"):
         return "flutter"
-    if _has_glob(repo_root, "*.sln") or _has_glob(repo_root, "*.csproj") or _has_glob(repo_root, "*/*.csproj"):
+    if (
+        _has_glob(repo_root, "*.sln")
+        or _has_glob(repo_root, "*.csproj")
+        or _has_glob(repo_root, "*/*.csproj")
+    ):
         return "jellyfin-plugin"
     if (repo_root / "go.mod").is_file():
         return "go"
     if (repo_root / "composer.json").is_file() or _has_glob(repo_root, "*.php"):
         return "php"
     if (repo_root / "Dockerfile").is_file() and (
-        (repo_root / "compose.yaml").is_file() or (repo_root / "docker-compose.yml").is_file()
+        (repo_root / "compose.yaml").is_file()
+        or (repo_root / "docker-compose.yml").is_file()
     ):
         return "docker-stack"
     if (
@@ -216,7 +233,9 @@ def detect_archetype(
         or (repo_root / "requirements_test.txt").is_file()
     ):
         return "python"
-    if (repo_root / "package.json").is_file() or (repo_root / "astro.config.mjs").is_file():
+    if (repo_root / "package.json").is_file() or (
+        repo_root / "astro.config.mjs"
+    ).is_file():
         return "node"
     if (repo_root / "mkdocs.yml").is_file():
         return "docs"
@@ -279,7 +298,9 @@ def _compute_changed_domains(
             "shell": caps["is_shell"],
         }
 
-    wf_touched = any(f.startswith(".github/workflows/") or f.startswith("scripts/") for f in changed_files)
+    wf_touched = any(
+        f.startswith((".github/workflows/", "scripts/")) for f in changed_files
+    )
     if wf_touched:
         return {
             "backend": caps["is_python"]
@@ -293,13 +314,24 @@ def _compute_changed_domains(
         }
 
     fe_touched = any(
-        f.startswith(("frontend/", "web/", "admin/", "panel/", "pages-template/", "frontend-template/"))
+        f.startswith(
+            (
+                "frontend/",
+                "web/",
+                "admin/",
+                "panel/",
+                "pages-template/",
+                "frontend-template/",
+            )
+        )
         or f.endswith((".ts", ".tsx", ".js", ".jsx", ".css", ".astro", ".mjs"))
         for f in changed_files
     )
     be_touched = any(
         f.endswith((".py", ".go", ".cs", ".csproj", ".sln", ".dart", ".php"))
-        or f.startswith(("app/", "backend/", "custom_components/", "src/", "lib/", "tests/"))
+        or f.startswith(
+            ("app/", "backend/", "custom_components/", "src/", "lib/", "tests/")
+        )
         for f in changed_files
     )
     shell_touched = any(
@@ -314,7 +346,13 @@ def _compute_changed_domains(
     )
     return {
         "backend": be_touched
-        and (caps["is_python"] or caps["is_go"] or caps["is_dotnet"] or caps["is_flutter"] or caps["is_php"]),
+        and (
+            caps["is_python"]
+            or caps["is_go"]
+            or caps["is_dotnet"]
+            or caps["is_flutter"]
+            or caps["is_php"]
+        ),
         "frontend": fe_touched and caps["is_node"],
         "infra": infra_touched,
         "shell": shell_touched and caps["is_shell"],
@@ -335,7 +373,11 @@ def _git_changed_files(repo_root: Path, base_ref: str) -> list[str]:
     )
     if res.returncode != 0:
         return []
-    return [line.strip().replace("\\", "/") for line in res.stdout.splitlines() if line.strip()]
+    return [
+        line.strip().replace("\\", "/")
+        for line in res.stdout.splitlines()
+        if line.strip()
+    ]
 
 
 def detect_matrix(
@@ -384,7 +426,9 @@ def detect_matrix(
         or _has_glob(repo_root, "*/*.csproj")
         or archetype in {"jellyfin-plugin", "dotnet"}
     )
-    is_flutter = _is_flutter_pubspec(repo_root / "pubspec.yaml") or archetype == "flutter"
+    is_flutter = (
+        _is_flutter_pubspec(repo_root / "pubspec.yaml") or archetype == "flutter"
+    )
     is_php = (
         (repo_root / "composer.json").is_file()
         or _has_glob(repo_root, "*.php")
@@ -412,8 +456,17 @@ def detect_matrix(
         "is_docker": is_docker,
         "is_shell": is_shell,
         "is_docs": is_docs,
-        "is_config_only": archetype == "config" or not (
-            is_ha or is_addon or is_python or is_go or is_dotnet or is_flutter or is_php or is_node or is_docker
+        "is_config_only": archetype == "config"
+        or not (
+            is_ha
+            or is_addon
+            or is_python
+            or is_go
+            or is_dotnet
+            or is_flutter
+            or is_php
+            or is_node
+            or is_docker
         ),
         "has_pwa": has_pwa,
     }
@@ -429,7 +482,8 @@ def detect_matrix(
         "changed_frontend": changed["frontend"],
         "changed_infra": changed["infra"],
         "changed_shell": changed["shell"],
-        "has_alembic": (repo_root / "alembic.ini").is_file() or (repo_root / "backend" / "alembic.ini").is_file(),
+        "has_alembic": (repo_root / "alembic.ini").is_file()
+        or (repo_root / "backend" / "alembic.ini").is_file(),
         "testing": {
             "short_cmd": str(testing.get("short_cmd") or ""),
             "normal_cmd": str(testing.get("normal_cmd") or ""),
@@ -469,33 +523,59 @@ def _write_github_output(output_path: Path, data: dict[str, Any]) -> None:
         "changed_shell",
     ):
         val = data[key]
-        lines.append(f"{key}={'true' if val is True else 'false' if val is False else val}")
-    lines.append(f"frontend_dirs={json.dumps(data['frontend_dirs'], separators=(',', ':'))}")
+        lines.append(
+            f"{key}={'true' if val is True else 'false' if val is False else val}"
+        )
+    lines.append(
+        f"frontend_dirs={json.dumps(data['frontend_dirs'], separators=(',', ':'))}"
+    )
     testing = data["testing"]
-    for tkey in ("short_cmd", "normal_cmd", "full_cmd", "api_health_url", "e2e_start_cmd", "e2e_routes", "e2e_on_pr", "pwa_check", "ux_compliance"):
+    for tkey in (
+        "short_cmd",
+        "normal_cmd",
+        "full_cmd",
+        "api_health_url",
+        "e2e_start_cmd",
+        "e2e_routes",
+        "e2e_on_pr",
+        "pwa_check",
+        "ux_compliance",
+    ):
         tval = testing[tkey]
-        lines.append(f"testing_{tkey}={'true' if tval is True else 'false' if tval is False else tval}")
+        lines.append(
+            f"testing_{tkey}={'true' if tval is True else 'false' if tval is False else tval}"
+        )
     with output_path.open("a", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Detect FaserF repo archetype, capabilities & CI tier.")
+    parser = argparse.ArgumentParser(
+        description="Detect FaserF repo archetype, capabilities & CI tier."
+    )
     parser.add_argument("--repo-root", default=".", help="Path to repository root")
     parser.add_argument("--project-type", default="", help="Optional hint project type")
-    parser.add_argument("--tier", default="auto", choices=["auto", "short", "normal", "full"])
+    parser.add_argument(
+        "--tier", default="auto", choices=["auto", "short", "normal", "full"]
+    )
     parser.add_argument("--event", default=os.environ.get("GITHUB_EVENT_NAME", "push"))
     parser.add_argument("--ref", default=os.environ.get("GITHUB_REF", ""))
     parser.add_argument("--draft", action="store_true", help="Mark PR as draft")
     parser.add_argument("--labels", default="", help="Comma-separated PR labels")
-    parser.add_argument("--changed-files", default="", help="Comma-separated changed paths")
+    parser.add_argument(
+        "--changed-files", default="", help="Comma-separated changed paths"
+    )
     parser.add_argument("--diff-base", default="", help="Git ref to diff against HEAD")
-    parser.add_argument("--github-output", default="", help="Append outputs to GITHUB_OUTPUT file")
+    parser.add_argument(
+        "--github-output", default="", help="Append outputs to GITHUB_OUTPUT file"
+    )
     parser.add_argument("--pretty", action="store_true", help="Pretty-print JSON")
     args = parser.parse_args(argv)
 
     root = Path(args.repo_root).resolve()
-    files = [f.strip().replace("\\", "/") for f in args.changed_files.split(",") if f.strip()]
+    files = [
+        f.strip().replace("\\", "/") for f in args.changed_files.split(",") if f.strip()
+    ]
     if not files and args.diff_base:
         files = _git_changed_files(root, args.diff_base)
     labels = [lbl.strip() for lbl in args.labels.split(",") if lbl.strip()]

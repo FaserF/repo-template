@@ -70,9 +70,15 @@ def _classify_ext(ext: str) -> str | None:
 def collect_stats(repo_root: Path) -> dict[str, Any]:
     """Collect file, LOC, and test statistics for a repository."""
     version_file = repo_root / "VERSION"
-    version = version_file.read_text(encoding="utf-8").strip() if version_file.is_file() else "unknown"
+    version = (
+        version_file.read_text(encoding="utf-8").strip()
+        if version_file.is_file()
+        else "unknown"
+    )
 
-    by_group: dict[str, dict[str, int]] = {g: {"files": 0, "lines": 0} for g in EXT_GROUPS}
+    by_group: dict[str, dict[str, int]] = {
+        g: {"files": 0, "lines": 0} for g in EXT_GROUPS
+    }
     total_files = 0
     total_lines = 0
     test_files = 0
@@ -100,9 +106,7 @@ def collect_stats(repo_root: Path) -> dict[str, Any]:
                 fname.startswith("test_")
                 or ".test." in fname
                 or ".spec." in fname
-                or fname.endswith("_test.go")
-                or fname.endswith("Tests.cs")
-                or fname.endswith("_test.dart")
+                or fname.endswith(("_test.go", "Tests.cs", "_test.dart"))
             )
             pat = TEST_PATTERNS.get(ext)
             if is_test_file and pat is not None:
@@ -122,7 +126,9 @@ def collect_stats(repo_root: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Collect multi-language repository statistics.")
+    parser = argparse.ArgumentParser(
+        description="Collect multi-language repository statistics."
+    )
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--out", default="", help="Optional output JSON path")
     args = parser.parse_args(argv)

@@ -63,26 +63,48 @@ def test_readme_default_managed_and_safe_migration(tmp_path: Path) -> None:
 
     assert is_readme_managed(tmp_path) is True
     rendered = render_readme(tmp_path)
-    assert "<!-- readme:custom-start -->\n## Usage\n\nRun `tool`.\n<!-- readme:custom-end -->" in rendered
+    assert (
+        "<!-- readme:custom-start -->\n## Usage\n\nRun `tool`.\n<!-- readme:custom-end -->"
+        in rendered
+    )
 
-    (gh / "hermes-repo.yml").write_text("type: python\nreadme:\n  managed: false\n", encoding="utf-8")
+    (gh / "hermes-repo.yml").write_text(
+        "type: python\nreadme:\n  managed: false\n", encoding="utf-8"
+    )
     assert is_readme_managed(tmp_path) is False
 
 
 def test_renovate_template_rule_grouped_custom_manager(tmp_path: Path) -> None:
     import json
 
-    from scripts.template_sync_lib import SyncChangeSet, ensure_renovate_template_rule
+    from scripts.template_sync_lib import (
+        RENOVATE_PRESET,
+        SyncChangeSet,
+        ensure_renovate_template_rule,
+    )
 
     gh = tmp_path / ".github"
     gh.mkdir(parents=True)
-    (gh / "renovate.json").write_text(json.dumps({"packageRules": []}), encoding="utf-8")
+    custom_mgr = {
+        "customType": "regex",
+        "description": "Repo-specific custom dep",
+        "managerFilePatterns": ["/^Dockerfile$/"],
+        "matchStrings": ["ARG FOO=(?<currentValue>[^\\s]+)"],
+        "depNameTemplate": "foo/bar",
+        "datasourceTemplate": "github-releases",
+    }
+    (gh / "renovate.json").write_text(
+        json.dumps({"packageRules": [], "customManagers": [custom_mgr]}),
+        encoding="utf-8",
+    )
+    (tmp_path / "renovate.json").write_text("{}", encoding="utf-8")
     changes = SyncChangeSet(repo_full_name="FaserF/example", repo_type="python")
     ensure_renovate_template_rule(tmp_path, changes)
 
+    assert not (tmp_path / "renovate.json").exists()
     cfg = json.loads((gh / "renovate.json").read_text(encoding="utf-8"))
-    assert any(r.get("groupName") == "FaserF/repo-template" for r in cfg["packageRules"])
-    assert any(m.get("depNameTemplate") == "FaserF/repo-template" for m in cfg["customManagers"])
+    assert cfg["extends"] == [RENOVATE_PRESET]
+    assert cfg["customManagers"] == [custom_mgr]
 
 
 def test_readme_addon_and_sponsors_opt_in_behavior(tmp_path: Path) -> None:
@@ -110,13 +132,28 @@ def test_readme_addon_and_sponsors_opt_in_behavior(tmp_path: Path) -> None:
 
 def test_pages_schema_and_reusable_workflow_contract() -> None:
     repo_root = Path(__file__).resolve().parent.parent
-    schema = json.loads((repo_root / "pages-template" / "schema" / "pages.schema.json").read_text(encoding="utf-8"))
+    schema = json.loads(
+        (repo_root / "pages-template" / "schema" / "pages.schema.json").read_text(
+            encoding="utf-8"
+        )
+    )
     assert "properties" in schema
     for key in ("site", "type", "theme", "hero", "content", "features"):
         assert key in schema["properties"]
 
-    wf = (repo_root / ".github" / "workflows" / "reusable-pages.yml").read_text(encoding="utf-8")
-    for inp in ("config_path:", "repo_type:", "site_title:", "accent_color:", "docs_dir:", "custom_domain:", "template_ref:", "node_version:"):
+    wf = (repo_root / ".github" / "workflows" / "reusable-pages.yml").read_text(
+        encoding="utf-8"
+    )
+    for inp in (
+        "config_path:",
+        "repo_type:",
+        "site_title:",
+        "accent_color:",
+        "docs_dir:",
+        "custom_domain:",
+        "template_ref:",
+        "node_version:",
+    ):
         assert inp in wf
     assert "actions/upload-pages-artifact" in wf
     assert "actions/deploy-pages" in wf
@@ -181,7 +218,7 @@ def test_repo_slug_guard_and_bom_cleanup(tmp_path: Path, monkeypatch) -> None:
         encoding="utf-8",
     )
     (fake_checkout / "README.md").write_text(
-        "\ufeff<p align=\"center\"><img src=\"logo.png\"></p>\n\n# AegisBot\n\n## Features\n\n- Guard groups\n",
+        '\ufeff<p align="center"><img src="logo.png"></p>\n\n# AegisBot\n\n## Features\n\n- Guard groups\n',
         encoding="utf-8",
     )
     rendered = render_readme(fake_checkout)
@@ -198,7 +235,9 @@ def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> N
 
     gh = tmp_path / ".github"
     gh.mkdir(parents=True)
-    (gh / "hermes-repo.yml").write_text("type: python\npages:\n  enabled: true\n", encoding="utf-8")
+    (gh / "hermes-repo.yml").write_text(
+        "type: python\npages:\n  enabled: true\n", encoding="utf-8"
+    )
     changes = SyncChangeSet(repo_full_name="FaserF/example", repo_type="python")
     _sync_hermes_repo_yml(gh, "FaserF/example", "python", changes)
 

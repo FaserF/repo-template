@@ -36,7 +36,9 @@ def test_detects_template_script_crash_and_workflow_syntax() -> None:
 
 
 def test_deduplicates_without_comment_spam() -> None:
-    clf = classify_failure("CI", "Invalid workflow file: .github/workflows/ci.yml#L10", "Init")
+    clf = classify_failure(
+        "CI", "Invalid workflow file: .github/workflows/ci.yml#L10", "Init"
+    )
     existing = [
         {
             "number": 42,

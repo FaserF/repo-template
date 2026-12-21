@@ -102,7 +102,9 @@ class AddonHttpClient:
         """Execute an HTTP request returning parsed JSON with automatic transient retries."""
         url = self.build_url(path)
         req_headers = self._build_headers(headers)
-        req_timeout = aiohttp.ClientTimeout(total=timeout_seconds or self.timeout_seconds)
+        req_timeout = aiohttp.ClientTimeout(
+            total=timeout_seconds or self.timeout_seconds
+        )
         session = await self._get_session()
 
         last_exc: Exception | None = None
@@ -117,17 +119,30 @@ class AddonHttpClient:
                     timeout=req_timeout,
                 ) as resp:
                     if resp.status in (401, 403):
-                        raise AddonAuthError(f"Authentication failed ({resp.status}) for {path}")
+                        raise AddonAuthError(
+                            f"Authentication failed ({resp.status}) for {path}"
+                        )
                     if resp.status == 429:
                         raw_retry = resp.headers.get("Retry-After")
-                        retry_after = float(raw_retry) if raw_retry and raw_retry.isdigit() else None
-                        raise AddonRateLimitError(f"Rate limited (429) on {path}", retry_after=retry_after)
-                    if resp.status in _TRANSIENT_STATUSES and attempt < self.max_retries:
+                        retry_after = (
+                            float(raw_retry)
+                            if raw_retry and raw_retry.isdigit()
+                            else None
+                        )
+                        raise AddonRateLimitError(
+                            f"Rate limited (429) on {path}", retry_after=retry_after
+                        )
+                    if (
+                        resp.status in _TRANSIENT_STATUSES
+                        and attempt < self.max_retries
+                    ):
                         await asyncio.sleep(self.backoff_base * (2**attempt))
                         continue
                     text = await resp.text()
                     if resp.status >= 400:
-                        raise AddonClientError(f"HTTP {resp.status} on {path}: {text[:300]}")
+                        raise AddonClientError(
+                            f"HTTP {resp.status} on {path}: {text[:300]}"
+                        )
                     if not text.strip():
                         return {}
                     data = await resp.json(content_type=None)
@@ -139,7 +154,9 @@ class AddonHttpClient:
                 if attempt < self.max_retries:
                     await asyncio.sleep(self.backoff_base * (2**attempt))
                     continue
-                raise AddonConnectionError(f"Failed connecting to {url}: {err}") from err
+                raise AddonConnectionError(
+                    f"Failed connecting to {url}: {err}"
+                ) from err
         raise AddonConnectionError(f"Failed connecting to {url}: {last_exc}")
 
     async def get_json(

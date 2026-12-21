@@ -16,8 +16,7 @@ def normalize_hex_key(raw: str | None, *, length: int = 64) -> str | None:
     if not isinstance(raw, str):
         return None
     cleaned = "".join(raw.split()).lower()
-    if cleaned.startswith("0x"):
-        cleaned = cleaned[2:]
+    cleaned = cleaned.removeprefix("0x")
     if len(cleaned) != length:
         return None
     if length == 64 and not _HEX_64_RE.fullmatch(cleaned):
