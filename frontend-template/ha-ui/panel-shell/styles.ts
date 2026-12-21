@@ -8,6 +8,8 @@ import { css } from "lit";
 export const haPanelShellStyles = css`
   :host {
     position: relative;
+    isolation: isolate;
+    overflow-x: clip;
     display: block;
     min-height: 100dvh;
     background: var(--ha-panel-background, var(--primary-background-color, var(--faserf-bg)));
@@ -29,7 +31,7 @@ export const haPanelShellStyles = css`
 
   :host::before {
     content: "";
-    position: fixed;
+    position: absolute;
     inset: 0;
     pointer-events: none;
     z-index: 0;
@@ -487,13 +489,14 @@ export const haPanelShellStyles = css`
       padding-right: 18px;
     }
     .ha-dock {
+      position: absolute;
       top: 0;
       bottom: 0;
       left: 0;
       right: auto;
       width: var(--ha-rail-width);
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: stretch;
       padding: calc(14px + env(safe-area-inset-top, 0px)) 10px calc(16px + env(safe-area-inset-bottom, 0px));
       background: var(--ha-ui-glass-elevated, var(--surface));
@@ -506,6 +509,8 @@ export const haPanelShellStyles = css`
       opacity: 1 !important;
     }
     .ha-nav-strip {
+      position: sticky;
+      top: 14px;
       max-width: none;
       flex-direction: column;
       justify-content: flex-start;
