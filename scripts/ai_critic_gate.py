@@ -173,8 +173,15 @@ def run_programmatic_checks(
                 notes.append("go: passed")
 
     if any(repo_root.glob("*.sln")) and shutil.which("dotnet"):
-        rc, out = _run(
-            ["dotnet", "build", "-c", "Release", "--no-restore"], repo_root, timeout=180
+        rc_r, out_r = _run(["dotnet", "restore"], repo_root, timeout=180)
+        rc, out = (
+            _run(
+                ["dotnet", "build", "-c", "Release", "--no-restore"],
+                repo_root,
+                timeout=180,
+            )
+            if rc_r == 0
+            else (rc_r, out_r)
         )
         if rc != 0:
             failures.append(f"dotnet build failed:\n{out}")
