@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
-_PKG_SRC = Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"
+_PKG_SRC = (
+    Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"
+)
 if str(_PKG_SRC) not in sys.path:
     sys.path.insert(0, str(_PKG_SRC))
 
@@ -53,7 +55,10 @@ def test_load_demo_fixture_and_scenario(tmp_path: Path) -> None:
 
     alert_data = load_demo_fixture(tmp_path, scenario="alert")
     assert alert_data["states"]["sensor.demo_load"]["state"] == "95"
-    assert alert_data["states"]["sensor.demo_load"]["attributes"]["unit_of_measurement"] == "%"
+    assert (
+        alert_data["states"]["sensor.demo_load"]["attributes"]["unit_of_measurement"]
+        == "%"
+    )
 
     with pytest.raises(KeyError):
         apply_demo_scenario(loaded, "nonexistent")
@@ -86,7 +91,9 @@ def test_seed_demo_fixture_if_missing_non_destructive(tmp_path: Path) -> None:
 
     # Non-destructive: custom edits must not be overwritten
     dst.write_text('{"custom": true}\n', encoding="utf-8")
-    changes2 = SyncChangeSet(repo_full_name="FaserF/ha-demo", repo_type="ha-integration")
+    changes2 = SyncChangeSet(
+        repo_full_name="FaserF/ha-demo", repo_type="ha-integration"
+    )
     seed_demo_fixture_if_missing(tmp_path, "ha-integration", changes2, repo_root)
     assert json.loads(dst.read_text(encoding="utf-8")) == {"custom": True}
     assert not changes2.configs

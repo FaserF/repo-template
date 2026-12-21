@@ -15,7 +15,13 @@ from scripts import jellyfin_live_e2e as jf
 
 def test_jellyfin_validate_metadata_and_log_parser(tmp_path: Path) -> None:
     (tmp_path / "meta.json").write_text(
-        json.dumps({"name": "StreamHub", "guid": "11111111-2222-3333-4444-555555555555", "version": "1.2.3.0"}),
+        json.dumps(
+            {
+                "name": "StreamHub",
+                "guid": "11111111-2222-3333-4444-555555555555",
+                "version": "1.2.3.0",
+            }
+        ),
         encoding="utf-8",
     )
     (tmp_path / "manifest.json").write_text(
@@ -28,13 +34,17 @@ def test_jellyfin_validate_metadata_and_log_parser(tmp_path: Path) -> None:
     assert info["name"] == "StreamHub"
 
     good_logs = "[INF] Loaded plugin: StreamHub 1.2.3.0\n"
-    p_ok, fatal, loaded = jf.parse_jellyfin_logs(good_logs, "StreamHub", "Jellyfin.Plugin.StreamHub")
+    p_ok, fatal, loaded = jf.parse_jellyfin_logs(
+        good_logs, "StreamHub", "Jellyfin.Plugin.StreamHub"
+    )
     assert p_ok is True
     assert loaded is True
     assert fatal == []
 
     bad_logs = "[INF] Loaded plugin: StreamHub 1.2.3.0\n[ERR] FileLoadException in Jellyfin.Plugin.StreamHub\n"
-    p_ok2, fatal2, _ = jf.parse_jellyfin_logs(bad_logs, "StreamHub", "Jellyfin.Plugin.StreamHub")
+    p_ok2, fatal2, _ = jf.parse_jellyfin_logs(
+        bad_logs, "StreamHub", "Jellyfin.Plugin.StreamHub"
+    )
     assert p_ok2 is False
     assert len(fatal2) == 1
 
@@ -75,7 +85,9 @@ def test_emit_hermes_webhook_signs_hmac_sha256() -> None:
 
     def fake_urlopen(req, timeout=10):
         captured["data"] = req.data
-        captured["sig"] = req.headers.get("X-hub-signature-256") or req.headers.get("X-Hub-Signature-256")
+        captured["sig"] = req.headers.get("X-hub-signature-256") or req.headers.get(
+            "X-Hub-Signature-256"
+        )
         return FakeResp()
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen):
@@ -86,5 +98,8 @@ def test_emit_hermes_webhook_signs_hmac_sha256() -> None:
             "top-secret",
         )
     assert sent is True
-    expected = "sha256=" + hmac.new(b"top-secret", captured["data"], hashlib.sha256).hexdigest()
+    expected = (
+        "sha256="
+        + hmac.new(b"top-secret", captured["data"], hashlib.sha256).hexdigest()
+    )
     assert captured["sig"] == expected

@@ -49,14 +49,23 @@ def test_unreachable_ha_dev_returns_fallback_exit_code() -> None:
 
 def test_acquire_lock_retries_on_409_then_succeeds() -> None:
     calls = [
-        (409, {"error": "locked", "owner": "other#1", "retry_after": 1}, {"Retry-After": "1"}),
+        (
+            409,
+            {"error": "locked", "owner": "other#1", "retry_after": 1},
+            {"Retry-After": "1"},
+        ),
         (200, {"ok": True, "owner": "me#2"}, {}),
     ]
     with (
         patch.object(hdv, "_http_json", side_effect=calls),
         patch.object(hdv.time, "sleep"),
     ):
-        ok, msg = hdv.acquire_lock("https://ha-dev.example", {"Authorization": "Bearer c"}, "me#2", wait_seconds=30)
+        ok, msg = hdv.acquire_lock(
+            "https://ha-dev.example",
+            {"Authorization": "Bearer c"},
+            "me#2",
+            wait_seconds=30,
+        )
     assert ok is True
     assert "me#2" in msg
 
@@ -103,7 +112,9 @@ def test_verify_live_passes_and_checks_manifest(tmp_path: Path, monkeypatch) -> 
     monkeypatch.chdir(tmp_path)
     comp = tmp_path / "custom_components" / "demo"
     comp.mkdir(parents=True)
-    (comp / "manifest.json").write_text('{"domain": "demo", "version": "1.2.3"}\n', encoding="utf-8")
+    (comp / "manifest.json").write_text(
+        '{"domain": "demo", "version": "1.2.3"}\n', encoding="utf-8"
+    )
     out_json = tmp_path / "report.json"
     args = argparse.Namespace(
         mode="integration",
@@ -121,7 +132,17 @@ def test_verify_live_passes_and_checks_manifest(tmp_path: Path, monkeypatch) -> 
 
     def fake_http(url: str, **kwargs):
         if "/verify-integration" in url:
-            return 200, {"ok": True, "manifest_version": "1.2.3", "entities_count": 3, "unavailable_count": 0, "config_entries": []}, {}
+            return (
+                200,
+                {
+                    "ok": True,
+                    "manifest_version": "1.2.3",
+                    "entities_count": 3,
+                    "unavailable_count": 0,
+                    "config_entries": [],
+                },
+                {},
+            )
         return 200, {"ok": True}, {}
 
     with (
@@ -136,7 +157,9 @@ def test_verify_live_passes_and_checks_manifest(tmp_path: Path, monkeypatch) -> 
 
 
 def test_probe_health_handles_http_error() -> None:
-    err = urllib.error.HTTPError("https://ha-dev.example", 502, "Bad Gateway", None, io.BytesIO(b""))
+    err = urllib.error.HTTPError(
+        "https://ha-dev.example", 502, "Bad Gateway", None, io.BytesIO(b"")
+    )
     with patch("urllib.request.urlopen", side_effect=err):
         ok, msg = hdv.probe_health("https://ha-dev.example", timeout=5)
     assert ok is False

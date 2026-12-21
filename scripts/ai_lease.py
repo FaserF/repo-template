@@ -22,7 +22,11 @@ USER_AGENT = "faserf-ai-lease/7.0.0 (+https://github.com/FaserF/repo-template)"
 def _gh_request(
     path: str, token: str, method: str = "GET", body: dict[str, Any] | None = None
 ) -> Any:
-    url = path if path.startswith("https://") else f"https://api.github.com/{path.lstrip('/')}"
+    url = (
+        path
+        if path.startswith("https://")
+        else f"https://api.github.com/{path.lstrip('/')}"
+    )
     data = json.dumps(body).encode("utf-8") if body is not None else None
     headers = {
         "Accept": "application/vnd.github.v3+json",
@@ -48,9 +52,14 @@ def _parse_iso(val: str) -> dt.datetime | None:
         return None
 
 
-def _find_lease_comment(repo: str, number: int, token: str) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+def _find_lease_comment(
+    repo: str, number: int, token: str
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     try:
-        comments = _gh_request(f"repos/{repo}/issues/{number}/comments?per_page=50", token) or []
+        comments = (
+            _gh_request(f"repos/{repo}/issues/{number}/comments?per_page=50", token)
+            or []
+        )
     except (urllib.error.URLError, json.JSONDecodeError, OSError):
         return None, {}
     for comment in comments:

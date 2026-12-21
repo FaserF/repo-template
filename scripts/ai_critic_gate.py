@@ -134,8 +134,12 @@ def run_programmatic_checks(
         if any(pat.search(line) for pat in SECRET_PATTERNS):
             failures.append("Detected potential hardcoded secret in added diff line")
             break
-        if not is_private and re.search(r"(?i)(?:fabiseitz\.de|100\.64\.\d+\.\d+)", line):
-            failures.append("Public repo diff introduces personal domain or Tailscale IP")
+        if not is_private and re.search(
+            r"(?i)(?:fabiseitz\.de|100\.64\.\d+\.\d+)", line
+        ):
+            failures.append(
+                "Public repo diff introduces personal domain or Tailscale IP"
+            )
             break
 
     py_files = [f for f in files if f.endswith(".py") and (repo_root / f).is_file()]
@@ -158,26 +162,40 @@ def run_programmatic_checks(
         if rc != 0:
             failures.append(f"go vet failed:\n{out}")
         else:
-            rc_t, out_t = _run(["go", "test", "-short", "./..."], repo_root, timeout=180)
+            rc_t, out_t = _run(
+                ["go", "test", "-short", "./..."], repo_root, timeout=180
+            )
             if rc_t != 0:
                 failures.append(f"go test failed:\n{out_t}")
             else:
                 notes.append("go: passed")
 
     if any(repo_root.glob("*.sln")) and shutil.which("dotnet"):
-        rc, out = _run(["dotnet", "build", "-c", "Release", "--no-restore"], repo_root, timeout=180)
+        rc, out = _run(
+            ["dotnet", "build", "-c", "Release", "--no-restore"], repo_root, timeout=180
+        )
         if rc != 0:
             failures.append(f"dotnet build failed:\n{out}")
         else:
-            rc_t, out_t = _run(["dotnet", "test", "-c", "Release", "--no-build"], repo_root, timeout=180)
+            rc_t, out_t = _run(
+                ["dotnet", "test", "-c", "Release", "--no-build"],
+                repo_root,
+                timeout=180,
+            )
             if rc_t != 0:
                 failures.append(f"dotnet test failed:\n{out_t}")
             else:
                 notes.append("dotnet: passed")
 
     pubspec = repo_root / "pubspec.yaml"
-    if pubspec.is_file() and "flutter:" in pubspec.read_text(encoding="utf-8", errors="ignore") and shutil.which("flutter"):
-        rc, out = _run(["flutter", "analyze", "--fatal-infos", "."], repo_root, timeout=180)
+    if (
+        pubspec.is_file()
+        and "flutter:" in pubspec.read_text(encoding="utf-8", errors="ignore")
+        and shutil.which("flutter")
+    ):
+        rc, out = _run(
+            ["flutter", "analyze", "--fatal-infos", "."], repo_root, timeout=180
+        )
         if rc != 0:
             failures.append(f"flutter analyze failed:\n{out}")
         elif (repo_root / "test").is_dir():
@@ -199,7 +217,9 @@ def run_programmatic_checks(
 
     sh_files = [f for f in files if f.endswith(".sh") and (repo_root / f).is_file()]
     if sh_files and shutil.which("shellcheck"):
-        rc, out = _run(["shellcheck", "--severity=warning", *sh_files[:20]], repo_root, timeout=60)
+        rc, out = _run(
+            ["shellcheck", "--severity=warning", *sh_files[:20]], repo_root, timeout=60
+        )
         if rc != 0:
             failures.append(f"shellcheck failed:\n{out}")
         else:

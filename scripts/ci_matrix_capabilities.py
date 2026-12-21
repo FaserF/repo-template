@@ -28,9 +28,7 @@ def detect_ha_domain(repo_root: Path, cfg: dict[str, Any]) -> str:
     return ""
 
 
-def detect_has_ha_panel(
-    repo_root: Path, cfg: dict[str, Any], is_ha: bool
-) -> bool:
+def detect_has_ha_panel(repo_root: Path, cfg: dict[str, Any], is_ha: bool) -> bool:
     """Return True if an HA integration includes a custom frontend/panel bundle."""
     if not is_ha:
         return False
@@ -135,9 +133,7 @@ def build_extended_outputs(
         "deploy_komodo_stack_id": str(deploy_cfg.get("komodo_stack_id") or ""),
         "testing_ext": {
             "ha_dev_on_pr": bool(testing.get("ha_dev_on_pr", False)),
-            "container_e2e": bool(
-                testing.get("container_e2e", caps["is_docker"])
-            ),
+            "container_e2e": bool(testing.get("container_e2e", caps["is_docker"])),
             "container_port": str(testing.get("container_port") or ""),
             "container_env": container_env_json,
         },

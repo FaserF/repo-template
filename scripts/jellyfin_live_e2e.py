@@ -51,15 +51,23 @@ def validate_metadata(repo_root: Path) -> tuple[bool, dict[str, Any], list[str]]
     if not guid or not name:
         errors.append("meta.json missing required 'guid' or 'name'")
     if isinstance(manifest, list):
-        matched = [e for e in manifest if str(e.get("guid") or "").lower().strip() == guid]
+        matched = [
+            e for e in manifest if str(e.get("guid") or "").lower().strip() == guid
+        ]
         if not matched:
             errors.append(f"manifest.json does not contain entry for guid={guid}")
     else:
         errors.append("manifest.json must be a JSON array")
-    return not errors, {"name": name, "guid": guid, "version": version or "1.0.0.0"}, errors
+    return (
+        not errors,
+        {"name": name, "guid": guid, "version": version or "1.0.0.0"},
+        errors,
+    )
 
 
-def parse_jellyfin_logs(logs: str, plugin_name: str, assembly_stem: str = "") -> tuple[bool, list[str], bool]:
+def parse_jellyfin_logs(
+    logs: str, plugin_name: str, assembly_stem: str = ""
+) -> tuple[bool, list[str], bool]:
     """Parse Jellyfin startup logs for plugin load confirmation and fatal errors."""
     needles = [n.lower() for n in (plugin_name, assembly_stem) if n]
     fatal: list[str] = []
@@ -74,16 +82,22 @@ def parse_jellyfin_logs(logs: str, plugin_name: str, assembly_stem: str = "") ->
     return (not fatal and loaded), fatal, loaded
 
 
-def _stage_plugin(repo_root: Path, meta_info: dict[str, Any], stage_root: Path) -> tuple[Path, str]:
+def _stage_plugin(
+    repo_root: Path, meta_info: dict[str, Any], stage_root: Path
+) -> tuple[Path, str]:
     candidates = sorted(
-        p for p in repo_root.glob("Jellyfin.Plugin.*") if p.is_dir() and not p.name.endswith(".Tests")
+        p
+        for p in repo_root.glob("Jellyfin.Plugin.*")
+        if p.is_dir() and not p.name.endswith(".Tests")
     )
     if not candidates:
         raise FileNotFoundError("No Jellyfin.Plugin.* directory found")
     proj = candidates[0]
     out_dirs = sorted((proj / "bin" / "Release").glob("net*"))
     if not out_dirs:
-        raise FileNotFoundError(f"No Release build output under {proj / 'bin' / 'Release'}")
+        raise FileNotFoundError(
+            f"No Release build output under {proj / 'bin' / 'Release'}"
+        )
     out_dir = out_dirs[0]
     safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", meta_info["name"])
     dest = stage_root / f"{safe_name}_{meta_info['version']}"
@@ -128,17 +142,28 @@ def _run_container_e2e(repo_root: Path, image: str, port: int) -> int:
         staged_dir, assembly_stem = _stage_plugin(repo_root, meta_info, plugins_dir)
         print(f"Staged plugin: {staged_dir} (assembly={assembly_stem})")
 
-        subprocess.run(["docker", "rm", "-f", container], capture_output=True, check=False)
+        subprocess.run(
+            ["docker", "rm", "-f", container], capture_output=True, check=False
+        )
         try:
             start = subprocess.run(
                 [
-                    "docker", "run", "-d", "--name", container,
-                    "-p", f"127.0.0.1:{port}:8096",
-                    "-v", f"{tmp_path / 'config'}:/config",
-                    "-v", f"{cache_dir}:/cache",
+                    "docker",
+                    "run",
+                    "-d",
+                    "--name",
+                    container,
+                    "-p",
+                    f"127.0.0.1:{port}:8096",
+                    "-v",
+                    f"{tmp_path / 'config'}:/config",
+                    "-v",
+                    f"{cache_dir}:/cache",
                     image,
                 ],
-                capture_output=True, text=True, check=False,
+                capture_output=True,
+                text=True,
+                check=False,
             )
             if start.returncode != 0:
                 print(f"::error::Failed to start Jellyfin container: {start.stderr}")
@@ -146,10 +171,16 @@ def _run_container_e2e(repo_root: Path, image: str, port: int) -> int:
             booted = _wait_jellyfin_public(port, timeout_s=90)
             time.sleep(4)
             logs_res = subprocess.run(
-                ["docker", "logs", container], capture_output=True, text=True, errors="replace", check=False
+                ["docker", "logs", container],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                check=False,
             )
             logs = (logs_res.stdout or "") + "\n" + (logs_res.stderr or "")
-            plugin_ok, fatal_lines, loaded = parse_jellyfin_logs(logs, meta_info["name"], assembly_stem)
+            plugin_ok, fatal_lines, loaded = parse_jellyfin_logs(
+                logs, meta_info["name"], assembly_stem
+            )
             summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
             if summary_path:
                 with open(summary_path, "a", encoding="utf-8") as fh:
@@ -163,7 +194,9 @@ def _run_container_e2e(repo_root: Path, image: str, port: int) -> int:
                 print(logs[-3000:])
                 return 1
             if not plugin_ok:
-                print(f"::error::Plugin verification failed (loaded={loaded}, errors={len(fatal_lines)}).")
+                print(
+                    f"::error::Plugin verification failed (loaded={loaded}, errors={len(fatal_lines)})."
+                )
                 for line in fatal_lines[:20]:
                     print(f"  {line}")
                 if not loaded:
@@ -172,11 +205,15 @@ def _run_container_e2e(repo_root: Path, image: str, port: int) -> int:
             print(f"Jellyfin plugin E2E PASSED for {meta_info['name']}.")
             return 0
         finally:
-            subprocess.run(["docker", "rm", "-f", container], capture_output=True, check=False)
+            subprocess.run(
+                ["docker", "rm", "-f", container], capture_output=True, check=False
+            )
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Live Jellyfin plugin container E2E test.")
+    parser = argparse.ArgumentParser(
+        description="Live Jellyfin plugin container E2E test."
+    )
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--image", default="jellyfin/jellyfin:latest")
     parser.add_argument("--port", type=int, default=18096)

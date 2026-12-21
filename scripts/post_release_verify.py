@@ -16,7 +16,9 @@ from typing import Any
 
 __version__ = "1.0.0"
 
-USER_AGENT = "faserf-post-release-verify/7.0.0 (+https://github.com/FaserF/repo-template)"
+USER_AGENT = (
+    "faserf-post-release-verify/7.0.0 (+https://github.com/FaserF/repo-template)"
+)
 
 
 def _download(url: str, token: str = "", timeout: int = 45) -> bytes:
@@ -62,7 +64,9 @@ def verify_hacs_zip(repo_root: Path, repo: str, tag: str, token: str = "") -> li
         return []
     manifests = sorted(repo_root.glob("custom_components/*/manifest.json"))
     if not manifests:
-        return ["hacs.json enables zip_release but no custom_components/*/manifest.json found"]
+        return [
+            "hacs.json enables zip_release but no custom_components/*/manifest.json found"
+        ]
     manifest_data = json.loads(manifests[0].read_text(encoding="utf-8-sig"))
     domain = manifest_data.get("domain", manifests[0].parent.name)
     zip_name = hacs_cfg.get("filename") or f"{domain}.zip"
@@ -76,8 +80,15 @@ def verify_hacs_zip(repo_root: Path, repo: str, tag: str, token: str = "") -> li
             zip_manifest = json.loads(zf.read("manifest.json").decode("utf-8-sig"))
             actual_ver = str(zip_manifest.get("version", "")).lstrip("vV")
             if expected_ver and actual_ver and actual_ver != expected_ver:
-                return [f"HACS zip manifest version {actual_ver} != release {expected_ver}"]
-    except (urllib.error.URLError, zipfile.BadZipFile, OSError, json.JSONDecodeError) as exc:
+                return [
+                    f"HACS zip manifest version {actual_ver} != release {expected_ver}"
+                ]
+    except (
+        urllib.error.URLError,
+        zipfile.BadZipFile,
+        OSError,
+        json.JSONDecodeError,
+    ) as exc:
         return [f"Failed verifying HACS zip {url}: {exc}"]
     print(f"Verified HACS zip: {zip_name} (v{expected_ver})")
     return []
@@ -87,7 +98,9 @@ def verify_jellyfin_manifest(repo_root: Path, token: str = "") -> list[str]:
     """Verify published Jellyfin zip URL downloads and matches manifest.json MD5 checksum."""
     manifest_path = repo_root / "manifest.json"
     meta_path = repo_root / "meta.json"
-    if not (manifest_path.is_file() and meta_path.is_file() and any(repo_root.glob("*.sln"))):
+    if not (
+        manifest_path.is_file() and meta_path.is_file() and any(repo_root.glob("*.sln"))
+    ):
         return []
     meta = json.loads(meta_path.read_text(encoding="utf-8-sig"))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
@@ -109,7 +122,9 @@ def verify_jellyfin_manifest(repo_root: Path, token: str = "") -> list[str]:
             return [f"Failed downloading Jellyfin release asset {src_url}: {exc}"]
         actual_md5 = hashlib.md5(raw, usedforsecurity=False).hexdigest().lower()
         if actual_md5 != expected_md5:
-            return [f"Jellyfin MD5 mismatch: manifest={expected_md5}, asset={actual_md5}"]
+            return [
+                f"Jellyfin MD5 mismatch: manifest={expected_md5}, asset={actual_md5}"
+            ]
         print(f"Verified Jellyfin asset checksum: {src_url} ({actual_md5})")
         return []
     return [f"No manifest.json entry matched meta.json guid={guid}"]
@@ -139,7 +154,9 @@ def main() -> int:
             "version": version,
             "skip_gates": skip_gates,
             "errors": errors[:10],
-            "html_url": f"https://github.com/{repo}/releases/tag/{tag}" if repo and tag else "",
+            "html_url": f"https://github.com/{repo}/releases/tag/{tag}"
+            if repo and tag
+            else "",
         },
         webhook_url,
         webhook_secret,
@@ -147,9 +164,13 @@ def main() -> int:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as fh:
-            fh.write(f"### Post-Release Verification (`{tag}`): `{'PASS' if ok else 'FAIL'}`\n")
+            fh.write(
+                f"### Post-Release Verification (`{tag}`): `{'PASS' if ok else 'FAIL'}`\n"
+            )
             if skip_gates:
-                fh.write("> [!WARNING]\n> Emergency `skip_gates=true` override was used for this release.\n")
+                fh.write(
+                    "> [!WARNING]\n> Emergency `skip_gates=true` override was used for this release.\n"
+                )
             for err in errors:
                 fh.write(f"- ❌ {err}\n")
             fh.write("\n")

@@ -111,7 +111,10 @@ def _emit_webhook(repo: str, active_count: int, history_count: int) -> None:
             "history_findings": history_count,
         }
     ).encode("utf-8")
-    headers = {"Content-Type": "application/json", "User-Agent": "faserf-security-scanner/7.0.0"}
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "faserf-security-scanner/7.0.0",
+    }
     if secret:
         sig = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
         headers["X-Hub-Signature-256"] = f"sha256={sig}"
@@ -123,7 +126,9 @@ def _emit_webhook(repo: str, active_count: int, history_count: int) -> None:
         print(f"::warning::Security webhook alert failed: {exc}")
 
 
-def scan_repo(root: Path, history_depth: int = 100) -> tuple[list[dict[str, object]], list[dict[str, object]], set[str]]:
+def scan_repo(
+    root: Path, history_depth: int = 100
+) -> tuple[list[dict[str, object]], list[dict[str, object]], set[str]]:
     findings: list[dict[str, object]] = []
     history_findings: list[dict[str, object]] = []
     working_secrets: set[str] = set()
@@ -146,7 +151,11 @@ def scan_repo(root: Path, history_depth: int = 100) -> tuple[list[dict[str, obje
                     m = re.search(pat, line)
                     if not m:
                         continue
-                    val = m.group(m.lastindex) if m.lastindex and m.lastindex >= 2 else m.group(0)
+                    val = (
+                        m.group(m.lastindex)
+                        if m.lastindex and m.lastindex >= 2
+                        else m.group(0)
+                    )
                     if _is_false_positive(s_name, val):
                         continue
                     working_secrets.add(val)
@@ -155,7 +164,9 @@ def scan_repo(root: Path, history_depth: int = 100) -> tuple[list[dict[str, obje
                             "type": s_name,
                             "file": rel,
                             "line": idx,
-                            "secret_preview": val[:6] + "..." + val[-4:] if len(val) > 10 else "***",
+                            "secret_preview": val[:6] + "..." + val[-4:]
+                            if len(val) > 10
+                            else "***",
                         }
                     )
 
@@ -185,7 +196,11 @@ def scan_repo(root: Path, history_depth: int = 100) -> tuple[list[dict[str, obje
                     m = re.search(pat, added)
                     if not m:
                         continue
-                    val = m.group(m.lastindex) if m.lastindex and m.lastindex >= 2 else m.group(0)
+                    val = (
+                        m.group(m.lastindex)
+                        if m.lastindex and m.lastindex >= 2
+                        else m.group(0)
+                    )
                     if _is_false_positive(s_name, val):
                         continue
                     history_findings.append(
@@ -193,7 +208,9 @@ def scan_repo(root: Path, history_depth: int = 100) -> tuple[list[dict[str, obje
                             "type": s_name,
                             "commit": curr_commit,
                             "file": curr_file,
-                            "secret_preview": val[:6] + "..." + val[-4:] if len(val) > 10 else "***",
+                            "secret_preview": val[:6] + "..." + val[-4:]
+                            if len(val) > 10
+                            else "***",
                         }
                     )
     return findings, history_findings, working_secrets
@@ -231,9 +248,16 @@ def _ensure_gitignore(root: Path) -> None:
     if gi.is_file():
         txt = gi.read_text(encoding="utf-8")
         if ".env" not in txt:
-            gi.write_text(txt + "\n# Security: credentials and env files\n.env\n.env.local\n*.pem\n*.key\n", encoding="utf-8")
+            gi.write_text(
+                txt
+                + "\n# Security: credentials and env files\n.env\n.env.local\n*.pem\n*.key\n",
+                encoding="utf-8",
+            )
     else:
-        gi.write_text("# Security: credentials and env files\n.env\n.env.local\n*.pem\n*.key\n", encoding="utf-8")
+        gi.write_text(
+            "# Security: credentials and env files\n.env\n.env.local\n*.pem\n*.key\n",
+            encoding="utf-8",
+        )
 
 
 def main() -> int:
@@ -250,7 +274,9 @@ def main() -> int:
     root = Path.cwd()
     findings, history_findings, working_secrets = scan_repo(root, history_depth)
     total = len(findings) + len(history_findings)
-    print(f"Security Scan Completed. Total: {total} (Active: {len(findings)}, History: {len(history_findings)})")
+    print(
+        f"Security Scan Completed. Total: {total} (Active: {len(findings)}, History: {len(history_findings)})"
+    )
     if total == 0:
         return 0
 
@@ -261,25 +287,49 @@ def main() -> int:
 
     subprocess.run(["git", "config", "user.name", BOT_NAME], check=False)
     subprocess.run(["git", "config", "user.email", BOT_EMAIL], check=False)
-    status = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, check=False).stdout.strip()
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], capture_output=True, text=True, check=False
+    ).stdout.strip()
 
     if not is_private:
         if status:
             subprocess.run(["git", "add", "."], check=True)
-            subprocess.run(["git", "commit", "-m", "fix(security): auto-remediate exposed credentials [skip ci]"], check=True)
-            subprocess.run(["git", "push", "origin", f"HEAD:{default_branch}"], check=True)
+            subprocess.run(
+                [
+                    "git",
+                    "commit",
+                    "-m",
+                    "fix(security): auto-remediate exposed credentials [skip ci]",
+                ],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "push", "origin", f"HEAD:{default_branch}"], check=True
+            )
         summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary_path:
             with open(summary_path, "a", encoding="utf-8") as sf:
-                sf.write(f"## Silent Security Remediation ({repo})\n\nNeutralized **{total}** finding(s).\n")
+                sf.write(
+                    f"## Silent Security Remediation ({repo})\n\nNeutralized **{total}** finding(s).\n"
+                )
         return 0
 
     branch = "security/auto-remediation"
     subprocess.run(["git", "checkout", "-B", branch], check=True)
     if status:
         subprocess.run(["git", "add", "."], check=True)
-        subprocess.run(["git", "commit", "-m", "fix(security): sanitize exposed credentials [skip ci]"], check=True)
-        subprocess.run(["git", "push", "origin", branch, "--force-with-lease"], check=True)
+        subprocess.run(
+            [
+                "git",
+                "commit",
+                "-m",
+                "fix(security): sanitize exposed credentials [skip ci]",
+            ],
+            check=True,
+        )
+        subprocess.run(
+            ["git", "push", "origin", branch, "--force-with-lease"], check=True
+        )
 
     rows = [
         f"| `{f['type']}` | Working Tree | `{f['file']}:{f['line']}` | `{f['secret_preview']}` |"
@@ -294,18 +344,32 @@ def main() -> int:
         + "\n".join(rows)
         + "\n\n> [!CAUTION]\n> Rotate any exposed live credentials immediately.\n"
     )
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github.v3+json", "User-Agent": "FaserF-Security-Scanner/7.0"}
-    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/pulls?state=open&per_page=50", headers=headers)
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github.v3+json",
+        "User-Agent": "FaserF-Security-Scanner/7.0",
+    }
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{repo}/pulls?state=open&per_page=50",
+        headers=headers,
+    )
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             prs = json.loads(resp.read().decode())
-        existing = next((p for p in prs if (p.get("head") or {}).get("ref") == branch), None)
+        existing = next(
+            (p for p in prs if (p.get("head") or {}).get("ref") == branch), None
+        )
         if existing:
             patch_req = urllib.request.Request(
                 f"https://api.github.com/repos/{repo}/pulls/{existing['number']}",
                 headers={**headers, "Content-Type": "application/json"},
                 method="PATCH",
-                data=json.dumps({"title": "fix(security): automated security findings & credential remediation", "body": pr_body}).encode(),
+                data=json.dumps(
+                    {
+                        "title": "fix(security): automated security findings & credential remediation",
+                        "body": pr_body,
+                    }
+                ).encode(),
             )
             with urllib.request.urlopen(patch_req, timeout=20):
                 print(f"Updated rolling security PR #{existing['number']}.")
@@ -314,7 +378,14 @@ def main() -> int:
                 f"https://api.github.com/repos/{repo}/pulls",
                 headers={**headers, "Content-Type": "application/json"},
                 method="POST",
-                data=json.dumps({"title": "fix(security): automated security findings & credential remediation", "body": pr_body, "head": branch, "base": default_branch}).encode(),
+                data=json.dumps(
+                    {
+                        "title": "fix(security): automated security findings & credential remediation",
+                        "body": pr_body,
+                        "head": branch,
+                        "base": default_branch,
+                    }
+                ).encode(),
             )
             with urllib.request.urlopen(post_req, timeout=20):
                 print("Opened rolling security remediation PR.")

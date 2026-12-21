@@ -50,7 +50,9 @@ def _collect_required_permissions(
         if m:
             nested = WF_DIR / m.group(1)
             if nested.is_file():
-                for scope, req_rank in _collect_required_permissions(nested, seen).items():
+                for scope, req_rank in _collect_required_permissions(
+                    nested, seen
+                ).items():
                     required[scope] = max(required.get(scope, 0), req_rank)
     return required
 

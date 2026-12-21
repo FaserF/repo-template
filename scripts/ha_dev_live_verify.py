@@ -43,14 +43,22 @@ def _http_json(
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
             parsed = json.loads(raw) if raw.strip() else {}
-            return resp.status, parsed if isinstance(parsed, dict) else {"data": parsed}, dict(resp.headers)
+            return (
+                resp.status,
+                parsed if isinstance(parsed, dict) else {"data": parsed},
+                dict(resp.headers),
+            )
     except urllib.error.HTTPError as exc:
         raw = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
         try:
             parsed = json.loads(raw) if raw.strip() else {"error": exc.reason}
         except json.JSONDecodeError:
             parsed = {"error": raw[:300] or exc.reason}
-        return exc.code, parsed if isinstance(parsed, dict) else {"error": str(parsed)}, dict(exc.headers or {})
+        return (
+            exc.code,
+            parsed if isinstance(parsed, dict) else {"error": str(parsed)},
+            dict(exc.headers or {}),
+        )
 
 
 def _write_summary(lines: list[str]) -> None:
@@ -65,7 +73,9 @@ def _read_local_manifest_version(domain: str) -> str:
     if not manifest.is_file():
         return ""
     try:
-        return str(json.loads(manifest.read_text(encoding="utf-8-sig")).get("version") or "").lstrip("vV")
+        return str(
+            json.loads(manifest.read_text(encoding="utf-8-sig")).get("version") or ""
+        ).lstrip("vV")
     except (OSError, json.JSONDecodeError):
         return ""
 
@@ -107,7 +117,9 @@ def acquire_lock(
             return False, f"lock failed HTTP {status}: {body}"
         if time.time() >= deadline:
             return False, f"lock timeout waiting for {body.get('owner', 'other')}"
-        retry_after = int(resp_headers.get("Retry-After") or body.get("retry_after") or delay)
+        retry_after = int(
+            resp_headers.get("Retry-After") or body.get("retry_after") or delay
+        )
         sleep_s = max(2, min(retry_after, delay, 30))
         print(f"HA Dev locked by {body.get('owner')}; retrying in {sleep_s}s...")
         time.sleep(sleep_s)
@@ -127,13 +139,17 @@ def release_lock(base_url: str, ctrl_headers: dict[str, str], owner: str) -> Non
         print(f"::warning::Failed to release HA Dev lock: {exc}")
 
 
-def wait_ha_running(base_url: str, ha_token: str, timeout_s: int = 180) -> tuple[bool, str]:
+def wait_ha_running(
+    base_url: str, ha_token: str, timeout_s: int = 180
+) -> tuple[bool, str]:
     deadline = time.time() + timeout_s
     ha_headers = {"Authorization": f"Bearer {ha_token}"} if ha_token else {}
     time.sleep(6)
     while time.time() < deadline:
         try:
-            status, body, _ = _http_json(f"{base_url}/api/config", headers=ha_headers, timeout=15)
+            status, body, _ = _http_json(
+                f"{base_url}/api/config", headers=ha_headers, timeout=15
+            )
             if status == 200 and body.get("state") == "RUNNING":
                 return True, str(body.get("version", "unknown"))
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
@@ -149,19 +165,28 @@ def verify_live(args: argparse.Namespace) -> int:
 
     if not base_url or not ctrl_token:
         print("HA_DEV_URL or HA_DEV_CONTROL_TOKEN not set; signaling fallback.")
-        _write_summary(["### HA Dev Live Test", "Skipped primary (missing credentials) -> fallback."])
+        _write_summary(
+            [
+                "### HA Dev Live Test",
+                "Skipped primary (missing credentials) -> fallback.",
+            ]
+        )
         return EXIT_FALLBACK
 
     healthy, reason = probe_health(base_url)
     if not healthy:
         print(f"::warning::HA Dev unreachable ({reason}); signaling Docker fallback.")
-        _write_summary(["### HA Dev Live Test", f"Primary unreachable (`{reason}`) -> fallback."])
+        _write_summary(
+            ["### HA Dev Live Test", f"Primary unreachable (`{reason}`) -> fallback."]
+        )
         return EXIT_FALLBACK
 
     print(f"HA Dev reachable: {reason}")
     ctrl_headers = {"Authorization": f"Bearer {ctrl_token}"}
     owner = args.lock_owner or f"{args.repo}#{os.environ.get('GITHUB_RUN_ID', 'local')}"
-    locked, lock_msg = acquire_lock(base_url, ctrl_headers, owner, args.lock_wait_seconds)
+    locked, lock_msg = acquire_lock(
+        base_url, ctrl_headers, owner, args.lock_wait_seconds
+    )
     if not locked:
         print(f"::error::Could not acquire HA Dev lock: {lock_msg}")
         return 1
@@ -177,14 +202,18 @@ def verify_live(args: argparse.Namespace) -> int:
                 timeout=120,
             )
             if status == 404:
-                print("::warning::/check-config unavailable on HA Dev; signaling fallback.")
+                print(
+                    "::warning::/check-config unavailable on HA Dev; signaling fallback."
+                )
                 return EXIT_FALLBACK
             ok = status == 200 and bool(body.get("ok"))
             report.update({"ok": ok, "check_config": body})
-            _write_summary([
-                f"### HA Dev Live Config Check: `{'PASS' if ok else 'FAIL'}`",
-                f"```\n{str(body.get('output', ''))[:1200]}\n```",
-            ])
+            _write_summary(
+                [
+                    f"### HA Dev Live Config Check: `{'PASS' if ok else 'FAIL'}`",
+                    f"```\n{str(body.get('output', ''))[:1200]}\n```",
+                ]
+            )
             return 0 if ok else 1
 
         deploy_headers = {**ctrl_headers, "X-Lock-Owner": owner}
@@ -204,7 +233,9 @@ def verify_live(args: argparse.Namespace) -> int:
 
         running, ha_ver = wait_ha_running(base_url, ha_token, timeout_s=180)
         if not running:
-            print("::error::HA Dev failed to return to RUNNING after deploy; triggering rollback.")
+            print(
+                "::error::HA Dev failed to return to RUNNING after deploy; triggering rollback."
+            )
             try:
                 _http_json(
                     f"{base_url}/_dev_control/rollback-integration",
@@ -235,7 +266,12 @@ def verify_live(args: argparse.Namespace) -> int:
             marker = f"custom_components.{args.domain}"
             bad = [ln for ln in (logs_body.get("lines") or []) if marker in str(ln)]
             ok = not bad
-            v_body = {"ok": ok, "domain_errors": bad, "ha_state": "RUNNING", "legacy_probe": True}
+            v_body = {
+                "ok": ok,
+                "domain_errors": bad,
+                "ha_state": "RUNNING",
+                "legacy_probe": True,
+            }
         else:
             ok = v_status == 200 and bool(v_body.get("ok"))
 
@@ -266,18 +302,26 @@ def verify_live(args: argparse.Namespace) -> int:
     finally:
         release_lock(base_url, ctrl_headers, owner)
         if args.output_json:
-            Path(args.output_json).write_text(json.dumps(report, indent=2), encoding="utf-8")
+            Path(args.output_json).write_text(
+                json.dumps(report, indent=2), encoding="utf-8"
+            )
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Verify HA integration/config on live HA Dev.")
-    parser.add_argument("--mode", choices=["integration", "ha-config"], default="integration")
+    parser = argparse.ArgumentParser(
+        description="Verify HA integration/config on live HA Dev."
+    )
+    parser.add_argument(
+        "--mode", choices=["integration", "ha-config"], default="integration"
+    )
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     parser.add_argument("--ref", default=os.environ.get("GITHUB_SHA", "main"))
     parser.add_argument("--domain", default="")
     parser.add_argument("--ha-dev-url", default=os.environ.get("HA_DEV_URL", ""))
     parser.add_argument("--ha-dev-token", default=os.environ.get("HA_DEV_TOKEN", ""))
-    parser.add_argument("--ha-dev-control-token", default=os.environ.get("HA_DEV_CONTROL_TOKEN", ""))
+    parser.add_argument(
+        "--ha-dev-control-token", default=os.environ.get("HA_DEV_CONTROL_TOKEN", "")
+    )
     parser.add_argument("--github-token", default=os.environ.get("GITHUB_TOKEN", ""))
     parser.add_argument("--lock-owner", default="")
     parser.add_argument("--lock-wait-seconds", type=int, default=300)

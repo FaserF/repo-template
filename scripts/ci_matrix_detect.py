@@ -328,18 +328,54 @@ def _compute_changed_domains(
         }
 
     fe_touched = any(
-        f.startswith(("frontend/", "web/", "admin/", "panel/", "pages-template/", "frontend-template/"))
-        or f.endswith((".ts", ".tsx", ".js", ".jsx", ".css", ".astro", ".mjs", "package.json", "package-lock.json"))
+        f.startswith(
+            (
+                "frontend/",
+                "web/",
+                "admin/",
+                "panel/",
+                "pages-template/",
+                "frontend-template/",
+            )
+        )
+        or f.endswith(
+            (
+                ".ts",
+                ".tsx",
+                ".js",
+                ".jsx",
+                ".css",
+                ".astro",
+                ".mjs",
+                "package.json",
+                "package-lock.json",
+            )
+        )
         for f in changed_files
     )
     be_touched = any(
-        f.endswith((
-            ".py", ".go", ".cs", ".csproj", ".sln", ".dart", ".php",
-            "pyproject.toml", "go.mod", "go.sum", "Directory.Packages.props",
-            "pubspec.yaml", "composer.json",
-        ))
-        or Path(f).name.startswith("requirements") and f.endswith(".txt")
-        or f.startswith(("app/", "backend/", "custom_components/", "src/", "lib/", "tests/"))
+        f.endswith(
+            (
+                ".py",
+                ".go",
+                ".cs",
+                ".csproj",
+                ".sln",
+                ".dart",
+                ".php",
+                "pyproject.toml",
+                "go.mod",
+                "go.sum",
+                "Directory.Packages.props",
+                "pubspec.yaml",
+                "composer.json",
+            )
+        )
+        or Path(f).name.startswith("requirements")
+        and f.endswith(".txt")
+        or f.startswith(
+            ("app/", "backend/", "custom_components/", "src/", "lib/", "tests/")
+        )
         for f in changed_files
     )
     shell_touched = any(
@@ -525,25 +561,60 @@ def detect_matrix(
 def _write_github_output(output_path: Path, data: dict[str, Any]) -> None:
     lines: list[str] = []
     for key in (
-        "archetype", "tier", "is_ha", "is_addon", "is_python", "is_go",
-        "is_dotnet", "is_flutter", "is_php", "is_node", "is_docker", "is_shell",
-        "is_docs", "is_config_only", "has_pwa", "has_alembic", "ha_domain",
-        "has_ha_panel", "has_jellyfin_plugin", "e2e_strategy", "heavy_job_hint",
-        "deploy_komodo_stack_id", "changed_backend", "changed_frontend",
-        "changed_infra", "changed_shell",
+        "archetype",
+        "tier",
+        "is_ha",
+        "is_addon",
+        "is_python",
+        "is_go",
+        "is_dotnet",
+        "is_flutter",
+        "is_php",
+        "is_node",
+        "is_docker",
+        "is_shell",
+        "is_docs",
+        "is_config_only",
+        "has_pwa",
+        "has_alembic",
+        "ha_domain",
+        "has_ha_panel",
+        "has_jellyfin_plugin",
+        "e2e_strategy",
+        "heavy_job_hint",
+        "deploy_komodo_stack_id",
+        "changed_backend",
+        "changed_frontend",
+        "changed_infra",
+        "changed_shell",
     ):
         val = data[key]
-        lines.append(f"{key}={'true' if val is True else 'false' if val is False else val}")
-    lines.append(f"frontend_dirs={json.dumps(data['frontend_dirs'], separators=(',', ':'))}")
+        lines.append(
+            f"{key}={'true' if val is True else 'false' if val is False else val}"
+        )
+    lines.append(
+        f"frontend_dirs={json.dumps(data['frontend_dirs'], separators=(',', ':'))}"
+    )
     testing = data["testing"]
     for tkey in (
-        "short_cmd", "normal_cmd", "full_cmd", "api_health_url",
-        "e2e_start_cmd", "e2e_routes", "e2e_on_pr", "pwa_check",
-        "ux_compliance", "ha_dev_on_pr", "container_e2e", "container_port",
+        "short_cmd",
+        "normal_cmd",
+        "full_cmd",
+        "api_health_url",
+        "e2e_start_cmd",
+        "e2e_routes",
+        "e2e_on_pr",
+        "pwa_check",
+        "ux_compliance",
+        "ha_dev_on_pr",
+        "container_e2e",
+        "container_port",
         "container_env",
     ):
         tval = testing[tkey]
-        lines.append(f"testing_{tkey}={'true' if tval is True else 'false' if tval is False else tval}")
+        lines.append(
+            f"testing_{tkey}={'true' if tval is True else 'false' if tval is False else tval}"
+        )
     with output_path.open("a", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 

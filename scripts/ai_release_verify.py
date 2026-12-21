@@ -58,7 +58,9 @@ def main() -> int:
 
     _, last_tag, _ = run_cmd(["git", "describe", "--tags", "--abbrev=0"])
     if last_tag:
-        _, log_out, _ = run_cmd(["git", "log", f"{last_tag}..HEAD", "--oneline", "--stat"])
+        _, log_out, _ = run_cmd(
+            ["git", "log", f"{last_tag}..HEAD", "--oneline", "--stat"]
+        )
     else:
         _, log_out, _ = run_cmd(["git", "log", "-n", "20", "--oneline"])
     changelog_path = REPO_ROOT / "CHANGELOG.md"
@@ -97,7 +99,9 @@ def main() -> int:
         risk_level = str(parsed.get("risk_level") or "low").lower()
         if risk_level == "high":
             approved = False
-        summary = f"[risk={risk_level}] " + str(parsed.get("summary") or "Release verification passed.")
+        summary = f"[risk={risk_level}] " + str(
+            parsed.get("summary") or "Release verification passed."
+        )
         warnings = parsed.get("warnings") or []
         if warnings:
             summary += " Warnings: " + "; ".join(str(w) for w in warnings[:3])

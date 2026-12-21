@@ -54,9 +54,19 @@ def apply_demo_scenario(fixture: dict[str, Any], scenario_id: str) -> dict[str, 
     patch = scenarios[scenario_id]
     states = out.setdefault("states", {})
     for entity_id, override in (patch.get("states") or {}).items():
-        current = states.get(entity_id, {"entity_id": entity_id, "state": "unknown", "attributes": {}})
-        merged_attrs = {**current.get("attributes", {}), **override.get("attributes", {})}
-        states[entity_id] = {**current, **override, "entity_id": entity_id, "attributes": merged_attrs}
+        current = states.get(
+            entity_id, {"entity_id": entity_id, "state": "unknown", "attributes": {}}
+        )
+        merged_attrs = {
+            **current.get("attributes", {}),
+            **override.get("attributes", {}),
+        }
+        states[entity_id] = {
+            **current,
+            **override,
+            "entity_id": entity_id,
+            "attributes": merged_attrs,
+        }
     if patch.get("ws_responses"):
         out.setdefault("ws_responses", {}).update(copy.deepcopy(patch["ws_responses"]))
     return out
