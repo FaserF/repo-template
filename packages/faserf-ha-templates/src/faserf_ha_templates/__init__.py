@@ -13,6 +13,7 @@ __all__ = [
     "config_flow_base",
     "coordinator_base",
     "dashboard_bundle",
+    "demo_fixtures",
     "diagnostics_base",
     "ecosystem",
     "entity_base",

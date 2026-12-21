@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HA Integration Live Preview</title>
+  <style>
+    :root, [data-theme="dark"] {
+      color-scheme: dark;
+      --primary-background-color: #0b1020;
+      --secondary-background-color: #121a30;
+      --card-background-color: #16203a;
+      --primary-text-color: #f1f5f9;
+      --secondary-text-color: #94a3b8;
+      --divider-color: rgba(148, 163, 184, 0.18);
+      --primary-color: #03a9f4;
+      --faserf-bg: #0b1020;
+      --faserf-surface: #16203a;
+      --faserf-text: #f1f5f9;
+      --faserf-text-muted: #94a3b8;
+      --faserf-border: rgba(148, 163, 184, 0.2);
+    }
+    [data-theme="light"] {
+      color-scheme: light;
+      --primary-background-color: #f8fafc;
+      --secondary-background-color: #f1f5f9;
+      --card-background-color: #ffffff;
+      --primary-text-color: #0f172a;
+      --secondary-text-color: #475569;
+      --divider-color: rgba(15, 23, 42, 0.12);
+      --primary-color: #0284c7;
+      --faserf-bg: #f8fafc;
+      --faserf-surface: #ffffff;
+      --faserf-text: #0f172a;
+      --faserf-text-muted: #475569;
+      --faserf-border: rgba(15, 23, 42, 0.12);
+    }
+    [data-theme="oled"] {
+      color-scheme: dark;
+      --primary-background-color: #000000;
+      --secondary-background-color: #09090b;
+      --card-background-color: #111115;
+      --primary-text-color: #fafafa;
+      --secondary-text-color: #a1a1aa;
+      --divider-color: rgba(255, 255, 255, 0.14);
+      --primary-color: #38bdf8;
+      --faserf-bg: #000000;
+      --faserf-surface: #111115;
+      --faserf-text: #fafafa;
+      --faserf-text-muted: #a1a1aa;
+      --faserf-border: rgba(255, 255, 255, 0.16);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--primary-background-color);
+      color: var(--primary-text-color);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    #preview-root { min-height: 100vh; display: block; }
+    .preview-status {
+      padding: 2rem;
+      text-align: center;
+      color: var(--secondary-text-color);
+      font-size: 0.95rem;
+    }
+  </style>
+  <script src="./ha-mock-runtime.js"></script>
+</head>
+<body>
+  <div id="preview-root"><div class="preview-status">Loading interactive preview...</div></div>
+  <script type="module">
+    const root = document.getElementById('preview-root');
+    const postToParent = (payload) => {
+      try { window.parent?.postMessage({ source: 'faserf-preview', ...payload }, '*'); } catch {}
+    };
+
+    const applyTheme = (mode) => {
+      const normalized = mode === 'light' || mode === 'oled' ? mode : 'dark';
+      document.documentElement.setAttribute('data-theme', normalized);
+      if (normalized === 'oled') {
+        document.documentElement.setAttribute('data-oled', 'true');
+      } else {
+        document.documentElement.removeAttribute('data-oled');
+      }
+      try {
+        localStorage.setItem('faserf-theme', normalized === 'oled' ? 'dark' : normalized);
+        localStorage.setItem('faserf-oled', normalized === 'oled' ? '1' : '0');
+      } catch {}
+    };
+
+    let panelEl = null;
+    let mockCtrl = null;
+
+    const refreshPanel = () => {
+      if (!panelEl || !mockCtrl) return;
+      panelEl.hass = Object.assign({}, mockCtrl.hass, { states: Object.assign({}, mockCtrl.hass.states) });
+      if (typeof panelEl.requestUpdate === 'function') panelEl.requestUpdate();
+    };
+
+    window.addEventListener('message', (event) => {
+      const msg = event.data;
+      if (!msg || msg.target !== 'faserf-preview-host') return;
+      if (msg.type === 'theme') applyTheme(msg.theme);
+      if (msg.type === 'reset' && mockCtrl) {
+        mockCtrl.reset();
+        refreshPanel();
+      }
+      if (msg.type === 'scenario' && mockCtrl && msg.scenario) {
+        mockCtrl.applyScenario(msg.scenario);
+        refreshPanel();
+      }
+      if (msg.type === 'viewport' && panelEl) {
+        panelEl.narrow = Boolean(msg.narrow);
+        if (typeof panelEl.requestUpdate === 'function') panelEl.requestUpdate();
+      }
+    });
+
+    async function boot() {
+      try {
+        const [metaResp, fixResp] = await Promise.all([
+          fetch('./preview-meta.json'),
+          fetch('./demo-data.json'),
+        ]);
+        const meta = await metaResp.json();
+        const fixture = await fixResp.json();
+
+        const params = new URLSearchParams(window.location.search);
+        applyTheme(params.get('theme') || 'dark');
+
+        mockCtrl = window.FaserfHaMockRuntime.createBrowserMockHass(fixture, (entry) => {
+          if (entry.kind === 'service') refreshPanel();
+          postToParent({ type: 'activity', entry });
+        });
+
+        const entryUrl = meta.bundleEntryUrl || `./bundle/${fixture.panel?.entry || meta.entry}`;
+        await import(entryUrl);
+
+        const tag = fixture.panel?.element || meta.element;
+        if (!tag) throw new Error('Missing custom element tag name for HA panel.');
+
+        panelEl = document.createElement(tag);
+        panelEl.hass = mockCtrl.hass;
+        panelEl.narrow = window.innerWidth < 768;
+        panelEl.route = { path: '/', prefix: '/' };
+        root.innerHTML = '';
+        root.appendChild(panelEl);
+
+        window.addEventListener('resize', () => {
+          if (panelEl) panelEl.narrow = window.innerWidth < 768;
+        });
+
+        postToParent({ type: 'ready', adapter: 'ha-integration', element: tag });
+      } catch (err) {
+        root.innerHTML = `<div class="preview-status">Preview failed to load: ${String(err?.message || err)}</div>`;
+        postToParent({ type: 'error', message: String(err?.message || err) });
+      }
+    }
+
+    boot();
+  </script>
+</body>
+</html>

@@ -74,7 +74,7 @@ on:
   pull_request:
     types: [labeled]
   workflow_run:
-    workflows: ["CI", "Linter"]
+    workflows: ["CI", "Linter", "Release"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -99,6 +99,7 @@ jobs:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-ai-solver.yml@{TEMPLATE_VERSION}
     with:
       target_number: ${{{{ github.event.inputs.target_number || '' }}}}
+      template_ref: "{TEMPLATE_VERSION}"
     secrets: inherit
 """
 

@@ -23,6 +23,10 @@ on:
         description: "Timeout in minutes for AI solver execution (default: 45)"
         type: number
         default: 45
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v7"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -190,7 +194,29 @@ jobs:
         if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('**/*.csproj', '**/*.sln') != ''
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "11.0.x"
+          dotnet-version: "10.0.x"
+
+      - name: Setup Go (if Go project)
+        if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('**/go.mod') != ''
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+
+      - name: Setup Node.js (if JS/TS project)
+        if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('package.json', 'frontend/package.json', 'web/package.json') != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
+
+      - name: Setup Flutter (if Flutter project)
+        if: (steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != '') && hashFiles('pubspec.yaml') != ''
+        continue-on-error: true
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          channel: stable
 
       - name: Install Test & Lint Dependencies
         if: steps.target.outputs.number != '0' || steps.target.outputs.failed_run_id != ''
@@ -222,16 +248,20 @@ jobs:
           OMNIROUTE_API_KEY: ${{ secrets.OMNIROUTE_OPENHANDS_API_KEY || secrets.OMNIROUTE_API_KEY }}
           OMNIROUTE_BASE_URL: ${{ inputs.omniroute_base_url != '' && inputs.omniroute_base_url || secrets.OMNIROUTE_BASE_URL }}
           OMNIROUTE_MODELS: ${{ vars.OMNIROUTE_MODELS || '' }}
+          HERMES_WEBHOOK_URL: ${{ secrets.HERMES_WEBHOOK_URL }}
+          HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
           MODEL: ${{ inputs.model }}
           MAX_ITERATIONS: ${{ inputs.max_iterations }}
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
-          if [ -f scripts/ai_solver.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_critic_gate.py ]; then
+          if [ -f scripts/ai_solver.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_critic_gate.py ] && [ -f scripts/ai_lease.py ]; then
             python3 scripts/ai_solver.py
           else
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_context_helpers.py -o /tmp/ai_context_helpers.py
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_critic_gate.py -o /tmp/ai_critic_gate.py
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_solver.py -o /tmp/ai_solver.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_context_helpers.py" -o /tmp/ai_context_helpers.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_critic_gate.py" -o /tmp/ai_critic_gate.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_lease.py" -o /tmp/ai_lease.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_solver.py" -o /tmp/ai_solver.py
             PYTHONPATH=/tmp python3 /tmp/ai_solver.py
           fi
 

@@ -335,7 +335,7 @@ class OmniRouteHTTPAndFallbackTests(unittest.TestCase):
             hdrs = helpers.omniroute_headers("secret-key")
         self.assertEqual(
             hdrs["User-Agent"],
-            "faserf-fleet-ci/6.0.0 (+https://github.com/FaserF/repo-template)",
+            "faserf-fleet-ci/7.0.0 (+https://github.com/FaserF/repo-template)",
         )
         self.assertEqual(hdrs["Accept"], "application/json")
         self.assertEqual(hdrs["Authorization"], "Bearer secret-key")
@@ -343,7 +343,8 @@ class OmniRouteHTTPAndFallbackTests(unittest.TestCase):
     def test_omniroute_models_default_and_env_override(self) -> None:
         with patch.dict(os.environ, {"OMNIROUTE_MODELS": ""}, clear=False):
             self.assertEqual(
-                helpers.omniroute_models("auto/coding"), ["auto/coding", "auto"]
+                helpers.omniroute_models("auto/coding"),
+                ["auto/coding", "auto/smart", "auto"],
             )
         with patch.dict(
             os.environ,
@@ -411,7 +412,7 @@ class OmniRouteHTTPAndFallbackTests(unittest.TestCase):
             )
         self.assertEqual(res["choices"][0]["message"]["content"], "ok")
         self.assertEqual(seen_models, ["auto/missing", "auto/coding"])
-        self.assertIn("faserf-fleet-ci/6.0.0", seen_headers[0].get("User-agent", ""))
+        self.assertIn("faserf-fleet-ci/7.0.0", seen_headers[0].get("User-agent", ""))
         self.assertEqual(seen_headers[0].get("Accept"), "application/json")
 
     def test_call_omniroute_raises_unavailable_on_cloudflare_403(self) -> None:

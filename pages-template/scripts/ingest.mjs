@@ -20,6 +20,7 @@ import {
 } from '../src/plugins/mkdocs-preprocess.mjs';
 import { generateDocsPwaAssets } from './generate-pwa.mjs';
 import { generateDynamicChangelogFile } from './fetch-changelog.mjs';
+import { ingestPreview } from './ingest-preview.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.resolve(__dirname, '../schema/pages.schema.json');
@@ -641,6 +642,21 @@ async function main() {
     ingestedPages.push({ slug: 'security', title: 'Security Policy' });
   }
 
+  const previewResult = ingestPreview({
+    sourceDir,
+    docsDest,
+    publicDest,
+    basePrefix,
+    repoType: resolvedType,
+    siteTitle: resolvedTitle,
+    previewCfg: yml.preview || {},
+  });
+  if (previewResult.enabled) {
+    validSlugs.add('preview');
+    ingestedPages.push({ slug: 'preview', title: previewResult.title || 'Live UI Preview' });
+    navOrderMap.set('preview', 1);
+  }
+
   // Generate index.mdx if missing: splash ONLY from structured .pages.yml fields, else clean docs layout
   if (!hasIndex) {
     const hasStructuredSplash = Boolean(yml.hero || splashFeatures.length > 0 || quickLinks.length > 0);
@@ -653,6 +669,14 @@ async function main() {
       const actions = (yml.hero?.actions || []).map((a) => ({ ...a, link: prefixBase(a.link) }));
       const normalizedFeatures = splashFeatures.map((f) => (f.link ? { ...f, link: prefixBase(f.link) } : { ...f }));
       const normalizedQuickLinks = quickLinks.map((q) => ({ ...q, href: prefixBase(q.href) }));
+      if (previewResult.enabled && !actions.some((a) => a.link && a.link.includes('/preview'))) {
+        const previewHref = `${basePrefix}/preview/`.replace(/\/+/g, '/');
+        actions.splice(Math.min(1, actions.length), 0, {
+          text: 'Live UI Preview',
+          link: previewHref,
+          variant: 'secondary',
+        });
+      }
       if (actions.length === 0) {
         const firstSlug = ingestedPages[0]?.slug || '';
         if (firstSlug) actions.push({ text: 'Get Started', link: `${basePrefix}/${firstSlug}/`.replace(/\/+/g, '/'), variant: 'primary' });

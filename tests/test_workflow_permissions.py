@@ -170,6 +170,26 @@ class WorkflowPermissionsTests(unittest.TestCase):
                     f"{wf_path.name} job '{job_name}' hardcodes runner without self-hosted routing",
                 )
 
+    def test_no_unpinned_main_script_fetches_or_personal_domains(self) -> None:
+        """All reusable workflows must pin helper fetches to template_ref and leak no personal hosts."""
+        for wf_path in sorted(WF_DIR.glob("reusable-*.y*ml")):
+            txt = wf_path.read_text(encoding="utf-8")
+            self.assertNotIn(
+                "repo-template/main/scripts/",
+                txt,
+                f"{wf_path.name} fetches unpinned helper scripts from main instead of template_ref",
+            )
+            self.assertNotIn(
+                "fabiseitz.de",
+                txt,
+                f"{wf_path.name} leaks personal domain fabiseitz.de",
+            )
+            self.assertNotIn(
+                "100.64.",
+                txt,
+                f"{wf_path.name} leaks internal Tailscale IP range 100.64.*",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

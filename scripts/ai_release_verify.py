@@ -56,7 +56,11 @@ def main() -> int:
         )
         return 0
 
-    _, log_out, _ = run_cmd(["git", "log", "-n", "20", "--oneline"])
+    _, last_tag, _ = run_cmd(["git", "describe", "--tags", "--abbrev=0"])
+    if last_tag:
+        _, log_out, _ = run_cmd(["git", "log", f"{last_tag}..HEAD", "--oneline", "--stat"])
+    else:
+        _, log_out, _ = run_cmd(["git", "log", "-n", "20", "--oneline"])
     changelog_path = REPO_ROOT / "CHANGELOG.md"
     changelog_head = (
         changelog_path.read_text(encoding="utf-8", errors="replace")[:2500]
@@ -66,11 +70,13 @@ def main() -> int:
     prompt = (
         "You are a Release Verification Gate.\n"
         "Inspect the recent commits, deterministic test report, and CHANGELOG excerpt.\n"
-        "Approve unless there is a clear release blocker (broken migration, missing critical fix, or corrupted version).\n"
-        'Return strict JSON: {"approved": true|false, "warnings": ["..."], "summary": "..."}\n\n'
+        "Approve unless there is a clear release blocker (broken migration, missing critical fix, "
+        "leaked private host/secret, or corrupted version).\n"
+        'Return strict JSON: {"approved": true|false, "risk_level": "low|medium|high", "warnings": ["..."], "summary": "..."}\n\n'
         f"Target Version: {target_version or '(auto)'}\n"
+        f"Previous Tag: {last_tag or '(none)'}\n"
         f"Deterministic Checks: {prog_report}\n\n"
-        f"Recent Commits:\n{log_out[:2000]}\n\n"
+        f"Recent Commits:\n{log_out[:2500]}\n\n"
         f"CHANGELOG.md:\n{changelog_head}"
     )
     try:
@@ -88,7 +94,10 @@ def main() -> int:
         m = re.search(r"\{.*\}", raw, re.DOTALL)
         parsed = json.loads(m.group(0) if m else raw)
         approved = bool(parsed.get("approved", True))
-        summary = str(parsed.get("summary") or "Release verification passed.")
+        risk_level = str(parsed.get("risk_level") or "low").lower()
+        if risk_level == "high":
+            approved = False
+        summary = f"[risk={risk_level}] " + str(parsed.get("summary") or "Release verification passed.")
         warnings = parsed.get("warnings") or []
         if warnings:
             summary += " Warnings: " + "; ".join(str(w) for w in warnings[:3])

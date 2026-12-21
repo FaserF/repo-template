@@ -19,6 +19,10 @@ on:
         description: "Optional issue number (for re-running triage via workflow_dispatch)"
         type: string
         default: ""
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v7"
 
 jobs:
   triage:
@@ -75,11 +79,13 @@ jobs:
           INPUT_AUTO_OPENHANDS: ${{ inputs.auto_openhands }}
           INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
           USED_APP_TOKEN: ${{ steps.app-token.outputs.token != '' }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         uses: actions/github-script@v9
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
-            const res = await fetch("https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/issue_triage.js");
+            const tplRef = process.env.TPL_REF || "v7";
+            const res = await fetch(`https://raw.githubusercontent.com/FaserF/repo-template/${tplRef}/scripts/issue_triage.js`);
             if (!res.ok) throw new Error(`Failed to fetch issue_triage.js: HTTP ${res.status}`);
             const code = await res.text();
             const fn = new (Object.getPrototypeOf(async function () {}).constructor)(

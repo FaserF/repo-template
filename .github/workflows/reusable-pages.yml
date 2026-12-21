@@ -73,6 +73,10 @@ jobs:
             pages-template
             frontend-template/shared-tokens
             frontend-template/astro-ui
+            frontend-template/ha-ui
+            frontend-template/addon-ui
+            frontend-template/jellyfin-ui
+            frontend-template/ui-core
 
       - name: Link Self-Build Template
         if: github.repository == 'FaserF/repo-template'
@@ -81,6 +85,10 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/target-repo/pages-template" "$GITHUB_WORKSPACE/template-repo/pages-template"
           ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/shared-tokens" "$GITHUB_WORKSPACE/template-repo/frontend-template/shared-tokens"
           ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/astro-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/astro-ui"
+          ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/ha-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/ha-ui"
+          ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/addon-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/addon-ui"
+          ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/jellyfin-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/jellyfin-ui"
+          ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/ui-core" "$GITHUB_WORKSPACE/template-repo/frontend-template/ui-core"
 
       - name: Setup Node.js
         uses: actions/setup-node@v7

@@ -21,20 +21,32 @@ try:
 except ImportError:
     yaml = None
 
-__version__ = "3.0.0"
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+try:
+    from ci_matrix_capabilities import build_extended_outputs
+except ImportError:
+    from scripts.ci_matrix_capabilities import build_extended_outputs  # type: ignore[import-not-found,no-redef]
+
+__version__ = "4.0.0"
 
 KNOWN_ARCHETYPES = frozenset(
     {
         "ha-integration",
         "ha-addon",
         "docker-stack",
+        "docker",
         "python",
         "go",
         "jellyfin-plugin",
         "dotnet",
         "flutter",
+        "android",
         "node",
         "astro",
+        "web",
         "php",
         "docs",
         "config",
@@ -316,24 +328,18 @@ def _compute_changed_domains(
         }
 
     fe_touched = any(
-        f.startswith(
-            (
-                "frontend/",
-                "web/",
-                "admin/",
-                "panel/",
-                "pages-template/",
-                "frontend-template/",
-            )
-        )
-        or f.endswith((".ts", ".tsx", ".js", ".jsx", ".css", ".astro", ".mjs"))
+        f.startswith(("frontend/", "web/", "admin/", "panel/", "pages-template/", "frontend-template/"))
+        or f.endswith((".ts", ".tsx", ".js", ".jsx", ".css", ".astro", ".mjs", "package.json", "package-lock.json"))
         for f in changed_files
     )
     be_touched = any(
-        f.endswith((".py", ".go", ".cs", ".csproj", ".sln", ".dart", ".php"))
-        or f.startswith(
-            ("app/", "backend/", "custom_components/", "src/", "lib/", "tests/")
-        )
+        f.endswith((
+            ".py", ".go", ".cs", ".csproj", ".sln", ".dart", ".php",
+            "pyproject.toml", "go.mod", "go.sum", "Directory.Packages.props",
+            "pubspec.yaml", "composer.json",
+        ))
+        or Path(f).name.startswith("requirements") and f.endswith(".txt")
+        or f.startswith(("app/", "backend/", "custom_components/", "src/", "lib/", "tests/"))
         for f in changed_files
     )
     shell_touched = any(
@@ -475,11 +481,25 @@ def detect_matrix(
     changed = _compute_changed_domains(files, tier, caps)
     raw_testing = cfg.get("testing")
     testing: dict[str, Any] = raw_testing if isinstance(raw_testing, dict) else {}
+    ext = build_extended_outputs(
+        repo_root,
+        cfg,
+        archetype=archetype,
+        caps=caps,
+        frontends=frontends,
+        testing=testing,
+    )
 
     return {
         "archetype": archetype,
         "tier": tier,
         **caps,
+        "ha_domain": ext["ha_domain"],
+        "has_ha_panel": ext["has_ha_panel"],
+        "has_jellyfin_plugin": ext["has_jellyfin_plugin"],
+        "e2e_strategy": ext["e2e_strategy"],
+        "heavy_job_hint": ext["heavy_job_hint"],
+        "deploy_komodo_stack_id": ext["deploy_komodo_stack_id"],
         "frontend_dirs": frontends,
         "changed_backend": changed["backend"],
         "changed_frontend": changed["frontend"],
@@ -497,6 +517,7 @@ def detect_matrix(
             "e2e_on_pr": bool(testing.get("e2e_on_pr", False)),
             "pwa_check": bool(testing.get("pwa_check", has_pwa)),
             "ux_compliance": bool(testing.get("ux_compliance", True)),
+            **ext["testing_ext"],
         },
     }
 
@@ -504,50 +525,25 @@ def detect_matrix(
 def _write_github_output(output_path: Path, data: dict[str, Any]) -> None:
     lines: list[str] = []
     for key in (
-        "archetype",
-        "tier",
-        "is_ha",
-        "is_addon",
-        "is_python",
-        "is_go",
-        "is_dotnet",
-        "is_flutter",
-        "is_php",
-        "is_node",
-        "is_docker",
-        "is_shell",
-        "is_docs",
-        "is_config_only",
-        "has_pwa",
-        "has_alembic",
-        "changed_backend",
-        "changed_frontend",
-        "changed_infra",
-        "changed_shell",
+        "archetype", "tier", "is_ha", "is_addon", "is_python", "is_go",
+        "is_dotnet", "is_flutter", "is_php", "is_node", "is_docker", "is_shell",
+        "is_docs", "is_config_only", "has_pwa", "has_alembic", "ha_domain",
+        "has_ha_panel", "has_jellyfin_plugin", "e2e_strategy", "heavy_job_hint",
+        "deploy_komodo_stack_id", "changed_backend", "changed_frontend",
+        "changed_infra", "changed_shell",
     ):
         val = data[key]
-        lines.append(
-            f"{key}={'true' if val is True else 'false' if val is False else val}"
-        )
-    lines.append(
-        f"frontend_dirs={json.dumps(data['frontend_dirs'], separators=(',', ':'))}"
-    )
+        lines.append(f"{key}={'true' if val is True else 'false' if val is False else val}")
+    lines.append(f"frontend_dirs={json.dumps(data['frontend_dirs'], separators=(',', ':'))}")
     testing = data["testing"]
     for tkey in (
-        "short_cmd",
-        "normal_cmd",
-        "full_cmd",
-        "api_health_url",
-        "e2e_start_cmd",
-        "e2e_routes",
-        "e2e_on_pr",
-        "pwa_check",
-        "ux_compliance",
+        "short_cmd", "normal_cmd", "full_cmd", "api_health_url",
+        "e2e_start_cmd", "e2e_routes", "e2e_on_pr", "pwa_check",
+        "ux_compliance", "ha_dev_on_pr", "container_e2e", "container_port",
+        "container_env",
     ):
         tval = testing[tkey]
-        lines.append(
-            f"testing_{tkey}={'true' if tval is True else 'false' if tval is False else tval}"
-        )
+        lines.append(f"testing_{tkey}={'true' if tval is True else 'false' if tval is False else tval}")
     with output_path.open("a", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 

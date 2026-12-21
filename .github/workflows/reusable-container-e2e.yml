@@ -1,0 +1,141 @@
+name: Reusable Container Boot, API & UI E2E
+
+on:
+  workflow_call:
+    inputs:
+      dockerfile:
+        description: "Path to Dockerfile"
+        type: string
+        default: "Dockerfile"
+      context:
+        description: "Docker build context"
+        type: string
+        default: "."
+      port:
+        description: "Container HTTP port to expose (optional)"
+        type: string
+        default: ""
+      health_url:
+        description: "Healthcheck URL path or full URL (e.g. /health or http://127.0.0.1:8080/health)"
+        type: string
+        default: ""
+      routes:
+        description: "Comma-separated UI routes to verify with Playwright"
+        type: string
+        default: "/"
+      env_json:
+        description: "JSON object of synthetic environment variables for container boot"
+        type: string
+        default: "{}"
+      run_ui_e2e:
+        description: "Run Playwright UI E2E against running container ('auto', 'true', 'false')"
+        type: string
+        default: "auto"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v7"
+
+permissions:
+  contents: read
+
+jobs:
+  container-e2e:
+    name: Container Boot, Health & E2E
+    timeout-minutes: 25
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && (vars.RUNNER_ROUTING_V2 == 'true' && fromJSON('["self-hosted", "linux", "heavy"]') || fromJSON('["self-hosted", "linux"]')) || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build Container Image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
+          load: true
+          tags: faserf-ci-e2e:test
+          cache-from: type=gha,scope=container-e2e
+          cache-to: type=gha,mode=max,scope=container-e2e
+
+      - name: Boot Container & Verify Health/API
+        id: boot
+        env:
+          IN_PORT: ${{ inputs.port }}
+          IN_HEALTH: ${{ inputs.health_url }}
+          IN_ENV_JSON: ${{ inputs.env_json }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+        run: |
+          CONTAINER="faserf-ci-e2e-${GITHUB_RUN_ID}"
+          docker rm -f "$CONTAINER" 2>/dev/null || true
+          PORT_ARGS=()
+          [ -n "$IN_PORT" ] && PORT_ARGS=(-p "127.0.0.1:${IN_PORT}:${IN_PORT}")
+          mapfile -t ENV_ARGS < <(python3 -c 'import json, os; d = json.loads(os.environ.get("IN_ENV_JSON") or "{}"); [print(f"-e\n{k}={v}") for k, v in d.items()]')
+          docker run -d --name "$CONTAINER" "${PORT_ARGS[@]}" "${ENV_ARGS[@]}" faserf-ci-e2e:test
+          sleep 5
+          STATUS=$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo "missing")
+          if [ "$STATUS" != "running" ]; then
+            docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
+            docker rm -f "$CONTAINER" 2>/dev/null || true
+            echo "::error::Container failed to stay running (status=$STATUS)."
+            exit 1
+          fi
+          HEALTH_URL="$IN_HEALTH"
+          if [ -n "$HEALTH_URL" ] && [[ "$HEALTH_URL" != http* ]] && [ -n "$IN_PORT" ]; then
+            HEALTH_URL="http://127.0.0.1:${IN_PORT}${HEALTH_URL}"
+          fi
+          if [ -n "$HEALTH_URL" ]; then
+            SMOKE="scripts/test_api_smoke.py"
+            if [ ! -f "$SMOKE" ]; then
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
+              SMOKE="/tmp/test_api_smoke.py"
+            fi
+            python3 "$SMOKE" --health-url "$HEALTH_URL"
+            echo "health_url=$HEALTH_URL" >> "$GITHUB_OUTPUT"
+          fi
+          echo "container=$CONTAINER" >> "$GITHUB_OUTPUT"
+
+      - name: Run Playwright UI Smoke (when enabled and port configured)
+        if: inputs.run_ui_e2e == 'true' || (inputs.run_ui_e2e == 'auto' && steps.boot.outputs.health_url != '')
+        env:
+          HEALTH_URL: ${{ steps.boot.outputs.health_url }}
+          ROUTES: ${{ inputs.routes }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+        run: |
+          if [ -z "$HEALTH_URL" ]; then exit 0; fi
+          BASE_URL=$(python3 -c 'import os, urllib.parse; u = urllib.parse.urlparse(os.environ["HEALTH_URL"]); print(f"{u.scheme}://{u.netloc}")')
+          npm install --no-save playwright @axe-core/playwright
+          npx playwright install --with-deps chromium
+          E2E="scripts/test_ui_e2e.mjs"
+          if [ ! -f "$E2E" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
+            E2E="/tmp/test_ui_e2e.mjs"
+          fi
+          node "$E2E" --url "$BASE_URL" --health-url "$HEALTH_URL" --routes "$ROUTES" --screenshots .tmp-container-shots
+
+      - name: Collect Container Logs & Cleanup
+        if: always()
+        env:
+          CONTAINER: ${{ steps.boot.outputs.container }}
+        run: |
+          if [ -n "$CONTAINER" ]; then
+            docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
+            docker rm -f "$CONTAINER" 2>/dev/null || true
+          fi
+
+      - name: Upload Container E2E Artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: container-e2e-artifacts
+          path: |
+            .tmp-container-e2e.log
+            .tmp-container-shots/
+          if-no-files-found: ignore
+          retention-days: 14

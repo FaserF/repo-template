@@ -110,9 +110,11 @@ jobs:
             const isTriageCmd = /@faserf-hermes-agent\s+(?:triage|re-triage|checklist)|\/(?:triage|checklist)|\[x\]\s*(?:📋\s*)?Re-run diagnostic checklist/i.test(commandText);
             const isDocCmd = /@faserf-hermes-agent\s+(?:doc|docs|document)|\/(?:doc|docs|document)|\[x\]\s*(?:📚\s*)?Update docs/i.test(commandText);
             const isPauseCmd = /\[x\]\s*(?:⏸️\s*)?Pause automated reviews|@faserf-hermes-agent\s+pause/i.test(commandText);
+            const isE2eCmd = /@faserf-hermes-agent\s+e2e|\/e2e/i.test(commandText);
+            const isEscalateCmd = /@faserf-hermes-agent\s+escalate|\/escalate/i.test(commandText);
             const isHelpCmd = /@faserf-hermes-agent\s+help|\/help/i.test(commandText);
 
-            if (!isReviewCmd && !isResolveCmd && !isTriageCmd && !isPauseCmd && !isHelpCmd && !isDocCmd) {
+            if (!isReviewCmd && !isResolveCmd && !isTriageCmd && !isPauseCmd && !isHelpCmd && !isDocCmd && !isE2eCmd && !isEscalateCmd) {
               return;
             }
 
@@ -173,6 +175,8 @@ jobs:
                 `* \`@faserf-hermes-agent help\` — Display this command reference.\n\n` +
                 `**Restricted Maintainer Actions (${adminListText}):**\n` +
                 `* \`@faserf-hermes-agent autofix\` (or \`resolve\`, \`fix-ci\`, \`[x] ⚡ Auto-fix\`) — Autonomous AI Solver to fix CI/action errors and push commits.\n` +
+                `* \`@faserf-hermes-agent e2e\` — Dispatch full-tier CI including live E2E testbeds.\n` +
+                `* \`@faserf-hermes-agent escalate\` — Escalate directly to Oracle Hermes / Dell DinD worker.\n` +
                 `* \`@faserf-hermes-agent rebase\` (or \`merge\`) — Resolve merge conflicts against base branch automatically.\n` +
                 `* \`[x] ⏸️ Pause automated reviews\` — Pause automated bot evaluations.\n` +
                 `* *Configured per-repository via \`.github/hermes-repo.yml\`.*`;
@@ -295,6 +299,43 @@ jobs:
                 repo: context.repo.repo,
                 issue_number: issueNumber,
                 body: `> 📚 **Hermes Documentation Engine:** Documentation generation/sync scheduled for #${issueNumber} by @${sender}. Agent is inspecting codebase and updating README/docs.`
+              });
+              return;
+            }
+
+            if (isE2eCmd && canExecuteCritical) {
+              try {
+                await github.rest.actions.createWorkflowDispatch({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  workflow_id: "ci.yml",
+                  ref: headRef || context.payload.repository.default_branch || "main",
+                  inputs: { tier: "full" }
+                });
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  body: `> 🧪 **Full E2E CI Dispatched** by @${sender} on \`${headRef || context.payload.repository.default_branch || "main"}\`.`
+                });
+              } catch (e) {
+                console.log(`E2E dispatch failed: ${e.message}`);
+              }
+              return;
+            }
+
+            if (isEscalateCmd && canExecuteCritical) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                labels: ["hermes:escalate"]
+              }).catch(() => null);
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: `> 🚀 **Escalated to Oracle Hermes / Dell Worker** by @${sender}. Label \`hermes:escalate\` applied.`
               });
               return;
             }

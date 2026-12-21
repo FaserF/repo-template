@@ -39,6 +39,14 @@ on:
           - short
           - normal
           - full
+      run_live_e2e:
+        description: "Run live HA Dev / Jellyfin / Container E2E"
+        type: choice
+        default: "auto"
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
   contents: write
@@ -51,6 +59,8 @@ jobs:
     with:
       project_type: "{repo_type}"
       tier: ${{{{ github.event.inputs.tier || 'auto' }}}}
+      run_live_e2e: ${{{{ github.event.inputs.run_live_e2e || 'auto' }}}}
+      template_ref: "{TEMPLATE_VERSION}"
     secrets: inherit
 """
 
@@ -71,6 +81,8 @@ permissions:
 jobs:
   lint:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-linter.yml@{TEMPLATE_VERSION}
+    with:
+      template_ref: "{TEMPLATE_VERSION}"
 """
 
 
@@ -146,10 +158,27 @@ on:
           - auto
           - "true"
           - "false"
+      verify_mode:
+        description: "Release gate mode ('auto': full on stable & fast on pre-release)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - full
+          - fast
+          - skip
+      skip_gates:
+        description: "Emergency hotfix bypass for pre-release gates"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
   packages: write
+  pull-requests: write
+  actions: read
 
 jobs:
   release:
@@ -165,6 +194,9 @@ jobs:
       draft: ${{{{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}}}
       custom_message: ${{{{ github.event_name == 'workflow_dispatch' && inputs.custom_message || '' }}}}
       post_dev_bump: ${{{{ github.event_name == 'workflow_dispatch' && inputs.post_dev_bump || 'auto' }}}}
+      verify_mode: ${{{{ github.event_name == 'workflow_dispatch' && inputs.verify_mode || 'auto' }}}}
+      skip_gates: ${{{{ github.event_name == 'workflow_dispatch' && inputs.skip_gates || false }}}}
+      template_ref: "{TEMPLATE_VERSION}"
     secrets: inherit
 """
 
@@ -206,7 +238,8 @@ on:
 permissions:
   contents: write
   packages: write
-  pull-requests: read
+  pull-requests: write
+  actions: read
 
 concurrency:
   group: scheduled-beta-${{{{ github.ref }}}}

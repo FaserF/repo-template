@@ -40,7 +40,7 @@ class ScaffoldTests(unittest.TestCase):
             ci_yml = (root / ".github" / "workflows" / "ci.yml").read_text(
                 encoding="utf-8"
             )
-            self.assertIn("@v6", ci_yml)
+            self.assertIn("@v7", ci_yml)
 
     def test_scaffold_ha_integration_repository(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

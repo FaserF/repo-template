@@ -199,6 +199,15 @@ export {
   type StandaloneHassLike,
   type StandaloneSessionInfo,
 } from "./standalone-bridge";
+export {
+  createMockHass,
+  type CreateMockHassOptions,
+  type DemoActivityEntry,
+  type DemoFixture,
+  type DemoScenarioPatch,
+  type MockHassController,
+  type MockHassInstance,
+} from "./mock-hass";
 export { HaPanelBase, type HaPrimaryTab, type HaSystemSubTab } from "./panel-base";
 export {
   CHART_PALETTE,

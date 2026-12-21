@@ -24,7 +24,7 @@ on:
         type: string
         default: "astro"
       live_url:
-        description: "Custom production URL for post-deploy verification (e.g. https://fabiseitz.de)"
+        description: "Custom production URL for post-deploy verification (e.g. https://example.com)"
         type: string
         default: ""
       routes:

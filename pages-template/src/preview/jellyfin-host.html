@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jellyfin Plugin Live Preview</title>
+  <style>
+    :root, [data-theme="dark"] {
+      color-scheme: dark;
+      --faserf-bg: #10141f;
+      --faserf-surface: #182032;
+      --faserf-text: #f1f5f9;
+      --faserf-muted: #94a3b8;
+      --faserf-border: rgba(148, 163, 184, 0.2);
+      --faserf-accent: #aa5cc3;
+    }
+    [data-theme="light"] {
+      color-scheme: light;
+      --faserf-bg: #f8fafc;
+      --faserf-surface: #ffffff;
+      --faserf-text: #0f172a;
+      --faserf-muted: #475569;
+      --faserf-border: rgba(15, 23, 42, 0.14);
+      --faserf-accent: #9333ea;
+    }
+    [data-theme="oled"] {
+      color-scheme: dark;
+      --faserf-bg: #000000;
+      --faserf-surface: #0c0c10;
+      --faserf-text: #fafafa;
+      --faserf-muted: #a1a1aa;
+      --faserf-border: rgba(255, 255, 255, 0.16);
+      --faserf-accent: #c084fc;
+    }
+    body {
+      margin: 0;
+      padding: 1.25rem;
+      background: var(--faserf-bg);
+      color: var(--faserf-text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .jf-preview-shell { max-width: 960px; margin: 0 auto; }
+    .jf-preview-status { color: var(--faserf-muted); padding: 2rem; text-align: center; }
+  </style>
+  <script src="./mock-apiclient.js"></script>
+</head>
+<body>
+  <div id="jf-root" class="jf-preview-shell">
+    <div class="jf-preview-status">Loading Jellyfin plugin configuration UI...</div>
+  </div>
+  <script>
+    (function () {
+      var root = document.getElementById('jf-root');
+      var mockCtrl = null;
+      function postToParent(payload) {
+        try { window.parent && window.parent.postMessage(Object.assign({ source: 'faserf-preview' }, payload), '*'); } catch {}
+      }
+      window.__faserfPreviewOnEvent = function (kind, target, summary) {
+        postToParent({ type: 'activity', entry: { kind: kind, target: target, summary: summary, timestamp: new Date().toISOString() } });
+      };
+      function applyTheme(mode) {
+        document.documentElement.setAttribute('data-theme', mode === 'light' || mode === 'oled' ? mode : 'dark');
+      }
+      window.addEventListener('message', function (ev) {
+        var msg = ev.data;
+        if (!msg || msg.target !== 'faserf-preview-host') return;
+        if (msg.type === 'theme') applyTheme(msg.theme);
+        if (msg.type === 'reset' && mockCtrl) {
+          mockCtrl.reset();
+          boot();
+        }
+      });
+
+      async function boot() {
+        try {
+          var meta = await (await fetch('./preview-meta.json')).json();
+          var fixture = await (await fetch('./demo-data.json')).json();
+          mockCtrl = window.FaserfJellyfinMock.installMockJellyfinApi(fixture);
+          if (meta.jellyfinCssUrl) {
+            var link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = meta.jellyfinCssUrl;
+            document.head.appendChild(link);
+          }
+          if (meta.jellyfinJsUrl) {
+            await new Promise(function (res) {
+              var s = document.createElement('script');
+              s.src = meta.jellyfinJsUrl;
+              s.onload = res;
+              s.onerror = res;
+              document.head.appendChild(s);
+            });
+          }
+          var htmlText = await (await fetch(meta.bundleEntryUrl)).text();
+          var doc = new DOMParser().parseFromString(htmlText, 'text/html');
+          root.innerHTML = doc.body ? doc.body.innerHTML : htmlText;
+          Array.from(doc.querySelectorAll('script')).forEach(function (oldScript) {
+            var s = document.createElement('script');
+            if (oldScript.src) {
+              s.src = oldScript.getAttribute('src');
+            } else {
+              s.textContent = oldScript.textContent;
+            }
+            root.appendChild(s);
+          });
+          var pageEl = root.querySelector('[data-role="page"]') || root.firstElementChild;
+          if (pageEl) {
+            pageEl.dispatchEvent(new CustomEvent('pageshow', { bubbles: true }));
+          }
+          postToParent({ type: 'ready', adapter: 'jellyfin-plugin' });
+        } catch (err) {
+          root.innerHTML = '<div class="jf-preview-status">Preview failed to load: ' + String(err) + '</div>';
+          postToParent({ type: 'error', message: String(err) });
+        }
+      }
+      boot();
+    })();
+  </script>
+</body>
+</html>

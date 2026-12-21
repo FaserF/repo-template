@@ -344,9 +344,9 @@ def fetch_failed_run_logs(repo: str, failed_run_id: str, token: str) -> str:
         return ""
 
 
-DEFAULT_OMNIROUTE_MODELS = "auto/coding,auto"
+DEFAULT_OMNIROUTE_MODELS = "auto/coding,auto/smart,auto"
 OMNIROUTE_USER_AGENT = (
-    "faserf-fleet-ci/6.0.0 (+https://github.com/FaserF/repo-template)"
+    "faserf-fleet-ci/7.0.0 (+https://github.com/FaserF/repo-template)"
 )
 
 
@@ -378,13 +378,48 @@ def omniroute_models(primary: str = "") -> list[str]:
 
 
 def omniroute_headers(api_key: str) -> dict[str, str]:
-    """Explicit headers: Cloudflare BIC (error 1010) blocks the default Python-urllib User-Agent."""
-    return {
+    """Explicit headers: Cloudflare BIC (error 1010) blocks default Python-urllib UA."""
+    headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "Accept": "application/json",
         "User-Agent": os.environ.get("OMNIROUTE_USER_AGENT") or OMNIROUTE_USER_AGENT,
     }
+    for env_key, hdr_key in (
+        ("GITHUB_REPOSITORY", "X-FaserF-Repo"),
+        ("GITHUB_WORKFLOW", "X-FaserF-Workflow"),
+        ("GITHUB_RUN_ID", "X-FaserF-Run-Id"),
+    ):
+        val = os.environ.get(env_key, "").strip()
+        if val:
+            headers[hdr_key] = val[:120]
+    return headers
+
+
+def probe_omniroute(base_url: str, api_key: str, timeout: int = 5) -> None:
+    """Fast /models health probe to fail quickly on Cloudflare/auth/5xx outages."""
+    if not base_url or not api_key:
+        raise OmniRouteUnavailableError(
+            "missing-credentials", "OMNIROUTE_BASE_URL or OMNIROUTE_API_KEY is empty"
+        )
+    req = urllib.request.Request(
+        f"{base_url.rstrip('/')}/models",
+        headers=omniroute_headers(api_key),
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout):
+            return
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403, 502, 503, 504):
+            raise OmniRouteUnavailableError(
+                "auth-or-edge-block" if exc.code in (401, 403) else "upstream-5xx",
+                describe_http_error(exc),
+                status=exc.code,
+            ) from exc
+        return
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        print(f"::warning::OmniRoute /models probe skipped on error: {exc}")
 
 
 def describe_http_error(exc: urllib.error.HTTPError) -> str:

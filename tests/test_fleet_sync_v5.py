@@ -22,10 +22,10 @@ from scripts.fleet_sync.repo_files import sync_repo_config_yml
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_template_version_is_v6() -> None:
-    assert TEMPLATE_VERSION == "v6"
-    assert "@v6" in get_caller_workflow_ci("python")
-    assert "@v6" in get_caller_workflow_release()
+def test_template_version_is_v7() -> None:
+    assert TEMPLATE_VERSION == "v7"
+    assert "@v7" in get_caller_workflow_ci("python")
+    assert "@v7" in get_caller_workflow_release()
 
 
 def test_version_stamp_write_and_check(tmp_path: Path) -> None:
@@ -209,8 +209,8 @@ def test_v5_frontend_codemod_renames_and_package_mode(tmp_path: Path) -> None:
     assert count == 2
 
     updated_pkg = json.loads(pkg.read_text(encoding="utf-8"))
-    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == "^6.0.0"
-    assert updated_pkg["dependencies"]["@faserf/tokens"] == "^6.0.0"
+    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == "^7.0.0"
+    assert updated_pkg["dependencies"]["@faserf/tokens"] == "^7.0.0"
     assert updated_pkg["dependencies"]["react"] == "^19.0.0"
 
     updated_app = app.read_text(encoding="utf-8")

@@ -44,9 +44,21 @@ on:
         type: string
         default: ""
       komodo_url:
-        description: "Primary Komodo API URL"
+        description: "Primary Komodo API URL (falls back to secret KOMODO_URL)"
         type: string
-        default: "https://komodo.tailnet.fabiseitz.de"
+        default: ""
+      health_url:
+        description: "Optional HTTP health URL polled after Komodo DeployStack"
+        type: string
+        default: ""
+      deploy_timeout_seconds:
+        description: "Seconds to poll container/HTTP health after Komodo DeployStack"
+        type: number
+        default: 120
+      rollback_on_failure:
+        description: "Emit alert and rollback guidance if post-deploy health fails"
+        type: boolean
+        default: true
       ref:
         description: "Git ref to checkout"
         type: string
@@ -56,9 +68,15 @@ on:
         type: string
         default: "auto"
     secrets:
+      KOMODO_URL:
+        required: false
       KOMODO_API_KEY:
         required: false
       KOMODO_API_SECRET:
+        required: false
+      HERMES_WEBHOOK_URL:
+        required: false
+      HERMES_WEBHOOK_SECRET:
         required: false
 
 permissions:
@@ -89,7 +107,7 @@ jobs:
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
         with:
-          platforms: arm64
+          platforms: ${{ inputs.platforms }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -128,20 +146,111 @@ jobs:
           cache-from: type=gha,scope=${{ inputs.cache_scope }}
           cache-to: type=gha,mode=max,scope=${{ inputs.cache_scope }}
 
-      - name: Auto-Deploy Stack via Komodo Core
+      - name: Auto-Deploy Stack via Komodo Core & Verify Health
         if: ${{ success() && inputs.komodo_stack_id != '' }}
         env:
+          KOMODO_URL: ${{ inputs.komodo_url != '' && inputs.komodo_url || secrets.KOMODO_URL }}
           KOMODO_KEY: ${{ secrets.KOMODO_API_KEY }}
           KOMODO_SECRET: ${{ secrets.KOMODO_API_SECRET }}
+          STACK_ID: ${{ inputs.komodo_stack_id }}
+          HEALTH_URL: ${{ inputs.health_url }}
+          TIMEOUT_S: ${{ inputs.deploy_timeout_seconds || 120 }}
+          ROLLBACK_ON_FAIL: ${{ inputs.rollback_on_failure }}
+          HERMES_WEBHOOK_URL: ${{ secrets.HERMES_WEBHOOK_URL }}
+          HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
+          REPO_NAME: ${{ github.repository }}
+          RELEASE_VER: ${{ inputs.version }}
         run: |
-          if [ -n "$KOMODO_KEY" ] && [ -n "$KOMODO_SECRET" ]; then
-            echo "Triggering Komodo DeployStack for ${{ inputs.komodo_stack_id }}..."
-            curl -s -f -A "Fleet-Docker-Release/1.0" -X POST "${{ inputs.komodo_url }}/execute" \
-              -H "Content-Type: application/json" \
-              -H "X-Api-Key: $KOMODO_KEY" \
-              -H "X-Api-Secret: $KOMODO_SECRET" \
-              -d '{"type": "DeployStack", "params": {"stack": "${{ inputs.komodo_stack_id }}"}}' || \
-            echo "::warning::Komodo deploy ping returned non-zero"
-          else
-            echo "Komodo credentials not set; skipping auto-deploy."
+          if [ -z "$KOMODO_URL" ] || [ -z "$KOMODO_KEY" ] || [ -z "$KOMODO_SECRET" ]; then
+            echo "Komodo credentials/URL not set; skipping auto-deploy."
+            exit 0
           fi
+          python3 - <<'PY'
+          import hashlib, hmac, json, os, time, urllib.error, urllib.request
+
+          base = os.environ["KOMODO_URL"].rstrip("/")
+          stack_id = os.environ["STACK_ID"]
+          headers = {
+              "Content-Type": "application/json",
+              "User-Agent": "Fleet-Docker-Release/7.0",
+              "X-Api-Key": os.environ["KOMODO_KEY"],
+              "X-Api-Secret": os.environ["KOMODO_SECRET"],
+          }
+
+          def kcall(path: str, payload: dict) -> dict:
+              req = urllib.request.Request(f"{base}/{path}", data=json.dumps(payload).encode(), headers=headers, method="POST")
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.loads(resp.read().decode() or "{}")
+
+          def alert(event_type: str, detail: str, prev_info: str = "") -> None:
+              wh = os.environ.get("HERMES_WEBHOOK_URL", "").strip()
+              if not wh:
+                  return
+              body = json.dumps({
+                  "type": event_type,
+                  "repo": os.environ.get("REPO_NAME", ""),
+                  "version": os.environ.get("RELEASE_VER", ""),
+                  "stack_id": stack_id,
+                  "detail": detail,
+                  "previous_state": prev_info,
+              }).encode()
+              wh_headers = {"Content-Type": "application/json", "User-Agent": "Fleet-Docker-Release/7.0"}
+              sec = os.environ.get("HERMES_WEBHOOK_SECRET", "").strip()
+              if sec:
+                  sig = hmac.new(sec.encode(), body, hashlib.sha256).hexdigest()
+                  wh_headers["X-Hub-Signature-256"] = f"sha256={sig}"
+              try:
+                  urllib.request.urlopen(urllib.request.Request(wh, data=body, headers=wh_headers, method="POST"), timeout=10)
+              except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                  print(f"::warning::Webhook alert failed: {exc}")
+
+          prev_name = ""
+          try:
+              prev = kcall("read", {"type": "GetStack", "params": {"stack": stack_id}})
+              prev_name = str(prev.get("name") or "")
+              print(f"Snapshotted Komodo stack: {prev_name or stack_id}")
+          except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
+              print(f"::warning::Could not snapshot GetStack: {exc}")
+
+          kcall("execute", {"type": "PullStack", "params": {"stack": stack_id}})
+          kcall("execute", {"type": "DeployStack", "params": {"stack": stack_id}})
+
+          timeout_s = int(os.environ.get("TIMEOUT_S", "120"))
+          health_url = os.environ.get("HEALTH_URL", "").strip()
+          deadline = time.time() + timeout_s
+          healthy = False
+          last_err = "timeout"
+          while time.time() < deadline:
+              time.sleep(5)
+              if health_url:
+                  try:
+                      with urllib.request.urlopen(health_url, timeout=8) as r:
+                          if 200 <= r.status < 400:
+                              healthy = True
+                              break
+                          last_err = f"HTTP {r.status}"
+                  except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                      last_err = str(exc)
+              else:
+                  try:
+                      containers = kcall("read", {"type": "ListAllContainers", "params": {}})
+                      items = containers if isinstance(containers, list) else containers.get("containers", [])
+                      matched = [c for c in items if prev_name and prev_name.lower() in str(c.get("name", "")).lower()]
+                      if matched and all(str(c.get("state", "")).lower() == "running" for c in matched):
+                          healthy = True
+                          break
+                      last_err = f"containers not running yet (matched={len(matched)})"
+                  except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+                      last_err = str(exc)
+
+          if healthy:
+              print("Komodo deploy health verification PASSED.")
+              alert("deployment_verified", f"Stack {prev_name or stack_id} healthy after deploy.")
+          else:
+              msg = f"Komodo deploy health check FAILED for {prev_name or stack_id}: {last_err}"
+              print(f"::error::{msg}")
+              alert("deployment_failed", msg, prev_info=prev_name)
+              if os.environ.get("ROLLBACK_ON_FAIL", "true").lower() == "true":
+                  print("::warning::Rollback required: redeploy previous pinned image tag via Komodo or revert release.")
+              raise SystemExit(1)
+          PY

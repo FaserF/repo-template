@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from .constants import (
+    TEMPLATE_MAJOR,
     TOOLCHAIN_PROVIDED_NPM_DEPS,
     TOOLCHAIN_PROVIDED_PY_TEST_DEPS,
     resolve_template_release,
@@ -56,12 +57,12 @@ _THEME_MINIMAL_ATTR_RE = re.compile(r'(data-faserf-theme\s*=\s*["\'])minimal(["\
 _THEME_ID_MAP_RE = re.compile(
     r"""(["'])(glass|minimal)\1(?=\s*[,\]\)\}]|\s*;\s*|\s*$)"""
 )
-_FASERF_OLD_RANGE_RE = re.compile(r"^\^[1-5](?:\.\d+){0,2}$")
+_FASERF_OLD_RANGE_RE = re.compile(rf"^\^[1-{TEMPLATE_MAJOR - 1}](?:\.\d+){{0,2}}$")
 _SHARED_KIT_IMPORT_RE = re.compile(
     r"""(from\s+["'])(?:\.\.?/)+(?:frontend/)?shared/(?:ha-ui/)?(?:ha-panel-shell|index|tokens\.css)(?:\.ts|\.js)?(["'])"""
 )
 _REQ_NAME_RE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
-_TARGET_FASERF_RANGE = "^6.0.0"
+_TARGET_FASERF_RANGE = f"^{TEMPLATE_MAJOR}.0.0"
 
 
 def _iter_source_files(root: Path) -> list[Path]:

@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/v6/pages-template/schema/demo-data.schema.json",
+  "title": "FaserF Shared Demo & Test Fixture (tests/fixtures/demo-data.json)",
+  "description": "Single source of truth for Vitest, Pytest, and interactive Astro Starlight GitHub Pages Web UI previews.",
+  "type": "object",
+  "required": ["domain"],
+  "properties": {
+    "schema_version": { "type": "integer", "minimum": 1, "default": 1 },
+    "domain": { "type": "string", "minLength": 1 },
+    "integration_name": { "type": "string" },
+    "description": { "type": "string" },
+    "panel": {
+      "type": "object",
+      "properties": {
+        "element": { "type": "string" },
+        "entry": { "type": "string" },
+        "title": { "type": "string" }
+      }
+    },
+    "config_entries": { "type": "array", "items": { "type": "object" } },
+    "devices": { "type": "array", "items": { "type": "object" } },
+    "entities": { "type": "array", "items": { "type": "object" } },
+    "states": { "type": "object" },
+    "options_flow": { "type": ["object", "null"] },
+    "translations": { "type": "object" },
+    "ws_responses": { "type": "object" },
+    "http_routes": { "type": "object" },
+    "plugin_config": { "type": "object" },
+    "scenarios": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "label": { "type": "string" },
+          "description": { "type": "string" },
+          "states": { "type": "object" },
+          "ws_responses": { "type": "object" }
+        }
+      }
+    }
+  }
+}

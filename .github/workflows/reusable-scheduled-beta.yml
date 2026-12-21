@@ -15,11 +15,16 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v7"
 
 permissions:
   contents: write
   packages: write
-  pull-requests: read
+  pull-requests: write
+  actions: read
 
 jobs:
   evaluate:
@@ -82,7 +87,7 @@ jobs:
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/$f" -o "/tmp/fleet-scripts/$f"
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v7' }}/scripts/$f" -o "/tmp/fleet-scripts/$f"
             fi
           done
 

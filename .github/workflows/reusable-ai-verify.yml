@@ -15,6 +15,10 @@ on:
         description: "OmniRoute Model (auto/smart or auto/coding)"
         type: string
         default: "auto/smart"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v7"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -76,12 +80,13 @@ jobs:
           OMNIROUTE_MODELS: ${{ vars.OMNIROUTE_MODELS || '' }}
           MODEL: ${{ inputs.model }}
           TARGET_VERSION: ${{ inputs.target_version }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
         run: |
           if [ -f scripts/ai_release_verify.py ] && [ -f scripts/ai_context_helpers.py ] && [ -f scripts/ai_critic_gate.py ]; then
             python3 scripts/ai_release_verify.py
           else
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_context_helpers.py -o /tmp/ai_context_helpers.py
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_critic_gate.py -o /tmp/ai_critic_gate.py
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/ai_release_verify.py -o /tmp/ai_release_verify.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_context_helpers.py" -o /tmp/ai_context_helpers.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_critic_gate.py" -o /tmp/ai_critic_gate.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_release_verify.py" -o /tmp/ai_release_verify.py
             PYTHONPATH=/tmp python3 /tmp/ai_release_verify.py
           fi

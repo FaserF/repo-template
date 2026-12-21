@@ -40,6 +40,7 @@ try:
             run_critic_review,
             run_programmatic_checks,
         )
+        from .ai_lease import acquire_lease, escalate_to_hermes, release_lease
     else:
         import ai_context_helpers as _helpers
         from ai_context_helpers import (
@@ -58,10 +59,11 @@ try:
             run_critic_review,
             run_programmatic_checks,
         )
+        from ai_lease import acquire_lease, escalate_to_hermes, release_lease
 except ModuleNotFoundError:
-    for _mod in ("ai_context_helpers.py", "ai_critic_gate.py"):
+    for _mod in ("ai_context_helpers.py", "ai_critic_gate.py", "ai_lease.py"):
         urllib.request.urlretrieve(
-            f"https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/{_mod}",
+            f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v7'}/scripts/{_mod}",
             _HERE / _mod,
         )
     import ai_context_helpers as _helpers
@@ -81,6 +83,7 @@ except ModuleNotFoundError:
         run_critic_review,
         run_programmatic_checks,
     )
+    from ai_lease import acquire_lease, escalate_to_hermes, release_lease
 
 __version__ = "2.0.0"
 
@@ -459,6 +462,30 @@ def main() -> int:
         )
         write_outcome("blocked", msg)
         return 0
+    if number > 0 and token:
+        lease_ok, lease_msg = acquire_lease(repo, number, "actions-ai-solver", token)
+        if not lease_ok:
+            write_outcome("skipped", f"Yielding to active AI lease: {lease_msg}")
+            print(f"Skipping due to active lease: {lease_msg}")
+            return 0
+
+    try:
+        return _execute_solver(
+            is_pr=is_pr, repo=repo, number=number, title=title, body=body,
+            head_ref=head_ref, base_ref=base_ref, default_branch=default_branch,
+            failed_run_id=failed_run_id, base_url=base_url, api_key=api_key,
+            model=model, max_iter=max_iter, token=token,
+        )
+    finally:
+        if number > 0 and token:
+            release_lease(repo, number, "actions-ai-solver", token)
+
+
+def _execute_solver(
+    *, is_pr: bool, repo: str, number: int, title: str, body: str,
+    head_ref: str, base_ref: str, default_branch: str, failed_run_id: str,
+    base_url: str, api_key: str, model: str, max_iter: int, token: str,
+) -> int:
     if not is_pr:
         branch_name = (
             f"ai/issue-{number}" if number > 0 else f"ai/ci-fix-{failed_run_id}"
@@ -615,6 +642,15 @@ def main() -> int:
                 )
 
     write_outcome(status, summary)
+    if status == "blocked" and number > 0 and token:
+        escalate_to_hermes(
+            repo,
+            number,
+            summary,
+            token,
+            webhook_url=os.environ.get("HERMES_WEBHOOK_URL", ""),
+            webhook_secret=os.environ.get("HERMES_WEBHOOK_SECRET", ""),
+        )
     print(f"Solver finished: status={status} summary={summary}")
     return 1 if status == "blocked" and not has_git_changes() else 0
 

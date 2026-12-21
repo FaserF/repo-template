@@ -1,0 +1,197 @@
+name: Reusable HA Dev Live Test
+
+on:
+  workflow_call:
+    inputs:
+      target_type:
+        description: "Target type: 'integration' or 'ha-config'"
+        type: string
+        default: "integration"
+      domain:
+        description: "Custom integration domain (auto-detected if empty)"
+        type: string
+        default: ""
+      ref:
+        description: "Git ref or SHA to deploy and verify (empty uses github.sha)"
+        type: string
+        default: ""
+      blocking:
+        description: "Fail workflow if verification fails"
+        type: boolean
+        default: true
+      allow_docker_fallback:
+        description: "Boot ephemeral HA Core Docker container when HA Dev is unreachable"
+        type: boolean
+        default: true
+      check_panel:
+        description: "Check frontend panel JS bundle ('auto', 'true', 'false')"
+        type: string
+        default: "auto"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v7"
+    secrets:
+      HA_DEV_URL:
+        required: false
+      HA_DEV_TOKEN:
+        required: false
+      HA_DEV_CONTROL_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ha-dev-live-${{ github.repository }}-${{ inputs.domain || inputs.target_type }}
+  cancel-in-progress: false
+
+jobs:
+  ha-dev-live:
+    name: HA Dev Live Test (${{ inputs.target_type }})
+    timeout-minutes: 25
+    continue-on-error: ${{ inputs.blocking != true }}
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && (vars.RUNNER_ROUTING_V2 == 'true' && fromJSON('["self-hosted", "linux", "heavy"]') || fromJSON('["self-hosted", "linux"]')) || 'ubuntu-latest') }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Detect HA Domain & Panel
+        id: meta
+        env:
+          IN_DOMAIN: ${{ inputs.domain }}
+          IN_PANEL: ${{ inputs.check_panel }}
+        run: |
+          DOMAIN="$IN_DOMAIN"
+          if [ -z "$DOMAIN" ] && [ -d custom_components ]; then
+            DOMAIN=$(python3 -c 'import json, pathlib; ms = sorted(pathlib.Path("custom_components").glob("*/manifest.json")); print(json.loads(ms[0].read_text(encoding="utf-8-sig")).get("domain", ms[0].parent.name) if ms else "")')
+          fi
+          HAS_PANEL="false"
+          if [ "$IN_PANEL" = "true" ]; then
+            HAS_PANEL="true"
+          elif [ "$IN_PANEL" = "auto" ] && [ -n "$DOMAIN" ] && [ -d "custom_components/$DOMAIN" ]; then
+            if [ -n "$(find "custom_components/$DOMAIN" -name '*.js' -print -quit)" ]; then
+              HAS_PANEL="true"
+            fi
+          fi
+          echo "domain=$DOMAIN" >> "$GITHUB_OUTPUT"
+          echo "has_panel=$HAS_PANEL" >> "$GITHUB_OUTPUT"
+
+      - name: Run Primary HA Dev Live Verification
+        id: primary
+        env:
+          HA_DEV_URL: ${{ secrets.HA_DEV_URL }}
+          HA_DEV_TOKEN: ${{ secrets.HA_DEV_TOKEN }}
+          HA_DEV_CONTROL_TOKEN: ${{ secrets.HA_DEV_CONTROL_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TYPE: ${{ inputs.target_type }}
+          DOMAIN: ${{ steps.meta.outputs.domain }}
+          TARGET_REF: ${{ inputs.ref || github.sha }}
+          TPL_REF: ${{ inputs.template_ref || 'v7' }}
+        run: |
+          SCRIPT="scripts/ha_dev_live_verify.py"
+          if [ ! -f "$SCRIPT" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ha_dev_live_verify.py" -o /tmp/ha_dev_live_verify.py
+            SCRIPT="/tmp/ha_dev_live_verify.py"
+          fi
+          set +e
+          python3 "$SCRIPT" \
+            --mode "$TARGET_TYPE" \
+            --repo "${{ github.repository }}" \
+            --ref "$TARGET_REF" \
+            --domain "$DOMAIN" \
+            --lock-owner "${{ github.repository }}#${{ github.run_id }}" \
+            --output-json .tmp-ha-dev-report.json
+          RC=$?
+          set -e
+          echo "exit_code=$RC" >> "$GITHUB_OUTPUT"
+          if [ "$RC" -eq 42 ] && [ "${{ inputs.allow_docker_fallback }}" = "true" ]; then
+            echo "needs_fallback=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "needs_fallback=false" >> "$GITHUB_OUTPUT"
+          exit "$RC"
+
+      - name: Ephemeral HA Core Docker Fallback
+        id: fallback
+        if: steps.primary.outputs.needs_fallback == 'true'
+        env:
+          TARGET_TYPE: ${{ inputs.target_type }}
+          DOMAIN: ${{ steps.meta.outputs.domain }}
+        run: |
+          CFG_DIR="/tmp/ha-ephemeral-cfg-${GITHUB_RUN_ID}"
+          rm -rf "$CFG_DIR"
+          mkdir -p "$CFG_DIR"
+          if [ "$TARGET_TYPE" = "integration" ] && [ -n "$DOMAIN" ] && [ -d "custom_components/$DOMAIN" ]; then
+            mkdir -p "$CFG_DIR/custom_components"
+            cp -r "custom_components/$DOMAIN" "$CFG_DIR/custom_components/$DOMAIN"
+            cat > "$CFG_DIR/configuration.yaml" <<YAML
+          default_config:
+          logger:
+            default: warning
+            logs:
+              custom_components.${DOMAIN}: debug
+          YAML
+          elif [ -f configuration.yaml ]; then
+            cp -r ./* "$CFG_DIR/" 2>/dev/null || true
+            [ -f secrets.fake.yaml ] && cp secrets.fake.yaml "$CFG_DIR/secrets.yaml"
+          fi
+          CONTAINER="ha-ci-fallback-${GITHUB_RUN_ID}"
+          docker rm -f "$CONTAINER" 2>/dev/null || true
+          trap 'docker rm -f "$CONTAINER" 2>/dev/null || true' EXIT
+          docker run -d --name "$CONTAINER" -p 127.0.0.1:18123:8123 \
+            -v "$CFG_DIR:/config" \
+            ghcr.io/home-assistant/home-assistant:stable
+          docker exec "$CONTAINER" python3 -m homeassistant --script check_config -c /config
+          OK=false
+          for _ in $(seq 1 30); do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18123/api/ || echo "000")
+            if [ "$CODE" = "200" ] || [ "$CODE" = "401" ]; then
+              OK=true
+              break
+            fi
+            sleep 3
+          done
+          sleep 4
+          if [ -f "$CFG_DIR/home-assistant.log" ]; then
+            cp "$CFG_DIR/home-assistant.log" .tmp-ha-fallback.log
+          fi
+          if [ "$OK" != "true" ]; then
+            echo "::error::Fallback HA Core Docker container failed to boot within 90s."
+            exit 1
+          fi
+          if [ -n "$DOMAIN" ] && [ -f .tmp-ha-fallback.log ]; then
+            BAD=$(grep -E " (ERROR|CRITICAL) " .tmp-ha-fallback.log | grep -F "custom_components.${DOMAIN}" || true)
+            if [ -n "$BAD" ]; then
+              echo "::error::Fallback HA Core logged errors for custom_components.${DOMAIN}:"
+              echo "$BAD"
+              exit 1
+            fi
+          fi
+          echo "### Fallback: Ephemeral HA Docker — \`PASS\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: HA Panel JS Bundle Syntax Check
+        if: steps.meta.outputs.has_panel == 'true' && inputs.check_panel != 'false'
+        env:
+          DOMAIN: ${{ steps.meta.outputs.domain }}
+        run: |
+          find "custom_components/$DOMAIN" -name "*.js" -print0 | while IFS= read -r -d '' js; do
+            test -s "$js"
+            node --check "$js"
+          done
+
+      - name: Upload HA Live Test Logs & Report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ha-dev-live-report
+          path: |
+            .tmp-ha-dev-report.json
+            .tmp-ha-fallback.log
+          if-no-files-found: ignore
+          retention-days: 14

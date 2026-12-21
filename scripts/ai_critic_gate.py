@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -126,13 +127,15 @@ def run_programmatic_checks(
             failures.extend(_check_python_ast(p))
 
     _, diff_out = _run(["git", "diff", "HEAD"], repo_root, timeout=20)
+    is_private = os.environ.get("IS_PRIVATE", "false").lower() == "true"
     for line in diff_out.splitlines():
-        if (
-            line.startswith("+")
-            and not line.startswith("+++")
-            and any(pat.search(line) for pat in SECRET_PATTERNS)
-        ):
+        if not line.startswith("+") or line.startswith("+++"):
+            continue
+        if any(pat.search(line) for pat in SECRET_PATTERNS):
             failures.append("Detected potential hardcoded secret in added diff line")
+            break
+        if not is_private and re.search(r"(?i)(?:fabiseitz\.de|100\.64\.\d+\.\d+)", line):
+            failures.append("Public repo diff introduces personal domain or Tailscale IP")
             break
 
     py_files = [f for f in files if f.endswith(".py") and (repo_root / f).is_file()]
@@ -150,15 +153,74 @@ def run_programmatic_checks(
         else:
             notes.append("pytest: passed")
 
-    if (repo_root / "package.json").is_file() and shutil.which("npm"):
-        pkg = json.loads((repo_root / "package.json").read_text(encoding="utf-8"))
-        scripts = pkg.get("scripts") or {}
-        if "test" in scripts and "no test specified" not in str(scripts["test"]):
-            rc, out = _run(["npm", "test", "--silent"], repo_root, timeout=180)
-            if rc != 0:
-                failures.append(f"npm test failed:\n{out}")
+    if (repo_root / "go.mod").is_file() and shutil.which("go"):
+        rc, out = _run(["go", "vet", "./..."], repo_root, timeout=120)
+        if rc != 0:
+            failures.append(f"go vet failed:\n{out}")
+        else:
+            rc_t, out_t = _run(["go", "test", "-short", "./..."], repo_root, timeout=180)
+            if rc_t != 0:
+                failures.append(f"go test failed:\n{out_t}")
             else:
-                notes.append("npm test: passed")
+                notes.append("go: passed")
+
+    if any(repo_root.glob("*.sln")) and shutil.which("dotnet"):
+        rc, out = _run(["dotnet", "build", "-c", "Release", "--no-restore"], repo_root, timeout=180)
+        if rc != 0:
+            failures.append(f"dotnet build failed:\n{out}")
+        else:
+            rc_t, out_t = _run(["dotnet", "test", "-c", "Release", "--no-build"], repo_root, timeout=180)
+            if rc_t != 0:
+                failures.append(f"dotnet test failed:\n{out_t}")
+            else:
+                notes.append("dotnet: passed")
+
+    pubspec = repo_root / "pubspec.yaml"
+    if pubspec.is_file() and "flutter:" in pubspec.read_text(encoding="utf-8", errors="ignore") and shutil.which("flutter"):
+        rc, out = _run(["flutter", "analyze", "--fatal-infos", "."], repo_root, timeout=180)
+        if rc != 0:
+            failures.append(f"flutter analyze failed:\n{out}")
+        elif (repo_root / "test").is_dir():
+            rc_t, out_t = _run(["flutter", "test"], repo_root, timeout=180)
+            if rc_t != 0:
+                failures.append(f"flutter test failed:\n{out_t}")
+            else:
+                notes.append("flutter: passed")
+
+    php_files = [f for f in files if f.endswith(".php") and (repo_root / f).is_file()]
+    if php_files and shutil.which("php"):
+        for pf in php_files[:30]:
+            rc, out = _run(["php", "-l", pf], repo_root, timeout=30)
+            if rc != 0:
+                failures.append(f"php -l failed on {pf}:\n{out}")
+                break
+        else:
+            notes.append("php: passed")
+
+    sh_files = [f for f in files if f.endswith(".sh") and (repo_root / f).is_file()]
+    if sh_files and shutil.which("shellcheck"):
+        rc, out = _run(["shellcheck", "--severity=warning", *sh_files[:20]], repo_root, timeout=60)
+        if rc != 0:
+            failures.append(f"shellcheck failed:\n{out}")
+        else:
+            notes.append("shellcheck: passed")
+
+    if shutil.which("npm"):
+        for rel_dir in (".", "frontend", "web", "admin", "panel"):
+            pkg_path = repo_root / rel_dir / "package.json"
+            if not pkg_path.is_file():
+                continue
+            pkg_dir = pkg_path.parent
+            if rel_dir != "." and not (pkg_dir / "node_modules").is_dir():
+                continue
+            pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
+            scripts = pkg.get("scripts") or {}
+            if "test" in scripts and "no test specified" not in str(scripts["test"]):
+                rc, out = _run(["npm", "test", "--silent"], pkg_dir, timeout=180)
+                if rc != 0:
+                    failures.append(f"npm test failed ({rel_dir}):\n{out}")
+                else:
+                    notes.append(f"npm test ({rel_dir}): passed")
 
     if failures:
         return False, "\n".join(failures)

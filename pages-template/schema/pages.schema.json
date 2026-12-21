@@ -150,6 +150,50 @@
         }
       }
     },
+    "preview": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "oneOf": [
+            { "type": "boolean" },
+            { "type": "string", "enum": ["auto"] }
+          ],
+          "default": "auto"
+        },
+        "adapter": {
+          "type": "string",
+          "enum": ["auto", "ha-integration", "ha-addon", "jellyfin-plugin", "web-app", "custom"],
+          "default": "auto"
+        },
+        "title": { "type": "string" },
+        "fixture": { "type": "string" },
+        "entry": { "type": "string" },
+        "element": { "type": "string" },
+        "build": {
+          "type": "string",
+          "enum": ["auto", "always", "never"],
+          "default": "auto"
+        },
+        "build_command": { "type": "string" },
+        "dist_dir": { "type": "string" },
+        "apps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "dir"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "name": { "type": "string", "minLength": 1 },
+              "dir": { "type": "string", "minLength": 1 },
+              "fixture": { "type": "string" },
+              "dist_dir": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
     "features": {
       "oneOf": [
         {
