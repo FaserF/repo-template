@@ -1,0 +1,72 @@
+---
+export interface Props {
+  label: string;
+  value: number;
+  iconClass?: string;
+  iconColor?: string;
+  i18nKey?: string;
+}
+
+const { label, value, iconClass = "bx bx-code-alt", iconColor, i18nKey } = Astro.props;
+const clamped = Math.max(0, Math.min(100, Math.round(value)));
+---
+
+<div class="faserf-skill" data-reveal>
+  <div class="faserf-skill__row">
+    <span class="faserf-skill__name">
+      <i class={iconClass} style={iconColor ? `color:${iconColor};` : undefined} aria-hidden="true"></i>
+      <span data-i18n={i18nKey}>{label}</span>
+    </span>
+    <span class="faserf-skill__pct">{clamped}%</span>
+  </div>
+  <div
+    class="faserf-skill__track"
+    role="progressbar"
+    aria-label={label}
+    aria-valuenow={clamped}
+    aria-valuemin="0"
+    aria-valuemax="100"
+  >
+    <div class="faserf-skill__fill" style={`--skill-pct:${clamped}%;`}></div>
+  </div>
+</div>
+
+<style is:inline>
+  .faserf-skill {
+    padding: 0.95rem 1.15rem;
+    border-radius: var(--faserf-radius-md, 14px);
+    background: var(--faserf-surface-2, var(--faserf-glass-bg));
+    border: 1px solid var(--faserf-glass-border, rgba(148, 163, 184, 0.2));
+  }
+  .faserf-skill__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: var(--faserf-text-primary);
+  }
+  .faserf-skill__name { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .faserf-skill__name i { font-size: 1.25rem; color: var(--faserf-accent); }
+  .faserf-skill__pct { font-size: 0.85rem; color: var(--faserf-text-secondary); font-variant-numeric: tabular-nums; }
+  .faserf-skill__track {
+    height: 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--faserf-text-secondary) 18%, transparent);
+    overflow: hidden;
+  }
+  .faserf-skill__fill {
+    height: 100%;
+    width: var(--skill-pct, 0%);
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--faserf-accent), var(--faserf-accent-2, var(--faserf-accent)));
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform 720ms cubic-bezier(0.22, 1, 0.36, 1) 120ms;
+  }
+  .faserf-skill.is-revealed .faserf-skill__fill { transform: scaleX(1); }
+  @media (prefers-reduced-motion: reduce) {
+    .faserf-skill__fill { transform: scaleX(1); transition: none; }
+  }
+</style>

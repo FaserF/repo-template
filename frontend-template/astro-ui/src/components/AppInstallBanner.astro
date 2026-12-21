@@ -2,38 +2,83 @@
 export interface Props {
   label?: string;
   installText?: string;
+  iosHint?: string;
+  dismissDays?: number;
 }
 
 const {
-  label = "Als App installieren für schnelleren Zugriff",
-  installText = "Installieren",
+  label = "Install this app for faster access",
+  installText = "Install",
+  iosHint = "Add this page to your Home Screen via Share → Add to Home Screen.",
+  dismissDays = 14,
 } = Astro.props;
 ---
 
-<div class="faserf-banner" id="faserf-pwa-banner" hidden style="bottom:4.75rem;">
-  <span>{label}</span>
-  <div style="display:flex;gap:0.4rem;">
-    <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-pwa-install" style="padding:0.42rem 0.9rem;">
+<div
+  class="faserf-banner"
+  id="faserf-pwa-banner"
+  hidden
+  style="bottom:4.75rem;"
+  data-dismiss-days={dismissDays}
+  data-ios-hint={iosHint}
+>
+  <span id="faserf-pwa-label" data-i18n="pwa.installTitle">{label}</span>
+  <div style="display:flex;gap:0.4rem;align-items:center;">
+    <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-pwa-install" data-i18n="pwa.installBtn" style="padding:0.42rem 0.9rem;">
       {installText}
     </button>
-    <button type="button" class="faserf-icon-btn" id="faserf-pwa-close" aria-label="Dismiss">✕</button>
+    <button type="button" class="faserf-icon-btn" id="faserf-pwa-close" aria-label="Dismiss install banner">✕</button>
   </div>
 </div>
 
 <script is:inline>
   (() => {
+    const DISMISS_KEY = "faserf_pwa_dismissed_at";
+    const isDismissed = (days) => {
+      try {
+        const ts = Number(localStorage.getItem(DISMISS_KEY) || "0");
+        return ts > 0 && Date.now() - ts < days * 86400000;
+      } catch {
+        return false;
+      }
+    };
+    const isStandalone = () =>
+      window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const isIosSafari = () =>
+      /iPad|iPhone|iPod/.test(navigator.userAgent) && !/CriOS|FxiOS/.test(navigator.userAgent);
+
     let deferredPrompt = null;
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredPrompt = e;
       const el = document.getElementById("faserf-pwa-banner");
-      if (el) el.hidden = false;
+      if (!el) return;
+      const days = Number(el.dataset.dismissDays || "14");
+      if (!isStandalone() && !isDismissed(days)) el.hidden = false;
     });
+    window.addEventListener("appinstalled", () => {
+      const el = document.getElementById("faserf-pwa-banner");
+      if (el) el.hidden = true;
+      deferredPrompt = null;
+    });
+
     const init = () => {
       const el = document.getElementById("faserf-pwa-banner");
+      const labelEl = document.getElementById("faserf-pwa-label");
       const installBtn = document.getElementById("faserf-pwa-install");
       const closeBtn = document.getElementById("faserf-pwa-close");
       if (!el || !installBtn || !closeBtn) return;
+      const days = Number(el.dataset.dismissDays || "14");
+
+      if (!isStandalone() && !isDismissed(days) && isIosSafari() && !deferredPrompt) {
+        if (labelEl) {
+          labelEl.setAttribute("data-i18n", "pwa.iosHint");
+          if (el.dataset.iosHint) labelEl.textContent = el.dataset.iosHint;
+        }
+        installBtn.hidden = true;
+        el.hidden = false;
+      }
+
       if (!installBtn.dataset.bound) {
         installBtn.dataset.bound = "1";
         installBtn.addEventListener("click", async () => {
@@ -46,7 +91,10 @@ const {
       }
       if (!closeBtn.dataset.bound) {
         closeBtn.dataset.bound = "1";
-        closeBtn.addEventListener("click", () => { el.hidden = true; });
+        closeBtn.addEventListener("click", () => {
+          el.hidden = true;
+          try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch {}
+        });
       }
     };
     init();

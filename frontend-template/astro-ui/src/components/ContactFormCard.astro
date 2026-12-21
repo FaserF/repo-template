@@ -1,0 +1,79 @@
+---
+export interface Props {
+  action: string;
+  configEndpoint?: string;
+  turnstileSiteKey?: string;
+}
+
+const {
+  action,
+  configEndpoint = "contactForm",
+  turnstileSiteKey = "",
+} = Astro.props;
+---
+
+<form
+  action={action}
+  method="POST"
+  enctype="multipart/form-data"
+  class="contact__form faserf-contact-form"
+  data-config-endpoint={configEndpoint}
+>
+  <label for="firstname" data-i18n="contact.form.firstName">First name</label>
+  <input type="text" id="firstname" name="firstname" autocomplete="given-name" required class="contact__input" />
+
+  <label for="lastname" data-i18n="contact.form.lastName">Last name</label>
+  <input type="text" id="lastname" name="lastname" autocomplete="family-name" required class="contact__input" />
+
+  <label for="mail" data-i18n="contact.form.email">Email</label>
+  <input type="email" id="mail" name="mail" autocomplete="email" required class="contact__input" />
+
+  <label for="description" data-i18n="contact.form.reason">Message</label>
+  <textarea
+    name="description"
+    id="description"
+    rows="6"
+    required
+    class="contact__input"
+    data-i18n-placeholder="contact.form.placeholder"
+  ></textarea>
+
+  {turnstileSiteKey && (
+    <div class="cf-turnstile" data-sitekey={turnstileSiteKey} id="turnstile-widget"></div>
+  )}
+
+  <button type="submit" class="contact__button button" data-i18n="contact.form.submit">
+    Send
+  </button>
+</form>
+
+<style is:inline>
+  .faserf-contact-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 1.5rem;
+    border-radius: var(--faserf-radius-lg, 18px);
+    background: var(--faserf-surface-2, var(--faserf-glass-bg));
+    border: 1px solid var(--faserf-glass-border, rgba(148, 163, 184, 0.2));
+  }
+  .faserf-contact-form label { font-size: 0.88rem; font-weight: 600; color: var(--faserf-text-primary); }
+  .faserf-contact-form .contact__input { width: 100%; padding: 0.65rem 0.85rem; font: inherit; }
+  .faserf-contact-form .contact__button { align-self: flex-start; margin-top: 0.5rem; }
+</style>
+
+<script is:inline>
+  (() => {
+    const syncEndpoints = () => {
+      const cfg = window.SITE_CONFIG && window.SITE_CONFIG.endpoints;
+      if (!cfg) return;
+      document.querySelectorAll("form[data-config-endpoint]").forEach((form) => {
+        const key = form.getAttribute("data-config-endpoint");
+        if (key && cfg[key]) form.setAttribute("action", cfg[key]);
+      });
+    };
+    syncEndpoints();
+    document.addEventListener("DOMContentLoaded", syncEndpoints);
+    document.addEventListener("astro:page-load", syncEndpoints);
+  })();
+</script>

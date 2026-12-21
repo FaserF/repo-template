@@ -39,7 +39,9 @@ const isActive = (href: string) => {
   return currentPath === href || currentPath === `${href}.html` || currentPath.startsWith(`${href}/`);
 };
 
-const dockItems = items.slice(0, 6);
+const hasOverflow = items.length > 6;
+const dockItems = hasOverflow ? items.slice(0, 5) : items;
+const overflowItems = hasOverflow ? items.slice(5) : [];
 const langCodes = languages.map((l) => l.code);
 ---
 
@@ -138,6 +140,38 @@ const langCodes = languages.map((l) => l.code);
         <span>{item.label}</span>
       </a>
     ))}
+    {overflowItems.length > 0 && (
+      <>
+        <button
+          type="button"
+          class="faserf-bottom-dock__item faserf-bottom-dock__more"
+          popovertarget="faserf-dock-more-menu"
+          aria-haspopup="menu"
+          aria-controls="faserf-dock-more-menu"
+          data-i18n="nav.more"
+        >
+          <span>More</span>
+        </button>
+        <div
+          id="faserf-dock-more-menu"
+          class="faserf-lang-menu"
+          popover="auto"
+          role="menu"
+          aria-label="More navigation links"
+        >
+          {overflowItems.map((item) => (
+            <a
+              role="menuitem"
+              class={`faserf-lang-menu__item ${isActive(item.href) ? "is-active" : ""}`}
+              href={item.href}
+              data-i18n={item.i18nKey}
+            >
+              <span>{item.label}</span>
+            </a>
+          ))}
+        </div>
+      </>
+    )}
   </div>
 </nav>
 

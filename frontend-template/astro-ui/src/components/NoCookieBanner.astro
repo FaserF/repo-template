@@ -1,37 +1,122 @@
 ---
 export interface Props {
+  variant?: "minimal" | "playful";
+  title?: string;
   message?: string;
+  acceptLabel?: string;
+  declineLabel?: string;
   dismissLabel?: string;
+  ctaUrl?: string;
+  i18nPrefix?: string;
+  storageKey?: string;
 }
 
 const {
-  message = "Diese Website verwendet keine Tracking-Cookies — nur lokalen Speicher für Theme & Sprache.",
+  variant = "minimal",
+  title = "No cookies here!",
+  message = "This site uses no tracking cookies — only local storage for theme and language.",
+  acceptLabel = "Sure, I'll follow!",
+  declineLabel = "No thanks",
   dismissLabel = "OK",
+  ctaUrl = "",
+  i18nPrefix = "noCookie",
+  storageKey = "faserf_nocookie_ack",
 } = Astro.props;
 ---
 
-<div class="faserf-banner" id="faserf-nocookie-banner" role="status" hidden>
-  <span>{message}</span>
-  <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-nocookie-ok" style="padding:0.42rem 0.9rem;">
-    {dismissLabel}
-  </button>
+<div
+  class={`faserf-banner ${variant === "playful" ? "faserf-banner--playful" : ""}`}
+  id="faserf-nocookie-banner"
+  role="status"
+  aria-live="polite"
+  hidden
+  data-storage-key={storageKey}
+  data-cta-url={ctaUrl}
+>
+  {variant === "playful" ? (
+    <>
+      <div class="faserf-banner__body">
+        <span class="faserf-banner__icon" aria-hidden="true">🍪</span>
+        <div>
+          <strong class="faserf-banner__title" data-i18n={`${i18nPrefix}.title`}>{title}</strong>
+          <p class="faserf-banner__desc" data-i18n={`${i18nPrefix}.description`}>{message}</p>
+        </div>
+      </div>
+      <div class="faserf-banner__actions">
+        {ctaUrl && (
+          <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-nocookie-accept" data-i18n={`${i18nPrefix}.accept`}>
+            {acceptLabel}
+          </button>
+        )}
+        <button type="button" class="faserf-btn faserf-btn--ghost" id="faserf-nocookie-ok" data-i18n={`${i18nPrefix}.decline`}>
+          {declineLabel}
+        </button>
+      </div>
+    </>
+  ) : (
+    <>
+      <span data-i18n={`${i18nPrefix}.description`}>{message}</span>
+      <button type="button" class="faserf-btn faserf-btn--primary" id="faserf-nocookie-ok" data-i18n={`${i18nPrefix}.ok`} style="padding:0.42rem 0.9rem;">
+        {dismissLabel}
+      </button>
+    </>
+  )}
 </div>
+
+<style is:inline>
+  .faserf-banner--playful {
+    gap: 0.9rem;
+    flex-wrap: wrap;
+    max-width: min(680px, calc(100vw - 2rem));
+  }
+  .faserf-banner__body {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    flex: 1 1 260px;
+  }
+  .faserf-banner__icon { font-size: 1.45rem; line-height: 1.2; }
+  .faserf-banner__title { display: block; font-size: 0.95rem; margin-bottom: 0.15rem; }
+  .faserf-banner__desc { margin: 0; font-size: 0.85rem; opacity: 0.88; line-height: 1.45; }
+  .faserf-banner__actions { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+  .faserf-btn--ghost {
+    background: transparent;
+    border: 1px solid var(--faserf-glass-border, rgba(148, 163, 184, 0.35));
+    color: inherit;
+    padding: 0.42rem 0.9rem;
+  }
+</style>
 
 <script is:inline>
   (() => {
-    const key = "faserf_nocookie_ack";
     const init = () => {
       const el = document.getElementById("faserf-nocookie-banner");
-      const btn = document.getElementById("faserf-nocookie-ok");
-      if (!el || !btn) return;
+      const okBtn = document.getElementById("faserf-nocookie-ok");
+      const acceptBtn = document.getElementById("faserf-nocookie-accept");
+      if (!el || !okBtn) return;
+      const key = el.dataset.storageKey || "faserf_nocookie_ack";
+      const ctaUrl = el.dataset.ctaUrl || "";
       try {
-        if (!localStorage.getItem(key)) el.hidden = false;
+        if (!localStorage.getItem(key) && !localStorage.getItem("noCookieBannerAccepted")) {
+          el.hidden = false;
+        }
       } catch {}
-      if (!btn.dataset.bound) {
-        btn.dataset.bound = "1";
-        btn.addEventListener("click", () => {
-          el.hidden = true;
-          try { localStorage.setItem(key, "1"); } catch {}
+      const dismiss = () => {
+        el.hidden = true;
+        try {
+          localStorage.setItem(key, "1");
+          localStorage.setItem("noCookieBannerAccepted", "true");
+        } catch {}
+      };
+      if (!okBtn.dataset.bound) {
+        okBtn.dataset.bound = "1";
+        okBtn.addEventListener("click", dismiss);
+      }
+      if (acceptBtn && !acceptBtn.dataset.bound) {
+        acceptBtn.dataset.bound = "1";
+        acceptBtn.addEventListener("click", () => {
+          dismiss();
+          if (ctaUrl) window.open(ctaUrl, "_blank", "noopener,noreferrer");
         });
       }
     };

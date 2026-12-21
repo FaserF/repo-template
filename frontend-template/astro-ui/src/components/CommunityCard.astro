@@ -1,0 +1,78 @@
+---
+export interface Props {
+  title: string;
+  subtitle?: string;
+  description?: string;
+  stat?: string;
+  href: string;
+  ctaLabel?: string;
+  iconClass?: string;
+  titleI18n?: string;
+  subtitleI18n?: string;
+  descriptionI18n?: string;
+  statI18n?: string;
+  ctaI18n?: string;
+}
+
+const {
+  title,
+  subtitle = "",
+  description = "",
+  stat = "",
+  href,
+  ctaLabel = "Open",
+  iconClass = "bx bx-link-external",
+  titleI18n,
+  subtitleI18n,
+  descriptionI18n,
+  statI18n,
+  ctaI18n,
+} = Astro.props;
+---
+
+<article class="faserf-community-card" data-reveal>
+  <div class="faserf-community-card__header">
+    <i class={`${iconClass} faserf-community-card__icon`} aria-hidden="true"></i>
+    <div>
+      <h3 class="faserf-community-card__title" data-i18n={titleI18n}>{title}</h3>
+      {subtitle && <p class="faserf-community-card__subtitle" data-i18n={subtitleI18n}>{subtitle}</p>}
+    </div>
+  </div>
+  {description && <p class="faserf-community-card__desc" data-i18n={descriptionI18n}>{description}</p>}
+  {stat && <p class="faserf-community-card__stat" data-i18n={statI18n}>{stat}</p>}
+  <div class="faserf-community-card__footer">
+    <a href={href} target="_blank" rel="noopener noreferrer" class="button" data-i18n={ctaI18n}>
+      {ctaLabel}
+    </a>
+  </div>
+</article>
+
+<style is:inline>
+  .faserf-community-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.5rem;
+    border-radius: var(--faserf-radius-lg, 18px);
+    background: var(--faserf-surface-2, var(--faserf-glass-bg));
+    border: 1px solid var(--faserf-glass-border, rgba(148, 163, 184, 0.2));
+    box-shadow: var(--faserf-shadow-soft, none);
+    transition: transform 240ms var(--faserf-spring, ease), border-color 180ms ease;
+  }
+  .faserf-community-card:hover {
+    transform: translate3d(0, -3px, 0);
+    border-color: color-mix(in srgb, var(--faserf-accent) 45%, var(--faserf-glass-border));
+  }
+  .faserf-community-card__header { display: flex; align-items: center; gap: 0.85rem; }
+  .faserf-community-card__icon { font-size: 2rem; color: var(--faserf-accent); flex-shrink: 0; }
+  .faserf-community-card__title { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--faserf-text-primary); }
+  .faserf-community-card__subtitle { margin: 0.1rem 0 0; font-size: 0.85rem; color: var(--faserf-text-secondary); }
+  .faserf-community-card__desc { margin: 0; font-size: 0.95rem; line-height: 1.6; color: var(--faserf-text-secondary); }
+  .faserf-community-card__stat {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--faserf-accent);
+  }
+  .faserf-community-card__footer { margin-top: auto; padding-top: 0.35rem; }
+</style>
