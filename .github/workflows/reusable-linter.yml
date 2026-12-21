@@ -25,7 +25,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false && github.head_ref || '' }}
 
       - name: Detect Project Components
         id: detect
@@ -86,8 +86,8 @@ jobs:
           if [ -f "$README_RENDER" ]; then
             python3 "$README_RENDER" --check
           else
-            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/v5/scripts/render_readme.py -o /tmp/render_readme.py || exit 0
-            python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@v5 (will be synced on next Fleet Template Sync)."
+            curl -fsSL https://raw.githubusercontent.com/FaserF/repo-template/v6/scripts/render_readme.py -o /tmp/render_readme.py || exit 0
+            python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@v6 (will be synced on next Fleet Template Sync)."
           fi
 
       - name: Markdown & Docs Linter (markdownlint-cli2)

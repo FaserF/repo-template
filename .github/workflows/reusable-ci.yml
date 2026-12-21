@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for fetched helper scripts"
         type: string
-        default: "v5"
+        default: "v6"
 
 jobs:
   detect:
@@ -74,7 +74,7 @@ jobs:
         run: |
           GUARD="scripts/check_private_data.py"
           if [ ! -f "$GUARD" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/check_private_data.py" -o /tmp/check_private_data.py || exit 0
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/check_private_data.py" -o /tmp/check_private_data.py || exit 0
             GUARD="/tmp/check_private_data.py"
           fi
           python3 "$GUARD" --self-test --github-event-name "$EVENT_NAME" --github-before "$BEFORE_SHA" --default-branch "$DEFAULT_BRANCH"
@@ -91,7 +91,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           DETECT="scripts/ci_matrix_detect.py"
           if [ ! -f "$DETECT" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/ci_matrix_detect.py" -o /tmp/ci_matrix_detect.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/ci_matrix_detect.py" -o /tmp/ci_matrix_detect.py
             DETECT="/tmp/ci_matrix_detect.py"
           fi
           DRAFT_FLAG=""
@@ -174,7 +174,11 @@ jobs:
           fi
           if [ "$IS_HA" = "true" ]; then
             python -c "import pytest_homeassistant_custom_component" 2>/dev/null || $INSTALLER pytest-homeassistant-custom-component
+            python -c "import habluetooth.util as u; assert hasattr(u, 'recover_adapter')" 2>/dev/null || $INSTALLER "habluetooth<6.0.0"
             python -c 'import json, pathlib, subprocess, sys; reqs = [r for mf in sorted(pathlib.Path("custom_components").glob("*/manifest.json")) for r in json.loads(mf.read_text(encoding="utf-8-sig")).get("requirements", []) if isinstance(r, str) and r.startswith(("faserf-ha-templates", "faserf-addon-sdk"))]; reqs and subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", *reqs], check=True)'
+            if ! python -c "import faserf_ha_templates" 2>/dev/null && grep -rq "faserf_ha_templates" custom_components/ tests/ 2>/dev/null; then
+              $INSTALLER --no-deps "https://github.com/FaserF/repo-template/releases/download/v6.2.0/faserf_ha_templates-6.2.0-py3-none-any.whl" || $INSTALLER --no-deps faserf-ha-templates
+            fi
           fi
           if [ -f .github/faserf/ruff.toml ]; then
             # Migrated: honor repo config (which extends .github/faserf/ruff.toml), or fall back to central config directly
@@ -223,7 +227,7 @@ jobs:
           if [ "$TIER" = "full" ] && [ -n "$FULL_CMD" ]; then bash -c "$FULL_CMD"; fi
           if [ "$TIER" != "short" ] && [ -n "$API_HEALTH_URL" ]; then
             SMOKE="scripts/test_api_smoke.py"
-            [ -f "$SMOKE" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
+            [ -f "$SMOKE" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
             [ -f "$SMOKE" ] || SMOKE="/tmp/test_api_smoke.py"
             python "$SMOKE" --health-url "$API_HEALTH_URL"
           fi
@@ -342,7 +346,7 @@ jobs:
         run: |
           UX_SCRIPT="scripts/test_ux_compliance.mjs"
           if [ ! -f "$UX_SCRIPT" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/test_ux_compliance.mjs" -o /tmp/test_ux_compliance.mjs || true
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/test_ux_compliance.mjs" -o /tmp/test_ux_compliance.mjs || true
             [ -f /tmp/test_ux_compliance.mjs ] && UX_SCRIPT="/tmp/test_ux_compliance.mjs"
           fi
           # shellcheck disable=SC2016
@@ -369,7 +373,7 @@ jobs:
           if [ "$TIER" != "short" ]; then
             CONTRACT_SCRIPT="scripts/validate_ui_contract.mjs"
             if [ ! -f "$CONTRACT_SCRIPT" ]; then
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/validate_ui_contract.mjs" -o /tmp/validate_ui_contract.mjs || true
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/validate_ui_contract.mjs" -o /tmp/validate_ui_contract.mjs || true
               [ -f /tmp/validate_ui_contract.mjs ] && CONTRACT_SCRIPT="/tmp/validate_ui_contract.mjs"
             fi
             if [ -f "$CONTRACT_SCRIPT" ]; then
@@ -508,7 +512,7 @@ jobs:
           ROUTES: ${{ needs.detect.outputs.testing_e2e_routes }}
         run: |
           E2E="scripts/test_ui_e2e.mjs"
-          [ -f "$E2E" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v5' }}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
+          [ -f "$E2E" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v6' }}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
           [ -f "$E2E" ] || E2E="/tmp/test_ui_e2e.mjs"
           bash -c "$START_CMD" &
           APP_PID=$!

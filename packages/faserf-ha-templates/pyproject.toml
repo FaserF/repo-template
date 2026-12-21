@@ -27,6 +27,7 @@ lint = [
 # pytest-homeassistant-custom-component 0.13.375 -> homeassistant==2026.10.4, requires Python >=3.14.
 test = [
     "bandit==1.9.4",
+    "habluetooth<6.0.0",
     "mypy==2.5.0",
     "pytest-homeassistant-custom-component==0.13.375",
     "pyyaml>=6.0",
