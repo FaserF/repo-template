@@ -169,12 +169,16 @@ jobs:
     steps:
       - name: Resolve Deploy Branch
         id: branch
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          PROD_BRANCH: ${{ inputs.production_branch }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "name=${{ github.head_ref }}" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "name=${HEAD_REF}" >> "$GITHUB_OUTPUT"
             echo "is_prod=false" >> "$GITHUB_OUTPUT"
           else
-            echo "name=${{ inputs.production_branch }}" >> "$GITHUB_OUTPUT"
+            echo "name=${PROD_BRANCH}" >> "$GITHUB_OUTPUT"
             echo "is_prod=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -239,14 +243,23 @@ jobs:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ZONE: ${{ secrets.CLOUDFLARE_ZONE_ID }}
         run: |
-          if [ -z "$CF_ZONE" ]; then
+          TOKEN=$(printf '%s' "$CF_TOKEN" | tr -d '\r\n ')
+          ZONE=$(printf '%s' "$CF_ZONE" | tr -d '\r\n ')
+          if [ -z "$ZONE" ]; then
             echo "::notice::CLOUDFLARE_ZONE_ID not set; skipping edge cache purge."
             exit 0
           fi
-          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZONE}/purge_cache" \
-            -H "Authorization: Bearer ${CF_TOKEN}" \
+          RESP=$(curl -sS -w "\n%{http_code}" -X POST "https://api.cloudflare.com/client/v4/zones/${ZONE}/purge_cache" \
+            -H "Authorization: Bearer ${TOKEN}" \
             -H "Content-Type: application/json" \
-            --data '{"purge_everything":true}'
+            --data '{"purge_everything":true}')
+          CODE=$(printf '%s' "$RESP" | tail -n1)
+          BODY=$(printf '%s' "$RESP" | sed '$d')
+          if [ "$CODE" -lt 200 ] || [ "$CODE" -ge 300 ]; then
+            echo "::error::Cloudflare cache purge failed (HTTP ${CODE}): ${BODY}"
+            exit 1
+          fi
+          echo "Cloudflare cache purge succeeded (HTTP ${CODE})."
 
       - name: Verify Live Deployment
         env:
