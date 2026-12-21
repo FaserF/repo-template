@@ -175,7 +175,7 @@ def test_ha_templates_pyproject_test_and_lint_extras() -> None:
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
     project = data["project"]
     assert project["name"] == "faserf-ha-templates"
-    assert project["version"] == "6.0.0"
+    assert project["version"] == "6.0.1"
 
     extras = project["optional-dependencies"]
     assert "test" in extras
@@ -184,18 +184,10 @@ def test_ha_templates_pyproject_test_and_lint_extras() -> None:
     test_names = _dep_names(extras["test"])
     assert {
         "bandit",
-        "freezegun",
         "mypy",
-        "pytest",
-        "pytest-asyncio",
-        "pytest-cov",
         "pytest-homeassistant-custom-component",
-        "pytest-socket",
-        "pytest-timeout",
-        "pytest-xdist",
         "pyyaml",
         "ruff",
-        "syrupy",
         "types-pyyaml",
         "types-requests",
     } <= test_names
@@ -210,7 +202,7 @@ def test_addon_sdk_pyproject_test_extra() -> None:
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
     project = data["project"]
     assert project["name"] == "faserf-addon-sdk"
-    assert project["version"] == "6.0.0"
+    assert project["version"] == "6.0.1"
 
     extras = project["optional-dependencies"]
     assert "test" in extras

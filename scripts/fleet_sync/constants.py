@@ -12,7 +12,7 @@ TEMPLATE_VERSION = "v6"
 TEMPLATE_MAJOR = 6
 # Fallback full release used for wheel URLs / ``template_version`` when the
 # repository ``VERSION`` file is still on an older major (pre-release window).
-TEMPLATE_RELEASE_FALLBACK = "6.0.0"
+TEMPLATE_RELEASE_FALLBACK = "6.0.1"
 # Shared Renovate preset every child extends (``renovate/default.json``).
 RENOVATE_PRESET = "github>FaserF/repo-template//renovate/default"
 RENOVATE_SCHEMA = "https://docs.renovatebot.com/renovate-schema.json"

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-ha-templates"
-version = "6.0.0"
+version = "6.0.1"
 description = "Reusable base classes for FaserF Home Assistant integrations (coordinator, config flow, diagnostics, update, addon client)"
 readme = "README.md"
 license = "MIT"
@@ -22,23 +22,15 @@ lint = [
     "types-requests==2.33.0.20261030",
 ]
 # Centralized fleet test toolchain for HA custom integrations.
-# pytest / pytest-* / syrupy / freezegun pins MUST match the exact pins of
-# pytest-homeassistant-custom-component (it hard-pins them together with homeassistant).
+# pytest / pytest-* / syrupy / freezegun are intentionally NOT re-pinned here because
+# pytest-homeassistant-custom-component hard-pins exact versions alongside homeassistant.
 # pytest-homeassistant-custom-component 0.13.375 -> homeassistant==2026.10.4, requires Python >=3.14.
 test = [
     "bandit==1.9.4",
-    "freezegun==1.5.5",
     "mypy==2.5.0",
-    "pytest==9.2.0",
-    "pytest-asyncio==1.5.0",
-    "pytest-cov==7.1.0",
     "pytest-homeassistant-custom-component==0.13.375",
-    "pytest-socket==0.8.1",
-    "pytest-timeout==2.4.0",
-    "pytest-xdist==3.9.0",
     "pyyaml>=6.0",
     "ruff==0.17.8",
-    "syrupy==7.0.4",
     "types-python-dateutil==2.9.0.20261218",
     "types-PyYAML==6.0.12.20261220",
     "types-requests==2.33.0.20261030",
