@@ -8,18 +8,36 @@ Modern view alongside an Official iframe with zero provider-specific hardcoding.
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urljoin
 
-from bs4 import BeautifulSoup, Tag
+if TYPE_CHECKING:
+    from bs4 import Tag
 
 _WS_RE = re.compile(r"\s+")
-_DROP_TAGS = ("script", "style", "noscript", "iframe", "svg", "canvas", "header", "footer", "nav")
-_ALERT_CLASS_RE = re.compile(r"(alert|notice|warn|error|danger|info|success|banner|toast)", re.I)
+_DROP_TAGS = (
+    "script",
+    "style",
+    "noscript",
+    "iframe",
+    "svg",
+    "canvas",
+    "header",
+    "footer",
+    "nav",
+)
+_ALERT_CLASS_RE = re.compile(
+    r"(alert|notice|warn|error|danger|info|success|banner|toast)", re.I
+)
 
 
 def _clean_text(node: Tag | str | None, limit: int = 240) -> str:
-    raw = node.get_text(" ", strip=True) if isinstance(node, Tag) else str(node or "")
+    if node is None:
+        raw = ""
+    elif isinstance(node, str):
+        raw = node
+    else:
+        raw = node.get_text(" ", strip=True)
     text = _WS_RE.sub(" ", raw).strip()
     if len(text) > limit:
         return text[: limit - 1].rstrip() + "…"
@@ -39,7 +57,9 @@ def _extract_table(table: Tag) -> dict[str, Any] | None:
     headers = [_clean_text(th, 80) for th in table.select("thead th")]
     rows: list[list[str]] = []
     for tr in table.select("tbody tr") or table.select("tr"):
-        cells = [_clean_text(c, 160) for c in tr.find_all(["td", "th"], recursive=False)]
+        cells = [
+            _clean_text(c, 160) for c in tr.find_all(["td", "th"], recursive=False)
+        ]
         if not cells or all(not c for c in cells):
             continue
         if not headers and tr.find_all("th", recursive=False):
@@ -64,7 +84,9 @@ def _extract_kv_pairs(container: Tag) -> list[dict[str, str]]:
             if k and v:
                 pairs.append({"label": k, "value": v})
     for row in container.select("div.row, li")[:40]:
-        children = list(row.find_all(["span", "div", "strong", "label"], recursive=False))
+        children = list(
+            row.find_all(["span", "div", "strong", "label"], recursive=False)
+        )
         if len(children) == 2:
             k, v = _clean_text(children[0], 80), _clean_text(children[1], 180)
             if k and v and k != v and len(k) <= 48:
@@ -89,7 +111,15 @@ def html_to_portal_ast(
 ) -> dict[str, Any]:
     """Convert raw HTML into a sanitized, script-free Modern UI card AST."""
     if not html or not html.strip():
-        return {"title": "", "alerts": [], "sections": [], "links": [], "has_forms": False}
+        return {
+            "title": "",
+            "alerts": [],
+            "sections": [],
+            "links": [],
+            "has_forms": False,
+        }
+
+    from bs4 import BeautifulSoup, Tag
 
     soup = BeautifulSoup(html, "html.parser")
     page_title = _clean_text(soup.title, 120) if soup.title else ""
@@ -99,7 +129,13 @@ def html_to_portal_ast(
     for hidden in soup.select("input[type=hidden], input[type=password]"):
         hidden.decompose()
 
-    root: Tag = soup.find("main") or soup.find("article") or soup.find(attrs={"role": "main"}) or soup.body or soup
+    root: Tag = (
+        soup.find("main")
+        or soup.find("article")
+        or soup.find(attrs={"role": "main"})
+        or soup.body
+        or soup
+    )
     has_forms = bool(root.find("form"))
 
     alerts: list[str] = []
@@ -115,7 +151,9 @@ def html_to_portal_ast(
             title = _clean_text(h, 100)
             if not title:
                 continue
-            parent = h.parent if isinstance(h.parent, Tag) and h.parent is not root else h
+            parent = (
+                h.parent if isinstance(h.parent, Tag) and h.parent is not root else h
+            )
             items: list[str] = []
             tables: list[dict[str, Any]] = []
             links: list[dict[str, str]] = []
@@ -172,7 +210,9 @@ def html_to_portal_ast(
 
     if not sections:
         kv = _extract_kv_pairs(root)
-        tables = [t for tbl in root.find_all("table", limit=3) if (t := _extract_table(tbl))]
+        tables = [
+            t for tbl in root.find_all("table", limit=3) if (t := _extract_table(tbl))
+        ]
         items = [_clean_text(p, 220) for p in root.find_all("p", limit=8)]
         items = [i for i in items if i and len(i) >= 8]
         if kv or tables or items:
@@ -191,7 +231,12 @@ def html_to_portal_ast(
     for a in root.find_all("a", href=True, limit=24):
         href = _normalize_href(str(a["href"]), base_path)
         lbl = _clean_text(a, 60)
-        if href and lbl and href not in seen_hrefs and not href.startswith(("mailto:", "tel:")):
+        if (
+            href
+            and lbl
+            and href not in seen_hrefs
+            and not href.startswith(("mailto:", "tel:"))
+        ):
             seen_hrefs.add(href)
             global_links.append({"label": lbl, "href": href})
         if len(global_links) >= 12:
