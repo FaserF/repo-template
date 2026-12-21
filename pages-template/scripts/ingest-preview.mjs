@@ -287,7 +287,9 @@ export function ingestPreview({
     const bundleDest = path.join(previewPub, 'bundle');
     copyDirRecursive(jf.configDir, bundleDest);
     fs.copyFileSync(path.join(PREVIEW_ASSETS_DIR, 'jellyfin-host.html'), path.join(previewPub, 'jellyfin-host.html'));
-    fs.copyFileSync(path.join(JELLYFIN_UI_DIR, 'mock-apiclient.js'), path.join(previewPub, 'mock-apiclient.js'));
+    if (fs.existsSync(path.join(JELLYFIN_UI_DIR, 'mock-apiclient.js'))) {
+      fs.copyFileSync(path.join(JELLYFIN_UI_DIR, 'mock-apiclient.js'), path.join(previewPub, 'mock-apiclient.js'));
+    }
     if (fs.existsSync(path.join(JELLYFIN_UI_DIR, 'jellyfin-ui.js'))) {
       fs.copyFileSync(path.join(JELLYFIN_UI_DIR, 'jellyfin-ui.js'), path.join(previewPub, 'jellyfin-ui.js'));
     }
