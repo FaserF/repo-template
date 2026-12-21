@@ -6,7 +6,25 @@ export interface MorpheEnv {
   RELEASE_TAG?: string;
   PATCH_WORKFLOW?: string;
   FEED_ACCESS_TOKEN?: string;
+  REQUIRE_SSO_AUTH?: string;
+  ALLOWED_SSO_EMAILS?: string;
   ASSETS: { fetch(req: Request | string): Promise<Response> };
+}
+
+export function getAuthenticatedUser(request: Request): string {
+  return (request.headers.get("Cf-Access-Authenticated-User-Email") || "").trim().toLowerCase();
+}
+
+export function hasSsoAccess(request: Request, env: MorpheEnv): boolean {
+  const required = (env.REQUIRE_SSO_AUTH || "false").trim().toLowerCase() === "true";
+  const user = getAuthenticatedUser(request);
+  const jwt = (request.headers.get("Cf-Access-Jwt-Assertion") || "").trim();
+  if (!required) return true;
+  if (!user && !jwt) return false;
+  const allowRaw = (env.ALLOWED_SSO_EMAILS || "").trim();
+  if (!allowRaw) return Boolean(user || jwt);
+  const allowed = allowRaw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return allowed.includes(user);
 }
 
 export function jsonResponse(data: unknown, status = 200): Response {

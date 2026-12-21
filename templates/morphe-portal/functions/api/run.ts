@@ -1,6 +1,9 @@
-import { getWriteToken, githubFetch, jsonResponse, type MorpheEnv } from "./_lib/github";
+import { getWriteToken, githubFetch, hasSsoAccess, jsonResponse, type MorpheEnv } from "./_lib/github";
 
 export const onRequestPost: PagesFunction<MorpheEnv> = async ({ env, request }) => {
+  if (!hasSsoAccess(request, env)) {
+    return jsonResponse({ error: "SSO authentication required" }, 401);
+  }
   const repo = (env.GITHUB_REPO || "").trim();
   const token = getWriteToken(env);
   const workflow = (env.PATCH_WORKFLOW || "patch.yml").trim();

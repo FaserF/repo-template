@@ -1,4 +1,4 @@
-import { getReadToken, getWriteToken, githubFetch, jsonResponse, type MorpheEnv } from "./_lib/github";
+import { getReadToken, getWriteToken, githubFetch, hasSsoAccess, jsonResponse, type MorpheEnv } from "./_lib/github";
 
 interface RepoFile {
   sha: string;
@@ -54,6 +54,9 @@ export const onRequestGet: PagesFunction<MorpheEnv> = async ({ env }) => {
 };
 
 export const onRequestPut: PagesFunction<MorpheEnv> = async ({ env, request }) => {
+  if (!hasSsoAccess(request, env)) {
+    return jsonResponse({ error: "SSO authentication required" }, 401);
+  }
   const repo = (env.GITHUB_REPO || "").trim();
   const branch = (env.GITHUB_BRANCH || "master").trim();
   const token = getWriteToken(env);
