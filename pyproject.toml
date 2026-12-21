@@ -10,3 +10,6 @@ dependencies = [
 pythonpath = [".", "scripts"]
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+
+[tool.ruff]
+extend = "templates/python-config/ruff.toml"

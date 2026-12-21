@@ -45,13 +45,13 @@ describe("v6.2 harvested UI/UX helpers & theme fixes", () => {
 
   it("redacts secrets, IPs, emails, and private hosts consistently across ha-ui and addon-ui", () => {
     const sample =
-      "Authorization: Bearer supersecrettoken12345 user=alice@example.com ip=192.168.1.50 host=nas.local";
+      "Authorization: Bearer supersecrettoken12345 user=alice@example.com ip=192.168.1.1 host=nas.local";
     const haOut = redactDiagnosticsText(sample);
     const addonOut = redactReportText(sample);
     for (const out of [haOut, addonOut]) {
       expect(out).not.toContain("supersecrettoken12345");
       expect(out).not.toContain("alice@example.com");
-      expect(out).not.toContain("192.168.1.50");
+      expect(out).not.toContain("192.168.1.1");
       expect(out).not.toContain("nas.local");
       expect(out).toContain("[REDACTED_TOKEN]");
       expect(out).toContain("[REDACTED_EMAIL]");

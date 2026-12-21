@@ -58,7 +58,7 @@ const isHaRepo = cfg.repoType === 'ha-integration' || cfg.repoType === 'ha-addon
       {meta.aiNotice}
     </p>
     <p class="faserf-sl-footer__copy">
-      Unified FaserF Design v5 · Built with Astro Starlight &amp; @faserf/tokens
+      Unified FaserF Design v6 · Built with Astro Starlight &amp; @faserf/tokens
     </p>
   </div>
 </footer>
@@ -96,7 +96,7 @@ const isHaRepo = cfg.repoType === 'ha-integration' || cfg.repoType === 'ha-addon
     gap: 0.25rem 1rem;
   }
   .faserf-sl-footer__links a {
-    color: var(--sl-color-accent);
+    color: var(--faserf-accent-text, var(--sl-color-text-accent));
     text-decoration: none;
     font-weight: 600;
     min-height: var(--faserf-tap-min, 44px);
