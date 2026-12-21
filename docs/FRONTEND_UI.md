@@ -4,16 +4,16 @@ sidebar:
   label: Frontend UI Kits
 ---
 
-Lockstep `@faserf/*` packages (`6.0.0`) built on one oklch token layer (`@faserf/tokens`) and one Lit 3 web component core (`@faserf/ui-core`).
+Lockstep `@faserf/*` packages (`7.0.0`) built on one oklch token layer (`@faserf/tokens`) and one Lit 3 web component core (`@faserf/ui-core`).
 
 ## Packages
 
 | Package | Stack | Purpose |
 |---|---|---|
 | `@faserf/tokens` | CSS `oklch()` / DTCG | Semantic tokens, solid data surfaces vs chrome-only glass, fluid `clamp()` type scale, density (`comfortable\|compact`), themes (`auto\|light\|dark` + `[data-faserf-oled]`), eco presets (`ha\|jellyfin\|infra\|app`), WCAG 2.2 AA verified |
-| `@faserf/ui-core` | Lit 3 + ESM bundle | Shared custom elements, unified 4-state contract (`resolveAsyncViewState`, `matchAsyncView`, `renderAsyncView`), locale-aware formatters (`fmtNumber`, `fmtCurrency`, `fmtDate`, `fmtRelative`, `fmtBytes`, `fmtDuration`), and canonical `theme.ts` runtime |
+| `@faserf/ui-core` | Lit 3 + ESM bundle | Shared custom elements, unified 4-state contract (`resolveAsyncViewState`, `matchAsyncView`, `renderAsyncView`), Fritsch-Carlson monotone cubic chart helper (`buildSmoothPath`), locale-aware formatters (`fmtNumber`, `fmtCurrency`, `fmtDate`, `fmtRelative`, `fmtBytes`, `fmtDuration`), and canonical `theme.ts` runtime |
 | `@faserf/addon-ui` | React 19 + Tailwind v4 | Native `<dialog>` modals, Popover menus, `useAsyncView` + `<AsyncView>`, `@faserf/ui-core` wrappers & formatters, single-import `./tailwind.css` |
-| `@faserf/ha-ui` | Lit 3 HA Panel | Modular `panel-shell/` & `config-view/`, `100dvh` + safe-area, re-exports `@faserf/ui-core` state helpers & formatters (zero SW registration) |
+| `@faserf/ha-ui` | Lit 3 HA Panel | Modular `panel-shell/` (mobile topbar overflow guards, safe bottom dock padding) & `config-view/`, fintech primitives (`ha-seg-group`, `ha-status-pill`, `ha-greeting-bar`, `ha-briefing-strip`, `ha-brand-badge`, `ha-disclosure`, `renderGreetingHeader`, `renderBriefingStrip`), `100dvh` + safe-area, re-exports `@faserf/ui-core` state helpers & formatters (zero SW registration) |
 | `@faserf/astro-ui` | Astro 7 | Modular CSS layers, Popover `Navbar` (`<=640px` bottom dock, `>=641px` top pill), canonical `BaseLayout`, build-time `GitHubWidget` |
 | `@faserf/jellyfin-ui` | Copy-mode CSS/JS | Token-backed dashboard/config kit with solid data cards, accessible focus rings & 44px tap targets |
 | `@faserf/pwa-core` | Workbox / Vite PWA | Installable manifest preset (`display_override`, maskable icons, `shortcuts`, `screenshots`, token `theme_color`), offline queue, connectivity supervisor |
@@ -58,3 +58,7 @@ Child repositories depend only on `@faserf/toolchain` (plus their UI kit such as
 - **ESLint (`@faserf/toolchain/eslint`)**: Flat config array (`export { default } from "@faserf/toolchain/eslint";`) or `defineFaserfEslint({ ignores?, node? })`.
 - **TypeScript Presets**: `@faserf/toolchain/tsconfig/base.json`, `@faserf/toolchain/tsconfig/lit.json`, `@faserf/toolchain/tsconfig/react.json`.
 - **Bundle Size Gate (`faserf-check-size`)**: CLI binary verifying `.br`/`.gz` sidecars against CLI args (`<file>=<kb>[:label]`) or `package.json` `faserf.sizeBudgets`.
+
+## Credits & References
+
+- **[Fritsch & Carlson (1980)](https://doi.org/10.1137/0717021)** — Monotone piecewise cubic Hermite interpolation used by `buildSmoothPath` in `@faserf/ui-core` to prevent curve overshoot on sparse or steep time series.
