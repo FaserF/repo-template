@@ -29,9 +29,9 @@ def find_open_template_prs(repo_full_name: str) -> list[dict[str, Any]]:
             "--state",
             "open",
             "--limit",
-            "30",
+            "100",
             "--json",
-            "number,title,headRefName,author",
+            "number,title,body,headRefName,author",
         ]
     )
     if code != 0 or not out:
@@ -162,6 +162,22 @@ def sync_repository(
                 repo_full_name,
             )
         else:
+            if not primary_pr:
+                # Remove orphaned closed/merged sync branch so fresh branch pushes cleanly.
+                ls_code, ls_out, _ = run_cmd(
+                    ["git", "ls-remote", "--heads", "origin", branch_name],
+                    cwd=clone_path,
+                )
+                if ls_code == 0 and ls_out.strip():
+                    log.info(
+                        "Removing orphaned remote branch '%s' on %s (no open PR).",
+                        branch_name,
+                        repo_full_name,
+                    )
+                    run_cmd(
+                        ["git", "push", "origin", "--delete", branch_name],
+                        cwd=clone_path,
+                    )
             push_cmd = (
                 ["git", "push", "--force-with-lease", "-u", "origin", branch_name]
                 if primary_pr
@@ -188,6 +204,15 @@ def sync_repository(
                     ],
                     cwd=clone_path,
                 )
+            existing_title = str(primary_pr.get("title") or "").strip()
+            existing_body = str(primary_pr.get("body") or "").strip()
+            if existing_title == pr_title.strip() and existing_body == pr_body.strip():
+                log.info(
+                    "PR #%s on %s title/body already up to date; skipping edit.",
+                    pr_num,
+                    repo_full_name,
+                )
+                return True
             run_cmd(
                 [
                     "gh",
@@ -204,7 +229,7 @@ def sync_repository(
                 cwd=clone_path,
             )
             log.info(
-                "Updated existing open PR #%s for %s via commit.",
+                "Updated existing open PR #%s for %s in-place.",
                 pr_num,
                 repo_full_name,
             )

@@ -6,8 +6,30 @@ from .constants import TEMPLATE_REPO, TEMPLATE_VERSION
 from .models import SyncChangeSet
 
 
+def _render_collapsible_section(
+    heading: str,
+    summary_label: str,
+    body_lines: list[str],
+    *,
+    collapse_threshold: int = 12,
+    item_count: int = 0,
+) -> list[str]:
+    if item_count > collapse_threshold:
+        return [
+            f"### {heading}",
+            "",
+            f"<details><summary>{summary_label}</summary>",
+            "",
+            *body_lines,
+            "",
+            "</details>",
+            "",
+        ]
+    return [f"### {heading}", "", *body_lines, ""]
+
+
 def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
-    """Generate a tailored PR title and body describing exact file and version diffs."""
+    """Generate a tailored, deterministic PR title and body (anti-spam, in-place updates)."""
     # Deduplicate entries by path/name so repeated sync passes never list the same file twice.
     dedup_workflows = list({item.name: item for item in changes.workflows}.values())
     dedup_scripts = list({item.name: item for item in changes.scripts}.values())
@@ -24,44 +46,57 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
     title = f"chore(ci): sync repo-template ({scope})"
 
     lines: list[str] = [
+        f"<!-- faserf-template-sync:{TEMPLATE_VERSION} -->",
         "## 🤖 Dynamic Fleet Template Sync",
         "",
         f"Synchronized `{changes.repo_full_name}` (`{changes.repo_type}`) with [`{TEMPLATE_REPO}`](https://github.com/{TEMPLATE_REPO}) (`@{TEMPLATE_VERSION}`).",
         "",
+        "| Category | Changes |",
+        "| --- | ---: |",
+        f"| Workflows | {len(dedup_workflows)} |",
+        f"| Scripts | {len(dedup_scripts)} |",
+        f"| Configs / Templates | {len(dedup_configs)} |",
+        "",
     ]
 
     if dedup_workflows:
-        lines.extend(
-            [
-                "### 🔄 Workflows",
-                "",
-                "| Workflow | Action | Previous | Target | Notes |",
-                "|---|---|---|---|---|",
-            ]
-        )
-        for item in dedup_workflows:
-            lines.append(
+        wf_lines = [
+            "| Workflow | Action | Previous | Target | Notes |",
+            "|---|---|---|---|---|",
+            *[
                 f"| `{item.name}` | {item.action} | `{item.old_ver}` | `{item.new_ver}` | {item.note or '—'} |"
+                for item in dedup_workflows
+            ],
+        ]
+        lines.extend(
+            _render_collapsible_section(
+                "🔄 Workflows",
+                f"Show {len(dedup_workflows)} workflow change(s)",
+                wf_lines,
+                item_count=len(dedup_workflows),
             )
-        lines.append("")
+        )
 
     if dedup_scripts:
-        lines.extend(
-            [
-                "### 🧩 Template Scripts",
-                "",
-                "| Script | Action | Previous | New Version | Notes |",
-                "|---|---|---|---|---|",
-            ]
-        )
-        for item in dedup_scripts:
-            lines.append(
+        sc_lines = [
+            "| Script | Action | Previous | New Version | Notes |",
+            "|---|---|---|---|---|",
+            *[
                 f"| `{item.name}` | {item.action} | `{item.old_ver}` | `{item.new_ver}` | {item.note or '—'} |"
+                for item in dedup_scripts
+            ],
+        ]
+        lines.extend(
+            _render_collapsible_section(
+                "🧩 Template Scripts",
+                f"Show {len(dedup_scripts)} script change(s)",
+                sc_lines,
+                item_count=len(dedup_scripts),
             )
-        lines.append("")
+        )
 
     if dedup_configs:
-        lines.extend(["### ⚙️ Configuration & Community Templates", ""])
+        cfg_lines = []
         for item in dedup_configs:
             ver_info = (
                 f" (`{item.old_ver}` → `{item.new_ver}`)"
@@ -69,13 +104,20 @@ def build_dynamic_pr_summary(changes: SyncChangeSet) -> tuple[str, str]:
                 else ""
             )
             note_info = f" — {item.note}" if item.note else ""
-            lines.append(
+            cfg_lines.append(
                 f"- **{item.action.capitalize()}** `{item.name}`{ver_info}{note_info}"
             )
-        lines.append("")
+        lines.extend(
+            _render_collapsible_section(
+                "⚙️ Configuration & Community Templates",
+                f"Show {len(dedup_configs)} config/template change(s)",
+                cfg_lines,
+                item_count=len(dedup_configs),
+            )
+        )
 
     lines.append(
-        "> *Generated autonomously by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) via `fleet_template_sync.py`.*"
+        "> *Updated in-place by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent) via `fleet_template_sync.py` (no duplicate PRs or spam comments).*"
     )
     return title, "\n".join(lines) + "\n"
 

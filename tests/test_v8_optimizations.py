@@ -142,3 +142,26 @@ def test_deprecated_repo_sync_keeps_only_guard(tmp_path: Path) -> None:
     assert remaining == ["deprecated-guard.yml"]
     assert "@v8" in (wf / "deprecated-guard.yml").read_text(encoding="utf-8")
     _ = dt.datetime.now(dt.UTC)
+
+
+def test_dynamic_pr_summary_is_deterministic_and_collapsible() -> None:
+    from scripts.fleet_sync.models import ChangeEntry, SyncChangeSet
+    from scripts.fleet_sync.summary import build_dynamic_pr_summary
+
+    cs = SyncChangeSet(
+        repo_full_name="FaserF/demo",
+        repo_type="ha-integration",
+        workflows=[
+            ChangeEntry(
+                name=f"wf-{i}.yml", action="updated", old_ver="v6", new_ver="v8"
+            )
+            for i in range(15)
+        ],
+    )
+    t1, b1 = build_dynamic_pr_summary(cs)
+    t2, b2 = build_dynamic_pr_summary(cs)
+    assert t1 == t2
+    assert b1 == b2
+    assert "<!-- faserf-template-sync:v8 -->" in b1
+    assert "<details><summary>Show 15 workflow change(s)</summary>" in b1
+    assert "| Workflows | 15 |" in b1
