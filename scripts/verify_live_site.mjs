@@ -48,7 +48,7 @@ function discoverRoutes() {
     const distDir = path.resolve(distArg);
     if (fs.existsSync(distDir)) {
       for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith(".html")) {
+        if (entry.isFile() && entry.name.endsWith(".html") && entry.name !== "404.html") {
           set.add(entry.name === "index.html" ? "/" : `/${entry.name}`);
         }
       }
