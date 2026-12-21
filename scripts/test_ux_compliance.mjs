@@ -109,7 +109,7 @@ for (const f of uiFiles) {
 
 // 4. Optional PWA Manifest & SW check
 if (checkPwa) {
-  const manifestCandidates = files.filter((f) => f.endsWith("manifest.webmanifest") || f.endsWith("manifest.json"));
+  const manifestCandidates = files.filter((f) => f.endsWith(".webmanifest") || f.endsWith("manifest.json"));
   const validManifest = manifestCandidates.find((f) => {
     try {
       const m = JSON.parse(fs.readFileSync(f, "utf-8"));
