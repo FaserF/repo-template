@@ -96,7 +96,7 @@ export interface SafeToSpendOptions {
   privacy?: boolean;
 }
 
-/** Render a Finanzguru-style Safe-to-Spend ("Frei verfÃ¼gbares Einkommen") gauge card. */
+/** Render a Finanzguru-style Safe-to-Spend ("Frei verfügbares Einkommen") gauge card. */
 export function renderSafeToSpendGauge(opts: SafeToSpendOptions): TemplateResult {
   const pct = Math.max(0, Math.min(100, Math.round(opts.ratio * 100)));
   const tone = opts.tone ?? (pct < 20 ? "neg" : pct < 45 ? "warn" : "pos");
