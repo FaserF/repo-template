@@ -100,7 +100,7 @@ jobs:
 
       - run: git config --global --add safe.directory "*"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ inputs.java_version }}
@@ -178,7 +178,7 @@ jobs:
           ls -lh "dist-apk/${{ inputs.apk_filename }}"
 
       - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact_name }}
           path: ${{ inputs.project_dir }}/dist-apk/${{ inputs.apk_filename }}

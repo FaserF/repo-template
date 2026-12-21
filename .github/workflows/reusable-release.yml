@@ -286,7 +286,7 @@ jobs:
         if: steps.meta.outputs.skip_release != 'true' && steps.ha-frontend.outputs.enabled == 'true'
         uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@faserf"
           cache: "npm"
@@ -596,7 +596,7 @@ jobs:
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
         uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@faserf"
 

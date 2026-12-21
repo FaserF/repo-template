@@ -59,7 +59,7 @@ jobs:
           flutter build web --release ${{ inputs.dart_defines }}
 
       - name: Upload Web Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ inputs.artifact_name }}
           path: ${{ inputs.project_dir }}/build/web
