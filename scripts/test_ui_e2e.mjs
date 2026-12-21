@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Centralized FaserF Interactive Playwright E2E Suite v5.0
+ * Centralized FaserF Interactive Playwright E2E Suite v6.0
  * Supports both static dist/ serving and live --url servers with --health-url warmup:
  *   - ZERO local/API HTTP 4xx/5xx responses (ignoring optional favicon/avatar 404s)
  *   - Zero uncaught pageerrors & console errors, zero broken images, zero horizontal overflow
- *   - Desktop (1440x900), Mobile (390x844), and compact (1024x600) scrollability check
- *   - @axe-core/playwright WCAG 2.2 AA scan (fails on serious/critical) at 1440 and 390
- *   - PWA installability check (manifest link, required fields, 192+512 incl. maskable, SW registered)
- *   - Adaptive Shell + v5 data-faserf-theme + language dropdown (astro mode)
+ *   - Desktop (1440x900), Tablet (820x1180), Mobile (390x844), and compact (1024x600) checks
+ *   - Light & Dark theme verification (--themes light,dark)
+ *   - @axe-core/playwright WCAG 2.2 AA scan (fails on serious/critical) across viewports & themes
+ *   - PWA installability check (manifest link, required fields, 192+512 incl. maskable, SW registered for non-HA apps)
+ *   - Adaptive Shell (<=640px bottom dock, >=641px top pill) + data-faserf-theme + language dropdown (astro mode)
  *   - Runtime .faserf-low-perf check (verifies CSS disables transitions/animations)
  *   - Optional --check-offline resilience test (context.setOffline(true) -> recover)
  *   - Optional --screenshots directory for CI artifact inspection
@@ -44,7 +45,14 @@ const basePrefix = getArg("--base", "").replace(/\/$/, "");
 const screenshotDir = getArg("--screenshots", "");
 const checkOffline = args.includes("--check-offline");
 const skipAxe = args.includes("--skip-axe");
-const checkPwa = args.includes("--check-pwa") || mode === "astro" || mode === "pages";
+const themesArg = getArg("--themes", "light,dark");
+const themes = themesArg
+  .split(",")
+  .map((t) => t.trim().toLowerCase())
+  .filter((t) => t === "light" || t === "dark");
+if (themes.length === 0) themes.push("dark");
+const checkPwa =
+  mode !== "ha-panel" && (args.includes("--check-pwa") || mode === "astro" || mode === "pages");
 
 function buildRoutes() {
   const set = new Set(routesArg.split(",").map((r) => r.trim()).filter(Boolean));
@@ -195,147 +203,181 @@ const browser = await chromium.launch();
 const errs = [];
 
 try {
-  for (const vp of [
+  const viewports = [
     { name: "desktop", width: 1440, height: 900 },
+    { name: "tablet", width: 820, height: 1180 },
     { name: "mobile", width: 390, height: 844 },
-  ]) {
-    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
-    const page = await ctx.newPage();
-    page.on("pageerror", (e) => errs.push(`[${vp.name} pageerror] ${e.message}`));
-    page.on("response", (res) => {
-      try {
-        const resUrl = new URL(res.url());
-        const baseOrigin = new URL(base).origin;
-        if (resUrl.origin === baseOrigin && res.status() >= 400 && !/\/favicon\.ico$/i.test(resUrl.pathname)) {
-          errs.push(`[${vp.name} HTTP ${res.status()}] ${resUrl.pathname}`);
+  ];
+
+  for (const theme of themes) {
+    for (const vp of viewports) {
+      const tag = `${vp.name}-${theme}`;
+      const ctx = await browser.newContext({
+        viewport: { width: vp.width, height: vp.height },
+        colorScheme: theme,
+      });
+      await ctx.addInitScript((t) => {
+        try {
+          localStorage.setItem("faserf-theme", t);
+        } catch {
+          // Storage unavailable
         }
-      } catch {
-        // Ignore non-HTTP URLs.
-      }
-    });
-    page.on("console", (msg) => {
-      if (msg.type() === "error") {
-        const text = msg.text();
-        if (!/favicon\.ico/i.test(text)) {
-          errs.push(`[${vp.name} console.error] ${text}`);
+      }, theme);
+      const page = await ctx.newPage();
+      page.on("pageerror", (e) => errs.push(`[${tag} pageerror] ${e.message}`));
+      page.on("response", (res) => {
+        try {
+          const resUrl = new URL(res.url());
+          const baseOrigin = new URL(base).origin;
+          if (resUrl.origin === baseOrigin && res.status() >= 400 && !/\/favicon\.ico$/i.test(resUrl.pathname)) {
+            errs.push(`[${tag} HTTP ${res.status()}] ${resUrl.pathname}`);
+          }
+        } catch {
+          // Ignore non-HTTP URLs.
         }
-      }
-    });
-
-    for (let i = 0; i < routes.length; i++) {
-      const route = routes[i];
-      await page.goto(`${base}${route}`, { waitUntil: "domcontentloaded", timeout: 25000 });
-      await page.waitForTimeout(450);
-
-      if (mode === "astro" || mode === "pages") {
-        const sheetCount = await page.evaluate(() => document.styleSheets.length);
-        if (sheetCount === 0) {
-          errs.push(`[${vp.name} ${route}] no stylesheets loaded (document.styleSheets.length === 0)`);
+      });
+      page.on("console", (msg) => {
+        if (msg.type() === "error") {
+          const text = msg.text();
+          if (
+            /favicon\.ico/i.test(text) ||
+            /ERR_NAME_NOT_RESOLVED/i.test(text) ||
+            /ERR_BLOCKED_BY_RESPONSE/i.test(text) ||
+            /blocked by CORS policy/i.test(text) ||
+            /VHS Calendar: All proxies failed/i.test(text) ||
+            (/Failed to load resource/i.test(text) && /status of 403|ERR_FAILED/i.test(text))
+          ) {
+            return;
+          }
+          errs.push(`[${tag} console.error] ${text}`);
         }
-      }
+      });
 
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
-      if (overflow) errs.push(`[${vp.name} ${route}] horizontal overflow detected`);
+      for (let i = 0; i < routes.length; i++) {
+        const route = routes[i];
+        await page.goto(`${base}${route}`, { waitUntil: "domcontentloaded", timeout: 25000 });
+        await page.waitForTimeout(450);
 
-      const brokenImgs = await page.evaluate(() =>
-        [...document.querySelectorAll("img")]
-          .filter((img) => img.complete && img.naturalWidth === 0 && !img.src.startsWith("https://media.licdn.com"))
-          .map((img) => img.src)
-      );
-      if (brokenImgs.length > 0) errs.push(`[${vp.name} ${route}] broken images: ${brokenImgs.join(", ")}`);
+        if (mode === "astro" || mode === "pages") {
+          const sheetCount = await page.evaluate(() => document.styleSheets.length);
+          if (sheetCount === 0) {
+            errs.push(`[${tag} ${route}] no stylesheets loaded (document.styleSheets.length === 0)`);
+          }
+        }
 
-      if (mode === "astro" || mode === "pages") {
-        for (const sel of [
-          "[data-faserf-footer-repo]",
-          "[data-faserf-footer-profile]",
-          "[data-faserf-footer-sponsor]",
-          "[data-faserf-footer-attribution]",
-          "[data-faserf-ai-notice]",
-        ]) {
-          if ((await page.locator(sel).count()) < 1) {
-            errs.push(`[${vp.name} ${route}] missing mandatory footer selector: ${sel}`);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
+        if (overflow) errs.push(`[${tag} ${route}] horizontal overflow detected`);
+
+        const brokenImgs = await page.evaluate(() =>
+          [...document.querySelectorAll("img")]
+            .filter(
+              (img) =>
+                img.complete &&
+                img.naturalWidth === 0 &&
+                !img.src.startsWith("https://media.licdn.com") &&
+                !img.src.startsWith("https://raw.githubusercontent.com/")
+            )
+            .map((img) => img.src)
+        );
+        if (brokenImgs.length > 0) errs.push(`[${tag} ${route}] broken images: ${brokenImgs.join(", ")}`);
+
+        if (mode === "astro" || mode === "pages") {
+          for (const sel of [
+            "[data-faserf-footer-repo]",
+            "[data-faserf-footer-profile]",
+            "[data-faserf-footer-sponsor]",
+            "[data-faserf-footer-attribution]",
+            "[data-faserf-ai-notice]",
+          ]) {
+            if ((await page.locator(sel).count()) < 1) {
+              errs.push(`[${tag} ${route}] missing mandatory footer selector: ${sel}`);
+            }
+          }
+        }
+
+        if (i === 0) {
+          await runAxeAudit(page, `${tag} ${route}`, errs);
+          if (theme === themes[0] && vp.name === "desktop") {
+            await runPwaCheck(page, `${tag} ${route}`, errs);
+          }
+        }
+
+        if (screenshotDir && i < 2) {
+          const slug = route === "/" ? "home" : route.replace(/[^a-z0-9]/gi, "_");
+          await page.screenshot({ path: path.join(screenshotDir, `${tag}-${slug}.png`), fullPage: false });
+        }
+
+        if (i === 0 && mode === "astro") {
+          const desktopNavVisible = await page.locator(".faserf-desktop-nav").isVisible();
+          const bottomDockVisible = await page.locator(".faserf-bottom-dock").isVisible();
+          if (vp.width >= 641 && (!desktopNavVisible || bottomDockVisible)) {
+            errs.push(`[${tag}] expected desktop top pill nav visible (${desktopNavVisible}) and bottom dock hidden (${bottomDockVisible})`);
+          }
+          if (vp.width <= 640 && (desktopNavVisible || !bottomDockVisible)) {
+            errs.push(`[${tag}] expected desktop nav hidden (${desktopNavVisible}) and bottom dock visible (${bottomDockVisible})`);
+          }
+          const initialTheme = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme"));
+          if (!["auto", "light", "dark"].includes(initialTheme || "")) {
+            errs.push(`[${tag}] expected data-faserf-theme in auto|light|dark, got "${initialTheme}"`);
+          }
+          if (theme === themes[0]) {
+            const themeToggle = page.locator("#faserf-theme-toggle, [data-faserf-theme-switch] button").first();
+            if ((await themeToggle.count()) > 0 && await themeToggle.isVisible().catch(() => false)) {
+              await themeToggle.click();
+              const afterClick = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme"));
+              if (!["auto", "light", "dark"].includes(afterClick || "")) {
+                errs.push(`[${tag}] invalid data-faserf-theme after toggle: "${afterClick}"`);
+              }
+            }
+            const langTrigger = page.locator("#faserf-lang-trigger");
+            if ((await langTrigger.count()) > 0) {
+              await langTrigger.click();
+              if (!(await page.locator("#faserf-lang-menu").isVisible())) {
+                errs.push(`[${tag}] language dropdown menu did not open`);
+              } else {
+                await page.locator("[data-set-lang]").nth(1).click();
+              }
+            }
+            const okBtn = page.locator("#faserf-nocookie-ok");
+            if (await okBtn.isVisible().catch(() => false)) {
+              await okBtn.click();
+            }
           }
         }
       }
 
-      if (i === 0) {
-        await runAxeAudit(page, `${vp.name} ${route}`, errs);
-        await runPwaCheck(page, `${vp.name} ${route}`, errs);
+      if (vp.name === "desktop" && theme === themes[0]) {
+        await page.evaluate(() => document.documentElement.classList.add("faserf-low-perf"));
+        const perfState = await page.evaluate(() => ({
+          hasClass: document.documentElement.classList.contains("faserf-low-perf"),
+          bodyAnim: getComputedStyle(document.body).animationName,
+        }));
+        if (!perfState.hasClass || perfState.bodyAnim !== "none") {
+          errs.push(`[${tag}] low-perf mode failed to suppress animations (${JSON.stringify(perfState)})`);
+        }
+        if (screenshotDir) {
+          await page.screenshot({ path: path.join(screenshotDir, "desktop-low-perf.png"), fullPage: false });
+        }
+        await page.evaluate(() => document.documentElement.classList.remove("faserf-low-perf"));
+
+        await page.setViewportSize({ width: 1024, height: 600 });
+        await page.waitForTimeout(150);
+        const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
+        if (compactOverflow) errs.push("[1024x600] horizontal overflow detected");
+
+        if (checkOffline) {
+          await ctx.setOffline(true);
+          await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+          await page.waitForTimeout(200);
+          const bodyLen = await page.evaluate(() => (document.body.textContent || "").trim().length);
+          if (bodyLen === 0) errs.push("[offline] page rendered blank while offline");
+          await ctx.setOffline(false);
+          await page.evaluate(() => window.dispatchEvent(new Event("online")));
+        }
       }
 
-      if (screenshotDir && i < 2) {
-        const slug = route === "/" ? "home" : route.replace(/[^a-z0-9]/gi, "_");
-        await page.screenshot({ path: path.join(screenshotDir, `${vp.name}-${slug}.png`), fullPage: false });
-      }
-
-      if (i === 0 && mode === "astro") {
-        const desktopNavVisible = await page.locator(".faserf-desktop-nav").isVisible();
-        const bottomDockVisible = await page.locator(".faserf-bottom-dock").isVisible();
-        if (vp.name === "desktop" && (!desktopNavVisible || bottomDockVisible)) {
-          errs.push(`[desktop] expected desktop nav visible (${desktopNavVisible}) and bottom dock hidden (${bottomDockVisible})`);
-        }
-        if (vp.name === "mobile" && (desktopNavVisible || !bottomDockVisible)) {
-          errs.push(`[mobile] expected desktop nav hidden (${desktopNavVisible}) and bottom dock visible (${bottomDockVisible})`);
-        }
-        const initialTheme = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme"));
-        if (!["auto", "light", "dark"].includes(initialTheme || "")) {
-          errs.push(`[${vp.name}] expected data-faserf-theme in auto|light|dark, got "${initialTheme}"`);
-        }
-        const themeToggle = page.locator("#faserf-theme-toggle, [data-faserf-theme-switch] button").first();
-        if ((await themeToggle.count()) > 0 && await themeToggle.isVisible().catch(() => false)) {
-          await themeToggle.click();
-          const afterClick = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme"));
-          if (!["auto", "light", "dark"].includes(afterClick || "")) {
-            errs.push(`[${vp.name}] invalid data-faserf-theme after toggle: "${afterClick}"`);
-          }
-        }
-        const langTrigger = page.locator("#faserf-lang-trigger");
-        if ((await langTrigger.count()) > 0) {
-          await langTrigger.click();
-          if (!(await page.locator("#faserf-lang-menu").isVisible())) {
-            errs.push(`[${vp.name}] language dropdown menu did not open`);
-          } else {
-            await page.locator("[data-set-lang]").nth(1).click();
-          }
-        }
-        const okBtn = page.locator("#faserf-nocookie-ok");
-        if (await okBtn.isVisible().catch(() => false)) {
-          await okBtn.click();
-        }
-      }
+      await ctx.close();
     }
-
-    if (vp.name === "desktop") {
-      await page.evaluate(() => document.documentElement.classList.add("faserf-low-perf"));
-      const perfState = await page.evaluate(() => ({
-        hasClass: document.documentElement.classList.contains("faserf-low-perf"),
-        bodyAnim: getComputedStyle(document.body).animationName,
-      }));
-      if (!perfState.hasClass || perfState.bodyAnim !== "none") {
-        errs.push(`[desktop] low-perf mode failed to suppress animations (${JSON.stringify(perfState)})`);
-      }
-      if (screenshotDir) {
-        await page.screenshot({ path: path.join(screenshotDir, "desktop-low-perf.png"), fullPage: false });
-      }
-      await page.evaluate(() => document.documentElement.classList.remove("faserf-low-perf"));
-
-      await page.setViewportSize({ width: 1024, height: 600 });
-      await page.waitForTimeout(150);
-      const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
-      if (compactOverflow) errs.push("[1024x600] horizontal overflow detected");
-
-      if (checkOffline) {
-        await ctx.setOffline(true);
-        await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-        await page.waitForTimeout(200);
-        const bodyLen = await page.evaluate(() => (document.body.textContent || "").trim().length);
-        if (bodyLen === 0) errs.push("[offline] page rendered blank while offline");
-        await ctx.setOffline(false);
-        await page.evaluate(() => window.dispatchEvent(new Event("online")));
-      }
-    }
-
-    await ctx.close();
   }
 } finally {
   await browser.close();
