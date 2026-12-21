@@ -34,6 +34,14 @@ def cmd_py_packages() -> int:
         encoding="utf-8"
     ):
         roots.append(pathlib.Path("."))
+    if tag_ver and re.match(r"^\d+\.\d+\.\d+", tag_ver):
+        ver_file = pathlib.Path("VERSION")
+        if (
+            ver_file.is_file()
+            and ver_file.read_text(encoding="utf-8").strip() != tag_ver
+        ):
+            ver_file.write_text(f"{tag_ver}\n", encoding="utf-8")
+            print(f"Aligned VERSION -> {tag_ver}")
     for p in sorted(pathlib.Path(".").glob("packages/*/pyproject.toml")):
         txt = p.read_text(encoding="utf-8")
         if "[build-system]" in txt:
