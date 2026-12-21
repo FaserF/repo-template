@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { extractFlowValues, resolveInitialPanelRoute, syncPanelUrl, HaPanelBase, type HaPanelTabDef } from "./ha-ui/index";
+import {
+  extractFlowValues,
+  haFintechStyles,
+  haPanelShellStyles,
+  renderBriefingStrip,
+  renderGreetingHeader,
+  resolveInitialPanelRoute,
+  syncPanelUrl,
+  HaPanelBase,
+  type HaPanelTabDef,
+} from "./ha-ui/index";
 
 describe("resolveInitialPanelRoute", () => {
   it("redirects directly to settings when config_entry query param is present", () => {
@@ -56,5 +66,29 @@ describe("HaPanelBase domain tabs", () => {
     if (typeof window !== "undefined") {
       expect(window.location.search).toContain("tab=clients");
     }
+  });
+
+  it("includes mobile topbar overflow guards and universal fintech primitives", () => {
+    const shellCss = haPanelShellStyles.cssText;
+    expect(shellCss).toContain("max-width: 519px");
+    expect(shellCss).toContain(".ha-topbar-left");
+    expect(shellCss).toContain("overflow: hidden");
+    expect(shellCss).toContain("flex: 0 0 auto");
+
+    const finCss = haFintechStyles.cssText;
+    expect(finCss).toContain(".ha-seg-group");
+    expect(finCss).toContain(".ha-status-pill");
+    expect(finCss).toContain(".ha-briefing-strip");
+    expect(finCss).toContain(".ha-brand-badge");
+    expect(finCss).toContain(".ha-disclosure");
+
+    const greeting = renderGreetingHeader({
+      greeting: "Good day, Alex",
+      subtitle: "Healthy trend",
+      statusPill: { label: "Cached", tone: "warn" },
+    });
+    expect(greeting).toBeTruthy();
+    const strip = renderBriefingStrip([{ id: "b1", tone: "pos", text: "Runway solid" }]);
+    expect(strip).toBeTruthy();
   });
 });

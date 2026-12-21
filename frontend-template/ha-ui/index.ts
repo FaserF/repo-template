@@ -172,13 +172,17 @@ export {
 export {
   haFintechStyles,
   renderBentoKpiCard,
+  renderBriefingStrip,
   renderFab,
+  renderGreetingHeader,
   renderGroupedListHeader,
   renderPrivacyToggle,
   renderPullToRefreshBar,
   renderSafeToSpendGauge,
   SilentRefreshController,
   type BentoKpiOptions,
+  type BriefingItem,
+  type GreetingHeaderOptions,
   type SafeToSpendOptions,
   type SilentRefreshOptions,
 } from "./fintech-primitives";

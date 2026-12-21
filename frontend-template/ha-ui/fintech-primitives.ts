@@ -242,6 +242,234 @@ export const haFintechStyles = css`
     cursor: pointer;
     padding: 0 2px;
   }
+
+  .ha-seg-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--surface-2);
+    border: 1px solid var(--ha-ui-hairline, var(--border));
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ha-seg-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ha-seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 150ms ease, color 150ms ease;
+  }
+
+  .ha-seg-btn:hover:not(:disabled) {
+    color: var(--primary-text-color);
+  }
+
+  .ha-seg-btn.active {
+    background: var(--surface);
+    color: var(--primary-text-color);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+  }
+
+  .ha-seg-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  .ha-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    max-width: 100%;
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+
+  .ha-status-pill:hover {
+    border-color: var(--accent);
+  }
+
+  .ha-status-pill .ha-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--muted);
+  }
+
+  .ha-status-pill.ok {
+    color: var(--pos);
+    border-color: color-mix(in srgb, var(--pos) 30%, transparent);
+    background: color-mix(in srgb, var(--pos) 10%, transparent);
+  }
+  .ha-status-pill.ok .ha-status-dot { background: var(--pos); }
+
+  .ha-status-pill.warn {
+    color: var(--warn);
+    border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+    background: color-mix(in srgb, var(--warn) 10%, transparent);
+  }
+  .ha-status-pill.warn .ha-status-dot { background: var(--warn); }
+
+  .ha-status-pill.err {
+    color: var(--neg);
+    border-color: color-mix(in srgb, var(--neg) 35%, transparent);
+    background: color-mix(in srgb, var(--neg) 10%, transparent);
+  }
+  .ha-status-pill.err .ha-status-dot { background: var(--neg); }
+
+  .ha-status-pill.info {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  .ha-status-pill.info .ha-status-dot { background: var(--accent); }
+
+  .ha-greeting-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding: 2px 2px 0;
+  }
+
+  .ha-greeting-title {
+    margin: 0;
+    font-size: 1.32rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    line-height: 1.2;
+  }
+
+  .ha-greeting-sub {
+    margin: 3px 0 0;
+    font-size: 0.84rem;
+    color: var(--muted);
+  }
+
+  .ha-briefing-strip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  @media (min-width: 640px) {
+    .ha-briefing-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+  }
+
+  .ha-briefing-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--ha-ui-hairline, var(--border));
+    font-size: 0.82rem;
+    line-height: 1.38;
+    text-align: left;
+    color: inherit;
+    font-family: inherit;
+    width: 100%;
+  }
+
+  .ha-briefing-item.clickable {
+    cursor: pointer;
+    transition: border-color 140ms ease, transform 120ms ease;
+  }
+
+  .ha-briefing-item.clickable:hover {
+    border-color: var(--accent);
+    transform: translate3d(0, -1px, 0);
+  }
+
+  .ha-briefing-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-top: 5px;
+    flex-shrink: 0;
+    background: var(--accent);
+  }
+  .ha-briefing-dot.pos { background: var(--pos); }
+  .ha-briefing-dot.warn { background: var(--warn); }
+  .ha-briefing-dot.neg { background: var(--neg); }
+
+  .ha-brand-badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+  }
+
+  .ha-disclosure {
+    margin-top: 10px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+
+  .ha-disclosure > summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 4px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+    user-select: none;
+  }
+
+  .ha-disclosure > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .ha-disclosure > summary::after {
+    content: "▾";
+    font-size: 0.82rem;
+    transition: transform 160ms ease;
+  }
+
+  .ha-disclosure[open] > summary::after {
+    transform: rotate(180deg);
+  }
 `;
 
 export interface BentoKpiOptions {
@@ -407,6 +635,80 @@ export function renderPullToRefreshBar(opts: {
       <button type="button" ?disabled=${opts.busy} @click=${opts.onRefresh}>
         ${opts.refreshLabel ?? "Refresh"}
       </button>
+    </div>
+  `;
+}
+
+export interface GreetingHeaderOptions {
+  greeting: string;
+  subtitle?: string;
+  statusPill?: {
+    label: string;
+    tone: HaStatusTone;
+    onClick?: () => void;
+  };
+}
+
+/** Render a calm personal greeting header with optional tappable status pill. */
+export function renderGreetingHeader(opts: GreetingHeaderOptions): TemplateResult {
+  const toneClass = opts.statusPill?.tone === "neutral" || !opts.statusPill ? "" : opts.statusPill.tone;
+  return html`
+    <div class="ha-greeting-bar">
+      <div style="min-width:0;">
+        <h2 class="ha-greeting-title">${opts.greeting}</h2>
+        ${opts.subtitle ? html`<p class="ha-greeting-sub">${opts.subtitle}</p>` : nothing}
+      </div>
+      ${opts.statusPill
+        ? html`
+            <button
+              type="button"
+              class="ha-status-pill ${toneClass}"
+              @click=${() => opts.statusPill?.onClick?.()}
+            >
+              <span class="ha-status-dot" aria-hidden="true"></span>
+              <span>${opts.statusPill.label}</span>
+            </button>
+          `
+        : nothing}
+    </div>
+  `;
+}
+
+export interface BriefingItem {
+  id: string;
+  tone: HaStatusTone;
+  text: string;
+  actionLabel?: string;
+  onClick?: () => void;
+}
+
+/** Render a calm personal briefing / coaching insight strip. */
+export function renderBriefingStrip(items: ReadonlyArray<BriefingItem>): TemplateResult {
+  if (!items.length) return html``;
+  return html`
+    <div class="ha-briefing-strip">
+      ${items.map((item) => {
+        const dotCls =
+          item.tone === "pos"
+            ? "ha-briefing-dot pos"
+            : item.tone === "warn"
+              ? "ha-briefing-dot warn"
+              : item.tone === "neg"
+                ? "ha-briefing-dot neg"
+                : "ha-briefing-dot";
+        const body = html`
+          <span class=${dotCls} aria-hidden="true"></span>
+          <span style="flex:1;min-width:0;">
+            <span>${item.text}</span>
+            ${item.actionLabel
+              ? html` <strong style="color:var(--accent);white-space:nowrap;">${item.actionLabel} ›</strong>`
+              : nothing}
+          </span>
+        `;
+        return item.onClick
+          ? html`<button type="button" class="ha-briefing-item clickable" @click=${item.onClick}>${body}</button>`
+          : html`<div class="ha-briefing-item">${body}</div>`;
+      })}
     </div>
   `;
 }

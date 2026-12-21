@@ -8,6 +8,7 @@ import {
   getStoredThemeState,
 } from "./ui-core/src/theme";
 import "./ui-core/src/index";
+import { buildSmoothPath } from "./ui-core/src/components/charts";
 import type { FaserfAboutSheet, FaserfDataTable, FaserfThemeSwitch } from "./ui-core/src/index";
 
 describe("@faserf/ui-core theme runtime", () => {
@@ -142,5 +143,25 @@ describe("@faserf/ui-core custom elements", () => {
     window.dispatchEvent(new CustomEvent("faserf:sw-need-refresh", { detail: { message: "Update!" } }));
     await banner.updateComplete;
     expect(banner.mode).toBe("update");
+  });
+
+  it("buildSmoothPath uses monotone cubic interpolation without overshooting cliff data", () => {
+    const pts = [
+      { x: 0, y: 16 },
+      { x: 100, y: 16 },
+      { x: 200, y: 180 },
+      { x: 300, y: 180 },
+      { x: 400, y: 16 },
+    ];
+    const path = buildSmoothPath(pts);
+    expect(path.startsWith("M 0.0,16.0")).toBe(true);
+    const coords = [...path.matchAll(/[MLC]\s*([^CML]+)/g)].flatMap((m) =>
+      m[1]
+        .trim()
+        .split(/\s+/)
+        .map((pair) => Number(pair.split(",")[1])),
+    );
+    expect(Math.min(...coords)).toBeGreaterThanOrEqual(16);
+    expect(Math.max(...coords)).toBeLessThanOrEqual(180);
   });
 });
