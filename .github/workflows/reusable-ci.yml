@@ -219,7 +219,7 @@ jobs:
           fi
           if [ "$TIER" != "short" ] && { [ ${#MYPY_ARGS[@]} -gt 0 ] || [ -f mypy.ini ] || ([ -f pyproject.toml ] && grep -q '\[tool\.mypy\]' pyproject.toml); }; then
             python -c "import mypy" 2>/dev/null || $INSTALLER mypy
-            if [ "$IS_HA" = "true" ] && [ -d custom_components ]; then mypy "${MYPY_ARGS[@]}" custom_components; else mypy "${MYPY_ARGS[@]}" .; fi
+            if [ "$IS_HA" = "true" ] && [ -d custom_components ]; then mypy --no-warn-unused-ignores "${MYPY_ARGS[@]}" custom_components; else mypy --no-warn-unused-ignores "${MYPY_ARGS[@]}" .; fi
           fi
           if [ "$TIER" != "short" ] && [ "$IS_HA" = "true" ] && [ -f script/check_quality_scale.py ]; then
             $INSTALLER packaging

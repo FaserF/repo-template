@@ -77,7 +77,7 @@ function readJsonSafe(filePath) {
 
 function readYamlSafe(filePath) {
   try {
-    const data = yaml.load(fs.readFileSync(filePath, 'utf-8'));
+    const data = yaml.load(fs.readFileSync(filePath, 'utf-8').replace(/\uFEFF/g, ''));
     return data && typeof data === 'object' ? data : null;
   } catch {
     return null;
@@ -261,7 +261,8 @@ function loadAndValidatePagesYml(sourceDir, configRelPath) {
 
   let parsed;
   try {
-    parsed = yaml.load(fs.readFileSync(fullPath, 'utf-8'));
+    const rawYml = fs.readFileSync(fullPath, 'utf-8').replace(/\uFEFF/g, '');
+    parsed = yaml.load(rawYml);
   } catch (err) {
     console.error(`[ingest] Invalid YAML syntax in ${configRelPath}: ${err.message}`);
     process.exit(1);
@@ -278,7 +279,8 @@ function loadAndValidatePagesYml(sourceDir, configRelPath) {
   if (!validate(parsed)) {
     console.error(`[ingest] Validation failed for ${configRelPath}:`);
     for (const err of validate.errors || []) {
-      console.error(`  - ${err.instancePath || '/'}: ${err.message}`);
+      const detail = err.params ? ` (${JSON.stringify(err.params)})` : '';
+      console.error(`  - ${err.instancePath || '/'}: ${err.message}${detail}`);
     }
     process.exit(1);
   }
