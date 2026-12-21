@@ -11,6 +11,8 @@ __all__ = [
     "addon_client_base",
     "addon_discovery",
     "config_flow_base",
+    "config_flow_helpers",
+    "config_flow_introspection",
     "coordinator_base",
     "dashboard_bundle",
     "demo_fixtures",

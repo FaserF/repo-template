@@ -1,4 +1,4 @@
-"""Unit tests for templates/ha-integration/config_flow_base.py and ha_config_flow_sync.py."""
+"""Unit tests for templates/ha-integration/config_flow_* and ha_config_flow_sync.py."""
 
 from __future__ import annotations
 
@@ -16,7 +16,9 @@ from scripts.ha_config_flow_sync import sync_ha_config_flow_base
 from scripts.template_sync_lib import ChangeEntry, SyncChangeSet
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CFG_BASE_PATH = REPO_ROOT / "templates" / "ha-integration" / "config_flow_base.py"
+TPL_DIR = REPO_ROOT / "templates" / "ha-integration"
+PKG_DIR = REPO_ROOT / "packages" / "faserf-ha-templates" / "src" / "faserf_ha_templates"
+CFG_BASE_PATH = TPL_DIR / "config_flow_base.py"
 
 
 def _load_config_flow_base() -> types.ModuleType:
@@ -55,9 +57,17 @@ def _load_config_flow_base() -> types.ModuleType:
         class _OptionsFlow:
             config_entry: Any = None
 
+            def async_create_entry(self, **kwargs: Any) -> dict[str, Any]:
+                return {"type": "create_entry", **kwargs}
+
+            def async_show_menu(self, **kwargs: Any) -> dict[str, Any]:
+                return {"type": "menu", **kwargs}
+
         ce_mod.ConfigFlow = _ConfigFlow  # type: ignore[attr-defined]
         ce_mod.OptionsFlow = _OptionsFlow  # type: ignore[attr-defined]
+        ce_mod.OptionsFlowWithReload = _OptionsFlow  # type: ignore[attr-defined]
         ce_mod.ConfigFlowResult = dict  # type: ignore[attr-defined]
+        ce_mod.SOURCE_IMPORT = "import"  # type: ignore[attr-defined]
 
         helpers_mod = types.ModuleType("homeassistant.helpers")
         sel_mod = types.ModuleType("homeassistant.helpers.selector")
@@ -73,6 +83,17 @@ def _load_config_flow_base() -> types.ModuleType:
         sel_mod.NumberSelector = _Selector  # type: ignore[attr-defined]
         sel_mod.NumberSelectorConfig = lambda **kw: kw  # type: ignore[attr-defined]
         sel_mod.NumberSelectorMode = types.SimpleNamespace(BOX="box")  # type: ignore[attr-defined]
+        sel_mod.TextSelector = _Selector  # type: ignore[attr-defined]
+        sel_mod.TextSelectorConfig = lambda **kw: kw  # type: ignore[attr-defined]
+        sel_mod.TextSelectorType = types.SimpleNamespace(  # type: ignore[attr-defined]
+            TEXT="text", PASSWORD="password", URL="url"
+        )
+        sel_mod.SelectSelector = _Selector  # type: ignore[attr-defined]
+        sel_mod.SelectSelectorConfig = lambda **kw: kw  # type: ignore[attr-defined]
+        sel_mod.SelectSelectorMode = types.SimpleNamespace(  # type: ignore[attr-defined]
+            DROPDOWN="dropdown", LIST="list"
+        )
+        helpers_mod.selector = sel_mod  # type: ignore[attr-defined]
 
         sys.modules["homeassistant"] = ha_mod
         sys.modules["homeassistant.config_entries"] = ce_mod
@@ -87,14 +108,33 @@ def _load_config_flow_base() -> types.ModuleType:
 
 
 class ConfigFlowBaseTests(unittest.TestCase):
-    """Tests for BaseConfigFlow, BaseOptionsFlow, and runtime privacy introspection."""
+    """Tests for BaseConfigFlow, BaseOptionsFlow, progress, and AST API introspection."""
 
     def setUp(self) -> None:
         self.mod = _load_config_flow_base()
 
+    def test_template_and_package_byte_parity(self) -> None:
+        for fname in (
+            "config_flow_base.py",
+            "config_flow_helpers.py",
+            "config_flow_introspection.py",
+        ):
+            self.assertEqual(
+                (TPL_DIR / fname).read_bytes(),
+                (PKG_DIR / fname).read_bytes(),
+                f"{fname} drifted between templates/ and packages/",
+            )
+
     def test_build_privacy_summary_cloud_introspection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            pkg = Path(tmp)
+            pkg = Path(tmp) / "custom_components" / "sample_cloud"
+            pkg.mkdir(parents=True)
+            # Parent repo test file must NEVER be scanned
+            tests_dir = Path(tmp) / "tests"
+            tests_dir.mkdir()
+            (tests_dir / "test_leak.py").write_text(
+                'LEAK = "https://should-never-appear.org/api"\n', encoding="utf-8"
+            )
             (pkg / "manifest.json").write_text(
                 json.dumps(
                     {
@@ -106,7 +146,18 @@ class ConfigFlowBaseTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (pkg / "const.py").write_text(
-                'BASE_URL = "https://api.example.org/v1"\nDEFAULT_SCAN_INTERVAL = 600\n',
+                '"""Docs at https://docs-only.org/ignore."""\n'
+                'BASE_URL = "https://api.example.org/v1"\n'
+                'XML_NS = "http://sagemcom.com/gateway-data"\n'
+                'IPV6_TPL = f"http://[{host}]:8080/status"\n'
+                "DEFAULT_SCAN_INTERVAL = 600\n",
+                encoding="utf-8",
+            )
+            (pkg / "providers").mkdir()
+            (pkg / "providers" / "extra.py").write_text(
+                'GH_API = "https://api.github.com/repos/foo/bar"\n'
+                'GH_REPO = "https://github.com/FaserF/ha-demo"\n'
+                'FSTR = f"https://prospekt.aldi-sued.de{path}"\n',
                 encoding="utf-8",
             )
             (pkg / "diagnostics.py").write_text(
@@ -115,10 +166,47 @@ class ConfigFlowBaseTests(unittest.TestCase):
             )
             summary = self.mod.build_privacy_summary(pkg, {"api_key": "secret-123"})
             self.assertEqual(summary["integration_name"], "Sample Cloud")
-            self.assertIn("api.example.org", summary["destination"])
+            self.assertIn("api.example.org", summary["external_apis"])
+            self.assertIn("api.github.com", summary["external_apis"])
+            self.assertIn("prospekt.aldi-sued.de", summary["external_apis"])
+            self.assertNotIn("should-never-appear.org", summary["external_apis"])
+            self.assertNotIn("docs-only.org", summary["external_apis"])
+            self.assertNotIn("sagemcom.com", summary["external_apis"])
             self.assertNotIn("secret-123", summary["destination"])
             self.assertEqual(summary["frequency"], "Every 10 min (polling)")
             self.assertIn("redacted in diagnostics", summary["storage"])
+
+    def test_domain_table_and_sdk_and_grouping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = Path(tmp)
+            (pkg / "manifest.json").write_text(
+                json.dumps(
+                    {
+                        "domain": "hub",
+                        "name": "Hub",
+                        "iot_class": "cloud_polling",
+                        "requirements": ["oci>=2.100.0"],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (pkg / "api.py").write_text(
+                'PLATFORMS = {"de": "mydealz.de", "uk": "hotukdeals.com"}\n'
+                'def url(d): return f"https://www.{d}/deals"\n',
+                encoding="utf-8",
+            )
+            info = self.mod.introspect_integration_package(pkg)
+            hosts = info["external_hosts"]
+            self.assertIn("mydealz.de", hosts)
+            self.assertIn("hotukdeals.com", hosts)
+            self.assertIn("*.oraclecloud.com", hosts)
+
+            many = [f"s{i}.gog.com" for i in range(6)] + [
+                f"e{i}.epicgames.com" for i in range(6)
+            ]
+            grouped = self.mod.format_external_apis(many, max_items=5)
+            self.assertIn("gog.com` (6)", grouped)
+            self.assertIn("epicgames.com` (6)", grouped)
 
     def test_build_privacy_summary_local_strips_credentials(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -141,6 +229,47 @@ class ConfigFlowBaseTests(unittest.TestCase):
             self.assertNotIn("admin", summary["destination"])
             self.assertNotIn("pw", summary["destination"])
             self.assertIn("no external cloud", summary["destination"])
+
+    def test_privacy_auto_mode_skips_local_and_enforces_cloud(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            local_pkg = Path(tmp) / "local_int"
+            local_pkg.mkdir()
+            (local_pkg / "manifest.json").write_text(
+                json.dumps({"domain": "local_int", "iot_class": "local_polling"}),
+                encoding="utf-8",
+            )
+
+            class LocalFlow(self.mod.BaseConfigFlow):
+                def _package_dir(self) -> Path:
+                    return local_pkg
+
+            res_local = asyncio.run(
+                LocalFlow().async_finish_with_privacy("Local", {"host": "10.0.0.5"})
+            )
+            self.assertEqual(res_local["type"], "create_entry")
+
+            cloud_pkg = Path(tmp) / "cloud_int"
+            cloud_pkg.mkdir()
+            (cloud_pkg / "manifest.json").write_text(
+                json.dumps({"domain": "cloud_int", "iot_class": "cloud_polling"}),
+                encoding="utf-8",
+            )
+
+            class CloudFlow(self.mod.BaseConfigFlow):
+                def _package_dir(self) -> Path:
+                    return cloud_pkg
+
+            cf = CloudFlow()
+            res_cloud = asyncio.run(
+                cf.async_finish_with_privacy("Cloud", {"host": "api.test.org"})
+            )
+            self.assertEqual(res_cloud["type"], "form")
+            self.assertEqual(res_cloud["step_id"], "privacy")
+
+            # Start screen auto-injects start_banner & external_apis
+            start_res = cf.async_show_form(step_id="user")
+            self.assertIn("start_banner", start_res["description_placeholders"])
+            self.assertIn("external_apis", start_res["description_placeholders"])
 
     def test_privacy_step_flow_mandatory_and_opt_out(self) -> None:
         class SampleFlow(self.mod.BaseConfigFlow):
@@ -169,15 +298,24 @@ class ConfigFlowBaseTests(unittest.TestCase):
         self.assertEqual(res_skip["type"], "create_entry")
         self.assertEqual(res_skip["data"], {"host": "10.0.0.2"})
 
-    def test_options_flow_and_error_mapping(self) -> None:
-        opt = self.mod.BaseOptionsFlow()
-        opt.config_entry = types.SimpleNamespace(
+    def test_options_flow_sections_and_error_mapping(self) -> None:
+        entry = types.SimpleNamespace(
             data={"scan_interval": 120, "host": "a"},
-            options={"scan_interval": 600},
+            options={"scan_interval": 600, "existing": True},
         )
+        opt = self.mod.BaseOptionsFlow(entry)
         self.assertEqual(opt.get_option("scan_interval", 300), 600)
         self.assertEqual(opt.get_option("host"), "a")
         self.assertEqual(opt.get_option("missing", 42), 42)
+
+        saved = opt.async_save_options(
+            {"general": {"scan_interval": 90}, "flag": False},
+            section_keys={"general"},
+        )
+        self.assertEqual(saved["type"], "create_entry")
+        self.assertEqual(
+            saved["data"], {"scan_interval": 90, "existing": True, "flag": False}
+        )
 
         self.assertEqual(
             self.mod.map_connection_error(TimeoutError("t")), "cannot_connect"
@@ -211,11 +349,14 @@ class ConfigFlowBaseTests(unittest.TestCase):
             )
             self.assertTrue((comp / "config_flow_base.py").is_file())
             self.assertTrue((comp / "config_flow_helpers.py").is_file())
+            self.assertTrue((comp / "config_flow_introspection.py").is_file())
             strings = json.loads((comp / "strings.json").read_text(encoding="utf-8"))
             self.assertIn("privacy", strings["config"]["step"])
+            self.assertIn(
+                "{external_apis}", strings["config"]["step"]["privacy"]["description"]
+            )
             self.assertIn("privacy_required", strings["config"]["error"])
 
-            # Opt-out test
             repo2 = Path(tmp) / "optout"
             comp2 = repo2 / "custom_components" / "demo2"
             comp2.mkdir(parents=True)
@@ -238,11 +379,19 @@ class ConfigFlowBaseTests(unittest.TestCase):
             self.assertNotIn("privacy", strings2["config"].get("step", {}))
 
     def test_no_literal_optional_component_imports_for_hassfest(self) -> None:
-        src = CFG_BASE_PATH.read_text(encoding="utf-8")
-        self.assertNotIn("from homeassistant.components.hassio", src)
-        self.assertNotIn("from homeassistant.components.application_credentials", src)
+        for fname in (
+            "config_flow_base.py",
+            "config_flow_helpers.py",
+            "config_flow_introspection.py",
+        ):
+            src = (TPL_DIR / fname).read_text(encoding="utf-8")
+            self.assertNotIn("from homeassistant.components.hassio", src)
+            self.assertNotIn(
+                "from homeassistant.components.application_credentials", src
+            )
+            self.assertNotIn("from homeassistant.components.network", src)
 
-    def test_progress_mixin_and_retry_menu(self) -> None:
+    def test_progress_mixin_fast_slow_error_and_retry_menu(self) -> None:
         class ProgressFlow(self.mod.BaseConfigFlow):
             handler = "demo"
 
@@ -258,30 +407,57 @@ class ConfigFlowBaseTests(unittest.TestCase):
 
             flow.hass = _FakeHass()
 
-            async def _work() -> Any:
+            # 1. Fast-path (<0.4s) completes immediately with zero progress flicker
+            async def _fast_work() -> Any:
                 await asyncio.sleep(0)
-                return lambda: flow.async_create_entry(title="Done", data={"ok": True})
+                return lambda: flow.async_create_entry(title="Fast", data={"ok": True})
 
-            r1 = await flow.async_run_progress("connecting", _work, shield=True)
+            r_fast = await flow.async_run_progress(
+                "connecting", _fast_work, shield=True
+            )
+            self.assertEqual(r_fast["type"], "create_entry")
+            self.assertEqual(r_fast["title"], "Fast")
+
+            # 2. Slow-path (fast_timeout=0.0) transitions through SHOW_PROGRESS -> DONE
+            gate = asyncio.Event()
+
+            async def _slow_work() -> Any:
+                await gate.wait()
+                return lambda: flow.async_create_entry(title="Slow", data={"ok": True})
+
+            r1 = await flow.async_run_progress(
+                "connecting", _slow_work, shield=True, fast_timeout=0.0
+            )
             self.assertEqual(r1["type"], "progress")
-            await asyncio.sleep(0.02)
-            r2 = await flow.async_run_progress("connecting", _work, shield=True)
+            gate.set()
+            await asyncio.sleep(0.05)
+            r2 = await flow.async_run_progress(
+                "connecting", _slow_work, shield=True, fast_timeout=0.0
+            )
             self.assertEqual(r2["type"], "progress_done")
             r3 = await flow.async_step_progress_done()
             self.assertEqual(r3["type"], "create_entry")
-            self.assertEqual(r3["title"], "Done")
+            self.assertEqual(r3["title"], "Slow")
 
+            # 3. Error recovery via on_error callback
             async def _boom() -> Any:
                 raise RuntimeError("boom")
 
-            await flow.async_run_progress("failing", _boom)
-            await asyncio.sleep(0.02)
-            r_err = await flow.async_step_progress_done()
-            self.assertEqual(r_err["type"], "abort")
-            self.assertEqual(r_err["reason"], "unknown")
+            r_err = await flow.async_run_progress(
+                "failing",
+                _boom,
+                on_error=lambda exc: flow.async_show_retry_menu(
+                    "deploy_failed", "retry", "back"
+                ),
+            )
+            self.assertEqual(r_err["type"], "menu")
+            self.assertEqual(r_err["menu_options"], ["retry", "back"])
 
-            menu = flow.async_show_retry_menu("deploy_failed", "retry", "back")
-            self.assertEqual(menu["type"], "menu")
-            self.assertEqual(menu["menu_options"], ["retry", "back"])
+            # 4. Unhandled slow error aborts cleanly
+            await flow.async_run_progress("failing2", _boom, fast_timeout=0.0)
+            await asyncio.sleep(0.05)
+            r_abort = await flow.async_step_progress_done()
+            self.assertEqual(r_abort["type"], "abort")
+            self.assertEqual(r_abort["reason"], "unknown")
 
         asyncio.run(_run())
