@@ -113,8 +113,8 @@ jobs:
     with:
       channel: "beta"
       version_override: ${{ needs.evaluate.outputs.version }}
-      prerelease: "true"
-      post_dev_bump: "false"
+      prerelease: ${{ 'true' }}
+      post_dev_bump: ${{ 'false' }}
       sync_counterpart: false
       custom_message: "Automated weekly beta release (${{ needs.evaluate.outputs.reason }})."
       runner: ${{ inputs.runner }}
