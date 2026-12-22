@@ -4,11 +4,18 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any
+from collections import deque
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from .logging_utils import RingBufferHandler
 
 DEFAULT_MAX_PAYLOAD_BYTES = 32768
 DEFAULT_MAX_MESSAGE_CHARS = 2048
 DEFAULT_MAX_STACK_CHARS = 4096
+DEFAULT_RATE_LIMIT_EVENTS = 60
+DEFAULT_RATE_LIMIT_WINDOW_SEC = 60.0
 
 
 def make_log_routes(
@@ -21,6 +28,8 @@ def make_log_routes(
 ) -> list[tuple[str, str, Callable[[Any], Awaitable[Any]]]]:
     """Return ``[(method, path, handler), ...]`` for ``GET /api/logs`` & ``POST /api/logs/client``."""
     from aiohttp import web
+
+    from .logging_utils import SecretRedactingFilter
 
     redactor = SecretRedactingFilter()
     fe_logger = logging.getLogger(f"{logger.name}.frontend")
