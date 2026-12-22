@@ -13,7 +13,14 @@ from types import SimpleNamespace
 import pytest
 
 _ROOT = Path(__file__).resolve().parents[1]
-_MOD_PATH = _ROOT / "packages" / "faserf-addon-sdk" / "src" / "faserf_addon_sdk" / "logging_utils.py"
+_MOD_PATH = (
+    _ROOT
+    / "packages"
+    / "faserf-addon-sdk"
+    / "src"
+    / "faserf_addon_sdk"
+    / "logging_utils.py"
+)
 
 
 def _load_logging_utils():
@@ -34,17 +41,23 @@ def test_load_addon_log_config_precedence(tmp_path: Path) -> None:
         json.dumps({"log_level": "warning", "log_format": "json"}),
         encoding="utf-8",
     )
-    cfg = lu.load_addon_log_config(opts_file, env={"LOG_LEVEL": "error", "LOG_FORMAT": "text"})
+    cfg = lu.load_addon_log_config(
+        opts_file, env={"LOG_LEVEL": "error", "LOG_FORMAT": "text"}
+    )
     assert cfg.level_name == "warning"
     assert cfg.log_format == "json"
     assert cfg.debug is False
 
-    opts_file.write_text(json.dumps({"log_level": "info", "debug": True}), encoding="utf-8")
+    opts_file.write_text(
+        json.dumps({"log_level": "info", "debug": True}), encoding="utf-8"
+    )
     cfg_debug = lu.load_addon_log_config(opts_file, env={})
     assert cfg_debug.level_name == "debug"
     assert cfg_debug.debug is True
 
-    cfg_env = lu.load_addon_log_config(tmp_path / "missing.json", env={"LOG_LEVEL": "error", "LOG_FORMAT": "json"})
+    cfg_env = lu.load_addon_log_config(
+        tmp_path / "missing.json", env={"LOG_LEVEL": "error", "LOG_FORMAT": "json"}
+    )
     assert cfg_env.level_name == "error"
     assert cfg_env.log_format == "json"
 
@@ -89,7 +102,9 @@ def test_ring_buffer_and_asyncio_handler() -> None:
     async def _run() -> None:
         loop = asyncio.get_running_loop()
         lu.install_asyncio_exception_handler(loop, logger)
-        loop.call_exception_handler({"message": "task blew up", "exception": RuntimeError("kaboom")})
+        loop.call_exception_handler(
+            {"message": "task blew up", "exception": RuntimeError("kaboom")}
+        )
 
     asyncio.run(_run())
     errs = buf.query(q="task blew up")

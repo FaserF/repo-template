@@ -40,12 +40,38 @@ _LEVEL_MAP: dict[str, int] = {
 }
 
 _FALLBACK_SCRUBBERS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
-    (re.compile(r"((?:Authorization|X-Api-Key|X-Auth-Token|Cookie|Set-Cookie)\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?)([^\s;\"']+)", re.IGNORECASE), r"\1[REDACTED_TOKEN]"),
-    (re.compile(r"(\bBearer\s+)([A-Za-z0-9._~+/=-]{8,})", re.IGNORECASE), r"\1[REDACTED_TOKEN]"),
-    (re.compile(r"\b([a-zA-Z][a-zA-Z0-9+.-]*://)([^:@/\s]+):([^@/\s]+)@"), r"\1[REDACTED_CRED]@"),
-    (re.compile(r"((?:password|passwd|pwd|secret|token|api[_-]?key|access_token|refresh_token|client_secret|pin|passphrase|session_id|session_token|cookie)\s*[:=]\s*['\"]?)([^\s'\",;}\]]+)", re.IGNORECASE), r"\1[REDACTED_SECRET]"),
-    (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[REDACTED_EMAIL]"),
+    (
+        re.compile(
+            r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
+        ),
+        "[REDACTED_PRIVATE_KEY]",
+    ),
+    (
+        re.compile(
+            r"((?:Authorization|X-Api-Key|X-Auth-Token|Cookie|Set-Cookie)\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?)([^\s;\"']+)",
+            re.IGNORECASE,
+        ),
+        r"\1[REDACTED_TOKEN]",
+    ),
+    (
+        re.compile(r"(\bBearer\s+)([A-Za-z0-9._~+/=-]{8,})", re.IGNORECASE),
+        r"\1[REDACTED_TOKEN]",
+    ),
+    (
+        re.compile(r"\b([a-zA-Z][a-zA-Z0-9+.-]*://)([^:@/\s]+):([^@/\s]+)@"),
+        r"\1[REDACTED_CRED]@",
+    ),
+    (
+        re.compile(
+            r"((?:password|passwd|pwd|secret|token|api[_-]?key|access_token|refresh_token|client_secret|pin|passphrase|session_id|session_token|cookie)\s*[:=]\s*['\"]?)([^\s'\",;}\]]+)",
+            re.IGNORECASE,
+        ),
+        r"\1[REDACTED_SECRET]",
+    ),
+    (
+        re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+        "[REDACTED_EMAIL]",
+    ),
 )
 
 
@@ -98,9 +124,11 @@ def load_addon_log_config(
     if debug_flag:
         raw_level = "debug"
     level_name, level_int = parse_log_level(raw_level, default=default_level)
-    raw_fmt = str(
-        opts.get("log_format") or environ.get("LOG_FORMAT") or default_format
-    ).strip().lower()
+    raw_fmt = (
+        str(opts.get("log_format") or environ.get("LOG_FORMAT") or default_format)
+        .strip()
+        .lower()
+    )
     log_format = raw_fmt if raw_fmt in VALID_FORMATS else default_format
     return AddonLogConfig(
         level_name=level_name,
@@ -298,7 +326,9 @@ def install_asyncio_exception_handler(
         exc = context.get("exception")
         msg = context.get("message", "Unhandled asyncio exception")
         if exc is not None:
-            logger.error("%s: %s", msg, exc, exc_info=(type(exc), exc, exc.__traceback__))
+            logger.error(
+                "%s: %s", msg, exc, exc_info=(type(exc), exc, exc.__traceback__)
+            )
         else:
             logger.error("%s", msg)
 
@@ -336,7 +366,10 @@ def setup_addon_logging(
     app_logger.setLevel(cfg.level)
 
     if install_hooks:
-        def _sys_hook(exc_type: type[BaseException], exc: BaseException, tb: Any) -> None:
+
+        def _sys_hook(
+            exc_type: type[BaseException], exc: BaseException, tb: Any
+        ) -> None:
             if issubclass(exc_type, KeyboardInterrupt):
                 sys.__excepthook__(exc_type, exc, tb)
                 return
@@ -436,7 +469,10 @@ def make_log_routes(
     async def _handle_client_log(request: web.Request) -> web.Response:
         if (request.content_length or 0) > DEFAULT_MAX_PAYLOAD_BYTES:
             return web.json_response(
-                {"ok": False, "error": {"code": "too_large", "message": "Payload too large"}},
+                {
+                    "ok": False,
+                    "error": {"code": "too_large", "message": "Payload too large"},
+                },
                 status=413,
             )
         try:
@@ -452,7 +488,9 @@ def make_log_routes(
             if not isinstance(raw, dict) or not _allow(client_key):
                 continue
             _lvl_name, lvl_int = parse_log_level(raw.get("level"), default="warning")
-            msg = redactor.redact(str(raw.get("message", "")))[:DEFAULT_MAX_MESSAGE_CHARS]
+            msg = redactor.redact(str(raw.get("message", "")))[
+                :DEFAULT_MAX_MESSAGE_CHARS
+            ]
             if not msg:
                 continue
             source = redactor.redact(str(raw.get("source", "ui")))[:120]

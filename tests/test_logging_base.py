@@ -9,7 +9,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 _ROOT = Path(__file__).resolve().parents[1]
-_MOD_PATH = _ROOT / "packages" / "faserf-ha-templates" / "src" / "faserf_ha_templates" / "logging_base.py"
+_MOD_PATH = (
+    _ROOT
+    / "packages"
+    / "faserf-ha-templates"
+    / "src"
+    / "faserf_ha_templates"
+    / "logging_base.py"
+)
 
 
 def _load_logging_base():
@@ -69,14 +76,20 @@ def test_setup_integration_logging_idempotent_and_ring_buffer() -> None:
     logger.filters.clear()
 
     entry = SimpleNamespace(options={"log_level": "debug"}, data={})
-    l1, b1, f1 = lb.setup_integration_logging("test_unified_log", entry, logger=logger, buffer_size=20)
-    l2, b2, f2 = lb.setup_integration_logging("test_unified_log", entry, logger=logger, buffer_size=20)
+    l1, b1, f1 = lb.setup_integration_logging(
+        "test_unified_log", entry, logger=logger, buffer_size=20
+    )
+    l2, b2, f2 = lb.setup_integration_logging(
+        "test_unified_log", entry, logger=logger, buffer_size=20
+    )
     assert l1 is l2
     assert b1 is b2
     assert f1 is f2
     assert l1.level == logging.DEBUG
 
-    l1.warning("token=abc123secret failed", extra={"origin": "frontend", "trace_id": "tr-1"})
+    l1.warning(
+        "token=abc123secret failed", extra={"origin": "frontend", "trace_id": "tr-1"}
+    )
     l1.info("backend ready")
 
     all_entries = b1.query(limit=10)
@@ -89,7 +102,9 @@ def test_setup_integration_logging_idempotent_and_ring_buffer() -> None:
     assert len(fe_only) == 1
     assert b1.query(level="info")[0]["message"] == "backend ready"
 
-    lb.apply_log_level_from_entry(l1, SimpleNamespace(options={"log_level": "error"}, data={}))
+    lb.apply_log_level_from_entry(
+        l1, SimpleNamespace(options={"log_level": "error"}, data={})
+    )
     assert l1.level == logging.ERROR
 
 

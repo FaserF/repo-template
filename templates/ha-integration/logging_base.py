@@ -359,7 +359,9 @@ def register_frontend_log_endpoint(
                 if not msg:
                     continue
                 source = scrub.redact(str(raw.get("source", "ui")))[:120]
-                stack = scrub.redact(str(raw.get("stack", "")))[:DEFAULT_MAX_STACK_CHARS]
+                stack = scrub.redact(str(raw.get("stack", "")))[
+                    :DEFAULT_MAX_STACK_CHARS
+                ]
                 trace_id = str(raw.get("trace_id", ""))[:64]
                 extra = {
                     "origin": "frontend",
@@ -367,7 +369,9 @@ def register_frontend_log_endpoint(
                     "trace_id": trace_id or None,
                     "stack": stack or None,
                 }
-                suffix = f" | stack={stack}" if stack and lvl_int >= logging.ERROR else ""
+                suffix = (
+                    f" | stack={stack}" if stack and lvl_int >= logging.ERROR else ""
+                )
                 fe_logger.log(
                     lvl_int,
                     "[%s] %s%s",
