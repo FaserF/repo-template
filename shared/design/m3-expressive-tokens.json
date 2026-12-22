@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "faserf-m3-expressive-glass",
+  "version": "1.0.0",
+  "description": "Cross-platform Material You (M3 Expressive) + Glassmorphism design tokens for Android 11+ TV, Android 12-17+ Phones, iOS, and Web/PWA.",
+  "radii_dp": {
+    "pill": 999,
+    "xl": 28,
+    "lg": 20,
+    "md": 16,
+    "sm": 12
+  },
+  "colors_dark": {
+    "surface_base": "#020617",
+    "surface_container_low": "#07111F",
+    "surface_container": "#0F172A",
+    "surface_container_high": "#1E293B",
+    "accent_primary": "#38BDF8",
+    "accent_secondary": "#2DD4BF",
+    "accent_tertiary": "#818CF8",
+    "accent_positive": "#22C55E",
+    "accent_warning": "#F59E0B",
+    "accent_danger": "#FB7185",
+    "on_surface": "#FFFFFF",
+    "on_surface_muted": "#CBD5E1",
+    "on_surface_subtle": "#94A3B8"
+  },
+  "glass": {
+    "fill": "rgba(15, 23, 42, 0.32)",
+    "fill_subtle": "rgba(15, 23, 42, 0.22)",
+    "fill_strong": "rgba(15, 23, 42, 0.53)",
+    "hairline": "rgba(255, 255, 255, 0.16)",
+    "hairline_strong": "rgba(255, 255, 255, 0.24)",
+    "backdrop_blur_px_web_ios": 24,
+    "disable_blur_on_low_ram_tv": true
+  },
+  "motion": {
+    "tv_tab_fade_ms": 0,
+    "phone_transition_ms": 180,
+    "expressive_spring_damping": 0.78
+  }
+}
