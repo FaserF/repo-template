@@ -1,6 +1,7 @@
 export * from "./theme";
 export * from "./format";
 export * from "./view-state";
+export * from "./logger";
 export { FaserfAppShell } from "./components/app-shell";
 export { FaserfFooter } from "./components/footer";
 export { FaserfThemeSwitch } from "./components/theme-switch";

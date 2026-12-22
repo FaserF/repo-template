@@ -66,6 +66,8 @@ def build_redacted_diagnostics(
     coordinator_data: dict[str, Any] | None = None,
     extra: dict[str, Any] | None = None,
     redact_keys: set[str] | None = None,
+    log_buffer: Any | None = None,
+    max_log_entries: int = 100,
 ) -> dict[str, Any]:
     """Return redacted diagnostics payload safe for sharing in GitHub issues."""
     keys = redact_keys or DEFAULT_TO_REDACT
@@ -75,4 +77,6 @@ def build_redacted_diagnostics(
     }
     if extra:
         payload["extra"] = async_redact_data(extra, keys)
+    if log_buffer is not None and hasattr(log_buffer, "query"):
+        payload["logs"] = log_buffer.query(limit=max_log_entries)
     return payload
