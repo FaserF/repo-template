@@ -314,11 +314,26 @@ jobs:
             )
           done
 
+      - name: Package FaserF AGY Theme Asset (if present)
+        id: agy-theme-zip
+        if: steps.meta.outputs.skip_release != 'true'
+        shell: bash
+        run: |
+          if [ -f "packages/faserf-agy-theme/plugin.json" ]; then
+            node packages/faserf-agy-theme/scripts/generate-agy-theme.mjs --check
+            node --test packages/faserf-agy-theme/theme.test.mjs
+            mkdir -p dist_theme
+            (cd packages/faserf-agy-theme && zip -r ../../dist_theme/faserf-agy-theme.zip plugin.json themes cli assets)
+            echo "files=dist_theme/faserf-agy-theme.zip" >> "$GITHUB_OUTPUT"
+          else
+            echo "files=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Generate Release SHA256SUMS.txt
         id: sha256sums
         if: steps.meta.outputs.skip_release != 'true'
         env:
-          FILES: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files }}
+          FILES: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files || steps.agy-theme-zip.outputs.files }}
         shell: bash
         run: python3 /tmp/fleet-scripts/release_packaging.py sha256sums
 
@@ -330,7 +345,7 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.tag }}
           body_path: /tmp/gh_release_body.md
-          files: ${{ steps.sha256sums.outputs.files || inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files }}
+          files: ${{ steps.sha256sums.outputs.files || inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files || steps.agy-theme-zip.outputs.files }}
           draft: ${{ inputs.draft }}
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           overwrite_files: true

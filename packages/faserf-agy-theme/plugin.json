@@ -1,0 +1,18 @@
+{
+  "name": "faserf-agy-theme",
+  "displayName": "FaserF Dark",
+  "version": "8.0.6",
+  "description": "Official FaserF v8 Dark UI theme generated from @faserf/tokens with indigo-blue accents and subtle animated Home & Chat SVG wallpapers.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "FaserF",
+    "url": "https://github.com/FaserF"
+  },
+  "homepage": "https://github.com/FaserF/repo-template",
+  "repository": "https://github.com/FaserF/repo-template",
+  "suggestedPrompts": [
+    "Preview the FaserF Dark theme accents and syntax colors",
+    "Check WCAG contrast ratios for FaserF Dark tokens",
+    "Regenerate @faserf/agy-theme from shared-tokens"
+  ]
+}

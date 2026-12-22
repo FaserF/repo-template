@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="topGlow" cx="18%" cy="8%" r="48%">
+      <stop offset="0%" stop-color="#4873de" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#060a11" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cornerGlow" cx="88%" cy="92%" r="46%">
+      <stop offset="0%" stop-color="#51cec7" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#060a11" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="40" height="40" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="0.85" fill="#ffffff" fill-opacity="0.032"/>
+    </pattern>
+    <style>
+      @keyframes ambient {
+        0%, 100% { opacity: 0.72; }
+        50% { opacity: 1; }
+      }
+      .glow { animation: ambient 28s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .glow { animation: none; opacity: 0.85; }
+      }
+    </style>
+  </defs>
+  <rect width="1600" height="900" fill="#060a11"/>
+  <g class="glow">
+    <rect width="1600" height="900" fill="url(#topGlow)"/>
+    <rect width="1600" height="900" fill="url(#cornerGlow)"/>
+  </g>
+  <rect width="1600" height="900" fill="url(#dots)"/>
+</svg>

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="orbA" cx="50%" cy="22%" r="55%">
+      <stop offset="0%" stop-color="#4873de" stop-opacity="0.46"/>
+      <stop offset="48%" stop-color="#4873de" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#060a11" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbB" cx="76%" cy="38%" r="42%">
+      <stop offset="0%" stop-color="#51cec7" stop-opacity="0.24"/>
+      <stop offset="55%" stop-color="#51cec7" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#060a11" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbC" cx="22%" cy="44%" r="40%">
+      <stop offset="0%" stop-color="#c099ff" stop-opacity="0.20"/>
+      <stop offset="60%" stop-color="#c099ff" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#060a11" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M 64 0 L 0 0 0 64" fill="none" stroke="#ffffff" stroke-opacity="0.032" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="arc" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c099ff" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#88afff" stop-opacity="0.45"/>
+      <stop offset="72%" stop-color="#51cec7" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#51cec7" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      @keyframes driftA {
+        0%, 100% { transform: translate(0px, 0px) scale(1); }
+        50% { transform: translate(36px, -20px) scale(1.06); }
+      }
+      @keyframes driftB {
+        0%, 100% { transform: translate(0px, 0px) scale(1); }
+        50% { transform: translate(-42px, 24px) scale(1.08); }
+      }
+      @keyframes pulseArc {
+        0%, 100% { opacity: 0.45; }
+        50% { opacity: 0.85; }
+      }
+      .a { transform-origin: 50% 25%; animation: driftA 24s ease-in-out infinite; }
+      .b { transform-origin: 72% 38%; animation: driftB 30s ease-in-out infinite; }
+      .c { transform-origin: 24% 42%; animation: driftA 28s ease-in-out infinite reverse; }
+      .arc { animation: pulseArc 16s ease-in-out infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .a, .b, .c, .arc { animation: none; }
+      }
+    </style>
+  </defs>
+  <rect width="1600" height="900" fill="#060a11"/>
+  <g class="a"><rect width="1600" height="900" fill="url(#orbA)"/></g>
+  <g class="b"><rect width="1600" height="900" fill="url(#orbB)"/></g>
+  <g class="c"><rect width="1600" height="900" fill="url(#orbC)"/></g>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+  <path class="arc" d="M -80 540 Q 800 180 1680 510" fill="none" stroke="url(#arc)" stroke-width="1.6"/>
+  <path class="arc" d="M -80 610 Q 800 280 1680 580" fill="none" stroke="url(#arc)" stroke-width="0.9" stroke-opacity="0.55"/>
+</svg>

@@ -1,0 +1,15 @@
+{
+  "name": "FaserF Dark",
+  "type": "dark",
+  "colors": {
+    "background": "#060a11",
+    "surface": "#0e141c",
+    "accent": "#88afff",
+    "text": "#ecf1f5",
+    "muted": "#9fa9b6",
+    "border": "#263042",
+    "success": "#4ac06c",
+    "warning": "#f5a91f",
+    "error": "#f75d59"
+  }
+}
