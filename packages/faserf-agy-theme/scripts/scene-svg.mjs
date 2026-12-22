@@ -323,29 +323,77 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
       <stop offset="100%" stop-color="${tp.bg}" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="botAura" cx="90%" cy="94%" r="48%">
-      <stop offset="0%" stop-color="${sa.accent}" stop-opacity="0.10"/>
+      <stop offset="0%" stop-color="${sa.accent}" stop-opacity="0.12"/>
       <stop offset="100%" stop-color="${tp.bg}" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="cShell" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.26"/>
+      <stop offset="50%" stop-color="${primary}" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="${card}" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="cEdge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="${link}" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="${codeFg}" stop-opacity="0.34"/>
+    </linearGradient>
+    <linearGradient id="cBeam" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="${codeFg}" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="${primary}" stop-opacity="0"/>
+    </linearGradient>
     <pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse">
       <circle cx="1.2" cy="1.2" r="0.8" fill="#ffffff" fill-opacity="0.030"/>
     </pattern>
     <style>
-      @keyframes wmFloat { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
-      .wm { animation: wmFloat 6s ease-in-out infinite; }
-      @media (prefers-reduced-motion: reduce) { .wm { animation: none; } }
+      @keyframes chatPatrol {
+        0%,100%{transform:translate(0px,0px) rotate(0deg)}
+        25%{transform:translate(-18px,-160px) rotate(-6deg)}
+        50%{transform:translate(10px,-310px) rotate(5deg)}
+        75%{transform:translate(-12px,-120px) rotate(-4deg)}
+      }
+      @keyframes cFinL { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(-34deg)} }
+      @keyframes cFinR { 0%,100%{transform:rotate(8deg)} 50%{transform:rotate(34deg)} }
+      @keyframes cEyes { 0%,24%,100%{transform:scaleY(1)} 28%,32%{transform:scaleY(0.12)} 62%,72%{transform:translateX(-3px)} }
+      @keyframes cCube { 0%{transform:translateY(28px);opacity:0} 30%{opacity:.85} 100%{transform:translateY(-26px);opacity:0} }
+      .cBot { animation: chatPatrol 18s ease-in-out infinite; }
+      .cFinL { animation: cFinL 2.2s ease-in-out infinite; }
+      .cFinR { animation: cFinR 2.2s ease-in-out infinite; }
+      .cEyes { animation: cEyes 6.5s ease-in-out infinite; }
+      .cCube1 { animation: cCube 3.6s ease-in-out infinite; }
+      .cCube2 { animation: cCube 4.4s ease-in-out infinite 1.4s; }
+      @media (prefers-reduced-motion: reduce) {
+        .cBot,.cFinL,.cFinR,.cEyes,.cCube1,.cCube2 { animation: none; }
+      }
     </style>
   </defs>
   <rect width="1600" height="900" fill="${tp.bg}"/>
   <rect width="1600" height="900" fill="url(#topAura)"/>
   <rect width="1600" height="900" fill="url(#botAura)"/>
   <rect width="1600" height="900" fill="url(#dots)"/>
-  <g transform="translate(1496 804)" opacity="0.15">
-    <g class="wm">
-      <path d="M -28 4 C -28 -20 -16 -30 0 -30 C 16 -30 28 -20 28 4 C 28 18 17 24 0 24 C -17 24 -28 18 -28 4 Z" fill="${card}" stroke="${link}" stroke-width="1.6"/>
-      <ellipse cx="0" cy="26" rx="34" ry="8" fill="none" stroke="${sa.accent}" stroke-width="1"/>
-      <rect x="-20" y="-12" width="40" height="17" rx="8.5" fill="#050912"/>
-      <circle cx="-8" cy="-3.5" r="2.8" fill="${codeFg}"/>
-      <circle cx="8" cy="-3.5" r="2.8" fill="${codeFg}"/>
+
+  <!-- Visible Zero-G sidekick gliding along right chat margin (clear of reading column) -->
+  <g transform="translate(1365 610)" opacity="0.68">
+    <g class="cBot">
+      <polygon points="-22,26 22,26 38,68 -38,68" fill="url(#cBeam)"/>
+      <g transform="translate(-14 42)"><rect class="cCube1" x="-3.5" y="-3.5" width="7" height="7" rx="1.5" fill="${sa.accent}"/></g>
+      <g transform="translate(14 46)"><rect class="cCube2" x="-3" y="-3" width="6" height="6" rx="1.5" fill="${codeFg}"/></g>
+      <ellipse cx="0" cy="30" rx="40" ry="9" fill="none" stroke="${codeFg}" stroke-opacity="0.52" stroke-width="1.6" stroke-dasharray="18 8"/>
+      <g transform="translate(-38 2)"><rect class="cFinL" x="-10" y="-4.5" width="13" height="9" rx="4.5" fill="url(#cShell)" stroke="url(#cEdge)" stroke-width="1.2"/></g>
+      <g transform="translate(38 2)"><rect class="cFinR" x="-3" y="-4.5" width="13" height="9" rx="4.5" fill="url(#cShell)" stroke="url(#cEdge)" stroke-width="1.2"/></g>
+      <g transform="scale(0.74)">
+        <path d="M -46 6 C -46 -34 -26 -48 0 -48 C 26 -48 46 -34 46 6 C 46 28 28 38 0 38 C -28 38 -46 28 -46 6 Z" fill="url(#cShell)" stroke="url(#cEdge)" stroke-width="2.2"/>
+        <rect x="-34" y="-22" width="68" height="30" rx="15" fill="#040812" fill-opacity="0.94" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
+        <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.48"/>
+        <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.48"/>
+        <g class="cEyes">
+          <ellipse cx="-14" cy="-9" rx="5.2" ry="6.5" fill="${codeFg}"/>
+          <circle cx="-12.5" cy="-11.5" r="2" fill="#ffffff"/>
+          <ellipse cx="14" cy="-9" rx="5.2" ry="6.5" fill="${codeFg}"/>
+          <circle cx="15.5" cy="-11.5" r="2" fill="#ffffff"/>
+          <path d="M -5 -1 Q 0 4 5 -1" fill="none" stroke="${codeFg}" stroke-width="1.8" stroke-linecap="round"/>
+        </g>
+        <path d="M -10 20 L 0 12 L 10 20" fill="none" stroke="${fg}" stroke-opacity="0.86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        ${renderAccessory(s, w, sa)}
+      </g>
     </g>
   </g>
 </svg>
