@@ -3,55 +3,60 @@
   "label": "FaserF Dark",
   "mode": "dark",
   "seeds": {
-    "background": "#060a11",
-    "foreground": "#ecf1f5",
-    "primary": "#88afff",
-    "primaryForeground": "#010203",
-    "codeForeground": "#51cec7",
-    "sidebar": "#060a11",
-    "card": "#0e141c",
-    "homeGlow": "#4873de57",
-    "border": "#ffffff1e",
-    "cardBorder": "#ffffff22",
-    "link": "#88afff",
+    "background": "#070b14",
+    "foreground": "#eef2f9",
+    "primary": "#3b5bdb",
+    "primaryForeground": "#f8fafc",
+    "codeForeground": "#56b6c2",
+    "sidebar": "#060911",
+    "card": "#0e1422",
+    "homeGlow": "#3b5bdb5c",
+    "border": "#ffffff1c",
+    "cardBorder": "#ffffff24",
+    "link": "#6d8dff",
     "success": "#4ac06c",
     "warning": "#f5a91f",
     "error": "#f75d59",
-    "sidebarStrong": "#070b14",
-    "cardStrong": "#171d26",
-    "borderStrong": "#ffffff36",
-    "cardBorderStrong": "#ffffff44"
+    "sidebarStrong": "#04070d",
+    "cardStrong": "#151e30",
+    "borderStrong": "#6d8dff48",
+    "cardBorderStrong": "#6d8dff55"
   },
   "syntax": {
-    "comment": "#94a3b8",
-    "punctuation": "#9fa9b6",
-    "property": "#51cec7",
+    "comment": "#8093ad",
+    "punctuation": "#8e9eb5",
+    "property": "#56b6c2",
     "deleted": "#f75d59",
     "inserted": "#4ac06c",
-    "tag": "#88afff",
+    "tag": "#6d8dff",
     "constant": "#f5a91f",
     "number": "#f5a91f",
     "string": "#4ac06c",
-    "attrName": "#51cec7",
+    "attrName": "#56b6c2",
     "builtin": "#c099ff",
-    "operator": "#9fa9b6",
-    "variable": "#ecf1f5",
+    "operator": "#8e9eb5",
+    "variable": "#eef2f9",
     "attrValue": "#4ac06c",
     "keyword": "#c099ff",
-    "function": "#88afff",
+    "function": "#6d8dff",
     "className": "#f5a91f",
-    "regex": "#51cec7"
+    "regex": "#56b6c2"
   },
   "wallpapers": {
     "home": {
       "src": "assets/home.svg",
       "rendering": "auto",
-      "opacity": 0.92
+      "opacity": 0.96
     },
     "chat": {
       "src": "assets/chat.svg",
       "rendering": "auto",
-      "opacity": 0.72
+      "opacity": 0.78
+    },
+    "chatColumn": {
+      "src": "assets/chat-column.svg",
+      "rendering": "auto",
+      "opacity": 0.85
     }
   }
 }
