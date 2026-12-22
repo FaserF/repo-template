@@ -131,7 +131,29 @@ jobs:
           mapfile -t changed_files < <(git status --porcelain | cut -c4- | sed 's/^.* -> //')
           git add -- "${changed_files[@]}"
           git commit -m "chore(template): materialize synced files and panel bundles for ${{ steps.ref.outputs.tag }}"
-          git push --force-with-lease
+          if ! push_err="$(git push --force-with-lease 2>&1)"; then
+            echo "$push_err"
+            if echo "$push_err" | grep -qE "without .*workflows.* permission|refusing to allow a GitHub App"; then
+              echo "::warning::Token lacks 'workflows' permission; retrying commit without .github/workflows/* changes."
+              git reset HEAD~1
+              mapfile -t non_wf_files < <(git status --porcelain | cut -c4- | sed 's/^.* -> //' | grep -v '^\.github/workflows/' || true)
+              git checkout -- .github/workflows/ 2>/dev/null || true
+              git clean -fd .github/workflows/ 2>/dev/null || true
+              if [ "${#non_wf_files[@]}" -eq 0 ]; then
+                echo "Only .github/workflows/* files changed; skipping push cleanly."
+                exit 0
+              fi
+              git add -- "${non_wf_files[@]}"
+              if git diff --cached --quiet; then
+                echo "No non-workflow changes staged; skipping push cleanly."
+                exit 0
+              fi
+              git commit -m "chore(template): materialize synced files and panel bundles for ${{ steps.ref.outputs.tag }}"
+              git push --force-with-lease
+            else
+              exit 1
+            fi
+          fi
 
       - name: Ensure Renovate-style Rebase Checkbox on PR
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
