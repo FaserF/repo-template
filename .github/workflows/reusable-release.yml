@@ -323,7 +323,7 @@ jobs:
             node packages/faserf-agy-theme/scripts/generate-agy-theme.mjs --check
             node --test packages/faserf-agy-theme/theme.test.mjs
             mkdir -p dist_theme
-            (cd packages/faserf-agy-theme && zip -r ../../dist_theme/faserf-agy-theme.zip plugin.json themes cli assets)
+            (cd packages/faserf-agy-theme && zip -r ../../dist_theme/faserf-agy-theme.zip plugin.json themes cli assets scripts)
             echo "files=dist_theme/faserf-agy-theme.zip" >> "$GITHUB_OUTPUT"
           else
             echo "files=" >> "$GITHUB_OUTPUT"
