@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/shared/ecosystem/mutual-discovery-spec.json",
+  "title": "FaserF Mutual Service Discovery Specification",
+  "version": "1.0.0",
+  "description": "Zero-touch MQTT + mDNS mutual discovery protocol between launchers, desktop/mobile apps, Hermes agents, and Home Assistant add-ons.",
+  "mqtt": {
+    "announcement_topic_pattern": "{topic_prefix}/discovery/{service}/{instance_id}",
+    "pair_request_topic_pattern": "{topic_prefix}/discovery/{service}/{instance_id}/pair_request",
+    "pair_response_topic_pattern": "{topic_prefix}/discovery/{client_id}/pair_response",
+    "retain_announcement": true,
+    "qos": 1,
+    "ttl_seconds": 300
+  },
+  "mdns_fallback": {
+    "media_hub": "_faserf-media._tcp.local.",
+    "hermes": "_faserf-hermes._tcp.local.",
+    "launcher": "_faserf-launcher._tcp.local."
+  },
+  "announcement_payload": {
+    "required": ["service", "instance_id", "version", "base_url", "capabilities", "auth_modes"],
+    "optional": ["ws_url", "mqtt_prefix", "backup_api", "bootstrap_api", "updated_at"],
+    "known_capabilities": [
+      "media_hub",
+      "jellyfin",
+      "iptv",
+      "seerr",
+      "backups",
+      "hermes_chat",
+      "screensaver",
+      "tv_remote",
+      "dual_notify"
+    ]
+  },
+  "security_rules": [
+    "Never broadcast raw API keys, passwords, or long-lived tokens in retained MQTT discovery payloads.",
+    "Exchange bootstrap credentials only after authenticated REST or one-time pairing verification.",
+    "Treat LAN discovery announcements as untrusted hints until TLS/token handshake succeeds."
+  ]
+}

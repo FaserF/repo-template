@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/shared/ecosystem/mqtt-discovery-spec.json",
+  "title": "FaserF Unified Home Assistant MQTT Auto-Discovery Specification",
+  "version": "1.0.0",
+  "description": "Zero-hardcoding Home Assistant MQTT Auto-Discovery schema for FaserF Android TV launchers, desktop apps, and companion add-ons.",
+  "discovery_prefix_default": "homeassistant",
+  "base_topic_pattern": "{topic_prefix}/device/{device_id}",
+  "availability": {
+    "topic": "{base_topic}/availability",
+    "payload_available": "online",
+    "payload_not_available": "offline",
+    "qos": 1,
+    "retain": true
+  },
+  "device_info": {
+    "required": ["identifiers", "name", "manufacturer", "model", "sw_version"],
+    "optional": ["hw_version", "configuration_url", "connections"],
+    "connections_example": [["mac", "aa:bb:cc:dd:ee:ff"]]
+  },
+  "entity_contracts": {
+    "notify": {
+      "command_topic": "{base_topic}/notify/command",
+      "action_callback_topic": "{base_topic}/notify/action",
+      "payload_fields": [
+        "id",
+        "title",
+        "message",
+        "icon",
+        "duration_s",
+        "position",
+        "priority",
+        "channel",
+        "media_type",
+        "media_url",
+        "actions",
+        "post_system_notification"
+      ]
+    },
+    "media_player": {
+      "state_topic": "{base_topic}/media_player/state",
+      "command_topic": "{base_topic}/media_player/command",
+      "attributes_topic": "{base_topic}/media_player/attributes",
+      "states": ["playing", "paused", "idle", "standby", "off", "unavailable"],
+      "commands": [
+        "play",
+        "pause",
+        "play_pause",
+        "stop",
+        "next",
+        "previous",
+        "seek",
+        "volume_set",
+        "volume_up",
+        "volume_down",
+        "mute",
+        "select_source",
+        "turn_on",
+        "turn_off"
+      ]
+    },
+    "remote": {
+      "state_topic": "{base_topic}/remote/state",
+      "command_topic": "{base_topic}/remote/command",
+      "supported_actions": [
+        "turn_on",
+        "turn_off",
+        "key_event",
+        "send_command",
+        "input_text",
+        "launch_app",
+        "open_uri",
+        "wol_metadata"
+      ]
+    },
+    "update": {
+      "state_topic": "{base_topic}/update/{target}/state",
+      "command_topic": "{base_topic}/update/{target}/install",
+      "payload_install": "INSTALL",
+      "payload_check": "CHECK",
+      "state_fields": [
+        "installed_version",
+        "latest_version",
+        "title",
+        "release_summary",
+        "release_url",
+        "in_progress",
+        "update_percentage",
+        "entity_picture",
+        "error"
+      ],
+      "standard_tv_targets": ["os", "launcher", "smarttube", "play_store"]
+    },
+    "select": {
+      "state_topic": "{base_topic}/select/{key}/state",
+      "command_topic": "{base_topic}/select/{key}/set"
+    },
+    "button": {
+      "command_topic": "{base_topic}/button/{key}/press",
+      "payload_press": "PRESS"
+    },
+    "text": {
+      "state_topic": "{base_topic}/text/{key}/state",
+      "command_topic": "{base_topic}/text/{key}/set"
+    },
+    "sensor": {
+      "state_topic": "{base_topic}/sensor/{key}/state",
+      "attributes_topic": "{base_topic}/sensor/{key}/attributes"
+    },
+    "binary_sensor": {
+      "state_topic": "{base_topic}/binary_sensor/{key}/state",
+      "payload_on": "ON",
+      "payload_off": "OFF"
+    }
+  }
+}

@@ -245,6 +245,11 @@ repos:
     type: python
     eco: app
     language: Python
+  - name: flick-tv
+    type: android-app
+    eco: app
+    language: Kotlin
+    fork: true
   - name: fabiseitz.de
     type: web
     eco: app

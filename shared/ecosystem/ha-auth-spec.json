@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/shared/ecosystem/ha-auth-spec.json",
+  "title": "FaserF Unified Home Assistant Auth Specification",
+  "version": "1.0.0",
+  "description": "Cross-platform authentication contract shared across Android TV/mobile APKs, desktop EXEs, Home Assistant add-ons, and integrations.",
+  "supported_modes": [
+    "ha_oidc_pkce",
+    "ha_llat_token",
+    "tv_qr_pairing",
+    "ingress_peer_trust",
+    "local_break_glass"
+  ],
+  "callback_uri_patterns": {
+    "android_tv": "<application_id>://auth-callback",
+    "android_mobile": "<application_id>://auth-callback",
+    "desktop_loopback": "http://127.0.0.1:<ephemeral_port>/auth/callback",
+    "addon_web": "<public_url>/api/v1/auth/oidc/callback"
+  },
+  "tv_qr_pairing": {
+    "ttl_seconds": 300,
+    "code_format": "XXXX-XX",
+    "endpoints": {
+      "create": "/api/v1/auth/tv/pair/start",
+      "poll": "/api/v1/auth/tv/pair/poll",
+      "approve": "/api/v1/auth/tv/pair/approve"
+    },
+    "one_time_consumption": true
+  },
+  "session_storage": {
+    "android": "Android Keystore AES-GCM encrypted SharedPreferences",
+    "desktop": "OS credential vault (Keychain / Credential Manager / Secret Service)",
+    "addon": "HMAC-SHA256 signed HttpOnly SameSite=Lax session cookie"
+  },
+  "profile_mapping": {
+    "fields": ["subject", "display_name", "email", "role", "groups", "avatar_url"],
+    "default_role": "member",
+    "admin_roles": ["admin", "owner"]
+  }
+}
