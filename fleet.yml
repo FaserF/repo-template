@@ -31,6 +31,32 @@ ignored:
     reason: excluded from fleet
   - name: hass-oidc-server
     reason: excluded from fleet
+  - name: website
+    reason: archived legacy PHP site
+  - name: brands
+    reason: upstream fork (not fleet-managed)
+  - name: chefkoch
+    reason: upstream fork (not fleet-managed)
+  - name: default
+    reason: upstream fork (not fleet-managed)
+  - name: hatasmota
+    reason: upstream fork (not fleet-managed)
+  - name: HeliPort
+    reason: upstream fork (not fleet-managed)
+  - name: home-assistant-prismatik
+    reason: upstream fork (not fleet-managed)
+  - name: oci-python-sdk
+    reason: upstream fork (not fleet-managed)
+  - name: qmk_firmware_master
+    reason: upstream fork (not fleet-managed)
+  - name: switch-assistant
+    reason: upstream fork (not fleet-managed)
+  - name: tado_aa
+    reason: upstream fork (not fleet-managed)
+  - name: Winget-AutoUpdate
+    reason: upstream fork (not fleet-managed)
+  - name: winget-pkgs
+    reason: upstream fork (not fleet-managed)
 
 # Source repositories managed across the fleet.
 # eco: ha | jellyfin | infra | app
@@ -47,7 +73,7 @@ repos:
   - name: ha-boulderwelt
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-chefkoch
     type: ha-integration
     eco: ha
@@ -67,7 +93,7 @@ repos:
   - name: ha-dieliga
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-drillisch
     type: ha-integration
     eco: ha
@@ -75,7 +101,7 @@ repos:
   - name: ha-eversports
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-finance-hub
     type: ha-integration
     eco: ha
@@ -106,7 +132,7 @@ repos:
   - name: ha-headscale
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-hermes-agent
     type: ha-integration
     eco: ha
@@ -114,7 +140,7 @@ repos:
   - name: ha-kadermanager
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-keyforsteam
     type: ha-integration
     eco: ha
@@ -146,7 +172,7 @@ repos:
   - name: ha-phoenixbad
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-rclone-backup
     type: ha-integration
     eco: ha
@@ -154,7 +180,7 @@ repos:
   - name: ha-revera
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-sentinel
     type: ha-integration
     eco: ha
@@ -178,7 +204,7 @@ repos:
   - name: ha-webserver
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-whatsapp
     type: ha-integration
     eco: ha
@@ -186,11 +212,11 @@ repos:
   - name: ha-wurstserver
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
   - name: ha-zorneding
     type: ha-integration
     eco: ha
-    language: JavaScript
+    language: Python
 
   # --- Home Assistant Add-ons & Config (eco: ha) ---
   - name: hassio-addons
@@ -245,17 +271,16 @@ repos:
     type: python
     eco: app
     language: Python
-  - name: flick-tv
-    type: android-app
-    eco: app
-    language: Kotlin
-    fork: true
   - name: fabiseitz.de
     type: web
     eco: app
-    language: TypeScript
+    language: JavaScript
     fork: true
     readme_managed: false
+  - name: hermes-plugins
+    type: generic
+    eco: app
+    language: JavaScript
   - name: Jarvis
     type: python
     eco: app
@@ -268,11 +293,12 @@ repos:
     type: flutter
     eco: app
     language: Dart
+  - name: smarthome-launcher
+    type: android-app
+    eco: app
+    language: Kotlin
+    fork: true
   - name: TCL-Discussion-Telegram
     type: python
     eco: app
     language: Python
-  - name: website
-    type: web
-    eco: app
-    language: PHP
