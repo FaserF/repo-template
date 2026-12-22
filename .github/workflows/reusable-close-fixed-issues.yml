@@ -111,18 +111,17 @@ jobs:
                 continue;
               }
 
+              const hasReminder = comments.some((c) =>
+                (c.body || "").includes("<!-- awaiting-user-confirmation-reminder -->")
+              );
+              if (hasReminder) {
+                continue;
+              }
+
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issue.number,
-                body: "This issue has been marked as fixed for more than 3 weeks with no further activity. Closing automatically. 👋\n\nIf you still encounter this issue or have further questions, feel free to reopen or create a new issue.",
-              });
-
-              await github.rest.issues.update({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: issue.number,
-                state: "closed",
-                state_reason: "completed",
+                body: "<!-- awaiting-user-confirmation-reminder -->\nThis issue has been marked as fixed for more than 3 weeks. Per repository policy, it stays **open** until you confirm that the fix works on a published **stable release**.\n\nPlease reply to confirm so we can close it, or let us know if anything is still broken. 👋",
               });
             }
