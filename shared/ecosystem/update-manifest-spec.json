@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/shared/ecosystem/update-manifest-spec.json",
+  "title": "FaserF Unified Cross-Platform Update Manifest Specification",
+  "version": "1.0.0",
+  "description": "Single GitHub Releases update contract across Android APKs, Windows EXEs, Home Assistant add-ons, HACS integrations, and Docker images.",
+  "artifact_types": {
+    "android_apk": {
+      "asset_patterns": ["*.apk"],
+      "integrity": ["sha256", "apk_signature_v2_or_v3"],
+      "install_modes": ["local_adb_pm_install", "package_installer_silent_api31", "package_installer_prompt"],
+      "progress_events": ["checking", "downloading", "verifying", "installing", "installed", "failed"]
+    },
+    "windows_exe": {
+      "asset_patterns": ["*-setup.exe", "*.exe", "*.msix"],
+      "integrity": ["sha256", "authenticode_optional"],
+      "install_modes": ["inno_silent", "msiexec_quiet", "portable_replace"],
+      "silent_flags": {
+        "inno": ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"],
+        "nsis": ["/S"]
+      },
+      "progress_events": ["checking", "downloading", "verifying", "installing", "installed", "failed"]
+    },
+    "ha_addon": {
+      "channels": ["stable", "beta", "edge"],
+      "source": "supervisor_store",
+      "integrity": ["oci_digest"]
+    },
+    "ha_integration": {
+      "channels": ["stable", "prerelease"],
+      "source": "github_releases_hacs",
+      "integrity": ["sha256", "zip_structure"]
+    },
+    "docker_image": {
+      "channels": ["latest", "edge", "semver"],
+      "source": "ghcr",
+      "integrity": ["oci_digest"]
+    }
+  },
+  "github_release_contract": {
+    "latest_endpoint": "https://api.github.com/repos/{owner}/{repo}/releases/latest",
+    "prerelease_endpoint": "https://api.github.com/repos/{owner}/{repo}/releases?per_page=5",
+    "checksum_asset": "SHA256SUMS.txt",
+    "manifest_asset": "faserf-update-manifest.json",
+    "version_normalization": "strip leading 'v' and compare semantic + prerelease identifiers"
+  },
+  "telemetry_fields": {
+    "required": ["target", "artifact_type", "installed_version", "latest_version", "in_progress"],
+    "optional": ["update_percentage", "release_summary", "release_url", "error", "sha256_verified"]
+  }
+}

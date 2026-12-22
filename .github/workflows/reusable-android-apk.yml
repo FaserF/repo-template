@@ -22,7 +22,15 @@ on:
       java_version:
         description: "JDK version"
         type: string
-        default: "17"
+        default: "21"
+      use_gradlew:
+        description: "Use repository ./gradlew wrapper if present"
+        type: boolean
+        default: true
+      check_16kb_alignment:
+        description: "Verify 16 KB page-size ELF alignment for native libs"
+        type: boolean
+        default: true
       gradle_args:
         description: "Extra Gradle CLI args (e.g. -PBASE_URL=...)"
         type: string
@@ -114,7 +122,12 @@ jobs:
       - name: Run Android Lint
         if: ${{ inputs.run_lint }}
         working-directory: ${{ inputs.project_dir }}
-        run: gradle lintDebug ${{ inputs.gradle_args }}
+        run: |
+          if [ "${{ inputs.use_gradlew }}" = "true" ] && [ -f ./gradlew ]; then
+            chmod +x ./gradlew && ./gradlew --no-daemon lintDebug ${{ inputs.gradle_args }}
+          else
+            gradle lintDebug ${{ inputs.gradle_args }}
+          fi
 
       - name: Build Android APK
         working-directory: ${{ inputs.project_dir }}
@@ -123,23 +136,35 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FLICK_KEYSTORE_FILE: release.jks
+          FLICK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLICK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          FLICK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          if [ "${{ inputs.use_gradlew }}" = "true" ] && [ -f ./gradlew ]; then
+            GRADLE_CMD="sh ./gradlew --no-daemon"
+          else
+            GRADLE_CMD="gradle"
+          fi
           if [ "$HAS_KEYSTORE" = "true" ]; then
-            gradle assembleRelease ${{ inputs.gradle_args }}
+            $GRADLE_CMD assembleRelease ${{ inputs.gradle_args }}
             cp app/build/outputs/apk/release/*.apk "${{ inputs.apk_filename }}"
           else
-            gradle assembleDebug ${{ inputs.gradle_args }}
+            $GRADLE_CMD assembleDebug ${{ inputs.gradle_args }}
             cp app/build/outputs/apk/debug/*.apk "${{ inputs.apk_filename }}"
           fi
 
-      - name: Verify APK Signature
+      - name: Verify APK Signature & 16 KB Alignment
         working-directory: ${{ inputs.project_dir }}
         run: |
-          APKSIGNER=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs "${{ inputs.apk_filename }}"
+          BT_DIR=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$BT_DIR" ] && [ -x "$BT_DIR/apksigner" ]; then
+            "$BT_DIR/apksigner" verify --print-certs "${{ inputs.apk_filename }}"
           else
             echo "::notice::apksigner not found on runner; skipping cert print."
+          fi
+          if [ "${{ inputs.check_16kb_alignment }}" = "true" ] && [ -n "$BT_DIR" ] && [ -x "$BT_DIR/zipalign" ]; then
+            "$BT_DIR/zipalign" -c -P 16 -v 4 "${{ inputs.apk_filename }}" | tail -n 20 || echo "::warning::16 KB zipalign reported non-aligned entries."
           fi
 
       - name: Upload APK artifact
