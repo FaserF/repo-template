@@ -99,6 +99,7 @@ jobs:
           TOKEN="${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}"
           GH_TOKEN="$TOKEN" gh pr merge --squash --delete-branch --auto "$PR_URL" || {
             # Direct squash only when every reported check is green (no pending/failing)
+            # shellcheck disable=SC2016
             FAIL_OR_PEND=$(GH_TOKEN="$TOKEN" gh pr view "$PR_URL" --json statusCheckRollup --jq '[.statusCheckRollup[]? | select((.conclusion // .state // "") as $s | ($s == "FAILURE" or $s == "ERROR" or $s == "CANCELLED" or $s == "TIMED_OUT" or $s == "PENDING" or $s == ""))] | length')
             if [ "${FAIL_OR_PEND:-1}" = "0" ]; then
               GH_TOKEN="$TOKEN" gh pr merge --squash --delete-branch "$PR_URL"
