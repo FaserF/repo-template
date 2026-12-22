@@ -245,7 +245,7 @@ repos:
     type: python
     eco: app
     language: Python
-  - name: flick-tv
+  - name: smarthome-launcher
     type: android-app
     eco: app
     language: Kotlin
