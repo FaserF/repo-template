@@ -1,7 +1,6 @@
 /**
- * Pure CSS-animated SVG scene renderer for FaserF Dark v4 — Original Zero-G Mascot.
- * Nested (0,0) transform wrappers guarantee smooth high-visibility choreography
- * in Chromium/Electron <img> SVG mode. Zero scripts, zero external URLs.
+ * Pure CSS-animated SVG scene renderer for FaserF Dark v5 — Seamless Full-Canvas Zero-G.
+ * No bounding boxes, full-width patrol choreography, generic i18n (EN default), proper XML escaping.
  */
 import { buildGreetings } from "./greetings.mjs";
 
@@ -10,78 +9,92 @@ export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "snow", "storm", "fog"];
 
 const TIME_PALETTE = {
-  dawn:  { bg: "#080c18", meshA: "#3b5bdb", meshB: "#c084fc", meshC: "#f59e8b", moon: false, stars: false, rays: true  },
-  day:   { bg: "#070b14", meshA: "#3b5bdb", meshB: "#56b6c2", meshC: "#7c5cff", moon: false, stars: false, rays: true  },
-  dusk:  { bg: "#090a16", meshA: "#3b5bdb", meshB: "#f59e6b", meshC: "#a855f7", moon: true,  stars: true,  rays: false },
-  night: { bg: "#040710", meshA: "#2541b2", meshB: "#38bdf8", meshC: "#6d28d9", moon: true,  stars: true,  rays: false },
+  dawn:  { bg: "#080c18", meshA: "#3b5bdb", meshB: "#c084fc", meshC: "#f59e8b", moon: false, stars: false },
+  day:   { bg: "#070b14", meshA: "#3b5bdb", meshB: "#56b6c2", meshC: "#7c5cff", moon: false, stars: false },
+  dusk:  { bg: "#090a16", meshA: "#3b5bdb", meshB: "#f59e6b", meshC: "#a855f7", moon: true,  stars: true  },
+  night: { bg: "#040710", meshA: "#2541b2", meshB: "#38bdf8", meshC: "#6d28d9", moon: true,  stars: true  },
 };
 
 const SEASON_ACCENT = {
-  winter: { accent: "#7dd3fc", secondary: "#3b5bdb", prop: "#60a5fa", emote: "✦" },
-  spring: { accent: "#f9a8d4", secondary: "#86efac", prop: "#f472b6", emote: "❀" },
-  summer: { accent: "#fcd34d", secondary: "#38bdf8", prop: "#f59e0b", emote: "✦" },
-  autumn: { accent: "#fb923c", secondary: "#d97706", prop: "#ea580c", emote: "●" },
+  winter: { accent: "#7dd3fc", secondary: "#3b5bdb", prop: "#60a5fa" },
+  spring: { accent: "#f9a8d4", secondary: "#86efac", prop: "#f472b6" },
+  summer: { accent: "#fcd34d", secondary: "#38bdf8", prop: "#f59e0b" },
+  autumn: { accent: "#fb923c", secondary: "#d97706", prop: "#ea580c" },
 };
 
-const esc = (v) => String(v).replace(/[<>&"]/g, "");
+const escXml = (v) =>
+  String(v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 function renderStars(tp) {
   if (!tp.stars) return "";
   const pts = [
-    [140, 110, 1.6, 0], [290, 82, 1.2, 0.7], [460, 146, 1.8, 1.4], [640, 72, 1.3, 2.0],
-    [960, 80, 1.7, 0.4], [1135, 130, 1.2, 1.7], [1295, 88, 1.9, 1.0], [1460, 158, 1.3, 2.4],
-    [220, 260, 1.1, 1.8], [1390, 268, 1.4, 0.6],
+    [120, 96, 1.6, 0], [260, 70, 1.2, 0.7], [430, 138, 1.8, 1.4], [610, 62, 1.3, 2.0],
+    [990, 68, 1.7, 0.4], [1170, 118, 1.2, 1.7], [1340, 78, 1.9, 1.0], [1490, 148, 1.3, 2.4],
+    [200, 260, 1.1, 1.8], [1420, 268, 1.4, 0.6],
   ];
   const stars = pts.map(([x, y, r, d]) => `<circle class="twinkle" cx="${x}" cy="${y}" r="${r}" fill="#e2e8f0" style="animation-delay:${d}s"/>`).join("");
-  const moon = tp.moon ? `<g opacity="0.68"><circle cx="1380" cy="138" r="24" fill="#cbd5e1"/><circle cx="1390" cy="130" r="22" fill="${tp.bg}"/></g>` : "";
+  const moon = tp.moon ? `<g opacity="0.65"><circle cx="1410" cy="126" r="24" fill="#cbd5e1"/><circle cx="1420" cy="118" r="22" fill="${tp.bg}"/></g>` : "";
   return `${stars}${moon}`;
+}
+
+function renderSoftCloud(cx, cy, s = 1, op = 0.11) {
+  return `<g transform="translate(${cx} ${cy}) scale(${s})" opacity="${op}">
+    <ellipse cx="0" cy="0" rx="88" ry="24" fill="#cbd5e1"/>
+    <ellipse cx="-42" cy="-12" rx="44" ry="22" fill="#e2e8f0"/>
+    <ellipse cx="26" cy="-16" rx="52" ry="26" fill="#e2e8f0"/>
+    <ellipse cx="64" cy="-2" rx="36" ry="18" fill="#cbd5e1"/>
+  </g>`;
 }
 
 function renderWeather(weather, accent) {
   if (weather === "rain" || weather === "storm") {
-    const drops = Array.from({ length: 22 }, (_, i) => {
-      const x = 50 + ((i * 73) % 1520);
-      const y = -40 - ((i * 39) % 190);
+    const drops = Array.from({ length: 28 }, (_, i) => {
+      const x = 30 + ((i * 61) % 1560);
+      const y = -40 - ((i * 39) % 240);
       const dur = (1.35 + (i % 4) * 0.22).toFixed(2);
-      const del = ((i % 7) * 0.20).toFixed(2);
-      return `<line class="rain" x1="${x}" y1="${y}" x2="${x - 18}" y2="${y + 44}" stroke="#7dd3fc" stroke-opacity="0.38" stroke-width="1.5" stroke-linecap="round" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
+      const del = ((i % 7) * 0.19).toFixed(2);
+      return `<line class="rain" x1="${x}" y1="${y}" x2="${x - 18}" y2="${y + 42}" stroke="#7dd3fc" stroke-opacity="0.32" stroke-width="1.4" stroke-linecap="round" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
     }).join("");
     const flash = weather === "storm" ? `<rect class="flash" width="1600" height="900" fill="#93c5fd" opacity="0"/>` : "";
-    return `<g class="cloud" opacity="0.16"><ellipse cx="260" cy="126" rx="125" ry="34" fill="#cbd5e1"/><ellipse cx="1330" cy="112" rx="145" ry="38" fill="#cbd5e1"/></g>${drops}${flash}`;
+    return `<g class="cloud">${renderSoftCloud(220, 118, 1.05, 0.10)}${renderSoftCloud(1360, 108, 1.15, 0.10)}</g>${drops}${flash}`;
   }
   if (weather === "snow") {
-    return Array.from({ length: 24 }, (_, i) => {
-      const x = 40 + ((i * 67) % 1520);
-      const r = (1.8 + (i % 3) * 1.1).toFixed(1);
+    return Array.from({ length: 28 }, (_, i) => {
+      const x = 30 + ((i * 59) % 1540);
+      const r = (1.6 + (i % 3) * 1.1).toFixed(1);
       const dur = (6 + (i % 5) * 1.4).toFixed(1);
-      const del = ((i % 8) * 0.65).toFixed(1);
-      return `<circle class="snow" cx="${x}" cy="-20" r="${r}" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
+      const del = ((i % 8) * 0.6).toFixed(1);
+      return `<circle class="snow" cx="${x}" cy="-20" r="${r}" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
     }).join("");
   }
   if (weather === "cloudy") {
-    return `<g class="cloud" opacity="0.16"><ellipse cx="280" cy="142" rx="140" ry="36" fill="#cbd5e1"/><ellipse cx="1300" cy="126" rx="150" ry="38" fill="#cbd5e1"/></g>`;
+    return `<g class="cloud">${renderSoftCloud(260, 130, 1.1, 0.12)}${renderSoftCloud(1320, 116, 1.2, 0.12)}</g>`;
   }
   if (weather === "fog") {
-    return `<g class="fog" opacity="0.15"><rect x="-120" y="340" width="1840" height="44" rx="22" fill="#cbd5e1"/><rect x="-180" y="418" width="1960" height="54" rx="27" fill="#94a3b8"/></g>`;
+    return `<g class="fog" opacity="0.12"><rect x="-160" y="310" width="1920" height="46" rx="23" fill="#cbd5e1"/><rect x="-200" y="400" width="2000" height="54" rx="27" fill="#94a3b8"/></g>`;
   }
-  return `<g opacity="0.5"><circle class="twinkle" cx="650" cy="140" r="2.4" fill="${accent}"/><circle class="twinkle" cx="960" cy="156" r="2.2" fill="#56b6c2" style="animation-delay:1.1s"/></g>`;
+  return `<g opacity="0.45"><circle class="twinkle" cx="560" cy="146" r="2.2" fill="${accent}"/><circle class="twinkle" cx="1040" cy="160" r="2.0" fill="#56b6c2" style="animation-delay:1.1s"/></g>`;
 }
 
 function renderSeasonParticles(season, sa) {
   if (season === "spring" || season === "autumn") {
-    return Array.from({ length: 11 }, (_, i) => {
-      const x = 90 + ((i * 139) % 1420);
+    return Array.from({ length: 12 }, (_, i) => {
+      const x = 70 + ((i * 131) % 1460);
       const dur = (7.5 + (i % 4) * 1.5).toFixed(1);
-      const del = ((i % 6) * 0.8).toFixed(1);
+      const del = ((i % 6) * 0.78).toFixed(1);
       const col = i % 2 === 0 ? sa.accent : sa.prop;
-      return `<ellipse class="snow" cx="${x}" cy="-20" rx="5" ry="2.6" fill="${col}" fill-opacity="0.6" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
+      return `<ellipse class="snow" cx="${x}" cy="-20" rx="5" ry="2.6" fill="${col}" fill-opacity="0.58" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
     }).join("");
   }
   if (season === "summer") {
-    return Array.from({ length: 9 }, (_, i) => {
-      const x = 200 + ((i * 163) % 1200);
-      const y = 160 + ((i * 53) % 250);
-      return `<circle class="twinkle" cx="${x}" cy="${y}" r="2.5" fill="${sa.accent}" style="animation-delay:${(i * 0.5).toFixed(2)}s"/>`;
+    return Array.from({ length: 10 }, (_, i) => {
+      const x = 140 + ((i * 147) % 1320);
+      const y = 140 + ((i * 57) % 270);
+      return `<circle class="twinkle" cx="${x}" cy="${y}" r="2.4" fill="${sa.accent}" style="animation-delay:${(i * 0.45).toFixed(2)}s"/>`;
     }).join("");
   }
   return "";
@@ -89,9 +102,9 @@ function renderSeasonParticles(season, sa) {
 
 function renderAccessory(season, weather, sa) {
   if (weather === "rain" || weather === "storm") {
-    return `<g transform="translate(0 -76)">
-      <path d="M -52 14 Q 0 -30 52 14 Z" fill="#3b5bdb" fill-opacity="0.90" stroke="#93c5fd" stroke-width="1.6"/>
-      <line x1="0" y1="14" x2="0" y2="34" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
+    return `<g transform="translate(0 -72)">
+      <path d="M -52 14 Q 0 -30 52 14 Z" fill="#3b5bdb" fill-opacity="0.92" stroke="#93c5fd" stroke-width="1.6"/>
+      <line x1="0" y1="14" x2="0" y2="30" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
       <circle cx="0" cy="-9" r="3.2" fill="#7dd3fc"/>
     </g>`;
   }
@@ -120,7 +133,7 @@ function renderAccessory(season, weather, sa) {
   return "";
 }
 
-export function renderSceneSvgs({ season = "winter", time = "day", weather = "clear", name = "Fabian", lang = "de" } = {}) {
+export function renderSceneSvgs({ season = "winter", time = "day", weather = "clear", name = "", lang = "en" } = {}) {
   const s = SEASONS.includes(season) ? season : "winter";
   const t = TIMES.includes(time) ? time : "day";
   const w = WEATHERS.includes(weather) ? weather : "clear";
@@ -133,31 +146,29 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
   const card = "#0e1422";
   const fg = "#eef2f9";
 
-  const rays = tp.rays ? `<polygon points="580,0 1020,0 1160,440 440,440" fill="${sa.accent}" fill-opacity="0.036"/>` : "";
-
   const homeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-  <title>FaserF Dark v4 — ${esc(s)} ${esc(t)} ${esc(w)}</title>
+  <title>FaserF Dark v5 — ${escXml(s)} ${escXml(t)} ${escXml(w)}</title>
   <defs>
-    <radialGradient id="meshA" cx="50%" cy="22%" r="58%">
-      <stop offset="0%" stop-color="${tp.meshA}" stop-opacity="0.52"/>
-      <stop offset="45%" stop-color="${tp.meshA}" stop-opacity="0.16"/>
+    <radialGradient id="meshA" cx="50%" cy="22%" r="62%">
+      <stop offset="0%" stop-color="${tp.meshA}" stop-opacity="0.46"/>
+      <stop offset="48%" stop-color="${tp.meshA}" stop-opacity="0.14"/>
       <stop offset="100%" stop-color="${tp.bg}" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="meshB" cx="79%" cy="34%" r="42%">
-      <stop offset="0%" stop-color="${tp.meshB}" stop-opacity="0.22"/>
+    <radialGradient id="meshB" cx="82%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="${tp.meshB}" stop-opacity="0.20"/>
       <stop offset="100%" stop-color="${tp.bg}" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="meshC" cx="21%" cy="38%" r="42%">
-      <stop offset="0%" stop-color="${tp.meshC}" stop-opacity="0.18"/>
+    <radialGradient id="meshC" cx="18%" cy="36%" r="48%">
+      <stop offset="0%" stop-color="${tp.meshC}" stop-opacity="0.16"/>
       <stop offset="100%" stop-color="${tp.bg}" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="orbHalo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="${link}" stop-opacity="0.50"/>
-      <stop offset="50%" stop-color="${primary}" stop-opacity="0.20"/>
+      <stop offset="0%" stop-color="${link}" stop-opacity="0.46"/>
+      <stop offset="52%" stop-color="${primary}" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="${tp.bg}" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="beam" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="${codeFg}" stop-opacity="0.34"/>
+      <stop offset="0%" stop-color="${codeFg}" stop-opacity="0.30"/>
       <stop offset="100%" stop-color="${primary}" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="shell" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -170,27 +181,28 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
       <stop offset="50%" stop-color="${link}" stop-opacity="0.48"/>
       <stop offset="100%" stop-color="${codeFg}" stop-opacity="0.34"/>
     </linearGradient>
-    <linearGradient id="shimmerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    <linearGradient id="horizonArc" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="${link}" stop-opacity="0"/>
+      <stop offset="35%" stop-color="${link}" stop-opacity="0.26"/>
+      <stop offset="65%" stop-color="${codeFg}" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="${codeFg}" stop-opacity="0"/>
     </linearGradient>
-    <pattern id="microGrid" width="56" height="56" patternUnits="userSpaceOnUse">
-      <path d="M 56 0 L 0 0 0 56" fill="none" stroke="#ffffff" stroke-opacity="0.032" stroke-width="1"/>
+    <pattern id="microGrid" width="60" height="60" patternUnits="userSpaceOnUse">
+      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#ffffff" stroke-opacity="0.028" stroke-width="1"/>
     </pattern>
     <style>
-      @keyframes patrolZeroG {
-        0%,100%{transform:translateX(0px) rotate(0deg)}
-        20%{transform:translateX(-150px) rotate(-9deg)}
-        42%{transform:translateX(-60px) rotate(4deg)}
-        64%{transform:translateX(150px) rotate(9deg)}
-        84%{transform:translateX(55px) rotate(-5deg)}
+      @keyframes patrolWide {
+        0%,100%{transform:translate(0px,0px) rotate(0deg)}
+        18%{transform:translate(-440px,-26px) rotate(-10deg)}
+        38%{transform:translate(-180px,18px) rotate(6deg)}
+        58%{transform:translate(420px,-32px) rotate(10deg)}
+        80%{transform:translate(180px,14px) rotate(-6deg)}
       }
       @keyframes bobZeroG {
         0%,100%{transform:translateY(0px) scale(1,1)}
-        25%{transform:translateY(-18px) scale(0.97,1.03)}
-        50%{transform:translateY(6px) scale(1.04,0.96)}
-        75%{transform:translateY(-22px) scale(0.97,1.03)}
+        25%{transform:translateY(-16px) scale(0.97,1.03)}
+        50%{transform:translateY(6px) scale(1.03,0.97)}
+        75%{transform:translateY(-20px) scale(0.97,1.03)}
       }
       @keyframes finWaveL { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(-38deg)} }
       @keyframes finWaveR { 0%,100%{transform:rotate(8deg)} 50%{transform:rotate(38deg)} }
@@ -208,39 +220,37 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
         100%{transform:translateY(-44px) rotate(120deg);opacity:0}
       }
       @keyframes haloSpin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-      @keyframes shimmerSweep { 0%{transform:translateX(-900px)} 100%{transform:translateX(1700px)} }
       @keyframes twinkle { 0%,100%{opacity:.25} 50%{opacity:1} }
       @keyframes rainFall { from{transform:translate(0,0)} to{transform:translate(-190px,960px)} }
       @keyframes snowFall { from{transform:translate(0,0)} to{transform:translate(56px,940px)} }
-      @keyframes cloudDrift { 0%,100%{transform:translateX(0)} 50%{transform:translateX(44px)} }
+      @keyframes cloudDrift { 0%,100%{transform:translateX(-18px)} 50%{transform:translateX(38px)} }
       @keyframes fogDrift { 0%,100%{transform:translateX(-28px)} 50%{transform:translateX(28px)} }
-      @keyframes lightning { 0%,90%,94%,100%{opacity:0} 91%{opacity:.22} 92.5%{opacity:.05} }
+      @keyframes lightning { 0%,90%,94%,100%{opacity:0} 91%{opacity:.20} 92.5%{opacity:.05} }
       @keyframes greetCycle {
         0%,28%{opacity:1;transform:translateY(0)}
-        33%,95%{opacity:0;transform:translateY(-6px)}
+        33%,95%{opacity:0;transform:translateY(-5px)}
         100%{opacity:1;transform:translateY(0)}
       }
-      .patrol{animation:patrolZeroG 14s ease-in-out infinite}
-      .bob{animation:bobZeroG 4.4s ease-in-out infinite}
-      .finL{animation:finWaveL 2.2s ease-in-out infinite}
-      .finR{animation:finWaveR 2.2s ease-in-out infinite}
+      .patrol{animation:patrolWide 20s ease-in-out infinite}
+      .bob{animation:bobZeroG 4.2s ease-in-out infinite}
+      .finL{animation:finWaveL 2.1s ease-in-out infinite}
+      .finR{animation:finWaveR 2.1s ease-in-out infinite}
       .eyes{animation:eyeMove 6.4s ease-in-out infinite}
       .cube1{animation:liftCube 3.8s ease-in-out infinite}
       .cube2{animation:liftCube 4.6s ease-in-out infinite 1.2s}
       .cube3{animation:liftCube 4.1s ease-in-out infinite 2.3s}
       .ringSpin{animation:haloSpin 12s linear infinite}
-      .shimmer{animation:shimmerSweep 11s linear infinite}
       .twinkle{animation:twinkle 3.2s ease-in-out infinite}
       .rain{animation:rainFall 1.5s linear infinite}
       .snow{animation:snowFall 8s linear infinite}
-      .cloud{animation:cloudDrift 20s ease-in-out infinite}
+      .cloud{animation:cloudDrift 24s ease-in-out infinite}
       .fog{animation:fogDrift 16s ease-in-out infinite}
       .flash{animation:lightning 10s ease-in-out infinite}
       .g1{animation:greetCycle 18s ease-in-out infinite}
       .g2{animation:greetCycle 18s ease-in-out infinite -6s}
       .g3{animation:greetCycle 18s ease-in-out infinite -12s}
       @media (prefers-reduced-motion: reduce){
-        .patrol,.bob,.finL,.finR,.eyes,.cube1,.cube2,.cube3,.ringSpin,.shimmer,.twinkle,.rain,.snow,.cloud,.fog,.flash{animation:none}
+        .patrol,.bob,.finL,.finR,.eyes,.cube1,.cube2,.cube3,.ringSpin,.twinkle,.rain,.snow,.cloud,.fog,.flash{animation:none}
         .g2,.g3{opacity:0}
       }
     </style>
@@ -250,54 +260,45 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
   <rect width="1600" height="900" fill="url(#meshA)"/>
   <rect width="1600" height="900" fill="url(#meshB)"/>
   <rect width="1600" height="900" fill="url(#meshC)"/>
-  ${rays}
   <rect width="1600" height="900" fill="url(#microGrid)"/>
   ${renderStars(tp)}
   ${renderWeather(w, sa.accent)}
   ${renderSeasonParticles(s, sa)}
 
-  <!-- 3-tier frosted glass horizon panels -->
-  <rect x="260" y="90" width="1080" height="258" rx="34" fill="#ffffff" fill-opacity="0.025" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
-  <rect x="310" y="110" width="980" height="218" rx="28" fill="${card}" fill-opacity="0.24" stroke="url(#edge)" stroke-opacity="0.34" stroke-width="1"/>
-  <rect class="shimmer" x="0" y="110" width="220" height="218" fill="url(#shimmerGrad)" opacity="0.45"/>
+  <!-- Open full-width atmospheric glass horizon arcs (no box!) -->
+  <path d="M -80 420 Q 800 180 1680 410" fill="none" stroke="url(#horizonArc)" stroke-width="1.4"/>
+  <path d="M -80 510 Q 800 280 1680 500" fill="none" stroke="url(#horizonArc)" stroke-width="0.9" stroke-opacity="0.6"/>
 
-  <!-- Personalized rotating frosted greeting pill -->
-  <g transform="translate(800 132)">
-    <rect x="-215" y="-20" width="430" height="36" rx="18" fill="${card}" fill-opacity="0.72" stroke="url(#edge)" stroke-opacity="0.42" stroke-width="1"/>
-    <text class="g1" x="0" y="3" text-anchor="middle" font-size="14" font-weight="600" fill="${fg}" font-family="system-ui,Segoe UI,sans-serif">${esc(g1)}</text>
-    <text class="g2" x="0" y="3" text-anchor="middle" font-size="13.5" font-weight="500" fill="${sa.accent}" font-family="system-ui,Segoe UI,sans-serif">${esc(g2)}</text>
-    <text class="g3" x="0" y="3" text-anchor="middle" font-size="13.5" font-weight="500" fill="${link}" font-family="system-ui,Segoe UI,sans-serif">${esc(g3)}</text>
+  <!-- Clean top status pill (never collides with mascot/umbrella) -->
+  <g transform="translate(800 54)">
+    <rect x="-220" y="-17" width="440" height="32" rx="16" fill="${card}" fill-opacity="0.64" stroke="url(#edge)" stroke-opacity="0.34" stroke-width="1"/>
+    <text class="g1" x="0" y="3.5" text-anchor="middle" font-size="13" font-weight="600" fill="${fg}" font-family="system-ui,Segoe UI,sans-serif">${escXml(g1)}</text>
+    <text class="g2" x="0" y="3.5" text-anchor="middle" font-size="13" font-weight="500" fill="${sa.accent}" font-family="system-ui,Segoe UI,sans-serif">${escXml(g2)}</text>
+    <text class="g3" x="0" y="3.5" text-anchor="middle" font-size="13" font-weight="500" fill="${link}" font-family="system-ui,Segoe UI,sans-serif">${escXml(g3)}</text>
   </g>
 
-  <!-- Original Zero-G Levitation Pod Mascot (patrols + lifts cubes) -->
-  <g transform="translate(800 228)">
+  <!-- Full-canvas roaming Zero-G Levitation Pod Mascot -->
+  <g transform="translate(800 242)">
     <g class="patrol">
       <g class="bob">
         <circle r="92" fill="url(#orbHalo)"/>
-        <!-- Anti-gravity tractor beam lifting tiny glass cubes upward -->
         <polygon points="-32,36 32,36 58,96 -58,96" fill="url(#beam)"/>
         <g transform="translate(-26 62)"><rect class="cube1" x="-5" y="-5" width="10" height="10" rx="2" fill="${sa.accent}" fill-opacity="0.85"/></g>
         <g transform="translate(4 72)"><rect class="cube2" x="-4" y="-4" width="8" height="8" rx="2" fill="${codeFg}" fill-opacity="0.9"/></g>
         <g transform="translate(26 60)"><rect class="cube3" x="-4.5" y="-4.5" width="9" height="9" rx="2" fill="${link}" fill-opacity="0.85"/></g>
 
-        <!-- Spinning magnetic anti-gravity ring -->
         <g class="ringSpin">
           <ellipse cx="0" cy="40" rx="56" ry="12" fill="none" stroke="${codeFg}" stroke-opacity="0.58" stroke-width="2" stroke-dasharray="28 10"/>
           <circle cx="56" cy="40" r="3.6" fill="${sa.accent}"/>
         </g>
 
-        <!-- 3 Magnetic stabilizer fins (left/right wave actively!) -->
         <g transform="translate(-52 2)"><rect class="finL" x="-14" y="-6" width="18" height="12" rx="6" fill="url(#shell)" stroke="url(#edge)" stroke-width="1.4"/></g>
         <g transform="translate(52 2)"><rect class="finR" x="-4" y="-6" width="18" height="12" rx="6" fill="url(#shell)" stroke="url(#edge)" stroke-width="1.4"/></g>
 
-        <!-- Sleek pebble-capsule Zero-G chassis -->
         <path d="M -46 6 C -46 -34 -26 -48 0 -48 C 26 -48 46 -34 46 6 C 46 28 28 38 0 38 C -28 38 -46 28 -46 6 Z" fill="url(#shell)" stroke="url(#edge)" stroke-width="2.2"/>
-        <!-- Visor screen -->
         <rect x="-34" y="-22" width="68" height="30" rx="15" fill="#040812" fill-opacity="0.94" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
-        <!-- Cheek blushes -->
         <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.5"/>
         <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.5"/>
-        <!-- Expressive animated eyes + happy smile -->
         <g class="eyes">
           <ellipse cx="-14" cy="-9" rx="5.2" ry="6.5" fill="${codeFg}"/>
           <circle cx="-12.5" cy="-11.5" r="2" fill="#ffffff"/>
@@ -305,10 +306,8 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
           <circle cx="15.5" cy="-11.5" r="2" fill="#ffffff"/>
           <path d="M -5 -1 Q 0 4 5 -1" fill="none" stroke="${codeFg}" stroke-width="1.8" stroke-linecap="round"/>
         </g>
-        <!-- Original zero-G chevron chest core (no trademarked mark) -->
         <path d="M -10 20 L 0 12 L 10 20" fill="none" stroke="${fg}" stroke-opacity="0.86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="0" cy="24" r="2.2" fill="${sa.accent}"/>
-        <!-- Top specular reflection -->
         <path d="M -30 -32 A 34 28 0 0 1 28 -36" fill="none" stroke="#ffffff" stroke-opacity="0.48" stroke-width="2.2" stroke-linecap="round"/>
         ${renderAccessory(s, w, sa)}
       </g>
