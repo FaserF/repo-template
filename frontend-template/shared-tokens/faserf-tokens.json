@@ -37,7 +37,8 @@
         "glass-surface-3": { "$type": "color", "$value": "oklch(1 0 0 / 0.92)", "$description": "Glass tier 3 floating bar/modal surface" },
         "glass-border": { "$type": "color", "$value": "oklch(0.205 0.025 258 / 0.11)", "$description": "Glass border hairline" },
         "glass-border-strong": { "$type": "color", "$value": "oklch(0.205 0.025 258 / 0.20)", "$description": "Specular strong glass border" },
-        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.80)", "$description": "Inner glass top highlight" }
+        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.80)", "$description": "Inner glass top highlight" },
+        "glass-specular": { "$type": "color", "$value": "oklch(1 0 0 / 0.92)", "$description": "YDS 2.1 directional 1px top-left specular border" }
       },
       "dark": {
         "bg": { "$type": "color", "$value": "oklch(0.145 0.016 255)", "$description": "Primary page background" },
@@ -69,7 +70,8 @@
         "glass-surface-3": { "$type": "color", "$value": "oklch(0.19 0.018 255 / 0.82)", "$description": "Glass tier 3 floating bar/modal surface" },
         "glass-border": { "$type": "color", "$value": "oklch(1 0 0 / 0.11)", "$description": "Glass border hairline" },
         "glass-border-strong": { "$type": "color", "$value": "oklch(1 0 0 / 0.18)", "$description": "Specular strong glass border" },
-        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.09)", "$description": "Inner glass top highlight" }
+        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.09)", "$description": "Inner glass top highlight" },
+        "glass-specular": { "$type": "color", "$value": "oklch(1 0 0 / 0.22)", "$description": "YDS 2.1 directional 1px top-left specular border" }
       },
       "oled": {
         "bg": { "$type": "color", "$value": "oklch(0 0 0)", "$description": "True OLED black background" },
@@ -89,7 +91,8 @@
         "glass-surface-3": { "$type": "color", "$value": "oklch(0.09 0.006 265 / 0.90)", "$description": "OLED glass tier 3 floating bar surface" },
         "glass-border": { "$type": "color", "$value": "oklch(1 0 0 / 0.13)", "$description": "OLED glass border hairline" },
         "glass-border-strong": { "$type": "color", "$value": "oklch(1 0 0 / 0.22)", "$description": "OLED specular strong glass border" },
-        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.10)", "$description": "Inner OLED glass highlight" }
+        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.10)", "$description": "Inner OLED glass highlight" },
+        "glass-specular": { "$type": "color", "$value": "oklch(1 0 0 / 0.26)", "$description": "YDS 2.1 OLED directional 1px top-left specular border" }
       }
     },
     "eco": {
@@ -225,7 +228,10 @@
     "ease": {
       "standard": { "$type": "cubicBezier", "$value": "cubic-bezier(0.2, 0, 0, 1)" },
       "emphasized": { "$type": "cubicBezier", "$value": "cubic-bezier(0.22, 1, 0.36, 1)" },
-      "spring": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" }
+      "spring": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+      "spring-snappy": { "$type": "cubicBezier", "$value": "cubic-bezier(0.2, 1.15, 0.3, 1)" },
+      "spring-fluid": { "$type": "cubicBezier", "$value": "cubic-bezier(0.22, 1, 0.36, 1)" },
+      "spring-bouncy": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" }
     }
   },
   "z": {

@@ -2,7 +2,7 @@ import React from "react";
 
 export interface NonLinearLoaderProps {
   size?: "xs" | "sm" | "md" | "lg" | "xl";
-  variant?: "dual-ring" | "dots" | "circular-dash";
+  variant?: "dual-ring" | "dots" | "circular-dash" | "particle-splash";
   label?: string;
   className?: string;
 }
@@ -87,6 +87,38 @@ export function NonLinearLoader({
     );
   }
 
+  if (variant === "particle-splash") {
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    return (
+      <span
+        role="status"
+        aria-label={label}
+        className={`relative inline-flex items-center justify-center rounded-full ${className}`}
+        style={{ width: px, height: px }}
+      >
+        <span className="sr-only">{label}</span>
+        {Array.from({ length: 6 }).map((_, idx) => {
+          const angle = (idx / 6) * Math.PI * 2;
+          const r = px * 0.34;
+          return (
+            <span
+              key={idx}
+              className={`absolute rounded-full bg-[var(--faserf-accent,#03a9f4)] ${prefersReduced ? "" : "faserf-nonlinear-pulse"}`}
+              style={{
+                width: Math.max(4, px * 0.14),
+                height: Math.max(4, px * 0.14),
+                transform: `translate(${Math.cos(angle) * r}px, ${Math.sin(angle) * r}px)`,
+                animationDelay: `${idx * 0.12}s`,
+              }}
+            />
+          );
+        })}
+      </span>
+    );
+  }
+
   return (
     <span
       role="status"
@@ -99,6 +131,7 @@ export function NonLinearLoader({
         borderStyle: "solid",
         borderColor: "var(--faserf-accent, #03a9f4)",
         borderTopColor: "transparent",
+        borderBottomColor: "transparent",
       }}
     >
       <span className="sr-only">{label}</span>

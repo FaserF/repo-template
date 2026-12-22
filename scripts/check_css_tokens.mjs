@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+/**
+ * Validate CSS/Astro files against canonical @faserf/tokens definitions.
+ * Fails on:
+ *  1. Undefined --faserf-* custom property references (var(--faserf-...))
+ *  2. Unlayered overrides targeting shared chrome (.faserf-navbar*, .faserf-bottom-dock*, .faserf-banner*)
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_TOKENS_DIRS = [
+  path.resolve(process.cwd(), "node_modules/@faserf/tokens"),
+  path.resolve(process.cwd(), "frontend-template/shared-tokens"),
+  path.resolve(SCRIPT_DIR, "../frontend-template/shared-tokens"),
+];
+
+const CHROME_SELECTOR_RE = /^\s*(?:\.faserf-(?:navbar|bottom-dock|banner)[a-z0-9_-]*)/i;
+const VAR_REF_RE = /var\(\s*(--faserf-[a-z0-9-]+)\b/gi;
+const VAR_DEF_RE = /(--faserf-[a-z0-9-]+)\s*:/gi;
+
+function loadDefinedTokens(tokensDir) {
+  const defined = new Set();
+  for (const name of ["faserf-tokens.css", "faserf-themes.css"]) {
+    const p = path.join(tokensDir, name);
+    if (!fs.existsSync(p)) continue;
+    const text = fs.readFileSync(p, "utf8");
+    for (const m of text.matchAll(VAR_DEF_RE)) {
+      defined.add(m[1]);
+    }
+  }
+  return defined;
+}
+
+function collectFiles(dir, exts, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectFiles(full, exts, out);
+    else if (exts.some((e) => entry.name.endsWith(e))) out.push(full);
+  }
+  return out;
+}
+
+function findIssues(filePath, defined, checkUnlayeredChrome) {
+  const issues = [];
+  const text = fs.readFileSync(filePath, "utf8");
+  const lines = text.split(/\r?\n/);
+
+  let layerDepth = 0;
+  let braceDepth = 0;
+  let layerOpenDepths = [];
+
+  lines.forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("/*") || trimmed.startsWith("*")) return;
+
+    for (const m of line.matchAll(VAR_REF_RE)) {
+      const token = m[1];
+      if (!defined.has(token)) {
+        issues.push(`${filePath}:${idx + 1} undefined token "${token}"`);
+      }
+    }
+
+    if (checkUnlayeredChrome && filePath.endsWith(".css")) {
+      if (/@layer\s+[a-z0-9_.-]+\s*\{/i.test(line)) {
+        layerOpenDepths.push(braceDepth);
+      }
+      if (layerOpenDepths.length === 0 && CHROME_SELECTOR_RE.test(line)) {
+        issues.push(`${filePath}:${idx + 1} unlayered override of shared chrome selector "${trimmed}"`);
+      }
+      for (const ch of line) {
+        if (ch === "{") braceDepth += 1;
+        else if (ch === "}") {
+          braceDepth = Math.max(0, braceDepth - 1);
+          while (layerOpenDepths.length > 0 && braceDepth <= layerOpenDepths[layerOpenDepths.length - 1]) {
+            layerOpenDepths.pop();
+          }
+        }
+      }
+    }
+  });
+
+  return issues;
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  const targets = args.length > 0 ? args : ["src/styles", "src/pages", "src/layouts"];
+  const tokensDir = DEFAULT_TOKENS_DIRS.find((d) => fs.existsSync(path.join(d, "faserf-tokens.css")));
+  if (!tokensDir) {
+    console.error("Could not locate @faserf/tokens directory.");
+    process.exit(1);
+  }
+  const defined = loadDefinedTokens(tokensDir);
+  if (defined.size === 0) {
+    console.error(`No --faserf-* tokens loaded from ${tokensDir}`);
+    process.exit(1);
+  }
+
+  const allIssues = [];
+  for (const t of targets) {
+    const full = path.resolve(process.cwd(), t);
+    const files = fs.existsSync(full) && fs.statSync(full).isFile()
+      ? [full]
+      : collectFiles(full, [".css", ".astro"]);
+    for (const f of files) {
+      allIssues.push(...findIssues(f, defined, !f.includes("astro-ui")));
+    }
+  }
+
+  if (allIssues.length > 0) {
+    console.error(`CSS token validation failed (${allIssues.length} issue(s)):`);
+    for (const issue of allIssues) console.error(`  - ${issue}`);
+    process.exit(1);
+  }
+
+  console.log(`CSS token validation passed (${defined.size} canonical tokens checked).`);
+}
+
+main();

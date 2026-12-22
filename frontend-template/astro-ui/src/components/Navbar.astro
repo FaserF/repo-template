@@ -3,6 +3,7 @@ import meta from "@faserf/tokens/meta";
 
 export interface NavItem {
   label: string;
+  shortLabel?: string;
   href: string;
   i18nKey?: string;
 }
@@ -20,6 +21,7 @@ export interface Props {
   showThemeToggle?: boolean;
   showLangToggle?: boolean;
   languages?: LanguageOption[];
+  maxDockItems?: number;
 }
 
 const {
@@ -30,6 +32,7 @@ const {
   showThemeToggle = true,
   showLangToggle = true,
   languages = meta.defaultLanguages,
+  maxDockItems = 4,
 } = Astro.props;
 
 const isActive = (href: string) => {
@@ -39,9 +42,9 @@ const isActive = (href: string) => {
   return currentPath === href || currentPath === `${href}.html` || currentPath.startsWith(`${href}/`);
 };
 
-const hasOverflow = items.length > 6;
-const dockItems = hasOverflow ? items.slice(0, 5) : items;
-const overflowItems = hasOverflow ? items.slice(5) : [];
+const hasOverflow = items.length > maxDockItems;
+const dockItems = hasOverflow ? items.slice(0, maxDockItems) : items;
+const overflowItems = hasOverflow ? items.slice(maxDockItems) : [];
 const langCodes = languages.map((l) => l.code);
 ---
 
@@ -135,9 +138,10 @@ const langCodes = languages.map((l) => l.code);
       <a
         class={`faserf-bottom-dock__item ${isActive(item.href) ? "is-active" : ""}`}
         href={item.href}
-        data-i18n={item.i18nKey}
+        data-i18n={item.shortLabel ? undefined : item.i18nKey}
+        aria-label={item.label}
       >
-        <span>{item.label}</span>
+        <span>{item.shortLabel || item.label}</span>
       </a>
     ))}
     {overflowItems.length > 0 && (

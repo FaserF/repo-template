@@ -5,11 +5,20 @@ import { EmptyState } from "./UiCoreWrappers";
 
 export type AddonLogLevel = "debug" | "info" | "warning" | "error";
 
+export type AddonLogCategory = "audio_dsp" | "network_relay" | "extensions" | "auth" | "cache" | "general";
+
+export function redactLogSecrets(text: string): string {
+  return text
+    .replace(/(bearer\s+)[a-zA-Z0-9._\-]+/gi, "$1[REDACTED]")
+    .replace(/((?:token|cookie|api[_-]?key|secret|password)\s*[=:]\s*)["']?[^\s"',;]+/gi, "$1[REDACTED]");
+}
+
 export interface AddonLogEntry {
   id?: string | number;
   timestamp?: string | number | Date;
   level: AddonLogLevel;
   origin?: "frontend" | "backend";
+  category?: AddonLogCategory;
   source?: string;
   trace_id?: string;
   error_type?: string;

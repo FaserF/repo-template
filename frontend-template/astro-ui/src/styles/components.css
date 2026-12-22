@@ -211,6 +211,7 @@
     padding: 0.8rem 1.05rem;
     border-radius: var(--faserf-radius-lg, 18px);
     background: var(--faserf-surface-2);
+    color: var(--faserf-text);
     border: 1px solid var(--faserf-border);
     box-shadow: var(--faserf-shadow-3);
     font-size: var(--faserf-text-sm);

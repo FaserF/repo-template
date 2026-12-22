@@ -4,5 +4,9 @@
  */
 export * from "./theme";
 export * from "./format";
-export * from "./view-state";
+export * from "./view-state-core";
+export * from "./charts-core";
 export * from "./logger";
+export * from "./palette-extractor";
+export * from "./ambient-ribbon";
+export * from "./spoiler-veil";
