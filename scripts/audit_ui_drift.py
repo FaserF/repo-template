@@ -44,7 +44,12 @@ def audit_repo(repo_dir: Path) -> dict[str, Any]:
         "google_fonts_refs": [],
         "faserf_deps": {},
     }
-    for rel in ("frontend/shared", "frontend/src/vendor/faserf", "web/src/shared", "vendor/faserf"):
+    for rel in (
+        "frontend/shared",
+        "frontend/src/vendor/faserf",
+        "web/src/shared",
+        "vendor/faserf",
+    ):
         if (repo_dir / rel).is_dir():
             findings["vendored_dirs"].append(rel)
 
@@ -67,14 +72,27 @@ def audit_repo(repo_dir: Path) -> dict[str, Any]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Audit FaserF fleet repos for UI drift.")
-    parser.add_argument("--workspace", type=Path, default=ROOT.parent, help="Parent dir containing local clones.")
-    parser.add_argument("--all", action="store_true", help="Include repos with zero findings.")
+    parser = argparse.ArgumentParser(
+        description="Audit FaserF fleet repos for UI drift."
+    )
+    parser.add_argument(
+        "--workspace",
+        type=Path,
+        default=ROOT.parent,
+        help="Parent dir containing local clones.",
+    )
+    parser.add_argument(
+        "--all", action="store_true", help="Include repos with zero findings."
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON output.")
     args = parser.parse_args()
 
     fleet = yaml.safe_load(FLEET_PATH.read_text(encoding="utf-8"))
-    repo_names = [entry["name"] for entry in fleet.get("repos", []) if isinstance(entry, dict) and entry.get("name")]
+    repo_names = [
+        entry["name"]
+        for entry in fleet.get("repos", [])
+        if isinstance(entry, dict) and entry.get("name")
+    ]
 
     reports: list[dict[str, Any]] = []
     for name in repo_names:
@@ -86,7 +104,10 @@ def main() -> int:
             rep["vendored_dirs"]
             or rep["legacy_theme_writes"]
             or rep["google_fonts_refs"]
-            or any(not v.startswith("^8.") and not v.startswith("8.") for v in rep["faserf_deps"].values())
+            or any(
+                not v.startswith("^8.") and not v.startswith("8.")
+                for v in rep["faserf_deps"].values()
+            )
         )
         if args.all or has_drift:
             reports.append(rep)
@@ -103,7 +124,11 @@ def main() -> int:
             issues.append(f"legacy_theme={len(rep['legacy_theme_writes'])}")
         if rep["google_fonts_refs"]:
             issues.append(f"google_fonts={len(rep['google_fonts_refs'])}")
-        skew = {k: v for k, v in rep["faserf_deps"].items() if not v.startswith("^8.") and not v.startswith("8.")}
+        skew = {
+            k: v
+            for k, v in rep["faserf_deps"].items()
+            if not v.startswith("^8.") and not v.startswith("8.")
+        }
         if skew:
             issues.append(f"version_skew={skew}")
         print(f"{rep['repo']}: " + ("; ".join(issues) if issues else "clean"))

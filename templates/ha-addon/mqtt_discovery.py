@@ -32,7 +32,9 @@ class MutualServiceAnnouncement:
     version: str
     base_url: str
     capabilities: list[str] = field(default_factory=list)
-    auth_modes: list[str] = field(default_factory=lambda: ["oidc_pkce", "tv_qr_pairing"])
+    auth_modes: list[str] = field(
+        default_factory=lambda: ["oidc_pkce", "tv_qr_pairing"]
+    )
     ws_url: str = ""
     bootstrap_api: str = ""
     backup_api: str = ""
@@ -123,7 +125,9 @@ async def discover_supervisor_mqtt(
                 timeout=aiohttp.ClientTimeout(total=5),
             ) as resp:
                 if resp.status != 200:
-                    _LOGGER.debug("Supervisor /services/mqtt returned HTTP %d", resp.status)
+                    _LOGGER.debug(
+                        "Supervisor /services/mqtt returned HTTP %d", resp.status
+                    )
                     return None
                 data = (await resp.json()).get("data") or {}
                 host = str(data.get("host") or "").strip()

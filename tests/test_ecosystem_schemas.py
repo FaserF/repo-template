@@ -25,13 +25,17 @@ def test_ecosystem_schemas_valid_json() -> None:
         "update-manifest-spec.json",
     ]
     for fname in expected:
-        raw = json.loads((ROOT / "shared" / "ecosystem" / fname).read_text(encoding="utf-8"))
+        raw = json.loads(
+            (ROOT / "shared" / "ecosystem" / fname).read_text(encoding="utf-8")
+        )
         assert raw["version"] == "1.0.0"
         assert "fabiseitz" not in json.dumps(raw).lower()
 
 
 def test_mqtt_discovery_helper() -> None:
-    mod = _load_module("mqtt_discovery", ROOT / "templates" / "ha-addon" / "mqtt_discovery.py")
+    mod = _load_module(
+        "mqtt_discovery", ROOT / "templates" / "ha-addon" / "mqtt_discovery.py"
+    )
     ann = mod.MutualServiceAnnouncement(
         service="media_hub",
         instance_id="hub-1",
@@ -43,7 +47,10 @@ def test_mqtt_discovery_helper() -> None:
     payload = ann.to_payload()
     assert payload["base_url"] == "http://example.local:8198"
     assert "password" not in payload
-    assert mod.build_ha_discovery_topic("update", "tv_launcher") == "homeassistant/update/tv_launcher/config"
+    assert (
+        mod.build_ha_discovery_topic("update", "tv_launcher")
+        == "homeassistant/update/tv_launcher/config"
+    )
 
 
 def test_desktop_updater_helpers(tmp_path: Path) -> None:

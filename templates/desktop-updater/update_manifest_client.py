@@ -87,7 +87,9 @@ def select_release_asset(
         url = str(item.get("browser_download_url") or "")
         if name.upper() == "SHA256SUMS.TXT":
             checksum_url = url
-        if not matched_url and any(fnmatch.fnmatch(name, pat) for pat in asset_patterns):
+        if not matched_url and any(
+            fnmatch.fnmatch(name, pat) for pat in asset_patterns
+        ):
             matched_name = name
             matched_url = url
     return matched_name, matched_url, checksum_url
