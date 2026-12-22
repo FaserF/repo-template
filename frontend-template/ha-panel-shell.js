@@ -7,14 +7,14 @@ export const HA_PANEL_SHELL_CSS = `
   :host {
     display: block;
     min-height: 100vh;
-    background: var(--primary-background-color, #111827);
-    color: var(--primary-text-color, #f3f4f6);
+    background: var(--primary-background-color, Canvas);
+    color: var(--primary-text-color, CanvasText);
     font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, -apple-system, sans-serif);
     --accent: var(--primary-color, #03a9f4);
-    --surface: var(--ha-card-background, var(--card-background-color, #1c1c1c));
+    --surface: var(--ha-card-background, var(--card-background-color, Canvas));
     --surface-2: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
     --border: var(--divider-color, rgba(127, 127, 127, 0.22));
-    --muted: var(--secondary-text-color, #9ca3af);
+    --muted: var(--secondary-text-color, color-mix(in srgb, CanvasText 62%, transparent));
     --pos: var(--success-color, #10b981);
     --neg: var(--error-color, #ef4444);
     --warn: var(--warning-color, #f59e0b);
