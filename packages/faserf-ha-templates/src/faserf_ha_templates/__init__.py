@@ -22,6 +22,7 @@ __all__ = [
     "google_auth_base",
     "ha_sentinel_discovery",
     "llm_api_base",
+    "logging_base",
     "migration_base",
     "panel_api_base",
     "panel_base",

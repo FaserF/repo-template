@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0.0",
+  "description": "Canonical unified logging contract for FaserF HA integrations, add-ons, apps, and web frontends.",
+  "levels": ["debug", "info", "warning", "error", "critical", "silent"],
+  "default_level": "info",
+  "default_forward_level": "warning",
+  "default_format": "ha",
+  "formats": ["ha", "json", "text"],
+  "defaults": {
+    "ring_buffer_size": 250,
+    "max_diagnostics_entries": 100,
+    "max_client_payload_bytes": 32768,
+    "max_message_chars": 4000,
+    "max_stack_chars": 8000,
+    "client_batch_interval_ms": 2000,
+    "client_batch_max_size": 20,
+    "rate_limit_events": 30,
+    "rate_limit_window_sec": 60
+  },
+  "record_schema": {
+    "required": ["ts", "level", "origin", "source", "message"],
+    "optional": [
+      "error_type",
+      "traceback",
+      "stack",
+      "trace_id",
+      "component",
+      "version",
+      "context"
+    ],
+    "origins": ["backend", "frontend"]
+  },
+  "config_keys": {
+    "integration_options": [
+      "log_level",
+      "enable_frontend_log_forwarding"
+    ],
+    "addon_options": [
+      "log_level",
+      "log_format",
+      "debug"
+    ],
+    "env_vars": [
+      "LOG_LEVEL",
+      "LOG_FORMAT"
+    ]
+  },
+  "endpoints": {
+    "integration_client_log": "/api/{domain}/logs/client",
+    "integration_logs_read": "/api/{domain}/logs",
+    "addon_client_log": "/api/logs/client",
+    "addon_logs_read": "/api/logs"
+  },
+  "redaction_rules_ref": "shared/issue-reporter/redactor-rules.json"
+}
