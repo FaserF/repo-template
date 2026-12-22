@@ -44,9 +44,9 @@ jobs:
     secrets: inherit
 
   auto-merge:
-    name: Auto Merge Dependency Updates
+    name: Auto Merge Green Bot & Template PRs
     timeout-minutes: 5
-    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    runs-on: ${{ (inputs.runner == 'self-hosted' || vars.FORCE_SELF_HOSTED_RUNNER == 'true') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
     needs: [ci]
     if: |
       needs.ci.result == 'success' &&
@@ -60,8 +60,11 @@ jobs:
       (
         github.actor == 'renovate[bot]' ||
         github.actor == 'dependabot[bot]' ||
+        github.actor == 'faserf-hermes-agent[bot]' ||
         startsWith(github.head_ref, 'renovate/') ||
-        startsWith(github.head_ref, 'dependabot/')
+        startsWith(github.head_ref, 'dependabot/') ||
+        startsWith(github.head_ref, 'ai/') ||
+        github.head_ref == 'chore/standardize-hermes-template'
       )
     permissions:
       contents: write
@@ -94,7 +97,15 @@ jobs:
         run: |
           PR_URL="${{ github.event.pull_request.html_url }}"
           TOKEN="${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}"
-          GH_TOKEN="$TOKEN" gh pr merge --squash --auto "$PR_URL" || GH_TOKEN="$TOKEN" gh pr merge --squash "$PR_URL"
+          GH_TOKEN="$TOKEN" gh pr merge --squash --delete-branch --auto "$PR_URL" || {
+            # Direct squash only when every reported check is green (no pending/failing)
+            FAIL_OR_PEND=$(GH_TOKEN="$TOKEN" gh pr view "$PR_URL" --json statusCheckRollup --jq '[.statusCheckRollup[]? | select((.conclusion // .state // "") as $s | ($s == "FAILURE" or $s == "ERROR" or $s == "CANCELLED" or $s == "TIMED_OUT" or $s == "PENDING" or $s == ""))] | length')
+            if [ "${FAIL_OR_PEND:-1}" = "0" ]; then
+              GH_TOKEN="$TOKEN" gh pr merge --squash --delete-branch "$PR_URL"
+            else
+              echo "::notice::Waiting for $FAIL_OR_PEND remaining/failing check(s) before merging $PR_URL."
+            fi
+          }
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
