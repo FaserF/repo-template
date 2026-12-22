@@ -477,23 +477,12 @@ export function renderChatComposer(opts: HaChatComposerOptions): TemplateResult 
       ></textarea>
       ${opts.sending && opts.onCancel
         ? html`
-            <button
-              type="button"
-              class="ha-ui-btn"
-              style="color:var(--neg)"
-              ?disabled=${Boolean(opts.cancelling)}
-              @click=${opts.onCancel}
-            >
+            <button type="button" class="ha-ui-btn" style="color:var(--neg)" ?disabled=${Boolean(opts.cancelling)} @click=${opts.onCancel}>
               ${opts.cancelling ? "Stopping…" : "Stop"}
             </button>
           `
         : html`
-            <button
-              type="button"
-              class="ha-ui-btn primary"
-              ?disabled=${Boolean(opts.disabled || opts.sending || !opts.value.trim())}
-              @click=${opts.onSend}
-            >
+            <button type="button" class="ha-ui-btn primary" ?disabled=${Boolean(opts.disabled || opts.sending || !opts.value.trim())} @click=${opts.onSend}>
               ${opts.sending ? "..." : opts.sendLabel ?? "Send"}
             </button>
           `}
