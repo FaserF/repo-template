@@ -115,6 +115,9 @@ def _install_deps(inst: list[str], is_ha: bool) -> None:
         and r.startswith(("faserf-ha-templates", "faserf-addon-sdk"))
     ]
     if ha_reqs:
+        import re as _re
+        _wpat = _re.compile(r"(releases/download/v([0-9.]+)/faserf_(?:ha_templates|addon_sdk)-)[0-9.]+(-py3-none-any\.whl)")
+        ha_reqs = [_wpat.sub(r"\g<1>\g<2>\g<3>", r) for r in ha_reqs]
         _run([sys.executable, "-m", "pip", "install", "--no-deps", *ha_reqs])
     if not _has_import("faserf_ha_templates") and _uses_ha_templates():
         for target in (

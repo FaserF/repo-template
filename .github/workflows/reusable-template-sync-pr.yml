@@ -29,7 +29,7 @@ jobs:
       (startsWith(github.head_ref, 'renovate/faserf-stack') ||
        startsWith(github.head_ref, 'renovate/faserf-repo-template'))
     timeout-minutes: 15
-    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    runs-on: ${{ (inputs.runner == 'self-hosted' || vars.FORCE_SELF_HOSTED_RUNNER == 'true') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
     steps:
       - name: Checkout PR Branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -81,6 +81,17 @@ jobs:
       - name: Sync Template Files Locally
         run: |
           python .repo-template/scripts/fleet_template_sync.py --local --repo-path . --apply
+          python3 - <<'PY'
+          import pathlib, re
+          pat = re.compile(r"(https://github\.com/FaserF/repo-template/releases/download/v([0-9.]+)/faserf_(?:ha_templates|addon_sdk)-)[0-9.]+(-py3-none-any\.whl)")
+          for p in list(pathlib.Path(".").glob("requirements*.txt")) + list(pathlib.Path(".").glob("custom_components/*/manifest.json")) + [pathlib.Path("pyproject.toml")]:
+              if not p.is_file(): continue
+              s = p.read_text(encoding="utf-8")
+              n = pat.sub(r"\g<1>\g<2>\g<3>", s)
+              if n != s:
+                  p.write_text(n, encoding="utf-8")
+                  print("aligned wheel URL:", p)
+          PY
           rm -rf .repo-template
 
       - name: Check Frontend Package
@@ -106,7 +117,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm ci
+          npm ci || npm install --no-audit --no-fund
           npm run build
 
       - name: Commit Synced Files & Panel Bundles to Renovate PR
