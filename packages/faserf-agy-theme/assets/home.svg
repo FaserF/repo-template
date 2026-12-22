@@ -1,162 +1,185 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-  <title>FaserF Dark v3 — winter day snow</title>
+  <title>FaserF Dark v4 — winter day snow</title>
   <defs>
-    <radialGradient id="meshA" cx="50%" cy="24%" r="58%">
-      <stop offset="0%" stop-color="#3b5bdb" stop-opacity="0.50"/>
-      <stop offset="44%" stop-color="#3b5bdb" stop-opacity="0.16"/>
+    <radialGradient id="meshA" cx="50%" cy="22%" r="58%">
+      <stop offset="0%" stop-color="#3b5bdb" stop-opacity="0.52"/>
+      <stop offset="45%" stop-color="#3b5bdb" stop-opacity="0.16"/>
       <stop offset="100%" stop-color="#070b14" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="meshB" cx="79%" cy="34%" r="42%">
       <stop offset="0%" stop-color="#56b6c2" stop-opacity="0.22"/>
-      <stop offset="56%" stop-color="#56b6c2" stop-opacity="0.04"/>
       <stop offset="100%" stop-color="#070b14" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="meshC" cx="21%" cy="38%" r="42%">
-      <stop offset="0%" stop-color="#7c5cff" stop-opacity="0.19"/>
-      <stop offset="58%" stop-color="#7c5cff" stop-opacity="0.04"/>
+      <stop offset="0%" stop-color="#7c5cff" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="#070b14" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="orbHalo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#6d8dff" stop-opacity="0.48"/>
-      <stop offset="48%" stop-color="#3b5bdb" stop-opacity="0.24"/>
+      <stop offset="0%" stop-color="#6d8dff" stop-opacity="0.50"/>
+      <stop offset="50%" stop-color="#3b5bdb" stop-opacity="0.20"/>
       <stop offset="100%" stop-color="#070b14" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="glassShell" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.26"/>
-      <stop offset="42%" stop-color="#3b5bdb" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#0e1422" stop-opacity="0.90"/>
+    <linearGradient id="beam" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#56b6c2" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#3b5bdb" stop-opacity="0"/>
     </linearGradient>
-    <linearGradient id="glassEdge" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58"/>
-      <stop offset="50%" stop-color="#6d8dff" stop-opacity="0.46"/>
-      <stop offset="100%" stop-color="#56b6c2" stop-opacity="0.30"/>
+    <linearGradient id="shell" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="46%" stop-color="#3b5bdb" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#0e1422" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="50%" stop-color="#6d8dff" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#56b6c2" stop-opacity="0.34"/>
     </linearGradient>
     <linearGradient id="shimmerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
-      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="0.18"/>
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
     </linearGradient>
     <pattern id="microGrid" width="56" height="56" patternUnits="userSpaceOnUse">
-      <path d="M 56 0 L 0 0 0 56" fill="none" stroke="#ffffff" stroke-opacity="0.030" stroke-width="1"/>
+      <path d="M 56 0 L 0 0 0 56" fill="none" stroke="#ffffff" stroke-opacity="0.032" stroke-width="1"/>
     </pattern>
     <style>
-      @keyframes driftA { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(30px,-16px) scale(1.06)} }
-      @keyframes driftB { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(-34px,20px) scale(1.07)} }
-      @keyframes botPlay {
+      @keyframes patrolZeroG {
+        0%,100%{transform:translateX(0px) rotate(0deg)}
+        20%{transform:translateX(-150px) rotate(-9deg)}
+        42%{transform:translateX(-60px) rotate(4deg)}
+        64%{transform:translateX(150px) rotate(9deg)}
+        84%{transform:translateX(55px) rotate(-5deg)}
+      }
+      @keyframes bobZeroG {
         0%,100%{transform:translateY(0px) scale(1,1)}
-        24%{transform:translateY(-11px) scale(0.98,1.02)}
-        48%{transform:translateY(2px) scale(1.03,0.97)}
-        62%{transform:translateY(-14px) scale(0.98,1.02)}
-        78%{transform:translateY(-3px) scale(1.01,0.99)}
+        25%{transform:translateY(-18px) scale(0.97,1.03)}
+        50%{transform:translateY(6px) scale(1.04,0.96)}
+        75%{transform:translateY(-22px) scale(0.97,1.03)}
       }
-      @keyframes waveHand {
-        0%,100%{transform:rotate(0deg)}
-        20%{transform:rotate(-26deg)}
-        35%{transform:rotate(8deg)}
-        50%{transform:rotate(-22deg)}
-        65%{transform:rotate(0deg)}
+      @keyframes finWaveL { 0%,100%{transform:rotate(-8deg)} 50%{transform:rotate(-38deg)} }
+      @keyframes finWaveR { 0%,100%{transform:rotate(8deg)} 50%{transform:rotate(38deg)} }
+      @keyframes eyeMove {
+        0%,18%,100%{transform:translate(0,0) scaleY(1)}
+        26%,38%{transform:translate(-5px,0) scaleY(1)}
+        48%,60%{transform:translate(5px,0) scaleY(1)}
+        70%{transform:translate(0,0) scaleY(0.12)}
+        76%{transform:translate(0,0) scaleY(1)}
       }
-      @keyframes eyeLook {
-        0%,20%,100%{transform:translate(0,0) scaleY(1)}
-        28%,36%{transform:translate(-4px,0) scaleY(1)}
-        46%,54%{transform:translate(4px,0) scaleY(1)}
-        68%{transform:translate(0,0) scaleY(0.14)}
-        74%{transform:translate(0,0) scaleY(1)}
+      @keyframes liftCube {
+        0%{transform:translateY(42px) rotate(0deg);opacity:0}
+        25%{opacity:.9}
+        85%{opacity:.85}
+        100%{transform:translateY(-44px) rotate(120deg);opacity:0}
       }
-      @keyframes orbitSpin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-      @keyframes haloBreath { 0%,100%{opacity:.62;transform:scale(.95)} 50%{opacity:1;transform:scale(1.09)} }
+      @keyframes haloSpin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
       @keyframes shimmerSweep { 0%{transform:translateX(-900px)} 100%{transform:translateX(1700px)} }
-      @keyframes twinkle { 0%,100%{opacity:.28} 50%{opacity:1} }
-      @keyframes rainFall { from{transform:translate(0,0)} to{transform:translate(-180px,960px)} }
+      @keyframes twinkle { 0%,100%{opacity:.25} 50%{opacity:1} }
+      @keyframes rainFall { from{transform:translate(0,0)} to{transform:translate(-190px,960px)} }
       @keyframes snowFall { from{transform:translate(0,0)} to{transform:translate(56px,940px)} }
-      @keyframes cloudDrift { 0%,100%{transform:translateX(0)} 50%{transform:translateX(38px)} }
-      @keyframes fogDrift { 0%,100%{transform:translateX(-24px)} 50%{transform:translateX(24px)} }
+      @keyframes cloudDrift { 0%,100%{transform:translateX(0)} 50%{transform:translateX(44px)} }
+      @keyframes fogDrift { 0%,100%{transform:translateX(-28px)} 50%{transform:translateX(28px)} }
       @keyframes lightning { 0%,90%,94%,100%{opacity:0} 91%{opacity:.22} 92.5%{opacity:.05} }
-      @keyframes emoteFloat { 0%,100%{transform:translateY(0);opacity:.45} 50%{transform:translateY(-14px);opacity:.95} }
-      .mA{transform-origin:50% 24%;animation:driftA 24s ease-in-out infinite}
-      .mB{transform-origin:76% 34%;animation:driftB 30s ease-in-out infinite}
-      .mC{transform-origin:24% 38%;animation:driftA 28s ease-in-out infinite reverse}
-      .bot{transform-origin:800px 220px;animation:botPlay 5.8s ease-in-out infinite}
-      .handL{transform-origin:744px 228px;animation:waveHand 4.8s ease-in-out infinite}
-      .handR{transform-origin:856px 228px;animation:waveHand 4.8s ease-in-out infinite reverse}
-      .eyes{transform-origin:800px 214px;animation:eyeLook 7.5s ease-in-out infinite}
-      .halo{transform-origin:800px 220px;animation:haloBreath 5.2s ease-in-out infinite}
-      .orbit1{transform-origin:800px 220px;animation:orbitSpin 18s linear infinite}
-      .orbit2{transform-origin:800px 220px;animation:orbitSpin 26s linear infinite reverse}
-      .shimmer{animation:shimmerSweep 12s linear infinite}
-      .twinkle{animation:twinkle 3.8s ease-in-out infinite}
-      .rain{animation:rainFall 1.8s linear infinite}
-      .snow{animation:snowFall 9s linear infinite}
-      .cloud{animation:cloudDrift 22s ease-in-out infinite}
-      .fog{animation:fogDrift 18s ease-in-out infinite}
-      .flash{animation:lightning 11s ease-in-out infinite}
-      .emote{animation:emoteFloat 4.2s ease-in-out infinite}
+      @keyframes greetCycle {
+        0%,28%{opacity:1;transform:translateY(0)}
+        33%,95%{opacity:0;transform:translateY(-6px)}
+        100%{opacity:1;transform:translateY(0)}
+      }
+      .patrol{animation:patrolZeroG 14s ease-in-out infinite}
+      .bob{animation:bobZeroG 4.4s ease-in-out infinite}
+      .finL{animation:finWaveL 2.2s ease-in-out infinite}
+      .finR{animation:finWaveR 2.2s ease-in-out infinite}
+      .eyes{animation:eyeMove 6.4s ease-in-out infinite}
+      .cube1{animation:liftCube 3.8s ease-in-out infinite}
+      .cube2{animation:liftCube 4.6s ease-in-out infinite 1.2s}
+      .cube3{animation:liftCube 4.1s ease-in-out infinite 2.3s}
+      .ringSpin{animation:haloSpin 12s linear infinite}
+      .shimmer{animation:shimmerSweep 11s linear infinite}
+      .twinkle{animation:twinkle 3.2s ease-in-out infinite}
+      .rain{animation:rainFall 1.5s linear infinite}
+      .snow{animation:snowFall 8s linear infinite}
+      .cloud{animation:cloudDrift 20s ease-in-out infinite}
+      .fog{animation:fogDrift 16s ease-in-out infinite}
+      .flash{animation:lightning 10s ease-in-out infinite}
+      .g1{animation:greetCycle 18s ease-in-out infinite}
+      .g2{animation:greetCycle 18s ease-in-out infinite -6s}
+      .g3{animation:greetCycle 18s ease-in-out infinite -12s}
       @media (prefers-reduced-motion: reduce){
-        .mA,.mB,.mC,.bot,.handL,.handR,.eyes,.halo,.orbit1,.orbit2,.shimmer,.twinkle,.rain,.snow,.cloud,.fog,.flash,.emote{animation:none}
+        .patrol,.bob,.finL,.finR,.eyes,.cube1,.cube2,.cube3,.ringSpin,.shimmer,.twinkle,.rain,.snow,.cloud,.fog,.flash{animation:none}
+        .g2,.g3{opacity:0}
       }
     </style>
   </defs>
 
   <rect width="1600" height="900" fill="#070b14"/>
-  <g class="mA"><rect width="1600" height="900" fill="url(#meshA)"/></g>
-  <g class="mB"><rect width="1600" height="900" fill="url(#meshB)"/></g>
-  <g class="mC"><rect width="1600" height="900" fill="url(#meshC)"/></g>
-  <polygon points="620,0 980,0 1120,420 480,420" fill="#7dd3fc" fill-opacity="0.035"/>
+  <rect width="1600" height="900" fill="url(#meshA)"/>
+  <rect width="1600" height="900" fill="url(#meshB)"/>
+  <rect width="1600" height="900" fill="url(#meshC)"/>
+  <polygon points="580,0 1020,0 1160,440 440,440" fill="#7dd3fc" fill-opacity="0.036"/>
   <rect width="1600" height="900" fill="url(#microGrid)"/>
   
-  <circle class="snow" cx="40" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:7.0s;animation-delay:0.0s"/><circle class="snow" cx="113" cy="-20" r="2.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:8.6s;animation-delay:0.7s"/><circle class="snow" cx="186" cy="-20" r="3.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:10.2s;animation-delay:1.4s"/><circle class="snow" cx="259" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:11.8s;animation-delay:2.1s"/><circle class="snow" cx="332" cy="-20" r="2.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:13.4s;animation-delay:2.8s"/><circle class="snow" cx="405" cy="-20" r="3.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:7.0s;animation-delay:3.5s"/><circle class="snow" cx="478" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:8.6s;animation-delay:4.2s"/><circle class="snow" cx="551" cy="-20" r="2.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:10.2s;animation-delay:4.9s"/><circle class="snow" cx="624" cy="-20" r="3.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:11.8s;animation-delay:0.0s"/><circle class="snow" cx="697" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:13.4s;animation-delay:0.7s"/><circle class="snow" cx="770" cy="-20" r="2.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:7.0s;animation-delay:1.4s"/><circle class="snow" cx="843" cy="-20" r="3.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:8.6s;animation-delay:2.1s"/><circle class="snow" cx="916" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:10.2s;animation-delay:2.8s"/><circle class="snow" cx="989" cy="-20" r="2.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:11.8s;animation-delay:3.5s"/><circle class="snow" cx="1062" cy="-20" r="3.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:13.4s;animation-delay:4.2s"/><circle class="snow" cx="1135" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:7.0s;animation-delay:4.9s"/><circle class="snow" cx="1208" cy="-20" r="2.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:8.6s;animation-delay:0.0s"/><circle class="snow" cx="1281" cy="-20" r="3.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:10.2s;animation-delay:0.7s"/><circle class="snow" cx="1354" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:11.8s;animation-delay:1.4s"/><circle class="snow" cx="1427" cy="-20" r="2.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:13.4s;animation-delay:2.1s"/><circle class="snow" cx="1500" cy="-20" r="3.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:7.0s;animation-delay:2.8s"/><circle class="snow" cx="53" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:8.6s;animation-delay:3.5s"/>
+  <circle class="snow" cx="40" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:6.0s;animation-delay:0.0s"/><circle class="snow" cx="107" cy="-20" r="2.9" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:7.4s;animation-delay:0.7s"/><circle class="snow" cx="174" cy="-20" r="4.0" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:8.8s;animation-delay:1.3s"/><circle class="snow" cx="241" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:10.2s;animation-delay:2.0s"/><circle class="snow" cx="308" cy="-20" r="2.9" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:11.6s;animation-delay:2.6s"/><circle class="snow" cx="375" cy="-20" r="4.0" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:6.0s;animation-delay:3.3s"/><circle class="snow" cx="442" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:7.4s;animation-delay:3.9s"/><circle class="snow" cx="509" cy="-20" r="2.9" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:8.8s;animation-delay:4.5s"/><circle class="snow" cx="576" cy="-20" r="4.0" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:10.2s;animation-delay:0.0s"/><circle class="snow" cx="643" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:11.6s;animation-delay:0.7s"/><circle class="snow" cx="710" cy="-20" r="2.9" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:6.0s;animation-delay:1.3s"/><circle class="snow" cx="777" cy="-20" r="4.0" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:7.4s;animation-delay:2.0s"/><circle class="snow" cx="844" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:8.8s;animation-delay:2.6s"/><circle class="snow" cx="911" cy="-20" r="2.9" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:10.2s;animation-delay:3.3s"/><circle class="snow" cx="978" cy="-20" r="4.0" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:11.6s;animation-delay:3.9s"/><circle class="snow" cx="1045" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:6.0s;animation-delay:4.5s"/><circle class="snow" cx="1112" cy="-20" r="2.9" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:7.4s;animation-delay:0.0s"/><circle class="snow" cx="1179" cy="-20" r="4.0" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:8.8s;animation-delay:0.7s"/><circle class="snow" cx="1246" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:10.2s;animation-delay:1.3s"/><circle class="snow" cx="1313" cy="-20" r="2.9" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:11.6s;animation-delay:2.0s"/><circle class="snow" cx="1380" cy="-20" r="4.0" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:6.0s;animation-delay:2.6s"/><circle class="snow" cx="1447" cy="-20" r="1.8" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:7.4s;animation-delay:3.3s"/><circle class="snow" cx="1514" cy="-20" r="2.9" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:8.8s;animation-delay:3.9s"/><circle class="snow" cx="61" cy="-20" r="4.0" fill="#e2f1ff" fill-opacity="0.65" style="animation-duration:10.2s;animation-delay:4.5s"/>
   
 
   <!-- 3-tier frosted glass horizon panels -->
-  <rect x="275" y="96" width="1050" height="248" rx="34" fill="#ffffff" fill-opacity="0.025" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
-  <rect x="325" y="116" width="950" height="208" rx="28" fill="#0e1422" fill-opacity="0.22" stroke="url(#glassEdge)" stroke-opacity="0.30" stroke-width="1"/>
-  <rect class="shimmer" x="0" y="116" width="220" height="208" fill="url(#shimmerGrad)" opacity="0.45"/>
+  <rect x="260" y="90" width="1080" height="258" rx="34" fill="#ffffff" fill-opacity="0.025" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
+  <rect x="310" y="110" width="980" height="218" rx="28" fill="#0e1422" fill-opacity="0.24" stroke="url(#edge)" stroke-opacity="0.34" stroke-width="1"/>
+  <rect class="shimmer" x="0" y="110" width="220" height="218" fill="url(#shimmerGrad)" opacity="0.45"/>
 
-  <!-- Cute Living FaserF Cyber-Orb Companion -->
-  <circle class="halo" cx="800" cy="220" r="112" fill="url(#orbHalo)"/>
-  <g class="orbit1">
-    <ellipse cx="800" cy="220" rx="96" ry="30" fill="none" stroke="#6d8dff" stroke-opacity="0.32" stroke-width="1.2" transform="rotate(-14 800 220)"/>
-    <circle cx="892" cy="201" r="4.2" fill="#7dd3fc"/>
-  </g>
-  <g class="orbit2">
-    <ellipse cx="800" cy="220" rx="80" ry="24" fill="none" stroke="#56b6c2" stroke-opacity="0.26" stroke-width="1" transform="rotate(19 800 220)"/>
-    <circle cx="728" cy="198" r="3.2" fill="#56b6c2"/>
+  <!-- Personalized rotating frosted greeting pill -->
+  <g transform="translate(800 132)">
+    <rect x="-215" y="-20" width="430" height="36" rx="18" fill="#0e1422" fill-opacity="0.72" stroke="url(#edge)" stroke-opacity="0.42" stroke-width="1"/>
+    <text class="g1" x="0" y="3" text-anchor="middle" font-size="14" font-weight="600" fill="#eef2f9" font-family="system-ui,Segoe UI,sans-serif">Hey, Fabian!</text>
+    <text class="g2" x="0" y="3" text-anchor="middle" font-size="13.5" font-weight="500" fill="#7dd3fc" font-family="system-ui,Segoe UI,sans-serif">Schnee draußen — gemütlich coden</text>
+    <text class="g3" x="0" y="3" text-anchor="middle" font-size="13.5" font-weight="500" fill="#6d8dff" font-family="system-ui,Segoe UI,sans-serif">Winter-Modus · Royal Cobalt</text>
   </g>
 
-  <g class="bot">
-    <!-- Cute waving floating hover-hands -->
-    <ellipse class="handL" cx="734" cy="228" rx="11" ry="8" fill="url(#glassShell)" stroke="url(#glassEdge)" stroke-width="1.5"/>
-    <ellipse class="handR" cx="866" cy="228" rx="11" ry="8" fill="url(#glassShell)" stroke="url(#glassEdge)" stroke-width="1.5"/>
-    <!-- Rounded chubby glass chassis -->
-    <rect x="748" y="170" width="104" height="96" rx="46" fill="url(#glassShell)" stroke="url(#glassEdge)" stroke-width="2"/>
-    <!-- Dark visor -->
-    <rect x="762" y="196" width="76" height="33" rx="16.5" fill="#050912" fill-opacity="0.92" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1"/>
-    <!-- Rosy-cyan cheek blushes -->
-    <ellipse cx="772" cy="220" rx="5.5" ry="2.8" fill="#f472b6" fill-opacity="0.52"/>
-    <ellipse cx="828" cy="220" rx="5.5" ry="2.8" fill="#f472b6" fill-opacity="0.52"/>
-    <!-- Expressive moving eyes + tiny smile -->
-    <g class="eyes">
-      <ellipse cx="785" cy="211" rx="5.6" ry="6.8" fill="#56b6c2"/>
-      <circle cx="787" cy="208.5" r="2.0" fill="#ffffff" opacity="0.9"/>
-      <ellipse cx="815" cy="211" rx="5.6" ry="6.8" fill="#56b6c2"/>
-      <circle cx="817" cy="208.5" r="2.0" fill="#ffffff" opacity="0.9"/>
-      <path d="M 795 219 Q 800 224 805 219" fill="none" stroke="#56b6c2" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Original Zero-G Levitation Pod Mascot (patrols + lifts cubes) -->
+  <g transform="translate(800 228)">
+    <g class="patrol">
+      <g class="bob">
+        <circle r="92" fill="url(#orbHalo)"/>
+        <!-- Anti-gravity tractor beam lifting tiny glass cubes upward -->
+        <polygon points="-32,36 32,36 58,96 -58,96" fill="url(#beam)"/>
+        <g transform="translate(-26 62)"><rect class="cube1" x="-5" y="-5" width="10" height="10" rx="2" fill="#7dd3fc" fill-opacity="0.85"/></g>
+        <g transform="translate(4 72)"><rect class="cube2" x="-4" y="-4" width="8" height="8" rx="2" fill="#56b6c2" fill-opacity="0.9"/></g>
+        <g transform="translate(26 60)"><rect class="cube3" x="-4.5" y="-4.5" width="9" height="9" rx="2" fill="#6d8dff" fill-opacity="0.85"/></g>
+
+        <!-- Spinning magnetic anti-gravity ring -->
+        <g class="ringSpin">
+          <ellipse cx="0" cy="40" rx="56" ry="12" fill="none" stroke="#56b6c2" stroke-opacity="0.58" stroke-width="2" stroke-dasharray="28 10"/>
+          <circle cx="56" cy="40" r="3.6" fill="#7dd3fc"/>
+        </g>
+
+        <!-- 3 Magnetic stabilizer fins (left/right wave actively!) -->
+        <g transform="translate(-52 2)"><rect class="finL" x="-14" y="-6" width="18" height="12" rx="6" fill="url(#shell)" stroke="url(#edge)" stroke-width="1.4"/></g>
+        <g transform="translate(52 2)"><rect class="finR" x="-4" y="-6" width="18" height="12" rx="6" fill="url(#shell)" stroke="url(#edge)" stroke-width="1.4"/></g>
+
+        <!-- Sleek pebble-capsule Zero-G chassis -->
+        <path d="M -46 6 C -46 -34 -26 -48 0 -48 C 26 -48 46 -34 46 6 C 46 28 28 38 0 38 C -28 38 -46 28 -46 6 Z" fill="url(#shell)" stroke="url(#edge)" stroke-width="2.2"/>
+        <!-- Visor screen -->
+        <rect x="-34" y="-22" width="68" height="30" rx="15" fill="#040812" fill-opacity="0.94" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
+        <!-- Cheek blushes -->
+        <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.5"/>
+        <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.5"/>
+        <!-- Expressive animated eyes + happy smile -->
+        <g class="eyes">
+          <ellipse cx="-14" cy="-9" rx="5.2" ry="6.5" fill="#56b6c2"/>
+          <circle cx="-12.5" cy="-11.5" r="2" fill="#ffffff"/>
+          <ellipse cx="14" cy="-9" rx="5.2" ry="6.5" fill="#56b6c2"/>
+          <circle cx="15.5" cy="-11.5" r="2" fill="#ffffff"/>
+          <path d="M -5 -1 Q 0 4 5 -1" fill="none" stroke="#56b6c2" stroke-width="1.8" stroke-linecap="round"/>
+        </g>
+        <!-- Original zero-G chevron chest core (no trademarked mark) -->
+        <path d="M -10 20 L 0 12 L 10 20" fill="none" stroke="#eef2f9" stroke-opacity="0.86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="0" cy="24" r="2.2" fill="#7dd3fc"/>
+        <!-- Top specular reflection -->
+        <path d="M -30 -32 A 34 28 0 0 1 28 -36" fill="none" stroke="#ffffff" stroke-opacity="0.48" stroke-width="2.2" stroke-linecap="round"/>
+        <g>
+      <path d="M -42 -28 Q 0 -68 42 -28 Z" fill="#3b5bdb" stroke="#93c5fd" stroke-width="1.5"/>
+      <rect x="-46" y="-34" width="92" height="11" rx="5.5" fill="#e2e8f0" fill-opacity="0.94"/>
+      <circle cx="0" cy="-60" r="7.5" fill="#f8fafc"/>
+      <path d="M -38 26 Q 0 42 38 26" fill="none" stroke="#7dd3fc" stroke-width="7.5" stroke-linecap="round"/>
     </g>
-    <!-- FaserF monogram chest core -->
-    <path d="M793 238h14v3h-10v3.5h8v2.8h-8v5.5H793V238z" fill="#eef2f9" fill-opacity="0.82"/>
-    <!-- Top specular reflection -->
-    <path d="M768 188 A 40 36 0 0 1 828 183" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round"/>
-    <!-- Seasonal / weather accessory -->
-    <g>
-      <path d="M 759 188 Q 800 148 841 188 Z" fill="#3b5bdb" stroke="#93c5fd" stroke-width="1.4"/>
-      <rect x="755" y="182" width="90" height="11" rx="5.5" fill="#e2e8f0" fill-opacity="0.92"/>
-      <circle cx="800" cy="155" r="7.5" fill="#f8fafc"/>
-      <path d="M 762 248 Q 800 264 838 248" fill="none" stroke="#7dd3fc" stroke-width="8" stroke-linecap="round"/>
-      <rect x="822" y="250" width="9" height="20" rx="4" fill="#7dd3fc"/>
+      </g>
     </g>
-    <!-- Floating micro-emote -->
-    <text class="emote" x="858" y="172" font-size="16" fill="#7dd3fc" font-family="sans-serif">✦</text>
-    <!-- Thruster glow -->
-    <ellipse cx="800" cy="278" rx="24" ry="4.5" fill="#6d8dff" fill-opacity="0.34"/>
   </g>
 </svg>
