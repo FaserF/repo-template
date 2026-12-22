@@ -168,7 +168,38 @@ def call_omniroute(
             )
             try:
                 with urllib.request.urlopen(req, timeout=120) as resp:
-                    return json.loads(resp.read().decode("utf-8"))
+                    raw = resp.read().decode("utf-8", errors="replace")
+                    if not raw.strip():
+                        last_kind, last_detail, last_status = (
+                            "empty-response",
+                            f"HTTP {resp.status} empty response body",
+                            resp.status,
+                        )
+                        if attempt < 2:
+                            time.sleep(2**attempt)
+                        continue
+                    try:
+                        parsed = json.loads(raw)
+                    except json.JSONDecodeError:
+                        snippet = re.sub(
+                            r"\s+", " ", re.sub(r"<[^>]+>", " ", raw)
+                        ).strip()[:200]
+                        last_kind, last_detail, last_status = (
+                            "invalid-json",
+                            f"HTTP {resp.status} non-JSON response: {snippet}",
+                            resp.status,
+                        )
+                        if attempt < 2:
+                            time.sleep(2**attempt)
+                        continue
+                    if not isinstance(parsed, dict):
+                        last_kind, last_detail, last_status = (
+                            "invalid-json",
+                            f"HTTP {resp.status} unexpected JSON type: {type(parsed).__name__}",
+                            resp.status,
+                        )
+                        break
+                    return parsed
             except urllib.error.HTTPError as exc:
                 last_detail, last_status = describe_http_error(exc), exc.code
                 if exc.code in (401, 403):

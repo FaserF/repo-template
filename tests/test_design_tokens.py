@@ -28,7 +28,12 @@ def test_css_and_kotlin_mirror_primary_colors() -> None:
     data = json.loads(TOKENS_JSON.read_text(encoding="utf-8"))
     css = TOKENS_CSS.read_text(encoding="utf-8")
     kt = TOKENS_KT.read_text(encoding="utf-8")
-    for key in ("surface_base", "accent_primary", "accent_secondary", "accent_tertiary"):
+    for key in (
+        "surface_base",
+        "accent_primary",
+        "accent_secondary",
+        "accent_tertiary",
+    ):
         hex_val = data["colors_dark"][key]
         assert hex_val.lower() in css.lower(), f"Missing {hex_val} in CSS"
         assert f"0xFF{hex_val[1:].upper()}" in kt, f"Missing {hex_val} in Kotlin"
