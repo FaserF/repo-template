@@ -12,12 +12,12 @@
     </linearGradient>
     <linearGradient id="pulse" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0"/>
-      <stop offset="50%" stop-color="#7dd3fc" stop-opacity="0.48"/>
+      <stop offset="50%" stop-color="#7dd3fc" stop-opacity="0.52"/>
       <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0"/>
     </linearGradient>
     <style>
       @keyframes railPulse { 0%{transform:translateY(-220px)} 100%{transform:translateY(1120px)} }
-      .rp { animation: railPulse 14s ease-in-out infinite; }
+      .rp { animation: railPulse 12s ease-in-out infinite; }
       @media (prefers-reduced-motion: reduce) { .rp { animation: none; opacity: 0; } }
     </style>
   </defs>

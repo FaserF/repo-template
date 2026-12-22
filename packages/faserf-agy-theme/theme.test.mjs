@@ -55,9 +55,14 @@ test("all 96 season x time x weather SVG scenes are safe, compact, animated, and
           assert.ok(content.includes("@keyframes"), `${ctx} missing @keyframes`);
           assert.ok(content.includes("prefers-reduced-motion"), `${ctx} missing reduced-motion`);
         }
+        assert.ok(homeSvg.includes("patrolZeroG"), `${season}/${time}/${weather} missing patrolZeroG`);
+        assert.ok(homeSvg.includes("liftCube"), `${season}/${time}/${weather} missing liftCube`);
+        assert.ok(homeSvg.includes("greetCycle"), `${season}/${time}/${weather} missing greetCycle`);
       }
     }
   }
+  const en = renderSceneSvgs({ season: "summer", time: "dusk", weather: "clear", name: "Alex", lang: "en" });
+  assert.ok(en.homeSvg.includes("Good evening, Alex!"), "missing English personalized greeting");
 });
 
 test("cli/faserf-dark.json defines required CLI 1.6 color keys", () => {

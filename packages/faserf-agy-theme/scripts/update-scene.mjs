@@ -66,6 +66,8 @@ async function fetchWeather() {
 
 async function main() {
   const outDir = getArg("--out", path.resolve(__dirname, ".."));
+  const name = getArg("--name", process.env.FASERF_USER_NAME || "Fabian");
+  const lang = getArg("--lang", process.env.FASERF_LANG || "de");
   const previewIdx = args.indexOf("--preview");
   let season, time, weather;
 
@@ -82,13 +84,13 @@ async function main() {
 
   const assetsDir = path.join(outDir, "assets");
   const statePath = path.join(outDir, ".scene-state.json");
-  const state = { season, time, weather };
+  const state = { season, time, weather, name, lang };
 
   if (previewIdx < 0 && fs.existsSync(statePath)) {
     try {
       const prev = JSON.parse(fs.readFileSync(statePath, "utf8"));
-      if (prev.season === season && prev.time === time && prev.weather === weather) {
-        console.log(`[scene] unchanged (${season}/${time}/${weather})`);
+      if (prev.season === season && prev.time === time && prev.weather === weather && prev.name === name && prev.lang === lang) {
+        console.log(`[scene] unchanged (${season}/${time}/${weather}/${lang})`);
         return;
       }
     } catch {
