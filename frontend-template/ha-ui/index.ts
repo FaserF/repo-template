@@ -265,6 +265,15 @@ export {
   type IssueReporterCardOptions,
 } from "./issue-reporter-view";
 export {
+  haQuotaStatsStyles,
+  renderActivitySparkBars,
+  renderDualQuotaBars,
+  renderStatBreakdownList,
+  type ActivitySparkItem,
+  type QuotaBucketItem,
+  type StatBreakdownItem,
+} from "./quota-stats";
+export {
   haLogViewerStyles,
   renderLogViewer,
   type HaLogEntry,
