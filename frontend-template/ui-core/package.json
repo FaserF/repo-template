@@ -19,9 +19,25 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./pure": {
+      "types": "./dist/pure.d.ts",
+      "import": "./dist/pure.js"
+    },
     "./theme": {
       "types": "./dist/theme.d.ts",
       "import": "./dist/theme.js"
+    },
+    "./format": {
+      "types": "./dist/format.d.ts",
+      "import": "./dist/format.js"
+    },
+    "./view-state": {
+      "types": "./dist/view-state.d.ts",
+      "import": "./dist/view-state.js"
+    },
+    "./logger": {
+      "types": "./dist/logger.d.ts",
+      "import": "./dist/logger.js"
     },
     "./styles.css": "./dist/ui-core.css",
     "./bundle": "./dist/ui-core.js"

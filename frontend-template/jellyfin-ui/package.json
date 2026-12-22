@@ -18,11 +18,13 @@
       "types": "./index.d.ts",
       "default": "./jellyfin-ui.js"
     },
+    "./config-form": "./config-form.js",
     "./style.css": "./faserf-jellyfin-ui.css"
   },
   "files": [
     "faserf-jellyfin-ui.css",
     "jellyfin-ui.js",
+    "config-form.js",
     "index.d.ts"
   ],
   "peerDependencies": {

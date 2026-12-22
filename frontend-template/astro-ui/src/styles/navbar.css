@@ -258,8 +258,9 @@
       display: flex;
       align-items: center;
       gap: 0.2rem;
-      max-width: 100%;
+      max-width: calc(100vw - 1.5rem);
       overflow-x: auto;
+      scroll-snap-type: x proximity;
       scrollbar-width: none;
       padding: 0.3rem;
       border-radius: var(--faserf-radius-full, 999px);
@@ -275,17 +276,40 @@
     }
 
     .faserf-bottom-dock__item {
+      flex: 0 0 auto;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 0.35rem;
+      appearance: none;
+      background: transparent;
+      border: 0;
+      font-family: inherit;
+      cursor: pointer;
       white-space: nowrap;
+      scroll-snap-align: center;
+      min-width: var(--faserf-tap-min, 44px);
       min-height: var(--faserf-tap-min, 44px);
-      padding: 0 0.9rem;
+      padding: 0 0.85rem;
       border-radius: var(--faserf-radius-full, 999px);
       font-size: 0.8rem;
       font-weight: 600;
       color: var(--faserf-text-muted);
       text-decoration: none;
+    }
+
+    .faserf-bottom-dock__item svg {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+    }
+
+    .faserf-bottom-dock__more {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      font-family: inherit;
+      cursor: pointer;
     }
 
     .faserf-bottom-dock__item.is-active {

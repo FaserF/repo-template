@@ -107,6 +107,25 @@ function discoverAddonApps(sourceDir, configuredApps) {
   return apps;
 }
 
+function bundleVendorFaserf(sourceDir, appOut) {
+  const htmlPath = path.join(appOut, 'index.html');
+  if (!fs.existsSync(htmlPath)) return;
+  const vendorCandidates = [
+    path.join(sourceDir, 'vendor', 'faserf'),
+    path.join(sourceDir, 'frontend', 'src', 'vendor', 'faserf'),
+    path.join(sourceDir, 'web', 'src', 'vendor', 'faserf'),
+    path.join(sourceDir, 'admin', 'vendor', 'faserf'),
+  ];
+  const foundVendor = vendorCandidates.find((p) => fs.existsSync(p) && fs.statSync(p).isDirectory());
+  if (foundVendor) {
+    copyDirRecursive(foundVendor, path.join(appOut, 'vendor', 'faserf'));
+  }
+  const html = fs.readFileSync(htmlPath, 'utf-8');
+  if (html.includes('../vendor/')) {
+    fs.writeFileSync(htmlPath, html.replaceAll('../vendor/', './vendor/'), 'utf-8');
+  }
+}
+
 function injectInterceptorIntoHtml(htmlPath, interceptorRelSrc, fixtureRelUrl) {
   if (!fs.existsSync(htmlPath)) return;
   let html = fs.readFileSync(htmlPath, 'utf-8');
@@ -419,6 +438,7 @@ export function ingestPreview({
   }
 
   if (!built) return { enabled: false, adapter: 'none' };
+  bundleVendorFaserf(sourceDir, appOut);
   injectInterceptorIntoHtml(path.join(appOut, 'index.html'), '../demo-interceptor.js', '../demo-data.json');
 
   const mdx = buildPreviewMdx({
