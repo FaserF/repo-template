@@ -13,6 +13,7 @@
     "paths": {
       "@faserf/pwa-core": ["./pwa-core/src/index.ts"],
       "@faserf/ui-core": ["./ui-core/src/index.ts"],
+      "@faserf/ui-core/pure": ["./ui-core/src/pure.ts"],
       "@faserf/ui-core/theme": ["./ui-core/src/theme.ts"]
     }
   },
