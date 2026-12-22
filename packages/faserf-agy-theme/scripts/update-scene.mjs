@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderSceneSvgs } from "./scene-svg.mjs";
+import { normalizeLang } from "./greetings.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -66,8 +67,9 @@ async function fetchWeather() {
 
 async function main() {
   const outDir = getArg("--out", path.resolve(__dirname, ".."));
-  const name = getArg("--name", process.env.FASERF_USER_NAME || "Fabian");
-  const lang = getArg("--lang", process.env.FASERF_LANG || "de");
+  const name = getArg("--name", process.env.FASERF_USER_NAME || "");
+  const systemLocale = Intl.DateTimeFormat().resolvedOptions().locale || "en";
+  const lang = normalizeLang(getArg("--lang", process.env.FASERF_LANG || systemLocale));
   const previewIdx = args.indexOf("--preview");
   let season, time, weather;
 
