@@ -426,4 +426,15 @@ def create_aiohttp_log_middleware(
     return _middleware
 
 
-from .logging_routes import make_log_routes  # noqa: E402,F401
+if __package__:
+    from .logging_routes import make_log_routes  # noqa: E402,F401
+else:
+    import importlib.util as _ilu
+    from pathlib import Path as _Path
+
+    _rp = _Path(__file__).with_name("logging_routes.py")
+    _spec = _ilu.spec_from_file_location("faserf_addon_sdk_logging_routes", _rp)
+    if _spec and _spec.loader:
+        _mod = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_mod)
+        make_log_routes = _mod.make_log_routes  # type: ignore[attr-defined]
