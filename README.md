@@ -30,7 +30,7 @@ Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and
 
 > Browse the interactive documentation UI at **[https://faserf.github.io/repo-template/](https://faserf.github.io/repo-template/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[⚙️ Configuration](https://faserf.github.io/repo-template/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/security/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/ci_workflows/) · [📄 Frontend Ui](https://faserf.github.io/repo-template/frontend_ui/) · [📄 Presets](https://faserf.github.io/repo-template/presets/) · [📄 Renovate Sync](https://faserf.github.io/repo-template/renovate_sync/) · [📄 Template Drift](https://faserf.github.io/repo-template/template_drift/)
+[⚙️ Configuration](https://faserf.github.io/repo-template/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/security/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/ci_workflows/) · [📄 Frontend Ui](https://faserf.github.io/repo-template/frontend_ui/) · [📄 Logging](https://faserf.github.io/repo-template/logging/) · [📄 Presets](https://faserf.github.io/repo-template/presets/) · [📄 Renovate Sync](https://faserf.github.io/repo-template/renovate_sync/)
 <!-- readme:docs-end -->
 
 <!-- readme:custom-start -->
