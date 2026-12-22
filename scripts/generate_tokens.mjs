@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FaserF v5 Design Token Generator
+ * FaserF v8 Design Token Generator
  * Single source of truth: frontend-template/shared-tokens/faserf-tokens.json
  *
  * Emits:
