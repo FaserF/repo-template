@@ -55,6 +55,7 @@ AUTO_EXCLUDE_PATH_FRAGMENTS = (
     "/i18n/",
     "/vendor/",
     "/static/assets/",
+    "/static/panel/",
     "/node_modules/",
     "/dist/",
     "/build/",
