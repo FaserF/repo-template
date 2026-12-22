@@ -118,7 +118,7 @@ def _install_deps(inst: list[str], is_ha: bool) -> None:
         _run([sys.executable, "-m", "pip", "install", "--no-deps", *ha_reqs])
     if not _has_import("faserf_ha_templates") and _uses_ha_templates():
         for target in (
-            "https://github.com/FaserF/repo-template/releases/download/v7.0.0/faserf_ha_templates-7.0.0-py3-none-any.whl",
+            "https://github.com/FaserF/repo-template/releases/download/v7.0.1/faserf_ha_templates-7.0.1-py3-none-any.whl",
             "https://github.com/FaserF/repo-template/releases/download/v6.2.0/faserf_ha_templates-6.2.0-py3-none-any.whl",
             "faserf-ha-templates",
         ):

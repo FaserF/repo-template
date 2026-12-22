@@ -39,34 +39,78 @@ if __package__ == "scripts":
         resolve_github_login,
     )
 else:
-    from changelog_format import (  # type: ignore[import-not-found,no-redef]  # noqa: F401
-        MAX_HASHES_PER_ITEM,
-        MAX_PER_SECTION,
-        NEVER_COLLAPSE,
-        format_latest_commit,
-        get_formatted_item,
-        is_ignored_author,
-        read_deprecation_caution,
-        render_bucket_items,
-    )
-    from changelog_lib import (  # type: ignore[import-not-found,no-redef]  # noqa: F401
-        CATEGORY_EMOJI,
-        CATEGORY_ORDER,
-        DEPENDENCY_URLS,
-        INTERNAL_CATEGORIES,
-        INTERNAL_SCOPES,
-        NOISE_PATTERNS,
-        SCOPE_MAP,
-        TYPE_MAP,
-        USER_CATEGORIES,
-        classify_unconventional,
-        collect_commits,
-        extract_resolved_issues,
-        get_norm_key,
-        linkify_references,
-        make_version_link,
-        resolve_github_login,
-    )
+    import os
+    import urllib.request
+    from pathlib import Path
+
+    _here = Path(__file__).resolve().parent
+    if str(_here) not in sys.path:
+        sys.path.insert(0, str(_here))
+    try:
+        from changelog_format import (  # type: ignore[import-not-found,no-redef]  # noqa: F401
+            MAX_HASHES_PER_ITEM,
+            MAX_PER_SECTION,
+            NEVER_COLLAPSE,
+            format_latest_commit,
+            get_formatted_item,
+            is_ignored_author,
+            read_deprecation_caution,
+            render_bucket_items,
+        )
+        from changelog_lib import (  # type: ignore[import-not-found,no-redef]  # noqa: F401
+            CATEGORY_EMOJI,
+            CATEGORY_ORDER,
+            DEPENDENCY_URLS,
+            INTERNAL_CATEGORIES,
+            INTERNAL_SCOPES,
+            NOISE_PATTERNS,
+            SCOPE_MAP,
+            TYPE_MAP,
+            USER_CATEGORIES,
+            classify_unconventional,
+            collect_commits,
+            extract_resolved_issues,
+            get_norm_key,
+            linkify_references,
+            make_version_link,
+            resolve_github_login,
+        )
+    except ModuleNotFoundError:
+        _ref = os.environ.get("TPL_REF") or "v7"
+        for _mod in ("changelog_lib.py", "changelog_format.py"):
+            if not (_here / _mod).is_file():
+                urllib.request.urlretrieve(
+                    f"https://raw.githubusercontent.com/FaserF/repo-template/{_ref}/scripts/{_mod}",
+                    _here / _mod,
+                )
+        from changelog_format import (  # type: ignore[import-not-found,no-redef]  # noqa: F401
+            MAX_HASHES_PER_ITEM,
+            MAX_PER_SECTION,
+            NEVER_COLLAPSE,
+            format_latest_commit,
+            get_formatted_item,
+            is_ignored_author,
+            read_deprecation_caution,
+            render_bucket_items,
+        )
+        from changelog_lib import (  # type: ignore[import-not-found,no-redef]  # noqa: F401
+            CATEGORY_EMOJI,
+            CATEGORY_ORDER,
+            DEPENDENCY_URLS,
+            INTERNAL_CATEGORIES,
+            INTERNAL_SCOPES,
+            NOISE_PATTERNS,
+            SCOPE_MAP,
+            TYPE_MAP,
+            USER_CATEGORIES,
+            classify_unconventional,
+            collect_commits,
+            extract_resolved_issues,
+            get_norm_key,
+            linkify_references,
+            make_version_link,
+            resolve_github_login,
+        )
 
 __version__ = "1.5.0"
 
