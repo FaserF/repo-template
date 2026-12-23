@@ -470,6 +470,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      packages: read
     if: always() && needs.detect.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.detect.outputs.has_jellyfin_plugin == 'true' && needs.detect.outputs.tier != 'short' && inputs.run_live_e2e != 'false'
     uses: ./.github/workflows/reusable-jellyfin-e2e.yml
     with:
