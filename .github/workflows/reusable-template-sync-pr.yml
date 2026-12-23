@@ -51,7 +51,7 @@ jobs:
       - name: Resolve Target Template Ref
         id: ref
         run: |
-          TAG=$(python3 -c 'import json, pathlib; p = pathlib.Path(".github/template-sync.json"); print(json.loads(p.read_text()).get("template_ref", "v7") if p.is_file() else "v7")')
+          TAG=$(python3 -c 'import json, pathlib; p = pathlib.Path(".github/template-sync.json"); print(json.loads(p.read_text()).get("template_ref", "v8") if p.is_file() else "v8")')
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Checkout FaserF/repo-template
@@ -120,6 +120,7 @@ jobs:
           git config user.name "faserf-hermes-agent[bot]"
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
           mapfile -t changed_files < <(git status --porcelain | cut -c4- | sed 's/^.* -> //')
+          git sparse-checkout disable 2>/dev/null || true
           git add -- "${changed_files[@]}"
           git commit -m "chore(template): materialize synced files and panel bundles for ${{ steps.ref.outputs.tag }}"
           if ! push_err="$(git push --force-with-lease 2>&1)"; then
