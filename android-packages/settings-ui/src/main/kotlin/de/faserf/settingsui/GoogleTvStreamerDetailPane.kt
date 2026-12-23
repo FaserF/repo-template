@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -61,7 +62,9 @@ internal fun TvTwoPaneDetailView(
     onPushSubPage: (SettingsEntry.SubPage) -> Unit,
 ) {
     val entries = remember(frame) {
-        frame.groups.flatMap { it.entries }.filter { it.isVisibleOn(SettingsFormFactor.TV) }
+        SettingsSchema.orderEntriesByAvailability(
+            frame.groups.flatMap { it.entries }.filter { it.isVisibleOn(SettingsFormFactor.TV) },
+        )
     }
     var focusedEntry by remember(frame.id) { mutableStateOf(entries.firstOrNull()) }
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
@@ -188,6 +191,7 @@ private fun TvInverseFocusPillRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (entry.available) 1f else 0.55f)
             .clip(RoundedCornerShape(18.dp))
             .background(bg)
             .border(
@@ -214,12 +218,15 @@ private fun TvInverseFocusPillRow(
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(entry.title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val summary = when (entry) {
-                is SettingsEntry.Toggle -> entry.resolvedSummary()
-                is SettingsEntry.SingleChoice -> entry.selectedLabel()
-                is SettingsEntry.SliderStep -> entry.summary ?: entry.valueFormatter(entry.value)
-                else -> entry.summary
-            }
+            val summary = listOfNotNull(
+                if (!entry.available) (entry.unavailableReason ?: "Not installed") else null,
+                when (entry) {
+                    is SettingsEntry.Toggle -> entry.resolvedSummary()
+                    is SettingsEntry.SingleChoice -> entry.selectedLabel()
+                    is SettingsEntry.SliderStep -> entry.summary ?: entry.valueFormatter(entry.value)
+                    else -> entry.summary
+                },
+            ).joinToString(" · ").ifBlank { null }
             if (!summary.isNullOrBlank()) {
                 Text(summary, color = subFg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.updater.ui
+
+import android.text.format.Formatter
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mikepenz.markdown.m3.Markdown
+import de.faserf.updater.DetectionState
+import de.faserf.updater.InstallPhase
+import de.faserf.updater.ManagedUpdateItem
+import de.faserf.updater.MorpheBuildRunStatus
+import de.faserf.updater.UpdateCategory
+
+@Composable
+internal fun UpdateHeroCard(
+    availableCount: Int,
+    deviceCount: Int,
+    isChecking: Boolean,
+    onCheckAll: () -> Unit,
+    onUpdateAll: () -> Unit,
+) {
+    val hasUpdates = availableCount > 0
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (hasUpdates) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(
+                    imageVector = if (hasUpdates) Icons.Rounded.SystemUpdate else Icons.Rounded.CheckCircle,
+                    contentDescription = null,
+                    tint = if (hasUpdates) MaterialTheme.colorScheme.primary else Color(0xFF4CAF50),
+                    modifier = Modifier.size(34.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (hasUpdates) {
+                            "$availableCount update${if (availableCount == 1) "" else "s"} available"
+                        } else {
+                            "Everything is up to date"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Synced across $deviceCount system${if (deviceCount == 1) "" else "s"}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (isChecking) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (hasUpdates) {
+                    Button(onClick = onUpdateAll) {
+                        Icon(Icons.Rounded.CloudDownload, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Update All")
+                    }
+                }
+                OutlinedButton(onClick = onCheckAll, enabled = !isChecking) {
+                    Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Check All")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MorpheServerCard(
+    lastRun: MorpheBuildRunStatus?,
+    onRebuildAll: () -> Unit,
+    onOpenRunUrl: (String) -> Unit,
+) {
+    val running = lastRun?.isRunning == true
+    val badgeText = when {
+        running -> "Building..."
+        lastRun?.conclusion == "success" -> "Last build OK"
+        lastRun?.conclusion != null -> lastRun.conclusion
+        else -> "Portal connected"
+    }
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Rounded.Build, null, tint = MaterialTheme.colorScheme.tertiary)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Morphe Auto Update Server", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                Text(badgeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (lastRun != null && lastRun.htmlUrl.isNotBlank()) {
+                IconButton(onClick = { onOpenRunUrl(lastRun.htmlUrl) }) {
+                    Icon(Icons.Rounded.OpenInNew, contentDescription = "Open run")
+                }
+            }
+            OutlinedButton(onClick = onRebuildAll, enabled = !running) {
+                Text(if (running) "Running" else "Rebuild")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun UpdateItemCard(
+    item: ManagedUpdateItem,
+    showDeviceBadge: Boolean,
+    onAction: () -> Unit,
+    onCancel: () -> Unit,
+    onSkip: (() -> Unit)?,
+    onOpenManual: (String) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val isUnavailable = !item.isDetected()
+    val sizeText = if (item.assetSizeBytes > 0L) Formatter.formatShortFileSize(ctx, item.assetSizeBytes) else ""
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        border = if (focused) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (isUnavailable) 0.55f else 1f)
+            .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .clickable(enabled = item.changelogMarkdown.isNotBlank()) { expanded = !expanded },
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(
+                    imageVector = when (item.category) {
+                        UpdateCategory.SYSTEM_AND_PLAY -> Icons.Rounded.SystemUpdate
+                        UpdateCategory.MORPHE -> Icons.Rounded.AutoAwesome
+                        else -> Icons.Rounded.Apps
+                    },
+                    contentDescription = null,
+                    tint = if (isUnavailable) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(26.dp),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val versionLine = when {
+                        isUnavailable -> if (item.detectionState == DetectionState.UNCONFIGURED) "Not configured" else "Not detected on this system"
+                        item.hasUpdate && item.latestVersion.isNotBlank() ->
+                            "${item.installedVersion.ifBlank { "—" }} → ${item.latestVersion}" + if (sizeText.isNotBlank()) " · $sizeText" else ""
+                        item.installedVersion.isNotBlank() -> "Installed ${item.installedVersion}"
+                        else -> item.subtitle
+                    }
+                    Text(versionLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                }
+                if (item.isInProgress()) {
+                    IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, contentDescription = "Cancel") }
+                } else if (isUnavailable && item.canInstallWhenMissing && item.supportsRemoteTrigger) {
+                    OutlinedButton(onClick = onAction) { Text("Install") }
+                } else if (item.challengeRequired && item.manualFallbackUrl.isNotBlank() && item.downloadUrl.isBlank()) {
+                    OutlinedButton(onClick = { onOpenManual(item.manualFallbackUrl) }) { Text("Store") }
+                } else if (item.hasUpdate && item.supportsRemoteTrigger) {
+                    Button(onClick = onAction) { Text("Update") }
+                } else if (item.changelogMarkdown.isNotBlank()) {
+                    IconButton(onClick = { expanded = !expanded }) {
+                        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                    }
+                }
+            }
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (showDeviceBadge && item.deviceName.isNotBlank()) {
+                    MiniPill(item.deviceName, MaterialTheme.colorScheme.secondaryContainer)
+                }
+                if (item.sourceLabel.isNotBlank()) {
+                    MiniPill(item.sourceLabel, MaterialTheme.colorScheme.surfaceContainerHighest)
+                }
+                if (item.isSplitBundle) {
+                    MiniPill("Split APK", MaterialTheme.colorScheme.tertiaryContainer)
+                }
+                if (item.fleetGroup.isNotBlank()) {
+                    MiniPill(item.fleetGroup, MaterialTheme.colorScheme.surfaceContainerHighest)
+                }
+                if (isUnavailable) {
+                    MiniPill(
+                        if (item.detectionState == DetectionState.UNCONFIGURED) "Not configured" else "Not detected",
+                        MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                }
+            }
+
+            if (item.isInProgress()) {
+                val pct = item.progressPct
+                if (pct != null && pct in 0..100) {
+                    LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth())
+                } else {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                Text(
+                    "${item.phase.name.lowercase().replace('_', ' ')}${if (pct != null) " · $pct%" else ""}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+
+            if (item.error.isNotBlank()) {
+                Text(item.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+
+            AnimatedVisibility(visible = expanded && item.changelogMarkdown.isNotBlank()) {
+                Column(modifier = Modifier.padding(top = 4.dp)) {
+                    Markdown(content = item.changelogMarkdown)
+                    if (onSkip != null && item.hasUpdate) {
+                        Spacer(Modifier.height(4.dp))
+                        TextButton(onClick = onSkip) { Text("Skip this version") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MiniPill(text: String, bg: Color) {
+    Surface(shape = RoundedCornerShape(999.dp), color = bg) {
+        Text(
+            text = text,
+            fontSize = 11.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}

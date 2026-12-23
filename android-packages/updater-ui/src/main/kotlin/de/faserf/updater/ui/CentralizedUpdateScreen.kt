@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.updater.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import de.faserf.updater.CustomUpdateSource
+import de.faserf.updater.InstalledAppSummary
+import de.faserf.updater.ManagedUpdateItem
+import de.faserf.updater.MorpheBuildRunStatus
+import de.faserf.updater.UpdateCategory
+
+/**
+ * Unified Google Play Store / Android System Update UX screen.
+ * Displays fleet-wide updates with device/category/status filters, search,
+ * Morphe rebuild controls, custom GitHub/Forgejo/Store source management,
+ * and a bottom greyed-out section for undetected/unconfigured targets.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CentralizedUpdateScreen(
+    items: List<ManagedUpdateItem>,
+    localDeviceId: String,
+    isChecking: Boolean,
+    morpheConfigured: Boolean,
+    morpheLastRun: MorpheBuildRunStatus?,
+    installedApps: List<InstalledAppSummary>,
+    onBack: () -> Unit,
+    onCheckAll: () -> Unit,
+    onUpdateItem: (ManagedUpdateItem) -> Unit,
+    onCancelItem: (ManagedUpdateItem) -> Unit,
+    onSkipItem: (ManagedUpdateItem) -> Unit,
+    onUpdateAll: (List<ManagedUpdateItem>) -> Unit,
+    onTriggerMorpheRebuild: () -> Unit,
+    onAddCustomSource: (CustomUpdateSource) -> Unit,
+    onOpenUrl: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var filter by remember { mutableStateOf(UpdateFilterState(selectedDeviceId = UpdateFilterState.DEVICE_ALL)) }
+    var showAddDialog by remember { mutableStateOf(false) }
+
+    val partitioned = remember(items, localDeviceId, filter) {
+        UpdateFilterEngine.filterAndPartition(items, localDeviceId, filter)
+    }
+    val showDeviceBadges = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        topBar = {
+            TopAppBar(
+                title = { Text("Fleet Updates") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showAddDialog = true }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Add update source")
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showAddDialog = true }) {
+                Icon(Icons.Rounded.Add, contentDescription = "Add GitHub or Store source")
+            }
+        },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item(key = "hero") {
+                UpdateHeroCard(
+                    availableCount = partitioned.availableCount,
+                    deviceCount = maxOf(1, partitioned.devices.size),
+                    isChecking = isChecking,
+                    onCheckAll = onCheckAll,
+                    onUpdateAll = { onUpdateAll(partitioned.active.filter { it.hasUpdate }) },
+                )
+            }
+
+            if (morpheConfigured) {
+                item(key = "morphe_server") {
+                    MorpheServerCard(
+                        lastRun = morpheLastRun,
+                        onRebuildAll = onTriggerMorpheRebuild,
+                        onOpenRunUrl = onOpenUrl,
+                    )
+                }
+            }
+
+            item(key = "search") {
+                OutlinedTextField(
+                    value = filter.searchQuery,
+                    onValueChange = { filter = filter.copy(searchQuery = it) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    placeholder = { Text("Search apps, devices, repos, HA entities...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            item(key = "device_chips") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(
+                            selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL,
+                            onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_ALL) },
+                            label = { Text("All Systems") },
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_THIS,
+                            onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_THIS) },
+                            label = { Text("This Device") },
+                        )
+                    }
+                    items(partitioned.devices.filter { it.first != localDeviceId }, key = { it.first }) { (id, label) ->
+                        FilterChip(
+                            selected = filter.selectedDeviceId == id,
+                            onClick = { filter = filter.copy(selectedDeviceId = id) },
+                            label = { Text(label) },
+                        )
+                    }
+                }
+            }
+
+            item(key = "cat_chips") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(UpdateStatusFilter.entries, key = { it.name }) { st ->
+                        FilterChip(
+                            selected = filter.statusFilter == st && filter.selectedCategory == null,
+                            onClick = { filter = filter.copy(statusFilter = st, selectedCategory = null) },
+                            label = { Text(st.label) },
+                        )
+                    }
+                    items(UpdateCategory.entries, key = { it.wire }) { cat ->
+                        FilterChip(
+                            selected = filter.selectedCategory == cat,
+                            onClick = {
+                                filter = filter.copy(selectedCategory = if (filter.selectedCategory == cat) null else cat)
+                            },
+                            label = { Text(cat.label) },
+                        )
+                    }
+                    if (partitioned.hiddenHaUpToDateCount > 0 || filter.showAllHaUpToDate) {
+                        item {
+                            FilterChip(
+                                selected = filter.showAllHaUpToDate,
+                                onClick = { filter = filter.copy(showAllHaUpToDate = !filter.showAllHaUpToDate) },
+                                label = { Text("Show all HA (${partitioned.hiddenHaUpToDateCount})") },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (partitioned.active.isEmpty()) {
+                item(key = "empty") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("No matching detected updates.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else {
+                items(partitioned.active, key = { "${it.deviceId}:${it.id}" }) { item ->
+                    UpdateItemCard(
+                        item = item,
+                        showDeviceBadge = showDeviceBadges,
+                        onAction = { onUpdateItem(item) },
+                        onCancel = { onCancelItem(item) },
+                        onSkip = if (item.category == UpdateCategory.FLEET_HA) ({ onSkipItem(item) }) else null,
+                        onOpenManual = onOpenUrl,
+                    )
+                }
+            }
+
+            if (partitioned.undetected.isNotEmpty()) {
+                item(key = "undetected_header") {
+                    Column(modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)) {
+                        Text(
+                            text = "Not detected on this system (${partitioned.undetected.size})",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(2.dp))
+                    }
+                }
+                items(partitioned.undetected, key = { "u:${it.deviceId}:${it.id}" }) { item ->
+                    UpdateItemCard(
+                        item = item,
+                        showDeviceBadge = showDeviceBadges,
+                        onAction = { onUpdateItem(item) },
+                        onCancel = { onCancelItem(item) },
+                        onSkip = null,
+                        onOpenManual = onOpenUrl,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showAddDialog) {
+        AddCustomSourceDialog(
+            installedApps = installedApps,
+            onAdd = onAddCustomSource,
+            onDismiss = { showAddDialog = false },
+        )
+    }
+}

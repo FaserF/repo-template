@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -179,14 +182,30 @@ fun Pixel11ProSettingsShell(
                                 PixelAccountHeaderChip(header = header, isDark = isDark)
                             }
                         }
+                        val switcher = schema.deviceSwitcher
+                        if (switcher != null && switcher.devices.size > 1) {
+                            item(key = "device_switcher") {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(switcher.devices, key = { it.id }) { dev ->
+                                        FilterChip(
+                                            selected = dev.id == switcher.selectedDeviceId,
+                                            onClick = { switcher.onSelectDevice(dev.id) },
+                                            label = { Text(if (dev.isLocal) "${dev.name} (This)" else dev.name) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         orderedSections.forEach { section ->
-                            val visibleEntries = section.groups
-                                .flatMap { it.entries }
-                                .filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
+                            val visibleEntries = SettingsSchema.orderEntriesByAvailability(
+                                section.groups
+                                    .flatMap { it.entries }
+                                    .filter { it.isVisibleOn(SettingsFormFactor.PHONE) },
+                            )
                             if (visibleEntries.isNotEmpty()) {
                                 item(key = "section_${section.id}") {
                                     PixelSegmentedSection(
-                                        title = section.title,
+                                        title = if (section.available) section.title else "${section.title} (${section.unavailableReason ?: "Not detected"})",
                                         entries = visibleEntries,
                                         isDark = isDark,
                                         onOpenSubPage = { page -> navStack = navStack.pushSubPage(page) },

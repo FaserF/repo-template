@@ -13,32 +13,71 @@ import java.util.UUID
 
 interface Installer {
     suspend fun install(context: Context, apkFile: File): Result<Unit>
+    suspend fun install(context: Context, apkFile: File, targetPackageName: String?): Result<Unit> =
+        install(context, apkFile)
 }
 
-/** Tiered PackageInstaller: silent API 31+/34+ -> user prompt -> ACTION_VIEW fallback. */
+/** Tiered PackageInstaller: silent API 31+/34+ -> user prompt -> ACTION_VIEW fallback.
+ * Supports single APKs and split-APK bundles (`.apkm`, `.xapk`, `.apks`). */
 class SessionInstaller(
     private val fileProviderAuthority: String? = null,
 ) : Installer {
-    override suspend fun install(context: Context, apkFile: File): Result<Unit> = runCatching {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val token = UUID.randomUUID().toString()
-        prefs.edit().putString(KEY_TOKEN, token).apply()
+    override suspend fun install(context: Context, apkFile: File): Result<Unit> =
+        install(context, apkFile, targetPackageName = null)
 
-        val trySilent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        val ok = runCatching { commitSession(context, apkFile, token, silent = trySilent) }.isSuccess
-        if (!ok && trySilent) {
-            val promptOk = runCatching { commitSession(context, apkFile, token, silent = false) }.isSuccess
-            if (!promptOk) launchActionView(context, apkFile)
-        } else if (!ok) {
-            launchActionView(context, apkFile)
+    override suspend fun install(
+        context: Context,
+        apkFile: File,
+        targetPackageName: String?,
+    ): Result<Unit> = runCatching {
+        val workDir = File(context.cacheDir, "faserf_splits_${System.nanoTime()}")
+        val splits = try {
+            SplitApkInstaller.extractSplits(apkFile, workDir, Build.SUPPORTED_ABIS.toList())
+        } catch (t: Throwable) {
+            workDir.deleteRecursively()
+            throw t
+        }
+        try {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val token = UUID.randomUUID().toString()
+            prefs.edit().putString(KEY_TOKEN, token).apply()
+
+            val effectivePkg = targetPackageName?.takeIf { it.isNotBlank() }
+                ?: if (!SplitApkInstaller.isSplitBundle(apkFile)) {
+                    runCatching {
+                        context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)?.packageName
+                    }.getOrNull()
+                } else {
+                    null
+                }
+            val trySilent = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (effectivePkg == null || effectivePkg == context.packageName)
+            val ok = runCatching { commitSession(context, splits, effectivePkg, token, silent = trySilent) }.isSuccess
+            if (!ok && trySilent) {
+                val promptOk = runCatching { commitSession(context, splits, effectivePkg, token, silent = false) }.isSuccess
+                if (!promptOk && splits.size == 1) launchActionView(context, splits.first())
+                else if (!promptOk) error("Split APK install session failed")
+            } else if (!ok) {
+                if (splits.size == 1) launchActionView(context, splits.first())
+                else error("Split APK install session failed")
+            }
+        } finally {
+            if (SplitApkInstaller.isSplitBundle(apkFile)) workDir.deleteRecursively()
         }
     }
 
-    private fun commitSession(context: Context, apkFile: File, token: String, silent: Boolean) {
+    private fun commitSession(
+        context: Context,
+        apks: List<File>,
+        targetPackageName: String?,
+        token: String,
+        silent: Boolean,
+    ) {
+        val totalSize = apks.sumOf { it.length() }
         val pi = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(context.packageName)
-            setSize(apkFile.length())
+            if (!targetPackageName.isNullOrBlank()) setAppPackageName(targetPackageName)
+            setSize(totalSize)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setRequireUserAction(
                     if (silent) PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
@@ -55,9 +94,12 @@ class SessionInstaller(
         val sessionId = pi.createSession(params)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SESSION_ID, sessionId).apply()
         pi.openSession(sessionId).use { session ->
-            session.openWrite("base.apk", 0, apkFile.length()).use { out ->
-                apkFile.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
+            apks.forEachIndexed { idx, file ->
+                val splitName = if (apks.size == 1) "base.apk" else "split_${idx}_${file.name}"
+                session.openWrite(splitName, 0, file.length()).use { out ->
+                    file.inputStream().use { it.copyTo(out) }
+                    session.fsync(out)
+                }
             }
             val intent = Intent(context, UpdateResultReceiver::class.java).putExtra(EXTRA_TOKEN, token)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0

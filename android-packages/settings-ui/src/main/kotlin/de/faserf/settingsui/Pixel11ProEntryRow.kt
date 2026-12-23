@@ -36,6 +36,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -137,6 +138,7 @@ private fun PixelEntryCard(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
+            .alpha(if (entry.available) 1f else 0.55f)
             .clip(shape)
             .then(if (onRowClick != null) Modifier.clickable(onClick = onRowClick) else Modifier),
     ) {
@@ -167,7 +169,11 @@ private fun PixelEntryCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val subtitle = listOfNotNull(breadcrumbHint, summaryText).joinToString(" · ")
+                    val subtitle = listOfNotNull(
+                        breadcrumbHint,
+                        if (!entry.available) (entry.unavailableReason ?: "Not installed") else null,
+                        summaryText,
+                    ).joinToString(" · ")
                     if (subtitle.isNotBlank()) {
                         Text(
                             text = subtitle,

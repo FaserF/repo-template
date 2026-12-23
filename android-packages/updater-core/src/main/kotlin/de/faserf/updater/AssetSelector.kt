@@ -69,4 +69,77 @@ object AssetSelector {
             ?: sha256SumsText?.let { parseSha256Sums(it, chosen.name) }
         return AssetSelection(chosen, sha, checksumUrl)
     }
+
+    /**
+     * Intelligent Android form-factor & ABI selector:
+     * - On TV: prefers `tv`/`leanback` APK, then `universal`, then matching ABI.
+     * - On Phone: excludes `tv`-only APKs, prefers device ABI (`arm64-v8a`/`armv8`, etc.), then `universal`.
+     */
+    fun selectAssetForDevice(
+        release: ReleaseInfo,
+        isTv: Boolean,
+        supportedAbis: List<String> = emptyList(),
+        flavor: String? = null,
+        assetHint: String? = null,
+        patterns: List<String> = listOf("*.apk", "*.apkm", "*.xapk", "*.apks"),
+        sha256SumsText: String? = null,
+    ): AssetSelection {
+        val checksumUrl = release.assets
+            .firstOrNull { it.name.equals("SHA256SUMS.txt", ignoreCase = true) }
+            ?.browserDownloadUrl
+        val regexes = patterns.map(::globToRegex)
+        val flavorNorm = flavor?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        val hintNorm = assetHint?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+
+        val candidates = release.assets
+            .filter { !it.name.equals("SHA256SUMS.txt", ignoreCase = true) }
+            .filter { asset ->
+                val low = asset.name.lowercase()
+                regexes.any { it.matches(low) } &&
+                    (flavorNorm == null || low.contains(flavorNorm)) &&
+                    (hintNorm == null || low.contains(hintNorm))
+            }
+        if (candidates.isEmpty()) return AssetSelection(null, null, checksumUrl)
+
+        val scored = candidates.mapNotNull { asset ->
+            val low = asset.name.lowercase()
+            val isTvAsset = matchesToken(low, "tv") || matchesToken(low, "leanback") || matchesToken(low, "androidtv")
+            val isUniversal = matchesToken(low, "universal") || matchesToken(low, "all")
+            val isArm64 = matchesToken(low, "arm64") || matchesToken(low, "arm64-v8a") ||
+                matchesToken(low, "armv8") || matchesToken(low, "aarch64")
+            val isArmV7 = matchesToken(low, "armeabi-v7a") || matchesToken(low, "armv7")
+            val isX86_64 = matchesToken(low, "x86_64") || matchesToken(low, "amd64")
+            val isX86 = matchesToken(low, "x86") && !isX86_64
+
+            if (!isTv && isTvAsset) return@mapNotNull null
+
+            var score = 0
+            if (isTv && isTvAsset) score += 100
+            if (isUniversal) score += 50
+            if (low.endsWith(".apk")) score += 20
+            if (low.contains("release")) score += 5
+
+            val abiList = if (supportedAbis.isEmpty()) listOf("arm64-v8a", "armeabi-v7a") else supportedAbis
+            abiList.forEachIndexed { idx, rawAbi ->
+                val weight = (abiList.size - idx) * 20
+                val norm = rawAbi.lowercase()
+                when {
+                    norm.contains("arm64") && isArm64 -> score += weight
+                    (norm.contains("armeabi") || norm.contains("v7")) && isArmV7 -> score += weight
+                    norm.contains("x86_64") && isX86_64 -> score += weight
+                    norm == "x86" && isX86 -> score += weight
+                }
+            }
+            if (!isArm64 && !isArmV7 && !isX86_64 && !isX86 && !isUniversal) score += 35
+            asset to score
+        }
+
+        val chosen = scored
+            .maxWithOrNull(compareBy<Pair<ReleaseAsset, Int>>({ it.second }, { -it.first.name.length }))
+            ?.first ?: candidates.first()
+
+        val sha = parseDigest(chosen.digest)
+            ?: sha256SumsText?.let { parseSha256Sums(it, chosen.name) }
+        return AssetSelection(chosen, sha, checksumUrl)
+    }
 }

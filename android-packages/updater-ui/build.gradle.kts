@@ -29,10 +29,12 @@ dependencies {
     implementation(project(":compose-designsystem"))
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.32.0")
+    testImplementation("junit:junit:4.13.2")
 }
 
 afterEvaluate {
