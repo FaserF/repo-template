@@ -30,6 +30,22 @@ export function generateTokensCss(tokens, palette) {
   const easeLines = Object.entries(tokens.motion.ease).map(
     ([k, v]) => `    --faserf-ease-${k}: ${v.$value};`
   );
+  const focusLines = tokens.focus
+    ? [
+        `    --faserf-focus-scale: ${tokens.focus.scale.$value};`,
+        `    --faserf-focus-ring-width: ${tokens.focus.ringWidth.$value};`,
+        `    --faserf-focus-glow-alpha: ${tokens.focus.glowAlpha.$value};`,
+      ]
+    : [];
+  const artworkLines = tokens.artwork
+    ? [
+        `    --faserf-artwork-min-contrast: ${tokens.artwork.minContrast.$value};`,
+        `    --faserf-artwork-scrim-top: ${tokens.artwork.scrimTop.$value};`,
+        `    --faserf-artwork-scrim-mid: ${tokens.artwork.scrimMid.$value};`,
+        `    --faserf-artwork-scrim-bottom: ${tokens.artwork.scrimBottom.$value};`,
+        `    --faserf-artwork-tonal-alpha: ${tokens.artwork.tonalSurfaceAlpha.$value};`,
+      ]
+    : [];
   const zLines = Object.entries(tokens.z).map(
     ([k, v]) => `    --faserf-z-${k}: ${v.$value};`
   );
@@ -137,6 +153,10 @@ ${shadowLines.join("\n")}
     /* Motion */
 ${durationLines.join("\n")}
 ${easeLines.join("\n")}
+
+    /* Focus & Artwork Tokens */
+${focusLines.join("\n")}
+${artworkLines.join("\n")}
 
     /* Z-Index Scale */
 ${zLines.join("\n")}

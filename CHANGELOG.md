@@ -1,5 +1,13 @@
 # Changelog
 
+## [8.1.0] - 2026-12-23
+
+### Added
+- Extended `faserf-tokens.json` with `motion.duration.{xs,s,m,l}`, `motion.spring.{snappy,fluid,bouncy}`, `focus`, and `artwork` tokens; regenerated CSS, Dart, Kotlin, and HA UI outputs.
+- Added `@faserf/ui-core` `motion.ts` (framer-motion spring/tween presets) and `media-connector.ts` (REST client, `PlaybackSocket` with backoff, monotonic state reducer, and `request_id` acks) with Vitest coverage.
+- Added `android/faserf-android-core` (`de.faserf:faserf-android-core`) Compose design + connect library (`FaserfTokens`, `FaserfMotion`, `ArtworkPaletteExtractor`, `GlassSurface`, `Modifier.faserfFocus`, `ServiceDiscovery`, `MediaHubAuth`, `MediaHubApi`, `PlaybackSocket`) with JVM unit tests.
+- Added `.github/workflows/publish-packages.yml` to publish `@faserf/*` npm packages and `de.faserf:faserf-android-core` Maven AAR on GitHub Packages.
+
 ## 2026.11.2 (2026-12-21)
 
 - Maintenance and dependency updates.

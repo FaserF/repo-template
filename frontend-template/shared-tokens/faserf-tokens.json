@@ -2,7 +2,7 @@
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "meta": {
     "name": "@faserf/tokens",
-    "version": "8.0.6",
+    "version": "8.1.0",
     "description": "Single source of truth for FaserF v8.0 design tokens (W3C DTCG format)"
   },
   "color": {
@@ -221,9 +221,18 @@
   },
   "motion": {
     "duration": {
+      "xs": { "$type": "duration", "$value": "120ms" },
       "fast": { "$type": "duration", "$value": "160ms" },
+      "s": { "$type": "duration", "$value": "180ms" },
       "base": { "$type": "duration", "$value": "240ms" },
-      "slow": { "$type": "duration", "$value": "360ms" }
+      "m": { "$type": "duration", "$value": "260ms" },
+      "slow": { "$type": "duration", "$value": "360ms" },
+      "l": { "$type": "duration", "$value": "420ms" }
+    },
+    "spring": {
+      "snappy": { "dampingRatio": 0.78, "stiffness": 520 },
+      "fluid": { "dampingRatio": 0.86, "stiffness": 320 },
+      "bouncy": { "dampingRatio": 0.58, "stiffness": 420 }
     },
     "ease": {
       "standard": { "$type": "cubicBezier", "$value": "cubic-bezier(0.2, 0, 0, 1)" },
@@ -233,6 +242,18 @@
       "spring-fluid": { "$type": "cubicBezier", "$value": "cubic-bezier(0.22, 1, 0.36, 1)" },
       "spring-bouncy": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" }
     }
+  },
+  "focus": {
+    "scale": { "$type": "number", "$value": 1.06, "$description": "TV D-Pad focused card scale" },
+    "ringWidth": { "$type": "dimension", "$value": "2px", "$description": "Focus outline ring thickness" },
+    "glowAlpha": { "$type": "number", "$value": 0.28, "$description": "Focus glow shadow alpha" }
+  },
+  "artwork": {
+    "minContrast": { "$type": "number", "$value": 4.5, "$description": "Minimum WCAG contrast for artwork foreground text" },
+    "scrimTop": { "$type": "number", "$value": 0.32, "$description": "Top artwork scrim opacity" },
+    "scrimMid": { "$type": "number", "$value": 0.40, "$description": "Middle artwork scrim opacity" },
+    "scrimBottom": { "$type": "number", "$value": 0.76, "$description": "Bottom artwork scrim opacity" },
+    "tonalSurfaceAlpha": { "$type": "number", "$value": 0.18, "$description": "Artwork tint blend factor on dark surfaces" }
   },
   "z": {
     "dropdown": { "$type": "number", "$value": 40 },

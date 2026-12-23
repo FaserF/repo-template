@@ -1,0 +1,92 @@
+name: Publish Packages (npm + Maven)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "VERSION"
+      - "frontend-template/**"
+      - "android/**"
+      - ".github/workflows/publish-packages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish-npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://npm.pkg.github.com"
+          scope: "@faserf"
+
+      - name: Install, build, and test frontend workspaces
+        working-directory: frontend-template
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run build
+          npm test
+
+      - name: Publish changed workspace versions to GitHub Packages
+        working-directory: frontend-template
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for ws in shared-tokens ui-core pwa-core astro-ui ha-ui addon-ui jellyfin-ui toolchain; do
+            NAME=$(node -p "require('./$ws/package.json').name")
+            VER=$(node -p "require('./$ws/package.json').version")
+            if npm view "${NAME}@${VER}" version --registry=https://npm.pkg.github.com >/dev/null 2>&1; then
+              echo "Skipping ${NAME}@${VER} (already published)"
+            else
+              echo "Publishing ${NAME}@${VER}..."
+              npm publish --workspace="$ws" --access restricted
+            fi
+          done
+
+  publish-maven:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK 35
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Test and publish faserf-android-core AAR
+        working-directory: android
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < ../VERSION)
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :faserf-android-core:testDebugUnitTest :faserf-android-core:assembleRelease
+          URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/faserf-android-core/${VER}/faserf-android-core-${VER}.pom"
+          HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
+          if [ "$HTTP_CODE" = "200" ]; then
+            echo "Skipping de.faserf:faserf-android-core:${VER} (already published)"
+          else
+            ./gradlew --no-daemon :faserf-android-core:publishReleasePublicationToGitHubPackagesRepository
+          fi

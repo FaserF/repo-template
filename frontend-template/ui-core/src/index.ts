@@ -5,6 +5,8 @@ export * from "./logger";
 export * from "./palette-extractor";
 export * from "./ambient-ribbon";
 export * from "./spoiler-veil";
+export * from "./motion";
+export * from "./media-connector";
 export { FaserfAppShell } from "./components/app-shell";
 export { FaserfFooter } from "./components/footer";
 export { FaserfThemeSwitch } from "./components/theme-switch";

@@ -129,3 +129,17 @@ test("Generated files exist, use v5 layers, and have no Inter or hardcoded hex i
   assert.doesNotMatch(haTokensTs, /#[0-9a-fA-F]{3,8}/);
   assert.match(haTokensTs, /:host\(:not\(\[data-faserf-eco\]\)\)/);
 });
+
+test("v8.1 motion springs, focus, and artwork tokens exist in JSON, CSS, and Kotlin", () => {
+  assert.equal(tokens.motion.spring.snappy.stiffness, 520);
+  assert.equal(tokens.focus.scale.$value, 1.06);
+  assert.equal(tokens.artwork.minContrast.$value, 4.5);
+
+  const tokensCss = fs.readFileSync(path.join(__dirname, "faserf-tokens.css"), "utf-8");
+  const kt = fs.readFileSync(path.join(__dirname, "faserf_tokens.kt"), "utf-8");
+  assert.match(tokensCss, /--faserf-focus-scale:\s*1\.06/);
+  assert.match(tokensCss, /--faserf-artwork-min-contrast:\s*4\.5/);
+  assert.match(kt, /object FaserfMotionTokens/);
+  assert.match(kt, /object FaserfFocusTokens/);
+  assert.match(kt, /object FaserfArtworkTokens/);
+});
