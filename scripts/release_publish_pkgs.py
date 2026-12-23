@@ -12,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 
-__version__ = "8.8.0"
+__version__ = "8.9.0"
 
 
 def _write_gh_output(key: str, value: str, multiline: bool = False) -> None:

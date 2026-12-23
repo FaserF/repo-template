@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.9.0 (2026-12-23)
+
+### 🔄 CI / CD
+
+- **ci:** Quote shell arrays in reusable-companion-ha-test for actionlint ([0e4ab45](https://github.com/FaserF/repo-template/commit/0e4ab45))
+- **ci:** Apply ruff format to pgvector CI helper and tests ([8c0add7](https://github.com/FaserF/repo-template/commit/8c0add7))
+- **ci:** Add pgvector test DB helper, companion HA workflow, and BuildKit secrets ([12fecef](https://github.com/FaserF/repo-template/commit/12fecef))
+- **ci:** Sync pages-template version stamp to 8.8.0 and quote AAR_TASKS array ([1fb19c2](https://github.com/FaserF/repo-template/commit/1fb19c2))
+
 ## 8.8.0 (2026-12-23)
 
 ### ✨ New Features

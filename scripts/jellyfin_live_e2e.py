@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "8.8.0"
+__version__ = "8.9.0"
 
 FATAL_LOG_PATTERNS = (
     re.compile(r"FileLoadException", re.I),

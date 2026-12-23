@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-__version__ = "8.8.0"
+__version__ = "8.9.0"
 
 DEFAULT_PACKAGE_MAP: dict[str, str] = {
     "youtube": "app.morphe.android.youtube",

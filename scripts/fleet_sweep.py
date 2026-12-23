@@ -16,7 +16,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "8.8.0"
+__version__ = "8.9.0"
 
 API_BASE = "https://api.github.com"
 THREE_WEEKS_DAYS = 21

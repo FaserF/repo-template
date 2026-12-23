@@ -14,7 +14,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any
 
-__version__ = "8.8.0"
+__version__ = "8.9.0"
 
 USER_AGENT = (
     "faserf-post-release-verify/7.0.0 (+https://github.com/FaserF/repo-template)"
