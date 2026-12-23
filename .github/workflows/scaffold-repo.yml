@@ -144,4 +144,37 @@ jobs:
                   "base": default_br,
                   "body": "Automated repository setup generated via `FaserF/repo-template`.",
               })
+
+          repo_type = str(payload.get("type") or "generic").strip().lower()
+          if owner == "FaserF" and repo_type == "ha-integration":
+              import sys
+              sys.path.insert(0, "scripts")
+              from scaffold_lib import append_repo_to_fleet_manifest
+
+              fleet_file = Path("fleet.yml")
+              if append_repo_to_fleet_manifest(
+                  fleet_file, repo, repo_type="ha-integration", eco="ha", language="Python"
+              ):
+                  tpl_branch = f"chore/register-{repo}"
+                  subprocess.run(["git", "config", "user.name", "faserf-hermes-agent[bot]"], check=True)
+                  subprocess.run(["git", "config", "user.email", "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"], check=True)
+                  subprocess.run(["git", "checkout", "-B", tpl_branch], check=True)
+                  subprocess.run(["git", "add", "fleet.yml"], check=True)
+                  subprocess.run(["git", "commit", "-m", f"chore(fleet): register {repo}"], check=True)
+                  subprocess.run(["git", "push", f"https://x-access-token:{token}@github.com/FaserF/repo-template.git", f"{tpl_branch}:{tpl_branch}", "--force-with-lease"], check=True)
+                  api("POST", "repos/FaserF/repo-template/pulls", {
+                      "title": f"chore(fleet): register {repo}",
+                      "head": tpl_branch,
+                      "base": "main",
+                      "body": f"Automatically registered `{full}` in `fleet.yml` during scaffold.",
+                  })
+
+              api("POST", "repos/FaserF/repo-template/dispatches", {
+                  "event_type": "new_repo",
+                  "client_payload": {"repository": full},
+              })
+              api("POST", "repos/FaserF/ha-sentinel/dispatches", {
+                  "event_type": "fleet_sync",
+                  "client_payload": {"repository": full},
+              })
           PY

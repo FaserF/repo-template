@@ -93,5 +93,32 @@ jobs:
           if [ -n "$TARGET_REPO" ]; then
             python scripts/fleet_template_sync.py --repos "$TARGET_REPO" $ARGS
           else
-            python scripts/fleet_template_sync.py --all $ARGS
+            python scripts/fleet_template_sync.py --all --auto-register $ARGS
           fi
+
+      - name: Open PR for Auto-Registered Fleet Repos
+        if: github.event.inputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          if ! git diff --quiet fleet.yml; then
+            BRANCH="chore/fleet-auto-register"
+            git checkout -B "$BRANCH"
+            git add fleet.yml
+            git commit -m "chore(fleet): auto-register newly discovered HA integrations"
+            git push origin "$BRANCH" --force-with-lease
+            gh pr create --repo FaserF/repo-template \
+              --title "chore(fleet): auto-register newly discovered HA integrations" \
+              --body "Automatically detected new \`FaserF/ha-*\` integration repository(ies) containing \`custom_components/*/manifest.json\`." \
+              --head "$BRANCH" --base main || true
+          fi
+
+      - name: Dispatch HA Sentinel Catalog Sync
+        if: github.event.inputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TARGET_REPO: ${{ github.event.inputs.target_repo || github.event.client_payload.repository || '' }}
+        run: |
+          gh api repos/FaserF/ha-sentinel/dispatches \
+            -f event_type=fleet_sync \
+            -f "client_payload[repository]=${TARGET_REPO}" || true

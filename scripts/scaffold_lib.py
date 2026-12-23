@@ -55,12 +55,112 @@ __version__ = "1.5.0"
 __all__ = [
     "DOMAIN_RE",
     "SLUG_RE",
+    "append_repo_to_fleet_manifest",
     "build_repo_config",
     "main",
     "scaffold_ha_panel",
     "scaffold_hassio_addon",
     "scaffold_repository",
 ]
+
+
+def append_repo_to_fleet_manifest(
+    fleet_path: Path,
+    name: str,
+    repo_type: str = "ha-integration",
+    eco: str = "ha",
+    language: str | None = "Python",
+) -> bool:
+    """Idempotently insert a repo into ``fleet.yml`` in sorted order under its section.
+
+    Returns ``True`` if the manifest was modified, ``False`` if the repo already exists.
+    """
+    clean_name = name.strip().removeprefix("FaserF/")
+    if not clean_name:
+        raise ValueError("Repository name must not be empty")
+
+    if not fleet_path.is_file():
+        data: dict[str, Any] = {
+            "version": 1,
+            "owner": "FaserF",
+            "exclude": [],
+            "ignored": [],
+            "repos": [],
+        }
+        raw_text = ""
+    else:
+        raw_text = fleet_path.read_text(encoding="utf-8")
+        loaded = yaml.safe_load(raw_text)
+        if not isinstance(loaded, dict):
+            raise TypeError(f"Invalid fleet manifest (expected mapping): {fleet_path}")
+        data = loaded
+
+    repos = [r for r in (data.get("repos") or []) if isinstance(r, dict)]
+    if any(str(r.get("name") or "").strip().lower() == clean_name.lower() for r in repos):
+        return False
+
+    new_entry: dict[str, Any] = {"name": clean_name, "type": repo_type, "eco": eco}
+    if language is not None:
+        new_entry["language"] = language
+
+    # Preserve comments & formatting when inserting into an existing YAML file.
+    if raw_text and "repos:" in raw_text:
+        block_lines = [f"  - name: {clean_name}", f"    type: {repo_type}", f"    eco: {eco}"]
+        if language is not None:
+            block_lines.append(f"    language: {language}")
+        block = "\n".join(block_lines) + "\n"
+
+        lines = raw_text.splitlines(keepends=True)
+        insert_idx: int | None = None
+        last_same_type_end: int | None = None
+        in_repos = False
+        i = 0
+        while i < len(lines):
+            line = lines[i]
+            stripped = line.strip()
+            if not in_repos:
+                if stripped == "repos:":
+                    in_repos = True
+                i += 1
+                continue
+            if line and not line[0].isspace() and not stripped.startswith("#"):
+                break
+            if stripped.startswith("- name:"):
+                entry_name = stripped.split(":", 1)[1].strip()
+                j = i + 1
+                entry_type = ""
+                while j < len(lines):
+                    nxt = lines[j]
+                    nstrip = nxt.strip()
+                    if nstrip.startswith("- name:") or (
+                        nxt and not nxt[0].isspace() and not nstrip.startswith("#")
+                    ):
+                        break
+                    if nstrip.startswith("type:"):
+                        entry_type = nstrip.split(":", 1)[1].strip()
+                    j += 1
+                if entry_type == repo_type:
+                    last_same_type_end = j
+                    if clean_name.lower() < entry_name.lower():
+                        insert_idx = i
+                        break
+                i = j
+                continue
+            i += 1
+
+        if insert_idx is None:
+            insert_idx = last_same_type_end if last_same_type_end is not None else len(lines)
+        updated = "".join(lines[:insert_idx]) + block + "".join(lines[insert_idx:])
+        fleet_path.write_text(updated, encoding="utf-8", newline="\n")
+        return True
+
+    repos.append(new_entry)
+    repos.sort(key=lambda r: (str(r.get("type") or ""), str(r.get("name") or "").lower()))
+    data["repos"] = repos
+    fleet_path.write_text(
+        yaml.safe_dump(data, sort_keys=False), encoding="utf-8", newline="\n"
+    )
+    return True
 
 
 def build_repo_config(payload: dict[str, Any]) -> dict[str, Any]:
@@ -172,20 +272,25 @@ def scaffold_repository(
     elif repo_type == "ha-integration":
         domain = cfg["ha_integration"]["domain"]
         comp_dir = target_dir / "custom_components" / domain
+        dependencies = ["http", "panel_custom"] if cfg["frontend"]["enabled"] else []
         manifest = {
             "domain": domain,
             "name": cfg["readme"]["title"],
+            "after_dependencies": ["ha_sentinel"],
+            "categories": list(payload.get("categories") or []),
             "codeowners": [f"@{owner}"],
             "config_flow": True,
-            "dependencies": ["http", "panel_custom"]
-            if cfg["frontend"]["enabled"]
-            else [],
+            "connectivity": list(payload.get("connectivity") or ["network"]),
+            "dependencies": dependencies,
             "documentation": f"https://github.com/{owner}/{repo}",
-            "iot_class": "local_polling",
+            "integration_type": str(payload.get("integration_type") or "service"),
+            "iot_class": str(payload.get("iot_class") or "local_polling"),
             "issue_tracker": f"https://github.com/{owner}/{repo}/issues",
             "requirements": [],
             "version": "0.1.0",
         }
+        if not manifest["categories"]:
+            manifest.pop("categories")
         if _write_if_missing_or_forced(
             comp_dir / "manifest.json",
             json.dumps(manifest, indent=2) + "\n",
@@ -198,16 +303,46 @@ def scaffold_repository(
             overwrite=overwrite,
         ):
             written.append(f"custom_components/{domain}/const.py")
+        sentinel_src = tpl_root / "templates" / "ha-integration" / "ha_sentinel_discovery.py"
+        if sentinel_src.is_file() and _write_if_missing_or_forced(
+            comp_dir / "ha_sentinel_discovery.py",
+            sentinel_src.read_text(encoding="utf-8"),
+            overwrite=overwrite,
+        ):
+            written.append(f"custom_components/{domain}/ha_sentinel_discovery.py")
         init_py = (
             f'"""The {cfg["readme"]["title"]} integration."""\n\nfrom __future__ import annotations\n\n'
-            "from homeassistant.config_entries import ConfigEntry\nfrom homeassistant.core import HomeAssistant\n\n\n"
-            "async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:\n    return True\n\n\n"
-            "async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:\n    return True\n"
+            "from homeassistant.config_entries import ConfigEntry\n"
+            "from homeassistant.core import HomeAssistant\n\n"
+            "from .const import DOMAIN\n"
+            "from .ha_sentinel_discovery import async_register_with_ha_sentinel\n\n\n"
+            "async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:\n"
+            '    """Set up integration from a config entry."""\n'
+            "    entry.async_create_background_task(\n"
+            "        hass,\n"
+            "        async_register_with_ha_sentinel(hass, entry),\n"
+            '        name=f"{DOMAIN}_ha_sentinel_discovery",\n'
+            "    )\n"
+            "    return True\n\n\n"
+            "async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:\n"
+            '    """Unload a config entry."""\n'
+            "    return True\n"
         )
         if _write_if_missing_or_forced(
             comp_dir / "__init__.py", init_py, overwrite=overwrite
         ):
             written.append(f"custom_components/{domain}/__init__.py")
+        hacs_json = {
+            "name": cfg["readme"]["title"],
+            "render_readme": True,
+            "homeassistant": str(payload.get("min_ha_version") or "2026.12.0"),
+        }
+        if _write_if_missing_or_forced(
+            target_dir / "hacs.json",
+            json.dumps(hacs_json, indent=2) + "\n",
+            overwrite=overwrite,
+        ):
+            written.append("hacs.json")
         if cfg["frontend"]["enabled"]:
             panel_cfg = (
                 cfg["frontend"].get("panel")

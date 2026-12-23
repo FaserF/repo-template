@@ -128,3 +128,64 @@ def resolve_all_targets(
                 log.warning("Could not parse gh repo list output: %s", exc)
 
     return targets, missing
+
+
+def _repo_has_ha_manifest(full_name: str, gh_runner: Any) -> bool:
+    """Return True if ``full_name`` contains ``custom_components/*/manifest.json``."""
+    code, out, _err = gh_runner(
+        ["gh", "api", f"repos/{full_name}/contents/custom_components"]
+    )
+    if code != 0 or not out:
+        return False
+    try:
+        entries = json.loads(out)
+    except json.JSONDecodeError:
+        return False
+    if not isinstance(entries, list):
+        return False
+    for entry in entries:
+        if isinstance(entry, dict) and entry.get("type") == "dir" and entry.get("name"):
+            domain = str(entry["name"])
+            m_code, _m_out, _m_err = gh_runner(
+                [
+                    "gh",
+                    "api",
+                    f"repos/{full_name}/contents/custom_components/{domain}/manifest.json",
+                ]
+            )
+            if m_code == 0:
+                return True
+    return False
+
+
+def auto_register_missing_ha_repos(
+    missing: list[str],
+    manifest_path: Path = FLEET_MANIFEST,
+    gh_runner: Any | None = None,
+    *,
+    apply: bool = False,
+) -> list[str]:
+    """Detect missing ``ha-integration`` repos and optionally register them in ``fleet.yml``."""
+    if not missing or gh_runner is None:
+        return []
+    import sys
+
+    scripts_dir = str(Path(__file__).resolve().parent.parent)
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+    from scaffold_lib import append_repo_to_fleet_manifest
+
+    discovered: list[str] = []
+    for full in sorted(missing):
+        if _repo_has_ha_manifest(full, gh_runner):
+            discovered.append(full)
+            if apply:
+                repo_name = full.split("/", 1)[-1]
+                append_repo_to_fleet_manifest(
+                    manifest_path,
+                    repo_name,
+                    repo_type="ha-integration",
+                    eco="ha",
+                    language="Python",
+                )
+    return discovered
