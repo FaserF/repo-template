@@ -10,13 +10,60 @@ import argparse
 import html
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
+
+DEFAULT_PACKAGE_MAP: dict[str, str] = {
+    "youtube": "app.morphe.android.youtube",
+    "youtube-music": "app.morphe.android.apps.youtube.music",
+    "reddit": "com.reddit.frontpage",
+    "soundcloud": "com.soundcloud.android",
+    "google-photos": "app.morphe.android.apps.photos",
+}
+
+_KNOWN_ARCHES = ("arm64-v8a", "armeabi-v7a", "x86_64", "x86", "universal")
+_APK_VER_RE = re.compile(r"-v(\d+\.\d[\w.+\-() ]*)$")
+
+
+def _parse_apk_filename(apk_name: str) -> dict[str, str]:
+    """Parse ``<app>-<arch>-<source>-v<version>.apk`` into structured metadata."""
+    stem = apk_name[:-4] if apk_name.lower().endswith(".apk") else apk_name
+    ver_match = _APK_VER_RE.search(stem)
+    version = ver_match.group(1).strip() if ver_match else ""
+    prefix = stem[: ver_match.start()] if ver_match else stem
+    for arch in _KNOWN_ARCHES:
+        token = f"-{arch}-"
+        idx = prefix.lower().find(token)
+        if idx > 0:
+            app_name = prefix[:idx].strip("-")
+            source = prefix[idx + len(token) :].strip("-")
+            return {
+                "app_name": app_name,
+                "arch": arch,
+                "source": source,
+                "version": version,
+            }
+    return {"app_name": prefix, "arch": "universal", "source": "", "version": version}
+
+
+def _resolve_package_name(
+    app_name: str,
+    explicit: str = "",
+    patch_pkg_map: dict[str, str] | None = None,
+) -> str:
+    clean = explicit.strip()
+    if clean:
+        return clean
+    key = app_name.strip().lower()
+    if patch_pkg_map and patch_pkg_map.get(key):
+        return patch_pkg_map[key]
+    return DEFAULT_PACKAGE_MAP.get(key, f"automorph.{key.replace('-', '_')}")
 
 
 def _load_json(path: Path, default: Any) -> Any:
@@ -98,8 +145,9 @@ def _build_fdroid_index(
     for item in files:
         apk = item["apk"]
         app_name = item["app_name"]
-        pkg_id = f"automorph.{app_name.replace('-', '_').lower()}"
+        pkg_id = item.get("package_name") or f"automorph.{app_name.replace('-', '_').lower()}"
         version = item.get("version") or "0.0.0"
+        version_code = max(1, int(item.get("version_code") or 1))
         dl_path = f"/api/download/{apk}"
         dl_url = f"{base}{dl_path}" if base else dl_path
         packages[pkg_id] = {
@@ -122,7 +170,7 @@ def _build_fdroid_index(
                     "manifest": {
                         "packageName": pkg_id,
                         "versionName": version,
-                        "versionCode": 1,
+                        "versionCode": version_code,
                         "nativecode": [item["arch"]],
                     },
                 }
@@ -221,6 +269,14 @@ def generate_portal_data(
     if not isinstance(arch_cfg, list):
         arch_cfg = []
 
+    patch_pkg_map: dict[str, str] = {
+        str(a.get("app_name") or "").strip().lower(): str(
+            a.get("package_name") or ""
+        ).strip()
+        for a in patch_list
+        if isinstance(a, dict) and a.get("app_name") and a.get("package_name")
+    }
+
     local_manifest = _load_json(source_dir / "manifest.json", {})
     remote_manifest, assets_by_name = _fetch_release_manifest(
         repo_slug, release_tag, github_token
@@ -231,28 +287,65 @@ def generate_portal_data(
         entries = {}
 
     files: list[dict[str, Any]] = []
+    seen_apks: set[str] = set()
     for entry in entries.values():
         if not isinstance(entry, dict):
             continue
         apk = str(entry.get("apk") or "").strip()
         if not _safe_apk_name(apk):
             continue
+        app_name = str(entry.get("app_name") or "")
+        version = str(entry.get("built_version") or entry.get("config_version") or "")
+        pkg_name = _resolve_package_name(
+            app_name, str(entry.get("package_name") or ""), patch_pkg_map
+        )
+        version_code = int(entry.get("version_code") or 0)
         asset_meta = assets_by_name.get(apk, {})
         digest = asset_meta.get("digest", "")
         sha256 = digest.removeprefix("sha256:") if digest.startswith("sha256:") else ""
+        seen_apks.add(apk)
         files.append(
             {
-                "app_name": str(entry.get("app_name") or ""),
+                "app_name": app_name,
+                "package_name": pkg_name,
                 "source": str(entry.get("source") or ""),
                 "arch": str(entry.get("arch") or "arm64-v8a"),
-                "version": str(
-                    entry.get("built_version") or entry.get("config_version") or ""
-                ),
+                "version": version,
+                "version_name": version,
+                "version_code": version_code,
                 "apk": apk,
                 "size": int(asset_meta.get("size") or 0),
                 "sha256": sha256,
                 "updated_at": str(asset_meta.get("updated_at") or ""),
                 "download_url": f"/api/download/{apk}",
+                "changelog": str(entry.get("changelog") or ""),
+            }
+        )
+
+    # Reconcile release APK assets that are missing from manifest.json
+    for apk_name, asset_meta in sorted(assets_by_name.items()):
+        if apk_name in seen_apks or not _safe_apk_name(apk_name):
+            continue
+        parsed = _parse_apk_filename(apk_name)
+        app_name = parsed["app_name"]
+        version = parsed["version"]
+        digest = asset_meta.get("digest", "")
+        sha256 = digest.removeprefix("sha256:") if digest.startswith("sha256:") else ""
+        files.append(
+            {
+                "app_name": app_name,
+                "package_name": _resolve_package_name(app_name, "", patch_pkg_map),
+                "source": parsed["source"],
+                "arch": parsed["arch"],
+                "version": version,
+                "version_name": version,
+                "version_code": 0,
+                "apk": apk_name,
+                "size": int(asset_meta.get("size") or 0),
+                "sha256": sha256,
+                "updated_at": str(asset_meta.get("updated_at") or ""),
+                "download_url": f"/api/download/{apk_name}",
+                "changelog": "",
             }
         )
     files.sort(key=lambda x: (x["app_name"].lower(), x["arch"]))
@@ -284,6 +377,21 @@ def generate_portal_data(
     )
     (out_dir / "data" / "files.json").write_text(
         json.dumps({"files": files, "updated_at": now_iso}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (out_dir / "data" / "catalog.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "repo": repo_slug,
+                "release_tag": release_tag,
+                "updated_at": now_iso,
+                "apps": files,
+                "patch_list": patch_list,
+            },
+            indent=2,
+        )
+        + "\n",
         encoding="utf-8",
     )
     (out_dir / "data" / "versions.json").write_text(

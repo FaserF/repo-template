@@ -1,6 +1,15 @@
-import { getReadToken, githubFetch, jsonResponse, type MorpheEnv } from "./_lib/github";
+import {
+  getReadToken,
+  githubFetch,
+  hasValidFeedToken,
+  jsonResponse,
+  type MorpheEnv,
+} from "./_lib/github";
 
-export const onRequestGet: PagesFunction<MorpheEnv> = async ({ env }) => {
+export const onRequestGet: PagesFunction<MorpheEnv> = async ({ env, request }) => {
+  if (!hasValidFeedToken(request, env)) {
+    return jsonResponse({ error: "Invalid or missing feed token" }, 401);
+  }
   const repo = (env.GITHUB_REPO || "").trim();
   const token = getReadToken(env);
   const workflow = (env.PATCH_WORKFLOW || "patch.yml").trim();
