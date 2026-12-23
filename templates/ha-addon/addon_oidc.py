@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 
 import aiohttp
+from addon_auth_tokens import load_addon_options
 
 _LOGGER = logging.getLogger(__name__)
+
+__all__ = ["SupervisorOidcAutoConfigurator"]
 
 
 class SupervisorOidcAutoConfigurator:
@@ -159,20 +163,3 @@ class SupervisorOidcAutoConfigurator:
         if allowed_groups:
             env["OAUTH2_PROXY_ALLOWED_GROUPS"] = ",".join(allowed_groups)
         return env
-
-
-__all__ = [
-    "INGRESS_ALLOWED_PEERS",
-    "AddonAuthConfig",
-    "AddonAuthManager",
-    "SupervisorOidcAutoConfigurator",
-    "b64u_decode",
-    "build_pkce_authorize_url",
-    "claims_match_allowlists",
-    "load_addon_options",
-    "load_or_create_session_secret",
-    "sign_session_token",
-    "verify_password_constant_time",
-    "verify_rs256_id_token_claims",
-    "verify_session_token",
-]
