@@ -105,7 +105,7 @@ def acquire_lock(
             f"{base_url}/_dev_control/lock",
             method="POST",
             headers=ctrl_headers,
-            payload={"owner": owner, "ttl_seconds": 900},
+            payload={"owner": owner, "ttl_seconds": 600},
             timeout=20,
         )
         if status == 200 and body.get("ok"):
@@ -188,8 +188,11 @@ def verify_live(args: argparse.Namespace) -> int:
         base_url, ctrl_headers, owner, args.lock_wait_seconds
     )
     if not locked:
-        print(f"::error::Could not acquire HA Dev lock: {lock_msg}")
-        return 1
+        print(f"::warning::Could not acquire HA Dev lock ({lock_msg}); signaling Docker fallback.")
+        _write_summary(
+            ["### HA Dev Live Test", f"Lock busy (`{lock_msg}`) -> fallback."]
+        )
+        return EXIT_FALLBACK
     print(f"Lock status: {lock_msg}")
 
     report: dict[str, Any] = {"mode": args.mode, "target": "ha-dev-live", "ok": False}
@@ -231,10 +234,10 @@ def verify_live(args: argparse.Namespace) -> int:
             report.update({"deploy_error": dep_body, "status": status})
             return 1
 
-        running, ha_ver = wait_ha_running(base_url, ha_token, timeout_s=540)
+        running, ha_ver = wait_ha_running(base_url, ha_token, timeout_s=180)
         if not running:
             print(
-                "::error::HA Dev failed to return to RUNNING after deploy; triggering rollback."
+                "::warning::HA Dev did not return to RUNNING in time; rolling back and signaling Docker fallback."
             )
             try:
                 _http_json(
@@ -246,7 +249,10 @@ def verify_live(args: argparse.Namespace) -> int:
                 )
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 print(f"::warning::Rollback call failed: {exc}")
-            return 1
+            _write_summary(
+                ["### HA Dev Live Test", "HA Dev restart exceeded 180s -> rolled back & fallback."]
+            )
+            return EXIT_FALLBACK
 
         v_headers = {**ctrl_headers}
         if ha_token:
