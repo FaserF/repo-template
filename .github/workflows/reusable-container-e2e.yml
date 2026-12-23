@@ -42,6 +42,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   container-e2e:
@@ -63,6 +64,8 @@ jobs:
           tags: faserf-ci-e2e:test
           cache-from: type=gha,scope=container-e2e
           cache-to: type=gha,mode=max,scope=container-e2e
+          secrets: |
+            NODE_AUTH_TOKEN=${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Boot Container & Verify Health/API
         id: boot
