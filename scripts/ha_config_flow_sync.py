@@ -108,6 +108,18 @@ _SYNC_FILES: tuple[tuple[str, str], ...] = (
         "config_flow_introspection.py",
         "Synced centralized package-scoped external API & privacy introspection",
     ),
+    (
+        "config_flow_privacy.py",
+        "Synced centralized HA ConfigFlow privacy summary helpers",
+    ),
+    (
+        "config_flow_progress.py",
+        "Synced centralized HA ConfigFlow progress mixin helpers",
+    ),
+    (
+        "config_flow_selectors.py",
+        "Synced centralized HA ConfigFlow selector helpers",
+    ),
 )
 
 
