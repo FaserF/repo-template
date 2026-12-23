@@ -102,7 +102,6 @@ else:
         config_entries, "OptionsFlowWithReload", config_entries.OptionsFlow
     )
 
-
 if __package__:
     from .config_flow_progress import ProgressFlowMixin, _finish, _invoke_next_step
 else:
