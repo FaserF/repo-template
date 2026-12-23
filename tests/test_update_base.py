@@ -66,8 +66,12 @@ def test_release_summary_and_aggregated_notes() -> None:
     assert notes is not None and "ShieldDNS" in notes
     agg = format_aggregated_release_notes(
         [
-            ReleaseInfo(tag_name="v1.2.0", published_at="2026-12-20T00:00:00Z", body="New"),
-            ReleaseInfo(tag_name="v1.1.0", published_at="2026-12-10T00:00:00Z", body="Old"),
+            ReleaseInfo(
+                tag_name="v1.2.0", published_at="2026-12-20T00:00:00Z", body="New"
+            ),
+            ReleaseInfo(
+                tag_name="v1.1.0", published_at="2026-12-10T00:00:00Z", body="Old"
+            ),
         ]
     )
     assert agg is not None and "## v1.2.0" in agg and "## v1.1.0" in agg
@@ -128,5 +132,8 @@ def test_self_update_owner_repo_derivation() -> None:
         )
         == "FaserF/ha-demo"
     )
-    assert derive_owner_repo_from_manifest({"documentation": "https://example.com"}) is None
+    assert (
+        derive_owner_repo_from_manifest({"documentation": "https://example.com"})
+        is None
+    )
     assert FaserFIntegrationSelfUpdateEntity is not None

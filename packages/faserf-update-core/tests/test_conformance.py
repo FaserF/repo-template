@@ -31,7 +31,9 @@ from faserf_update_core import (  # noqa: E402
     select_candidate,
 )
 
-CONF_DIR = Path(__file__).resolve().parents[3] / "shared" / "ecosystem" / "update-conformance"
+CONF_DIR = (
+    Path(__file__).resolve().parents[3] / "shared" / "ecosystem" / "update-conformance"
+)
 
 
 def _load_json(name: str) -> dict:
@@ -51,7 +53,9 @@ def test_version_conformance() -> None:
             a_published=case.get("a_published"),
             b_published=case.get("b_published"),
         )
-        assert got == case["expected"], f"Case {case}: expected {case['expected']}, got {got}"
+        assert got == case["expected"], (
+            f"Case {case}: expected {case['expected']}, got {got}"
+        )
 
 
 def test_channel_conformance() -> None:
@@ -88,7 +92,9 @@ def test_asset_conformance() -> None:
         )
         got_name = sel.asset.name if sel.asset else None
         assert got_name == case["expected_asset"], f"{case['name']}: got {got_name}"
-        assert sel.sha256 == case["expected_sha256"], f"{case['name']}: got {sel.sha256}"
+        assert sel.sha256 == case["expected_sha256"], (
+            f"{case['name']}: got {sel.sha256}"
+        )
 
 
 def test_changelog_aggregate_conformance() -> None:
@@ -100,7 +106,9 @@ def test_changelog_aggregate_conformance() -> None:
             channel=case["channel"],
             installed_version=case["installed"],
         )
-        assert (target.tag_name if target else None) == case["expected_target"], case["name"]
+        assert (target.tag_name if target else None) == case["expected_target"], case[
+            "name"
+        ]
         assert [r.tag_name for r in between] == case["expected_between"], case["name"]
 
 
@@ -109,7 +117,9 @@ class _FakeTransport:
         self._responses = responses
         self.calls: list[str] = []
 
-    async def get(self, url: str, headers: dict[str, str], timeout_seconds: float) -> HttpResponse:
+    async def get(
+        self, url: str, headers: dict[str, str], timeout_seconds: float
+    ) -> HttpResponse:
         self.calls.append(url)
         for prefix, resp in self._responses.items():
             if prefix in url:
@@ -147,7 +157,13 @@ async def test_http_scenarios_conformance(tmp_path: Path) -> None:
             if "body_releases" in api_r:
                 body = json.dumps(
                     [
-                        {"tag_name": t, "name": t, "prerelease": False, "draft": False, "assets": []}
+                        {
+                            "tag_name": t,
+                            "name": t,
+                            "prerelease": False,
+                            "draft": False,
+                            "assets": [],
+                        }
                         for t in api_r["body_releases"]
                     ]
                 )
@@ -180,7 +196,9 @@ async def test_http_scenarios_conformance(tmp_path: Path) -> None:
             jitter_ratio=0.0,
             clock=lambda: now,
         )
-        result = await checker.check("o/r", installed_version="1.0.0", force=bool(scen["force"]))
+        result = await checker.check(
+            "o/r", installed_version="1.0.0", force=bool(scen["force"])
+        )
         saved = cache.get("o/r")
 
         assert result.source == scen["expected_source"], scen["name"]
@@ -188,14 +206,22 @@ async def test_http_scenarios_conformance(tmp_path: Path) -> None:
         if "expected_etag" in scen:
             assert saved.etag == scen["expected_etag"], scen["name"]
         if "expected_next_allowed_at" in scen:
-            assert saved.next_allowed_at == float(scen["expected_next_allowed_at"]), scen["name"]
+            assert saved.next_allowed_at == float(scen["expected_next_allowed_at"]), (
+                scen["name"]
+            )
         if "expected_backoff_step" in scen:
-            assert saved.backoff_step == int(scen["expected_backoff_step"]), scen["name"]
-        assert [r.tag_name for r in saved.releases] == scen["expected_tags"], scen["name"]
+            assert saved.backoff_step == int(scen["expected_backoff_step"]), scen[
+                "name"
+            ]
+        assert [r.tag_name for r in saved.releases] == scen["expected_tags"], scen[
+            "name"
+        ]
 
 
 def test_atom_and_changelog_parsers() -> None:
-    atom = parse_releases_atom((CONF_DIR / "atom_sample.xml").read_text(encoding="utf-8"))
+    atom = parse_releases_atom(
+        (CONF_DIR / "atom_sample.xml").read_text(encoding="utf-8")
+    )
     assert [r.tag_name for r in atom] == ["v1.2.0", "v1.1.0"]
     raw = releases_from_changelog(
         (CONF_DIR / "changelog_sample.md").read_text(encoding="utf-8"),

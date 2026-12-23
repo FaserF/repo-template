@@ -248,14 +248,23 @@ class ConfigFlowBaseTests(unittest.TestCase):
                     return local_pkg
 
             lf = LocalFlow()
-            res_local = asyncio.run(lf.async_finish_with_privacy("Local", {"host": "10.0.0.5"}))
+            res_local = asyncio.run(
+                lf.async_finish_with_privacy("Local", {"host": "10.0.0.5"})
+            )
             self.assertEqual(res_local["type"], "form")
             self.assertEqual(res_local["step_id"], "privacy")
             self.assertIn("sentinel_status_hint", res_local["description_placeholders"])
-            res_local_ok = asyncio.run(lf.async_step_privacy({"sentinel_issues_opt_in": True, "sentinel_analytics_opt_in": False}))
+            res_local_ok = asyncio.run(
+                lf.async_step_privacy(
+                    {"sentinel_issues_opt_in": True, "sentinel_analytics_opt_in": False}
+                )
+            )
             self.assertEqual(res_local_ok["type"], "create_entry")
             self.assertEqual(res_local_ok["data"], {"host": "10.0.0.5"})
-            self.assertEqual(res_local_ok["options"], {"sentinel_issues_opt_in": True, "sentinel_analytics_opt_in": False})
+            self.assertEqual(
+                res_local_ok["options"],
+                {"sentinel_issues_opt_in": True, "sentinel_analytics_opt_in": False},
+            )
 
             cloud_pkg = Path(tmp) / "cloud_int"
             cloud_pkg.mkdir()
@@ -279,7 +288,9 @@ class ConfigFlowBaseTests(unittest.TestCase):
             start_res = cf.async_show_form(step_id="user")
             self.assertIn("start_banner", start_res["description_placeholders"])
             self.assertIn("external_apis", start_res["description_placeholders"])
-            self.assertIn("Zero telemetry", start_res["description_placeholders"]["start_banner"])
+            self.assertIn(
+                "Zero telemetry", start_res["description_placeholders"]["start_banner"]
+            )
 
     def test_privacy_step_flow_mandatory_and_opt_out(self) -> None:
         class SampleFlow(self.mod.BaseConfigFlow):

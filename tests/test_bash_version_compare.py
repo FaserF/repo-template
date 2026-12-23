@@ -12,7 +12,9 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = REPO_ROOT / "shared" / "update" / "bash" / "faserf_integration_install.sh"
-FIXTURE = REPO_ROOT / "shared" / "ecosystem" / "update-conformance" / "version_compare.json"
+FIXTURE = (
+    REPO_ROOT / "shared" / "ecosystem" / "update-conformance" / "version_compare.json"
+)
 
 
 def _find_bash() -> str | None:
@@ -58,7 +60,9 @@ def test_bash_version_compare_conformance() -> None:
 
     expected_norms: list[tuple[str, str]] = []
     for i, c in enumerate(data["normalize_cases"]):
-        lines.append(f'printf "N{i}=%s\\n" "$(faserf_normalize_ver {json.dumps(c["input"])})"')
+        lines.append(
+            f'printf "N{i}=%s\\n" "$(faserf_normalize_ver {json.dumps(c["input"])})"'
+        )
         expected_norms.append((f"N{i}", c["expected"]))
 
     expected_cmps: list[tuple[str, str]] = []
@@ -89,6 +93,10 @@ def test_bash_version_compare_conformance() -> None:
             got[k] = v
 
     for key, exp in expected_norms:
-        assert got.get(key) == exp, f"normalize {key}: got {got.get(key)!r}, want {exp!r}"
+        assert got.get(key) == exp, (
+            f"normalize {key}: got {got.get(key)!r}, want {exp!r}"
+        )
     for key, exp, a, b in expected_cmps:  # type: ignore[misc]
-        assert got.get(key) == exp, f"cmp({a!r}, {b!r}): got {got.get(key)!r}, want {exp!r}"
+        assert got.get(key) == exp, (
+            f"cmp({a!r}, {b!r}): got {got.get(key)!r}, want {exp!r}"
+        )

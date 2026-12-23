@@ -25,7 +25,9 @@ def test_sync_vendors_single_domain_and_skips_multi(tmp_path: Path) -> None:
     repo = tmp_path / "ha-demo"
     comp = repo / "custom_components" / "demo"
     comp.mkdir(parents=True)
-    (comp / "manifest.json").write_text(json.dumps({"domain": "demo"}), encoding="utf-8")
+    (comp / "manifest.json").write_text(
+        json.dumps({"domain": "demo"}), encoding="utf-8"
+    )
     (comp / "strings.json").write_text(json.dumps({}), encoding="utf-8")
     (comp / "translations").mkdir()
     (comp / "translations" / "en.json").write_text(json.dumps({}), encoding="utf-8")
@@ -40,7 +42,9 @@ def test_sync_vendors_single_domain_and_skips_multi(tmp_path: Path) -> None:
     assert (comp / "faserf_update" / "__init__.py").is_file()
     assert (comp / "faserf_update" / "version.py").is_file()
     assert "restart_required" in (comp / "strings.json").read_text(encoding="utf-8")
-    assert "restart_required" in (comp / "translations" / "de.json").read_text(encoding="utf-8")
+    assert "restart_required" in (comp / "translations" / "de.json").read_text(
+        encoding="utf-8"
+    )
     assert any(e.action == "added" for e in changes.scripts)
 
     # Idempotent second run
@@ -51,7 +55,9 @@ def test_sync_vendors_single_domain_and_skips_multi(tmp_path: Path) -> None:
     # Multi-domain skipped with warning
     second = repo / "custom_components" / "other"
     second.mkdir()
-    (second / "manifest.json").write_text(json.dumps({"domain": "other"}), encoding="utf-8")
+    (second / "manifest.json").write_text(
+        json.dumps({"domain": "other"}), encoding="utf-8"
+    )
     changes3 = _Changes()
     sync_ha_update_base(repo, "ha-integration", {}, changes3, _Entry, tpl_root)
     assert changes3.scripts == []

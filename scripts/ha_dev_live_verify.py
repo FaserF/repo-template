@@ -188,7 +188,9 @@ def verify_live(args: argparse.Namespace) -> int:
         base_url, ctrl_headers, owner, args.lock_wait_seconds
     )
     if not locked:
-        print(f"::warning::Could not acquire HA Dev lock ({lock_msg}); signaling Docker fallback.")
+        print(
+            f"::warning::Could not acquire HA Dev lock ({lock_msg}); signaling Docker fallback."
+        )
         _write_summary(
             ["### HA Dev Live Test", f"Lock busy (`{lock_msg}`) -> fallback."]
         )
@@ -250,7 +252,10 @@ def verify_live(args: argparse.Namespace) -> int:
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 print(f"::warning::Rollback call failed: {exc}")
             _write_summary(
-                ["### HA Dev Live Test", "HA Dev restart exceeded 180s -> rolled back & fallback."]
+                [
+                    "### HA Dev Live Test",
+                    "HA Dev restart exceeded 180s -> rolled back & fallback.",
+                ]
             )
             return EXIT_FALLBACK
 

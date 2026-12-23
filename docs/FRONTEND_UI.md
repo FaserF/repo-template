@@ -61,4 +61,4 @@ Child repositories depend only on `@faserf/toolchain` (plus their UI kit such as
 
 ## Credits & References
 
-- **[Fritsch & Carlson (1980)](https://doi.org/10.1137/0717021)** — Monotone piecewise cubic Hermite interpolation used by `buildSmoothPath` in `@faserf/ui-core` to prevent curve overshoot on sparse or steep time series.
+- **Fritsch & Carlson (1980)** (`doi:10.1137/0717021`) — Monotone piecewise cubic Hermite interpolation used by `buildSmoothPath` in `@faserf/ui-core` to prevent curve overshoot on sparse or steep time series.
