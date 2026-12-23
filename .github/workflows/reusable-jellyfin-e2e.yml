@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   jellyfin-e2e:
@@ -37,8 +38,18 @@ jobs:
           dotnet-version: ${{ inputs.dotnet_version }}
 
       - name: Build Plugin (Release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          dotnet restore
+          RESTORE_ARGS=()
+          if [ -f nuget.config ]; then
+            cp nuget.config /tmp/nuget.ci.config
+            if [ -n "$GH_TOKEN" ]; then
+              dotnet nuget update source github-faserf --username x-access-token --password "$GH_TOKEN" --store-password-in-clear-text --configfile /tmp/nuget.ci.config >/dev/null 2>&1 || true
+            fi
+            RESTORE_ARGS+=(--configfile /tmp/nuget.ci.config)
+          fi
+          dotnet restore "${RESTORE_ARGS[@]}"
           dotnet build -c Release --no-restore
 
       - name: Verify Plugin Load Inside Official Jellyfin Container
