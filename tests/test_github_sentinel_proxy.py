@@ -137,12 +137,16 @@ def test_base_options_flow_auto_injects_github_api_section() -> None:
     assert "HA Sentinel" in flow.get_github_auth_hint("en")
 
 
-def test_addon_resolve_github_token(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_addon_resolve_github_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("GITHUB_TOKEN", raising=False)
     opts = tmp_path / "options.json"
     opts.write_text(json.dumps({"github_token": "tok_from_opts"}), encoding="utf-8")
     assert resolve_addon_github_token(options_path=opts) == "tok_from_opts"
-    assert resolve_addon_github_token("tok_explicit", options_path=opts) == "tok_explicit"
+    assert (
+        resolve_addon_github_token("tok_explicit", options_path=opts) == "tok_explicit"
+    )
 
 
 @pytest.mark.asyncio

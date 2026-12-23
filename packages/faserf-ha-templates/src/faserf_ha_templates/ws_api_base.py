@@ -87,7 +87,9 @@ def async_register_github_issues_ws(
             )
             return
         issues = [
-            item for item in data if isinstance(item, dict) and "pull_request" not in item
+            item
+            for item in data
+            if isinstance(item, dict) and "pull_request" not in item
         ]
         connection.send_result(
             msg["id"],
