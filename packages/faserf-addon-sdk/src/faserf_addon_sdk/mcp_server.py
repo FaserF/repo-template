@@ -35,7 +35,9 @@ def ensure_mcp_token(data_dir: Path | str, configured_token: str = "") -> str:
         token_path.write_text(generated, encoding="utf-8")
         os.chmod(token_path, 0o600)
     except OSError as err:
-        _LOGGER.warning("Could not persist generated MCP token at %s: %s", token_path, err)
+        _LOGGER.warning(
+            "Could not persist generated MCP token at %s: %s", token_path, err
+        )
     return generated
 
 
@@ -58,7 +60,10 @@ def build_fastapi_mcp_router(
         cfg = config_provider()
         if not cfg.enabled:
             return None, JSONResponse(
-                {"error": "mcp_disabled", "message": "MCP server is disabled (opt-in)."},
+                {
+                    "error": "mcp_disabled",
+                    "message": "MCP server is disabled (opt-in).",
+                },
                 status_code=404,
             )
         provided = extract_token(request.headers, request.query_params)
