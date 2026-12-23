@@ -26,6 +26,13 @@ android {
 }
 
 dependencies {
+    api(project(":ecosystem-core"))
+    implementation("androidx.media3:media3-common:1.6.1")
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.6.1")
+    implementation("androidx.media3:media3-session:1.6.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.6.1")
+    implementation("app.cash.quickjs:quickjs-android:0.9.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.json:json:20240303")

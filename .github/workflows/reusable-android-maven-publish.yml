@@ -1,0 +1,66 @@
+name: Reusable Android Maven Publish
+
+on:
+  workflow_call:
+    inputs:
+      working_directory:
+        required: false
+        type: string
+        default: "android-packages"
+      modules:
+        required: false
+        type: string
+        default: "compose-designsystem media-core ecosystem-core"
+      publish:
+        required: false
+        type: boolean
+        default: false
+      sdk_version:
+        required: false
+        type: string
+        default: "35"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  android-maven:
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK ${{ inputs.sdk_version }}
+        run: sdkmanager "platforms;android-${{ inputs.sdk_version }}" "build-tools;${{ inputs.sdk_version }}.0.0"
+
+      - name: Test and assemble release AARs
+        working-directory: ${{ inputs.working_directory }}
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Publish AARs to GitHub Packages
+        if: ${{ inputs.publish }}
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for mod in ${{ inputs.modules }}; do
+            ./gradlew --no-daemon ":${mod}:publishReleasePublicationToGitHubPackagesRepository"
+          done

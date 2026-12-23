@@ -25,8 +25,8 @@ object FaserfLogger {
     @Volatile var minLevel: Level = Level.INFO
 
     private val secretPatterns = listOf(
+        Regex("""(?i)Bearer\s+[A-Za-z0-9\-._~+/]+=*"""),
         Regex("""(?i)(password|passwd|token|api[_-]?key|secret|authorization|cookie)\s*[:=]\s*["']?([^\s"',}]+)["']?"""),
-        Regex("""Bearer\s+[A-Za-z0-9\-._~+/]+=*"""),
     )
 
     fun redact(raw: String): String {
