@@ -92,6 +92,9 @@ if (runE2e && tier !== "short" && fs.existsSync(e2eScript)) {
     const dist = path.join(entry.dir, "dist");
     if (!fs.existsSync(path.join(dist, "index.html"))) continue;
     const args = [e2eScript, "--dist", dist, "--mode", entry.mode || "web-spa"];
+    const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+    const baseMatch = html.match(/(?:href|src)="(\/[^/"']+)\/_astro\//);
+    if (baseMatch) args.push("--base", baseMatch[1]);
     if (tier !== "full") args.push("--smoke", "--skip-axe");
     if (entry.mode === "ha-panel") args.push("--ha-mock");
     execFileSync("node", args, { stdio: "inherit", env: e2eEnv });
