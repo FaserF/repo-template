@@ -250,25 +250,19 @@ def run_cmd(cmd: list[str], timeout: int = 120) -> tuple[int, str, str]:
 def gh_api(
     path: str, token: str, method: str = "GET", body: dict[str, Any] | None = None
 ) -> Any:
-    """Call GitHub REST API cleanly."""
-    url = (
-        path
-        if path.startswith("https://")
-        else f"https://api.github.com/{path.lstrip('/')}"
+    """Call GitHub REST API via centralized rate-limit/cache helper."""
+    try:
+        from scripts.github_api import github_request
+    except ImportError:
+        from github_api import github_request  # type: ignore[no-redef]
+    return github_request(
+        path,
+        token=token,
+        method=method,
+        body=body,
+        timeout=20.0,
+        user_agent="FaserF-AI-Suite",
     )
-    headers = {
-        "Accept": "application/vnd.github.v3+json",
-        "User-Agent": "FaserF-AI-Suite",
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    data = json.dumps(body).encode("utf-8") if body is not None else None
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, headers=headers, data=data, method=method)
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        raw = resp.read().decode("utf-8", errors="replace")
-        return json.loads(raw) if raw.strip() else None
 
 
 def gh_api_text(path: str, token: str) -> str:

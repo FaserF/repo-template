@@ -19,6 +19,8 @@ __all__ = [
     "diagnostics_base",
     "ecosystem",
     "entity_base",
+    "github_client_base",
+    "github_client_cache",
     "google_auth_base",
     "ha_sentinel_discovery",
     "llm_api_base",

@@ -196,17 +196,21 @@ def extract_resolved_issues(text: str) -> list[int]:
     return sorted({int(m) for m in matches})
 
 
+try:
+    from scripts.github_api import GitHubScriptError, github_request
+except ImportError:
+    from github_api import GitHubScriptError, github_request  # type: ignore[no-redef]
+
+
 def _github_api_json(url: str) -> Any:
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "generate-changelog",
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(req, timeout=5) as resp:
-        return json.loads(resp.read().decode("utf-8", "ignore"))
+    return github_request(
+        url,
+        token=token,
+        timeout=8.0,
+        cache_ttl=3600.0,
+        user_agent="generate-changelog",
+    )
 
 
 def resolve_github_login(
@@ -246,7 +250,13 @@ def resolve_github_login(
                     user = pulls[0].get("user") or {}
                     if isinstance(user, dict) and user.get("login"):
                         login = user["login"]
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError):
+        except (
+            GitHubScriptError,
+            urllib.error.URLError,
+            TimeoutError,
+            json.JSONDecodeError,
+            ValueError,
+        ):
             pass
 
     cache[cache_key] = login
