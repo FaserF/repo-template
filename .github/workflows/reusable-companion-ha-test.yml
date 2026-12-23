@@ -1,0 +1,202 @@
+name: Reusable Companion HA Integration Test
+
+on:
+  workflow_call:
+    inputs:
+      companion_repo:
+        description: "Companion HA integration repository in owner/name format (e.g. FaserF/ha-aegisbot)"
+        type: string
+        required: true
+      companion_ref:
+        description: "Git ref of the companion HA integration repository"
+        type: string
+        default: "main"
+      companion_test_path:
+        description: "Path inside companion repo passed to pytest"
+        type: string
+        default: "tests/"
+      companion_requirements:
+        description: "Requirements file inside companion repo for pytest"
+        type: string
+        default: "requirements_test.txt"
+      backend_dir:
+        description: "Backend directory inside the caller repository"
+        type: string
+        default: "backend"
+      backend_start_cmd:
+        description: "Command executed inside backend_dir to start the API server"
+        type: string
+        default: "uvicorn app.main:app --host 127.0.0.1 --port 8000"
+      backend_health_url:
+        description: "Health URL polled before launching companion pytest"
+        type: string
+        default: "http://127.0.0.1:8000/api/v1/health"
+      backend_port:
+        description: "Backend HTTP port exported to companion tests"
+        type: string
+        default: "8000"
+      backend_env_json:
+        description: "JSON object of extra synthetic env vars for backend boot"
+        type: string
+        default: "{}"
+      run_alembic:
+        description: "Run alembic upgrade head in backend_dir before starting server"
+        type: boolean
+        default: true
+      python_version:
+        description: "Python version used for backend and companion tests"
+        type: string
+        default: "3.13"
+      pgvector_image:
+        description: "PostgreSQL + pgvector container image"
+        type: string
+        default: "pgvector/pgvector:1.0.0-pg19-bookworm"
+      pytest_args:
+        description: "Extra arguments passed to companion pytest run"
+        type: string
+        default: "-q --timeout=60"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v8"
+    secrets:
+      COMPANION_REPO_TOKEN:
+        required: false
+      GH_PACKAGES_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  companion-ha-test:
+    name: Companion HA Live Test (${{ inputs.companion_repo }})
+    timeout-minutes: 25
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && (vars.RUNNER_ROUTING_V2 == 'true' && fromJSON('["self-hosted", "linux", "heavy"]') || fromJSON('["self-hosted", "linux"]')) || 'ubuntu-latest') }}
+    steps:
+      - name: Checkout backend repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: backend-repo
+
+      - name: Checkout companion HA integration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ inputs.companion_repo }}
+          ref: ${{ inputs.companion_ref }}
+          token: ${{ secrets.COMPANION_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+          path: companion-repo
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Start ephemeral pgvector database
+        id: db
+        env:
+          PG_IMAGE: ${{ inputs.pgvector_image }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+        run: |
+          DB_HELPER="backend-repo/scripts/ci_test_db.py"
+          if [ ! -f "$DB_HELPER" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_test_db.py" -o /tmp/ci_test_db.py
+            DB_HELPER="/tmp/ci_test_db.py"
+          fi
+          python3 "$DB_HELPER" start \
+            --name "faserf-ci-companion-pg-${GITHUB_RUN_ID}" \
+            --image "$PG_IMAGE" \
+            --github-env "$GITHUB_ENV" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Install backend dependencies & run migrations
+        env:
+          BACKEND_DIR: ${{ inputs.backend_dir }}
+          RUN_ALEMBIC: ${{ inputs.run_alembic }}
+          BACKEND_ENV_JSON: ${{ inputs.backend_env_json }}
+        run: |
+          python -m pip install --quiet uv || true
+          INST="python -m pip install --quiet"
+          command -v uv >/dev/null 2>&1 && INST="uv pip install --system --quiet"
+          TARGET="backend-repo/${BACKEND_DIR}"
+          [ -f "${TARGET}/requirements.txt" ] && $INST -r "${TARGET}/requirements.txt"
+          if [ -f "${TARGET}/pyproject.toml" ]; then
+            $INST -e "./${TARGET}[dev]" || $INST -e "./${TARGET}"
+          fi
+          if [ "$RUN_ALEMBIC" = "true" ] && [ -f "${TARGET}/alembic.ini" ]; then
+            (
+              cd "$TARGET"
+              python3 -c 'import json, os; [print(f"{k}={v}") for k, v in json.loads(os.environ.get("BACKEND_ENV_JSON") or "{}").items()]' > /tmp/companion-backend.env
+              set -a && source /tmp/companion-backend.env && set +a
+              alembic upgrade head
+            )
+          fi
+
+      - name: Boot backend API & wait for health
+        id: backend
+        env:
+          BACKEND_DIR: ${{ inputs.backend_dir }}
+          START_CMD: ${{ inputs.backend_start_cmd }}
+          HEALTH_URL: ${{ inputs.backend_health_url }}
+          BACKEND_ENV_JSON: ${{ inputs.backend_env_json }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+        run: |
+          TARGET="backend-repo/${BACKEND_DIR}"
+          python3 -c 'import json, os; [print(f"{k}={v}") for k, v in json.loads(os.environ.get("BACKEND_ENV_JSON") or "{}").items()]' > /tmp/companion-backend.env
+          (
+            cd "$TARGET"
+            set -a && source /tmp/companion-backend.env && set +a
+            PYTHONPATH=".:..:../scripts" nohup bash -c "$START_CMD" > "$GITHUB_WORKSPACE/.tmp-companion-backend.log" 2>&1 &
+            echo $! > /tmp/companion-backend.pid
+          )
+          SMOKE="backend-repo/scripts/test_api_smoke.py"
+          if [ ! -f "$SMOKE" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
+            SMOKE="/tmp/test_api_smoke.py"
+          fi
+          python3 "$SMOKE" --health-url "$HEALTH_URL" --retries 30 --delay 1.0
+
+      - name: Run companion HA integration pytest suite
+        env:
+          BACKEND_PORT: ${{ inputs.backend_port }}
+          BACKEND_HEALTH_URL: ${{ inputs.backend_health_url }}
+          COMPANION_REQS: ${{ inputs.companion_requirements }}
+          TEST_PATH: ${{ inputs.companion_test_path }}
+          PYTEST_ARGS: ${{ inputs.pytest_args }}
+        run: |
+          python -m venv /tmp/companion-venv
+          source /tmp/companion-venv/bin/activate
+          pip install --quiet --upgrade pip pytest pytest-asyncio pytest-timeout
+          if [ -f "companion-repo/${COMPANION_REQS}" ]; then
+            pip install --quiet -r "companion-repo/${COMPANION_REQS}"
+          fi
+          export COMPANION_BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}"
+          export COMPANION_HEALTH_URL="$BACKEND_HEALTH_URL"
+          cd companion-repo
+          pytest "$TEST_PATH" $PYTEST_ARGS
+
+      - name: Stop backend, pgvector & cleanup
+        if: always()
+        env:
+          PG_CONTAINER: ${{ steps.db.outputs.PGVECTOR_CONTAINER }}
+        run: |
+          if [ -f /tmp/companion-backend.pid ]; then
+            kill "$(cat /tmp/companion-backend.pid)" 2>/dev/null || true
+          fi
+          if [ -n "$PG_CONTAINER" ]; then
+            docker rm -f "$PG_CONTAINER" 2>/dev/null || true
+          fi
+
+      - name: Upload companion backend log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        continue-on-error: true
+        with:
+          name: companion-ha-test-logs
+          path: .tmp-companion-backend.log
+          if-no-files-found: ignore
+          retention-days: 3

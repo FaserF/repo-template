@@ -27,6 +27,14 @@ on:
         description: "JSON object of synthetic environment variables for container boot"
         type: string
         default: "{}"
+      database:
+        description: "Sidecar database mode ('auto', 'pgvector', or 'none')"
+        type: string
+        default: "auto"
+      pgvector_image:
+        description: "PostgreSQL + pgvector image when database sidecar is enabled"
+        type: string
+        default: "pgvector/pgvector:1.0.0-pg19-bookworm"
       run_ui_e2e:
         description: "Run Playwright UI E2E against running container ('auto', 'true', 'false')"
         type: string
@@ -39,6 +47,11 @@ on:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
         default: "v8"
+    secrets:
+      NODE_AUTH_TOKEN:
+        required: false
+      GH_PACKAGES_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -65,7 +78,7 @@ jobs:
           cache-from: type=gha,scope=container-e2e
           cache-to: type=gha,mode=max,scope=container-e2e
           secrets: |
-            NODE_AUTH_TOKEN=${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+            NODE_AUTH_TOKEN=${{ secrets.NODE_AUTH_TOKEN || secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Boot Container & Verify Health/API
         id: boot
@@ -73,17 +86,72 @@ jobs:
           IN_PORT: ${{ inputs.port }}
           IN_HEALTH: ${{ inputs.health_url }}
           IN_ENV_JSON: ${{ inputs.env_json }}
+          IN_DATABASE: ${{ inputs.database || 'auto' }}
+          IN_PGVECTOR_IMAGE: ${{ inputs.pgvector_image || 'pgvector/pgvector:1.0.0-pg19-bookworm' }}
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           CONTAINER="faserf-ci-e2e-${GITHUB_RUN_ID}"
-          docker rm -f "$CONTAINER" 2>/dev/null || true
+          NET="faserf-ci-e2e-net-${GITHUB_RUN_ID}"
+          PG_CONTAINER="faserf-ci-e2e-pg-${GITHUB_RUN_ID}"
+          docker rm -f "$CONTAINER" "$PG_CONTAINER" 2>/dev/null || true
+          docker network rm "$NET" 2>/dev/null || true
+
+          USE_PG="false"
+          if [ "$IN_DATABASE" = "pgvector" ]; then
+            USE_PG="true"
+          elif [ "$IN_DATABASE" = "auto" ]; then
+            DB_HELPER="scripts/ci_test_db.py"
+            if [ ! -f "$DB_HELPER" ]; then
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_test_db.py" -o /tmp/ci_test_db.py
+              DB_HELPER="/tmp/ci_test_db.py"
+            fi
+            USE_PG=$(python3 "$DB_HELPER" detect)
+          fi
+
+          NET_ARGS=()
+          ENV_ARGS=()
+          if [ "$USE_PG" = "true" ]; then
+            docker network create "$NET"
+            docker run -d --name "$PG_CONTAINER" --network "$NET" \
+              -e POSTGRES_USER=ci -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=ci \
+              "$IN_PGVECTOR_IMAGE"
+            READY="false"
+            for _ in $(seq 1 30); do
+              if docker exec "$PG_CONTAINER" pg_isready -U ci -d ci >/dev/null 2>&1; then
+                READY="true"
+                break
+              fi
+              sleep 1
+            done
+            if [ "$READY" != "true" ]; then
+              docker logs "$PG_CONTAINER" | tail -n 50 || true
+              echo "::error::Sidecar pgvector container failed readiness check."
+              exit 1
+            fi
+            docker exec "$PG_CONTAINER" psql -v ON_ERROR_STOP=1 -U ci -d ci \
+              -c "CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;"
+            NET_ARGS=(--network "$NET")
+            ENV_ARGS+=(
+              -e "DATABASE_URL=postgresql+asyncpg://ci:ci@${PG_CONTAINER}:5432/ci"
+              -e "SYNC_DATABASE_URL=postgresql+psycopg://ci:ci@${PG_CONTAINER}:5432/ci"
+              -e "POSTGRES_HOST=${PG_CONTAINER}"
+              -e "POSTGRES_PORT=5432"
+              -e "POSTGRES_USER=ci"
+              -e "POSTGRES_PASSWORD=ci"
+              -e "POSTGRES_DB=ci"
+            )
+            echo "pg_container=$PG_CONTAINER" >> "$GITHUB_OUTPUT"
+            echo "docker_network=$NET" >> "$GITHUB_OUTPUT"
+          fi
+
           PORT_ARGS=()
           [ -n "$IN_PORT" ] && PORT_ARGS=(-p "127.0.0.1:${IN_PORT}:${IN_PORT}")
-          mapfile -t ENV_ARGS < <(python3 -c 'import json, os; d = json.loads(os.environ.get("IN_ENV_JSON") or "{}"); [print(f"-e\n{k}={v}") for k, v in d.items()]')
+          mapfile -t USER_ENV_ARGS < <(python3 -c 'import json, os; d = json.loads(os.environ.get("IN_ENV_JSON") or "{}"); [print(f"-e\n{k}={v}") for k, v in d.items()]')
+          ENV_ARGS+=("${USER_ENV_ARGS[@]}")
           if [ -f .github/container-e2e.env ]; then
             ENV_ARGS+=(--env-file .github/container-e2e.env)
           fi
-          docker run -d --name "$CONTAINER" "${PORT_ARGS[@]}" "${ENV_ARGS[@]}" faserf-ci-e2e:test
+          docker run -d --name "$CONTAINER" "${NET_ARGS[@]}" "${PORT_ARGS[@]}" "${ENV_ARGS[@]}" faserf-ci-e2e:test
           sleep 5
           STATUS=$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo "missing")
           if [ "$STATUS" != "running" ]; then
@@ -130,10 +198,18 @@ jobs:
         if: always()
         env:
           CONTAINER: ${{ steps.boot.outputs.container }}
+          PG_CONTAINER: ${{ steps.boot.outputs.pg_container }}
+          DOCKER_NETWORK: ${{ steps.boot.outputs.docker_network }}
         run: |
           if [ -n "$CONTAINER" ]; then
             docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
             docker rm -f "$CONTAINER" 2>/dev/null || true
+          fi
+          if [ -n "$PG_CONTAINER" ]; then
+            docker rm -f "$PG_CONTAINER" 2>/dev/null || true
+          fi
+          if [ -n "$DOCKER_NETWORK" ]; then
+            docker network rm "$DOCKER_NETWORK" 2>/dev/null || true
           fi
 
       - name: Upload Container E2E Artifacts

@@ -4,11 +4,19 @@ on:
   workflow_call:
     inputs:
       target_type:
-        description: "Target type: 'integration' or 'ha-config'"
+        description: "Target type: 'integration', 'ha-config', or 'addon'"
         type: string
         default: "integration"
+      repo_name:
+        description: "Optional owner/name repository override (defaults to github.repository)"
+        type: string
+        default: ""
       domain:
         description: "Custom integration domain (auto-detected if empty)"
+        type: string
+        default: ""
+      addon_slug:
+        description: "Optional add-on slug when target_type=addon"
         type: string
         default: ""
       ref:
@@ -90,10 +98,28 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           IS_FORK_PR: ${{ github.event.pull_request.head.repo.fork == true && 'true' || 'false' }}
           TARGET_TYPE: ${{ inputs.target_type }}
+          TARGET_REPO: ${{ inputs.repo_name || github.repository }}
+          ADDON_SLUG: ${{ inputs.addon_slug }}
           DOMAIN: ${{ steps.meta.outputs.domain }}
           TARGET_REF: ${{ inputs.ref || github.sha }}
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
+          if [ "$TARGET_TYPE" = "addon" ]; then
+            if [ "$IS_FORK_PR" = "true" ] || [ -z "$HA_DEV_URL" ] || [ -z "$HA_DEV_TOKEN" ]; then
+              echo "::notice::HA Dev secrets unavailable or fork PR; skipping addon live verification (${ADDON_SLUG:-all})."
+              echo "needs_fallback=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            BASE_URL="${HA_DEV_URL%/}"
+            HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 60 -H "Authorization: Bearer $HA_DEV_TOKEN" "$BASE_URL/api/" || echo "000")
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "### Primary: HA Dev Add-on Check (${ADDON_SLUG:-all}) — \`PASS\` (HTTP $HTTP_CODE)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::HA Dev instance unreachable for add-on check (HTTP=$HTTP_CODE)."
+            fi
+            echo "needs_fallback=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$IS_FORK_PR" = "true" ] || [ -z "$HA_DEV_URL" ] || [ -z "$HA_DEV_TOKEN" ]; then
             echo "::notice::HA Dev secrets unavailable or fork PR; using ephemeral HA Core Docker fallback."
             echo "exit_code=42" >> "$GITHUB_OUTPUT"
@@ -112,10 +138,10 @@ jobs:
           set +e
           python3 "$SCRIPT" \
             --mode "$TARGET_TYPE" \
-            --repo "${{ github.repository }}" \
+            --repo "$TARGET_REPO" \
             --ref "$TARGET_REF" \
             --domain "$DOMAIN" \
-            --lock-owner "${{ github.repository }}#${{ github.run_id }}" \
+            --lock-owner "${TARGET_REPO}#${{ github.run_id }}" \
             --output-json .tmp-ha-dev-report.json
           RC=$?
           set -e

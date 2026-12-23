@@ -163,10 +163,48 @@ def cmd_shell_checks() -> int:
     return 0
 
 
+def _load_ci_test_db() -> object:
+    """Import scripts/ci_test_db.py locally or fetch from repo-template."""
+    here = Path(__file__).resolve().parent
+    local = Path("scripts/ci_test_db.py")
+    if not local.is_file() and (here / "ci_test_db.py").is_file():
+        local = here / "ci_test_db.py"
+    if not local.is_file():
+        import urllib.request
+
+        tpl_ref = os.environ.get("TPL_REF", "v8")
+        tmp_path = Path("/tmp/ci_test_db.py")
+        urllib.request.urlretrieve(
+            f"https://raw.githubusercontent.com/FaserF/repo-template/{tpl_ref}/scripts/ci_test_db.py",
+            tmp_path,
+        )
+        local = tmp_path
+    parent = str(local.resolve().parent)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    import ci_test_db  # type: ignore[import-not-found]
+
+    return ci_test_db
+
+
+def detect_pgvector_required(repo_root: Path | None = None) -> bool:
+    """Detect whether the repository requires a PostgreSQL + pgvector test database."""
+    mod = _load_ci_test_db()
+    return bool(mod.detect_pgvector_required(repo_root or Path(".")))  # type: ignore[attr-defined]
+
+
 def main(argv: list[str] | None = None) -> int:
     cmd = (argv or sys.argv[1:] or ["validate-config"])[0]
     if cmd == "detect-matrix":
         return cmd_detect_matrix()
+    if cmd == "detect-pgvector":
+        required = detect_pgvector_required(Path("."))
+        out_path = os.environ.get("GITHUB_OUTPUT", "")
+        if out_path:
+            with Path(out_path).open("a", encoding="utf-8") as fh:
+                fh.write(f"pgvector={'true' if required else 'false'}\n")
+        print("true" if required else "false")
+        return 0
     if cmd == "validate-config":
         return cmd_validate_config()
     if cmd == "shell-checks":

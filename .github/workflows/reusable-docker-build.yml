@@ -78,6 +78,10 @@ on:
         required: false
       HERMES_WEBHOOK_SECRET:
         required: false
+      NODE_AUTH_TOKEN:
+        required: false
+      GH_PACKAGES_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -145,6 +149,8 @@ jobs:
           tags: ${{ steps.docker-tags.outputs.tags }}
           cache-from: type=gha,scope=${{ inputs.cache_scope }}
           cache-to: type=gha,mode=max,scope=${{ inputs.cache_scope }}
+          secrets: |
+            NODE_AUTH_TOKEN=${{ secrets.NODE_AUTH_TOKEN || secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Auto-Deploy Stack via Komodo Core & Verify Health
         if: ${{ success() && inputs.komodo_stack_id != '' }}

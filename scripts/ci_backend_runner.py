@@ -52,6 +52,10 @@ def _install_deps(inst: list[str], is_ha: bool) -> None:
     backend_req = pathlib.Path("backend/requirements.txt")
     if backend_req.is_file():
         _run([*inst, "-r", str(backend_req)])
+    backend_pyproject = pathlib.Path("backend/pyproject.toml")
+    if backend_pyproject.is_file():
+        if _run([*inst, "-e", "./backend[dev]"], check=False) != 0:
+            _run([*inst, "-e", "./backend"])
 
     central = req_test.is_file() and bool(
         re.search(
@@ -191,11 +195,12 @@ def _run_ruff_and_mypy(inst: list[str], tier: str, is_ha: bool) -> None:
     if tier != "short" and has_mypy:
         if not _has_import("mypy"):
             _run([*inst, "mypy"])
-        target = (
-            "custom_components"
-            if is_ha and pathlib.Path("custom_components").is_dir()
-            else "."
-        )
+        if pathlib.Path("backend/app").is_dir():
+            target = "backend/app"
+        elif is_ha and pathlib.Path("custom_components").is_dir():
+            target = "custom_components"
+        else:
+            target = "."
         _run(["mypy", "--no-warn-unused-ignores", *mypy_args, target])
 
 
@@ -290,6 +295,33 @@ def _build_pytest_cmd(tier: str, is_ha: bool, min_cov: str) -> list[str]:
     return cmd
 
 
+def _load_ci_test_db(tpl_ref: str) -> object:
+    here = pathlib.Path(__file__).resolve().parent
+    local = pathlib.Path("scripts/ci_test_db.py")
+    if not local.is_file() and (here / "ci_test_db.py").is_file():
+        local = here / "ci_test_db.py"
+    if not local.is_file():
+        local = pathlib.Path("/tmp/ci_test_db.py")
+        urllib.request.urlretrieve(
+            f"https://raw.githubusercontent.com/FaserF/repo-template/{tpl_ref}/scripts/ci_test_db.py",
+            local,
+        )
+    parent = str(local.resolve().parent)
+    if parent not in sys.path:
+        sys.path.insert(0, parent)
+    import ci_test_db  # type: ignore[import-not-found]
+
+    return ci_test_db
+
+
+def _build_pythonpath() -> str:
+    parts = [".", "backend", "scripts"]
+    existing = os.environ.get("PYTHONPATH", "").strip()
+    if existing:
+        parts.extend(p for p in existing.split(os.pathsep) if p and p not in parts)
+    return os.pathsep.join(parts)
+
+
 def main() -> int:
     tier = os.environ.get("TIER", "normal")
     is_ha = os.environ.get("IS_HA", "false") == "true"
@@ -307,51 +339,67 @@ def main() -> int:
     ):
         _run([*inst, "packaging"])
         _run([sys.executable, "script/check_quality_scale.py"])
-    if tier != "short" and has_alembic:
-        alembic_env = dict(os.environ)
-        alembic_env.setdefault("DATABASE_URL", "sqlite:///./.tmp-ci-alembic.db")
-        alembic_cwd = (
-            pathlib.Path("backend")
-            if pathlib.Path("backend/alembic.ini").is_file()
-            else None
-        )
-        rc = subprocess.run(
-            ["alembic", "upgrade", "head"],
-            cwd=str(alembic_cwd) if alembic_cwd else None,
-            env=alembic_env,
-            check=False,
-        ).returncode
-        if rc != 0:
-            return rc
 
-    env = dict(os.environ)
-    env["PYTHONPATH"] = f".{os.pathsep}scripts"
-    if _detect_tests_dir() is not None:
-        cmd = _build_pytest_cmd(tier, is_ha, min_cov)
-        rc = subprocess.run(cmd, env=env, check=False).returncode
-        if rc != 0:
-            return rc
+    db_mod = _load_ci_test_db(tpl_ref)
+    use_pgvector = bool(db_mod.detect_pgvector_required(pathlib.Path(".")))  # type: ignore[attr-defined]
+    db_info = None
+    run_env = dict(os.environ)
+    run_env["PYTHONPATH"] = _build_pythonpath()
+    try:
+        if use_pgvector:
+            db_info = db_mod.ensure_pgvector()  # type: ignore[attr-defined]
+            run_env["DATABASE_URL"] = db_info.database_url
+            run_env["TEST_DATABASE_URL"] = db_info.database_url
+            run_env["SYNC_DATABASE_URL"] = db_info.sync_database_url
+            print(f"::notice::pgvector active (container={db_info.container_name or 'external'})")
 
-    for t_name, env_key in (
-        ("short", "SHORT_CMD"),
-        ("normal", "NORMAL_CMD"),
-        ("full", "FULL_CMD"),
-    ):
-        extra = os.environ.get(env_key, "")
-        if tier == t_name and extra:
-            _run(["bash", "-c", extra])
-
-    health_url = os.environ.get("API_HEALTH_URL", "")
-    if tier != "short" and health_url:
-        smoke = pathlib.Path("scripts/test_api_smoke.py")
-        if not smoke.is_file():
-            smoke = pathlib.Path("/tmp/test_api_smoke.py")
-            urllib.request.urlretrieve(
-                f"https://raw.githubusercontent.com/FaserF/repo-template/{tpl_ref}/scripts/test_api_smoke.py",
-                smoke,
+        if tier != "short" and has_alembic:
+            alembic_env = dict(run_env)
+            if not use_pgvector:
+                alembic_env.setdefault("DATABASE_URL", "sqlite:///./.tmp-ci-alembic.db")
+            alembic_cwd = (
+                pathlib.Path("backend")
+                if pathlib.Path("backend/alembic.ini").is_file()
+                else None
             )
-        _run([sys.executable, str(smoke), "--health-url", health_url])
-    return 0
+            rc = subprocess.run(
+                ["alembic", "upgrade", "head"],
+                cwd=str(alembic_cwd) if alembic_cwd else None,
+                env=alembic_env,
+                check=False,
+            ).returncode
+            if rc != 0:
+                return rc
+
+        if _detect_tests_dir() is not None:
+            cmd = _build_pytest_cmd(tier, is_ha, min_cov)
+            rc = subprocess.run(cmd, env=run_env, check=False).returncode
+            if rc != 0:
+                return rc
+
+        for t_name, env_key in (
+            ("short", "SHORT_CMD"),
+            ("normal", "NORMAL_CMD"),
+            ("full", "FULL_CMD"),
+        ):
+            extra = os.environ.get(env_key, "")
+            if tier == t_name and extra:
+                _run(["bash", "-c", extra])
+
+        health_url = os.environ.get("API_HEALTH_URL", "")
+        if tier != "short" and health_url:
+            smoke = pathlib.Path("scripts/test_api_smoke.py")
+            if not smoke.is_file():
+                smoke = pathlib.Path("/tmp/test_api_smoke.py")
+                urllib.request.urlretrieve(
+                    f"https://raw.githubusercontent.com/FaserF/repo-template/{tpl_ref}/scripts/test_api_smoke.py",
+                    smoke,
+                )
+            _run([sys.executable, str(smoke), "--health-url", health_url])
+        return 0
+    finally:
+        if db_info is not None and db_info.started_container:
+            db_mod.stop_container(db_info.container_name)  # type: ignore[attr-defined]
 
 
 if __name__ == "__main__":
