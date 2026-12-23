@@ -147,65 +147,6 @@ jobs:
         run: |
           PYTHONPATH=/tmp/fleet-scripts python3 /tmp/fleet-scripts/release_details.py
 
-      - name: Inject Deprecation Notice (Dynamic via Repo Topics)
-        env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import json, os, urllib.request
-          from pathlib import Path
-
-          repo = os.environ.get("REPO", "")
-          token = os.environ.get("GH_TOKEN", "")
-          if not repo:
-              raise SystemExit(0)
-          req = urllib.request.Request(
-              f"https://api.github.com/repos/{repo}",
-              headers={
-                  "Accept": "application/vnd.github+json",
-                  **({"Authorization": f"Bearer {token}"} if token else {}),
-              },
-          )
-          try:
-              with urllib.request.urlopen(req, timeout=15) as r:
-                  data = json.loads(r.read().decode("utf-8"))
-          except Exception as exc:
-              print(f"Could not query repo topics: {exc}")
-              raise SystemExit(0)
-
-          topics = [str(t).lower() for t in (data.get("topics") or [])]
-          if "deprecated" not in topics:
-              raise SystemExit(0)
-
-          owner = repo.split("/")[0] if "/" in repo else "FaserF"
-          moved = next((t[len("moved-to-"):] for t in topics if t.startswith("moved-to-")), "")
-          target = f"{owner}/{moved}" if moved and "/" not in moved else moved
-          target_link = f"[`{target}`](https://github.com/{target})" if target else "the unified successor repository"
-          banner = (
-              "> [!CAUTION]\n"
-              "> **This repository is deprecated and no longer receives feature updates.**\n"
-              f"> Please migrate to {target_link} (existing installations migrate automatically).\n\n"
-          )
-
-          body_file = Path("/tmp/gh_release_body.md")
-          if body_file.is_file():
-              body_txt = body_file.read_text(encoding="utf-8")
-              if "This repository is deprecated" not in body_txt:
-                  body_file.write_text(banner + body_txt, encoding="utf-8")
-
-          cl_file = Path("CHANGELOG.md")
-          if cl_file.is_file():
-              cl_txt = cl_file.read_text(encoding="utf-8")
-              if "This repository is deprecated" not in cl_txt[:600]:
-                  lines = cl_txt.splitlines(keepends=True)
-                  idx = next((i + 1 for i, l in enumerate(lines) if l.startswith("## ")), 0)
-                  lines.insert(idx, "\n" + banner)
-                  cl_file.write_text("".join(lines), encoding="utf-8")
-          print(f"Injected dynamic deprecation notice (target={target or 'none'})")
-          PY
-
       - name: Bump Version, Templates & Tag (When Not Re-Release)
         id: tagstep
         if: inputs.re_release != true && !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) && (inputs.tag_name == '' || inputs.version_override != '')
@@ -226,7 +167,6 @@ jobs:
           git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
           git add custom_components/*/manifest.json pyproject.toml package.json config.yaml VERSION Cargo.toml CHANGELOG.md .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true
           git diff --staged --quiet || git commit -m "chore(release): ${TARGET_TAG} [skip ci]"
-          git pull --rebase origin "${REF_NAME}" || true
           git tag -f "$TARGET_TAG"
           git push origin "HEAD:${REF_NAME}"
           git push origin "$TARGET_TAG" --force
@@ -240,36 +180,6 @@ jobs:
         run: |
           if git rev-parse -q --verify "refs/tags/${TARGET_TAG}" >/dev/null; then
             git checkout "$TARGET_TAG"
-          fi
-
-      - name: Detect HA Integration Frontend
-        id: ha-frontend
-        shell: bash
-        run: |
-          if [ -f "hacs.json" ] && [ -f "frontend/package.json" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Setup Node.js for HA Frontend Release
-        if: steps.ha-frontend.outputs.enabled == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: "frontend/package-lock.json"
-
-      - name: Build HA Integration Frontend
-        if: steps.ha-frontend.outputs.enabled == 'true'
-        working-directory: frontend
-        shell: bash
-        run: |
-          npm ci
-          if node -e "const s=require('./package.json').scripts||{}; process.exit(s['build:release']?0:1)"; then
-            npm run build:release
-          else
-            npm run build
           fi
 
       - name: Package HACS Zip Release
@@ -318,7 +228,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          if [ ! -f "meta.json" ] || [ ! -f "manifest.json" ] || ! ls ./*.sln >/dev/null 2>&1; then
+          if [ ! -f "meta.json" ] || [ ! -f "manifest.json" ] || ! ls *.sln >/dev/null 2>&1; then
             echo "files=" >> "$GITHUB_OUTPUT"
             exit 0
           fi

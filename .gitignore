@@ -19,7 +19,6 @@ ENV/
 
 # Node / Web
 node_modules/
-custom_components/*/static/
 .eslintcache
 
 # .NET build artifacts
