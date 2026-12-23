@@ -1,5 +1,6 @@
 import { css, html, type TemplateResult } from "lit";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { renderMarkdown } from "@faserf/update-client";
 
 export const haMarkdownStyles = css`
   .ha-md-rich {
@@ -82,109 +83,9 @@ export const haMarkdownStyles = css`
   }
 `;
 
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-function renderInline(raw: string): string {
-  let out = escapeHtml(raw);
-  out = out.replace(/`([^`]+)`/g, "<code>$1</code>");
-  out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
-  out = out.replace(
-    /\[([^\]]+)\]\((file:\/\/[^)]+)\)/g,
-    '<button type="button" class="ha-file-badge" data-copy-path="$2" title="Tap to copy path">📄 $1</button>',
-  );
-  out = out.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">$1</a>',
-  );
-  return out;
-}
-
-/** Convert agent Markdown safely to HTML (inspired by BarYamin/antigravity-mobile-addon). */
-export function markdownToSafeHtml(md: string): string {
-  const lines = (md || "").replace(/\r\n/g, "\n").split("\n");
-  const out: string[] = [];
-  let inCode = false;
-  let listTag: "ul" | "ol" | null = null;
-
-  const closeList = () => {
-    if (listTag) {
-      out.push(`</${listTag}>`);
-      listTag = null;
-    }
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (line.trim().startsWith("```")) {
-      closeList();
-      if (!inCode) {
-        out.push("<pre><code>");
-        inCode = true;
-      } else {
-        out.push("</code></pre>");
-        inCode = false;
-      }
-      continue;
-    }
-    if (inCode) {
-      out.push(`${escapeHtml(line)}\n`);
-      continue;
-    }
-    const trimmed = line.trim();
-    if (!trimmed) {
-      closeList();
-      continue;
-    }
-    if (trimmed === "---" || trimmed === "***") {
-      closeList();
-      out.push('<hr style="border:none;border-top:1px solid var(--ha-ui-glass-border);margin:8px 0" />');
-      continue;
-    }
-    const h = trimmed.match(/^(#{1,4})\s+(.+)/);
-    if (h) {
-      closeList();
-      const lvl = h[1].length;
-      out.push(`<h${lvl}>${renderInline(h[2])}</h${lvl}>`);
-      continue;
-    }
-    if (trimmed.startsWith("> ")) {
-      closeList();
-      out.push(`<blockquote>${renderInline(trimmed.slice(2))}</blockquote>`);
-      continue;
-    }
-    const ul = trimmed.match(/^[-*]\s+(.+)/);
-    if (ul) {
-      if (listTag !== "ul") {
-        closeList();
-        out.push("<ul>");
-        listTag = "ul";
-      }
-      out.push(`<li>${renderInline(ul[1])}</li>`);
-      continue;
-    }
-    const ol = trimmed.match(/^\d+\.\s+(.+)/);
-    if (ol) {
-      if (listTag !== "ol") {
-        closeList();
-        out.push("<ol>");
-        listTag = "ol";
-      }
-      out.push(`<li>${renderInline(ol[1])}</li>`);
-      continue;
-    }
-    closeList();
-    out.push(`<p>${renderInline(trimmed)}</p>`);
-  }
-  closeList();
-  if (inCode) out.push("</code></pre>");
-  return out.join("");
+/** Convert agent Markdown safely to HTML via @faserf/update-client (marked + DOMPurify). */
+export function markdownToSafeHtml(md: string, githubRepo?: string): string {
+  return renderMarkdown(md || "", { githubRepo });
 }
 
 /** Render sanitized Markdown inside a Lit template with tap-to-copy file badges. */

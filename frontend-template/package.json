@@ -1,6 +1,6 @@
 {
   "name": "@faserf/frontend-workspace",
-  "version": "8.3.0",
+  "version": "8.4.0",
   "private": true,
   "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/ui-core, @faserf/pwa-core, @faserf/astro-ui, @faserf/ha-ui, @faserf/addon-ui, @faserf/jellyfin-ui, and @faserf/toolchain",
   "workspaces": [
@@ -11,11 +11,12 @@
     "ha-ui",
     "addon-ui",
     "jellyfin-ui",
-    "toolchain"
+    "toolchain",
+    "update-client"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "npm --workspace=ui-core run build && npm --workspace=pwa-core run build && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build && npm --workspace=toolchain run build",
+    "build": "npm --workspace=update-client run build && npm --workspace=ui-core run build && npm --workspace=pwa-core run build && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build && npm --workspace=toolchain run build",
     "test": "vitest run"
   },
   "devDependencies": {

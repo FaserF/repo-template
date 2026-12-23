@@ -186,4 +186,6 @@ export { TreeExplorer, type TreeExplorerProps, type TreeNode } from "./TreeExplo
 export { TvShell, type TvNavItem } from "./TvShell";
 export { UnsavedChangesBanner, type UnsavedChangesBannerProps } from "./UnsavedChangesBanner";
 export { UpdateBanner, type PendingUpdateItem, type UpdateBannerProps } from "./UpdateBanner";
+export { UpdateSettings, type UpdateSettingsProps } from "./UpdateSettings";
+export { useUpdate } from "./useUpdate";
 export { initTelegramMiniAppChrome, usePwaInstall } from "./usePwaInstall";

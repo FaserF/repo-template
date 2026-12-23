@@ -1,5 +1,15 @@
 import { useState } from "react";
-import { AlertTriangle, ArrowUpCircle, ChevronDown, ChevronUp, Clock, RefreshCw, SkipForward } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpCircle,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  RefreshCw,
+  SkipForward,
+} from "lucide-react";
+import { formatVersionBadge, type UpdateSource } from "@faserf/update-client";
+import { fmtBytes } from "@faserf/ui-core";
 import { NonLinearLoader } from "./NonLinearLoader";
 
 export interface PendingUpdateItem {
@@ -12,8 +22,13 @@ export interface PendingUpdateItem {
   changelog?: string;
   addedPermissions?: string[];
   progress?: number;
+  bytesDownloaded?: number;
+  bytesTotal?: number;
+  bytesPerSecond?: number;
   updating?: boolean;
   autoUpdate?: boolean;
+  stale?: boolean;
+  source?: UpdateSource;
 }
 
 export interface UpdateBannerProps {
@@ -22,10 +37,13 @@ export interface UpdateBannerProps {
   updatingAll?: boolean;
   lastCheckedAt?: string | null;
   checkStatus?: string;
+  stale?: boolean;
+  rateLimited?: boolean;
   defaultExpanded?: boolean;
   onCheckUpdates: () => void;
   onUpdateOne: (id: string) => void;
   onUpdateAll?: () => void;
+  onOpenChangelog?: (id: string) => void;
   onSkipVersion?: (id: string, version: string) => void;
   onToggleAutoUpdate?: (id: string, enabled: boolean) => void;
 }
@@ -43,16 +61,21 @@ export function UpdateBanner({
   updatingAll = false,
   lastCheckedAt = null,
   checkStatus,
+  stale = false,
+  rateLimited = false,
   defaultExpanded = false,
   onCheckUpdates,
   onUpdateOne,
   onUpdateAll,
+  onOpenChangelog,
   onSkipVersion,
   onToggleAutoUpdate,
 }: UpdateBannerProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
   const hasUpdates = updates.length > 0;
-  const escalatedCount = updates.filter((u) => u.escalated || (u.addedPermissions?.length ?? 0) > 0).length;
+  const escalatedCount = updates.filter(
+    (u) => u.escalated || (u.addedPermissions?.length ?? 0) > 0,
+  ).length;
 
   return (
     <div
@@ -74,17 +97,24 @@ export function UpdateBanner({
               <span className="truncate">
                 {hasUpdates
                   ? `${updates.length} update${updates.length === 1 ? "" : "s"} available`
-                  : "All extensions up to date"}
+                  : "All components up to date"}
               </span>
               {escalatedCount > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-semibold text-red-200">
                   <AlertTriangle className="h-2.5 w-2.5" /> {escalatedCount} review
                 </span>
               )}
+              {(stale || rateLimited) && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
+                  {rateLimited ? "Rate limited" : "Cached"}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-1.5 text-[10px] text-white/50">
               <Clock className="h-2.5 w-2.5 shrink-0" />
-              <span className="truncate">{checkStatus || (checking ? "Checking repositories…" : formatCheckedTime(lastCheckedAt))}</span>
+              <span className="truncate">
+                {checkStatus || (checking ? "Checking repositories…" : formatCheckedTime(lastCheckedAt))}
+              </span>
             </div>
           </div>
           {hasUpdates && (
@@ -124,6 +154,7 @@ export function UpdateBanner({
             const addedPerms = u.addedPermissions ?? [];
             const isEscalated = Boolean(u.escalated || addedPerms.length > 0);
             const pct = typeof u.progress === "number" ? Math.max(0, Math.min(100, u.progress)) : null;
+            const hasBytes = typeof u.bytesDownloaded === "number" && (u.bytesTotal ?? 0) > 0;
             return (
               <div
                 key={u.id}
@@ -134,7 +165,7 @@ export function UpdateBanner({
                     <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-white">
                       <span className="truncate">{u.name}</span>
                       <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-mono text-[10px] text-amber-200">
-                        v{u.currentVersion} → v{u.nextVersion}
+                        {formatVersionBadge(u.currentVersion)} → {formatVersionBadge(u.nextVersion)}
                       </span>
                       {isEscalated && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] text-red-200">
@@ -143,22 +174,19 @@ export function UpdateBanner({
                         </span>
                       )}
                     </div>
-                    {addedPerms.length > 0 && (
-                      <div className="flex flex-wrap gap-1">
-                        {addedPerms.map((perm) => (
-                          <span
-                            key={perm}
-                            className="rounded-full bg-red-500/15 px-2 py-0.5 font-mono text-[10px] text-red-200"
-                          >
-                            +{perm}
-                          </span>
-                        ))}
-                      </div>
-                    )}
                     {(u.changelog || u.summary) && (
                       <p className="line-clamp-3 text-[11px] leading-relaxed text-white/65">
                         {u.changelog || u.summary}
                       </p>
+                    )}
+                    {onOpenChangelog && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenChangelog(u.id)}
+                        className="text-[11px] font-medium text-[var(--faserf-accent,#38bdf8)] hover:underline"
+                      >
+                        View changelog
+                      </button>
                     )}
                   </div>
 
@@ -186,19 +214,32 @@ export function UpdateBanner({
                 </div>
 
                 {(u.updating || pct !== null) && (
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                    <div
-                      className={`h-full rounded-full bg-amber-400 transition-all duration-300 ${
-                        pct === null ? "w-2/3 animate-pulse" : ""
-                      }`}
-                      style={pct !== null ? { width: `${pct}%` } : undefined}
-                    />
+                  <div className="space-y-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className={`h-full rounded-full bg-amber-400 transition-all duration-300 ${
+                          pct === null ? "w-2/3 animate-pulse" : ""
+                        }`}
+                        style={pct !== null ? { width: `${pct}%` } : undefined}
+                      />
+                    </div>
+                    {(hasBytes || pct !== null) && (
+                      <div className="flex justify-between font-mono text-[10px] text-white/55">
+                        <span>
+                          {hasBytes ? `${fmtBytes(u.bytesDownloaded!)} / ${fmtBytes(u.bytesTotal!)}` : ""}
+                        </span>
+                        <span>
+                          {u.bytesPerSecond ? `${fmtBytes(u.bytesPerSecond)}/s · ` : ""}
+                          {pct !== null ? `${pct}%` : ""}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {onToggleAutoUpdate && (
                   <label className="flex cursor-pointer items-center justify-between gap-2 border-t border-white/[0.07] pt-1.5 text-[10px] text-white/60">
-                    <span>Auto-update this plugin (when no new permissions)</span>
+                    <span>Auto-update this component</span>
                     <input
                       type="checkbox"
                       checked={Boolean(u.autoUpdate)}
