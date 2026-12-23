@@ -490,6 +490,7 @@ jobs:
     needs: [detect, backend, frontend]
     permissions:
       contents: read
+      packages: read
     if: always() && needs.detect.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.detect.outputs.e2e_strategy == 'container-web' && needs.detect.outputs.testing_container_e2e == 'true' && (inputs.run_live_e2e == 'true' || (inputs.run_live_e2e == 'auto' && needs.detect.outputs.tier != 'short'))
     uses: ./.github/workflows/reusable-container-e2e.yml
     with:

@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -110,3 +112,38 @@ def test_reusable_workflows_have_wave4_gates() -> None:
     assert "check_ecosystem_contracts.py" in ci_core
     assert "IS_FORK_PR:" in ha_live
     assert "needs_fallback=true" in ha_live
+
+
+def test_nested_reusable_workflow_permissions_superset() -> None:
+    rank = {"none": 0, "read": 1, "write": 2}
+    wf_dir = ROOT / ".github" / "workflows"
+    mismatches: list[str] = []
+
+    for caller_name in ("reusable-ci.yml", "reusable-ci-core.yml"):
+        caller_data = yaml.safe_load((wf_dir / caller_name).read_text(encoding="utf-8"))
+        caller_top_perms = caller_data.get("permissions") or {}
+        if not isinstance(caller_top_perms, dict):
+            continue
+        for job_id, job in (caller_data.get("jobs") or {}).items():
+            uses = job.get("uses")
+            if not isinstance(uses, str) or not uses.startswith("./.github/workflows/"):
+                continue
+            target_name = uses.removeprefix("./.github/workflows/")
+            target_data = yaml.safe_load(
+                (wf_dir / target_name).read_text(encoding="utf-8")
+            )
+            callee_perms = target_data.get("permissions") or {}
+            if not isinstance(callee_perms, dict):
+                continue
+            effective = job.get("permissions")
+            if not isinstance(effective, dict):
+                effective = caller_top_perms
+            for scope, need in callee_perms.items():
+                have = effective.get(scope, "none")
+                if rank.get(str(have), -1) < rank.get(str(need), 99):
+                    mismatches.append(
+                        f"{caller_name}:{job_id} -> {target_name} "
+                        f"needs {scope}:{need}, has {scope}:{have}"
+                    )
+
+    assert mismatches == [], f"Permission mismatches: {mismatches}"
