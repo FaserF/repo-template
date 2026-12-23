@@ -70,8 +70,9 @@ class AutomationEngine(
             if (!rule.enabled) continue
             val matched = matchesAllTriggers(rule, event) && matchesAllConditions(rule, event)
             if (matched) {
-                val hadPendingExit = pendingExitJobs.remove(rule.id) != null
-                if (hadPendingExit) {
+                val cancelledJob = pendingExitJobs.remove(rule.id)
+                if (cancelledJob != null) {
+                    cancelledJob.cancel()
                     FaserfLogger.d(TAG, "Cancelled pending exit timer for rule ${rule.id}")
                 }
                 if (activeRules.add(rule.id)) {
