@@ -1,6 +1,8 @@
 package de.faserf.designsystem.motion
 
+import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.gestures.FlingBehavior
@@ -32,7 +34,7 @@ class SettledFlingBehavior(
         if (FlingSettle.shouldCancelTail(target, settlePx)) return 0f
         var lastValue = 0f
         var remaining = initialVelocity
-        androidx.compose.animation.core.animateDecay(initialVelocity, decay) { value, velocity ->
+        AnimationState(initialValue = 0f, initialVelocity = initialVelocity).animateDecay(decay) {
             val delta = value - lastValue
             val consumed = scrollBy(delta)
             lastValue = value

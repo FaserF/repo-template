@@ -5,9 +5,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import de.faserf.designsystem.tokens.FaserfMotionTokens
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * Triggers [onPrefetch] once a pointer rests inside touchSlop for 80 ms before click release.
@@ -16,22 +13,19 @@ fun Modifier.pressHint(onPrefetch: () -> Unit): Modifier = pointerInput(onPrefet
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
-        var fired = false
-        coroutineScope {
-            val job = launch {
-                delay(FaserfMotionTokens.PressHintMs)
-                fired = true
-                onPrefetch()
-            }
+        val releasedOrMoved = withTimeoutOrNull(FaserfMotionTokens.PressHintMs) {
             while (true) {
                 val event = awaitPointerEvent()
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                val change = event.changes.firstOrNull { it.id == down.id } ?: return@withTimeoutOrNull true
                 if (!change.pressed || (change.position - down.position).getDistance() > slop) {
-                    if (!fired) job.cancel()
-                    break
+                    return@withTimeoutOrNull true
                 }
             }
-            job.cancel()
+            @Suppress("UNREACHABLE_CODE")
+            false
+        }
+        if (releasedOrMoved == null) {
+            onPrefetch()
         }
     }
 }
