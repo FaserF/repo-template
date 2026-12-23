@@ -189,13 +189,34 @@ def _extract_addon_metadata(repo_root: Path) -> dict[str, Any]:
 
 
 def _extract_cli_and_routes(repo_root: Path) -> tuple[list[str], list[str]]:
+    import os
+
     flags: set[str] = set()
     routes: set[str] = set()
-    py_files = [
-        p
-        for p in sorted(repo_root.rglob("*.py"))
-        if ".venv" not in p.parts and "node_modules" not in p.parts and "tests" not in p.parts
-    ][:60]
+    skip_dirs = {
+        ".git",
+        ".venv",
+        "venv",
+        "node_modules",
+        "tests",
+        "__pycache__",
+        "scratch",
+        "dist",
+        "build",
+        ".mypy_cache",
+        ".pytest_cache",
+        ".ruff_cache",
+    }
+    py_files: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(repo_root):
+        dirnames[:] = sorted(d for d in dirnames if d not in skip_dirs)
+        for fn in sorted(filenames):
+            if fn.endswith(".py"):
+                py_files.append(Path(dirpath) / fn)
+                if len(py_files) >= 60:
+                    break
+        if len(py_files) >= 60:
+            break
     for path in py_files:
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")

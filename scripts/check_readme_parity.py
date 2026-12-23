@@ -12,7 +12,7 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
-from readme_introspect import detect_version, introspect_repo  # noqa: E402
+from readme_introspect import detect_version  # noqa: E402
 
 __version__ = "1.0.0"
 
@@ -84,7 +84,6 @@ def check_repo_parity(repo_root: Path, *, require_auto_sections: bool = False) -
     errors.extend(check_readme_version_parity(repo_root, text))
     auto_mode = require_auto_sections or "<!-- readme:auto-start -->" in text
     errors.extend(check_readme_sections(text, auto_mode=auto_mode))
-    _ = introspect_repo(repo_root, {})
     return errors
 
 
