@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.pixelai
 
-import android.app.prediction.AppPredictionContext
-import android.app.prediction.AppPredictionManager
-import android.app.prediction.AppPredictor
-import android.app.prediction.AppTarget
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import de.faserf.ecosystem.logging.FaserfLogger
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.function.Consumer
 
 data class PredictedApp(
     val packageName: String,
@@ -25,12 +23,13 @@ enum class AppPredictionSource {
 }
 
 /**
- * Wraps Android 11+ `AppPredictionManager` (Pixel Launcher AI predictions) with a graceful
- * `UsageStatsManager` + recency/frequency fallback for non-Pixel phones and Android TV.
+ * Wraps Android 11+ `AppPredictionManager` (`@SystemApi`, accessed reflectively so builds stay
+ * clean on the standard public Android SDK) with a `UsageStatsManager` recency/frequency fallback
+ * for non-Pixel phones and Android TV.
  */
 class AppPredictionBridge(private val context: Context) {
     private val app = context.applicationContext
-    private var predictor: AppPredictor? = null
+    private var predictor: Any? = null
 
     fun fetchSuggestions(
         uiSurface: String = "home",
@@ -52,16 +51,33 @@ class AppPredictionBridge(private val context: Context) {
     ): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         return runCatching {
-            val mgr = app.getSystemService(AppPredictionManager::class.java) ?: return@runCatching false
-            val ctx = AppPredictionContext.Builder(app, uiSurface)
-                .setPredictedTargetCount(maxCount + excludedPackages.size)
-                .setExtras(Bundle())
-                .build()
-            val pred = predictor ?: mgr.createAppPredictionSession(ctx).also { predictor = it }
+            val mgrClass = Class.forName("android.app.prediction.AppPredictionManager")
+            val mgr = app.getSystemService(mgrClass) ?: return@runCatching false
+            val builderClass = Class.forName("android.app.prediction.AppPredictionContext$Builder")
+            val builder = builderClass
+                .getConstructor(Context::class.java, String::class.java)
+                .newInstance(app, uiSurface)
+            builderClass.getMethod("setPredictedTargetCount", Int::class.javaPrimitiveType)
+                .invoke(builder, maxCount + excludedPackages.size)
+            builderClass.getMethod("setExtras", Bundle::class.java)
+                .invoke(builder, Bundle())
+            val ctx = builderClass.getMethod("build").invoke(builder)
+
+            val ctxClass = Class.forName("android.app.prediction.AppPredictionContext")
+            val pred = predictor ?: mgrClass
+                .getMethod("createAppPredictionSession", ctxClass)
+                .invoke(mgr, ctx)
+                .also { predictor = it }
+                ?: return@runCatching false
+
+            val predClass = Class.forName("android.app.prediction.AppPredictor")
             val executor = Executors.newSingleThreadExecutor()
-            pred.registerPredictionUpdates(executor) { targets: List<AppTarget> ->
-                val mapped = targets
-                    .map { it.packageName }
+            val callback = Consumer<List<Any>> { targets ->
+                val mapped = targets.mapNotNull { target ->
+                    runCatching {
+                        target.javaClass.getMethod("getPackageName").invoke(target) as? String
+                    }.getOrNull()
+                }
                     .distinct()
                     .filter { it.isNotBlank() && it !in excludedPackages && it != app.packageName }
                     .take(maxCount)
@@ -78,7 +94,20 @@ class AppPredictionBridge(private val context: Context) {
                     onResult(fallbackUsageSuggestions(maxCount, excludedPackages))
                 }
             }
-            pred.requestPredictionUpdate()
+            val callbackClass = Class.forName("android.app.prediction.AppPredictor$Callback")
+            val proxy = java.lang.reflect.Proxy.newProxyInstance(
+                callbackClass.classLoader,
+                arrayOf(callbackClass),
+            ) { _, method, args ->
+                if (method.name == "onTargetsAvailable" && args != null && args.isNotEmpty()) {
+                    @Suppress("UNCHECKED_CAST")
+                    callback.accept(args[0] as? List<Any> ?: emptyList())
+                }
+                null
+            }
+            predClass.getMethod("registerPredictionUpdates", Executor::class.java, callbackClass)
+                .invoke(pred, executor, proxy)
+            predClass.getMethod("requestPredictionUpdate").invoke(pred)
             true
         }.onFailure { err ->
             FaserfLogger.d(TAG, "AppPredictionManager unavailable, using fallback: ${err.message}")
@@ -116,8 +145,8 @@ class AppPredictionBridge(private val context: Context) {
 
     fun release() {
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                predictor?.destroy()
+            predictor?.let { p ->
+                p.javaClass.getMethod("destroy").invoke(p)
             }
         }
         predictor = null
