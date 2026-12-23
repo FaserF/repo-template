@@ -178,7 +178,9 @@ def cmd_jellyfin_zip() -> int:
     meta["changelog"] = changelog
     meta["timestamp"] = now_iso
 
-    subprocess.run(["dotnet", "restore"], check=True)
+    cfg_override = os.environ.get("NUGET_CONFIG_OVERRIDE", "").strip()
+    restore_cmd = ["dotnet", "restore", *(["--configfile", cfg_override] if cfg_override else [])]
+    subprocess.run(restore_cmd, check=True)
     subprocess.run(
         [
             "dotnet",

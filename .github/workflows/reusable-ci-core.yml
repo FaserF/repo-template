@@ -209,12 +209,15 @@ jobs:
           TIER: ${{ needs.detect.outputs.tier }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -n "$GH_TOKEN" ]; then
-            dotnet nuget update source github-faserf --username x-access-token --password "$GH_TOKEN" --store-password-in-clear-text >/dev/null 2>&1 \
-              || dotnet nuget add source "https://nuget.pkg.github.com/FaserF/index.json" --name github-faserf --username x-access-token --password "$GH_TOKEN" --store-password-in-clear-text >/dev/null 2>&1 \
-              || true
+          RESTORE_ARGS=()
+          if [ -f nuget.config ]; then
+            cp nuget.config /tmp/nuget.ci.config
+            if [ -n "$GH_TOKEN" ]; then
+              dotnet nuget update source github-faserf --username x-access-token --password "$GH_TOKEN" --store-password-in-clear-text --configfile /tmp/nuget.ci.config >/dev/null 2>&1 || true
+            fi
+            RESTORE_ARGS+=(--configfile /tmp/nuget.ci.config)
           fi
-          dotnet restore
+          dotnet restore "${RESTORE_ARGS[@]}"
           dotnet build -c Release --no-restore
           if [ "$TIER" != "short" ]; then
             dotnet test -c Release --no-build
