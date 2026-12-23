@@ -360,6 +360,7 @@ def _discover_ha_addons(repo_root: Path, ignore_paths: list[str]) -> list[Locale
         suite_cls=LocaleSuite,
         is_ignored=_is_ignored,
         load_structured=_load_structured,
+        skip_dirs=SKIP_DIRS,
     )
 
 
