@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-__version__ = "8.7.1"
+__version__ = "8.8.0"
 FLEET_PATH = ROOT / "fleet.yml"
 LEGACY_THEME_RE = re.compile(r"localStorage\.setItem\(\s*['\"]theme['\"]")
 GOOGLE_FONTS_RE = re.compile(r"fonts\.googleapis\.com")

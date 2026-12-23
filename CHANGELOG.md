@@ -1,5 +1,17 @@
 # Changelog
 
+## 8.8.0 (2026-12-23)
+
+### ✨ New Features
+
+- **android-packages:** Wire plugin-core and FaserfDeepLink.Store for v8.8.0 ([b38a27e](https://github.com/FaserF/repo-template/commit/b38a27e))
+
+### 🐛 Bug Fixes
+
+- **pixel-ai-core:** Escape inner class $ in AppPredictionBridge reflection strings ([23c3482](https://github.com/FaserF/repo-template/commit/23c3482))
+- **updater-core:** Ensure single-ABI match outranks universal APK ([0de746b](https://github.com/FaserF/repo-template/commit/0de746b))
+- **pixel-ai-core:** Access @SystemApi AppPredictionManager via reflection for public SDK compatibility ([b97dc8f](https://github.com/FaserF/repo-template/commit/b97dc8f))
+
 ## 8.7.1 (2026-12-23)
 
 ### ✨ New Features
