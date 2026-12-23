@@ -306,7 +306,10 @@ def verify_live(args: argparse.Namespace) -> int:
             summary.append("```\n" + "\n".join(str(e) for e in errs[:20]) + "\n```")
         _write_summary(summary)
         if not ok:
-            print(f"::error::HA Dev verification failed for {args.domain}: {errs[:5]}")
+            detail = errs[:5] if errs else v_body
+            print(
+                f"::error::HA Dev verification failed for {args.domain} (HTTP {v_status}): {detail}"
+            )
             return 1
         print(f"HA Dev live verification PASSED for {args.domain} (HA {ha_ver}).")
         return 0
