@@ -135,10 +135,11 @@ internal fun MorpheServerCard(
     onOpenRunUrl: (String) -> Unit,
 ) {
     val running = lastRun?.isRunning == true
+    val conclusion = lastRun?.conclusion
     val badgeText = when {
         running -> "Building..."
-        lastRun?.conclusion == "success" -> "Last build OK"
-        lastRun?.conclusion != null -> lastRun.conclusion
+        conclusion == "success" -> "Last build OK"
+        !conclusion.isNullOrBlank() -> conclusion
         else -> "Portal connected"
     }
     Card(
