@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.settingsui
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
@@ -285,6 +286,16 @@ private fun PixelAccountHeaderChip(
     isDark: Boolean,
 ) {
     val (bg, tint) = SettingsIconsAndPalette.tintPair(SettingsTone.PRIMARY, isDark)
+    val resolvedName = header.displayName.takeIf {
+        it.isNotBlank() && !it.equals("Android TV", ignoreCase = true)
+    } ?: Build.MODEL?.takeIf { it.isNotBlank() } ?: "Phone"
+    val resolvedInitials = if (
+        header.displayName.equals("Android TV", ignoreCase = true) || header.initials.isBlank()
+    ) {
+        resolvedName.take(2).uppercase()
+    } else {
+        header.initials.take(2).uppercase()
+    }
     Surface(
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -301,11 +312,11 @@ private fun PixelAccountHeaderChip(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(44.dp).clip(CircleShape).background(bg),
             ) {
-                Text(header.initials.take(2).uppercase(), color = tint, fontWeight = FontWeight.SemiBold)
+                Text(resolvedInitials, color = tint, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(header.displayName, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(resolvedName, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 Text(
                     text = "${header.subtitle} · ${header.deviceLabel}",
                     fontSize = 13.sp,

@@ -3,8 +3,11 @@ package de.faserf.hermes.apps
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import de.faserf.automation.ActionStepResult
@@ -67,6 +71,7 @@ fun AutomationsApp(
     env: HermesVirtualAppEnv,
     modifier: Modifier = Modifier,
     initialTab: AutomationsTab = AutomationsTab.DEVICE_TASKER,
+    isFullFleet: Boolean = false,
     onTvAutoGrantAdb: (suspend () -> Map<String, Boolean>)? = null,
 ) {
     val context = LocalContext.current
@@ -88,8 +93,8 @@ fun AutomationsApp(
     val flows = remember { mutableStateListOf<AutomationFlow>() }
     var windowsSnapshot by remember { mutableStateOf(WindowsAutomationsSnapshot()) }
 
-    LaunchedEffect(refreshTick) {
-        permissions = PermissionsHealthInspector.inspect(context)
+    LaunchedEffect(refreshTick, isFullFleet) {
+        permissions = PermissionsHealthInspector.inspect(context, isFullFleet = isFullFleet)
         val haRes = env.client.getHaAutomations()
         val cronRes = env.client.getCronJobs()
         val flowRes = env.client.getAutomationFlows()
@@ -117,11 +122,12 @@ fun AutomationsApp(
         )
     }
 
+    val scaffoldModifier = if (env.isTv) modifier else modifier.statusBarsPadding().displayCutoutPadding().navigationBarsPadding()
     VirtualAppScaffold(
         title = "Automations",
         subtitle = "Device/Tasker · Launcher · Home Assistant · Hermes & Windows",
         env = env,
-        modifier = modifier,
+        modifier = scaffoldModifier,
         onRefresh = { refreshTick++ },
     ) {
         if (fromCache || !env.isOnline) {
@@ -143,9 +149,20 @@ fun AutomationsApp(
                 }
             }
         } else {
-            ScrollableTabRow(selectedTabIndex = activeTab.ordinal, edgePadding = 0.dp) {
+            ScrollableTabRow(
+                selectedTabIndex = activeTab.ordinal,
+                edgePadding = 12.dp,
+                containerColor = Color(0xFF0E131B),
+                contentColor = Color.White,
+            ) {
                 AutomationsTab.entries.forEach { tab ->
-                    Tab(selected = activeTab == tab, onClick = { activeTab = tab }, text = { Text(tab.label) })
+                    Tab(
+                        selected = activeTab == tab,
+                        onClick = { activeTab = tab },
+                        selectedContentColor = FaserfDarkColors.Info,
+                        unselectedContentColor = FaserfDarkColors.TextMuted,
+                        text = { Text(tab.label, maxLines = 1, softWrap = false) },
+                    )
                 }
             }
         }
@@ -211,10 +228,10 @@ fun AutomationsApp(
                             }
                         val okCount = results.values.count { it }
                         feedback = "TV Auto-Grant: $okCount/${results.size} commands succeeded"
-                        permissions = PermissionsHealthInspector.inspect(context)
+                        permissions = PermissionsHealthInspector.inspect(context, isFullFleet = isFullFleet)
                     }
                 },
-                onRefreshPermissions = { permissions = PermissionsHealthInspector.inspect(context) },
+                onRefreshPermissions = { permissions = PermissionsHealthInspector.inspect(context, isFullFleet = isFullFleet) },
                 modifier = tabModifier,
             )
             AutomationsTab.LAUNCHER -> AutomationsLauncherTab(env = env, onFeedback = { feedback = it }, modifier = tabModifier)

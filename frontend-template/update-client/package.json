@@ -1,6 +1,6 @@
 {
   "name": "@faserf/update-client",
-  "version": "8.5.0",
+  "version": "8.5.1",
   "description": "Shared TypeScript update-check client, version/channel helpers, and sanitized GFM markdown renderer for FaserF UIs",
   "license": "MIT",
   "type": "module",

@@ -3,15 +3,20 @@ package de.faserf.tvremote.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.designsystem.dpad.faserfFocus
@@ -158,7 +164,15 @@ fun TellyscopeVirtualAppScreen(
                 }
             }
         } else {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 HeaderStrip(state, effectiveTier)
                 Box(modifier = Modifier.weight(1f)) {
                     ActiveTabContent(activeTab, state, callbacks, effectiveTier, isTv = false)
@@ -177,21 +191,31 @@ private fun HeaderStrip(state: TellyscopeUiState, tier: FaserfGlassTier) {
         ConnectionState.ERROR -> FaserfDarkColors.Err
         ConnectionState.DISCONNECTED -> FaserfDarkColors.TextSubtle
     }
+    val statusLabel = state.statusMessage.ifBlank {
+        when (state.connectionState) {
+            ConnectionState.CONNECTED -> "Connected"
+            ConnectionState.CONNECTING -> "Connecting…"
+            ConnectionState.RECONNECTING -> "Reconnecting…"
+            ConnectionState.AWAITING_AUTH -> "Awaiting Auth"
+            ConnectionState.ERROR -> "Connection Error"
+            ConnectionState.DISCONNECTED -> "Disconnected"
+        }
+    }
     GlassSurface(tier = tier, shape = RoundedCornerShape(14.dp), fill = FaserfDarkColors.Surface) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column {
-                Text(state.activeDevice?.name ?: "Tellyscope Remote", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(
-                    state.statusMessage.ifBlank { state.connectionState.name.replace('_', ' ') },
-                    color = statusColor,
-                    fontSize = 12.sp,
-                )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(state.activeDevice?.name ?: "Tellyscope Remote", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(statusLabel, color = statusColor, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Text("TV Control", color = FaserfEcoAccents.App.accentTextDark, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Box(
+                modifier = Modifier.background(FaserfDarkColors.Surface3, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text("TV Control", color = FaserfEcoAccents.App.accentTextDark, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
@@ -233,8 +257,12 @@ private fun TvNavRail(activeTab: TellyscopeTab, onSelect: (TellyscopeTab) -> Uni
 private fun PhoneTabStrip(activeTab: TellyscopeTab, onSelect: (TellyscopeTab) -> Unit, tier: FaserfGlassTier) {
     GlassSurface(tier = tier, shape = RoundedCornerShape(18.dp), fill = FaserfDarkColors.Surface) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             TellyscopeTab.entries.forEach { tab ->
                 val selected = tab == activeTab
@@ -242,14 +270,10 @@ private fun PhoneTabStrip(activeTab: TellyscopeTab, onSelect: (TellyscopeTab) ->
                     modifier = Modifier
                         .background(if (selected) FaserfDarkColors.Surface3 else Color.Transparent, RoundedCornerShape(12.dp))
                         .clickable { onSelect(tab) }
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        tab.label.take(6),
-                        color = if (selected) FaserfEcoAccents.App.accentTextDark else FaserfDarkColors.TextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    )
+                    Text(tab.label, color = if (selected) FaserfEcoAccents.App.accentTextDark else FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
                 }
             }
         }
