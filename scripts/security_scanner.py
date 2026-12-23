@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-__version__ = "2.0.0"
+__version__ = "8.7.1"
 
 BOT_NAME = "faserf-hermes-agent[bot]"
 BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"

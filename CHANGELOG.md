@@ -1,5 +1,31 @@
 # Changelog
 
+## 8.7.1 (2026-12-23)
+
+### ✨ New Features
+
+- **android:** Add integration-core, privatedns-core, pixel-ai-core AARs and extend automation-core ([#37](https://github.com/FaserF/repo-template/issues/37)) ([a3334b4](https://github.com/FaserF/repo-template/commit/a3334b4))
+
+### 🎨 UI / Translations
+
+- **i18n:** Remove duplicate helper definitions in i18n_formats_addons.py (F811) ([f65b98d](https://github.com/FaserF/repo-template/commit/f65b98d))
+- **i18n:** Define LANG_FILE_RE, _normalize_lang, and _flatten_dict in i18n_formats_addons.py ([dea938d](https://github.com/FaserF/repo-template/commit/dea938d))
+- **i18n:** Import shared helpers in i18n_formats_addons.py ([09e854fd](https://github.com/FaserF/repo-template/commit/09e854fd))
+- **i18n:** Pass SKIP_DIRS into i18n_formats_addons._discover_ha_addons ([5eb3aab](https://github.com/FaserF/repo-template/commit/5eb3aab))
+- **i18n:** Add __version__ to i18n_formats_addons.py ([1d51a2a](https://github.com/FaserF/repo-template/commit/1d51a2a))
+- **i18n:** Split add-on discovery into i18n_formats_addons.py (<500 lines) ([164895a](https://github.com/FaserF/repo-template/commit/164895a))
+- **python:** Format remaining files with ruff ([8b6ca87](https://github.com/FaserF/repo-template/commit/8b6ca87))
+- **mcp:** Format mcp_server, mcp_server_base, and docs with ruff ([d23cb8b](https://github.com/FaserF/repo-template/commit/d23cb8b))
+
+### 📚 Documentation
+
+- **readme:** Skip .repo-template when introspecting CLI flags and API routes ([842434b](https://github.com/FaserF/repo-template/commit/842434b))
+
+### 🔧 Maintenance
+
+- **fleet:** Mark ha-revera merged into ha-smarthome-launcher ([#36](https://github.com/FaserF/repo-template/issues/36)) ([2a2a7c1](https://github.com/FaserF/repo-template/commit/2a2a7c1))
+- **version:** Downgrade manual bump before automated release ([3797e12](https://github.com/FaserF/repo-template/commit/3797e12))
+
 ## [8.4.0] - 2026-12-23
 
 ### Added

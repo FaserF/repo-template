@@ -17,7 +17,7 @@ if str(_HERE) not in sys.path:
 from ai_context_helpers import REPO_ROOT, call_omniroute, run_cmd  # noqa: E402
 from ai_critic_gate import run_programmatic_checks  # noqa: E402
 
-__version__ = "2.0.0"
+__version__ = "8.7.1"
 
 
 def _write_output(status: str, summary: str) -> None:

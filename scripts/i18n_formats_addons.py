@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from i18n_formats import LANG_FILE_RE, _flatten_dict, _normalize_lang
 
-__version__ = "1.0.0"
+__version__ = "8.7.1"
 
 if TYPE_CHECKING:
     from i18n_formats import Issue, LocaleSuite

@@ -80,7 +80,7 @@ else:
             _resolve_sponsors,
         )
 
-__version__ = "2.0.0"
+__version__ = "8.7.1"
 
 __all__ = [
     "DOC_LABEL_MAP",

@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-__version__ = "1.5.0"
+__version__ = "8.7.1"
 
 IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 TAILNET_HOST_RE = re.compile(r"(?i)\b(?:[a-z0-9-]+\.)+tail" + r"net\.[a-z0-9.-]+\b")

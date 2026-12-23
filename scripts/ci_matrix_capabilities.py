@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-__version__ = "1.0.0"
+__version__ = "8.7.1"
 
 
 def detect_ha_domain(repo_root: Path, cfg: dict[str, Any]) -> str:
