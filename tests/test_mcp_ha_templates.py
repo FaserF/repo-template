@@ -48,7 +48,7 @@ def test_ensure_ha_mcp_token_and_schema() -> None:
 @pytest.mark.asyncio
 async def test_register_ha_mcp_view_idempotent() -> None:
     pytest.importorskip("aiohttp")
-    pytest.importorskip("homeassistant")
+    pytest.importorskip("homeassistant.components.http")
 
     registered_views: list[object] = []
 

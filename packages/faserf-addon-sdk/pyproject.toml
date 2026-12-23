@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-addon-sdk"
-version = "8.7.0"
+version = "8.5.1"
 description = "Standardized auth, HA Supervisor discovery, and terminal bridge helpers for FaserF Home Assistant Add-ons"
 readme = "README.md"
 license = "MIT"

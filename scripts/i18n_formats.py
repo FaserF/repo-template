@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+__version__ = "1.0.0"
+
 try:
     import yaml
 except ImportError:  # pragma: no cover - optional when only JSON/XML repos run
@@ -360,6 +362,7 @@ def _discover_ha_addons(repo_root: Path, ignore_paths: list[str]) -> list[Locale
         suite_cls=LocaleSuite,
         is_ignored=_is_ignored,
         load_structured=_load_structured,
+        skip_dirs=SKIP_DIRS,
     )
 
 
