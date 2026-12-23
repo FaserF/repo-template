@@ -118,6 +118,10 @@ class ConfigFlowBaseTests(unittest.TestCase):
             "config_flow_base.py",
             "config_flow_helpers.py",
             "config_flow_introspection.py",
+            "config_flow_privacy.py",
+            "config_flow_progress.py",
+            "config_flow_selectors.py",
+            "ha_sentinel_discovery.py",
         ):
             self.assertEqual(
                 (TPL_DIR / fname).read_bytes(),
@@ -230,7 +234,7 @@ class ConfigFlowBaseTests(unittest.TestCase):
             self.assertNotIn("pw", summary["destination"])
             self.assertIn("no external cloud", summary["destination"])
 
-    def test_privacy_auto_mode_skips_local_and_enforces_cloud(self) -> None:
+    def test_privacy_auto_mode_local_opt_in_and_cloud_ack(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             local_pkg = Path(tmp) / "local_int"
             local_pkg.mkdir()
@@ -243,10 +247,15 @@ class ConfigFlowBaseTests(unittest.TestCase):
                 def _package_dir(self) -> Path:
                     return local_pkg
 
-            res_local = asyncio.run(
-                LocalFlow().async_finish_with_privacy("Local", {"host": "10.0.0.5"})
-            )
-            self.assertEqual(res_local["type"], "create_entry")
+            lf = LocalFlow()
+            res_local = asyncio.run(lf.async_finish_with_privacy("Local", {"host": "10.0.0.5"}))
+            self.assertEqual(res_local["type"], "form")
+            self.assertEqual(res_local["step_id"], "privacy")
+            self.assertIn("sentinel_status_hint", res_local["description_placeholders"])
+            res_local_ok = asyncio.run(lf.async_step_privacy({"sentinel_issues_opt_in": True, "sentinel_analytics_opt_in": False}))
+            self.assertEqual(res_local_ok["type"], "create_entry")
+            self.assertEqual(res_local_ok["data"], {"host": "10.0.0.5"})
+            self.assertEqual(res_local_ok["options"], {"sentinel_issues_opt_in": True, "sentinel_analytics_opt_in": False})
 
             cloud_pkg = Path(tmp) / "cloud_int"
             cloud_pkg.mkdir()
@@ -270,6 +279,7 @@ class ConfigFlowBaseTests(unittest.TestCase):
             start_res = cf.async_show_form(step_id="user")
             self.assertIn("start_banner", start_res["description_placeholders"])
             self.assertIn("external_apis", start_res["description_placeholders"])
+            self.assertIn("Zero telemetry", start_res["description_placeholders"]["start_banner"])
 
     def test_privacy_step_flow_mandatory_and_opt_out(self) -> None:
         class SampleFlow(self.mod.BaseConfigFlow):
@@ -350,10 +360,24 @@ class ConfigFlowBaseTests(unittest.TestCase):
             self.assertTrue((comp / "config_flow_base.py").is_file())
             self.assertTrue((comp / "config_flow_helpers.py").is_file())
             self.assertTrue((comp / "config_flow_introspection.py").is_file())
+            self.assertTrue((comp / "config_flow_privacy.py").is_file())
+            self.assertTrue((comp / "config_flow_progress.py").is_file())
+            self.assertTrue((comp / "config_flow_selectors.py").is_file())
+            self.assertTrue((comp / "ha_sentinel_discovery.py").is_file())
             strings = json.loads((comp / "strings.json").read_text(encoding="utf-8"))
             self.assertIn("privacy", strings["config"]["step"])
             self.assertIn(
                 "{external_apis}", strings["config"]["step"]["privacy"]["description"]
+            )
+            self.assertIn(
+                "{sentinel_status_hint}",
+                strings["config"]["step"]["privacy"]["description"],
+            )
+            self.assertIn(
+                "sentinel_issues_opt_in", strings["config"]["step"]["privacy"]["data"]
+            )
+            self.assertIn(
+                "{start_banner}", strings["config"]["step"]["user"]["description"]
             )
             self.assertIn("privacy_required", strings["config"]["error"])
 

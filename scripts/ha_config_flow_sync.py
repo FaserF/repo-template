@@ -12,17 +12,20 @@ PRIVACY_TRANSLATION_FRAGMENTS: dict[str, dict[str, Any]] = {
     "en": {
         "step": {
             "privacy": {
-                "title": "Data Processing & Privacy",
+                "title": "Data Processing & Optional Community Support",
                 "description": (
                     "**{integration_name}** — Transparency Summary:\n\n"
                     "- **Data processed:** {data_scope}\n"
                     "- **External APIs / Data sources:** {external_apis}\n"
                     "- **Destination:** {destination}\n"
                     "- **Update frequency:** {frequency}\n"
-                    "- **Local storage:** {storage}"
+                    "- **Local storage:** {storage}\n\n"
+                    "{sentinel_status_hint}"
                 ),
                 "data": {
                     "privacy_accepted": "I understand and accept this data processing",
+                    "sentinel_issues_opt_in": "Optional: Share redacted error & diagnostic reports via HA Sentinel",
+                    "sentinel_analytics_opt_in": "Optional: Share anonymous usage counters via HA Sentinel",
                 },
             }
         },
@@ -54,17 +57,20 @@ PRIVACY_TRANSLATION_FRAGMENTS: dict[str, dict[str, Any]] = {
     "de": {
         "step": {
             "privacy": {
-                "title": "Datenverarbeitung & Datenschutz",
+                "title": "Datenverarbeitung & Optionale Community-Hilfe",
                 "description": (
                     "**{integration_name}** — Transparenz-Übersicht:\n\n"
                     "- **Verarbeitete Daten:** {data_scope}\n"
                     "- **Externe APIs / Datenquellen:** {external_apis}\n"
                     "- **Ziel:** {destination}\n"
                     "- **Aktualisierung:** {frequency}\n"
-                    "- **Lokale Speicherung:** {storage}"
+                    "- **Lokale Speicherung:** {storage}\n\n"
+                    "{sentinel_status_hint}"
                 ),
                 "data": {
                     "privacy_accepted": "Ich habe die Datenverarbeitung verstanden und akzeptiere sie",
+                    "sentinel_issues_opt_in": "Optional: Geschwärzte Fehler- & Diagnoseberichte über HA Sentinel teilen",
+                    "sentinel_analytics_opt_in": "Optional: Anonyme Nutzungszähler über HA Sentinel teilen",
                 },
             }
         },
@@ -96,30 +102,13 @@ PRIVACY_TRANSLATION_FRAGMENTS: dict[str, dict[str, Any]] = {
 }
 
 _SYNC_FILES: tuple[tuple[str, str], ...] = (
-    (
-        "config_flow_base.py",
-        "Synced centralized HA ConfigFlow/OptionsFlow & privacy base",
-    ),
-    (
-        "config_flow_helpers.py",
-        "Synced centralized HA ConfigFlow discovery, selectors & caching helpers",
-    ),
-    (
-        "config_flow_introspection.py",
-        "Synced centralized package-scoped external API & privacy introspection",
-    ),
-    (
-        "config_flow_privacy.py",
-        "Synced centralized HA ConfigFlow privacy summary helpers",
-    ),
-    (
-        "config_flow_progress.py",
-        "Synced centralized HA ConfigFlow progress mixin helpers",
-    ),
-    (
-        "config_flow_selectors.py",
-        "Synced centralized HA ConfigFlow selector helpers",
-    ),
+    ("config_flow_base.py", "Synced centralized HA ConfigFlow/OptionsFlow & privacy base"),
+    ("config_flow_helpers.py", "Synced centralized HA ConfigFlow discovery & caching helpers"),
+    ("config_flow_introspection.py", "Synced package-scoped external API introspection"),
+    ("config_flow_privacy.py", "Synced dynamic privacy & start-banner formatting"),
+    ("config_flow_progress.py", "Synced smart threshold progress flow mixin"),
+    ("config_flow_selectors.py", "Synced standardized HA ConfigFlow selector helpers"),
+    ("ha_sentinel_discovery.py", "Synced optional HA Sentinel discovery & opt-in helper"),
 )
 
 
@@ -140,19 +129,36 @@ def _merge_missing(target: dict[str, Any], defaults: dict[str, Any]) -> bool:
 
 
 def _upgrade_privacy_description(cfg_section: dict[str, Any], lang: str) -> bool:
-    """Upgrade legacy privacy step description to include {external_apis}."""
+    """Upgrade legacy privacy/user descriptions to include sentinel hint and start banner."""
     step = cfg_section.get("step")
     if not isinstance(step, dict):
         return False
-    priv = step.get("privacy")
-    if not isinstance(priv, dict):
-        return False
-    desc = str(priv.get("description") or "")
-    if "{external_apis}" in desc or "{destination}" not in desc:
-        return False
     frag = PRIVACY_TRANSLATION_FRAGMENTS.get(lang, PRIVACY_TRANSLATION_FRAGMENTS["en"])
-    priv["description"] = frag["step"]["privacy"]["description"]
-    return True
+    changed = False
+
+    priv = step.get("privacy")
+    if isinstance(priv, dict):
+        desc = str(priv.get("description") or "")
+        if ("{external_apis}" not in desc and "{destination}" in desc) or (
+            "{sentinel_status_hint}" not in desc
+        ):
+            priv["description"] = frag["step"]["privacy"]["description"]
+            changed = True
+        priv_data = priv.setdefault("data", {})
+        if isinstance(priv_data, dict):
+            changed = (
+                _merge_missing(priv_data, frag["step"]["privacy"]["data"]) or changed
+            )
+
+    user_step = step.get("user")
+    if isinstance(user_step, dict):
+        udesc = str(user_step.get("description") or "")
+        if "{start_banner}" not in udesc:
+            user_step["description"] = (
+                f"{{start_banner}}\n\n{udesc}" if udesc else "{start_banner}"
+            )
+            changed = True
+    return changed
 
 
 def _merge_translation_file(
