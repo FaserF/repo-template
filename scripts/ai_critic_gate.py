@@ -173,7 +173,14 @@ def run_programmatic_checks(
                 notes.append("go: passed")
 
     if any(repo_root.glob("*.sln")) and shutil.which("dotnet"):
-        rc_r, out_r = _run(["dotnet", "restore"], repo_root, timeout=180)
+        restore_cmd = ["dotnet", "restore"]
+        gh_tok = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+        if (repo_root / "nuget.config").is_file() and gh_tok:
+            ci_cfg = Path("/tmp/nuget.ci.config")
+            ci_cfg.write_text((repo_root / "nuget.config").read_text(encoding="utf-8"), encoding="utf-8")
+            _run(["dotnet", "nuget", "update", "source", "github-faserf", "--username", "x-access-token", "--password", gh_tok, "--store-password-in-clear-text", "--configfile", str(ci_cfg)], repo_root, timeout=30)
+            restore_cmd.extend(["--configfile", str(ci_cfg)])
+        rc_r, out_r = _run(restore_cmd, repo_root, timeout=180)
         rc, out = (
             _run(
                 ["dotnet", "build", "-c", "Release", "--no-restore"],
