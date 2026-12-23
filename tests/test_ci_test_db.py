@@ -19,7 +19,9 @@ def test_normalize_and_is_postgres_url() -> None:
     assert test_db.is_postgres_url("postgres://u:p@localhost:5432/db")
     assert test_db.is_postgres_url("postgresql+asyncpg://u:p@localhost:5432/db")
     assert not test_db.is_postgres_url("sqlite:///./test.db")
-    async_url, sync_url = test_db.normalize_postgres_urls("postgresql://u:p@127.0.0.1:5432/app")
+    async_url, sync_url = test_db.normalize_postgres_urls(
+        "postgresql://u:p@127.0.0.1:5432/app"
+    )
     assert async_url == "postgresql+asyncpg://u:p@127.0.0.1:5432/app"
     assert sync_url == "postgresql+psycopg://u:p@127.0.0.1:5432/app"
 
@@ -73,10 +75,14 @@ def test_new_and_updated_workflows_parse_and_meet_limits() -> None:
     docker_text = (wf_dir / "reusable-docker-build.yml").read_text(encoding="utf-8")
     assert "NODE_AUTH_TOKEN" in docker_text
 
-    companion_text = (wf_dir / "reusable-companion-ha-test.yml").read_text(encoding="utf-8")
+    companion_text = (wf_dir / "reusable-companion-ha-test.yml").read_text(
+        encoding="utf-8"
+    )
     assert "ci_test_db.py" in companion_text
     assert "companion_repo:" in companion_text
 
-    ha_live_text = (wf_dir / "reusable-ha-dev-live-test.yml").read_text(encoding="utf-8")
+    ha_live_text = (wf_dir / "reusable-ha-dev-live-test.yml").read_text(
+        encoding="utf-8"
+    )
     assert "addon_slug:" in ha_live_text
     assert "repo_name:" in ha_live_text

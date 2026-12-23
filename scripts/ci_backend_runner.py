@@ -351,7 +351,9 @@ def main() -> int:
             run_env["DATABASE_URL"] = db_info.database_url
             run_env["TEST_DATABASE_URL"] = db_info.database_url
             run_env["SYNC_DATABASE_URL"] = db_info.sync_database_url
-            print(f"::notice::pgvector active (container={db_info.container_name or 'external'})")
+            print(
+                f"::notice::pgvector active (container={db_info.container_name or 'external'})"
+            )
 
         if tier != "short" and has_alembic:
             alembic_env = dict(run_env)

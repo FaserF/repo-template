@@ -22,7 +22,9 @@ DEFAULT_DB = "ci"
 DEFAULT_USER = "ci"
 DEFAULT_PASSWORD = "ci"  # nosec B105 - synthetic ephemeral CI container credential
 DEFAULT_PREFIX = "faserf-ci-pgvector"
-_EXT_SQL = "CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;"
+_EXT_SQL = (
+    "CREATE EXTENSION IF NOT EXISTS vector; CREATE EXTENSION IF NOT EXISTS pg_trgm;"
+)
 _PG_SCHEMES = (
     "postgres://",
     "postgresql://",
@@ -31,7 +33,9 @@ _PG_SCHEMES = (
     "postgresql+psycopg2://",
 )
 _REQ_RE = re.compile(r"^\s*pgvector(?:\[[^\]]+\])?(?:[<>=!~;\s]|$)", re.IGNORECASE)
-_TOML_RE = re.compile(r"""["']pgvector(?:\[[^\]]+\])?(?:[<>=!~;\s'"]|$)""", re.IGNORECASE)
+_TOML_RE = re.compile(
+    r"""["']pgvector(?:\[[^\]]+\])?(?:[<>=!~;\s'"]|$)""", re.IGNORECASE
+)
 
 
 @dataclass(frozen=True)
@@ -54,8 +58,12 @@ def normalize_postgres_urls(url: str) -> tuple[str, str]:
     parsed = urlparse(url.strip())
     path = parsed.path or f"/{DEFAULT_DB}"
     return (
-        urlunparse(("postgresql+asyncpg", parsed.netloc, path, parsed.params, parsed.query, "")),
-        urlunparse(("postgresql+psycopg", parsed.netloc, path, parsed.params, parsed.query, "")),
+        urlunparse(
+            ("postgresql+asyncpg", parsed.netloc, path, parsed.params, parsed.query, "")
+        ),
+        urlunparse(
+            ("postgresql+psycopg", parsed.netloc, path, parsed.params, parsed.query, "")
+        ),
     )
 
 
@@ -72,22 +80,35 @@ def detect_pgvector_required(repo_root: Path | None = None) -> bool:
 
             loaded = yaml.safe_load(raw)
             testing = loaded.get("testing") if isinstance(loaded, dict) else None
-            if isinstance(testing, dict) and str(testing.get("database") or "").strip().lower() == "pgvector":
+            if (
+                isinstance(testing, dict)
+                and str(testing.get("database") or "").strip().lower() == "pgvector"
+            ):
                 return True
-        elif re.search(r"^\s*database\s*:\s*['\"]?pgvector['\"]?\s*$", raw, re.MULTILINE | re.IGNORECASE):
+        elif re.search(
+            r"^\s*database\s*:\s*['\"]?pgvector['\"]?\s*$",
+            raw,
+            re.MULTILINE | re.IGNORECASE,
+        ):
             return True
 
     for pattern in ("requirements*.txt", "backend/requirements*.txt"):
         for req_file in sorted(root.glob(pattern)):
             if req_file.is_file() and any(
                 _REQ_RE.match(ln.split("#", 1)[0].strip())
-                for ln in req_file.read_text(encoding="utf-8-sig", errors="ignore").splitlines()
+                for ln in req_file.read_text(
+                    encoding="utf-8-sig", errors="ignore"
+                ).splitlines()
             ):
                 return True
 
     return any(
         (root / rel).is_file()
-        and bool(_TOML_RE.search((root / rel).read_text(encoding="utf-8-sig", errors="ignore")))
+        and bool(
+            _TOML_RE.search(
+                (root / rel).read_text(encoding="utf-8-sig", errors="ignore")
+            )
+        )
         for rel in ("pyproject.toml", "backend/pyproject.toml")
     )
 
@@ -98,7 +119,9 @@ def _pick_free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def _run(cmd: list[str], *, check: bool = True, capture: bool = False) -> subprocess.CompletedProcess[str]:
+def _run(
+    cmd: list[str], *, check: bool = True, capture: bool = False
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(cmd, check=check, capture_output=capture, text=True)
 
 
@@ -110,17 +133,34 @@ def _init_extensions_via_url(sync_url: str) -> None:
         with psycopg.connect(dsn, autocommit=True) as conn, conn.cursor() as cur:
             cur.execute(_EXT_SQL)
         return
-    proc = _run(["psql", dsn, "-v", "ON_ERROR_STOP=1", "-c", _EXT_SQL], check=False, capture=True)
+    proc = _run(
+        ["psql", dsn, "-v", "ON_ERROR_STOP=1", "-c", _EXT_SQL],
+        check=False,
+        capture=True,
+    )
     if proc.returncode != 0:
-        raise RuntimeError(f"Failed to initialize pgvector extensions: {proc.stderr.strip()}")
+        raise RuntimeError(
+            f"Failed to initialize pgvector extensions: {proc.stderr.strip()}"
+        )
 
 
-def _wait_ready(container_name: str, user: str, database: str, timeout_sec: int) -> None:
+def _wait_ready(
+    container_name: str, user: str, database: str, timeout_sec: int
+) -> None:
     deadline = time.monotonic() + timeout_sec
     last_err = "timeout"
     while time.monotonic() < deadline:
         proc = _run(
-            ["docker", "exec", container_name, "pg_isready", "-U", user, "-d", database],
+            [
+                "docker",
+                "exec",
+                container_name,
+                "pg_isready",
+                "-U",
+                user,
+                "-d",
+                database,
+            ],
             check=False,
             capture=True,
         )
@@ -128,7 +168,9 @@ def _wait_ready(container_name: str, user: str, database: str, timeout_sec: int)
             return
         last_err = (proc.stderr or proc.stdout).strip() or f"exit {proc.returncode}"
         time.sleep(1.0)
-    raise RuntimeError(f"PostgreSQL container '{container_name}' not ready within {timeout_sec}s: {last_err}")
+    raise RuntimeError(
+        f"PostgreSQL container '{container_name}' not ready within {timeout_sec}s: {last_err}"
+    )
 
 
 def stop_container(container_name: str) -> None:
@@ -137,7 +179,10 @@ def stop_container(container_name: str) -> None:
         return
     proc = _run(["docker", "rm", "-f", container_name], check=False, capture=True)
     if proc.returncode != 0 and "No such container" not in (proc.stderr or ""):
-        print(f"::warning::Failed removing container {container_name}: {proc.stderr.strip()}", file=sys.stderr)
+        print(
+            f"::warning::Failed removing container {container_name}: {proc.stderr.strip()}",
+            file=sys.stderr,
+        )
 
 
 def start_container(
@@ -157,18 +202,43 @@ def start_container(
     try:
         _run(
             [
-                "docker", "run", "-d", "--name", container_name,
-                "-p", f"127.0.0.1:{host_port}:5432",
-                "-e", f"POSTGRES_USER={user}",
-                "-e", f"POSTGRES_PASSWORD={password}",
-                "-e", f"POSTGRES_DB={database}",
+                "docker",
+                "run",
+                "-d",
+                "--name",
+                container_name,
+                "-p",
+                f"127.0.0.1:{host_port}:5432",
+                "-e",
+                f"POSTGRES_USER={user}",
+                "-e",
+                f"POSTGRES_PASSWORD={password}",
+                "-e",
+                f"POSTGRES_DB={database}",
                 image,
             ]
         )
         created = True
         _wait_ready(container_name, user, database, timeout_sec)
-        _run(["docker", "exec", container_name, "psql", "-v", "ON_ERROR_STOP=1", "-U", user, "-d", database, "-c", _EXT_SQL])
-        async_url, sync_url = normalize_postgres_urls(f"postgresql://{user}:{password}@127.0.0.1:{host_port}/{database}")
+        _run(
+            [
+                "docker",
+                "exec",
+                container_name,
+                "psql",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                user,
+                "-d",
+                database,
+                "-c",
+                _EXT_SQL,
+            ]
+        )
+        async_url, sync_url = normalize_postgres_urls(
+            f"postgresql://{user}:{password}@127.0.0.1:{host_port}/{database}"
+        )
         return DbConnectionInfo(async_url, sync_url, container_name, True)
     except BaseException:
         if created:
@@ -183,13 +253,19 @@ def ensure_pgvector(
     timeout_sec: int = 60,
 ) -> DbConnectionInfo:
     """Attach to an existing PostgreSQL URL env var or start an ephemeral pgvector container."""
-    existing = (os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL") or "").strip()
+    existing = (
+        os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL") or ""
+    ).strip()
     if existing and is_postgres_url(existing):
         async_url, sync_url = normalize_postgres_urls(existing)
         _init_extensions_via_url(sync_url)
         return DbConnectionInfo(async_url, sync_url, "", False)
     run_id = os.environ.get("GITHUB_RUN_ID") or str(os.getpid())
-    return start_container(container_name=container_name or f"{DEFAULT_PREFIX}-{run_id}", image=image, timeout_sec=timeout_sec)
+    return start_container(
+        container_name=container_name or f"{DEFAULT_PREFIX}-{run_id}",
+        image=image,
+        timeout_sec=timeout_sec,
+    )
 
 
 def _write_kv_file(path_str: str, items: dict[str, str]) -> None:
@@ -199,7 +275,9 @@ def _write_kv_file(path_str: str, items: dict[str, str]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Provision ephemeral pgvector PostgreSQL for CI.")
+    parser = argparse.ArgumentParser(
+        description="Provision ephemeral pgvector PostgreSQL for CI."
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     for cmd_name in ("start", "ensure"):
         sp = sub.add_parser(cmd_name)
@@ -222,9 +300,16 @@ def main(argv: list[str] | None = None) -> int:
         stop_container(args.name or f"{DEFAULT_PREFIX}-{run_id}")
         return 0
     info = (
-        start_container(container_name=args.name or f"{DEFAULT_PREFIX}-{run_id}", image=args.image, port=args.port, timeout_sec=args.timeout)
+        start_container(
+            container_name=args.name or f"{DEFAULT_PREFIX}-{run_id}",
+            image=args.image,
+            port=args.port,
+            timeout_sec=args.timeout,
+        )
         if args.command == "start"
-        else ensure_pgvector(container_name=args.name or None, image=args.image, timeout_sec=args.timeout)
+        else ensure_pgvector(
+            container_name=args.name or None, image=args.image, timeout_sec=args.timeout
+        )
     )
     outputs = {
         "DATABASE_URL": info.database_url,
