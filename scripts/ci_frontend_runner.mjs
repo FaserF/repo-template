@@ -48,7 +48,7 @@ if (tier !== "short" && fs.existsSync(contractScript)) {
     if (entry.mode === "astro" || entry.mode === "pages") {
       args.push("--all-pages", "--check-assets");
     }
-    execFileSync("node", args, { stdio: "inherit", env: e2eEnv });
+    execFileSync("node", args, { stdio: "inherit", env: process.env });
   }
 }
 
