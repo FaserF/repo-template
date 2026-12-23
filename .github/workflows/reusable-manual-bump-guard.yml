@@ -21,11 +21,12 @@ jobs:
     name: Enforce Automated Release on Manual Bump
     if: >-
       github.event_name == 'push' &&
-      !startsWith(github.event.head_commit.message, '🚀 release(') &&
-      !startsWith(github.event.head_commit.message, '📝 release(') &&
+      !startsWith(github.event.head_commit.message, 'ðŸš€ release(') &&
+      !startsWith(github.event.head_commit.message, 'ðŸ“ release(') &&
       !contains(github.event.head_commit.message, 'chore(release):') &&
       !contains(github.event.head_commit.message, 'chore(version):') &&
       !contains(github.event.head_commit.message, '[skip-version-guard]')
+    timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
       - name: Check Bot App Secrets

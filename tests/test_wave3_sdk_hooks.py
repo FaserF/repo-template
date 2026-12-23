@@ -63,7 +63,9 @@ def test_build_health_payload_ok_and_degraded() -> None:
 
 
 def test_backup_export_restore_and_checksum_validation(tmp_path: Path) -> None:
-    env = export_state("demo-svc", {"items": [1, 2], "ok": True}, schema_version="1.0.0")
+    env = export_state(
+        "demo-svc", {"items": [1, 2], "ok": True}, schema_version="1.0.0"
+    )
     path = write_backup_file(tmp_path / "backup.json", env)
     loaded = read_backup_file(path)
     restored = restore_state(loaded, expected_service="demo-svc")
@@ -85,7 +87,9 @@ def test_backup_export_restore_and_checksum_validation(tmp_path: Path) -> None:
 
 def test_telemetry_emitter_redacts_secrets_and_writes_jsonl(tmp_path: Path) -> None:
     out = tmp_path / "telemetry.jsonl"
-    emitter = JsonlTelemetryEmitter("demo", version="1.0.0", output_path=out, min_level="warning")
+    emitter = JsonlTelemetryEmitter(
+        "demo", version="1.0.0", output_path=out, min_level="warning"
+    )
     assert emitter.emit("info", "app", "ignored") is None
     rec = emitter.emit("error", "auth", "Bearer supersecrettoken12345 failed")
     assert rec is not None
@@ -100,10 +104,14 @@ def test_reauth_issue_create_and_clear() -> None:
     mock_ir = MagicMock()
     mock_ir.IssueSeverity.WARNING = "warning"
     with (
-        patch.dict("sys.modules", {"homeassistant.helpers": MagicMock(issue_registry=mock_ir)}),
+        patch.dict(
+            "sys.modules", {"homeassistant.helpers": MagicMock(issue_registry=mock_ir)}
+        ),
         patch.dict("sys.modules", {"homeassistant.helpers.issue_registry": mock_ir}),
     ):
-        async_create_reauth_issue(hass, "finance_hub", "entry-1", status_code=401, reason="expired")
+        async_create_reauth_issue(
+            hass, "finance_hub", "entry-1", status_code=401, reason="expired"
+        )
         async_clear_reauth_issue(hass, "finance_hub", "entry-1")
     mock_ir.async_create_issue.assert_called_once()
     assert mock_ir.async_delete_issue.call_count == 2
