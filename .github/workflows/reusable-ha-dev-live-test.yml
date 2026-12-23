@@ -155,13 +155,13 @@ jobs:
           CONTAINER="ha-ci-fallback-${GITHUB_RUN_ID}"
           docker rm -f "$CONTAINER" 2>/dev/null || true
           trap 'docker rm -f "$CONTAINER" 2>/dev/null || true' EXIT
-          docker run -d --name "$CONTAINER" -p 127.0.0.1:18123:8123 \
-            -v "$CFG_DIR:/config" \
-            ghcr.io/home-assistant/home-assistant:stable
+          docker create --name "$CONTAINER" ghcr.io/home-assistant/home-assistant:stable
+          docker cp "$CFG_DIR/." "$CONTAINER:/config/"
+          docker start "$CONTAINER"
           docker exec "$CONTAINER" python3 -m homeassistant --script check_config -c /config
           OK=false
           for _ in $(seq 1 30); do
-            CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:18123/api/ || echo "000")
+            CODE=$(docker exec "$CONTAINER" curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8123/api/ || echo "000")
             if [ "$CODE" = "200" ] || [ "$CODE" = "401" ]; then
               OK=true
               break
@@ -169,9 +169,7 @@ jobs:
             sleep 3
           done
           sleep 4
-          if [ -f "$CFG_DIR/home-assistant.log" ]; then
-            cp "$CFG_DIR/home-assistant.log" .tmp-ha-fallback.log
-          fi
+          docker cp "$CONTAINER:/config/home-assistant.log" .tmp-ha-fallback.log 2>/dev/null || true
           if [ "$OK" != "true" ]; then
             echo "::error::Fallback HA Core Docker container failed to boot within 90s."
             exit 1
