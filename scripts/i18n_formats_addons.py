@@ -5,10 +5,35 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from i18n_formats import LANG_FILE_RE, _flatten_dict, _normalize_lang
+
 __version__ = "1.0.0"
 
 if TYPE_CHECKING:
     from i18n_formats import Issue, LocaleSuite
+
+import re
+
+LANG_FILE_RE = re.compile(r"^([a-z]{2,3}(?:[-_][A-Za-z0-9]{2,4})?)\.(?:json|ya?ml)$")
+
+
+def _normalize_lang(raw: str) -> str:
+    return raw.replace("_", "-").lower()
+
+
+def _flatten_dict(data: Any, prefix: str = "") -> dict[str, str]:
+    out: dict[str, str] = {}
+    if isinstance(data, dict):
+        for k, v in data.items():
+            key = f"{prefix}.{k}" if prefix else str(k)
+            out.update(_flatten_dict(v, key))
+    elif isinstance(data, list):
+        for i, v in enumerate(data):
+            key = f"{prefix}[{i}]"
+            out.update(_flatten_dict(v, key))
+    elif isinstance(data, (str, int, float, bool)) or data is None:
+        out[prefix] = "" if data is None else str(data)
+    return out
 
 
 def _extract_addon_schema_keys(schema: Any, prefix: str = "") -> set[str]:
