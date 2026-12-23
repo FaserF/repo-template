@@ -89,6 +89,7 @@ def cmd_py_packages() -> int:
                 "tests/test_addon_templates.py",
                 "tests/test_config_flow_base.py",
                 "tests/test_update_base.py",
+                "packages/faserf-update-core/tests/test_conformance.py",
             )
             if pathlib.Path(t).is_file()
         ]

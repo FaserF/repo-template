@@ -316,7 +316,7 @@ def cmd_sha256sums() -> int:
             with open(f, "rb") as fh:
                 for chunk in iter(lambda: fh.read(65536), b""):
                     h.update(chunk)
-            lines.append(f"{h.hexdigest()}  {f}")
+            lines.append(f"{h.hexdigest()}  {Path(f).name}")
         sums_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         if "SHA256SUMS.txt" not in seen:
             out_files.append("SHA256SUMS.txt")

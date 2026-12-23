@@ -75,7 +75,7 @@ def is_tag_prerelease(tag: str, channel: str, override_flag: str) -> bool:
         return True
     return bool(
         re.search(
-            r"(?:\d(?:b|a|rc)\d*$|-(?:beta|alpha|rc|dev|nightly))", tag, re.IGNORECASE
+            r"(?:\d(?:b|a|rc)\d*$|[-.](?:beta|alpha|rc|dev|nightly))", tag, re.IGNORECASE
         )
     )
 
