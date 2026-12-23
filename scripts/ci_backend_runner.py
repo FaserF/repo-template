@@ -201,13 +201,20 @@ def _run_ruff_and_mypy(inst: list[str], tier: str, is_ha: bool) -> None:
 
 _SYNCED_HA_BASE_OMIT = (
     "custom_components/*/*_base.py",
+    "custom_components/*/addon_discovery.py",
     "custom_components/*/config_flow_helpers.py",
     "custom_components/*/config_flow_introspection.py",
     "custom_components/*/config_flow_privacy.py",
     "custom_components/*/config_flow_progress.py",
     "custom_components/*/config_flow_selectors.py",
+    "custom_components/*/dashboard_bundle.py",
     "custom_components/*/frontend/panel_loader.py",
+    "custom_components/*/ha_sentinel_discovery.py",
+    "custom_components/*/opening_hours.py",
     "custom_components/*/panel_loader.py",
+    "custom_components/*/portal_ast.py",
+    "custom_components/*/standalone_pwa.py",
+    "custom_components/*/standalone_pwa_assets.py",
 )
 
 
