@@ -388,6 +388,8 @@ jobs:
           context: .
           push: false
           load: false
+          secrets: |
+            NODE_AUTH_TOKEN=${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: ShellCheck & BATS / Installer Suites
         if: needs.detect.outputs.is_shell == 'true' && needs.detect.outputs.tier != 'short'
