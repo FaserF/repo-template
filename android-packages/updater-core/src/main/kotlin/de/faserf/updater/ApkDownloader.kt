@@ -113,7 +113,8 @@ class ApkDownloader(
                 }
             }
             check(part.renameTo(dest)) { "Could not finalize APK file" }
-            return@withContext dest
+            break
         }
+        dest
     }
 }
