@@ -80,11 +80,15 @@ jobs:
           PORT_ARGS=()
           [ -n "$IN_PORT" ] && PORT_ARGS=(-p "127.0.0.1:${IN_PORT}:${IN_PORT}")
           mapfile -t ENV_ARGS < <(python3 -c 'import json, os; d = json.loads(os.environ.get("IN_ENV_JSON") or "{}"); [print(f"-e\n{k}={v}") for k, v in d.items()]')
+          if [ -f .github/container-e2e.env ]; then
+            ENV_ARGS+=(--env-file .github/container-e2e.env)
+          fi
           docker run -d --name "$CONTAINER" "${PORT_ARGS[@]}" "${ENV_ARGS[@]}" faserf-ci-e2e:test
           sleep 5
           STATUS=$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo "missing")
           if [ "$STATUS" != "running" ]; then
             docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
+            tail -n 80 .tmp-container-e2e.log || true
             docker rm -f "$CONTAINER" 2>/dev/null || true
             echo "::error::Container failed to stay running (status=$STATUS)."
             exit 1
