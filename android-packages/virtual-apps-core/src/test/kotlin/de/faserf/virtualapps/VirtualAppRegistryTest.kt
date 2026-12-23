@@ -9,12 +9,12 @@ import org.junit.Test
 
 class VirtualAppRegistryTest {
     @Test
-    fun `registry exposes core 4 and 13 hermes domain virtual apps`() {
-        assertEquals(4, VirtualAppRegistry.coreApps.size)
+    fun `registry exposes core 6 and 13 hermes domain virtual apps`() {
+        assertEquals(6, VirtualAppRegistry.coreApps.size)
         assertEquals(13, VirtualAppRegistry.hermesDomainApps.size)
-        assertEquals(17, VirtualAppRegistry.allApps.size)
+        assertEquals(19, VirtualAppRegistry.allApps.size)
 
-        val expectedCore = setOf("settings", "tv_remote", "media_hub", "hermes")
+        val expectedCore = setOf("settings", "tv_remote", "cinema", "music", "video", "hermes")
         assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
 
         val expectedHermes = setOf(
@@ -45,6 +45,9 @@ class VirtualAppRegistryTest {
     fun `lookup resolves canonical ids legacy aliases and deep links`() {
         assertEquals("monitor", VirtualAppRegistry.findById("control_center")?.id)
         assertEquals("gameseerr", VirtualAppRegistry.findById("game_seerr")?.id)
+        assertEquals("cinema", VirtualAppRegistry.findById("media_hub")?.id)
+        assertEquals("music", VirtualAppRegistry.findById("music")?.id)
+        assertEquals("video", VirtualAppRegistry.findById("video")?.id)
         assertEquals("tv_remote", VirtualAppRegistry.findByDeepLink("faserf-app://tv_remote?tab=apps")?.id)
         assertNull(VirtualAppRegistry.findByDeepLink("https://example.com/tv_remote"))
         assertNotNull(VirtualAppRegistry.findById("pwa_host"))

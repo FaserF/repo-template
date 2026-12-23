@@ -38,11 +38,11 @@ data class ProtectedCatalogData(
 )
 
 /**
- * Fetches and caches the MIT-licensed `tellyscope-devices` Schema 1 catalog:
+ * Fetches and caches an MIT-licensed community TV debloat Schema 1 catalog:
  * `index.json`, per-model debloat lists (330+ models) with SHA-256 verification, and `protected.json`.
  * Supports a custom repo base URL override and offline cache fallback.
  */
-class TellyscopeDevicesCatalog(
+class TvDebloatDevicesCatalog(
     private val store: TvKeyValueStore,
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS)
@@ -65,7 +65,7 @@ class TellyscopeDevicesCatalog(
             return@withContext runCatching { parseIndexJson(body) }
         }
         if (cached.isNotBlank()) {
-            FaserfLogger.w(TAG, "Using cached tellyscope-devices index.json (offline fallback).")
+            FaserfLogger.w(TAG, "Using cached debloat catalog index.json (offline fallback).")
             return@withContext runCatching { parseIndexJson(cached) }
         }
         Result.failure(fetched.exceptionOrNull() ?: IllegalStateException("Catalog index unavailable"))
@@ -124,7 +124,7 @@ class TellyscopeDevicesCatalog(
     }
 
     companion object {
-        private const val TAG = "TellyscopeDevicesCatalog"
+        private const val TAG = "TvDebloatDevicesCatalog"
         const val DEFAULT_BASE_URL = "https://raw.githubusercontent.com/man15h/tellyscope-devices/main"
         private const val KEY_INDEX_CACHE = "catalog_index_json_v1"
         private const val KEY_PROTECTED_CACHE = "catalog_protected_json_v1"

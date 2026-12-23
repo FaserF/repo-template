@@ -2,12 +2,14 @@
 package de.faserf.virtualapps
 
 /**
- * Canonical registry of the Core 4 apps and 13 Hermes domain virtual apps (17 total).
+ * Canonical registry of the Core 6 apps and 13 Hermes domain virtual apps (19 total).
  */
 object VirtualAppRegistry {
     const val CORE_SETTINGS = "settings"
     const val CORE_TV_REMOTE = "tv_remote"
-    const val CORE_MEDIA_HUB = "media_hub"
+    const val CORE_CINEMA = "cinema"
+    const val CORE_MUSIC = "music"
+    const val CORE_VIDEO = "video"
     const val CORE_HERMES = "hermes"
 
     const val HERMES_CHATS = "chats"
@@ -42,28 +44,54 @@ object VirtualAppRegistry {
             id = CORE_TV_REMOTE,
             virtualPackage = "de.faserf.virtual.tvremote",
             title = "Remote Control",
-            subtitle = "Tellyscope D-Pad, apps, files & debloat",
+            subtitle = "D-Pad, apps, files & debloat",
             category = VirtualAppCategory.CORE,
             iconKey = "tv_remote",
             aliasClassName = "de.faserf.virtualapps.alias.TvRemoteAlias",
             supportsOffline = true,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = false,
-            legacyIds = listOf("remote_devices", "tellyscope"),
+            legacyIds = listOf("remote_devices"),
         ),
         VirtualAppManifest(
-            id = CORE_MEDIA_HUB,
-            virtualPackage = "de.faserf.virtual.mediahub",
-            title = "Media Hub",
-            subtitle = "Revera movies, shows, music & requests",
+            id = CORE_CINEMA,
+            virtualPackage = "de.faserf.virtual.cinema",
+            title = "Cinema",
+            subtitle = "Movies, series, Live TV & requests",
             category = VirtualAppCategory.CORE,
-            iconKey = "media_hub",
-            aliasClassName = "de.faserf.virtualapps.alias.MediaHubAlias",
+            iconKey = "cinema",
+            aliasClassName = "de.faserf.virtualapps.alias.CinemaAlias",
             requiredCapability = "media_hub",
             supportsOffline = false,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
-            legacyIds = listOf("smart_home_media", "revera"),
+            legacyIds = listOf("media_hub"),
+        ),
+        VirtualAppManifest(
+            id = CORE_MUSIC,
+            virtualPackage = "de.faserf.virtual.music",
+            title = "Music",
+            subtitle = "Music libraries, radio, queue & synced lyrics",
+            category = VirtualAppCategory.CORE,
+            iconKey = "music",
+            aliasClassName = "de.faserf.virtualapps.alias.MusicAlias",
+            requiredCapability = "media_hub",
+            supportsOffline = false,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+        ),
+        VirtualAppManifest(
+            id = CORE_VIDEO,
+            virtualPackage = "de.faserf.virtual.video",
+            title = "Video",
+            subtitle = "Subscriptions, recommendations, history & instant search",
+            category = VirtualAppCategory.CORE,
+            iconKey = "video",
+            aliasClassName = "de.faserf.virtualapps.alias.VideoAlias",
+            requiredCapability = "video_bridge",
+            supportsOffline = false,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
         ),
         VirtualAppManifest(
             id = CORE_HERMES,

@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -71,8 +72,8 @@ internal val TvFocusBorderColor = Color(0xFFFFFFFF)
  * 1:1 Google TV Streamer Android TV 14 Settings shell.
  * - Top level: right-anchored 420.dp floating quick-settings overlay over dimmed 0x99040812 scrim
  * - #1 Android OS Settings at top with default D-Pad focus + quick OS chips
- * - Exact order: 1. Android OS Settings, 2. Launcher, 3. Remote Control (Tellyscope),
- *   4. Media Hub (Revera), 5. Hermes & Virtual Apps, 6. Updates & About
+ * - Exact order: 1. Android OS Settings, 2. Launcher, 3. Remote Control,
+ *   4. Media Hub, 5. Hermes & Virtual Apps, 6. Updates & About
  * - Drill-down: 2-pane split view (300.dp left preview/breadcrumb pane + right inverse focus pills)
  * - Zero live RenderNode blur on TV; deterministic FocusRequester restoration on BACK / DPAD_LEFT.
  */
@@ -125,6 +126,7 @@ fun GoogleTvStreamerSettingsShell(
                     TvQuickSettingsOverlay(
                         title = title,
                         sections = orderedSections,
+                        deviceSwitcher = schema.deviceSwitcher,
                         rootRequesters = rootRequesters,
                         pendingRestoreFocusId = pendingRestoreFocusId,
                         onFocusRestored = { pendingRestoreFocusId = null },
@@ -154,6 +156,7 @@ fun GoogleTvStreamerSettingsShell(
 private fun TvQuickSettingsOverlay(
     title: String,
     sections: List<SettingsSection>,
+    deviceSwitcher: SettingsDeviceSwitcher?,
     rootRequesters: MutableMap<String, FocusRequester>,
     pendingRestoreFocusId: String?,
     onFocusRestored: () -> Unit,
@@ -188,6 +191,27 @@ private fun TvQuickSettingsOverlay(
                 color = TvIdleText,
                 fontWeight = FontWeight.SemiBold,
             )
+            if (deviceSwitcher != null && deviceSwitcher.devices.size > 1) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    deviceSwitcher.devices.forEach { dev ->
+                        val selected = dev.id == deviceSwitcher.selectedDeviceId
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) TvFocusPillBg else TvIdlePillBg,
+                            modifier = Modifier.clickable { deviceSwitcher.onSelectDevice(dev.id) },
+                        ) {
+                            Text(
+                                text = dev.name,
+                                color = if (selected) TvFocusPillText else TvIdleText,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(14.dp))
             LazyColumn(
                 contentPadding = PaddingValues(vertical = 6.dp),
@@ -227,6 +251,7 @@ private fun TvRootSectionPill(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (section.available) 1f else 0.55f)
             .clip(RoundedCornerShape(18.dp))
             .background(bg)
             .border(

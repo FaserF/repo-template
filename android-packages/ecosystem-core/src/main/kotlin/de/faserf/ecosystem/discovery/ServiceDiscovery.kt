@@ -22,7 +22,6 @@ data class DiscoveredService(
 
 object DiscoveryParser {
     const val MDNS_MEDIA_HUB = "_faserf-media._tcp."
-    const val MDNS_REVERA_HUB = "_revera-hub._tcp."
     const val MDNS_HERMES = "_faserf-hermes._tcp."
 
     fun parseAnnouncementJson(payload: String): DiscoveredService? = runCatching {
@@ -80,7 +79,6 @@ class ServiceDiscovery(
     fun start() {
         stop()
         startMdns(DiscoveryParser.MDNS_MEDIA_HUB, "media_hub")
-        startMdns(DiscoveryParser.MDNS_REVERA_HUB, "media_hub")
         startMdns(DiscoveryParser.MDNS_HERMES, "hermes")
     }
 

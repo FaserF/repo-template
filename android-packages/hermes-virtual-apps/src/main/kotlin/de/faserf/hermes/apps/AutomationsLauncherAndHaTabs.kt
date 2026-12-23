@@ -64,7 +64,7 @@ fun AutomationsLauncherTab(
         Triple("apps_only_night", "Apps-Only / Night Mode", "Hide media shelves after quiet hours"),
         Triple("auto_update_launcher", "Auto-Updater: Launcher", "Check signed releases for Launcher"),
         Triple("auto_update_media", "Auto-Updater: Media Hub", "Keep Media Hub components updated"),
-        Triple("auto_update_remote", "Auto-Updater: Remote Control", "Keep Tellyscope catalog & APK fresh"),
+        Triple("auto_update_remote", "Auto-Updater: Remote Control", "Keep debloat catalog & APK fresh"),
         Triple("auto_update_hermes", "Auto-Updater: Hermes Hub", "Sync Hermes virtual apps bundle"),
     )
 

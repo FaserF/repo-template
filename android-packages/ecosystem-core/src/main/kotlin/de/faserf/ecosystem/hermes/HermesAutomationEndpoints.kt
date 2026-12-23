@@ -7,7 +7,7 @@ import org.json.JSONObject
 object HermesAutomationPaths {
     const val FLOWS = "/api/v1/automations/flows"
     const val RUNS = "/api/v1/automations/runs"
-    const val IMPORT_TASKER = "/api/v1/automations/import-tasker"
+    const val IMPORT_XML = "/api/v1/automations/import-xml"
     const val CRON_JOBS = "/api/v1/cron/jobs"
     const val HA_AUTOMATIONS = "/api/v1/ha/automations"
     const val WINDOWS_AUTOMATIONS = "/api/v1/windows/automations"
@@ -44,9 +44,9 @@ suspend fun HermesDomainClient.runAutomationFlow(flowId: String): Boolean {
     return false
 }
 
-suspend fun HermesDomainClient.importTaskerXml(xml: String, fileName: String = "import.prf.xml"): Boolean {
+suspend fun HermesDomainClient.importAutomationXml(xml: String, fileName: String = "import.prf.xml"): Boolean {
     val payload = JSONObject().put("xml", xml).put("filename", fileName)
-    if (hub.postJson(HermesAutomationPaths.IMPORT_TASKER, payload) != null) return true
+    if (hub.postJson(HermesAutomationPaths.IMPORT_XML, payload) != null) return true
     enqueueMutation(HermesMiniAppId.AUTOMATIONS, payload)
     return false
 }

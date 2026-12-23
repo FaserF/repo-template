@@ -56,6 +56,8 @@ sealed interface SettingsEntry {
     val iconTint: SettingsTone
     val keywords: List<String>
     val visibleOn: Set<SettingsFormFactor>
+    val available: Boolean get() = true
+    val unavailableReason: String? get() = null
 
     fun isVisibleOn(formFactor: SettingsFormFactor): Boolean = formFactor in visibleOn
 
@@ -68,6 +70,8 @@ sealed interface SettingsEntry {
         val osAction: SettingsOsAction = SettingsOsAction.ANDROID_SETTINGS,
         override val keywords: List<String> = emptyList(),
         override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
         val onOpen: () -> Unit = {},
     ) : SettingsEntry
 
@@ -81,6 +85,8 @@ sealed interface SettingsEntry {
         val groups: List<SettingsCardGroup>,
         override val keywords: List<String> = emptyList(),
         override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
     ) : SettingsEntry
 
     data class Toggle(
@@ -95,6 +101,8 @@ sealed interface SettingsEntry {
         val enabled: Boolean = true,
         override val keywords: List<String> = emptyList(),
         override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
         val onCheckedChange: (Boolean) -> Unit = {},
     ) : SettingsEntry {
         fun resolvedSummary(): String? = if (checked) summaryOn ?: summary else summaryOff ?: summary
@@ -110,6 +118,8 @@ sealed interface SettingsEntry {
         val options: List<SettingsChoiceOption>,
         override val keywords: List<String> = emptyList(),
         override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
         val onSelect: (String) -> Unit = {},
     ) : SettingsEntry {
         fun selectedLabel(): String =
@@ -126,6 +136,8 @@ sealed interface SettingsEntry {
         val destructive: Boolean = false,
         override val keywords: List<String> = emptyList(),
         override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
         val onClick: () -> Unit = {},
     ) : SettingsEntry
 
@@ -141,6 +153,8 @@ sealed interface SettingsEntry {
         val valueFormatter: (Float) -> String = { "%.1f".format(it) },
         override val keywords: List<String> = emptyList(),
         override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
         val onValueChange: (Float) -> Unit = {},
     ) : SettingsEntry
 
@@ -154,6 +168,8 @@ sealed interface SettingsEntry {
         override val iconTint: SettingsTone = tone,
         override val keywords: List<String> = emptyList(),
         override val visibleOn: Set<SettingsFormFactor> = ALL_FORM_FACTORS,
+        override val available: Boolean = true,
+        override val unavailableReason: String? = null,
         val onClick: (() -> Unit)? = null,
     ) : SettingsEntry
 
@@ -168,6 +184,20 @@ data class SettingsCardGroup(
     val entries: List<SettingsEntry>,
 )
 
+data class SettingsDeviceTarget(
+    val id: String,
+    val name: String,
+    val platform: String = "android",
+    val online: Boolean = true,
+    val isLocal: Boolean = false,
+)
+
+data class SettingsDeviceSwitcher(
+    val devices: List<SettingsDeviceTarget>,
+    val selectedDeviceId: String,
+    val onSelectDevice: (String) -> Unit,
+)
+
 data class SettingsSection(
     val id: String,
     val title: String,
@@ -178,6 +208,8 @@ data class SettingsSection(
     val order: Int = 0,
     val osQuickChips: List<SettingsEntry.OsSystemEntry> = emptyList(),
     val keywords: List<String> = emptyList(),
+    val available: Boolean = true,
+    val unavailableReason: String? = null,
 )
 
 data class SettingsAccountHeader(
@@ -193,20 +225,27 @@ data class SettingsSchema(
     val sections: List<SettingsSection>,
     val accountHeader: SettingsAccountHeader? = null,
     val tvTopLevelOrder: List<String> = DefaultTvTopLevelOrder,
+    val deviceSwitcher: SettingsDeviceSwitcher? = null,
 ) {
     /**
-     * Orders sections using the canonical Google TV Streamer hierarchy:
-     * 1. Android OS Settings, 2. Launcher, 3. Remote Control (Tellyscope),
-     * 4. Media Hub (Revera), 5. Hermes & Virtual Apps, 6. Updates & About.
+     * Orders sections using the canonical Google TV Streamer hierarchy, placing
+     * unavailable/not-installed sections at the very bottom.
      */
     fun orderedForTv(): List<SettingsSection> {
         val rank = tvTopLevelOrder.withIndex().associate { (index, id) -> id to index }
-        return sections.sortedWith(compareBy({ rank[it.id] ?: Int.MAX_VALUE }, { it.order }))
+        return sections.sortedWith(
+            compareBy({ !it.available }, { rank[it.id] ?: Int.MAX_VALUE }, { it.order }),
+        )
     }
 
-    fun orderedForPhone(): List<SettingsSection> = sections.sortedBy { it.order }
+    fun orderedForPhone(): List<SettingsSection> =
+        sections.sortedWith(compareBy({ !it.available }, { it.order }))
 
     companion object {
+        fun orderEntriesByAvailability(entries: List<SettingsEntry>): List<SettingsEntry> {
+            val (avail, unavail) = entries.partition { it.available }
+            return avail + unavail
+        }
         const val SECTION_ANDROID_OS = "android_os_settings"
         const val SECTION_LAUNCHER = "launcher"
         const val SECTION_TV_REMOTE = "tv_remote"

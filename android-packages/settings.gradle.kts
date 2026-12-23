@@ -19,4 +19,7 @@ include(
     ":settings-ui",
     ":tv-remote-core",
     ":hermes-virtual-apps",
+    ":cast-core",
+    ":cinema-protocol-core",
+    ":video-bridge-core",
 )

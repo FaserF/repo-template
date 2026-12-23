@@ -17,7 +17,7 @@ import org.junit.Test
 class EcosystemCoreTest {
     @Test
     fun `discovery parser handles TXT and JSON`() {
-        val txt = DiscoveryParser.parseTxtRecord("media_hub", "Revera", "192.168.1.10", 8098, mapOf("auth_modes" to "tv_qr,bearer"))
+        val txt = DiscoveryParser.parseTxtRecord("media_hub", "Media Hub", "192.168.1.10", 8098, mapOf("auth_modes" to "tv_qr,bearer"))
         assertNotNull(txt)
         assertEquals("http://192.168.1.10:8098", txt!!.baseUrl)
         assertEquals(listOf("tv_qr", "bearer"), txt.authModes)
@@ -36,7 +36,7 @@ class EcosystemCoreTest {
         assertEquals("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", challenge)
         assertTrue(HaAuthPkceAndDeepLinks.classifyDeepLink("orpheon://pass?host=192.168.1.2&port=8098&key=k") is DeepLinkTarget.OrpheonPass)
         assertTrue(HaAuthPkceAndDeepLinks.classifyDeepLink("mediahub://track/42") is DeepLinkTarget.MediaHub)
-        assertTrue(HaAuthPkceAndDeepLinks.classifyDeepLink("revera://auth-callback?token=abc") is DeepLinkTarget.LauncherAuth)
+        assertTrue(HaAuthPkceAndDeepLinks.classifyDeepLink("de.fabiseitz.launcher://auth-callback?token=abc") is DeepLinkTarget.LauncherAuth)
         assertTrue(HaAuthPkceAndDeepLinks.classifyDeepLink("hermes://chat/new") is DeepLinkTarget.Hermes)
         assertTrue(HaAuthPkceAndDeepLinks.classifyDeepLink("hermeslink://task/9") is DeepLinkTarget.Hermes)
         assertTrue(HaAuthPkceAndDeepLinks.classifyDeepLink("file:///tmp/provider.sxt") is DeepLinkTarget.ExtensionBundle)
