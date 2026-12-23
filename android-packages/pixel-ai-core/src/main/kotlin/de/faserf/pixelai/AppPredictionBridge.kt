@@ -53,7 +53,7 @@ class AppPredictionBridge(private val context: Context) {
         return runCatching {
             val mgrClass = Class.forName("android.app.prediction.AppPredictionManager")
             val mgr = app.getSystemService(mgrClass) ?: return@runCatching false
-            val builderClass = Class.forName("android.app.prediction.AppPredictionContext$Builder")
+            val builderClass = Class.forName("android.app.prediction.AppPredictionContext\$Builder")
             val builder = builderClass
                 .getConstructor(Context::class.java, String::class.java)
                 .newInstance(app, uiSurface)
@@ -94,7 +94,7 @@ class AppPredictionBridge(private val context: Context) {
                     onResult(fallbackUsageSuggestions(maxCount, excludedPackages))
                 }
             }
-            val callbackClass = Class.forName("android.app.prediction.AppPredictor$Callback")
+            val callbackClass = Class.forName("android.app.prediction.AppPredictor\$Callback")
             val proxy = java.lang.reflect.Proxy.newProxyInstance(
                 callbackClass.classLoader,
                 arrayOf(callbackClass),
