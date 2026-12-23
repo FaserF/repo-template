@@ -37,7 +37,11 @@ function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (IGNORE_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(full, out);
+    if (entry.isDirectory()) {
+      const norm = full.replace(/\\/g, "/");
+      if (norm.endsWith("/static/assets") || norm.endsWith("/app/static")) continue;
+      walk(full, out);
+    }
     else out.push(full);
   }
   return out;
