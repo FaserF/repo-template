@@ -230,7 +230,13 @@ jobs:
           dotnet restore "${RESTORE_ARGS[@]}"
           dotnet build -c Release --no-restore
           if [ "$TIER" != "short" ]; then
-            dotnet test -c Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults
+            if ! dotnet test -c Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults 2>&1 | tee /tmp/dotnet-test.log; then
+              if grep -q "For MTP code coverage" /tmp/dotnet-test.log; then
+                dotnet test -c Release --no-build
+              else
+                exit 1
+              fi
+            fi
             python3 -c "import glob, os, sys, xml.etree.ElementTree as ET; files = glob.glob('TestResults/**/coverage.cobertura.xml', recursive=True); req = float(os.environ.get('MIN_COVERAGE', '70')); sys.exit(0) if not files else None; rates = [float(ET.parse(f).getroot().attrib.get('line-rate', 0)) * 100 for f in files]; avg = sum(rates) / len(rates); print(f'.NET line coverage: {avg:.1f}% (min {req:.1f}%) across {len(files)} report(s)'); sys.exit(0 if avg >= req else 1)"
           fi
 
