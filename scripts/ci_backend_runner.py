@@ -210,20 +210,30 @@ def _detect_cov_targets(is_ha: bool) -> list[str]:
     return candidates
 
 
+def _detect_tests_dir() -> pathlib.Path | None:
+    for d in ("tests", "backend/tests"):
+        p = pathlib.Path(d)
+        if p.is_dir() and any(p.rglob("test_*.py")):
+            return p
+    return None
+
+
 def _build_pytest_cmd(tier: str, is_ha: bool, min_cov: str) -> list[str]:
+    tests_dir = _detect_tests_dir()
+    test_arg = f"{tests_dir.as_posix()}/" if tests_dir else "tests/"
     if tier == "short":
         return [
             sys.executable,
             "-m",
             "pytest",
-            "tests/",
+            test_arg,
             "-q",
             "--maxfail=3",
             "-m",
             "not slow and not e2e and not live",
             "--timeout=30",
         ]
-    cmd = [sys.executable, "-m", "pytest", "tests/", "-v", "--timeout=60"]
+    cmd = [sys.executable, "-m", "pytest", test_arg, "-v", "--timeout=60"]
     targets = _detect_cov_targets(is_ha)
     for t in targets:
         cmd.append(f"--cov={t}")
@@ -275,7 +285,7 @@ def main() -> int:
 
     env = dict(os.environ)
     env["PYTHONPATH"] = f".{os.pathsep}scripts"
-    if pathlib.Path("tests").is_dir():
+    if _detect_tests_dir() is not None:
         cmd = _build_pytest_cmd(tier, is_ha, min_cov)
         rc = subprocess.run(cmd, env=env, check=False).returncode
         if rc != 0:

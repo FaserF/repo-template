@@ -42,6 +42,20 @@ def test_build_pytest_cmd_ha_targets_custom_components(
     assert "--cov-fail-under=75" in cmd
 
 
+def test_build_pytest_cmd_detects_backend_tests(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "backend" / "tests").mkdir(parents=True)
+    (tmp_path / "backend" / "tests" / "test_api.py").write_text(
+        "def test_ok(): pass\n", encoding="utf-8"
+    )
+    (tmp_path / "backend" / "app").mkdir(parents=True)
+    (tmp_path / "backend" / "app" / "main.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cmd = backend._build_pytest_cmd("normal", is_ha=False, min_cov="70")
+    assert "backend/tests/" in cmd
+    assert "--cov=backend/app" in cmd
+    assert "--cov-fail-under=70" in cmd
+
+
 def test_check_ecosystem_contracts_passes_on_repo_template() -> None:
     errors, _warnings = contracts.validate_repo(ROOT, allow_private=False)
     assert errors == []
