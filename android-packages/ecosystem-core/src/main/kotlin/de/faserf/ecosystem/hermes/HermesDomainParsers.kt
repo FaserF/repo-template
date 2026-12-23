@@ -4,7 +4,7 @@ package de.faserf.ecosystem.hermes
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Pure `org.json` parsers supporting both canonical `/api/v1/*` and Jarvis backend shapes. */
+/** Pure `org.json` parsers supporting both canonical `/api/v1` and Jarvis backend shapes. */
 object HermesDomainParsers {
     internal fun JSONObject.str(vararg keys: String, default: String = ""): String =
         keys.firstNotNullOfOrNull { k -> opt(k)?.toString()?.takeIf { it.isNotBlank() && it != "null" } } ?: default
