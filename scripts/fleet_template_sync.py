@@ -143,7 +143,7 @@ else:
         apply_sync_to_clone as _apply_sync_to_clone,
     )
 
-__version__ = "8.0.8"
+__version__ = "8.2.0"
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
