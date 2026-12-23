@@ -23,6 +23,8 @@ ignored:
     reason: replaced by ha-grocery-deals (Grocery Hub)
   - name: ha-rewe
     reason: replaced by ha-grocery-deals (Grocery Hub)
+  - name: ha-revera
+    reason: merged into ha-smarthome-launcher
   - name: CUSM
     reason: permanently ignored
   - name: SwitchCraft
@@ -179,10 +181,6 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
-  - name: ha-revera
-    type: ha-integration
-    eco: ha
-    language: Python
   - name: ha-sentinel
     type: ha-integration
     eco: ha
@@ -195,6 +193,8 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
+    replaces:
+      - ha-revera
   - name: ha-speedport
     type: ha-integration
     eco: ha
