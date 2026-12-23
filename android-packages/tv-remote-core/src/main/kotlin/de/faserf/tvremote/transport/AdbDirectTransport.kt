@@ -145,8 +145,7 @@ class AdbDirectTransport(
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             onProgress(TransferProgress(remotePath, 0L, totalBytes, isUpload = true))
-            val result = requireClient().push(input.source(), remotePath, FILE_MODE_0644, System.currentTimeMillis())
-            if (result is dadb.SyncResult.Failure) error("ADB push failed: ${result.reason}")
+            requireClient().push(input.source(), remotePath, FILE_MODE_0644, System.currentTimeMillis())
             onProgress(TransferProgress(remotePath, totalBytes, totalBytes, isUpload = true))
         }.onFailure { err ->
             onProgress(TransferProgress(remotePath, 0L, totalBytes, isUpload = true, error = err.message))
@@ -161,8 +160,7 @@ class AdbDirectTransport(
     ): Result<Unit> = withContext(Dispatchers.IO) {
         val tmp = File(keyDir, "pull_${UUID.randomUUID().toString().take(8)}.tmp")
         runCatching {
-            val result = requireClient().pull(tmp.sink(append = false), remotePath)
-            if (result is dadb.SyncResult.Failure) error("ADB pull failed: ${result.reason}")
+            requireClient().pull(tmp.sink(append = false), remotePath)
             val total = tmp.length()
             var readTotal = 0L
             tmp.inputStream().use { stream ->
