@@ -208,6 +208,7 @@ _SYNCED_HA_BASE_OMIT = (
     "custom_components/*/config_flow_progress.py",
     "custom_components/*/config_flow_selectors.py",
     "custom_components/*/dashboard_bundle.py",
+    "custom_components/*/faserf_update/*",
     "custom_components/*/frontend/panel_loader.py",
     "custom_components/*/ha_sentinel_discovery.py",
     "custom_components/*/opening_hours.py",

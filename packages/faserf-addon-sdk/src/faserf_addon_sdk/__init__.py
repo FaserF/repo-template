@@ -37,6 +37,15 @@ from .release_cache import ETagReleaseCache
 from .telemetry_hooks import JsonlTelemetryEmitter
 from .terminal_bridge import TerminalBridge, TerminalTarget
 
+try:
+    from .update_routes import register_update_routes
+except ImportError as _update_exc:
+    def register_update_routes(*_args: object, **_kwargs: object) -> None:
+        raise ImportError(
+            "register_update_routes requires the 'update' extra: "
+            "pip install 'faserf-addon-sdk[update]'"
+        ) from _update_exc
+
 __all__ = [
     "BACKUP_FORMAT_VERSION",
     "HEALTH_SCHEMA_VERSION",
@@ -63,6 +72,7 @@ __all__ = [
     "make_aiohttp_health_routes",
     "make_log_routes",
     "read_backup_file",
+    "register_update_routes",
     "restore_state",
     "setup_addon_logging",
     "write_backup_file",

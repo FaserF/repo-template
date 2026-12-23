@@ -48,12 +48,10 @@ def test_etag_release_cache_304_ttl_and_cooldown(tmp_path: Path) -> None:
         transport = httpx.MockTransport(handler)
         async with httpx.AsyncClient(transport=transport) as client:
             url = "https://api.github.com/repos/foo/bar/releases/latest"
-            first = await cache.fetch_json_dict(
-                client, url, github_token="tok", now=1000.0
-            )
+            first = await cache.fetch_json_dict(client, url, now=1000.0)
             assert first == {"tag_name": "v1.0.0"}
             assert len(calls) == 1
-            assert calls[0].get("authorization") == "Bearer tok"
+            assert "authorization" not in calls[0]
 
             # Within TTL -> served from cache without HTTP call
             second = await cache.fetch_json_dict(client, url, now=1200.0)

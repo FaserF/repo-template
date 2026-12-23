@@ -1,4 +1,7 @@
-"""Universal ETag-cached JSON/release fetcher for GitHub, GitLab, and HTTP feeds."""
+"""Universal ETag-cached JSON/release fetcher (with 403/429 rate-limit backoff).
+
+Deprecated shim for GitHub Releases checking — prefer ``faserf_update_core.UpdateChecker``.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +9,7 @@ import json
 import logging
 import threading
 import time
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -13,17 +17,33 @@ import httpx
 
 _LOGGER = logging.getLogger(__name__)
 
-DEFAULT_TTL_SECONDS = 1800.0
-DEFAULT_FORCE_COOLDOWN_SECONDS = 60.0
-DEFAULT_TIMEOUT_SECONDS = 15.0
+DEFAULT_TTL_SECONDS = 86400.0
+DEFAULT_FORCE_COOLDOWN_SECONDS = 900.0
+DEFAULT_TIMEOUT_SECONDS = 10.0
+_BACKOFF_BASE_SECONDS = 300.0
+_BACKOFF_MAX_SECONDS = 21600.0
+
+
+def _compute_rate_limit_wait(headers: Any, now: float) -> float:
+    retry_after = str(headers.get("Retry-After") or headers.get("retry-after") or "").strip()
+    if retry_after.isdigit():
+        return max(60.0, min(float(int(retry_after)), 86400.0))
+    if retry_after:
+        try:
+            delta = parsedate_to_datetime(retry_after).timestamp() - now
+            return max(60.0, min(delta, 86400.0))
+        except (TypeError, ValueError):
+            _LOGGER.debug("Ignoring unparseable Retry-After header: %s", retry_after)
+    reset = str(
+        headers.get("X-RateLimit-Reset") or headers.get("x-ratelimit-reset") or ""
+    ).strip()
+    if reset.isdigit():
+        return max(60.0, min(float(int(reset) - int(now)), 86400.0))
+    return 3600.0
 
 
 class ETagReleaseCache:
-    """Per-URL ETag + body cache persisted to JSON with TTL and force-refresh cooldown.
-
-    Sends ``If-None-Match`` headers when an ETag is cached and serves the cached
-    JSON payload on HTTP ``304 Not Modified`` without consuming GitHub API quota.
-    """
+    """Per-URL ETag + body cache persisted to JSON with TTL and rate-limit backoff."""
 
     def __init__(
         self,
@@ -32,7 +52,7 @@ class ETagReleaseCache:
         ttl_seconds: float = DEFAULT_TTL_SECONDS,
         force_cooldown_seconds: float = DEFAULT_FORCE_COOLDOWN_SECONDS,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
-        user_agent: str = "FaserF-Addon-SDK/1.0",
+        user_agent: str = "FaserF-Addon-SDK/8.3",
     ) -> None:
         self.cache_path = Path(cache_path) if cache_path is not None else None
         self.ttl_seconds = float(ttl_seconds)
@@ -67,16 +87,13 @@ class ETagReleaseCache:
             _LOGGER.debug("Failed to persist ETag cache %s: %s", self.cache_path, exc)
 
     def clear(self) -> None:
-        """Clear in-memory and on-disk cache entries."""
         with self._lock:
             self._entries.clear()
             if self.cache_path is not None:
                 try:
                     self.cache_path.unlink(missing_ok=True)
                 except OSError as exc:
-                    _LOGGER.debug(
-                        "Failed to remove ETag cache %s: %s", self.cache_path, exc
-                    )
+                    _LOGGER.debug("Failed to remove ETag cache %s: %s", self.cache_path, exc)
 
     def get_entry(self, url: str) -> dict[str, Any] | None:
         with self._lock:
@@ -87,18 +104,15 @@ class ETagReleaseCache:
         self,
         extra_headers: dict[str, str] | None,
         *,
-        github_token: str = "",
         etag: str = "",
     ) -> dict[str, str]:
-        headers: dict[str, str] = {"User-Agent": self.user_agent}
+        headers: dict[str, str] = {
+            "User-Agent": self.user_agent,
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
         if extra_headers:
             headers.update(extra_headers)
-        if (
-            github_token
-            and "Authorization" not in headers
-            and "authorization" not in headers
-        ):
-            headers["Authorization"] = f"Bearer {github_token}"
         if etag:
             headers["If-None-Match"] = etag
         return headers
@@ -112,6 +126,8 @@ class ETagReleaseCache:
     ) -> bool:
         if not entry or "data" not in entry:
             return False
+        if float(entry.get("next_allowed_at") or 0.0) > now:
+            return True
         age = now - float(entry.get("checked_at") or 0.0)
         if force:
             return age < self.force_cooldown_seconds
@@ -123,13 +139,24 @@ class ETagReleaseCache:
                 "data": data,
                 "etag": etag,
                 "checked_at": now,
+                "next_allowed_at": 0.0,
+                "backoff_step": 0,
             }
+            self._save()
+
+    def _record_backoff(self, url: str, wait_seconds: float, now: float, *, step: int) -> None:
+        with self._lock:
+            cur = self._entries.setdefault(url, {})
+            cur["next_allowed_at"] = now + wait_seconds
+            cur["backoff_step"] = step
             self._save()
 
     def _touch(self, url: str, now: float) -> None:
         with self._lock:
             if url in self._entries:
                 self._entries[url]["checked_at"] = now
+                self._entries[url]["next_allowed_at"] = 0.0
+                self._entries[url]["backoff_step"] = 0
                 self._save()
 
     async def fetch_json(
@@ -138,32 +165,36 @@ class ETagReleaseCache:
         url: str,
         *,
         headers: dict[str, str] | None = None,
-        github_token: str = "",
         force: bool = False,
         now: float | None = None,
     ) -> Any | None:
-        """Fetch JSON with TTL, force-refresh cooldown, and ETag/304 handling."""
+        """Fetch JSON with TTL, cooldown, ETag/304, and 403/429/5xx backoff."""
         ts = time.time() if now is None else now
         entry = self.get_entry(url)
         if self._should_use_cached(entry, now=ts, force=force):
             return entry["data"] if entry else None
 
         etag = str(entry.get("etag") or "") if entry else ""
-        req_headers = self._build_headers(headers, github_token=github_token, etag=etag)
+        req_headers = self._build_headers(headers, etag=etag)
         try:
-            resp = await client.get(
-                url, headers=req_headers, timeout=self.timeout_seconds
-            )
+            resp = await client.get(url, headers=req_headers, timeout=self.timeout_seconds)
             if resp.status_code == 304 and entry is not None and "data" in entry:
                 self._touch(url, ts)
                 return entry["data"]
-            if resp.status_code >= 400:
+            if resp.status_code in (403, 429):
+                rem = str(resp.headers.get("X-RateLimit-Remaining") or "").strip()
+                if resp.status_code == 429 or rem in ("", "0"):
+                    wait = _compute_rate_limit_wait(resp.headers, ts)
+                    step = int((entry or {}).get("backoff_step") or 0)
+                    self._record_backoff(url, wait, ts, step=step)
                 if entry is not None and "data" in entry:
-                    _LOGGER.debug(
-                        "HTTP %d for %s; returning stale cached payload",
-                        resp.status_code,
-                        url,
-                    )
+                    return entry["data"]
+                return None
+            if resp.status_code >= 400:
+                step = int((entry or {}).get("backoff_step") or 0) + 1
+                wait = min(_BACKOFF_BASE_SECONDS * (2 ** (step - 1)), _BACKOFF_MAX_SECONDS)
+                self._record_backoff(url, wait, ts, step=step)
+                if entry is not None and "data" in entry:
                     return entry["data"]
                 return None
             data = resp.json()
@@ -172,6 +203,9 @@ class ETagReleaseCache:
             return data
         except (httpx.HTTPError, ValueError) as exc:
             _LOGGER.debug("ETag fetch failed for %s: %s", url, exc)
+            step = int((entry or {}).get("backoff_step") or 0) + 1
+            wait = min(_BACKOFF_BASE_SECONDS * (2 ** (step - 1)), _BACKOFF_MAX_SECONDS)
+            self._record_backoff(url, wait, ts, step=step)
             if entry is not None and "data" in entry:
                 return entry["data"]
             return None
@@ -182,17 +216,8 @@ class ETagReleaseCache:
         url: str,
         *,
         headers: dict[str, str] | None = None,
-        github_token: str = "",
         force: bool = False,
         now: float | None = None,
     ) -> dict[str, Any] | None:
-        """Fetch JSON and return it only if the parsed payload is a dict."""
-        data = await self.fetch_json(
-            client,
-            url,
-            headers=headers,
-            github_token=github_token,
-            force=force,
-            now=now,
-        )
+        data = await self.fetch_json(client, url, headers=headers, force=force, now=now)
         return data if isinstance(data, dict) else None

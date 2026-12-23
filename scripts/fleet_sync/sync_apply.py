@@ -403,6 +403,13 @@ def apply_sync_to_clone(
     sync_ha_config_flow_base(
         clone_path, repo_type, repo_cfg, changes, ChangeEntry, tpl_dir
     )
+    try:
+        from scripts.ha_update_sync import sync_ha_update_base
+    except ImportError:
+        from ha_update_sync import sync_ha_update_base  # type: ignore[import-not-found,no-redef]
+    sync_ha_update_base(
+        clone_path, repo_type, repo_cfg, changes, ChangeEntry, tpl_dir
+    )
     seed_demo_fixture_if_missing(clone_path, repo_type, changes, tpl_dir)
 
     manifest_path = github_dir / "template-sync.json"

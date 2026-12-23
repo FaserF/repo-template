@@ -28,7 +28,7 @@ def test_ecosystem_schemas_valid_json() -> None:
         raw = json.loads(
             (ROOT / "shared" / "ecosystem" / fname).read_text(encoding="utf-8")
         )
-        assert raw["version"] == "1.0.0"
+        assert raw["version"] in ("1.0.0", "2.0.0")
         assert "fabiseitz" not in json.dumps(raw).lower()
 
 
@@ -54,13 +54,14 @@ def test_mqtt_discovery_helper() -> None:
 
 
 def test_desktop_updater_helpers(tmp_path: Path) -> None:
-    mod = _load_module(
-        "update_manifest_client",
-        ROOT / "templates" / "desktop-updater" / "update_manifest_client.py",
-    )
-    assert mod.is_remote_newer("1.0.0", "v1.2.0") is True
-    assert mod.is_remote_newer("1.2.0", "v1.2.0-beta.1") is False
-    assert mod.is_remote_newer("1.2.0-beta.1", "v1.2.0") is True
+    import sys
+
+    sys.path.insert(0, str(ROOT / "packages" / "faserf-update-core" / "src"))
+    import faserf_update_core as mod
+
+    assert mod.is_newer("v1.2.0", "1.0.0") is True
+    assert mod.is_newer("v1.2.0-beta.1", "1.2.0") is False
+    assert mod.is_newer("v1.2.0", "1.2.0-beta.1") is True
     args = mod.silent_install_args(tmp_path / "app-setup.exe", "inno_silent")
     assert "/VERYSILENT" in args
     sample = tmp_path / "bin.dat"

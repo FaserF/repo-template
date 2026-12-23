@@ -1,0 +1,50 @@
+"""Tests for scripts/ha_update_sync.py vendoring helper."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from scripts.ha_update_sync import sync_ha_update_base
+
+
+@dataclass
+class _Entry:
+    name: str
+    action: str
+    note: str = ""
+
+
+@dataclass
+class _Changes:
+    scripts: list[_Entry] = field(default_factory=list)
+
+
+def test_sync_vendors_single_domain_and_skips_multi(tmp_path: Path) -> None:
+    repo = tmp_path / "ha-demo"
+    comp = repo / "custom_components" / "demo"
+    comp.mkdir(parents=True)
+    (comp / "manifest.json").write_text(json.dumps({"domain": "demo"}), encoding="utf-8")
+
+    changes = _Changes()
+    tpl_root = Path(__file__).resolve().parents[1]
+    sync_ha_update_base(repo, "ha-integration", {}, changes, _Entry, tpl_root)
+
+    assert (comp / "update_base.py").is_file()
+    assert (comp / "faserf_update" / "__init__.py").is_file()
+    assert (comp / "faserf_update" / "version.py").is_file()
+    assert any(e.action == "added" for e in changes.scripts)
+
+    # Idempotent second run
+    changes2 = _Changes()
+    sync_ha_update_base(repo, "ha-integration", {}, changes2, _Entry, tpl_root)
+    assert changes2.scripts == []
+
+    # Multi-domain skipped with warning
+    second = repo / "custom_components" / "other"
+    second.mkdir()
+    (second / "manifest.json").write_text(json.dumps({"domain": "other"}), encoding="utf-8")
+    changes3 = _Changes()
+    sync_ha_update_base(repo, "ha-integration", {}, changes3, _Entry, tpl_root)
+    assert changes3.scripts == []
