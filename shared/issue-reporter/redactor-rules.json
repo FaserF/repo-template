@@ -17,7 +17,12 @@
     "installation", "summary", "severity", "channel", "logger", "automated",
     "integration", "plugin", "plugins", "admin", "system", "homeassistant",
     "home-assistant", "jellyfin", "entities", "entity", "sensor", "update",
-    "sqlite"
+    "sqlite", "binary_sensor", "switch", "location", "secret", "config",
+    "storage", "scripts", "backups", "workflows", "github", "automation",
+    "script", "scene", "group", "template", "light", "cover", "climate",
+    "media_player", "device_tracker", "calendar", "weather", "notify",
+    "timer", "button", "number", "select", "input_boolean", "input_number",
+    "input_select", "input_text", "input_datetime"
   ],
   "scrubbers": [
     {

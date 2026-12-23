@@ -304,7 +304,7 @@ class BaseConfigFlow(ProgressFlowMixin, config_entries.ConfigFlow):
         return self._update_entry_and_abort(self._get_reauth_entry(), data_updates, **kwargs)
 
 
-class BaseOptionsFlow(ProgressFlowMixin, _OPTIONS_FLOW_BASE):
+class BaseOptionsFlow(ProgressFlowMixin, _OPTIONS_FLOW_BASE):  # type: ignore[valid-type,misc]
     """Shared OptionsFlow base with automatic reload, collapsible sections, and menus."""
 
     def __init__(self, config_entry: Any = None) -> None:

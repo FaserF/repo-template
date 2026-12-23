@@ -41,6 +41,7 @@ jobs:
       dummy_files_json: ${{ steps.cfg.outputs.dummy_files_json }}
       empty_json_files_json: ${{ steps.cfg.outputs.empty_json_files_json }}
       exclude_files_json: ${{ steps.cfg.outputs.exclude_files_json }}
+      hygiene_check: ${{ steps.cfg.outputs.hygiene_check }}
       auto_merge: ${{ steps.cfg.outputs.auto_merge }}
     steps:
       - name: Checkout repository
@@ -77,6 +78,9 @@ jobs:
           dummy_files = ha_cfg.get("dummy_files") if isinstance(ha_cfg.get("dummy_files"), dict) else {}
           empty_json_files = ha_cfg.get("empty_json_files") if isinstance(ha_cfg.get("empty_json_files"), list) else []
           exclude_files = ha_cfg.get("exclude_files") if isinstance(ha_cfg.get("exclude_files"), list) else []
+          hygiene_check = ha_cfg.get("hygiene_check")
+          if hygiene_check is None:
+              hygiene_check = True
           auto_merge = ha_cfg.get("auto_merge")
           if auto_merge is None:
               auto_merge = os.environ.get("IN_AUTO_MERGE", "true").lower() == "true"
@@ -88,6 +92,7 @@ jobs:
               out.write(f"dummy_files_json={json.dumps(dummy_files)}\n")
               out.write(f"empty_json_files_json={json.dumps(empty_json_files)}\n")
               out.write(f"exclude_files_json={json.dumps(exclude_files)}\n")
+              out.write(f"hygiene_check={'true' if hygiene_check else 'false'}\n")
               out.write(f"auto_merge={'true' if auto_merge else 'false'}\n")
           PY
 
@@ -150,6 +155,63 @@ jobs:
                       break
                   kept.append(line)
               cfg_file.write_text("".join(kept), encoding="utf-8")
+          PY
+
+      - name: Run HA Config Hygiene Gate
+        if: needs.prepare.outputs.hygiene_check == 'true' && matrix.version == 'stable'
+        run: |
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          import yaml
+
+          class _SafeLoader(yaml.SafeLoader):
+              pass
+
+          for tag in ("!secret", "!include", "!include_dir_list", "!include_dir_named", "!include_dir_merge_list", "!include_dir_merge_named", "!env_var"):
+              _SafeLoader.add_constructor(tag, lambda loader, node, t=tag: f"{t}:{loader.construct_scalar(node)}")
+
+          errors = []
+          mojibake_tokens = ("Ã¼", "Ã¤", "Ã¶", "ÃŸ", "Â°", "Ã\x9c", "Ã\x84", "Ã\x96")
+
+          for fname in ("configuration.yaml", "scripts.yaml", "automations.yaml"):
+              p = Path(fname)
+              if not p.is_file():
+                  continue
+              txt = p.read_text(encoding="utf-8")
+              for tok in mojibake_tokens:
+                  if tok in txt:
+                      errors.append(f"{fname}: UTF-8 mojibake token {tok!r} detected")
+                      break
+              try:
+                  data = yaml.load(txt, Loader=_SafeLoader)
+              except Exception as err:
+                  errors.append(f"{fname}: YAML parse error: {err}")
+                  continue
+              if fname == "automations.yaml":
+                  if re.search(r"!secret\b", txt):
+                      errors.append("automations.yaml: contains !secret (breaks HA GUI editor)")
+                  if isinstance(data, list):
+                      seen = set()
+                      for idx, item in enumerate(data):
+                          if not isinstance(item, dict):
+                              continue
+                          aid = str(item.get("id") or "").strip()
+                          if not aid:
+                              errors.append(f"automations.yaml[{idx}]: missing 'id' (breaks HA GUI editor)")
+                          elif aid in seen:
+                              errors.append(f"automations.yaml: duplicate automation id {aid!r}")
+                          else:
+                              seen.add(aid)
+
+          if errors:
+              print("HA Config Hygiene Gate FAILED:")
+              for e in errors:
+                  print(f"  - {e}")
+              sys.exit(1)
+          print("HA Config Hygiene Gate PASSED.")
           PY
 
       - name: Run Home Assistant Configuration Check
