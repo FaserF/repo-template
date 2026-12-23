@@ -53,12 +53,14 @@ class UpdateWorker(
         val repo = inputData.getString("owner_repo") ?: return Result.failure()
         val channel = UpdateChannel.fromWire(inputData.getString("channel"))
         val policy = AutoUpdatePolicy.fromWire(inputData.getString("policy"))
+        val flavor = inputData.getString("flavor")?.takeIf { it.isNotBlank() }
+        val abi = inputData.getString("abi")?.takeIf { it.isNotBlank() }
         if (policy == AutoUpdatePolicy.OFF) return Result.success()
 
         val pm = applicationContext.packageManager
         val installed = pm.getPackageInfo(applicationContext.packageName, 0).versionName.orEmpty()
         val updateRepo = UpdateRepository(UpdateCacheStore(applicationContext), appName = applicationContext.packageName, appVersion = installed)
-        return when (val res = updateRepo.check(repo, installed, channel)) {
+        return when (val res = updateRepo.check(repo, installed, channel, abi = abi, flavor = flavor)) {
             is AppUpdateCheck.Available -> {
                 UpdateNotifications.showAvailable(applicationContext, applicationContext.applicationInfo.loadLabel(pm).toString(), res.target.tagName)
                 if (policy == AutoUpdatePolicy.DOWNLOAD || policy == AutoUpdatePolicy.AUTO_INSTALL) {
@@ -82,13 +84,29 @@ class UpdateWorker(
     }
 
     companion object {
-        fun schedule(context: Context, ownerRepo: String, channel: UpdateChannel = UpdateChannel.STABLE, policy: AutoUpdatePolicy = AutoUpdatePolicy.DOWNLOAD, wifiOnly: Boolean = true) {
+        fun schedule(
+            context: Context,
+            ownerRepo: String,
+            channel: UpdateChannel = UpdateChannel.STABLE,
+            policy: AutoUpdatePolicy = AutoUpdatePolicy.DOWNLOAD,
+            wifiOnly: Boolean = true,
+            flavor: String? = null,
+            abi: String? = null,
+        ) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
                 .build()
             val req = PeriodicWorkRequestBuilder<UpdateWorker>(24, TimeUnit.HOURS)
                 .setConstraints(constraints)
-                .setInputData(androidx.work.workDataOf("owner_repo" to ownerRepo, "channel" to channel.wire, "policy" to policy.wire))
+                .setInputData(
+                    androidx.work.workDataOf(
+                        "owner_repo" to ownerRepo,
+                        "channel" to channel.wire,
+                        "policy" to policy.wire,
+                        "flavor" to flavor,
+                        "abi" to abi,
+                    ),
+                )
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork("faserf_update_$ownerRepo", ExistingPeriodicWorkPolicy.UPDATE, req)
         }
