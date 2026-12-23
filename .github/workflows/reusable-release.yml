@@ -19,6 +19,10 @@ on:
       post_dev_bump: { description: "Post-release -dev0 bump (auto, true, false)", type: string, default: "auto" }
       ai_verify: { description: "Run pre-release AI & deterministic verification gate", type: boolean, default: false }
       verify_mode: { description: "Gate mode (auto, full, fast, skip)", type: string, default: "auto" }
+      min_coverage:
+        description: "Minimum required code coverage percentage (0-100) for pre-release CI"
+        type: number
+        default: 70
       skip_gates: { description: "Emergency hotfix bypass for pre-release gates", type: boolean, default: false }
       template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v8" }
       runner: { description: "Runner (ubuntu-latest, self-hosted, auto)", type: string, default: "auto" }
@@ -75,6 +79,7 @@ jobs:
       tier: ${{ needs.resolve-plan.outputs.ci_tier }}
       run_live_e2e: ${{ needs.resolve-plan.outputs.run_live_e2e }}
       template_ref: ${{ inputs.template_ref || 'v8' }}
+      min_coverage: ${{ inputs.min_coverage }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 

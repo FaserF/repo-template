@@ -103,5 +103,6 @@ jobs:
       verify_mode: ${{ inputs.verify_mode || 'auto' }}
       skip_gates: ${{ inputs.skip_gates || false }}
       template_ref: "v8"
+      min_coverage: 45
       floating_major_tag: true
     secrets: inherit
