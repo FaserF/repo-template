@@ -422,3 +422,35 @@ jobs:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-ha-config-test.yml@{TEMPLATE_VERSION}
     secrets: inherit
 """
+
+
+def get_caller_workflow_manual_bump_guard() -> str:
+    return f"""name: Manual Version Bump Guard
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "VERSION"
+      - "custom_components/*/manifest.json"
+      - "*/config.yaml"
+      - "config.yaml"
+      - "pyproject.toml"
+      - "package.json"
+      - "pubspec.yaml"
+      - "**/*.csproj"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  guard:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-manual-bump-guard.yml@{TEMPLATE_VERSION}
+    with:
+      release_workflow: "release.yml"
+      template_ref: "{TEMPLATE_VERSION}"
+    secrets: inherit
+"""
