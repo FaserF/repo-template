@@ -129,6 +129,10 @@ jobs:
 
       - name: Markdown & Docs Linter (markdownlint-cli2)
         run: |
+          if ! command -v npx >/dev/null 2>&1; then
+            echo "::warning::npx not found on runner; skipping markdownlint-cli2."
+            exit 0
+          fi
           MD_LINT="markdownlint-cli2@0.25.0"
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
             npx --yes "$MD_LINT" "**/*.md"

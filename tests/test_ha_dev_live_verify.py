@@ -103,7 +103,7 @@ def test_verify_live_rolls_back_when_ha_fails_to_restart() -> None:
         patch.object(hdv, "_http_json", side_effect=fake_http),
     ):
         rc = hdv.verify_live(args)
-    assert rc == 1
+    assert rc == hdv.EXIT_FALLBACK
     assert any(u.endswith("/rollback-integration") for u in seen_calls)
     assert any(u.endswith("/unlock") for u in seen_calls)
 
