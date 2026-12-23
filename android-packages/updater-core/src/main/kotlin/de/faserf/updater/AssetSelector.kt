@@ -70,6 +70,14 @@ object AssetSelector {
         return AssetSelection(chosen, sha, checksumUrl)
     }
 
+    private fun matchesToken(assetNameLower: String, candidate: String): Boolean {
+        val escaped = Regex.escape(candidate)
+        if (candidate == "x86") {
+            return Regex("""(^|[^a-z0-9])x86($|[^a-z0-9_-]|[_-](?!64($|[^a-z0-9])))""").containsMatchIn(assetNameLower)
+        }
+        return Regex("""(^|[^a-z0-9])$escaped($|[^a-z0-9])""").containsMatchIn(assetNameLower)
+    }
+
     /**
      * Intelligent Android form-factor & ABI selector:
      * - On TV: prefers `tv`/`leanback` APK, then `universal`, then matching ABI.
