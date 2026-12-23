@@ -257,25 +257,40 @@ def render_readme(repo_root: Path) -> str:
     docs_callout = _build_docs_callout(docs_url, doc_links)
     if docs_callout:
         parts.append(docs_callout)
-    custom_file = str(
-        readme_cfg.get("custom_sections_file") or ".github/readme-sections.md"
-    )
-    custom_path = repo_root / custom_file
-    custom_body = (
-        _clean_migrated_body(custom_path.read_text(encoding="utf-8-sig"))
-        if custom_path.is_file()
-        else _extract_custom_block(repo_root / "README.md")
-    )
-    if custom_body:
+    readme_mode = str(readme_cfg.get("mode") or "custom").strip().lower()
+    if readme_mode == "auto":
+        from readme_auto_body import build_auto_body
+
         parts.append(
-            f"<!-- readme:custom-start -->\n{custom_body}\n<!-- readme:custom-end -->"
+            build_auto_body(
+                repo_root,
+                cfg,
+                repo_slug=repo_slug,
+                repo_name=repo_name,
+                repo_type=repo_type,
+                tagline=tagline,
+            )
         )
     else:
-        parts.append(
-            "<!-- readme:custom-start -->\n"
-            "<!-- Add your project-specific Features, Architecture, Screenshots & FAQ here. Everything outside these markers is auto-managed by repo-template. -->\n"
-            f"## ✨ Features\n\n- Built for **{repo_type}** with standardized CI, security scanning, and documentation.\n<!-- readme:custom-end -->"
+        custom_file = str(
+            readme_cfg.get("custom_sections_file") or ".github/readme-sections.md"
         )
+        custom_path = repo_root / custom_file
+        custom_body = (
+            _clean_migrated_body(custom_path.read_text(encoding="utf-8-sig"))
+            if custom_path.is_file()
+            else _extract_custom_block(repo_root / "README.md")
+        )
+        if custom_body:
+            parts.append(
+                f"<!-- readme:custom-start -->\n{custom_body}\n<!-- readme:custom-end -->"
+            )
+        else:
+            parts.append(
+                "<!-- readme:custom-start -->\n"
+                "<!-- Add your project-specific Features, Architecture, Screenshots & FAQ here. Everything outside these markers is auto-managed by repo-template. -->\n"
+                f"## ✨ Features\n\n- Built for **{repo_type}** with standardized CI, security scanning, and documentation.\n<!-- readme:custom-end -->"
+            )
     install_md = _build_installation(
         repo_slug, repo_name, repo_type, domain, readme_cfg
     )

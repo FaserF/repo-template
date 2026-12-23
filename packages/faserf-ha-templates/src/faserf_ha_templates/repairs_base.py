@@ -195,3 +195,42 @@ async def async_build_auth_repair_flow(
     del hass, issue_id, data
     cls = build_auth_expired_repair_flow_class()
     return cls()
+
+
+def async_create_reauth_issue(
+    hass: HomeAssistant,
+    domain: str,
+    entry_id: str,
+    *,
+    status_code: int = 401,
+    reason: str = "Authentication required",
+    translation_key: str = "auth_renewal_required",
+    learn_more_url: str | None = None,
+) -> None:
+    """Create a standardized HTTP 401/403 reauth repair issue for an entry."""
+    async_create_auth_expired_issue(
+        hass,
+        domain,
+        entry_id,
+        issue_id=f"auth_renewal_required_{entry_id}",
+        translation_key=translation_key,
+        translation_placeholders={"status_code": str(status_code), "error": reason},
+        learn_more_url=learn_more_url,
+        data={"status_code": status_code, "error": reason},
+    )
+
+
+def async_clear_reauth_issue(
+    hass: HomeAssistant,
+    domain: str,
+    entry_id: str,
+    *,
+    extra_issue_ids: tuple[str, ...] = (),
+) -> None:
+    """Clear standard reauth / auth_expired repair issues once auth recovers."""
+    for issue_id in (
+        f"auth_renewal_required_{entry_id}",
+        f"auth_expired_{entry_id}",
+        *extra_issue_ids,
+    ):
+        async_delete_repair_issue(hass, domain, issue_id)

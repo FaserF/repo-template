@@ -240,6 +240,25 @@ class BackoffCoordinator(DataUpdateCoordinator[dict[str, Any]]):  # type: ignore
                 )
             return False
 
+    def is_transient_startup_503(self, status_code: int, max_attempts: int = 3) -> bool:
+        """Return True if a 503 during initial startup grace window should retry quietly."""
+        return status_code == 503 and self._unreachable_count < max_attempts
+
+    async def async_export_diagnostics_backup(self) -> dict[str, Any]:
+        """Export a redacted state snapshot suitable for HA diagnostics or backup hooks."""
+        return {
+            "name": self.name,
+            "unreachable_count": self._unreachable_count,
+            "auth_failed": self._auth_failed,
+            "auth_failed_reason": self._auth_failed_reason,
+            "update_interval_s": (
+                self.update_interval.total_seconds()
+                if self.update_interval is not None
+                else None
+            ),
+            "has_data": self.data is not None,
+        }
+
 
 __all__ = [
     "DEFAULT_MAX_BACKOFF_SEC",

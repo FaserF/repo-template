@@ -1,10 +1,25 @@
 """FaserF Home Assistant Add-on SDK."""
 
 from .addon_auth import AddonAuthConfig, AddonAuthManager
+from .backup_hooks import (
+    BACKUP_FORMAT_VERSION,
+    compute_checksum,
+    export_state,
+    read_backup_file,
+    restore_state,
+    write_backup_file,
+)
 from .ha_addon_discovery import (
     SupervisorDiscoveryClient,
     build_mcp_config,
     default_addon_hostname,
+)
+from .health_routes import (
+    SCHEMA_VERSION as HEALTH_SCHEMA_VERSION,
+)
+from .health_routes import (
+    build_health_payload,
+    make_aiohttp_health_routes,
 )
 from .heartbeat_mutex import HeartbeatMutex
 from .logging_utils import (
@@ -19,25 +34,36 @@ from .logging_utils import (
     setup_addon_logging,
 )
 from .release_cache import ETagReleaseCache
+from .telemetry_hooks import JsonlTelemetryEmitter
 from .terminal_bridge import TerminalBridge, TerminalTarget
 
 __all__ = [
+    "BACKUP_FORMAT_VERSION",
+    "HEALTH_SCHEMA_VERSION",
     "AddonAuthConfig",
     "AddonAuthManager",
     "AddonLogConfig",
     "ETagReleaseCache",
     "HaLogFormatter",
     "HeartbeatMutex",
+    "JsonlTelemetryEmitter",
     "RingBufferHandler",
     "SecretRedactingFilter",
     "SupervisorDiscoveryClient",
     "TerminalBridge",
     "TerminalTarget",
+    "build_health_payload",
     "build_mcp_config",
+    "compute_checksum",
     "create_aiohttp_log_middleware",
     "default_addon_hostname",
+    "export_state",
     "install_asyncio_exception_handler",
     "load_addon_log_config",
+    "make_aiohttp_health_routes",
     "make_log_routes",
+    "read_backup_file",
+    "restore_state",
     "setup_addon_logging",
+    "write_backup_file",
 ]
