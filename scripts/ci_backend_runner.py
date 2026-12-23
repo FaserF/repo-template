@@ -124,8 +124,8 @@ def _install_deps(inst: list[str], is_ha: bool) -> None:
         _run([sys.executable, "-m", "pip", "install", "--no-deps", *ha_reqs])
     if not _has_import("faserf_ha_templates") and _uses_ha_templates():
         for target in (
-            "https://github.com/FaserF/repo-template/releases/download/v7.0.1/faserf_ha_templates-7.0.1-py3-none-any.whl",
-            "https://github.com/FaserF/repo-template/releases/download/v6.2.0/faserf_ha_templates-6.2.0-py3-none-any.whl",
+            "https://github.com/FaserF/repo-template/releases/download/v8.2.1/faserf_ha_templates-8.2.1-py3-none-any.whl",
+            "https://github.com/FaserF/repo-template/releases/download/v8.0.8/faserf_ha_templates-8.0.8-py3-none-any.whl",
             "faserf-ha-templates",
         ):
             if _run([*inst, "--no-deps", target], check=False) == 0:
@@ -199,11 +199,52 @@ def _run_ruff_and_mypy(inst: list[str], tier: str, is_ha: bool) -> None:
         _run(["mypy", "--no-warn-unused-ignores", *mypy_args, target])
 
 
+def _detect_cov_targets(is_ha: bool) -> list[str]:
+    if is_ha and pathlib.Path("custom_components").is_dir():
+        return ["custom_components"]
+    candidates = [
+        d
+        for d in ("app", "src", "backend/app", "packages", "scripts")
+        if pathlib.Path(d).is_dir() and any(pathlib.Path(d).rglob("*.py"))
+    ]
+    return candidates
+
+
+def _build_pytest_cmd(tier: str, is_ha: bool, min_cov: str) -> list[str]:
+    if tier == "short":
+        return [
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/",
+            "-q",
+            "--maxfail=3",
+            "-m",
+            "not slow and not e2e and not live",
+            "--timeout=30",
+        ]
+    cmd = [sys.executable, "-m", "pytest", "tests/", "-v", "--timeout=60"]
+    targets = _detect_cov_targets(is_ha)
+    for t in targets:
+        cmd.append(f"--cov={t}")
+    if targets:
+        cmd.append("--cov-report=xml")
+        cmd.append("--cov-report=term-missing:skip-covered")
+        try:
+            cov_val = int(float(min_cov))
+        except ValueError:
+            cov_val = 70
+        if cov_val > 0:
+            cmd.append(f"--cov-fail-under={cov_val}")
+    return cmd
+
+
 def main() -> int:
     tier = os.environ.get("TIER", "normal")
     is_ha = os.environ.get("IS_HA", "false") == "true"
     has_alembic = os.environ.get("HAS_ALEMBIC", "false") == "true"
-    tpl_ref = os.environ.get("TPL_REF", "v7")
+    tpl_ref = os.environ.get("TPL_REF", "v8")
+    min_cov = os.environ.get("MIN_COVERAGE", "70")
     inst = _installer()
     _install_deps(inst, is_ha)
     _run_ruff_and_mypy(inst, tier, is_ha)
@@ -216,49 +257,26 @@ def main() -> int:
         _run([*inst, "packaging"])
         _run([sys.executable, "script/check_quality_scale.py"])
     if tier != "short" and has_alembic:
-        if pathlib.Path("backend/alembic.ini").is_file():
-            _run(
-                ["alembic", "upgrade", "head"], cwd=pathlib.Path("backend"), check=False
-            )
-        else:
-            _run(["alembic", "upgrade", "head"], check=False)
+        alembic_env = dict(os.environ)
+        alembic_env.setdefault("DATABASE_URL", "sqlite:///./.tmp-ci-alembic.db")
+        alembic_cwd = (
+            pathlib.Path("backend")
+            if pathlib.Path("backend/alembic.ini").is_file()
+            else None
+        )
+        rc = subprocess.run(
+            ["alembic", "upgrade", "head"],
+            cwd=str(alembic_cwd) if alembic_cwd else None,
+            env=alembic_env,
+            check=False,
+        ).returncode
+        if rc != 0:
+            return rc
 
     env = dict(os.environ)
     env["PYTHONPATH"] = f".{os.pathsep}scripts"
     if pathlib.Path("tests").is_dir():
-        if tier == "short":
-            cmd = [
-                sys.executable,
-                "-m",
-                "pytest",
-                "tests/",
-                "-q",
-                "--maxfail=3",
-                "-m",
-                "not slow and not e2e and not live",
-                "--timeout=30",
-            ]
-        elif is_ha and pathlib.Path("custom_components").is_dir():
-            cmd = [
-                sys.executable,
-                "-m",
-                "pytest",
-                "tests/",
-                "-v",
-                "--timeout=60",
-                "--cov=custom_components",
-                "--cov-report=xml",
-            ]
-        else:
-            cmd = [
-                sys.executable,
-                "-m",
-                "pytest",
-                "tests/",
-                "-v",
-                "--timeout=60",
-                "--cov-report=xml",
-            ]
+        cmd = _build_pytest_cmd(tier, is_ha, min_cov)
         rc = subprocess.run(cmd, env=env, check=False).returncode
         if rc != 0:
             return rc

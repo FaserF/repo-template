@@ -27,6 +27,10 @@ on:
         description: "Run live HA Dev / Jellyfin / Container E2E ('auto', 'true', 'false')"
         type: string
         default: "auto"
+      min_coverage:
+        description: "Minimum required code coverage percentage (0-100) for non-short CI runs"
+        type: number
+        default: 70
 
     outputs:
       archetype:
@@ -165,6 +169,7 @@ jobs:
           NORMAL_CMD: ${{ needs.detect.outputs.testing_normal_cmd }}
           FULL_CMD: ${{ needs.detect.outputs.testing_full_cmd }}
           API_HEALTH_URL: ${{ needs.detect.outputs.testing_api_health_url }}
+          MIN_COVERAGE: ${{ inputs.min_coverage }}
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           RUNNER="scripts/ci_backend_runner.py"
@@ -192,9 +197,10 @@ jobs:
         if: needs.detect.outputs.is_go == 'true'
         env:
           TIER: ${{ needs.detect.outputs.tier }}
+          MIN_COVERAGE: ${{ inputs.min_coverage }}
         run: |
           for d in $(find . -maxdepth 3 -name "go.mod" -not -path "*/vendor/*" -not -path "*/node_modules/*" -exec dirname {} \; | sort -u); do
-            (cd "$d" && go vet ./... && if [ "$TIER" = "short" ]; then go test -short ./...; elif [ "$TIER" = "full" ]; then go test -v -race -coverprofile=coverage.out ./...; else go test -v -race ./...; fi)
+            (cd "$d" && go vet ./... && if [ "$TIER" = "short" ]; then go test -short ./...; else go test -v -race -coverprofile=coverage.out ./... && python3 -c "import os, re, subprocess, sys; out = subprocess.check_output(['go', 'tool', 'cover', '-func=coverage.out'], text=True); m = re.search(r'^total:\s+\(statements\)\s+([\d.]+)%', out, re.M); pct = float(m.group(1)) if m else 0.0; req = float(os.environ.get('MIN_COVERAGE', '70')); print(f'Go coverage: {pct:.1f}% (min {req:.1f}%)'); sys.exit(0 if pct >= req else 1)"; fi)
           done
 
       - name: Setup .NET
@@ -207,6 +213,7 @@ jobs:
         if: needs.detect.outputs.is_dotnet == 'true'
         env:
           TIER: ${{ needs.detect.outputs.tier }}
+          MIN_COVERAGE: ${{ inputs.min_coverage }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           RESTORE_ARGS=()
@@ -220,7 +227,8 @@ jobs:
           dotnet restore "${RESTORE_ARGS[@]}"
           dotnet build -c Release --no-restore
           if [ "$TIER" != "short" ]; then
-            dotnet test -c Release --no-build
+            dotnet test -c Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults
+            python3 -c "import glob, os, sys, xml.etree.ElementTree as ET; files = glob.glob('TestResults/**/coverage.cobertura.xml', recursive=True); req = float(os.environ.get('MIN_COVERAGE', '70')); sys.exit(0) if not files else None; rates = [float(ET.parse(f).getroot().attrib.get('line-rate', 0)) * 100 for f in files]; avg = sum(rates) / len(rates); print(f'.NET line coverage: {avg:.1f}% (min {req:.1f}%) across {len(files)} report(s)'); sys.exit(0 if avg >= req else 1)"
           fi
 
       - name: Setup Flutter
@@ -235,6 +243,7 @@ jobs:
         if: needs.detect.outputs.is_flutter == 'true'
         env:
           TIER: ${{ needs.detect.outputs.tier }}
+          MIN_COVERAGE: ${{ inputs.min_coverage }}
         run: |
           if [ ! -f pubspec.yaml ]; then
             FLUTTER_SUB=$(find . -maxdepth 3 -name pubspec.yaml -not -path './.*' | sort | head -n 1)
@@ -243,7 +252,8 @@ jobs:
           flutter pub get
           flutter analyze --fatal-infos .
           if [ "$TIER" != "short" ] && [ -d test ]; then
-            flutter test
+            flutter test --coverage
+            python3 -c "import os, pathlib, sys; p = pathlib.Path('coverage/lcov.info'); req = float(os.environ.get('MIN_COVERAGE', '70')); sys.exit(0) if not p.is_file() else None; lines = p.read_text(encoding='utf-8').splitlines(); lf = sum(int(l[3:]) for l in lines if l.startswith('LF:')); lh = sum(int(l[3:]) for l in lines if l.startswith('LH:')); pct = (lh / lf * 100.0) if lf else 0.0; print(f'Flutter line coverage: {pct:.1f}% ({lh}/{lf}, min {req:.1f}%)'); sys.exit(0 if pct >= req else 1)"
           fi
           if [ "$TIER" = "full" ]; then
             if [ -d web ]; then
@@ -345,6 +355,18 @@ jobs:
           [ -f "$INFRA" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
           python3 "$INFRA" validate-config
 
+      - name: Ecosystem Contract & Spec Validation
+        env:
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          IS_PRIVATE: ${{ github.event.repository.private == true && 'true' || 'false' }}
+          ARCHETYPE: ${{ needs.detect.outputs.archetype }}
+        run: |
+          CONTRACT="scripts/check_ecosystem_contracts.py"
+          [ -f "$CONTRACT" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_ecosystem_contracts.py" -o /tmp/check_ecosystem_contracts.py; CONTRACT="/tmp/check_ecosystem_contracts.py"; }
+          FLAGS=""
+          [ "$IS_PRIVATE" = "true" ] && FLAGS="--allow-private"
+          python3 "$CONTRACT" --repo-root . --archetype "$ARCHETYPE" $FLAGS
+
       - name: Template Drift Guard & Auto-Revert
         if: >-
           hashFiles('.github/template-sync.json') != '' &&
@@ -390,7 +412,7 @@ jobs:
       !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       needs.detect.outputs.testing_e2e_start_cmd != '' &&
-      (needs.detect.outputs.tier == 'full' || (needs.detect.outputs.tier == 'normal' && needs.detect.outputs.testing_e2e_on_pr == 'true'))
+      needs.detect.outputs.tier != 'short'
     timeout-minutes: 20
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && (vars.RUNNER_ROUTING_V2 == 'true' && fromJSON('["self-hosted", "linux", "heavy"]') || fromJSON('["self-hosted", "linux"]')) || 'ubuntu-latest') }}
     steps:
@@ -440,7 +462,7 @@ jobs:
       !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       (needs.detect.outputs.e2e_strategy == 'ha-dev' || needs.detect.outputs.e2e_strategy == 'ha-config') &&
-      (inputs.run_live_e2e == 'true' || (inputs.run_live_e2e == 'auto' && (needs.detect.outputs.tier == 'full' || needs.detect.outputs.testing_ha_dev_on_pr == 'true' || contains(github.event.pull_request.labels.*.name, 'ha-live-e2e'))))
+      (inputs.run_live_e2e == 'true' || (inputs.run_live_e2e == 'auto' && needs.detect.outputs.tier != 'short'))
     uses: ./.github/workflows/reusable-ha-dev-live-test.yml
     with:
       target_type: ${{ needs.detect.outputs.e2e_strategy == 'ha-config' && 'ha-config' || 'integration' }}
@@ -484,7 +506,7 @@ jobs:
       !contains(needs.*.result, 'cancelled') &&
       needs.detect.outputs.e2e_strategy == 'container-web' &&
       needs.detect.outputs.testing_container_e2e == 'true' &&
-      (inputs.run_live_e2e == 'true' || (inputs.run_live_e2e == 'auto' && (needs.detect.outputs.tier == 'full' || needs.detect.outputs.testing_e2e_on_pr == 'true')))
+      (inputs.run_live_e2e == 'true' || (inputs.run_live_e2e == 'auto' && needs.detect.outputs.tier != 'short'))
     uses: ./.github/workflows/reusable-container-e2e.yml
     with:
       port: ${{ needs.detect.outputs.testing_container_port }}

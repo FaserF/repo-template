@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
 from readme_introspect import introspect_repo
-
-import re
 
 _BARE_URL_RE = re.compile(r"(?<![`(\[<])(https?://[^\s|`>)\]]+)")
 _BARE_EMAIL_RE = re.compile(r"(?<![`\w.+\-])([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})(?![`\w])")

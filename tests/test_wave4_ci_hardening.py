@@ -1,0 +1,91 @@
+"""Unit tests for Wave 4 CI hardening: coverage gates, contracts, and fork fallback."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import check_ecosystem_contracts as contracts  # noqa: E402
+import ci_backend_runner as backend  # noqa: E402
+
+
+def test_build_pytest_cmd_short_skips_coverage() -> None:
+    cmd = backend._build_pytest_cmd("short", is_ha=False, min_cov="70")
+    assert "-m" in cmd
+    assert not any(a.startswith("--cov-fail-under=") for a in cmd)
+
+
+def test_build_pytest_cmd_normal_enforces_coverage(tmp_path: Path, monkeypatch) -> None:
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "main.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cmd = backend._build_pytest_cmd("normal", is_ha=False, min_cov="70")
+    assert "--cov=app" in cmd
+    assert "--cov-fail-under=70" in cmd
+    assert "--cov-report=xml" in cmd
+
+
+def test_build_pytest_cmd_ha_targets_custom_components(
+    tmp_path: Path, monkeypatch
+) -> None:
+    (tmp_path / "custom_components" / "demo").mkdir(parents=True)
+    (tmp_path / "custom_components" / "demo" / "__init__.py").write_text(
+        "", encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+    cmd = backend._build_pytest_cmd("normal", is_ha=True, min_cov="75")
+    assert "--cov=custom_components" in cmd
+    assert "--cov-fail-under=75" in cmd
+
+
+def test_check_ecosystem_contracts_passes_on_repo_template() -> None:
+    errors, _warnings = contracts.validate_repo(ROOT, allow_private=False)
+    assert errors == []
+
+
+def test_check_ecosystem_contracts_flags_private_leak(tmp_path: Path) -> None:
+    (tmp_path / "config.py").write_text(
+        'URL = "https://secret.tailnet.fabiseitz.de"\n', encoding="utf-8"
+    )
+    errors, _ = contracts.validate_repo(tmp_path, allow_private=False)
+    assert len(errors) == 1
+    assert "Privacy leak" in errors[0]
+
+    errors_priv, _ = contracts.validate_repo(tmp_path, allow_private=True)
+    assert errors_priv == []
+
+
+def test_check_ecosystem_contracts_flags_bad_spec(tmp_path: Path) -> None:
+    spec_dir = tmp_path / "shared" / "ecosystem"
+    spec_dir.mkdir(parents=True)
+    (spec_dir / "ha-auth-spec.json").write_text(json.dumps({}), encoding="utf-8")
+    errors = contracts._check_specs({"ha-auth-spec": {}})
+    assert any("supported_modes" in e for e in errors)
+
+
+def test_check_health_contract_warns_when_missing(tmp_path: Path) -> None:
+    (tmp_path / "server.py").write_text("print('hi')\n", encoding="utf-8")
+    warnings = contracts._check_health_contract(tmp_path, "container-web")
+    assert len(warnings) == 1
+
+    (tmp_path / "server.py").write_text('route = "/api/health"\n', encoding="utf-8")
+    assert contracts._check_health_contract(tmp_path, "container-web") == []
+
+
+def test_reusable_workflows_have_wave4_gates() -> None:
+    ci_core = (ROOT / ".github/workflows/reusable-ci-core.yml").read_text(
+        encoding="utf-8"
+    )
+    ci = (ROOT / ".github/workflows/reusable-ci.yml").read_text(encoding="utf-8")
+    ha_live = (ROOT / ".github/workflows/reusable-ha-dev-live-test.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "min_coverage:" in ci
+    assert "min_coverage:" in ci_core
+    assert "check_ecosystem_contracts.py" in ci_core
+    assert "IS_FORK_PR:" in ha_live
+    assert "needs_fallback=true" in ha_live

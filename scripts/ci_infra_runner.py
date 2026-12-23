@@ -34,7 +34,7 @@ def cmd_detect_matrix() -> int:
                 ],
                 check=False,
             )
-    tpl_ref = os.environ.get("TPL_REF", "v7")
+    tpl_ref = os.environ.get("TPL_REF", "v8")
     detect = Path("scripts/ci_matrix_detect.py")
     caps = Path("scripts/ci_matrix_capabilities.py")
     paths_mod = Path("scripts/ci_matrix_paths.py")
@@ -110,7 +110,12 @@ def cmd_validate_config() -> int:
     if Path("scripts/render_readme.py").is_file() and cfg.is_file():
         subprocess.run(
             [sys.executable, "scripts/render_readme.py", "--root", ".", "--check"],
-            check=False,
+            check=True,
+        )
+    if Path("scripts/check_readme_parity.py").is_file():
+        subprocess.run(
+            [sys.executable, "scripts/check_readme_parity.py", "--root", "."],
+            check=True,
         )
     if Path(".scripts/sync_shared_base.py").is_file():
         subprocess.run(
@@ -159,6 +164,13 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_validate_config()
     if cmd == "shell-checks":
         return cmd_shell_checks()
+    if cmd == "contracts":
+        script = Path("scripts/check_ecosystem_contracts.py")
+        if script.is_file():
+            return subprocess.run(
+                [sys.executable, str(script), "--repo-root", "."], check=False
+            ).returncode
+        return 0
     print(f"Unknown command: {cmd}", file=sys.stderr)
     return 2
 

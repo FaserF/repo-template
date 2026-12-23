@@ -89,11 +89,22 @@ jobs:
           HA_DEV_TOKEN: ${{ secrets.HA_DEV_TOKEN }}
           HA_DEV_CONTROL_TOKEN: ${{ secrets.HA_DEV_CONTROL_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_FORK_PR: ${{ github.event.pull_request.head.repo.fork == true && 'true' || 'false' }}
           TARGET_TYPE: ${{ inputs.target_type }}
           DOMAIN: ${{ steps.meta.outputs.domain }}
           TARGET_REF: ${{ inputs.ref || github.sha }}
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
+          if [ "$IS_FORK_PR" = "true" ] || [ -z "$HA_DEV_URL" ] || [ -z "$HA_DEV_TOKEN" ]; then
+            echo "::notice::HA Dev secrets unavailable or fork PR; using ephemeral HA Core Docker fallback."
+            echo "exit_code=42" >> "$GITHUB_OUTPUT"
+            if [ "${{ inputs.allow_docker_fallback }}" = "true" ]; then
+              echo "needs_fallback=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "needs_fallback=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           SCRIPT="scripts/ha_dev_live_verify.py"
           if [ ! -f "$SCRIPT" ]; then
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ha_dev_live_verify.py" -o /tmp/ha_dev_live_verify.py
