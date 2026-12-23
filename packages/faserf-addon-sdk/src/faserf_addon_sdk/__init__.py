@@ -40,11 +40,13 @@ from .terminal_bridge import TerminalBridge, TerminalTarget
 try:
     from .update_routes import register_update_routes
 except ImportError as _update_exc:
+    _update_err = _update_exc
+
     def register_update_routes(*_args: object, **_kwargs: object) -> None:
         raise ImportError(
             "register_update_routes requires the 'update' extra: "
             "pip install 'faserf-addon-sdk[update]'"
-        ) from _update_exc
+        ) from _update_err
 
 __all__ = [
     "BACKUP_FORMAT_VERSION",
