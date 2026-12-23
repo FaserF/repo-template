@@ -108,7 +108,7 @@ jobs:
       - name: Check Bot App Secrets
         id: app-token-check
         env: { BOT_APP_ID: "${{ secrets.BOT_APP_ID }}", BOT_PRIVATE_KEY: "${{ secrets.BOT_PRIVATE_KEY }}" }
-        run: test -n "$BOT_APP_ID" && test -n "$BOT_PRIVATE_KEY" && echo "ready=true" >> "$GITHUB_OUTPUT" || (echo "ready=false" >> "$GITHUB_OUTPUT" && echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN.")
+        run: if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."; fi
 
       - name: Generate Bot Token
         id: app-token
@@ -204,7 +204,7 @@ jobs:
         working-directory: frontend
         env: { NODE_AUTH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         shell: bash
-        run: npm ci && (node -e "const s=require('./package.json').scripts||{}; process.exit(s['build:release']?0:1)" && npm run build:release || npm run build)
+        run: npm ci && if node -e "const s=require('./package.json').scripts||{}; process.exit(s['build:release']?0:1)"; then npm run build:release; else npm run build; fi
       - name: Package HACS Zip Release
         id: hacs-zip
         if: steps.meta.outputs.skip_release != 'true'
@@ -384,7 +384,7 @@ jobs:
       - name: Check Bot App Secrets
         id: app-token-check-2
         env: { BOT_APP_ID: "${{ secrets.BOT_APP_ID }}", BOT_PRIVATE_KEY: "${{ secrets.BOT_PRIVATE_KEY }}" }
-        run: test -n "$BOT_APP_ID" && test -n "$BOT_PRIVATE_KEY" && echo "ready=true" >> "$GITHUB_OUTPUT" || (echo "ready=false" >> "$GITHUB_OUTPUT" && echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN.")
+        run: if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."; fi
 
       - name: Generate Counterpart Sync Token
         id: sync-token

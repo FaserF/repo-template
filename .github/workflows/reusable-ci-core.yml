@@ -322,7 +322,7 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           TPL_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts"
-          fetch_s() { [ -f "scripts/$1" ] && echo "scripts/$1" || { curl -fsSL "$TPL_RAW/$1" -o "/tmp/$1" && echo "/tmp/$1"; }; }
+          fetch_s() { if [ -f "scripts/$1" ]; then echo "scripts/$1"; else curl -fsSL "$TPL_RAW/$1" -o "/tmp/$1" && echo "/tmp/$1"; fi; }
           UX_SCRIPT="$(fetch_s test_ux_compliance.mjs)"
           CONTRACT_SCRIPT="$(fetch_s validate_ui_contract.mjs)"
           TOKENS_SCRIPT="$(fetch_s check_css_tokens.mjs)"
