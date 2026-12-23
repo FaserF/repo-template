@@ -85,7 +85,10 @@ def test_auto_register_missing_ha_repos_detects_manifests(tmp_path: Path) -> Non
         url = cmd[-1]
         if url == "repos/FaserF/ha-new/contents/custom_components":
             return 0, json.dumps([{"type": "dir", "name": "new_comp"}]), ""
-        if url == "repos/FaserF/ha-new/contents/custom_components/new_comp/manifest.json":
+        if (
+            url
+            == "repos/FaserF/ha-new/contents/custom_components/new_comp/manifest.json"
+        ):
             return 0, "{}", ""
         if url == "repos/FaserF/not-ha/contents/custom_components":
             return 1, "", "404"

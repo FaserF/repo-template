@@ -96,7 +96,9 @@ def append_repo_to_fleet_manifest(
         data = loaded
 
     repos = [r for r in (data.get("repos") or []) if isinstance(r, dict)]
-    if any(str(r.get("name") or "").strip().lower() == clean_name.lower() for r in repos):
+    if any(
+        str(r.get("name") or "").strip().lower() == clean_name.lower() for r in repos
+    ):
         return False
 
     new_entry: dict[str, Any] = {"name": clean_name, "type": repo_type, "eco": eco}
@@ -105,7 +107,11 @@ def append_repo_to_fleet_manifest(
 
     # Preserve comments & formatting when inserting into an existing YAML file.
     if raw_text and "repos:" in raw_text:
-        block_lines = [f"  - name: {clean_name}", f"    type: {repo_type}", f"    eco: {eco}"]
+        block_lines = [
+            f"  - name: {clean_name}",
+            f"    type: {repo_type}",
+            f"    eco: {eco}",
+        ]
         if language is not None:
             block_lines.append(f"    language: {language}")
         block = "\n".join(block_lines) + "\n"
@@ -149,13 +155,17 @@ def append_repo_to_fleet_manifest(
             i += 1
 
         if insert_idx is None:
-            insert_idx = last_same_type_end if last_same_type_end is not None else len(lines)
+            insert_idx = (
+                last_same_type_end if last_same_type_end is not None else len(lines)
+            )
         updated = "".join(lines[:insert_idx]) + block + "".join(lines[insert_idx:])
         fleet_path.write_text(updated, encoding="utf-8", newline="\n")
         return True
 
     repos.append(new_entry)
-    repos.sort(key=lambda r: (str(r.get("type") or ""), str(r.get("name") or "").lower()))
+    repos.sort(
+        key=lambda r: (str(r.get("type") or ""), str(r.get("name") or "").lower())
+    )
     data["repos"] = repos
     fleet_path.write_text(
         yaml.safe_dump(data, sort_keys=False), encoding="utf-8", newline="\n"
@@ -303,7 +313,9 @@ def scaffold_repository(
             overwrite=overwrite,
         ):
             written.append(f"custom_components/{domain}/const.py")
-        sentinel_src = tpl_root / "templates" / "ha-integration" / "ha_sentinel_discovery.py"
+        sentinel_src = (
+            tpl_root / "templates" / "ha-integration" / "ha_sentinel_discovery.py"
+        )
         if sentinel_src.is_file() and _write_if_missing_or_forced(
             comp_dir / "ha_sentinel_discovery.py",
             sentinel_src.read_text(encoding="utf-8"),

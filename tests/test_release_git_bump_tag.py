@@ -16,9 +16,7 @@ def test_stage_existing_paths_stages_version_with_unmatched_globs(
     tmp_path: pathlib.Path, monkeypatch
 ) -> None:
     subprocess.run(["git", "init", "-b", "main"], cwd=tmp_path, check=True)
-    subprocess.run(
-        ["git", "config", "user.name", "Test Bot"], cwd=tmp_path, check=True
-    )
+    subprocess.run(["git", "config", "user.name", "Test Bot"], cwd=tmp_path, check=True)
     subprocess.run(
         ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
     )

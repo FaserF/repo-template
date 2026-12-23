@@ -402,7 +402,9 @@ def cmd_post_dev_bump() -> int:
     if upd.is_file():
         subprocess.run([sys.executable, str(upd), new_dev], check=False)
     _git_identity()
-    _stage_existing_paths(tuple(p for p in _RELEASE_STAMP_PATTERNS if p != "CHANGELOG.md"))
+    _stage_existing_paths(
+        tuple(p for p in _RELEASE_STAMP_PATTERNS if p != "CHANGELOG.md")
+    )
     if (
         subprocess.run(["git", "diff", "--staged", "--quiet"], check=False).returncode
         != 0
