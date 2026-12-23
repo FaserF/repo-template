@@ -108,3 +108,25 @@ def test_install_zip_swap_and_rollback(tmp_path: Path) -> None:
             zip_path, config_dir=tmp_path, domain="demo", expected_version="v2.0.0"
         )
     _ = MagicMock()
+
+
+def test_self_update_owner_repo_derivation() -> None:
+    from faserf_ha_templates.self_update_base import (
+        FaserFIntegrationSelfUpdateEntity,
+        derive_owner_repo_from_manifest,
+    )
+
+    assert (
+        derive_owner_repo_from_manifest(
+            {"documentation": "https://github.com/FaserF/ha-demo"}
+        )
+        == "FaserF/ha-demo"
+    )
+    assert (
+        derive_owner_repo_from_manifest(
+            {"issue_tracker": "https://github.com/FaserF/ha-demo/issues"}
+        )
+        == "FaserF/ha-demo"
+    )
+    assert derive_owner_repo_from_manifest({"documentation": "https://example.com"}) is None
+    assert FaserFIntegrationSelfUpdateEntity is not None

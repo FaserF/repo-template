@@ -26,14 +26,21 @@ def test_sync_vendors_single_domain_and_skips_multi(tmp_path: Path) -> None:
     comp = repo / "custom_components" / "demo"
     comp.mkdir(parents=True)
     (comp / "manifest.json").write_text(json.dumps({"domain": "demo"}), encoding="utf-8")
+    (comp / "strings.json").write_text(json.dumps({}), encoding="utf-8")
+    (comp / "translations").mkdir()
+    (comp / "translations" / "en.json").write_text(json.dumps({}), encoding="utf-8")
+    (comp / "translations" / "de.json").write_text(json.dumps({}), encoding="utf-8")
 
     changes = _Changes()
     tpl_root = Path(__file__).resolve().parents[1]
     sync_ha_update_base(repo, "ha-integration", {}, changes, _Entry, tpl_root)
 
     assert (comp / "update_base.py").is_file()
+    assert (comp / "self_update_base.py").is_file()
     assert (comp / "faserf_update" / "__init__.py").is_file()
     assert (comp / "faserf_update" / "version.py").is_file()
+    assert "restart_required" in (comp / "strings.json").read_text(encoding="utf-8")
+    assert "restart_required" in (comp / "translations" / "de.json").read_text(encoding="utf-8")
     assert any(e.action == "added" for e in changes.scripts)
 
     # Idempotent second run
