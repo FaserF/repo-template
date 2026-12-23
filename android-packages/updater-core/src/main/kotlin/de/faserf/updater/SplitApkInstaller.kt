@@ -42,8 +42,11 @@ object SplitApkInstaller {
                 if (entry.isDirectory) continue
                 val entryName = entry.name.replace('\\', '/')
                 if (!entryName.lowercase().endsWith(".apk")) continue
+                if (entryName.startsWith("/") || entryName.split('/').any { it == ".." }) {
+                    throw SecurityException("Unsafe bundle entry: $entryName")
+                }
                 val baseName = entryName.substringAfterLast('/')
-                if (baseName.isBlank() || baseName.contains("..")) {
+                if (baseName.isBlank()) {
                     throw SecurityException("Unsafe bundle entry: $entryName")
                 }
                 val outFile = File(workDir, baseName)
