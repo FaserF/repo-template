@@ -7,6 +7,15 @@ from typing import Any
 
 from readme_introspect import introspect_repo
 
+import re
+
+_BARE_URL_RE = re.compile(r"(?<![`(\[<])(https?://[^\s|`>)\]]+)")
+
+
+def _sanitize_md_text(text: str) -> str:
+    """Wrap bare HTTP(S) URLs in backticks to satisfy markdownlint MD034."""
+    return _BARE_URL_RE.sub(lambda m: f"`{m.group(1)}`", text)
+
 __version__ = "1.0.0"
 
 
@@ -92,7 +101,7 @@ def build_auto_body(
             "| :--- | :--- | :--- | :--- |",
         ]
         for row in rows:
-            desc = row["description"].replace("|", "\\|").replace("\n", " ")
+            desc = _sanitize_md_text(row["description"].replace("|", "\\|").replace("\n", " "))
             table.append(f"| `{row['key']}` | `{row['scope']}` | `{row['type']}` | {desc} |")
         cfg_text = "\n".join(table)
     elif info["cli_flags"]:
@@ -121,7 +130,7 @@ def build_auto_body(
     if info["connectors"]:
         for conn in info["connectors"]:
             conn_lines.append(
-                f"| **{conn['name']}** | `{conn['protocol']}` | {conn['description']} |"
+                f"| **{conn['name']}** | `{conn['protocol']}` | {_sanitize_md_text(conn['description'])} |"
             )
     else:
         conn_lines.append(
@@ -135,7 +144,7 @@ def build_auto_body(
     if isinstance(ts_override, list) and ts_override:
         ts_lines.extend(f"- {item}" for item in ts_override)
     elif ha.get("errors"):
-        ts_lines.extend(f"- {err}" for err in ha["errors"])
+        ts_lines.extend(f"- {_sanitize_md_text(err)}" for err in ha["errors"])
     else:
         ts_lines.extend(
             [
