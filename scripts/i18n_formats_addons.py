@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from i18n_formats import LANG_FILE_RE, _flatten_dict, _normalize_lang
+
 __version__ = "1.0.0"
 
 if TYPE_CHECKING:
