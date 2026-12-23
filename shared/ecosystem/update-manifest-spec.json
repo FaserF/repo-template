@@ -1,51 +1,83 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/shared/ecosystem/update-manifest-spec.json",
-  "title": "FaserF Unified Cross-Platform Update Manifest Specification",
-  "version": "1.0.0",
-  "description": "Single GitHub Releases update contract across Android APKs, Windows EXEs, Home Assistant add-ons, HACS integrations, and Docker images.",
+  "title": "FaserF Unified Cross-Platform Update Specification",
+  "version": "2.0.0",
+  "description": "GitHub Releases API-only update contract (no client tokens, ETag + persisted cache, Atom/CHANGELOG fallbacks) across Android APKs, Windows EXEs, Home Assistant add-ons, HA integrations, Go services, and Jellyfin plugins. See update-check-spec.md for normative rules.",
+  "spec_doc": "shared/ecosystem/update-check-spec.md",
+  "conformance_dir": "shared/ecosystem/update-conformance",
+  "channels": ["stable", "beta", "dev"],
+  "cadence": {
+    "default_ttl_seconds": 86400,
+    "jitter_ratio": 0.1,
+    "manual_min_interval_seconds": 900,
+    "rate_limit_clamp_seconds": [60, 86400],
+    "error_backoff_seconds": [300, 21600],
+    "request_timeout_seconds": 10
+  },
   "artifact_types": {
     "android_apk": {
       "asset_patterns": ["*.apk"],
-      "integrity": ["sha256", "apk_signature_v2_or_v3"],
-      "install_modes": ["local_adb_pm_install", "package_installer_silent_api31", "package_installer_prompt"],
-      "progress_events": ["checking", "downloading", "verifying", "installing", "installed", "failed"]
+      "integrity": ["sha256_digest_or_sums", "size", "package_name", "version_code_gt_installed", "signer_lineage", "min_sdk", "abi"],
+      "install_modes": ["package_installer_silent_api31", "package_installer_prompt", "shizuku_optional", "root_optional", "action_view_fallback"],
+      "policy_modes": ["AUTO_INSTALL", "DOWNLOAD", "CHECK_ONLY", "OFF"],
+      "progress_events": ["idle", "checking", "available", "downloading", "verifying", "installing", "done", "failed", "rolled_back"]
     },
     "windows_exe": {
       "asset_patterns": ["*-setup.exe", "*.exe", "*.msix"],
-      "integrity": ["sha256", "authenticode_optional"],
-      "install_modes": ["inno_silent", "msiexec_quiet", "portable_replace"],
+      "integrity": ["sha256_digest_or_sums", "authenticode_optional"],
+      "install_modes": ["inno_silent", "nsis_silent", "msiexec_quiet", "portable_replace"],
       "silent_flags": {
         "inno": ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"],
         "nsis": ["/S"]
       },
-      "progress_events": ["checking", "downloading", "verifying", "installing", "installed", "failed"]
+      "progress_events": ["idle", "checking", "available", "downloading", "verifying", "installing", "done", "failed", "rolled_back"]
     },
     "ha_addon": {
-      "channels": ["stable", "beta", "edge"],
-      "source": "supervisor_store",
-      "integrity": ["oci_digest"]
+      "channels": ["stable", "beta", "dev"],
+      "source": "github_releases_and_supervisor",
+      "integrity": ["oci_digest", "sha256_digest_or_sums"],
+      "install_modes": ["supervisor_self_update", "notify_only"]
     },
     "ha_integration": {
-      "channels": ["stable", "prerelease"],
-      "source": "github_releases_hacs",
-      "integrity": ["sha256", "zip_structure"]
+      "channels": ["stable", "beta", "dev"],
+      "source": "github_releases_native",
+      "integrity": ["sha256_digest_or_sums", "zip_manifest_domain_version"],
+      "install_modes": ["native_atomic_swap_with_rollback"],
+      "progress_events": ["idle", "checking", "available", "downloading", "verifying", "installing", "restart_required", "failed", "rolled_back"]
     },
     "docker_image": {
-      "channels": ["latest", "edge", "semver"],
-      "source": "ghcr",
-      "integrity": ["oci_digest"]
+      "channels": ["stable", "beta", "dev"],
+      "source": "github_releases_notify_only",
+      "integrity": ["oci_digest"],
+      "install_modes": ["notify_only"]
+    },
+    "jellyfin_plugin": {
+      "channels": ["stable", "beta", "dev"],
+      "source": "github_releases_notify_only",
+      "integrity": ["md5_or_sha256_manifest"],
+      "install_modes": ["jellyfin_repository_manifest"]
     }
   },
   "github_release_contract": {
+    "releases_endpoint": "https://api.github.com/repos/{owner}/{repo}/releases?per_page=30",
     "latest_endpoint": "https://api.github.com/repos/{owner}/{repo}/releases/latest",
-    "prerelease_endpoint": "https://api.github.com/repos/{owner}/{repo}/releases?per_page=5",
-    "checksum_asset": "SHA256SUMS.txt",
-    "manifest_asset": "faserf-update-manifest.json",
-    "version_normalization": "strip leading 'v' and compare semantic + prerelease identifiers"
+    "atom_fallback": "https://github.com/{owner}/{repo}/releases.atom",
+    "changelog_fallback": "https://raw.githubusercontent.com/{owner}/{repo}/{default_branch}/CHANGELOG.md",
+    "api_version": "2022-11-28",
+    "checksum_primary": "asset.digest (sha256:<hex>)",
+    "checksum_asset": "SHA256SUMS.txt (basename match)",
+    "version_normalization": "strip leading 'v' and '<name>-' prefix, ignore '+build', split letter<->digit runs, semver/calver/prerelease precedence"
+  },
+  "rest_contract": {
+    "status": "GET /api/update/status",
+    "check": "POST /api/update/check",
+    "install": "POST /api/update/install",
+    "settings": "POST /api/update/settings",
+    "events": "GET /api/update/events"
   },
   "telemetry_fields": {
     "required": ["target", "artifact_type", "installed_version", "latest_version", "in_progress"],
-    "optional": ["update_percentage", "release_summary", "release_url", "error", "sha256_verified"]
+    "optional": ["update_percentage", "bytes_downloaded", "bytes_total", "bytes_per_second", "release_summary", "release_url", "source", "stale", "error", "sha256_verified"]
   }
 }

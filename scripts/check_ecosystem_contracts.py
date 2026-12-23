@@ -110,6 +110,39 @@ def _check_health_contract(repo_root: Path, archetype: str) -> list[str]:
     ]
 
 
+def _check_update_conformance(repo_root: Path) -> list[str]:
+    conf_dir = Path(__file__).resolve().parent.parent / "shared" / "ecosystem" / "update-conformance"
+    if not conf_dir.is_dir():
+        conf_dir = repo_root / "shared" / "ecosystem" / "update-conformance"
+    if not conf_dir.is_dir():
+        return []
+    errors: list[str] = []
+    required_files = {
+        "version_compare.json": ("mutable_tags", "normalize_cases", "compare_cases"),
+        "channel_select.json": ("releases", "cases"),
+        "asset_select.json": ("sha256sums_sample", "assets", "cases"),
+        "http_scenarios.json": ("now_ts", "ttl_seconds", "scenarios"),
+        "changelog_aggregate.json": ("releases", "cases"),
+    }
+    for fname, keys in required_files.items():
+        path = conf_dir / fname
+        if not path.is_file():
+            errors.append(f"Missing update conformance fixture: {fname}")
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"Invalid update conformance fixture {fname}: {exc}")
+            continue
+        for key in keys:
+            if key not in data:
+                errors.append(f"Conformance fixture {fname} missing key '{key}'")
+    for fname in ("atom_sample.xml", "changelog_sample.md"):
+        if not (conf_dir / fname).is_file():
+            errors.append(f"Missing update conformance fixture: {fname}")
+    return errors
+
+
 def validate_repo(
     repo_root: Path,
     *,
@@ -120,6 +153,7 @@ def validate_repo(
     warnings: list[str] = []
     specs = _load_specs(repo_root)
     errors.extend(_check_specs(specs))
+    errors.extend(_check_update_conformance(repo_root))
     if not allow_private:
         errors.extend(_check_public_privacy(repo_root))
     warnings.extend(_check_health_contract(repo_root, archetype))

@@ -1,0 +1,32 @@
+{
+  "description": "Cross-language changelog aggregation between installed and target (newest first, channel filtered).",
+  "releases": [
+    {"tag_name": "v1.3.0-beta.1", "name": "v1.3.0-beta.1", "prerelease": true, "draft": false, "published_at": "2026-12-22T00:00:00Z", "body": "Beta 1 feature"},
+    {"tag_name": "v1.2.1", "name": "v1.2.1", "prerelease": false, "draft": false, "published_at": "2026-12-21T00:00:00Z", "body": "Hotfix #42"},
+    {"tag_name": "v1.2.0", "name": "v1.2.0", "prerelease": false, "draft": false, "published_at": "2026-12-20T00:00:00Z", "body": "Minor release"},
+    {"tag_name": "v1.1.0", "name": "v1.1.0", "prerelease": false, "draft": false, "published_at": "2026-12-10T00:00:00Z", "body": "Old release"}
+  ],
+  "cases": [
+    {
+      "name": "stable_aggregates_between_excluding_beta_and_installed",
+      "installed": "1.1.0",
+      "channel": "stable",
+      "expected_target": "v1.2.1",
+      "expected_between": ["v1.2.1", "v1.2.0"]
+    },
+    {
+      "name": "beta_aggregates_stable_and_beta_newest_first",
+      "installed": "1.1.0",
+      "channel": "beta",
+      "expected_target": "v1.3.0-beta.1",
+      "expected_between": ["v1.3.0-beta.1", "v1.2.1", "v1.2.0"]
+    },
+    {
+      "name": "up_to_date_empty_between",
+      "installed": "1.2.1",
+      "channel": "stable",
+      "expected_target": null,
+      "expected_between": []
+    }
+  ]
+}

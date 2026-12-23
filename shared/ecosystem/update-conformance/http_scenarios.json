@@ -1,0 +1,86 @@
+{
+  "description": "Cross-language HTTP check pipeline, ETag, rate-limit backoff, and fallback scenarios.",
+  "now_ts": 1766469600,
+  "ttl_seconds": 86400,
+  "manual_min_interval_seconds": 900,
+  "scenarios": [
+    {
+      "name": "fresh_200_persists_etag",
+      "initial_cache": null,
+      "force": false,
+      "api_response": {"status": 200, "headers": {"ETag": "\"e1\""}, "body_releases": ["v1.2.0"]},
+      "expected_source": "api",
+      "expected_etag": "\"e1\"",
+      "expected_stale": false,
+      "expected_tags": ["v1.2.0"]
+    },
+    {
+      "name": "304_keeps_cached_releases",
+      "initial_cache": {"etag": "\"e1\"", "fetched_at": 1766300000, "next_allowed_at": 0, "backoff_step": 2, "source": "api", "tags": ["v1.2.0"]},
+      "force": false,
+      "api_response": {"status": 304, "headers": {}},
+      "expected_source": "api",
+      "expected_etag": "\"e1\"",
+      "expected_stale": false,
+      "expected_backoff_step": 0,
+      "expected_tags": ["v1.2.0"]
+    },
+    {
+      "name": "403_ratelimit_uses_reset_and_atom_fallback",
+      "initial_cache": {"etag": "\"e1\"", "fetched_at": 1766300000, "next_allowed_at": 0, "backoff_step": 0, "source": "api", "tags": ["v1.1.0"]},
+      "force": false,
+      "api_response": {"status": 403, "headers": {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1766473200"}},
+      "atom_response": {"status": 200, "fixture": "atom_sample.xml"},
+      "changelog_response": {"status": 200, "fixture": "changelog_sample.md"},
+      "expected_source": "atom",
+      "expected_etag": "\"e1\"",
+      "expected_next_allowed_at": 1766473200,
+      "expected_stale": false,
+      "expected_tags": ["v1.2.0", "v1.1.0"]
+    },
+    {
+      "name": "429_retry_after_clamped_min_60",
+      "initial_cache": null,
+      "force": false,
+      "api_response": {"status": 429, "headers": {"Retry-After": "10"}},
+      "atom_response": {"status": 503},
+      "changelog_response": {"status": 200, "fixture": "changelog_sample.md"},
+      "expected_source": "raw",
+      "expected_next_allowed_at": 1766469660,
+      "expected_stale": false,
+      "expected_tags": ["v1.2.0", "v1.1.0"]
+    },
+    {
+      "name": "500_all_fail_returns_stale_without_clobber",
+      "initial_cache": {"etag": "\"e1\"", "fetched_at": 1766300000, "next_allowed_at": 0, "backoff_step": 0, "source": "api", "tags": ["v1.1.0"]},
+      "force": false,
+      "api_response": {"status": 500, "headers": {}},
+      "atom_response": {"status": 500},
+      "changelog_response": {"status": 404},
+      "expected_source": "cache",
+      "expected_etag": "\"e1\"",
+      "expected_stale": true,
+      "expected_backoff_step": 1,
+      "expected_next_allowed_at": 1766469900,
+      "expected_tags": ["v1.1.0"]
+    },
+    {
+      "name": "force_within_15min_cooldown_skips_network",
+      "initial_cache": {"etag": "\"e1\"", "fetched_at": 1766469100, "next_allowed_at": 0, "backoff_step": 0, "source": "api", "tags": ["v1.2.0"]},
+      "force": true,
+      "api_response": null,
+      "expected_source": "api",
+      "expected_stale": false,
+      "expected_tags": ["v1.2.0"]
+    },
+    {
+      "name": "within_24h_ttl_skips_network",
+      "initial_cache": {"etag": "\"e1\"", "fetched_at": 1766466000, "next_allowed_at": 0, "backoff_step": 0, "source": "api", "tags": ["v1.2.0"]},
+      "force": false,
+      "api_response": null,
+      "expected_source": "api",
+      "expected_stale": false,
+      "expected_tags": ["v1.2.0"]
+    }
+  ]
+}
