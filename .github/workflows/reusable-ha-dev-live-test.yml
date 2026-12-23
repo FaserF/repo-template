@@ -46,12 +46,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ha-dev-live-${{ github.repository }}-${{ inputs.domain || inputs.target_type }}
-  cancel-in-progress: false
-
 jobs:
   ha-dev-live:
+    concurrency:
+      group: ha-dev-live-${{ github.repository }}-${{ inputs.domain || inputs.target_type }}
+      cancel-in-progress: false
     name: HA Dev Live Test (${{ inputs.target_type }})
     timeout-minutes: 25
     continue-on-error: ${{ inputs.blocking != true }}
@@ -197,10 +196,11 @@ jobs:
       - name: Upload HA Live Test Logs & Report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        continue-on-error: true
         with:
           name: ha-dev-live-report
           path: |
             .tmp-ha-dev-report.json
             .tmp-ha-fallback.log
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3

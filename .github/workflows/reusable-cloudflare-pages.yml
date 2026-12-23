@@ -146,16 +146,17 @@ jobs:
           name: cf-pages-dist
           path: ${{ inputs.dist_dir }}
           include-hidden-files: true
-          retention-days: 7
+          retention-days: 5
 
       - name: Upload E2E Screenshots
         if: always() && hashFiles('.tmp-ui-shots/**') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        continue-on-error: true
         with:
           name: cf-pages-e2e-screenshots
           path: .tmp-ui-shots/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
   deploy:
     name: Deploy to Cloudflare Pages

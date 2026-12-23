@@ -441,11 +441,12 @@ jobs:
           node "$E2E" --url "${HEALTH_URL%/*}" --health-url "$HEALTH_URL" --routes "$ROUTES" --check-offline --screenshots .tmp-e2e-shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
+        continue-on-error: true
         with:
           name: e2e-screenshots
           path: .tmp-e2e-shots/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
   ha-live-e2e:
     name: HA Dev Live / Fallback E2E

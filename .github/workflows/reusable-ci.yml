@@ -95,23 +95,36 @@ jobs:
         with:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
       - name: Auto-Merge Dependency Pull Request
         run: |
           PR_URL="${{ github.event.pull_request.html_url }}"
           TOKEN="${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}"
-          GH_TOKEN="$TOKEN" gh pr merge --squash --delete-branch --auto "$PR_URL" || {
-            # Direct squash only when every reported check is green (no pending/failing)
+          if GH_TOKEN="$TOKEN" gh pr merge --squash --delete-branch --auto "$PR_URL"; then
+            exit 0
+          fi
+          # Direct squash fallback (no checkout needed): exclude self-check and poll up to 6x10s for fast parallel checks
+          for attempt in 1 2 3 4 5 6; do
             # shellcheck disable=SC2016
-            FAIL_OR_PEND=$(GH_TOKEN="$TOKEN" gh pr view "$PR_URL" --json statusCheckRollup --jq '[.statusCheckRollup[]? | select((.conclusion // .state // "") as $s | ($s == "FAILURE" or $s == "ERROR" or $s == "CANCELLED" or $s == "TIMED_OUT" or $s == "PENDING" or $s == ""))] | length')
-            if [ "${FAIL_OR_PEND:-1}" = "0" ]; then
-              GH_TOKEN="$TOKEN" gh pr merge --squash --delete-branch "$PR_URL"
-            else
-              echo "::notice::Waiting for $FAIL_OR_PEND remaining/failing check(s) before merging $PR_URL."
+            COUNTS=$(GH_TOKEN="$TOKEN" gh pr view "$PR_URL" --json statusCheckRollup --jq '
+              [.statusCheckRollup[]? | select((.name // .context // "") | test("auto.?merge"; "i") | not)] as $c |
+              "\([$c[] | select((.conclusion // .state // "") as $s | ($s == "FAILURE" or $s == "ERROR" or $s == "CANCELLED" or $s == "TIMED_OUT"))] | length) \([$c[] | select((.conclusion // .state // "") as $s | ($s == "PENDING" or $s == ""))] | length)"
+            ')
+            FAIL_CNT="${COUNTS%% *}"
+            PEND_CNT="${COUNTS##* }"
+            if [ "${FAIL_CNT:-1}" != "0" ]; then
+              echo "::notice::Skipping direct squash for $PR_URL ($FAIL_CNT failing/cancelled check(s))."
+              exit 0
             fi
-          }
+            if [ "${PEND_CNT:-1}" = "0" ]; then
+              GH_TOKEN="$TOKEN" gh pr merge --squash --delete-branch "$PR_URL"
+              exit 0
+            fi
+            if [ "$attempt" -lt 6 ]; then
+              echo "Attempt $attempt/6: waiting 10s for $PEND_CNT pending check(s) on $PR_URL..."
+              sleep 10
+            fi
+          done
+          echo "::notice::Still waiting for $PEND_CNT pending check(s) before merging $PR_URL."
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}

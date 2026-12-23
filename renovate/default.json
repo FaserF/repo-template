@@ -4,10 +4,10 @@
   "extends": [
     "config:recommended",
     ":dependencyDashboard",
-    ":semanticCommits",
-    ":prHourlyLimitNone",
-    ":prConcurrentLimitNone"
+    ":semanticCommits"
   ],
+  "prHourlyLimit": 4,
+  "prConcurrentLimit": 6,
   "timezone": "Europe/Berlin",
   "schedule": [
     "before 6am on monday"
@@ -89,14 +89,22 @@
     },
     {
       "description": "Group de.faserf Android Maven AAR updates into one atomic PR",
-      "matchManagers": ["gradle"],
-      "matchPackageNames": ["/^de\\.faserf:/"],
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "/^de\\.faserf:/"
+      ],
       "groupName": "faserf-android-packages",
-      "schedule": ["at any time"],
+      "schedule": [
+        "at any time"
+      ],
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": true,
-      "addLabels": ["template-sync"]
+      "addLabels": [
+        "template-sync"
+      ]
     },
     {
       "description": "Group all FaserF stack minor/patch/pin/digest updates into one release-train PR with automerge",
@@ -143,6 +151,24 @@
         "template-sync",
         "needs-review"
       ]
+    },
+    {
+      "description": "Group all non-major third-party updates into one weekly automerge PR to prevent PR storms",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "matchPackageNames": [
+        "!/^@faserf\\//",
+        "!/^FaserF\\/repo-template/",
+        "!/^faserf-(ha-templates|addon-sdk)$/i",
+        "!/^de\\.faserf:/"
+      ],
+      "groupName": "all non-major dependencies",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
     },
     {
       "description": "Never auto-merge pre-release updates (alpha/beta/dev/next/canary/nightly); require manual review",

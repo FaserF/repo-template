@@ -15,12 +15,11 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: link-checker-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
-
 jobs:
   link-checker:
+    concurrency:
+      group: link-checker-${{ github.ref }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
     name: Link Checker
     if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     timeout-minutes: 10

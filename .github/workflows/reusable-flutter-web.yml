@@ -63,3 +63,4 @@ jobs:
         with:
           name: ${{ inputs.artifact_name }}
           path: ${{ inputs.project_dir }}/build/web
+          retention-days: 5

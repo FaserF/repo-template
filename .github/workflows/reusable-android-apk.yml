@@ -172,6 +172,7 @@ jobs:
         with:
           name: ${{ inputs.artifact_name }}
           path: ${{ inputs.project_dir }}/${{ inputs.apk_filename }}
+          retention-days: 5
 
       - name: Attach APK to GitHub Release
         if: github.event_name == 'release'

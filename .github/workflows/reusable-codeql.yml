@@ -17,12 +17,11 @@ permissions:
   actions: read
   contents: read
 
-concurrency:
-  group: codeql-${{ github.ref }}-${{ inputs.language }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
-
 jobs:
   analyze:
+    concurrency:
+      group: codeql-${{ github.ref }}-${{ inputs.language }}
+      cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
     name: CodeQL Security Scan
     if: >-
       (github.event.repository.private != true || vars.ENABLE_PRIVATE_CODEQL == 'true') &&

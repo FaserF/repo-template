@@ -122,7 +122,8 @@ jobs:
       - name: Upload E2E Screenshots
         if: always() && hashFiles('.tmp-ui-e2e-shots/**') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        continue-on-error: true
         with:
           name: ui-e2e-screenshots-${{ inputs.mode }}
           path: .tmp-ui-e2e-shots/
-          retention-days: 14
+          retention-days: 3

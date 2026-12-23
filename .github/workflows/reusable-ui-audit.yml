@@ -151,7 +151,8 @@ jobs:
       - name: Upload Playwright Screenshots
         if: always() && hashFiles('.tmp-ui-shots/**') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        continue-on-error: true
         with:
           name: ui-audit-screenshots-${{ inputs.mode }}
           path: .tmp-ui-shots/
-          retention-days: 14
+          retention-days: 3
