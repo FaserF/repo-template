@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.plugin
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONException
+import org.json.JSONObject
+import java.net.URI
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+
+/**
+ * Supported lifecycle hooks for sandboxed third-party and AI-generated plugins.
+ */
+enum class PluginHook(val wireName: String) {
+    ON_HOME_SHELVES("onHomeShelves"),
+    ON_SEARCH("onSearch"),
+    ON_ACTION("onAction"),
+    ON_SETTINGS_CHANGED("onSettingsChanged"),
+}
+
+/**
+ * Security policy violation raised when a plugin attempts forbidden code or network actions.
+ */
+class PluginSecurityException(message: String) : SecurityException(message)
+
+/**
+ * Resource guardrails applied to every sandboxed plugin hook invocation.
+ */
+data class PluginExecutionLimits(
+    val timeoutMs: Long = 2_000L,
+    val maxPayloadBytes: Int = 256 * 1024,
+    val maxStorageEntries: Int = 200,
+    val maxHttpRequests: Int = 8,
+)
+
+/**
+ * HTTP response returned to sandboxed plugin hooks via domain-allowlisted `http.fetch`.
+ */
+data class PluginHttpResponse(
+    val statusCode: Int,
+    val body: String,
+    val headers: Map<String, String> = emptyMap(),
+)
+
+/**
+ * Injectable HTTP transport used by [SandboxedPluginRuntime] for allowlisted `fetch` calls.
+ */
+interface PluginHttpClient {
+    suspend fun fetch(
+        url: String,
+        method: String = "GET",
+        headers: Map<String, String> = emptyMap(),
+        body: String? = null,
+        timeoutMs: Long = 2_000L,
+    ): PluginHttpResponse
+}
+
+/**
+ * Default OkHttp-backed [PluginHttpClient] enforcing bounded response payload size.
+ */
+class OkHttpPluginHttpClient(
+    private val baseClient: OkHttpClient = OkHttpClient(),
+    private val maxPayloadBytes: Int = 256 * 1024,
+) : PluginHttpClient {
+    override suspend fun fetch(
+        url: String,
+        method: String,
+        headers: Map<String, String>,
+        body: String?,
+        timeoutMs: Long,
+    ): PluginHttpResponse = withContext(Dispatchers.IO) {
+        val client = baseClient.newBuilder()
+            .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+        val reqBuilder = Request.Builder().url(url)
+        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+        when (method.uppercase()) {
+            "GET" -> reqBuilder.get()
+            "POST" -> reqBuilder.post((body ?: "").toRequestBody("application/json; charset=utf-8".toMediaType()))
+            "DELETE" -> reqBuilder.delete()
+            else -> throw PluginSecurityException("Unsupported HTTP method '$method'")
+        }
+        client.newCall(reqBuilder.build()).execute().use { resp ->
+            val rawBytes = resp.body?.bytes() ?: ByteArray(0)
+            if (rawBytes.size > maxPayloadBytes) {
+                throw PluginSecurityException("HTTP response exceeds max payload cap ($maxPayloadBytes bytes)")
+            }
+            PluginHttpResponse(
+                statusCode = resp.code,
+                body = String(rawBytes, Charsets.UTF_8),
+                headers = resp.headers.toMultimap().mapValues { it.value.joinToString(", ") },
+            )
+        }
+    }
+}
+
+/**
+ * Per-slug sandboxed key/value storage exposed to plugin hooks.
+ */
+interface PluginScopedStorage {
+    fun get(key: String): String?
+    fun put(key: String, value: String)
+    fun remove(key: String)
+    fun keys(): Set<String>
+}
+
+/**
+ * In-memory [PluginScopedStorage] enforcing entry count and payload size caps.
+ */
+class InMemoryPluginScopedStorage(
+    private val limits: PluginExecutionLimits = PluginExecutionLimits(),
+) : PluginScopedStorage {
+    private val data = ConcurrentHashMap<String, String>()
+
+    override fun get(key: String): String? = data[key]
+
+    override fun put(key: String, value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8).size
+        if (bytes > limits.maxPayloadBytes) {
+            throw PluginSecurityException("Storage value for '$key' exceeds max payload cap")
+        }
+        if (!data.containsKey(key) && data.size >= limits.maxStorageEntries) {
+            throw PluginSecurityException("Storage exceeds max entry limit (${limits.maxStorageEntries})")
+        }
+        data[key] = value
+    }
+
+    override fun remove(key: String) {
+        data.remove(key)
+    }
+
+    override fun keys(): Set<String> = data.keys.toSet()
+}
+
+/**
+ * Cross-platform sandboxed plugin hook evaluator (zero Nashorn/eval/reflection, identical
+ * semantics on Android ART and JVM 17-21). Supports static security scanning, domain-allowlisted
+ * `http.fetch`, scoped per-slug storage, and declarative hook descriptor execution.
+ */
+class SandboxedPluginRuntime(
+    private val httpClient: PluginHttpClient = OkHttpPluginHttpClient(),
+    private val limits: PluginExecutionLimits = PluginExecutionLimits(),
+) {
+    private val storages = ConcurrentHashMap<String, PluginScopedStorage>()
+
+    fun storageFor(slug: String): PluginScopedStorage =
+        storages.getOrPut(slug) { InMemoryPluginScopedStorage(limits) }
+
+    /**
+     * Performs a domain-allowlisted HTTP fetch on behalf of [manifest].
+     */
+    suspend fun fetchAllowed(
+        manifest: PluginManifest,
+        url: String,
+        method: String = "GET",
+        headers: Map<String, String> = emptyMap(),
+        body: String? = null,
+    ): PluginHttpResponse {
+        if (!isDomainAllowed(url, manifest.allowedDomains)) {
+            throw PluginSecurityException("Domain not allowlisted for plugin '${manifest.slug}': $url")
+        }
+        if (body != null && body.toByteArray(Charsets.UTF_8).size > limits.maxPayloadBytes) {
+            throw PluginSecurityException("Request payload exceeds limit (${limits.maxPayloadBytes} bytes)")
+        }
+        return withTimeout(limits.timeoutMs) {
+            httpClient.fetch(url, method, headers, body, limits.timeoutMs)
+        }
+    }
+
+    /**
+     * Validates plugin source statically and executes a declarative hook payload under
+     * timeout, payload, storage, and domain-allowlist guardrails.
+     */
+    suspend fun executeHook(
+        manifest: PluginManifest,
+        pluginSource: String,
+        hook: PluginHook,
+        context: JSONObject = JSONObject(),
+    ): Result<JSONObject> = runCatching {
+        validateSource(pluginSource)
+        if (pluginSource.toByteArray(Charsets.UTF_8).size > limits.maxPayloadBytes) {
+            throw PluginSecurityException("Plugin source exceeds max payload size (${limits.maxPayloadBytes} bytes)")
+        }
+        withTimeout(limits.timeoutMs) {
+            val hooksObj = extractHooksObject(pluginSource)
+            val hookSpec = hooksObj.opt(hook.wireName) ?: return@withTimeout JSONObject()
+            val storage = storageFor(manifest.slug)
+            var httpCount = 0
+
+            val resultObj = when (hookSpec) {
+                is JSONObject -> JSONObject(hookSpec.toString())
+                else -> JSONObject().put("value", hookSpec)
+            }
+
+            resultObj.optJSONObject("storage_set")?.let { writes ->
+                for (k in writes.keys()) storage.put(k, writes.optString(k))
+            }
+
+            val fetchSpec = resultObj.optJSONObject("fetch")
+            if (fetchSpec != null) {
+                httpCount++
+                if (httpCount > limits.maxHttpRequests) {
+                    throw PluginSecurityException("Hook exceeded max HTTP requests (${limits.maxHttpRequests})")
+                }
+                val url = fetchSpec.optString("url", "")
+                val method = fetchSpec.optString("method", "GET")
+                val resp = fetchAllowed(manifest, url, method)
+                resultObj.put("fetch_status", resp.statusCode)
+                resultObj.put("fetch_body", resp.body)
+            }
+
+            if (context.length() > 0 && !resultObj.has("context_echo")) {
+                resultObj.put("hook", hook.wireName)
+            }
+            resultObj
+        }
+    }
+
+    companion object {
+        private val FORBIDDEN_PATTERNS: List<Pair<Regex, String>> = listOf(
+            Regex("""\beval\s*\(""") to "eval() is forbidden in sandboxed plugins",
+            Regex("""\bnew\s+Function\b""") to "new Function() is forbidden in sandboxed plugins",
+            Regex("""\bFunction\s*\(""") to "Function() constructor is forbidden in sandboxed plugins",
+            Regex("""\bRuntime\.getRuntime\b""") to "Process execution is forbidden",
+            Regex("""\bProcessBuilder\b""") to "ProcessBuilder is forbidden",
+            Regex("""\bjava\.lang\.reflect\b""") to "Reflection is forbidden",
+            Regex("""\bClass\.forName\b""") to "Class.forName reflection is forbidden",
+            Regex("""\bchild_process\b""") to "child_process is forbidden",
+            Regex("""\brequire\s*\(""") to "require() module loading is forbidden",
+            Regex("""\b__proto__\b""") to "Prototype mutation (__proto__) is forbidden",
+            Regex("""constructor\s*\.\s*constructor""") to "constructor.constructor escape is forbidden",
+            Regex("""\bimportScripts\s*\(""") to "importScripts() is forbidden",
+            Regex("""\bprocess\.env\b""") to "process.env access is forbidden",
+        )
+
+        private val JSON_HOOK_BLOCK = Regex("""/\*\s*HOOKS_JSON\s*\*/\s*(\{[\s\S]*\})""")
+
+        /**
+         * Rejects dangerous constructs (`eval`, `Function`, reflection, process execution, prototype pollution).
+         */
+        fun validateSource(source: String) {
+            for ((pattern, reason) in FORBIDDEN_PATTERNS) {
+                if (pattern.containsMatchIn(source)) {
+                    throw PluginSecurityException(reason)
+                }
+            }
+        }
+
+        /**
+         * Checks whether [rawUrl] uses http/https without userinfo and matches [allowedDomains].
+         * Supports exact host matches and `*.example.com` subdomain wildcards.
+         */
+        fun isDomainAllowed(rawUrl: String, allowedDomains: List<String>): Boolean {
+            if (allowedDomains.isEmpty()) return false
+            val uri = try {
+                URI(rawUrl.trim())
+            } catch (_: IllegalArgumentException) {
+                return false
+            }
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme != "http" && scheme != "https") return false
+            if (!uri.userInfo.isNullOrEmpty()) return false
+            val host = uri.host?.lowercase() ?: return false
+            return allowedDomains.any { rawRule ->
+                val rule = rawRule.trim().lowercase()
+                when {
+                    rule.isEmpty() -> false
+                    rule.startsWith("*.") -> {
+                        val suffix = rule.removePrefix("*.")
+                        host == suffix || host.endsWith(".$suffix")
+                    }
+                    else -> host == rule
+                }
+            }
+        }
+
+        private fun extractHooksObject(source: String): JSONObject {
+            val trimmed = source.trim()
+            if (trimmed.startsWith("{")) {
+                return try {
+                    JSONObject(trimmed)
+                } catch (_: JSONException) {
+                    JSONObject()
+                }
+            }
+            val match = JSON_HOOK_BLOCK.find(source)
+            if (match != null) {
+                return try {
+                    JSONObject(match.groupValues[1])
+                } catch (_: JSONException) {
+                    JSONObject()
+                }
+            }
+            return JSONObject()
+        }
+    }
+}

@@ -120,6 +120,12 @@ class SettingsDeepLinksOfflineTest {
             music,
         )
         assertNull(FaserfDeepLinks.parse("https://example.com/not-a-deeplink"))
+
+        assertEquals(FaserfDeepLink.Store(), FaserfDeepLinks.parse("faserf-app://store"))
+        assertEquals("faserf-app://store", FaserfDeepLinks.build(FaserfDeepLink.Store()))
+        assertEquals(FaserfDeepLink.Store(tab = "official"), FaserfDeepLinks.parse("faserf-app://store/official"))
+        assertEquals(FaserfDeepLink.Store(tab = "studio"), FaserfDeepLinks.parse("faserf-app://store?tab=studio"))
+        assertEquals("faserf-app://store/github", FaserfDeepLinks.build(FaserfDeepLink.Store(tab = "github")))
     }
 
     @Test

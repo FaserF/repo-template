@@ -21,6 +21,7 @@ include(
     ":hermes-virtual-apps",
     ":cast-core",
     ":cinema-protocol-core",
+    ":plugin-core",
     ":video-bridge-core",
     ":integration-core",
     ":privatedns-core",
