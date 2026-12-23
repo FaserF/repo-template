@@ -31,9 +31,14 @@ export function hasValidFeedToken(request: Request, env: MorpheEnv): boolean {
   const expected = (env.FEED_ACCESS_TOKEN || "").trim();
   if (!expected) return true;
   const url = new URL(request.url);
+  const authHeader = (request.headers.get("Authorization") || "").trim();
+  const bearer = authHeader.toLowerCase().startsWith("bearer ")
+    ? authHeader.slice(7).trim()
+    : "";
   const supplied =
     url.searchParams.get("token") ||
     request.headers.get("X-Feed-Token") ||
+    bearer ||
     "";
   if (supplied.length !== expected.length) return false;
   let diff = 0;
