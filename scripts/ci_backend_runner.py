@@ -199,6 +199,33 @@ def _run_ruff_and_mypy(inst: list[str], tier: str, is_ha: bool) -> None:
         _run(["mypy", "--no-warn-unused-ignores", *mypy_args, target])
 
 
+_SYNCED_HA_BASE_OMIT = (
+    "custom_components/*/*_base.py",
+    "custom_components/*/config_flow_helpers.py",
+    "custom_components/*/config_flow_introspection.py",
+    "custom_components/*/config_flow_privacy.py",
+    "custom_components/*/config_flow_progress.py",
+    "custom_components/*/config_flow_selectors.py",
+    "custom_components/*/frontend/panel_loader.py",
+    "custom_components/*/panel_loader.py",
+)
+
+
+def _write_ha_cov_config() -> pathlib.Path | None:
+    if pathlib.Path(".coveragerc").is_file():
+        return None
+    pyproject = pathlib.Path("pyproject.toml")
+    if pyproject.is_file() and "[tool.coverage" in pyproject.read_text(
+        encoding="utf-8", errors="ignore"
+    ):
+        return None
+    cfg_path = pathlib.Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "faserf-ha.coveragerc"
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    lines = ["[run]", "omit ="] + [f"    {p}" for p in _SYNCED_HA_BASE_OMIT]
+    cfg_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return cfg_path
+
+
 def _detect_cov_targets(is_ha: bool) -> list[str]:
     if is_ha and pathlib.Path("custom_components").is_dir():
         return ["custom_components"]
@@ -238,6 +265,10 @@ def _build_pytest_cmd(tier: str, is_ha: bool, min_cov: str) -> list[str]:
     for t in targets:
         cmd.append(f"--cov={t}")
     if targets:
+        if is_ha:
+            cov_cfg = _write_ha_cov_config()
+            if cov_cfg is not None:
+                cmd.append(f"--cov-config={cov_cfg}")
         cmd.append("--cov-report=xml")
         cmd.append("--cov-report=term-missing:skip-covered")
         try:

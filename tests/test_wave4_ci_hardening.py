@@ -37,9 +37,16 @@ def test_build_pytest_cmd_ha_targets_custom_components(
         "", encoding="utf-8"
     )
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("RUNNER_TEMP", str(tmp_path))
     cmd = backend._build_pytest_cmd("normal", is_ha=True, min_cov="75")
     assert "--cov=custom_components" in cmd
     assert "--cov-fail-under=75" in cmd
+    cfg_args = [a for a in cmd if a.startswith("--cov-config=")]
+    assert len(cfg_args) == 1
+    cfg_text = Path(cfg_args[0].split("=", 1)[1]).read_text(encoding="utf-8")
+    assert "config_flow_helpers.py" in cfg_text
+    assert "*_base.py" in cfg_text
+    assert "api.py" not in cfg_text
 
 
 def test_build_pytest_cmd_detects_backend_tests(tmp_path: Path, monkeypatch) -> None:
