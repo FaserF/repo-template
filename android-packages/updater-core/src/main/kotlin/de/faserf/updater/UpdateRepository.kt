@@ -1,0 +1,209 @@
+package de.faserf.updater
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import kotlin.math.min
+
+/** Single-flight GitHub Releases repository implementing ETag, backoff, and fallbacks. */
+class UpdateRepository(
+    private val cache: UpdateCacheStore,
+    private val client: OkHttpClient = defaultClient(),
+    private val appName: String = "android-app",
+    private val appVersion: String = "0.0.0",
+    private val ttlSeconds: Long = 86_400L,
+    private val manualCooldownSeconds: Long = 900L,
+    private val defaultBranch: String = "main",
+    private val clockSec: () -> Long = { System.currentTimeMillis() / 1000L },
+) {
+    private val mutexes = ConcurrentHashMap<String, Mutex>()
+
+    private fun headers(etag: String = ""): Request.Builder.() -> Unit = {
+        header("Accept", "application/vnd.github+json")
+        header("X-GitHub-Api-Version", "2022-11-28")
+        header("User-Agent", "faserf-update/8.4.0 ($appName/$appVersion)")
+        if (etag.isNotEmpty()) header("If-None-Match", etag)
+    }
+
+    suspend fun check(
+        ownerRepo: String,
+        installedVersion: String,
+        channel: UpdateChannel = UpdateChannel.STABLE,
+        force: Boolean = false,
+        abi: String? = null,
+        flavor: String? = null,
+        requireAsset: Boolean = true,
+        skipVersion: String? = null,
+    ): AppUpdateCheck = withContext(Dispatchers.IO) {
+        val key = "$ownerRepo:${channel.wire}"
+        val mutex = mutexes.getOrPut(key) { Mutex() }
+        mutex.withLock {
+            val now = clockSec()
+            var entry = cache.get(ownerRepo)
+            val age = if (entry.fetchedAtSec > 0L) now - entry.fetchedAtSec else Long.MAX_VALUE
+            val blocked = entry.nextAllowedAtSec > now ||
+                (entry.releases.isNotEmpty() && age < if (force) manualCooldownSeconds else ttlSeconds)
+
+            if (blocked) {
+                return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, age >= ttlSeconds, now)
+            }
+
+            val req = Request.Builder()
+                .url("https://api.github.com/repos/$ownerRepo/releases?per_page=30")
+                .apply(headers(entry.etag))
+                .build()
+
+            val resp = runCatching { client.newCall(req).execute() }.getOrNull()
+            if (resp != null && resp.use { it.code } == 304 && entry.releases.isNotEmpty()) {
+                entry = entry.copy(fetchedAtSec = now, nextAllowedAtSec = 0L, backoffStep = 0, source = UpdateSource.API, lastError = null)
+                cache.set(ownerRepo, entry)
+                return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, false, now)
+            }
+            if (resp != null && resp.code == 200) {
+                val body = resp.body?.string().orEmpty()
+                val newEtag = resp.header("ETag") ?: entry.etag
+                resp.close()
+                val releases = runCatching { parseReleasesJson(body) }.getOrNull()
+                if (releases != null) {
+                    entry = RepoCacheEntry(newEtag, now, 0L, 0, UpdateSource.API, null, releases)
+                    cache.set(ownerRepo, entry)
+                    return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, false, now)
+                }
+            }
+
+            val status = resp?.code ?: 0
+            val retryAfter = resp?.header("Retry-After")?.toLongOrNull()
+            val reset = resp?.header("X-RateLimit-Reset")?.toLongOrNull()
+            val rem = resp?.header("X-RateLimit-Remaining")
+            resp?.close()
+
+            val isRateLimited = status == 429 || (status == 403 && (rem == null || rem == "0"))
+            val (nextAllowed, step, reason) = if (isRateLimited) {
+                val wait = when {
+                    retryAfter != null -> retryAfter.coerceIn(60L, 86_400L)
+                    reset != null -> (reset - now).coerceIn(60L, 86_400L)
+                    else -> 3600L
+                }
+                Triple(now + wait, entry.backoffStep, "rate_limited_$status")
+            } else {
+                val nextStep = entry.backoffStep + 1
+                val wait = min(300L shl (nextStep - 1).coerceAtMost(8), 21_600L)
+                Triple(now + wait, nextStep, if (status > 0) "http_$status" else "network_error")
+            }
+
+            val fb = tryFallbacks(ownerRepo)
+            if (fb != null) {
+                entry = entry.copy(
+                    fetchedAtSec = now,
+                    nextAllowedAtSec = nextAllowed,
+                    backoffStep = step,
+                    source = fb.second,
+                    lastError = reason,
+                    releases = fb.first,
+                )
+                cache.set(ownerRepo, entry)
+                return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, false, now)
+            }
+
+            entry = entry.copy(nextAllowedAtSec = nextAllowed, backoffStep = step, lastError = reason)
+            cache.set(ownerRepo, entry)
+            if (entry.releases.isNotEmpty()) {
+                return@withLock toResult(entry.copy(source = UpdateSource.CACHE), installedVersion, channel, abi, flavor, requireAsset, skipVersion, true, now)
+            }
+            AppUpdateCheck.Failed(reason, true, nextAllowed * 1000L, null, now * 1000L)
+        }
+    }
+
+    private fun tryFallbacks(ownerRepo: String): Pair<List<ReleaseInfo>, UpdateSource>? {
+        val atomXml = fetchText("https://github.com/$ownerRepo/releases.atom")
+        val atomReleases = atomXml?.let(::parseAtomReleases).orEmpty()
+        if (atomReleases.isNotEmpty()) return atomReleases to UpdateSource.ATOM
+        val rawMd = fetchText("https://raw.githubusercontent.com/$ownerRepo/$defaultBranch/CHANGELOG.md")
+        val rawReleases = rawMd?.let { parseChangelogReleases(it, ownerRepo) }.orEmpty()
+        if (rawReleases.isNotEmpty()) return rawReleases to UpdateSource.RAW
+        return null
+    }
+
+    private fun fetchText(url: String): String? = runCatching {
+        val req = Request.Builder().url(url).apply(headers()).build()
+        client.newCall(req).execute().use { if (it.isSuccessful) it.body?.string() else null }
+    }.getOrNull()
+
+    private fun toResult(
+        entry: RepoCacheEntry,
+        installed: String,
+        channel: UpdateChannel,
+        abi: String?,
+        flavor: String?,
+        requireAsset: Boolean,
+        skipVersion: String?,
+        stale: Boolean,
+        now: Long,
+    ): AppUpdateCheck {
+        val sel = ChannelSelector.selectCandidate(entry.releases, channel, installed, null, requireAsset, skipVersion)
+        val target = sel.target ?: return AppUpdateCheck.UpToDate(installed, entry.source, stale, entry.fetchedAtSec * 1000L, sel.skippedVersion)
+        val assetSel = AssetSelector.selectAsset(target, patterns = listOf("*.apk"), abi = abi, flavor = flavor)
+        if (requireAsset && assetSel.asset == null) {
+            return AppUpdateCheck.UpToDate(installed, entry.source, stale, now * 1000L)
+        }
+        return AppUpdateCheck.Available(installed, target, sel.between, assetSel.asset, assetSel.sha256, entry.source, stale, entry.fetchedAtSec * 1000L)
+    }
+
+    companion object {
+        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build()
+
+        internal fun parseReleasesJson(raw: String): List<ReleaseInfo> {
+            val arr = JSONArray(raw)
+            return buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val aa = o.optJSONArray("assets") ?: JSONArray()
+                    val assets = buildList {
+                        for (j in 0 until aa.length()) {
+                            val a = aa.optJSONObject(j) ?: continue
+                            add(ReleaseAsset(a.optString("name"), a.optLong("size"), a.optString("digest").ifEmpty { null }, a.optString("browser_download_url")))
+                        }
+                    }
+                    add(ReleaseInfo(o.optString("tag_name"), o.optString("name"), o.optBoolean("prerelease"), o.optBoolean("draft"), o.optString("published_at"), o.optString("html_url"), o.optString("body"), assets))
+                }
+            }
+        }
+
+        private val ATOM_ENTRY = Regex("""<entry>([\s\S]*?)</entry>""")
+        private val TAG_LINK = Regex("""/releases/tag/([^"/?#]+)""")
+        private val PRE_RE = Regex("""-(alpha|a|beta|b|rc|dev)([-.]?\d+)?""", RegexOption.IGNORE_CASE)
+
+        internal fun parseAtomReleases(xml: String): List<ReleaseInfo> = ATOM_ENTRY.findAll(xml).mapNotNull { m ->
+            val block = m.groupValues[1]
+            val href = Regex("""<link[^>]*href="([^"]+)"""").find(block)?.groupValues?.get(1).orEmpty()
+            val tag = TAG_LINK.find(href)?.groupValues?.get(1) ?: return@mapNotNull null
+            val title = Regex("""<title>([^<]*)</title>""").find(block)?.groupValues?.get(1) ?: tag
+            val updated = Regex("""<updated>([^<]*)</updated>""").find(block)?.groupValues?.get(1).orEmpty()
+            ReleaseInfo(tag, title, PRE_RE.containsMatchIn(tag), false, updated, href, "", emptyList())
+        }.toList()
+
+        private val MD_HEADING = Regex("""^##\s+\[?v?([0-9][0-9A-Za-z._-]*)\]?(?:\s*[-–—]\s*(\d{4}-\d{2}-\d{2}))?.*$""", RegexOption.MULTILINE)
+
+        internal fun parseChangelogReleases(md: String, ownerRepo: String): List<ReleaseInfo> {
+            val matches = MD_HEADING.findAll(md).toList()
+            return matches.mapIndexedNotNull { idx, match ->
+                val ver = VersionPrecedence.normalize(match.groupValues[1])
+                if (ver.isEmpty()) return@mapIndexedNotNull null
+                val date = match.groupValues[2]
+                val end = if (idx + 1 < matches.size) matches[idx + 1].range.first else md.length
+                val body = md.substring(match.range.last + 1, end).trim()
+                val tag = "v$ver"
+                ReleaseInfo(tag, tag, PRE_RE.containsMatchIn(ver), false, if (date.isNotEmpty()) "${date}T00:00:00Z" else "", "https://github.com/$ownerRepo/releases/tag/$tag", body, emptyList())
+            }
+        }
+    }
+}

@@ -1,0 +1,13 @@
+<resources>
+    <string name="update_available_title">Update %1$s verfügbar</string>
+    <string name="update_cached_hint">Zwischengespeicherter Status</string>
+    <string name="update_action_view">Ansehen</string>
+    <string name="update_action_install">Aktualisieren</string>
+    <string name="update_action_skip">Überspringen</string>
+    <string name="update_action_later">Später</string>
+    <string name="update_action_ok">Verstanden</string>
+    <string name="update_whats_new_title">Neu in %1$s</string>
+    <string name="update_settings_channel">Release-Kanal</string>
+    <string name="update_settings_mode">Auto-Update-Modus</string>
+    <string name="update_settings_wifi_only">Nur über WLAN herunterladen</string>
+</resources>

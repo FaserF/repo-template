@@ -1,0 +1,13 @@
+<resources>
+    <string name="update_available_title">Update %1$s available</string>
+    <string name="update_cached_hint">Showing cached status</string>
+    <string name="update_action_view">View</string>
+    <string name="update_action_install">Update</string>
+    <string name="update_action_skip">Skip</string>
+    <string name="update_action_later">Later</string>
+    <string name="update_action_ok">Got it</string>
+    <string name="update_whats_new_title">What\'s new in %1$s</string>
+    <string name="update_settings_channel">Release channel</string>
+    <string name="update_settings_mode">Auto-update mode</string>
+    <string name="update_settings_wifi_only">Wi-Fi only downloads</string>
+</resources>
