@@ -110,7 +110,11 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease :cast-core:test :cinema-protocol-core:test :cast-core:jar :cinema-protocol-core:jar
+          AAR_TASKS=""
+          for mod in compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps video-bridge-core; do
+            AAR_TASKS="$AAR_TASKS :${mod}:testDebugUnitTest :${mod}:assembleRelease"
+          done
+          ./gradlew --no-daemon $AAR_TASKS :cast-core:test :cinema-protocol-core:test :cast-core:jar :cinema-protocol-core:jar
 
       - name: Publish de.faserf Maven AARs & JVM JARs
         if: github.event_name != 'pull_request'
