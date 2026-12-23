@@ -27,6 +27,7 @@ from .callers_ci import (
     get_caller_workflow_dev_bump,
     get_caller_workflow_ha_config_test,
     get_caller_workflow_linter,
+    get_caller_workflow_manual_bump_guard,
     get_caller_workflow_release,
     get_caller_workflow_scheduled_beta,
     get_caller_workflow_template_sync_pr,
@@ -232,6 +233,14 @@ def _sync_workflows(
             keep_local,
             changes,
             note="Intelligent weekly Beta release evaluator (7d cooldown + staggered cron + API precheck)",
+        )
+        _write_caller_if_not_kept(
+            workflows_dir,
+            "manual-bump-guard.yml",
+            get_caller_workflow_manual_bump_guard(),
+            keep_local,
+            changes,
+            note="Auto-downgrades manual version bumps and triggers release.yml",
         )
 
     legacy_oh = workflows_dir / "openhands-resolver.yml"
