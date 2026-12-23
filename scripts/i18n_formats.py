@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+__version__ = "1.0.0"
+
 try:
     import yaml
 except ImportError:  # pragma: no cover - optional when only JSON/XML repos run

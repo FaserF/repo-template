@@ -153,5 +153,3 @@ def _discover_ha_addons(
                             )
         suites.append(suite)
     return suites
-
-
