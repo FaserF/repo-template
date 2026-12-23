@@ -1,5 +1,23 @@
 # Changelog
 
+## [8.4.0] - 2026-12-23
+
+### Added
+- Unified GitHub Releases update specification (`shared/ecosystem/update-check-spec.md`) and cross-language conformance fixtures (`shared/ecosystem/update-conformance/`).
+- Python `faserf-update-core` package (`packages/faserf-update-core/`): ETag/304, persisted JSON cache, 24h TTL / 15m manual cooldown, `Retry-After`/`X-RateLimit-Reset` backoff, `releases.atom` & raw `CHANGELOG.md` fallbacks, Range-resumable SHA-256 download verifier, atomic directory swap with rollback, and desktop silent-install args.
+- HA vendoring helper `scripts/ha_update_sync.py` wired into `scripts/fleet_sync/sync_apply.py` + thin `update_base.py` layer with atomic zip swap, rollback, and restart repair issue.
+- Add-on SDK `register_update_routes` (`faserf-addon-sdk[update]`) and rate-limit backoff in `ETagReleaseCache`.
+- TypeScript `@faserf/update-client` (`marked` + `DOMPurify` with defense-in-depth HTML escaping), enhanced `UpdateBanner` / `ChangelogModal` (multi-release, collapsible, GFM), `UpdateSettings`, `useUpdate`, and `ha-ui/markdown.ts` delegation.
+- Android/Kotlin modules `de.faserf:updater-core`, `updater-ui` (Compose M3 + markdown renderer), `updater-shizuku`, and `updater-root`.
+- Go module `github.com/FaserF/repo-template/go/updatecheck` (`go/updatecheck/v0.1.0`, notify-only with ETag/cache/fallbacks).
+- C# notify-only update checker & SemVer precedence in `FaserF.Jellyfin.Common.Updates`.
+- Canonical unified bash integration installer `shared/update/bash/faserf_integration_install.sh` (prerelease-aware awk comparator, ETag, Atom fallback, SHA-256, atomic swap, ownership guard).
+
+### Fixed
+- `scripts/release_packaging.py`: write asset basenames into `SHA256SUMS.txt`.
+- `scripts/release_details.py`: treat `.dev` / `-dev` tags as prereleases.
+- Removed duplicated `templates/ha-integration/update_base.py`, `templates/desktop-updater/`, and `templates/android-core/updater/`.
+
 ## [8.2.0] - 2026-12-23
 
 ### Added
