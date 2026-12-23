@@ -457,6 +457,7 @@ jobs:
     needs: [detect, backend]
     permissions:
       contents: read
+      packages: read
     if: >-
       always() &&
       needs.detect.result == 'success' &&
