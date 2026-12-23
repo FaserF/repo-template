@@ -15,9 +15,7 @@ from pathlib import Path
 __version__ = "1.5.0"
 
 IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
-TAILNET_HOST_RE = re.compile(
-    r"(?i)\b(?:[a-z0-9-]+\.)+tail" + r"net\.[a-z0-9.-]+\b"
-)
+TAILNET_HOST_RE = re.compile(r"(?i)\b(?:[a-z0-9-]+\.)+tail" + r"net\.[a-z0-9.-]+\b")
 MAC_RE = re.compile(r"(?i)(?<![0-9a-f])(?:[0-9a-f]{2}:){5}[0-9a-f]{2}(?![0-9a-f])")
 SECRET_RES = (
     re.compile(r"(?i)\b(?:bearer|token)\s+[a-z0-9._~-]{24,}"),
@@ -39,7 +37,9 @@ PRIVATE_IPV4_NETWORKS = (
     ipaddress.ip_network("192" + ".168.0.0/16"),
     ipaddress.ip_network("100" + ".64.0.0/10"),
 )
-ALLOWED_PUBLIC_DOC_HOST_RE = re.compile(r"(?i)https://wiki\.fabi" + r"seitz\.de(?:/[^\s\"')]*)?")
+ALLOWED_PUBLIC_DOC_HOST_RE = re.compile(
+    r"(?i)https://wiki\.fabi" + r"seitz\.de(?:/[^\s\"')]*)?"
+)
 SAFE_EXAMPLE_IPS = {
     "192.168.1.1",
     "192.168.1.2",
@@ -153,14 +153,23 @@ def _self_test() -> None:
         AddedLine("a.py", 3, "dns = 'node." + "tail" + "net.internal.example'"),
         AddedLine("a.py", 4, "mac = '" + "de:ad:be:" + "ef:12:34'"),
         AddedLine("a.py", 5, "tok = '" + "ghp_" + "A" * 24 + "'"),
-        AddedLine("README.md", 6, "docs = 'https://wiki." + "fabi" + "seitz.de/architecture'"),
+        AddedLine(
+            "README.md", 6, "docs = 'https://wiki." + "fabi" + "seitz.de/architecture'"
+        ),
     ]
     lines_strict = [
-        line if i != 2 else AddedLine("a.py", 3, "dns = 'node." + "tail" + "net.internal.invalid'")
+        line
+        if i != 2
+        else AddedLine("a.py", 3, "dns = 'node." + "tail" + "net.internal.invalid'")
         for i, line in enumerate(lines)
     ]
     cats = {v.category for v in find_violations(lines_strict, ())}
-    expected = {"private IPv4", "tailnet hostname", "MAC address", "credential-like value"}
+    expected = {
+        "private IPv4",
+        "tailnet hostname",
+        "MAC address",
+        "credential-like value",
+    }
     if cats != expected:
         raise RuntimeError(f"Privacy scanner self-test failed: {cats}")
 
