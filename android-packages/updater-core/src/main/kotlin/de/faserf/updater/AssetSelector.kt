@@ -149,13 +149,13 @@ object AssetSelector {
 
             var score = 0
             if (isTv && isTvAsset) score += 100
-            if (isUniversal) score += 35
+            if (isUniversal) score += 25
             if (low.endsWith(".apk")) score += 20
             if (low.contains("release")) score += 5
 
             val abiList = if (supportedAbis.isEmpty()) listOf("arm64-v8a", "armeabi-v7a") else supportedAbis
             abiList.forEachIndexed { idx, rawAbi ->
-                val weight = (abiList.size - idx) * 30
+                val weight = (abiList.size - idx) * 40
                 val norm = rawAbi.lowercase()
                 when {
                     norm.contains("arm64") && isArm64 -> score += weight
