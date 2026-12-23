@@ -2,7 +2,7 @@
 package de.faserf.hermes.apps
 
 import de.faserf.automation.SmartAutomationPresets
-import de.faserf.automation.TaskerXmlCodec
+import de.faserf.automation.AutomationXmlCodec
 import de.faserf.ecosystem.hermes.HermesAutomationParsers
 import de.faserf.ecosystem.hermes.HermesAutomationPaths
 import de.faserf.ecosystem.hermes.HermesDomainClient
@@ -25,11 +25,11 @@ import org.junit.Test
 class HermesAutomationsTabTest {
 
     @Test
-    fun `automation endpoint paths cover flows, runs, tasker, cron, ha, and windows`() {
+    fun `automation endpoint paths cover flows, runs, xml import, cron, ha, and windows`() {
         val paths = listOf(
             HermesAutomationPaths.FLOWS,
             HermesAutomationPaths.RUNS,
-            HermesAutomationPaths.IMPORT_TASKER,
+            HermesAutomationPaths.IMPORT_XML,
             HermesAutomationPaths.CRON_JOBS,
             HermesAutomationPaths.HA_AUTOMATIONS,
             HermesAutomationPaths.WINDOWS_AUTOMATIONS,
@@ -94,14 +94,14 @@ class HermesAutomationsTabTest {
     }
 
     @Test
-    fun `4 tabs, 7 opt-in presets, and Tasker XML round-trip behave cleanly`() {
+    fun `4 tabs, 7 opt-in presets, and Automation XML round-trip behave cleanly`() {
         assertEquals(4, AutomationsTab.entries.size)
         val presets = SmartAutomationPresets.all("Home*")
         assertEquals(7, presets.size)
         assertTrue(presets.none { it.enabled })
 
-        val xml = TaskerXmlCodec.exportXml(presets.take(1))
-        val parsed = TaskerXmlCodec.importXml(xml).getOrThrow()
+        val xml = AutomationXmlCodec.exportXml(presets.take(1))
+        val parsed = AutomationXmlCodec.importXml(xml).getOrThrow()
         assertEquals(1, parsed.size)
         assertEquals(presets.first().name, parsed.first().name)
     }

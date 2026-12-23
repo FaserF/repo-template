@@ -8,13 +8,13 @@ import java.io.StringReader
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Pure-Kotlin native `.prf.xml`, `.prj.xml`, and `.tsk.xml` Tasker XML importer and exporter.
- * Supports `<TaskerData>`, `<Profile>`, `<State>` (incl. `<pin>true</pin>` invert), `<Event>`,
+ * Pure-Kotlin native `.prf.xml`, `.prj.xml`, and `.tsk.xml` automation XML importer and exporter.
+ * Supports `<AutomationData>`, `<Profile>`, `<State>` (incl. `<pin>true</pin>` invert), `<Event>`,
  * `<App>` package lists, `<Task>`, and `<Action>` codes (Wait `30`, Send Intent `877` with
  * `arg9=0` BroadcastReceiver, Flash `548`, Variable Set `547`).
  */
-object TaskerXmlCodec {
-    private const val TAG = "TaskerXmlCodec"
+object AutomationXmlCodec {
+    private const val TAG = "AutomationXmlCodec"
     const val CODE_WAIT = 30
     const val CODE_WIFI_CONNECTED = 160
     const val CODE_SEND_INTENT = 877
@@ -38,35 +38,35 @@ object TaskerXmlCodec {
                     enabled = false,
                     actions = task.actions,
                     cooldownSeconds = task.waitSeconds,
-                    tags = listOf("tasker-import"),
+                    tags = listOf("xml-import"),
                 )
             }
         }
         profiles.map { prof ->
             val id = childText(prof, "id").ifBlank { prof.getAttribute("sr") }
-            val name = childText(prof, "nme").ifBlank { "Tasker Profile $id" }
+            val name = childText(prof, "nme").ifBlank { "Imported Profile $id" }
             val enterTask = tasksById[childText(prof, "mid0")]
             val exitTask = tasksById[childText(prof, "mid1")]
             val triggers = parseTriggers(prof, exitTask?.waitSeconds ?: 0)
             AutomationRule(
-                id = "tasker_$id",
+                id = "xml_$id",
                 name = name,
-                description = "Imported from Tasker XML",
+                description = "Imported from automation XML",
                 domain = AutomationDomain.DEVICE,
                 enabled = false,
                 triggers = triggers,
                 actions = enterTask?.actions.orEmpty(),
                 exitActions = exitTask?.actions.orEmpty(),
                 cooldownSeconds = exitTask?.waitSeconds ?: 0,
-                tags = listOf("tasker-import"),
+                tags = listOf("xml-import"),
             )
         }
     }.onFailure { err ->
-        FaserfLogger.w(TAG, "Tasker XML import failed: ${err.message}", err)
+        FaserfLogger.w(TAG, "Automation XML import failed: ${err.message}", err)
     }
 
     fun exportXml(rules: List<AutomationRule>): String = buildString {
-        appendLine("""<TaskerData sr="" dvi="1" tv="6.3.13">""")
+        appendLine("""<AutomationData sr="" dvi="1" tv="6.3.13">""")
         rules.forEachIndexed { idx, rule ->
             val profId = 100 + idx
             val enterId = 200 + idx * 2
@@ -85,7 +85,7 @@ object TaskerXmlCodec {
                 appendTaskXml(this, exitId, "${rule.name}_Exit", rule.exitActions, waitSeconds = rule.cooldownSeconds)
             }
         }
-        appendLine("</TaskerData>")
+        appendLine("</AutomationData>")
     }
 
     private data class ParsedTask(val id: String, val name: String, val actions: List<ActionSpec>, val waitSeconds: Int)

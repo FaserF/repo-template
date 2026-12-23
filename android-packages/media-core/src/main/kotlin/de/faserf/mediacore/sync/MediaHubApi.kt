@@ -86,8 +86,30 @@ class MediaHubApi(
         post("/api/v1/together/rooms/${URLEncoder.encode(roomId, "UTF-8")}/join")
     suspend fun toggleLike(trackId: String, liked: Boolean): ApiResult =
         post("/api/v1/user/like", JSONObject().put("track_id", trackId).put("liked", liked))
+    fun baseUrl(): String = base()
+
+    fun authHeaders(): Map<String, String> {
+        val token = tokenProvider().trim()
+        return if (token.isNotBlank()) mapOf("Authorization" to "Bearer $token") else emptyMap()
+    }
+
     fun audioStreamUrl(trackId: String): String =
         "${base()}/api/v1/audio/stream?track_id=${URLEncoder.encode(trackId, "UTF-8").replace("+", "%20")}"
+
+    fun playbackStreamUrl(trackId: String, source: String = "", qualityKbps: Int = 320): String {
+        val params = mutableListOf(
+            "track_id=${URLEncoder.encode(trackId, "UTF-8").replace("+", "%20")}",
+            "quality_kbps=${qualityKbps.coerceIn(64, 1411)}",
+        )
+        val cleanSource = source.trim().lowercase()
+        if (cleanSource.isNotEmpty() && cleanSource != "all") {
+            params += "source=${URLEncoder.encode(cleanSource, "UTF-8")}"
+        }
+        return "${base()}/api/v1/playback/stream?${params.joinToString("&")}"
+    }
+
+    fun proxyStreamUrl(upstreamUrl: String): String =
+        "${base()}/api/v1/stream/proxy?url=${URLEncoder.encode(upstreamUrl, "UTF-8")}"
     suspend fun ecosystemBootstrap(): ApiResult = get("/api/v1/ecosystem/bootstrap")
     suspend fun jellyfinContinueWatching(): ApiResult = get("/api/v1/ecosystem/jellyfin/continue-watching")
     suspend fun iptvChannels(): ApiResult = get("/api/v1/ecosystem/iptv/channels")

@@ -43,9 +43,8 @@ object HaAuthPkceAndDeepLinks {
         val path = uri.path.orEmpty()
         return when {
             scheme == "orpheon" && host == "pass" -> DeepLinkTarget.OrpheonPass(trimmed)
-            scheme == "revera" && host == "auth-callback" -> DeepLinkTarget.LauncherAuth(scheme, trimmed)
             scheme == "de.fabiseitz.launcher" -> DeepLinkTarget.LauncherAuth(scheme, trimmed)
-            scheme == "mediahub" || scheme == "revera" -> DeepLinkTarget.MediaHub(trimmed, "/$host$path".replace("//", "/"))
+            scheme == "mediahub" -> DeepLinkTarget.MediaHub(trimmed, "/$host$path".replace("//", "/"))
             scheme == "hermes" || scheme == "hermeslink" -> DeepLinkTarget.Hermes(trimmed, "/$host$path".replace("//", "/"))
             scheme in setOf("http", "https") && host.endsWith("spotify.com") -> DeepLinkTarget.ExternalMusicShare("spotify", trimmed)
             scheme in setOf("http", "https") && host == "music.youtube.com" -> DeepLinkTarget.ExternalMusicShare("ytmusic", trimmed)

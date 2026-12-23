@@ -58,7 +58,6 @@ object SmartAutomationPresets {
         "com.vivaldi.browser",
         "app.alextran.immich",
         "com.bitwarden.authenticator",
-        "com.edde746.plezy",
     )
 
     val defaultAdKeywords: List<String> = listOf(

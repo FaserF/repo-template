@@ -12,11 +12,14 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Storefront
@@ -31,6 +34,9 @@ object VirtualAppIcons {
     fun iconFor(iconKey: String): ImageVector = when (iconKey.lowercase()) {
         "settings" -> Icons.Rounded.Settings
         "tv_remote" -> Icons.Rounded.SettingsRemote
+        "cinema" -> Icons.Rounded.Movie
+        "music" -> Icons.Rounded.MusicNote
+        "video" -> Icons.Rounded.SmartDisplay
         "media_hub" -> Icons.Rounded.PlayCircle
         "hermes" -> Icons.Rounded.SmartToy
         "chats" -> Icons.Rounded.ChatBubbleOutline
@@ -52,7 +58,9 @@ object VirtualAppIcons {
     fun accentFor(app: VirtualAppManifest): Color = when (app.id) {
         VirtualAppRegistry.CORE_SETTINGS -> FaserfEcoAccents.Infra.accent
         VirtualAppRegistry.CORE_TV_REMOTE -> FaserfEcoAccents.Ha.accent
-        VirtualAppRegistry.CORE_MEDIA_HUB -> FaserfEcoAccents.Jellyfin.accent
+        VirtualAppRegistry.CORE_CINEMA,
+        VirtualAppRegistry.CORE_MUSIC -> FaserfEcoAccents.Jellyfin.accent
+        VirtualAppRegistry.CORE_VIDEO -> FaserfEcoAccents.Switchcraft.accent
         VirtualAppRegistry.CORE_HERMES -> FaserfEcoAccents.App.accent
         VirtualAppRegistry.HERMES_FINANCE -> FaserfEcoAccents.Nexscore.accent
         VirtualAppRegistry.HERMES_GAMESEERR -> FaserfEcoAccents.Switchcraft.accent

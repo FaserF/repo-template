@@ -5,11 +5,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class TaskerXmlCodecTest {
+class AutomationXmlCodecTest {
     @Test
     fun importsInvertedWifiStateAppListAndSendIntentBroadcastReceiver() {
         val sample = """
-            <TaskerData sr="" dvi="1" tv="6.3.13">
+            <AutomationData sr="" dvi="1" tv="6.3.13">
               <Profile sr="prof102" ve="2">
                 <id>102</id><mid0>203</mid0><mid1>204</mid1>
                 <nme>OnDemand_Test</nme>
@@ -45,10 +45,10 @@ class TaskerXmlCodecTest {
                   <Int sr="arg9" val="0"/>
                 </Action>
               </Task>
-            </TaskerData>
+            </AutomationData>
         """.trimIndent()
 
-        val rules = TaskerXmlCodec.importXml(sample).getOrThrow()
+        val rules = AutomationXmlCodec.importXml(sample).getOrThrow()
         assertEquals(1, rules.size)
         val rule = rules.single()
         assertEquals("OnDemand_Test", rule.name)
@@ -70,11 +70,11 @@ class TaskerXmlCodecTest {
     @Test
     fun exportsAndReimportsPresetCleanly() {
         val preset = SmartAutomationPresets.all("MyHome*").first()
-        val xml = TaskerXmlCodec.exportXml(listOf(preset))
-        assertTrue(xml.contains("<TaskerData"))
+        val xml = AutomationXmlCodec.exportXml(listOf(preset))
+        assertTrue(xml.contains("<AutomationData"))
         assertTrue(xml.contains("com.tailscale.ipn.IPNReceiver"))
 
-        val reimported = TaskerXmlCodec.importXml(xml).getOrThrow().single()
+        val reimported = AutomationXmlCodec.importXml(xml).getOrThrow().single()
         assertEquals(preset.name, reimported.name)
         assertEquals(preset.cooldownSeconds, reimported.cooldownSeconds)
         assertEquals(IntentTargetKind.BROADCAST_RECEIVER, reimported.actions.filterIsInstance<ActionSpec.ExplicitBroadcastIntent>().single().target)

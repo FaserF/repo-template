@@ -43,8 +43,8 @@ import de.faserf.tvremote.transport.RemoteKey
 
 @Composable
 internal fun RemoteTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
 ) {
     var showKeyboard by remember { mutableStateOf(false) }

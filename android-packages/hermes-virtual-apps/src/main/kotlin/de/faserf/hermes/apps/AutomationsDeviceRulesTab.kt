@@ -33,9 +33,9 @@ import de.faserf.automation.PermissionsHealthSnapshot
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
 
-/** Tab 1: Permissions Health, 7 Smart Opt-In Presets, Custom Rules, Tasker XML & Run Trace. */
+/** Tab 1: Permissions Health, 7 Smart Opt-In Presets, Custom Rules, Automation XML & Run Trace. */
 @Composable
-fun AutomationsDeviceTaskerTab(
+fun AutomationsDeviceRulesTab(
     env: HermesVirtualAppEnv,
     permissions: PermissionsHealthSnapshot,
     presets: List<AutomationRule>,
@@ -47,8 +47,8 @@ fun AutomationsDeviceTaskerTab(
     onToggleRule: (String, Boolean) -> Unit,
     onTestRunRule: (AutomationRule) -> Unit,
     onOpenRuleBuilder: () -> Unit,
-    onImportTaskerXml: (String) -> Unit,
-    onExportTaskerXml: () -> String,
+    onImportAutomationXml: (String) -> Unit,
+    onExportAutomationXml: () -> String,
     onOpenPermissionSettings: (AutomationPermissionId) -> Unit,
     onTvAutoGrant: () -> Unit,
     onRefreshPermissions: () -> Unit,
@@ -61,7 +61,7 @@ fun AutomationsDeviceTaskerTab(
         AlertDialog(
             onDismissRequest = { showXmlDialog = false },
             containerColor = FaserfDarkColors.Surface,
-            title = { Text("Tasker XML Import / Export", color = FaserfDarkColors.Text) },
+            title = { Text("Automation XML Import / Export", color = FaserfDarkColors.Text) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -72,7 +72,7 @@ fun AutomationsDeviceTaskerTab(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedButton(
-                        onClick = { xmlDraft = onExportTaskerXml() },
+                        onClick = { xmlDraft = onExportAutomationXml() },
                         modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
                     ) { Text("Load Current Rules as XML") }
                 }
@@ -80,7 +80,7 @@ fun AutomationsDeviceTaskerTab(
             confirmButton = {
                 Button(
                     onClick = {
-                        if (xmlDraft.isNotBlank()) onImportTaskerXml(xmlDraft)
+                        if (xmlDraft.isNotBlank()) onImportAutomationXml(xmlDraft)
                         showXmlDialog = false
                     },
                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
@@ -117,7 +117,7 @@ fun AutomationsDeviceTaskerTab(
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onOpenRuleBuilder, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("+ New Rule") }
-                    OutlinedButton(onClick = { showXmlDialog = true }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Tasker XML") }
+                    OutlinedButton(onClick = { showXmlDialog = true }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Automation XML") }
                 }
             }
         }
@@ -131,7 +131,7 @@ fun AutomationsDeviceTaskerTab(
             Text("Active Custom Rules (${customRules.size})", color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         if (customRules.isEmpty()) {
-            item { EmptyStateCard("No custom rules yet", "Tap '+ New Rule' or import a Tasker .prf.xml/.prj.xml file.") }
+            item { EmptyStateCard("No custom rules yet", "Tap '+ New Rule' or import an automation .prf.xml/.prj.xml file.") }
         } else {
             items(customRules, key = { it.id }) { rule ->
                 RuleCard(rule = rule, env = env, onToggle = { onToggleRule(rule.id, it) }, onTestRun = { onTestRunRule(rule) })

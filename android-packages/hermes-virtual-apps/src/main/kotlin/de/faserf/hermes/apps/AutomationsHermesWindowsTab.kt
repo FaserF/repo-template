@@ -156,7 +156,7 @@ fun AutomationsHermesWindowsTab(
             Text("Hub Hybrid Node-Graph Flows (${flows.size})", color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
         }
         if (flows.isEmpty()) {
-            item { EmptyStateCard("No Hub flows loaded", "Import Tasker XML or sync Hub flows to execute here.") }
+            item { EmptyStateCard("No Hub flows loaded", "Import Automation XML or sync Hub flows to execute here.") }
         } else {
             items(flows, key = { "flow_${it.id}" }) { flow ->
                 AdaptiveCard(glassTier = env.glassTier) {

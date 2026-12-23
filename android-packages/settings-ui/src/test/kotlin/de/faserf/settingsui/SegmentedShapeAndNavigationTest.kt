@@ -35,8 +35,8 @@ class SegmentedShapeAndNavigationTest {
             sections = listOf(
                 SettingsSection(id = SettingsSchema.SECTION_UPDATES_ABOUT, title = "Updates & About", groups = emptyList()),
                 SettingsSection(id = SettingsSchema.SECTION_HERMES_VIRTUAL_APPS, title = "Hermes & Virtual Apps", groups = emptyList()),
-                SettingsSection(id = SettingsSchema.SECTION_MEDIA_HUB, title = "Media Hub (Revera)", groups = emptyList()),
-                SettingsSection(id = SettingsSchema.SECTION_TV_REMOTE, title = "Remote Control (Tellyscope)", groups = emptyList()),
+                SettingsSection(id = SettingsSchema.SECTION_MEDIA_HUB, title = "Media Hub", groups = emptyList()),
+                SettingsSection(id = SettingsSchema.SECTION_TV_REMOTE, title = "Remote Control", groups = emptyList()),
                 SettingsSection(id = SettingsSchema.SECTION_LAUNCHER, title = "Launcher", groups = emptyList()),
                 SettingsSection(id = SettingsSchema.SECTION_ANDROID_OS, title = "Android OS Settings", groups = emptyList()),
             ),

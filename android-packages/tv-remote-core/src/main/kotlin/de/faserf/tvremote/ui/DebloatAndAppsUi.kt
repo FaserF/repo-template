@@ -32,8 +32,8 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 internal fun DebloatTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
 ) {
     val visibleApps = state.debloatApps.filterNot { state.hiddenGroups.contains(it.group) }
@@ -135,8 +135,8 @@ internal fun DebloatTabUi(
 
 @Composable
 internal fun AppsAndLaunchersTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
 ) {
     var query by remember { mutableStateOf("") }

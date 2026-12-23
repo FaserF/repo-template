@@ -40,7 +40,7 @@ import de.faserf.automation.AutomationRunRecord
 import de.faserf.automation.PermissionsHealthInspector
 import de.faserf.automation.PermissionsHealthSnapshot
 import de.faserf.automation.SmartAutomationPresets
-import de.faserf.automation.TaskerXmlCodec
+import de.faserf.automation.AutomationXmlCodec
 import de.faserf.designsystem.dpad.explicitTabDownEntry
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
@@ -53,14 +53,14 @@ import de.faserf.ecosystem.hermes.getAutomationFlows
 import de.faserf.ecosystem.hermes.getCronJobs
 import de.faserf.ecosystem.hermes.getHaAutomations
 import de.faserf.ecosystem.hermes.getWindowsAutomations
-import de.faserf.ecosystem.hermes.importTaskerXml
+import de.faserf.ecosystem.hermes.importAutomationXml
 import de.faserf.ecosystem.logging.FaserfLogger
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** Tabs in the Unified 4-Tab Automations Virtual App Command Center. */
 enum class AutomationsTab(val label: String) {
-    DEVICE_TASKER("Device & Tasker"),
+    DEVICE_RULES("Device & Rules"),
     LAUNCHER("Launcher"),
     HOME_ASSISTANT("Home Assistant"),
     HERMES_WINDOWS("Hermes & Windows"),
@@ -74,7 +74,7 @@ enum class AutomationsTab(val label: String) {
 fun AutomationsApp(
     env: HermesVirtualAppEnv,
     modifier: Modifier = Modifier,
-    initialTab: AutomationsTab = AutomationsTab.DEVICE_TASKER,
+    initialTab: AutomationsTab = AutomationsTab.DEVICE_RULES,
     isFullFleet: Boolean = false,
     onTvAutoGrantAdb: (suspend () -> Map<String, Boolean>)? = null,
 ) {
@@ -139,7 +139,7 @@ fun AutomationsApp(
     val scaffoldModifier = if (env.isTv) modifier else modifier.statusBarsPadding().displayCutoutPadding().navigationBarsPadding()
     VirtualAppScaffold(
         title = "Automations",
-        subtitle = "Device/Tasker · Launcher · Home Assistant · Hermes & Windows",
+        subtitle = "Device/Rules · Launcher · Home Assistant · Hermes & Windows",
         env = env,
         modifier = scaffoldModifier,
         onRefresh = { refreshTick++ },
@@ -187,7 +187,7 @@ fun AutomationsApp(
         Spacer(Modifier.height(8.dp))
         val tabModifier = Modifier.weight(1f).focusRequester(contentFocus)
         when (activeTab) {
-            AutomationsTab.DEVICE_TASKER -> AutomationsDeviceTaskerTab(
+            AutomationsTab.DEVICE_RULES -> AutomationsDeviceRulesTab(
                 env = env,
                 permissions = permissions,
                 presets = presets,
@@ -216,17 +216,17 @@ fun AutomationsApp(
                     feedback = "Test run completed for '${rule.name}'"
                 },
                 onOpenRuleBuilder = { showBuilder = true },
-                onImportTaskerXml = { xml ->
-                    TaskerXmlCodec.importXml(xml).onSuccess { imported ->
+                onImportAutomationXml = { xml ->
+                    AutomationXmlCodec.importXml(xml).onSuccess { imported ->
                         customRules.addAll(0, imported)
-                        scope.launch { env.client.importTaskerXml(xml); env.refreshOutboxCount() }
-                        feedback = "Imported ${imported.size} Tasker rule(s)"
+                        scope.launch { env.client.importAutomationXml(xml); env.refreshOutboxCount() }
+                        feedback = "Imported ${imported.size} rule(s)"
                     }.onFailure { err ->
-                        FaserfLogger.w("AutomationsApp", "Tasker XML import error", err)
-                        feedback = "Invalid Tasker XML: ${err.message}"
+                        FaserfLogger.w("AutomationsApp", "Automation XML import error", err)
+                        feedback = "Invalid XML: ${err.message}"
                     }
                 },
-                onExportTaskerXml = { TaskerXmlCodec.exportXml(presets.filter { it.enabled } + customRules) },
+                onExportAutomationXml = { AutomationXmlCodec.exportXml(presets.filter { it.enabled } + customRules) },
                 onOpenPermissionSettings = { permId ->
                     val intent = PermissionsHealthInspector.buildSettingsIntent(permId, context.packageName)
                     safeStartPermissionIntent(context::startActivity, intent) { err ->

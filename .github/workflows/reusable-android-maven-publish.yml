@@ -10,7 +10,7 @@ on:
       modules:
         required: false
         type: string
-        default: "compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps"
+        default: "compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps cast-core cinema-protocol-core video-bridge-core"
       publish:
         required: false
         type: boolean

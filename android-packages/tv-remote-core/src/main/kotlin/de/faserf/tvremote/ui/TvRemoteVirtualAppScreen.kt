@@ -57,7 +57,7 @@ import de.faserf.tvremote.transport.TransferProgress
 import de.faserf.tvremote.transport.TvFileEntry
 import de.faserf.tvremote.transport.TvVitals
 
-enum class TellyscopeTab(val label: String) {
+enum class TvRemoteTab(val label: String) {
     REMOTE("Remote"),
     DEBLOAT("Debloat"),
     APPS("Apps"),
@@ -67,7 +67,7 @@ enum class TellyscopeTab(val label: String) {
     DEVICES("Devices"),
 }
 
-data class TellyscopeUiState(
+data class TvRemoteUiState(
     val activeDevice: SavedTvDevice? = null,
     val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
     val statusMessage: String = "",
@@ -96,7 +96,7 @@ data class TellyscopeUiState(
     val shellOutput: String = "",
 )
 
-data class TellyscopeCallbacks(
+data class TvRemoteCallbacks(
     val onSendKey: (RemoteKey) -> Unit = {},
     val onSendText: (String) -> Unit = {},
     val onModeChange: (InputPadMode) -> Unit = {},
@@ -134,19 +134,19 @@ data class TellyscopeCallbacks(
 )
 
 /**
- * Universal adaptive Tellyscope virtual app screen for both Smartphone (portrait/landscape touch)
+ * Universal adaptive TV Remote virtual app screen for both Smartphone (portrait/landscape touch)
  * and Android TV (10-ft D-Pad side rail with `TV_TONAL_GLASS` zero live blur).
  */
 @Composable
-fun TellyscopeVirtualAppScreen(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+fun TvRemoteVirtualAppScreen(
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     isTv: Boolean,
     modifier: Modifier = Modifier,
     glassTier: FaserfGlassTier = if (isTv) FaserfGlassTier.TV_TONAL_GLASS else FaserfGlassTier.FROST_BLUR,
 ) {
     val effectiveTier = if (isTv) FaserfGlassTier.TV_TONAL_GLASS else glassTier
-    var activeTab by remember { mutableStateOf(TellyscopeTab.REMOTE) }
+    var activeTab by remember { mutableStateOf(TvRemoteTab.REMOTE) }
 
     Box(
         modifier = modifier
@@ -184,7 +184,7 @@ fun TellyscopeVirtualAppScreen(
 }
 
 @Composable
-private fun HeaderStrip(state: TellyscopeUiState, tier: FaserfGlassTier) {
+private fun HeaderStrip(state: TvRemoteUiState, tier: FaserfGlassTier) {
     val statusColor = when (state.connectionState) {
         ConnectionState.CONNECTED -> FaserfDarkColors.Ok
         ConnectionState.AWAITING_AUTH, ConnectionState.CONNECTING, ConnectionState.RECONNECTING -> FaserfDarkColors.Warn
@@ -208,7 +208,7 @@ private fun HeaderStrip(state: TellyscopeUiState, tier: FaserfGlassTier) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(state.activeDevice?.name ?: "Tellyscope Remote", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(state.activeDevice?.name ?: "TV Remote", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(statusLabel, color = statusColor, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(
@@ -221,17 +221,17 @@ private fun HeaderStrip(state: TellyscopeUiState, tier: FaserfGlassTier) {
 }
 
 @Composable
-private fun TvNavRail(activeTab: TellyscopeTab, onSelect: (TellyscopeTab) -> Unit, state: TellyscopeUiState, tier: FaserfGlassTier) {
+private fun TvNavRail(activeTab: TvRemoteTab, onSelect: (TvRemoteTab) -> Unit, state: TvRemoteUiState, tier: FaserfGlassTier) {
     GlassSurface(modifier = Modifier.width(190.dp).fillMaxHeight(), tier = tier, shape = RoundedCornerShape(20.dp), fill = FaserfDarkColors.Surface) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                if (state.activeDevice?.isLoopback == true) "This TV" else "Tellyscope",
+                if (state.activeDevice?.isLoopback == true) "This TV" else "TV Remote",
                 color = FaserfDarkColors.Text,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             )
-            TellyscopeTab.entries.forEach { tab ->
+            TvRemoteTab.entries.forEach { tab ->
                 val selected = tab == activeTab
                 Box(
                     modifier = Modifier
@@ -254,7 +254,7 @@ private fun TvNavRail(activeTab: TellyscopeTab, onSelect: (TellyscopeTab) -> Uni
 }
 
 @Composable
-private fun PhoneTabStrip(activeTab: TellyscopeTab, onSelect: (TellyscopeTab) -> Unit, tier: FaserfGlassTier) {
+private fun PhoneTabStrip(activeTab: TvRemoteTab, onSelect: (TvRemoteTab) -> Unit, tier: FaserfGlassTier) {
     GlassSurface(tier = tier, shape = RoundedCornerShape(18.dp), fill = FaserfDarkColors.Surface) {
         Row(
             modifier = Modifier
@@ -264,7 +264,7 @@ private fun PhoneTabStrip(activeTab: TellyscopeTab, onSelect: (TellyscopeTab) ->
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TellyscopeTab.entries.forEach { tab ->
+            TvRemoteTab.entries.forEach { tab ->
                 val selected = tab == activeTab
                 Box(
                     modifier = Modifier
@@ -282,19 +282,19 @@ private fun PhoneTabStrip(activeTab: TellyscopeTab, onSelect: (TellyscopeTab) ->
 
 @Composable
 private fun ActiveTabContent(
-    tab: TellyscopeTab,
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    tab: TvRemoteTab,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
     isTv: Boolean,
 ) {
     when (tab) {
-        TellyscopeTab.REMOTE -> RemoteTabUi(state, callbacks, tier)
-        TellyscopeTab.DEBLOAT -> DebloatTabUi(state, callbacks, tier)
-        TellyscopeTab.APPS -> AppsAndLaunchersTabUi(state, callbacks, tier)
-        TellyscopeTab.FILES -> FilesTabUi(state, callbacks, tier)
-        TellyscopeTab.MONITOR -> MonitorTabUi(state, tier)
-        TellyscopeTab.TWEAKS -> TweaksAndShellTabUi(state, callbacks, tier)
-        TellyscopeTab.DEVICES -> DevicesAndCastTabUi(state, callbacks, tier, isTv)
+        TvRemoteTab.REMOTE -> RemoteTabUi(state, callbacks, tier)
+        TvRemoteTab.DEBLOAT -> DebloatTabUi(state, callbacks, tier)
+        TvRemoteTab.APPS -> AppsAndLaunchersTabUi(state, callbacks, tier)
+        TvRemoteTab.FILES -> FilesTabUi(state, callbacks, tier)
+        TvRemoteTab.MONITOR -> MonitorTabUi(state, tier)
+        TvRemoteTab.TWEAKS -> TweaksAndShellTabUi(state, callbacks, tier)
+        TvRemoteTab.DEVICES -> DevicesAndCastTabUi(state, callbacks, tier, isTv)
     }
 }

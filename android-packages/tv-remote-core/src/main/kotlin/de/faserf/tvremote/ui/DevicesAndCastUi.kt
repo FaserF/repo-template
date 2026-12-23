@@ -34,8 +34,8 @@ import de.faserf.tvremote.transport.DiscoveredTvEndpoint
 
 @Composable
 internal fun DevicesAndCastTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
     isTv: Boolean,
 ) {
