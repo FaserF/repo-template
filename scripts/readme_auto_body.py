@@ -10,11 +10,13 @@ from readme_introspect import introspect_repo
 import re
 
 _BARE_URL_RE = re.compile(r"(?<![`(\[<])(https?://[^\s|`>)\]]+)")
+_BARE_EMAIL_RE = re.compile(r"(?<![`\w.+\-])([A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,})(?![`\w])")
 
 
 def _sanitize_md_text(text: str) -> str:
-    """Wrap bare HTTP(S) URLs in backticks to satisfy markdownlint MD034."""
-    return _BARE_URL_RE.sub(lambda m: f"`{m.group(1)}`", text)
+    """Wrap bare HTTP(S) URLs and email addresses in backticks to satisfy MD034."""
+    text = _BARE_URL_RE.sub(lambda m: f"`{m.group(1)}`", text)
+    return _BARE_EMAIL_RE.sub(lambda m: f"`{m.group(1)}`", text)
 
 __version__ = "1.0.0"
 
