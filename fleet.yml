@@ -191,6 +191,10 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
+  - name: ha-smarthome-launcher
+    type: ha-integration
+    eco: ha
+    language: Python
   - name: ha-speedport
     type: ha-integration
     eco: ha

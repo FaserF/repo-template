@@ -10,7 +10,11 @@ from pathlib import Path
 
 from .constants import FLEET_MANIFEST, PILOT_REPOS
 from .github_ops import sync_repository
-from .manifest import ignored_repo_names, resolve_all_targets
+from .manifest import (
+    auto_register_missing_ha_repos,
+    ignored_repo_names,
+    resolve_all_targets,
+)
 from .models import SyncChangeSet
 from .repo_files import run_cmd
 from .summary import build_dynamic_pr_summary
@@ -56,6 +60,11 @@ def main(sync_tool_version: str = "6.0.0") -> None:
         "--all",
         action="store_true",
         help="Run across all repositories declared in fleet.yml (auditing via gh)",
+    )
+    parser.add_argument(
+        "--auto-register",
+        action="store_true",
+        help="Detect unregistered HA integration repos via gh and add them to fleet.yml",
     )
     parser.add_argument(
         "--manifest",
@@ -133,6 +142,23 @@ def main(sync_tool_version: str = "6.0.0") -> None:
                 args.manifest,
                 ", ".join(missing),
             )
+            if args.auto_register:
+                registered = auto_register_missing_ha_repos(
+                    missing,
+                    manifest_path=args.manifest,
+                    gh_runner=run_cmd,
+                    apply=args.apply,
+                )
+                if registered:
+                    log.info(
+                        "%s %d new HA integration repo(s) in %s: %s",
+                        "Registered" if args.apply else "Would register",
+                        len(registered),
+                        args.manifest,
+                        ", ".join(registered),
+                    )
+                    if args.apply:
+                        targets.extend(registered)
     else:
         log.info(
             "No targets specified. Use --pilot, --repos, or --all. (Defaulting to --pilot)"
