@@ -1,5 +1,6 @@
 package de.faserf.ecosystem.hermes
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -8,7 +9,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * All 15 consolidated `hermes_super_app` mini-apps hosted natively inside `:feature:hermes-jarvis`.
@@ -47,10 +47,7 @@ data class HermesCommandItem(val id: String, val miniApp: HermesMiniAppId, val p
 class HermesHubClient(
     private val baseUrlProvider: () -> String,
     private val tokenProvider: () -> String,
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build(),
+    private val http: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 15_000),
 ) {
     private val outbox = ArrayDeque<HermesCommandItem>()
     private val jsonMedia = "application/json".toMediaType()

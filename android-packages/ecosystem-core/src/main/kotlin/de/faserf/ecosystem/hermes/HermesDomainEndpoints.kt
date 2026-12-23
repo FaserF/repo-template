@@ -2,9 +2,17 @@
 package de.faserf.ecosystem.hermes
 
 import de.faserf.ecosystem.logging.FaserfLogger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Canonical REST paths for the 13 Hermes Virtual Apps. */
 object HermesEndpoints {
@@ -24,30 +32,72 @@ object HermesEndpoints {
     const val PWA_APPS = "/api/v1/pwa/apps"
 }
 
-/** Thread-safe JSON cache enabling offline reads with zero background polling. */
-class HermesOfflineCache(private val backingFile: File? = null) {
+/**
+ * Thread-safe JSON cache enabling instant offline reads with zero Main-thread disk I/O
+ * and debounced atomic persistence (`tmp` -> rename).
+ */
+class HermesOfflineCache(
+    private val backingFile: File? = null,
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val persistDebounceMs: Long = 400L,
+) {
     private val memory = ConcurrentHashMap<String, String>()
+    private val loadStarted = AtomicBoolean(false)
+    private val hydrated = CompletableDeferred<Unit>()
+    @Volatile private var persistJob: Job? = null
 
-    init {
-        loadFromDisk()
+    fun triggerAsyncLoad() {
+        if (backingFile == null) {
+            if (!hydrated.isCompleted) hydrated.complete(Unit)
+            return
+        }
+        if (loadStarted.compareAndSet(false, true)) {
+            scope.launch {
+                try {
+                    loadFromDisk()
+                } finally {
+                    hydrated.complete(Unit)
+                }
+            }
+        }
+    }
+
+    suspend fun awaitHydrated() {
+        triggerAsyncLoad()
+        hydrated.await()
     }
 
     fun put(key: String, json: JSONObject) {
         memory[key] = json.toString()
-        persistToDisk()
+        schedulePersist()
     }
 
-    fun get(key: String): JSONObject? = memory[key]?.let { raw ->
-        runCatching { JSONObject(raw) }
-            .onFailure { FaserfLogger.w("HermesCache", "Corrupt cache entry for $key", it) }
-            .getOrNull()
+    fun get(key: String): JSONObject? {
+        triggerAsyncLoad()
+        return memory[key]?.let { raw ->
+            runCatching { JSONObject(raw) }
+                .onFailure { FaserfLogger.w("HermesCache", "Corrupt cache entry for $key", it) }
+                .getOrNull()
+        }
     }
 
     fun clear() {
         memory.clear()
+        persistJob?.cancel()
         backingFile?.let { file ->
-            runCatching { if (file.exists()) file.delete() }
-                .onFailure { FaserfLogger.w("HermesCache", "Failed deleting cache file", it) }
+            scope.launch {
+                runCatching { if (file.exists()) file.delete() }
+                    .onFailure { FaserfLogger.w("HermesCache", "Failed deleting cache file", it) }
+            }
+        }
+    }
+
+    private fun schedulePersist() {
+        val file = backingFile ?: return
+        persistJob?.cancel()
+        persistJob = scope.launch {
+            delay(persistDebounceMs)
+            persistToDisk(file)
         }
     }
 
@@ -59,37 +109,81 @@ class HermesOfflineCache(private val backingFile: File? = null) {
             val keys = root.keys()
             while (keys.hasNext()) {
                 val key = keys.next()
-                memory[key] = root.optString(key)
+                memory.putIfAbsent(key, root.optString(key))
             }
         }.onFailure { FaserfLogger.w("HermesCache", "Failed loading offline cache", it) }
     }
 
-    private fun persistToDisk() {
-        val file = backingFile ?: return
+    private fun persistToDisk(file: File) {
         runCatching {
             val root = JSONObject()
             memory.forEach { (k, v) -> root.put(k, v) }
             file.parentFile?.mkdirs()
-            file.writeText(root.toString(), Charsets.UTF_8)
+            val tmp = File(file.parentFile, "${file.name}.tmp")
+            tmp.writeText(root.toString(), Charsets.UTF_8)
+            if (!tmp.renameTo(file)) {
+                file.writeText(root.toString(), Charsets.UTF_8)
+                tmp.delete()
+            }
         }.onFailure { FaserfLogger.w("HermesCache", "Failed persisting offline cache", it) }
     }
 }
 
 /**
- * Domain-typed facade over [HermesHubClient] adding offline cache fallback and outbox queuing
- * while obeying [HermesEnergyPolicy] (0% idle background sync).
+ * Domain-typed facade over [HermesHubClient] adding instant SWR cache reads,
+ * async offline persistence, and outbox queuing while obeying [HermesEnergyPolicy].
  */
 class HermesDomainClient(
     val hub: HermesHubClient,
     val cache: HermesOfflineCache = HermesOfflineCache(),
     private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) {
+    fun <T> peekCached(cacheKey: String, parser: (JSONObject) -> T): T? =
+        cache.get(cacheKey)?.let(parser)
+
+    fun peekCapabilities(): HermesCapabilities? =
+        peekCached(HermesEndpoints.CAPABILITIES, HermesDomainParsers::parseCapabilities)
+
+    fun peekThreads(): List<HermesChatThread>? =
+        peekCached(HermesEndpoints.THREADS, HermesDomainParsers::parseThreads)
+
+    fun peekFleetStatus(): HermesFleetStatus? =
+        peekCached(HermesEndpoints.FLEET_STATUS, HermesDomainParsers::parseFleetStatus)
+
+    fun peekAgyOverview(): AgyOverview? =
+        peekCached(HermesEndpoints.AGY_OVERVIEW, HermesDomainParsers::parseAgyOverview)
+
+    fun peekRoutines(): Pair<List<HermesRoutine>, List<HermesTimerItem>>? =
+        peekCached(HermesEndpoints.ROUTINES, HermesDomainParsers::parseRoutines)
+
+    fun peekNews(category: String = ""): NewsBundle? =
+        peekCached("news:${category.lowercase()}", HermesDomainParsers::parseNews)
+
+    fun peekPaseoSessions(): CodingFleetSnapshot? =
+        peekCached(HermesEndpoints.PASEO_SESSIONS, HermesDomainParsers::parseCodingFleet)
+
+    fun peekAgoraThreads(): AgoraSnapshot? =
+        peekCached(HermesEndpoints.AGORA_THREADS, HermesDomainParsers::parseAgora)
+
+    fun peekFinanceSummary(): FinanceSummary? =
+        peekCached(HermesEndpoints.FINANCE_SUMMARY, HermesDomainParsers::parseFinance)
+
+    fun peekGames(platform: String = "all"): List<GameDiscoverItem>? =
+        peekCached("games:$platform", HermesDomainParsers::parseGames)
+
+    fun peekShopDrafts(): List<ShopDraftItem>? =
+        peekCached(HermesEndpoints.SHOP_DRAFTS, HermesDomainParsers::parseShopDrafts)
+
+    fun peekPwaApps(): List<PwaAppEntry>? =
+        peekCached(HermesEndpoints.PWA_APPS, HermesDomainParsers::parsePwaApps)
+
     private suspend fun <T> fetchCached(
         path: String,
         cacheKey: String = path,
         parser: (JSONObject) -> T,
         fallback: T,
     ): DomainResult<T> {
+        cache.awaitHydrated()
         val live = hub.getJson(path)
         if (live != null) {
             cache.put(cacheKey, live)

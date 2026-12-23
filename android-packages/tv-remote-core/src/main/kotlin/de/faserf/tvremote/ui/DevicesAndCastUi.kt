@@ -34,8 +34,8 @@ import de.faserf.tvremote.transport.DiscoveredTvEndpoint
 
 @Composable
 internal fun DevicesAndCastTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
     isTv: Boolean,
 ) {
@@ -67,6 +67,11 @@ internal fun DevicesAndCastTabUi(
             }
         }
 
+        if (state.isScanning && state.discoveredEndpoints.isEmpty()) {
+            item {
+                de.faserf.designsystem.glass.SkeletonListRows(count = 3, rowHeight = 58.dp)
+            }
+        }
         if (state.discoveredEndpoints.isNotEmpty()) {
             item { Text("Discovered on LAN", color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             items(state.discoveredEndpoints, key = { "${it.host}:${it.adbPort}:${it.companionPort}" }) { ep ->

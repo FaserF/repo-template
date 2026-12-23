@@ -42,8 +42,8 @@ import de.faserf.tvremote.tweaks.PrivateDnsPreset
 
 @Composable
 internal fun FilesTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
 ) {
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -69,6 +69,9 @@ internal fun FilesTabUi(
                     }
                 }
             }
+        }
+        if (state.files.isEmpty() && state.isScanning) {
+            item { de.faserf.designsystem.glass.SkeletonListRows(count = 5, rowHeight = 52.dp) }
         }
         items(state.files, key = { it.path }) { entry ->
             GlassSurface(
@@ -100,7 +103,7 @@ internal fun FilesTabUi(
 }
 
 @Composable
-internal fun MonitorTabUi(state: TellyscopeUiState, tier: FaserfGlassTier) {
+internal fun MonitorTabUi(state: TvRemoteUiState, tier: FaserfGlassTier) {
     val v = state.vitals
     val ramFrac = if (v.ramTotalMb > 0) (v.ramUsedMb.toFloat() / v.ramTotalMb).coerceIn(0f, 1f) else 0f
     val stoFrac = if (v.storageTotalMb > 0) (v.storageUsedMb.toFloat() / v.storageTotalMb).coerceIn(0f, 1f) else 0f
@@ -153,8 +156,8 @@ internal fun MonitorTabUi(state: TellyscopeUiState, tier: FaserfGlassTier) {
 
 @Composable
 internal fun TweaksAndShellTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
 ) {
     var shellInput by remember { mutableStateOf("") }

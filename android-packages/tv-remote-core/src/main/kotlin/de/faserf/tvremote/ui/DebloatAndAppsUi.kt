@@ -32,8 +32,8 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 
 @Composable
 internal fun DebloatTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
 ) {
     val visibleApps = state.debloatApps.filterNot { state.hiddenGroups.contains(it.group) }
@@ -82,6 +82,9 @@ internal fun DebloatTabUi(
             }
         }
 
+        if (visibleApps.isEmpty() && state.isScanning) {
+            item { de.faserf.designsystem.glass.SkeletonListRows(count = 5, rowHeight = 58.dp) }
+        }
         items(visibleApps, key = { it.packageName }) { app ->
             val isProtected = state.protectedPackages.contains(app.packageName)
             GlassSurface(tier = tier, shape = RoundedCornerShape(14.dp), fill = FaserfDarkColors.Surface2) {
@@ -135,8 +138,8 @@ internal fun DebloatTabUi(
 
 @Composable
 internal fun AppsAndLaunchersTabUi(
-    state: TellyscopeUiState,
-    callbacks: TellyscopeCallbacks,
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
 ) {
     var query by remember { mutableStateOf("") }

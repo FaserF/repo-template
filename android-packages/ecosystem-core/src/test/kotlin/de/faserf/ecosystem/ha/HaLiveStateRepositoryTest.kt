@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.ecosystem.ha
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HaLiveStateRepositoryTest {
+    @Test
+    fun filtersSupportedDomainsAndSkipsUnavailable() {
+        val light = JSONObject()
+            .put("entity_id", "light.living_room")
+            .put("state", "on")
+            .put("attributes", JSONObject().put("friendly_name", "Living Room").put("brightness", 128))
+        val sensor = JSONObject()
+            .put("entity_id", "sensor.uptime")
+            .put("state", "42")
+        val dead = JSONObject()
+            .put("entity_id", "switch.broken")
+            .put("state", "unavailable")
+
+        val parsedLight = HaLiveStateRepository.parseEntity(light)
+        assertEquals("light", parsedLight?.domain)
+        assertEquals("50%", parsedLight?.detail)
+        assertNull(HaLiveStateRepository.parseEntity(sensor))
+        assertNull(HaLiveStateRepository.parseEntity(dead))
+    }
+
+    @Test
+    fun appliesStatesArrayAndDeltaInPlace() {
+        val repo = HaLiveStateRepository(cacheFile = null)
+        val arr = JSONArray()
+            .put(JSONObject().put("entity_id", "light.a").put("state", "off").put("attributes", JSONObject().put("friendly_name", "Alpha")))
+            .put(JSONObject().put("entity_id", "switch.b").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Beta")))
+        repo.applyStatesArray(arr)
+        assertEquals(2, repo.state.value.entities.size)
+
+        repo.applyStateDelta(
+            "light.a",
+            JSONObject().put("entity_id", "light.a").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Alpha")),
+        )
+        val alpha = repo.state.value.entities.first { it.entityId == "light.a" }
+        assertEquals("on", alpha.state)
+        assertTrue(repo.state.value.entities.first().state == "on")
+    }
+}

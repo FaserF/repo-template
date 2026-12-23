@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,6 +84,45 @@ fun TvAntiBandingScrim(
     )
 }
 
+/**
+ * Single shared shimmer animation phase (`State<Float>?`) for all [FaserfSkeleton] widgets inside
+ * a [FaserfSkeletonClockProvider]. `null` disables shimmer (used on `OLED_ZERO_BLUR` / static mode).
+ */
+val LocalSkeletonPhase = compositionLocalOf<State<Float>?> { null }
+
+/**
+ * Provides ONE shared infinite animation clock for all descendant [FaserfSkeleton] instances,
+ * eliminating per-tile `rememberInfiniteTransition` allocations on low-end TV hardware.
+ * Automatically disables animation on [FaserfGlassTier.OLED_ZERO_BLUR].
+ */
+@Composable
+fun FaserfSkeletonClockProvider(
+    tier: FaserfGlassTier = LocalFaserfGlassTier.current,
+    content: @Composable () -> Unit,
+) {
+    if (tier == FaserfGlassTier.OLED_ZERO_BLUR) {
+        CompositionLocalProvider(LocalSkeletonPhase provides null, content = content)
+        return
+    }
+    val transition = rememberInfiniteTransition(label = "faserf_skeleton_clock")
+    val phase = transition.animateFloat(
+        initialValue = -0.8f,
+        targetValue = 1.8f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1350, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "faserf_skeleton_shared_shift",
+    )
+    CompositionLocalProvider(LocalSkeletonPhase provides phase, content = content)
+}
+
+/**
+ * Tier-aware skeleton placeholder. Reads [LocalSkeletonPhase] strictly inside the draw phase
+ * (`drawBehind`) so shimmer ticks never trigger Compose recomposition.
+ * Falls back to a flat static surface when [LocalFaserfGlassTier] is [FaserfGlassTier.OLED_ZERO_BLUR]
+ * or no clock provider is installed.
+ */
 @Composable
 fun FaserfSkeleton(
     modifier: Modifier = Modifier,
@@ -88,20 +130,27 @@ fun FaserfSkeleton(
     baseColor: Color = FaserfDarkColors.Surface2,
     highlightColor: Color = FaserfDarkColors.Surface3,
 ) {
-    val transition = rememberInfiniteTransition(label = "faserf_skeleton")
-    val shift by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1250, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "faserf_skeleton_shift",
+    val tier = LocalFaserfGlassTier.current
+    val sharedPhase = LocalSkeletonPhase.current
+    if (tier == FaserfGlassTier.OLED_ZERO_BLUR || sharedPhase == null) {
+        Box(modifier = modifier.clip(shape).background(baseColor, shape))
+        return
+    }
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .drawBehind {
+                val shift = sharedPhase.value
+                val width = size.width.coerceAtLeast(1f)
+                val band = (width * 0.65f).coerceIn(120f, 320f)
+                val startX = shift * width
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(baseColor, highlightColor, baseColor),
+                        start = Offset(startX - band, 0f),
+                        end = Offset(startX + band, size.height * 0.35f),
+                    ),
+                )
+            },
     )
-    val brush = Brush.linearGradient(
-        colors = listOf(baseColor, highlightColor, baseColor),
-        start = Offset(shift * 300f, 0f),
-        end = Offset(shift * 300f + 260f, 120f),
-    )
-    Box(modifier = modifier.clip(shape).background(brush, shape))
 }
