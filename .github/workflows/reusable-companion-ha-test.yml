@@ -120,12 +120,14 @@ jobs:
           BACKEND_ENV_JSON: ${{ inputs.backend_env_json }}
         run: |
           python -m pip install --quiet uv || true
-          INST="python -m pip install --quiet"
-          command -v uv >/dev/null 2>&1 && INST="uv pip install --system --quiet"
+          INST=(python -m pip install --quiet)
+          if command -v uv >/dev/null 2>&1; then
+            INST=(uv pip install --system --quiet)
+          fi
           TARGET="backend-repo/${BACKEND_DIR}"
-          [ -f "${TARGET}/requirements.txt" ] && $INST -r "${TARGET}/requirements.txt"
+          [ -f "${TARGET}/requirements.txt" ] && "${INST[@]}" -r "${TARGET}/requirements.txt"
           if [ -f "${TARGET}/pyproject.toml" ]; then
-            $INST -e "./${TARGET}[dev]" || $INST -e "./${TARGET}"
+            "${INST[@]}" -e "./${TARGET}[dev]" || "${INST[@]}" -e "./${TARGET}"
           fi
           if [ "$RUN_ALEMBIC" = "true" ] && [ -f "${TARGET}/alembic.ini" ]; then
             (
@@ -177,7 +179,8 @@ jobs:
           export COMPANION_BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}"
           export COMPANION_HEALTH_URL="$BACKEND_HEALTH_URL"
           cd companion-repo
-          pytest "$TEST_PATH" $PYTEST_ARGS
+          read -r -a EXTRA_ARGS <<< "$PYTEST_ARGS"
+          pytest "$TEST_PATH" "${EXTRA_ARGS[@]}"
 
       - name: Stop backend, pgvector & cleanup
         if: always()
