@@ -112,6 +112,7 @@ jobs:
             python3 "$README_RENDER" --check
           else
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/readme_sections.py" -o /tmp/readme_sections.py || exit 0
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/render_readme.py" -o /tmp/render_readme.py || exit 0
             PYTHONPATH=/tmp python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@${{ inputs.template_ref || 'v8' }} (will be synced on next Fleet Template Sync)."
           fi
