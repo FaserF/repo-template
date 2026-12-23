@@ -262,29 +262,52 @@ def verify_live(args: argparse.Namespace) -> int:
         v_headers = {**ctrl_headers}
         if ha_token:
             v_headers["X-HA-Token"] = ha_token
-        v_status, v_body, _ = _http_json(
-            f"{base_url}/_dev_control/verify-integration?domain={args.domain}",
-            headers=v_headers,
-            timeout=45,
-        )
-        if v_status == 404:
-            # Compatibility with HA Dev add-on <1.3.0: fall back to /logs check
-            _, logs_body, _ = _http_json(
-                f"{base_url}/_dev_control/logs?lines=200&level=ERROR",
-                headers=ctrl_headers,
-                timeout=20,
+        v_status, v_body = 0, {}
+        ok = False
+        for attempt in range(4):
+            v_status, v_body, _ = _http_json(
+                f"{base_url}/_dev_control/verify-integration?domain={args.domain}",
+                headers=v_headers,
+                timeout=60,
             )
-            marker = f"custom_components.{args.domain}"
-            bad = [ln for ln in (logs_body.get("lines") or []) if marker in str(ln)]
-            ok = not bad
-            v_body = {
-                "ok": ok,
-                "domain_errors": bad,
-                "ha_state": "RUNNING",
-                "legacy_probe": True,
-            }
-        else:
+            if v_status == 404:
+                # Compatibility with HA Dev add-on <1.3.0: fall back to /logs check
+                _, logs_body, _ = _http_json(
+                    f"{base_url}/_dev_control/logs?lines=200&level=ERROR",
+                    headers=ctrl_headers,
+                    timeout=20,
+                )
+                marker = f"custom_components.{args.domain}"
+                bad = [ln for ln in (logs_body.get("lines") or []) if marker in str(ln)]
+                ok = not bad
+                v_body = {
+                    "ok": ok,
+                    "domain_errors": bad,
+                    "ha_state": "RUNNING",
+                    "legacy_probe": True,
+                }
+                break
             ok = v_status == 200 and bool(v_body.get("ok"))
+            ha_state = str(v_body.get("ha_state") or "")
+            if not ok and ha_state.startswith("unreachable:") and attempt < 3:
+                print(
+                    f"HA Dev verify probe got ha_state={ha_state} (attempt {attempt + 1}/4); retrying in 10s..."
+                )
+                time.sleep(10)
+                continue
+            break
+
+        if not ok and str(v_body.get("ha_state") or "").startswith("unreachable:"):
+            print(
+                f"::warning::HA Dev core stayed unreachable during verify ({v_body.get('ha_state')}); signaling Docker fallback."
+            )
+            _write_summary(
+                [
+                    "### HA Dev Live Test",
+                    f"Verify probe unreachable (`{v_body.get('ha_state')}`) -> fallback.",
+                ]
+            )
+            return EXIT_FALLBACK
 
         expected_ver = _read_local_manifest_version(args.domain)
         actual_ver = str(v_body.get("manifest_version") or "").lstrip("vV")
