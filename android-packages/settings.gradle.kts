@@ -22,4 +22,7 @@ include(
     ":cast-core",
     ":cinema-protocol-core",
     ":video-bridge-core",
+    ":integration-core",
+    ":privatedns-core",
+    ":pixel-ai-core",
 )

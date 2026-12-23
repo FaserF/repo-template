@@ -14,6 +14,10 @@ object SmartAutomationPresets {
     const val PRESET_BEDTIME_OLED = "preset_bedtime_oled_guard"
     const val PRESET_WORKER_WOL_BATTERY = "preset_worker_wol_battery_saver"
     const val PRESET_CALL_DOORBELL_PAUSE = "preset_call_doorbell_tv_pause"
+    const val PRESET_PRIVATEDNS_WIFI_SWITCH = "preset_privatedns_wifi_switch"
+    const val PRESET_SHIELD_DOT_AWAY = "preset_shielddns_dot_away"
+    const val PRESET_TAILSCALE_UNTRUSTED_WIFI = "preset_tailscale_untrusted_wifi"
+    const val PRESET_DBF_COMMUTE_DELAY = "preset_dbf_commute_delay"
 
     const val TAILSCALE_PKG = "com.tailscale.ipn"
     const val TAILSCALE_RECEIVER = "com.tailscale.ipn.IPNReceiver"
@@ -201,6 +205,55 @@ object SmartAutomationPresets {
                 ActionSpec.LocalOrTvNotice("Paused for incoming call / doorbell alert", targetTv = true),
             ),
             tags = listOf("tv", "call", "doorbell"),
+        ),
+        AutomationRule(
+            id = PRESET_PRIVATEDNS_WIFI_SWITCH,
+            name = "Auto-Switch Private DNS on Home Wi-Fi",
+            description = "Switches Android Private DNS to Auto on Home Wi-Fi and restores strict DoT when leaving.",
+            domain = AutomationDomain.DEVICE,
+            enabled = false,
+            isPreset = true,
+            triggers = listOf(TriggerSpec.WifiSsidState(homeWifiSsidPattern.ifBlank { "HOME_WIFI" }, inverted = false)),
+            actions = listOf(ActionSpec.SetPrivateDns(mode = "opportunistic")),
+            exitActions = listOf(ActionSpec.SetPrivateDns(mode = "hostname", hostname = "dns.quad9.net")),
+            tags = listOf("dns", "wifi", "privacy"),
+        ),
+        AutomationRule(
+            id = PRESET_SHIELD_DOT_AWAY,
+            name = "ShieldDNS DoT on Tailscale Disconnect",
+            description = "Activates your configured DNS-over-TLS hostname automatically when Tailscale disconnects.",
+            domain = AutomationDomain.DEVICE,
+            enabled = false,
+            isPreset = true,
+            triggers = listOf(TriggerSpec.TailscaleVpnState(connected = false)),
+            actions = listOf(ActionSpec.SetPrivateDns(mode = "hostname", hostname = "dns.adguard-dns.com")),
+            tags = listOf("dns", "shielddns", "tailscale"),
+        ),
+        AutomationRule(
+            id = PRESET_TAILSCALE_UNTRUSTED_WIFI,
+            name = "Tailscale Auto-Connect on Untrusted Wi-Fi",
+            description = "Connects Tailscale VPN automatically when joining any Wi-Fi other than your configured Home SSID.",
+            domain = AutomationDomain.DEVICE,
+            enabled = false,
+            isPreset = true,
+            triggers = listOf(
+                TriggerSpec.NetworkTransport("wifi", connected = true),
+                TriggerSpec.WifiSsidState(homeWifiSsidPattern.ifBlank { "HOME_WIFI" }, inverted = true),
+            ),
+            actions = listOf(ActionSpec.TailscaleToggle(connect = true)),
+            exitActions = listOf(ActionSpec.TailscaleToggle(connect = false)),
+            tags = listOf("tailscale", "vpn", "security"),
+        ),
+        AutomationRule(
+            id = PRESET_DBF_COMMUTE_DELAY,
+            name = "DBF Commute Delay Alert",
+            description = "Shows an instant launcher notice when your watched station reports a delay of 5 minutes or more.",
+            domain = AutomationDomain.LAUNCHER,
+            enabled = false,
+            isPreset = true,
+            triggers = listOf(TriggerSpec.DbfDepartureAlert(minDelayMinutes = 5)),
+            actions = listOf(ActionSpec.LocalOrTvNotice("Train delay detected on favorite DBF station")),
+            tags = listOf("dbf", "commute", "transit"),
         ),
     )
 }

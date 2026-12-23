@@ -175,6 +175,10 @@ class AutomationEngine(
         is TriggerSpec.TelephonyCallSmsTrigger ->
             (trigger.incomingCall && ev.incomingCall) ||
                 (trigger.smsContains.isNotBlank() && ev.smsText.contains(trigger.smsContains, ignoreCase = true))
+        is TriggerSpec.TailscaleVpnState -> ev.tailscaleConnected == trigger.connected
+        is TriggerSpec.DbfDepartureAlert ->
+            (trigger.stationName.isBlank() || ev.dbfStationName.contains(trigger.stationName, ignoreCase = true)) &&
+                ev.dbfDelayMinutes >= trigger.minDelayMinutes
     }
 
     private fun matchesAllConditions(rule: AutomationRule, ev: AutomationEvent): Boolean =
