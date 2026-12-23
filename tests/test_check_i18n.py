@@ -78,9 +78,17 @@ def test_desktop_xml_and_tr_key_scan(tmp_path: Path) -> None:
 
 def test_ha_integration_parity_and_extra_locale(tmp_path: Path) -> None:
     base = tmp_path / "custom_components/demo"
-    _write(base / "strings.json", json.dumps({"title": "Demo {name}", "extra": "Only EN"}))
-    _write(base / "translations/en.json", json.dumps({"title": "Demo {name}", "extra": "Only EN"}))
-    _write(base / "translations/de.json", json.dumps({"title": "Demo {name}", "extra": "Nur EN"}))
+    _write(
+        base / "strings.json", json.dumps({"title": "Demo {name}", "extra": "Only EN"})
+    )
+    _write(
+        base / "translations/en.json",
+        json.dumps({"title": "Demo {name}", "extra": "Only EN"}),
+    )
+    _write(
+        base / "translations/de.json",
+        json.dumps({"title": "Demo {name}", "extra": "Nur EN"}),
+    )
     # Partial community locale should NOT fail parity; placeholder mismatch is warning
     _write(base / "translations/fr.json", json.dumps({"title": "Demo {wrong}"}))
     suites, issues = check_i18n.check_repo(tmp_path)
@@ -111,8 +119,14 @@ def test_ha_addon_schema_and_informal_de_error(tmp_path: Path) -> None:
 
 
 def test_json_locales_parity_and_empty_value(tmp_path: Path) -> None:
-    _write(tmp_path / "web/locales/en.json", json.dumps({"nav": {"home": "Home", "about": "About"}}))
-    _write(tmp_path / "web/locales/de.json", json.dumps({"nav": {"home": "Startseite", "about": "   "}}))
+    _write(
+        tmp_path / "web/locales/en.json",
+        json.dumps({"nav": {"home": "Home", "about": "About"}}),
+    )
+    _write(
+        tmp_path / "web/locales/de.json",
+        json.dumps({"nav": {"home": "Startseite", "about": "   "}}),
+    )
     suites, issues = check_i18n.check_repo(tmp_path)
     assert len(suites) == 1
     assert any("Empty 'de' value" in i.message for i in issues)
@@ -134,13 +148,19 @@ def test_flutter_dart_map_and_code_usage(tmp_path: Path) -> None:
     )
     suites, issues = check_i18n.check_repo(tmp_path)
     assert len(suites) == 1
-    assert any('missing_in_map' in i.message for i in issues)
+    assert any("missing_in_map" in i.message for i in issues)
 
 
 def test_compose_hardcoded_scan_and_ignore_comment(tmp_path: Path) -> None:
     _write(
         tmp_path / ".i18n-check.json",
-        json.dumps({"hardcoded_ui_scan": True, "scan_paths": ["src/main"], "informal_de": "error"}),
+        json.dumps(
+            {
+                "hardcoded_ui_scan": True,
+                "scan_paths": ["src/main"],
+                "informal_de": "error",
+            }
+        ),
     )
     _write(
         tmp_path / "src/main/Ui.kt",

@@ -112,27 +112,66 @@ def validate_suite(
             extra = sorted(en_keys - s_keys)
             en_file = _rel(suite.file_map.get("en"), repo_root)
             if missing:
-                issues.append(Issue("error", suite.name, en_file, f"Missing keys from strings.json ({len(missing)}): {missing[:10]}"))
+                issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        en_file,
+                        f"Missing keys from strings.json ({len(missing)}): {missing[:10]}",
+                    )
+                )
             if extra:
-                issues.append(Issue("error", suite.name, en_file, f"Extra keys not in strings.json ({len(extra)}): {extra[:10]}"))
+                issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        en_file,
+                        f"Extra keys not in strings.json ({len(extra)}): {extra[:10]}",
+                    )
+                )
         else:
             # Treat strings.json as base reference if en.json is absent
             base_keys = suite.source_keys
             suite.locales.setdefault("en", base_keys)
-            issues.append(Issue("error", suite.name, _rel(suite.file_map.get("strings"), repo_root), "Missing translations/en.json"))
+            issues.append(
+                Issue(
+                    "error",
+                    suite.name,
+                    _rel(suite.file_map.get("strings"), repo_root),
+                    "Missing translations/en.json",
+                )
+            )
 
     if "en" not in suite.locales:
         if any(lang in suite.locales for lang in req_langs):
-            issues.append(Issue("error", suite.name, _rel(suite.root, repo_root), "Missing default 'en' locale"))
+            issues.append(
+                Issue(
+                    "error",
+                    suite.name,
+                    _rel(suite.root, repo_root),
+                    "Missing default 'en' locale",
+                )
+            )
         return issues
 
     en_map = suite.locales["en"]
-    translatable_en = {k: v for k, v in en_map.items() if k not in suite.non_translatable and k not in ignore_keys}
+    translatable_en = {
+        k: v
+        for k, v in en_map.items()
+        if k not in suite.non_translatable and k not in ignore_keys
+    }
 
     # Check required languages exist
     for lang in req_langs:
         if lang not in suite.locales:
-            issues.append(Issue("error", suite.name, _rel(suite.root, repo_root), f"Missing required locale '{lang}'"))
+            issues.append(
+                Issue(
+                    "error",
+                    suite.name,
+                    _rel(suite.root, repo_root),
+                    f"Missing required locale '{lang}'",
+                )
+            )
 
     # Empty check on EN
     en_file = _rel(suite.file_map.get("en"), repo_root)
@@ -140,7 +179,9 @@ def validate_suite(
         if k in ignore_keys:
             continue
         if not str(v).strip():
-            issues.append(Issue("error", suite.name, en_file, f"Empty EN value for key '{k}'"))
+            issues.append(
+                Issue("error", suite.name, en_file, f"Empty EN value for key '{k}'")
+            )
 
     # Check every locale present
     for lang, loc_map in sorted(suite.locales.items()):
@@ -153,15 +194,36 @@ def validate_suite(
             missing = sorted(set(translatable_en) - set(loc_map) - ignore_keys)
             extra = sorted(set(loc_map) - set(en_map) - ignore_keys)
             if missing:
-                issues.append(Issue("error", suite.name, loc_file, f"Missing '{lang}' keys ({len(missing)}): {missing[:10]}"))
+                issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        loc_file,
+                        f"Missing '{lang}' keys ({len(missing)}): {missing[:10]}",
+                    )
+                )
             if extra:
-                issues.append(Issue("error", suite.name, loc_file, f"Extra '{lang}' keys not in EN ({len(extra)}): {extra[:10]}"))
+                issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        loc_file,
+                        f"Extra '{lang}' keys not in EN ({len(extra)}): {extra[:10]}",
+                    )
+                )
 
         for k, v in loc_map.items():
             if k in ignore_keys:
                 continue
             if not str(v).strip():
-                issues.append(Issue("error", suite.name, loc_file, f"Empty '{lang}' value for key '{k}'"))
+                issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        loc_file,
+                        f"Empty '{lang}' value for key '{k}'",
+                    )
+                )
                 continue
             if k in translatable_en:
                 en_ph = _extract_placeholders(en_map[k])
@@ -219,13 +281,17 @@ def _print_issues(issues: list[Issue], as_json: bool, suite_count: int) -> None:
     gha = os.environ.get("GITHUB_ACTIONS") == "true"
     for issue in issues:
         if gha:
-            print(f"::{issue.severity} file={issue.file},title=i18n ({issue.suite})::{issue.message}")
+            print(
+                f"::{issue.severity} file={issue.file},title=i18n ({issue.suite})::{issue.message}"
+            )
         else:
             tag = "ERROR" if issue.severity == "error" else "WARN"
             print(f"[{tag}] ({issue.suite}) {issue.file}: {issue.message}")
     err_cnt = sum(1 for i in issues if i.severity == "error")
     warn_cnt = sum(1 for i in issues if i.severity == "warning")
-    print(f"i18n check: {suite_count} suite(s), {err_cnt} error(s), {warn_cnt} warning(s).")
+    print(
+        f"i18n check: {suite_count} suite(s), {err_cnt} error(s), {warn_cnt} warning(s)."
+    )
 
 
 def _self_test() -> int:
@@ -252,13 +318,25 @@ def _self_test() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Universal i18n & translation parity checker")
+    parser = argparse.ArgumentParser(
+        description="Universal i18n & translation parity checker"
+    )
     parser.add_argument("--repo-root", default=".", help="Path to repository root")
-    parser.add_argument("--config", default=None, help="Optional path to .i18n-check.json")
-    parser.add_argument("--strict", action="store_true", help="Promote warnings to errors")
-    parser.add_argument("--scan-code", action="store_true", help="Enable Compose hardcoded UI string scan")
+    parser.add_argument(
+        "--config", default=None, help="Optional path to .i18n-check.json"
+    )
+    parser.add_argument(
+        "--strict", action="store_true", help="Promote warnings to errors"
+    )
+    parser.add_argument(
+        "--scan-code",
+        action="store_true",
+        help="Enable Compose hardcoded UI string scan",
+    )
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
-    parser.add_argument("--self-test", action="store_true", help="Run built-in smoke test")
+    parser.add_argument(
+        "--self-test", action="store_true", help="Run built-in smoke test"
+    )
     args = parser.parse_args()
 
     if args.self_test:
@@ -266,7 +344,9 @@ def main() -> int:
 
     root = Path(args.repo_root).resolve()
     cfg_path = Path(args.config).resolve() if args.config else None
-    suites, issues = check_repo(root, cfg_path, strict=args.strict, scan_code_override=args.scan_code)
+    suites, issues = check_repo(
+        root, cfg_path, strict=args.strict, scan_code_override=args.scan_code
+    )
     _print_issues(issues, args.json, len(suites))
     return 1 if any(i.severity == "error" for i in issues) else 0
 

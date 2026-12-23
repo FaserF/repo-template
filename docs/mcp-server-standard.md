@@ -32,9 +32,11 @@ from faserf_addon_sdk import (
 
 core = McpServerCore("my-addon", "1.0.0")
 
+
 @core.tool("my_status", "Return current runtime status.", read_only=True)
 async def _status(_args: dict) -> dict:
     return {"ok": True}
+
 
 app.include_router(
     build_fastapi_mcp_router(

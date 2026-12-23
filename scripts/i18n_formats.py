@@ -51,7 +51,9 @@ VALUES_DIR_RE = re.compile(r"^values(?:-([a-z]{2,3}(?:-r[A-Z]{2})?))?$")
 DUPLICATE_XML_NAME_RE = re.compile(r"<(?:string|plurals)\b[^>]*\bname=\"([^\"]+)\"")
 UNESCAPED_APOS_RE = re.compile(r"(?<!\\)'")
 POS_FMT_RE = re.compile(r"%(?:\d+\$)?[-+#0 ]*(?:\d+)?(?:\.\d+)?[sdfxXoebBcCgGaAhH]")
-UNPOS_MULTI_RE = re.compile(r"(?<!%)(?:%%)*%(?!\d+\$)(?!%)[-+#0 ]*(?:\d+)?(?:\.\d+)?[sdf]")
+UNPOS_MULTI_RE = re.compile(
+    r"(?<!%)(?:%%)*%(?!\d+\$)(?!%)[-+#0 ]*(?:\d+)?(?:\.\d+)?[sdf]"
+)
 
 
 @dataclass
@@ -73,7 +75,9 @@ class LocaleSuite:
     required_keys: set[str] = field(default_factory=set)
     parse_issues: list[Issue] = field(default_factory=list)
     default_informal_de: str = "warn"
-    source_keys: dict[str, str] = field(default_factory=dict)  # optional extra e.g. strings.json
+    source_keys: dict[str, str] = field(
+        default_factory=dict
+    )  # optional extra e.g. strings.json
 
 
 def _is_ignored(rel: str, ignore_paths: list[str]) -> bool:
@@ -147,16 +151,30 @@ def _check_android_value(raw: str, key: str, rel: str, suite_name: str) -> list[
     stripped = raw.strip()
     is_quoted = len(stripped) >= 2 and stripped[0] == '"' and stripped[-1] == '"'
     if not is_quoted and UNESCAPED_APOS_RE.search(stripped):
-        issues.append(Issue("error", suite_name, rel, f"Key '{key}': unescaped apostrophe (use \\' or double quotes)"))
+        issues.append(
+            Issue(
+                "error",
+                suite_name,
+                rel,
+                f"Key '{key}': unescaped apostrophe (use \\' or double quotes)",
+            )
+        )
     unpos = UNPOS_MULTI_RE.findall(stripped)
     if len(unpos) > 1:
         issues.append(
-            Issue("error", suite_name, rel, f"Key '{key}': multiple non-positional format specifiers {unpos} (use %1$s, %2$d)")
+            Issue(
+                "error",
+                suite_name,
+                rel,
+                f"Key '{key}': multiple non-positional format specifiers {unpos} (use %1$s, %2$d)",
+            )
         )
     return issues
 
 
-def _parse_android_xml(path: Path, repo_root: Path, suite_name: str) -> tuple[dict[str, str], set[str], list[Issue]]:
+def _parse_android_xml(
+    path: Path, repo_root: Path, suite_name: str
+) -> tuple[dict[str, str], set[str], list[Issue]]:
     rel = path.relative_to(repo_root).as_posix()
     issues: list[Issue] = []
     values: dict[str, str] = {}
@@ -164,13 +182,19 @@ def _parse_android_xml(path: Path, repo_root: Path, suite_name: str) -> tuple[di
     try:
         text = path.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError) as exc:
-        return {}, set(), [Issue("error", suite_name, rel, f"Failed to read XML: {exc}")]
+        return (
+            {},
+            set(),
+            [Issue("error", suite_name, rel, f"Failed to read XML: {exc}")],
+        )
 
     seen_names: set[str] = set()
     for match in DUPLICATE_XML_NAME_RE.finditer(text):
         nm = match.group(1)
         if nm in seen_names:
-            issues.append(Issue("error", suite_name, rel, f"Duplicate XML resource name '{nm}'"))
+            issues.append(
+                Issue("error", suite_name, rel, f"Duplicate XML resource name '{nm}'")
+            )
         seen_names.add(nm)
 
     try:
@@ -227,7 +251,9 @@ def _discover_xml_suites(repo_root: Path, ignore_paths: list[str]) -> list[Local
         seen_roots.add(parent)
         kind = "desktop_xml" if is_desktop else "android_xml"
         suite_name = parent.relative_to(repo_root).as_posix()
-        suite = LocaleSuite(name=suite_name, kind=kind, root=parent, default_informal_de="warn")
+        suite = LocaleSuite(
+            name=suite_name, kind=kind, root=parent, default_informal_de="warn"
+        )
         for sib in sorted(parent.iterdir()):
             if not sib.is_dir():
                 continue
@@ -246,7 +272,9 @@ def _discover_xml_suites(repo_root: Path, ignore_paths: list[str]) -> list[Local
     return suites
 
 
-def _discover_ha_integrations(repo_root: Path, ignore_paths: list[str]) -> list[LocaleSuite]:
+def _discover_ha_integrations(
+    repo_root: Path, ignore_paths: list[str]
+) -> list[LocaleSuite]:
     suites: list[LocaleSuite] = []
     cc_dir = repo_root / "custom_components"
     if not cc_dir.is_dir():
@@ -265,12 +293,26 @@ def _discover_ha_integrations(repo_root: Path, ignore_paths: list[str]) -> list[
         if strings_file.is_file():
             data, err = _load_structured(strings_file)
             if err:
-                suite.parse_issues.append(Issue("error", suite.name, strings_file.relative_to(repo_root).as_posix(), err))
+                suite.parse_issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        strings_file.relative_to(repo_root).as_posix(),
+                        err,
+                    )
+                )
             elif isinstance(data, dict):
                 suite.source_keys = _flatten_dict(data)
                 suite.file_map["strings"] = strings_file
             else:
-                suite.parse_issues.append(Issue("error", suite.name, strings_file.relative_to(repo_root).as_posix(), "Root must be a JSON object"))
+                suite.parse_issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        strings_file.relative_to(repo_root).as_posix(),
+                        "Root must be a JSON object",
+                    )
+                )
         if trans_dir.is_dir():
             for tf in sorted(trans_dir.iterdir()):
                 if not tf.is_file():
@@ -281,10 +323,24 @@ def _discover_ha_integrations(repo_root: Path, ignore_paths: list[str]) -> list[
                 lang = _normalize_lang(lm.group(1))
                 data, err = _load_structured(tf)
                 if err:
-                    suite.parse_issues.append(Issue("error", suite.name, tf.relative_to(repo_root).as_posix(), err))
+                    suite.parse_issues.append(
+                        Issue(
+                            "error",
+                            suite.name,
+                            tf.relative_to(repo_root).as_posix(),
+                            err,
+                        )
+                    )
                     continue
                 if not isinstance(data, dict):
-                    suite.parse_issues.append(Issue("error", suite.name, tf.relative_to(repo_root).as_posix(), "Root must be a JSON object"))
+                    suite.parse_issues.append(
+                        Issue(
+                            "error",
+                            suite.name,
+                            tf.relative_to(repo_root).as_posix(),
+                            "Root must be a JSON object",
+                        )
+                    )
                     continue
                 suite.locales[lang] = _flatten_dict(data)
                 suite.file_map[lang] = tf
@@ -333,14 +389,31 @@ def _discover_ha_addons(repo_root: Path, ignore_paths: list[str]) -> list[Locale
     suites: list[LocaleSuite] = []
     if (repo_root / "custom_components").is_dir():
         return suites
-    candidates = [repo_root] if any((repo_root / n).is_file() for n in ("config.yaml", "config.yml", "config.json")) and (repo_root / "translations").is_dir() else [
-        c for c in sorted(repo_root.iterdir()) if c.is_dir() and not c.name.startswith(".") and c.name not in SKIP_DIRS
-    ]
+    candidates = (
+        [repo_root]
+        if any(
+            (repo_root / n).is_file()
+            for n in ("config.yaml", "config.yml", "config.json")
+        )
+        and (repo_root / "translations").is_dir()
+        else [
+            c
+            for c in sorted(repo_root.iterdir())
+            if c.is_dir() and not c.name.startswith(".") and c.name not in SKIP_DIRS
+        ]
+    )
     for child in candidates:
         rel = "." if child == repo_root else child.relative_to(repo_root).as_posix()
         if rel != "." and _is_ignored(rel, ignore_paths):
             continue
-        cfg_file = next((child / n for n in ("config.yaml", "config.yml", "config.json") if (child / n).is_file()), None)
+        cfg_file = next(
+            (
+                child / n
+                for n in ("config.yaml", "config.yml", "config.json")
+                if (child / n).is_file()
+            ),
+            None,
+        )
         trans_dir = child / "translations"
         if cfg_file is None or not trans_dir.is_dir():
             continue
@@ -363,11 +436,22 @@ def _discover_ha_addons(repo_root: Path, ignore_paths: list[str]) -> list[Locale
             lang = _normalize_lang(lm.group(1))
             data, err = _load_structured(tf)
             if err:
-                suite.parse_issues.append(Issue("error", suite.name, tf.relative_to(repo_root).as_posix(), err))
-                continue
-            if not isinstance(data, dict) or not isinstance(data.get("configuration"), dict):
                 suite.parse_issues.append(
-                    Issue("error", suite.name, tf.relative_to(repo_root).as_posix(), "Missing 'configuration' mapping")
+                    Issue(
+                        "error", suite.name, tf.relative_to(repo_root).as_posix(), err
+                    )
+                )
+                continue
+            if not isinstance(data, dict) or not isinstance(
+                data.get("configuration"), dict
+            ):
+                suite.parse_issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        tf.relative_to(repo_root).as_posix(),
+                        "Missing 'configuration' mapping",
+                    )
                 )
                 continue
             conf = data["configuration"]
@@ -377,19 +461,34 @@ def _discover_ha_addons(repo_root: Path, ignore_paths: list[str]) -> list[Locale
                 entry = _find_addon_entry(conf, sk)
                 if entry is None:
                     suite.parse_issues.append(
-                        Issue("error", suite.name, tf.relative_to(repo_root).as_posix(), f"Missing configuration translation for '{sk}'")
+                        Issue(
+                            "error",
+                            suite.name,
+                            tf.relative_to(repo_root).as_posix(),
+                            f"Missing configuration translation for '{sk}'",
+                        )
                     )
                 else:
                     for field_name in ("name", "description"):
-                        if field_name in entry and not str(entry[field_name] or "").strip():
+                        if (
+                            field_name in entry
+                            and not str(entry[field_name] or "").strip()
+                        ):
                             suite.parse_issues.append(
-                                Issue("error", suite.name, tf.relative_to(repo_root).as_posix(), f"Empty '{field_name}' for '{sk}'")
+                                Issue(
+                                    "error",
+                                    suite.name,
+                                    tf.relative_to(repo_root).as_posix(),
+                                    f"Empty '{field_name}' for '{sk}'",
+                                )
                             )
         suites.append(suite)
     return suites
 
 
-def _discover_json_yaml_suites(repo_root: Path, ignore_paths: list[str], covered_dirs: set[Path]) -> list[LocaleSuite]:
+def _discover_json_yaml_suites(
+    repo_root: Path, ignore_paths: list[str], covered_dirs: set[Path]
+) -> list[LocaleSuite]:
     suites: list[LocaleSuite] = []
     locale_dir_names = {"i18n", "locales", "lang", "translations"}
     for dirpath, dirnames, filenames in os.walk(repo_root):
@@ -414,10 +513,21 @@ def _discover_json_yaml_suites(repo_root: Path, ignore_paths: list[str], covered
             fp = cur / fname
             data, err = _load_structured(fp)
             if err:
-                suite.parse_issues.append(Issue("error", suite.name, fp.relative_to(repo_root).as_posix(), err))
+                suite.parse_issues.append(
+                    Issue(
+                        "error", suite.name, fp.relative_to(repo_root).as_posix(), err
+                    )
+                )
                 continue
             if not isinstance(data, dict):
-                suite.parse_issues.append(Issue("error", suite.name, fp.relative_to(repo_root).as_posix(), "Root must be an object"))
+                suite.parse_issues.append(
+                    Issue(
+                        "error",
+                        suite.name,
+                        fp.relative_to(repo_root).as_posix(),
+                        "Root must be an object",
+                    )
+                )
                 continue
             suite.locales[lang] = _flatten_dict(data)
             suite.file_map[lang] = fp
