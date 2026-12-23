@@ -27,6 +27,7 @@ from .addon_auth_tokens import (
     verify_session_token,
 )
 from .addon_auth_tokens import _parse_str_tuple as _parse_str_tuple
+from .addon_oidc import SupervisorOidcAutoConfigurator
 
 
 class AddonAuthManager:
@@ -342,8 +343,6 @@ class AddonAuthManager:
             return None, redirect_after
         return claims, redirect_after
 
-
-from .addon_oidc import SupervisorOidcAutoConfigurator
 
 __all__ = [
     "AddonAuthManager",

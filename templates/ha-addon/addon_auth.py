@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlparse, urlunparse
 
 import aiohttp
+from addon_oidc import SupervisorOidcAutoConfigurator
 
 if __package__:
     from . import addon_auth_tokens as _tokens
@@ -359,8 +360,6 @@ class AddonAuthManager:
             return None, redirect_after
         return claims, redirect_after
 
-
-from addon_oidc import SupervisorOidcAutoConfigurator
 
 __all__ = [
     "AddonAuthManager",
