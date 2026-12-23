@@ -88,6 +88,17 @@
       "enabled": false
     },
     {
+      "description": "Group de.faserf Android Maven AAR updates into one atomic PR",
+      "matchManagers": ["gradle"],
+      "matchPackageNames": ["/^de\\.faserf:/"],
+      "groupName": "faserf-android-packages",
+      "schedule": ["at any time"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true,
+      "addLabels": ["template-sync"]
+    },
+    {
       "description": "Group all FaserF stack minor/patch/pin/digest updates into one release-train PR with automerge",
       "matchPackageNames": [
         "/^@faserf\\//",

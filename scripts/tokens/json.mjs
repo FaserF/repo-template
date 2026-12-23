@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { generateComposeDesignSystemTokens } from "./android.mjs";
 import { generateTokensCss } from "./css.mjs";
 import { generateThemesCss } from "./ha.mjs";
 import { camelCase, extractPalette, pascalCase, toHex8 } from "./palette.mjs";
@@ -13,7 +14,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(__dirname, "..", "..");
 export const TOKENS_DIR = path.join(ROOT, "frontend-template", "shared-tokens");
 export const HA_UI_DIR = path.join(ROOT, "frontend-template", "ha-ui");
-export const ANDROID_DESIGN_DIR = path.join(ROOT, "android", "faserf-android-core", "src", "main", "java", "de", "faserf", "core", "design");
+export const ANDROID_DS_TOKENS_DIR = path.join(ROOT, "android-packages", "compose-designsystem", "src", "main", "kotlin", "de", "faserf", "designsystem", "tokens");
 export const SOURCE_PATH = path.join(TOKENS_DIR, "faserf-tokens.json");
 
 export function loadTokenSource(sourcePath = SOURCE_PATH) {
@@ -236,13 +237,14 @@ ${artworkBlock}
 
 export function buildTokenOutputs(tokens) {
   const palette = extractPalette(tokens);
+  const dsTokens = generateComposeDesignSystemTokens(palette, tokens);
   return [
     [path.join(TOKENS_DIR, "faserf-tokens.css"), generateTokensCss(tokens, palette)],
     [path.join(TOKENS_DIR, "faserf-themes.css"), generateThemesCss(palette)],
     [path.join(TOKENS_DIR, "faserf_tokens.dart"), generateDart(palette)],
     [path.join(TOKENS_DIR, "faserf_tokens.kt"), generateKotlin(palette, tokens, "de.faserf.tokens")],
-    [path.join(ANDROID_DESIGN_DIR, "FaserfTokens.kt"), generateKotlin(palette, tokens, "de.faserf.core.design")],
     [path.join(HA_UI_DIR, "tokens.css.ts"), generateHaUiTokensTs(palette)],
+    ...Object.entries(dsTokens).map(([name, content]) => [path.join(ANDROID_DS_TOKENS_DIR, name), content]),
   ];
 }
 

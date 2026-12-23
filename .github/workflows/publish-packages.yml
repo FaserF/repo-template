@@ -6,7 +6,8 @@ on:
     paths:
       - "VERSION"
       - "frontend-template/**"
-      - "android/**"
+      - "android-packages/**"
+      - "scripts/tokens/**"
       - ".github/workflows/publish-packages.yml"
   workflow_dispatch:
 
@@ -25,6 +26,9 @@ jobs:
           node-version: "24"
           registry-url: "https://npm.pkg.github.com"
           scope: "@faserf"
+
+      - name: Check design token SSoT + Kotlin drift
+        run: node scripts/check_css_tokens.mjs --with-kotlin
 
       - name: Install, build, and test frontend workspaces
         working-directory: frontend-template
@@ -73,8 +77,8 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
-      - name: Test and publish faserf-android-core AAR
-        working-directory: android
+      - name: Test and publish de.faserf Maven AARs
+        working-directory: android-packages
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -82,11 +86,14 @@ jobs:
           set -euo pipefail
           VER=$(tr -d '[:space:]' < ../VERSION)
           chmod +x ./gradlew
-          ./gradlew --no-daemon :faserf-android-core:testDebugUnitTest :faserf-android-core:assembleRelease
-          URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/faserf-android-core/${VER}/faserf-android-core-${VER}.pom"
-          HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
-          if [ "$HTTP_CODE" = "200" ]; then
-            echo "Skipping de.faserf:faserf-android-core:${VER} (already published)"
-          else
-            ./gradlew --no-daemon :faserf-android-core:publishReleasePublicationToGitHubPackagesRepository
-          fi
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          for mod in compose-designsystem media-core ecosystem-core; do
+            URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/${mod}/${VER}/${mod}-${VER}.pom"
+            HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "Skipping de.faserf:${mod}:${VER} (already published)"
+            else
+              echo "Publishing de.faserf:${mod}:${VER}..."
+              ./gradlew --no-daemon ":${mod}:publishReleasePublicationToGitHubPackagesRepository"
+            fi
+          done

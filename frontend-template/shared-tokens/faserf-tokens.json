@@ -2,7 +2,7 @@
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "meta": {
     "name": "@faserf/tokens",
-    "version": "8.1.0",
+    "version": "8.2.0",
     "description": "Single source of truth for FaserF v8.0 design tokens (W3C DTCG format)"
   },
   "color": {
@@ -254,6 +254,47 @@
     "scrimMid": { "$type": "number", "$value": 0.40, "$description": "Middle artwork scrim opacity" },
     "scrimBottom": { "$type": "number", "$value": 0.76, "$description": "Bottom artwork scrim opacity" },
     "tonalSurfaceAlpha": { "$type": "number", "$value": 0.18, "$description": "Artwork tint blend factor on dark surfaces" }
+  },
+  "springs": {
+    "playerSheet": { "dampingRatio": 1.0, "stiffness": 195, "visibilityThreshold": 0.5, "flingVelocityPx": 1000, "backdropScale": 0.92 },
+    "tabPill": { "dampingRatio": 0.72, "stiffness": 320 },
+    "spatialSnappy": { "dampingRatio": 0.62, "stiffness": 700 },
+    "spatialStandard": { "dampingRatio": 0.78, "stiffness": 380 },
+    "spatialGentle": { "dampingRatio": 0.88, "stiffness": 260 },
+    "pressScale": { "dampingRatio": 0.5, "stiffness": 1500, "target": 0.9 },
+    "transportPress": { "dampingRatio": 0.6, "stiffness": 700, "target": 0.85 },
+    "nextKick": { "dampingRatio": 0.52, "stiffness": 540, "popScale": 1.1, "kickDp": 6.5 },
+    "glyphSwap": { "dampingRatio": 0.55, "stiffness": 400, "enterScale": 0.6 },
+    "pauseShrink": { "dampingRatio": 0.75, "stiffness": 200, "target": 0.86 },
+    "navRepulsion": { "dampingRatio": 0.35, "stiffness": 300, "longPressScale": 1.019 }
+  },
+  "glassTiers": {
+    "ULTRA_LENS": { "scale": 0.33, "thinDp": 56, "largeDp": 200, "blurMin": 3.5, "blurMax": 14, "tintAlphaMin": 0.42, "tintAlphaMax": 0.6, "rimDp": 0.75, "rimAlpha": 0.9, "pressBulge": 0.35 },
+    "FROST_BLUR": { "downscaleLarge": 4, "downscaleMedium": 2, "downscaleLow": 2 },
+    "TV_TONAL_GLASS": { "washPx": 128, "washAlpha": 0.32, "scrimAlpha": 0.6 },
+    "OLED_ZERO_BLUR": { "surface": "#000000", "governorMs": 18 }
+  },
+  "lyricsTokens": {
+    "anchorRatio": 0.37,
+    "unsungAlphaMin": 0.3,
+    "unsungAlphaMax": 0.45,
+    "wipeFeatherDp": 30,
+    "wordRiseDp": 2,
+    "glowRadiusDp": 6,
+    "glowRoomDp": 10,
+    "glowAlphaMin": 0.5,
+    "glowAlphaMax": 0.62,
+    "userScrollResumeSec": 25,
+    "instrumentalGapMs": 5000
+  },
+  "tvOverscan": {
+    "shelfStartDp": 48,
+    "detailStartDp": 80,
+    "topBarHeightDp": 72,
+    "focusBorderDp": 3,
+    "focusFill": "#E5E1E6",
+    "focusInverseText": "#1B1B1F",
+    "idleChromeHideMs": 8000
   },
   "z": {
     "dropdown": { "$type": "number", "$value": 40 },

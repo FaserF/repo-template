@@ -1,5 +1,14 @@
 # Changelog
 
+## [8.2.0] - 2026-12-23
+
+### Added
+- Wave 6A token groups in `faserf-tokens.json`: `springs`, `glassTiers`, `lyricsTokens`, and `tvOverscan`, generating `Faserf{Color,Motion,Glass,Tv}Tokens.kt` into `android-packages/compose-designsystem`.
+- Added `--with-kotlin` drift check to `scripts/check_css_tokens.mjs` and wired it into `ci.yml` and `publish-packages.yml`.
+- Split single `faserf-android-core` (8.1.0, never consumed) into 3 versioned Maven AARs under `android-packages/`: `de.faserf:compose-designsystem`, `de.faserf:media-core`, and `de.faserf:ecosystem-core`.
+- Implemented Stage-A components (`FaserfGlassTier`, `FrameTimeGovernor`, `AmbientMeshBackdrop`, `PressableHint`, `SettledFlingBehavior`, `PlaybackProgressClock`, `ElasticThinScrubber`, `BeatReactiveBars`, `MorphingPlayerSheetHost`, `DpadFocusGraph`, `QueueDragMath`, `FaserfLogger`, `EncryptedPrefsFactory`) with JVM unit tests.
+- Added Renovate `faserf-android-packages` group rule in `renovate/default.json`.
+
 ## [8.1.0] - 2026-12-23
 
 ### Added

@@ -87,8 +87,35 @@ function findIssues(filePath, defined, checkUnlayeredChrome) {
   return issues;
 }
 
-function main() {
-  const args = process.argv.slice(2);
+function checkKotlinDrift() {
+  return import("./tokens/json.mjs").then(({ buildTokenOutputs, loadTokenSource, ROOT }) => {
+    const outputs = buildTokenOutputs(loadTokenSource());
+    const drifted = [];
+    for (const [filePath, expected] of outputs) {
+      const normalized = expected.replace(/\r\n/g, "\n");
+      const actual = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n") : null;
+      if (actual !== normalized) drifted.push(path.relative(ROOT, filePath));
+    }
+    return drifted;
+  });
+}
+
+async function main() {
+  const rawArgs = process.argv.slice(2);
+  const withKotlin = rawArgs.includes("--with-kotlin");
+  const args = rawArgs.filter((a) => a !== "--with-kotlin");
+  if (withKotlin) {
+    const drifted = await checkKotlinDrift();
+    if (drifted.length > 0) {
+      console.error(`Token drift detected (${drifted.length} file(s)):\n  - ${drifted.join("\n  - ")}`);
+      console.error("Run: node scripts/generate_tokens.mjs");
+      process.exit(1);
+    }
+    if (args.length === 0) {
+      console.log("Design token SSoT + Kotlin drift check passed.");
+      return;
+    }
+  }
   const targets = args.length > 0 ? args : ["src/styles", "src/pages", "src/layouts"];
   const tokensDir = DEFAULT_TOKENS_DIRS.find((d) => fs.existsSync(path.join(d, "faserf-tokens.css")));
   if (!tokensDir) {

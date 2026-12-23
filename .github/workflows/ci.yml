@@ -67,6 +67,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          node ../scripts/check_css_tokens.mjs --with-kotlin
           npm ci
           npm run build
           npm run typecheck --workspaces --if-present
