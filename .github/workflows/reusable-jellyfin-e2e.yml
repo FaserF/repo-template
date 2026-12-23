@@ -43,17 +43,26 @@ jobs:
 
       - name: Build Plugin (Release)
         env:
-          GH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
         run: |
           RESTORE_ARGS=()
           if [ -f nuget.config ]; then
             cp nuget.config /tmp/nuget.ci.config
-            if [ -n "$GH_TOKEN" ]; then
-              dotnet nuget update source github-faserf --username x-access-token --password "$GH_TOKEN" --store-password-in-clear-text --configfile /tmp/nuget.ci.config >/dev/null 2>&1 || true
+            if [ -n "$GITHUB_TOKEN" ]; then
+              dotnet nuget update source github-faserf --username x-access-token --password "$GITHUB_TOKEN" --store-password-in-clear-text --configfile /tmp/nuget.ci.config >/dev/null 2>&1 || true
             fi
             RESTORE_ARGS+=(--configfile /tmp/nuget.ci.config)
           fi
-          dotnet restore "${RESTORE_ARGS[@]}"
+          if ! dotnet restore "${RESTORE_ARGS[@]}"; then
+            if [ -f /tmp/nuget.ci.config ] && [ -n "$GH_PACKAGES_TOKEN" ]; then
+              echo "Retrying NuGet restore with GH_PACKAGES_TOKEN..."
+              dotnet nuget update source github-faserf --username x-access-token --password "$GH_PACKAGES_TOKEN" --store-password-in-clear-text --configfile /tmp/nuget.ci.config >/dev/null 2>&1 || true
+              dotnet restore "${RESTORE_ARGS[@]}"
+            else
+              exit 1
+            fi
+          fi
           dotnet build -c Release --no-restore
 
       - name: Verify Plugin Load Inside Official Jellyfin Container
