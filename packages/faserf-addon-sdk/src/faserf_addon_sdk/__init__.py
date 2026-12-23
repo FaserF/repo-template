@@ -33,6 +33,16 @@ from .logging_utils import (
     make_log_routes,
     setup_addon_logging,
 )
+from .mcp_core import (
+    MCP_PROTOCOL_VERSION,
+    McpServerConfig,
+    McpServerCore,
+    McpToolSpec,
+    extract_token,
+    redact_secrets,
+    verify_token,
+)
+from .mcp_server import build_fastapi_mcp_router, ensure_mcp_token
 from .release_cache import ETagReleaseCache
 from .telemetry_hooks import JsonlTelemetryEmitter
 from .terminal_bridge import TerminalBridge, TerminalTarget
@@ -52,6 +62,7 @@ except ImportError as _update_exc:
 __all__ = [
     "BACKUP_FORMAT_VERSION",
     "HEALTH_SCHEMA_VERSION",
+    "MCP_PROTOCOL_VERSION",
     "AddonAuthConfig",
     "AddonAuthManager",
     "AddonLogConfig",
@@ -59,24 +70,32 @@ __all__ = [
     "HaLogFormatter",
     "HeartbeatMutex",
     "JsonlTelemetryEmitter",
+    "McpServerConfig",
+    "McpServerCore",
+    "McpToolSpec",
     "RingBufferHandler",
     "SecretRedactingFilter",
     "SupervisorDiscoveryClient",
     "TerminalBridge",
     "TerminalTarget",
+    "build_fastapi_mcp_router",
     "build_health_payload",
     "build_mcp_config",
     "compute_checksum",
     "create_aiohttp_log_middleware",
     "default_addon_hostname",
+    "ensure_mcp_token",
     "export_state",
+    "extract_token",
     "install_asyncio_exception_handler",
     "load_addon_log_config",
     "make_aiohttp_health_routes",
     "make_log_routes",
     "read_backup_file",
+    "redact_secrets",
     "register_update_routes",
     "restore_state",
     "setup_addon_logging",
+    "verify_token",
     "write_backup_file",
 ]

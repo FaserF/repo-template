@@ -23,6 +23,8 @@ __all__ = [
     "ha_sentinel_discovery",
     "llm_api_base",
     "logging_base",
+    "mcp_core",
+    "mcp_server_base",
     "migration_base",
     "panel_api_base",
     "panel_base",
