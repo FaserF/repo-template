@@ -17,9 +17,9 @@ import org.junit.Test
 class EcosystemCoreTest {
     @Test
     fun `discovery parser handles TXT and JSON`() {
-        val txt = DiscoveryParser.parseTxtRecord("media_hub", "Media Hub", "192.168.1.10", 8098, mapOf("auth_modes" to "tv_qr,bearer"))
+        val txt = DiscoveryParser.parseTxtRecord("media_hub", "Media Hub", "192.0.2.10", 8098, mapOf("auth_modes" to "tv_qr,bearer"))
         assertNotNull(txt)
-        assertEquals("http://192.168.1.10:8098", txt!!.baseUrl)
+        assertEquals("http://192.0.2.10:8098", txt!!.baseUrl)
         assertEquals(listOf("tv_qr", "bearer"), txt.authModes)
     }
 

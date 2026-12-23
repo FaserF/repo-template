@@ -145,7 +145,10 @@ def _build_fdroid_index(
     for item in files:
         apk = item["apk"]
         app_name = item["app_name"]
-        pkg_id = item.get("package_name") or f"automorph.{app_name.replace('-', '_').lower()}"
+        pkg_id = (
+            item.get("package_name")
+            or f"automorph.{app_name.replace('-', '_').lower()}"
+        )
         version = item.get("version") or "0.0.0"
         version_code = max(1, int(item.get("version_code") or 1))
         dl_path = f"/api/download/{apk}"
