@@ -9,6 +9,12 @@ from .backup_hooks import (
     restore_state,
     write_backup_file,
 )
+from .github_api import (
+    async_addon_github_get,
+    make_addon_sentinel_proxy,
+    resolve_addon_github_token,
+    sync_addon_github_get,
+)
 from .ha_addon_discovery import (
     SupervisorDiscoveryClient,
     build_mcp_config,
@@ -78,6 +84,7 @@ __all__ = [
     "SupervisorDiscoveryClient",
     "TerminalBridge",
     "TerminalTarget",
+    "async_addon_github_get",
     "build_fastapi_mcp_router",
     "build_health_payload",
     "build_mcp_config",
@@ -89,13 +96,16 @@ __all__ = [
     "extract_token",
     "install_asyncio_exception_handler",
     "load_addon_log_config",
+    "make_addon_sentinel_proxy",
     "make_aiohttp_health_routes",
     "make_log_routes",
     "read_backup_file",
     "redact_secrets",
     "register_update_routes",
+    "resolve_addon_github_token",
     "restore_state",
     "setup_addon_logging",
+    "sync_addon_github_get",
     "verify_token",
     "write_backup_file",
 ]
