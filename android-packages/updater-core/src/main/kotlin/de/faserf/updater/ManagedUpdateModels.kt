@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 enum class UpdateTargetKind(val wire: String) {
     LAUNCHER("launcher"),
-    REVERA_PLUGINS("revera_plugins"),
+    LAUNCHER_PLUGINS("launcher_plugins"),
     SYSTEM_OS("system_os"),
     PLAY_SYSTEM("play_system"),
     PLAY_STORE_APP("play_store_app"),

@@ -20,12 +20,12 @@ data class BuiltInUpdateSpec(
 )
 
 /**
- * Declarative registry of all 13 built-in update targets centralized in repo-template.
+ * Declarative registry of all 11 built-in update targets centralized in repo-template.
  * Zero private domains, tokens, or personal hostnames are included.
  */
 object BuiltInUpdateCatalog {
     const val ID_LAUNCHER = "launcher"
-    const val ID_REVERA_PLUGINS = "revera_plugins"
+    const val ID_LAUNCHER_PLUGINS = "launcher_plugins"
     const val ID_SYSTEM_OS = "system_os"
     const val ID_PLAY_SYSTEM = "play_system"
     const val ID_PLAY_STORE_APP = "play_store_app"
@@ -34,7 +34,6 @@ object BuiltInUpdateCatalog {
     const val ID_MICROG_RE = "microg_re"
     const val ID_EDEN = "eden"
     const val ID_ANTIGRAVITY = "antigravity"
-    const val ID_REVERA_OFFICIAL = "revera_official"
     const val ID_SMARTTUBE = "smarttube"
 
     val PKG_PLAY_STORE = "com.android.vending"
@@ -99,24 +98,13 @@ object BuiltInUpdateCatalog {
             packageCandidates = listOf(PKG_PLAY_STORE),
         ),
         BuiltInUpdateSpec(
-            id = ID_REVERA_PLUGINS,
-            title = "Revera Plugins",
-            subtitle = "Media Hub server-side extensions",
-            kind = UpdateTargetKind.REVERA_PLUGINS,
+            id = ID_LAUNCHER_PLUGINS,
+            title = "Launcher & Audio Plugins",
+            subtitle = "Media Hub & Launcher server-side extensions",
+            kind = UpdateTargetKind.LAUNCHER_PLUGINS,
             category = UpdateCategory.APPS,
             sourceLabel = "Media Hub API",
             sourceRef = "/api/extensions",
-        ),
-        BuiltInUpdateSpec(
-            id = ID_REVERA_OFFICIAL,
-            title = "Revera Official",
-            subtitle = "Official Revera Android / TV app",
-            kind = UpdateTargetKind.GITHUB_APP,
-            category = UpdateCategory.APPS,
-            sourceLabel = "GitHub",
-            sourceRef = "caruno-git/Revera",
-            packageCandidates = listOf("app.revera.dev", "app.revera"),
-            canInstallWhenMissing = true,
         ),
         BuiltInUpdateSpec(
             id = ID_MICROG_RE,

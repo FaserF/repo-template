@@ -292,6 +292,38 @@ def _git_identity() -> None:
     )
 
 
+def _stage_existing_paths(patterns: tuple[str, ...]) -> list[str]:
+    """Expand globs and stage only existing regular files so unmatched globs never abort `git add`."""
+    matched: set[str] = set()
+    root = pathlib.Path(".")
+    for pattern in patterns:
+        for path in root.glob(pattern):
+            if path.is_file():
+                matched.add(path.as_posix())
+    files = sorted(matched)
+    if files:
+        subprocess.run(["git", "add", "--", *files], check=True)
+    return files
+
+
+_RELEASE_STAMP_PATTERNS: tuple[str, ...] = (
+    "custom_components/*/manifest.json",
+    "pyproject.toml",
+    "package.json",
+    "frontend-template/**/package.json",
+    "packages/*/package.json",
+    "packages/*/pyproject.toml",
+    "config.yaml",
+    "VERSION",
+    "Cargo.toml",
+    "CHANGELOG.md",
+    "scripts/*.py",
+    ".github/template-sync.json",
+    ".github/ISSUE_TEMPLATE/*.yml",
+    ".github/ISSUE_TEMPLATE/*.yaml",
+)
+
+
 def cmd_git_bump_tag() -> int:
     target_ver = os.environ["TARGET_VER"]
     target_tag = os.environ["TARGET_TAG"]
@@ -304,17 +336,7 @@ def cmd_git_bump_tag() -> int:
     if upd.is_file():
         subprocess.run([sys.executable, str(upd), target_ver], check=False)
     _git_identity()
-    subprocess.run(
-        [
-            "bash",
-            "-c",
-            "git add custom_components/*/manifest.json pyproject.toml package.json "
-            "frontend-template/**/package.json packages/*/package.json packages/*/pyproject.toml "
-            "config.yaml VERSION Cargo.toml CHANGELOG.md scripts/*.py .github/template-sync.json "
-            ".github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true",
-        ],
-        check=False,
-    )
+    _stage_existing_paths(_RELEASE_STAMP_PATTERNS)
     if (
         subprocess.run(["git", "diff", "--staged", "--quiet"], check=False).returncode
         != 0
@@ -380,16 +402,7 @@ def cmd_post_dev_bump() -> int:
     if upd.is_file():
         subprocess.run([sys.executable, str(upd), new_dev], check=False)
     _git_identity()
-    subprocess.run(
-        [
-            "bash",
-            "-c",
-            "git add custom_components/*/manifest.json pyproject.toml package.json "
-            "frontend-template/**/package.json packages/*/package.json packages/*/pyproject.toml "
-            "config.yaml VERSION Cargo.toml .github/ISSUE_TEMPLATE/*.y*ml 2>/dev/null || true",
-        ],
-        check=False,
-    )
+    _stage_existing_paths(tuple(p for p in _RELEASE_STAMP_PATTERNS if p != "CHANGELOG.md"))
     if (
         subprocess.run(["git", "diff", "--staged", "--quiet"], check=False).returncode
         != 0

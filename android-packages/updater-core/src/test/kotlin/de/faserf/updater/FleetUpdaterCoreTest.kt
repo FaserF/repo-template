@@ -77,14 +77,14 @@ class FleetUpdaterCoreTest {
         val rel = ReleaseInfo(
             tagName = "v1.1.0",
             assets = listOf(
-                ReleaseAsset("Revera-1.1.0-ARMv7.apk", 1, null, "https://e/v7"),
-                ReleaseAsset("Revera-1.1.0-ARMv8.apk", 1, null, "https://e/v8"),
-                ReleaseAsset("Revera-1.1.0-TV.apk", 1, null, "https://e/tv"),
-                ReleaseAsset("Revera-1.1.0-universal.apk", 1, null, "https://e/uni"),
+                ReleaseAsset("MediaApp-1.1.0-ARMv7.apk", 1, null, "https://e/v7"),
+                ReleaseAsset("MediaApp-1.1.0-ARMv8.apk", 1, null, "https://e/v8"),
+                ReleaseAsset("MediaApp-1.1.0-TV.apk", 1, null, "https://e/tv"),
+                ReleaseAsset("MediaApp-1.1.0-universal.apk", 1, null, "https://e/uni"),
             ),
         )
-        assertEquals("Revera-1.1.0-TV.apk", AssetSelector.selectAssetForDevice(rel, isTv = true).asset?.name)
-        assertEquals("Revera-1.1.0-ARMv8.apk", AssetSelector.selectAssetForDevice(rel, isTv = false, supportedAbis = listOf("arm64-v8a")).asset?.name)
+        assertEquals("MediaApp-1.1.0-TV.apk", AssetSelector.selectAssetForDevice(rel, isTv = true).asset?.name)
+        assertEquals("MediaApp-1.1.0-ARMv8.apk", AssetSelector.selectAssetForDevice(rel, isTv = false, supportedAbis = listOf("arm64-v8a")).asset?.name)
     }
 
     @Test
