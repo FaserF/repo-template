@@ -57,6 +57,8 @@ ignored:
     reason: upstream fork (not fleet-managed)
   - name: winget-pkgs
     reason: upstream fork (not fleet-managed)
+  - name: Jarvis
+    reason: deprecated and archived; migrated to smarthome-launcher, repo-template, hermes-plugins, and wiki-docs
 
 # Source repositories managed across the fleet.
 # eco: ha | jellyfin | infra | app
@@ -287,10 +289,6 @@ repos:
     type: generic
     eco: app
     language: JavaScript
-  - name: Jarvis
-    type: python
-    eco: app
-    language: Python
   - name: morphe-autobuilds
     type: python
     eco: app
