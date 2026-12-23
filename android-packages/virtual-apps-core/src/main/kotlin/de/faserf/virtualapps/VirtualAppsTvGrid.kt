@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.virtualapps
 
+import de.faserf.virtualapps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -96,7 +98,7 @@ internal fun VirtualAppsTvGrid(
             FilterChip(
                 selected = selectedCategory == null,
                 onClick = { onSelectCategory(null) },
-                label = { Text("All") },
+                label = { Text(stringResource(R.string.vapp_filter_all)) },
                 modifier = Modifier.faserfFocus(shape = RoundedCornerShape(999.dp)),
             )
             VirtualAppCategory.entries.forEach { cat ->
@@ -143,18 +145,18 @@ internal fun VirtualAppsTvGrid(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Standalone App Icon", color = FaserfDarkColors.Text)
+                        Text(stringResource(R.string.vapp_standalone_icon), color = FaserfDarkColors.Text)
                         Switch(checked = aliasOn, onCheckedChange = { enabled -> onToggleAlias(actionTarget, enabled) })
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { onOpenApp(actionTarget); onDismissActions() }) { Text("Open") }
+                TextButton(onClick = { onOpenApp(actionTarget); onDismissActions() }) { Text(stringResource(R.string.vapp_action_open)) }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { onPinShortcut(actionTarget); onDismissActions() }) { Text("Pin") }
-                    TextButton(onClick = onDismissActions) { Text("Close") }
+                    TextButton(onClick = { onPinShortcut(actionTarget); onDismissActions() }) { Text(stringResource(R.string.vapp_action_pin)) }
+                    TextButton(onClick = onDismissActions) { Text(stringResource(R.string.vapp_action_close)) }
                 }
             },
         )

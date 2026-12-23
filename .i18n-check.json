@@ -1,0 +1,17 @@
+{
+  "required_languages": ["en", "de"],
+  "informal_de": "error",
+  "hardcoded_ui_scan": true,
+  "scan_paths": [
+    "android-packages/compose-designsystem/src/main",
+    "android-packages/settings-ui/src/main",
+    "android-packages/updater-ui/src/main",
+    "android-packages/virtual-apps-core/src/main",
+    "android-packages/tv-remote-core/src/main",
+    "android-packages/hermes-virtual-apps/src/main"
+  ],
+  "ignore_paths": [],
+  "ignore_keys": [],
+  "informal_de_allowlist": [],
+  "allow_extra_locales_partial": true
+}

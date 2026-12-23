@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.ui
 
+import de.faserf.tvremote.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -214,7 +216,7 @@ private fun HeaderStrip(state: TvRemoteUiState, tier: FaserfGlassTier) {
             Box(
                 modifier = Modifier.background(FaserfDarkColors.Surface3, RoundedCornerShape(999.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
-                Text("TV Control", color = FaserfEcoAccents.App.accentTextDark, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                Text(stringResource(R.string.tvr_tv_control), color = FaserfEcoAccents.App.accentTextDark, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
     }

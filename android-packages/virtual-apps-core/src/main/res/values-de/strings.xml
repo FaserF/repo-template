@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vapp_filter_all">Alle</string>
+    <string name="vapp_action_close">Schließen</string>
+    <string name="vapp_action_open">Öffnen</string>
+    <string name="vapp_action_pin">Anheften</string>
+    <string name="vapp_pin_to_home">Auf Startbildschirm anheften</string>
+    <string name="vapp_search_apps">Apps suchen</string>
+    <string name="vapp_standalone_icon">Eigenständiges App-Symbol</string>
+    <string name="vapp_works_any_launcher">Funktioniert mit jedem Android-Launcher</string>
+    <string name="vapp_core_settings_title">Einstellungen</string>
+    <string name="vapp_core_settings_sub">Einheitliche Pixel- &amp; Google-TV-Einstellungen</string>
+    <string name="vapp_core_remote_title">Fernbedienung</string>
+    <string name="vapp_core_remote_sub">Steuerkreuz, Apps, Dateien &amp; Debloat</string>
+    <string name="vapp_core_cinema_title">Kino</string>
+    <string name="vapp_core_cinema_sub">Filme, Serien, Live-TV &amp; Anfragen</string>
+    <string name="vapp_core_music_title">Musik</string>
+    <string name="vapp_core_music_sub">Musikbibliotheken, Radio, Warteschlange &amp; Songtexte</string>
+    <string name="vapp_core_video_title">Video</string>
+    <string name="vapp_core_video_sub">Abos, Empfehlungen, Verlauf &amp; Schnellsuche</string>
+    <string name="vapp_core_hermes_title">Hermes</string>
+    <string name="vapp_core_hermes_sub">KI-Agenten-Hub &amp; verbundene Domain-Apps</string>
+</resources>

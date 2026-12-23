@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.ui
 
+import de.faserf.tvremote.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,14 +63,14 @@ internal fun DevicesAndCastTabUi(
                                 )
                             },
                             modifier = Modifier.weight(1f),
-                        ) { Text("This TV") }
+                        ) { Text(stringResource(R.string.tvr_this_tv)) }
                     }
                 }
             }
         }
 
         if (state.discoveredEndpoints.isNotEmpty()) {
-            item { Text("Discovered on LAN", color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            item { Text(stringResource(R.string.tvr_discovered_lan), color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             items(state.discoveredEndpoints, key = { "${it.host}:${it.adbPort}:${it.companionPort}" }) { ep ->
                 GlassSurface(tier = tier, shape = RoundedCornerShape(14.dp), fill = FaserfDarkColors.Surface2) {
                     Row(
@@ -80,7 +82,7 @@ internal fun DevicesAndCastTabUi(
                             Text(ep.name, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                             Text("${ep.host} (${ep.source})", color = FaserfDarkColors.TextMuted, fontSize = 11.sp)
                         }
-                        TextButton(onClick = { callbacks.onConnectEndpoint(ep) }) { Text("Connect") }
+                        TextButton(onClick = { callbacks.onConnectEndpoint(ep) }) { Text(stringResource(R.string.tvr_action_connect)) }
                     }
                 }
             }
@@ -89,17 +91,17 @@ internal fun DevicesAndCastTabUi(
         item {
             GlassSurface(tier = tier, shape = RoundedCornerShape(16.dp), fill = FaserfDarkColors.Surface) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Wireless Debugging Pairing (6-Digit PIN)", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.tvr_wireless_pairing), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(pairHost, { pairHost = it }, label = { Text("Host") }, singleLine = true, modifier = Modifier.weight(1f))
-                        OutlinedTextField(pairPort, { pairPort = it }, label = { Text("Port") }, singleLine = true, modifier = Modifier.weight(0.6f))
+                        OutlinedTextField(pairHost, { pairHost = it }, label = { Text(stringResource(R.string.tvr_host)) }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(pairPort, { pairPort = it }, label = { Text(stringResource(R.string.tvr_port)) }, singleLine = true, modifier = Modifier.weight(0.6f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(pairCode, { pairCode = it.take(6) }, label = { Text("Code") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(pairCode, { pairCode = it.take(6) }, label = { Text(stringResource(R.string.tvr_code)) }, singleLine = true, modifier = Modifier.weight(1f))
                         Button(onClick = {
                             val p = pairPort.toIntOrNull() ?: return@Button
                             callbacks.onPairCode(pairHost.trim(), p, pairCode.trim())
-                        }) { Text("Pair") }
+                        }) { Text(stringResource(R.string.tvr_action_pair)) }
                     }
                 }
             }
@@ -108,7 +110,7 @@ internal fun DevicesAndCastTabUi(
         item {
             GlassSurface(tier = tier, shape = RoundedCornerShape(16.dp), fill = FaserfDarkColors.Surface) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Screen & Audio Cast", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.tvr_screen_audio_cast), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                     val casting = state.castState.isCasting
                     Text(
                         if (casting) "Casting active (${state.castState.framesSent} frames sent)" else "Mirror phone screen + audio to TV (auto-mutes phone).",
@@ -129,8 +131,8 @@ internal fun DevicesAndCastTabUi(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Who Has Access (adb_keys)", color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = callbacks.onRevokeOthers) { Text("Revoke Others", color = FaserfDarkColors.Err) }
+                    Text(stringResource(R.string.tvr_who_has_access), color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = callbacks.onRevokeOthers) { Text(stringResource(R.string.tvr_revoke_others), color = FaserfDarkColors.Err) }
                 }
             }
             items(state.authorizedKeys, key = { it.fingerprintSha256 }) { key ->
@@ -145,7 +147,7 @@ internal fun DevicesAndCastTabUi(
                             Text(key.fingerprintSha256.take(23), color = FaserfDarkColors.TextMuted, fontSize = 10.sp)
                         }
                         if (!key.isMine) {
-                            TextButton(onClick = { callbacks.onMarkKeyMine(key) }) { Text("It's mine") }
+                            TextButton(onClick = { callbacks.onMarkKeyMine(key) }) { Text(stringResource(R.string.tvr_its_mine)) }
                         }
                     }
                 }

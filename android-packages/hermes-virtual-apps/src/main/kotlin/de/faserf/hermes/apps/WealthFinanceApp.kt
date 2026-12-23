@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -71,7 +73,7 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                 AdaptiveCard(glassTier = env.glassTier) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("Net Worth", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.hva_net_worth), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelMedium)
                             Text(formatEur(summary.netWorthEur), color = FaserfDarkColors.Text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         }
                         val positive = summary.monthlyDeltaPercent >= 0
@@ -83,11 +85,11 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     Spacer(Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Monthly Cashflow", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.hva_monthly_cashflow), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                             Text(formatEur(summary.monthlyCashflowEur), color = FaserfDarkColors.Info, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Savings Rate", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.hva_savings_rate), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                             Text(String.format(Locale.US, "%.1f%%", summary.savingsRatePercent), color = FaserfDarkColors.Ok, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -107,7 +109,7 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                             }
                         },
                         modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                    ) { Text("Sync Balances") }
+                    ) { Text(stringResource(R.string.hva_sync_balances)) }
                     if (feedback.isNotBlank()) {
                         Spacer(Modifier.height(4.dp))
                         Text(feedback, color = FaserfDarkColors.Info, style = MaterialTheme.typography.labelSmall)
@@ -115,7 +117,7 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                 }
             }
             item {
-                Text("X-Ray Asset Allocation", color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.hva_xray_allocation), color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 AdaptiveChipRow(categories, filter, onSelect = { filter = it })
             }
@@ -135,7 +137,7 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             }
             if (summary.accounts.isNotEmpty()) {
                 item {
-                    Text("Connected Accounts", color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.hva_connected_accounts), color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
                 items(summary.accounts, key = { it.id }) { acc ->
                     AdaptiveCard(glassTier = env.glassTier) {

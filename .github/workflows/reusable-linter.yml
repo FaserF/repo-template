@@ -102,6 +102,19 @@ jobs:
           fi
           python3 "$LIMIT_GUARD" --repo-root .
 
+      - name: Universal i18n & Translation Parity Guard
+        run: |
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts"
+          if [ -f "scripts/check_i18n.py" ] && [ -f "scripts/i18n_formats.py" ] && [ -f "scripts/i18n_code_scan.py" ]; then
+            python3 scripts/check_i18n.py --repo-root .
+          else
+            curl -fsSL "$BASE_RAW/i18n_formats.py" -o /tmp/i18n_formats.py
+            curl -fsSL "$BASE_RAW/i18n_code_scan.py" -o /tmp/i18n_code_scan.py
+            curl -fsSL "$BASE_RAW/check_i18n.py" -o /tmp/check_i18n.py
+            PYTHONPATH=/tmp python3 /tmp/check_i18n.py --repo-root .
+          fi
+
       - name: Standardized README Sync & Parity Check
         if: hashFiles('.github/repo-config.yml', '.github/hermes-repo.yml') != ''
         run: |

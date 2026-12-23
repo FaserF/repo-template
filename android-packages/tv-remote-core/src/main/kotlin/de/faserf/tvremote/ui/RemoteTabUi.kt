@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.ui
 
+import de.faserf.tvremote.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -119,7 +121,7 @@ internal fun RemoteTabUi(
         Dialog(onDismissRequest = { showKeyboard = false }) {
             GlassSurface(tier = tier, shape = RoundedCornerShape(18.dp), fill = FaserfDarkColors.Surface) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Send text to TV", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.tvr_send_text_tv), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = textDraft,
                         onValueChange = { textDraft = it },
@@ -127,12 +129,12 @@ internal fun RemoteTabUi(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                        TextButton(onClick = { showKeyboard = false }) { Text("Cancel") }
+                        TextButton(onClick = { showKeyboard = false }) { Text(stringResource(R.string.tvr_action_cancel)) }
                         Button(onClick = {
                             callbacks.onSendText(textDraft)
                             textDraft = ""
                             showKeyboard = false
-                        }) { Text("Send") }
+                        }) { Text(stringResource(R.string.tvr_action_send)) }
                     }
                 }
             }
@@ -178,7 +180,7 @@ private fun TouchpadSurface(mode: InputPadMode, onSendKey: (RemoteKey) -> Unit) 
 @Composable
 private fun GamepadSurface(onSendKey: (RemoteKey) -> Unit, tier: FaserfGlassTier) {
     Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Classic Gamepad", color = FaserfDarkColors.TextMuted, fontSize = 11.sp)
+        Text(stringResource(R.string.tvr_classic_gamepad), color = FaserfDarkColors.TextMuted, fontSize = 11.sp)
         UhidPointerAndGamepad.NINTENDO_LAYOUT_BUTTONS.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 row.forEach { spec ->

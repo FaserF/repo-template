@@ -44,6 +44,7 @@ AUTO_EXCLUDE_BASENAMES = frozenset(
         "pubspec.lock",
         "go.sum",
         "strings.json",
+        "strings.xml",
         "demo-data.json",
         "project_manifest.json",
     }
@@ -53,6 +54,7 @@ AUTO_EXCLUDE_PATH_FRAGMENTS = (
     "/translations/",
     "/locales/",
     "/i18n/",
+    "/resources/i18n/",
     "/vendor/",
     "/static/assets/",
     "/static/panel/",

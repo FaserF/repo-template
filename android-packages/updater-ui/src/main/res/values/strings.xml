@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="update_available_title">Update %1$s available</string>
     <string name="update_cached_hint">Showing cached status</string>
@@ -10,4 +11,21 @@
     <string name="update_settings_channel">Release channel</string>
     <string name="update_settings_mode">Auto-update mode</string>
     <string name="update_settings_wifi_only">Wi-Fi only downloads</string>
+    <string name="update_fleet_title">Fleet Updates</string>
+    <string name="update_search_placeholder">Search apps, devices, repos, HA entities...</string>
+    <string name="update_scope_all">All Systems</string>
+    <string name="update_scope_device">This Device</string>
+    <string name="update_empty_matches">No matching detected updates.</string>
+    <string name="update_add_source_title">Add Update Source</string>
+    <string name="update_package_id_label">Package ID (optional — auto-mapped)</string>
+    <string name="update_display_name_label">Display name (optional)</string>
+    <string name="update_asset_pattern_label">Asset pattern</string>
+    <string name="update_add_and_sync">Add &amp; Sync</string>
+    <string name="update_action_cancel">Cancel</string>
+    <string name="update_action_update_all">Update All</string>
+    <string name="update_action_check_all">Check All</string>
+    <string name="update_morphe_server">Morphe Auto Update Server</string>
+    <string name="update_action_install_new">Install</string>
+    <string name="update_action_store">Store</string>
+    <string name="update_action_skip_version">Skip this version</string>
 </resources>

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.updater.ui
 
+import de.faserf.updater.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -45,7 +47,7 @@ internal fun AddCustomSourceDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Update Source") },
+        title = { Text(stringResource(R.string.update_add_source_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -75,7 +77,7 @@ internal fun AddCustomSourceDialog(
                 OutlinedTextField(
                     value = packageName,
                     onValueChange = { packageName = it },
-                    label = { Text("Package ID (optional — auto-mapped)") },
+                    label = { Text(stringResource(R.string.update_package_id_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -89,7 +91,7 @@ internal fun AddCustomSourceDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Display name (optional)") },
+                    label = { Text(stringResource(R.string.update_display_name_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -97,7 +99,7 @@ internal fun AddCustomSourceDialog(
                     OutlinedTextField(
                         value = assetPattern,
                         onValueChange = { assetPattern = it },
-                        label = { Text("Asset pattern") },
+                        label = { Text(stringResource(R.string.update_asset_pattern_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -127,11 +129,11 @@ internal fun AddCustomSourceDialog(
                     onDismiss()
                 },
             ) {
-                Text("Add & Sync")
+                Text(stringResource(R.string.update_add_and_sync))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_action_cancel)) }
         },
     )
 }

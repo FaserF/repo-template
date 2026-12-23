@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -126,7 +128,7 @@ fun AutomationsHomeAssistantTab(
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
-            placeholder = { Text("Filter HA automations, scenes, scripts…") },
+            placeholder = { Text(stringResource(R.string.hva_filter_ha_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -160,7 +162,7 @@ fun AutomationsHomeAssistantTab(
                                         }
                                     },
                                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                                ) { Text("Trigger Now") }
+                                ) { Text(stringResource(R.string.hva_trigger_now)) }
                                 if (entity.domain == "automation") {
                                     OutlinedButton(
                                         onClick = {

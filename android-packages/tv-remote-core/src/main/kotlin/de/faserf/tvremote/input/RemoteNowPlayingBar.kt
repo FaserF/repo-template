@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.input
 
+import de.faserf.tvremote.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,7 +91,7 @@ fun RemoteNowPlayingBar(
                 Text(if (state.isPlaying) "Pause" else "Play", color = FaserfEcoAccents.App.accentTextDark)
             }
             TextButton(onClick = { onSendKey(RemoteKey.NEXT) }) {
-                Text("Next", color = FaserfDarkColors.TextMuted)
+                Text(stringResource(R.string.tvr_action_next), color = FaserfDarkColors.TextMuted)
             }
         }
     }
@@ -105,7 +107,7 @@ fun RemoteNowPlayingBar(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("Now Playing", color = FaserfDarkColors.TextMuted, fontSize = 12.sp)
+                    Text(stringResource(R.string.tvr_now_playing), color = FaserfDarkColors.TextMuted, fontSize = 12.sp)
                     Text(headline, color = FaserfDarkColors.Text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     if (sub.isNotBlank()) {
                         Text(sub, color = FaserfDarkColors.TextMuted, fontSize = 13.sp)
@@ -113,13 +115,13 @@ fun RemoteNowPlayingBar(
                     Spacer(Modifier.height(4.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { onSendKey(RemoteKey.PREVIOUS) }, modifier = Modifier.weight(1f)) {
-                            Text("Prev")
+                            Text(stringResource(R.string.tvr_action_prev))
                         }
                         Button(onClick = { onSendKey(RemoteKey.PLAY_PAUSE) }, modifier = Modifier.weight(1f)) {
                             Text(if (state.isPlaying) "Pause" else "Play")
                         }
                         OutlinedButton(onClick = { onSendKey(RemoteKey.NEXT) }, modifier = Modifier.weight(1f)) {
-                            Text("Next")
+                            Text(stringResource(R.string.tvr_action_next))
                         }
                     }
                     Button(
@@ -129,7 +131,7 @@ fun RemoteNowPlayingBar(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Open in Media Hub")
+                        Text(stringResource(R.string.tvr_open_media_hub))
                     }
                     OutlinedButton(
                         onClick = {
@@ -138,10 +140,10 @@ fun RemoteNowPlayingBar(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Search YouTube")
+                        Text(stringResource(R.string.tvr_search_youtube))
                     }
                     TextButton(onClick = { expanded = false }, modifier = Modifier.align(Alignment.End)) {
-                        Text("Close")
+                        Text(stringResource(R.string.tvr_action_close))
                     }
                 }
             }

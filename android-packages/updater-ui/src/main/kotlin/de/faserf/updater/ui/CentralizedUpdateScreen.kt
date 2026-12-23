@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.updater.ui
 
+import de.faserf.updater.ui.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,7 +82,7 @@ fun CentralizedUpdateScreen(
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
             TopAppBar(
-                title = { Text("Fleet Updates") },
+                title = { Text(stringResource(R.string.update_fleet_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -129,7 +131,7 @@ fun CentralizedUpdateScreen(
                     value = filter.searchQuery,
                     onValueChange = { filter = filter.copy(searchQuery = it) },
                     leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    placeholder = { Text("Search apps, devices, repos, HA entities...") },
+                    placeholder = { Text(stringResource(R.string.update_search_placeholder)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -141,14 +143,14 @@ fun CentralizedUpdateScreen(
                         FilterChip(
                             selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL,
                             onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_ALL) },
-                            label = { Text("All Systems") },
+                            label = { Text(stringResource(R.string.update_scope_all)) },
                         )
                     }
                     item {
                         FilterChip(
                             selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_THIS,
                             onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_THIS) },
-                            label = { Text("This Device") },
+                            label = { Text(stringResource(R.string.update_scope_device)) },
                         )
                     }
                     items(partitioned.devices.filter { it.first != localDeviceId }, key = { it.first }) { (id, label) ->
@@ -198,7 +200,7 @@ fun CentralizedUpdateScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("No matching detected updates.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.update_empty_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             } else {

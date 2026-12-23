@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -69,11 +71,11 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AdaptiveCard(modifier = Modifier.weight(1f), glassTier = env.glassTier) {
-                Text("Containers", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.hva_containers), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                 Text("${status.containersRunning} / ${status.containersTotal}", color = FaserfDarkColors.Ok, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             AdaptiveCard(modifier = Modifier.weight(1f), glassTier = env.glassTier) {
-                Text("Outbox Queue", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.hva_outbox_queue), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                 Text("${env.pendingOutboxCount}", color = if (env.pendingOutboxCount > 0) FaserfDarkColors.Warn else FaserfDarkColors.Text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
         }
@@ -81,7 +83,7 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         AdaptiveCard(glassTier = env.glassTier) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Offline Command Outbox", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.hva_offline_outbox), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                     Text(
                         if (env.canLiveSync()) "Foreground sync allowed" else "Paused by energy policy (0% idle drain)",
                         color = FaserfDarkColors.TextMuted,
@@ -97,7 +99,7 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                         }
                     },
                     modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-                ) { Text("Flush Outbox") }
+                ) { Text(stringResource(R.string.hva_flush_outbox)) }
             }
         }
         if (feedback.isNotBlank()) {
@@ -133,14 +135,14 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                 }
                             },
                             modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                        ) { Text("Restart") }
+                        ) { Text(stringResource(R.string.hva_restart)) }
                     }
                 }
             }
             if (status.crons.isNotEmpty()) {
                 item {
                     Spacer(Modifier.height(4.dp))
-                    Text("Cron Schedules", color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.hva_cron_schedules), color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
                 items(status.crons, key = { it.id }) { cron ->
                     AdaptiveCard(glassTier = env.glassTier) {

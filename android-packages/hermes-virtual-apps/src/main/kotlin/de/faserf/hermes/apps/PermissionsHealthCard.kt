@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +47,7 @@ fun PermissionsHealthCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Permissions Health", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.hva_permissions_health), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                 Text(
                     "${snapshot.grantedCount}/${snapshot.totalCount} granted" +
                         if (snapshot.isFullFleet) " · fullFleet" else " · standard",
@@ -85,7 +87,7 @@ fun PermissionsHealthCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Windows / OmniDesk Host", color = FaserfDarkColors.Text, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.hva_windows_omnidesk_host), color = FaserfDarkColors.Text, style = MaterialTheme.typography.bodySmall)
                 StatusBadge(
                     if (windowsHealthy) "READY" else "GATE / STANDBY",
                     if (windowsHealthy) FaserfDarkColors.Ok else FaserfDarkColors.Warn,
@@ -99,12 +101,12 @@ fun PermissionsHealthCard(
                 Button(
                     onClick = onTvAutoGrant,
                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                ) { Text("Auto-Grant via ADB") }
+                ) { Text(stringResource(R.string.hva_auto_grant_adb)) }
             }
             OutlinedButton(
                 onClick = onRefresh,
                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-            ) { Text("Recheck") }
+            ) { Text(stringResource(R.string.hva_recheck)) }
         }
     }
 }

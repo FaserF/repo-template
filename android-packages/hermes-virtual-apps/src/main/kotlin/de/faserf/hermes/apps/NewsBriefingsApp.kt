@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,7 +96,7 @@ fun NewsBriefingsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                 OutlinedButton(
                                     onClick = { env.onOpenExternalUrl(openArticle.url, openArticle.title) },
                                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                                ) { Text("Open Original") }
+                                ) { Text(stringResource(R.string.hva_open_original)) }
                             }
                         }
                     }

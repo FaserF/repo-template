@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,8 +70,8 @@ fun GameSeerrApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = search, onValueChange = { search = it }, placeholder = { Text("Search games…") }, modifier = Modifier.weight(1f), singleLine = true)
-            Button(onClick = { refreshTick++ }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Find") }
+            OutlinedTextField(value = search, onValueChange = { search = it }, placeholder = { Text(stringResource(R.string.hva_search_games_hint)) }, modifier = Modifier.weight(1f), singleLine = true)
+            Button(onClick = { refreshTick++ }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.hva_find)) }
         }
         Spacer(Modifier.height(8.dp))
         AdaptiveChipRow(platforms, selectedPlatform, onSelect = { selectedPlatform = it })
@@ -110,7 +112,7 @@ fun GameSeerrApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     }
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("1-Tap Request") }
+                            ) { Text(stringResource(R.string.hva_one_tap_request)) }
                         }
                     }
                 }

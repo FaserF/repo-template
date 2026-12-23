@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,9 +78,9 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
             Spacer(Modifier.height(8.dp))
         }
         TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Search") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Pinned") })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Receipts") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.hva_search)) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.hva_pinned)) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.hva_receipts)) })
         }
         Spacer(Modifier.height(8.dp))
         if (feedback.isNotBlank()) {
@@ -88,7 +90,7 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
         when (tab) {
             0 -> {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = query, onValueChange = { query = it }, placeholder = { Text("Search RAG memory…") }, modifier = Modifier.weight(1f), singleLine = true)
+                    OutlinedTextField(value = query, onValueChange = { query = it }, placeholder = { Text(stringResource(R.string.hva_search_rag_hint)) }, modifier = Modifier.weight(1f), singleLine = true)
                     Button(
                         onClick = {
                             scope.launch {
@@ -100,16 +102,16 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
                             }
                         },
                         modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                    ) { Text("Search") }
+                    ) { Text(stringResource(R.string.hva_search)) }
                 }
                 Spacer(Modifier.height(8.dp))
                 AdaptiveCard(glassTier = env.glassTier) {
-                    Text("Add Note", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.hva_add_note), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
-                    OutlinedTextField(value = noteTitle, onValueChange = { noteTitle = it }, placeholder = { Text("Note title") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = noteTitle, onValueChange = { noteTitle = it }, placeholder = { Text(stringResource(R.string.hva_note_title)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Spacer(Modifier.height(6.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = noteBody, onValueChange = { noteBody = it }, placeholder = { Text("Durable fact or reminder…") }, modifier = Modifier.weight(1f), maxLines = 2)
+                        OutlinedTextField(value = noteBody, onValueChange = { noteBody = it }, placeholder = { Text(stringResource(R.string.hva_durable_fact_hint)) }, modifier = Modifier.weight(1f), maxLines = 2)
                         Button(
                             onClick = {
                                 val t = noteTitle.trim().ifBlank { "Note" }
@@ -124,7 +126,7 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
                             },
                             enabled = noteBody.isNotBlank(),
                             modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                        ) { Text("Save") }
+                        ) { Text(stringResource(R.string.hva_save)) }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
@@ -180,7 +182,7 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
                                         feedback = "Rollback queued for '${rec.action}'"
                                     },
                                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                                ) { Text("Rollback") }
+                                ) { Text(stringResource(R.string.hva_rollback)) }
                             }
                         }
                     }

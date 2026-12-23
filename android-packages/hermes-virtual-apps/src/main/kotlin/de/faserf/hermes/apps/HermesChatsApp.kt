@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -170,7 +172,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
-                placeholder = { Text("Ask Hermes…") },
+                placeholder = { Text(stringResource(R.string.hva_ask_hermes)) },
                 singleLine = false,
                 maxLines = 3,
                 modifier = Modifier.weight(1f),

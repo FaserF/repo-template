@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_no_matches">No matching settings</string>
+    <string name="settings_action_close">Close</string>
+    <string name="settings_search_hint">Search settings…</string>
+    <string name="settings_device_switcher">Device layout</string>
+</resources>

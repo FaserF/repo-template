@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.virtualapps
 
+import de.faserf.virtualapps.R
+import androidx.compose.ui.res.stringResource
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
@@ -167,7 +169,7 @@ private fun PhoneVirtualAppsGrid(
             value = searchQuery,
             onValueChange = onQueryChange,
             singleLine = true,
-            placeholder = { Text("Search apps") },
+            placeholder = { Text(stringResource(R.string.vapp_search_apps)) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
@@ -188,7 +190,7 @@ private fun PhoneVirtualAppsGrid(
             modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = selectedCategory == null, onClick = { onSelectCategory(null) }, label = { Text("All") })
+            FilterChip(selected = selectedCategory == null, onClick = { onSelectCategory(null) }, label = { Text(stringResource(R.string.vapp_filter_all)) })
             VirtualAppCategory.entries.forEach { cat ->
                 FilterChip(selected = selectedCategory == cat, onClick = { onSelectCategory(cat) }, label = { Text(cat.displayName) })
             }
@@ -218,19 +220,19 @@ private fun PhoneVirtualAppsGrid(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                 )
                 ListItem(
-                    headlineContent = { Text("Open") },
+                    headlineContent = { Text(stringResource(R.string.vapp_action_open)) },
                     supportingContent = { Text(actionTarget.subtitle) },
                     leadingContent = { Icon(Icons.Rounded.OpenInNew, contentDescription = null) },
                     modifier = Modifier.combinedClickable(onClick = { onOpenApp(actionTarget); onDismissActions() }),
                 )
                 ListItem(
-                    headlineContent = { Text("Pin to Home Screen") },
-                    supportingContent = { Text("Works with any Android launcher") },
+                    headlineContent = { Text(stringResource(R.string.vapp_pin_to_home)) },
+                    supportingContent = { Text(stringResource(R.string.vapp_works_any_launcher)) },
                     leadingContent = { Icon(Icons.Rounded.PushPin, contentDescription = null) },
                     modifier = Modifier.combinedClickable(onClick = { onPinShortcut(actionTarget); onDismissActions() }),
                 )
                 ListItem(
-                    headlineContent = { Text("Standalone App Icon") },
+                    headlineContent = { Text(stringResource(R.string.vapp_standalone_icon)) },
                     supportingContent = { Text("Show ${actionTarget.title} in your app drawer") },
                     trailingContent = {
                         Switch(checked = aliasOn, onCheckedChange = { enabled -> onToggleAlias(actionTarget, enabled) })

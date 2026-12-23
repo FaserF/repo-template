@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,12 +81,12 @@ fun ShopStudioApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         }
         AdaptiveCard(glassTier = env.glassTier) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Publish Queue", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.hva_publish_queue), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                 StatusBadge("$queuedCount queued", if (queuedCount > 0) FaserfDarkColors.Warn else FaserfDarkColors.Ok)
             }
             Spacer(Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(value = newIdea, onValueChange = { newIdea = it }, placeholder = { Text("Generate new product draft…") }, modifier = Modifier.weight(1f), singleLine = true)
+                OutlinedTextField(value = newIdea, onValueChange = { newIdea = it }, placeholder = { Text(stringResource(R.string.hva_gen_product_draft)) }, modifier = Modifier.weight(1f), singleLine = true)
                 Button(
                     onClick = {
                         val clean = newIdea.trim()
@@ -97,7 +99,7 @@ fun ShopStudioApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     },
                     enabled = newIdea.isNotBlank(),
                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                ) { Text("Draft") }
+                ) { Text(stringResource(R.string.hva_draft)) }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -133,7 +135,7 @@ fun ShopStudioApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     }
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Publish") }
+                            ) { Text(stringResource(R.string.hva_publish)) }
                             OutlinedButton(
                                 onClick = {
                                     scope.launch {
@@ -145,7 +147,7 @@ fun ShopStudioApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     }
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Reject") }
+                            ) { Text(stringResource(R.string.hva_reject)) }
                         }
                     }
                 }

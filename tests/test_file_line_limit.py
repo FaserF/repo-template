@@ -55,6 +55,8 @@ def test_auto_exclusions_and_binary_files(tmp_path: Path) -> None:
         "custom_components/demo/translations/en.json",
         "app/locales/de.json",
         "strings.json",
+        "app/src/main/res/values/strings.xml",
+        "desktop/app/src/main/resources/i18n/values/strings.xml",
         "tests/fixtures/demo-data.json",
         "project_manifest.json",
         "LICENSE",

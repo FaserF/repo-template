@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.ui
 
+import de.faserf.tvremote.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,10 +59,10 @@ internal fun DebloatTabUi(
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = callbacks.onRestoreEverything, modifier = Modifier.weight(1f)) {
-                            Text("Restore All", fontSize = 12.sp)
+                            Text(stringResource(R.string.tvr_restore_all), fontSize = 12.sp)
                         }
                         Button(onClick = callbacks.onReturnToShipped, modifier = Modifier.weight(1f)) {
-                            Text("Shipped State", fontSize = 12.sp)
+                            Text(stringResource(R.string.tvr_shipped_state), fontSize = 12.sp)
                         }
                     }
                 }
@@ -76,7 +78,7 @@ internal fun DebloatTabUi(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(suggestion.name, color = FaserfDarkColors.Text, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { callbacks.onSelectCatalog(suggestion) }) { Text("Use list") }
+                        TextButton(onClick = { callbacks.onSelectCatalog(suggestion) }) { Text(stringResource(R.string.tvr_use_list)) }
                     }
                 }
             }
@@ -98,13 +100,13 @@ internal fun DebloatTabUi(
                         }
                     }
                     if (isProtected) {
-                        Text("Protected", color = FaserfDarkColors.Ok, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.tvr_protected), color = FaserfDarkColors.Ok, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     } else {
                         OutlinedButton(
                             onClick = { callbacks.onDisableDebloatApp(app) },
                             modifier = Modifier.faserfFocus(shape = RoundedCornerShape(10.dp)),
                         ) {
-                            Text("Disable", fontSize = 12.sp)
+                            Text(stringResource(R.string.tvr_action_disable), fontSize = 12.sp)
                         }
                     }
                 }
@@ -113,7 +115,7 @@ internal fun DebloatTabUi(
 
         if (state.history.isNotEmpty()) {
             item {
-                Text("History & Undo", color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tvr_history_undo), color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             items(state.history.takeLast(8).reversed(), key = { it.id }) { entry ->
                 GlassSurface(tier = tier, shape = RoundedCornerShape(12.dp), fill = FaserfDarkColors.Surface) {
@@ -124,7 +126,7 @@ internal fun DebloatTabUi(
                     ) {
                         Text("${entry.action.name}: ${entry.label}", color = FaserfDarkColors.Text, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         if (!entry.undone) {
-                            TextButton(onClick = { callbacks.onUndoHistory(entry) }) { Text("Undo") }
+                            TextButton(onClick = { callbacks.onUndoHistory(entry) }) { Text(stringResource(R.string.tvr_action_undo)) }
                         }
                     }
                 }
@@ -152,14 +154,14 @@ internal fun AppsAndLaunchersTabUi(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search installed or running apps") },
+                placeholder = { Text(stringResource(R.string.tvr_search_apps)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         if (state.launcherPresets.isNotEmpty()) {
             item {
-                Text("Home Launcher Switcher", color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tvr_home_launcher_switcher), color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
             items(state.launcherPresets, key = { it.id }) { preset ->
                 GlassSurface(tier = tier, shape = RoundedCornerShape(14.dp), fill = FaserfDarkColors.Surface) {
@@ -193,11 +195,11 @@ internal fun AppsAndLaunchersTabUi(
                         Text(app.label, color = FaserfDarkColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                         Text(app.packageName, color = FaserfDarkColors.TextMuted, fontSize = 11.sp)
                     }
-                    TextButton(onClick = { callbacks.onLaunchApp(app) }) { Text("Open") }
-                    TextButton(onClick = { callbacks.onForceStopApp(app) }) { Text("Stop") }
+                    TextButton(onClick = { callbacks.onLaunchApp(app) }) { Text(stringResource(R.string.tvr_action_open)) }
+                    TextButton(onClick = { callbacks.onForceStopApp(app) }) { Text(stringResource(R.string.tvr_action_stop)) }
                     if (app.isUserApp) {
                         TextButton(onClick = { callbacks.onUninstallUserApp(app) }) {
-                            Text("Remove", color = FaserfDarkColors.Err)
+                            Text(stringResource(R.string.tvr_action_remove), color = FaserfDarkColors.Err)
                         }
                     }
                 }

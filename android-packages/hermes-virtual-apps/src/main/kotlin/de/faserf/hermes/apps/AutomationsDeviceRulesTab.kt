@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,20 +63,20 @@ fun AutomationsDeviceRulesTab(
         AlertDialog(
             onDismissRequest = { showXmlDialog = false },
             containerColor = FaserfDarkColors.Surface,
-            title = { Text("Automation XML Import / Export", color = FaserfDarkColors.Text) },
+            title = { Text(stringResource(R.string.hva_automation_xml_io), color = FaserfDarkColors.Text) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = xmlDraft,
                         onValueChange = { xmlDraft = it },
-                        placeholder = { Text("Paste .prf.xml / .prj.xml here…") },
+                        placeholder = { Text(stringResource(R.string.hva_paste_xml_hint)) },
                         maxLines = 8,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedButton(
                         onClick = { xmlDraft = onExportAutomationXml() },
                         modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                    ) { Text("Load Current Rules as XML") }
+                    ) { Text(stringResource(R.string.hva_load_rules_xml)) }
                 }
             },
             confirmButton = {
@@ -84,10 +86,10 @@ fun AutomationsDeviceRulesTab(
                         showXmlDialog = false
                     },
                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                ) { Text("Import XML") }
+                ) { Text(stringResource(R.string.hva_import_xml)) }
             },
             dismissButton = {
-                OutlinedButton(onClick = { showXmlDialog = false }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Close") }
+                OutlinedButton(onClick = { showXmlDialog = false }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.hva_close)) }
             },
         )
     }
@@ -105,19 +107,19 @@ fun AutomationsDeviceRulesTab(
         }
         item {
             AdaptiveCard(glassTier = env.glassTier) {
-                Text("Rule Tools & Home Wi-Fi", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.hva_rule_tools_wifi), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = homeSsidPattern,
                     onValueChange = onHomeSsidChange,
-                    label = { Text("Home Wi-Fi SSID pattern (optional, e.g. Home*)") },
+                    label = { Text(stringResource(R.string.hva_home_wifi_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onOpenRuleBuilder, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("+ New Rule") }
-                    OutlinedButton(onClick = { showXmlDialog = true }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Automation XML") }
+                    Button(onClick = onOpenRuleBuilder, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.hva_new_rule)) }
+                    OutlinedButton(onClick = { showXmlDialog = true }, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.hva_automation_xml)) }
                 }
             }
         }
@@ -173,7 +175,7 @@ private fun RuleCard(
         }
         Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onTestRun, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text("Test Run") }
+            OutlinedButton(onClick = onTestRun, modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.hva_test_run)) }
             if (rule.cooldownSeconds > 0) StatusBadge("${rule.cooldownSeconds}s cooldown", FaserfDarkColors.Info)
         }
     }

@@ -1,5 +1,7 @@
 package de.faserf.designsystem.lyrics
 
+import de.faserf.designsystem.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -216,7 +218,7 @@ fun SweptKaraokeLyricsView(
                     .clickable { userScrolling = false }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
-                BasicText("Sync Lyrics", style = TextStyle(color = Color(0xFF020617), fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
+                BasicText(stringResource(R.string.ds_sync_lyrics), style = TextStyle(color = Color(0xFF020617), fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
             }
         }
     }

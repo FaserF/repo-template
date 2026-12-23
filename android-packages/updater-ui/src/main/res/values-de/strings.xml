@@ -1,3 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="update_available_title">Update %1$s verfügbar</string>
     <string name="update_cached_hint">Zwischengespeicherter Status</string>
@@ -10,4 +11,21 @@
     <string name="update_settings_channel">Release-Kanal</string>
     <string name="update_settings_mode">Auto-Update-Modus</string>
     <string name="update_settings_wifi_only">Nur über WLAN herunterladen</string>
+    <string name="update_fleet_title">Flotten-Updates</string>
+    <string name="update_search_placeholder">Apps, Geräte, Repos, HA-Entitäten suchen…</string>
+    <string name="update_scope_all">Alle Systeme</string>
+    <string name="update_scope_device">Dieses Gerät</string>
+    <string name="update_empty_matches">Keine passenden Updates gefunden.</string>
+    <string name="update_add_source_title">Update-Quelle hinzufügen</string>
+    <string name="update_package_id_label">Paket-ID (optional — automatisch zugeordnet)</string>
+    <string name="update_display_name_label">Anzeigename (optional)</string>
+    <string name="update_asset_pattern_label">Asset-Muster</string>
+    <string name="update_add_and_sync">Hinzufügen &amp; synchronisieren</string>
+    <string name="update_action_cancel">Abbrechen</string>
+    <string name="update_action_update_all">Alle aktualisieren</string>
+    <string name="update_action_check_all">Alle prüfen</string>
+    <string name="update_morphe_server">Morphe Auto-Update-Server</string>
+    <string name="update_action_install_new">Installieren</string>
+    <string name="update_action_store">Store</string>
+    <string name="update_action_skip_version">Diese Version überspringen</string>
 </resources>

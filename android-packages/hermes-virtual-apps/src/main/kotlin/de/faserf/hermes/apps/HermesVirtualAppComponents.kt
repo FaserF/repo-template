@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -172,7 +174,7 @@ fun CapabilityLockedBanner(capability: String, onRetry: () -> Unit, modifier: Mo
                 Text("Capability required: $capability", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                 Text("Enable the '$capability' integration in your Hermes Hub to unlock live actions.", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.bodySmall)
             }
-            Button(onClick = onRetry, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text("Recheck") }
+            Button(onClick = onRetry, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) { Text(stringResource(R.string.hva_recheck)) }
         }
     }
 }

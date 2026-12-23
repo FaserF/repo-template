@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -73,18 +75,18 @@ fun OmniDeskApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             item {
                 AdaptiveCard(glassTier = env.glassTier) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hall-Effect Keyboard", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.hva_hall_effect_kbd), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                         StatusBadge("${state.pollingRateHz} Hz", FaserfDarkColors.Ok)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("Profile", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.hva_profile), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.height(4.dp))
                     AdaptiveChipRow(profiles, state.keyboardProfile, onSelect = { p ->
                         val trigger = if (p.startsWith("FPS")) 0.1f else if (p == "Typing") 1.2f else 0.3f
                         pushState(state.copy(keyboardProfile = p, rapidTriggerMm = trigger), "Switched keyboard to $p (${trigger}mm)")
                     })
                     Spacer(Modifier.height(8.dp))
-                    Text("Polling Rate", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                    Text(stringResource(R.string.hva_polling_rate), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                     Spacer(Modifier.height(4.dp))
                     AdaptiveChipRow(pollingRates, "${state.pollingRateHz} Hz", onSelect = { label ->
                         val hz = label.filter(Char::isDigit).toIntOrNull() ?: 8000
@@ -95,7 +97,7 @@ fun OmniDeskApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             item {
                 AdaptiveCard(glassTier = env.glassTier) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Desk Glow", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.hva_desk_glow), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                         Switch(
                             checked = state.deskGlowEnabled,
                             onCheckedChange = { enabled -> pushState(state.copy(deskGlowEnabled = enabled), "Desk Glow ${if (enabled) "enabled" else "muted"}") },
@@ -118,7 +120,7 @@ fun OmniDeskApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             item {
                 AdaptiveCard(glassTier = env.glassTier) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("GPU Ambilight", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.hva_gpu_ambilight), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                         Switch(
                             checked = state.ambilightEnabled,
                             onCheckedChange = { enabled -> pushState(state.copy(ambilightEnabled = enabled), "Ambilight ${if (enabled) "active" else "paused"}") },
@@ -137,7 +139,7 @@ fun OmniDeskApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     Button(
                         onClick = { pushState(state, "Synced OmniDesk profile & lighting") },
                         modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                    ) { Text("Sync Now") }
+                    ) { Text(stringResource(R.string.hva_sync_now)) }
                 }
             }
         }

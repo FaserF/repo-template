@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -67,9 +69,9 @@ fun TeamAgoraApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
         }
         TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Council") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Team") })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Kanban") })
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.hva_council)) })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.hva_team)) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.hva_kanban)) })
         }
         if (feedback.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
@@ -97,7 +99,7 @@ fun TeamAgoraApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     feedback = "Triggered Council cycle for '${thread.title}'"
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Trigger Cycle") }
+                            ) { Text(stringResource(R.string.hva_trigger_cycle)) }
                         }
                     }
                 }
@@ -151,7 +153,7 @@ fun TeamAgoraApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                                 feedback = "Moved '${task.title}' → $nextCol"
                                             },
                                             modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                                        ) { Text("Advance") }
+                                        ) { Text(stringResource(R.string.hva_advance)) }
                                     }
                                 }
                             }

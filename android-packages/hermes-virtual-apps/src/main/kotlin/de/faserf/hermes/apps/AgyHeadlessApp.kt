@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -107,12 +109,12 @@ fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             }
             item {
                 AdaptiveCard(glassTier = env.glassTier) {
-                    Text("Start New Task", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.hva_start_new_task), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     OutlinedTextField(
                         value = taskPrompt,
                         onValueChange = { taskPrompt = it },
-                        placeholder = { Text("Describe task for AGY node…") },
+                        placeholder = { Text(stringResource(R.string.hva_describe_agy_task)) },
                         modifier = Modifier.fillMaxWidth(),
                         maxLines = 3,
                     )
@@ -131,7 +133,7 @@ fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                         },
                         enabled = taskPrompt.isNotBlank(),
                         modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-                    ) { Text("Start Task") }
+                    ) { Text(stringResource(R.string.hva_start_task)) }
                 }
             }
             if (feedback.isNotBlank()) {
@@ -157,7 +159,7 @@ fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                             OutlinedButton(
                                 onClick = { replyTargetId = if (replyTargetId == task.id) null else task.id },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Reply") }
+                            ) { Text(stringResource(R.string.hva_reply)) }
                             OutlinedButton(
                                 onClick = {
                                     scope.launch {
@@ -168,7 +170,7 @@ fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     }
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Cancel") }
+                            ) { Text(stringResource(R.string.hva_cancel)) }
                         }
                         if (replyTargetId == task.id) {
                             Spacer(Modifier.height(8.dp))
@@ -176,7 +178,7 @@ fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                 OutlinedTextField(
                                     value = replyText,
                                     onValueChange = { replyText = it },
-                                    placeholder = { Text("Send reply…") },
+                                    placeholder = { Text(stringResource(R.string.hva_send_reply_hint)) },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
                                 )
@@ -193,7 +195,7 @@ fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                         }
                                     },
                                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                                ) { Text("Send") }
+                                ) { Text(stringResource(R.string.hva_send)) }
                             }
                         }
                     }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +51,7 @@ fun AutomationsHermesWindowsTab(
             AdaptiveCard(glassTier = env.glassTier) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Paired Windows & OmniDesk", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.hva_paired_windows), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                         Text(
                             if (windows.telegramApprovalRequired) "Telegram session gate ACTIVE for destructive/privacy actions"
                             else "Session approved",
@@ -93,7 +95,7 @@ fun AutomationsHermesWindowsTab(
                             }
                         },
                         modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                    ) { Text("Run") }
+                    ) { Text(stringResource(R.string.hva_run)) }
                     OutlinedButton(
                         onClick = {
                             val next = !rule.enabled
@@ -135,7 +137,7 @@ fun AutomationsHermesWindowsTab(
                                 }
                             },
                             modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                        ) { Text("Run") }
+                        ) { Text(stringResource(R.string.hva_run)) }
                         OutlinedButton(
                             onClick = {
                                 val nextPaused = !job.paused
@@ -174,7 +176,7 @@ fun AutomationsHermesWindowsTab(
                                 }
                             },
                             modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                        ) { Text("Run") }
+                        ) { Text(stringResource(R.string.hva_run)) }
                     }
                 }
             }

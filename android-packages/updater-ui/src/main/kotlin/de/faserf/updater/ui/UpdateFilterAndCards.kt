@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.updater.ui
 
+import de.faserf.updater.ui.R
+import androidx.compose.ui.res.stringResource
 import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -115,13 +117,13 @@ internal fun UpdateHeroCard(
                     Button(onClick = onUpdateAll) {
                         Icon(Icons.Rounded.CloudDownload, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Update All")
+                        Text(stringResource(R.string.update_action_update_all))
                     }
                 }
                 OutlinedButton(onClick = onCheckAll, enabled = !isChecking) {
                     Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Check All")
+                    Text(stringResource(R.string.update_action_check_all))
                 }
             }
         }
@@ -154,7 +156,7 @@ internal fun MorpheServerCard(
         ) {
             Icon(Icons.Rounded.Build, null, tint = MaterialTheme.colorScheme.tertiary)
             Column(modifier = Modifier.weight(1f)) {
-                Text("Morphe Auto Update Server", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.update_morphe_server), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium)
                 Text(badgeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (lastRun != null && lastRun.htmlUrl.isNotBlank()) {
@@ -221,11 +223,11 @@ internal fun UpdateItemCard(
                 if (item.isInProgress()) {
                     IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, contentDescription = "Cancel") }
                 } else if (isUnavailable && item.canInstallWhenMissing && item.supportsRemoteTrigger) {
-                    OutlinedButton(onClick = onAction) { Text("Install") }
+                    OutlinedButton(onClick = onAction) { Text(stringResource(R.string.update_action_install_new)) }
                 } else if (item.challengeRequired && item.manualFallbackUrl.isNotBlank() && item.downloadUrl.isBlank()) {
-                    OutlinedButton(onClick = { onOpenManual(item.manualFallbackUrl) }) { Text("Store") }
+                    OutlinedButton(onClick = { onOpenManual(item.manualFallbackUrl) }) { Text(stringResource(R.string.update_action_store)) }
                 } else if (item.hasUpdate && item.supportsRemoteTrigger) {
-                    Button(onClick = onAction) { Text("Update") }
+                    Button(onClick = onAction) { Text(stringResource(R.string.update_action_install)) }
                 } else if (item.changelogMarkdown.isNotBlank()) {
                     IconButton(onClick = { expanded = !expanded }) {
                         Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
@@ -277,7 +279,7 @@ internal fun UpdateItemCard(
                     Markdown(content = item.changelogMarkdown)
                     if (onSkip != null && item.hasUpdate) {
                         Spacer(Modifier.height(4.dp))
-                        TextButton(onClick = onSkip) { Text("Skip this version") }
+                        TextButton(onClick = onSkip) { Text(stringResource(R.string.update_action_skip_version)) }
                     }
                 }
             }

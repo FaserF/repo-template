@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vapp_filter_all">All</string>
+    <string name="vapp_action_close">Close</string>
+    <string name="vapp_action_open">Open</string>
+    <string name="vapp_action_pin">Pin</string>
+    <string name="vapp_pin_to_home">Pin to Home Screen</string>
+    <string name="vapp_search_apps">Search apps</string>
+    <string name="vapp_standalone_icon">Standalone App Icon</string>
+    <string name="vapp_works_any_launcher">Works with any Android launcher</string>
+    <string name="vapp_core_settings_title">Settings</string>
+    <string name="vapp_core_settings_sub">Unified Pixel &amp; Google TV preferences</string>
+    <string name="vapp_core_remote_title">Remote Control</string>
+    <string name="vapp_core_remote_sub">D-Pad, apps, files &amp; debloat</string>
+    <string name="vapp_core_cinema_title">Cinema</string>
+    <string name="vapp_core_cinema_sub">Movies, series, Live TV &amp; requests</string>
+    <string name="vapp_core_music_title">Music</string>
+    <string name="vapp_core_music_sub">Music libraries, radio, queue &amp; synced lyrics</string>
+    <string name="vapp_core_video_title">Video</string>
+    <string name="vapp_core_video_sub">Subscriptions, recommendations, history &amp; instant search</string>
+    <string name="vapp_core_hermes_title">Hermes</string>
+    <string name="vapp_core_hermes_sub">AI agent hub &amp; connected domain apps</string>
+</resources>

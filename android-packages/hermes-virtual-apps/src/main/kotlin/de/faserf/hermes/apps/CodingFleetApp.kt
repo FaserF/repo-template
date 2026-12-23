@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -75,7 +77,7 @@ fun CodingFleetApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                 OutlinedTextField(
                     value = promptDraft,
                     onValueChange = { promptDraft = it },
-                    placeholder = { Text("Run tests, open PR, inspect failure…") },
+                    placeholder = { Text(stringResource(R.string.hva_coding_task_hint)) },
                     modifier = Modifier.weight(1f),
                     maxLines = 2,
                 )
@@ -92,7 +94,7 @@ fun CodingFleetApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     },
                     enabled = promptDraft.isNotBlank(),
                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                ) { Text("Dispatch") }
+                ) { Text(stringResource(R.string.hva_dispatch)) }
             }
             if (feedback.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -100,19 +102,19 @@ fun AutomationsRuleBuilderSheet(
 
     val formContent: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Create Automation Rule", color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Rule name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("1. Trigger", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.hva_create_rule), color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.hva_rule_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.hva_step_trigger), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
             AdaptiveChipRow(triggers, selectedTrigger, onSelect = { selectedTrigger = it })
-            OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text("Target / SSID / package / notice") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text("2. Condition", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+            OutlinedTextField(value = target, onValueChange = { target = it }, label = { Text(stringResource(R.string.hva_target_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.hva_step_condition), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
             AdaptiveChipRow(conditions, selectedCondition, onSelect = { selectedCondition = it })
-            Text("3. Action", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.hva_step_action), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
             AdaptiveChipRow(actions, selectedAction, onSelect = { selectedAction = it })
             Spacer(Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).faserfFocus(RoundedCornerShape(10.dp))) { Text("Cancel") }
-                Button(onClick = { onCreateRule(buildRule()); onDismiss() }, modifier = Modifier.weight(1f).faserfFocus(RoundedCornerShape(10.dp))) { Text("Save Rule") }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.hva_cancel)) }
+                Button(onClick = { onCreateRule(buildRule()); onDismiss() }, modifier = Modifier.weight(1f).faserfFocus(RoundedCornerShape(10.dp))) { Text(stringResource(R.string.hva_save_rule)) }
             }
         }
     }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -107,11 +109,11 @@ fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
         }
         AdaptiveCard(glassTier = env.glassTier) {
-            Text("Register Panel", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.hva_register_panel), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, placeholder = { Text("Panel title") }, modifier = Modifier.weight(1f), singleLine = true)
-                OutlinedTextField(value = newUrl, onValueChange = { newUrl = it }, placeholder = { Text("https://…") }, modifier = Modifier.weight(1.4f), singleLine = true)
+                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, placeholder = { Text(stringResource(R.string.hva_panel_title)) }, modifier = Modifier.weight(1f), singleLine = true)
+                OutlinedTextField(value = newUrl, onValueChange = { newUrl = it }, placeholder = { Text(stringResource(R.string.hva_url_hint)) }, modifier = Modifier.weight(1.4f), singleLine = true)
             }
             Spacer(Modifier.height(6.dp))
             Button(
@@ -130,7 +132,7 @@ fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     feedback = "Registered '$title'"
                 },
                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-            ) { Text("Add Panel") }
+            ) { Text(stringResource(R.string.hva_add_panel)) }
         }
         if (feedback.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
@@ -169,7 +171,7 @@ fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                             OutlinedButton(
                                 onClick = { embeddedApp = app },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Embed") }
+                            ) { Text(stringResource(R.string.hva_embed)) }
                         }
                     }
                 }

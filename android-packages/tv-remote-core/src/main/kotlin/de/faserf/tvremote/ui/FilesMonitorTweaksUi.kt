@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.ui
 
+import de.faserf.tvremote.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -63,8 +65,8 @@ internal fun FilesTabUi(
                         Text(p.path.substringAfterLast("/"), color = FaserfDarkColors.Text, fontSize = 12.sp)
                         LinearProgressIndicator(progress = { p.fraction }, modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-                            TextButton(onClick = callbacks.onCancelTransfer) { Text("Cancel") }
-                            TextButton(onClick = callbacks.onUndoTransfer) { Text("Undo") }
+                            TextButton(onClick = callbacks.onCancelTransfer) { Text(stringResource(R.string.tvr_action_cancel)) }
+                            TextButton(onClick = callbacks.onUndoTransfer) { Text(stringResource(R.string.tvr_action_undo)) }
                         }
                     }
                 }
@@ -111,7 +113,7 @@ internal fun MonitorTabUi(state: TvRemoteUiState, tier: FaserfGlassTier) {
     ) {
         GlassSurface(tier = tier, shape = RoundedCornerShape(16.dp), fill = FaserfDarkColors.Surface) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("System Gauges", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tvr_system_gauges), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                 Text("CPU: ${"%.0f".format(v.cpuPercent)}%", color = FaserfDarkColors.TextMuted, fontSize = 12.sp)
                 LinearProgressIndicator(progress = { (v.cpuPercent / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
                 Text("RAM: ${v.ramUsedMb} / ${v.ramTotalMb} MB", color = FaserfDarkColors.TextMuted, fontSize = 12.sp)
@@ -122,7 +124,7 @@ internal fun MonitorTabUi(state: TvRemoteUiState, tier: FaserfGlassTier) {
         }
         GlassSurface(tier = tier, shape = RoundedCornerShape(16.dp), fill = FaserfDarkColors.Surface) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Network (60s RX)", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tvr_network_rx), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                 val samples = state.sparkline.map { it.rxBytesPerSec.toFloat() }
                 val lineColor = FaserfEcoAccents.App.accentTextDark
                 Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
@@ -142,7 +144,7 @@ internal fun MonitorTabUi(state: TvRemoteUiState, tier: FaserfGlassTier) {
         }
         GlassSurface(tier = tier, shape = RoundedCornerShape(16.dp), fill = FaserfDarkColors.Surface) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Hardware Facts", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tvr_hardware_facts), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                 val f = state.hardwareFacts
                 Text("${f.manufacturer} ${f.model} (${f.deviceCode})", color = FaserfDarkColors.TextMuted, fontSize = 12.sp)
                 Text("Android ${f.androidVersion} (SDK ${f.sdkInt}) • ${f.abi}", color = FaserfDarkColors.TextMuted, fontSize = 12.sp)
@@ -164,7 +166,7 @@ internal fun TweaksAndShellTabUi(
     ) {
         GlassSurface(tier = tier, shape = RoundedCornerShape(16.dp), fill = FaserfDarkColors.Surface) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Private DNS & Performance", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tvr_private_dns_perf), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(PrivateDnsPreset.OFF, PrivateDnsPreset.ADGUARD, PrivateDnsPreset.QUAD9).forEach { p ->
                         OutlinedButton(onClick = { callbacks.onApplyDns(p.name) }, modifier = Modifier.weight(1f)) {
@@ -180,24 +182,24 @@ internal fun TweaksAndShellTabUi(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = callbacks.onTrimCaches, modifier = Modifier.weight(1f)) { Text("Trim Cache", fontSize = 11.sp) }
-                    OutlinedButton(onClick = callbacks.onScreenOffAudio, modifier = Modifier.weight(1f)) { Text("Screen Off", fontSize = 11.sp) }
-                    OutlinedButton(onClick = callbacks.onScreenshot, modifier = Modifier.weight(1f)) { Text("Shot", fontSize = 11.sp) }
+                    OutlinedButton(onClick = callbacks.onTrimCaches, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tvr_trim_cache), fontSize = 11.sp) }
+                    OutlinedButton(onClick = callbacks.onScreenOffAudio, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tvr_screen_off), fontSize = 11.sp) }
+                    OutlinedButton(onClick = callbacks.onScreenshot, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tvr_shot), fontSize = 11.sp) }
                 }
-                Button(onClick = callbacks.onRestartTv, modifier = Modifier.fillMaxWidth()) { Text("Restart TV") }
+                Button(onClick = callbacks.onRestartTv, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.tvr_restart_tv)) }
             }
         }
         GlassSurface(tier = tier, shape = RoundedCornerShape(16.dp), fill = FaserfDarkColors.Surface) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ADB Shell", color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.tvr_adb_shell), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
                 OutlinedTextField(
                     value = shellInput,
                     onValueChange = { shellInput = it },
-                    placeholder = { Text("getprop ro.product.model") },
+                    placeholder = { Text(stringResource(R.string.tvr_getprop_hint)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Button(onClick = { callbacks.onRunShell(shellInput, false) }) { Text("Run") }
+                Button(onClick = { callbacks.onRunShell(shellInput, false) }) { Text(stringResource(R.string.tvr_action_run)) }
                 if (state.shellOutput.isNotBlank()) {
                     Text(state.shellOutput, color = FaserfDarkColors.TextMuted, fontSize = 11.sp)
                 }
