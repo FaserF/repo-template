@@ -12,9 +12,9 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutomationEngineAndPresetsTest {
     @Test
-    fun allSevenPresetsAreDisabledByDefaultAndHaveZeroHardcodedSsids() {
+    fun allElevenPresetsAreDisabledByDefaultAndHaveZeroHardcodedSsids() {
         val presets = SmartAutomationPresets.all()
-        assertEquals(7, presets.size)
+        assertEquals(11, presets.size)
         assertTrue(presets.all { !it.enabled && it.isPreset })
         assertTrue(SmartAutomationPresets.defaultTailscalePackages.size >= 34)
 
@@ -86,5 +86,31 @@ class AutomationEngineAndPresetsTest {
         assertTrue(AutomationEngine.isHourInWindow(23, 22, 6))
         assertTrue(AutomationEngine.isHourInWindow(3, 22, 6))
         assertFalse(AutomationEngine.isHourInWindow(12, 22, 6))
+    }
+
+    @Test
+    fun tailscaleAndDbfTriggersFireCorrectly() = runTest {
+        val fired = mutableListOf<String>()
+        val engine = AutomationEngine(
+            scope = backgroundScope,
+            executor = { rule, _ ->
+                fired.add(rule.id)
+                ActionStepResult(rule.id, true)
+            },
+        )
+        val tsRule = SmartAutomationPresets.all()
+            .first { it.id == SmartAutomationPresets.PRESET_SHIELD_DOT_AWAY }
+            .copy(enabled = true)
+        val dbfRule = SmartAutomationPresets.all()
+            .first { it.id == SmartAutomationPresets.PRESET_DBF_COMMUTE_DELAY }
+            .copy(enabled = true)
+        engine.setRules(listOf(tsRule, dbfRule))
+
+        engine.evaluate(AutomationEvent(tailscaleConnected = true, dbfDelayMinutes = 2))
+        assertTrue(fired.isEmpty())
+
+        engine.evaluate(AutomationEvent(tailscaleConnected = false, dbfStationName = "Munich", dbfDelayMinutes = 8))
+        assertTrue(fired.contains(SmartAutomationPresets.PRESET_SHIELD_DOT_AWAY))
+        assertTrue(fired.contains(SmartAutomationPresets.PRESET_DBF_COMMUTE_DELAY))
     }
 }

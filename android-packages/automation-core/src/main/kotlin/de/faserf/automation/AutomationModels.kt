@@ -45,6 +45,8 @@ sealed interface TriggerSpec {
     data class ShortcutOrNfcTrigger(val triggerId: String) : TriggerSpec
     data class HaEntityStateTrigger(val entityId: String, val equalsState: String) : TriggerSpec
     data class TelephonyCallSmsTrigger(val incomingCall: Boolean = true, val smsContains: String = "") : TriggerSpec
+    data class TailscaleVpnState(val connected: Boolean) : TriggerSpec
+    data class DbfDepartureAlert(val stationName: String = "", val minDelayMinutes: Int = 5) : TriggerSpec
 }
 
 sealed interface ConditionSpec {
@@ -82,6 +84,11 @@ sealed interface ActionSpec {
     data class HttpWebhookAction(val url: String, val method: String = "POST", val bodyJson: String = "{}") : ActionSpec
     data class HermesAgentPrompt(val prompt: String) : ActionSpec
     data object FlushOfflineOutbox : ActionSpec
+    data class SetPrivateDns(val mode: String, val hostname: String = "") : ActionSpec
+    data class TailscaleToggle(val connect: Boolean) : ActionSpec
+    data class ShieldDnsPause(val durationMinutes: Int = 15) : ActionSpec
+    data class OpenWrtAction(val action: String, val target: String = "") : ActionSpec
+    data class PaperlessUpload(val tag: String = "") : ActionSpec
 
     companion object {
         private val SENSITIVE_HOSTS = listOf("gaming_pc", "fabian_pc", "fabian-pc")
@@ -132,6 +139,9 @@ data class AutomationEvent(
     val incomingCall: Boolean = false,
     val smsText: String = "",
     val manualOverrideActive: Boolean = false,
+    val tailscaleConnected: Boolean = false,
+    val dbfStationName: String = "",
+    val dbfDelayMinutes: Int = 0,
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
