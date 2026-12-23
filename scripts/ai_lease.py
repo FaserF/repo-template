@@ -9,8 +9,12 @@ import json
 import os
 import re
 import urllib.error
-import urllib.request
 from typing import Any
+
+try:
+    from scripts.github_api import github_request
+except ImportError:
+    from github_api import github_request  # type: ignore[no-redef]
 
 __version__ = "8.9.0"
 
@@ -22,24 +26,14 @@ USER_AGENT = "faserf-ai-lease/7.0.0 (+https://github.com/FaserF/repo-template)"
 def _gh_request(
     path: str, token: str, method: str = "GET", body: dict[str, Any] | None = None
 ) -> Any:
-    url = (
-        path
-        if path.startswith("https://")
-        else f"https://api.github.com/{path.lstrip('/')}"
+    return github_request(
+        path,
+        token=token,
+        method=method,
+        body=body,
+        timeout=20.0,
+        user_agent=USER_AGENT,
     )
-    data = json.dumps(body).encode("utf-8") if body is not None else None
-    headers = {
-        "Accept": "application/vnd.github.v3+json",
-        "User-Agent": USER_AGENT,
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        raw = resp.read().decode("utf-8", errors="replace")
-        return json.loads(raw) if raw.strip() else None
 
 
 def _parse_iso(val: str) -> dt.datetime | None:

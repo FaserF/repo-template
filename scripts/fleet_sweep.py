@@ -5,16 +5,18 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import json
 import os
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+try:
+    from scripts.github_api import github_paginate, github_request
+except ImportError:
+    from github_api import github_paginate, github_request  # type: ignore[no-redef]
 
 __version__ = "8.9.0"
 
@@ -31,38 +33,25 @@ def _gh_request(
     *,
     body: dict[str, Any] | None = None,
 ) -> Any:
-    url = path if path.startswith("http") else f"{API_BASE}{path}"
-    headers = {
-        "Accept": "application/vnd.github+json",
-        "Authorization": f"Bearer {token}",
-        "User-Agent": "FaserF-Fleet-Sweep/1.0",
-        "X-GitHub-Api-Version": "2022-11-28",
-    }
-    data = json.dumps(body).encode("utf-8") if body is not None else None
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        raw = resp.read()
-        if not raw:
-            return None
-        return json.loads(raw.decode("utf-8"))
+    return github_request(
+        path,
+        token=token,
+        method=method,
+        body=body,
+        timeout=30.0,
+        user_agent="FaserF-Fleet-Sweep/1.0",
+    )
 
 
 def _gh_paginate(token: str, path: str, *, item_key: str | None = None) -> list[Any]:
-    items: list[Any] = []
-    sep = "&" if "?" in path else "?"
-    page = 1
-    while page <= 10:
-        data = _gh_request(token, "GET", f"{path}{sep}per_page=100&page={page}")
-        batch = data.get(item_key, []) if item_key and isinstance(data, dict) else data
-        if not isinstance(batch, list) or not batch:
-            break
-        items.extend(batch)
-        if len(batch) < 100:
-            break
-        page += 1
-    return items
+    return github_paginate(
+        path,
+        token=token,
+        item_key=item_key,
+        per_page=100,
+        max_pages=10,
+        user_agent="FaserF-Fleet-Sweep/1.0",
+    )
 
 
 def _parse_iso(ts: str | None) -> dt.datetime | None:
