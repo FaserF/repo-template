@@ -1,1 +1,4 @@
 -keep class de.faserf.mediacore.** { *; }
+-keep class app.cash.quickjs.** { *; }
+-dontwarn app.cash.quickjs.**
+-keep class androidx.media3.common.audio.** { *; }

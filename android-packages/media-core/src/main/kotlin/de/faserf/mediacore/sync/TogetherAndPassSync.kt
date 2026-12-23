@@ -1,0 +1,61 @@
+package de.faserf.mediacore.sync
+
+import java.net.URI
+import java.net.URLDecoder
+import java.net.URLEncoder
+import kotlin.math.abs
+
+sealed interface DriftCorrection {
+    data object InSync : DriftCorrection
+    data class RateNudge(val playbackSpeed: Float) : DriftCorrection
+    data class HardSeek(val targetPositionMs: Long) : DriftCorrection
+}
+
+data class OrpheonPassInvite(
+    val host: String,
+    val port: Int,
+    val key: String,
+)
+
+/**
+ * Together listening-room drift corrector (`<25ms` deadband, `0.99..1.01x` proportional rate nudge,
+ * `>400ms` hard seek) and `orpheon://pass` QR invite URI codec.
+ */
+object TogetherAndPassSync {
+    const val DEADBAND_MS = 25L
+    const val HARD_SEEK_MS = 400L
+
+    fun correctDrift(localPositionMs: Long, roomTargetPositionMs: Long): DriftCorrection {
+        val driftMs = roomTargetPositionMs - localPositionMs
+        val absDrift = abs(driftMs)
+        return when {
+            absDrift < DEADBAND_MS -> DriftCorrection.InSync
+            absDrift > HARD_SEEK_MS -> DriftCorrection.HardSeek(roomTargetPositionMs.coerceAtLeast(0L))
+            else -> {
+                val frac = (driftMs.toFloat() / HARD_SEEK_MS.toFloat()).coerceIn(-1f, 1f)
+                val speed = (1.0f + frac * 0.01f).coerceIn(0.99f, 1.01f)
+                DriftCorrection.RateNudge(speed)
+            }
+        }
+    }
+
+    fun buildPassUri(invite: OrpheonPassInvite): String =
+        "orpheon://pass?host=${URLEncoder.encode(invite.host, "UTF-8")}&port=${invite.port}&key=${URLEncoder.encode(invite.key, "UTF-8")}"
+
+    fun parsePassUri(rawUri: String): OrpheonPassInvite? = runCatching {
+        val uri = URI(rawUri.trim())
+        if (!uri.scheme.equals("orpheon", ignoreCase = true) || !uri.host.equals("pass", ignoreCase = true)) {
+            return null
+        }
+        val params = uri.rawQuery.orEmpty().split("&").mapNotNull { pair ->
+            val idx = pair.indexOf('=')
+            if (idx <= 0) null
+            else URLDecoder.decode(pair.substring(0, idx), "UTF-8") to URLDecoder.decode(pair.substring(idx + 1), "UTF-8")
+        }.toMap()
+        val host = params["host"].orEmpty().trim()
+        val port = params["port"]?.toIntOrNull() ?: return null
+        val key = params["key"].orEmpty().trim()
+        if (host.isBlank() || port !in 1..65535 || key.isBlank()) return null
+        OrpheonPassInvite(host, port, key)
+    }.getOrNull()
+}
