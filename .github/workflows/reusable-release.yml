@@ -81,6 +81,7 @@ jobs:
     if: always() && needs.resolve-plan.result == 'success' && (needs.pre-release-ci.result == 'success' || needs.pre-release-ci.result == 'skipped') && (needs.resolve-plan.outputs.run_ai_verify == 'true' || inputs.ai_verify == true)
     permissions:
       contents: read
+      packages: read
     uses: ./.github/workflows/reusable-ai-verify.yml
     with:
       target_version: ${{ inputs.version_override || inputs.tag_name }}
