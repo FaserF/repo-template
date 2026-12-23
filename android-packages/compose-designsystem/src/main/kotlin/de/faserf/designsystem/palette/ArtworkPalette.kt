@@ -8,6 +8,7 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.designsystem.tokens.FaserfEcoAccents
 import de.faserf.designsystem.tokens.FaserfGlassTokens
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -38,12 +39,20 @@ data class FaserfArtworkPalette(
 }
 
 /**
- * Pure color math + 6-stop mesh synthesis per Wave 6A spec 01 (`PlayerColorExtractor`).
+ * Pure-JVM color math + 6-stop mesh synthesis per Wave 6A spec 01 (`PlayerColorExtractor`).
+ * Zero `android.graphics.Color` calls in pure math so JUnit runs without Robolectric.
  */
 object ArtworkPaletteExtractor {
     private const val LIGHT_TEXT = 0xFFF8FAFC.toInt()
     private const val DARK_TEXT = 0xFF090A0D.toInt()
+    private const val MAX_CACHE_ENTRIES = 64
     private val VALUE_TARGETS = floatArrayOf(0.82f, 0.74f, 0.68f, 0.60f, 0.86f, 0.70f)
+    private val HUE_SHIFTS = floatArrayOf(25f, -25f, 55f, -55f, 120f, -120f, 180f, 150f, -150f)
+
+    private val paletteCache = object : LinkedHashMap<String, FaserfArtworkPalette>(MAX_CACHE_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FaserfArtworkPalette>?): Boolean =
+            size > MAX_CACHE_ENTRIES
+    }
 
     private fun linear(c: Int): Double {
         val s = c.coerceIn(0, 255) / 255.0
@@ -68,13 +77,56 @@ object ArtworkPaletteExtractor {
         return if (max(light, dark) >= minContrast) pref else if (light >= dark) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
     }
 
+    fun argbToHsv(argb: Int): FloatArray {
+        val r = ((argb ushr 16) and 0xFF) / 255f
+        val g = ((argb ushr 8) and 0xFF) / 255f
+        val b = (argb and 0xFF) / 255f
+        val maxC = max(r, max(g, b))
+        val minC = min(r, min(g, b))
+        val delta = maxC - minC
+        val hue = when {
+            delta <= 1e-5f -> 0f
+            maxC == r -> 60f * (((g - b) / delta) % 6f)
+            maxC == g -> 60f * (((b - r) / delta) + 2f)
+            else -> 60f * (((r - g) / delta) + 4f)
+        }.let { if (it < 0f) it + 360f else it }
+        val sat = if (maxC <= 1e-5f) 0f else delta / maxC
+        return floatArrayOf(hue, sat, maxC)
+    }
+
+    fun hsvToArgb(h: Float, s: Float, v: Float): Int {
+        val hue = ((h % 360f) + 360f) % 360f
+        val sat = s.coerceIn(0f, 1f)
+        val valC = v.coerceIn(0f, 1f)
+        val c = valC * sat
+        val x = c * (1f - abs((hue / 60f) % 2f - 1f))
+        val m = valC - c
+        val (r1, g1, b1) = when (floor(hue / 60f).toInt() % 6) {
+            0 -> Triple(c, x, 0f)
+            1 -> Triple(x, c, 0f)
+            2 -> Triple(0f, c, x)
+            3 -> Triple(0f, x, c)
+            4 -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
+        val r = ((r1 + m) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val g = ((g1 + m) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val b = ((b1 + m) * 255f + 0.5f).toInt().coerceIn(0, 255)
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
     fun isNearGrayHsv(s: Float, v: Float): Boolean = s < 0.15f || v < 0.08f
 
     fun isSimilarArgb(a: Int, b: Int): Boolean {
         val dR = abs(((a ushr 16) and 0xFF) - ((b ushr 16) and 0xFF))
         val dG = abs(((a ushr 8) and 0xFF) - ((b ushr 8) and 0xFF))
         val dB = abs((a and 0xFF) - (b and 0xFF))
-        return dR < 28 && dG < 28 && dB < 28
+        if (dR < 28 && dG < 28 && dB < 28) return true
+        val ha = argbToHsv(a)
+        val hb = argbToHsv(b)
+        val rawHueDiff = abs(ha[0] - hb[0])
+        val dHue = min(rawHueDiff, 360f - rawHueDiff)
+        return dHue < 12f && abs(ha[1] - hb[1]) < 0.12f && abs(ha[2] - hb[2]) < 0.12f
     }
 
     fun neutralGrayStopsArgb(baseValue: Float = 0.10f): List<Int> {
@@ -83,6 +135,35 @@ object ArtworkPaletteExtractor {
             val ch = ((v + idx * 0.06f).coerceIn(0f, 0.85f) * 255).toInt()
             (0xFF shl 24) or (ch shl 16) or (ch shl 8) or ch
         }
+    }
+
+    fun vibrancyWeightedScore(rgb: Int, population: Int): Float {
+        val hsv = argbToHsv(rgb)
+        return population.coerceAtLeast(1) * (0.7f + 1.3f * hsv[1])
+    }
+
+    fun synthesizeMeshStopsArgb(dominantArgb: Int, populationSwatches: List<Pair<Int, Int>>): List<Int> {
+        val baseHsv = argbToHsv(dominantArgb)
+        if (isNearGrayHsv(baseHsv[1], baseHsv[2])) return neutralGrayStopsArgb(baseHsv[2])
+        val ranked = populationSwatches
+            .sortedByDescending { (rgb, pop) -> vibrancyWeightedScore(rgb, pop) }
+            .map { it.first }
+        val dedup = mutableListOf<Int>()
+        for (rgb in ranked) {
+            if (dedup.none { isSimilarArgb(it, rgb) }) dedup.add(rgb)
+            if (dedup.size >= 6) break
+        }
+        var shiftIdx = 0
+        while (dedup.size < 6 && shiftIdx < HUE_SHIFTS.size * 2) {
+            val shift = HUE_SHIFTS[shiftIdx % HUE_SHIFTS.size]
+            val h = ((baseHsv[0] + shift) % 360f + 360f) % 360f
+            val s = max(0.62f, (baseHsv[1] * 1.08f).coerceAtMost(1f))
+            val v = VALUE_TARGETS[dedup.size % VALUE_TARGETS.size].coerceIn(0.38f, 0.90f)
+            val cand = hsvToArgb(h, s, v)
+            if (dedup.none { isSimilarArgb(it, cand) } || shiftIdx >= HUE_SHIFTS.size) dedup.add(cand)
+            shiftIdx++
+        }
+        return dedup.take(6)
     }
 
     fun ensureContrastBackgroundArgb(
@@ -108,42 +189,26 @@ object ArtworkPaletteExtractor {
         return if (darken) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
     }
 
-    fun fromBitmap(bitmap: Bitmap): FaserfArtworkPalette {
+    fun getCached(cacheKey: String): FaserfArtworkPalette? = synchronized(paletteCache) { paletteCache[cacheKey] }
+
+    fun fromBitmap(bitmap: Bitmap, cacheKey: String? = null): FaserfArtworkPalette {
+        if (!cacheKey.isNullOrBlank()) getCached(cacheKey)?.let { return it }
         val scaled = Bitmap.createScaledBitmap(bitmap, 200, 200, true)
         val palette = Palette.from(scaled).resizeBitmapArea(8000).maximumColorCount(32).generate()
         val dom = palette.getDominantColor(FaserfEcoAccents.App.accent.toArgb())
         val vib = palette.getVibrantColor(dom)
         val muted = palette.getMutedColor(FaserfDarkColors.Surface2.toArgb())
-        val hsv = FloatArray(3)
-        android.graphics.Color.colorToHSV(dom, hsv)
-        val stops = if (isNearGrayHsv(hsv[1], hsv[2])) {
-            neutralGrayStopsArgb(hsv[2]).map(::Color)
-        } else {
-            val raw = palette.swatches.sortedByDescending { it.population }.map { it.rgb }
-            val dedup = mutableListOf<Int>()
-            raw.forEach { rgb -> if (dedup.none { isSimilarArgb(it, rgb) }) dedup.add(rgb) }
-            val shifts = floatArrayOf(25f, -25f, 55f, -55f, 120f, -120f)
-            while (dedup.size < 6) {
-                val shift = shifts[dedup.size % shifts.size]
-                val h = ((hsv[0] + shift) % 360f + 360f) % 360f
-                val s = max(0.62f, (hsv[1] * 1.08f).coerceAtMost(1f))
-                val v = VALUE_TARGETS[dedup.size].coerceIn(0.38f, 0.90f)
-                dedup.add(android.graphics.Color.HSVToColor(floatArrayOf(h, s, v)))
-            }
-            dedup.take(6).map(::Color)
-        }
+        val stops = synthesizeMeshStopsArgb(dom, palette.swatches.map { it.rgb to it.population }).map(::Color)
         val bg = ensureContrastBackgroundArgb(
             bgArgb = ((0xFF shl 24) or ((((dom ushr 16) and 0xFF) * 0.18f).toInt() shl 16) or
                 ((((dom ushr 8) and 0xFF) * 0.18f).toInt() shl 8) or ((dom and 0xFF) * 0.18f).toInt()),
         )
-        return FaserfArtworkPalette(
-            dominant = Color(dom),
-            vibrant = Color(vib),
-            muted = Color(muted),
-            background = Color(bg),
-            onDominant = Color(pickBestForegroundArgb(dom)),
-            onVibrant = Color(pickBestForegroundArgb(vib)),
+        val result = FaserfArtworkPalette(
+            dominant = Color(dom), vibrant = Color(vib), muted = Color(muted), background = Color(bg),
+            onDominant = Color(pickBestForegroundArgb(dom)), onVibrant = Color(pickBestForegroundArgb(vib)),
             meshStops = stops,
         )
+        if (!cacheKey.isNullOrBlank()) synchronized(paletteCache) { paletteCache[cacheKey] = result }
+        return result
     }
 }
