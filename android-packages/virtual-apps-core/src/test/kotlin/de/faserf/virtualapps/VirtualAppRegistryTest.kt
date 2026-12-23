@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.virtualapps
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VirtualAppRegistryTest {
+    @Test
+    fun `registry exposes core 4 and 13 hermes domain virtual apps`() {
+        assertEquals(4, VirtualAppRegistry.coreApps.size)
+        assertEquals(13, VirtualAppRegistry.hermesDomainApps.size)
+        assertEquals(17, VirtualAppRegistry.allApps.size)
+
+        val expectedCore = setOf("settings", "tv_remote", "media_hub", "hermes")
+        assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
+
+        val expectedHermes = setOf(
+            "chats", "monitor", "agy", "automations", "news", "coding_fleet",
+            "team_agora", "knowledge_memory", "finance", "gameseerr",
+            "shop_studio", "omnidesk", "pwa_host",
+        )
+        assertEquals(expectedHermes, VirtualAppRegistry.hermesDomainApps.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `all manifests are valid with unique ids packages aliases and deep links`() {
+        val all = VirtualAppRegistry.allApps
+        assertEquals(all.size, all.map { it.id }.toSet().size)
+        assertEquals(all.size, all.map { it.virtualPackage }.toSet().size)
+        assertEquals(all.size, all.map { it.aliasClassName }.toSet().size)
+        assertEquals(all.size, all.map { it.deepLinkUri }.toSet().size)
+
+        all.forEach { app ->
+            assertTrue("Manifest ${app.id} errors: ${app.validate()}", app.validate().isEmpty())
+            assertEquals("faserf-app://${app.id}", app.deepLinkUri)
+            assertTrue(app.supportsPhone)
+            assertTrue(app.supportsTv)
+        }
+    }
+
+    @Test
+    fun `lookup resolves canonical ids legacy aliases and deep links`() {
+        assertEquals("monitor", VirtualAppRegistry.findById("control_center")?.id)
+        assertEquals("gameseerr", VirtualAppRegistry.findById("game_seerr")?.id)
+        assertEquals("tv_remote", VirtualAppRegistry.findByDeepLink("faserf-app://tv_remote?tab=apps")?.id)
+        assertNull(VirtualAppRegistry.findByDeepLink("https://example.com/tv_remote"))
+        assertNotNull(VirtualAppRegistry.findById("pwa_host"))
+    }
+
+    @Test
+    fun `capability and offline gating return exact availability states`() {
+        val gameSeerr = VirtualAppRegistry.findById("gameseerr")!!
+        val missing = VirtualAppRegistry.resolveAvailability(gameSeerr, emptySet(), isOnline = true)
+        assertTrue(missing is VirtualAppAvailability.MissingCapability)
+        assertEquals("gameseerr", (missing as VirtualAppAvailability.MissingCapability).capability)
+        assertTrue(!missing.isLaunchable)
+
+        val enabled = VirtualAppRegistry.resolveAvailability(gameSeerr, setOf("gameseerr"), isOnline = true)
+        assertEquals(VirtualAppAvailability.Available, enabled)
+
+        val chats = VirtualAppRegistry.findById("chats")!!
+        val offline = VirtualAppRegistry.resolveAvailability(chats, emptySet(), isOnline = false)
+        assertTrue(offline is VirtualAppAvailability.OfflineLimited)
+        assertTrue(offline.isLaunchable)
+    }
+
+    @Test
+    fun `search filters by query category and form factor`() {
+        val hits = VirtualAppRegistry.search("desk", isTv = true)
+        assertEquals(listOf("omnidesk"), hits.map { it.id })
+
+        val lifestyle = VirtualAppRegistry.search("", isTv = false, category = VirtualAppCategory.HERMES_LIFESTYLE)
+        assertEquals(setOf("finance", "gameseerr", "shop_studio"), lifestyle.map { it.id }.toSet())
+    }
+}

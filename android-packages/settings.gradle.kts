@@ -14,4 +14,8 @@ include(
     ":updater-ui",
     ":updater-shizuku",
     ":updater-root",
+    ":virtual-apps-core",
+    ":settings-ui",
+    ":tv-remote-core",
+    ":hermes-virtual-apps",
 )

@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.virtualapps
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.MonitorHeart
+import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import de.faserf.designsystem.tokens.FaserfEcoAccents
+
+/**
+ * Shared icon and accent mapping for virtual apps across Phone and TV hubs.
+ */
+object VirtualAppIcons {
+    fun iconFor(iconKey: String): ImageVector = when (iconKey.lowercase()) {
+        "settings" -> Icons.Rounded.Settings
+        "tv_remote" -> Icons.Rounded.SettingsRemote
+        "media_hub" -> Icons.Rounded.PlayCircle
+        "hermes" -> Icons.Rounded.SmartToy
+        "chats" -> Icons.Rounded.ChatBubbleOutline
+        "monitor" -> Icons.Rounded.MonitorHeart
+        "agy" -> Icons.Rounded.AutoAwesome
+        "automations" -> Icons.Rounded.Bolt
+        "news" -> Icons.Rounded.Newspaper
+        "coding_fleet" -> Icons.Rounded.Code
+        "team_agora" -> Icons.Rounded.Groups
+        "knowledge_memory" -> Icons.Rounded.Psychology
+        "finance" -> Icons.Rounded.AccountBalanceWallet
+        "gameseerr" -> Icons.Rounded.SportsEsports
+        "shop_studio" -> Icons.Rounded.Storefront
+        "omnidesk" -> Icons.Rounded.Keyboard
+        "pwa_host" -> Icons.Rounded.Language
+        else -> Icons.Rounded.Apps
+    }
+
+    fun accentFor(app: VirtualAppManifest): Color = when (app.id) {
+        VirtualAppRegistry.CORE_SETTINGS -> FaserfEcoAccents.Infra.accent
+        VirtualAppRegistry.CORE_TV_REMOTE -> FaserfEcoAccents.Ha.accent
+        VirtualAppRegistry.CORE_MEDIA_HUB -> FaserfEcoAccents.Jellyfin.accent
+        VirtualAppRegistry.CORE_HERMES -> FaserfEcoAccents.App.accent
+        VirtualAppRegistry.HERMES_FINANCE -> FaserfEcoAccents.Nexscore.accent
+        VirtualAppRegistry.HERMES_GAMESEERR -> FaserfEcoAccents.Switchcraft.accent
+        VirtualAppRegistry.HERMES_MONITOR,
+        VirtualAppRegistry.HERMES_AUTOMATIONS,
+        VirtualAppRegistry.HERMES_OMNIDESK,
+        VirtualAppRegistry.HERMES_CODING_FLEET -> FaserfEcoAccents.Infra.accent
+        VirtualAppRegistry.HERMES_NEWS,
+        VirtualAppRegistry.HERMES_KNOWLEDGE_MEMORY -> FaserfEcoAccents.Ha.accent
+        VirtualAppRegistry.HERMES_SHOP_STUDIO -> FaserfEcoAccents.Jellyfin.accent
+        else -> FaserfEcoAccents.App.accent
+    }
+}

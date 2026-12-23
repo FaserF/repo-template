@@ -1,0 +1,2 @@
+-keep class de.faserf.tvremote.** { *; }
+-keep class dadb.** { *; }

@@ -1,0 +1,88 @@
+name: Reusable Wiki.js v3 Bidirectional Sync
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        required: false
+        type: string
+        default: "bidirectional"
+      dry_run:
+        required: false
+        type: boolean
+        default: false
+      commit_and_push:
+        required: false
+        type: boolean
+        default: true
+      sync_script:
+        required: false
+        type: string
+        default: "scripts/wikijs_bidirectional_sync.py"
+      python_version:
+        required: false
+        type: string
+        default: "3.13"
+    secrets:
+      WIKI_PG_HOST:
+        required: false
+      WIKI_PG_PORT:
+        required: false
+      WIKI_PG_DB:
+        required: false
+      WIKI_PG_USER:
+        required: false
+      WIKI_PG_PASSWORD:
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  wikijs-sync:
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Check Wiki.js PostgreSQL configuration
+        id: check_pg_config
+        env:
+          WIKI_PG_HOST: ${{ secrets.WIKI_PG_HOST }}
+          WIKI_PG_PASSWORD: ${{ secrets.WIKI_PG_PASSWORD }}
+        run: |
+          if [ -n "${WIKI_PG_HOST}" ] && [ -n "${WIKI_PG_PASSWORD}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping live Wiki.js sync: WIKI_PG_HOST / WIKI_PG_PASSWORD secret not configured."
+          fi
+
+      - name: Install PostgreSQL adapter dependency
+        if: steps.check_pg_config.outputs.configured == 'true'
+        run: python -m pip install --upgrade pip "psycopg[binary]"
+
+      - name: Run bidirectional Wiki.js sync
+        if: steps.check_pg_config.outputs.configured == 'true'
+        env:
+          WIKI_PG_HOST: ${{ secrets.WIKI_PG_HOST }}
+          WIKI_PG_PORT: ${{ secrets.WIKI_PG_PORT || '5432' }}
+          WIKI_PG_DB: ${{ secrets.WIKI_PG_DB || 'wiki' }}
+          WIKI_PG_USER: ${{ secrets.WIKI_PG_USER || 'wikijs' }}
+          WIKI_PG_PASSWORD: ${{ secrets.WIKI_PG_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ARGS=(--mode "${{ inputs.mode }}")
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          if [ "${{ inputs.commit_and_push }}" = "true" ] && [ "${{ inputs.dry_run }}" != "true" ]; then
+            ARGS+=(--commit-and-push)
+          fi
+          python "${{ inputs.sync_script }}" "${ARGS[@]}"

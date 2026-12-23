@@ -257,6 +257,12 @@ repos:
     type: go
     eco: infra
     language: Go
+  # Private internal Wiki.js v3 documentation & bidirectional PG18 sync SSoT
+  - name: wiki-docs
+    type: generic
+    eco: infra
+    language: Python
+    visibility: private
 
   # --- Apps / Tools / Websites (eco: app) ---
   - name: AegisBot

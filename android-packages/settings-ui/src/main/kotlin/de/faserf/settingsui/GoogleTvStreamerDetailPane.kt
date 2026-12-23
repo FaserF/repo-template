@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.settingsui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.faserf.ecosystem.logging.FaserfLogger
+
+/**
+ * 2-pane Google TV Streamer drill-down view:
+ * - Left 300.dp pane: breadcrumb trail, section title, and live focused-item preview
+ * - Right pane: inverse #E8EAED / #1F1F1F focus pill list with 3.dp focus border
+ */
+@Composable
+internal fun TvTwoPaneDetailView(
+    rootTitle: String,
+    breadcrumbs: List<String>,
+    frame: SettingsNavFrame,
+    restoreFocusEntryId: String?,
+    onFocusRestored: () -> Unit,
+    onBack: () -> Unit,
+    onPushSubPage: (SettingsEntry.SubPage) -> Unit,
+) {
+    val entries = remember(frame) {
+        frame.groups.flatMap { it.entries }.filter { it.isVisibleOn(SettingsFormFactor.TV) }
+    }
+    var focusedEntry by remember(frame.id) { mutableStateOf(entries.firstOrNull()) }
+    var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
+    val itemRequesters = remember(frame.id) { mutableStateMapOf<String, FocusRequester>() }
+
+    LaunchedEffect(frame.id, entries, restoreFocusEntryId) {
+        val targetId = restoreFocusEntryId ?: entries.firstOrNull()?.id ?: return@LaunchedEffect
+        val req = itemRequesters[targetId] ?: entries.firstOrNull()?.id?.let { itemRequesters[it] } ?: return@LaunchedEffect
+        try {
+            req.requestFocus()
+        } catch (t: Throwable) {
+            FaserfLogger.d("GoogleTvDetail", "Detail initial focus deferred: ${t.message}")
+        } finally {
+            if (restoreFocusEntryId != null) onFocusRestored()
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(TvOverlaySurface)
+            .padding(horizontal = 48.dp, vertical = 32.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(300.dp)
+                .fillMaxHeight()
+                .padding(end = 28.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = (listOf(rootTitle) + breadcrumbs).joinToString("  ›  "),
+                color = TvMutedText,
+                fontSize = 12.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = frame.title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = TvIdleText,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(22.dp))
+            focusedEntry?.let { entry ->
+                Icon(
+                    imageVector = SettingsIconsAndPalette.iconFor(entry.iconKey),
+                    contentDescription = null,
+                    tint = TvFocusPillBg,
+                    modifier = Modifier.size(36.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(entry.title, color = TvIdleText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                val preview = when (entry) {
+                    is SettingsEntry.Toggle -> entry.resolvedSummary()
+                    is SettingsEntry.SingleChoice -> entry.selectedLabel()
+                    is SettingsEntry.SliderStep -> entry.valueFormatter(entry.value)
+                    else -> entry.summary
+                }
+                if (!preview.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(preview, color = TvMutedText, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+            Text(
+                text = "Press Back or Left to return",
+                color = TvMutedText.copy(alpha = 0.72f),
+                fontSize = 12.sp,
+                modifier = Modifier.clickable(onClick = onBack),
+            )
+        }
+
+        LazyColumn(
+            contentPadding = PaddingValues(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        ) {
+            itemsIndexed(entries, key = { _, e -> e.id }) { _, entry ->
+                val requester = itemRequesters.getOrPut(entry.id) { FocusRequester() }
+                TvInverseFocusPillRow(
+                    entry = entry,
+                    modifier = Modifier.focusRequester(requester),
+                    onFocused = { focusedEntry = entry },
+                    onClick = {
+                        when (entry) {
+                            is SettingsEntry.OsSystemEntry -> entry.onOpen()
+                            is SettingsEntry.SubPage -> onPushSubPage(entry)
+                            is SettingsEntry.Toggle -> if (entry.enabled) entry.onCheckedChange(!entry.checked)
+                            is SettingsEntry.SingleChoice -> activeChoice = entry
+                            is SettingsEntry.Action -> entry.onClick()
+                            is SettingsEntry.SliderStep -> {
+                                val next = (entry.value + (entry.valueRange.endInclusive - entry.valueRange.start) / 5f)
+                                val wrapped = if (next > entry.valueRange.endInclusive) entry.valueRange.start else next
+                                entry.onValueChange(wrapped)
+                            }
+                            is SettingsEntry.StatusPill -> entry.onClick?.invoke()
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    activeChoice?.let { choice ->
+        PixelSingleChoiceDialog(entry = choice, onDismiss = { activeChoice = null })
+    }
+}
+
+@Composable
+private fun TvInverseFocusPillRow(
+    entry: SettingsEntry,
+    modifier: Modifier = Modifier,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bg = if (focused) TvFocusPillBg else TvIdlePillBg
+    val fg = if (focused) TvFocusPillText else TvIdleText
+    val subFg = if (focused) TvFocusPillText.copy(alpha = 0.78f) else TvMutedText
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .border(
+                width = if (focused) 3.dp else 1.dp,
+                color = if (focused) TvFocusBorderColor else Color.Transparent,
+                shape = RoundedCornerShape(18.dp),
+            )
+            .onFocusChanged {
+                val now = it.isFocused || it.hasFocus
+                if (now != focused) {
+                    focused = now
+                    if (now) onFocused()
+                }
+            }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    ) {
+        Icon(
+            imageVector = SettingsIconsAndPalette.iconFor(entry.iconKey),
+            contentDescription = null,
+            tint = fg,
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(entry.title, color = fg, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val summary = when (entry) {
+                is SettingsEntry.Toggle -> entry.resolvedSummary()
+                is SettingsEntry.SingleChoice -> entry.selectedLabel()
+                is SettingsEntry.SliderStep -> entry.summary ?: entry.valueFormatter(entry.value)
+                else -> entry.summary
+            }
+            if (!summary.isNullOrBlank()) {
+                Text(summary, color = subFg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        when (entry) {
+            is SettingsEntry.Toggle -> Switch(checked = entry.checked, onCheckedChange = entry.onCheckedChange, enabled = entry.enabled)
+            is SettingsEntry.StatusPill -> Text(entry.statusLabel, color = fg, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            is SettingsEntry.SliderStep -> Text(entry.valueFormatter(entry.value), color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            is SettingsEntry.SubPage,
+            is SettingsEntry.OsSystemEntry,
+            is SettingsEntry.SingleChoice -> Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = fg)
+            is SettingsEntry.Action -> entry.badge?.let { Text(it.label, color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium) }
+        }
+    }
+}

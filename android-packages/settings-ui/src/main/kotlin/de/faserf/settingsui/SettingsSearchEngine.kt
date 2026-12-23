@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.settingsui
+
+/**
+ * Ranked match produced by [SettingsSearchEngine].
+ */
+data class SettingsSearchResult(
+    val entry: SettingsEntry,
+    val sectionId: String,
+    val sectionTitle: String,
+    val breadcrumb: List<String>,
+    val parentGroups: List<SettingsCardGroup>,
+    val score: Int,
+)
+
+/**
+ * Live cross-section fuzzy search across titles, summaries, keywords,
+ * section titles, and nested sub-page hierarchies.
+ */
+object SettingsSearchEngine {
+    fun search(
+        schema: SettingsSchema,
+        query: String,
+        formFactor: SettingsFormFactor,
+        maxResults: Int = 40,
+    ): List<SettingsSearchResult> {
+        val normalized = query.trim().lowercase()
+        if (normalized.isEmpty()) return emptyList()
+        val results = mutableListOf<SettingsSearchResult>()
+        val orderedSections = when (formFactor) {
+            SettingsFormFactor.TV -> schema.orderedForTv()
+            SettingsFormFactor.PHONE -> schema.orderedForPhone()
+        }
+        for (section in orderedSections) {
+            val sectionBreadcrumb = listOf(section.title)
+            for (group in section.groups) {
+                collectMatches(
+                    entries = group.entries,
+                    query = normalized,
+                    formFactor = formFactor,
+                    sectionId = section.id,
+                    sectionTitle = section.title,
+                    sectionKeywords = section.keywords,
+                    breadcrumb = sectionBreadcrumb,
+                    parentGroups = section.groups,
+                    sink = results,
+                )
+            }
+            if (formFactor == SettingsFormFactor.TV) {
+                collectMatches(
+                    entries = section.osQuickChips,
+                    query = normalized,
+                    formFactor = formFactor,
+                    sectionId = section.id,
+                    sectionTitle = section.title,
+                    sectionKeywords = section.keywords,
+                    breadcrumb = sectionBreadcrumb,
+                    parentGroups = section.groups,
+                    sink = results,
+                )
+            }
+        }
+        return results
+            .distinctBy { "${it.sectionId}:${it.entry.id}" }
+            .sortedWith(compareByDescending<SettingsSearchResult> { it.score }.thenBy { it.entry.title.lowercase() })
+            .take(maxResults.coerceAtLeast(1))
+    }
+
+    private fun collectMatches(
+        entries: List<SettingsEntry>,
+        query: String,
+        formFactor: SettingsFormFactor,
+        sectionId: String,
+        sectionTitle: String,
+        sectionKeywords: List<String>,
+        breadcrumb: List<String>,
+        parentGroups: List<SettingsCardGroup>,
+        sink: MutableList<SettingsSearchResult>,
+    ) {
+        for (entry in entries) {
+            if (!entry.isVisibleOn(formFactor)) continue
+            val score = scoreEntry(entry, query, sectionTitle, sectionKeywords, breadcrumb)
+            if (score > 0) {
+                sink += SettingsSearchResult(
+                    entry = entry,
+                    sectionId = sectionId,
+                    sectionTitle = sectionTitle,
+                    breadcrumb = breadcrumb,
+                    parentGroups = parentGroups,
+                    score = score,
+                )
+            }
+            if (entry is SettingsEntry.SubPage) {
+                val nextBreadcrumb = breadcrumb + entry.title
+                for (childGroup in entry.groups) {
+                    collectMatches(
+                        entries = childGroup.entries,
+                        query = query,
+                        formFactor = formFactor,
+                        sectionId = sectionId,
+                        sectionTitle = sectionTitle,
+                        sectionKeywords = sectionKeywords,
+                        breadcrumb = nextBreadcrumb,
+                        parentGroups = entry.groups,
+                        sink = sink,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun scoreEntry(
+        entry: SettingsEntry,
+        query: String,
+        sectionTitle: String,
+        sectionKeywords: List<String>,
+        breadcrumb: List<String>,
+    ): Int {
+        val title = entry.title.lowercase()
+        val summary = entry.summary.orEmpty().lowercase()
+        val id = entry.id.lowercase()
+        val keywords = entry.keywords.map { it.lowercase() }
+        val context = (breadcrumb + sectionTitle + sectionKeywords).joinToString(" ").lowercase()
+
+        var best = 0
+        best = maxOf(best, fieldScore(title, query, base = 100))
+        best = maxOf(best, fieldScore(id, query, base = 75))
+        best = maxOf(best, keywords.maxOfOrNull { fieldScore(it, query, base = 70) } ?: 0)
+        best = maxOf(best, fieldScore(summary, query, base = 50))
+        best = maxOf(best, fieldScore(context, query, base = 30))
+        return best
+    }
+
+    private fun fieldScore(field: String, query: String, base: Int): Int {
+        if (field.isEmpty()) return 0
+        if (field == query) return base + 60
+        if (field.startsWith(query)) return base + 40
+        val tokens = field.split(' ', '-', '_', '/', '&', ',')
+        if (tokens.any { it.startsWith(query) }) return base + 25
+        if (field.contains(query)) return base + 12
+        return if (isSubsequence(query, field)) base / 2 else 0
+    }
+
+    internal fun isSubsequence(needle: String, haystack: String): Boolean {
+        if (needle.length < 3) return false
+        var ni = 0
+        var hi = 0
+        while (ni < needle.length && hi < haystack.length) {
+            if (needle[ni] == haystack[hi]) ni++
+            hi++
+        }
+        return ni == needle.length
+    }
+}
