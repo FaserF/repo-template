@@ -119,7 +119,7 @@ jobs:
           python3 "$INFRA" detect-matrix
 
   backend:
-    name: Backend & API (${{ needs.detect.outputs.archetype }} · ${{ needs.detect.outputs.tier }})
+    name: Backend & API (${{ needs.detect.outputs.archetype }} Â· ${{ needs.detect.outputs.tier }})
     needs: [detect]
     if: >-
       needs.detect.outputs.changed_backend == 'true' &&
@@ -236,6 +236,10 @@ jobs:
         env:
           TIER: ${{ needs.detect.outputs.tier }}
         run: |
+          if [ ! -f pubspec.yaml ]; then
+            FLUTTER_SUB=$(find . -maxdepth 3 -name pubspec.yaml -not -path './.*' | sort | head -n 1)
+            [ -n "$FLUTTER_SUB" ] && cd "$(dirname "$FLUTTER_SUB")"
+          fi
           flutter pub get
           flutter analyze --fatal-infos .
           if [ "$TIER" != "short" ] && [ -d test ]; then
