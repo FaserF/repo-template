@@ -190,10 +190,26 @@ def _sync_workflows(
                     has_custom_ci = True
                     break
         if not has_custom_ci:
+            rendered_ci = get_caller_workflow_ci(repo_type)
+            if ci_path.is_file():
+                existing_ci = ci_path.read_text(encoding="utf-8", errors="ignore")
+                import re as _re
+
+                m_cov = _re.search(
+                    r"^(\s*min_coverage:\s*\d+(?:\.\d+)?)\s*$",
+                    existing_ci,
+                    _re.MULTILINE,
+                )
+                if m_cov and "min_coverage:" not in rendered_ci:
+                    rendered_ci = rendered_ci.replace(
+                        f'      template_ref: "{TEMPLATE_VERSION}"',
+                        f'{m_cov.group(1)}\n      template_ref: "{TEMPLATE_VERSION}"',
+                        1,
+                    )
             _write_caller_if_not_kept(
                 workflows_dir,
                 "ci.yml",
-                get_caller_workflow_ci(repo_type),
+                rendered_ci,
                 keep_local,
                 changes,
             )
