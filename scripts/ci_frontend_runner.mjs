@@ -84,7 +84,7 @@ if (runE2e && tier !== "short" && fs.existsSync(e2eScript)) {
   if (!hasPw) {
     const pwDir = "/tmp/faserf-pw-e2e";
     fs.mkdirSync(pwDir, { recursive: true });
-    execSync("npm init -y && npm install --no-save playwright", { cwd: pwDir, stdio: "inherit" });
+    execSync("npm init -y && npm install --no-save playwright @axe-core/playwright", { cwd: pwDir, stdio: "inherit" });
     execSync("npx playwright install chromium", { cwd: pwDir, stdio: "inherit" });
     e2eEnv.NODE_PATH = [path.join(pwDir, "node_modules"), process.env.NODE_PATH].filter(Boolean).join(path.delimiter);
   }
