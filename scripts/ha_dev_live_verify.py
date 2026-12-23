@@ -231,7 +231,7 @@ def verify_live(args: argparse.Namespace) -> int:
             report.update({"deploy_error": dep_body, "status": status})
             return 1
 
-        running, ha_ver = wait_ha_running(base_url, ha_token, timeout_s=180)
+        running, ha_ver = wait_ha_running(base_url, ha_token, timeout_s=300)
         if not running:
             print(
                 "::error::HA Dev failed to return to RUNNING after deploy; triggering rollback."
