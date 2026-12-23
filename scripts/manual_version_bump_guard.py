@@ -110,13 +110,23 @@ def replace_version(rel_path: str, content: str, old_ver: str, target_ver: str) 
     if name == "VERSION":
         return f"{target_ver}\n"
     if name in ("config.yaml", "pubspec.yaml"):
-        return _YAML_VER_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{target_ver}{m.group(4)}", content, count=1)
+        return _YAML_VER_RE.sub(
+            lambda m: f"{m.group(1)}{m.group(2)}{target_ver}{m.group(4)}",
+            content,
+            count=1,
+        )
     if name in ("manifest.json", "package.json"):
-        return _JSON_VER_RE.sub(lambda m: f"{m.group(1)}{target_ver}{m.group(3)}", content, count=1)
+        return _JSON_VER_RE.sub(
+            lambda m: f"{m.group(1)}{target_ver}{m.group(3)}", content, count=1
+        )
     if name == "pyproject.toml":
-        return _TOML_SEC_RE.sub(lambda m: f"{m.group(1)}{target_ver}{m.group(3)}", content, count=1)
+        return _TOML_SEC_RE.sub(
+            lambda m: f"{m.group(1)}{target_ver}{m.group(3)}", content, count=1
+        )
     if rel_path.endswith(".csproj"):
-        return _CSPROJ_VER_RE.sub(lambda m: f"{m.group(1)}{target_ver}{m.group(3)}", content, count=1)
+        return _CSPROJ_VER_RE.sub(
+            lambda m: f"{m.group(1)}{target_ver}{m.group(3)}", content, count=1
+        )
     return content
 
 
@@ -146,7 +156,11 @@ def detect_and_revert(
         return {"triggered": False, "reason": "automated_commit", "reverted_files": []}
 
     base = before_sha
-    if not base or base == "0" * 40 or _git_output(repo_root, "cat-file", "-e", f"{base}^{{commit}}") is None:
+    if (
+        not base
+        or base == "0" * 40
+        or _git_output(repo_root, "cat-file", "-e", f"{base}^{{commit}}") is None
+    ):
         base = f"{head_sha}^"
     diff_out = _git_output(repo_root, "diff", "--name-only", base, head_sha)
     if not diff_out:
@@ -167,7 +181,9 @@ def detect_and_revert(
         if not old_ver or not new_ver or not is_strict_upgrade(old_ver, new_ver):
             continue
         if apply:
-            cur_file.write_text(replace_version(rel, new_content, new_ver, old_ver), encoding="utf-8")
+            cur_file.write_text(
+                replace_version(rel, new_content, new_ver, old_ver), encoding="utf-8"
+            )
         bumps.append(
             {
                 "file": rel,

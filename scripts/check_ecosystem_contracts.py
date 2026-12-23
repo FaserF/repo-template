@@ -14,7 +14,10 @@ __version__ = "1.0.0"
 PRIVATE_PATTERNS = (
     re.compile(r"\b[a-z0-9-]+\.tailnet\.[a-z0-9.-]+\b", re.IGNORECASE),
     re.compile(r"\b100\.64\.\d{1,3}\.\d{1,3}\b"),
-    re.compile(r"\b(komodo|mcphub|omniroute|agx|secrets|oracle-vm|dell-worker|latitude-worker|fabian-pc)\.tailnet\.", re.IGNORECASE),
+    re.compile(
+        r"\b(komodo|mcphub|omniroute|agx|secrets|oracle-vm|dell-worker|latitude-worker|fabian-pc)\.tailnet\.",
+        re.IGNORECASE,
+    ),
 )
 
 SKIP_FILES = {
@@ -68,9 +71,7 @@ def _check_public_privacy(repo_root: Path) -> list[str]:
         for pat in PRIVATE_PATTERNS:
             m = pat.search(text)
             if m:
-                errors.append(
-                    f"Privacy leak in {rel}: matched '{m.group(0)}'"
-                )
+                errors.append(f"Privacy leak in {rel}: matched '{m.group(0)}'")
                 break
     return errors
 
@@ -79,7 +80,11 @@ def _check_specs(specs: dict[str, dict]) -> list[str]:
     errors: list[str] = []
     required_keys = {
         "mutual-discovery-spec": ("mqtt", "announcement_payload"),
-        "mqtt-discovery-spec": ("base_topic_pattern", "availability", "entity_contracts"),
+        "mqtt-discovery-spec": (
+            "base_topic_pattern",
+            "availability",
+            "entity_contracts",
+        ),
         "ha-auth-spec": ("supported_modes", "session_storage"),
         "update-manifest-spec": ("artifact_types", "github_release_contract"),
     }
@@ -105,13 +110,16 @@ def _check_health_contract(repo_root: Path, archetype: str) -> list[str]:
             continue
         if HEALTH_PATTERN.search(text):
             return []
-    return [
-        f"Archetype '{archetype}' should expose /api/health or /health endpoint"
-    ]
+    return [f"Archetype '{archetype}' should expose /api/health or /health endpoint"]
 
 
 def _check_update_conformance(repo_root: Path) -> list[str]:
-    conf_dir = Path(__file__).resolve().parent.parent / "shared" / "ecosystem" / "update-conformance"
+    conf_dir = (
+        Path(__file__).resolve().parent.parent
+        / "shared"
+        / "ecosystem"
+        / "update-conformance"
+    )
     if not conf_dir.is_dir():
         conf_dir = repo_root / "shared" / "ecosystem" / "update-conformance"
     if not conf_dir.is_dir():

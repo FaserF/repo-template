@@ -17,7 +17,15 @@ from readme_introspect import detect_version  # noqa: E402
 __version__ = "1.0.0"
 
 _LINK_RE = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)\s]*)?\)")
-_IGNORE_PREFIXES = ("http://", "https://", "mailto:", "tel:", "data:", "conversation://", "file://")
+_IGNORE_PREFIXES = (
+    "http://",
+    "https://",
+    "mailto:",
+    "tel:",
+    "data:",
+    "conversation://",
+    "file://",
+)
 
 
 def _strip_code_and_jinja(text: str) -> str:
@@ -32,7 +40,12 @@ def check_readme_links(repo_root: Path, text: str) -> list[str]:
     errors: list[str] = []
     for match in _LINK_RE.finditer(_strip_code_and_jinja(text)):
         target = match.group(1).strip()
-        if not target or target.startswith(_IGNORE_PREFIXES) or "{{" in target or (target.startswith("{") and target.endswith("}")):
+        if (
+            not target
+            or target.startswith(_IGNORE_PREFIXES)
+            or "{{" in target
+            or (target.startswith("{") and target.endswith("}"))
+        ):
             continue
         if target.startswith("/"):
             candidate = repo_root / target.lstrip("/")
@@ -48,12 +61,17 @@ def check_readme_version_parity(repo_root: Path, text: str) -> list[str]:
     canonical = detect_version(repo_root)
     if not canonical:
         return []
-    m = re.search(r"(?im)^\s*(?:current\s+)?version[:\s]+`?v?(\d+\.\d+\.\d+(?:[-.\w]*)?)`?\s*$", text)
+    m = re.search(
+        r"(?im)^\s*(?:current\s+)?version[:\s]+`?v?(\d+\.\d+\.\d+(?:[-.\w]*)?)`?\s*$",
+        text,
+    )
     if not m:
         return []
     documented = m.group(1).lstrip("v")
     if documented != canonical.lstrip("v"):
-        return [f"README version mismatch: documented={documented!r}, canonical={canonical!r}"]
+        return [
+            f"README version mismatch: documented={documented!r}, canonical={canonical!r}"
+        ]
     return []
 
 
@@ -73,7 +91,9 @@ def check_readme_sections(text: str, *, auto_mode: bool) -> list[str]:
     return [f"Missing required auto-README section: {sec}" for sec in missing]
 
 
-def check_repo_parity(repo_root: Path, *, require_auto_sections: bool = False) -> list[str]:
+def check_repo_parity(
+    repo_root: Path, *, require_auto_sections: bool = False
+) -> list[str]:
     """Run all README parity checks for ``repo_root``."""
     readme_path = repo_root / "README.md"
     if not readme_path.is_file():

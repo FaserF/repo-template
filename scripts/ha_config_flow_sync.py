@@ -102,13 +102,25 @@ PRIVACY_TRANSLATION_FRAGMENTS: dict[str, dict[str, Any]] = {
 }
 
 _SYNC_FILES: tuple[tuple[str, str], ...] = (
-    ("config_flow_base.py", "Synced centralized HA ConfigFlow/OptionsFlow & privacy base"),
-    ("config_flow_helpers.py", "Synced centralized HA ConfigFlow discovery & caching helpers"),
-    ("config_flow_introspection.py", "Synced package-scoped external API introspection"),
+    (
+        "config_flow_base.py",
+        "Synced centralized HA ConfigFlow/OptionsFlow & privacy base",
+    ),
+    (
+        "config_flow_helpers.py",
+        "Synced centralized HA ConfigFlow discovery & caching helpers",
+    ),
+    (
+        "config_flow_introspection.py",
+        "Synced package-scoped external API introspection",
+    ),
     ("config_flow_privacy.py", "Synced dynamic privacy & start-banner formatting"),
     ("config_flow_progress.py", "Synced smart threshold progress flow mixin"),
     ("config_flow_selectors.py", "Synced standardized HA ConfigFlow selector helpers"),
-    ("ha_sentinel_discovery.py", "Synced optional HA Sentinel discovery & opt-in helper"),
+    (
+        "ha_sentinel_discovery.py",
+        "Synced optional HA Sentinel discovery & opt-in helper",
+    ),
 )
 
 

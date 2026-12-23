@@ -219,7 +219,11 @@ def resolve_tier(
         return "full"
     tag = ref.removeprefix("refs/tags/").strip()
     if event_name == "release" or ref.startswith("refs/tags/"):
-        if is_prerelease or re.search(r"-(alpha|beta|rc|dev|nightly)", tag) or re.search(r"[0-9](a|b|rc)[0-9]+$", tag):
+        if (
+            is_prerelease
+            or re.search(r"-(alpha|beta|rc|dev|nightly)", tag)
+            or re.search(r"[0-9](a|b|rc)[0-9]+$", tag)
+        ):
             return "short"
         if is_private and _is_patch_ref_or_bump(bump_level, ref):
             return "normal"
@@ -255,7 +259,17 @@ def detect_matrix(
     archetype = detect_archetype(repo_root, cfg, hint_type=hint_type)
     frontends = discover_frontends(repo_root, cfg)
     files = changed_files or []
-    tier = resolve_tier(requested_tier, event_name, ref, is_draft, labels or [], files, is_private=is_private, is_prerelease=is_prerelease, bump_level=bump_level)
+    tier = resolve_tier(
+        requested_tier,
+        event_name,
+        ref,
+        is_draft,
+        labels or [],
+        files,
+        is_private=is_private,
+        is_prerelease=is_prerelease,
+        bump_level=bump_level,
+    )
 
     is_ha = (repo_root / "custom_components").is_dir() or archetype == "ha-integration"
     is_addon = (
@@ -452,8 +466,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--event", default=os.environ.get("GITHUB_EVENT_NAME", "push"))
     parser.add_argument("--ref", default=os.environ.get("GITHUB_REF", ""))
     parser.add_argument("--draft", action="store_true", help="Mark PR as draft")
-    parser.add_argument("--private", action="store_true", help="Mark repository as private")
-    parser.add_argument("--prerelease", action="store_true", help="Mark release as prerelease")
+    parser.add_argument(
+        "--private", action="store_true", help="Mark repository as private"
+    )
+    parser.add_argument(
+        "--prerelease", action="store_true", help="Mark release as prerelease"
+    )
     parser.add_argument("--bump-level", default="", help="Optional release bump level")
     parser.add_argument("--labels", default="", help="Comma-separated PR labels")
     parser.add_argument(

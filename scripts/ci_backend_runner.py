@@ -227,7 +227,9 @@ def _write_ha_cov_config() -> pathlib.Path | None:
         encoding="utf-8", errors="ignore"
     ):
         return None
-    cfg_path = pathlib.Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "faserf-ha.coveragerc"
+    cfg_path = (
+        pathlib.Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "faserf-ha.coveragerc"
+    )
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["[run]", "omit ="] + [f"    {p}" for p in _SYNCED_HA_BASE_OMIT]
     cfg_path.write_text("\n".join(lines) + "\n", encoding="utf-8")

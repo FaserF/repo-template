@@ -19,7 +19,12 @@ LEGACY_THEME_RE = re.compile(r"localStorage\.setItem\(\s*['\"]theme['\"]")
 GOOGLE_FONTS_RE = re.compile(r"fonts\.googleapis\.com")
 FASERF_DEP_RE = re.compile(r'"(@faserf/[^"]+)"\s*:\s*"([^"]+)"')
 
-EXCLUDED_REPOS = {"SwitchCraft", "ha-komodo", "hass-oidc-server", "hass-oidc-server-sso"}
+EXCLUDED_REPOS = {
+    "SwitchCraft",
+    "ha-komodo",
+    "hass-oidc-server",
+    "hass-oidc-server-sso",
+}
 VENDORED_CANDIDATES = (
     "frontend/shared",
     "frontend/src/vendor/faserf",
@@ -42,12 +47,31 @@ PKG_CANDIDATES = (
     "apps/openwiki-hub/package.json",
 )
 SCAN_EXTS = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", ".astro", ".html"}
-SKIP_DIRS = {"node_modules", ".git", "dist", ".astro", ".venv", "__pycache__", "build", ".gradle", ".dart_tool"}
+SKIP_DIRS = {
+    "node_modules",
+    ".git",
+    "dist",
+    ".astro",
+    ".venv",
+    "__pycache__",
+    "build",
+    ".gradle",
+    ".dart_tool",
+}
 
 
 def _iter_ui_files(repo_dir: Path) -> list[Path]:
     found: list[Path] = []
-    for sub in ("frontend", "web", "src", "Configuration", "admin/www", "media-hub/web", "whatsapp/web", "apps/openwiki-hub"):
+    for sub in (
+        "frontend",
+        "web",
+        "src",
+        "Configuration",
+        "admin/www",
+        "media-hub/web",
+        "whatsapp/web",
+        "apps/openwiki-hub",
+    ):
         base = repo_dir / sub
         if not base.is_dir():
             continue
@@ -79,7 +103,9 @@ def audit_repo(repo_dir: Path) -> dict[str, Any]:
         if pkg.is_file():
             text = pkg.read_text(encoding="utf-8", errors="replace")
             for name, ver in FASERF_DEP_RE.findall(text):
-                findings["faserf_deps"][f"{pkg_rel}:{name}" if pkg_rel != "package.json" else name] = ver
+                findings["faserf_deps"][
+                    f"{pkg_rel}:{name}" if pkg_rel != "package.json" else name
+                ] = ver
 
     for file_path in _iter_ui_files(repo_dir):
         text = file_path.read_text(encoding="utf-8", errors="replace")
@@ -112,7 +138,9 @@ def main() -> int:
     repo_names = [
         entry["name"]
         for entry in fleet.get("repos", [])
-        if isinstance(entry, dict) and entry.get("name") and entry.get("name") not in EXCLUDED_REPOS
+        if isinstance(entry, dict)
+        and entry.get("name")
+        and entry.get("name") not in EXCLUDED_REPOS
     ]
 
     reports: list[dict[str, Any]] = []
