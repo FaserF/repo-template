@@ -140,4 +140,16 @@ class MediaCoreTest {
         assertTrue(snap.isPlaying)
         assertEquals(1, snap.queue.size)
     }
+
+    @Test
+    fun `media hub api builds encoded audioStreamUrl`() {
+        val api = de.faserf.mediacore.sync.MediaHubApi(
+            baseUrlProvider = { "https://example.invalid/" },
+            tokenProvider = { "tok" },
+        )
+        assertEquals(
+            "https://example.invalid/api/v1/audio/stream?track_id=abc%20123",
+            api.audioStreamUrl("abc 123"),
+        )
+    }
 }

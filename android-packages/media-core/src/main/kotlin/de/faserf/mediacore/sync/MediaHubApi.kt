@@ -74,7 +74,20 @@ class MediaHubApi(
     suspend fun castPlay(payload: JSONObject): ApiResult = post("/api/v1/cast/play", payload)
     suspend fun castHaPlay(payload: JSONObject): ApiResult = post("/api/v1/cast/ha-play", payload)
     suspend fun syncOutbox(payload: JSONObject): ApiResult = post("/api/v1/sync/outbox", payload)
+    suspend fun extensions(): ApiResult = get("/api/v1/extensions")
+    suspend fun toggleExtension(extId: String, enabled: Boolean): ApiResult =
+        post("/api/v1/extensions/${URLEncoder.encode(extId, "UTF-8")}/toggle", JSONObject().put("enabled", enabled))
+    suspend fun updateAllExtensions(): ApiResult = post("/api/v1/extensions/update-all")
     suspend fun extensionBundleManifest(): ApiResult = get("/api/v1/extensions/bundle-manifest")
+    suspend fun togetherRooms(): ApiResult = get("/api/v1/together/rooms")
+    suspend fun createTogetherRoom(name: String): ApiResult =
+        post("/api/v1/together/rooms", JSONObject().put("name", name))
+    suspend fun joinTogetherRoom(roomId: String): ApiResult =
+        post("/api/v1/together/rooms/${URLEncoder.encode(roomId, "UTF-8")}/join")
+    suspend fun toggleLike(trackId: String, liked: Boolean): ApiResult =
+        post("/api/v1/user/like", JSONObject().put("track_id", trackId).put("liked", liked))
+    fun audioStreamUrl(trackId: String): String =
+        "${base()}/api/v1/audio/stream?track_id=${URLEncoder.encode(trackId, "UTF-8")}"
     suspend fun ecosystemBootstrap(): ApiResult = get("/api/v1/ecosystem/bootstrap")
     suspend fun jellyfinContinueWatching(): ApiResult = get("/api/v1/ecosystem/jellyfin/continue-watching")
     suspend fun iptvChannels(): ApiResult = get("/api/v1/ecosystem/iptv/channels")
