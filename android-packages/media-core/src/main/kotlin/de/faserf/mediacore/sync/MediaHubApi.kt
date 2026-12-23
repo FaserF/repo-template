@@ -87,7 +87,7 @@ class MediaHubApi(
     suspend fun toggleLike(trackId: String, liked: Boolean): ApiResult =
         post("/api/v1/user/like", JSONObject().put("track_id", trackId).put("liked", liked))
     fun audioStreamUrl(trackId: String): String =
-        "${base()}/api/v1/audio/stream?track_id=${URLEncoder.encode(trackId, "UTF-8")}"
+        "${base()}/api/v1/audio/stream?track_id=${URLEncoder.encode(trackId, "UTF-8").replace("+", "%20")}"
     suspend fun ecosystemBootstrap(): ApiResult = get("/api/v1/ecosystem/bootstrap")
     suspend fun jellyfinContinueWatching(): ApiResult = get("/api/v1/ecosystem/jellyfin/continue-watching")
     suspend fun iptvChannels(): ApiResult = get("/api/v1/ecosystem/iptv/channels")
