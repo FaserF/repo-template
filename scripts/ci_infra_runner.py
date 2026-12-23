@@ -74,6 +74,13 @@ def cmd_detect_matrix() -> int:
     ]
     if os.environ.get("IS_DRAFT") == "true":
         cmd.append("--draft")
+    if os.environ.get("IS_PRIVATE") == "true":
+        cmd.append("--private")
+    if os.environ.get("IS_PRERELEASE") == "true":
+        cmd.append("--prerelease")
+    bump = os.environ.get("BUMP_LEVEL", "").strip()
+    if bump:
+        cmd.extend(["--bump-level", bump])
     return subprocess.run(cmd, check=False).returncode
 
 

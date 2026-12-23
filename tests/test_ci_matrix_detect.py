@@ -24,6 +24,68 @@ def test_tier_resolution_matrix() -> None:
     assert (
         resolve_tier("auto", "pull_request", "", False, [], ["app/main.py"]) == "normal"
     )
+    # Pre-release tags/events always run short (both public & private)
+    assert (
+        resolve_tier("auto", "release", "refs/tags/v1.2.3-beta.1", False, [], [])
+        == "short"
+    )
+    assert (
+        resolve_tier(
+            "auto",
+            "release",
+            "refs/tags/v1.2.3-dev0",
+            False,
+            [],
+            [],
+            is_private=True,
+        )
+        == "short"
+    )
+    assert (
+        resolve_tier(
+            "auto", "release", "refs/tags/v1.2.3", False, [], [], is_prerelease=True
+        )
+        == "short"
+    )
+    # Private stable: minor/major => full, patch => normal
+    assert (
+        resolve_tier(
+            "auto", "release", "refs/tags/v1.2.4", False, [], [], is_private=True
+        )
+        == "normal"
+    )
+    assert (
+        resolve_tier(
+            "auto",
+            "release",
+            "refs/tags/v1.2.0",
+            False,
+            [],
+            [],
+            is_private=True,
+            bump_level="patch",
+        )
+        == "normal"
+    )
+    assert (
+        resolve_tier(
+            "auto", "release", "refs/tags/v1.3.0", False, [], [], is_private=True
+        )
+        == "full"
+    )
+    assert (
+        resolve_tier(
+            "auto", "release", "refs/tags/v2.0.0", False, [], [], is_private=True
+        )
+        == "full"
+    )
+    # Public stable: no patch vs minor/major differentiation => always full
+    assert (
+        resolve_tier(
+            "auto", "release", "refs/tags/v1.2.4", False, [], [], is_private=False
+        )
+        == "full"
+    )
 
 
 def test_detect_all_archetypes(tmp_path: Path) -> None:

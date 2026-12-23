@@ -105,6 +105,49 @@ def test_resolve_plan_force_full_ignores_green_ci(tmp_path: Path, monkeypatch) -
     assert data["ci_tier"] == "full"
 
 
+def test_resolve_plan_tiered_by_visibility_channel_and_bump(
+    tmp_path: Path, monkeypatch
+) -> None:
+    cases = [
+        # (is_private, channel, bump_level, tag, exp_tier, exp_e2e, exp_ai)
+        ("false", "stable", "patch", "v1.2.3", "full", "true", "true"),
+        ("false", "stable", "minor", "v1.3.0", "full", "true", "true"),
+        ("false", "stable", "major", "v2.0.0", "full", "true", "true"),
+        ("false", "beta", "patch", "v1.2.3-beta.1", "short", "false", "false"),
+        ("false", "stable", "patch", "v1.2.3-dev0", "short", "false", "false"),
+        ("true", "stable", "major", "v2.0.0", "full", "true", "true"),
+        ("true", "stable", "minor", "v1.3.0", "full", "true", "true"),
+        ("true", "stable", "patch", "v1.2.4", "normal", "false", "false"),
+        ("true", "stable", "", "v1.2.4", "normal", "false", "false"),
+        ("true", "stable", "", "v1.3.0", "full", "true", "true"),
+        ("true", "stable", "", "v2.0.0", "full", "true", "true"),
+        ("true", "beta", "minor", "v1.3.0-beta.1", "short", "false", "false"),
+        ("true", "nightly", "", "v1.3.0-dev0", "short", "false", "false"),
+    ]
+    for is_priv, ch, bump, tag, exp_tier, exp_e2e, exp_ai in cases:
+        out_file = tmp_path / f"out_{is_priv}_{ch}_{bump}_{tag}.txt"
+        monkeypatch.setenv("GITHUB_OUTPUT", str(out_file))
+        monkeypatch.setenv("IS_PRIVATE", is_priv)
+        monkeypatch.setenv("IN_CHANNEL", ch)
+        monkeypatch.setenv("IN_BUMP_LEVEL", bump)
+        monkeypatch.setenv("IN_TAG", tag)
+        monkeypatch.setenv("IN_VERIFY_MODE", "auto")
+        monkeypatch.setenv("IN_SKIP_GATES", "false")
+        monkeypatch.setenv("IN_AI_VERIFY", "false")
+        monkeypatch.setenv("IN_DRAFT", "false")
+        monkeypatch.setenv("HEAD_SHA", "")
+        monkeypatch.setenv("GITHUB_REPOSITORY", "FaserF/demo")
+        monkeypatch.setenv("GH_TOKEN", "")
+        assert release_packaging.cmd_resolve_plan() == 0
+        data = dict(
+            line.split("=", 1)
+            for line in out_file.read_text(encoding="utf-8").splitlines()
+        )
+        assert data["ci_tier"] == exp_tier, (is_priv, ch, bump, tag, data)
+        assert data["run_live_e2e"] == exp_e2e, (is_priv, ch, bump, tag, data)
+        assert data["run_ai_verify"] == exp_ai, (is_priv, ch, bump, tag, data)
+
+
 def test_staggered_crons_are_deterministic_and_varied() -> None:
     b1 = get_caller_workflow_scheduled_beta("FaserF/ha-openwrt")
     b2 = get_caller_workflow_scheduled_beta("FaserF/AegisBot")

@@ -387,6 +387,16 @@ def _has_green_ci_for_sha(
     return False
 
 
+def _is_patch_release(bump_level: str, tag: str) -> bool:
+    bump = (bump_level or "").strip().lower()
+    if bump in {"patch", "hotfix"}:
+        return True
+    if bump in {"major", "minor"}:
+        return False
+    m = re.match(r"^v?(\d+)\.(\d+)\.(\d+)$", (tag or "").strip())
+    return int(m.group(3)) > 0 if m else False
+
+
 def cmd_resolve_plan() -> int:
     channel = os.environ.get("IN_CHANNEL", "stable")
     tag = os.environ.get("IN_TAG", "")
@@ -394,58 +404,40 @@ def cmd_resolve_plan() -> int:
     skip = os.environ.get("IN_SKIP_GATES", "false").lower() == "true"
     ai_verify_in = os.environ.get("IN_AI_VERIFY", "false").lower() == "true"
     draft = os.environ.get("IN_DRAFT", "false").lower() == "true"
+    is_private = os.environ.get("IS_PRIVATE", "false").lower() == "true"
+    bump_level = os.environ.get("IN_BUMP_LEVEL", "").strip().lower()
     head_sha = os.environ.get("HEAD_SHA", "").strip()
     repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
     token = os.environ.get("GH_TOKEN", "").strip()
 
     if re.match(r"^v[0-9]+$", tag):
         print(f"::notice::Floating major tag '{tag}' — skipping release build & gates.")
-        for k, v in (
-            ("effective_channel", "floating"),
-            ("run_ci_gate", "false"),
-            ("ci_tier", "short"),
-            ("run_live_e2e", "false"),
-            ("run_ai_verify", "false"),
-        ):
+        for k, v in (("effective_channel", "floating"), ("run_ci_gate", "false"), ("ci_tier", "short"), ("run_live_e2e", "false"), ("run_ai_verify", "false")):
             _write_gh_output(k, v)
         return 0
-    if re.search(r"-(alpha|beta|rc|dev|nightly)", tag) or re.search(
-        r"[0-9](a|b|rc)[0-9]+$", tag
-    ):
+    is_pre = channel in {"alpha", "beta", "rc", "dev", "nightly"} or bool(re.search(r"-(alpha|beta|rc|dev|nightly)", tag) or re.search(r"[0-9](a|b|rc)[0-9]+$", tag))
+    if is_pre:
         channel = "beta"
     if skip or mode == "skip":
-        print(
-            "::warning::skip_gates enabled — bypassing pre-release CI/E2E/AI verification gates!"
-        )
-        for k, v in (
-            ("effective_channel", channel),
-            ("run_ci_gate", "false"),
-            ("ci_tier", "short"),
-            ("run_live_e2e", "false"),
-            ("run_ai_verify", "false"),
-        ):
+        print("::warning::skip_gates enabled — bypassing pre-release CI/E2E/AI verification gates!")
+        for k, v in (("effective_channel", channel), ("run_ci_gate", "false"), ("ci_tier", "short"), ("run_live_e2e", "false"), ("run_ai_verify", "false")):
             _write_gh_output(k, v)
         return 0
-    if mode == "full" or (mode == "auto" and channel == "stable"):
+    if mode == "full":
         ci_tier, live_e2e, ai_verify = "full", "true", "true"
+    elif is_pre:
+        ci_tier, live_e2e, ai_verify = "short", "false", "true" if ai_verify_in else "false"
+    elif mode == "auto" and channel == "stable":
+        if is_private and _is_patch_release(bump_level, tag):
+            ci_tier, live_e2e, ai_verify = "normal", "false", "true" if ai_verify_in else "false"
+        else:
+            ci_tier, live_e2e, ai_verify = "full", "true", "true"
     else:
-        ci_tier, live_e2e, ai_verify = (
-            "normal",
-            "false",
-            "true" if ai_verify_in else "false",
-        )
+        ci_tier, live_e2e, ai_verify = "normal", "false", "true" if ai_verify_in else "false"
     if draft and mode == "auto":
         live_e2e = "false"
-    run_ci_gate = "true"
-    if mode == "auto" and _has_green_ci_for_sha(repo, head_sha, token, channel):
-        run_ci_gate = "false"
-    for k, v in (
-        ("effective_channel", channel),
-        ("run_ci_gate", run_ci_gate),
-        ("ci_tier", ci_tier),
-        ("run_live_e2e", live_e2e),
-        ("run_ai_verify", ai_verify),
-    ):
+    run_ci_gate = "false" if mode == "auto" and _has_green_ci_for_sha(repo, head_sha, token, channel) else "true"
+    for k, v in (("effective_channel", channel), ("run_ci_gate", run_ci_gate), ("ci_tier", ci_tier), ("run_live_e2e", live_e2e), ("run_ai_verify", ai_verify)):
         _write_gh_output(k, v)
     return 0
 

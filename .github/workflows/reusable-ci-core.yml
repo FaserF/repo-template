@@ -112,6 +112,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref }}
           IS_DRAFT: ${{ github.event.pull_request.draft == true && 'true' || 'false' }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease == true && 'true' || 'false' }}
+          BUMP_LEVEL: ${{ github.event.inputs.bump_level || '' }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
           PROJECT_TYPE: ${{ inputs.project_type }}

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -186,6 +187,17 @@ def detect_archetype(repo_root: Path, cfg: dict[str, Any], hint_type: str = "") 
     return "generic"
 
 
+def _is_patch_ref_or_bump(bump_level: str, ref: str) -> bool:
+    bump = (bump_level or "").strip().lower()
+    if bump in {"patch", "hotfix"}:
+        return True
+    if bump in {"major", "minor"}:
+        return False
+    tag = ref.removeprefix("refs/tags/").strip()
+    m = re.match(r"^v?(\d+)\.(\d+)\.(\d+)$", tag)
+    return int(m.group(3)) > 0 if m else False
+
+
 def resolve_tier(
     requested: str,
     event_name: str,
@@ -193,17 +205,24 @@ def resolve_tier(
     is_draft: bool,
     labels: list[str],
     changed_files: list[str],
+    *,
+    is_private: bool = False,
+    is_prerelease: bool = False,
+    bump_level: str = "",
 ) -> str:
     """Determine CI execution tier: short, normal, or full."""
     req = (requested or "auto").strip().lower()
     if req in {"short", "normal", "full"}:
         return req
     label_set = {lbl.strip().lower() for lbl in labels if lbl.strip()}
-    if (
-        event_name in {"release", "schedule"}
-        or ref.startswith("refs/tags/")
-        or "full-ci" in label_set
-    ):
+    if "full-ci" in label_set or event_name == "schedule":
+        return "full"
+    tag = ref.removeprefix("refs/tags/").strip()
+    if event_name == "release" or ref.startswith("refs/tags/"):
+        if is_prerelease or re.search(r"-(alpha|beta|rc|dev|nightly)", tag) or re.search(r"[0-9](a|b|rc)[0-9]+$", tag):
+            return "short"
+        if is_private and _is_patch_ref_or_bump(bump_level, ref):
+            return "normal"
         return "full"
     if is_draft:
         return "short"
@@ -227,13 +246,16 @@ def detect_matrix(
     is_draft: bool = False,
     labels: list[str] | None = None,
     changed_files: list[str] | None = None,
+    is_private: bool = False,
+    is_prerelease: bool = False,
+    bump_level: str = "",
 ) -> dict[str, Any]:
     """Compute the full capability and tier matrix for a repository."""
     cfg = load_repo_config(repo_root)
     archetype = detect_archetype(repo_root, cfg, hint_type=hint_type)
     frontends = discover_frontends(repo_root, cfg)
     files = changed_files or []
-    tier = resolve_tier(requested_tier, event_name, ref, is_draft, labels or [], files)
+    tier = resolve_tier(requested_tier, event_name, ref, is_draft, labels or [], files, is_private=is_private, is_prerelease=is_prerelease, bump_level=bump_level)
 
     is_ha = (repo_root / "custom_components").is_dir() or archetype == "ha-integration"
     is_addon = (
@@ -430,6 +452,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--event", default=os.environ.get("GITHUB_EVENT_NAME", "push"))
     parser.add_argument("--ref", default=os.environ.get("GITHUB_REF", ""))
     parser.add_argument("--draft", action="store_true", help="Mark PR as draft")
+    parser.add_argument("--private", action="store_true", help="Mark repository as private")
+    parser.add_argument("--prerelease", action="store_true", help="Mark release as prerelease")
+    parser.add_argument("--bump-level", default="", help="Optional release bump level")
     parser.add_argument("--labels", default="", help="Comma-separated PR labels")
     parser.add_argument(
         "--changed-files", default="", help="Comma-separated changed paths"
@@ -457,6 +482,9 @@ def main(argv: list[str] | None = None) -> int:
         is_draft=args.draft,
         labels=labels,
         changed_files=files,
+        is_private=args.private,
+        is_prerelease=args.prerelease,
+        bump_level=args.bump_level,
     )
     if args.github_output:
         _write_github_output(Path(args.github_output), matrix)
