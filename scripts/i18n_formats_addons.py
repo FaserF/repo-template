@@ -56,6 +56,7 @@ def _discover_ha_addons(
     suite_cls: type[LocaleSuite],
     is_ignored: Any,
     load_structured: Any,
+    skip_dirs: set[str],
 ) -> list[LocaleSuite]:
     suites: list[LocaleSuite] = []
     if (repo_root / "custom_components").is_dir():
@@ -70,7 +71,7 @@ def _discover_ha_addons(
         else [
             c
             for c in sorted(repo_root.iterdir())
-            if c.is_dir() and not c.name.startswith(".") and c.name not in SKIP_DIRS
+            if c.is_dir() and not c.name.startswith(".") and c.name not in skip_dirs
         ]
     )
     for child in candidates:
