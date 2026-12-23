@@ -32,6 +32,7 @@ android {
 
 dependencies {
     api(project(":ecosystem-core"))
+    api(project(":automation-core"))
     implementation(project(":compose-designsystem"))
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.material3:material3")

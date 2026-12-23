@@ -2,168 +2,249 @@
 package de.faserf.hermes.apps
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import de.faserf.automation.ActionStepResult
+import de.faserf.automation.AutomationRule
+import de.faserf.automation.AutomationRunRecord
+import de.faserf.automation.PermissionsHealthInspector
+import de.faserf.automation.PermissionsHealthSnapshot
+import de.faserf.automation.SmartAutomationPresets
+import de.faserf.automation.TaskerXmlCodec
+import de.faserf.designsystem.dpad.explicitTabDownEntry
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.ecosystem.hermes.AutomationFlow
+import de.faserf.ecosystem.hermes.HaAutomationEntity
+import de.faserf.ecosystem.hermes.HermesCronJobItem
 import de.faserf.ecosystem.hermes.HermesMiniAppId
-import de.faserf.ecosystem.hermes.HermesRoutine
-import de.faserf.ecosystem.hermes.HermesTimerItem
+import de.faserf.ecosystem.hermes.WindowsAutomationsSnapshot
+import de.faserf.ecosystem.hermes.getAutomationFlows
+import de.faserf.ecosystem.hermes.getCronJobs
+import de.faserf.ecosystem.hermes.getHaAutomations
+import de.faserf.ecosystem.hermes.getWindowsAutomations
+import de.faserf.ecosystem.hermes.importTaskerXml
+import de.faserf.ecosystem.logging.FaserfLogger
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-/** HA scenes, cross-device routines with expandable step cards, timers & offline queue execution. */
+/** Tabs in the Unified 4-Tab Automations Virtual App Command Center. */
+enum class AutomationsTab(val label: String) {
+    DEVICE_TASKER("Device & Tasker"),
+    LAUNCHER("Launcher"),
+    HOME_ASSISTANT("Home Assistant"),
+    HERMES_WINDOWS("Hermes & Windows"),
+}
+
+/**
+ * Unified 4-Tab Automations Command Center (Phone M3 Expressive scrollable tabs /
+ * Android TV 10-ft D-Pad top pills with explicit down-focus entry).
+ */
 @Composable
-fun AutomationsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
+fun AutomationsApp(
+    env: HermesVirtualAppEnv,
+    modifier: Modifier = Modifier,
+    initialTab: AutomationsTab = AutomationsTab.DEVICE_TASKER,
+    onTvAutoGrantAdb: (suspend () -> Map<String, Boolean>)? = null,
+) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableIntStateOf(0) }
-    val routines = remember { mutableStateListOf<HermesRoutine>() }
-    val timers = remember { mutableStateListOf<HermesTimerItem>() }
-    var expandedId by remember { mutableStateOf<String?>(null) }
-    var fromCache by remember { mutableStateOf(false) }
+    val contentFocus = remember { FocusRequester() }
+    var activeTab by remember { mutableStateOf(initialTab) }
+    var homeSsid by remember { mutableStateOf("") }
+    var showBuilder by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
+    var fromCache by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableStateOf(0) }
 
+    var permissions by remember { mutableStateOf(PermissionsHealthSnapshot(emptyList())) }
+    val presets = remember { mutableStateListOf<AutomationRule>().apply { addAll(SmartAutomationPresets.all()) } }
+    val customRules = remember { mutableStateListOf<AutomationRule>() }
+    val history = remember { mutableStateListOf<AutomationRunRecord>() }
+    val haEntities = remember { mutableStateListOf<HaAutomationEntity>() }
+    val cronJobs = remember { mutableStateListOf<HermesCronJobItem>() }
+    val flows = remember { mutableStateListOf<AutomationFlow>() }
+    var windowsSnapshot by remember { mutableStateOf(WindowsAutomationsSnapshot()) }
+
     LaunchedEffect(refreshTick) {
-        val res = env.client.getRoutines()
-        fromCache = res.fromCache
-        routines.clear()
-        routines.addAll(res.data.first)
-        timers.clear()
-        timers.addAll(res.data.second)
+        permissions = PermissionsHealthInspector.inspect(context)
+        val haRes = env.client.getHaAutomations()
+        val cronRes = env.client.getCronJobs()
+        val flowRes = env.client.getAutomationFlows()
+        val winRes = env.client.getWindowsAutomations()
+        fromCache = haRes.fromCache && cronRes.fromCache && flowRes.fromCache && winRes.fromCache
+        haEntities.clear(); haEntities.addAll(haRes.data)
+        cronJobs.clear(); cronJobs.addAll(cronRes.data)
+        flows.clear(); flows.addAll(flowRes.data)
+        windowsSnapshot = winRes.data
+    }
+
+    if (showBuilder) {
+        AutomationsRuleBuilderSheet(
+            isTv = env.isTv,
+            onDismiss = { showBuilder = false },
+            onCreateRule = { rule ->
+                customRules.add(0, rule)
+                env.client.enqueueMutation(
+                    HermesMiniAppId.AUTOMATIONS,
+                    JSONObject().put("action", "create_rule").put("id", rule.id).put("name", rule.name),
+                )
+                env.refreshOutboxCount()
+                feedback = "Created rule '${rule.name}'"
+            },
+        )
     }
 
     VirtualAppScaffold(
         title = "Automations",
-        subtitle = "Scenes, routines & timers across devices",
+        subtitle = "Device/Tasker · Launcher · Home Assistant · Hermes & Windows",
         env = env,
         modifier = modifier,
         onRefresh = { refreshTick++ },
     ) {
-        if (fromCache) {
-            OfflineBanner("Offline mode — routine runs queue safely into the outbox.")
-            Spacer(Modifier.height(8.dp))
+        if (fromCache || !env.isOnline) {
+            OfflineBanner("Offline cache — triggers & rule edits queue safely into the outbox.")
+            Spacer(Modifier.height(6.dp))
         }
-        TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Routines (${routines.size})") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Timers (${timers.size})") })
+        if (env.isTv) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().explicitTabDownEntry(contentFocus),
+            ) {
+                itemsIndexed(AutomationsTab.entries) { _, tab ->
+                    FilterChip(
+                        selected = activeTab == tab,
+                        onClick = { activeTab = tab },
+                        label = { Text(tab.label) },
+                        modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
+                    )
+                }
+            }
+        } else {
+            ScrollableTabRow(selectedTabIndex = activeTab.ordinal, edgePadding = 0.dp) {
+                AutomationsTab.entries.forEach { tab ->
+                    Tab(selected = activeTab == tab, onClick = { activeTab = tab }, text = { Text(tab.label) })
+                }
+            }
         }
         if (feedback.isNotBlank()) {
             Spacer(Modifier.height(6.dp))
             Text(feedback, color = FaserfDarkColors.Info, style = MaterialTheme.typography.labelMedium)
         }
         Spacer(Modifier.height(8.dp))
-        if (tab == 0) {
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (routines.isEmpty()) {
-                    item { EmptyStateCard("No routines loaded", "Add HA scenes or routines in Hermes Hub, then refresh.") }
-                } else {
-                    items(routines, key = { it.id }) { routine ->
-                        val isExpanded = expandedId == routine.id
-                        AdaptiveCard(glassTier = env.glassTier, onClick = { expandedId = if (isExpanded) null else routine.id }) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(routine.name, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
-                                    Text("${routine.category} · ${routine.schedule} · ${routine.steps.size} steps", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                                }
-                                StatusBadge(if (routine.enabled) "ON" else "PAUSED", if (routine.enabled) FaserfDarkColors.Ok else FaserfDarkColors.TextSubtle)
-                            }
-                            if (isExpanded && routine.steps.isNotEmpty()) {
-                                Spacer(Modifier.height(8.dp))
-                                routine.steps.forEachIndexed { idx, step ->
-                                    Text("${idx + 1}. ${step.label}${if (step.target.isNotBlank()) " → ${step.target}" else ""}", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = {
-                                        scope.launch {
-                                            val ok = env.client.runRoutine(routine.id)
-                                            env.refreshOutboxCount()
-                                            feedback = if (ok) "Triggered '${routine.name}'" else "Queued '${routine.name}' offline"
-                                        }
-                                    },
-                                    modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                                ) { Text("Run") }
-                                OutlinedButton(
-                                    onClick = { expandedId = if (isExpanded) null else routine.id },
-                                    modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                                ) { Text(if (isExpanded) "Hide Steps" else "Steps") }
-                            }
-                        }
+        val tabModifier = Modifier.weight(1f).focusRequester(contentFocus)
+        when (activeTab) {
+            AutomationsTab.DEVICE_TASKER -> AutomationsDeviceTaskerTab(
+                env = env,
+                permissions = permissions,
+                presets = presets,
+                customRules = customRules,
+                history = history,
+                homeSsidPattern = homeSsid,
+                windowsHealthy = if (windowsSnapshot.hostOnline) windowsSnapshot.permissions.all { it.granted } else null,
+                onHomeSsidChange = { next ->
+                    homeSsid = next
+                    val updated = SmartAutomationPresets.all(next).map { fresh ->
+                        val prev = presets.firstOrNull { it.id == fresh.id }
+                        if (prev != null) fresh.copy(enabled = prev.enabled) else fresh
                     }
-                }
-            }
-        } else {
-            AdaptiveChipRow(
-                options = listOf("+ 5m", "+ 15m", "+ 30m"),
-                selected = "",
-                onSelect = { preset ->
-                    val mins = preset.filter(Char::isDigit).toIntOrNull() ?: 5
-                    val newTimer = HermesTimerItem("timer_${System.currentTimeMillis()}", "${mins}m Quick Timer", mins * 60, "running")
-                    timers.add(0, newTimer)
-                    env.client.enqueueMutation(
-                        HermesMiniAppId.AUTOMATIONS,
-                        JSONObject().put("action", "start_timer").put("minutes", mins).put("label", newTimer.label),
-                    )
-                    env.refreshOutboxCount()
-                    feedback = "Scheduled ${mins}m timer"
+                    presets.clear(); presets.addAll(updated)
                 },
-            )
-            Spacer(Modifier.height(8.dp))
-            LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (timers.isEmpty()) {
-                    item { EmptyStateCard("No active timers", "Tap a quick preset above to start a timer.") }
-                } else {
-                    items(timers, key = { it.id }) { timer ->
-                        val mins = timer.remainingSeconds / 60
-                        val secs = timer.remainingSeconds % 60
-                        AdaptiveCard(glassTier = env.glassTier) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(timer.label, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
-                                    Text(String.format("%02d:%02d remaining", mins, secs), color = FaserfDarkColors.Info, style = MaterialTheme.typography.titleMedium)
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        timers.removeAll { it.id == timer.id }
-                                        env.client.enqueueMutation(HermesMiniAppId.AUTOMATIONS, JSONObject().put("action", "cancel_timer").put("timer_id", timer.id))
-                                        env.refreshOutboxCount()
-                                        feedback = "Cancelled '${timer.label}'"
-                                    },
-                                    modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                                ) { Text("Cancel") }
-                            }
-                        }
+                onToggleRule = { id, enabled ->
+                    val pIdx = presets.indexOfFirst { it.id == id }
+                    if (pIdx >= 0) presets[pIdx] = presets[pIdx].copy(enabled = enabled)
+                    val cIdx = customRules.indexOfFirst { it.id == id }
+                    if (cIdx >= 0) customRules[cIdx] = customRules[cIdx].copy(enabled = enabled)
+                    feedback = "Rule '$id' ${if (enabled) "enabled" else "disabled"}"
+                },
+                onTestRunRule = { rule ->
+                    val steps = rule.actions.map { ActionStepResult(it::class.java.simpleName, true, "simulated") }
+                    history.add(AutomationRunRecord("run_${System.currentTimeMillis()}", rule.id, rule.name, "test", System.currentTimeMillis(), steps))
+                    feedback = "Test run completed for '${rule.name}'"
+                },
+                onOpenRuleBuilder = { showBuilder = true },
+                onImportTaskerXml = { xml ->
+                    TaskerXmlCodec.importXml(xml).onSuccess { imported ->
+                        customRules.addAll(0, imported)
+                        scope.launch { env.client.importTaskerXml(xml); env.refreshOutboxCount() }
+                        feedback = "Imported ${imported.size} Tasker rule(s)"
+                    }.onFailure { err ->
+                        FaserfLogger.w("AutomationsApp", "Tasker XML import error", err)
+                        feedback = "Invalid Tasker XML: ${err.message}"
                     }
-                }
-            }
+                },
+                onExportTaskerXml = { TaskerXmlCodec.exportXml(presets.filter { it.enabled } + customRules) },
+                onOpenPermissionSettings = { permId ->
+                    val intent = PermissionsHealthInspector.buildSettingsIntent(permId, context.packageName)
+                    safeStartPermissionIntent(context::startActivity, intent) { err ->
+                        FaserfLogger.w("AutomationsApp", "Unable to open permission settings for $permId", err)
+                        feedback = "Could not open system settings for ${permId.title}"
+                    }
+                },
+                onTvAutoGrant = {
+                    scope.launch {
+                        val results = onTvAutoGrantAdb?.invoke()
+                            ?: PermissionsHealthInspector.autoGrantOnTvViaLoopbackAdb(context.packageName) {
+                                Result.failure(IllegalStateException("Loopback ADB executor not connected"))
+                            }
+                        val okCount = results.values.count { it }
+                        feedback = "TV Auto-Grant: $okCount/${results.size} commands succeeded"
+                        permissions = PermissionsHealthInspector.inspect(context)
+                    }
+                },
+                onRefreshPermissions = { permissions = PermissionsHealthInspector.inspect(context) },
+                modifier = tabModifier,
+            )
+            AutomationsTab.LAUNCHER -> AutomationsLauncherTab(env = env, onFeedback = { feedback = it }, modifier = tabModifier)
+            AutomationsTab.HOME_ASSISTANT -> AutomationsHomeAssistantTab(
+                env = env,
+                entities = haEntities,
+                onUpdateEntity = { entityId, enabled ->
+                    val idx = haEntities.indexOfFirst { it.entityId == entityId }
+                    if (idx >= 0) haEntities[idx] = haEntities[idx].copy(enabled = enabled)
+                },
+                onFeedback = { feedback = it },
+                modifier = tabModifier,
+            )
+            AutomationsTab.HERMES_WINDOWS -> AutomationsHermesWindowsTab(
+                env = env,
+                cronJobs = cronJobs,
+                flows = flows,
+                windows = windowsSnapshot,
+                onToggleCronPaused = { id, paused ->
+                    val idx = cronJobs.indexOfFirst { it.id == id }
+                    if (idx >= 0) cronJobs[idx] = cronJobs[idx].copy(paused = paused)
+                },
+                onToggleWindowsRule = { id, enabled ->
+                    windowsSnapshot = windowsSnapshot.copy(
+                        rules = windowsSnapshot.rules.map { if (it.id == id) it.copy(enabled = enabled) else it },
+                    )
+                },
+                onFeedback = { feedback = it },
+                modifier = tabModifier,
+            )
         }
     }
 }

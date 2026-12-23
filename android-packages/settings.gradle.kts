@@ -10,6 +10,7 @@ include(
     ":compose-designsystem",
     ":media-core",
     ":ecosystem-core",
+    ":automation-core",
     ":updater-core",
     ":updater-ui",
     ":updater-shizuku",
