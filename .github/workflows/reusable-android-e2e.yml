@@ -23,6 +23,10 @@ on:
         description: "Optional space-separated Android keycodes to replay during smoke test (e.g. '22 20 19 4')"
         type: string
         default: ""
+      verify_script:
+        description: "Optional repository script path run as: bash <script> <adb-target> <package-name> <out-dir>"
+        type: string
+        default: ""
       fail_on_crash:
         description: "Fail the job when FATAL EXCEPTION or ANR is detected in logcat"
         type: boolean
@@ -130,7 +134,18 @@ jobs:
           fi
           if [ -n "$APK_FILE" ]; then
             echo "Installing APK: $APK_FILE"
-            adb -s "$ADB_TARGET" install -r -g "$APK_FILE"
+            if ! INSTALL_OUT="$(adb -s "$ADB_TARGET" install -r -g "$APK_FILE" 2>&1)"; then
+              echo "$INSTALL_OUT"
+              if [ -n "$PACKAGE_NAME" ] && echo "$INSTALL_OUT" | grep -Eq "INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_VERSION_DOWNGRADE"; then
+                echo "Signature/version mismatch on virtual testbed; uninstalling stale $PACKAGE_NAME and reinstalling..."
+                adb -s "$ADB_TARGET" uninstall "$PACKAGE_NAME" || true
+                adb -s "$ADB_TARGET" install -r -g "$APK_FILE"
+              else
+                exit 1
+              fi
+            else
+              echo "$INSTALL_OUT"
+            fi
           fi
           if [ -n "$PACKAGE_NAME" ]; then
             adb -s "$ADB_TARGET" shell dumpsys package "$PACKAGE_NAME" | grep -m1 versionName | tee .e2e-out/version.txt || true
@@ -146,6 +161,7 @@ jobs:
           PACKAGE_NAME: ${{ inputs.package_name }}
           MAIN_ACTIVITY: ${{ inputs.main_activity }}
           DPAD_SMOKE_KEYS: ${{ inputs.dpad_smoke_keys }}
+          VERIFY_SCRIPT: ${{ inputs.verify_script }}
           FAIL_ON_CRASH: ${{ inputs.fail_on_crash }}
           CAPTURE_GFXINFO: ${{ inputs.capture_gfxinfo }}
         run: |
@@ -179,6 +195,21 @@ jobs:
               sleep 1
             done
           fi
+          VERIFY_STATUS="skipped"
+          if [ -n "$VERIFY_SCRIPT" ]; then
+            if [ -f "$VERIFY_SCRIPT" ]; then
+              echo "Running multi-view verification script: $VERIFY_SCRIPT"
+              if bash "$VERIFY_SCRIPT" "$ADB_TARGET" "$PACKAGE_NAME" ".e2e-out"; then
+                VERIFY_STATUS="passed"
+              else
+                VERIFY_STATUS="failed"
+                echo "::error::Verification script $VERIFY_SCRIPT failed."
+                exit 1
+              fi
+            else
+              echo "::warning::verify_script '$VERIFY_SCRIPT' not found in repo."
+            fi
+          fi
           APP_PID=""
           if [ -n "$PACKAGE_NAME" ]; then
             APP_PID="$(adb -s "$ADB_TARGET" shell pidof "$PACKAGE_NAME" 2>/dev/null | tr -d '\r\n' || true)"
@@ -200,6 +231,7 @@ jobs:
             echo "- **Android Version:** \`$ANDROID_VERSION\`"
             echo "- **Package:** \`${PACKAGE_NAME:-n/a}\` (PID: \`${APP_PID:-not-running}\`)"
             echo "- **Frame Stats:** $GFX_SUMMARY"
+            echo "- **View Script:** $VERIFY_STATUS"
             echo "- **Logcat Check:** $CRASH_STATUS"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$CRASH_STATUS" != "clean" ]; then
