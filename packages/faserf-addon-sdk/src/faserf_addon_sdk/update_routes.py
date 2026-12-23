@@ -19,6 +19,12 @@ from faserf_update_core import (
     UpdateChecker,
 )
 
+from .github_api import (
+    async_addon_github_get,
+    make_addon_sentinel_proxy,
+    resolve_addon_github_token,
+)
+
 _LOGGER = logging.getLogger(__name__)
 SUPERVISOR_URL = "http://supervisor"
 
@@ -119,6 +125,8 @@ def register_update_routes(
                 cache,
                 app_name=owner_repo,
                 app_version=installed_version,
+                github_token=resolve_addon_github_token(),
+                sentinel_proxy=make_addon_sentinel_proxy(session),
             )
             result = await checker.check(
                 owner_repo,
@@ -227,8 +235,37 @@ def register_update_routes(
             subscribers.discard(queue)
         return resp
 
+    async def handle_github_issues(request: web.Request) -> web.Response:
+        if denied := await _require_auth(request):
+            return denied
+        repo = str(request.query.get("repo") or owner_repo).strip()
+        if not repo or "/" not in repo:
+            return web.json_response([], status=200)
+        try:
+            per_page = max(1, min(int(request.query.get("per_page", "8")), 50))
+        except ValueError:
+            per_page = 8
+        async with ClientSession() as session:
+            status, body, _hdrs, source = await async_addon_github_get(
+                session,
+                f"/repos/{repo}/issues?state=open&per_page={per_page}",
+            )
+        if status != 200 or not body:
+            return web.json_response(
+                {"error": f"GitHub API {status}"}, status=status or 502
+            )
+        try:
+            raw = json.loads(body.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            return web.json_response({"error": "invalid_json"}, status=502)
+        issues = [
+            i for i in (raw if isinstance(raw, list) else []) if "pull_request" not in i
+        ]
+        return web.json_response(issues, headers={"X-FaserF-Auth-Source": source})
+
     app.router.add_get("/api/update/status", handle_status)
     app.router.add_post("/api/update/check", handle_check)
     app.router.add_post("/api/update/install", handle_install)
     app.router.add_post("/api/update/settings", handle_settings)
     app.router.add_get("/api/update/events", handle_events)
+    app.router.add_get("/api/github/issues", handle_github_issues)

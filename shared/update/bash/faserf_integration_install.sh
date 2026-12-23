@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # AUTO-GENERATED canonical source: FaserF/repo-template shared/update/bash/faserf_integration_install.sh
 # Unified companion HA integration installer:
-# - No client tokens; ETag + persisted cache + rate-limit backoff + Atom fallback
+# - Uses faserf_github_api_get (local github_token -> HA Sentinel proxy -> anonymous)
+# - ETag + persisted cache + rate-limit backoff + Atom fallback
 # - Prerelease-aware SemVer comparison via awk (no `sort -V`)
 # - SHA-256 verification (GitHub asset digest or SHA256SUMS.txt basename match)
 # - Staged extraction + atomic mv swap + rollback backup
@@ -12,6 +13,10 @@
 FASERF_CACHE_DIR="${FASERF_CACHE_DIR:-/data/.faserf_update}"
 FASERF_TTL_SECONDS="${FASERF_TTL_SECONDS:-86400}"
 FASERF_UA="faserf-update/8.4.0 (ha-addon-installer)"
+if [ -f /usr/lib/bashio/faserf_github_api.sh ]; then
+  # shellcheck source=/dev/null
+  source /usr/lib/bashio/faserf_github_api.sh
+fi
 
 faserf_log() {
   local level="$1"; shift
@@ -163,14 +168,44 @@ faserf_fetch_releases() {
     return 0
   fi
 
-  local curl_args=(-sS -m 10 -D "$hdr_tmp" -o "$body_tmp" -w "%{http_code}"
-    -H "Accept: application/vnd.github+json"
-    -H "X-GitHub-Api-Version: 2022-11-28"
-    -H "User-Agent: ${FASERF_UA}")
-  [ -n "$etag" ] && curl_args+=(-H "If-None-Match: ${etag}")
-
   local code="000"
-  code=$(curl "${curl_args[@]}" "https://api.github.com/repos/${repo}/releases?per_page=30" 2>/dev/null || echo "000")
+  local etag_file="${FASERF_CACHE_DIR}/${safe_key}.etag"
+  [ -n "$etag" ] && printf '%s' "$etag" > "$etag_file"
+  if command -v faserf_github_api_get >/dev/null 2>&1; then
+    local api_path="/repos/${repo}/releases?per_page=30"
+    local tok=""
+    tok="$(faserf_github_resolve_token 2>/dev/null || true)"
+    local curl_args=(-sSL -m 10 -D "$hdr_tmp" -o "$body_tmp" -w "%{http_code}"
+      -H "Accept: application/vnd.github+json"
+      -H "X-GitHub-Api-Version: 2022-11-28"
+      -H "User-Agent: ${FASERF_UA}")
+    [ -n "$etag" ] && curl_args+=(-H "If-None-Match: ${etag}")
+    if [ -n "$tok" ]; then
+      code=$(curl "${curl_args[@]}" -H "Authorization: Bearer ${tok}" "https://api.github.com${api_path}" 2>/dev/null || echo "000")
+    elif [ -n "${SUPERVISOR_TOKEN:-}" ]; then
+      local encoded
+      encoded="$(_faserf_urlencode "$api_path")"
+      local proxy_args=(-sSL --connect-timeout 5 -m 10 -D "$hdr_tmp" -o "$body_tmp" -w "%{http_code}"
+        -H "Authorization: Bearer ${SUPERVISOR_TOKEN}"
+        -H "Accept: application/vnd.github+json")
+      [ -n "$etag" ] && proxy_args+=(-H "If-None-Match: ${etag}")
+      code=$(curl "${proxy_args[@]}" "${FASERF_SENTINEL_PROXY_URL:-http://supervisor/core/api/ha_sentinel/github_proxy}?path=${encoded}" 2>/dev/null || echo "000")
+      local shdr=""
+      [ -f "$hdr_tmp" ] && shdr=$(awk -F': ' 'tolower($1)=="x-sentinel-auth"{gsub(/\r/,"",$2); print tolower($2); exit}' "$hdr_tmp")
+      if [ "$shdr" != "ha_sentinel" ] && [ "$code" != "200" ] && [ "$code" != "304" ]; then
+        code=$(curl "${curl_args[@]}" "https://api.github.com${api_path}" 2>/dev/null || echo "000")
+      fi
+    else
+      code=$(curl "${curl_args[@]}" "https://api.github.com${api_path}" 2>/dev/null || echo "000")
+    fi
+  else
+    local curl_args=(-sS -m 10 -D "$hdr_tmp" -o "$body_tmp" -w "%{http_code}"
+      -H "Accept: application/vnd.github+json"
+      -H "X-GitHub-Api-Version: 2022-11-28"
+      -H "User-Agent: ${FASERF_UA}")
+    [ -n "$etag" ] && curl_args+=(-H "If-None-Match: ${etag}")
+    code=$(curl "${curl_args[@]}" "https://api.github.com/repos/${repo}/releases?per_page=30" 2>/dev/null || echo "000")
+  fi
   if [ "$code" = "304" ] && [ -f "$cache_json" ]; then
     printf 'etag=%q\nfetched_at=%s\nnext_allowed=0\n' "$etag" "$now" > "$meta_file"
     cp "$cache_json" "$out_json"

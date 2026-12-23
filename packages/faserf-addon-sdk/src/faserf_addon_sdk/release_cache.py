@@ -15,6 +15,8 @@ from typing import Any
 
 import httpx
 
+from .github_api import GITHUB_API_BASE
+
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_TTL_SECONDS = 86400.0
@@ -183,6 +185,44 @@ class ETagReleaseCache:
         etag = str(entry.get("etag") or "") if entry else ""
         req_headers = self._build_headers(headers, etag=etag)
         try:
+            if url.startswith(f"{GITHUB_API_BASE}/"):
+                from .github_api import async_httpx_addon_github_get
+
+                status_code, content, resp_headers, _src = (
+                    await async_httpx_addon_github_get(
+                        client,
+                        url,
+                        etag=etag,
+                        headers=headers,
+                        timeout=self.timeout_seconds,
+                        user_agent=self.user_agent,
+                    )
+                )
+                if status_code == 304 and entry is not None and "data" in entry:
+                    self._touch(url, ts)
+                    return entry["data"]
+                if status_code in (403, 429):
+                    rem = str(resp_headers.get("x-ratelimit-remaining") or "").strip()
+                    if status_code == 429 or rem in ("", "0"):
+                        wait = _compute_rate_limit_wait(resp_headers, ts)
+                        step = int((entry or {}).get("backoff_step") or 0)
+                        self._record_backoff(url, wait, ts, step=step)
+                    if entry is not None and "data" in entry:
+                        return entry["data"]
+                    return None
+                if status_code >= 400:
+                    step = int((entry or {}).get("backoff_step") or 0) + 1
+                    wait = min(
+                        _BACKOFF_BASE_SECONDS * (2 ** (step - 1)), _BACKOFF_MAX_SECONDS
+                    )
+                    self._record_backoff(url, wait, ts, step=step)
+                    if entry is not None and "data" in entry:
+                        return entry["data"]
+                    return None
+                data = json.loads(content.decode("utf-8"))
+                new_etag = str(resp_headers.get("etag") or "")
+                self._store(url, data, new_etag, ts)
+                return data
             resp = await client.get(
                 url, headers=req_headers, timeout=self.timeout_seconds
             )

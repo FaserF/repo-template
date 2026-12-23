@@ -121,7 +121,54 @@ _SYNC_FILES: tuple[tuple[str, str], ...] = (
         "ha_sentinel_discovery.py",
         "Synced optional HA Sentinel discovery & opt-in helper",
     ),
+    (
+        "github_api_base.py",
+        "Synced centralized GitHub API helper (local token -> HA Sentinel -> anonymous)",
+    ),
 )
+
+GITHUB_API_OPTIONS_TRANSLATIONS: dict[str, dict[str, Any]] = {
+    "en": {
+        "options": {
+            "step": {
+                "init": {
+                    "sections": {
+                        "github_api": {
+                            "name": "GitHub API (Optional)",
+                            "description": (
+                                "Optional GitHub API token for higher rate limits (5,000 req/h). "
+                                "If HA Sentinel is installed and connected to GitHub, it is used automatically."
+                            ),
+                            "data": {
+                                "github_token": "GitHub Personal Access Token (optional override)"
+                            },
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "de": {
+        "options": {
+            "step": {
+                "init": {
+                    "sections": {
+                        "github_api": {
+                            "name": "GitHub API (Optional)",
+                            "description": (
+                                "Optionaler GitHub-API-Token für höhere Limits (5.000 Anfr./h). "
+                                "Wenn HA Sentinel installiert und mit GitHub verbunden ist, wird es automatisch genutzt."
+                            ),
+                            "data": {
+                                "github_token": "GitHub Personal Access Token (optionales Override)"
+                            },
+                        }
+                    }
+                }
+            }
+        }
+    },
+}
 
 
 def _merge_missing(target: dict[str, Any], defaults: dict[str, Any]) -> bool:
@@ -209,6 +256,10 @@ def _merge_translation_file(
         to_merge["progress"] = dict(frag["progress"])
 
     changed = _merge_missing(cfg_section, to_merge)
+    gh_frag = GITHUB_API_OPTIONS_TRANSLATIONS.get(
+        lang, GITHUB_API_OPTIONS_TRANSLATIONS["en"]
+    )
+    changed = _merge_missing(data, gh_frag) or changed
     if include_privacy and _upgrade_privacy_description(cfg_section, lang):
         changed = True
     if not changed:
