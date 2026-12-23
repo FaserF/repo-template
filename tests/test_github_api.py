@@ -48,8 +48,12 @@ def test_disk_cache_immutable_and_etag_304(tmp_path: Path) -> None:
         raise AssertionError("Immutable commit must hit cache!")
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen):
-        assert github_request(f"/repos/o/r/git/commits/{sha}", cache=cache) == {"sha": sha}
-        assert github_request(f"/repos/o/r/git/commits/{sha}", cache=cache) == {"sha": sha}
+        assert github_request(f"/repos/o/r/git/commits/{sha}", cache=cache) == {
+            "sha": sha
+        }
+        assert github_request(f"/repos/o/r/git/commits/{sha}", cache=cache) == {
+            "sha": sha
+        }
     assert calls == 1
 
     # Mutable path sends If-None-Match and handles 304
@@ -61,7 +65,9 @@ def test_disk_cache_immutable_and_etag_304(tmp_path: Path) -> None:
         if calls2 == 1:
             return _FakeHTTPResp(json.dumps({"v": 1}), {"ETag": '"m1"'})
         assert req.get_header("If-none-match") == '"m1"'
-        raise urllib.error.HTTPError(req.full_url, 304, "Not Modified", {"ETag": '"m1"'}, io.BytesIO(b""))
+        raise urllib.error.HTTPError(
+            req.full_url, 304, "Not Modified", {"ETag": '"m1"'}, io.BytesIO(b"")
+        )
 
     with patch("urllib.request.urlopen", side_effect=fake_urlopen_etag):
         assert github_request("/repos/o/r/commits/main", cache=cache) == {"v": 1}

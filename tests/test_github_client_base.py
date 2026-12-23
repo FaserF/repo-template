@@ -13,7 +13,9 @@ import pytest
 
 sys.path.insert(
     0,
-    str(Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"),
+    str(
+        Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"
+    ),
 )
 
 from faserf_ha_templates.github_client_base import (  # noqa: E402
@@ -43,7 +45,9 @@ class _FakeResp:
         self.status = status
         self._data = data
         self.headers = headers or {}
-        self._text = text_body if text_body is not None else ("" if data is None else str(data))
+        self._text = (
+            text_body if text_body is not None else ("" if data is None else str(data))
+        )
 
     async def __aenter__(self) -> _FakeResp:
         return self
@@ -85,10 +89,14 @@ class _FakeSession:
 def test_helpers_immutable_and_redaction() -> None:
     sha = "cf6f7904242a3ee2a85380191d31d094bbdf0ebe"
     assert is_immutable_git_path(f"/repos/FaserF/homeassistant/git/commits/{sha}")
-    assert is_immutable_git_path(f"/repos/FaserF/homeassistant/git/trees/{sha}?recursive=1")
+    assert is_immutable_git_path(
+        f"/repos/FaserF/homeassistant/git/trees/{sha}?recursive=1"
+    )
     assert is_immutable_git_path(f"/repos/FaserF/homeassistant/git/blobs/{sha}")
     assert not is_immutable_git_path("/repos/FaserF/homeassistant/commits/main")
-    assert redact_token("bad ghp_secret123 here", "ghp_secret123") == "bad <REDACTED> here"
+    assert (
+        redact_token("bad ghp_secret123 here", "ghp_secret123") == "bad <REDACTED> here"
+    )
     assert hash_token("abc") == hash_token("abc")
     assert hash_token("abc") != "abc"
     assert hash_token(None) == "anon"
@@ -104,13 +112,22 @@ def test_parse_retry_after_int_and_http_date() -> None:
 
 def test_is_rate_limit_detection() -> None:
     assert is_rate_limit_response(429, {}, "", "core", 10) == (True, True)
-    assert is_rate_limit_response(403, {"Retry-After": "60"}, "", "core", 10) == (True, True)
+    assert is_rate_limit_response(403, {"Retry-After": "60"}, "", "core", 10) == (
+        True,
+        True,
+    )
     assert is_rate_limit_response(403, {}, "", "core", 0) == (True, False)
     assert is_rate_limit_response(
         403, {}, "API rate limit exceeded for user ID 12374134", "core", None
     ) == (True, False)
-    assert is_rate_limit_response(403, {}, "secondary rate limit", "core", None) == (True, True)
-    assert is_rate_limit_response(403, {}, "Resource not accessible", "core", 4000) == (False, False)
+    assert is_rate_limit_response(403, {}, "secondary rate limit", "core", None) == (
+        True,
+        True,
+    )
+    assert is_rate_limit_response(403, {}, "Resource not accessible", "core", 4000) == (
+        False,
+        False,
+    )
 
 
 @pytest.mark.asyncio
@@ -120,14 +137,22 @@ async def test_immutable_git_object_cache_and_disk_persistence(tmp_path: Path) -
     cache = GitHubResponseCache(disk_path=disk)
     session = _FakeSession([_FakeResp(200, {"sha": sha, "tree": {"sha": "t1"}})])
     client = GitHubHttpClient(session, cache=cache)
-    first = await client.request_json("GET", f"/repos/o/r/git/commits/{sha}", token="tok")
-    second = await client.request_json("GET", f"/repos/o/r/git/commits/{sha}", token="tok")
+    first = await client.request_json(
+        "GET", f"/repos/o/r/git/commits/{sha}", token="tok"
+    )
+    second = await client.request_json(
+        "GET", f"/repos/o/r/git/commits/{sha}", token="tok"
+    )
     assert first == second
     assert len(session.calls) == 1
 
     # Reload from disk and verify zero extra network calls
-    reloaded = GitHubHttpClient(_FakeSession([]), cache=GitHubResponseCache(disk_path=disk))
-    third = await reloaded.request_json("GET", f"/repos/o/r/git/commits/{sha}", token="tok")
+    reloaded = GitHubHttpClient(
+        _FakeSession([]), cache=GitHubResponseCache(disk_path=disk)
+    )
+    third = await reloaded.request_json(
+        "GET", f"/repos/o/r/git/commits/{sha}", token="tok"
+    )
     assert third == {"sha": sha, "tree": {"sha": "t1"}}
 
 
@@ -135,11 +160,18 @@ async def test_immutable_git_object_cache_and_disk_persistence(tmp_path: Path) -
 async def test_etag_304_and_stale_on_rate_limit() -> None:
     session = _FakeSession(
         [
-            _FakeResp(200, {"sha": "abc"}, headers={"ETag": '"v1"', "X-RateLimit-Remaining": "100"}),
+            _FakeResp(
+                200,
+                {"sha": "abc"},
+                headers={"ETag": '"v1"', "X-RateLimit-Remaining": "100"},
+            ),
             _FakeResp(304, headers={"ETag": '"v1"', "X-RateLimit-Remaining": "100"}),
             _FakeResp(
                 403,
-                headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1999999999"},
+                headers={
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": "1999999999",
+                },
                 text_body="API rate limit exceeded",
             ),
         ]
@@ -160,7 +192,10 @@ async def test_rate_limit_error_and_proactive_cooldown() -> None:
         [
             _FakeResp(
                 403,
-                headers={"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1999999999"},
+                headers={
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": "1999999999",
+                },
                 text_body="API rate limit exceeded",
             )
         ]
@@ -179,7 +214,9 @@ async def test_token_cache_and_401_invalidation() -> None:
     tcache = GitHubTokenCache()
     session = _FakeSession(
         [
-            _FakeResp(200, {"login": "FaserF"}, headers={"X-OAuth-Scopes": "repo, read:org"}),
+            _FakeResp(
+                200, {"login": "FaserF"}, headers={"X-OAuth-Scopes": "repo, read:org"}
+            ),
             _FakeResp(401, text_body="Bad credentials"),
         ]
     )
