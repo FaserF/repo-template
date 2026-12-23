@@ -188,15 +188,18 @@ class ETagReleaseCache:
             if url.startswith(f"{GITHUB_API_BASE}/"):
                 from .github_api import async_httpx_addon_github_get
 
-                status_code, content, resp_headers, _src = (
-                    await async_httpx_addon_github_get(
-                        client,
-                        url,
-                        etag=etag,
-                        headers=headers,
-                        timeout=self.timeout_seconds,
-                        user_agent=self.user_agent,
-                    )
+                (
+                    status_code,
+                    content,
+                    resp_headers,
+                    _src,
+                ) = await async_httpx_addon_github_get(
+                    client,
+                    url,
+                    etag=etag,
+                    headers=headers,
+                    timeout=self.timeout_seconds,
+                    user_agent=self.user_agent,
                 )
                 if status_code == 304 and entry is not None and "data" in entry:
                     self._touch(url, ts)
