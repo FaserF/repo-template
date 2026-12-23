@@ -174,7 +174,8 @@ jobs:
               _SafeLoader.add_constructor(tag, lambda loader, node, t=tag: f"{t}:{loader.construct_scalar(node)}")
 
           errors = []
-          mojibake_tokens = ("Ã¼", "Ã¤", "Ã¶", "ÃŸ", "Â°", "Ã\x9c", "Ã\x84", "Ã\x96")
+          mojibake_tokens = ("Ã¼", "Ã¤", "Ã¶", "ÃŸ", "Â°", "Ã\x9c", "Ã\x84", "Ã\x96", "ðŸ", "â€¢", "â¬", "âš")
+          bad_jinja_dict_re = re.compile(r"%\}\s*\{'{1,2}[^']+'{1,2}\s*:\s*(?:true|false|null)\b")
 
           for fname in ("configuration.yaml", "scripts.yaml", "automations.yaml"):
               p = Path(fname)
@@ -185,6 +186,8 @@ jobs:
                   if tok in txt:
                       errors.append(f"{fname}: UTF-8 mojibake token {tok!r} detected")
                       break
+              if bad_jinja_dict_re.search(txt):
+                  errors.append(f"{fname}: raw Jinja single-quoted dict literal outside {{{{ ... }}}} detected (evaluates to str)")
               try:
                   data = yaml.load(txt, Loader=_SafeLoader)
               except Exception as err:
