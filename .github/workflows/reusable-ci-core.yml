@@ -141,13 +141,11 @@ jobs:
       - name: Hassfest Validation
         if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short'
         uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
-
       - name: HACS Validation
         if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short' && github.event.repository.private != true
         uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
         with:
           category: integration
-
       - name: Setup Python (${{ inputs.python_version }} with 3.14 fallback)
         id: setup-py-primary
         if: needs.detect.outputs.is_python == 'true'
@@ -155,13 +153,11 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ inputs.python_version }}
-
       - name: Setup Python 3.14 (Fallback)
         if: needs.detect.outputs.is_python == 'true' && steps.setup-py-primary.outcome != 'success'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
-
       - name: Python Syntax, Type Check & Tiered Pytest
         if: needs.detect.outputs.is_python == 'true'
         env:
@@ -181,21 +177,18 @@ jobs:
             RUNNER="/tmp/ci_backend_runner.py"
           fi
           python "$RUNNER"
-
       - name: Upload Coverage to Codecov
         if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short' && hashFiles('coverage.xml') != ''
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         with:
           files: ./coverage.xml
           fail_ci_if_error: false
-
       - name: Setup Go
         if: needs.detect.outputs.is_go == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version: "1.27"
           cache: true
-
       - name: Go Tiered Validation
         if: needs.detect.outputs.is_go == 'true'
         env:
@@ -205,7 +198,6 @@ jobs:
           for d in $(find . -maxdepth 3 -name "go.mod" -not -path "*/vendor/*" -not -path "*/node_modules/*" -exec dirname {} \; | sort -u); do
             (cd "$d" && go vet ./... && if [ "$TIER" = "short" ]; then go test -short ./...; else go test -v -race -coverprofile=coverage.out ./... && python3 -c "import os, re, subprocess, sys; out = subprocess.check_output(['go', 'tool', 'cover', '-func=coverage.out'], text=True); m = re.search(r'^total:\s+\(statements\)\s+([\d.]+)%', out, re.M); pct = float(m.group(1)) if m else 0.0; req = float(os.environ.get('MIN_COVERAGE', '70')); print(f'Go coverage: {pct:.1f}% (min {req:.1f}%)'); sys.exit(0 if pct >= req else 1)"; fi)
           done
-
       - name: Setup .NET
         if: needs.detect.outputs.is_dotnet == 'true'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6

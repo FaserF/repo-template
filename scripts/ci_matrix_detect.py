@@ -393,63 +393,20 @@ def detect_matrix(
     }
 
 
+def _fmt_gh_val(val: Any) -> str:
+    return "true" if val is True else "false" if val is False else str(val)
+
+
 def _write_github_output(output_path: Path, data: dict[str, Any]) -> None:
-    lines: list[str] = []
-    for key in (
-        "archetype",
-        "tier",
-        "is_ha",
-        "is_addon",
-        "is_python",
-        "is_go",
-        "is_dotnet",
-        "is_flutter",
-        "is_php",
-        "is_node",
-        "is_docker",
-        "is_shell",
-        "is_docs",
-        "is_config_only",
-        "has_pwa",
-        "has_alembic",
-        "ha_domain",
-        "has_ha_panel",
-        "has_jellyfin_plugin",
-        "e2e_strategy",
-        "heavy_job_hint",
-        "deploy_komodo_stack_id",
-        "changed_backend",
-        "changed_frontend",
-        "changed_infra",
-        "changed_shell",
-    ):
-        val = data[key]
-        lines.append(
-            f"{key}={'true' if val is True else 'false' if val is False else val}"
-        )
+    lines = [
+        f"{k}={_fmt_gh_val(v)}"
+        for k, v in data.items()
+        if k not in {"frontend_dirs", "testing"}
+    ]
     lines.append(
         f"frontend_dirs={json.dumps(data['frontend_dirs'], separators=(',', ':'))}"
     )
-    testing = data["testing"]
-    for tkey in (
-        "short_cmd",
-        "normal_cmd",
-        "full_cmd",
-        "api_health_url",
-        "e2e_start_cmd",
-        "e2e_routes",
-        "e2e_on_pr",
-        "pwa_check",
-        "ux_compliance",
-        "ha_dev_on_pr",
-        "container_e2e",
-        "container_port",
-        "container_env",
-    ):
-        tval = testing[tkey]
-        lines.append(
-            f"testing_{tkey}={'true' if tval is True else 'false' if tval is False else tval}"
-        )
+    lines.extend(f"testing_{k}={_fmt_gh_val(v)}" for k, v in data["testing"].items())
     with output_path.open("a", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
@@ -458,30 +415,29 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Detect FaserF repo archetype, capabilities & CI tier."
     )
-    parser.add_argument("--repo-root", default=".", help="Path to repository root")
-    parser.add_argument("--project-type", default="", help="Optional hint project type")
-    parser.add_argument(
-        "--tier", default="auto", choices=["auto", "short", "normal", "full"]
-    )
-    parser.add_argument("--event", default=os.environ.get("GITHUB_EVENT_NAME", "push"))
-    parser.add_argument("--ref", default=os.environ.get("GITHUB_REF", ""))
-    parser.add_argument("--draft", action="store_true", help="Mark PR as draft")
-    parser.add_argument(
-        "--private", action="store_true", help="Mark repository as private"
-    )
-    parser.add_argument(
-        "--prerelease", action="store_true", help="Mark release as prerelease"
-    )
-    parser.add_argument("--bump-level", default="", help="Optional release bump level")
-    parser.add_argument("--labels", default="", help="Comma-separated PR labels")
-    parser.add_argument(
-        "--changed-files", default="", help="Comma-separated changed paths"
-    )
-    parser.add_argument("--diff-base", default="", help="Git ref to diff against HEAD")
-    parser.add_argument(
-        "--github-output", default="", help="Append outputs to GITHUB_OUTPUT file"
-    )
-    parser.add_argument("--pretty", action="store_true", help="Pretty-print JSON")
+    for flag, kw in (
+        ("--repo-root", {"default": ".", "help": "Path to repository root"}),
+        ("--project-type", {"default": "", "help": "Optional hint project type"}),
+        ("--tier", {"default": "auto", "choices": ["auto", "short", "normal", "full"]}),
+        ("--event", {"default": os.environ.get("GITHUB_EVENT_NAME", "push")}),
+        ("--ref", {"default": os.environ.get("GITHUB_REF", "")}),
+        ("--draft", {"action": "store_true", "help": "Mark PR as draft"}),
+        ("--private", {"action": "store_true", "help": "Mark repository as private"}),
+        (
+            "--prerelease",
+            {"action": "store_true", "help": "Mark release as prerelease"},
+        ),
+        ("--bump-level", {"default": "", "help": "Optional release bump level"}),
+        ("--labels", {"default": "", "help": "Comma-separated PR labels"}),
+        ("--changed-files", {"default": "", "help": "Comma-separated changed paths"}),
+        ("--diff-base", {"default": "", "help": "Git ref to diff against HEAD"}),
+        (
+            "--github-output",
+            {"default": "", "help": "Append outputs to GITHUB_OUTPUT file"},
+        ),
+        ("--pretty", {"action": "store_true", "help": "Pretty-print JSON"}),
+    ):
+        parser.add_argument(flag, **kw)
     args = parser.parse_args(argv)
 
     root = Path(args.repo_root).resolve()

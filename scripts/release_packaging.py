@@ -369,21 +369,12 @@ def _has_green_ci_for_sha(
             continue
         event = str(run.get("event") or "")
         # Require full/release or push/PR CI success on exact commit SHA.
-        if required_channel == "stable" and event in {
-            "push",
-            "pull_request",
-            "release",
-            "workflow_dispatch",
-        }:
-            print(
-                f"::notice::Reusing green CI run #{run.get('run_number')} ({event}) for SHA {sha[:7]} — skipping duplicate pre-release CI."
-            )
-            return True
-        if required_channel != "stable" and event in {
-            "push",
-            "pull_request",
-            "workflow_dispatch",
-        }:
+        allowed = (
+            {"push", "pull_request", "release", "workflow_dispatch"}
+            if required_channel == "stable"
+            else {"push", "pull_request", "workflow_dispatch"}
+        )
+        if event in allowed:
             print(
                 f"::notice::Reusing green CI run #{run.get('run_number')} ({event}) for SHA {sha[:7]} — skipping duplicate pre-release CI."
             )
@@ -401,30 +392,35 @@ def _is_patch_release(bump_level: str, tag: str) -> bool:
     return int(m.group(3)) > 0 if m else False
 
 
+def _emit_plan(channel: str, run_ci: str, tier: str, live: str, ai: str) -> int:
+    for k, v in (
+        ("effective_channel", channel),
+        ("run_ci_gate", run_ci),
+        ("ci_tier", tier),
+        ("run_live_e2e", live),
+        ("run_ai_verify", ai),
+    ):
+        _write_gh_output(k, v)
+    return 0
+
+
 def cmd_resolve_plan() -> int:
-    channel = os.environ.get("IN_CHANNEL", "stable")
-    tag = os.environ.get("IN_TAG", "")
-    mode = os.environ.get("IN_VERIFY_MODE", "auto") or "auto"
-    skip = os.environ.get("IN_SKIP_GATES", "false").lower() == "true"
-    ai_verify_in = os.environ.get("IN_AI_VERIFY", "false").lower() == "true"
-    draft = os.environ.get("IN_DRAFT", "false").lower() == "true"
-    is_private = os.environ.get("IS_PRIVATE", "false").lower() == "true"
-    bump_level = os.environ.get("IN_BUMP_LEVEL", "").strip().lower()
-    head_sha = os.environ.get("HEAD_SHA", "").strip()
-    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
-    token = os.environ.get("GH_TOKEN", "").strip()
+    env = os.environ
+    channel = env.get("IN_CHANNEL", "stable")
+    tag = env.get("IN_TAG", "")
+    mode = env.get("IN_VERIFY_MODE", "auto") or "auto"
+    skip = env.get("IN_SKIP_GATES", "false").lower() == "true"
+    ai_flag = "true" if env.get("IN_AI_VERIFY", "false").lower() == "true" else "false"
+    draft = env.get("IN_DRAFT", "false").lower() == "true"
+    is_private = env.get("IS_PRIVATE", "false").lower() == "true"
+    bump_level = env.get("IN_BUMP_LEVEL", "").strip().lower()
+    head_sha = env.get("HEAD_SHA", "").strip()
+    repo = env.get("GITHUB_REPOSITORY", "").strip()
+    token = env.get("GH_TOKEN", "").strip()
 
     if re.match(r"^v[0-9]+$", tag):
         print(f"::notice::Floating major tag '{tag}' — skipping release build & gates.")
-        for k, v in (
-            ("effective_channel", "floating"),
-            ("run_ci_gate", "false"),
-            ("ci_tier", "short"),
-            ("run_live_e2e", "false"),
-            ("run_ai_verify", "false"),
-        ):
-            _write_gh_output(k, v)
-        return 0
+        return _emit_plan("floating", "false", "short", "false", "false")
     is_pre = channel in {"alpha", "beta", "rc", "dev", "nightly"} or bool(
         re.search(r"-(alpha|beta|rc|dev|nightly)", tag)
         or re.search(r"[0-9](a|b|rc)[0-9]+$", tag)
@@ -435,54 +431,24 @@ def cmd_resolve_plan() -> int:
         print(
             "::warning::skip_gates enabled — bypassing pre-release CI/E2E/AI verification gates!"
         )
-        for k, v in (
-            ("effective_channel", channel),
-            ("run_ci_gate", "false"),
-            ("ci_tier", "short"),
-            ("run_live_e2e", "false"),
-            ("run_ai_verify", "false"),
-        ):
-            _write_gh_output(k, v)
-        return 0
-    if mode == "full":
+        return _emit_plan(channel, "false", "short", "false", "false")
+    if mode == "full" or (
+        mode == "auto"
+        and channel == "stable"
+        and not (is_private and _is_patch_release(bump_level, tag))
+    ):
         ci_tier, live_e2e, ai_verify = "full", "true", "true"
-    elif is_pre:
-        ci_tier, live_e2e, ai_verify = (
-            "short",
-            "false",
-            "true" if ai_verify_in else "false",
-        )
-    elif mode == "auto" and channel == "stable":
-        if is_private and _is_patch_release(bump_level, tag):
-            ci_tier, live_e2e, ai_verify = (
-                "normal",
-                "false",
-                "true" if ai_verify_in else "false",
-            )
-        else:
-            ci_tier, live_e2e, ai_verify = "full", "true", "true"
     else:
-        ci_tier, live_e2e, ai_verify = (
-            "normal",
-            "false",
-            "true" if ai_verify_in else "false",
-        )
+        ci_tier = "short" if is_pre else "normal"
+        live_e2e, ai_verify = "false", ai_flag
     if draft and mode == "auto":
         live_e2e = "false"
-    run_ci_gate = (
+    run_ci = (
         "false"
         if mode == "auto" and _has_green_ci_for_sha(repo, head_sha, token, channel)
         else "true"
     )
-    for k, v in (
-        ("effective_channel", channel),
-        ("run_ci_gate", run_ci_gate),
-        ("ci_tier", ci_tier),
-        ("run_live_e2e", live_e2e),
-        ("run_ai_verify", ai_verify),
-    ):
-        _write_gh_output(k, v)
-    return 0
+    return _emit_plan(channel, run_ci, ci_tier, live_e2e, ai_verify)
 
 
 def cmd_sync_target() -> int:

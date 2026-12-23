@@ -385,11 +385,11 @@ def sync_scripts_and_files(
             legacy_script.unlink()
             changes.scripts.append(
                 ChangeEntry(
-                    name=f".github/scripts/{script_name}",
-                    action="removed",
-                    old_ver=old_ver,
-                    new_ver=new_ver,
-                    note="Migrated to central repo-template runner scripts",
+                    f".github/scripts/{script_name}",
+                    "removed",
+                    old_ver,
+                    new_ver,
+                    "Migrated to central repo-template runner scripts",
                 )
             )
 
@@ -404,11 +404,11 @@ def sync_scripts_and_files(
                     shutil.copy2(src_file, dst_script)
                     changes.scripts.append(
                         ChangeEntry(
-                            name=f"scripts/{script_name}",
-                            action="updated",
-                            old_ver=old_local_ver,
-                            new_ver=new_ver,
-                            note="Updated local addon template script",
+                            f"scripts/{script_name}",
+                            "updated",
+                            old_local_ver,
+                            new_ver,
+                            "Updated local addon template script",
                         )
                     )
             elif script_name in addon_helpers:
@@ -416,38 +416,37 @@ def sync_scripts_and_files(
                 shutil.copy2(src_file, dst_script)
                 changes.scripts.append(
                     ChangeEntry(
-                        name=f"scripts/{script_name}",
-                        action="added",
-                        old_ver="—",
-                        new_ver=new_ver,
-                        note="Added local addon release/changelog helper",
+                        f"scripts/{script_name}",
+                        "added",
+                        "—",
+                        new_ver,
+                        "Added local addon release/changelog helper",
                     )
                 )
-        else:
-            if dst_script.is_file():
-                old_local_ver = extract_script_version(
-                    dst_script.read_text(encoding="utf-8", errors="ignore")
+        elif dst_script.is_file():
+            old_local_ver = extract_script_version(
+                dst_script.read_text(encoding="utf-8", errors="ignore")
+            )
+            dst_script.unlink()
+            changes.scripts.append(
+                ChangeEntry(
+                    f"scripts/{script_name}",
+                    "removed",
+                    old_local_ver,
+                    new_ver,
+                    "Removed redundant local copy (loaded centrally by reusable workflows)",
                 )
-                dst_script.unlink()
-                changes.scripts.append(
-                    ChangeEntry(
-                        name=f"scripts/{script_name}",
-                        action="removed",
-                        old_ver=old_local_ver,
-                        new_ver=new_ver,
-                        note="Removed redundant local copy (loaded centrally by reusable workflows)",
-                    )
+            )
+        elif old_ver != new_ver:
+            changes.scripts.append(
+                ChangeEntry(
+                    script_name,
+                    "centralized",
+                    old_ver,
+                    new_ver,
+                    "Central script version updated in repo-template",
                 )
-            elif old_ver != new_ver:
-                changes.scripts.append(
-                    ChangeEntry(
-                        name=script_name,
-                        action="centralized",
-                        old_ver=old_ver,
-                        new_ver=new_ver,
-                        note="Central script version updated in repo-template",
-                    )
-                )
+            )
 
 
 def seed_demo_fixture_if_missing(
@@ -457,13 +456,9 @@ def seed_demo_fixture_if_missing(
     template_dir: Path,
 ) -> None:
     """Seed canonical tests/fixtures/demo-data.json for HA integrations if absent."""
-    if repo_type != "ha-integration":
-        return
     dst = clone_path / "tests" / "fixtures" / "demo-data.json"
-    if dst.is_file():
-        return
     tpl = template_dir / "frontend-template" / "scaffold" / "demo-data.json.template"
-    if not tpl.is_file():
+    if repo_type != "ha-integration" or dst.is_file() or not tpl.is_file():
         return
 
     domain = clone_path.name.replace("ha-", "").replace("-", "_")
@@ -494,8 +489,8 @@ def seed_demo_fixture_if_missing(
     dst.write_text(content, encoding="utf-8", newline="\n")
     changes.configs.append(
         ChangeEntry(
-            name="tests/fixtures/demo-data.json",
-            action="added",
+            "tests/fixtures/demo-data.json",
+            "added",
             note="Seeded shared test & Pages preview demo fixture",
         )
     )
