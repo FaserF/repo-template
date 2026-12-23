@@ -103,18 +103,28 @@ jobs:
           fi
           python3 "$LIMIT_GUARD" --repo-root .
 
-      - name: Standardized README Sync Check
-        if: hashFiles('.github/hermes-repo.yml') != ''
+      - name: Standardized README Sync & Parity Check
+        if: hashFiles('.github/repo-config.yml', '.github/hermes-repo.yml') != ''
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts"
           README_RENDER="scripts/render_readme.py"
           if [ -f "$README_RENDER" ]; then
             python3 "$README_RENDER" --check
           else
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/readme_sections.py" -o /tmp/readme_sections.py || exit 0
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/render_readme.py" -o /tmp/render_readme.py || exit 0
+            curl -fsSL "$BASE_RAW/readme_sections.py" -o /tmp/readme_sections.py || exit 0
+            curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
+            curl -fsSL "$BASE_RAW/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
+            curl -fsSL "$BASE_RAW/render_readme.py" -o /tmp/render_readme.py || exit 0
             PYTHONPATH=/tmp python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@${{ inputs.template_ref || 'v8' }} (will be synced on next Fleet Template Sync)."
+          fi
+          PARITY_CHECK="scripts/check_readme_parity.py"
+          if [ -f "$PARITY_CHECK" ]; then
+            python3 "$PARITY_CHECK" --root .
+          else
+            curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
+            curl -fsSL "$BASE_RAW/check_readme_parity.py" -o /tmp/check_readme_parity.py || exit 0
+            PYTHONPATH=/tmp python3 /tmp/check_readme_parity.py --root . || echo "::warning::README parity check reported warnings."
           fi
 
       - name: Markdown & Docs Linter (markdownlint-cli2)
