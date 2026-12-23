@@ -48,6 +48,7 @@ except ImportError as _update_exc:
             "pip install 'faserf-addon-sdk[update]'"
         ) from _update_err
 
+
 __all__ = [
     "BACKUP_FORMAT_VERSION",
     "HEALTH_SCHEMA_VERSION",

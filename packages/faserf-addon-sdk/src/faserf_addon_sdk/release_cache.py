@@ -25,7 +25,9 @@ _BACKOFF_MAX_SECONDS = 21600.0
 
 
 def _compute_rate_limit_wait(headers: Any, now: float) -> float:
-    retry_after = str(headers.get("Retry-After") or headers.get("retry-after") or "").strip()
+    retry_after = str(
+        headers.get("Retry-After") or headers.get("retry-after") or ""
+    ).strip()
     if retry_after.isdigit():
         return max(60.0, min(float(int(retry_after)), 86400.0))
     if retry_after:
@@ -93,7 +95,9 @@ class ETagReleaseCache:
                 try:
                     self.cache_path.unlink(missing_ok=True)
                 except OSError as exc:
-                    _LOGGER.debug("Failed to remove ETag cache %s: %s", self.cache_path, exc)
+                    _LOGGER.debug(
+                        "Failed to remove ETag cache %s: %s", self.cache_path, exc
+                    )
 
     def get_entry(self, url: str) -> dict[str, Any] | None:
         with self._lock:
@@ -144,7 +148,9 @@ class ETagReleaseCache:
             }
             self._save()
 
-    def _record_backoff(self, url: str, wait_seconds: float, now: float, *, step: int) -> None:
+    def _record_backoff(
+        self, url: str, wait_seconds: float, now: float, *, step: int
+    ) -> None:
         with self._lock:
             cur = self._entries.setdefault(url, {})
             cur["next_allowed_at"] = now + wait_seconds
@@ -177,7 +183,9 @@ class ETagReleaseCache:
         etag = str(entry.get("etag") or "") if entry else ""
         req_headers = self._build_headers(headers, etag=etag)
         try:
-            resp = await client.get(url, headers=req_headers, timeout=self.timeout_seconds)
+            resp = await client.get(
+                url, headers=req_headers, timeout=self.timeout_seconds
+            )
             if resp.status_code == 304 and entry is not None and "data" in entry:
                 self._touch(url, ts)
                 return entry["data"]
@@ -192,7 +200,9 @@ class ETagReleaseCache:
                 return None
             if resp.status_code >= 400:
                 step = int((entry or {}).get("backoff_step") or 0) + 1
-                wait = min(_BACKOFF_BASE_SECONDS * (2 ** (step - 1)), _BACKOFF_MAX_SECONDS)
+                wait = min(
+                    _BACKOFF_BASE_SECONDS * (2 ** (step - 1)), _BACKOFF_MAX_SECONDS
+                )
                 self._record_backoff(url, wait, ts, step=step)
                 if entry is not None and "data" in entry:
                     return entry["data"]

@@ -24,7 +24,11 @@ SUPERVISOR_URL = "http://supervisor"
 
 
 def _load_settings(path: Path) -> dict[str, Any]:
-    defaults: dict[str, Any] = {"channel": "stable", "auto_mode": "check_only", "skip_version": None}
+    defaults: dict[str, Any] = {
+        "channel": "stable",
+        "auto_mode": "check_only",
+        "skip_version": None,
+    }
     if not path.is_file():
         return defaults
     try:
@@ -105,7 +109,9 @@ def register_update_routes(
         _broadcast()
         settings = state["settings"]
         channel: Channel = (
-            settings["channel"] if settings.get("channel") in ("stable", "beta", "dev") else "stable"
+            settings["channel"]
+            if settings.get("channel") in ("stable", "beta", "dev")
+            else "stable"
         )
         async with ClientSession() as session:
             checker = UpdateChecker(
@@ -137,7 +143,8 @@ def register_update_routes(
                 **state,
                 "installed_version": installed_version,
                 "owner_repo": owner_repo,
-                "install_supported": can_supervisor_update and bool(os.environ.get("SUPERVISOR_TOKEN")),
+                "install_supported": can_supervisor_update
+                and bool(os.environ.get("SUPERVISOR_TOKEN")),
             }
         )
 
@@ -179,7 +186,9 @@ def register_update_routes(
         state["pct"] = 20
         _broadcast()
         async with ClientSession() as session:
-            status, payload = await _supervisor_request(session, "POST", "/addons/self/update")
+            status, payload = await _supervisor_request(
+                session, "POST", "/addons/self/update"
+            )
         if status >= 400 or status == 0:
             state["phase"] = "failed"
             state["error"] = str(payload.get("message") or f"supervisor_http_{status}")
