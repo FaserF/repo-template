@@ -207,7 +207,13 @@ jobs:
         if: needs.detect.outputs.is_dotnet == 'true'
         env:
           TIER: ${{ needs.detect.outputs.tier }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          if [ -n "$GH_TOKEN" ]; then
+            dotnet nuget update source github-faserf --username x-access-token --password "$GH_TOKEN" --store-password-in-clear-text >/dev/null 2>&1 \
+              || dotnet nuget add source "https://nuget.pkg.github.com/FaserF/index.json" --name github-faserf --username x-access-token --password "$GH_TOKEN" --store-password-in-clear-text >/dev/null 2>&1 \
+              || true
+          fi
           dotnet restore
           dotnet build -c Release --no-restore
           if [ "$TIER" != "short" ]; then

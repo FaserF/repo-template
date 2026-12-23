@@ -1,12 +1,15 @@
-name: Publish Packages (npm + Maven)
+name: Publish Packages (NuGet + npm + Maven)
 
 on:
-  push:
-    branches: [main]
+  release:
+    types: [published]
+  pull_request:
     paths:
       - "VERSION"
       - "frontend-template/**"
       - "android-packages/**"
+      - "packages/FaserF.Jellyfin.Common/**"
+      - "packages/FaserF.Jellyfin.Common.Tests/**"
       - "scripts/tokens/**"
       - ".github/workflows/publish-packages.yml"
   workflow_dispatch:
@@ -16,8 +19,31 @@ permissions:
   packages: write
 
 jobs:
+  publish-nuget:
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Test & pack FaserF.Jellyfin.Common
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || '' }}
+        run: python3 scripts/release_publish_pkgs.py nuget-packages
+
+      - name: Publish FaserF.Jellyfin.Common to GitHub Packages
+        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: python3 scripts/release_publish_pkgs.py nuget-publish
+
   publish-npm:
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +67,7 @@ jobs:
           npm test
 
       - name: Publish changed workspace versions to GitHub Packages
+        if: github.event_name != 'pull_request'
         working-directory: frontend-template
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,7 +85,8 @@ jobs:
           done
 
   publish-maven:
-    runs-on: ubuntu-latest
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -77,7 +105,15 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
-      - name: Test and publish de.faserf Maven AARs
+      - name: Test de.faserf Maven AARs
+        working-directory: android-packages
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+
+      - name: Publish de.faserf Maven AARs
+        if: github.event_name != 'pull_request'
         working-directory: android-packages
         env:
           GITHUB_ACTOR: ${{ github.actor }}
@@ -85,8 +121,6 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < ../VERSION)
-          chmod +x ./gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease
           for mod in compose-designsystem media-core ecosystem-core; do
             URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/${mod}/${VER}/${mod}-${VER}.pom"
             HTTP_CODE=$(curl -sS -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)

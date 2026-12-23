@@ -104,16 +104,8 @@ jobs:
     steps:
       - name: Check Bot App Secrets
         id: app-token-check
-        env:
-          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
-          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
-        run: |
-          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
-          fi
+        env: { BOT_APP_ID: "${{ secrets.BOT_APP_ID }}", BOT_PRIVATE_KEY: "${{ secrets.BOT_PRIVATE_KEY }}" }
+        run: test -n "$BOT_APP_ID" && test -n "$BOT_PRIVATE_KEY" && echo "ready=true" >> "$GITHUB_OUTPUT" || (echo "ready=false" >> "$GITHUB_OUTPUT" && echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN.")
 
       - name: Generate Bot Token
         id: app-token
@@ -150,7 +142,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py; do
+          for f in version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_nuget.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             elif [ -f ".github/scripts/$f" ]; then
@@ -207,46 +199,26 @@ jobs:
       - name: Detect HA Integration Frontend
         id: ha-frontend
         shell: bash
-        run: |
-          if [ -f "hacs.json" ] && [ -f "frontend/package.json" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
+        run: test -f hacs.json && test -f frontend/package.json && echo "enabled=true" >> "$GITHUB_OUTPUT" || echo "enabled=false" >> "$GITHUB_OUTPUT"
       - name: Setup Node.js for HA Frontend Release
         if: steps.meta.outputs.skip_release != 'true' && steps.ha-frontend.outputs.enabled == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: "26"
-          registry-url: "https://npm.pkg.github.com"
-          scope: "@faserf"
-          cache: "npm"
-          cache-dependency-path: "frontend/package-lock.json"
-
+        with: { node-version: "26", registry-url: "https://npm.pkg.github.com", scope: "@faserf", cache: "npm", cache-dependency-path: "frontend/package-lock.json" }
       - name: Build HA Integration Frontend
         if: steps.meta.outputs.skip_release != 'true' && steps.ha-frontend.outputs.enabled == 'true'
         working-directory: frontend
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        env: { NODE_AUTH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         shell: bash
-        run: |
-          npm ci
-          if node -e "const s=require('./package.json').scripts||{}; process.exit(s['build:release']?0:1)"; then
-            npm run build:release
-          else
-            npm run build
-          fi
+        run: npm ci && (node -e "const s=require('./package.json').scripts||{}; process.exit(s['build:release']?0:1)" && npm run build:release || npm run build)
       - name: Package HACS Zip Release
         id: hacs-zip
         if: steps.meta.outputs.skip_release != 'true'
-        env:
-          TARGET_VER: ${{ steps.meta.outputs.version }}
+        env: { TARGET_VER: "${{ steps.meta.outputs.version }}" }
         shell: bash
         run: python3 /tmp/fleet-scripts/release_packaging.py hacs-zip
 
-      - name: Setup .NET for Jellyfin Plugin Release
-        if: steps.meta.outputs.skip_release != 'true' && hashFiles('meta.json') != '' && hashFiles('manifest.json') != '' && hashFiles('*.sln') != ''
+      - name: Setup .NET for Jellyfin Plugin & NuGet Packages
+        if: steps.meta.outputs.skip_release != 'true' && ((hashFiles('meta.json') != '' && hashFiles('manifest.json') != '' && hashFiles('*.sln') != '') || hashFiles('packages/*/*.csproj') != '')
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: "10.0.x"
@@ -264,6 +236,11 @@ jobs:
             echo "files=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if [ -n "${{ secrets.GITHUB_TOKEN }}" ]; then
+            dotnet nuget update source github-faserf --username x-access-token --password "${{ secrets.GITHUB_TOKEN }}" --store-password-in-clear-text >/dev/null 2>&1 \
+              || dotnet nuget add source "https://nuget.pkg.github.com/FaserF/index.json" --name github-faserf --username x-access-token --password "${{ secrets.GITHUB_TOKEN }}" --store-password-in-clear-text >/dev/null 2>&1 \
+              || true
+          fi
           python3 /tmp/fleet-scripts/release_packaging.py jellyfin-zip
           if [ -n "$(git status --porcelain manifest.json meta.json)" ]; then
             git config user.name "faserf-hermes-agent[bot]"
@@ -272,6 +249,13 @@ jobs:
             git commit -m "chore(release): update Jellyfin plugin manifest & meta to ${TARGET_VER} [skip ci]"
             git push origin "HEAD:${{ github.ref_name }}" || true
           fi
+
+      - name: Build, Test & Pack NuGet Packages
+        id: nuget-packages
+        if: steps.meta.outputs.skip_release != 'true'
+        env: { RELEASE_TAG: "${{ steps.meta.outputs.tag }}" }
+        shell: bash
+        run: python3 /tmp/fleet-scripts/release_publish_nuget.py nuget-packages
 
       - name: Build & Test Universal Python Packages
         id: py-packages
@@ -314,6 +298,14 @@ jobs:
             )
           done
 
+      - name: Pack npm Release Tarballs
+        id: npm-tarballs
+        if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
+        env:
+          NPM_ROOTS: ${{ steps.npm-pub-detect.outputs.roots }}
+        shell: bash
+        run: python3 /tmp/fleet-scripts/release_publish_pkgs.py npm-pack
+
       - name: Package FaserF AGY Theme Asset (if present)
         id: agy-theme-zip
         if: steps.meta.outputs.skip_release != 'true'
@@ -329,14 +321,18 @@ jobs:
             echo "files=" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Combine All Release Artifacts
+        id: all-assets
+        if: steps.meta.outputs.skip_release != 'true'
+        env: { FILES_EXTRA: "${{ inputs.extra_files }}", FILES_JELLYFIN: "${{ steps.jellyfin-zip.outputs.files }}", FILES_HACS: "${{ steps.hacs-zip.outputs.files }}", FILES_PY: "${{ steps.py-packages.outputs.files }}", FILES_NUGET: "${{ steps.nuget-packages.outputs.files }}", FILES_NPM: "${{ steps.npm-tarballs.outputs.files }}", FILES_THEME: "${{ steps.agy-theme-zip.outputs.files }}" }
+        shell: bash
+        run: python3 /tmp/fleet-scripts/release_publish_nuget.py combine-files
       - name: Generate Release SHA256SUMS.txt
         id: sha256sums
         if: steps.meta.outputs.skip_release != 'true'
-        env:
-          FILES: ${{ inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files || steps.agy-theme-zip.outputs.files }}
+        env: { FILES: "${{ steps.all-assets.outputs.files }}" }
         shell: bash
         run: python3 /tmp/fleet-scripts/release_packaging.py sha256sums
-
       - name: Publish or Update GitHub Release
         if: steps.meta.outputs.skip_release != 'true'
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
@@ -345,10 +341,15 @@ jobs:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.tag }}
           body_path: /tmp/gh_release_body.md
-          files: ${{ steps.sha256sums.outputs.files || inputs.extra_files || steps.jellyfin-zip.outputs.files || steps.hacs-zip.outputs.files || steps.py-packages.outputs.files || steps.agy-theme-zip.outputs.files }}
+          files: ${{ steps.sha256sums.outputs.files || steps.all-assets.outputs.files }}
           draft: ${{ inputs.draft }}
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           overwrite_files: true
+      - name: Publish NuGet Packages to GitHub Packages
+        if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.nuget-packages.outputs.files != ''
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}", GITHUB_REPOSITORY_OWNER: "${{ github.repository_owner }}" }
+        shell: bash
+        run: python3 /tmp/fleet-scripts/release_publish_nuget.py nuget-publish
 
       - name: Publish npm Packages
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true && steps.npm-pub-detect.outputs.has_npm == 'true'
@@ -387,16 +388,8 @@ jobs:
 
       - name: Check Bot App Secrets
         id: app-token-check-2
-        env:
-          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
-          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
-        run: |
-          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN."
-          fi
+        env: { BOT_APP_ID: "${{ secrets.BOT_APP_ID }}", BOT_PRIVATE_KEY: "${{ secrets.BOT_PRIVATE_KEY }}" }
+        run: test -n "$BOT_APP_ID" && test -n "$BOT_PRIVATE_KEY" && echo "ready=true" >> "$GITHUB_OUTPUT" || (echo "ready=false" >> "$GITHUB_OUTPUT" && echo "::notice::GitHub App bot token unavailable; falling back to GITHUB_TOKEN.")
 
       - name: Generate Counterpart Sync Token
         id: sync-token

@@ -407,20 +407,35 @@ def main(argv: list[str] | None = None) -> int:
         "command",
         choices=(
             "py-packages",
+            "nuget-packages",
+            "nuget-publish",
             "npm-detect",
             "npm-align",
+            "npm-pack",
             "npm-publish",
+            "combine-files",
             "git-bump-tag",
             "floating-tag",
             "post-dev-bump",
         ),
     )
     args = parser.parse_args(argv)
+    from release_publish_nuget import (
+        cmd_combine_files,
+        cmd_npm_pack,
+        cmd_nuget_packages,
+        cmd_nuget_publish,
+    )
+
     dispatch = {
         "py-packages": cmd_py_packages,
+        "nuget-packages": cmd_nuget_packages,
+        "nuget-publish": cmd_nuget_publish,
         "npm-detect": cmd_npm_detect,
         "npm-align": cmd_npm_align,
+        "npm-pack": cmd_npm_pack,
         "npm-publish": cmd_npm_publish,
+        "combine-files": cmd_combine_files,
         "git-bump-tag": cmd_git_bump_tag,
         "floating-tag": cmd_floating_tag,
         "post-dev-bump": cmd_post_dev_bump,

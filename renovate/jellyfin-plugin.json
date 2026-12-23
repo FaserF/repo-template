@@ -42,6 +42,19 @@
         "/^Microsoft\\.Extensions\\./"
       ],
       "allowedVersions": "<11.0.0"
+    },
+    {
+      "description": "Track FaserF.Jellyfin.Common from GitHub Packages NuGet feed",
+      "matchManagers": [
+        "nuget"
+      ],
+      "matchPackageNames": [
+        "FaserF.Jellyfin.Common"
+      ],
+      "registryUrls": [
+        "https://nuget.pkg.github.com/FaserF/index.json"
+      ],
+      "automerge": false
     }
   ]
 }

@@ -8,6 +8,8 @@ __pycache__/
 build/
 dist/
 dist_py/
+dist_nuget/
+dist_npm/
 frontend-template/*/dist/
 *.egg-info/
 .eggs/

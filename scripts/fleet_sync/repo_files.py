@@ -332,6 +332,27 @@ def sync_scripts_and_files(
                     )
                 )
 
+    # Sync centralized Jellyfin plugin toolchain files (nuget.config, global.json, build-local.ps1)
+    jf_tpl_dir = template_dir / "templates" / "jellyfin-plugin"
+    if repo_type == "jellyfin-plugin" and jf_tpl_dir.is_dir():
+        for jf_name in ("nuget.config", "global.json", "build-local.ps1"):
+            src_jf = jf_tpl_dir / jf_name
+            if not src_jf.is_file():
+                continue
+            dst_jf = clone_path / jf_name
+            had_jf = dst_jf.is_file()
+            old_jf = dst_jf.read_text(encoding="utf-8", errors="ignore") if had_jf else ""
+            new_jf = src_jf.read_text(encoding="utf-8")
+            if old_jf != new_jf:
+                dst_jf.write_text(new_jf, encoding="utf-8", newline="\n")
+                changes.configs.append(
+                    ChangeEntry(
+                        name=jf_name,
+                        action="updated" if had_jf else "added",
+                        note="Synced centralized Jellyfin plugin toolchain file from repo-template",
+                    )
+                )
+
     prev_scripts: dict[str, str] = (
         prev_manifest.get("scripts", {})
         if isinstance(prev_manifest.get("scripts"), dict)

@@ -177,9 +177,6 @@ def cmd_jellyfin_zip() -> int:
     meta["version"] = ver4
     meta["changelog"] = changelog
     meta["timestamp"] = now_iso
-    meta_path.write_text(
-        json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
 
     subprocess.run(["dotnet", "restore"], check=True)
     subprocess.run(
@@ -217,11 +214,38 @@ def cmd_jellyfin_zip() -> int:
         if p.is_dir() and not p.name.endswith(".Tests")
     )[0]
     out_dir = sorted((plugin_proj / "bin" / "Release").glob("net*"))[0]
+    bundled_dlls: set[str] = set()
     for ext in ("*.dll", "*.pdb"):
         for f in out_dir.glob(ext):
+            if ext == "*.dll" and f.name.startswith(
+                (
+                    "Jellyfin.Controller",
+                    "Jellyfin.Model",
+                    "Jellyfin.Data",
+                    "Jellyfin.Extensions",
+                    "Jellyfin.Database",
+                    "MediaBrowser.",
+                )
+            ):
+                continue
             shutil.copy2(f, dist / f.name)
+            if ext == "*.dll":
+                bundled_dlls.add(f.name)
     for png in plugin_proj.glob("*.png"):
         shutil.copy2(png, dist / png.name)
+
+    existing_assemblies = meta.get("assemblies")
+    if isinstance(existing_assemblies, list):
+        merged_assemblies = sorted(
+            {str(a) for a in existing_assemblies if a} | bundled_dlls
+        )
+        meta["assemblies"] = merged_assemblies
+    elif bundled_dlls:
+        meta["assemblies"] = sorted(bundled_dlls)
+
+    meta_path.write_text(
+        json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     shutil.copy2(meta_path, dist / "meta.json")
 
     with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as zf:
