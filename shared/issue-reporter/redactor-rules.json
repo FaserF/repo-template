@@ -22,7 +22,8 @@
     "script", "scene", "group", "template", "light", "cover", "climate",
     "media_player", "device_tracker", "calendar", "weather", "notify",
     "timer", "button", "number", "select", "input_boolean", "input_number",
-    "input_select", "input_text", "input_datetime"
+    "input_select", "input_text", "input_datetime", "www.googleapis.com",
+    "googleapis.com"
   ],
   "scrubbers": [
     {
