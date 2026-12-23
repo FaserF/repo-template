@@ -44,8 +44,10 @@ fun ShopStudioApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val filters = listOf("All", "Draft", "Queued", "Published")
     var selectedFilter by remember { mutableStateOf("All") }
     var newIdea by remember { mutableStateOf("") }
-    val drafts = remember { mutableStateListOf<ShopDraftItem>() }
-    var fromCache by remember { mutableStateOf(false) }
+    val cached = remember { env.client.peekShopDrafts() }
+    val drafts = remember { mutableStateListOf<ShopDraftItem>().apply { cached?.let(::addAll) } }
+    var fromCache by remember { mutableStateOf(cached != null) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
@@ -53,9 +55,11 @@ fun ShopStudioApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
 
     LaunchedEffect(refreshTick, unlocked) {
         if (!unlocked) return@LaunchedEffect
+        isRefreshing = true
         val res = env.client.getShopDrafts()
         fromCache = res.fromCache
         drafts.clear(); drafts.addAll(res.data)
+        isRefreshing = false
     }
 
     val visibleDrafts = remember(drafts.toList(), selectedFilter) {
@@ -69,10 +73,15 @@ fun ShopStudioApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Digital product drafts & publish queue",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
         if (!unlocked) {
             CapabilityLockedBanner(capability = "shop_studio", onRetry = { refreshTick++ })
+            return@VirtualAppScaffold
+        }
+        if (isRefreshing && drafts.isEmpty()) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
             return@VirtualAppScaffold
         }
         if (fromCache) {

@@ -78,6 +78,7 @@ fun VirtualAppsHubGrid(
     modifier: Modifier = Modifier,
     isTv: Boolean = detectTvFormFactor(LocalContext.current),
     title: String = "Apps",
+    isSyncing: Boolean = false,
 ) {
     var selectedCategory by remember { mutableStateOf<VirtualAppCategory?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -92,41 +93,50 @@ fun VirtualAppsHubGrid(
         }
     }
 
-    if (isTv) {
-        VirtualAppsTvGrid(
-            title = title,
-            apps = filteredApps,
-            selectedCategory = selectedCategory,
-            availableCapabilities = availableCapabilities,
-            isOnline = isOnline,
-            actionTarget = actionTarget,
-            isAliasEnabled = isAliasEnabled,
-            onSelectCategory = { selectedCategory = it },
-            onOpenApp = onOpenApp,
-            onRequestActions = { actionTarget = it },
-            onDismissActions = { actionTarget = null },
-            onPinShortcut = onPinShortcut,
-            onToggleAlias = onToggleAlias,
-            modifier = modifier,
-        )
-    } else {
-        PhoneVirtualAppsGrid(
-            title = title,
-            apps = filteredApps,
-            searchQuery = searchQuery,
-            selectedCategory = selectedCategory,
-            availableCapabilities = availableCapabilities,
-            isOnline = isOnline,
-            actionTarget = actionTarget,
-            isAliasEnabled = isAliasEnabled,
-            onQueryChange = { searchQuery = it },
-            onSelectCategory = { selectedCategory = it },
-            onOpenApp = onOpenApp,
-            onRequestActions = { actionTarget = it },
-            onDismissActions = { actionTarget = null },
-            onPinShortcut = onPinShortcut,
-            onToggleAlias = onToggleAlias,
-            modifier = modifier,
+    Box(modifier = modifier) {
+        if (isTv) {
+            VirtualAppsTvGrid(
+                title = title,
+                apps = filteredApps,
+                selectedCategory = selectedCategory,
+                availableCapabilities = availableCapabilities,
+                isOnline = isOnline,
+                actionTarget = actionTarget,
+                isAliasEnabled = isAliasEnabled,
+                onSelectCategory = { selectedCategory = it },
+                onOpenApp = onOpenApp,
+                onRequestActions = { actionTarget = it },
+                onDismissActions = { actionTarget = null },
+                onPinShortcut = onPinShortcut,
+                onToggleAlias = onToggleAlias,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            PhoneVirtualAppsGrid(
+                title = title,
+                apps = filteredApps,
+                searchQuery = searchQuery,
+                selectedCategory = selectedCategory,
+                availableCapabilities = availableCapabilities,
+                isOnline = isOnline,
+                actionTarget = actionTarget,
+                isAliasEnabled = isAliasEnabled,
+                onQueryChange = { searchQuery = it },
+                onSelectCategory = { selectedCategory = it },
+                onOpenApp = onOpenApp,
+                onRequestActions = { actionTarget = it },
+                onDismissActions = { actionTarget = null },
+                onPinShortcut = onPinShortcut,
+                onToggleAlias = onToggleAlias,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        de.faserf.designsystem.glass.SkeletonSyncBadge(
+            syncing = isSyncing,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 16.dp, end = if (isTv) 44.dp else 16.dp),
         )
     }
 }

@@ -42,19 +42,23 @@ import org.json.JSONObject
 @Composable
 fun TeamAgoraApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     var tab by remember { mutableIntStateOf(0) }
-    val specialists = remember { mutableStateListOf<AgoraSpecialist>() }
-    val threads = remember { mutableStateListOf<AgoraThread>() }
-    val tasks = remember { mutableStateListOf<AgoraKanbanTask>() }
-    var fromCache by remember { mutableStateOf(false) }
+    val cached = remember { env.client.peekAgoraThreads() }
+    val specialists = remember { mutableStateListOf<AgoraSpecialist>().apply { cached?.specialists?.let(::addAll) } }
+    val threads = remember { mutableStateListOf<AgoraThread>().apply { cached?.threads?.let(::addAll) } }
+    val tasks = remember { mutableStateListOf<AgoraKanbanTask>().apply { cached?.tasks?.let(::addAll) } }
+    var fromCache by remember { mutableStateOf(cached != null) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
     LaunchedEffect(refreshTick) {
+        isRefreshing = true
         val res = env.client.getAgoraThreads()
         fromCache = res.fromCache
         specialists.clear(); specialists.addAll(res.data.specialists)
         threads.clear(); threads.addAll(res.data.threads)
         tasks.clear(); tasks.addAll(res.data.tasks)
+        isRefreshing = false
     }
 
     VirtualAppScaffold(
@@ -62,8 +66,13 @@ fun TeamAgoraApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Specialists, Council debates & Kanban board",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
+        if (isRefreshing && threads.isEmpty() && specialists.isEmpty() && tasks.isEmpty()) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
+            return@VirtualAppScaffold
+        }
         if (fromCache) {
             OfflineBanner("Offline cache — Council triggers & Kanban moves queue locally.")
             Spacer(Modifier.height(8.dp))

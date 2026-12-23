@@ -1,7 +1,24 @@
 package de.faserf.designsystem.glass
 
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalContext
 import de.faserf.designsystem.tokens.FaserfGlassTokens
 import kotlin.math.ceil
+
+/** Process/screen-scoped hardware glass tier used to gate blurs, glows, and skeleton shimmer. */
+val LocalFaserfGlassTier = staticCompositionLocalOf { FaserfGlassTier.TV_TONAL_GLASS }
+
+@Composable
+fun rememberAdaptiveGlassTier(
+    context: Context = LocalContext.current,
+    oledMode: Boolean = false,
+    reduceMotion: Boolean = false,
+): FaserfGlassTier = remember(context, oledMode, reduceMotion) {
+    FaserfGlassTier.detect(context, oledMode = oledMode, reduceMotion = reduceMotion)
+}
 
 /**
  * Rolling p95 frame-time governor that downgrades [FaserfGlassTier] when frame deltas

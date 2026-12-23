@@ -47,12 +47,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    val threads = remember { mutableStateListOf<HermesChatThread>() }
+    val threads = remember { mutableStateListOf<HermesChatThread>().apply { env.client.peekThreads()?.let(::addAll) } }
     val messages = remember { mutableStateListOf<HermesChatMessage>() }
-    var activeThreadId by remember { mutableStateOf("main") }
+    var activeThreadId by remember { mutableStateOf(threads.firstOrNull()?.id ?: "main") }
     var draft by remember { mutableStateOf("") }
     var voiceActive by remember { mutableStateOf(false) }
-    var fromCache by remember { mutableStateOf(false) }
+    var fromCache by remember { mutableStateOf(threads.isNotEmpty()) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var statusNote by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
@@ -61,6 +62,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     }
 
     LaunchedEffect(refreshTick) {
+        isRefreshing = true
         val tRes = env.client.getThreads()
         fromCache = tRes.fromCache
         threads.clear()
@@ -80,6 +82,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         messages.clear()
         messages.addAll(mRes.data)
         if (mRes.fromCache) fromCache = true
+        isRefreshing = false
     }
 
     LaunchedEffect(activeThreadId) {
@@ -115,8 +118,13 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Specialist threads synced with Hermes Hub",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
+        if (isRefreshing && messages.isEmpty() && threads.isEmpty()) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
+            return@VirtualAppScaffold
+        }
         if (fromCache || !env.isOnline) {
             OfflineBanner("Offline cache active — outgoing messages queue in the outbox.")
             Spacer(Modifier.height(8.dp))

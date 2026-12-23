@@ -39,22 +39,25 @@ import kotlinx.coroutines.launch
 @Composable
 fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    var overview by remember { mutableStateOf(AgyOverview()) }
-    var selectedNode by remember { mutableStateOf("primary") }
+    var overview by remember { mutableStateOf(env.client.peekAgyOverview() ?: AgyOverview()) }
+    var selectedNode by remember { mutableStateOf(overview.nodes.firstOrNull()?.node ?: "primary") }
     var taskPrompt by remember { mutableStateOf("") }
     var replyTargetId by remember { mutableStateOf<String?>(null) }
     var replyText by remember { mutableStateOf("") }
-    var fromCache by remember { mutableStateOf(false) }
+    var fromCache by remember { mutableStateOf(overview.nodes.isNotEmpty()) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
     LaunchedEffect(refreshTick) {
+        isRefreshing = true
         val res = env.client.getAgyOverview()
         fromCache = res.fromCache
         overview = res.data
         if (overview.nodes.isNotEmpty() && overview.nodes.none { it.node == selectedNode }) {
             selectedNode = overview.nodes.first().node
         }
+        isRefreshing = false
     }
 
     val activeNodeQuota: AgyNodeQuota? = overview.nodes.firstOrNull { it.node == selectedNode }
@@ -64,8 +67,13 @@ fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Quota gauges & autonomous task control",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
+        if (isRefreshing && overview.nodes.isEmpty() && overview.tasks.isEmpty()) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
+            return@VirtualAppScaffold
+        }
         if (fromCache) {
             OfflineBanner("Offline cache — actions queue in the outbox until reconnected.")
             Spacer(Modifier.height(8.dp))

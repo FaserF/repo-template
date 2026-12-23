@@ -36,10 +36,11 @@ import kotlinx.coroutines.launch
 @Composable
 fun CodingFleetApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    var snapshot by remember { mutableStateOf(CodingFleetSnapshot()) }
-    var selectedSessionId by remember { mutableStateOf("new") }
+    var snapshot by remember { mutableStateOf(env.client.peekPaseoSessions() ?: CodingFleetSnapshot()) }
+    var selectedSessionId by remember { mutableStateOf(snapshot.sessions.firstOrNull()?.id ?: "new") }
     var promptDraft by remember { mutableStateOf("") }
-    var fromCache by remember { mutableStateOf(false) }
+    var fromCache by remember { mutableStateOf(snapshot.sessions.isNotEmpty()) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
@@ -47,12 +48,14 @@ fun CodingFleetApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
 
     LaunchedEffect(refreshTick, unlocked) {
         if (!unlocked) return@LaunchedEffect
+        isRefreshing = true
         val res = env.client.getPaseoSessions()
         fromCache = res.fromCache
         snapshot = res.data
         if (snapshot.sessions.isNotEmpty() && selectedSessionId == "new") {
             selectedSessionId = snapshot.sessions.first().id
         }
+        isRefreshing = false
     }
 
     VirtualAppScaffold(
@@ -60,10 +63,15 @@ fun CodingFleetApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Paseo sessions, open PRs & CI checks",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
         if (!unlocked) {
             CapabilityLockedBanner(capability = "paseo", onRetry = { refreshTick++ })
+            return@VirtualAppScaffold
+        }
+        if (isRefreshing && snapshot.sessions.isEmpty() && snapshot.pullRequests.isEmpty()) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
             return@VirtualAppScaffold
         }
         if (fromCache) {

@@ -69,6 +69,11 @@ internal fun DevicesAndCastTabUi(
             }
         }
 
+        if (state.isScanning && state.discoveredEndpoints.isEmpty()) {
+            item {
+                de.faserf.designsystem.glass.SkeletonListRows(count = 3, rowHeight = 58.dp)
+            }
+        }
         if (state.discoveredEndpoints.isNotEmpty()) {
             item { Text(stringResource(R.string.tvr_discovered_lan), color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             items(state.discoveredEndpoints, key = { "${it.host}:${it.adbPort}:${it.companionPort}" }) { ep ->

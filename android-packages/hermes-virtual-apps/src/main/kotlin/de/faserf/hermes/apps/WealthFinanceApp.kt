@@ -38,18 +38,22 @@ import java.util.Locale
 @Composable
 fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    var summary by remember { mutableStateOf(FinanceSummary()) }
+    val cached = remember { env.client.peekFinanceSummary() }
+    var summary by remember { mutableStateOf(cached ?: FinanceSummary()) }
     var filter by remember { mutableStateOf("All") }
-    var fromCache by remember { mutableStateOf(false) }
+    var fromCache by remember { mutableStateOf(cached != null) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
     val categories = listOf("All", "ETFs", "Equities", "Cash", "Crypto")
 
     LaunchedEffect(refreshTick) {
+        isRefreshing = true
         val res = env.client.getFinanceSummary()
         fromCache = res.fromCache
         summary = res.data
+        isRefreshing = false
     }
 
     val visibleAllocations = remember(summary, filter) {
@@ -62,8 +66,13 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Portfolio net worth, X-Ray & cashflow",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
+        if (isRefreshing && summary.allocations.isEmpty() && summary.netWorthEur == 0.0) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
+            return@VirtualAppScaffold
+        }
         if (fromCache) {
             OfflineBanner("Offline cache — balances reflect your last synced snapshot.")
             Spacer(Modifier.height(8.dp))

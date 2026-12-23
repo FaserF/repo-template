@@ -49,18 +49,22 @@ import org.json.JSONObject
 @Composable
 fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val apps = remember { mutableStateListOf<PwaAppEntry>() }
+    val cached = remember { env.client.peekPwaApps() }
+    val apps = remember { mutableStateListOf<PwaAppEntry>().apply { cached?.let(::addAll) } }
     var embeddedApp by remember { mutableStateOf<PwaAppEntry?>(null) }
     var newTitle by remember { mutableStateOf("") }
     var newUrl by remember { mutableStateOf("") }
-    var fromCache by remember { mutableStateOf(false) }
+    var fromCache by remember { mutableStateOf(cached != null) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
     LaunchedEffect(refreshTick) {
+        isRefreshing = true
         val res = env.client.getPwaApps()
         fromCache = res.fromCache
         apps.clear(); apps.addAll(res.data)
+        isRefreshing = false
     }
 
     val activeWeb = embeddedApp
@@ -102,8 +106,13 @@ fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Self-hosted panels, CustomTabs & pinned shortcuts",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
+        if (isRefreshing && apps.isEmpty()) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
+            return@VirtualAppScaffold
+        }
         if (fromCache) {
             OfflineBanner("Offline cache — previously synced panels stay listed.")
             Spacer(Modifier.height(8.dp))

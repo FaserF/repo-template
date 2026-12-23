@@ -40,8 +40,10 @@ fun GameSeerrApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val platforms = listOf("All", "PC", "Switch")
     var selectedPlatform by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
-    val games = remember { mutableStateListOf<GameDiscoverItem>() }
-    var fromCache by remember { mutableStateOf(false) }
+    val cached = remember { env.client.peekGames("all") }
+    val games = remember { mutableStateListOf<GameDiscoverItem>().apply { cached?.let(::addAll) } }
+    var fromCache by remember { mutableStateOf(cached != null) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
@@ -49,9 +51,11 @@ fun GameSeerrApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
 
     LaunchedEffect(selectedPlatform, refreshTick, unlocked) {
         if (!unlocked) return@LaunchedEffect
+        isRefreshing = true
         val res = env.client.discoverGames(selectedPlatform.lowercase(), search.trim())
         fromCache = res.fromCache
         games.clear(); games.addAll(res.data)
+        isRefreshing = false
     }
 
     VirtualAppScaffold(
@@ -59,10 +63,15 @@ fun GameSeerrApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Discover & request PC / Switch releases",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
         if (!unlocked) {
             CapabilityLockedBanner(capability = "gameseerr", onRetry = { refreshTick++ })
+            return@VirtualAppScaffold
+        }
+        if (isRefreshing && games.isEmpty()) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
             return@VirtualAppScaffold
         }
         if (fromCache) {

@@ -86,6 +86,7 @@ fun AutomationsApp(
     var showBuilder by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
     var fromCache by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableStateOf(0) }
 
     var permissions by remember { mutableStateOf(PermissionsHealthSnapshot(emptyList())) }
@@ -98,6 +99,7 @@ fun AutomationsApp(
     var windowsSnapshot by remember { mutableStateOf(WindowsAutomationsSnapshot()) }
 
     LaunchedEffect(refreshTick, isFullFleet) {
+        isRefreshing = true
         permissions = PermissionsHealthInspector.inspect(context, isFullFleet = isFullFleet)
         val haRes = env.client.getHaAutomations()
         val cronRes = env.client.getCronJobs()
@@ -108,6 +110,7 @@ fun AutomationsApp(
         cronJobs.clear(); cronJobs.addAll(cronRes.data)
         flows.clear(); flows.addAll(flowRes.data)
         windowsSnapshot = winRes.data
+        isRefreshing = false
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context, isFullFleet) {
@@ -142,6 +145,7 @@ fun AutomationsApp(
         subtitle = "Device/Rules · Launcher · Home Assistant · Hermes & Windows",
         env = env,
         modifier = scaffoldModifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
         if (fromCache || !env.isOnline) {

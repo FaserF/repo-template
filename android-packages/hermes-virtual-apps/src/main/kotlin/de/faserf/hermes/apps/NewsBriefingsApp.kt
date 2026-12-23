@@ -44,14 +44,17 @@ import de.faserf.ecosystem.hermes.NewsArticle
 fun NewsBriefingsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val categories = listOf("Top", "Tech", "AI", "Finance", "Smart Home", "Saved")
     var selectedCategory by remember { mutableStateOf("Top") }
-    var briefing by remember { mutableStateOf<DailyBriefing?>(null) }
-    val articles = remember { mutableStateListOf<NewsArticle>() }
+    val cached = remember { env.client.peekNews("") }
+    var briefing by remember { mutableStateOf<DailyBriefing?>(cached?.briefing) }
+    val articles = remember { mutableStateListOf<NewsArticle>().apply { cached?.articles?.let(::addAll) } }
     var readingArticle by remember { mutableStateOf<NewsArticle?>(null) }
     var ttsPlaying by remember { mutableStateOf(false) }
-    var fromCache by remember { mutableStateOf(false) }
+    var fromCache by remember { mutableStateOf(cached != null) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var refreshTick by remember { mutableStateOf(0) }
 
     LaunchedEffect(selectedCategory, refreshTick) {
+        isRefreshing = true
         val catParam = if (selectedCategory == "Top" || selectedCategory == "Saved") "" else selectedCategory
         val res = env.client.getNews(catParam)
         fromCache = res.fromCache
@@ -59,6 +62,7 @@ fun NewsBriefingsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         articles.clear()
         val list = if (selectedCategory == "Saved") res.data.articles.filter { it.saved } else res.data.articles
         articles.addAll(list)
+        isRefreshing = false
     }
 
     val openArticle = readingArticle
@@ -111,8 +115,13 @@ fun NewsBriefingsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Personalized feed, Reader & daily AI summary",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
+        if (isRefreshing && articles.isEmpty() && briefing == null) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
+            return@VirtualAppScaffold
+        }
         if (fromCache) {
             OfflineBanner("Offline snapshot — saved stories remain readable.")
             Spacer(Modifier.height(8.dp))

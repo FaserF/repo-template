@@ -45,6 +45,9 @@ import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
+import de.faserf.designsystem.glass.SkeletonEntityGrid
+import de.faserf.designsystem.glass.SkeletonListRows
+import de.faserf.designsystem.glass.SkeletonSyncBadge
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.designsystem.tokens.FaserfTvTokens
 
@@ -55,6 +58,7 @@ fun VirtualAppScaffold(
     subtitle: String,
     env: HermesVirtualAppEnv,
     modifier: Modifier = Modifier,
+    isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     headerAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -78,6 +82,7 @@ fun VirtualAppScaffold(
                 Text(title, style = if (env.isTv) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FaserfDarkColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            SkeletonSyncBadge(syncing = isRefreshing)
             if (env.pendingOutboxCount > 0) {
                 StatusBadge("${env.pendingOutboxCount} queued", FaserfDarkColors.Warn)
             }
@@ -90,6 +95,20 @@ fun VirtualAppScaffold(
         }
         Spacer(Modifier.height(10.dp))
         content()
+    }
+}
+
+/** Shared cold-load skeleton body adapted to TV grid vs. Phone list layout. */
+@Composable
+fun VirtualAppSkeletonBody(
+    isTv: Boolean,
+    modifier: Modifier = Modifier,
+    rows: Int = 5,
+) {
+    if (isTv) {
+        SkeletonEntityGrid(modifier = modifier, columns = 3, count = 6, tileHeight = 112.dp)
+    } else {
+        SkeletonListRows(modifier = modifier, count = rows)
     }
 }
 

@@ -72,6 +72,9 @@ internal fun FilesTabUi(
                 }
             }
         }
+        if (state.files.isEmpty() && state.isScanning) {
+            item { de.faserf.designsystem.glass.SkeletonListRows(count = 5, rowHeight = 52.dp) }
+        }
         items(state.files, key = { it.path }) { entry ->
             GlassSurface(
                 modifier = Modifier.fillMaxWidth().clickable {

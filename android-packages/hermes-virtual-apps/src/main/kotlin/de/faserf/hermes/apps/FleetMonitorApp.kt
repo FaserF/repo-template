@@ -39,8 +39,9 @@ import org.json.JSONObject
 @Composable
 fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    var status by remember { mutableStateOf(HermesFleetStatus()) }
-    var fromCache by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf(env.client.peekFleetStatus() ?: HermesFleetStatus()) }
+    var fromCache by remember { mutableStateOf(status.services.isNotEmpty()) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf("All") }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
@@ -48,9 +49,11 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val groups = listOf("All", "Komodo", "MCPHub", "OmniRoute", "HA", "Media")
 
     LaunchedEffect(refreshTick) {
+        isRefreshing = true
         val res = env.client.getFleetStatus()
         fromCache = res.fromCache
         status = if (res.data.services.isNotEmpty()) res.data else defaultFleetPreview()
+        isRefreshing = false
     }
 
     val filteredServices = remember(status, selectedGroup) {
@@ -63,8 +66,13 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         subtitle = "Komodo, MCPHub, OmniRoute, HA & Media Hub",
         env = env,
         modifier = modifier,
+        isRefreshing = isRefreshing,
         onRefresh = { refreshTick++ },
     ) {
+        if (isRefreshing && status.services.isEmpty()) {
+            VirtualAppSkeletonBody(isTv = env.isTv)
+            return@VirtualAppScaffold
+        }
         if (fromCache) {
             OfflineBanner("Showing cached or snapshot fleet state — pull refresh to probe live.")
             Spacer(Modifier.height(8.dp))
