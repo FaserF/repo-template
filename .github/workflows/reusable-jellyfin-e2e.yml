@@ -19,6 +19,10 @@ on:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
         default: "v8"
+    secrets:
+      GH_PACKAGES_TOKEN:
+        description: "Optional PAT with read:packages for cross-repo GitHub Packages NuGet restore"
+        required: false
 
 permissions:
   contents: read
@@ -39,7 +43,7 @@ jobs:
 
       - name: Build Plugin (Release)
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           RESTORE_ARGS=()
           if [ -f nuget.config ]; then
