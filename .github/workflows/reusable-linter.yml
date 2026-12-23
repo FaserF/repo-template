@@ -222,7 +222,7 @@ jobs:
         run: |
           for d in . frontend web admin panel; do
             if [ -f "$d/package.json" ]; then
-              (cd "$d" && (npm ci --ignore-scripts || npm ci --legacy-peer-deps --ignore-scripts || npm install --legacy-peer-deps --ignore-scripts) && npm run lint --if-present)
+              (cd "$d" && (npm ci --ignore-scripts || npm ci --legacy-peer-deps --ignore-scripts || npm install --legacy-peer-deps --ignore-scripts) && PATH="$PWD/node_modules/.bin:$PATH:$PWD/node_modules/@faserf/toolchain/node_modules/.bin" npm run lint --if-present)
             fi
           done
 

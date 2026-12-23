@@ -17,11 +17,21 @@ const runE2e = process.env.RUN_UI_E2E === "true";
 
 for (const entry of dirs) {
   console.log(`\n=== Frontend: ${entry.dir} (mode=${entry.mode}, tier=${tier}) ===`);
-  const opts = { cwd: entry.dir, stdio: "inherit" };
+  const env = {
+    ...process.env,
+    PATH: [
+      path.resolve(entry.dir, "node_modules/.bin"),
+      process.env.PATH,
+      path.resolve(entry.dir, "node_modules/@faserf/toolchain/node_modules/.bin"),
+    ]
+      .filter(Boolean)
+      .join(path.delimiter),
+  };
+  const opts = { cwd: entry.dir, stdio: "inherit", env };
   execSync(
     fs.existsSync(path.join(entry.dir, "package-lock.json"))
-      ? "npm ci || npm install"
-      : "npm install",
+      ? "npm ci || npm ci --legacy-peer-deps || npm install --legacy-peer-deps"
+      : "npm install --legacy-peer-deps",
     opts,
   );
   if (entry.has_typecheck) {
