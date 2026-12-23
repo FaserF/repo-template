@@ -80,12 +80,28 @@
     display: inline-flex;
     align-items: center;
     min-height: var(--faserf-tap-min, 44px);
-    padding: 0 0.9rem;
+    padding: 0 0.85rem;
     border-radius: var(--faserf-radius-full, 999px);
     font-size: var(--faserf-text-sm);
     font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
     color: var(--faserf-text-muted);
     text-decoration: none;
+  }
+
+  @media (min-width: 641px) and (max-width: 980px) {
+    .faserf-navbar__inner {
+      gap: 0.45rem;
+      padding-inline: 0.35rem;
+    }
+    .faserf-navbar__link {
+      padding: 0 0.55rem;
+      font-size: 0.8rem;
+    }
+    .faserf-navbar__brand {
+      font-size: 0.92rem;
+    }
   }
 
   .faserf-navbar__link:hover {
@@ -290,12 +306,20 @@
       scroll-snap-align: center;
       min-width: var(--faserf-tap-min, 44px);
       min-height: var(--faserf-tap-min, 44px);
-      padding: 0 0.85rem;
+      padding: 0 0.55rem;
       border-radius: var(--faserf-radius-full, 999px);
-      font-size: 0.8rem;
+      font-size: 0.72rem;
       font-weight: 600;
       color: var(--faserf-text-muted);
       text-decoration: none;
+    }
+
+    #faserf-dock-more-menu[popover] {
+      position: fixed;
+      inset: auto;
+      right: 0.75rem;
+      bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+      margin: 0;
     }
 
     .faserf-bottom-dock__item svg {

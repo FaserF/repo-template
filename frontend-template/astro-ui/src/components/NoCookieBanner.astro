@@ -64,6 +64,14 @@ const {
 </div>
 
 <style is:inline>
+  .faserf-banner {
+    z-index: var(--faserf-z-toast, 100);
+  }
+  .faserf-banner__btn,
+  .faserf-btn--ghost {
+    min-height: var(--faserf-tap-min, 44px);
+    min-width: var(--faserf-tap-min, 44px);
+  }
   .faserf-banner--playful {
     gap: 0.9rem;
     flex-wrap: wrap;
