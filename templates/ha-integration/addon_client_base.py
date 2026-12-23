@@ -117,7 +117,13 @@ class AddonHttpClient:
                     params=params,
                     headers=req_headers,
                     timeout=req_timeout,
+                    allow_redirects=False,
                 ) as resp:
+                    if resp.status in (301, 302, 303, 307, 308):
+                        loc = resp.headers.get("Location", "")
+                        raise AddonAuthError(
+                            f"Auth redirect ({resp.status}) to {loc} for {path}"
+                        )
                     if resp.status in (401, 403):
                         raise AddonAuthError(
                             f"Authentication failed ({resp.status}) for {path}"
