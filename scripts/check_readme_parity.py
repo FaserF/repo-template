@@ -32,7 +32,7 @@ def check_readme_links(repo_root: Path, text: str) -> list[str]:
     errors: list[str] = []
     for match in _LINK_RE.finditer(_strip_code_and_jinja(text)):
         target = match.group(1).strip()
-        if not target or target.startswith(_IGNORE_PREFIXES) or "{{" in target:
+        if not target or target.startswith(_IGNORE_PREFIXES) or "{{" in target or (target.startswith("{") and target.endswith("}")):
             continue
         if target.startswith("/"):
             candidate = repo_root / target.lstrip("/")
