@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -12,25 +13,50 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-__version__ = "8.0.8"
+__version__ = "8.3.0"
 FLEET_PATH = ROOT / "fleet.yml"
 LEGACY_THEME_RE = re.compile(r"localStorage\.setItem\(\s*['\"]theme['\"]")
 GOOGLE_FONTS_RE = re.compile(r"fonts\.googleapis\.com")
 FASERF_DEP_RE = re.compile(r'"(@faserf/[^"]+)"\s*:\s*"([^"]+)"')
 
+EXCLUDED_REPOS = {"SwitchCraft", "ha-komodo", "hass-oidc-server", "hass-oidc-server-sso"}
+VENDORED_CANDIDATES = (
+    "frontend/shared",
+    "frontend/src/vendor/faserf",
+    "web/src/shared",
+    "whatsapp/web/src/shared",
+    "vendor/faserf",
+    "admin/www/vendor/faserf",
+    ".shared/addon_ui",
+    ".shared/ui-core",
+    ".shared/pwa-core",
+    "apps/openwiki-hub/vendor",
+)
+PKG_CANDIDATES = (
+    "package.json",
+    "frontend/package.json",
+    "web/package.json",
+    "admin/www/package.json",
+    "media-hub/web/package.json",
+    "whatsapp/web/package.json",
+    "apps/openwiki-hub/package.json",
+)
 SCAN_EXTS = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", ".astro", ".html"}
-SKIP_DIRS = {"node_modules", ".git", "dist", ".astro", ".venv", "__pycache__"}
+SKIP_DIRS = {"node_modules", ".git", "dist", ".astro", ".venv", "__pycache__", "build", ".gradle", ".dart_tool"}
 
 
 def _iter_ui_files(repo_dir: Path) -> list[Path]:
     found: list[Path] = []
-    for sub in ("frontend", "web", "src", "Configuration"):
+    for sub in ("frontend", "web", "src", "Configuration", "admin/www", "media-hub/web", "whatsapp/web", "apps/openwiki-hub"):
         base = repo_dir / sub
         if not base.is_dir():
             continue
-        for path in base.rglob("*"):
-            if path.is_file() and path.suffix in SCAN_EXTS:
-                if not any(part in SKIP_DIRS for part in path.parts):
+        for root, dirs, files in os.walk(base):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+            root_path = Path(root)
+            for fname in files:
+                path = root_path / fname
+                if path.suffix in SCAN_EXTS:
                     found.append(path)
     return found
 
@@ -44,21 +70,16 @@ def audit_repo(repo_dir: Path) -> dict[str, Any]:
         "google_fonts_refs": [],
         "faserf_deps": {},
     }
-    for rel in (
-        "frontend/shared",
-        "frontend/src/vendor/faserf",
-        "web/src/shared",
-        "vendor/faserf",
-    ):
+    for rel in VENDORED_CANDIDATES:
         if (repo_dir / rel).is_dir():
             findings["vendored_dirs"].append(rel)
 
-    for pkg_rel in ("package.json", "frontend/package.json", "web/package.json"):
+    for pkg_rel in PKG_CANDIDATES:
         pkg = repo_dir / pkg_rel
         if pkg.is_file():
             text = pkg.read_text(encoding="utf-8", errors="replace")
             for name, ver in FASERF_DEP_RE.findall(text):
-                findings["faserf_deps"][name] = ver
+                findings["faserf_deps"][f"{pkg_rel}:{name}" if pkg_rel != "package.json" else name] = ver
 
     for file_path in _iter_ui_files(repo_dir):
         text = file_path.read_text(encoding="utf-8", errors="replace")
@@ -91,7 +112,7 @@ def main() -> int:
     repo_names = [
         entry["name"]
         for entry in fleet.get("repos", [])
-        if isinstance(entry, dict) and entry.get("name")
+        if isinstance(entry, dict) and entry.get("name") and entry.get("name") not in EXCLUDED_REPOS
     ]
 
     reports: list[dict[str, Any]] = []

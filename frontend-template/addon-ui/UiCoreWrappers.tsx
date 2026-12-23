@@ -1,9 +1,12 @@
-import { createElement, useEffect, useRef, type ReactNode } from "react";
+import { createElement, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import "@faserf/ui-core";
 import {
+  createSubmitGuard,
   matchAsyncView,
   type AsyncViewInput,
   type AsyncViewState,
+  type ConnectorStatus,
+  type DiscoveredPeer,
   type FaserfDataTableColumn,
   type FaserfThemePreference,
   type FaserfThemeState,
@@ -284,4 +287,120 @@ export function AsyncView<T>({
       }),
     data: (data) => children(data),
   });
+}
+
+export interface ConnectorStatusBadgeProps {
+  service: string;
+  label?: string;
+  status: ConnectorStatus;
+  latencyMs?: number;
+  href?: string;
+  actionLabel?: string;
+  onConnect?: (detail: { service: string; status: ConnectorStatus; href: string }) => void;
+  onReauth?: (detail: { service: string; status: ConnectorStatus; href: string }) => void;
+}
+
+export function ConnectorStatusBadge({
+  service,
+  label,
+  status,
+  latencyMs,
+  href,
+  actionLabel,
+  onConnect,
+  onReauth,
+}: ConnectorStatusBadgeProps) {
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const handleConnect = (e: Event) => onConnect?.((e as CustomEvent).detail);
+    const handleReauth = (e: Event) => onReauth?.((e as CustomEvent).detail);
+    if (onConnect) el.addEventListener("connect", handleConnect);
+    if (onReauth) el.addEventListener("reauth", handleReauth);
+    return () => {
+      if (onConnect) el.removeEventListener("connect", handleConnect);
+      if (onReauth) el.removeEventListener("reauth", handleReauth);
+    };
+  }, [onConnect, onReauth]);
+  return createElement("faserf-connector-badge", {
+    ref,
+    service,
+    label,
+    status,
+    "latency-ms": latencyMs,
+    href,
+    "action-label": actionLabel,
+  });
+}
+
+export interface PeerOnboardingCardProps {
+  peers: DiscoveredPeer[];
+  scanning?: boolean;
+  heading?: string;
+  description?: string;
+  allowManual?: boolean;
+  onRefresh?: () => void;
+  onPair?: (peer: DiscoveredPeer) => void;
+  onReauth?: (peer: DiscoveredPeer) => void;
+  onManualConnect?: (baseUrl: string) => void;
+}
+
+export function PeerOnboardingCard({
+  peers,
+  scanning = false,
+  heading,
+  description,
+  allowManual = true,
+  onRefresh,
+  onPair,
+  onReauth,
+  onManualConnect,
+}: PeerOnboardingCardProps) {
+  const ref = useRef<(HTMLElement & { peers?: DiscoveredPeer[] }) | null>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.peers = peers;
+  }, [peers]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const hRefresh = () => onRefresh?.();
+    const hPair = (e: Event) => onPair?.((e as CustomEvent<DiscoveredPeer>).detail);
+    const hReauth = (e: Event) => onReauth?.((e as CustomEvent<DiscoveredPeer>).detail);
+    const hManual = (e: Event) =>
+      onManualConnect?.((e as CustomEvent<{ base_url: string }>).detail.base_url);
+    if (onRefresh) el.addEventListener("refresh", hRefresh);
+    if (onPair) el.addEventListener("pair", hPair);
+    if (onReauth) el.addEventListener("reauth", hReauth);
+    if (onManualConnect) el.addEventListener("manual-connect", hManual);
+    return () => {
+      if (onRefresh) el.removeEventListener("refresh", hRefresh);
+      if (onPair) el.removeEventListener("pair", hPair);
+      if (onReauth) el.removeEventListener("reauth", hReauth);
+      if (onManualConnect) el.removeEventListener("manual-connect", hManual);
+    };
+  }, [onRefresh, onPair, onReauth, onManualConnect]);
+  return createElement("faserf-peer-onboarding", {
+    ref,
+    scanning: scanning || undefined,
+    heading,
+    description,
+    "allow-manual": allowManual,
+  });
+}
+
+/** React hook preventing duplicate async submissions on rapid clicks. */
+export function useSubmitGuard() {
+  const guardRef = useRef(createSubmitGuard());
+  const [busy, setBusy] = useState(false);
+  const run = useCallback(async <T,>(task: () => Promise<T>, button?: HTMLButtonElement | null) => {
+    if (guardRef.current.busy) return undefined;
+    setBusy(true);
+    try {
+      return await guardRef.current.run(task, button);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  return { busy, run };
 }

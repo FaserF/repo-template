@@ -81,6 +81,9 @@ export function ModalSheet({
     <dialog
       ref={dialogRef}
       aria-label={typeof title === "string" ? title : "Dialog"}
+      onClose={() => {
+        if (dialogRef.current) dialogRef.current.returnValue = "";
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

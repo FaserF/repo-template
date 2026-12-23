@@ -64,6 +64,7 @@ export interface AutoOverviewCallbacks {
 
 export interface AutoOverviewSlots {
   headerSlot?: TemplateResult | typeof nothing;
+  connectorsSlot?: TemplateResult | typeof nothing;
   beforeDevicesSlot?: TemplateResult | typeof nothing;
   afterDevicesSlot?: TemplateResult | typeof nothing;
 }
@@ -321,6 +322,8 @@ export function renderAutoOverview(
       })}
 
       ${renderOverviewKpis(state, deviceCount, issueCount, cb)}
+
+      ${slots?.connectorsSlot ?? nothing}
 
       ${slots?.beforeDevicesSlot ?? nothing}
 

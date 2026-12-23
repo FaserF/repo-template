@@ -61,6 +61,9 @@ export function ConfirmModal({
       className="faserf-dialog"
       aria-labelledby="faserf-confirm-title"
       aria-describedby="faserf-confirm-msg"
+      onClose={() => {
+        if (ref.current) ref.current.returnValue = "";
+      }}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onCancel();
@@ -103,6 +106,7 @@ export function ConfirmModal({
         <div className="flex flex-wrap justify-end gap-2.5">
           <button
             type="button"
+            autoFocus={variant === "danger"}
             disabled={busy}
             onClick={onCancel}
             className="min-h-[44px] rounded-full border border-[var(--faserf-border)] bg-[var(--faserf-surface-2)] px-4 text-sm font-semibold text-[var(--faserf-text)] transition hover:border-[var(--faserf-border-strong)] disabled:opacity-50"

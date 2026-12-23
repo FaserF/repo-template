@@ -10,7 +10,9 @@
   faserf-toast,
   faserf-card,
   faserf-stat,
-  faserf-data-table {
+  faserf-data-table,
+  faserf-connector-badge,
+  faserf-peer-onboarding {
     display: block;
     box-sizing: border-box;
     font-family: var(--faserf-font-sans, "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif);
@@ -53,10 +55,32 @@
       display var(--faserf-duration-base, 220ms) allow-discrete;
   }
 
+  dialog.faserf-dialog:modal {
+    overscroll-behavior: contain;
+  }
+
   dialog.faserf-dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
     background: var(--faserf-overlay, rgba(0, 0, 0, 0.6));
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+  }
+
+  .faserf-visually-hidden:where(:not(:focus-within, :active)) {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  :is(:user-invalid, .user-invalid-fallback) {
+    border-color: var(--faserf-err, #ef4444);
   }
 
   dialog.faserf-dialog:focus-visible {

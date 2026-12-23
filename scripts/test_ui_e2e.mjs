@@ -45,7 +45,10 @@ const basePrefix = getArg("--base", "").replace(/\/$/, "");
 const screenshotDir = getArg("--screenshots", "");
 const checkOffline = args.includes("--check-offline");
 const skipAxe = args.includes("--skip-axe");
-const themesArg = getArg("--themes", "light,dark");
+const smokeMode = args.includes("--smoke");
+const haMock = args.includes("--ha-mock");
+const maxCls = Number(getArg("--max-cls", "0.15"));
+const themesArg = args.includes("--themes") ? getArg("--themes", "light,dark") : smokeMode ? "dark" : "light,dark";
 const themes = themesArg
   .split(",")
   .map((t) => t.trim().toLowerCase())
@@ -203,11 +206,21 @@ const browser = await chromium.launch();
 const errs = [];
 
 try {
-  const viewports = [
-    { name: "desktop", width: 1440, height: 900 },
-    { name: "tablet", width: 820, height: 1180 },
-    { name: "mobile", width: 390, height: 844 },
-  ];
+  const viewports = smokeMode
+    ? [
+        { name: "desktop", width: 1440, height: 900 },
+        { name: "mobile", width: 390, height: 844 },
+      ]
+    : [
+        { name: "desktop", width: 1440, height: 900 },
+        { name: "tablet", width: 820, height: 1180 },
+        { name: "mobile", width: 390, height: 844 },
+      ];
+
+  const haMockScriptPath = path.resolve(
+    path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")),
+    "../pages-template/src/preview/ha-mock-runtime.js",
+  );
 
   for (const theme of themes) {
     for (const vp of viewports) {
@@ -222,7 +235,22 @@ try {
         } catch {
           // Storage unavailable
         }
+        window.__faserfCls = 0;
+        if (typeof PerformanceObserver !== "undefined") {
+          try {
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                if (!entry.hadRecentInput) window.__faserfCls += entry.value || 0;
+              }
+            }).observe({ type: "layout-shift", buffered: true });
+          } catch {
+            // layout-shift unsupported
+          }
+        }
       }, theme);
+      if (haMock && fs.existsSync(haMockScriptPath)) {
+        await ctx.addInitScript({ path: haMockScriptPath });
+      }
       const page = await ctx.newPage();
       page.on("pageerror", (e) => errs.push(`[${tag} pageerror] ${e.message}`));
       page.on("response", (res) => {
@@ -268,6 +296,29 @@ try {
 
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
         if (overflow) errs.push(`[${tag} ${route}] horizontal overflow detected`);
+
+        const clsVal = await page.evaluate(() => Number(window.__faserfCls || 0));
+        if (Number.isFinite(clsVal) && clsVal > maxCls) {
+          errs.push(`[${tag} ${route}] CLS too high: ${clsVal.toFixed(3)} > ${maxCls}`);
+        }
+
+        if (i === 0 && vp.name === "desktop" && theme === themes[0]) {
+          const deadLinks = await page.evaluate(() =>
+            [...document.querySelectorAll('a[href="#"], a[href=""], a[href^="javascript:void"]')]
+              .filter((el) => el.getAttribute("role") !== "button")
+              .map((el) => (el.textContent || "").trim().slice(0, 40) || el.getAttribute("href")),
+          );
+          if (deadLinks.length > 0) {
+            errs.push(`[${tag} ${route}] dead/placeholder link(s): ${deadLinks.slice(0, 5).join(", ")}`);
+          }
+          const primaryBtn = page.locator("button:not([disabled]):not([type='submit'])").first();
+          if ((await primaryBtn.count()) > 0 && (await primaryBtn.isVisible().catch(() => false))) {
+            await primaryBtn.click({ timeout: 3000 }).catch(() => {});
+            await primaryBtn.click({ timeout: 3000 }).catch(() => {});
+            await primaryBtn.click({ timeout: 3000 }).catch(() => {});
+            await page.waitForTimeout(150);
+          }
+        }
 
         const brokenImgs = await page.evaluate(() =>
           [...document.querySelectorAll("img")]
@@ -394,4 +445,4 @@ if (errs.length > 0 || failedReqs > 0) {
   for (const e of errs) console.error(`   - ${e}`);
   process.exit(1);
 }
-console.log(`✅ Playwright E2E PASS (mode=${mode}, routes=${routes.join(",")}, offline=${checkOffline}, axe=${!skipAxe}, pwa=${checkPwa})`);
+console.log(`✅ Playwright E2E PASS (mode=${mode}, smoke=${smokeMode}, routes=${routes.join(",")}, offline=${checkOffline}, axe=${!skipAxe}, pwa=${checkPwa})`);

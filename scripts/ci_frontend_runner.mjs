@@ -11,6 +11,9 @@ const uxCheck = process.env.UX_CHECK === "true";
 const pwaCheck = process.env.PWA_CHECK === "true";
 const uxScript = process.env.UX_SCRIPT || "scripts/test_ux_compliance.mjs";
 const contractScript = process.env.CONTRACT_SCRIPT || "scripts/validate_ui_contract.mjs";
+const tokensScript = process.env.TOKENS_SCRIPT || "scripts/check_css_tokens.mjs";
+const e2eScript = process.env.E2E_SCRIPT || "scripts/test_ui_e2e.mjs";
+const runE2e = process.env.RUN_UI_E2E === "true";
 
 for (const entry of dirs) {
   console.log(`\n=== Frontend: ${entry.dir} (mode=${entry.mode}, tier=${tier}) ===`);
@@ -39,19 +42,33 @@ for (const entry of dirs) {
 
 if (tier !== "short" && fs.existsSync(contractScript)) {
   for (const entry of dirs) {
-    if (entry.mode !== "astro" && entry.mode !== "pages") continue;
     const dist = path.join(entry.dir, "dist");
-    if (!fs.existsSync(dist)) continue;
-    execFileSync(
-      "node",
-      [contractScript, "--dist", dist, "--mode", entry.mode, "--all-pages", "--check-assets"],
-      { stdio: "inherit" },
-    );
+    if (!fs.existsSync(path.join(dist, "index.html"))) continue;
+    const args = [contractScript, "--dist", dist, "--mode", entry.mode || "web-spa"];
+    if (entry.mode === "astro" || entry.mode === "pages") {
+      args.push("--all-pages", "--check-assets");
+    }
+    execFileSync("node", args, { stdio: "inherit" });
   }
 }
 
+if (tier !== "short" && fs.existsSync(tokensScript) && fs.existsSync("src/styles")) {
+  execFileSync("node", [tokensScript, "src/styles"], { stdio: "inherit" });
+}
+
 if (tier !== "short" && uxCheck && fs.existsSync(uxScript)) {
-  const args = [uxScript, "--dir", "."];
+  const args = [uxScript, "--dir", ".", "--strict"];
   if (tier === "full" && pwaCheck) args.push("--check-pwa");
   execFileSync("node", args, { stdio: "inherit" });
+}
+
+if (runE2e && tier !== "short" && fs.existsSync(e2eScript)) {
+  for (const entry of dirs) {
+    const dist = path.join(entry.dir, "dist");
+    if (!fs.existsSync(path.join(dist, "index.html"))) continue;
+    const args = [e2eScript, "--dist", dist, "--mode", entry.mode || "web-spa"];
+    if (tier !== "full") args.push("--smoke", "--skip-axe");
+    if (entry.mode === "ha-panel") args.push("--ha-mock");
+    execFileSync("node", args, { stdio: "inherit" });
+  }
 }
