@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
-HAT_SRC = Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"
+HAT_SRC = (
+    Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"
+)
 if str(HAT_SRC) not in sys.path:
     sys.path.insert(0, str(HAT_SRC))
 
@@ -35,7 +37,12 @@ def test_ensure_ha_mcp_token_and_schema() -> None:
     pytest.importorskip("voluptuous")
     schema = build_mcp_options_schema(opts, include_trading_toggle=True)
     keys = {str(k) for k in schema}
-    assert {CONF_MCP_ENABLED, CONF_MCP_API_TOKEN, CONF_MCP_READ_ONLY, CONF_MCP_ALLOW_TRADING} <= keys
+    assert {
+        CONF_MCP_ENABLED,
+        CONF_MCP_API_TOKEN,
+        CONF_MCP_READ_ONLY,
+        CONF_MCP_ALLOW_TRADING,
+    } <= keys
 
 
 @pytest.mark.asyncio
@@ -56,8 +63,12 @@ async def test_register_ha_mcp_view_idempotent() -> None:
 
     core = McpServerCore("fake-ha", "1.0.0")
     hass = FakeHass()
-    async_register_ha_mcp_view(hass, "fake_dom", core, lambda: HaMcpConfig(False, "", False))
-    async_register_ha_mcp_view(hass, "fake_dom", core, lambda: HaMcpConfig(True, "tok", False))
+    async_register_ha_mcp_view(
+        hass, "fake_dom", core, lambda: HaMcpConfig(False, "", False)
+    )
+    async_register_ha_mcp_view(
+        hass, "fake_dom", core, lambda: HaMcpConfig(True, "tok", False)
+    )
     assert len(registered_views) == 1
     assert registered_views[0].url == "/api/fake_dom/mcp"  # type: ignore[attr-defined]
     assert registered_views[0].requires_auth is False  # type: ignore[attr-defined]

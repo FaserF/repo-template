@@ -29,7 +29,9 @@ COMPOSE_TEXT_RE = re.compile(
 DESKTOP_TR_RE = re.compile(r'\b(?:tr|bundle\.get)\s*\(\s*"([a-zA-Z0-9_.-]+)"')
 DART_GET_RE = re.compile(r"""l10n\.get(?:With)?\(\s*['"]([^'"]+)['"]""")
 LETTER_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]{2,}")
-URL_OR_MIME_RE = re.compile(r"^(?:https?://|[a-z]+/[a-z0-9.+-]+|#[0-9a-fA-F]{3,8}|[A-Z0-9_]+)$")
+URL_OR_MIME_RE = re.compile(
+    r"^(?:https?://|[a-z]+/[a-z0-9.+-]+|#[0-9a-fA-F]{3,8}|[A-Z0-9_]+)$"
+)
 
 DEFAULT_BRAND_ALLOWLIST = frozenset(
     {
@@ -138,7 +140,9 @@ def _is_ignorable_literal(lit: str, allowlist: set[str]) -> bool:
 def scan_compose_hardcoded(repo_root: Path, config: dict[str, Any]) -> list[Issue]:
     issues: list[Issue] = []
     ignore_paths = list(config.get("ignore_paths", []))
-    allowlist = set(DEFAULT_BRAND_ALLOWLIST) | set(config.get("hardcoded_allowlist", []))
+    allowlist = set(DEFAULT_BRAND_ALLOWLIST) | set(
+        config.get("hardcoded_allowlist", [])
+    )
     scan_paths = config.get("scan_paths") or ["."]
     skip_dirs = SKIP_DIRS | {"test", "androidTest", "tests"}
 
@@ -269,7 +273,9 @@ def _parse_dart_locale_map(text: str) -> dict[str, dict[str, str]]:
     if brace_start < 0:
         return locales
     lang_re = re.compile(r"['\"]([a-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})?)['\"]\s*:\s*\{")
-    pair_re = re.compile(r"['\"]([^'\"\\]+)['\"]\s*:\s*('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")")
+    pair_re = re.compile(
+        r"['\"]([^'\"\\]+)['\"]\s*:\s*('(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")"
+    )
     pos = brace_start + 1
     while pos < len(text):
         m = lang_re.search(text, pos)
@@ -301,13 +307,20 @@ def _parse_dart_locale_map(text: str) -> dict[str, dict[str, str]]:
         block = text[m.end() : i - 1]
         entries: dict[str, str] = {}
         for pm in pair_re.finditer(block):
-            entries[pm.group(1)] = pm.group(2)[1:-1].replace("\\'", "'").replace('\\"', '"').replace("\\n", "\n")
+            entries[pm.group(1)] = (
+                pm.group(2)[1:-1]
+                .replace("\\'", "'")
+                .replace('\\"', '"')
+                .replace("\\n", "\n")
+            )
         locales[lang] = entries
         pos = i
     return locales
 
 
-def discover_flutter_suites(repo_root: Path, ignore_paths: list[str]) -> list[LocaleSuite]:
+def discover_flutter_suites(
+    repo_root: Path, ignore_paths: list[str]
+) -> list[LocaleSuite]:
     suites: list[LocaleSuite] = []
     for dirpath, dirnames, filenames in os.walk(repo_root):
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
@@ -318,7 +331,9 @@ def discover_flutter_suites(repo_root: Path, ignore_paths: list[str]) -> list[Lo
             continue
         if "app_localizations.dart" in filenames:
             fp = cur / "app_localizations.dart"
-            locales = _parse_dart_locale_map(fp.read_text(encoding="utf-8", errors="replace"))
+            locales = _parse_dart_locale_map(
+                fp.read_text(encoding="utf-8", errors="replace")
+            )
             if locales:
                 suites.append(
                     LocaleSuite(
@@ -339,11 +354,20 @@ def discover_flutter_suites(repo_root: Path, ignore_paths: list[str]) -> list[Lo
                 fp = cur / af
                 data, err = _load_structured(fp)
                 if err:
-                    suite.parse_issues.append(Issue("error", suite.name, fp.relative_to(repo_root).as_posix(), err))
+                    suite.parse_issues.append(
+                        Issue(
+                            "error",
+                            suite.name,
+                            fp.relative_to(repo_root).as_posix(),
+                            err,
+                        )
+                    )
                     continue
                 if isinstance(data, dict):
                     suite.locales[_normalize_lang(m.group(1))] = {
-                        k: str(v) for k, v in data.items() if not k.startswith("@") and isinstance(v, str)
+                        k: str(v)
+                        for k, v in data.items()
+                        if not k.startswith("@") and isinstance(v, str)
                     }
                     suite.file_map[_normalize_lang(m.group(1))] = fp
             if suite.locales:

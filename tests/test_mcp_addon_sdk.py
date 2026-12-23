@@ -59,18 +59,24 @@ def test_token_helpers_and_persistence(tmp_path: Path) -> None:
 async def test_core_jsonrpc_protocol_and_readonly() -> None:
     core = _make_core()
 
-    init = await core.handle_jsonrpc({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
+    init = await core.handle_jsonrpc(
+        {"jsonrpc": "2.0", "id": 1, "method": "initialize"}
+    )
     assert isinstance(init, dict)
     assert init["result"]["protocolVersion"] == MCP_PROTOCOL_VERSION
     assert init["result"]["serverInfo"]["name"] == "test-addon"
 
-    notif = await core.handle_jsonrpc({"jsonrpc": "2.0", "method": "notifications/initialized"})
+    notif = await core.handle_jsonrpc(
+        {"jsonrpc": "2.0", "method": "notifications/initialized"}
+    )
     assert notif is None
 
     ping = await core.handle_jsonrpc({"jsonrpc": "2.0", "id": 2, "method": "ping"})
     assert isinstance(ping, dict) and ping["result"] == {}
 
-    listed_all = await core.handle_jsonrpc({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
+    listed_all = await core.handle_jsonrpc(
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/list"}
+    )
     assert len(listed_all["result"]["tools"]) == 3  # type: ignore[index]
 
     listed_ro = await core.handle_jsonrpc(
@@ -79,20 +85,35 @@ async def test_core_jsonrpc_protocol_and_readonly() -> None:
     assert [t["name"] for t in listed_ro["result"]["tools"]] == ["echo", "boom"]  # type: ignore[index]
 
     call_ok = await core.handle_jsonrpc(
-        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "echo", "arguments": {"text": "hi"}}}
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {"name": "echo", "arguments": {"text": "hi"}},
+        }
     )
     assert call_ok["result"]["isError"] is False  # type: ignore[index]
     assert '"echo": "hi"' in call_ok["result"]["content"][0]["text"]  # type: ignore[index]
 
     call_ro_block = await core.handle_jsonrpc(
-        {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "mutate", "arguments": {"val": 1}}},
+        {
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "tools/call",
+            "params": {"name": "mutate", "arguments": {"val": 1}},
+        },
         read_only=True,
     )
     assert call_ro_block["result"]["isError"] is True  # type: ignore[index]
     assert "read_only_mode" in call_ro_block["result"]["content"][0]["text"]  # type: ignore[index]
 
     call_err = await core.handle_jsonrpc(
-        {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "boom", "arguments": {}}}
+        {
+            "jsonrpc": "2.0",
+            "id": 7,
+            "method": "tools/call",
+            "params": {"name": "boom", "arguments": {}},
+        }
     )
     assert call_err["result"]["isError"] is True  # type: ignore[index]
     assert "supersecrettoken12345" not in call_err["result"]["content"][0]["text"]  # type: ignore[index]
@@ -101,7 +122,12 @@ async def test_core_jsonrpc_protocol_and_readonly() -> None:
         [
             {"jsonrpc": "2.0", "id": 10, "method": "ping"},
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
-            {"jsonrpc": "2.0", "id": 11, "method": "tools/call", "params": {"name": "mutate", "arguments": {"val": 7}}},
+            {
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {"name": "mutate", "arguments": {"val": 7}},
+            },
         ]
     )
     assert isinstance(batch, list) and len(batch) == 2
@@ -128,11 +154,21 @@ def test_fastapi_router_auth_and_opt_in() -> None:
     client = TestClient(app)
 
     # Disabled -> 404
-    assert client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 404
+    assert (
+        client.post(
+            "/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        ).status_code
+        == 404
+    )
 
     # Enabled, missing/bad token -> 401
     state["enabled"] = True
-    assert client.post("/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}).status_code == 401
+    assert (
+        client.post(
+            "/api/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        ).status_code
+        == 401
+    )
     assert (
         client.post(
             "/api/mcp?token=wrong",
@@ -167,5 +203,15 @@ def test_fastapi_router_auth_and_opt_in() -> None:
     assert r3.status_code == 202
 
     # GET -> 405, DELETE -> 204
-    assert client.get("/api/mcp", headers={"Authorization": "Bearer secret-tok"}).status_code == 405
-    assert client.delete("/api/mcp", headers={"Authorization": "Bearer secret-tok"}).status_code == 204
+    assert (
+        client.get(
+            "/api/mcp", headers={"Authorization": "Bearer secret-tok"}
+        ).status_code
+        == 405
+    )
+    assert (
+        client.delete(
+            "/api/mcp", headers={"Authorization": "Bearer secret-tok"}
+        ).status_code
+        == 204
+    )
