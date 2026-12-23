@@ -90,7 +90,23 @@ def _extract_ha_metadata(repo_root: Path) -> dict[str, Any]:
         strings = _read_json(comp_dir / "translations" / "en.json")
     services = _read_yaml(comp_dir / "services.yaml")
 
-    config_rows: list[dict[str, str]] = []
+    config_by_key: dict[str, dict[str, Any]] = {}
+
+    def _add_cfg_row(key: str, scope: str, field_type: str, desc: str) -> None:
+        if key in config_by_key:
+            scopes: list[str] = config_by_key[key]["scopes"]
+            if scope not in scopes:
+                scopes.append(scope)
+            if not config_by_key[key]["description"] and desc:
+                config_by_key[key]["description"] = desc
+            return
+        config_by_key[key] = {
+            "key": key,
+            "scopes": [scope],
+            "type": field_type,
+            "description": desc,
+        }
+
     cfg_steps = (strings.get("config") or {}).get("step") or {}
     for step_name, step_data in cfg_steps.items():
         if not isinstance(step_data, dict):
@@ -98,13 +114,11 @@ def _extract_ha_metadata(repo_root: Path) -> dict[str, Any]:
         data_labels = step_data.get("data") or {}
         if isinstance(data_labels, dict):
             for key, label in data_labels.items():
-                config_rows.append(
-                    {
-                        "key": str(key),
-                        "scope": f"config:{step_name}",
-                        "type": "string/auto",
-                        "description": str(label).strip() or "Configuration field",
-                    }
+                _add_cfg_row(
+                    str(key),
+                    f"config:{step_name}",
+                    "string/auto",
+                    str(label).strip() or "Configuration field",
                 )
     opt_steps = (strings.get("options") or {}).get("step") or {}
     for step_name, step_data in opt_steps.items():
@@ -113,14 +127,21 @@ def _extract_ha_metadata(repo_root: Path) -> dict[str, Any]:
         data_labels = step_data.get("data") or {}
         if isinstance(data_labels, dict):
             for key, label in data_labels.items():
-                config_rows.append(
-                    {
-                        "key": str(key),
-                        "scope": f"options:{step_name}",
-                        "type": "option",
-                        "description": str(label).strip() or "Runtime option",
-                    }
+                _add_cfg_row(
+                    str(key),
+                    f"options:{step_name}",
+                    "option",
+                    str(label).strip() or "Runtime option",
                 )
+    config_rows: list[dict[str, str]] = [
+        {
+            "key": item["key"],
+            "scope": ", ".join(item["scopes"]),
+            "type": item["type"],
+            "description": item["description"],
+        }
+        for item in config_by_key.values()
+    ]
 
     service_names = sorted(services.keys()) if isinstance(services, dict) else []
     errors_map = (strings.get("config") or {}).get("error") or {}
