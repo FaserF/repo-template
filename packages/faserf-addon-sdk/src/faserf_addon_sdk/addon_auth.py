@@ -7,24 +7,19 @@ add-ons from ``FaserF/repo-template``.
 from __future__ import annotations
 
 import hmac
-import json
-import os
 import secrets
 import time
 from collections.abc import Mapping
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse, urlunparse
 
 import aiohttp
 
 from .addon_auth_tokens import (
-    INGRESS_ALLOWED_PEERS,
     AddonAuthConfig,
     b64u_decode,
     build_pkce_authorize_url,
     claims_match_allowlists,
-    load_addon_options,
     load_or_create_session_secret,
     sign_session_token,
     verify_password_constant_time,

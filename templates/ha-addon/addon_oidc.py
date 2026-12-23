@@ -1,15 +1,11 @@
 """Home Assistant Supervisor OIDC auto-configuration helper."""
 
 from __future__ import annotations
-import hmac
+
 import json
 import os
-import secrets
-import time
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
-from urllib.parse import urlparse, urlunparse
+
 import aiohttp
 
 _LOGGER = logging.getLogger(__name__)
