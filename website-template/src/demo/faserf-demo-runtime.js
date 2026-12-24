@@ -11,6 +11,26 @@
   var apiLog = [];
   var listeners = [];
 
+  (function syncDemoTheme() {
+    var root = document.documentElement;
+    if (!root) return;
+    var apply = function () {
+      var pref = 'auto';
+      try { pref = localStorage.getItem('faserf-theme') || 'auto'; } catch (_) { /* ignore */ }
+      var osDark = global.matchMedia && global.matchMedia('(prefers-color-scheme: dark)').matches;
+      var eff = pref === 'light' ? 'light' : (pref === 'dark' ? 'dark' : (osDark ? 'dark' : 'light'));
+      if (!root.hasAttribute('data-faserf-theme') || root.getAttribute('data-faserf-theme') === 'auto') {
+        root.setAttribute('data-faserf-theme', eff);
+      }
+      if (!root.hasAttribute('data-theme')) root.setAttribute('data-theme', eff);
+      root.style.colorScheme = eff;
+    };
+    apply();
+    if (global.matchMedia) {
+      global.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', apply);
+    }
+  })();
+
   var barPos = config.demoBarPosition || (function () {
     var s = document.currentScript || document.querySelector('script[data-demo-bar]');
     if (s && s.getAttribute('data-demo-bar')) return s.getAttribute('data-demo-bar');

@@ -78,7 +78,7 @@
       border-radius: inherit;
       padding: 1px;
       background: radial-gradient(
-        360px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+        360px circle at var(--mx, var(--spot-x, 50%)) var(--my, var(--spot-y, 0%)),
         color-mix(in oklch, var(--faserf-accent) 42%, transparent),
         transparent 60%
       );

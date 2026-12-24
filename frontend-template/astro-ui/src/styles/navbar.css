@@ -37,11 +37,11 @@
 
   .faserf-navbar.is-scrolled .faserf-navbar__inner {
     padding-inline: 1rem 0.65rem;
-    background: var(--faserf-glass-elevated, var(--faserf-surface));
-    border-color: var(--faserf-glass-border, var(--faserf-border));
-    box-shadow: var(--faserf-shadow-3);
-    backdrop-filter: var(--faserf-nav-blur, blur(24px) saturate(180%));
-    -webkit-backdrop-filter: var(--faserf-nav-blur, blur(24px) saturate(180%));
+    background: light-dark(rgba(255, 255, 255, 0.95), rgba(17, 17, 19, 0.95));
+    border-color: var(--faserf-border-strong, var(--faserf-border));
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
   }
 
   .faserf-navbar__brand {
@@ -280,11 +280,11 @@
       scrollbar-width: none;
       padding: 0.3rem;
       border-radius: var(--faserf-radius-full, 999px);
-      background: var(--faserf-glass-elevated, var(--faserf-surface-2));
-      border: 1px solid var(--faserf-glass-border, var(--faserf-border));
-      box-shadow: var(--faserf-shadow-3);
-      backdrop-filter: var(--faserf-nav-blur, blur(24px) saturate(180%));
-      -webkit-backdrop-filter: var(--faserf-nav-blur, blur(24px) saturate(180%));
+      background: light-dark(rgba(255, 255, 255, 0.95), rgba(17, 17, 19, 0.95));
+      border: 1px solid var(--faserf-border-strong, var(--faserf-border));
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
     }
 
     .faserf-bottom-dock__pill::-webkit-scrollbar {
