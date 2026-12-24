@@ -61,7 +61,7 @@ function buildRoutes() {
   const set = new Set(routesArg.split(",").map((r) => r.trim()).filter(Boolean));
   if (autoRoutes && !liveUrl && fs.existsSync(distDir)) {
     for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith(".html")) {
+      if (entry.isFile() && entry.name.endsWith(".html") && entry.name !== "offline.html") {
         set.add(entry.name === "index.html" ? "/" : `/${entry.name}`);
       }
     }
@@ -84,6 +84,7 @@ const mime = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".svg": "image/svg+xml",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".webmanifest": "application/manifest+json",

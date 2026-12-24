@@ -188,13 +188,18 @@ jobs:
       - name: Run Playwright E2E Gate
         working-directory: template-repo/website-template
         run: |
-          DIST_CHECK="$GITHUB_WORKSPACE/dist-gh"
-          [ -d "$GITHUB_WORKSPACE/dist-cf" ] && DIST_CHECK="$GITHUB_WORKSPACE/dist-cf"
+          if [ -d "$GITHUB_WORKSPACE/dist-cf" ]; then
+            DIST_CHECK="$GITHUB_WORKSPACE/dist-cf"
+            E2E_BASE="/"
+          else
+            DIST_CHECK="$GITHUB_WORKSPACE/dist-gh"
+            E2E_BASE="${{ steps.meta.outputs.base_path }}"
+          fi
           npm install --no-save playwright @axe-core/playwright
           if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
             npx playwright install --with-deps chromium
           fi
-          node ../scripts/test_ui_e2e.mjs --dist "$DIST_CHECK" --mode astro --auto-routes --screenshots .tmp-ui-shots
+          NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node ../scripts/test_ui_e2e.mjs --dist "$DIST_CHECK" --base "$E2E_BASE" --mode astro --auto-routes --screenshots .tmp-ui-shots
 
       - name: Upload Cloudflare Artifact
         if: inputs.deploy_target == 'cloudflare-pages' || inputs.deploy_target == 'both'
