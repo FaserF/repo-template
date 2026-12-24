@@ -237,11 +237,20 @@ try {
           // Storage unavailable
         }
         window.__faserfCls = 0;
+        window.__faserfClsSources = [];
         if (typeof PerformanceObserver !== "undefined") {
           try {
             new PerformanceObserver((list) => {
               for (const entry of list.getEntries()) {
-                if (!entry.hadRecentInput) window.__faserfCls += entry.value || 0;
+                if (!entry.hadRecentInput) {
+                  window.__faserfCls += entry.value || 0;
+                  for (const s of entry.sources || []) {
+                    const n = s.node;
+                    if (!n) continue;
+                    const cls = String(n.className?.baseVal ?? n.className ?? "").trim().replace(/\s+/g, ".");
+                    window.__faserfClsSources.push(`${n.tagName}${n.id ? "#" + n.id : ""}${cls ? "." + cls : ""}(${(entry.value || 0).toFixed(3)})`);
+                  }
+                }
               }
             }).observe({ type: "layout-shift", buffered: true });
           } catch {
@@ -300,7 +309,8 @@ try {
 
         const clsVal = await page.evaluate(() => Number(window.__faserfCls || 0));
         if (Number.isFinite(clsVal) && clsVal > maxCls) {
-          errs.push(`[${tag} ${route}] CLS too high: ${clsVal.toFixed(3)} > ${maxCls}`);
+          const srcs = await page.evaluate(() => (window.__faserfClsSources || []).slice(0, 5).join(", "));
+          errs.push(`[${tag} ${route}] CLS too high: ${clsVal.toFixed(3)} > ${maxCls}${srcs ? ` [sources: ${srcs}]` : ""}`);
         }
 
         if (i === 0 && vp.name === "desktop" && theme === themes[0]) {
