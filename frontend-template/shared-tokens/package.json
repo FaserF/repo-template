@@ -15,6 +15,7 @@
   "exports": {
     "./tokens.json": "./faserf-tokens.json",
     "./tokens.css": "./faserf-tokens.css",
+    "./faserf-tokens.css": "./faserf-tokens.css",
     "./themes.css": "./faserf-themes.css",
     "./base.css": "./faserf-base.css",
     "./meta": "./faserf-meta.json",
