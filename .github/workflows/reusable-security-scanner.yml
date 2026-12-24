@@ -108,7 +108,7 @@ jobs:
         run: |
           SCRIPT="scripts/security_scanner.py"
           if [ ! -f "$SCRIPT" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/security_scanner.py" -o /tmp/security_scanner.py
+            curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/security_scanner.py" -o /tmp/security_scanner.py
             SCRIPT="/tmp/security_scanner.py"
           fi
           python3 "$SCRIPT"
