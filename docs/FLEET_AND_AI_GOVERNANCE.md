@@ -99,3 +99,5 @@ Workflow inputs: `dry_run` (preview without changes), `force_state` (`auto`, `"t
 - [Template Drift](TEMPLATE_DRIFT.md) — drift detection and remediation across synced repos
 - [Renovate Sync](RENOVATE_SYNC.md) — Single-PR Train dependency management
 - [Presets](PRESETS.md) — repository archetypes mapped in `fleet.yml`
+- [Prompt Playbooks](PROMPT_PLAYBOOKS.md) — consolidated `/grill-me` engineering playbooks and CLI/skill launcher
+- [Agent Workflow Best Practices](recommendations/AGENT_WORKFLOW_BEST_PRACTICES.md) — Template-First centralization and local `gh` CLI / MCPHub MCP routing

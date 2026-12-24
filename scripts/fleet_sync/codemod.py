@@ -319,6 +319,42 @@ def update_agent_file_line_limit(clone_path: Path, changes: SyncChangeSet) -> in
     return updated
 
 
+AGENT_TOOLING_MARKER = "<!-- faserf-agents-tooling-v10 -->"
+AGENT_TOOLING_SECTION = f"""
+---
+
+{AGENT_TOOLING_MARKER}
+
+## Tooling, MCPHub & Template-First Centralization (`v10`)
+
+* **Local `gh` CLI First:** Always use local `gh` CLI subcommands (`gh pr`, `gh issue`, `gh run`, `gh workflow`, `gh release`, `gh repo`) with `--json` / `--jq` for GitHub operations (`gh api` only when no subcommand exists).
+* **MCPHub MCP for External Integrations:** Route external tool and service calls (Home Assistant, ADB, Playwright, docs, search, external APIs) exclusively through MCPHub (`$MCPHUB_URL` with `Authorization: Bearer $MCPHUB_TOKEN`). Do not spawn duplicate local MCP servers or hardcode credentials.
+* **Template-First (`FaserF/repo-template` SSoT):** Centralize reusable CI workflows (`reusable-*.yml@v10`), design tokens (`@faserf/tokens@10`), UI kits (`@faserf/*`), SDKs (`faserf-*`), and resilient HTTP clients in [`FaserF/repo-template`](https://github.com/FaserF/repo-template). If a shared capability is missing there, implement it in `FaserF/repo-template` first — **push directly to `main` when acting as repository owner (`FaserF`), or open a focused Pull Request for everyone else** — and run guided `/grill-me` playbooks via `prompts/` (`python3 scripts/run_prompt.py`).
+"""
+
+
+def ensure_agent_tooling_and_template_rules(clone_path: Path, changes: SyncChangeSet) -> int:
+    """Idempotently ensure AGENTS.md enforces local gh CLI, MCPHub MCP, and repo-template centralization."""
+    doc = clone_path / "AGENTS.md"
+    if not doc.is_file():
+        return 0
+    original = doc.read_text(encoding="utf-8", errors="ignore")
+    if AGENT_TOOLING_MARKER in original:
+        return 0
+    if len(original.splitlines()) + len(AGENT_TOOLING_SECTION.splitlines()) > 500:
+        return 0
+    patched = original.rstrip() + "\n" + AGENT_TOOLING_SECTION.lstrip("\n")
+    doc.write_text(patched, encoding="utf-8", newline="\n")
+    changes.configs.append(
+        ChangeEntry(
+            name="AGENTS.md",
+            action="updated",
+            note="v10 codemod: added local gh CLI, MCPHub MCP, and repo-template centralization rules",
+        )
+    )
+    return 1
+
+
 def apply_v6_codemod(
     clone_path: Path,
     repo_type: str,
@@ -366,6 +402,7 @@ def apply_v6_codemod(
     ):
         modified += 1
     modified += update_agent_file_line_limit(clone_path, changes)
+    modified += ensure_agent_tooling_and_template_rules(clone_path, changes)
 
     return modified
 

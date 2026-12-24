@@ -77,15 +77,16 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
 
 ---
 
-## 7. GitHub CLI & External API Resilience Standard
+## 7. GitHub CLI, MCPHub MCP & Template-First Centralization Standard
 
-* **`gh` CLI First:** Always prefer high-level `gh` CLI subcommands (`gh run`, `gh pr`, `gh issue`, `gh repo`, `gh workflow`, `gh release`) with `--json` / `--jq` instead of raw `gh api` (raw `gh api` only when no subcommand exists). Avoid tight polling loops. See [`docs/github-cli.md`](docs/github-cli.md).
-* **Reusable API Client & Caching:** Reuse [`shared/api_client/`](shared/api_client/) for external REST calls to enforce identifying `User-Agent` / `Accept` / `Accept-Encoding` headers, SQLite `ETag`/`Last-Modified` (`HTTP 304` zero-cost) caching, `Retry-After`/`X-RateLimit-*` adaptive pacing, and ban-protection circuit breakers. See [`docs/api-resilience.md`](docs/api-resilience.md).
-* **CI Efficiency:** Always configure `concurrency:` groups (`cancel-in-progress` on non-default branches), `paths:` filters, `workflow_dispatch:`, and dependency caches in workflows.
+* **Local `gh` CLI First (Mandatory):** Always use local high-level `gh` CLI subcommands (`gh run`, `gh pr`, `gh issue`, `gh repo`, `gh workflow`, `gh release`) with `--json` / `--jq` for GitHub operations instead of raw REST calls or browser scraping (`gh api` only when no subcommand exists). Avoid tight polling loops. See [`docs/github-cli.md`](docs/github-cli.md).
+* **MCPHub MCP for External Integrations (Mandatory):** Route all external tool and third-party service integrations (Home Assistant, ADB, Playwright, docs, search, external APIs) exclusively through the centralized MCPHub gateway (`$MCPHUB_URL` with `Authorization: Bearer $MCPHUB_TOKEN`) instead of spawning duplicate local MCP servers or committing per-tool tokens.
+* **Template-First Centralization (`FaserF/repo-template` SSoT):** Always model reusable CI/CD workflows (`reusable-*.yml@v10`), design tokens (`@faserf/tokens@10`), UI kits (`@faserf/*`), Python/Go/Kotlin/.NET SDKs, resilient HTTP clients ([`shared/api_client/`](shared/api_client/)), and agent rules centrally in `FaserF/repo-template` rather than duplicating code in child repositories. When a reusable feature is missing in `FaserF/repo-template`, implement it upstream in `FaserF/repo-template` first — **commit and push directly to `main` when acting as repository owner (`FaserF`), or open a focused Pull Request for everyone else** — then consume it downstream.
+* **Reusable API Client & CI Efficiency:** Reuse [`shared/api_client/`](shared/api_client/) (`ETag`/`HTTP 304`, `Retry-After`/`X-RateLimit-*` pacing, circuit breakers per [`docs/api-resilience.md`](docs/api-resilience.md)) and configure `concurrency:`, `paths:`, `workflow_dispatch:`, and caches in workflows.
 
 ---
 
-## 8. Fast Access & Testing Environment (Privacy-Safe Reference)
+## 8. Fast Access, Prompt Playbooks & Testing Environment (Privacy-Safe Reference)
 
 Use pre-configured SSH aliases, gateway environment variables, and local helpers for fast verification. Never commit personal domains, VPN/Tailscale IPs, home paths, usernames, or raw credentials.
 
@@ -99,6 +100,7 @@ Use pre-configured SSH aliases, gateway environment variables, and local helpers
 | **HA Dev Add-on / Instance** | Dev add-on container + `ha-api` CLI (`states --compact`, `logs --tail 30 --level error`) | Isolated add-on/integration smoke tests before pushing releases |
 | **Infisical (Secrets SSoT)** | `$INFISICAL_HOST` / Infisical CLI (`infisical run -- ...`) | Inject runtime secrets into local test/dev commands; never edit `.env` with real tokens |
 
+* **Centralized `/grill-me` Prompt Playbooks:** Run interactive playbooks directly from [`prompts/`](prompts/README.md) via `.agents/skills/prompt-playbooks/SKILL.md` or `python3 scripts/run_prompt.py` (see [`docs/PROMPT_PLAYBOOKS.md`](docs/PROMPT_PLAYBOOKS.md)).
 * **Fast-check rule:** Prefer targeted single-file tests locally on `dell-worker` before triggering remote or full CI runs.
 
 ---

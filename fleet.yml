@@ -61,6 +61,8 @@ ignored:
     reason: upstream fork (not fleet-managed)
   - name: Jarvis
     reason: deprecated and archived; migrated to smarthome-launcher, repo-template, hermes-plugins, and wiki-docs
+  - name: AI-prompts
+    reason: deprecated and archived; consolidated into FaserF/repo-template (prompts/ and scripts/run_prompt.py)
 
 # Source repositories managed across the fleet.
 # eco: ha | jellyfin | infra | app
@@ -277,10 +279,6 @@ repos:
   # --- Apps / Tools / Websites (eco: app) ---
   - name: AegisBot
     type: python
-    eco: app
-    language: Python
-  - name: AI-prompts
-    type: generic
     eco: app
     language: Python
   - name: EntraMirror
