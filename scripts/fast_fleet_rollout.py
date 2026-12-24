@@ -18,6 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+__version__ = "9.2.0"
+
 BOT_NAME = "faserf-hermes-agent[bot]"
 BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
 
@@ -56,7 +58,9 @@ def _bump_patch(ver: str) -> str | None:
     return f"{major}.{minor}.{patch + 1}"
 
 
-def _prepare_worktree(repo_dir: Path, wt_dir: Path, base_branch: str, branch: str) -> tuple[bool, str]:
+def _prepare_worktree(
+    repo_dir: Path, wt_dir: Path, base_branch: str, branch: str
+) -> tuple[bool, str]:
     fetch = _run(["git", "fetch", "origin", base_branch], cwd=repo_dir, timeout=60)
     if fetch.returncode != 0:
         return False, f"git fetch failed: {fetch.stderr.strip()[:200]}"
@@ -141,7 +145,17 @@ def _run_local_gate(wt_dir: Path) -> tuple[bool, str]:
 def _close_superseded_prs(full_repo: str, old_version: str) -> list[int]:
     closed: list[int] = []
     res = _run(
-        ["gh", "pr", "list", "-R", full_repo, "--state", "open", "--json", "number,title"],
+        [
+            "gh",
+            "pr",
+            "list",
+            "-R",
+            full_repo,
+            "--state",
+            "open",
+            "--json",
+            "number,title",
+        ],
         timeout=30,
     )
     if res.returncode != 0:
@@ -153,7 +167,9 @@ def _close_superseded_prs(full_repo: str, old_version: str) -> list[int]:
     for pr in prs:
         title = str(pr.get("title", "")).lower()
         num = int(pr["number"])
-        if ("faserf-ha-templates" in title or "faserf-addon-sdk" in title) and old_version in title:
+        if (
+            "faserf-ha-templates" in title or "faserf-addon-sdk" in title
+        ) and old_version in title:
             _run(
                 [
                     "gh",
@@ -206,22 +222,44 @@ def process_repo(
 
     gate_ok, gate_msg = _run_local_gate(wt_dir)
     if not gate_ok:
-        return {"repo": full_repo, "status": "gate_failed", "changed": changed, "reason": gate_msg}
+        return {
+            "repo": full_repo,
+            "status": "gate_failed",
+            "changed": changed,
+            "reason": gate_msg,
+        }
 
     _run(["git", "add", "--", *changed], cwd=wt_dir, check=False)
     commit_msg = f"chore(deps): bump repo-template SDK wheels to {tag}"
     commit = _run(
-        ["git", "-c", f"user.name={BOT_NAME}", "-c", f"user.email={BOT_EMAIL}", "commit", "-m", commit_msg],
+        [
+            "git",
+            "-c",
+            f"user.name={BOT_NAME}",
+            "-c",
+            f"user.email={BOT_EMAIL}",
+            "commit",
+            "-m",
+            commit_msg,
+        ],
         cwd=wt_dir,
     )
     if commit.returncode != 0:
         if "nothing to commit" in (commit.stdout + commit.stderr):
             return {"repo": full_repo, "status": "unchanged", "changed": []}
-        return {"repo": full_repo, "status": "error", "reason": commit.stderr.strip()[:200]}
+        return {
+            "repo": full_repo,
+            "status": "error",
+            "reason": commit.stderr.strip()[:200],
+        }
 
     push = _run(["git", "push", "-u", "origin", branch], cwd=wt_dir, timeout=60)
     if push.returncode != 0:
-        return {"repo": full_repo, "status": "push_failed", "reason": push.stderr.strip()[:200]}
+        return {
+            "repo": full_repo,
+            "status": "push_failed",
+            "reason": push.stderr.strip()[:200],
+        }
 
     pr_url = ""
     existing = _run(
@@ -263,10 +301,17 @@ def process_repo(
             if m_num:
                 pr_num = int(m_num.group(1))
         else:
-            return {"repo": full_repo, "status": "pr_failed", "reason": cr.stderr.strip()[:200]}
+            return {
+                "repo": full_repo,
+                "status": "pr_failed",
+                "reason": cr.stderr.strip()[:200],
+            }
 
     if pr_num is not None:
-        _run(["gh", "pr", "merge", str(pr_num), "-R", full_repo, "--auto", "--squash"], timeout=30)
+        _run(
+            ["gh", "pr", "merge", str(pr_num), "-R", full_repo, "--auto", "--squash"],
+            timeout=30,
+        )
 
     closed = _close_superseded_prs(full_repo, close_old) if close_old else []
     return {
@@ -281,7 +326,16 @@ def process_repo(
 
 def _resolve_release_wheels(tag: str) -> tuple[str | None, str | None]:
     res = _run(
-        ["gh", "release", "view", tag, "-R", "FaserF/repo-template", "--json", "assets"],
+        [
+            "gh",
+            "release",
+            "view",
+            tag,
+            "-R",
+            "FaserF/repo-template",
+            "--json",
+            "assets",
+        ],
         timeout=30,
     )
     if res.returncode != 0:
@@ -300,15 +354,27 @@ def _resolve_release_wheels(tag: str) -> tuple[str | None, str | None]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Parallel fleet template wheel rollout")
-    parser.add_argument("--tag", required=True, help="Target repo-template tag, e.g. v9.2.0")
-    parser.add_argument("--ha-wheel-url", default=None, help="Explicit faserf_ha_templates wheel URL")
-    parser.add_argument("--addon-wheel-url", default=None, help="Explicit faserf_addon_sdk wheel URL")
+    parser = argparse.ArgumentParser(
+        description="Parallel fleet template wheel rollout"
+    )
+    parser.add_argument(
+        "--tag", required=True, help="Target repo-template tag, e.g. v9.2.0"
+    )
+    parser.add_argument(
+        "--ha-wheel-url", default=None, help="Explicit faserf_ha_templates wheel URL"
+    )
+    parser.add_argument(
+        "--addon-wheel-url", default=None, help="Explicit faserf_addon_sdk wheel URL"
+    )
     parser.add_argument("--owner", default="FaserF")
     parser.add_argument("--root", default="/root/GitHub")
-    parser.add_argument("--repos", nargs="+", required=True, help="Local repo directory names")
+    parser.add_argument(
+        "--repos", nargs="+", required=True, help="Local repo directory names"
+    )
     parser.add_argument("--exclude", nargs="*", default=[])
-    parser.add_argument("--branch", default=None, help="Defaults to chore/bump-template-<tag>")
+    parser.add_argument(
+        "--branch", default=None, help="Defaults to chore/bump-template-<tag>"
+    )
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--bump-manifest", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -321,7 +387,11 @@ def main() -> int:
         ha_url = ha_url or auto_ha
         addon_url = addon_url or auto_addon
     if not ha_url and not addon_url:
-        print(json.dumps({"error": f"No wheel assets found for FaserF/repo-template {args.tag}"}))
+        print(
+            json.dumps(
+                {"error": f"No wheel assets found for FaserF/repo-template {args.tag}"}
+            )
+        )
         return 2
 
     branch = args.branch or f"chore/bump-template-{args.tag}"
@@ -331,7 +401,9 @@ def main() -> int:
 
     os.environ.setdefault("GIT_TERMINAL_PROMPT", "0")
     results: list[dict[str, object]] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=max(1, args.workers)
+    ) as pool:
         futs = [
             pool.submit(
                 process_repo,
@@ -357,7 +429,10 @@ def main() -> int:
         st = str(item.get("status", "unknown"))
         summary[st] = summary.get(st, 0) + 1
     print(json.dumps({"summary": summary, "results": results}, indent=2))
-    has_err = any(r.get("status") in {"error", "gate_failed", "push_failed", "pr_failed"} for r in results)
+    has_err = any(
+        r.get("status") in {"error", "gate_failed", "push_failed", "pr_failed"}
+        for r in results
+    )
     return 1 if has_err else 0
 
 

@@ -100,3 +100,15 @@ Use pre-configured SSH aliases, gateway environment variables, and local helpers
 | **Infisical (Secrets SSoT)** | `$INFISICAL_HOST` / Infisical CLI (`infisical run -- ...`) | Inject runtime secrets into local test/dev commands; never edit `.env` with real tokens |
 
 * **Fast-check rule:** Prefer targeted single-file tests locally on `dell-worker` before triggering remote or full CI runs.
+
+---
+
+## Fast-Execution & Multi-Repo Swarm Policy
+
+Centralized rules for fast, low-latency, low-token execution across all `@FaserF` repositories:
+
+1. **Model-Tiering for Subagents:** Always select `model="flash"` for coding, bugfix, and CI-fix subagents, and `model="flash_lite"` for status checks, log triage, and E2E verification. Never inherit slow Deep-Think models for bulk fan-outs or polling.
+2. **Script-First for ≥ 3 Repos:** For multi-repo dependency bumps, PR creation, merges, or releases across 3+ repositories, run deterministic parallel scripts (`scripts/fast_fleet_rollout.py` + `scripts/watch_fleet_ci.py`) instead of spawning one LLM agent per repo.
+3. **Zero Serial CI Polling in LLM Turns:** Never loop `gh run watch` inside Deep-Think agents. Enable `gh pr merge --auto --squash` (where branch protection permits) and monitor all open PRs and release workflows in one batch call to `scripts/watch_fleet_ci.py`; spawn a targeted `flash` fixer only for failing repos.
+4. **Local Pre-Push Gate:** Run linters and targeted unit tests (`ruff check`, `pytest`, `npm test`, `./gradlew test`) locally before every `git push` to keep remote CI fix rounds at 0–1.
+5. **Hard Time Budgets & Compute Offload:** Wrap every workflow worker in `with_budget(..., max_seconds=600)` so no hung agent stalls a wave. Offload heavy Android/Gradle/Web/Docker builds to a high-RAM worker node (`dell-worker`) when available.
