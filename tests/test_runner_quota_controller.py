@@ -112,3 +112,43 @@ def test_repo_opt_out_parsing(monkeypatch) -> None:
     content_on = base64.b64encode(b"runners:\n  auto_manage: true\n").decode("ascii")
     monkeypatch.setattr(rqc, "_gh_api_json", lambda _ep: {"content": content_on})
     assert rqc.is_repo_opted_out("FaserF/demo") is False
+
+
+def test_cancel_stale_queued_runs(monkeypatch) -> None:
+    import subprocess
+
+    old_ts = (dt.datetime.now(dt.UTC) - dt.timedelta(hours=12)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    fresh_ts = (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=30)).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+
+    def fake_api(ep: str):
+        if "status=queued" in ep:
+            return {
+                "workflow_runs": [
+                    {"id": 101, "created_at": old_ts},
+                    {"id": 102, "created_at": fresh_ts},
+                ]
+            }
+        return {"workflow_runs": []}
+
+    cancelled_cmds: list[list[str]] = []
+
+    def fake_run(args: list[str], **_kw):
+        cancelled_cmds.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(rqc, "_gh_api_json", fake_api)
+    monkeypatch.setattr(rqc, "_gh_run", fake_run)
+
+    # Dry-run does not invoke gh run cancel
+    dry = rqc.cancel_stale_queued_runs(["FaserF/demo"], max_age_hours=6, dry_run=True)
+    assert dry == ["would_cancel:FaserF/demo#101"]
+    assert cancelled_cmds == []
+
+    # Live run cancels only stale run 101
+    live = rqc.cancel_stale_queued_runs(["FaserF/demo"], max_age_hours=6, dry_run=False)
+    assert live == ["FaserF/demo#101"]
+    assert cancelled_cmds == [["run", "cancel", "101", "--repo", "FaserF/demo"]]

@@ -37,6 +37,7 @@ LOW_PCT_THRESHOLD = 10.0
 LOW_MINUTES_THRESHOLD = 200.0
 RESET_PCT_THRESHOLD = 25.0
 
+STALE_QUEUE_HOURS = 6
 BILLING_ERROR_RE = re.compile(
     r"recent account payments have failed"
     r"|spending limit needs to be increased"
@@ -296,6 +297,43 @@ def detect_recent_billing_error(repos: list[str], *, hours: int = 24) -> str | N
     return None
 
 
+def cancel_stale_queued_runs(
+    repos: list[str], *, max_age_hours: int = STALE_QUEUE_HOURS, dry_run: bool = False
+) -> list[str]:
+    """Cancel queued/pending workflow runs older than max_age_hours to prevent lockups."""
+    cutoff = dt.datetime.now(dt.UTC) - dt.timedelta(hours=max_age_hours)
+    cancelled: list[str] = []
+    for repo in repos:
+        for st in ("queued", "pending"):
+            data = _gh_api_json(f"repos/{repo}/actions/runs?status={st}&per_page=10")
+            for run in (data or {}).get("workflow_runs") or []:
+                run_id = run.get("id")
+                created = str(run.get("created_at") or "")
+                if not run_id or not created:
+                    continue
+                try:
+                    created_dt = dt.datetime.fromisoformat(
+                        created.replace("Z", "+00:00")
+                    )
+                except ValueError:
+                    continue
+                if created_dt >= cutoff:
+                    continue
+                label = f"{repo}#{run_id}"
+                if dry_run:
+                    cancelled.append(f"would_cancel:{label}")
+                    continue
+                res = _gh_run(["run", "cancel", str(run_id), "--repo", repo])
+                if res.returncode == 0:
+                    cancelled.append(label)
+                    log.info("Cancelled stale %s run %s", st, label)
+                else:
+                    log.warning(
+                        "Failed to cancel stale run %s: %s", label, res.stderr.strip()
+                    )
+    return cancelled
+
+
 def get_repo_var(repo_full_name: str, name: str) -> str | None:
     data = _gh_api_json(f"repos/{repo_full_name}/actions/variables/{name}")
     if isinstance(data, dict) and "value" in data:
@@ -424,6 +462,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         rows.append(f"| `{repo}` | `{action}` | `{legacy}` |")
         log.info("%s -> %s (legacy: %s)", repo, action, legacy)
+
+    stale = cancel_stale_queued_runs(repos, dry_run=args.dry_run)
+    if stale:
+        log.info("Stale queued/pending runs handled: %s", stale)
+        rows.append(f"| *(stale-queue cleanup)* | `{len(stale)} handled` | — |")
 
     write_step_summary(rows, decision, quota)
     return 0
