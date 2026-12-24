@@ -56,7 +56,10 @@ def _find_block_end(text: str, open_brace: int) -> int:
 
 def _find_enclosing_fun_end(text: str, pos: int) -> int:
     # Approximate enclosing function end by scanning forward for next top-level `fun ` / EOF.
-    m = re.search(r"\n\s{0,4}(?:(?:private|internal|public|override|suspend|inline)\s+)*fun\s+", text[pos:])
+    m = re.search(
+        r"\n\s{0,4}(?:(?:private|internal|public|override|suspend|inline)\s+)*fun\s+",
+        text[pos:],
+    )
     return pos + m.start() if m else len(text)
 
 
@@ -71,7 +74,9 @@ def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
         if brace_idx < 0:
             continue
         use_body = text[brace_idx : _find_block_end(text, brace_idx) + 1]
-        if not re.search(r"\b(code|body|header|headers|isSuccessful|message|peekBody)\b", use_body):
+        if not re.search(
+            r"\b(code|body|header|headers|isSuccessful|message|peekBody)\b", use_body
+        ):
             continue
         after_start = _find_block_end(text, brace_idx) + 1
         after_end = _find_enclosing_fun_end(text, after_start)
@@ -80,7 +85,10 @@ def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
         reassign = re.search(rf"\b{re.escape(var)}\s*=(?!=)", tail)
         if reassign:
             tail = tail[: reassign.start()]
-        reuse = re.search(rf"\b{re.escape(var)}\??\.(code|body|header|headers|isSuccessful|peekBody|string)\b", tail)
+        reuse = re.search(
+            rf"\b{re.escape(var)}\??\.(code|body|header|headers|isSuccessful|peekBody|string)\b",
+            tail,
+        )
         if reuse:
             ln = _line_no(text, after_start + reuse.start())
             errors.append(
@@ -95,11 +103,17 @@ def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
             continue
         end_idx = _find_block_end(text, brace_idx)
         use_spans.append((brace_idx, end_idx))
-        lambda_m = re.match(r"\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*->", text[brace_idx : end_idx + 1])
+        lambda_m = re.match(
+            r"\{\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*->", text[brace_idx : end_idx + 1]
+        )
         if not lambda_m:
             continue
         target_var = lambda_m.group(1)
-        hits = [bm for bm in BODY_STRING_RE.finditer(text[brace_idx : end_idx + 1]) if bm.group(1) == target_var]
+        hits = [
+            bm
+            for bm in BODY_STRING_RE.finditer(text[brace_idx : end_idx + 1])
+            if bm.group(1) == target_var
+        ]
         if len(hits) > 1:
             ln = _line_no(text, brace_idx + hits[1].start())
             first_ln = _line_no(text, brace_idx + hits[0].start())
@@ -110,8 +124,17 @@ def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
     def _in_use_span(abs_pos: int) -> bool:
         return any(s <= abs_pos <= e for s, e in use_spans)
 
-    fun_starts = [m.start() for m in re.finditer(r"(?m)^\s{0,8}(?:(?:private|internal|public|override|suspend|inline)\s+)*fun\s+", text)]
-    fun_bounds = [(s, fun_starts[i + 1] if i + 1 < len(fun_starts) else len(text)) for i, s in enumerate(fun_starts)]
+    fun_starts = [
+        m.start()
+        for m in re.finditer(
+            r"(?m)^\s{0,8}(?:(?:private|internal|public|override|suspend|inline)\s+)*fun\s+",
+            text,
+        )
+    ]
+    fun_bounds = [
+        (s, fun_starts[i + 1] if i + 1 < len(fun_starts) else len(text))
+        for i, s in enumerate(fun_starts)
+    ]
     if not fun_bounds:
         fun_bounds = [(0, len(text))]
     for start, end in fun_bounds:
@@ -133,7 +156,9 @@ def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
     if path.name not in ALLOWED_IMAGELOADER_FILES and "test" not in path.parts:
         for im in IMAGELOADER_CTOR_RE.finditer(text):
             ln = _line_no(text, im.start())
-            errors.append(f"{path}:{ln}: [UNPOOLED_IMAGELOADER] Use context.imageLoader singleton instead of ImageLoader(context)")
+            errors.append(
+                f"{path}:{ln}: [UNPOOLED_IMAGELOADER] Use context.imageLoader singleton instead of ImageLoader(context)"
+            )
 
     return errors
 
@@ -171,10 +196,18 @@ def self_test() -> int:
     """
     with tempfile.TemporaryDirectory() as td:
         p = pathlib.Path(td) / "Sample.kt"
-        assert any("USE_AFTER_CLOSE" in e for e in scan_kotlin_source(p, bad_use)), "expected USE_AFTER_CLOSE"
-        assert not scan_kotlin_source(p, good_use), f"unexpected errors on good_use: {scan_kotlin_source(p, good_use)}"
-        assert any("DOUBLE_BODY_READ" in e for e in scan_kotlin_source(p, bad_double)), "expected DOUBLE_BODY_READ"
-        assert any("UNPOOLED_IMAGELOADER" in e for e in scan_kotlin_source(p, bad_coil)), "expected UNPOOLED_IMAGELOADER"
+        assert any("USE_AFTER_CLOSE" in e for e in scan_kotlin_source(p, bad_use)), (
+            "expected USE_AFTER_CLOSE"
+        )
+        assert not scan_kotlin_source(p, good_use), (
+            f"unexpected errors on good_use: {scan_kotlin_source(p, good_use)}"
+        )
+        assert any(
+            "DOUBLE_BODY_READ" in e for e in scan_kotlin_source(p, bad_double)
+        ), "expected DOUBLE_BODY_READ"
+        assert any(
+            "UNPOOLED_IMAGELOADER" in e for e in scan_kotlin_source(p, bad_coil)
+        ), "expected UNPOOLED_IMAGELOADER"
     print("check_kotlin_safety.py self-test OK")
     return 0
 
@@ -193,11 +226,16 @@ def main(argv: list[str]) -> int:
             if "build" in f.parts or ".gradle" in f.parts:
                 continue
             scanned += 1
-            all_errors.extend(scan_kotlin_source(f, f.read_text(encoding="utf-8", errors="replace")))
+            all_errors.extend(
+                scan_kotlin_source(f, f.read_text(encoding="utf-8", errors="replace"))
+            )
     if all_errors:
         for err in all_errors:
             print(err, file=sys.stderr)
-        print(f"check_kotlin_safety.py: FAILED ({len(all_errors)} issue(s) across {scanned} files)", file=sys.stderr)
+        print(
+            f"check_kotlin_safety.py: FAILED ({len(all_errors)} issue(s) across {scanned} files)",
+            file=sys.stderr,
+        )
         return 1
     print(f"check_kotlin_safety.py: OK ({scanned} Kotlin files scanned, 0 issues)")
     return 0

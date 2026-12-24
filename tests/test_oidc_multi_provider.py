@@ -95,9 +95,12 @@ async def test_multi_provider_pkce_roundtrip() -> None:
         state = qs["state"][0]
         assert len(state) <= 64
         assert validate_authorize_url(auth_url) == []
-        assert validate_authorize_url(
-            f"https://oauth.telegram.org/auth?state={'x' * 120}&nonce=n&code_challenge=c&code_challenge_method=S256&redirect_uri=https://app.example.test/cb"
-        ) != []
+        assert (
+            validate_authorize_url(
+                f"https://oauth.telegram.org/auth?state={'x' * 120}&nonce=n&code_challenge=c&code_challenge_method=S256&redirect_uri=https://app.example.test/cb"
+            )
+            != []
+        )
         _, state_data = client._pending_states[state]
         assert state_data["p"] == "telegram"
 

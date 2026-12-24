@@ -87,14 +87,18 @@ def validate_authorize_url(
     method = (qs.get("code_challenge_method") or [""])[0]
     challenge = (qs.get("code_challenge") or [""])[0]
     if method != "S256" or not challenge:
-        issues.append("PKCE S256 'code_challenge' and 'code_challenge_method=S256' are required")
+        issues.append(
+            "PKCE S256 'code_challenge' and 'code_challenge_method=S256' are required"
+        )
 
     redirect_uri = (qs.get("redirect_uri") or [""])[0]
     if redirect_uri:
         r_parsed = urlparse(redirect_uri)
         is_local = (r_parsed.hostname or "").lower() in ("localhost", "127.0.0.1")
         if r_parsed.scheme != "https" and not is_local:
-            issues.append(f"Non-local redirect_uri must use https (got '{redirect_uri}')")
+            issues.append(
+                f"Non-local redirect_uri must use https (got '{redirect_uri}')"
+            )
 
     return issues
 
