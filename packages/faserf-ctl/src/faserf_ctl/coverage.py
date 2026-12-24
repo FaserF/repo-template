@@ -103,7 +103,7 @@ def evaluate_coverage(manifest_path: Path, flow_inputs: list[Path]) -> CoverageR
                 nav = step["navigate"]
                 route = nav if isinstance(nav, str) else nav.get("route")
                 if route:
-                    seen_routes.add(str(route))
+                    seen_routes.add(str(route).lower())
             if (
                 "set" in step
                 and isinstance(step["set"], dict)
@@ -127,7 +127,7 @@ def evaluate_coverage(manifest_path: Path, flow_inputs: list[Path]) -> CoverageR
         platform=str(manifest.get("platform", "")),
         routes=CategoryCoverage(
             declared=declared_routes,
-            covered=[r for r in declared_routes if r in seen_routes],
+            covered=[r for r in declared_routes if r.lower() in seen_routes],
         ),
         settings=CategoryCoverage(
             declared=declared_settings,

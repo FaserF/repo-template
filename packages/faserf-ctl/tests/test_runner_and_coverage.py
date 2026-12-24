@@ -164,6 +164,31 @@ def test_coverage_report_and_env_interpolation(tmp_path: Path) -> None:
     assert "`settings`" in md
 
 
+def test_coverage_route_matching_is_case_insensitive(tmp_path: Path) -> None:
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "appName": "SmartHomeLauncher",
+                "platform": "desktop",
+                "routes": [{"id": "CINEMA"}, {"id": "SETTINGS"}],
+                "settings": [],
+                "actions": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    flow = tmp_path / "flow.yaml"
+    flow.write_text(
+        "name: case-test\nsteps:\n  - navigate: cinema\n  - navigate: { route: Settings }\n",
+        encoding="utf-8",
+    )
+    report = evaluate_coverage(manifest, [flow])
+    assert report.routes.covered == ["CINEMA", "SETTINGS"]
+    assert report.routes.uncovered == []
+    assert report.overall_percent == 100.0
+
+
 def test_cli_parser_accepts_run_and_direct_commands() -> None:
     parser = build_parser()
     ns1 = parser.parse_args(
