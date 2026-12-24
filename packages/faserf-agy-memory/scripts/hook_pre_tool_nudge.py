@@ -67,7 +67,9 @@ def main() -> int:
     conv_id = str(payload.get("conversationId") or "default")
     conv_state = state.get(conv_id) if isinstance(state.get(conv_id), dict) else {}
 
-    if t_name == "run_command" and "agy-vector-query" in str(t_args.get("CommandLine") or ""):
+    if t_name == "run_command" and "agy-vector-query" in str(
+        t_args.get("CommandLine") or ""
+    ):
         conv_state["vector_searched"] = True
         state[conv_id] = conv_state
         _save_state(st_path, state)

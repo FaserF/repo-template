@@ -72,7 +72,9 @@ def test_verification_workflows_cancel_superseded_runs() -> None:
     for name, expected in must_cancel.items():
         data = yaml.safe_load((WORKFLOWS_DIR / name).read_text(encoding="utf-8")) or {}
         actual = (data.get("concurrency") or {}).get("cancel-in-progress")
-        assert actual == expected, f"{name}: expected cancel-in-progress={expected!r}, got {actual!r}"
+        assert actual == expected, (
+            f"{name}: expected cancel-in-progress={expected!r}, got {actual!r}"
+        )
 
 
 def test_generated_callers_enforce_concurrency_and_cancellation() -> None:
@@ -109,4 +111,6 @@ def test_generated_callers_enforce_concurrency_and_cancellation() -> None:
         data = yaml.safe_load(raw) or {}
         conc = data.get("concurrency") or {}
         assert conc.get("group"), f"Protected caller {name} missing concurrency.group"
-        assert conc.get("cancel-in-progress") is False, f"Protected caller {name} must not cancel mid-run"
+        assert conc.get("cancel-in-progress") is False, (
+            f"Protected caller {name} must not cancel mid-run"
+        )

@@ -9,7 +9,12 @@ from pathlib import Path
 from scripts import mcphub_plugins as mp
 
 
-def _make_plugin(root: Path, name: str = "demo-mcp", version: str = "1.0.0", body: str = "console.log('ok');\n") -> Path:
+def _make_plugin(
+    root: Path,
+    name: str = "demo-mcp",
+    version: str = "1.0.0",
+    body: str = "console.log('ok');\n",
+) -> Path:
     pdir = root / name
     pdir.mkdir(parents=True, exist_ok=True)
     manifest = {
@@ -23,7 +28,9 @@ def _make_plugin(root: Path, name: str = "demo-mcp", version: str = "1.0.0", bod
         "env": {"required": [], "optional": ["DEMO_API_KEY"]},
         "infisical_keys": ["DEMO_API_KEY"],
     }
-    (pdir / "mcphub-plugin.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    (pdir / "mcphub-plugin.json").write_text(
+        json.dumps(manifest, indent=2), encoding="utf-8"
+    )
     (pdir / "index.js").write_text(body, encoding="utf-8")
     return pdir
 
@@ -34,7 +41,9 @@ def test_validate_and_reject_secret_or_private_domain(tmp_path: Path) -> None:
     assert count == 1
     assert errors == []
 
-    _make_plugin(tmp_path, "leaky-mcp", body="const u = 'https://secret.fabiseitz.de';\n")
+    _make_plugin(
+        tmp_path, "leaky-mcp", body="const u = 'https://secret.fabiseitz.de';\n"
+    )
     _count, errors = mp.validate_all(tmp_path)
     assert any("private-domain" in e for e in errors)
 
@@ -42,7 +51,9 @@ def test_validate_and_reject_secret_or_private_domain(tmp_path: Path) -> None:
 def test_align_versions_and_build_catalog(tmp_path: Path) -> None:
     _make_plugin(tmp_path, "alpha", "0.1.0")
     (tmp_path / "store-connectors.json").write_text(
-        json.dumps([{"name": "github", "package": "@modelcontextprotocol/server-github"}]),
+        json.dumps(
+            [{"name": "github", "package": "@modelcontextprotocol/server-github"}]
+        ),
         encoding="utf-8",
     )
     updated = mp.align_versions(tmp_path, "v2.3.4")

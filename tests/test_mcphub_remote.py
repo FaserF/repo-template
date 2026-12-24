@@ -10,7 +10,9 @@ from scripts import mcphub_remote as mr
 
 def test_compact_output_passthrough_short() -> None:
     text = "line 1\nline 2\nall good"
-    out, raw_path, compacted, saved = mr.compact_output(text, max_lines=10, max_chars=200)
+    out, raw_path, compacted, saved = mr.compact_output(
+        text, max_lines=10, max_chars=200
+    )
     assert out == text
     assert raw_path is None
     assert compacted is False
@@ -53,7 +55,10 @@ def test_parse_mcp_body_json_and_sse() -> None:
 
 def test_resolve_host_route_defaults_and_custom(monkeypatch) -> None:
     assert mr.resolve_host_route("dell")["tool"] == "compute-workers-dell_host_exec"
-    assert mr.resolve_host_route("notebook")["tool"] == "notebook-worker-notebook_host_exec"
+    assert (
+        mr.resolve_host_route("notebook")["tool"]
+        == "notebook-worker-notebook_host_exec"
+    )
     assert mr.resolve_host_route("oracle")["ssh_host"] == "oracle-vm"
     monkeypatch.setenv(
         "MCPHUB_REMOTE_HOST_MAP_JSON",
@@ -66,7 +71,9 @@ def test_execute_remote_uses_mcphub_first(monkeypatch) -> None:
     monkeypatch.setenv("MCPHUB_URL", "https://example.invalid/mcp/$smart")
     monkeypatch.setenv("MCPHUB_TOKEN", "test-token")
     with (
-        mock.patch.object(mr, "call_mcphub_tool", return_value=(True, 0, "ok")) as m_mcp,
+        mock.patch.object(
+            mr, "call_mcphub_tool", return_value=(True, 0, "ok")
+        ) as m_mcp,
         mock.patch.object(mr, "run_ssh_fallback") as m_ssh,
     ):
         res = mr.execute_remote("dell", "echo ok", compact=False)
@@ -131,7 +138,9 @@ def test_resolve_mcphub_credentials_infisical(monkeypatch) -> None:
     with mock.patch.object(
         mr,
         "_infisical_get",
-        side_effect=lambda k: "https://gw.invalid/mcp/$smart" if k == "MCPHUB_URL" else "tok",
+        side_effect=lambda k: (
+            "https://gw.invalid/mcp/$smart" if k == "MCPHUB_URL" else "tok"
+        ),
     ):
         url, token = mr.resolve_mcphub_credentials()
     assert url == "https://gw.invalid/mcp/$smart"

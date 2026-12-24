@@ -53,9 +53,7 @@ def discover_plugins(plugins_dir: Path) -> list[Path]:
     if not plugins_dir.is_dir():
         return []
     return sorted(
-        p.parent
-        for p in plugins_dir.glob(f"*/{MANIFEST_NAME}")
-        if p.is_file()
+        p.parent for p in plugins_dir.glob(f"*/{MANIFEST_NAME}") if p.is_file()
     )
 
 
@@ -68,7 +66,16 @@ def load_manifest(plugin_dir: Path) -> dict[str, Any]:
 
 def _scan_text_for_leaks(path: Path, allow_private: bool) -> list[str]:
     findings: list[str] = []
-    if path.suffix.lower() not in {".js", ".mjs", ".cjs", ".py", ".json", ".md", ".yaml", ".yml"}:
+    if path.suffix.lower() not in {
+        ".js",
+        ".mjs",
+        ".cjs",
+        ".py",
+        ".json",
+        ".md",
+        ".yaml",
+        ".yml",
+    }:
         return findings
     try:
         text = path.read_text(encoding="utf-8")
@@ -119,12 +126,18 @@ def validate_plugin(plugin_dir: Path, *, allow_private: bool = False) -> list[st
     env_cfg = manifest.get("env")
     if env_cfg is not None:
         if not isinstance(env_cfg, dict):
-            errors.append(f"{plugin_dir.name}: 'env' must be an object with required/optional lists")
+            errors.append(
+                f"{plugin_dir.name}: 'env' must be an object with required/optional lists"
+            )
         else:
             for key in ("required", "optional"):
                 vals = env_cfg.get(key)
-                if vals is not None and not (isinstance(vals, list) and all(isinstance(v, str) for v in vals)):
-                    errors.append(f"{plugin_dir.name}: 'env.{key}' must be a list of strings")
+                if vals is not None and not (
+                    isinstance(vals, list) and all(isinstance(v, str) for v in vals)
+                ):
+                    errors.append(
+                        f"{plugin_dir.name}: 'env.{key}' must be a list of strings"
+                    )
 
     for item in sorted(plugin_dir.rglob("*")):
         if item.is_file() and "node_modules" not in item.parts:
@@ -132,7 +145,9 @@ def validate_plugin(plugin_dir: Path, *, allow_private: bool = False) -> list[st
     return errors
 
 
-def validate_all(plugins_dir: Path, *, allow_private: bool = False) -> tuple[int, list[str]]:
+def validate_all(
+    plugins_dir: Path, *, allow_private: bool = False
+) -> tuple[int, list[str]]:
     """Validate every plugin under ``plugins_dir``. Returns ``(count, errors)``."""
     plugins = discover_plugins(plugins_dir)
     if not plugins:
@@ -154,7 +169,9 @@ def align_versions(plugins_dir: Path, version: str) -> int:
         data = load_manifest(pdir)
         if data.get("version") != clean:
             data["version"] = clean
-            mpath.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            mpath.write_text(
+                json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+            )
             updated += 1
     return updated
 
@@ -199,7 +216,9 @@ def build_catalog(plugins_dir: Path, *, out_path: Path | None = None) -> dict[st
     }
     if out_path is not None:
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        out_path.write_text(
+            json.dumps(catalog, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     return catalog
 
 
@@ -254,7 +273,10 @@ def pack_plugins(
     artifacts.append(bundle_path)
 
     sums_path = out_dir / "SHA256SUMS"
-    sum_lines = [f"{_sha256_file(art)}  {art.name}" for art in sorted(artifacts, key=lambda p: p.name)]
+    sum_lines = [
+        f"{_sha256_file(art)}  {art.name}"
+        for art in sorted(artifacts, key=lambda p: p.name)
+    ]
     sums_path.write_text("\n".join(sum_lines) + "\n", encoding="utf-8")
     artifacts.append(sums_path)
 
@@ -268,10 +290,14 @@ def pack_plugins(
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="MCPHub custom plugin validator & packer")
+    parser = argparse.ArgumentParser(
+        description="MCPHub custom plugin validator & packer"
+    )
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p_val = sub.add_parser("validate", help="Validate all mcphub-plugin.json manifests and scan for leaks")
+    p_val = sub.add_parser(
+        "validate", help="Validate all mcphub-plugin.json manifests and scan for leaks"
+    )
     p_val.add_argument("plugins_dir", type=Path)
     p_val.add_argument("--allow-private", action="store_true")
 
@@ -279,12 +305,17 @@ def _build_parser() -> argparse.ArgumentParser:
     p_cat.add_argument("plugins_dir", type=Path)
     p_cat.add_argument("--out", type=Path, default=None)
 
-    p_pack = sub.add_parser("pack", help="Pack per-plugin tarballs, unified bundle, catalog.json, SHA256SUMS")
+    p_pack = sub.add_parser(
+        "pack",
+        help="Pack per-plugin tarballs, unified bundle, catalog.json, SHA256SUMS",
+    )
     p_pack.add_argument("plugins_dir", type=Path)
     p_pack.add_argument("--out", type=Path, default=Path("dist_mcphub"))
     p_pack.add_argument("--version", default=None)
 
-    p_align = sub.add_parser("align-version", help="Align version across all plugin manifests")
+    p_align = sub.add_parser(
+        "align-version", help="Align version across all plugin manifests"
+    )
     p_align.add_argument("plugins_dir", type=Path)
     p_align.add_argument("version")
     return parser
@@ -303,7 +334,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "build-catalog":
         out = args.out or (args.plugins_dir / "catalog.json")
         catalog = build_catalog(args.plugins_dir, out_path=out)
-        print(f"Wrote {out} ({catalog['custom_count']} custom, {catalog['store_count']} store).")
+        print(
+            f"Wrote {out} ({catalog['custom_count']} custom, {catalog['store_count']} store)."
+        )
         return 0
     if args.cmd == "pack":
         count, errors = validate_all(args.plugins_dir)

@@ -23,7 +23,9 @@ _MAX_TURNS_PER_CHAT = 12
 def _clean_user_request(raw: str) -> str:
     match = _USER_REQ_RE.search(raw or "")
     text = match.group(1) if match else (raw or "")
-    text = re.sub(r"<ADDITIONAL_METADATA>.*?</ADDITIONAL_METADATA>", "", text, flags=re.S)
+    text = re.sub(
+        r"<ADDITIONAL_METADATA>.*?</ADDITIONAL_METADATA>", "", text, flags=re.S
+    )
     return redact_secrets(text).strip()
 
 
@@ -31,7 +33,12 @@ def _extract_modified_files(obj: dict[str, Any]) -> list[str]:
     found: list[str] = []
     for tc in obj.get("tool_calls") or []:
         name = str(tc.get("name") or tc.get("tool_name") or "")
-        if name not in {"edit_file", "write_file", "replace_file_content", "multi_replace_file_content"}:
+        if name not in {
+            "edit_file",
+            "write_file",
+            "replace_file_content",
+            "multi_replace_file_content",
+        }:
             continue
         args = tc.get("args") or tc.get("arguments") or {}
         if isinstance(args, dict):
@@ -50,7 +57,9 @@ def parse_transcript_turns(transcript_path: Path) -> tuple[bool, list[dict[str, 
     turns: list[dict[str, Any]] = []
     current: dict[str, Any] | None = None
     try:
-        lines = transcript_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = transcript_path.read_text(
+            encoding="utf-8", errors="replace"
+        ).splitlines()
     except OSError as exc:
         log.debug("Failed reading %s: %s", transcript_path, exc)
         return False, []
@@ -90,7 +99,9 @@ def parse_transcript_turns(transcript_path: Path) -> tuple[bool, list[dict[str, 
 def chunk_markdown_artifact(conv_id: str, md_path: Path) -> list[dict[str, Any]]:
     """Split a brain Markdown artifact into compact searchable chunks."""
     try:
-        text = redact_secrets(md_path.read_text(encoding="utf-8", errors="replace")).strip()
+        text = redact_secrets(
+            md_path.read_text(encoding="utf-8", errors="replace")
+        ).strip()
     except OSError as exc:
         log.debug("Failed reading artifact %s: %s", md_path, exc)
         return []
@@ -110,12 +121,18 @@ def chunk_markdown_artifact(conv_id: str, md_path: Path) -> list[dict[str, Any]]
             title = f"{md_path.name} (part {part})"
             chunks.append(
                 {
-                    "chunk_id": make_chunk_id("agy_art", f"{conv_id}:{md_path.name}:{part}"),
+                    "chunk_id": make_chunk_id(
+                        "agy_art", f"{conv_id}:{md_path.name}:{part}"
+                    ),
                     "source_type": "agy_artifact",
                     "source_id": conv_id,
                     "title": title,
                     "content": buf[:_MAX_ARTIFACT_CHUNK_CHARS],
-                    "metadata": {"conversation_id": conv_id, "artifact": md_path.name, "part": part},
+                    "metadata": {
+                        "conversation_id": conv_id,
+                        "artifact": md_path.name,
+                        "part": part,
+                    },
                 }
             )
             buf = sec_clean
@@ -125,21 +142,39 @@ def chunk_markdown_artifact(conv_id: str, md_path: Path) -> list[dict[str, Any]]
         part += 1
         chunks.append(
             {
-                "chunk_id": make_chunk_id("agy_art", f"{conv_id}:{md_path.name}:{part}"),
+                "chunk_id": make_chunk_id(
+                    "agy_art", f"{conv_id}:{md_path.name}:{part}"
+                ),
                 "source_type": "agy_artifact",
                 "source_id": conv_id,
-                "title": f"{md_path.name}" if part == 1 else f"{md_path.name} (part {part})",
+                "title": f"{md_path.name}"
+                if part == 1
+                else f"{md_path.name} (part {part})",
                 "content": buf[:_MAX_ARTIFACT_CHUNK_CHARS],
-                "metadata": {"conversation_id": conv_id, "artifact": md_path.name, "part": part},
+                "metadata": {
+                    "conversation_id": conv_id,
+                    "artifact": md_path.name,
+                    "part": part,
+                },
             }
         )
     return chunks
 
 
-def _heuristic_lessons(conv_id: str, turns: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _heuristic_lessons(
+    conv_id: str, turns: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     """Fallback lesson extractor when OmniRoute is unavailable."""
     lessons: list[dict[str, Any]] = []
-    markers = ("root cause", "fixed by", "workaround", "lesson", "ursache", "lösung", "wichtig")
+    markers = (
+        "root cause",
+        "fixed by",
+        "workaround",
+        "lesson",
+        "ursache",
+        "lösung",
+        "wichtig",
+    )
     for idx, turn in enumerate(turns[-5:]):
         resp = turn.get("response") or ""
         if len(resp) < 80:
@@ -161,7 +196,9 @@ def _heuristic_lessons(conv_id: str, turns: list[dict[str, Any]]) -> list[dict[s
     return lessons[:3]
 
 
-def extract_lessons_with_llm(conv_id: str, turns: list[dict[str, Any]], cfg: VectorConfig) -> list[dict[str, Any]]:
+def extract_lessons_with_llm(
+    conv_id: str, turns: list[dict[str, Any]], cfg: VectorConfig
+) -> list[dict[str, Any]]:
     """Use OmniRoute fast model to distill durable lessons learned from a conversation."""
     if not cfg.learn_lessons or not turns:
         return []
@@ -172,7 +209,9 @@ def extract_lessons_with_llm(conv_id: str, turns: list[dict[str, Any]], cfg: Vec
     for t in turns[-6:]:
         files = sorted(set(t.get("files") or []))[:6]
         f_txt = f"\nFiles: {', '.join(files)}" if files else ""
-        digest_parts.append(f"USER: {t['prompt'][:400]}\nRESOLUTION: {t['response'][:700]}{f_txt}")
+        digest_parts.append(
+            f"USER: {t['prompt'][:400]}\nRESOLUTION: {t['response'][:700]}{f_txt}"
+        )
     prompt = (
         "Extract 0 to 3 durable, reusable engineering lessons (root cause, bug->fix pattern, "
         "architectural invariant, or CLI gotcha) from the conversation below. "
@@ -201,7 +240,10 @@ def extract_lessons_with_llm(conv_id: str, turns: list[dict[str, Any]], cfg: Vec
     try:
         with urllib.request.urlopen(req, timeout=8.0) as resp:
             data = json.loads(resp.read(100_000).decode("utf-8", errors="replace"))
-        content = str((((data.get("choices") or [{}])[0]).get("message") or {}).get("content") or "")
+        content = str(
+            (((data.get("choices") or [{}])[0]).get("message") or {}).get("content")
+            or ""
+        )
         arr_match = re.search(r"\[.*\]", content, re.S)
         if not arr_match:
             return _heuristic_lessons(conv_id, turns)
@@ -218,12 +260,17 @@ def extract_lessons_with_llm(conv_id: str, turns: list[dict[str, Any]], cfg: Vec
                 continue
             out.append(
                 {
-                    "chunk_id": make_chunk_id("agy_les", f"{conv_id}:{title}:{lesson[:80]}"),
+                    "chunk_id": make_chunk_id(
+                        "agy_les", f"{conv_id}:{title}:{lesson[:80]}"
+                    ),
                     "source_type": "agy_lesson",
                     "source_id": conv_id,
                     "title": f"Lesson: {title or 'Pattern'}",
                     "content": lesson,
-                    "metadata": {"conversation_id": conv_id, "extractor": "omniroute_fast"},
+                    "metadata": {
+                        "conversation_id": conv_id,
+                        "extractor": "omniroute_fast",
+                    },
                 }
             )
         return out

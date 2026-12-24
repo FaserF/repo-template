@@ -62,10 +62,14 @@ def test_should_skip_prompt_and_topic_shift() -> None:
     assert should_skip_prompt("/toggle switch.tv")
     assert should_skip_prompt("git status")
     assert should_skip_prompt("ja, weiter!")
-    assert not should_skip_prompt("Wie haben wir das Jellyfin Streaming Problem im Launcher gelöst?")
+    assert not should_skip_prompt(
+        "Wie haben wir das Jellyfin Streaming Problem im Launcher gelöst?"
+    )
 
     assert _is_topic_shift("", "Jellyfin streaming bug in launcher")
-    assert _is_topic_shift("Jellyfin streaming bug in launcher", "Home Assistant Shelly energy sensor")
+    assert _is_topic_shift(
+        "Jellyfin streaming bug in launcher", "Home Assistant Shelly energy sensor"
+    )
     assert not _is_topic_shift(
         "Jellyfin streaming bug in launcher playback",
         "Jellyfin streaming playback error in launcher",
@@ -76,7 +80,8 @@ def test_distiller_skips_subagents_and_extracts_artifacts(tmp_path: Path) -> Non
     sub_dir = tmp_path / "sub-1"
     (sub_dir / ".system_generated" / "logs").mkdir(parents=True)
     (sub_dir / ".system_generated" / "logs" / "transcript.jsonl").write_text(
-        json.dumps({"type": "PLANNER_RESPONSE", "content": "Subagent finished."}) + "\n",
+        json.dumps({"type": "PLANNER_RESPONSE", "content": "Subagent finished."})
+        + "\n",
         encoding="utf-8",
     )
     is_user, chunks = distill_conversation_dir(sub_dir, _make_cfg())
@@ -107,7 +112,9 @@ def test_distiller_skips_subagents_and_extracts_artifacts(tmp_path: Path) -> Non
         encoding="utf-8",
     )
 
-    parsed_ok, turns = parse_transcript_turns(user_dir / ".system_generated" / "logs" / "transcript.jsonl")
+    parsed_ok, turns = parse_transcript_turns(
+        user_dir / ".system_generated" / "logs" / "transcript.jsonl"
+    )
     assert parsed_ok and len(turns) == 1
     assert "/app/client.py" in turns[0]["files"]
 
@@ -121,7 +128,11 @@ def test_distiller_skips_subagents_and_extracts_artifacts(tmp_path: Path) -> Non
 
 
 def test_hooks_fail_open_with_valid_protojson(tmp_path: Path) -> None:
-    env = {"PATH": "/usr/bin:/bin", "AGY_VECTOR_QUERY_ENABLED": "true", "AGY_VECTOR_SYNC_ENABLED": "false"}
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "AGY_VECTOR_QUERY_ENABLED": "true",
+        "AGY_VECTOR_SYNC_ENABLED": "false",
+    }
     pre = subprocess.run(
         [sys.executable, str(SCRIPTS_DIR / "hook_pre_invocation.py")],
         input=json.dumps(
@@ -141,7 +152,9 @@ def test_hooks_fail_open_with_valid_protojson(tmp_path: Path) -> None:
 
     nudge = subprocess.run(
         [sys.executable, str(SCRIPTS_DIR / "hook_pre_tool_nudge.py")],
-        input=json.dumps({"conversationId": "c1", "toolCall": {"name": "read_file", "args": {}}}),
+        input=json.dumps(
+            {"conversationId": "c1", "toolCall": {"name": "read_file", "args": {}}}
+        ),
         text=True,
         capture_output=True,
         env=env,

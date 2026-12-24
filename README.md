@@ -1,17 +1,16 @@
 <!-- readme:header-start -->
 <!-- ha-marketplace:exclude-start -->
 <p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=03a9f4&height=200&section=header&text=FaserF%20Repo%20Template&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=v10%20Fleet%20Standard%3A%20Reusable%20GitHub%20Actions%2C%20%40faserf/%2A%20v10%20UI%20Kits%2C%20Astro%207%20Flagship%20We...&descAlignY=68&descSize=18" alt="FaserF Repo Template Banner" width="100%">
+  <img src="https://opengraph.githubassets.com/1/FaserF/repo-template" alt="FaserF Repo Template Banner" width="100%">
 </p>
 <!-- ha-marketplace:exclude-end -->
 
 # FaserF Repo Template
 
 <!-- ha-marketplace:exclude-start -->
-[![CI](https://github.com/FaserF/repo-template/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/repo-template/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/FaserF/repo-template/ci.yml?label=CI&style=flat-square)](https://github.com/FaserF/repo-template/actions/workflows/ci.yml)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/repo-template?style=flat-square)](https://github.com/FaserF/repo-template/releases)
 [![License](https://img.shields.io/github/license/FaserF/repo-template.svg?style=flat-square)](LICENSE)
-[![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
 [![Documentation](https://img.shields.io/badge/docs-Astro_7_Flagship-blue.svg?style=flat-square)](https://faserf.github.io/repo-template/)
 [![Live Demo](https://img.shields.io/badge/demo-Live_Playground-10b981.svg?style=flat-square)](https://faserf.github.io/repo-template/demo/)
 <!-- ha-marketplace:exclude-end -->
@@ -20,10 +19,7 @@ v10 Fleet Standard: Reusable GitHub Actions, @faserf/* v10 UI Kits, Astro 7 Flag
 
 ## 🧭 Quick Links
 
-| | | | |
-| :--- | :--- | :--- | :--- |
-| [📖 Docs](https://faserf.github.io/repo-template/) | [✨ Features](#-features) | [📦 Installation](#-installation) | [🐛 Issues](https://github.com/FaserF/repo-template/issues) |
-| [🛡️ Security](SECURITY.md) | [🤝 Contributing](#-contributing) | [❤️ Support](#-support-this-project) | [📄 License](#-license) |
+[📖 Docs](https://faserf.github.io/repo-template/) · [✨ Features](#-features) · [📦 Installation](#-installation) · [🐛 Issues](https://github.com/FaserF/repo-template/issues) · [🛡️ Security](SECURITY.md) · [🤝 Contributing](#-contributing) · [❤️ Support](#-support-this-project) · [📄 License](#-license)
 <!-- readme:header-end -->
 
 <!-- readme:docs-start -->

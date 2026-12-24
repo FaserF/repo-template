@@ -105,7 +105,10 @@ def check_readme_standards(repo_root: Path, text: str) -> list[str]:
     cfg_path = repo_root / ".github" / "repo-config.yml"
     if cfg_path.is_file():
         cfg_text = cfg_path.read_text(encoding="utf-8-sig", errors="ignore")
-        if re.search(r"(?m)^\s*private\s*:\s*true\s*$", cfg_text) and "img.shields.io/github/" in text:
+        if (
+            re.search(r"(?m)^\s*private\s*:\s*true\s*$", cfg_text)
+            and "img.shields.io/github/" in text
+        ):
             errors.append(
                 "Private repository README.md contains dynamic img.shields.io/github/ badge(s)."
             )

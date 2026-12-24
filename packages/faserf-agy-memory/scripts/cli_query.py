@@ -20,8 +20,12 @@ from vector_client import (  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Query or remember lessons in AGY Vector Memory")
-    parser.add_argument("text", help="Search query or lesson text (when --remember is used)")
+    parser = argparse.ArgumentParser(
+        description="Query or remember lessons in AGY Vector Memory"
+    )
+    parser.add_argument(
+        "text", help="Search query or lesson text (when --remember is used)"
+    )
     parser.add_argument(
         "--source",
         default="all",
@@ -29,7 +33,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--limit", type=int, default=6, help="Max results (default 6)")
     parser.add_argument("--json", action="store_true", help="Output raw JSON")
-    parser.add_argument("--remember", action="store_true", help="Store text as a durable agy_lesson")
+    parser.add_argument(
+        "--remember", action="store_true", help="Store text as a durable agy_lesson"
+    )
     parser.add_argument("--title", default="", help="Title for --remember lesson")
     args = parser.parse_args(argv)
 
@@ -48,13 +54,29 @@ def main(argv: list[str] | None = None) -> int:
             "metadata": {"extractor": "manual"},
         }
         written = upsert_chunks([chunk], cfg)
-        print(json.dumps({"ok": written > 0, "written": written, "title": chunk["title"]}))
+        print(
+            json.dumps({"ok": written > 0, "written": written, "title": chunk["title"]})
+        )
         return 0 if written > 0 else 1
 
-    sources = None if args.source == "all" else tuple(s.strip() for s in args.source.split(",") if s.strip())
-    hits = hybrid_search(args.text, cfg, sources=sources or DEFAULT_SOURCES, limit=args.limit, timeout=2.5)
+    sources = (
+        None
+        if args.source == "all"
+        else tuple(s.strip() for s in args.source.split(",") if s.strip())
+    )
+    hits = hybrid_search(
+        args.text,
+        cfg,
+        sources=sources or DEFAULT_SOURCES,
+        limit=args.limit,
+        timeout=2.5,
+    )
     if args.json:
-        print(json.dumps({"count": len(hits), "results": hits}, indent=2, ensure_ascii=False))
+        print(
+            json.dumps(
+                {"count": len(hits), "results": hits}, indent=2, ensure_ascii=False
+            )
+        )
         return 0
 
     if not hits:
@@ -63,7 +85,9 @@ def main(argv: list[str] | None = None) -> int:
 
     for idx, h in enumerate(hits, 1):
         snippet = " ".join(str(h.get("content") or "").split())[:320]
-        print(f"{idx}. [{h['source_type']}] score={h['score']:.3f} — {h['title']}\n   {snippet}")
+        print(
+            f"{idx}. [{h['source_type']}] score={h['score']:.3f} — {h['title']}\n   {snippet}"
+        )
     return 0
 
 

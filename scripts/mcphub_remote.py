@@ -17,27 +17,30 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
-import tempfile
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+try:
+    from scripts.mcphub_compact import (
+        DEFAULT_MAX_CHARS,
+        DEFAULT_MAX_LINES,
+        compact_output,
+    )
+except ImportError:
+    from mcphub_compact import (  # type: ignore[import-not-found,no-redef]
+        DEFAULT_MAX_CHARS,
+        DEFAULT_MAX_LINES,
+        compact_output,
+    )
+
 __version__ = "1.0.0"
 
-DEFAULT_MAX_LINES = 60
-DEFAULT_MAX_CHARS = 4000
 DEFAULT_TIMEOUT_SECONDS = 60
-
-_HIGH_SIGNAL_RE = re.compile(
-    r"(?i)(\berror\b|\bexception\b|\btraceback\b|\bfatal\b|\bfail(?:ed|ure)?\b|"
-    r"\bwarn(?:ing)?\b|\bcritical\b|\bdenied\b|\btimeout\b|\brefused\b|"
-    r"\bnot found\b|\bexit(?:ed)? (?:code|status|with)\b|^diff --git |^@@ |\+\+\+ |--- )"
-)
 
 DEFAULT_HOST_ROUTES: dict[str, dict[str, str]] = {
     "dell": {
@@ -156,80 +159,6 @@ def resolve_mcphub_credentials() -> tuple[str, str]:
     return url, token
 
 
-def _write_raw_output(raw_text: str) -> str:
-    """Persist full uncompacted output to a temp ``.raw`` file and return its path."""
-    fd, path = tempfile.mkstemp(prefix="mcphub-remote-", suffix=".raw")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as handle:
-            handle.write(raw_text)
-    except OSError:
-        Path(path).unlink(missing_ok=True)
-        return ""
-    return path
-
-
-def compact_output(
-    text: str,
-    *,
-    exit_code: int = 0,
-    max_lines: int = DEFAULT_MAX_LINES,
-    max_chars: int = DEFAULT_MAX_CHARS,
-    raw_dir_write: bool = True,
-) -> tuple[str, str | None, bool, int]:
-    """Compact verbose command output while keeping errors, warnings, diffs, head, and tail.
-
-    Returns ``(compacted_text, raw_path, was_compacted, saved_pct)``.
-    """
-    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    lines = normalized.split("\n")
-    if len(lines) <= max_lines and len(normalized) <= max_chars:
-        return normalized, None, False, 0
-
-    head_count = max(5, min(15, max_lines // 4))
-    tail_count = max(5, min(20, max_lines // 3))
-    head_idx = set(range(min(head_count, len(lines))))
-    tail_idx = set(range(max(0, len(lines) - tail_count), len(lines)))
-
-    signal_idx: list[int] = [
-        idx
-        for idx, line in enumerate(lines)
-        if idx not in head_idx and idx not in tail_idx and _HIGH_SIGNAL_RE.search(line)
-    ]
-    max_signals = max(0, max_lines - len(head_idx) - len(tail_idx))
-    kept_signals = set(signal_idx[:max_signals])
-    kept = sorted(head_idx | kept_signals | tail_idx)
-
-    out_lines: list[str] = []
-    prev = -1
-    for idx in kept:
-        if prev != -1 and idx > prev + 1:
-            skipped = idx - prev - 1
-            out_lines.append(f"... [{skipped} lines omitted] ...")
-        out_lines.append(lines[idx])
-        prev = idx
-
-    body = "\n".join(out_lines)
-    if len(body) > max_chars:
-        head_budget = max(200, max_chars // 2)
-        tail_budget = max(200, max_chars - head_budget - 80)
-        body = (
-            body[:head_budget].rstrip()
-            + "\n... [char budget truncated] ...\n"
-            + body[-tail_budget:].lstrip()
-        )
-
-    raw_path = _write_raw_output(normalized) if raw_dir_write else ""
-    orig_len = max(1, len(normalized))
-    saved_pct = max(0, min(99, round((1 - len(body) / orig_len) * 100)))
-    footer = f"[compacted {len(lines)} -> {len(out_lines)} lines ({saved_pct}% saved)"
-    if exit_code != 0:
-        footer += f" | exit={exit_code}"
-    if raw_path:
-        footer += f" | raw: {raw_path}"
-    footer += "]"
-    return f"{body}\n{footer}", (raw_path or None), True, saved_pct
-
-
 def parse_mcp_body(raw: str) -> dict[str, Any]:
     """Parse either a plain JSON object or an SSE ``data:`` payload from MCPHub."""
     stripped = raw.strip()
@@ -321,7 +250,10 @@ def call_mcphub_tool(
         "params": {
             "protocolVersion": "2025-03-26",
             "capabilities": {},
-            "clientInfo": {"name": "repo-template-mcphub-remote", "version": __version__},
+            "clientInfo": {
+                "name": "repo-template-mcphub-remote",
+                "version": __version__,
+            },
         },
     }
     status, _raw, resp_headers = _http_post_json(
@@ -335,7 +267,9 @@ def call_mcphub_tool(
 
     use_smart = "$smart" in url
     rpc_name = "call_tool" if use_smart else tool_name
-    rpc_args = {"toolName": tool_name, "arguments": arguments} if use_smart else arguments
+    rpc_args = (
+        {"toolName": tool_name, "arguments": arguments} if use_smart else arguments
+    )
     call_payload = {
         "jsonrpc": "2.0",
         "id": 2,
@@ -404,7 +338,9 @@ def execute_remote(
     route = resolve_host_route(host)
     url, token = resolve_mcphub_credentials()
     fallback_reason = ""
-    candidates = [t for t in (route.get("tool", ""), route.get("fallback_tool", "")) if t]
+    candidates = [
+        t for t in (route.get("tool", ""), route.get("fallback_tool", "")) if t
+    ]
 
     if url and token and candidates:
         args: dict[str, Any] = {
@@ -425,7 +361,15 @@ def execute_remote(
                         max_lines=max_lines,
                         max_chars=max_chars,
                     )
-                    return RemoteResult(host, f"mcphub:{tool_name}", exit_code, text, raw_path, was_compacted, saved)
+                    return RemoteResult(
+                        host,
+                        f"mcphub:{tool_name}",
+                        exit_code,
+                        text,
+                        raw_path,
+                        was_compacted,
+                        saved,
+                    )
                 return RemoteResult(host, f"mcphub:{tool_name}", exit_code, raw_out)
             fallback_reason = raw_out
     elif not candidates:
@@ -449,27 +393,56 @@ def execute_remote(
         text, raw_path, was_compacted, saved = compact_output(
             raw_out, exit_code=exit_code, max_lines=max_lines, max_chars=max_chars
         )
-        return RemoteResult(host, "ssh-fallback", exit_code, text, raw_path, was_compacted, saved, fallback_reason)
-    return RemoteResult(host, "ssh-fallback", exit_code, raw_out, fallback_reason=fallback_reason)
+        return RemoteResult(
+            host,
+            "ssh-fallback",
+            exit_code,
+            text,
+            raw_path,
+            was_compacted,
+            saved,
+            fallback_reason,
+        )
+    return RemoteResult(
+        host, "ssh-fallback", exit_code, raw_out, fallback_reason=fallback_reason
+    )
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="MCPHub-first remote runner with SSH fallback")
+    parser = argparse.ArgumentParser(
+        description="MCPHub-first remote runner with SSH fallback"
+    )
     sub = parser.add_subparsers(dest="subcommand", required=True)
 
     p_exec = sub.add_parser("exec", help="Execute a command on a logical host")
-    p_exec.add_argument("host", help="Logical host alias (dell, notebook, oracle, ha, ...)")
+    p_exec.add_argument(
+        "host", help="Logical host alias (dell, notebook, oracle, ha, ...)"
+    )
     p_exec.add_argument("command", help="Shell/PowerShell command to execute")
     p_exec.add_argument("--cwd", default=None, help="Working directory on target host")
     p_exec.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT_SECONDS)
-    p_exec.add_argument("--no-fallback", action="store_true", help="Disable native SSH fallback")
+    p_exec.add_argument(
+        "--no-fallback", action="store_true", help="Disable native SSH fallback"
+    )
     p_exec.add_argument("--raw", action="store_true", help="Skip output compaction")
     p_exec.add_argument("--json", action="store_true", help="Emit JSON result metadata")
 
-    p_compact = sub.add_parser("compact", help="Compact verbose text from file or stdin")
-    p_compact.add_argument("path", nargs="?", default="-", help="Input file path or '-' for stdin")
-    p_compact.add_argument("--max-lines", type=int, default=_safe_int_env("MCPHUB_COMPACT_MAX_LINES", DEFAULT_MAX_LINES))
-    p_compact.add_argument("--max-chars", type=int, default=_safe_int_env("MCPHUB_COMPACT_MAX_CHARS", DEFAULT_MAX_CHARS))
+    p_compact = sub.add_parser(
+        "compact", help="Compact verbose text from file or stdin"
+    )
+    p_compact.add_argument(
+        "path", nargs="?", default="-", help="Input file path or '-' for stdin"
+    )
+    p_compact.add_argument(
+        "--max-lines",
+        type=int,
+        default=_safe_int_env("MCPHUB_COMPACT_MAX_LINES", DEFAULT_MAX_LINES),
+    )
+    p_compact.add_argument(
+        "--max-chars",
+        type=int,
+        default=_safe_int_env("MCPHUB_COMPACT_MAX_CHARS", DEFAULT_MAX_CHARS),
+    )
     return parser
 
 

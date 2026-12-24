@@ -113,7 +113,9 @@ def test_ai_prompts_moved_to_ignored_in_fleet_yml() -> None:
 def test_ensure_agent_tooling_codemod_is_idempotent(tmp_path: Path) -> None:
     """AGENTS.md v10 tooling codemod must append once and stay idempotent on re-runs."""
     agents = tmp_path / "AGENTS.md"
-    agents.write_text("# AI Agent Reference\n\n## 1. Rules\n- Keep files small.\n", encoding="utf-8")
+    agents.write_text(
+        "# AI Agent Reference\n\n## 1. Rules\n- Keep files small.\n", encoding="utf-8"
+    )
     changes = SyncChangeSet(repo_full_name="FaserF/example", repo_type="python")
 
     first = ensure_agent_tooling_and_template_rules(tmp_path, changes)
@@ -121,7 +123,7 @@ def test_ensure_agent_tooling_codemod_is_idempotent(tmp_path: Path) -> None:
     updated = agents.read_text(encoding="utf-8")
     assert AGENT_TOOLING_MARKER in updated
     assert "Local `gh` CLI First" in updated
-    assert "MCPHub MCP for External Integrations" in updated
+    assert "MCPHub-First Strategy (Infisical + SSH Fallback)" in updated
     assert "FaserF/repo-template" in updated
 
     second = ensure_agent_tooling_and_template_rules(tmp_path, changes)

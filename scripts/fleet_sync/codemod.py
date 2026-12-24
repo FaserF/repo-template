@@ -346,7 +346,9 @@ VECTOR_MEMORY_SECTION = f"""
 """
 
 
-def ensure_agent_tooling_and_template_rules(clone_path: Path, changes: SyncChangeSet) -> int:
+def ensure_agent_tooling_and_template_rules(
+    clone_path: Path, changes: SyncChangeSet
+) -> int:
     """Idempotently ensure AGENTS.md enforces local gh CLI, MCPHub MCP, template-first & vector-first rules."""
     doc = clone_path / "AGENTS.md"
     if not doc.is_file():
@@ -359,10 +361,14 @@ def ensure_agent_tooling_and_template_rules(clone_path: Path, changes: SyncChang
     if AGENT_TOOLING_MARKER not in patched:
         if len(patched.splitlines()) + len(AGENT_TOOLING_SECTION.splitlines()) <= 500:
             patched = patched.rstrip() + "\n" + AGENT_TOOLING_SECTION.lstrip("\n")
-            notes.append("added local gh CLI, MCPHub-first SSH, and repo-template centralization rules")
+            notes.append(
+                "added local gh CLI, MCPHub-first SSH, and repo-template centralization rules"
+            )
     elif old_mcp_line in patched:
         patched = patched.replace(old_mcp_line, new_mcp_line)
-        notes.append("upgraded MCPHub rule to MCPHub-first SSH + Infisical + native SSH fallback")
+        notes.append(
+            "upgraded MCPHub rule to MCPHub-first SSH + Infisical + native SSH fallback"
+        )
     if VECTOR_MEMORY_MARKER not in patched:
         if len(patched.splitlines()) + len(VECTOR_MEMORY_SECTION.splitlines()) <= 500:
             patched = patched.rstrip() + "\n" + VECTOR_MEMORY_SECTION.lstrip("\n")

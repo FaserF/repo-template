@@ -13,6 +13,7 @@ from typing import Any
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+__version__ = "9.2.1"
 ALLOWED_CATEGORIES = (
     "scaffolding",
     "architecture",
@@ -30,8 +31,14 @@ REQUIRED_FRONTMATTER_KEYS = (
     "replaces",
 )
 BANNED_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("legacy NO INTERACTIVITY directive", re.compile(r"\bNO INTERACTIVITY\b", re.IGNORECASE)),
-    ("legacy IMMEDIATE EXECUTION directive", re.compile(r"\bIMMEDIATE EXECUTION\b", re.IGNORECASE)),
+    (
+        "legacy NO INTERACTIVITY directive",
+        re.compile(r"\bNO INTERACTIVITY\b", re.IGNORECASE),
+    ),
+    (
+        "legacy IMMEDIATE EXECUTION directive",
+        re.compile(r"\bIMMEDIATE EXECUTION\b", re.IGNORECASE),
+    ),
     ("legacy Portainer stack target", re.compile(r"\bPortainer\b", re.IGNORECASE)),
     ("personal domain leak", re.compile(r"\bfabiseitz\.de\b", re.IGNORECASE)),
     (
@@ -43,7 +50,10 @@ BANNED_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})\b"
         ),
     ),
-    ("home directory path leak", re.compile(r"(?<![A-Za-z0-9_.-])(?:/Users/|/home/|[A-Za-z]:\\Users\\)")),
+    (
+        "home directory path leak",
+        re.compile(r"(?<![A-Za-z0-9_.-])(?:/Users/|/home/|[A-Za-z]:\\Users\\)"),
+    ),
 )
 MAX_LINES = 500
 
@@ -83,12 +93,16 @@ def validate_playbook_file(filepath: Path, prompts_root: Path) -> list[str]:
 
     if rel_posix == "README.md":
         if "/grill-me" not in content or "scripts/run_prompt.py" not in content:
-            errors.append("README.md: must document /grill-me and scripts/run_prompt.py")
+            errors.append(
+                "README.md: must document /grill-me and scripts/run_prompt.py"
+            )
         return errors
 
     parts = rel_path.parts
     if len(parts) != 2:
-        errors.append(f"{rel_posix}: playbooks must live at prompts/<category>/<slug>.md")
+        errors.append(
+            f"{rel_posix}: playbooks must live at prompts/<category>/<slug>.md"
+        )
         return errors
 
     category_dir, filename = parts
@@ -108,7 +122,9 @@ def validate_playbook_file(filepath: Path, prompts_root: Path) -> list[str]:
 
     expected_id = f"{category_dir}/{filename.removesuffix('.md')}"
     if meta.get("id") != expected_id:
-        errors.append(f"{rel_posix}: frontmatter id '{meta.get('id')}' must match '{expected_id}'")
+        errors.append(
+            f"{rel_posix}: frontmatter id '{meta.get('id')}' must match '{expected_id}'"
+        )
     if meta.get("category") != category_dir:
         errors.append(
             f"{rel_posix}: frontmatter category '{meta.get('category')}' must match folder '{category_dir}'"
@@ -128,7 +144,9 @@ def validate_playbook_file(filepath: Path, prompts_root: Path) -> list[str]:
     return errors
 
 
-def _changed_prompt_files(base_ref: str, repo_root: Path, prompts_root: Path) -> set[Path] | None:
+def _changed_prompt_files(
+    base_ref: str, repo_root: Path, prompts_root: Path
+) -> set[Path] | None:
     proc = subprocess.run(
         ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
         cwd=repo_root,
@@ -183,15 +201,21 @@ def validate_prompts_tree(
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for prompt playbook validation."""
-    parser = argparse.ArgumentParser(description="Validate FaserF v10 prompt playbooks.")
+    parser = argparse.ArgumentParser(
+        description="Validate FaserF v10 prompt playbooks."
+    )
     parser.add_argument(
         "--prompts-dir",
         type=Path,
         default=REPO_ROOT / "prompts",
         help="Path to prompts directory (default: <repo>/prompts)",
     )
-    parser.add_argument("--changed-only", action="store_true", help="Validate only changed files")
-    parser.add_argument("--base-ref", default="origin/main", help="Git base ref for --changed-only")
+    parser.add_argument(
+        "--changed-only", action="store_true", help="Validate only changed files"
+    )
+    parser.add_argument(
+        "--base-ref", default="origin/main", help="Git base ref for --changed-only"
+    )
     args = parser.parse_args(argv)
 
     errors = validate_prompts_tree(

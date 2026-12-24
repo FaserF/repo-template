@@ -48,7 +48,12 @@ def main() -> int:
     if sync_bin:
         cmd = [sync_bin, "--conversation-id", conv_id]
     else:
-        cmd = [sys.executable, str(Path(__file__).resolve().parent / "cli_sync.py"), "--conversation-id", conv_id]
+        cmd = [
+            sys.executable,
+            str(Path(__file__).resolve().parent / "cli_sync.py"),
+            "--conversation-id",
+            conv_id,
+        ]
     if transcript:
         cmd.extend(["--transcript", transcript])
 

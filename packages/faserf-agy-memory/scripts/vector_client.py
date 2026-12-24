@@ -38,14 +38,18 @@ _GENERIC_SECRET_RE = re.compile(
     r"\bbot\d{6,12}:[A-Za-z0-9_-]{20,}\b|"
     r"(?<=Bearer\s)[A-Za-z0-9_.\-/+=]{16,}"
 )
-_EMAIL_JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
+_EMAIL_JWT_RE = re.compile(
+    r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"
+)
 
 
 def redact_secrets(text: str) -> str:
     """Redact API keys, tokens, JWTs, and private keys before storage or display."""
     if not text:
         return ""
-    cleaned = _PREFIX_SECRET_RE.sub(lambda m: f"{m.group(1).rstrip('_-')}-***", str(text))
+    cleaned = _PREFIX_SECRET_RE.sub(
+        lambda m: f"{m.group(1).rstrip('_-')}-***", str(text)
+    )
     cleaned = _KV_SECRET_RE.sub(r"\1\2[REDACTED_SECRET]\4", cleaned)
     cleaned = _EMAIL_JWT_RE.sub("[REDACTED_JWT]", cleaned)
     return _GENERIC_SECRET_RE.sub("[REDACTED_SECRET]", cleaned)
@@ -93,9 +97,15 @@ class VectorConfig:
 def load_config() -> VectorConfig:
     """Load vector memory config from environment variables."""
     pg_dsn = os.environ.get("AGY_VECTOR_PG_DSN", "").strip()
-    pg_host = (os.environ.get("AGY_VECTOR_PG_HOST") or os.environ.get("PGHOST") or "").strip()
-    pg_port_raw = os.environ.get("AGY_VECTOR_PG_PORT") or os.environ.get("PGPORT") or "5432"
-    pg_user = (os.environ.get("AGY_VECTOR_PG_USER") or os.environ.get("PGUSER") or "mcphub").strip()
+    pg_host = (
+        os.environ.get("AGY_VECTOR_PG_HOST") or os.environ.get("PGHOST") or ""
+    ).strip()
+    pg_port_raw = (
+        os.environ.get("AGY_VECTOR_PG_PORT") or os.environ.get("PGPORT") or "5432"
+    )
+    pg_user = (
+        os.environ.get("AGY_VECTOR_PG_USER") or os.environ.get("PGUSER") or "mcphub"
+    ).strip()
     pg_password = (
         os.environ.get("AGY_VECTOR_PG_PASSWORD")
         or os.environ.get("PGPASSWORD")
@@ -103,7 +113,9 @@ def load_config() -> VectorConfig:
         or ""
     ).strip()
     pg_database = (
-        os.environ.get("AGY_VECTOR_PG_DATABASE") or os.environ.get("PGDATABASE") or "hermes_memory"
+        os.environ.get("AGY_VECTOR_PG_DATABASE")
+        or os.environ.get("PGDATABASE")
+        or "hermes_memory"
     ).strip()
     embed_url = os.environ.get("AGY_VECTOR_EMBED_URL", "").strip()
     if embed_url and not embed_url.rstrip("/").endswith("/embeddings"):
@@ -119,7 +131,9 @@ def load_config() -> VectorConfig:
         pg_password=pg_password,
         pg_database=pg_database,
         embed_url=embed_url,
-        node_name=(os.environ.get("AGY_NODE") or os.environ.get("HOSTNAME") or "unknown").strip(),
+        node_name=(
+            os.environ.get("AGY_NODE") or os.environ.get("HOSTNAME") or "unknown"
+        ).strip(),
         omniroute_url=os.environ.get("OMNIROUTE_URL", "").strip().rstrip("/"),
         omniroute_api_key=os.environ.get("OMNIROUTE_API_KEY", "").strip(),
     )
@@ -144,7 +158,9 @@ def _connect_pg(cfg: VectorConfig, connect_timeout: int = 2) -> Any:
         return psycopg2.connect(dsn, connect_timeout=connect_timeout)
 
 
-def fetch_embedding(text: str, cfg: VectorConfig, *, is_query: bool = True, timeout: float = 0.85) -> list[float] | None:
+def fetch_embedding(
+    text: str, cfg: VectorConfig, *, is_query: bool = True, timeout: float = 0.85
+) -> list[float] | None:
     """Fetch a 384-d normalized embedding from the configured OpenAI-compatible endpoint."""
     cleaned = redact_secrets(text).strip()[:1500]
     if not cleaned or not cfg.embed_url:
@@ -152,7 +168,9 @@ def fetch_embedding(text: str, cfg: VectorConfig, *, is_query: bool = True, time
     low = cleaned.lower()
     if not (low.startswith("query: ") or low.startswith("passage: ")):
         cleaned = f"{'query' if is_query else 'passage'}: {cleaned}"
-    payload = json.dumps({"input": [cleaned], "model": "local-onnx-int8"}).encode("utf-8")
+    payload = json.dumps({"input": [cleaned], "model": "local-onnx-int8"}).encode(
+        "utf-8"
+    )
     req = urllib.request.Request(
         cfg.embed_url,
         data=payload,
@@ -263,11 +281,24 @@ def upsert_chunks(chunks: list[dict[str, Any]], cfg: VectorConfig | None = None)
                     continue
                 src_type = str(item.get("source_type") or "agy_chat")
                 src_id = str(item.get("source_id") or "")
-                chunk_id = str(item.get("chunk_id") or make_chunk_id(src_type[:8], f"{src_id}:{title}"))
-                meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+                chunk_id = str(
+                    item.get("chunk_id")
+                    or make_chunk_id(src_type[:8], f"{src_id}:{title}")
+                )
+                meta = (
+                    item.get("metadata")
+                    if isinstance(item.get("metadata"), dict)
+                    else {}
+                )
                 meta.setdefault("node", conf.node_name)
-                vec = fetch_embedding(f"{title}\n{content}", conf, is_query=False, timeout=3.0)
-                vec_str = "[" + ",".join(f"{x:.6f}" for x in vec) + "]" if vec is not None else None
+                vec = fetch_embedding(
+                    f"{title}\n{content}", conf, is_query=False, timeout=3.0
+                )
+                vec_str = (
+                    "[" + ",".join(f"{x:.6f}" for x in vec) + "]"
+                    if vec is not None
+                    else None
+                )
                 cur.execute(
                     """
                     INSERT INTO rag_chunks
@@ -281,7 +312,15 @@ def upsert_chunks(chunks: list[dict[str, Any]], cfg: VectorConfig | None = None)
                         embedding = COALESCE(EXCLUDED.embedding, rag_chunks.embedding),
                         updated_at = NOW()
                     """,
-                    (chunk_id, src_type, src_id, title, content, json.dumps(meta, ensure_ascii=False), vec_str),
+                    (
+                        chunk_id,
+                        src_type,
+                        src_id,
+                        title,
+                        content,
+                        json.dumps(meta, ensure_ascii=False),
+                        vec_str,
+                    ),
                 )
                 written += 1
             cur.execute(
@@ -295,7 +334,11 @@ def upsert_chunks(chunks: list[dict[str, Any]], cfg: VectorConfig | None = None)
                     ),
                     status = 'active'
                 """,
-                (VECTOR_SOURCE_ID, "Antigravity Headless Distilled Chats & Lessons", written),
+                (
+                    VECTOR_SOURCE_ID,
+                    "Antigravity Headless Distilled Chats & Lessons",
+                    written,
+                ),
             )
         conn.commit()
     return written
@@ -342,7 +385,9 @@ def get_vector_stats(cfg: VectorConfig | None = None) -> dict[str, Any]:
                         last_dt = mx
                 base["db_reachable"] = True
                 base["total_agy_items"] = (
-                    base["indexed_chats"] + base["indexed_artifacts"] + base["learned_lessons"]
+                    base["indexed_chats"]
+                    + base["indexed_artifacts"]
+                    + base["learned_lessons"]
                 )
                 base["last_sync_at"] = last_dt.isoformat() if last_dt else None
     except Exception as exc:  # noqa: BLE001

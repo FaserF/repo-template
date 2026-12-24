@@ -26,7 +26,11 @@ def _default_brain_dir() -> Path:
 
 
 def _state_file() -> Path:
-    base = Path("/data") if Path("/data").is_dir() and os.access("/data", os.W_OK) else Path.home() / ".gemini"
+    base = (
+        Path("/data")
+        if Path("/data").is_dir() and os.access("/data", os.W_OK)
+        else Path.home() / ".gemini"
+    )
     return base / ".agy_vector_state.json"
 
 
@@ -36,7 +40,11 @@ def _load_watermarks() -> dict[str, float]:
         return {}
     try:
         data = json.loads(sf.read_text(encoding="utf-8"))
-        return {str(k): float(v) for k, v in data.items()} if isinstance(data, dict) else {}
+        return (
+            {str(k): float(v) for k, v in data.items()}
+            if isinstance(data, dict)
+            else {}
+        )
     except (OSError, ValueError):
         return {}
 
@@ -62,11 +70,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--conversation-id", help="Sync a single conversation ID")
     parser.add_argument("--transcript", help="Optional explicit transcript.jsonl path")
     parser.add_argument("--brain-dir", help="Override brain directory path")
-    parser.add_argument("--backfill", action="store_true", help="Scan & sync all explicit user chats")
-    parser.add_argument("--dry-run", action="store_true", help="Report what would be indexed without DB writes")
-    parser.add_argument("--force", action="store_true", help="Ignore mtime watermark cache")
-    parser.add_argument("--no-llm", action="store_true", help="Use heuristic lesson extraction only")
-    parser.add_argument("--status", action="store_true", help="Print JSON sync telemetry")
+    parser.add_argument(
+        "--backfill", action="store_true", help="Scan & sync all explicit user chats"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Report what would be indexed without DB writes",
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="Ignore mtime watermark cache"
+    )
+    parser.add_argument(
+        "--no-llm", action="store_true", help="Use heuristic lesson extraction only"
+    )
+    parser.add_argument(
+        "--status", action="store_true", help="Print JSON sync telemetry"
+    )
     args = parser.parse_args(argv)
 
     cfg = load_config()

@@ -147,7 +147,7 @@ def main() -> int:
         print('{"terminationBehavior": ""}')
         return 0
 
-    lines = ["<VECTOR_MEMORY_CONTEXT source=\"pgvector\">"]
+    lines = ['<VECTOR_MEMORY_CONTEXT source="pgvector">']
     total = len(lines[0])
     for idx, hit in enumerate(good, 1):
         snippet = " ".join(str(hit.get("content") or "").split())[:520]
