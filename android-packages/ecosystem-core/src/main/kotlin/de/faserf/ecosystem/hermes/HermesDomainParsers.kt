@@ -39,8 +39,24 @@ object HermesDomainParsers {
                 unreadCount = o.optInt("unread_count", o.optInt("unread", 0)),
                 lastMessage = o.str("last_message", "preview"),
                 updatedAtMs = o.optLong("updated_at_ms", 0L),
+                badge = o.str("badge"),
+                pinnedCard = o.str("pinned_card", "pinnedCard").ifBlank { null },
+                roleLevel = o.optInt("role_level", o.optInt("roleLevel", 10)),
             )
         }
+
+    fun parseChatActions(arr: JSONArray?): List<HermesChatAction> =
+        arr?.objects()?.map { a ->
+            HermesChatAction(
+                actionId = a.str("action_id", "id"),
+                label = a.str("label", "text", default = "Aktion"),
+                destructive = a.optBoolean("destructive", false),
+                copyText = a.str("copy_text", "copyText").ifBlank { null },
+                confirmToken = a.str("confirm_token", "confirmToken").ifBlank { null },
+                resolvedBy = a.str("resolved_by", "resolvedBy").ifBlank { null },
+                resolvedStatus = a.str("resolved_status", "resolvedStatus").ifBlank { null },
+            )
+        } ?: emptyList()
 
     fun parseMessages(json: JSONObject, threadId: String = "main"): List<HermesChatMessage> =
         json.arrayOf("messages", "items").objects().map { o ->
@@ -51,6 +67,10 @@ object HermesDomainParsers {
                 content = o.str("content", "message", "text"),
                 createdAtMs = o.optLong("created_at_ms", 0L),
                 queuedOffline = o.optBoolean("queued_offline", false),
+                expandableDetails = o.str("expandable_details", "expandableDetails").ifBlank { null },
+                actions = parseChatActions(o.optJSONArray("actions")),
+                resolvedBy = o.str("resolved_by", "resolvedBy").ifBlank { null },
+                occurrenceCount = o.optInt("occurrence_count", o.optInt("occurrenceCount", 1)),
             )
         }
 

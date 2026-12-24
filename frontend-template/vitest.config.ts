@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 export default defineConfig({
   resolve: {
-    extensions: [".mts", ".ts", ".mjs", ".js", ".json"],
+    extensions: [".mts", ".ts", ".tsx", ".mjs", ".js", ".json"],
     alias: {
       "@faserf/ui-core/pure": resolve(__dirname, "ui-core/src/pure.ts"),
       "@faserf/ui-core/theme": resolve(__dirname, "ui-core/src/theme.ts"),

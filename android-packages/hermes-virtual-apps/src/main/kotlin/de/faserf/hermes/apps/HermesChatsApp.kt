@@ -4,7 +4,6 @@ package de.faserf.hermes.apps
 import de.faserf.hermes.apps.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,10 +24,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,15 +42,17 @@ import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.ecosystem.hermes.HermesChatMessage
 import de.faserf.ecosystem.hermes.HermesChatThread
+import de.faserf.ecosystem.hermes.HermesDomainClient
 import kotlinx.coroutines.launch
 
-/** Specialist thread switcher, markdown/code cards, quick prompts, voice/text composer & offline queue. */
+/** Specialist thread switcher with pinned live status, expandable details & inline action chips. */
 @Composable
 fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val threads = remember { mutableStateListOf<HermesChatThread>().apply { env.client.peekThreads()?.let(::addAll) } }
     val messages = remember { mutableStateListOf<HermesChatMessage>() }
-    var activeThreadId by remember { mutableStateOf(threads.firstOrNull()?.id ?: "main") }
+    val expandedDetails = remember { mutableStateMapOf<String, Boolean>() }
+    var activeThreadId by remember { mutableStateOf(threads.firstOrNull()?.id ?: "infra") }
     var draft by remember { mutableStateOf("") }
     var voiceActive by remember { mutableStateOf(false) }
     var fromCache by remember { mutableStateOf(threads.isNotEmpty()) }
@@ -58,7 +61,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     var refreshTick by remember { mutableStateOf(0) }
 
     val quickPrompts = remember {
-        listOf("Fleet health summary", "Check AGY quotas", "Summarize today's news", "List pending tasks")
+        listOf("Fleet-Status prüfen", "AGY-Quoten checken", "Tages-News zusammenfassen", "Offene Tasks zeigen")
     }
 
     LaunchedEffect(refreshTick) {
@@ -66,18 +69,9 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         val tRes = env.client.getThreads()
         fromCache = tRes.fromCache
         threads.clear()
-        if (tRes.data.isNotEmpty()) {
-            threads.addAll(tRes.data)
-            if (threads.none { it.id == activeThreadId }) activeThreadId = threads.first().id
-        } else {
-            threads.addAll(
-                listOf(
-                    HermesChatThread("main", "Hermes Main", "hermes"),
-                    HermesChatThread("ops", "Fleet Ops", "ops"),
-                    HermesChatThread("code", "Code Specialist", "coder"),
-                ),
-            )
-        }
+        val loaded = if (tRes.data.isNotEmpty()) tRes.data else HermesDomainClient.canonicalFallbackThreads()
+        threads.addAll(loaded)
+        if (threads.none { it.id == activeThreadId }) activeThreadId = threads.first().id
         val mRes = env.client.getThreadMessages(activeThreadId)
         messages.clear()
         messages.addAll(mRes.data)
@@ -109,13 +103,15 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                 ),
             )
             env.refreshOutboxCount()
-            statusNote = if (sentLive) "Sent to thread '$activeThreadId'" else "Queued offline (will sync when online)"
+            statusNote = if (sentLive) "An Thread '$activeThreadId' gesendet" else "Offline eingereiht (Synchronisation folgt)"
         }
     }
 
+    val activeThread = threads.firstOrNull { it.id == activeThreadId }
+
     VirtualAppScaffold(
         title = "Chats",
-        subtitle = "Specialist threads synced with Hermes Hub",
+        subtitle = "Topic-Threads synchron mit Hermes Hub",
         env = env,
         modifier = modifier,
         isRefreshing = isRefreshing,
@@ -126,7 +122,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             return@VirtualAppScaffold
         }
         if (fromCache || !env.isOnline) {
-            OfflineBanner("Offline cache active — outgoing messages queue in the outbox.")
+            OfflineBanner("Offline-Cache aktiv — ausgehende Nachrichten landen in der Outbox.")
             Spacer(Modifier.height(8.dp))
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -135,29 +131,78 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     selected = thread.id == activeThreadId,
                     onClick = { activeThreadId = thread.id },
                     label = {
-                        val badge = if (thread.unreadCount > 0) " (${thread.unreadCount})" else ""
-                        Text("${thread.title}$badge")
+                        val badgePrefix = if (thread.badge.isNotBlank()) "${thread.badge} " else ""
+                        val unread = if (thread.unreadCount > 0) " (${thread.unreadCount})" else ""
+                        Text("$badgePrefix${thread.title}$unread")
                     },
                     modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
                 )
+            }
+        }
+        activeThread?.pinnedCard?.takeIf { it.isNotBlank() }?.let { pinned ->
+            Spacer(Modifier.height(8.dp))
+            AdaptiveCard(glassTier = env.glassTier) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Angepinnter Status", color = FaserfDarkColors.Info, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    StatusBadge("Live", FaserfDarkColors.Ok)
+                }
+                Spacer(Modifier.height(4.dp))
+                SimpleMarkdownTextBlock(pinned)
             }
         }
         Spacer(Modifier.height(8.dp))
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (messages.isEmpty()) {
                 item {
-                    EmptyStateCard("No messages yet", "Send a message or tap a quick prompt below.")
+                    EmptyStateCard("Noch keine Nachrichten", "Schreibe eine Nachricht oder wähle einen Schnellbefehl.")
                 }
             } else {
                 items(messages, key = { it.id }) { msg ->
                     val isUser = msg.role.equals("user", ignoreCase = true)
                     AdaptiveCard(glassTier = env.glassTier) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (isUser) "You" else msg.role.replaceFirstChar(Char::uppercase), color = if (isUser) FaserfDarkColors.Info else FaserfDarkColors.Ok, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
-                            if (msg.queuedOffline) StatusBadge("Queued offline", FaserfDarkColors.Warn)
+                            Text(if (isUser) "Du" else msg.role.replaceFirstChar(Char::uppercase), color = if (isUser) FaserfDarkColors.Info else FaserfDarkColors.Ok, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelMedium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (msg.occurrenceCount > 1) StatusBadge("×${msg.occurrenceCount}", FaserfDarkColors.Info)
+                                msg.resolvedBy?.takeIf { it.isNotBlank() }?.let { StatusBadge("Erledigt: $it", FaserfDarkColors.Ok) }
+                                if (msg.queuedOffline) StatusBadge("Offline-Queue", FaserfDarkColors.Warn)
+                            }
                         }
                         Spacer(Modifier.height(6.dp))
                         SimpleMarkdownTextBlock(msg.content)
+                        msg.expandableDetails?.takeIf { it.isNotBlank() }?.let { details ->
+                            val open = expandedDetails[msg.id] == true
+                            TextButton(onClick = { expandedDetails[msg.id] = !open }) {
+                                Text(if (open) "Details ausblenden" else "Details anzeigen")
+                            }
+                            if (open) SimpleMarkdownTextBlock(details)
+                        }
+                        if (msg.actions.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(msg.actions, key = { "${msg.id}:${it.actionId}" }) { action ->
+                                    AssistChip(
+                                        onClick = {
+                                            scope.launch {
+                                                val resp = env.client.triggerThreadAction(
+                                                    threadId = activeThreadId,
+                                                    actionId = action.actionId,
+                                                    messageId = msg.id,
+                                                    confirmToken = action.confirmToken,
+                                                )
+                                                statusNote = if (resp != null) "Aktion '${action.label}' ausgeführt" else "Aktion '${action.label}' nicht erreichbar"
+                                            }
+                                        },
+                                        enabled = action.resolvedBy.isNullOrBlank(),
+                                        label = {
+                                            val suffix = action.resolvedBy?.let { " ($it)" } ?: ""
+                                            Text("${action.label}$suffix")
+                                        },
+                                        modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -165,11 +210,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         Spacer(Modifier.height(8.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             items(quickPrompts) { prompt ->
-                AssistChip(
-                    onClick = { sendMessage(prompt) },
-                    label = { Text(prompt) },
-                    modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-                )
+                AssistChip(onClick = { sendMessage(prompt) }, label = { Text(prompt) }, modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)))
             }
         }
         if (statusNote.isNotBlank()) {
@@ -189,30 +230,22 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                 onClick = {
                     voiceActive = !voiceActive
                     if (voiceActive) {
-                        statusNote = "Listening for voice prompt…"
+                        statusNote = "Spracheingabe aktiv…"
                         env.onRequestVoiceInput { spoken ->
                             voiceActive = false
                             if (spoken.isNotBlank()) draft = spoken
-                            statusNote = if (spoken.isNotBlank()) "Voice captured" else "Voice cancelled"
+                            statusNote = if (spoken.isNotBlank()) "Sprache übernommen" else "Spracheingabe abgebrochen"
                         }
                     } else {
-                        statusNote = "Voice stopped"
+                        statusNote = "Spracheingabe gestoppt"
                     }
                 },
                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
             ) {
-                Icon(
-                    imageVector = if (voiceActive) Icons.Filled.MicOff else Icons.Filled.Mic,
-                    contentDescription = "Voice input",
-                    tint = if (voiceActive) FaserfDarkColors.Err else FaserfDarkColors.Text,
-                )
+                Icon(if (voiceActive) Icons.Filled.MicOff else Icons.Filled.Mic, contentDescription = "Spracheingabe", tint = if (voiceActive) FaserfDarkColors.Err else FaserfDarkColors.Text)
             }
-            IconButton(
-                onClick = { sendMessage(draft) },
-                enabled = draft.isNotBlank(),
-                modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = FaserfDarkColors.Info)
+            IconButton(onClick = { sendMessage(draft) }, enabled = draft.isNotBlank(), modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp))) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Senden", tint = FaserfDarkColors.Info)
             }
         }
     }

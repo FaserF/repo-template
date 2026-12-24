@@ -18,6 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 object HermesEndpoints {
     const val CAPABILITIES = "/api/v1/capabilities"
     const val CHAT = "/api/v1/chat"
+    const val CHAT_THREADS = "/api/v1/chats/threads"
+    const val THREAD_ACTIONS = "/api/v1/chats/threads/%s/actions"
     const val THREADS = "/api/v1/threads"
     const val FLEET_STATUS = "/api/v1/fleet/status"
     const val AGY_OVERVIEW = "/api/agy/overview"
@@ -145,7 +147,8 @@ class HermesDomainClient(
         peekCached(HermesEndpoints.CAPABILITIES, HermesDomainParsers::parseCapabilities)
 
     fun peekThreads(): List<HermesChatThread>? =
-        peekCached(HermesEndpoints.THREADS, HermesDomainParsers::parseThreads)
+        (cache.get(HermesEndpoints.CHAT_THREADS) ?: cache.get(HermesEndpoints.THREADS))
+            ?.let(HermesDomainParsers::parseThreads)
 
     fun peekFleetStatus(): HermesFleetStatus? =
         peekCached(HermesEndpoints.FLEET_STATUS, HermesDomainParsers::parseFleetStatus)
@@ -200,16 +203,67 @@ class HermesDomainClient(
     suspend fun getCapabilities(): DomainResult<HermesCapabilities> =
         fetchCached(HermesEndpoints.CAPABILITIES, parser = HermesDomainParsers::parseCapabilities, fallback = HermesCapabilities())
 
-    suspend fun getThreads(): DomainResult<List<HermesChatThread>> =
-        fetchCached(HermesEndpoints.THREADS, parser = HermesDomainParsers::parseThreads, fallback = emptyList())
+    suspend fun getThreads(): DomainResult<List<HermesChatThread>> {
+        cache.awaitHydrated()
+        val live = hub.getJson(HermesEndpoints.CHAT_THREADS) ?: hub.getJson(HermesEndpoints.THREADS)
+        if (live != null) {
+            cache.put(HermesEndpoints.CHAT_THREADS, live)
+            return DomainResult(data = HermesDomainParsers.parseThreads(live), fromCache = false)
+        }
+        val cached = cache.get(HermesEndpoints.CHAT_THREADS) ?: cache.get(HermesEndpoints.THREADS)
+        return if (cached != null) {
+            DomainResult(data = HermesDomainParsers.parseThreads(cached), fromCache = true, error = "offline_cache")
+        } else {
+            DomainResult(data = canonicalFallbackThreads(), fromCache = true, error = "unreachable")
+        }
+    }
 
-    suspend fun getThreadMessages(threadId: String): DomainResult<List<HermesChatMessage>> =
-        fetchCached(
-            path = "${HermesEndpoints.THREADS}/$threadId/messages",
-            cacheKey = "messages:$threadId",
-            parser = { HermesDomainParsers.parseMessages(it, threadId) },
-            fallback = emptyList(),
+    suspend fun getThreadMessages(threadId: String): DomainResult<List<HermesChatMessage>> {
+        cache.awaitHydrated()
+        val cacheKey = "messages:$threadId"
+        val live = hub.getJson("${HermesEndpoints.CHAT_THREADS}/$threadId/messages")
+            ?: hub.getJson("${HermesEndpoints.THREADS}/$threadId/messages")
+        if (live != null) {
+            cache.put(cacheKey, live)
+            return DomainResult(data = HermesDomainParsers.parseMessages(live, threadId), fromCache = false)
+        }
+        val cached = cache.get(cacheKey)
+        return if (cached != null) {
+            DomainResult(data = HermesDomainParsers.parseMessages(cached, threadId), fromCache = true, error = "offline_cache")
+        } else {
+            DomainResult(data = emptyList(), fromCache = true, error = "unreachable")
+        }
+    }
+
+    suspend fun triggerThreadAction(
+        threadId: String,
+        actionId: String,
+        messageId: String? = null,
+        confirmToken: String? = null,
+    ): JSONObject? {
+        val payload = JSONObject()
+            .put("thread_id", threadId)
+            .put("action_id", actionId)
+        if (!messageId.isNullOrBlank()) payload.put("message_id", messageId)
+        if (!confirmToken.isNullOrBlank()) payload.put("confirm_token", confirmToken)
+        return hub.postJson(HermesEndpoints.THREAD_ACTIONS.format(threadId), payload)
+    }
+
+    companion object {
+        /** Canonical 10-topic fallback list matching `faserf_ai_core.topics`. */
+        fun canonicalFallbackThreads(): List<HermesChatThread> = listOf(
+            HermesChatThread("infra", "Infra & Ops", "infra-ops", badge = "🛡️ Infra"),
+            HermesChatThread("code", "Code & Architecture", "code-architect", badge = "💻 Code"),
+            HermesChatThread("smarthome", "Smart Home & Media", "smarthome-media", badge = "🏠 Smart Home"),
+            HermesChatThread("comms", "Comms & Office", "comms-office", badge = "📬 Comms & Office"),
+            HermesChatThread("qa", "QA & Inspection", "qa-inspector", badge = "🔍 QA"),
+            HermesChatThread("finance", "Finance, Contracts & Shopping", "finance-legal", badge = "💶 Finance"),
+            HermesChatThread("devices", "Devices & Gaming PC", "devices-worker", badge = "🎮 Devices"),
+            HermesChatThread("commute", "Health, Commute & Weather", "health-mobility", badge = "🚆 Mobility & Wetter"),
+            HermesChatThread("janitor", "Janitor & Self-Healing", "janitor-sre", badge = "🧹 Janitor"),
+            HermesChatThread("assistant", "Assistenz & Diverses", "assistant-general", badge = "✨ Assistenz"),
         )
+    }
 
     suspend fun sendChatQueued(threadId: String, message: String): Boolean {
         val payload = JSONObject().put("thread_id", threadId).put("message", message).put("surface", "chats")

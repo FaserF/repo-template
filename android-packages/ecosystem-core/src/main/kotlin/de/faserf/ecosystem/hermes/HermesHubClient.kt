@@ -98,6 +98,10 @@ class HermesHubClient(
     }
 
     suspend fun fetchFleetStatus(): JSONObject? = getJson("/api/v1/fleet/status")
+    suspend fun fetchChatThreads(): JSONObject? =
+        getJson(HermesEndpoints.CHAT_THREADS) ?: getJson(HermesEndpoints.THREADS)
+    suspend fun postThreadAction(threadId: String, payload: JSONObject): JSONObject? =
+        postJson(HermesEndpoints.THREAD_ACTIONS.format(threadId), payload)
     suspend fun searchMemory(query: String): JSONObject? =
         postJson("/api/v1/memory/search", JSONObject().put("query", query))
     suspend fun sendChat(message: String, miniApp: HermesMiniAppId = HermesMiniAppId.CHATS): JSONObject? =

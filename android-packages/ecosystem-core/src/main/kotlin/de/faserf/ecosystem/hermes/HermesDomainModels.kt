@@ -8,6 +8,16 @@ data class HermesCapabilities(val enabled: Set<String> = emptySet(), val mcphubC
     fun has(capability: String): Boolean = enabled.contains(capability.trim().lowercase())
 }
 
+data class HermesChatAction(
+    val actionId: String,
+    val label: String,
+    val destructive: Boolean = false,
+    val copyText: String? = null,
+    val confirmToken: String? = null,
+    val resolvedBy: String? = null,
+    val resolvedStatus: String? = null,
+)
+
 data class HermesChatThread(
     val id: String,
     val title: String,
@@ -15,6 +25,9 @@ data class HermesChatThread(
     val unreadCount: Int = 0,
     val lastMessage: String = "",
     val updatedAtMs: Long = 0L,
+    val badge: String = "",
+    val pinnedCard: String? = null,
+    val roleLevel: Int = 10,
 )
 
 data class HermesChatMessage(
@@ -24,6 +37,10 @@ data class HermesChatMessage(
     val content: String,
     val createdAtMs: Long = 0L,
     val queuedOffline: Boolean = false,
+    val expandableDetails: String? = null,
+    val actions: List<HermesChatAction> = emptyList(),
+    val resolvedBy: String? = null,
+    val occurrenceCount: Int = 1,
 )
 
 data class FleetServiceHealth(
