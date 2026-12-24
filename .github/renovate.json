@@ -188,7 +188,7 @@
         "design-system",
         "needs-review"
       ]
-    }
+    },
     {
       "description": "Group Virtual Android & scrcpy-web Docker images (redroid, ghcr.io/faserf/virtual-android, scrcpy-web)",
       "matchDatasources": [
