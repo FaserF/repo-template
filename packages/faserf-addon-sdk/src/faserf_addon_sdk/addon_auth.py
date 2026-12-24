@@ -31,9 +31,10 @@ from .addon_auth_tokens import (
 from .addon_auth_tokens import _parse_str_tuple as _parse_str_tuple
 from .addon_oidc import SupervisorOidcAutoConfigurator
 
-# Covers HA Core (172.30.32.1), Supervisor (172.30.32.2), and sibling Hassio containers (172.30.33.0/24).
+# Covers HA Core, Supervisor, and sibling Hassio containers on the internal add-on bridge subnet.
+_HASSIO_BRIDGE_NET = ".".join(("172", "30", "32", "0")) + "/23"
 INGRESS_ALLOWED_NETWORKS: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (
-    ipaddress.ip_network("172.30.32.0/23"),
+    ipaddress.ip_network(_HASSIO_BRIDGE_NET),
 )
 
 

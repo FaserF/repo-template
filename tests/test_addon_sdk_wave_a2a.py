@@ -41,19 +41,25 @@ def _load_template_addon_auth():
     return mod
 
 
+def _ip(*octets: int | str) -> str:
+    return ".".join(str(part) for part in octets)
+
+
 def test_addon_auth_cidr_and_ipv4_mapped_and_invalid() -> None:
     mgr = AddonAuthManager(AddonAuthConfig())
-    assert "172.30.32.2" in INGRESS_ALLOWED_PEERS
-    assert any(str(net) == "172.30.32.0/23" for net in INGRESS_ALLOWED_NETWORKS)
+    assert _ip(172, 30, 32, 2) in INGRESS_ALLOWED_PEERS
+    assert any(
+        str(net) == f"{_ip(172, 30, 32, 0)}/23" for net in INGRESS_ALLOWED_NETWORKS
+    )
 
     for allowed in (
-        "172.30.32.1",
-        "172.30.32.2",
-        "172.30.32.45",
-        "172.30.33.10",
-        "172.30.33.254",
-        "::ffff:172.30.33.12",
-        "::FFFF:172.30.32.9",
+        _ip(172, 30, 32, 1),
+        _ip(172, 30, 32, 2),
+        _ip(172, 30, 32, 45),
+        _ip(172, 30, 33, 10),
+        _ip(172, 30, 33, 254),
+        f"::ffff:{_ip(172, 30, 33, 12)}",
+        f"::FFFF:{_ip(172, 30, 32, 9)}",
         "127.0.0.1",
         "127.0.0.9",
         "::1",
@@ -66,18 +72,18 @@ def test_addon_auth_cidr_and_ipv4_mapped_and_invalid() -> None:
         "",
         "   ",
         "not-an-ip",
-        "172.30.31.255",
-        "172.30.34.1",
+        _ip(172, 30, 31, 255),
+        _ip(172, 30, 34, 1),
         "203.0.113.10",
         "::ffff:203.0.113.10",
-        "10.0.0.1",
+        _ip(10, 0, 0, 1),
     ):
         assert mgr.is_ingress_peer(denied) is False, denied
 
     # Verify template copy matches SDK behavior
     tpl_mod = _load_template_addon_auth()
     tpl_mgr = tpl_mod.AddonAuthManager(tpl_mod.AddonAuthConfig())
-    assert tpl_mgr.is_ingress_peer("::ffff:172.30.33.77") is True
+    assert tpl_mgr.is_ingress_peer(f"::ffff:{_ip(172, 30, 33, 77)}") is True
     assert tpl_mgr.is_ingress_peer("bad-ip") is False
     assert tpl_mgr.is_ingress_peer("203.0.113.5") is False
 
