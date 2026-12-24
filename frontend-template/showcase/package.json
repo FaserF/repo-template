@@ -1,6 +1,6 @@
 {
   "name": "faserf-ui-showcase",
-  "version": "10.0.0",
+  "version": "10.1.0",
   "private": true,
   "type": "module",
   "description": "Live Design-System v10.0.0 Showcase covering all 9 @faserf/* packages, 6 eco presets, 5 brand presets, density, OLED, charts, and 4-state async demos",

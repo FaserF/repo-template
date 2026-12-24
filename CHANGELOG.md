@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.1.0 (2026-12-24)
+
+### ✨ New Features
+
+- **app-control-core:** Add pure Kotlin/JVM `de.faserf:app-control-core` module (`ControlRequest`/`ControlResponse` codec, `ControlRegistry`, `ControlTarget`, `ControlDispatcher`, JUnit suite) and wire into Maven publishing.
+- **faserf-ctl:** Add Python 3.14+ `faserf-ctl` package with Desktop loopback HTTP and Android ADB broadcast transports, YAML E2E flow runner (`run`), JUnit XML output, and manifest `coverage` reporter.
+- **ci:** Add `reusable-desktop-e2e.yml` (Windows silent install/control/uninstall + Linux `xvfb-run` Compose UI tests) and upgrade `reusable-android-e2e.yml` with `ctl_flows_dir` and uniform containerized `redroid/redroid:15.0.0_64only-latest` Virtual Android support.
+- **docs:** Add `docs/app-control.md` and `docs/references/` guides for app control protocol, CLI, and E2E CI workflows.
+
 ## 9.2.1 (2026-12-24)
 
 > [!CAUTION]

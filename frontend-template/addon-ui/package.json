@@ -37,9 +37,9 @@
     "tailwindcss": "^4.3.5"
   },
   "dependencies": {
-    "@faserf/pwa-core": "^10.0.0",
-    "@faserf/tokens": "^10.0.0",
-    "@faserf/ui-core": "^10.0.0",
-    "@faserf/update-client": "^10.0.0"
+    "@faserf/pwa-core": "^10.1.0",
+    "@faserf/tokens": "^10.1.0",
+    "@faserf/ui-core": "^10.1.0",
+    "@faserf/update-client": "^10.1.0"
   }
 }

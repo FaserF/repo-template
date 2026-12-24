@@ -1,6 +1,6 @@
 {
   "name": "@faserf/tokens",
-  "version": "10.0.2",
+  "version": "10.1.0",
   "type": "module",
   "description": "Centralized FaserF v10 W3C DTCG design tokens (OKLCH, light-dark(), cascade layers), themes, base reset, metadata SSoT, fonts, Flutter and Compose tokens",
   "license": "MIT",
