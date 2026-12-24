@@ -121,6 +121,9 @@ class VirtualAppShortcutBridge(
         }
     }
 
+    fun isAliasEnabled(manifest: VirtualAppManifest): Boolean =
+        isAliasEnabled(manifest, isTv = false)
+
     fun isAliasEnabled(app: VirtualAppManifest, isTv: Boolean): Boolean {
         val component = ComponentName(hostPackage, app.aliasClassName)
         return try {

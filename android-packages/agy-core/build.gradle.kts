@@ -12,7 +12,7 @@ val repoVersion: String = File(rootDir, "../VERSION")
     ?.readText()
     ?.trim()
     .orEmpty()
-    .ifEmpty { "8.10.0" }
+    .ifEmpty { "9.1.0" }
 
 group = "de.faserf"
 version = repoVersion
@@ -36,6 +36,15 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+}
+
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        showCauses = true
+        showStackTraces = true
+    }
 }
 
 // Aliases so android-packages CI (`testDebugUnitTest assembleRelease`) covers this JVM module seamlessly.

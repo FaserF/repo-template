@@ -9,16 +9,19 @@ import org.junit.Test
 
 class VirtualAppRegistryTest {
     @Test
-    fun `registry exposes core 6 and 13 hermes domain virtual apps`() {
-        assertEquals(6, VirtualAppRegistry.coreApps.size)
-        assertEquals(13, VirtualAppRegistry.hermesDomainApps.size)
-        assertEquals(19, VirtualAppRegistry.allApps.size)
+    fun `registry exposes core 9 and 12 hermes domain virtual apps`() {
+        assertEquals(9, VirtualAppRegistry.coreApps.size)
+        assertEquals(12, VirtualAppRegistry.hermesDomainApps.size)
+        assertEquals(21, VirtualAppRegistry.allApps.size)
 
-        val expectedCore = setOf("settings", "tv_remote", "cinema", "music", "video", "hermes")
+        val expectedCore = setOf(
+            "settings", "tv_remote", "cinema", "music", "video", "hermes",
+            "agents", "integrations", "updates",
+        )
         assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
 
         val expectedHermes = setOf(
-            "chats", "monitor", "agy", "automations", "news", "coding_fleet",
+            "chats", "monitor", "automations", "news", "coding_fleet",
             "team_agora", "knowledge_memory", "finance", "gameseerr",
             "shop_studio", "omnidesk", "pwa_host",
         )
@@ -46,6 +49,8 @@ class VirtualAppRegistryTest {
         assertEquals("monitor", VirtualAppRegistry.findById("control_center")?.id)
         assertEquals("gameseerr", VirtualAppRegistry.findById("game_seerr")?.id)
         assertEquals("cinema", VirtualAppRegistry.findById("media_hub")?.id)
+        assertEquals("agents", VirtualAppRegistry.findById("agy")?.id)
+        assertEquals("de.faserf.virtual.hermes.agy", VirtualAppRegistry.findById("agents")?.virtualPackage)
         assertEquals("music", VirtualAppRegistry.findById("music")?.id)
         assertEquals("video", VirtualAppRegistry.findById("video")?.id)
         assertEquals("tv_remote", VirtualAppRegistry.findByDeepLink("faserf-app://tv_remote?tab=apps")?.id)

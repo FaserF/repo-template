@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cinemaproto.api
 
+import de.faserf.cinemaproto.common.CinemaHttpException
+import de.faserf.cinemaproto.common.optBoolOrNull
+import de.faserf.cinemaproto.common.optNonBlankString
+import de.faserf.cinemaproto.common.toObjectList
 import de.faserf.cinemaproto.vault.MediaServerConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -33,6 +37,29 @@ class MediaServerApiClient(
     val music = MusicApi(transport)
     val search = SearchApi(transport)
     val events = LibraryEventsSocket(transport)
+
+    /**
+     * Resolves the authenticated user ID via `/Users/Me`, falling back to `/Users`
+     * (first active administrator, then first active user).
+     */
+    suspend fun resolveTokenUserId(): String? {
+        try {
+            val me = transport.getJsonObject("/Users/Me")
+            me.optNonBlankString("Id")?.let { return it }
+        } catch (_: CinemaHttpException) {
+            // Fall through to /Users lookup for API keys or Emby tokens without /Users/Me.
+        }
+        val users = transport.getJsonArray("/Users").toObjectList()
+            .filter { !it.optNonBlankString("Id").isNullOrBlank() }
+        val activeAdmin = users.firstOrNull { u ->
+            val p = u.optJSONObject("Policy")
+            p?.optBoolOrNull("IsDisabled") != true && p?.optBoolOrNull("IsAdministrator") == true
+        }
+        val activeUser = users.firstOrNull { u ->
+            u.optJSONObject("Policy")?.optBoolOrNull("IsDisabled") != true
+        }
+        return (activeAdmin ?: activeUser ?: users.firstOrNull())?.optNonBlankString("Id")
+    }
 
     fun close() {
         events.disconnect()

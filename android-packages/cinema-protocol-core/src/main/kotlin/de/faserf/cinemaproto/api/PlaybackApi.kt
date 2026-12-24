@@ -50,6 +50,27 @@ data class PlaybackResolution(
 )
 
 /**
+ * Computed sprite-sheet tile URL and sub-rectangle crop coordinates for a single scrub frame.
+ */
+data class TrickplayTileCrop(
+    val tileUrl: String,
+    val tileIndexInSheet: Int,
+    val gridWidth: Int,
+    val gridHeight: Int,
+    val tileWidthPx: Int,
+    val tileHeightPx: Int,
+) {
+    private val safeGridW: Int get() = gridWidth.coerceAtLeast(1)
+    private val safeGridH: Int get() = gridHeight.coerceAtLeast(1)
+    val col: Int get() = tileIndexInSheet % safeGridW
+    val row: Int get() = tileIndexInSheet / safeGridW
+    val offsetXPx: Int get() = col * tileWidthPx.coerceAtLeast(0)
+    val offsetYPx: Int get() = row * tileHeightPx.coerceAtLeast(0)
+    val normalizedU: Float get() = col.toFloat() / safeGridW.toFloat()
+    val normalizedV: Float get() = row.toFloat() / safeGridH.toFloat()
+}
+
+/**
  * Trickplay thumbnail sprite sheet manifest & tile URL builder.
  */
 data class TrickplayManifest(
@@ -65,16 +86,33 @@ data class TrickplayManifest(
 ) {
     val thumbnailsPerTile: Int get() = (tileWidth * tileHeight).coerceAtLeast(1)
 
-    fun tileIndexForPositionMs(positionMs: Long): Int {
+    fun thumbnailIndexForPositionMs(positionMs: Long): Int {
         if (intervalMs <= 0) return 0
-        val thumbIdx = (positionMs.coerceAtLeast(0L) / intervalMs).toInt()
+        return (positionMs.coerceAtLeast(0L) / intervalMs).toInt()
             .coerceIn(0, (thumbnailCount - 1).coerceAtLeast(0))
-        return thumbIdx / thumbnailsPerTile
     }
 
-    fun tileUrl(baseUrl: String, tileIndex: Int): String {
+    fun tileIndexForPositionMs(positionMs: Long): Int =
+        thumbnailIndexForPositionMs(positionMs) / thumbnailsPerTile
+
+    fun tileUrl(baseUrl: String, tileIndex: Int, apiKey: String? = null): String {
         val clean = baseUrl.trimEnd('/')
-        return "$clean/Videos/$itemId/Trickplay/$width/$tileIndex.jpg?MediaSourceId=${encodeQueryParam(mediaSourceId)}"
+        val keyParam = if (!apiKey.isNullOrBlank()) "&api_key=${encodeQueryParam(apiKey)}" else ""
+        return "$clean/Videos/$itemId/Trickplay/$width/$tileIndex.jpg?MediaSourceId=${encodeQueryParam(mediaSourceId)}$keyParam"
+    }
+
+    fun tileCropForPositionMs(baseUrl: String, positionMs: Long, apiKey: String? = null): TrickplayTileCrop {
+        val thumbIdx = thumbnailIndexForPositionMs(positionMs)
+        val sheetIdx = thumbIdx / thumbnailsPerTile
+        val indexInSheet = thumbIdx % thumbnailsPerTile
+        return TrickplayTileCrop(
+            tileUrl = tileUrl(baseUrl, sheetIdx, apiKey),
+            tileIndexInSheet = indexInSheet,
+            gridWidth = tileWidth,
+            gridHeight = tileHeight,
+            tileWidthPx = width,
+            tileHeightPx = height,
+        )
     }
 }
 
@@ -223,26 +261,21 @@ class PlaybackApi(
     }
 
     fun buildTrickplayTileUrl(manifest: TrickplayManifest, positionMs: Long): String =
-        manifest.tileUrl(transport.currentBaseUrl, manifest.tileIndexForPositionMs(positionMs))
+        manifest.tileUrl(
+            baseUrl = transport.currentBaseUrl,
+            tileIndex = manifest.tileIndexForPositionMs(positionMs),
+            apiKey = transport.config.token,
+        )
 
-    fun parseTrickplayManifest(itemId: String, mediaSourceId: String, trickplayJson: JSONObject): List<TrickplayManifest> {
-        val sourceObj = trickplayJson.optJSONObject(mediaSourceId) ?: return emptyList()
-        return sourceObj.keys().asSequence().mapNotNull { widthKey ->
-            val width = widthKey.toIntOrNull() ?: return@mapNotNull null
-            val info = sourceObj.optJSONObject(widthKey) ?: return@mapNotNull null
-            TrickplayManifest(
-                itemId = itemId,
-                mediaSourceId = mediaSourceId,
-                width = info.optIntOrNull("Width") ?: width,
-                height = info.optIntOrNull("Height") ?: 0,
-                tileWidth = info.optIntOrNull("TileWidth") ?: 10,
-                tileHeight = info.optIntOrNull("TileHeight") ?: 10,
-                thumbnailCount = info.optIntOrNull("ThumbnailCount") ?: 0,
-                intervalMs = info.optIntOrNull("Interval") ?: 10_000,
-                bandwidth = info.optLongOrNull("Bandwidth"),
-            )
-        }.sortedBy { it.width }.toList()
-    }
+    fun buildTrickplayTileCrop(manifest: TrickplayManifest, positionMs: Long): TrickplayTileCrop =
+        manifest.tileCropForPositionMs(
+            baseUrl = transport.currentBaseUrl,
+            positionMs = positionMs,
+            apiKey = transport.config.token,
+        )
+
+    fun parseTrickplayManifest(itemId: String, mediaSourceId: String, trickplayJson: JSONObject): List<TrickplayManifest> =
+        MediaItemParser.parseTrickplayManifests(itemId, trickplayJson).filter { it.mediaSourceId == mediaSourceId }
 
     suspend fun searchRemoteSubtitles(itemId: String, language: String): List<RemoteSubtitleResult> {
         val arr = transport.getJsonArray("/Items/$itemId/RemoteSearch/Subtitles/${encodeQueryParam(language)}")

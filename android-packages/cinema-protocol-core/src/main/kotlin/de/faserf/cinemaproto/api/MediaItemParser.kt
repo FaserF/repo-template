@@ -78,6 +78,10 @@ object MediaItemParser {
         val people = obj.optJSONArray("People").toObjectList().mapNotNull { p ->
             parsePerson(p, serverId, baseUrl)
         }
+        val remoteTrailers = obj.optJSONArray("RemoteTrailers").toObjectList().mapNotNull { tr ->
+            tr.optNonBlankString("Url")
+        }
+        val trickplay = obj.optJSONObject("Trickplay")?.let { parseTrickplayManifests(id, it) } ?: emptyList()
 
         val primaryTag = imageTags?.optNonBlankString("Primary")
         val logoTag = imageTags?.optNonBlankString("Logo")
@@ -116,6 +120,8 @@ object MediaItemParser {
             mediaSources = sources,
             chapters = chapters,
             people = people,
+            remoteTrailers = remoteTrailers,
+            trickplay = trickplay,
             primaryImageUrl = primaryTag?.let { buildImageUrl(baseUrl, id, "Primary", 600, it) },
             backdropImageUrl = backdropTag?.let { buildImageUrl(baseUrl, id, "Backdrop", 1280, it) },
             logoImageUrl = logoTag?.let { buildImageUrl(baseUrl, id, "Logo", 600, it) },
@@ -202,6 +208,29 @@ object MediaItemParser {
             imdbId = lookup("Imdb"),
             musicBrainzId = lookup("MusicBrainzTrack", "MusicBrainzAlbum", "MusicBrainzArtist"),
         )
+    }
+
+    fun parseTrickplayManifests(itemId: String, trickplayJson: JSONObject): List<TrickplayManifest> {
+        val result = mutableListOf<TrickplayManifest>()
+        trickplayJson.keys().forEach { mediaSourceId ->
+            val sourceObj = trickplayJson.optJSONObject(mediaSourceId) ?: return@forEach
+            sourceObj.keys().forEach { widthKey ->
+                val width = widthKey.toIntOrNull() ?: return@forEach
+                val info = sourceObj.optJSONObject(widthKey) ?: return@forEach
+                result += TrickplayManifest(
+                    itemId = itemId,
+                    mediaSourceId = mediaSourceId,
+                    width = info.optIntOrNull("Width") ?: width,
+                    height = info.optIntOrNull("Height") ?: 0,
+                    tileWidth = info.optIntOrNull("TileWidth") ?: 10,
+                    tileHeight = info.optIntOrNull("TileHeight") ?: 10,
+                    thumbnailCount = info.optIntOrNull("ThumbnailCount") ?: 0,
+                    intervalMs = info.optIntOrNull("Interval") ?: 10_000,
+                    bandwidth = info.optLongOrNull("Bandwidth"),
+                )
+            }
+        }
+        return result.sortedWith(compareBy<TrickplayManifest> { it.mediaSourceId }.thenBy { it.width })
     }
 
     /**

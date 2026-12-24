@@ -71,11 +71,16 @@ class AgyCoreTest {
     @Test
     fun wsClientParsesSnapshotAndSessions() = runBlocking {
         val server = MockWebServer()
+        val serverError = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
         server.enqueue(
             MockResponse().withWebSocketUpgrade(
                 object : WebSocketListener() {
                     override fun onOpen(webSocket: WebSocket, response: Response) {
                         webSocket.send(JSONObject().put("type", "auth_required").toString())
+                    }
+
+                    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                        serverError.compareAndSet(null, t)
                     }
 
                     override fun onMessage(webSocket: WebSocket, text: String) {

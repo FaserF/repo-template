@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import de.faserf.designsystem.tokens.FaserfEcoAccents
@@ -41,7 +43,9 @@ object VirtualAppIcons {
         "hermes" -> Icons.Rounded.SmartToy
         "chats" -> Icons.Rounded.ChatBubbleOutline
         "monitor" -> Icons.Rounded.MonitorHeart
-        "agy" -> Icons.Rounded.AutoAwesome
+        "agy", "agents" -> Icons.Rounded.AutoAwesome
+        "integrations" -> Icons.Rounded.Extension
+        "updates" -> Icons.Rounded.SystemUpdate
         "automations" -> Icons.Rounded.Bolt
         "news" -> Icons.Rounded.Newspaper
         "coding_fleet" -> Icons.Rounded.Code
@@ -61,7 +65,10 @@ object VirtualAppIcons {
         VirtualAppRegistry.CORE_CINEMA,
         VirtualAppRegistry.CORE_MUSIC -> FaserfEcoAccents.Jellyfin.accent
         VirtualAppRegistry.CORE_VIDEO -> FaserfEcoAccents.Switchcraft.accent
-        VirtualAppRegistry.CORE_HERMES -> FaserfEcoAccents.App.accent
+        VirtualAppRegistry.CORE_HERMES,
+        VirtualAppRegistry.CORE_AGENTS -> FaserfEcoAccents.App.accent
+        VirtualAppRegistry.CORE_INTEGRATIONS -> FaserfEcoAccents.Ha.accent
+        VirtualAppRegistry.CORE_UPDATES -> FaserfEcoAccents.Nexscore.accent
         VirtualAppRegistry.HERMES_FINANCE -> FaserfEcoAccents.Nexscore.accent
         VirtualAppRegistry.HERMES_GAMESEERR -> FaserfEcoAccents.Switchcraft.accent
         VirtualAppRegistry.HERMES_MONITOR,

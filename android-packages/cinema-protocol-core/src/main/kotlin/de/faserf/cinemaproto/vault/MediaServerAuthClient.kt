@@ -204,6 +204,57 @@ class MediaServerAuthClient(
         parseAuthSession(JSONObject(executeForBody(req)))
     }
 
+    /**
+     * Resolves the user ID owning [accessToken] via `/Users/Me`, falling back to `/Users`
+     * (preferring the first active administrator, then first active user).
+     */
+    suspend fun resolveTokenUserId(
+        baseUrl: String,
+        accessToken: String,
+        deviceId: String = UUID.randomUUID().toString(),
+    ): String? = withContext(Dispatchers.IO) {
+        val cleanBase = normalizeBaseUrl(baseUrl)
+        val cleanToken = accessToken.trim()
+        if (cleanBase.isEmpty() || cleanToken.isEmpty()) return@withContext null
+        val header = buildMediaBrowserAuthHeader(clientName, deviceName, deviceId, clientVersion, cleanToken)
+        try {
+            val meReq = Request.Builder()
+                .url("$cleanBase/Users/Me")
+                .header("Authorization", header)
+                .header("X-Emby-Authorization", header)
+                .header("X-Emby-Token", cleanToken)
+                .header("X-MediaBrowser-Token", cleanToken)
+                .get()
+                .build()
+            val meObj = JSONObject(executeForBody(meReq))
+            meObj.optNonBlankString("Id")?.let { return@withContext it }
+        } catch (_: CinemaHttpException) {
+            // Fall through to /Users lookup for API keys or Emby tokens without /Users/Me.
+        }
+        val usersReq = Request.Builder()
+            .url("$cleanBase/Users")
+            .header("Authorization", header)
+            .header("X-Emby-Authorization", header)
+            .header("X-Emby-Token", cleanToken)
+            .header("X-MediaBrowser-Token", cleanToken)
+            .get()
+            .build()
+        val arr = JSONArray(executeForBody(usersReq))
+        pickPreferredUserId(arr.toObjectList())
+    }
+
+    internal fun pickPreferredUserId(users: List<JSONObject>): String? {
+        val withId = users.filter { !it.optNonBlankString("Id").isNullOrBlank() }
+        val activeAdmin = withId.firstOrNull { u ->
+            val p = u.optJSONObject("Policy")
+            p?.optBoolOrNull("IsDisabled") != true && p?.optBoolOrNull("IsAdministrator") == true
+        }
+        val activeUser = withId.firstOrNull { u ->
+            u.optJSONObject("Policy")?.optBoolOrNull("IsDisabled") != true
+        }
+        return (activeAdmin ?: activeUser ?: withId.firstOrNull())?.optNonBlankString("Id")
+    }
+
     fun buildConfig(
         id: String,
         name: String,

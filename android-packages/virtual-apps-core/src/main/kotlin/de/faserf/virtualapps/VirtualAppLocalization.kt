@@ -16,6 +16,9 @@ object VirtualAppLocalization {
             VirtualAppRegistry.CORE_MUSIC -> R.string.vapp_core_music_title
             VirtualAppRegistry.CORE_VIDEO -> R.string.vapp_core_video_title
             VirtualAppRegistry.CORE_HERMES -> R.string.vapp_core_hermes_title
+            VirtualAppRegistry.CORE_AGENTS -> R.string.vapp_core_agents_title
+            VirtualAppRegistry.CORE_INTEGRATIONS -> R.string.vapp_core_integrations_title
+            VirtualAppRegistry.CORE_UPDATES -> R.string.vapp_core_updates_title
             else -> return app.title
         }
         return context.getString(resId)
@@ -29,6 +32,9 @@ object VirtualAppLocalization {
             VirtualAppRegistry.CORE_MUSIC -> R.string.vapp_core_music_sub
             VirtualAppRegistry.CORE_VIDEO -> R.string.vapp_core_video_sub
             VirtualAppRegistry.CORE_HERMES -> R.string.vapp_core_hermes_sub
+            VirtualAppRegistry.CORE_AGENTS -> R.string.vapp_core_agents_sub
+            VirtualAppRegistry.CORE_INTEGRATIONS -> R.string.vapp_core_integrations_sub
+            VirtualAppRegistry.CORE_UPDATES -> R.string.vapp_core_updates_sub
             else -> return app.subtitle
         }
         return context.getString(resId)

@@ -131,14 +131,16 @@ class LocalAiEngine(
     private val omniRouteFallbackEnabled: () -> Boolean = { false },
 ) {
     suspend fun summarize(request: AiSummaryRequest): AiSummaryResult {
+        var localFailed = false
         if (!request.requireCloudReasoning && preferLocal() && nanoAdapter.isAvailable()) {
             val localRes = nanoAdapter.generate(request)
             if (localRes.isSuccess && localRes.getOrNull().orEmpty().isNotBlank()) {
                 return AiSummaryResult(localRes.getOrThrow().trim(), AiExecutionTier.ON_DEVICE_AICORE_NANO)
             }
+            localFailed = true
         }
         val allowCloud = omniRouteFallbackEnabled() && omniRouteAdapter?.isConfigured() == true
-        if (allowCloud && (request.requireCloudReasoning || !nanoAdapter.isAvailable())) {
+        if (allowCloud && (request.requireCloudReasoning || !nanoAdapter.isAvailable() || localFailed)) {
             val cloudRes = omniRouteAdapter!!.generate(request)
             if (cloudRes.isSuccess && cloudRes.getOrNull().orEmpty().isNotBlank()) {
                 return AiSummaryResult(cloudRes.getOrThrow().trim(), AiExecutionTier.OMNIROUTE_FALLBACK)

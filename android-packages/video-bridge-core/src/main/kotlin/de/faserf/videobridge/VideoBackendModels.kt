@@ -31,8 +31,15 @@ enum class VideoBackendTier(
         supportsChannelsRefresh = false,
         supportsSearchProvider = false,
     ),
-    OFFICIAL_YOUTUBE(
+    NEWPIPE_FAMILY(
         priority = 4,
+        displayName = "NewPipe",
+        supportsFinishOnEnded = false,
+        supportsChannelsRefresh = false,
+        supportsSearchProvider = false,
+    ),
+    OFFICIAL_YOUTUBE(
+        priority = 5,
         displayName = "Official YouTube",
         supportsFinishOnEnded = false,
         supportsChannelsRefresh = false,
@@ -150,6 +157,13 @@ object VideoBridgePackages {
         "com.vanced.android.youtube",
     )
 
+    val NEWPIPE_FAMILY_PACKAGES: List<String> = listOf(
+        "org.schabi.newpipe",
+        "InfinityLoop1309.NewPipeEnhanced",
+        "org.polymorphicshade.tubular",
+        "com.github.libretube",
+    )
+
     val OFFICIAL_YOUTUBE_PACKAGES: List<String> = listOf(
         "com.google.android.youtube.tv",
         "com.google.android.youtube",
@@ -167,6 +181,7 @@ object VideoBridgePackages {
         SMARTTUBE_PACKAGES +
             MORPHE_YOUTUBE_PACKAGES +
             REVANCED_YOUTUBE_PACKAGES +
+            NEWPIPE_FAMILY_PACKAGES +
             OFFICIAL_YOUTUBE_PACKAGES
     ).toSet()
 
@@ -200,6 +215,7 @@ object VideoBridgePackages {
         VideoBackendTier.SMARTTUBE -> SMARTTUBE_PACKAGES
         VideoBackendTier.MORPHE_YOUTUBE -> MORPHE_YOUTUBE_PACKAGES
         VideoBackendTier.REVANCED_YOUTUBE -> REVANCED_YOUTUBE_PACKAGES
+        VideoBackendTier.NEWPIPE_FAMILY -> NEWPIPE_FAMILY_PACKAGES
         VideoBackendTier.OFFICIAL_YOUTUBE -> OFFICIAL_YOUTUBE_PACKAGES
     }
 }

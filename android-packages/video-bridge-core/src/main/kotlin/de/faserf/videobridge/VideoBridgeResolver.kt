@@ -48,6 +48,7 @@ object VideoBridgeResolver {
             normalized in VideoBridgePackages.SMARTTUBE_PACKAGES -> VideoBackendTier.SMARTTUBE
             normalized in VideoBridgePackages.MORPHE_YOUTUBE_PACKAGES -> VideoBackendTier.MORPHE_YOUTUBE
             normalized in VideoBridgePackages.REVANCED_YOUTUBE_PACKAGES -> VideoBackendTier.REVANCED_YOUTUBE
+            normalized in VideoBridgePackages.NEWPIPE_FAMILY_PACKAGES -> VideoBackendTier.NEWPIPE_FAMILY
             normalized in VideoBridgePackages.OFFICIAL_YOUTUBE_PACKAGES -> VideoBackendTier.OFFICIAL_YOUTUBE
             VideoBridgePackages.MORPHE_TOKENS.any { lower.contains(it) } &&
                 !lower.contains("music") -> VideoBackendTier.MORPHE_YOUTUBE
@@ -83,6 +84,9 @@ object VideoBridgeResolver {
             val isTv = pkg in VideoBridgePackages.TV_VARIANT_PACKAGES
             val label = when {
                 tier == VideoBackendTier.SMARTTUBE && pkg.contains("beta") -> "SmartTube Beta"
+                pkg == "InfinityLoop1309.NewPipeEnhanced" -> "NewPipe Enhanced"
+                pkg == "org.polymorphicshade.tubular" -> "Tubular"
+                pkg == "com.github.libretube" -> "LibreTube"
                 tier == VideoBackendTier.OFFICIAL_YOUTUBE && pkg.endsWith(".tvkids") -> "YouTube Kids TV"
                 tier == VideoBackendTier.OFFICIAL_YOUTUBE && isTv -> "YouTube TV"
                 else -> tier.displayName
@@ -243,7 +247,8 @@ object VideoBridgeResolver {
         "SMARTTUBE", "TIER1", "TIER_1" -> VideoBackendTier.SMARTTUBE
         "MORPHE_YOUTUBE", "MORPHE", "TIER2", "TIER_2" -> VideoBackendTier.MORPHE_YOUTUBE
         "REVANCED_YOUTUBE", "REVANCED", "RVX", "VANCED", "TIER3", "TIER_3" -> VideoBackendTier.REVANCED_YOUTUBE
-        "OFFICIAL_YOUTUBE", "OFFICIAL", "YOUTUBE", "TIER4", "TIER_4" -> VideoBackendTier.OFFICIAL_YOUTUBE
+        "NEWPIPE_FAMILY", "NEWPIPE", "TUBULAR", "LIBRETUBE", "TIER4", "TIER_4" -> VideoBackendTier.NEWPIPE_FAMILY
+        "OFFICIAL_YOUTUBE", "OFFICIAL", "YOUTUBE", "TIER5", "TIER_5" -> VideoBackendTier.OFFICIAL_YOUTUBE
         else -> null
     }
 

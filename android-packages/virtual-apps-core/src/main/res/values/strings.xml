@@ -20,4 +20,10 @@
     <string name="vapp_core_video_sub">Subscriptions, recommendations, history &amp; instant search</string>
     <string name="vapp_core_hermes_title">Hermes</string>
     <string name="vapp_core_hermes_sub">AI agent hub &amp; connected domain apps</string>
+    <string name="vapp_core_agents_title">Agents</string>
+    <string name="vapp_core_agents_sub">Antigravity fleet, chat, quota &amp; Android node</string>
+    <string name="vapp_core_integrations_title">Integrations</string>
+    <string name="vapp_core_integrations_sub">Connected servers, plugins &amp; extensions</string>
+    <string name="vapp_core_updates_title">Updates</string>
+    <string name="vapp_core_updates_sub">App updates, release notes &amp; channel manager</string>
 </resources>

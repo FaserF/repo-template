@@ -1,8 +1,16 @@
 package de.faserf.designsystem.glass
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.os.Handler
+import android.os.Looper
+import android.view.FrameMetrics
+import android.view.Window
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import de.faserf.designsystem.tokens.FaserfGlassTokens
@@ -18,6 +26,47 @@ fun rememberAdaptiveGlassTier(
     reduceMotion: Boolean = false,
 ): FaserfGlassTier = remember(context, oledMode, reduceMotion) {
     FaserfGlassTier.detect(context, oledMode = oledMode, reduceMotion = reduceMotion)
+}
+
+/**
+ * Hooks `Window.OnFrameMetricsAvailableListener` to feed live frame durations into [governor]
+ * and emit tier step-downs via [onTierChanged]. Detaches automatically on disposal.
+ */
+@Composable
+fun AttachFrameTimeGovernor(
+    governor: FrameTimeGovernor,
+    window: Window? = null,
+    onTierChanged: (FaserfGlassTier) -> Unit = {},
+) {
+    val context = LocalContext.current
+    val latestCallback = rememberUpdatedState(onTierChanged)
+    val resolvedWindow = remember(window, context) { window ?: context.findActivity()?.window }
+
+    DisposableEffect(resolvedWindow, governor) {
+        if (resolvedWindow == null) return@DisposableEffect onDispose {}
+        val handler = Handler(Looper.getMainLooper())
+        val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+            val totalNs = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+            if (totalNs > 0L) {
+                val prev = governor.currentTier
+                val next = governor.recordFrameMs(totalNs / 1_000_000f)
+                if (next != prev) latestCallback.value(next)
+            }
+        }
+        runCatching { resolvedWindow.addOnFrameMetricsAvailableListener(listener, handler) }
+        onDispose {
+            runCatching { resolvedWindow.removeOnFrameMetricsAvailableListener(listener) }
+        }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
 }
 
 /**

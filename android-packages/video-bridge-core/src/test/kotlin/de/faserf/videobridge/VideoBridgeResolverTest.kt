@@ -14,6 +14,7 @@ class VideoBridgeResolverTest {
         val candidates = VideoBridgeResolver.buildInstalledCandidates(
             installedVideoPackages = listOf(
                 "com.google.android.youtube.tv",
+                "org.schabi.newpipe",
                 "app.revanced.android.youtube",
                 "app.morphe.android.youtube",
                 "org.smarttube.beta",
@@ -24,6 +25,7 @@ class VideoBridgeResolverTest {
                 VideoBackendTier.SMARTTUBE,
                 VideoBackendTier.MORPHE_YOUTUBE,
                 VideoBackendTier.REVANCED_YOUTUBE,
+                VideoBackendTier.NEWPIPE_FAMILY,
                 VideoBackendTier.OFFICIAL_YOUTUBE,
             ),
             candidates.map { it.tier },
@@ -95,6 +97,12 @@ class VideoBridgeResolverTest {
             "org.smarttube.stable",
             VideoBridgeResolver.rankAndSelect(candidates, "nonexistent.pkg")?.packageName,
         )
+        val newPipeCandidates = VideoBridgeResolver.buildInstalledCandidates(
+            listOf("org.schabi.newpipe", "InfinityLoop1309.NewPipeEnhanced", "org.polymorphicshade.tubular", "com.github.libretube"),
+        )
+        assertEquals(4, newPipeCandidates.size)
+        assertTrue(newPipeCandidates.all { it.tier == VideoBackendTier.NEWPIPE_FAMILY })
+        assertEquals("LibreTube", newPipeCandidates.first { it.packageName == "com.github.libretube" }.displayLabel)
         assertNull(VideoBridgeResolver.rankAndSelect(emptyList(), "auto"))
     }
 

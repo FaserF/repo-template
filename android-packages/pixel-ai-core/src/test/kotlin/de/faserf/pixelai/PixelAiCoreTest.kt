@@ -10,12 +10,13 @@ import org.junit.Test
 private class FakeNano(
     private val available: Boolean,
     private val reply: String = "Nano summary",
+    private val failure: Throwable? = null,
 ) : OnDeviceNanoAdapter {
     var calls = 0
     override fun isAvailable(): Boolean = available
     override suspend fun generate(request: AiSummaryRequest): Result<String> {
         calls++
-        return Result.success(reply)
+        return if (failure != null) Result.failure(failure) else Result.success(reply)
     }
 }
 
@@ -80,5 +81,27 @@ class PixelAiCoreTest {
         assertEquals("Cloud summary", res.text)
         assertEquals(1, cloud.calls)
         assertFalse(res.text.isBlank())
+    }
+
+    @Test
+    fun fallsBackToOmniRouteWhenNanoAvailableButFails() = runTest {
+        val nano = FakeNano(available = true, failure = UnsupportedOperationException("not bound"))
+        val cloud = FakeOmniRoute(configured = true, reply = "Fallback summary")
+        val engine = LocalAiEngine(
+            nanoAdapter = nano,
+            omniRouteAdapter = cloud,
+            preferLocal = { true },
+            omniRouteFallbackEnabled = { true },
+        )
+        val res = engine.summarize(AiSummaryRequest("Brief", listOf("Alert")))
+        assertEquals(AiExecutionTier.OMNIROUTE_FALLBACK, res.tier)
+        assertEquals("Fallback summary", res.text)
+        assertEquals(1, nano.calls)
+        assertEquals(1, cloud.calls)
+    }
+
+    @Test
+    fun launchSystemAssistActionExists() {
+        assertTrue(GeminiLaunchAction.entries.contains(GeminiLaunchAction.LAUNCH_SYSTEM_ASSIST))
     }
 }

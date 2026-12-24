@@ -79,6 +79,14 @@ class VaultAndAuthTest {
                 request.path == "/Users/AuthenticateWithQuickConnect" -> MockResponse().setBody(
                     """{"User":{"Id":"u2","Name":"Bob"},"AccessToken":"tok-qc","ServerId":"srv-1"}""",
                 )
+                request.path == "/Users/Me" -> MockResponse().setResponseCode(404)
+                request.path == "/Users" -> MockResponse().setBody(
+                    """[
+                        {"Id":"u-disabled","Name":"Old","Policy":{"IsDisabled":true,"IsAdministrator":true}},
+                        {"Id":"u-user","Name":"Member","Policy":{"IsDisabled":false,"IsAdministrator":false}},
+                        {"Id":"u-admin","Name":"Admin","Policy":{"IsDisabled":false,"IsAdministrator":true}}
+                    ]""",
+                )
                 else -> MockResponse().setResponseCode(404)
             }
         }
@@ -106,6 +114,9 @@ class VaultAndAuthTest {
             val qcSession = client.authenticateWithQuickConnect(base, qcInit.secret, "dev-1")
             assertEquals("Bob", qcSession.userName)
             assertEquals("tok-qc", qcSession.accessToken)
+
+            val resolvedUserId = client.resolveTokenUserId(base, "tok-api", "dev-1")
+            assertEquals("u-admin", resolvedUserId)
         } finally {
             server.shutdown()
         }

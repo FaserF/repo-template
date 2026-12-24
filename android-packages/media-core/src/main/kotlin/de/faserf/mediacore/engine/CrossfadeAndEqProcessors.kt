@@ -70,9 +70,10 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
             }
         }
         coeffs = list
-        if (stateZ1.size != list.size) {
-            stateZ1 = Array(list.size) { DoubleArray(inputAudioFormat.channelCount.coerceAtLeast(1)) }
-            stateZ2 = Array(list.size) { DoubleArray(inputAudioFormat.channelCount.coerceAtLeast(1)) }
+        val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
+        if (stateZ1.size != list.size || (list.isNotEmpty() && stateZ1.firstOrNull()?.size != channels)) {
+            stateZ1 = Array(list.size) { DoubleArray(channels) }
+            stateZ2 = Array(list.size) { DoubleArray(channels) }
         }
         dirty = false
     }

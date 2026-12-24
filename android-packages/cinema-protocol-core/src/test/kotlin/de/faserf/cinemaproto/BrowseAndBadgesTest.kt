@@ -111,7 +111,7 @@ class BrowseAndBadgesTest {
                         """{"Items":[{"Id":"lib-1","Name":"Movies","CollectionType":"movies","ChildCount":42}]}""",
                     )
                     request.path?.startsWith("/Users/u1/Items/Resume") == true -> MockResponse().setBody(
-                        """{"Items":[{"Id":"m1","Name":"Dune","Type":"Movie","ProviderIds":{"Tmdb":"438631"}}]}""",
+                        """{"Items":[{"Id":"m1","Name":"Dune","Type":"Movie","ProviderIds":{"Tmdb":"438631"},"RemoteTrailers":[{"Url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}],"Trickplay":{"ms1":{"320":{"Width":320,"Height":180,"TileWidth":10,"TileHeight":10,"ThumbnailCount":50,"Interval":10000}}}}]}""",
                     )
                     request.path?.startsWith("/Shows/NextUp") == true -> MockResponse().setBody(
                         """{"Items":[{"Id":"e1","Name":"Pilot","Type":"Episode","ParentIndexNumber":1,"IndexNumber":1}]}""",
@@ -139,7 +139,10 @@ class BrowseAndBadgesTest {
             val api = MediaServerApiClient(cfg, OkHttpClient())
 
             assertEquals("Movies", api.browse.getLibraries().single().name)
-            assertEquals("Dune", api.browse.getContinueWatching().single().name)
+            val resume = api.browse.getContinueWatching().single()
+            assertEquals("Dune", resume.name)
+            assertEquals(listOf("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), resume.remoteTrailers)
+            assertEquals(320, resume.trickplay.single().width)
             assertEquals("Pilot", api.browse.getNextUp().single().name)
             assertEquals("Behind the Scenes", api.browse.getSpecialFeatures("m1").single().name)
 

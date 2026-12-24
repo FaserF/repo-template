@@ -2,7 +2,7 @@
 package de.faserf.virtualapps
 
 /**
- * Canonical registry of the Core 6 apps and 13 Hermes domain virtual apps (19 total).
+ * Canonical registry of the Core 9 apps and 12 Hermes domain virtual apps (21 total).
  */
 object VirtualAppRegistry {
     const val CORE_SETTINGS = "settings"
@@ -11,6 +11,9 @@ object VirtualAppRegistry {
     const val CORE_MUSIC = "music"
     const val CORE_VIDEO = "video"
     const val CORE_HERMES = "hermes"
+    const val CORE_AGENTS = "agents"
+    const val CORE_INTEGRATIONS = "integrations"
+    const val CORE_UPDATES = "updates"
 
     const val HERMES_CHATS = "chats"
     const val HERMES_MONITOR = "monitor"
@@ -105,6 +108,44 @@ object VirtualAppRegistry {
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
         ),
+        VirtualAppManifest(
+            id = CORE_AGENTS,
+            virtualPackage = "de.faserf.virtual.hermes.agy",
+            title = "Agents",
+            subtitle = "Antigravity fleet, chat, quota & Android node",
+            category = VirtualAppCategory.CORE,
+            iconKey = "agents",
+            aliasClassName = "de.faserf.virtualapps.alias.AgyAlias",
+            requiredCapability = "home_assistant",
+            supportsOffline = false,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+            legacyIds = listOf("agy_headless", "agy", "antigravity"),
+        ),
+        VirtualAppManifest(
+            id = CORE_INTEGRATIONS,
+            virtualPackage = "de.faserf.virtual.integrations",
+            title = "Integrations",
+            subtitle = "Connected servers, plugins & extensions",
+            category = VirtualAppCategory.CORE,
+            iconKey = "integrations",
+            aliasClassName = "de.faserf.virtualapps.alias.IntegrationsAlias",
+            supportsOffline = true,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+        ),
+        VirtualAppManifest(
+            id = CORE_UPDATES,
+            virtualPackage = "de.faserf.virtual.updates",
+            title = "Updates",
+            subtitle = "App updates, release notes & channel manager",
+            category = VirtualAppCategory.CORE,
+            iconKey = "updates",
+            aliasClassName = "de.faserf.virtualapps.alias.UpdatesAlias",
+            supportsOffline = true,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+        ),
     )
 
     val hermesDomainApps: List<VirtualAppManifest> = listOf(
@@ -128,18 +169,6 @@ object VirtualAppRegistry {
             aliasClassName = "de.faserf.virtualapps.alias.MonitorAlias",
             supportsOffline = false,
             legacyIds = listOf("control_center"),
-        ),
-        VirtualAppManifest(
-            id = HERMES_AGY,
-            virtualPackage = "de.faserf.virtual.hermes.agy",
-            title = "Agents",
-            subtitle = "Antigravity fleet, chat, quota & Android node",
-            category = VirtualAppCategory.HERMES_ASSISTANT,
-            iconKey = "agy",
-            aliasClassName = "de.faserf.virtualapps.alias.AgyAlias",
-            requiredCapability = "home_assistant",
-            supportsOffline = false,
-            legacyIds = listOf("agy_headless", "agents", "antigravity"),
         ),
         VirtualAppManifest(
             id = HERMES_AUTOMATIONS,

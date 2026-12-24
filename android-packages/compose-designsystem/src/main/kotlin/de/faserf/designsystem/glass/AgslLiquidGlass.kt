@@ -9,13 +9,17 @@ import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.tokens.FaserfGlassTokens
 
@@ -104,23 +108,81 @@ private object Api29RenderNodeOps {
 private object Api31FrostBlurOps {
     fun createBlurEffect(radiusPx: Float): RenderEffect =
         RenderEffect.createBlurEffect(radiusPx.coerceAtLeast(1f), radiusPx.coerceAtLeast(1f), Shader.TileMode.CLAMP)
+
+    fun toComposeEffect(effect: Any): androidx.compose.ui.graphics.RenderEffect =
+        (effect as RenderEffect).asComposeRenderEffect()
 }
 
 @RequiresApi(33)
 private object Api33AgslLensOps {
-    fun createShaderHandle(params: UltraLensParams, width: Float, height: Float): Any {
+    class MemoizedLensHandle {
         val shader = RuntimeShader(UltraLensDepthRamp.AGSL_LIQUID_LENS_SOURCE)
-        shader.setFloatUniform("size", width.coerceAtLeast(1f), height.coerceAtLeast(1f))
-        shader.setFloatUniform("refraction", 0.024f)
-        shader.setFloatUniform("pressBulge", params.pressBulge)
-        shader.setFloatUniform("saturation", 1.6f)
-        shader.setFloatUniform("brightness", -0.03f)
-        return shader
+        var lastWidth: Float = -1f
+        var lastHeight: Float = -1f
+        var lastBulge: Float = -1f
+        var cachedEffect: androidx.compose.ui.graphics.RenderEffect? = null
+
+        fun updateAndGetEffect(
+            params: UltraLensParams,
+            width: Float,
+            height: Float,
+        ): androidx.compose.ui.graphics.RenderEffect {
+            val safeW = width.coerceAtLeast(1f)
+            val safeH = height.coerceAtLeast(1f)
+            val current = cachedEffect
+            if (current != null && safeW == lastWidth && safeH == lastHeight && params.pressBulge == lastBulge) {
+                return current
+            }
+            shader.setFloatUniform("size", safeW, safeH)
+            shader.setFloatUniform("refraction", 0.024f)
+            shader.setFloatUniform("pressBulge", params.pressBulge)
+            shader.setFloatUniform("saturation", 1.6f)
+            shader.setFloatUniform("brightness", -0.03f)
+            val effect = RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+            lastWidth = safeW
+            lastHeight = safeH
+            lastBulge = params.pressBulge
+            cachedEffect = effect
+            return effect
+        }
     }
+
+    fun createHandle(): Any = MemoizedLensHandle()
+
+    fun resolveEffect(
+        handle: Any?,
+        params: UltraLensParams,
+        width: Float,
+        height: Float,
+    ): androidx.compose.ui.graphics.RenderEffect? =
+        (handle as? MemoizedLensHandle)?.updateAndGetEffect(params, width, height)
+}
+
+/**
+ * Applies a memoized backdrop-only blur `RenderEffect` (API 31+).
+ * Apply STRICTLY to empty background/wallpaper layers, never to foreground text or icon containers.
+ */
+fun Modifier.faserfBackdropBlur(
+    radiusDp: Dp = 12.dp,
+    shape: Shape = RoundedCornerShape(FaserfGlass.RadiusLg),
+): Modifier = composed {
+    val density = LocalDensity.current
+    val radiusPx = with(density) { (radiusDp.toPx()).coerceAtLeast(1f) }
+    val memoEffect: Any? = remember(radiusPx) {
+        if (Build.VERSION.SDK_INT >= 31) Api31FrostBlurOps.createBlurEffect(radiusPx) else null
+    }
+    this
+        .clip(shape)
+        .graphicsLayer {
+            if (Build.VERSION.SDK_INT >= 31 && memoEffect != null) {
+                renderEffect = Api31FrostBlurOps.toComposeEffect(memoEffect)
+            }
+        }
 }
 
 /**
  * Hardware-adaptive Liquid Glass modifier implementing all 4 tiers with API-erased safety.
+ * Memoizes `RuntimeShader` and `RenderEffect` via `remember(...)` and never blurs foreground content.
  */
 fun Modifier.faserfLiquidGlass(
     tier: FaserfGlassTier,
@@ -128,9 +190,16 @@ fun Modifier.faserfLiquidGlass(
     pressProgress: Float = 0f,
     shape: Shape = RoundedCornerShape(FaserfGlass.RadiusLg),
     baseFill: Color = Color(0xFF1C1C22),
-): Modifier {
-    val params = UltraLensDepthRamp.resolve(depthDp, pressProgress)
-    return when (tier) {
+): Modifier = composed {
+    val params = remember(depthDp, pressProgress) { UltraLensDepthRamp.resolve(depthDp, pressProgress) }
+    val lensHandle = remember(tier) {
+        if (tier == FaserfGlassTier.ULTRA_LENS && Build.VERSION.SDK_INT >= 33) {
+            Api33AgslLensOps.createHandle()
+        } else {
+            null
+        }
+    }
+    when (tier) {
         FaserfGlassTier.OLED_ZERO_BLUR -> this
             .clip(shape)
             .background(FaserfGlassTokens.OledSurface, shape)
@@ -142,24 +211,24 @@ fun Modifier.faserfLiquidGlass(
             .border(1.dp, FaserfGlass.Hairline, shape)
 
         FaserfGlassTier.FROST_BLUR -> this
+            // Crisp translucent tonal fill + specular highlight border; never blurs foreground content.
             .shadow(elevation = 12.dp, shape = shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.18f))
             .clip(shape)
-            .graphicsLayer {
-                if (Build.VERSION.SDK_INT >= 31) {
-                    val radiusPx = (params.blurDp * density * 0.5f).coerceAtLeast(1f)
-                    renderEffect = Api31FrostBlurOps.createBlurEffect(radiusPx).asComposeRenderEffect()
-                }
-            }
-            .background(baseFill.copy(alpha = params.tintAlpha), shape)
-            .border(params.rimDp.dp, Color.White.copy(alpha = params.rimAlpha * 0.35f), shape)
+            .background(baseFill.copy(alpha = params.tintAlpha.coerceAtLeast(0.54f)), shape)
+            .border(params.rimDp.dp, Color.White.copy(alpha = params.rimAlpha * 0.42f), shape)
 
         FaserfGlassTier.ULTRA_LENS -> this
             .shadow(elevation = 18.dp, shape = shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.22f))
             .clip(shape)
             .graphicsLayer {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    // Retain shader handle creation lazily; pair with subtle downscaled backdrop blur.
-                    Api33AgslLensOps.createShaderHandle(params, size.width * params.scale, size.height * params.scale)
+                if (Build.VERSION.SDK_INT >= 33 && lensHandle != null && size.width > 1f && size.height > 1f) {
+                    val effect = Api33AgslLensOps.resolveEffect(
+                        handle = lensHandle,
+                        params = params,
+                        width = size.width * params.scale,
+                        height = size.height * params.scale,
+                    )
+                    renderEffect = effect
                 }
                 scaleX = 1f + params.pressBulge * 0.04f
                 scaleY = 1f + params.pressBulge * 0.04f

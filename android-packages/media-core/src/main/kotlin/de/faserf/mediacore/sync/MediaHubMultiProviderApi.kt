@@ -135,7 +135,7 @@ class MediaHubMultiProviderApi(
 
         val base = api.baseUrl()
         if (base.isBlank() || cleanId.isEmpty()) return null
-        val directUrl = api.playbackStreamUrl(cleanId, source = provider.apiKey, qualityKbps = qualityKbps)
+        val directUrl = api.audioStreamUrl(cleanId)
         return ResolvedStream(
             trackId = cleanId,
             provider = provider,
@@ -146,7 +146,7 @@ class MediaHubMultiProviderApi(
             isProxied = true,
             isHls = false,
             mimeType = "audio/mpeg",
-            proxyFallbackUrl = api.audioStreamUrl(cleanId),
+            proxyFallbackUrl = directUrl,
         )
     }
 

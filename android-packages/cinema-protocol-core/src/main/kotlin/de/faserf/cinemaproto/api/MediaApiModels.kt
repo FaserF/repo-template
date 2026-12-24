@@ -146,6 +146,8 @@ data class MediaItem(
     val mediaSources: List<MediaSource> = emptyList(),
     val chapters: List<MediaChapter> = emptyList(),
     val people: List<MediaPerson> = emptyList(),
+    val remoteTrailers: List<String> = emptyList(),
+    val trickplay: List<TrickplayManifest> = emptyList(),
     val primaryImageUrl: String? = null,
     val backdropImageUrl: String? = null,
     val logoImageUrl: String? = null,

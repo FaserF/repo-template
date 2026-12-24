@@ -20,4 +20,10 @@
     <string name="vapp_core_video_sub">Abos, Empfehlungen, Verlauf &amp; Schnellsuche</string>
     <string name="vapp_core_hermes_title">Hermes</string>
     <string name="vapp_core_hermes_sub">KI-Agenten-Hub &amp; verbundene Domain-Apps</string>
+    <string name="vapp_core_agents_title">Agenten</string>
+    <string name="vapp_core_agents_sub">Antigravity-Flotte, Chat, Kontingent &amp; Android-Knoten</string>
+    <string name="vapp_core_integrations_title">Integrationen</string>
+    <string name="vapp_core_integrations_sub">Verbundene Server, Plugins &amp; Erweiterungen</string>
+    <string name="vapp_core_updates_title">Updates</string>
+    <string name="vapp_core_updates_sub">App-Updates, Versionshinweise &amp; Kanalverwaltung</string>
 </resources>
