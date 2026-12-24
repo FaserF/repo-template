@@ -170,7 +170,7 @@ def _clean_migrated_body(body: str) -> str:
     text = "\n".join(lines).strip()
     for pattern in (
         r"(?mis)^##\s+(?:🧭\s*)?Quick Links\b.*?(?=^##\s|\Z)",
-        r"(?mis)^##\s+(?:📖\s*)?Documentation\s*&\s*Guides\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:📖\s*)?(?:Website,\s*Live\s*Demo\s*&\s*Documentation|Documentation\s*&\s*Guides)\b.*?(?=^##\s|\Z)",
         r"(?mis)^##\s+(?:📦\s*)?Installation\b.*?(?=^##\s|\Z)",
         r"(?mis)^##\s+(?:❤️?\s*|☕\s*)?Support(?:\s+This\s+Project)?\b.*?(?=^##\s|\Z)",
         r"(?mis)^##\s+(?:🤖\s*)?Autonomous Agent Commands\b.*?(?=^##\s|\Z)",

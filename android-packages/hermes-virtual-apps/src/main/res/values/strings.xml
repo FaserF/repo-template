@@ -46,6 +46,7 @@
     <string name="hva_paste_xml_hint">Paste .prf.xml / .prj.xml here…</string>
     <string name="hva_permissions_health">Permissions Health</string>
     <string name="hva_pinned">Pinned</string>
+    <string name="hva_pinned_status">Pinned status</string>
     <string name="hva_polling_rate">Polling Rate</string>
     <string name="hva_profile">Profile</string>
     <string name="hva_publish">Publish</string>

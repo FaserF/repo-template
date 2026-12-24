@@ -46,6 +46,7 @@
     <string name="hva_paste_xml_hint">.prf.xml / .prj.xml hier einfügen…</string>
     <string name="hva_permissions_health">Berechtigungsstatus</string>
     <string name="hva_pinned">Angeheftet</string>
+    <string name="hva_pinned_status">Angepinnter Status</string>
     <string name="hva_polling_rate">Abtastrate</string>
     <string name="hva_profile">Profil</string>
     <string name="hva_publish">Veröffentlichen</string>

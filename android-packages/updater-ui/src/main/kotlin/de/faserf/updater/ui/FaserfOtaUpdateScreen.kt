@@ -61,10 +61,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.m3.Markdown
+import de.faserf.updater.ui.R
 
 enum class OtaUiPhase {
     Idle,
@@ -145,7 +147,7 @@ fun FaserfOtaUpdateScreen(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             topBar = {
                 TopAppBar(
-                    title = { Text("System & Updates", fontWeight = FontWeight.Medium) },
+                    title = { Text(stringResource(R.string.update_system_and_updates), fontWeight = FontWeight.Medium) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -287,21 +289,21 @@ private fun PhoneOtaContent(
                 }
                 if (model.permissionNeeded) {
                     OutlinedButton(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) {
-                        Text("Allow app installs")
+                        Text(stringResource(R.string.update_allow_app_installs))
                     }
                 }
                 when (model.phase) {
                     OtaUiPhase.Idle, OtaUiPhase.Current -> Button(onClick = onCheck, modifier = Modifier.fillMaxWidth()) {
-                        Text("Check for updates")
+                        Text(stringResource(R.string.update_check_for_updates))
                     }
                     OtaUiPhase.Available -> Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
                         Text("Download update${model.downloadSizeLabel?.let { " ($it)" }.orEmpty()}")
                     }
                     OtaUiPhase.Ready -> Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) {
-                        Text("Install now")
+                        Text(stringResource(R.string.update_install_now))
                     }
                     OtaUiPhase.Checking, OtaUiPhase.Downloading, OtaUiPhase.Verifying, OtaUiPhase.Installing ->
-                        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+                        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.update_action_cancel)) }
                 }
             }
         }
@@ -313,7 +315,7 @@ private fun PhoneOtaContent(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("What's new", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                    Text(stringResource(R.string.update_whats_new_heading), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                     Markdown(content = model.changelogMarkdown)
                 }
             }
@@ -321,7 +323,7 @@ private fun PhoneOtaContent(
 
         if (onOpenReleasePage != null) {
             TextButton(onClick = onOpenReleasePage, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("View release on GitHub")
+                Text(stringResource(R.string.update_view_on_github))
             }
         }
     }
@@ -348,7 +350,7 @@ private fun TvOtaUpdateLayout(
             .padding(horizontal = 48.dp, vertical = 36.dp),
     ) {
         Column(modifier = Modifier.width(340.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("System Updates", fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE8EAED))
+            Text(stringResource(R.string.update_system_updates_title), fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE8EAED))
             Text(
                 "Installed v${model.currentVersion}${model.buildLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}",
                 fontSize = 14.sp,
@@ -391,12 +393,12 @@ private fun TvOtaUpdateLayout(
             modifier = Modifier.weight(1f).fillMaxSize().border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(24.dp)),
         ) {
             Column(modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState())) {
-                Text("Release Notes", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF7DD3FC))
+                Text(stringResource(R.string.update_release_notes_title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF7DD3FC))
                 Spacer(Modifier.height(10.dp))
                 if (!model.changelogMarkdown.isNullOrBlank()) {
                     Markdown(content = model.changelogMarkdown)
                 } else {
-                    Text("No release notes loaded yet.", color = Color(0xFFAEB4BE), fontSize = 14.sp)
+                    Text(stringResource(R.string.update_no_release_notes), color = Color(0xFFAEB4BE), fontSize = 14.sp)
                 }
             }
         }

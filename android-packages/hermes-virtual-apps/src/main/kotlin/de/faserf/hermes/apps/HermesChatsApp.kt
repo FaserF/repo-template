@@ -143,7 +143,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(8.dp))
             AdaptiveCard(glassTier = env.glassTier) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Angepinnter Status", color = FaserfDarkColors.Info, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.hva_pinned_status), color = FaserfDarkColors.Info, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     StatusBadge("Live", FaserfDarkColors.Ok)
                 }
                 Spacer(Modifier.height(4.dp))

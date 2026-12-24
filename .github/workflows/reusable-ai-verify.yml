@@ -48,15 +48,31 @@ jobs:
         with:
           fetch-depth: 25
 
+      - name: Detect Home Assistant custom integration
+        id: detect-ha
+        run: |
+          if [ -d custom_components ]; then
+            echo "is_ha=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_ha=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Python 3.14 (Home Assistant custom integration)
+        if: steps.detect-ha.outputs.is_ha == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
       - name: Setup Python (3.15 with 3.14 fallback)
         id: setup-py-reusable-ai-verify
+        if: steps.detect-ha.outputs.is_ha != 'true'
         continue-on-error: true
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.15"
 
       - name: Setup Python 3.14 (Fallback)
-        if: steps.setup-py-reusable-ai-verify.outcome != 'success'
+        if: steps.detect-ha.outputs.is_ha != 'true' && steps.setup-py-reusable-ai-verify.outcome != 'success'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
@@ -65,6 +81,9 @@ jobs:
         run: |
           python3 -m pip install --quiet --upgrade pip || true
           python3 -m pip install --quiet --prefer-binary --timeout 60 ruff pytest pytest-asyncio || true
+          if [ -d custom_components ]; then
+            python3 -m pip install --quiet --prefer-binary --timeout 120 pyyaml aiohttp voluptuous pytest-homeassistant-custom-component || true
+          fi
           if [ -f requirements_test.txt ]; then
             python3 -m pip install --quiet --prefer-binary --timeout 60 -r requirements_test.txt || true
           elif [ -f requirements-test.txt ]; then

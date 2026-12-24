@@ -60,10 +60,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.settingsui.R
 
 data class SetupWizardStepSpec(
     val id: String,
@@ -303,7 +305,7 @@ private fun TvSetupWizardLayout(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.width(300.dp).fillMaxHeight(),
             ) {
-                Text("Setup", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = TvIdleText)
+                Text(stringResource(R.string.settings_setup_title), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = TvIdleText)
                 Spacer(Modifier.height(8.dp))
                 steps.forEachIndexed { idx, step ->
                     val current = idx == activeIndex

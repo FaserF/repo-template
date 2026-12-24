@@ -23,6 +23,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+__version__ = "8.12.0"
+
 
 def _parse_iso(value: str) -> dt.datetime | None:
     if not value:
@@ -67,8 +69,10 @@ def evaluate_runs(
         return True, "no prior successful run found"
 
     candidates.sort(
-        key=lambda r: _parse_iso(str(r.get("created_at") or ""))
-        or dt.datetime.min.replace(tzinfo=dt.UTC),
+        key=lambda r: (
+            _parse_iso(str(r.get("created_at") or ""))
+            or dt.datetime.min.replace(tzinfo=dt.UTC)
+        ),
         reverse=True,
     )
     last = candidates[0]
@@ -99,7 +103,11 @@ def _fetch_runs(
     token: str,
 ) -> list[dict[str, Any]]:
     params = urllib.parse.urlencode(
-        {"status": "success", "per_page": "10", **({"branch": branch} if branch else {})}
+        {
+            "status": "success",
+            "per_page": "10",
+            **({"branch": branch} if branch else {}),
+        }
     )
     wf_encoded = urllib.parse.quote(workflow, safe="")
     url = f"{api_url.rstrip('/')}/repos/{repo}/actions/workflows/{wf_encoded}/runs?{params}"

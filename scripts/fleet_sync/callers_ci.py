@@ -311,6 +311,8 @@ concurrency:
 jobs:
   deploy:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-pages.yml@{TEMPLATE_VERSION}
+    with:
+      config_path: .pages.yml
 """
 
 

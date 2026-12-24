@@ -191,7 +191,7 @@ def test_dynamic_banners_and_docs_deeplinks(tmp_path: Path) -> None:
     assert "https://faserf.github.io/ha-demo/configuration/" in rendered
     assert "https://faserf.github.io/ha-demo/changelog/" in rendered
     assert "https://github.com/sponsors/FaserF" in rendered
-    assert "## 📖 Documentation & Guides" in rendered
+    assert "## 📖 Website, Live Demo & Documentation" in rendered
 
     # GitHub OpenGraph banner mode
     (gh / "repo-config.yml").write_text(
@@ -244,3 +244,31 @@ def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> N
     assert not (gh / "hermes-repo.yml").exists()
     assert (gh / "repo-config.yml").is_file()
     assert "pages:" in (gh / "repo-config.yml").read_text(encoding="utf-8")
+
+
+def test_auto_body_escapes_table_pipes_in_code_spans(tmp_path: Path) -> None:
+    from scripts.readme_auto_body import _escape_md_cell, build_auto_body
+
+    (tmp_path / "config.yaml").write_text(
+        "name: Pipe Test\n"
+        "slug: pipe_test\n"
+        "options:\n"
+        "  log_level: 'debug|info'\n"
+        "schema:\n"
+        "  log_level: list(debug|info|warning)\n"
+        "  mode: str\n",
+        encoding="utf-8",
+    )
+    body = build_auto_body(
+        tmp_path,
+        {"type": "ha-addon"},
+        repo_slug="FaserF/pipe-test",
+        repo_name="pipe-test",
+        repo_type="ha-addon",
+        tagline="Pipe escaping test.",
+    )
+    assert r"`list(debug\|info\|warning)`" in body
+    assert r"Default: `debug\|info`" in body
+    assert _escape_md_cell(r"raw|pipe and pre\|escaped" + "\nline2") == (
+        r"raw\|pipe and pre\|escaped line2"
+    )

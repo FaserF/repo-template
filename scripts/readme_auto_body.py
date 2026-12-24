@@ -14,6 +14,14 @@ _BARE_EMAIL_RE = re.compile(
 )
 
 
+_UNESCAPED_PIPE_RE = re.compile(r"(?<!\\)\|")
+
+
+def _escape_md_cell(text: str) -> str:
+    """Escape literal unescaped pipes and flatten newlines inside Markdown table cells."""
+    return _UNESCAPED_PIPE_RE.sub(r"\|", str(text).replace("\n", " "))
+
+
 def _sanitize_md_text(text: str) -> str:
     """Wrap bare HTTP(S) URLs and email addresses in backticks to satisfy MD034."""
     text = _BARE_URL_RE.sub(lambda m: f"`{m.group(1)}`", text)
@@ -113,12 +121,11 @@ def build_auto_body(
             "| :--- | :--- | :--- | :--- |",
         ]
         for row in rows:
-            desc = _sanitize_md_text(
-                row["description"].replace("|", "\\|").replace("\n", " ")
-            )
-            table.append(
-                f"| `{row['key']}` | `{row['scope']}` | `{row['type']}` | {desc} |"
-            )
+            key = _escape_md_cell(row["key"])
+            scope = _escape_md_cell(row["scope"])
+            typ = _escape_md_cell(row["type"])
+            desc = _escape_md_cell(_sanitize_md_text(row["description"]))
+            table.append(f"| `{key}` | `{scope}` | `{typ}` | {desc} |")
         cfg_text = "\n".join(table)
     elif info["cli_flags"]:
         table = [
@@ -126,7 +133,9 @@ def build_auto_body(
             "| :--- | :--- | :--- | :--- |",
         ]
         for flag in info["cli_flags"]:
-            table.append(f"| `{flag}` | `cli` | `option` | Detected CLI option |")
+            table.append(
+                f"| `{_escape_md_cell(flag)}` | `cli` | `option` | Detected CLI option |"
+            )
         cfg_text = "\n".join(table)
     else:
         cfg_text = (
@@ -156,9 +165,10 @@ def build_auto_body(
     ]
     if info["connectors"]:
         for conn in info["connectors"]:
-            conn_lines.append(
-                f"| **{conn['name']}** | `{conn['protocol']}` | {_sanitize_md_text(conn['description'])} |"
-            )
+            cname = _escape_md_cell(conn["name"])
+            cproto = _escape_md_cell(conn["protocol"])
+            cdesc = _escape_md_cell(_sanitize_md_text(conn["description"]))
+            conn_lines.append(f"| **{cname}** | `{cproto}` | {cdesc} |")
     else:
         conn_lines.append(
             "| **FaserF Repo Template** | `github-actions` | Standardized CI, releases, security scanning & parity checks |"

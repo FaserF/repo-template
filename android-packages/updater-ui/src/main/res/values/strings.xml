@@ -28,4 +28,13 @@
     <string name="update_action_install_new">Install</string>
     <string name="update_action_store">Store</string>
     <string name="update_action_skip_version">Skip this version</string>
+    <string name="update_system_and_updates">System &amp; Updates</string>
+    <string name="update_system_updates_title">System Updates</string>
+    <string name="update_allow_app_installs">Allow app installs</string>
+    <string name="update_check_for_updates">Check for updates</string>
+    <string name="update_install_now">Install now</string>
+    <string name="update_whats_new_heading">What\'s new</string>
+    <string name="update_view_on_github">View release on GitHub</string>
+    <string name="update_release_notes_title">Release Notes</string>
+    <string name="update_no_release_notes">No release notes loaded yet.</string>
 </resources>
