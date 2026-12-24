@@ -8,16 +8,16 @@
   "color": {
     "theme": {
       "light": {
-        "bg": { "$type": "color", "$value": "oklch(0.975 0.006 250)", "$description": "Primary page background" },
-        "surface": { "$type": "color", "$value": "oklch(1 0 0)", "$description": "Elevated card / panel surface" },
-        "surface-2": { "$type": "color", "$value": "oklch(0.955 0.008 250)", "$description": "Secondary nested surface" },
-        "surface-3": { "$type": "color", "$value": "oklch(0.925 0.010 250)", "$description": "Tertiary / hover surface" },
-        "overlay": { "$type": "color", "$value": "oklch(0.14 0.015 255 / 0.45)", "$description": "Backdrop overlay" },
-        "text": { "$type": "color", "$value": "oklch(0.205 0.025 258)", "$description": "Primary body text" },
-        "text-muted": { "$type": "color", "$value": "oklch(0.42 0.024 256)", "$description": "Muted secondary text (>=4.5:1 on bg)" },
-        "text-subtle": { "$type": "color", "$value": "oklch(0.50 0.020 256)", "$description": "Subtle caption/helper text" },
-        "border": { "$type": "color", "$value": "oklch(0.86 0.012 252)", "$description": "Default hairline border" },
-        "border-strong": { "$type": "color", "$value": "oklch(0.58 0.018 254)", "$description": "Strong interactive border (>=3:1 on bg)" },
+        "bg": { "$type": "color", "$value": "oklch(0.985 0 0)", "$description": "Primary page canvas (#FAFAFA)" },
+        "surface": { "$type": "color", "$value": "oklch(1 0 0)", "$description": "Elevated Surface 1 (#FFFFFF)" },
+        "surface-2": { "$type": "color", "$value": "oklch(0.967 0.002 286)", "$description": "Surface 2 (#F4F4F5)" },
+        "surface-3": { "$type": "color", "$value": "oklch(0.920 0.004 286)", "$description": "Surface 3 / hover (#E4E4E7)" },
+        "overlay": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.48)", "$description": "Backdrop overlay" },
+        "text": { "$type": "color", "$value": "oklch(0.141 0.005 286)", "$description": "Primary text (#09090B)" },
+        "text-muted": { "$type": "color", "$value": "oklch(0.442 0.015 286)", "$description": "Muted text (#52525B)" },
+        "text-subtle": { "$type": "color", "$value": "oklch(0.505 0.014 286)", "$description": "Subtle caption text (>=4.5:1)" },
+        "border": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.08)", "$description": "Crisp 1px hairline border" },
+        "border-strong": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.18)", "$description": "Hover/strong hairline border" },
         "ok": { "$type": "color", "$value": "oklch(0.46 0.14 150)", "$description": "Success / positive semantic color" },
         "ok-soft": { "$type": "color", "$value": "oklch(0.46 0.14 150 / 0.12)", "$description": "Soft success background" },
         "on-ok": { "$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on ok fill" },
@@ -41,16 +41,16 @@
         "glass-specular": { "$type": "color", "$value": "oklch(1 0 0 / 0.92)", "$description": "YDS 2.1 directional 1px top-left specular border" }
       },
       "dark": {
-        "bg": { "$type": "color", "$value": "oklch(0.145 0.016 255)", "$description": "Primary page background" },
-        "surface": { "$type": "color", "$value": "oklch(0.19 0.018 255)", "$description": "Elevated card / panel surface" },
-        "surface-2": { "$type": "color", "$value": "oklch(0.23 0.020 255)", "$description": "Secondary nested surface" },
-        "surface-3": { "$type": "color", "$value": "oklch(0.275 0.022 255)", "$description": "Tertiary / hover surface" },
-        "overlay": { "$type": "color", "$value": "oklch(0 0 0 / 0.65)", "$description": "Backdrop overlay" },
-        "text": { "$type": "color", "$value": "oklch(0.955 0.008 250)", "$description": "Primary body text" },
-        "text-muted": { "$type": "color", "$value": "oklch(0.73 0.022 255)", "$description": "Muted secondary text (>=4.5:1 on bg)" },
-        "text-subtle": { "$type": "color", "$value": "oklch(0.62 0.020 255)", "$description": "Subtle caption/helper text" },
-        "border": { "$type": "color", "$value": "oklch(1 0 0 / 0.12)", "$description": "Default hairline border" },
-        "border-strong": { "$type": "color", "$value": "oklch(0.56 0.022 255)", "$description": "Strong interactive border (>=3:1 on bg)" },
+        "bg": { "$type": "color", "$value": "oklch(0.141 0.005 286)", "$description": "Linear/Vercel dark canvas (#09090B)" },
+        "surface": { "$type": "color", "$value": "oklch(0.178 0.006 286)", "$description": "Surface 1 (#111113)" },
+        "surface-2": { "$type": "color", "$value": "oklch(0.210 0.006 286)", "$description": "Surface 2 (#18181B)" },
+        "surface-3": { "$type": "color", "$value": "oklch(0.256 0.008 286)", "$description": "Surface 3 / hover (#222226)" },
+        "overlay": { "$type": "color", "$value": "oklch(0 0 0 / 0.72)", "$description": "Backdrop overlay" },
+        "text": { "$type": "color", "$value": "oklch(0.985 0 0)", "$description": "Primary text (#FAFAFA)" },
+        "text-muted": { "$type": "color", "$value": "oklch(0.712 0.012 286)", "$description": "Muted text (#A1A1AA, >=4.5:1)" },
+        "text-subtle": { "$type": "color", "$value": "oklch(0.640 0.012 286)", "$description": "Subtle caption text" },
+        "border": { "$type": "color", "$value": "oklch(1 0 0 / 0.08)", "$description": "Crisp 1px hairline border" },
+        "border-strong": { "$type": "color", "$value": "oklch(1 0 0 / 0.16)", "$description": "Hover/strong hairline border" },
         "ok": { "$type": "color", "$value": "oklch(0.72 0.16 150)", "$description": "Success / positive semantic color" },
         "ok-soft": { "$type": "color", "$value": "oklch(0.72 0.16 150 / 0.16)", "$description": "Soft success background" },
         "on-ok": { "$type": "color", "$value": "oklch(0.12 0.015 150)", "$description": "Text on ok fill" },
@@ -214,10 +214,10 @@
     "full": { "$type": "dimension", "$value": "9999px" }
   },
   "shadow": {
-    "1": { "$type": "shadow", "$value": "0 1px 2px oklch(0 0 0 / 0.08), 0 1px 3px oklch(0 0 0 / 0.06)" },
-    "2": { "$type": "shadow", "$value": "0 6px 20px oklch(0 0 0 / 0.14)" },
-    "3": { "$type": "shadow", "$value": "0 14px 36px oklch(0 0 0 / 0.24)" },
-    "4": { "$type": "shadow", "$value": "0 24px 56px oklch(0 0 0 / 0.36)" }
+    "1": { "$type": "shadow", "$value": "0 1px 0 oklch(1 0 0 / 0.04) inset" },
+    "2": { "$type": "shadow", "$value": "0 1px 2px oklch(0 0 0 / 0.16)" },
+    "3": { "$type": "shadow", "$value": "0 8px 24px oklch(0 0 0 / 0.24)" },
+    "4": { "$type": "shadow", "$value": "0 16px 40px oklch(0 0 0 / 0.32)" }
   },
   "motion": {
     "duration": {

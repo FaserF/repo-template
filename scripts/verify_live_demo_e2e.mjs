@@ -72,26 +72,47 @@ if (liveUrl) {
 }
 
 const browser = await chromium.launch();
-const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+const viewports = [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "mobile", width: 375, height: 812 },
+];
 const errors = [];
-page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-page.on("console", (m) => { if (m.type() === "error") errors.push(`console.error: ${m.text()}`); });
 
 const routes = manifest.discovered_routes?.length ? manifest.discovered_routes : ["/demo/"];
-for (const route of routes) {
-  const fullPath = `${basePrefix}${route.startsWith("/") ? route : `/${route}`}`.replace(/\/+/g, "/");
-  const resp = await page.goto(`${origin}${fullPath}`, { waitUntil: "networkidle" });
-  if (!resp || resp.status() >= 400) errors.push(`HTTP ${resp?.status() || "err"} on ${fullPath}`);
-  await page.waitForTimeout(250);
-  const bodyText = await page.evaluate(() => document.body?.innerText || "");
-  if (/\b(?:undefined|NaN|Invalid Date)\b|\[object Object\]/.test(bodyText)) {
-    errors.push(`Raw JS leak detected on ${fullPath}`);
+for (const vp of viewports) {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: "dark" });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(`[${vp.name}] console.error: ${m.text()}`); });
+  for (const route of routes) {
+    const fullPath = `${basePrefix}${route.startsWith("/") ? route : `/${route}`}`.replace(/\/+/g, "/");
+    const resp = await page.goto(`${origin}${fullPath}`, { waitUntil: "networkidle" });
+    if (!resp || resp.status() >= 400) errors.push(`[${vp.name}] HTTP ${resp?.status() || "err"} on ${fullPath}`);
+    await page.waitForTimeout(250);
+    const check = await page.evaluate(() => {
+      const vw = window.innerWidth;
+      const bodyText = document.body?.innerText || "";
+      const leak = /\b(?:undefined|NaN|Invalid Date)\b|\[object Object\]/.test(bodyText);
+      const docOverflow = document.documentElement.scrollWidth > document.documentElement.clientWidth + 2;
+      const clips = [];
+      for (const el of document.querySelectorAll("dialog[open], #faserf-demo-bar, .toolbar, header, main button, main select")) {
+        const st = getComputedStyle(el);
+        if (st.display === "none" || st.visibility === "hidden") continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && r.right > vw + 2) clips.push(`${el.tagName}${el.id ? "#" + el.id : ""}:${Math.round(r.right)}>${vw}`);
+      }
+      return { leak, docOverflow, clips: clips.slice(0, 5) };
+    });
+    if (check.leak) errors.push(`[${vp.name}] Raw JS leak detected on ${fullPath}`);
+    if (check.docOverflow) errors.push(`[${vp.name}] Horizontal overflow on ${fullPath}`);
+    if (check.clips.length) errors.push(`[${vp.name}] Element clipping on ${fullPath}: ${check.clips.join(", ")}`);
+    if (vp.name === "desktop" && AxeBuilder) {
+      const axe = await new AxeBuilder({ page }).analyze();
+      const serious = axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
+      if (serious.length) errors.push(`[${vp.name}] Axe (${fullPath}): ${serious.map((v) => v.id).join(", ")}`);
+    }
   }
-  if (AxeBuilder) {
-    const axe = await new AxeBuilder({ page }).analyze();
-    const serious = axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
-    if (serious.length) errors.push(`Axe (${fullPath}): ${serious.map((v) => v.id).join(", ")}`);
-  }
+  await ctx.close();
 }
 
 await browser.close();

@@ -52,61 +52,46 @@
     flex-direction: column;
     position: relative;
     background-color: var(--faserf-bg);
-    background-image:
-      radial-gradient(ellipse 75% 55% at 12% -5%, var(--faserf-accent-soft) 0%, transparent 60%),
-      radial-gradient(ellipse 55% 42% at 50% 105%, var(--faserf-accent-soft) 0%, transparent 60%);
-    background-attachment: fixed;
+    background-image: radial-gradient(
+      ellipse 70% 42% at 50% -10%,
+      color-mix(in oklch, var(--faserf-accent) 14%, transparent) 0%,
+      transparent 72%
+    );
+    background-repeat: no-repeat;
     color: var(--faserf-text);
     line-height: var(--faserf-leading-normal, 1.55);
     overflow-x: clip;
   }
 
   .faserf-aurora {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    overflow: hidden;
+    display: none;
   }
 
-  .faserf-aurora__orb {
-    position: absolute;
-    border-radius: var(--faserf-radius-full, 999px);
-    filter: blur(90px);
-    opacity: 0.22;
-    will-change: transform, opacity;
-    animation: faserf-aurora-drift 18s ease-in-out infinite alternate;
-  }
-
-  .faserf-aurora__orb--1 {
-    width: 34rem;
-    height: 34rem;
-    top: -12rem;
-    left: -8rem;
-    background: var(--faserf-accent);
-  }
-
-  .faserf-aurora__orb--2 {
-    width: 28rem;
-    height: 28rem;
-    top: 8rem;
-    right: -10rem;
-    background: var(--faserf-accent-hover);
-    animation-delay: -6s;
-    animation-duration: 22s;
-  }
-
-  @keyframes faserf-aurora-drift {
-    0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.18; }
-    100% { transform: translate3d(32px, 24px, 0) scale(1.08); opacity: 0.28; }
-  }
-
-  [data-faserf-theme="light"] .faserf-aurora__orb {
-    opacity: 0.12;
-  }
-
-  [data-faserf-oled] .faserf-aurora__orb {
-    opacity: 0.08;
+  @media (hover: hover) and (pointer: fine) {
+    .faserf-spotlight {
+      position: relative;
+    }
+    .faserf-spotlight::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1px;
+      background: radial-gradient(
+        360px circle at var(--spot-x, 50%) var(--spot-y, 0%),
+        color-mix(in oklch, var(--faserf-accent) 42%, transparent),
+        transparent 60%
+      );
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .faserf-spotlight:hover::before {
+      opacity: 1;
+    }
   }
 
   .faserf-skip-link {

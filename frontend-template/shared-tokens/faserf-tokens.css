@@ -13,13 +13,13 @@
 @property --faserf-bg {
   syntax: "<color>";
   inherits: true;
-  initial-value: oklch(0.145 0.016 255);
+  initial-value: oklch(0.141 0.005 286);
 }
 
 @property --faserf-surface {
   syntax: "<color>";
   inherits: true;
-  initial-value: oklch(0.19 0.018 255);
+  initial-value: oklch(0.178 0.006 286);
 }
 
 @property --faserf-accent-l {
@@ -45,16 +45,16 @@
     color-scheme: light dark;
 
     /* Core Semantic Colors (auto via light-dark()) */
-    --faserf-bg: light-dark(oklch(0.975 0.006 250), oklch(0.145 0.016 255));
-    --faserf-surface: light-dark(oklch(1 0 0), oklch(0.19 0.018 255));
-    --faserf-surface-2: light-dark(oklch(0.955 0.008 250), oklch(0.23 0.020 255));
-    --faserf-surface-3: light-dark(oklch(0.925 0.010 250), oklch(0.275 0.022 255));
-    --faserf-overlay: light-dark(oklch(0.14 0.015 255 / 0.45), oklch(0 0 0 / 0.65));
-    --faserf-text: light-dark(oklch(0.205 0.025 258), oklch(0.955 0.008 250));
-    --faserf-text-muted: light-dark(oklch(0.42 0.024 256), oklch(0.73 0.022 255));
-    --faserf-text-subtle: light-dark(oklch(0.50 0.020 256), oklch(0.62 0.020 255));
-    --faserf-border: light-dark(oklch(0.86 0.012 252), oklch(1 0 0 / 0.12));
-    --faserf-border-strong: light-dark(oklch(0.58 0.018 254), oklch(0.56 0.022 255));
+    --faserf-bg: light-dark(oklch(0.985 0 0), oklch(0.141 0.005 286));
+    --faserf-surface: light-dark(oklch(1 0 0), oklch(0.178 0.006 286));
+    --faserf-surface-2: light-dark(oklch(0.967 0.002 286), oklch(0.210 0.006 286));
+    --faserf-surface-3: light-dark(oklch(0.920 0.004 286), oklch(0.256 0.008 286));
+    --faserf-overlay: light-dark(oklch(0.141 0.005 286 / 0.48), oklch(0 0 0 / 0.72));
+    --faserf-text: light-dark(oklch(0.141 0.005 286), oklch(0.985 0 0));
+    --faserf-text-muted: light-dark(oklch(0.442 0.015 286), oklch(0.712 0.012 286));
+    --faserf-text-subtle: light-dark(oklch(0.505 0.014 286), oklch(0.640 0.012 286));
+    --faserf-border: light-dark(oklch(0.141 0.005 286 / 0.08), oklch(1 0 0 / 0.08));
+    --faserf-border-strong: light-dark(oklch(0.141 0.005 286 / 0.18), oklch(1 0 0 / 0.16));
     --faserf-ok: light-dark(oklch(0.46 0.14 150), oklch(0.72 0.16 150));
     --faserf-ok-soft: light-dark(oklch(0.46 0.14 150 / 0.12), oklch(0.72 0.16 150 / 0.16));
     --faserf-on-ok: light-dark(oklch(0.99 0 0), oklch(0.12 0.015 150));
@@ -140,10 +140,10 @@
     --faserf-radius-full: 9999px;
 
     /* Elevation Shadows */
-    --faserf-shadow-1: 0 1px 2px oklch(0 0 0 / 0.08), 0 1px 3px oklch(0 0 0 / 0.06);
-    --faserf-shadow-2: 0 6px 20px oklch(0 0 0 / 0.14);
-    --faserf-shadow-3: 0 14px 36px oklch(0 0 0 / 0.24);
-    --faserf-shadow-4: 0 24px 56px oklch(0 0 0 / 0.36);
+    --faserf-shadow-1: 0 1px 0 oklch(1 0 0 / 0.04) inset;
+    --faserf-shadow-2: 0 1px 2px oklch(0 0 0 / 0.16);
+    --faserf-shadow-3: 0 8px 24px oklch(0 0 0 / 0.24);
+    --faserf-shadow-4: 0 16px 40px oklch(0 0 0 / 0.32);
 
     /* Motion */
     --faserf-duration-xs: 120ms;

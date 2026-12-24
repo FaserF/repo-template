@@ -2,6 +2,7 @@
 import "@faserf/tokens/tokens.css";
 import "@faserf/tokens/themes.css";
 import "../styles/astro-ui.css";
+import plexSansUrl from "@faserf/tokens/fonts/ibm-plex-sans-latin-var.woff2?url";
 
 export interface Props {
   title: string;
@@ -58,6 +59,7 @@ const {
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="light dark" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="preload" as="font" type="font/woff2" href={plexSansUrl} crossorigin />
     <title>{title}</title>
     {robots && <meta name="robots" content={robots} />}
     {description && <meta name="description" content={description} />}

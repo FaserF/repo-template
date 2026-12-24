@@ -2,7 +2,6 @@
 import BaseLayout from "@faserf/astro-ui/components/BaseLayout.astro";
 import Navbar from "@faserf/astro-ui/components/Navbar.astro";
 import Footer from "@faserf/astro-ui/components/Footer.astro";
-import NoCookieBanner from "@faserf/astro-ui/components/NoCookieBanner.astro";
 import InterestModal from "@faserf/astro-ui/components/InterestModal.astro";
 import { loadWebsiteConfig, withBase } from "../lib/config";
 
@@ -119,8 +118,6 @@ const modalCfg = cfg.contactModal;
     sponsorUrl={sponsorUrl}
     legalLinks={legalLinks}
   />
-
-  <NoCookieBanner slot="banners" variant="minimal" />
 </BaseLayout>
 
 <script is:inline define:vars={{ i18nPayload, defaultLang }}>

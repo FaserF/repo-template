@@ -9,12 +9,13 @@ const cfg = fs.existsSync(configPath)
   : { version: '' };
 
 const rawVersion = cfg.version ? String(cfg.version).trim().replace(/^v/i, '') : '';
-const pillLabel = rawVersion ? `v${rawVersion}` : 'docs';
+const showVersionPill = Boolean(rawVersion && rawVersion !== '0.0.0');
+const pillLabel = showVersionPill ? `v${rawVersion}` : '';
 ---
 
 <span class="faserf-site-title-wrap">
   <Default {...Astro.props} />
-  <span class="faserf-version-pill" data-faserf-version-pill>{pillLabel}</span>
+  {showVersionPill && <span class="faserf-version-pill" data-faserf-version-pill>{pillLabel}</span>}
 </span>
 
 <style is:global>

@@ -59,7 +59,16 @@
     text-decoration: none;
     border: 1px solid var(--faserf-border);
     cursor: pointer;
-    transition: transform var(--faserf-duration-fast, 160ms) var(--faserf-ease-standard);
+    transition:
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .faserf-btn:active {
+    transform: scale(0.97);
+    transition-duration: 100ms;
   }
 
   .faserf-btn:focus-visible {
@@ -71,16 +80,16 @@
     background: oklch(from var(--faserf-accent) 0.45 c h);
     border-color: transparent;
     color: #ffffff;
-    box-shadow: var(--faserf-shadow-2);
   }
 
   .faserf-btn--primary:hover {
-    background: var(--faserf-accent-hover);
+    background: oklch(from var(--faserf-accent) 0.50 c h);
     transform: translate3d(0, -1px, 0);
   }
 
   .faserf-btn--primary:active {
-    background: var(--faserf-accent-active);
+    background: oklch(from var(--faserf-accent) 0.40 c h);
+    transform: scale(0.97);
   }
 
   .faserf-btn--ghost {

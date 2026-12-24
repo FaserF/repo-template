@@ -6,7 +6,7 @@
   font-family: "IBM Plex Sans Variable";
   font-style: normal;
   font-weight: 100 700;
-  font-display: optional;
+  font-display: swap;
   src: url("./fonts/ibm-plex-sans-latin-var.woff2") format("woff2");
 }
 
@@ -14,7 +14,7 @@
   font-family: "IBM Plex Sans";
   font-style: normal;
   font-weight: 100 700;
-  font-display: optional;
+  font-display: swap;
   src: url("./fonts/ibm-plex-sans-latin-var.woff2") format("woff2");
 }
 
@@ -22,7 +22,7 @@
   font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 400;
-  font-display: optional;
+  font-display: swap;
   src: url("./fonts/ibm-plex-mono-latin-400.woff2") format("woff2");
 }
 
@@ -30,7 +30,7 @@
   font-family: "IBM Plex Mono";
   font-style: normal;
   font-weight: 500;
-  font-display: optional;
+  font-display: swap;
   src: url("./fonts/ibm-plex-mono-latin-500.woff2") format("woff2");
 }
 
@@ -49,16 +49,16 @@
   [data-theme="minimal"] {
     color-scheme: light;
     --faserf-theme-name: "FaserF Light";
-    --faserf-bg: oklch(0.975 0.006 250);
+    --faserf-bg: oklch(0.985 0 0);
     --faserf-surface: oklch(1 0 0);
-    --faserf-surface-2: oklch(0.955 0.008 250);
-    --faserf-surface-3: oklch(0.925 0.010 250);
-    --faserf-overlay: oklch(0.14 0.015 255 / 0.45);
-    --faserf-text: oklch(0.205 0.025 258);
-    --faserf-text-muted: oklch(0.42 0.024 256);
-    --faserf-text-subtle: oklch(0.50 0.020 256);
-    --faserf-border: oklch(0.86 0.012 252);
-    --faserf-border-strong: oklch(0.58 0.018 254);
+    --faserf-surface-2: oklch(0.967 0.002 286);
+    --faserf-surface-3: oklch(0.920 0.004 286);
+    --faserf-overlay: oklch(0.141 0.005 286 / 0.48);
+    --faserf-text: oklch(0.141 0.005 286);
+    --faserf-text-muted: oklch(0.442 0.015 286);
+    --faserf-text-subtle: oklch(0.505 0.014 286);
+    --faserf-border: oklch(0.141 0.005 286 / 0.08);
+    --faserf-border-strong: oklch(0.141 0.005 286 / 0.18);
     --faserf-ok: oklch(0.46 0.14 150);
     --faserf-ok-soft: oklch(0.46 0.14 150 / 0.12);
     --faserf-on-ok: oklch(0.99 0 0);
@@ -110,16 +110,16 @@
   [data-theme="glass"] {
     color-scheme: dark;
     --faserf-theme-name: "FaserF Dark";
-    --faserf-bg: oklch(0.145 0.016 255);
-    --faserf-surface: oklch(0.19 0.018 255);
-    --faserf-surface-2: oklch(0.23 0.020 255);
-    --faserf-surface-3: oklch(0.275 0.022 255);
-    --faserf-overlay: oklch(0 0 0 / 0.65);
-    --faserf-text: oklch(0.955 0.008 250);
-    --faserf-text-muted: oklch(0.73 0.022 255);
-    --faserf-text-subtle: oklch(0.62 0.020 255);
-    --faserf-border: oklch(1 0 0 / 0.12);
-    --faserf-border-strong: oklch(0.56 0.022 255);
+    --faserf-bg: oklch(0.141 0.005 286);
+    --faserf-surface: oklch(0.178 0.006 286);
+    --faserf-surface-2: oklch(0.210 0.006 286);
+    --faserf-surface-3: oklch(0.256 0.008 286);
+    --faserf-overlay: oklch(0 0 0 / 0.72);
+    --faserf-text: oklch(0.985 0 0);
+    --faserf-text-muted: oklch(0.712 0.012 286);
+    --faserf-text-subtle: oklch(0.640 0.012 286);
+    --faserf-border: oklch(1 0 0 / 0.08);
+    --faserf-border-strong: oklch(1 0 0 / 0.16);
     --faserf-ok: oklch(0.72 0.16 150);
     --faserf-ok-soft: oklch(0.72 0.16 150 / 0.16);
     --faserf-on-ok: oklch(0.12 0.015 150);

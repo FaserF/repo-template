@@ -1,4 +1,4 @@
-/* Universal Serverless Live Demo Sandbox Runtime (fetch, XHR, EventSource, WebSocket + Sandbox Bar) */
+/* Universal Serverless Live Demo Sandbox Runtime (fetch, XHR, EventSource, WebSocket + Collapsible Sandbox Bar) */
 (function (global) {
   'use strict';
   if (global.__faserfDemoInstalled) return;
@@ -10,6 +10,15 @@
   var fixtures = config.fixtures || {};
   var apiLog = [];
   var listeners = [];
+
+  var barPos = config.demoBarPosition || (function () {
+    var s = document.currentScript || document.querySelector('script[data-demo-bar]');
+    if (s && s.getAttribute('data-demo-bar')) return s.getAttribute('data-demo-bar');
+    if (document.documentElement && document.documentElement.getAttribute('data-demo-bar')) {
+      return document.documentElement.getAttribute('data-demo-bar');
+    }
+    return 'bottom';
+  })();
 
   function clone(v) {
     return JSON.parse(JSON.stringify(v == null ? null : v));
@@ -78,7 +87,6 @@
     return undefined;
   }
 
-  // 1. Intercept fetch
   var origFetch = global.fetch ? global.fetch.bind(global) : null;
   if (origFetch) {
     global.fetch = function (input, init) {
@@ -96,7 +104,6 @@
     };
   }
 
-  // 2. Intercept XMLHttpRequest (Axios compatibility)
   if (global.XMLHttpRequest) {
     var OrigXHR = global.XMLHttpRequest;
     var origOpen = OrigXHR.prototype.open;
@@ -134,7 +141,6 @@
     };
   }
 
-  // 3. Mock EventSource & WebSocket cleanly (no failing network sockets)
   global.EventSource = function MockEventSource(url) {
     this.url = url;
     this.readyState = 1;
@@ -158,30 +164,61 @@
     record('WS', sUrl, 101);
   };
 
-  // 4. Floating Collapsible Sandbox Bar
+  function injectBarStyles() {
+    if (document.getElementById('faserf-demo-bar-style')) return;
+    var st = document.createElement('style');
+    st.id = 'faserf-demo-bar-style';
+    st.textContent =
+      '#faserf-demo-bar{position:fixed;right:max(12px,env(safe-area-inset-right));z-index:99999;font:500 12px/1.35 system-ui,-apple-system,sans-serif;background:rgba(17,17,19,.92);color:#fafafa;border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 8px;display:flex;align-items:center;gap:6px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);max-width:calc(100vw - 24px);box-sizing:border-box;}' +
+      '#faserf-demo-bar[data-pos="bottom"]{bottom:max(12px,env(safe-area-inset-bottom));}' +
+      '#faserf-demo-bar[data-pos="top"]{top:max(12px,env(safe-area-inset-top));}' +
+      'body.has-faserf-demo-bottom{padding-bottom:5.5rem !important;}' +
+      '.fdemo-chip{appearance:none;border:0;border-radius:999px;padding:5px 10px;font:inherit;min-height:32px;display:inline-flex;align-items:center;cursor:pointer;text-decoration:none;white-space:nowrap;}' +
+      '.fdemo-toggle{background:rgba(56,189,248,.16);color:#7dd3fc;font-weight:700;letter-spacing:.04em;}' +
+      '.fdemo-api{background:rgba(255,255,255,.08);color:#fafafa;}' +
+      '.fdemo-reset{background:rgba(244,63,94,.20);color:#fecdd3;border:1px solid rgba(244,63,94,.38);}' +
+      '.fdemo-back{background:rgba(255,255,255,.08);color:#e4e4e7;}' +
+      '@media(max-width:640px){#faserf-demo-bar[data-collapsed="true"] .fdemo-extra{display:none !important;}#faserf-demo-bar[data-collapsed="false"]{flex-wrap:wrap;border-radius:14px;padding:8px;}}';
+    document.head.appendChild(st);
+  }
+
   function mountBar() {
     if (!document.body || document.getElementById('faserf-demo-bar')) return;
-    var backHref = config.backUrl || '../';
+    if (barPos === 'hidden' || barPos === 'none') return;
+    injectBarStyles();
+
+    var isMobile = global.matchMedia && global.matchMedia('(max-width: 640px)').matches;
     var bar = document.createElement('aside');
     bar.id = 'faserf-demo-bar';
     bar.setAttribute('aria-label', 'Live Demo Sandbox Controls');
-    bar.style.cssText = 'position:fixed;bottom:14px;right:14px;z-index:99999;font:500 12px/1.4 system-ui,sans-serif;background:rgba(15,23,42,.92);color:#f8fafc;border:1px solid rgba(148,163,184,.3);border-radius:999px;padding:6px 10px;display:flex;align-items:center;gap:8px;backdrop-filter:blur(16px);box-shadow:0 12px 30px rgba(0,0,0,.35);';
+    bar.setAttribute('data-pos', barPos === 'top' ? 'top' : 'bottom');
+    bar.setAttribute('data-collapsed', isMobile ? 'true' : 'false');
+    if (barPos !== 'top') document.body.classList.add('has-faserf-demo-bottom');
 
-    var label = document.createElement('span');
-    label.textContent = 'LIVE DEMO';
-    label.style.cssText = 'font-weight:800;letter-spacing:.05em;color:#38bdf8;padding-left:4px;';
+    var toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.id = 'faserf-demo-toggle-btn';
+    toggleBtn.className = 'fdemo-chip fdemo-toggle';
+    toggleBtn.textContent = isMobile ? 'DEMO ▸' : 'DEMO';
+    toggleBtn.setAttribute('aria-expanded', String(!isMobile));
+    toggleBtn.onclick = function () {
+      var next = bar.getAttribute('data-collapsed') === 'true' ? 'false' : 'true';
+      bar.setAttribute('data-collapsed', next);
+      toggleBtn.setAttribute('aria-expanded', String(next === 'false'));
+      toggleBtn.textContent = next === 'true' ? 'DEMO ▸' : 'DEMO ▾';
+    };
 
     var countBtn = document.createElement('button');
     countBtn.type = 'button';
     countBtn.id = 'faserf-demo-api-btn';
+    countBtn.className = 'fdemo-chip fdemo-api fdemo-extra';
     countBtn.textContent = 'API: 0';
-    countBtn.style.cssText = 'background:rgba(255,255,255,.1);color:#f8fafc;border:0;border-radius:999px;padding:4px 9px;cursor:pointer;font:inherit;min-height:30px;';
 
     var resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.id = 'faserf-demo-reset-btn';
+    resetBtn.className = 'fdemo-chip fdemo-reset fdemo-extra';
     resetBtn.textContent = 'Reset Demo';
-    resetBtn.style.cssText = 'background:rgba(244,63,94,.22);color:#fecdd3;border:1px solid rgba(244,63,94,.4);border-radius:999px;padding:4px 9px;cursor:pointer;font:inherit;min-height:30px;';
     resetBtn.onclick = function () {
       try { sessionStorage.removeItem(STORE_KEY); sessionStorage.removeItem(SCENARIO_KEY); } catch (_) { /* ignore */ }
       if (typeof global.__FASERF_DEMO_RESET__ === 'function') global.__FASERF_DEMO_RESET__();
@@ -189,16 +226,13 @@
     };
 
     var backLink = document.createElement('a');
-    backLink.href = backHref;
+    backLink.href = config.backUrl || '../';
+    backLink.className = 'fdemo-chip fdemo-back fdemo-extra';
     backLink.textContent = '← Overview';
-    backLink.style.cssText = 'color:#e2e8f0;text-decoration:none;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.08);';
 
-    bar.append(label, countBtn, resetBtn, backLink);
+    bar.append(toggleBtn, countBtn, resetBtn, backLink);
     document.body.appendChild(bar);
-
-    listeners.push(function (logs) {
-      countBtn.textContent = 'API: ' + logs.length;
-    });
+    listeners.push(function (logs) { countBtn.textContent = 'API: ' + logs.length; });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountBar);

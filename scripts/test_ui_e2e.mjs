@@ -230,12 +230,7 @@ try {
         viewport: { width: vp.width, height: vp.height },
         colorScheme: theme,
       });
-      await ctx.addInitScript((t) => {
-        try {
-          localStorage.setItem("faserf-theme", t);
-        } catch {
-          // Storage unavailable
-        }
+      await ctx.addInitScript(() => {
         window.__faserfCls = 0;
         window.__faserfClsSources = [];
         if (typeof PerformanceObserver !== "undefined") {
@@ -257,7 +252,7 @@ try {
             // layout-shift unsupported
           }
         }
-      }, theme);
+      });
       if (haMock && fs.existsSync(haMockScriptPath)) {
         await ctx.addInitScript({ path: haMockScriptPath });
       }
@@ -306,6 +301,27 @@ try {
 
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
         if (overflow) errs.push(`[${tag} ${route}] horizontal overflow detected`);
+
+        const clipIssues = await page.evaluate(() => {
+          const vw = window.innerWidth;
+          const issues = [];
+          const targets = document.querySelectorAll('dialog[open], .faserf-bento-card, .faserf-showcase__panel-inner, #faserf-demo-bar, .faserf-bottom-dock__pill, header, nav');
+          for (const el of targets) {
+            const st = getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden') continue;
+            const r = el.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) continue;
+            if (r.right > vw + 2) issues.push(`${el.tagName}${el.id ? '#' + el.id : ''} right=${Math.round(r.right)}>${vw}`);
+            if (el.id === 'faserf-demo-bar' && vw <= 640 && (r.left < 7 || vw - r.right < 7)) {
+              issues.push(`#faserf-demo-bar mobile inset < 8px (left=${Math.round(r.left)}, rightGap=${Math.round(vw - r.right)})`);
+            }
+            if (el.tagName === 'DIALOG' && el.scrollWidth > el.clientWidth + 2) {
+              issues.push(`dialog#${el.id || ''} inner overflow ${el.scrollWidth}>${el.clientWidth}`);
+            }
+          }
+          return issues.slice(0, 6);
+        });
+        if (clipIssues.length > 0) errs.push(`[${tag} ${route}] element clipping: ${clipIssues.join("; ")}`);
 
         const clsVal = await page.evaluate(() => Number(window.__faserfCls || 0));
         if (Number.isFinite(clsVal) && clsVal > maxCls) {
