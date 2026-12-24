@@ -61,15 +61,28 @@ export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
   const mode = demoCfg.mode || "custom-dir";
   if (mode === "ha-panel") {
     if (fs.existsSync(HA_MOCK_SRC)) fs.copyFileSync(HA_MOCK_SRC, path.join(demoOut, "ha-mock-runtime.js"));
-    if (fs.existsSync(HA_HOST_SRC)) {
-      let hostHtml = fs.readFileSync(HA_HOST_SRC, "utf-8");
-      if (demoCfg.entry_tag) hostHtml = hostHtml.replace(/__ENTRY_TAG__/g, demoCfg.entry_tag);
-      fs.writeFileSync(path.join(demoOut, "index.html"), hostHtml, "utf-8");
+    if (fs.existsSync(HA_HOST_SRC)) fs.copyFileSync(HA_HOST_SRC, path.join(demoOut, "index.html"));
+    fs.writeFileSync(path.join(demoOut, "demo-data.json"), `${JSON.stringify(fixtureData, null, 2)}\n`, "utf-8");
+    const entryTag = demoCfg.entry_tag || fixtureData?.panel?.tag || "";
+    const entryFile = fixtureData?.panel?.entry || "panel.js";
+    fs.writeFileSync(path.join(demoOut, "preview-meta.json"), `${JSON.stringify({
+      adapter: "ha-integration",
+      entry: entryFile,
+      element: entryTag,
+      bundleEntryUrl: `./bundle/${entryFile}`,
+    }, null, 2)}\n`, "utf-8");
+    const bundleDest = path.join(demoOut, "bundle");
+    const ccDir = path.join(sourceDir, "custom_components");
+    if (fs.existsSync(ccDir)) {
+      for (const d of fs.readdirSync(ccDir, { withFileTypes: true })) {
+        const panelDir = path.join(ccDir, d.name, "static", "panel");
+        if (d.isDirectory() && fs.existsSync(panelDir)) copyDir(panelDir, bundleDest);
+      }
     }
-    fs.writeFileSync(path.join(demoOut, "demo-fixture.json"), `${JSON.stringify(fixtureData, null, 2)}\n`, "utf-8");
-  }
-
-  if (demoCfg.source_dir && demoCfg.dist_subdir) {
+    if (demoCfg.source_dir && demoCfg.dist_subdir) {
+      copyDir(path.join(sourceDir, demoCfg.source_dir, demoCfg.dist_subdir), bundleDest);
+    }
+  } else if (demoCfg.source_dir && demoCfg.dist_subdir) {
     const srcBuilt = path.join(sourceDir, demoCfg.source_dir, demoCfg.dist_subdir);
     if (fs.existsSync(srcBuilt)) copyDir(srcBuilt, demoOut);
   } else if (demoCfg.source_dir && mode === "custom-dir") {
