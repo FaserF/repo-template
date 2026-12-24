@@ -1,0 +1,190 @@
+---
+import WebsiteLayout from "../layouts/WebsiteLayout.astro";
+import ProductHeroStage from "@faserf/astro-ui/components/ProductHeroStage.astro";
+import ProjectNoticeCard from "@faserf/astro-ui/components/ProjectNoticeCard.astro";
+import InteractiveShowcaseTabs from "@faserf/astro-ui/components/InteractiveShowcaseTabs.astro";
+import BentoGrid from "@faserf/astro-ui/components/BentoGrid.astro";
+import BentoCard from "@faserf/astro-ui/components/BentoCard.astro";
+import ComparisonMatrix from "@faserf/astro-ui/components/ComparisonMatrix.astro";
+import Icon from "@faserf/astro-ui/components/Icon.astro";
+import { loadWebsiteConfig, withBase } from "../lib/config";
+
+const cfg = loadWebsiteConfig();
+const base = cfg.site.basePrefix || "";
+
+const heroActions = (cfg.hero.actions || []).map((a: any, i: number) => ({
+  label: a.label,
+  href: a.href ? withBase(a.href, base) : undefined,
+  variant: a.variant || (i === 0 ? "primary" : "ghost"),
+  icon: a.icon,
+  command: a.command,
+  commandfor: a.commandfor,
+  external: a.external,
+  i18nKey: a.i18n_key || `hero.action.${i}`,
+}));
+---
+
+<WebsiteLayout title={cfg.site.title} description={cfg.site.description}>
+  <ProductHeroStage
+    statusPill={cfg.hero.status_pill}
+    statusTone={cfg.hero.status_tone}
+    statusIcon={cfg.hero.status_icon}
+    statusI18n="hero.status_pill"
+    title={cfg.hero.title}
+    highlight={cfg.hero.highlight}
+    subtitle={cfg.hero.subtitle}
+    titleI18n="hero.title"
+    highlightI18n="hero.highlight"
+    subtitleI18n="hero.subtitle"
+    actions={heroActions}
+    lightImage={cfg.hero.light_image}
+    darkImage={cfg.hero.dark_image}
+    imageAlt={cfg.hero.image_alt || cfg.site.title}
+  />
+
+  {cfg.notice && (
+    <ProjectNoticeCard
+      id="notice"
+      badge={cfg.notice.badge}
+      title={cfg.notice.title}
+      body={cfg.notice.body}
+      icon={cfg.notice.icon || "shield"}
+      tone={cfg.notice.tone || "info"}
+      badgeI18n="notice.badge"
+      titleI18n="notice.title"
+      bodyI18n="notice.body"
+      links={(cfg.notice.links || []).map((l: any, i: number) => ({
+        label: l.label,
+        href: withBase(l.href, base),
+        i18nKey: l.i18n_key || `notice.link.${i}`,
+      }))}
+    />
+  )}
+
+  {cfg.showcaseTabs && cfg.showcaseTabs.tabs?.length > 0 && (
+    <InteractiveShowcaseTabs
+      id="showcase"
+      heading={cfg.showcaseTabs.heading}
+      lead={cfg.showcaseTabs.lead}
+      headingI18n="showcase.heading"
+      leadI18n="showcase.lead"
+      tabs={cfg.showcaseTabs.tabs.map((t: any) => ({
+        id: t.id,
+        label: t.label,
+        icon: t.icon,
+        badge: t.badge,
+        title: t.title,
+        subtitle: t.subtitle,
+        bullets: t.bullets || [],
+        lightImage: t.light_image,
+        darkImage: t.dark_image,
+        imageAlt: t.image_alt || t.title,
+        labelI18n: `showcase.${t.id}.label`,
+        titleI18n: `showcase.${t.id}.title`,
+        subtitleI18n: `showcase.${t.id}.subtitle`,
+      }))}
+    />
+  )}
+
+  {cfg.bento && cfg.bento.cards?.length > 0 && (
+    <BentoGrid
+      id="features"
+      heading={cfg.bento.heading}
+      lead={cfg.bento.lead}
+      headingI18n="bento.heading"
+      leadI18n="bento.lead"
+    >
+      {cfg.bento.cards.map((card: any, idx: number) => (
+        <BentoCard
+          title={card.title}
+          body={card.body}
+          icon={card.icon}
+          eyebrow={card.eyebrow}
+          colSpan={card.col_span || 4}
+          href={card.href ? withBase(card.href, base) : undefined}
+          linkLabel={card.link_label}
+          lightImage={card.light_image}
+          darkImage={card.dark_image}
+          imageAlt={card.image_alt || card.title}
+          titleI18n={`bento.${idx}.title`}
+          bodyI18n={`bento.${idx}.body`}
+          eyebrowI18n={`bento.${idx}.eyebrow`}
+          linkLabelI18n={`bento.${idx}.link_label`}
+          revealDelayMs={(idx % 3) * 60}
+        />
+      ))}
+    </BentoGrid>
+  )}
+
+  {cfg.comparison && cfg.comparison.rows?.length > 0 && (
+    <ComparisonMatrix
+      id="comparison"
+      heading={cfg.comparison.heading}
+      lead={cfg.comparison.lead}
+      headingI18n="comparison.heading"
+      leadI18n="comparison.lead"
+      gratitudeTitle={cfg.comparison.gratitude?.title}
+      gratitudeBody={cfg.comparison.gratitude?.body}
+      gratitudeLink={cfg.comparison.gratitude?.link}
+      gratitudeLinkLabel={cfg.comparison.gratitude?.link_label}
+      gratitudeTitleI18n="comparison.gratitude.title"
+      gratitudeBodyI18n="comparison.gratitude.body"
+      featureColLabel={cfg.comparison.feature_col_label}
+      otherColLabel={cfg.comparison.other_col_label}
+      oursColLabel={cfg.comparison.ours_col_label}
+      rows={cfg.comparison.rows.map((r: any, idx: number) => ({
+        feature: r.feature,
+        other: r.other,
+        ours: r.ours,
+        featureI18n: `comparison.row.${idx}.feature`,
+        otherI18n: `comparison.row.${idx}.other`,
+        oursI18n: `comparison.row.${idx}.ours`,
+      }))}
+    />
+  )}
+
+  {cfg.editionsOrDownloads && cfg.editionsOrDownloads.items?.length > 0 && (
+    <section class="faserf-section" id="downloads">
+      <div class="faserf-container">
+        {cfg.editionsOrDownloads.heading && (
+          <h2 class="faserf-section__title" data-i18n="downloads.heading">{cfg.editionsOrDownloads.heading}</h2>
+        )}
+        {cfg.editionsOrDownloads.lead && (
+          <p class="faserf-section__lead" data-i18n="downloads.lead">{cfg.editionsOrDownloads.lead}</p>
+        )}
+        <div class="faserf-grid">
+          {cfg.editionsOrDownloads.items.map((item: any, idx: number) => {
+            const href = withBase(item.href, base);
+            const isExt = href.startsWith("http");
+            return (
+              <article class="faserf-bento-card" data-reveal>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+                  <span class="faserf-bento-card__badge"><Icon name={item.icon || "download"} size={20} /></span>
+                  {item.badge && <span class="faserf-status-badge">{item.badge}</span>}
+                </div>
+                <h3 class="faserf-bento-card__title" data-i18n={`downloads.${idx}.title`}>{item.title}</h3>
+                {item.subtitle && <p class="faserf-bento-card__body" data-i18n={`downloads.${idx}.subtitle`}>{item.subtitle}</p>}
+                {item.meta?.length > 0 && (
+                  <p style="margin:0;font-size:var(--faserf-text-xs);color:var(--faserf-text-subtle);">
+                    {item.meta.join(" · ")}
+                  </p>
+                )}
+                <div style="margin-top:auto;padding-top:0.5rem;">
+                  <a
+                    href={href}
+                    class="faserf-btn faserf-btn--primary"
+                    target={isExt ? "_blank" : undefined}
+                    rel={isExt ? "noopener noreferrer" : undefined}
+                  >
+                    <span>{item.cta_label || "Open"}</span>
+                    <Icon name={isExt ? "external-link" : "arrow-right"} size={15} />
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  )}
+</WebsiteLayout>

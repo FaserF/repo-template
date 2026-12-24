@@ -1,0 +1,186 @@
+---
+export interface Props {
+  controller?: string;
+  email?: string;
+  hostingProvider?: "cloudflare-pages" | "github-pages" | "both";
+  usesTurnstile?: boolean;
+  contactEndpoint?: string;
+  usesGitHubApi?: boolean;
+  defaultLang?: "en" | "de";
+}
+
+const {
+  controller = "Fabian Seitz",
+  email = "contact@fabiseitz.de",
+  hostingProvider = "both",
+  usesTurnstile = false,
+  contactEndpoint = "",
+  usesGitHubApi = false,
+  defaultLang = "en",
+} = Astro.props;
+
+const emailB64 = Buffer.from(email.trim(), "utf-8").toString("base64");
+const showCf = hostingProvider === "cloudflare-pages" || hostingProvider === "both";
+const showGh = hostingProvider === "github-pages" || hostingProvider === "both";
+---
+
+<article class="faserf-legal-doc faserf-container" data-faserf-legal-doc data-active-lang={defaultLang}>
+  <h1 data-legal-title-en="Privacy Policy (DSGVO / TDDDG)" data-legal-title-de="Datenschutzerklärung (DSGVO / TDDDG)">
+    {defaultLang === "de" ? "Datenschutzerklärung (DSGVO / TDDDG)" : "Privacy Policy (DSGVO / TDDDG)"}
+  </h1>
+  <div data-legal-lang="en">
+    <p>
+      This Privacy Policy explains how personal data is processed when visiting this website
+      in accordance with the EU GDPR (DSGVO) and the German TDDDG.
+    </p>
+
+    <h2>1. Controller</h2>
+    <p>
+      {controller}<br />
+      Email: <span data-email-b64={emailB64}>{email.replace("@", " [at] ")}</span>
+    </p>
+
+    <h2>2. Hosting &amp; Server Logs (Art. 6(1)(f) DSGVO)</h2>
+    {showCf && (
+      <p>
+        <strong>Cloudflare Pages</strong> (Cloudflare, Inc., USA — certified under the EU-US Data Privacy Framework).
+        Technically necessary server logs (IP address, timestamp, requested path, user agent) are processed
+        solely for security, abuse prevention, and reliable delivery.
+      </p>
+    )}
+    {showGh && (
+      <p>
+        <strong>GitHub Pages</strong> (GitHub, Inc., USA — certified under the EU-US Data Privacy Framework).
+        GitHub may log visitors' IP addresses for security and technical delivery purposes.
+      </p>
+    )}
+
+    <h2>3. Local Storage Only (§ 25 Abs. 2 Nr. 2 TDDDG)</h2>
+    <p>
+      This website sets <strong>zero tracking, advertising, or analytics cookies</strong>.
+      Browser <code>localStorage</code> is used exclusively for strictly necessary user preferences
+      (theme mode, OLED toggle, selected language, and banner dismissal).
+    </p>
+
+    <h2>4. Contact &amp; Inquiries (Art. 6(1)(a)/(b)/(f) DSGVO)</h2>
+    <p>
+      If you contact us by email or optional interest form{contactEndpoint ? ` (${contactEndpoint})` : ""},
+      your provided details are processed solely to respond to your inquiry or evaluate non-binding product interest.
+    </p>
+    {usesTurnstile && (
+      <p>
+        Optional forms use <strong>Cloudflare Turnstile</strong> to prevent automated spam (Art. 6(1)(f) DSGVO).
+      </p>
+    )}
+    {usesGitHubApi && (
+      <p>
+        Some pages optionally fetch public repository metadata directly from the GitHub REST API (<code>api.github.com</code>).
+      </p>
+    )}
+
+    <h2>5. Your Rights (Art. 15–21, 77 DSGVO)</h2>
+    <p>
+      You have the right to access, rectify, erase, restrict, or port your personal data, to object to processing,
+      and to lodge a complaint with a competent supervisory authority.
+    </p>
+  </div>
+
+  <div data-legal-lang="de">
+    <p>
+      Diese Datenschutzerklärung informiert über Art, Umfang und Zweck der Verarbeitung personenbezogener Daten
+      auf dieser Website gemäß EU-DSGVO und dem deutschen TDDDG.
+    </p>
+
+    <h2>1. Verantwortlicher</h2>
+    <p>
+      {controller}<br />
+      E-Mail: <span data-email-b64={emailB64}>{email.replace("@", " [at] ")}</span>
+    </p>
+
+    <h2>2. Hosting &amp; Server-Logfiles (Art. 6 Abs. 1 lit. f DSGVO)</h2>
+    {showCf && (
+      <p>
+        <strong>Cloudflare Pages</strong> (Cloudflare, Inc., USA — zertifiziert nach dem EU-US Data Privacy Framework).
+        Technisch erforderliche Verbindungsdaten (IP-Adresse, Zeitstempel, abgerufener Pfad, User-Agent) werden
+        ausschließlich zur sicheren und stabilen Auslieferung verarbeitet.
+      </p>
+    )}
+    {showGh && (
+      <p>
+        <strong>GitHub Pages</strong> (GitHub, Inc., USA — zertifiziert nach dem EU-US Data Privacy Framework).
+        GitHub kann IP-Adressen von Besuchern aus Sicherheits- und Betriebsgründen protokollieren.
+      </p>
+    )}
+
+    <h2>3. Nur lokaler Speicher (§ 25 Abs. 2 Nr. 2 TDDDG)</h2>
+    <p>
+      Diese Website verwendet <strong>keine Tracking-, Werbe- oder Analyse-Cookies</strong>.
+      Der lokale Browserspeicher (<code>localStorage</code>) wird ausschließlich für technisch erforderliche
+      Einstellungen genutzt (Farbschema, OLED-Modus, Sprache und Hinweis-Quittierung).
+    </p>
+
+    <h2>4. Kontakt &amp; Interessensabfragen (Art. 6 Abs. 1 lit. a/b/f DSGVO)</h2>
+    <p>
+      Bei Kontaktaufnahme per E-Mail oder optionalem Formular{contactEndpoint ? ` (${contactEndpoint})` : ""}
+      werden Ihre Angaben ausschließlich zur Bearbeitung Ihrer Anfrage bzw. zur Auswertung unverbindlichen
+      Interesses verarbeitet.
+    </p>
+    {usesTurnstile && (
+      <p>
+        Optionale Formulare nutzen <strong>Cloudflare Turnstile</strong> zum Schutz vor automatisiertem Spam (Art. 6 Abs. 1 lit. f DSGVO).
+      </p>
+    )}
+    {usesGitHubApi && (
+      <p>
+        Einzelne Seiten rufen optional öffentliche Repository-Metadaten direkt über die GitHub REST API (<code>api.github.com</code>) ab.
+      </p>
+    )}
+
+    <h2>5. Ihre Rechte (Art. 15–21, 77 DSGVO)</h2>
+    <p>
+      Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung,
+      Datenübertragbarkeit, Widerspruch sowie auf Beschwerde bei einer zuständigen Datenschutzaufsichtsbehörde.
+    </p>
+  </div>
+</article>
+
+<script is:inline>
+  (() => {
+    const syncPrivacy = () => {
+      document.querySelectorAll("[data-email-b64]").forEach((el) => {
+        if (el.dataset.hydrated) return;
+        try {
+          const addr = new TextDecoder().decode(Uint8Array.from(atob(el.getAttribute("data-email-b64") || ""), (c) => c.charCodeAt(0)));
+          if (!addr) return;
+          const a = document.createElement("a");
+          a.href = `mailto:${addr}`;
+          a.textContent = addr;
+          el.textContent = "";
+          el.appendChild(a);
+          el.dataset.hydrated = "1";
+        } catch {}
+      });
+      const apply = (lang) => {
+        const stored =
+          lang ||
+          (() => {
+            try { return localStorage.getItem("faserf-lang") || localStorage.getItem("faserf_lang") || ""; }
+            catch { return ""; }
+          })();
+        document.querySelectorAll("[data-faserf-legal-doc]").forEach((doc) => {
+          const next = stored === "de" || stored === "en" ? stored : (doc.dataset.activeLang || "en");
+          doc.setAttribute("data-active-lang", next);
+          const h1 = doc.querySelector("h1[data-legal-title-en]");
+          if (h1) h1.textContent = next === "de" ? h1.dataset.legalTitleDe : h1.dataset.legalTitleEn;
+        });
+      };
+      apply();
+      if (!window.__faserfLegalLangBound) {
+        window.__faserfLegalLangBound = true;
+        window.addEventListener("faserf:lang-change", (e) => apply(e.detail?.lang));
+      }
+    };
+    syncPrivacy();
+    document.addEventListener("astro:page-load", syncPrivacy);
+  })();
+</script>

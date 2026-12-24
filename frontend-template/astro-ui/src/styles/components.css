@@ -200,15 +200,15 @@
     position: fixed;
     bottom: 1rem;
     inset-inline: 1rem;
-    max-width: 560px;
+    max-width: 680px;
     margin-inline: auto;
     z-index: var(--faserf-z-toast, 100);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.65rem var(--faserf-space-md, 1rem);
-    padding: 0.8rem 1.05rem;
+    padding: 0.7rem 1rem;
     border-radius: var(--faserf-radius-lg, 18px);
     background: var(--faserf-surface-2);
     color: var(--faserf-text);
@@ -216,6 +216,9 @@
     box-shadow: var(--faserf-shadow-3);
     font-size: var(--faserf-text-sm);
     line-height: 1.45;
+  }
+  @media (max-width: 640px) {
+    .faserf-banner { flex-wrap: wrap; }
   }
 
   .faserf-banner-stack .faserf-banner {

@@ -1,0 +1,85 @@
+---
+import Icon from "./Icon.astro";
+
+export interface NoticeLink {
+  label: string;
+  href: string;
+  i18nKey?: string;
+}
+
+export interface Props {
+  title: string;
+  body: string;
+  badge?: string;
+  icon?: string;
+  tone?: "info" | "warn" | "ok" | "neutral";
+  titleI18n?: string;
+  bodyI18n?: string;
+  badgeI18n?: string;
+  links?: NoticeLink[];
+  id?: string;
+}
+
+const {
+  title,
+  body,
+  badge,
+  icon = "shield",
+  tone = "info",
+  titleI18n,
+  bodyI18n,
+  badgeI18n,
+  links = [],
+  id,
+} = Astro.props;
+
+const toneClass =
+  tone === "warn"
+    ? "faserf-callout faserf-callout--warn"
+    : tone === "ok"
+      ? "faserf-callout faserf-callout--ok"
+      : tone === "neutral"
+        ? "faserf-callout"
+        : "faserf-callout faserf-callout--info";
+---
+
+<section class="faserf-container" id={id} style="margin-block:0.5rem 1.5rem;">
+  <aside class={toneClass} data-reveal aria-label={title}>
+    <span class="faserf-bento-card__badge" style="flex-shrink:0;">
+      <Icon name={icon} size={20} />
+    </span>
+    <div style="flex:1;min-width:0;">
+      {badge && (
+        <span class={`faserf-pill ${tone === "warn" ? "faserf-pill--warn" : tone === "ok" ? "faserf-pill--ok" : ""}`} style="margin-bottom:0.45rem;" data-i18n={badgeI18n}>
+          {badge}
+        </span>
+      )}
+      <h2 style="margin:0 0 0.35rem;font-size:var(--faserf-text-lg);font-weight:700;" data-i18n={titleI18n}>
+        {title}
+      </h2>
+      <p style="margin:0;color:var(--faserf-text-muted);font-size:var(--faserf-text-sm);line-height:1.65;" data-i18n={bodyI18n}>
+        {body}
+      </p>
+      <slot />
+      {links.length > 0 && (
+        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:0.75rem;">
+          {links.map((link) => {
+            const isExt = link.href.startsWith("http");
+            return (
+              <a
+                href={link.href}
+                target={isExt ? "_blank" : undefined}
+                rel={isExt ? "noopener noreferrer" : undefined}
+                class="faserf-btn faserf-btn--ghost"
+                data-i18n={link.i18nKey}
+              >
+                <span>{link.label}</span>
+                {isExt && <Icon name="external-link" size={14} />}
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  </aside>
+</section>

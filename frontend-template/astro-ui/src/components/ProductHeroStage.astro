@@ -1,0 +1,137 @@
+---
+import Icon from "./Icon.astro";
+
+export interface StageAction {
+  label: string;
+  href?: string;
+  variant?: "primary" | "ghost";
+  icon?: string;
+  command?: "show-modal" | "close";
+  commandfor?: string;
+  external?: boolean;
+  i18nKey?: string;
+}
+
+export interface Props {
+  statusPill?: string;
+  statusTone?: "accent" | "warn" | "ok";
+  statusIcon?: string;
+  statusI18n?: string;
+  title: string;
+  highlight?: string;
+  subtitle?: string;
+  titleI18n?: string;
+  highlightI18n?: string;
+  subtitleI18n?: string;
+  actions?: StageAction[];
+  lightImage?: string;
+  darkImage?: string;
+  imageAlt?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+}
+
+const {
+  statusPill,
+  statusTone = "accent",
+  statusIcon = "sparkles",
+  statusI18n,
+  title,
+  highlight,
+  subtitle,
+  titleI18n,
+  highlightI18n,
+  subtitleI18n,
+  actions = [],
+  lightImage,
+  darkImage,
+  imageAlt = "",
+  imageWidth = 1440,
+  imageHeight = 900,
+} = Astro.props;
+
+const hasDualImages = Boolean(lightImage && darkImage);
+const singleImage = darkImage || lightImage;
+const pillClass = statusTone === "warn" ? "faserf-pill faserf-pill--warn" : statusTone === "ok" ? "faserf-pill faserf-pill--ok" : "faserf-pill";
+---
+
+<section class="faserf-hero-stage">
+  <div class="faserf-container faserf-hero-stage__inner">
+    {statusPill && (
+      <div class={pillClass} data-reveal>
+        <Icon name={statusIcon} size={14} />
+        <span data-i18n={statusI18n}>{statusPill}</span>
+      </div>
+    )}
+
+    <h1 class="faserf-hero-stage__title" data-reveal>
+      <span data-i18n={titleI18n}>{title}</span>
+      {highlight && (
+        <>
+          {" "}
+          <span class="faserf-hero-stage__gradient" data-i18n={highlightI18n}>{highlight}</span>
+        </>
+      )}
+    </h1>
+
+    {subtitle && (
+      <p class="faserf-hero-stage__subtitle" data-i18n={subtitleI18n} data-reveal>
+        {subtitle}
+      </p>
+    )}
+
+    {actions.length > 0 && (
+      <div class="faserf-hero-stage__actions" data-reveal>
+        {actions.map((action) => {
+          const cls = `faserf-btn ${action.variant === "ghost" ? "faserf-btn--ghost" : "faserf-btn--primary"}`;
+          if (action.command && action.commandfor) {
+            return (
+              <button
+                type="button"
+                class={cls}
+                command={action.command}
+                commandfor={action.commandfor}
+                data-i18n={action.i18nKey}
+              >
+                {action.icon && <Icon name={action.icon} size={16} />}
+                <span>{action.label}</span>
+              </button>
+            );
+          }
+          const isExt = action.external ?? Boolean(action.href?.startsWith("http"));
+          return (
+            <a
+              href={action.href || "#"}
+              class={cls}
+              target={isExt ? "_blank" : undefined}
+              rel={isExt ? "noopener noreferrer" : undefined}
+              data-i18n={action.i18nKey}
+            >
+              {action.icon && <Icon name={action.icon} size={16} />}
+              <span>{action.label}</span>
+            </a>
+          );
+        })}
+      </div>
+    )}
+
+    {(hasDualImages || singleImage) && (
+      <div class="faserf-stage-frame" data-stage-depth data-reveal>
+        {hasDualImages ? (
+          <>
+            <picture class="faserf-theme-img faserf-theme-img--light">
+              <img src={lightImage} alt={imageAlt} width={imageWidth} height={imageHeight} loading="eager" decoding="async" />
+            </picture>
+            <picture class="faserf-theme-img faserf-theme-img--dark">
+              <img src={darkImage} alt={imageAlt} width={imageWidth} height={imageHeight} loading="eager" decoding="async" />
+            </picture>
+          </>
+        ) : (
+          <img src={singleImage} alt={imageAlt} width={imageWidth} height={imageHeight} loading="eager" decoding="async" />
+        )}
+      </div>
+    )}
+
+    <slot />
+  </div>
+</section>

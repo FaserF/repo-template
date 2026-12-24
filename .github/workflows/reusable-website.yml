@@ -1,0 +1,249 @@
+name: Reusable Flagship Website Deploy (Astro 7 + Integrated Docs)
+
+on:
+  workflow_call:
+    inputs:
+      deploy_target:
+        description: "Deploy target: 'github-pages', 'cloudflare-pages', or 'both'"
+        type: string
+        default: "github-pages"
+      config_path:
+        description: "Path to .website.yml configuration file"
+        type: string
+        default: ".website.yml"
+      project_name:
+        description: "Cloudflare Pages project name (required for cloudflare-pages / both)"
+        type: string
+        default: ""
+      live_url:
+        description: "Production URL for verification (e.g. https://example.com)"
+        type: string
+        default: ""
+      custom_domain:
+        description: "Optional custom domain (sets base path to / and writes CNAME)"
+        type: string
+        default: ""
+      production_branch:
+        description: "Production branch for Cloudflare Pages"
+        type: string
+        default: "main"
+      template_ref:
+        description: "Ref of FaserF/repo-template to pull website-template from"
+        type: string
+        default: "main"
+      node_version:
+        description: "Node.js version"
+        type: string
+        default: "24"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+      CLOUDFLARE_ZONE_ID:
+        required: false
+      LEGAL_IMPRESSUM_ADDRESS:
+        required: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  deployments: write
+
+jobs:
+  build-and-gate:
+    name: Build Flagship Website & Run Gates
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 20
+    outputs:
+      base_path: ${{ steps.meta.outputs.base_path }}
+      site_url: ${{ steps.meta.outputs.site_url }}
+      cf_site_url: ${{ steps.meta.outputs.cf_site_url }}
+    steps:
+      - name: Checkout Target Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: target-repo
+          fetch-depth: 0
+
+      - name: Checkout FaserF/repo-template (website-template)
+        if: github.repository != 'FaserF/repo-template'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: template-repo
+          sparse-checkout: |
+            website-template
+            pages-template/scripts/generate-pwa.mjs
+            frontend-template/astro-ui
+            frontend-template/shared-tokens
+            scripts/validate_ui_contract.mjs
+            scripts/test_ux_compliance.mjs
+            scripts/test_ui_e2e.mjs
+
+      - name: Link Self-Build Template
+        if: github.repository == 'FaserF/repo-template'
+        run: |
+          mkdir -p template-repo/frontend-template template-repo/pages-template/scripts template-repo/scripts
+          ln -s "$GITHUB_WORKSPACE/target-repo/website-template" "$GITHUB_WORKSPACE/template-repo/website-template"
+          ln -s "$GITHUB_WORKSPACE/target-repo/pages-template/scripts/generate-pwa.mjs" "$GITHUB_WORKSPACE/template-repo/pages-template/scripts/generate-pwa.mjs"
+          ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/astro-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/astro-ui"
+          ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/shared-tokens" "$GITHUB_WORKSPACE/template-repo/frontend-template/shared-tokens"
+          ln -s "$GITHUB_WORKSPACE/target-repo/scripts" "$GITHUB_WORKSPACE/template-repo/scripts"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Install Website Template Dependencies
+        working-directory: template-repo/website-template
+        run: |
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+
+      - name: Resolve Base Path & URL
+        id: meta
+        env:
+          CUSTOM_DOMAIN: ${{ inputs.custom_domain }}
+          LIVE_URL: ${{ inputs.live_url }}
+          DEPLOY_TARGET: ${{ inputs.deploy_target }}
+          REPO_FULL: ${{ github.repository }}
+        run: |
+          REPO_NAME="${REPO_FULL#*/}"
+          OWNER_LOWER="$(echo "${REPO_FULL%%/*}" | tr '[:upper:]' '[:lower:]')"
+          if [ -n "$CUSTOM_DOMAIN" ] || [ "$DEPLOY_TARGET" = "cloudflare-pages" ]; then
+            echo "base_path=/" >> "$GITHUB_OUTPUT"
+            echo "site_url=${LIVE_URL:-https://${CUSTOM_DOMAIN}}" >> "$GITHUB_OUTPUT"
+          elif [ "$REPO_NAME" = "${OWNER_LOWER}.github.io" ]; then
+            echo "base_path=/" >> "$GITHUB_OUTPUT"
+            echo "site_url=${LIVE_URL:-https://${OWNER_LOWER}.github.io}" >> "$GITHUB_OUTPUT"
+          else
+            echo "base_path=/${REPO_NAME}" >> "$GITHUB_OUTPUT"
+            echo "site_url=${LIVE_URL:-https://${OWNER_LOWER}.github.io}" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$LIVE_URL" ]; then
+            echo "cf_site_url=${LIVE_URL}" >> "$GITHUB_OUTPUT"
+          elif [ -n "$CUSTOM_DOMAIN" ]; then
+            echo "cf_site_url=https://${CUSTOM_DOMAIN}" >> "$GITHUB_OUTPUT"
+          else
+            echo "cf_site_url=https://${OWNER_LOWER}.github.io" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Ingest & Build Site (for Cloudflare root)
+        if: inputs.deploy_target == 'cloudflare-pages' || inputs.deploy_target == 'both'
+        working-directory: template-repo/website-template
+        env:
+          LEGAL_IMPRESSUM_ADDRESS: ${{ secrets.LEGAL_IMPRESSUM_ADDRESS }}
+          INPUT_CUSTOM_DOMAIN: ${{ inputs.custom_domain }}
+          INPUT_SITE_URL: ${{ steps.meta.outputs.cf_site_url }}
+          INPUT_BASE_PATH: "/"
+        run: |
+          node scripts/ingest-website.mjs --source "$GITHUB_WORKSPACE/target-repo" --out "$PWD" --config-path "${{ inputs.config_path }}" --base-path "/"
+          npm run build
+          rm -rf "$GITHUB_WORKSPACE/dist-cf"
+          cp -r dist "$GITHUB_WORKSPACE/dist-cf"
+
+      - name: Build GitHub Pages with custom domain CNAME unset if dual deploy
+        if: inputs.deploy_target == 'both'
+        run: echo "Dual deploy: Cloudflare uses root /, GitHub Pages uses ${{ steps.meta.outputs.base_path }}"
+
+      - name: Ingest & Build Site (for GitHub Pages)
+        if: inputs.deploy_target == 'github-pages' || inputs.deploy_target == 'both'
+        working-directory: template-repo/website-template
+        env:
+          LEGAL_IMPRESSUM_ADDRESS: ${{ secrets.LEGAL_IMPRESSUM_ADDRESS }}
+          INPUT_CUSTOM_DOMAIN: ""
+          INPUT_SITE_URL: ${{ steps.meta.outputs.site_url }}
+          INPUT_BASE_PATH: ${{ steps.meta.outputs.base_path }}
+        run: |
+          node scripts/ingest-website.mjs --source "$GITHUB_WORKSPACE/target-repo" --out "$PWD" --config-path "${{ inputs.config_path }}" --base-path "${{ steps.meta.outputs.base_path }}"
+          npm run build
+          rm -rf "$GITHUB_WORKSPACE/dist-gh"
+          cp -r dist "$GITHUB_WORKSPACE/dist-gh"
+
+      - name: Validate UI Contract & UX Compliance
+        working-directory: template-repo/website-template
+        run: |
+          if [ -d "$GITHUB_WORKSPACE/dist-cf" ]; then
+            node ../scripts/validate_ui_contract.mjs --dist "$GITHUB_WORKSPACE/dist-cf" --mode astro --base "/" --all-pages --check-assets
+          fi
+          if [ -d "$GITHUB_WORKSPACE/dist-gh" ]; then
+            node ../scripts/validate_ui_contract.mjs --dist "$GITHUB_WORKSPACE/dist-gh" --mode astro --base "${{ steps.meta.outputs.base_path }}" --all-pages --check-assets
+          fi
+          node ../scripts/test_ux_compliance.mjs --dir . --check-pwa
+
+      - name: Cache Playwright Browsers
+        id: cache-playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-v3
+
+      - name: Run Playwright E2E Gate
+        working-directory: template-repo/website-template
+        run: |
+          DIST_CHECK="$GITHUB_WORKSPACE/dist-gh"
+          [ -d "$GITHUB_WORKSPACE/dist-cf" ] && DIST_CHECK="$GITHUB_WORKSPACE/dist-cf"
+          npm install --no-save playwright @axe-core/playwright
+          if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps chromium
+          fi
+          node ../scripts/test_ui_e2e.mjs --dist "$DIST_CHECK" --mode astro --auto-routes --screenshots .tmp-ui-shots
+
+      - name: Upload Cloudflare Artifact
+        if: inputs.deploy_target == 'cloudflare-pages' || inputs.deploy_target == 'both'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: website-dist-cf
+          path: dist-cf
+          include-hidden-files: true
+          retention-days: 5
+
+      - name: Upload GitHub Pages Artifact
+        if: inputs.deploy_target == 'github-pages' || inputs.deploy_target == 'both'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: dist-gh
+
+  deploy-github-pages:
+    name: Deploy GitHub Pages
+    needs: [build-and-gate]
+    if: inputs.deploy_target == 'github-pages' || inputs.deploy_target == 'both'
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+
+  deploy-cloudflare-pages:
+    name: Deploy Cloudflare Pages
+    needs: [build-and-gate]
+    if: inputs.deploy_target == 'cloudflare-pages' || inputs.deploy_target == 'both'
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    timeout-minutes: 10
+    steps:
+      - name: Download Cloudflare Artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: website-dist-cf
+          path: dist-cf
+
+      - name: Deploy via Wrangler
+        uses: cloudflare/wrangler-action@v3
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist-cf --project-name=${{ inputs.project_name }} --branch=${{ inputs.production_branch }}

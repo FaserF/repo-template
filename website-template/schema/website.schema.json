@@ -1,0 +1,316 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/website-template/schema/website.schema.json",
+  "title": "FaserF Flagship Website Configuration (.website.yml)",
+  "description": "Declarative configuration for website-template (Astro 7 + @faserf/astro-ui + integrated /docs/).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["site", "hero"],
+  "properties": {
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "url": { "type": "string" },
+        "base_path": { "type": "string", "default": "/" },
+        "custom_domain": { "type": "string" },
+        "repo_url": { "type": "string" },
+        "branch": { "type": "string", "default": "main" },
+        "author": { "type": "string", "default": "Fabian Seitz (FaserF)" },
+        "sponsor_url": { "type": "string" },
+        "default_lang": { "type": "string", "enum": ["en", "de"], "default": "en" },
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "label"],
+            "properties": {
+              "code": { "type": "string" },
+              "label": { "type": "string" }
+            }
+          }
+        },
+        "logo": { "type": "string" },
+        "nav": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "href"],
+            "properties": {
+              "label": { "type": "string" },
+              "short_label": { "type": "string" },
+              "href": { "type": "string" },
+              "i18n_key": { "type": "string" }
+            }
+          }
+        },
+        "legal": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "email": { "type": "string" },
+            "hosting_provider": {
+              "type": "string",
+              "enum": ["cloudflare-pages", "github-pages", "both"],
+              "default": "both"
+            },
+            "uses_turnstile": { "type": "boolean", "default": false },
+            "contact_endpoint": { "type": "string" },
+            "uses_github_api": { "type": "boolean", "default": false }
+          }
+        }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "brand_hue": { "type": "number", "minimum": 0, "maximum": 360 },
+        "brand_chroma": { "type": "number", "minimum": 0, "maximum": 0.4 },
+        "accent_color": { "type": "string" },
+        "default_mode": { "type": "string", "enum": ["auto", "light", "dark"], "default": "auto" },
+        "eco": { "type": "string", "enum": ["ha", "jellyfin", "infra", "app"], "default": "app" }
+      }
+    },
+    "hero": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title"],
+      "properties": {
+        "status_pill": { "type": "string" },
+        "status_tone": { "type": "string", "enum": ["accent", "warn", "ok"], "default": "accent" },
+        "status_icon": { "type": "string" },
+        "title": { "type": "string", "minLength": 1 },
+        "highlight": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "light_image": { "type": "string" },
+        "dark_image": { "type": "string" },
+        "image_alt": { "type": "string" },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string" },
+              "href": { "type": "string" },
+              "variant": { "type": "string", "enum": ["primary", "ghost"], "default": "primary" },
+              "icon": { "type": "string" },
+              "command": { "type": "string", "enum": ["show-modal", "close"] },
+              "commandfor": { "type": "string" },
+              "external": { "type": "boolean" },
+              "i18n_key": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "body"],
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "badge": { "type": "string" },
+        "icon": { "type": "string" },
+        "tone": { "type": "string", "enum": ["info", "warn", "ok", "neutral"], "default": "info" },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "href"],
+            "properties": {
+              "label": { "type": "string" },
+              "href": { "type": "string" },
+              "i18n_key": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "showcase_tabs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tabs"],
+      "properties": {
+        "heading": { "type": "string" },
+        "lead": { "type": "string" },
+        "tabs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "title"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "icon": { "type": "string" },
+              "badge": { "type": "string" },
+              "title": { "type": "string" },
+              "subtitle": { "type": "string" },
+              "bullets": { "type": "array", "items": { "type": "string" } },
+              "light_image": { "type": "string" },
+              "dark_image": { "type": "string" },
+              "image_alt": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "bento": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cards"],
+      "properties": {
+        "heading": { "type": "string" },
+        "lead": { "type": "string" },
+        "cards": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "body"],
+            "properties": {
+              "title": { "type": "string" },
+              "body": { "type": "string" },
+              "icon": { "type": "string" },
+              "eyebrow": { "type": "string" },
+              "col_span": { "type": "integer", "enum": [4, 6, 8, 12], "default": 4 },
+              "href": { "type": "string" },
+              "link_label": { "type": "string" },
+              "light_image": { "type": "string" },
+              "dark_image": { "type": "string" },
+              "image_alt": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["other_col_label", "ours_col_label", "rows"],
+      "properties": {
+        "heading": { "type": "string" },
+        "lead": { "type": "string" },
+        "gratitude": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "title": { "type": "string" },
+            "body": { "type": "string" },
+            "link": { "type": "string" },
+            "link_label": { "type": "string" }
+          }
+        },
+        "feature_col_label": { "type": "string" },
+        "other_col_label": { "type": "string" },
+        "ours_col_label": { "type": "string" },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["feature", "other", "ours"],
+            "properties": {
+              "feature": { "type": "string" },
+              "other": { "type": "string" },
+              "ours": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "editions_or_downloads": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "heading": { "type": "string" },
+        "lead": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "href"],
+            "properties": {
+              "title": { "type": "string" },
+              "subtitle": { "type": "string" },
+              "badge": { "type": "string" },
+              "icon": { "type": "string" },
+              "href": { "type": "string" },
+              "cta_label": { "type": "string" },
+              "meta": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "contact_modal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "id": { "type": "string", "default": "interest-modal" },
+        "trigger_label": { "type": "string" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "badge": { "type": "string" },
+        "email": { "type": "string" },
+        "subject_prefix": { "type": "string" },
+        "action": { "type": "string" },
+        "turnstile_site_key": { "type": "string" },
+        "show_budget_field": { "type": "boolean", "default": true },
+        "budget_label": { "type": "string" },
+        "budget_placeholder": { "type": "string" },
+        "submit_label": { "type": "string" },
+        "mailto_label": { "type": "string" },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "description": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "docs": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "dir": { "type": "string", "default": "docs" },
+        "title": { "type": "string", "default": "Documentation" },
+        "include_changelog": { "type": "boolean", "default": true },
+        "include_security": { "type": "boolean", "default": true },
+        "include_architecture": { "type": "boolean", "default": true },
+        "exclude": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "i18n": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "en": { "type": "object", "additionalProperties": true },
+        "de": { "type": "object", "additionalProperties": true }
+      }
+    }
+  }
+}

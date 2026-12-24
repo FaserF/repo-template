@@ -1,0 +1,22 @@
+---
+import WebsiteLayout from "../layouts/WebsiteLayout.astro";
+import LegalImprint from "@faserf/astro-ui/components/LegalImprint.astro";
+import { loadWebsiteConfig } from "../lib/config";
+
+const cfg = loadWebsiteConfig();
+const legal = cfg.site.legal || {};
+---
+
+<WebsiteLayout
+  title={`Imprint · ${cfg.site.title}`}
+  description="Legal notice pursuant to § 5 DDG and § 18 Abs. 2 MStV."
+  robots="noindex, nofollow, noarchive"
+>
+  <section class="faserf-section">
+    <LegalImprint
+      name={legal.name || "Fabian Seitz"}
+      email={legal.email || "contact@fabiseitz.de"}
+      defaultLang={cfg.site.default_lang || "en"}
+    />
+  </section>
+</WebsiteLayout>

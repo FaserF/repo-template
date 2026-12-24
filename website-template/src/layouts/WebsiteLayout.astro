@@ -1,0 +1,151 @@
+---
+import BaseLayout from "@faserf/astro-ui/components/BaseLayout.astro";
+import Navbar from "@faserf/astro-ui/components/Navbar.astro";
+import Footer from "@faserf/astro-ui/components/Footer.astro";
+import NoCookieBanner from "@faserf/astro-ui/components/NoCookieBanner.astro";
+import InterestModal from "@faserf/astro-ui/components/InterestModal.astro";
+import { loadWebsiteConfig, withBase } from "../lib/config";
+
+export interface Props {
+  title?: string;
+  description?: string;
+  robots?: string;
+  currentPath?: string;
+}
+
+const cfg = loadWebsiteConfig();
+const basePrefix = cfg.site.basePrefix || "";
+const {
+  title = cfg.site.title,
+  description = cfg.site.description || "",
+  robots,
+  currentPath = Astro.url.pathname,
+} = Astro.props;
+
+const defaultNav = [
+  { label: "Overview", shortLabel: "Home", href: withBase("/", basePrefix), i18nKey: "nav.home" },
+  ...(cfg.showcaseTabs ? [{ label: "Showcase", href: withBase("/#showcase", basePrefix), i18nKey: "nav.showcase" }] : []),
+  ...(cfg.bento ? [{ label: "Features", href: withBase("/#features", basePrefix), i18nKey: "nav.features" }] : []),
+  ...(cfg.comparison ? [{ label: "Compare", href: withBase("/#comparison", basePrefix), i18nKey: "nav.compare" }] : []),
+  ...(cfg.docs.enabled ? [{ label: "Docs", href: withBase("/docs/", basePrefix), i18nKey: "nav.docs" }] : []),
+];
+
+const navItems = cfg.site.nav?.length
+  ? cfg.site.nav.map((n) => ({
+      label: n.label,
+      shortLabel: n.short_label,
+      href: withBase(n.href, basePrefix),
+      i18nKey: n.i18n_key,
+    }))
+  : defaultNav;
+
+const languages = cfg.site.languages?.length
+  ? cfg.site.languages
+  : [
+      { code: "en", label: "English" },
+      { code: "de", label: "Deutsch" },
+    ];
+
+const legalLinks = [
+  { label: "Imprint (§ 5 DDG)", href: withBase("/impressum", basePrefix), i18nKey: "footer.imprint" },
+  { label: "Privacy Policy (DSGVO)", href: withBase("/datenschutzerklaerung", basePrefix), i18nKey: "footer.privacy" },
+];
+
+const i18nPayload = cfg.i18n || { en: {}, de: {} };
+const defaultLang = cfg.site.default_lang || "en";
+const repoUrl = cfg.site.repo_url || "https://github.com/FaserF/repo-template";
+const sponsorUrl = cfg.site.sponsor_url || "https://github.com/sponsors/FaserF";
+const modalCfg = cfg.contactModal;
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  author={cfg.site.author || "Fabian Seitz (FaserF)"}
+  lang={defaultLang}
+  brandHue={cfg.theme.brand_hue}
+  brandChroma={cfg.theme.brand_chroma ?? 0.16}
+  accentColor={cfg.theme.accent_color}
+  defaultTheme={cfg.theme.default_mode || "auto"}
+  eco={cfg.theme.eco || "app"}
+  robots={robots}
+  icon={withBase("/favicon.png", basePrefix)}
+  appleTouchIcon={withBase("/icon-192.png", basePrefix)}
+  appName={cfg.site.title}
+  manifest={withBase("/manifest.webmanifest", basePrefix)}
+  pwaSwUrl={withBase("/sw.js", basePrefix)}
+>
+  <slot name="head" slot="head" />
+
+  <Navbar
+    slot="navbar"
+    brand={cfg.site.title}
+    brandHref={withBase("/", basePrefix)}
+    items={navItems}
+    currentPath={currentPath}
+    languages={languages}
+  />
+
+  <slot />
+
+  {modalCfg?.enabled && (
+    <InterestModal
+      id={modalCfg.id || "interest-modal"}
+      title={modalCfg.title}
+      subtitle={modalCfg.subtitle}
+      badgeText={modalCfg.badge}
+      email={modalCfg.email || cfg.site.legal?.email || ""}
+      subjectPrefix={modalCfg.subject_prefix || `${cfg.site.title} Interest`}
+      action={modalCfg.action || ""}
+      turnstileSiteKey={modalCfg.turnstile_site_key || ""}
+      showBudgetField={modalCfg.show_budget_field ?? true}
+      budgetLabel={modalCfg.budget_label}
+      budgetPlaceholder={modalCfg.budget_placeholder}
+      submitLabel={modalCfg.submit_label}
+      mailtoLabel={modalCfg.mailto_label}
+      tracks={modalCfg.tracks || []}
+      titleI18n="contactModal.title"
+      subtitleI18n="contactModal.subtitle"
+      badgeI18n="contactModal.badge"
+    />
+  )}
+
+  <Footer
+    slot="footer"
+    brand={cfg.site.title}
+    tagline={cfg.site.description || ""}
+    repoUrl={repoUrl}
+    sponsorUrl={sponsorUrl}
+    legalLinks={legalLinks}
+  />
+
+  <NoCookieBanner slot="banners" variant="minimal" />
+</BaseLayout>
+
+<script is:inline define:vars={{ i18nPayload, defaultLang }}>
+  (() => {
+    const getLang = () => {
+      try {
+        const stored = localStorage.getItem("faserf-lang") || localStorage.getItem("faserf_lang");
+        if (stored && i18nPayload[stored]) return stored;
+      } catch {}
+      return defaultLang;
+    };
+    const applyDict = (lang) => {
+      const dict = i18nPayload[lang] || i18nPayload.en || {};
+      document.documentElement.lang = lang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (key && Object.prototype.hasOwnProperty.call(dict, key)) {
+          el.textContent = dict[key];
+        }
+      });
+    };
+    applyDict(getLang());
+    if (!window.__wtI18nBound) {
+      window.__wtI18nBound = true;
+      window.addEventListener("faserf:lang-change", (e) => applyDict(e.detail?.lang || getLang()));
+      document.addEventListener("astro:page-load", () => applyDict(getLang()));
+    }
+  })();
+</script>

@@ -10,7 +10,10 @@ export interface Props {
   author?: string;
   canonical?: string;
   lang?: string;
+  brandHue?: number;
+  brandChroma?: number;
   accentColor?: string;
+  robots?: string;
   eco?: "ha" | "jellyfin" | "infra" | "app";
   defaultTheme?: "auto" | "dark" | "light";
   manifest?: string;
@@ -31,7 +34,10 @@ const {
   author = "Fabian Seitz (FaserF)",
   canonical,
   lang = "en",
+  brandHue,
+  brandChroma = 0.16,
   accentColor,
+  robots,
   eco = "app",
   defaultTheme = "auto",
   manifest,
@@ -50,8 +56,10 @@ const {
 <html lang={lang} data-faserf-theme={defaultTheme} data-faserf-eco={eco}>
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>{title}</title>
+    {robots && <meta name="robots" content={robots} />}
     {description && <meta name="description" content={description} />}
     {keywords && <meta name="keywords" content={keywords} />}
     <meta name="author" content={author} />
@@ -71,8 +79,12 @@ const {
     {appName && <meta name="application-name" content={appName} />}
     {manifest && <link rel="manifest" href={manifest} />}
     <slot name="head" />
-    {accentColor && (
-      <style is:inline set:html={`:root{--primary-color:${accentColor};--faserf-accent:${accentColor};}`} />
+    {(brandHue !== undefined || accentColor) && (
+      <style is:inline set:html={`:root{${
+        brandHue !== undefined
+          ? `--faserf-accent-h:${brandHue};--faserf-accent-c:${brandChroma};--faserf-accent:oklch(0.56 ${brandChroma} ${brandHue});--faserf-accent-text:light-dark(oklch(0.40 ${brandChroma} ${brandHue}),oklch(0.78 ${Math.min(brandChroma, 0.14)} ${brandHue}));--faserf-focus-ring:light-dark(oklch(0.44 ${brandChroma} ${brandHue}),oklch(0.74 ${brandChroma} ${brandHue}));--faserf-on-accent:oklch(0.98 0.01 ${brandHue});`
+          : ""
+      }${accentColor ? `--primary-color:${accentColor};--faserf-accent:${accentColor};` : ""}}`} />
     )}
     <script is:inline define:vars={{ defaultTheme }}>
       (() => {
@@ -223,11 +235,27 @@ const {
               },
               { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
             );
+            const revealVisible = () => {
+              const vh = window.innerHeight || 900;
+              nodes.forEach((el) => {
+                if (el.classList.contains("is-revealed")) return;
+                const r = el.getBoundingClientRect();
+                if (r.top < vh * 1.05) {
+                  el.classList.add("is-revealed");
+                  io.unobserve(el);
+                }
+              });
+            };
             nodes.forEach((el) => {
               const r = el.getBoundingClientRect();
-              if (r.top < window.innerHeight && r.bottom > 0) el.classList.add("is-revealed");
+              if (r.top < (window.innerHeight || 900) * 1.05) el.classList.add("is-revealed");
               else io.observe(el);
             });
+            if (!window.__faserfRevealScrollBound) {
+              window.__faserfRevealScrollBound = true;
+              window.addEventListener("scroll", revealVisible, { passive: true });
+            }
+            window.addEventListener("beforeprint", () => nodes.forEach((el) => el.classList.add("is-revealed")));
           };
           initReveal();
           document.addEventListener("astro:page-load", initReveal);

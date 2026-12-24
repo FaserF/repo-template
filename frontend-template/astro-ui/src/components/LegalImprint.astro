@@ -1,0 +1,164 @@
+---
+export interface Props {
+  name?: string;
+  email?: string;
+  address?: string;
+  defaultLang?: "en" | "de";
+  extraDe?: string;
+  extraEn?: string;
+}
+
+const {
+  name = "Fabian Seitz",
+  email = "contact@fabiseitz.de",
+  address = typeof process !== "undefined" ? (process.env.LEGAL_IMPRESSUM_ADDRESS || "") : "",
+  defaultLang = "en",
+  extraDe = "",
+  extraEn = "",
+} = Astro.props;
+
+const addressB64 = address.trim()
+  ? Buffer.from(address.trim(), "utf-8").toString("base64")
+  : "";
+const emailB64 = Buffer.from(email.trim(), "utf-8").toString("base64");
+---
+
+<article class="faserf-legal-doc faserf-container" data-faserf-legal-doc data-active-lang={defaultLang}>
+  <h1 data-legal-title-en="Imprint (Legal Notice)" data-legal-title-de="Impressum">
+    {defaultLang === "de" ? "Impressum" : "Imprint (Legal Notice)"}
+  </h1>
+  <div data-legal-lang="en">
+    <p><strong>Information pursuant to § 5 DDG (Digitale-Dienste-Gesetz)</strong></p>
+    <p>
+      <strong>{name}</strong><br />
+      {addressB64 ? (
+        <span data-addr-b64={addressB64} aria-label="Postal address">
+          Postal address is rendered in your browser with JavaScript enabled, or available via email.
+        </span>
+      ) : (
+        <span>Postal address available upon direct request via email.</span>
+      )}
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      Email: <span data-email-b64={emailB64}>{email.replace("@", " [at] ")}</span>
+    </p>
+
+    <h2>Responsible for content pursuant to § 18 Abs. 2 MStV</h2>
+    <p>
+      {name} — postal address as listed above.
+    </p>
+
+    <h2>Liability &amp; External Links</h2>
+    <p>
+      We are responsible for our own content on these pages in accordance with general German law.
+      This website may link to external third-party websites over whose content we have no control;
+      therefore we assume no liability for external content.
+    </p>
+
+    <h2>No Tracking &amp; Copyright</h2>
+    <p>
+      This site uses no marketing or analytics cookies. Original content and source code are licensed
+      as stated in the corresponding repository license notices.
+    </p>
+    {extraEn && <p>{extraEn}</p>}
+  </div>
+
+  <div data-legal-lang="de">
+    <p><strong>Angaben gemäß § 5 DDG (Digitale-Dienste-Gesetz)</strong></p>
+    <p>
+      <strong>{name}</strong><br />
+      {addressB64 ? (
+        <span data-addr-b64={addressB64} aria-label="Postanschrift">
+          Die Postanschrift wird im Browser mit aktiviertem JavaScript angezeigt oder ist auf Anfrage per E-Mail erhältlich.
+        </span>
+      ) : (
+        <span>Postanschrift auf direkte Anfrage per E-Mail erhältlich.</span>
+      )}
+    </p>
+
+    <h2>Kontakt</h2>
+    <p>
+      E-Mail: <span data-email-b64={emailB64}>{email.replace("@", " [at] ")}</span>
+    </p>
+
+    <h2>Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV</h2>
+    <p>
+      {name} — Anschrift wie oben angegeben.
+    </p>
+
+    <h2>Haftung für Inhalte &amp; Links</h2>
+    <p>
+      Als Diensteanbieter sind wir für eigene Inhalte auf diesen Seiten nach den allgemeinen Gesetzen
+      verantwortlich. Für Inhalte verlinkter externer Webseiten Dritter übernehmen wir keine Gewähr,
+      da wir auf deren Gestaltung keinen Einfluss haben.
+    </p>
+
+    <h2>Keine Tracking-Cookies &amp; Urheberrecht</h2>
+    <p>
+      Diese Website setzt keine Werbe- oder Analyse-Cookies ein. Eigene Inhalte und Quellcode
+      unterliegen den jeweiligen Lizenzhinweisen der verknüpften Repositories.
+    </p>
+    {extraDe && <p>{extraDe}</p>}
+  </div>
+</article>
+
+<script is:inline>
+  (() => {
+    const hydrateLegal = () => {
+      const decodeUtf8 = (b64) => {
+        try {
+          const bin = atob(b64);
+          const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+          return new TextDecoder().decode(bytes);
+        } catch {
+          return "";
+        }
+      };
+      document.querySelectorAll("[data-addr-b64]").forEach((el) => {
+        if (el.dataset.hydrated) return;
+        const decoded = decodeUtf8(el.getAttribute("data-addr-b64") || "");
+        if (!decoded) return;
+        el.textContent = "";
+        decoded.split(/\r?\n/).forEach((line, idx) => {
+          if (idx > 0) el.appendChild(document.createElement("br"));
+          el.appendChild(document.createTextNode(line));
+        });
+        el.dataset.hydrated = "1";
+      });
+      document.querySelectorAll("[data-email-b64]").forEach((el) => {
+        if (el.dataset.hydrated) return;
+        const addr = decodeUtf8(el.getAttribute("data-email-b64") || "");
+        if (!addr) return;
+        const a = document.createElement("a");
+        a.href = `mailto:${addr}`;
+        a.textContent = addr;
+        el.textContent = "";
+        el.appendChild(a);
+        el.dataset.hydrated = "1";
+      });
+      const syncLang = (lang) => {
+        const stored =
+          lang ||
+          (() => {
+            try { return localStorage.getItem("faserf-lang") || localStorage.getItem("faserf_lang") || ""; }
+            catch { return ""; }
+          })();
+        document.querySelectorAll("[data-faserf-legal-doc]").forEach((doc) => {
+          const next = stored === "de" || stored === "en" ? stored : (doc.dataset.activeLang || "en");
+          doc.setAttribute("data-active-lang", next);
+          const h1 = doc.querySelector("h1[data-legal-title-en]");
+          if (h1) h1.textContent = next === "de" ? h1.dataset.legalTitleDe : h1.dataset.legalTitleEn;
+        });
+      };
+      syncLang();
+      if (!window.__faserfLegalLangBound) {
+        window.__faserfLegalLangBound = true;
+        window.addEventListener("faserf:lang-change", (e) => syncLang(e.detail?.lang));
+      }
+    };
+    hydrateLegal();
+    document.addEventListener("astro:page-load", hydrateLegal);
+  })();
+</script>

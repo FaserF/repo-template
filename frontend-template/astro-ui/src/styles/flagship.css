@@ -1,0 +1,371 @@
+@layer faserf.components {
+  .faserf-icon {
+    flex-shrink: 0;
+    vertical-align: middle;
+  }
+
+  /* Theme-synced dual screenshots (Light / Dark) */
+  .faserf-theme-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--faserf-radius-md, 14px);
+  }
+  .faserf-theme-img--light { display: none; }
+  .faserf-theme-img--dark { display: block; }
+
+  html[data-faserf-theme="light"] .faserf-theme-img--light,
+  html[data-theme="light"] .faserf-theme-img--light { display: block; }
+  html[data-faserf-theme="light"] .faserf-theme-img--dark,
+  html[data-theme="light"] .faserf-theme-img--dark { display: none; }
+
+  @media (prefers-color-scheme: light) {
+    html[data-faserf-theme="auto"] .faserf-theme-img--light { display: block; }
+    html[data-faserf-theme="auto"] .faserf-theme-img--dark { display: none; }
+  }
+
+  /* ProductHeroStage */
+  .faserf-hero-stage {
+    position: relative;
+    padding-block: clamp(2.5rem, 6vw, 5rem) clamp(2rem, 4vw, 3.5rem);
+    text-align: center;
+  }
+  .faserf-hero-stage__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .faserf-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.36rem 0.9rem;
+    border-radius: var(--faserf-radius-full, 999px);
+    border: 1px solid var(--faserf-glass-border-strong, var(--faserf-border));
+    background: var(--faserf-accent-soft);
+    color: var(--faserf-accent-text);
+    font-size: var(--faserf-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    margin-bottom: var(--faserf-space-md, 1rem);
+  }
+  .faserf-pill--warn {
+    background: var(--faserf-warn-soft);
+    color: var(--faserf-warn);
+    border-color: color-mix(in oklch, var(--faserf-warn) 38%, transparent);
+  }
+  .faserf-pill--ok {
+    background: var(--faserf-ok-soft);
+    color: var(--faserf-ok);
+    border-color: color-mix(in oklch, var(--faserf-ok) 38%, transparent);
+  }
+  .faserf-hero-stage__title {
+    margin: 0 0 var(--faserf-space-md, 1rem);
+    max-width: 22ch;
+    font-size: clamp(2.35rem, 5.5vw, 4.15rem);
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    font-weight: 800;
+  }
+  .faserf-hero-stage__gradient {
+    background: linear-gradient(125deg, var(--faserf-text) 0%, var(--faserf-accent-text) 65%, var(--faserf-accent) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .faserf-hero-stage__subtitle {
+    margin: 0 0 var(--faserf-space-xl, 2rem);
+    max-width: 62ch;
+    font-size: clamp(1rem, 1.6vw, 1.18rem);
+    color: var(--faserf-text-muted);
+    line-height: var(--faserf-leading-relaxed, 1.7);
+  }
+  .faserf-hero-stage__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--faserf-space-sm, 0.75rem);
+    margin-bottom: var(--faserf-space-xl, 2rem);
+  }
+  .faserf-stage-frame {
+    position: relative;
+    width: 100%;
+    max-width: 1080px;
+    margin-inline: auto;
+    padding: clamp(0.45rem, 1vw, 0.75rem);
+    border-radius: var(--faserf-radius-xl, 24px);
+    border: 1px solid var(--faserf-glass-border-strong, var(--faserf-border));
+    background: var(--faserf-glass-bg, var(--faserf-surface));
+    box-shadow: var(--faserf-shadow-4), inset 0 1px 0 var(--faserf-glass-specular, transparent);
+    backdrop-filter: var(--faserf-glass-blur, blur(24px));
+    -webkit-backdrop-filter: var(--faserf-glass-blur, blur(24px));
+  }
+  .faserf-stage-frame img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: calc(var(--faserf-radius-xl, 24px) - 6px);
+  }
+
+  @keyframes faserf-stage-depth {
+    from { opacity: 0.78; transform: translate3d(0, 26px, 0) scale(0.975); }
+    to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  }
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @media (prefers-reduced-motion: no-preference) {
+      .faserf-stage-frame[data-stage-depth] {
+        animation: faserf-stage-depth linear both;
+        animation-timeline: view();
+        animation-range: entry 0% cover 36%;
+      }
+    }
+  }
+
+  /* InteractiveShowcaseTabs */
+  .faserf-showcase__tablist {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    border-block-end: 1px solid var(--faserf-border);
+    margin-bottom: var(--faserf-space-lg, 1.5rem);
+  }
+  .faserf-showcase__tab {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: var(--faserf-tap-min, 44px);
+    padding: 0.55rem 0.95rem;
+    border: 0;
+    border-block-end: 3px solid transparent;
+    background: transparent;
+    color: var(--faserf-text-muted);
+    font: inherit;
+    font-size: var(--faserf-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    margin-block-end: -1px;
+    transition: color var(--faserf-duration-fast, 160ms) var(--faserf-ease-standard);
+  }
+  .faserf-showcase__tab:hover { color: var(--faserf-text); }
+  .faserf-showcase__tab[aria-selected="true"] {
+    color: var(--faserf-accent-text);
+    border-block-end: 3px solid var(--faserf-accent);
+  }
+  .faserf-showcase__tab:focus-visible {
+    outline: 2px solid var(--faserf-focus-ring);
+    outline-offset: -2px;
+    border-radius: var(--faserf-radius-xs, 6px);
+  }
+  .faserf-showcase__panel { padding: 0; border: 0; margin: 0; }
+  .faserf-showcase__panel-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+    gap: var(--faserf-space-lg, 1.5rem);
+    align-items: center;
+    padding: var(--faserf-space-lg, 1.5rem);
+    border-radius: var(--faserf-radius-lg, 18px);
+    border: 1px solid var(--faserf-glass-border, var(--faserf-border));
+    background: var(--faserf-glass-surface-2, var(--faserf-surface));
+    box-shadow: var(--faserf-shadow-2), inset 0 1px 0 var(--faserf-glass-highlight, transparent);
+  }
+  @media (max-width: 860px) {
+    .faserf-showcase__panel-inner { grid-template-columns: 1fr; }
+  }
+  .faserf-showcase__bullets {
+    margin: 0.75rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    color: var(--faserf-text-muted);
+    font-size: var(--faserf-text-sm);
+  }
+  .faserf-showcase__bullets li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  /* BentoCard */
+  .faserf-bento-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: var(--faserf-space-lg, 1.5rem);
+    border-radius: var(--faserf-radius-xl, 24px);
+    border: 1px solid var(--faserf-glass-border, var(--faserf-border));
+    background: var(--faserf-glass-surface-2, var(--faserf-surface));
+    box-shadow: var(--faserf-shadow-1), inset 0 1px 0 var(--faserf-glass-specular, transparent);
+    backdrop-filter: var(--faserf-glass-blur, blur(20px));
+    -webkit-backdrop-filter: var(--faserf-glass-blur, blur(20px));
+    transition: transform var(--faserf-duration-base, 240ms) var(--faserf-ease-emphasized),
+      border-color var(--faserf-duration-base, 240ms) var(--faserf-ease-standard);
+  }
+  .faserf-bento-card:hover {
+    transform: translate3d(0, -2px, 0);
+    border-color: var(--faserf-glass-border-strong, var(--faserf-accent));
+  }
+  .faserf-bento-card__badge {
+    width: 2.5rem;
+    height: 2.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--faserf-radius-md, 14px);
+    background: var(--faserf-accent-soft);
+    color: var(--faserf-accent-text);
+    border: 1px solid color-mix(in oklch, var(--faserf-accent) 26%, transparent);
+  }
+  .faserf-bento-card__title {
+    margin: 0;
+    font-size: var(--faserf-text-xl);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .faserf-bento-card__body {
+    margin: 0;
+    color: var(--faserf-text-muted);
+    font-size: var(--faserf-text-sm);
+    line-height: 1.6;
+  }
+  .faserf-bento-card__media {
+    margin-top: auto;
+    padding-top: 0.5rem;
+  }
+
+  /* ComparisonMatrix & ProjectNoticeCard */
+  .faserf-callout {
+    display: flex;
+    gap: 0.9rem;
+    align-items: flex-start;
+    padding: 1.15rem 1.35rem;
+    border-radius: var(--faserf-radius-lg, 18px);
+    border: 1px solid var(--faserf-glass-border-strong, var(--faserf-border));
+    background: var(--faserf-surface-2);
+    margin-bottom: var(--faserf-space-lg, 1.5rem);
+  }
+  .faserf-callout--warn {
+    background: var(--faserf-warn-soft);
+    border-color: color-mix(in oklch, var(--faserf-warn) 40%, transparent);
+  }
+  .faserf-callout--info {
+    background: var(--faserf-info-soft);
+    border-color: color-mix(in oklch, var(--faserf-info) 40%, transparent);
+  }
+  .faserf-callout--ok {
+    background: var(--faserf-ok-soft);
+    border-color: color-mix(in oklch, var(--faserf-ok) 40%, transparent);
+  }
+  .faserf-table-wrap {
+    overflow-x: auto;
+    border-radius: var(--faserf-radius-lg, 18px);
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface);
+  }
+  .faserf-compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--faserf-text-sm);
+  }
+  .faserf-compare-table th,
+  .faserf-compare-table td {
+    padding: 0.9rem 1.1rem;
+    text-align: left;
+    border-block-end: 1px solid var(--faserf-border);
+    vertical-align: top;
+  }
+  .faserf-compare-table th {
+    font-weight: 700;
+    background: var(--faserf-surface-2);
+    color: var(--faserf-text);
+  }
+  .faserf-compare-table tr:last-child td { border-block-end: 0; }
+  .faserf-compare-table td[data-col="ours"] {
+    background: color-mix(in oklch, var(--faserf-accent) 6%, transparent);
+    color: var(--faserf-text);
+  }
+
+  /* Native <dialog> InterestModal */
+  dialog.faserf-dialog {
+    width: min(640px, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    border-radius: var(--faserf-radius-xl, 24px);
+    border: 1px solid var(--faserf-glass-border-strong, var(--faserf-border));
+    background: var(--faserf-surface);
+    color: var(--faserf-text);
+    box-shadow: var(--faserf-shadow-4);
+    overflow: auto;
+  }
+  dialog.faserf-dialog:modal { overscroll-behavior: contain; }
+  dialog.faserf-dialog::backdrop {
+    background: var(--faserf-overlay);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    overscroll-behavior: contain;
+  }
+  .faserf-dialog__inner { padding: var(--faserf-space-lg, 1.5rem); }
+  .faserf-dialog__header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .faserf-track-grid {
+    display: grid;
+    gap: 0.6rem;
+    margin: 0.75rem 0 1rem;
+  }
+  .faserf-track-option {
+    display: flex;
+    gap: 0.7rem;
+    align-items: flex-start;
+    padding: 0.8rem 0.95rem;
+    min-height: var(--faserf-tap-min, 44px);
+    border-radius: var(--faserf-radius-md, 14px);
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface-2);
+    cursor: pointer;
+  }
+  .faserf-track-option:has(input:checked) {
+    border-color: var(--faserf-accent);
+    background: var(--faserf-accent-soft);
+  }
+  .faserf-field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.8rem; }
+  .faserf-field label { font-size: var(--faserf-text-xs); font-weight: 700; color: var(--faserf-text); }
+  .faserf-input {
+    width: 100%;
+    min-height: var(--faserf-tap-min, 44px);
+    padding: 0.55rem 0.8rem;
+    border-radius: var(--faserf-radius-sm, 10px);
+    border: 1px solid var(--faserf-border-strong, var(--faserf-border));
+    background: var(--faserf-bg);
+    color: var(--faserf-text);
+    font: inherit;
+    font-size: var(--faserf-text-sm);
+  }
+  .faserf-input:focus-visible {
+    outline: 2px solid var(--faserf-focus-ring);
+    outline-offset: 1px;
+  }
+  .faserf-legal-doc { max-width: 72ch; margin-inline: auto; line-height: 1.7; }
+  .faserf-legal-doc h2 { margin-top: 2rem; font-size: var(--faserf-text-xl); }
+  .faserf-legal-doc p, .faserf-legal-doc li { color: var(--faserf-text-muted); }
+  .faserf-legal-doc [data-legal-lang] { display: none; }
+  .faserf-legal-doc[data-active-lang="en"] [data-legal-lang="en"],
+  .faserf-legal-doc[data-active-lang="de"] [data-legal-lang="de"] { display: block; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .faserf-bento-card,
+    .faserf-showcase__tab,
+    .faserf-stage-frame {
+      animation: none !important;
+      transition: none !important;
+      transform: none !important;
+    }
+  }
+}

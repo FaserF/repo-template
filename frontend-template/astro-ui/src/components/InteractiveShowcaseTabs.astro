@@ -1,0 +1,164 @@
+---
+import Icon from "./Icon.astro";
+
+export interface ShowcaseTab {
+  id: string;
+  label: string;
+  icon?: string;
+  title: string;
+  subtitle?: string;
+  bullets?: string[];
+  lightImage?: string;
+  darkImage?: string;
+  imageAlt?: string;
+  labelI18n?: string;
+  titleI18n?: string;
+  subtitleI18n?: string;
+  badge?: string;
+}
+
+export interface Props {
+  heading?: string;
+  lead?: string;
+  headingI18n?: string;
+  leadI18n?: string;
+  tabs: ShowcaseTab[];
+  id?: string;
+}
+
+const {
+  heading,
+  lead,
+  headingI18n,
+  leadI18n,
+  tabs = [],
+  id = "showcase",
+} = Astro.props;
+---
+
+<section class="faserf-section" id={id}>
+  <div class="faserf-container">
+    {heading && <h2 class="faserf-section__title" data-i18n={headingI18n}>{heading}</h2>}
+    {lead && <p class="faserf-section__lead" data-i18n={leadI18n}>{lead}</p>}
+
+    <div class="faserf-showcase" data-faserf-tabs={id}>
+      <div
+        class="faserf-showcase__tablist"
+        role="tablist"
+        aria-label={heading || "Showcase"}
+        focusgroup="tablist nomemory"
+      >
+        {tabs.map((tab, idx) => (
+          <button
+            type="button"
+            role="tab"
+            class="faserf-showcase__tab"
+            id={`${id}-tab-${tab.id}`}
+            aria-selected={idx === 0 ? "true" : "false"}
+            aria-controls={`${id}-panel-${tab.id}`}
+            tabindex={idx === 0 ? "0" : "-1"}
+          >
+            {tab.icon && <Icon name={tab.icon} size={16} />}
+            <span data-i18n={tab.labelI18n}>{tab.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {tabs.map((tab, idx) => {
+        const hasDual = Boolean(tab.lightImage && tab.darkImage);
+        const single = tab.darkImage || tab.lightImage;
+        return (
+          <div
+            role="tabpanel"
+            id={`${id}-panel-${tab.id}`}
+            aria-labelledby={`${id}-tab-${tab.id}`}
+            class="faserf-showcase__panel"
+            hidden={idx === 0 ? undefined : "until-found"}
+          >
+            <div class="faserf-showcase__panel-inner">
+              <div>
+                {tab.badge && <span class="faserf-pill">{tab.badge}</span>}
+                <h3 class="faserf-bento-card__title" data-i18n={tab.titleI18n}>{tab.title}</h3>
+                {tab.subtitle && (
+                  <p class="faserf-bento-card__body" style="margin-top:0.5rem;" data-i18n={tab.subtitleI18n}>
+                    {tab.subtitle}
+                  </p>
+                )}
+                {tab.bullets && tab.bullets.length > 0 && (
+                  <ul class="faserf-showcase__bullets">
+                    {tab.bullets.map((b, bIdx) => (
+                      <li>
+                        <Icon name="check" size={16} class="faserf-accent-icon" />
+                        <span data-i18n={tab.titleI18n ? `${tab.titleI18n}.bullet.${bIdx}` : undefined}>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {(hasDual || single) && (
+                <div>
+                  {hasDual ? (
+                    <>
+                      <picture class="faserf-theme-img faserf-theme-img--light">
+                        <img src={tab.lightImage} alt={tab.imageAlt || tab.title} loading="lazy" decoding="async" />
+                      </picture>
+                      <picture class="faserf-theme-img faserf-theme-img--dark">
+                        <img src={tab.darkImage} alt={tab.imageAlt || tab.title} loading="lazy" decoding="async" />
+                      </picture>
+                    </>
+                  ) : (
+                    <img class="faserf-theme-img" src={single} alt={tab.imageAlt || tab.title} loading="lazy" decoding="async" />
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const initTabs = () => {
+      document.querySelectorAll("[data-faserf-tabs]").forEach((root) => {
+        if (root.dataset.tabsBound) return;
+        root.dataset.tabsBound = "1";
+        const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
+        const panels = Array.from(root.querySelectorAll('[role="tabpanel"]'));
+        const activate = (targetTab, moveFocus = false) => {
+          const panelId = targetTab.getAttribute("aria-controls");
+          tabs.forEach((t) => {
+            const active = t === targetTab;
+            t.setAttribute("aria-selected", String(active));
+            t.tabIndex = active ? 0 : -1;
+          });
+          panels.forEach((p) => {
+            if (p.id === panelId) p.removeAttribute("hidden");
+            else p.setAttribute("hidden", "until-found");
+          });
+          if (moveFocus) targetTab.focus();
+        };
+        tabs.forEach((tab, idx) => {
+          tab.addEventListener("click", () => activate(tab, false));
+          tab.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowRight") { e.preventDefault(); activate(tabs[(idx + 1) % tabs.length], true); }
+            else if (e.key === "ArrowLeft") { e.preventDefault(); activate(tabs[(idx - 1 + tabs.length) % tabs.length], true); }
+            else if (e.key === "Home") { e.preventDefault(); activate(tabs[0], true); }
+            else if (e.key === "End") { e.preventDefault(); activate(tabs[tabs.length - 1], true); }
+          });
+        });
+        panels.forEach((panel) => {
+          panel.addEventListener("beforematch", () => {
+            const matchingTab = tabs.find((t) => t.getAttribute("aria-controls") === panel.id);
+            if (matchingTab) activate(matchingTab, false);
+          });
+        });
+      });
+    };
+    initTabs();
+    document.addEventListener("astro:page-load", initTabs);
+  })();
+</script>

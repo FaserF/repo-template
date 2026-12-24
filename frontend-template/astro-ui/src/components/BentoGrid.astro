@@ -1,0 +1,21 @@
+---
+export interface Props {
+  heading?: string;
+  lead?: string;
+  headingI18n?: string;
+  leadI18n?: string;
+  id?: string;
+}
+
+const { heading, lead, headingI18n, leadI18n, id } = Astro.props;
+---
+
+<section class="faserf-section" id={id}>
+  <div class="faserf-container">
+    {heading && <h2 class="faserf-section__title" data-i18n={headingI18n}>{heading}</h2>}
+    {lead && <p class="faserf-section__lead" data-i18n={leadI18n}>{lead}</p>}
+    <div class="faserf-bento">
+      <slot />
+    </div>
+  </div>
+</section>

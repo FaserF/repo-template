@@ -31,8 +31,8 @@ const {
   showAiNotice = true,
   links = [],
   legalLinks = [
-    { label: "Imprint", href: "https://fabiseitz.de/impressum.html", i18nKey: "footer.imprint" },
-    { label: "Privacy Policy", href: "https://fabiseitz.de/datenschutzerklaerung.html", i18nKey: "footer.privacy" },
+    { label: "Imprint (§ 5 DDG)", href: "https://fabiseitz.de/impressum", i18nKey: "footer.imprint" },
+    { label: "Privacy Policy (DSGVO)", href: "https://fabiseitz.de/datenschutzerklaerung", i18nKey: "footer.privacy" },
   ],
   copyright = `© ${year} ${brand}`,
 } = Astro.props;
@@ -120,6 +120,8 @@ const isExternal = (href: string) => href.startsWith("http");
         {meta.aiNotice}
       </p>
     )}
+
+    <slot name="disclaimer" />
 
     <div class="faserf-footer__bottom">
       <span>{copyright}</span>

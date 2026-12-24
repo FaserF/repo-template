@@ -1,0 +1,123 @@
+site:
+  title: "FaserF Website Template"
+  description: "Flagship Astro 7 + @faserf/astro-ui product website with integrated documentation."
+  url: "https://faserf.github.io"
+  base_path: "/"
+  repo_url: "https://github.com/FaserF/repo-template"
+  default_lang: "en"
+  legal:
+    name: "Fabian Seitz"
+    email: "contact@fabiseitz.de"
+    hosting_provider: "both"
+    uses_turnstile: false
+    uses_github_api: false
+
+theme:
+  brand_hue: 252
+  brand_chroma: 0.16
+  default_mode: "auto"
+  eco: "app"
+
+hero:
+  status_pill: "Flagship Template · Astro 7"
+  status_tone: "ok"
+  status_icon: "sparkles"
+  title: "Ship polished product sites"
+  highlight: "with integrated docs."
+  subtitle: "Zero-CDN, OKLCH Light/Dark/OLED, bilingual EN/DE, accessible tabs & native modal, and German § 5 DDG legal pages."
+  actions:
+    - label: "Read Docs"
+      href: "/docs/"
+      variant: "primary"
+      icon: "book"
+    - label: "Share Feedback"
+      variant: "ghost"
+      icon: "mail"
+      command: "show-modal"
+      commandfor: "interest-modal"
+
+notice:
+  badge: "Template Preview"
+  title: "Declarative .website.yml engine"
+  body: "Every section on this page is generated from a validated .website.yml manifest alongside your repository docs/**/*.md files."
+  icon: "shield"
+  tone: "info"
+
+showcase_tabs:
+  heading: "Interactive Showcase"
+  lead: "Accessible tabs with focusgroup, hidden=until-found, and theme-synced previews."
+  tabs:
+    - id: "architecture"
+      label: "Architecture"
+      icon: "layers"
+      title: "Shared @faserf/astro-ui components"
+      subtitle: "Keep branding, accessibility, and legal compliance centralized in FaserF/repo-template."
+      bullets:
+        - "Zero external CDNs or tracking cookies (§ 25 Abs. 2 Nr. 2 TDDDG)"
+        - "Dynamic OKLCH brand hue with automatic contrast ramps"
+        - "Integrated /docs/ portal with search and GitHub alerts"
+    - id: "compliance"
+      label: "Compliance"
+      icon: "lock"
+      title: "German § 5 DDG & DSGVO ready"
+      subtitle: "Build-time LEGAL_IMPRESSUM_ADDRESS with anti-scraper rendering and noindex headers."
+      bullets:
+        - "§ 5 DDG and § 18 Abs. 2 MStV compliant imprint"
+        - "public/_headers sets X-Robots-Tag: noindex, nofollow, noarchive"
+        - "Native <dialog closedby=\"any\"> with pre-filled mailto fallback"
+
+bento:
+  heading: "Built for speed and clarity"
+  cards:
+    - title: "Zero-CDN Self-Hosted"
+      body: "Inline SVG Icon.astro and bundled IBM Plex Variable WOFF2 fonts keep pages private and fast."
+      icon: "shield"
+      col_span: 6
+    - title: "Integrated /docs/"
+      body: "Ingests docs/**/*.md, CHANGELOG.md, SECURITY.md, and ARCHITECTURE.md while excluding docs/index.html."
+      icon: "book"
+      col_span: 6
+      href: "/docs/"
+      link_label: "Browse docs"
+
+comparison:
+  heading: "Static Template vs. Flagship Engine"
+  gratitude:
+    title: "Built on open standards"
+    body: "Powered by Astro, Pagefind, and modern native web platform APIs."
+  other_col_label: "Legacy Static Docs"
+  ours_col_label: "website-template"
+  rows:
+    - feature: "Legal Compliance"
+      other: "Manual outdated pages"
+      ours: "§ 5 DDG, § 18 MStV, § 25 TDDDG built-in"
+    - feature: "Theme & Color"
+      other: "Fixed light/dark CSS"
+      ours: "OKLCH brand_hue + Auto/Light/Dark/OLED"
+
+editions_or_downloads:
+  heading: "Resources"
+  items:
+    - title: "Repository"
+      subtitle: "Source code, reusable workflows, and schema"
+      icon: "github"
+      href: "https://github.com/FaserF/repo-template"
+      cta_label: "Open GitHub"
+
+contact_modal:
+  enabled: true
+  id: "interest-modal"
+  email: "contact@fabiseitz.de"
+  subject_prefix: "Website Template Feedback"
+  tracks:
+    - id: "feedback"
+      label: "General Feedback"
+      description: "Share suggestions for improving the template."
+
+docs:
+  enabled: true
+  dir: "docs"
+  title: "Documentation"
+  include_changelog: true
+  include_security: true
+  include_architecture: true

@@ -1,0 +1,102 @@
+---
+import { getCollection, render } from "astro:content";
+import WebsiteLayout from "../../layouts/WebsiteLayout.astro";
+import { loadWebsiteConfig, withBase } from "../../lib/config";
+import "../../styles/docs.css";
+
+const cfg = loadWebsiteConfig();
+const base = cfg.site.basePrefix || "";
+const pages = cfg.docs.pages || [];
+const groups = new Map<string, typeof pages>();
+for (const p of pages) {
+  if (!groups.has(p.group)) groups.set(p.group, []);
+  groups.get(p.group)!.push(p);
+}
+
+const entries = await getCollection("docs");
+const indexEntry = entries.find((e) => e.id === "index" || e.id.toLowerCase() === "index");
+const rendered = indexEntry ? await render(indexEntry) : null;
+const Content = rendered?.Content;
+const headings = rendered?.headings?.filter((h) => h.depth >= 2 && h.depth <= 3) || [];
+const searchUrl = withBase("/docs-search.json", base);
+---
+
+<WebsiteLayout title={`${cfg.docs.title} · ${cfg.site.title}`} description={`Documentation for ${cfg.site.title}`}>
+  <div class="wt-docs-layout">
+    <aside class="wt-docs-sidebar" aria-label="Documentation navigation">
+      <input
+        type="search"
+        class="wt-docs-search-input"
+        id="wt-docs-search"
+        placeholder="Search docs…"
+        aria-label="Search documentation"
+        data-search-url={searchUrl}
+      />
+      <div id="wt-docs-search-results" class="wt-docs-search-results" hidden></div>
+
+      {[...groups.entries()].map(([group, items]) => (
+        <div>
+          <div class="wt-docs-group">{group}</div>
+          <ul class="wt-docs-nav-list">
+            {items.map((item) => (
+              <li>
+                <a class={`wt-docs-nav-link ${item.slug === "index" ? "is-active" : ""}`} href={item.url}>
+                  {item.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </aside>
+
+    <article class="wt-docs-article" data-pagefind-body>
+      <h1>{indexEntry?.data.title || cfg.docs.title}</h1>
+      {Content ? (
+        <Content />
+      ) : (
+        <p style="color:var(--faserf-text-muted);">
+          Select a page from the sidebar to explore the documentation for {cfg.site.title}.
+        </p>
+      )}
+    </article>
+
+    <aside class="wt-docs-toc" aria-label="On this page">
+      <div class="wt-docs-group">On this page</div>
+      {headings.length > 0 ? (
+        headings.map((h) => <a href={`#${h.slug}`} data-depth={h.depth}>{h.text}</a>)
+      ) : (
+        <p style="font-size:var(--faserf-text-xs);color:var(--faserf-text-subtle);margin:0;">{pages.length} page(s)</p>
+      )}
+    </aside>
+  </div>
+</WebsiteLayout>
+
+<script is:inline>
+  (() => {
+    const input = document.getElementById("wt-docs-search");
+    const box = document.getElementById("wt-docs-search-results");
+    if (!input || !box) return;
+    let index = null;
+    input.addEventListener("input", async () => {
+      const q = input.value.trim().toLowerCase();
+      if (!q) { box.hidden = true; box.textContent = ""; return; }
+      if (!index) {
+        try { index = await fetch(input.dataset.searchUrl).then((r) => r.json()); }
+        catch { index = []; }
+      }
+      const hits = index.filter((p) =>
+        p.title.toLowerCase().includes(q) || (p.excerpt || "").toLowerCase().includes(q)
+      ).slice(0, 8);
+      box.textContent = "";
+      if (!hits.length) { box.hidden = true; return; }
+      for (const h of hits) {
+        const a = document.createElement("a");
+        a.href = h.url;
+        a.textContent = `${h.title} (${h.group})`;
+        box.appendChild(a);
+      }
+      box.hidden = false;
+    });
+  })();
+</script>

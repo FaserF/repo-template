@@ -1,6 +1,6 @@
 {
   "name": "@faserf/astro-ui",
-  "version": "8.9.0",
+  "version": "8.10.0",
   "description": "Centralized Astro 7 layout, glassmorphic navbar, footer, View Transitions & UI components for FaserF websites and GitHub Pages",
   "license": "MIT",
   "type": "module",
@@ -15,7 +15,18 @@
   "exports": {
     "./styles.css": "./src/styles/astro-ui.css",
     "./i18n": "./src/lib/i18n.ts",
-    "./components/*": "./src/components/*"
+    "./icons": "./src/lib/icons.ts",
+    "./components/*": "./src/components/*",
+    "./components/Icon.astro": "./src/components/Icon.astro",
+    "./components/ProductHeroStage.astro": "./src/components/ProductHeroStage.astro",
+    "./components/InteractiveShowcaseTabs.astro": "./src/components/InteractiveShowcaseTabs.astro",
+    "./components/BentoGrid.astro": "./src/components/BentoGrid.astro",
+    "./components/BentoCard.astro": "./src/components/BentoCard.astro",
+    "./components/ComparisonMatrix.astro": "./src/components/ComparisonMatrix.astro",
+    "./components/ProjectNoticeCard.astro": "./src/components/ProjectNoticeCard.astro",
+    "./components/InterestModal.astro": "./src/components/InterestModal.astro",
+    "./components/LegalImprint.astro": "./src/components/LegalImprint.astro",
+    "./components/LegalPrivacy.astro": "./src/components/LegalPrivacy.astro"
   },
   "files": [
     "src/"

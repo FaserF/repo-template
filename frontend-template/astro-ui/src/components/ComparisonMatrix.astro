@@ -1,0 +1,112 @@
+---
+import Icon from "./Icon.astro";
+
+export interface ComparisonRow {
+  feature: string;
+  other: string;
+  ours: string;
+  featureI18n?: string;
+  otherI18n?: string;
+  oursI18n?: string;
+}
+
+export interface Props {
+  heading?: string;
+  lead?: string;
+  headingI18n?: string;
+  leadI18n?: string;
+  gratitudeTitle?: string;
+  gratitudeBody?: string;
+  gratitudeLink?: string;
+  gratitudeLinkLabel?: string;
+  gratitudeTitleI18n?: string;
+  gratitudeBodyI18n?: string;
+  featureColLabel?: string;
+  otherColLabel: string;
+  oursColLabel: string;
+  rows: ComparisonRow[];
+  id?: string;
+}
+
+const {
+  heading,
+  lead,
+  headingI18n,
+  leadI18n,
+  gratitudeTitle,
+  gratitudeBody,
+  gratitudeLink,
+  gratitudeLinkLabel,
+  gratitudeTitleI18n,
+  gratitudeBodyI18n,
+  featureColLabel = "Capability",
+  otherColLabel,
+  oursColLabel,
+  rows = [],
+  id = "comparison",
+} = Astro.props;
+---
+
+<section class="faserf-section" id={id}>
+  <div class="faserf-container">
+    {heading && <h2 class="faserf-section__title" data-i18n={headingI18n}>{heading}</h2>}
+    {lead && <p class="faserf-section__lead" data-i18n={leadI18n}>{lead}</p>}
+
+    {(gratitudeTitle || gratitudeBody) && (
+      <div class="faserf-callout faserf-callout--ok" data-reveal>
+        <span class="faserf-bento-card__badge" style="flex-shrink:0;">
+          <Icon name="heart" size={18} />
+        </span>
+        <div>
+          {gratitudeTitle && (
+            <strong style="display:block;font-size:var(--faserf-text-base);margin-bottom:0.25rem;" data-i18n={gratitudeTitleI18n}>
+              {gratitudeTitle}
+            </strong>
+          )}
+          {gratitudeBody && (
+            <p style="margin:0;color:var(--faserf-text-muted);font-size:var(--faserf-text-sm);line-height:1.6;" data-i18n={gratitudeBodyI18n}>
+              {gratitudeBody}
+            </p>
+          )}
+          {gratitudeLink && (
+            <a
+              href={gratitudeLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              style="display:inline-flex;align-items:center;gap:0.35rem;margin-top:0.5rem;font-size:var(--faserf-text-sm);font-weight:600;color:var(--faserf-accent-text);min-height:var(--faserf-tap-min,44px);"
+            >
+              <span>{gratitudeLinkLabel || gratitudeLink}</span>
+              <Icon name="external-link" size={14} />
+            </a>
+          )}
+        </div>
+      </div>
+    )}
+
+    <div class="faserf-table-wrap" data-reveal>
+      <table class="faserf-compare-table">
+        <thead>
+          <tr>
+            <th scope="col">{featureColLabel}</th>
+            <th scope="col">{otherColLabel}</th>
+            <th scope="col">{oursColLabel}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr>
+              <th scope="row" style="background:transparent;font-weight:600;" data-i18n={row.featureI18n}>{row.feature}</th>
+              <td data-i18n={row.otherI18n}>{row.other}</td>
+              <td data-col="ours" data-i18n={row.oursI18n}>
+                <span style="display:inline-flex;align-items:flex-start;gap:0.4rem;">
+                  <Icon name="check" size={15} />
+                  <span>{row.ours}</span>
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

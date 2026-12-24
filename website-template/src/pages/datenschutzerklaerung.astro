@@ -1,0 +1,26 @@
+---
+import WebsiteLayout from "../layouts/WebsiteLayout.astro";
+import LegalPrivacy from "@faserf/astro-ui/components/LegalPrivacy.astro";
+import { loadWebsiteConfig } from "../lib/config";
+
+const cfg = loadWebsiteConfig();
+const legal = cfg.site.legal || {};
+---
+
+<WebsiteLayout
+  title={`Privacy Policy · ${cfg.site.title}`}
+  description="Privacy policy pursuant to DSGVO and § 25 Abs. 2 Nr. 2 TDDDG."
+  robots="noindex, nofollow, noarchive"
+>
+  <section class="faserf-section">
+    <LegalPrivacy
+      controller={legal.name || "Fabian Seitz"}
+      email={legal.email || "contact@fabiseitz.de"}
+      hostingProvider={legal.hosting_provider || "both"}
+      usesTurnstile={Boolean(legal.uses_turnstile)}
+      contactEndpoint={legal.contact_endpoint || ""}
+      usesGitHubApi={Boolean(legal.uses_github_api)}
+      defaultLang={cfg.site.default_lang || "en"}
+    />
+  </section>
+</WebsiteLayout>
