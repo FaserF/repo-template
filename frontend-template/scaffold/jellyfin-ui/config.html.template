@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" data-faserf-eco="jellyfin" data-faserf-theme="auto">
+<head>
+  <meta charset="utf-8" />
+  <title>__TITLE__</title>
+  <link rel="stylesheet" href="assets/ui-core.css" />
+  <link rel="stylesheet" href="assets/faserf-jellyfin-ui.css" />
+</head>
+<body>
+  <div id="__DOMAIN__ConfigPage" data-role="page" class="page type-interior pluginConfigurationPage faserf-jf-page">
+    <div data-role="content">
+      <div class="content-primary faserf-jf-container">
+        <header class="faserf-jf-header">
+          <h1>__TITLE__</h1>
+          <faserf-theme-switch></faserf-theme-switch>
+        </header>
+        <form id="__DOMAIN__ConfigForm" class="faserf-jf-card">
+          <div class="inputContainer">
+            <label class="inputLabel" for="enabledToggle">Enable plugin</label>
+            <input id="enabledToggle" type="checkbox" class="faserf-jf-checkbox" />
+          </div>
+          <div class="faserf-jf-actions">
+            <button type="submit" class="faserf-btn faserf-btn--primary" style="min-height:44px">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="assets/ui-core.js"></script>
+  <script type="module" src="config.js"></script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-faserf-theme="auto" data-faserf-eco="app">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -10,8 +10,16 @@
   <script>
     (function () {
       try {
-        var t = localStorage.getItem("automorph-theme") || "dark";
-        document.documentElement.setAttribute("data-theme", t);
+        var mode = localStorage.getItem("faserf-theme") || localStorage.getItem("automorph-theme") || "auto";
+        var oled = localStorage.getItem("faserf-oled") === "1";
+        var eff = mode === "light" || mode === "dark"
+          ? mode
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+        var root = document.documentElement;
+        root.setAttribute("data-faserf-theme", mode);
+        root.setAttribute("data-theme", eff);
+        if (eff === "dark" && oled) root.setAttribute("data-faserf-oled", "");
+        else root.removeAttribute("data-faserf-oled");
       } catch (_e) {}
     })();
   </script>
@@ -26,7 +34,10 @@
       <div class="nav-actions">
         <span id="mode-badge" class="badge badge-info" title="Portal API mode">Static</span>
         <button id="btn-rebuild-all" class="btn btn-primary btn-sm" type="button" hidden>Rebuild All</button>
-        <button id="btn-theme" class="btn btn-ghost btn-sm" type="button" aria-label="Toggle theme">Theme</button>
+        <div class="theme-group" role="group" aria-label="Theme mode">
+          <button id="btn-theme" class="btn btn-ghost btn-sm" type="button" aria-label="Cycle theme (auto, light, dark)">Auto</button>
+          <button id="btn-oled" class="btn btn-ghost btn-sm" type="button" aria-pressed="false" aria-label="Toggle OLED true-black dark mode">OLED</button>
+        </div>
       </div>
     </div>
   </header>
@@ -52,14 +63,14 @@
     </section>
 
     <nav class="tabs" role="tablist" aria-label="Portal sections">
-      <button class="tab active" role="tab" aria-selected="true" data-tab="apps" type="button">Apps &amp; APKs</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="runs" type="button">Workflow Runs</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="feeds" type="button">F-Droid &amp; Obtainium</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="inspector" type="button">APK Inspector</button>
-      <button class="tab" role="tab" aria-selected="false" data-tab="reports" type="button">Reports</button>
+      <button id="tab-apps" class="tab active" role="tab" aria-selected="true" aria-controls="panel-apps" tabindex="0" data-tab="apps" type="button">Apps &amp; APKs</button>
+      <button id="tab-runs" class="tab" role="tab" aria-selected="false" aria-controls="panel-runs" tabindex="-1" data-tab="runs" type="button">Workflow Runs</button>
+      <button id="tab-feeds" class="tab" role="tab" aria-selected="false" aria-controls="panel-feeds" tabindex="-1" data-tab="feeds" type="button">F-Droid &amp; Obtainium</button>
+      <button id="tab-inspector" class="tab" role="tab" aria-selected="false" aria-controls="panel-inspector" tabindex="-1" data-tab="inspector" type="button">APK Inspector</button>
+      <button id="tab-reports" class="tab" role="tab" aria-selected="false" aria-controls="panel-reports" tabindex="-1" data-tab="reports" type="button">Reports</button>
     </nav>
 
-    <section id="panel-apps" class="tab-panel active" role="tabpanel">
+    <section id="panel-apps" class="tab-panel active" role="tabpanel" aria-labelledby="tab-apps">
       <div class="panel-header">
         <div>
           <h2>Managed Applications</h2>
@@ -73,7 +84,7 @@
       <div id="apps-grid" class="apps-grid" aria-live="polite"></div>
     </section>
 
-    <section id="panel-runs" class="tab-panel" role="tabpanel" hidden>
+    <section id="panel-runs" class="tab-panel" role="tabpanel" aria-labelledby="tab-runs" hidden>
       <div class="panel-header">
         <div>
           <h2>GitHub Actions Runs</h2>
@@ -81,10 +92,10 @@
         </div>
         <button id="btn-refresh-runs" class="btn btn-ghost btn-sm" type="button">Refresh</button>
       </div>
-      <div id="runs-list" class="runs-list"></div>
+      <div id="runs-list" class="runs-list" aria-live="polite"></div>
     </section>
 
-    <section id="panel-feeds" class="tab-panel" role="tabpanel" hidden>
+    <section id="panel-feeds" class="tab-panel" role="tabpanel" aria-labelledby="tab-feeds" hidden>
       <div class="panel-header">
         <div>
           <h2>Client Sync Feeds</h2>
@@ -96,7 +107,7 @@
           <h3>F-Droid Repository (v2)</h3>
           <p class="muted">Compatible with F-Droid, Droid-ify, and Neo Store.</p>
           <div class="copy-row">
-            <input id="fdroid-url" class="input" type="text" readonly>
+            <input id="fdroid-url" class="input" type="text" readonly aria-label="F-Droid repository URL">
             <button class="btn btn-secondary btn-sm" data-copy="fdroid-url" type="button">Copy</button>
             <button class="btn btn-ghost btn-sm" data-qr="fdroid-url" type="button">QR</button>
           </div>
@@ -109,7 +120,7 @@
           <h3>Obtainium Config Export</h3>
           <p class="muted">Import all managed apps in one tap into Obtainium.</p>
           <div class="copy-row">
-            <input id="obtainium-url" class="input" type="text" readonly>
+            <input id="obtainium-url" class="input" type="text" readonly aria-label="Obtainium config URL">
             <button class="btn btn-secondary btn-sm" data-copy="obtainium-url" type="button">Copy</button>
             <button class="btn btn-ghost btn-sm" data-qr="obtainium-url" type="button">QR</button>
           </div>
@@ -120,21 +131,27 @@
       </div>
     </section>
 
-    <section id="panel-inspector" class="tab-panel" role="tabpanel" hidden>
+    <section id="panel-inspector" class="tab-panel" role="tabpanel" aria-labelledby="tab-inspector" hidden>
       <div class="panel-header">
         <div>
           <h2>Client-Side APK Inspector</h2>
           <p class="muted">Inspect ABIs, DEX count, manifest presence, and signatures locally in your browser. Zero upload.</p>
         </div>
       </div>
-      <div id="inspector-dropzone" class="dropzone" tabindex="0">
-        <p>Drop a local <code>.apk</code> / <code>.apks</code> / <code>.xapk</code> file here, or click to select.</p>
+      <div
+        id="inspector-dropzone"
+        class="dropzone"
+        role="button"
+        tabindex="0"
+        aria-label="Drop or select an APK, APKS, or XAPK file to inspect locally"
+      >
+        <p>Drop a local <code>.apk</code> / <code>.apks</code> / <code>.xapk</code> file here, or press Enter / click to select.</p>
         <input id="inspector-file" type="file" accept=".apk,.apks,.apkm,.xapk,.zip" hidden>
       </div>
-      <div id="inspector-output" class="card" hidden></div>
+      <div id="inspector-output" class="card" aria-live="polite" hidden></div>
     </section>
 
-    <section id="panel-reports" class="tab-panel" role="tabpanel" hidden>
+    <section id="panel-reports" class="tab-panel" role="tabpanel" aria-labelledby="tab-reports" hidden>
       <div class="panel-header">
         <div>
           <h2>Build Reports</h2>
@@ -150,7 +167,7 @@
     <form id="form-app" method="dialog" class="modal-body">
       <div class="modal-header">
         <h3 id="modal-app-title">Add Managed App</h3>
-        <button id="modal-app-close" class="btn btn-ghost btn-sm" type="button" aria-label="Close">✕</button>
+        <button id="modal-app-close" class="btn btn-ghost btn-sm" type="button" aria-label="Close">X</button>
       </div>
       <label class="field">
         <span>App Name (slug)</span>
@@ -164,7 +181,7 @@
         <span>Architectures (comma-separated)</span>
         <input id="field-arches" class="input" type="text" value="arm64-v8a" required>
       </label>
-      <p id="form-app-error" class="error-text" hidden></p>
+      <p id="form-app-error" class="error-text" role="alert" hidden></p>
       <div class="modal-footer">
         <button id="modal-app-cancel" class="btn btn-ghost btn-sm" type="button">Cancel</button>
         <button class="btn btn-primary btn-sm" type="submit">Save to Repo</button>
@@ -176,7 +193,7 @@
     <div class="modal-body modal-qr-body">
       <div class="modal-header">
         <h3>Scan URL</h3>
-        <button id="modal-qr-close" class="btn btn-ghost btn-sm" type="button" aria-label="Close">✕</button>
+        <button id="modal-qr-close" class="btn btn-ghost btn-sm" type="button" aria-label="Close">X</button>
       </div>
       <div id="qr-container" class="qr-box"></div>
       <p id="qr-url-label" class="muted mono small"></p>
@@ -187,7 +204,7 @@
 
   <footer class="footer container">
     <span id="footer-repo" class="muted small">AutoMorph Portal</span>
-    <span class="muted small">Inspired by <a href="https://github.com/holjab/AutoMorph" target="_blank" rel="noopener">holjab/AutoMorph</a> · Centralized via repo-template</span>
+    <span class="muted small">Powered by @faserf/tokens &amp; @faserf/ui-core v10.0.0 · <a href="https://github.com/holjab/AutoMorph" target="_blank" rel="noopener">holjab/AutoMorph</a></span>
   </footer>
 
   <script src="js/apk-inspector.js"></script>

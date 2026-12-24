@@ -114,9 +114,15 @@
   color: var(--faserf-on-accent, #ffffff);
 }
 .faserf-release-badge--pre {
-  background: color-mix(in oklch, #f59e0b 20%, transparent);
-  color: #f59e0b;
+  background: color-mix(in oklch, #f59e0b 18%, transparent);
+  color: var(--faserf-warn-text, #f59e0b);
   border: 1px solid color-mix(in oklch, #f59e0b 45%, transparent);
+}
+:root[data-theme="light"] .faserf-release-badge--pre,
+:root[data-faserf-theme="light"] .faserf-release-badge--pre {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #d97706;
 }
 .faserf-release-date,
 .faserf-release-assets {
@@ -155,14 +161,12 @@
   }
 }
 
-/* Bento glassmorphic cards */
+/* Solid elevated cards (chrome-only Liquid Glass policy) */
 .card {
   border-radius: 16px;
   background: var(--sl-color-gray-6);
   border: 1px solid var(--sl-color-hairline);
   box-shadow: var(--faserf-inner-highlight), 0 8px 24px rgba(0, 0, 0, 0.14);
-  backdrop-filter: blur(18px) saturate(165%);
-  -webkit-backdrop-filter: blur(18px) saturate(165%);
   transition:
     transform 220ms var(--faserf-spring, cubic-bezier(0.22, 1, 0.36, 1)),
     border-color 180ms ease,

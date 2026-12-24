@@ -1,17 +1,9 @@
 #!/usr/bin/env node
 /**
- * Centralized FaserF Interactive Playwright E2E Suite v6.0
- * Supports both static dist/ serving and live --url servers with --health-url warmup:
- *   - ZERO local/API HTTP 4xx/5xx responses (ignoring optional favicon/avatar 404s)
- *   - Zero uncaught pageerrors & console errors, zero broken images, zero horizontal overflow
- *   - Desktop (1440x900), Tablet (820x1180), Mobile (390x844), and compact (1024x600) checks
- *   - Light & Dark theme verification (--themes light,dark)
- *   - @axe-core/playwright WCAG 2.2 AA scan (fails on serious/critical) across viewports & themes
- *   - PWA installability check (manifest link, required fields, 192+512 incl. maskable, SW registered for non-HA apps)
- *   - Adaptive Shell (<=640px bottom dock, >=641px top pill) + data-faserf-theme + language dropdown (astro mode)
- *   - Runtime .faserf-low-perf check (verifies CSS disables transitions/animations)
- *   - Optional --check-offline resilience test (context.setOffline(true) -> recover)
- *   - Optional --screenshots directory for CI artifact inspection
+ * Centralized FaserF Interactive Playwright E2E Suite v10.0.0
+ *   - Viewports: 1440x900, 820x1180, 390x844, 1024x600 | Themes: --themes light,dark,oled
+ *   - Zero local HTTP 4xx/5xx, pageerrors, console errors, broken images, horizontal overflow
+ *   - @axe-core/playwright WCAG 2.2 AA, PWA manifest/SW, .faserf-low-perf, --check-offline, --screenshots <dir>
  */
 import http from "node:http";
 import fs from "node:fs";
@@ -23,17 +15,10 @@ const playwrightPath = process.env.PLAYWRIGHT_PATH || "playwright";
 const { chromium } = require(playwrightPath);
 
 let AxeBuilder = null;
-try {
-  ({ AxeBuilder } = require("@axe-core/playwright"));
-} catch {
-  // Handled when running axe check below.
-}
+try { ({ AxeBuilder } = require("@axe-core/playwright")); } catch {}
 
 const args = process.argv.slice(2);
-const getArg = (flag, def) => {
-  const idx = args.indexOf(flag);
-  return idx >= 0 && args[idx + 1] ? args[idx + 1] : def;
-};
+const getArg = (flag, def) => { const idx = args.indexOf(flag); return idx >= 0 && args[idx + 1] ? args[idx + 1] : def; };
 
 const distDir = path.resolve(getArg("--dist", "dist"));
 const liveUrl = getArg("--url", "").replace(/\/$/, "");
@@ -50,11 +35,11 @@ const skipAxe = args.includes("--skip-axe");
 const smokeMode = args.includes("--smoke");
 const haMock = args.includes("--ha-mock");
 const maxCls = Number(getArg("--max-cls", "0.15"));
-const themesArg = args.includes("--themes") ? getArg("--themes", "light,dark") : smokeMode ? "dark" : "light,dark";
+const themesArg = args.includes("--themes") ? getArg("--themes", "light,dark,oled") : smokeMode ? "dark" : "light,dark,oled";
 const themes = themesArg
   .split(",")
   .map((t) => t.trim().toLowerCase())
-  .filter((t) => t === "light" || t === "dark");
+  .filter((t) => t === "light" || t === "dark" || t === "oled");
 if (themes.length === 0) themes.push("dark");
 const checkPwa =
   mode !== "ha-panel" && (args.includes("--check-pwa") || mode === "astro" || mode === "pages");
@@ -227,11 +212,23 @@ try {
 
   for (const theme of themes) {
     for (const vp of viewports) {
-      const tag = `${vp.name}-${theme}`;
+      const tag = `${vp.name}-${vp.width}x${vp.height}-${theme}`;
       const ctx = await browser.newContext({
         viewport: { width: vp.width, height: vp.height },
-        colorScheme: theme,
+        colorScheme: theme === "light" ? "light" : "dark",
       });
+      await ctx.addInitScript((t) => {
+        const apply = () => {
+          const r = document.documentElement;
+          if (!r) return;
+          const eff = t === "light" ? "light" : "dark";
+          r.setAttribute("data-faserf-theme", eff);
+          r.setAttribute("data-theme", eff);
+          t === "oled" ? r.setAttribute("data-faserf-oled", "") : r.removeAttribute("data-faserf-oled");
+        };
+        try { localStorage.setItem("faserf-theme", t === "light" ? "light" : "dark"); localStorage.setItem("faserf-oled", t === "oled" ? "1" : "0"); } catch {}
+        apply(); document.addEventListener("DOMContentLoaded", apply);
+      }, theme);
       await ctx.addInitScript(() => {
         window.__faserfCls = 0;
         window.__faserfClsSources = [];

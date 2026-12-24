@@ -1,0 +1,42 @@
+/**
+ * Jellyfin Plugin Configuration Page Controller (@faserf/jellyfin-ui v10.0.0)
+ * Copy ui-core.js, ui-core.css, and faserf-jellyfin-ui.css into plugin assets/.
+ */
+const PLUGIN_ID = "__PLUGIN_ID__";
+
+export async function loadPluginConfig() {
+  if (!window.ApiClient?.getPluginConfiguration) {
+    return { Enabled: true };
+  }
+  return window.ApiClient.getPluginConfiguration(PLUGIN_ID);
+}
+
+export async function savePluginConfig(config) {
+  if (!window.ApiClient?.updatePluginConfiguration) {
+    return;
+  }
+  await window.ApiClient.updatePluginConfiguration(PLUGIN_ID, config);
+  window.Dashboard?.processPluginConfigurationUpdateResult?.();
+}
+
+const form = document.getElementById("__DOMAIN__ConfigForm");
+const toggle = document.getElementById("enabledToggle");
+
+if (form && toggle) {
+  loadPluginConfig()
+    .then((cfg) => {
+      toggle.checked = Boolean(cfg.Enabled);
+    })
+    .catch((err) => {
+      console.warn("Failed to load Jellyfin plugin config:", err);
+    });
+
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      await savePluginConfig({ Enabled: Boolean(toggle.checked) });
+    } catch (err) {
+      console.warn("Failed to save Jellyfin plugin config:", err);
+    }
+  });
+}

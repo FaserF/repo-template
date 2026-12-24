@@ -1,9 +1,9 @@
 {
   "name": "faserf-website-template",
-  "version": "9.0.1",
+  "version": "10.0.0",
   "private": true,
   "type": "module",
-  "description": "Flagship Astro 7 + @faserf/astro-ui product website template with integrated /docs/, bilingual EN/DE, Light/Dark/OLED, and German § 5 DDG / TDDDG legal pages",
+  "description": "Flagship Astro 7 + @faserf/astro-ui product website template with integrated /docs/, Pagefind UI, bilingual EN/DE, Light/Dark/OLED, and German § 5 DDG / TDDDG legal pages",
   "scripts": {
     "ingest": "node scripts/ingest-website.mjs",
     "dev": "astro dev",
@@ -11,6 +11,8 @@
     "preview": "astro preview"
   },
   "dependencies": {
+    "@faserf/astro-ui": "^10.0.0",
+    "@faserf/tokens": "^10.0.0",
     "ajv": "^8.17.1",
     "astro": "^7.5.2",
     "js-yaml": "^4.1.0",

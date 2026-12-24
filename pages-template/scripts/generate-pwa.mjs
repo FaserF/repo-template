@@ -226,7 +226,7 @@ export function generateDocsPwaAssets({
     <p>
       <a href="${safeRepoUrl}" data-faserf-footer-repo>Repository</a> ·
       <a href="https://github.com/FaserF" data-faserf-footer-profile>@FaserF</a> ·
-      <a href="https://fabiseitz.de/sponsor.html" data-faserf-footer-sponsor>Sponsor</a> ·
+      <a href="https://github.com/sponsors/FaserF" data-faserf-footer-sponsor>Sponsor</a> ·
       <a href="https://github.com/FaserF/repo-template" data-faserf-footer-attribution>FaserF/repo-template</a>
     </p>
     <p data-faserf-ai-notice>AI Transparency: Artificial intelligence assists in developing, reviewing, and maintaining FaserF open-source repositories under human oversight.</p>

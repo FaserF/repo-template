@@ -14,29 +14,51 @@ const version = pkg.version;
 
 const navItems = [
   { label: "Home", href: "/" },
+  { label: "Matrix", href: "#ecosystems" },
   { label: "Components", href: "#components" },
-  { label: "Ecosystems", href: "#ecosystems" },
-  { label: "Data", href: "#data" },
+  { label: "Charts", href: "#charts" },
+  { label: "Packages", href: "#data" },
   { label: "GitHub", href: "https://github.com/FaserF/repo-template" },
 ];
 
 const languages = [
   { code: "en", label: "English" },
   { code: "de", label: "Deutsch" },
-  { code: "fr", label: "Français" },
 ];
 
 const ecos = [
-  { id: "app", label: "App (Default)" },
+  { id: "app", label: "App" },
   { id: "ha", label: "Home Assistant" },
   { id: "jellyfin", label: "Jellyfin" },
   { id: "infra", label: "Infra / Go" },
+  { id: "nexscore", label: "NexScore" },
+  { id: "switchcraft", label: "SwitchCraft" },
+];
+
+const brands = [
+  { id: "indigo-emerald", label: "Indigo / Emerald" },
+  { id: "navy-cyan", label: "Navy / Cyan" },
+  { id: "fintech", label: "Fintech" },
+  { id: "media", label: "Media" },
+  { id: "infra", label: "Infra" },
+];
+
+const packages = [
+  { pkg: "@faserf/tokens", ver: version, stack: "DTCG JSON / CSS oklch / Kotlin / Dart" },
+  { pkg: "@faserf/ui-core", ver: version, stack: "Lit 3 Web Components + ESM bundle" },
+  { pkg: "@faserf/pwa-core", ver: version, stack: "Workbox / Vite PWA" },
+  { pkg: "@faserf/addon-ui", ver: version, stack: "React 19 + Tailwind v4" },
+  { pkg: "@faserf/ha-ui", ver: version, stack: "Lit 3 HA Integration Panel" },
+  { pkg: "@faserf/astro-ui", ver: version, stack: "Astro 7 Components" },
+  { pkg: "@faserf/jellyfin-ui", ver: version, stack: "Copy-mode CSS/JS" },
+  { pkg: "@faserf/toolchain", ver: version, stack: "Vite / Vitest / TS / ESLint" },
+  { pkg: "@faserf/update-client", ver: version, stack: "Update check + sanitized GFM" },
 ];
 ---
 
 <BaseLayout
   title={`FaserF Design System v${version} Showcase`}
-  description="Live verification showcase for @faserf/ui-core, @faserf/astro-ui, and @faserf/tokens v6"
+  description="Live verification showcase for all 9 @faserf/* packages, 6 eco presets, 5 brand presets, density, OLED, charts, and 4-state async demos"
   defaultTheme="auto"
   eco="app"
   lang="en"
@@ -50,25 +72,48 @@ const ecos = [
     eyebrow={`Design System v${version}`}
     title="Unified"
     highlight="FaserF UI"
-    subtitle="One oklch token system, shared Lit 3 web components, Auto / Light / Dark + OLED themes, ecosystem accents, native dialogs, popover menus, and responsive container queries."
+    subtitle="Single DTCG oklch token source, 9 lockstep @faserf/* packages, Auto / Light / Dark + OLED themes, 6 eco presets, 5 brand presets, density scaling, and 4-state async contracts."
     actions={[
-      { label: "Components ↓", href: "#components", variant: "primary" },
-      { label: "Sponsor Page ↗", href: "https://fabiseitz.de/sponsor.html", variant: "ghost" },
+      { label: "Components", href: "#components", variant: "primary" },
+      { label: "Sponsor on GitHub", href: "https://github.com/sponsors/FaserF", variant: "ghost" },
     ]}
   />
 
   <section class="faserf-section" id="ecosystems">
     <div class="faserf-container">
-      <h2 class="faserf-section__title">Theme &amp; Ecosystem Matrix</h2>
-      <p class="faserf-section__lead">Toggle Auto / Light / Dark, OLED dark mode, and switch ecosystem accent presets live.</p>
-      <div class="faserf-card" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between;">
-        <faserf-theme-switch></faserf-theme-switch>
-        <div class="faserf-btn-row" role="group" aria-label="Ecosystem accent preset">
-          {ecos.map((eco) => (
-            <button type="button" class="faserf-btn faserf-btn--ghost" data-eco-btn={eco.id}>
-              {eco.label}
-            </button>
-          ))}
+      <h2 class="faserf-section__title">Theme, Eco, Brand &amp; Density Matrix</h2>
+      <p class="faserf-section__lead">Switch Auto / Light / Dark, OLED dark-only mode, 6 ecosystem presets, 5 brand presets, and layout density live.</p>
+
+      <div class="faserf-card" style="display:flex;flex-direction:column;gap:1.1rem;">
+        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between;">
+          <faserf-theme-switch></faserf-theme-switch>
+          <div class="faserf-btn-row" role="group" aria-label="Layout density">
+            <button type="button" class="faserf-btn faserf-btn--ghost" data-density-btn="comfortable" aria-pressed="true" style="min-height:var(--faserf-tap-min,44px);">Comfortable</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost" data-density-btn="compact" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">Compact</button>
+          </div>
+          <button type="button" class="faserf-btn faserf-btn--ghost" id="oled-toggle-btn" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">OLED Dark</button>
+        </div>
+
+        <div>
+          <p class="faserf-section__lead" style="margin:0 0 0.5rem;font-size:0.85rem;">Ecosystem Presets (6)</p>
+          <div class="faserf-btn-row" role="group" aria-label="Ecosystem accent preset">
+            {ecos.map((eco) => (
+              <button type="button" class="faserf-btn faserf-btn--ghost" data-eco-btn={eco.id} aria-pressed={eco.id === "app" ? "true" : "false"} style="min-height:var(--faserf-tap-min,44px);">
+                {eco.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p class="faserf-section__lead" style="margin:0 0 0.5rem;font-size:0.85rem;">Brand Presets (5)</p>
+          <div class="faserf-btn-row" role="group" aria-label="Brand palette preset">
+            {brands.map((brand) => (
+              <button type="button" class="faserf-btn faserf-btn--ghost" data-brand-btn={brand.id} aria-pressed={brand.id === "indigo-emerald" ? "true" : "false"} style="min-height:var(--faserf-tap-min,44px);">
+                {brand.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -76,50 +121,63 @@ const ecos = [
 
   <section class="faserf-section" id="components">
     <div class="faserf-container">
-      <h2 class="faserf-section__title">Core Components (@faserf/ui-core)</h2>
-      <p class="faserf-section__lead">Cards, stats, skeletons, empty/error states, status banner, toast, and native about sheet.</p>
+      <h2 class="faserf-section__title">Core Components &amp; 4-State Async Demo</h2>
+      <p class="faserf-section__lead">Every async view resolves into loading, empty, error (with retry), or data.</p>
 
       <div class="faserf-bento faserf-bento--3" style="margin-bottom:1.5rem;">
-        <faserf-stat label="Packages" value="7" delta={`v${version}`} trend="ok" subtitle="Lockstep release"></faserf-stat>
+        <faserf-stat label="Packages" value="9" delta={`v${version}`} trend="ok" subtitle="Lockstep release"></faserf-stat>
         <faserf-stat label="Tap Target" value="44px" delta="WCAG 2.2 AA" trend="ok" subtitle="--faserf-tap-min"></faserf-stat>
-        <faserf-stat label="Themes" value="3 + OLED" delta="oklch()" trend="neutral" subtitle="Auto / Light / Dark"></faserf-stat>
+        <faserf-stat label="Presets" value="6 / 5" delta="Eco / Brand" trend="neutral" subtitle="Auto / Light / Dark / OLED"></faserf-stat>
       </div>
 
-      <div class="faserf-bento faserf-bento--3" style="margin-bottom:1.5rem;">
-        <GlassCard>
-          <StatusBadge label="Operational" state="ok" />
-          <h3>Auto Theme</h3>
-          <p>Follows OS or Home Assistant theme, persisted via <code>faserf-theme</code> and <code>faserf-oled</code>.</p>
-        </GlassCard>
-        <GlassCard>
-          <StatusBadge label="Popover API" state="warn" />
-          <h3>Accessible Menus</h3>
-          <p>Proper <code>aria-haspopup="menu"</code>, arrow-key navigation, and CSS anchor positioning.</p>
-        </GlassCard>
-        <GlassCard>
-          <StatusBadge label="Native Dialog" state="err" />
-          <h3>Focus Management</h3>
-          <p>All modals use native <code>&lt;dialog&gt;</code> with <code>showModal()</code> and automatic focus restore.</p>
-        </GlassCard>
-      </div>
+      <div class="faserf-card" style="margin-bottom:1.5rem;">
+        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+          <strong>Interactive 4-State Async Contract</strong>
+          <div class="faserf-btn-row" role="group" aria-label="Switch async view state">
+            <button type="button" class="faserf-btn faserf-btn--ghost" data-state-btn="data" aria-pressed="true" style="min-height:var(--faserf-tap-min,44px);">Data</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost" data-state-btn="loading" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">Loading</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost" data-state-btn="empty" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">Empty</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost" data-state-btn="error" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">Error</button>
+          </div>
+        </div>
 
-      <div class="faserf-bento faserf-bento--2" style="margin-bottom:1.5rem;">
-        <faserf-card heading="Skeleton Loading" subtitle="Reduced-motion aware shimmer">
-          <faserf-skeleton count="3" height="1.1rem"></faserf-skeleton>
-        </faserf-card>
-        <faserf-card heading="States" subtitle="Mandatory empty &amp; error views">
+        <div id="async-demo-data" data-state-panel="data">
+          <div class="faserf-bento faserf-bento--3">
+            <GlassCard>
+              <StatusBadge label="Operational" state="ok" />
+              <h3>Solid Data Surfaces</h3>
+              <p>3-tier solid hierarchy for cards and tables; glass blur stays on floating navigation chrome only.</p>
+            </GlassCard>
+            <GlassCard>
+              <StatusBadge label="WCAG 2.2 AA" state="ok" />
+              <h3>Alpha-Composited</h3>
+              <p>True alpha-over-background contrast checks across light, dark, and OLED palettes.</p>
+            </GlassCard>
+            <GlassCard>
+              <StatusBadge label="Native Dialog" state="ok" />
+              <h3>Focus Management</h3>
+              <p>Native <code>&lt;dialog&gt;</code> modals with <code>showModal()</code>, focus rings, and focus restore.</p>
+            </GlassCard>
+          </div>
+        </div>
+        <div id="async-demo-loading" data-state-panel="loading" hidden>
+          <faserf-skeleton count="3" height="1.25rem"></faserf-skeleton>
+        </div>
+        <div id="async-demo-empty" data-state-panel="empty" hidden>
           <faserf-empty-state heading="No items yet" description="Empty state rendered by @faserf/ui-core."></faserf-empty-state>
-        </faserf-card>
+        </div>
+        <div id="async-demo-error" data-state-panel="error" hidden>
+          <faserf-error-state heading="Sync failed" message="Example error state with retry callback." retry-label="Retry sync"></faserf-error-state>
+        </div>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:1rem;margin-bottom:1.5rem;">
-        <faserf-error-state heading="Sync failed" message="Example error state with retry event." retry-label="Retry sync"></faserf-error-state>
-        <faserf-status-banner mode="update" message="Design system update ready to reload." auto-listen="false"></faserf-status-banner>
+        <faserf-status-banner mode="update" message="Design system v10.0.0 ready." auto-listen="false"></faserf-status-banner>
         <faserf-toast open message="Theme preferences saved locally." tone="ok" action-label="Undo"></faserf-toast>
       </div>
 
       <div class="faserf-btn-row" style="margin-bottom:1.5rem;">
-        <button type="button" class="faserf-btn faserf-btn--primary" id="open-about-btn">Open About Sheet</button>
+        <button type="button" class="faserf-btn faserf-btn--primary" id="open-about-btn" style="min-height:var(--faserf-tap-min,44px);">Open About Sheet</button>
       </div>
       <faserf-about-sheet
         id="demo-about"
@@ -127,16 +185,35 @@ const ecos = [
         version={version}
         license="MIT"
         github-repo="FaserF/repo-template"
-        credits='["@faserf/tokens","@faserf/ui-core","@faserf/astro-ui","@faserf/ha-ui","@faserf/addon-ui"]'
+        credits={JSON.stringify(packages.map((p) => p.pkg))}
       ></faserf-about-sheet>
+    </div>
+  </section>
+
+  <section class="faserf-section" id="charts">
+    <div class="faserf-container">
+      <h2 class="faserf-section__title">Monotone Cubic Chart &amp; Tabular KPIs</h2>
+      <p class="faserf-section__lead">Zero overshoot sparkline rendered with Fritsch-Carlson cubic Hermite interpolation and <code>tabular-nums</code>.</p>
+      <div class="faserf-card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0.75rem;margin-bottom:0.75rem;">
+          <strong>Contrast Score Trend (AA &ge; 4.5:1)</strong>
+          <span style="font-variant-numeric:tabular-nums;color:var(--faserf-text-muted);font-size:0.9rem;">Min 4.62 · Avg 8.14 · Peak 14.80</span>
+        </div>
+        <svg id="showcase-chart" viewBox="0 0 600 160" width="100%" height="160" role="img" aria-label="Contrast score trend sparkline" style="display:block;overflow:visible;">
+          <line x1="0" y1="140" x2="600" y2="140" stroke="var(--faserf-border)" stroke-width="1" />
+          <line x1="0" y1="90" x2="600" y2="90" stroke="var(--faserf-border)" stroke-dasharray="4 4" stroke-width="1" />
+          <line x1="0" y1="40" x2="600" y2="40" stroke="var(--faserf-border)" stroke-dasharray="4 4" stroke-width="1" />
+          <path id="showcase-chart-path" fill="none" stroke="var(--faserf-accent)" stroke-width="3" stroke-linecap="round" d="M 0 118 C 60 114 90 92 150 86 C 210 80 240 62 300 58 C 360 54 390 42 450 38 C 510 34 540 24 600 22" />
+        </svg>
+      </div>
     </div>
   </section>
 
   <section class="faserf-section" id="data">
     <div class="faserf-container">
-      <h2 class="faserf-section__title">Responsive Data Table &amp; GitHub Widget</h2>
+      <h2 class="faserf-section__title">All 9 @faserf/* Packages &amp; GitHub Widget</h2>
       <p class="faserf-section__lead">Container queries collapse table rows into stacked cards on narrow screens.</p>
-      <faserf-data-table id="demo-table" caption="FaserF v6 packages"></faserf-data-table>
+      <faserf-data-table id="demo-table" caption={`FaserF v${version} packages`}></faserf-data-table>
       <div style="margin-top:1.5rem;">
         <GitHubWidget username="FaserF" />
       </div>
@@ -149,7 +226,7 @@ const ecos = [
     tagline="Centralized UI/UX showcase and contract test harness."
     repoUrl="https://github.com/FaserF/repo-template"
     profileUrl="https://github.com/FaserF"
-    sponsorUrl="https://fabiseitz.de/sponsor.html"
+    sponsorUrl="https://github.com/sponsors/FaserF"
     attributionUrl="https://github.com/FaserF/repo-template"
     showAiNotice={true}
   >
@@ -161,9 +238,14 @@ const ecos = [
     <AppInstallBanner />
   </Fragment>
 
+  <script define:vars={{ packages }}>
+    window.__faserfShowcasePackages = packages;
+  </script>
+
   <script>
     import "@faserf/ui-core";
 
+    const pkgs = (window as unknown as { __faserfShowcasePackages?: Array<Record<string, string>> }).__faserfShowcasePackages ?? [];
     const table = document.getElementById("demo-table") as (HTMLElement & {
       columns: Array<{ key: string; label: string }>;
       rows: Array<Record<string, string>>;
@@ -174,15 +256,7 @@ const ecos = [
         { key: "ver", label: "Version" },
         { key: "stack", label: "Stack" },
       ];
-      table.rows = [
-        { pkg: "@faserf/tokens", ver: "6.0.0", stack: "CSS oklch / DTCG" },
-        { pkg: "@faserf/ui-core", ver: "6.0.0", stack: "Lit 3 Web Components" },
-        { pkg: "@faserf/pwa-core", ver: "6.0.0", stack: "Workbox / Vite PWA" },
-        { pkg: "@faserf/addon-ui", ver: "6.0.0", stack: "React 19 + Tailwind v4" },
-        { pkg: "@faserf/ha-ui", ver: "6.0.0", stack: "Lit 3 HA Panel" },
-        { pkg: "@faserf/astro-ui", ver: "6.0.0", stack: "Astro 7" },
-        { pkg: "@faserf/jellyfin-ui", ver: "6.0.0", stack: "Copy-mode CSS/JS" },
-      ];
+      table.rows = pkgs;
     }
 
     const about = document.getElementById("demo-about") as (HTMLElement & { open: boolean }) | null;
@@ -190,10 +264,70 @@ const ecos = [
       if (about) about.open = true;
     });
 
+    const syncPressed = (selector: string, attr: string, activeVal: string) => {
+      document.querySelectorAll(selector).forEach((btn) => {
+        btn.setAttribute("aria-pressed", btn.getAttribute(attr) === activeVal ? "true" : "false");
+      });
+    };
+
     document.querySelectorAll("[data-eco-btn]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const eco = btn.getAttribute("data-eco-btn");
-        if (eco) document.documentElement.setAttribute("data-faserf-eco", eco);
+        if (eco) {
+          document.documentElement.setAttribute("data-faserf-eco", eco);
+          syncPressed("[data-eco-btn]", "data-eco-btn", eco);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-brand-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const brand = btn.getAttribute("data-brand-btn");
+        if (brand) {
+          document.documentElement.setAttribute("data-faserf-brand", brand);
+          syncPressed("[data-brand-btn]", "data-brand-btn", brand);
+        }
+      });
+    });
+
+    document.querySelectorAll("[data-density-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const density = btn.getAttribute("data-density-btn");
+        if (density) {
+          document.documentElement.setAttribute("data-faserf-density", density);
+          syncPressed("[data-density-btn]", "data-density-btn", density);
+        }
+      });
+    });
+
+    const oledBtn = document.getElementById("oled-toggle-btn");
+    oledBtn?.addEventListener("click", () => {
+      const root = document.documentElement;
+      const isOled = root.hasAttribute("data-faserf-oled");
+      if (isOled) {
+        root.removeAttribute("data-faserf-oled");
+        oledBtn.setAttribute("aria-pressed", "false");
+      } else {
+        root.setAttribute("data-faserf-theme", "dark");
+        root.setAttribute("data-faserf-oled", "");
+        oledBtn.setAttribute("aria-pressed", "true");
+      }
+    });
+
+    document.querySelectorAll("[data-state-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.getAttribute("data-state-btn") || "data";
+        syncPressed("[data-state-btn]", "data-state-btn", next);
+        document.querySelectorAll("[data-state-panel]").forEach((panel) => {
+          (panel as HTMLElement).hidden = panel.getAttribute("data-state-panel") !== next;
+        });
+      });
+    });
+
+    document.querySelector("faserf-error-state")?.addEventListener("retry", () => {
+      syncPressed("[data-state-btn]", "data-state-btn", "data");
+      document.querySelectorAll("[data-state-panel]").forEach((panel) => {
+        (panel as HTMLElement).hidden = panel.getAttribute("data-state-panel") !== "data";
       });
     });
   </script>
