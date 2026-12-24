@@ -40,7 +40,9 @@ class ScaffoldTests(unittest.TestCase):
             ci_yml = (root / ".github" / "workflows" / "ci.yml").read_text(
                 encoding="utf-8"
             )
-            self.assertIn("@v8", ci_yml)
+            from scripts.fleet_sync import TEMPLATE_VERSION
+
+            self.assertIn(f"@{TEMPLATE_VERSION}", ci_yml)
 
     def test_scaffold_ha_integration_repository(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

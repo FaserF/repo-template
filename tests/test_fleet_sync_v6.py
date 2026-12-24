@@ -189,9 +189,10 @@ def test_apply_sync_v6_full_ha_integration_converges_with_zero_drift(
     assert "pytest==" not in reqs
     assert "ruff==" not in reqs
 
-    # template-sync.json pinned to v8
+    # template-sync.json pinned to current major template version
+    expected_major = f"v{expected_v.split('.')[0]}"
     manifest = json.loads((gh / "template-sync.json").read_text(encoding="utf-8"))
-    assert manifest["template_ref"] == "v8"
+    assert manifest["template_ref"] == expected_major
 
     # Zero policy drift after sync!
     assert check_policy_drift(repo) == []

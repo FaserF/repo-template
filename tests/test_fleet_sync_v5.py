@@ -22,10 +22,13 @@ from scripts.fleet_sync.repo_files import sync_repo_config_yml
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_template_version_is_v8() -> None:
-    assert TEMPLATE_VERSION == "v8"
-    assert "@v8" in get_caller_workflow_ci("python")
-    assert "@v8" in get_caller_workflow_release()
+def test_template_version_matches_root_version() -> None:
+    expected_major = (
+        f"v{(ROOT / 'VERSION').read_text(encoding='utf-8').strip().split('.')[0]}"
+    )
+    assert TEMPLATE_VERSION == expected_major
+    assert f"@{TEMPLATE_VERSION}" in get_caller_workflow_ci("python")
+    assert f"@{TEMPLATE_VERSION}" in get_caller_workflow_release()
 
 
 def test_version_stamp_write_and_check(tmp_path: Path) -> None:

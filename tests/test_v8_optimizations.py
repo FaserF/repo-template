@@ -189,7 +189,11 @@ def test_deprecated_repo_sync_keeps_only_guard(tmp_path: Path) -> None:
 
     remaining = sorted(p.name for p in wf.glob("*.y*ml"))
     assert remaining == ["deprecated-guard.yml"]
-    assert "@v8" in (wf / "deprecated-guard.yml").read_text(encoding="utf-8")
+    from scripts.fleet_sync import TEMPLATE_VERSION
+
+    assert f"@{TEMPLATE_VERSION}" in (wf / "deprecated-guard.yml").read_text(
+        encoding="utf-8"
+    )
     _ = dt.datetime.now(dt.UTC)
 
 
@@ -211,7 +215,9 @@ def test_dynamic_pr_summary_is_deterministic_and_collapsible() -> None:
     t2, b2 = build_dynamic_pr_summary(cs)
     assert t1 == t2
     assert b1 == b2
-    assert "<!-- faserf-template-sync:v8 -->" in b1
+    from scripts.fleet_sync import TEMPLATE_VERSION
+
+    assert f"<!-- faserf-template-sync:{TEMPLATE_VERSION} -->" in b1
     assert "<details><summary>Show 15 workflow change(s)</summary>" in b1
     assert "| Workflows | 15 |" in b1
     assert "<!-- rebase-check -->- [ ] If you want to rebase/retry this PR" in b1
