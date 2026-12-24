@@ -39,7 +39,7 @@ LOW_PCT_THRESHOLD = 10.0
 LOW_MINUTES_THRESHOLD = 200.0
 RESET_PCT_THRESHOLD = 25.0
 
-STALE_QUEUE_HOURS = 6
+STALE_QUEUE_HOURS = 2
 BILLING_ERROR_RE = re.compile(
     r"recent account payments have failed"
     r"|spending limit needs to be increased"
