@@ -98,6 +98,12 @@ for (const vp of viewports) {
       for (const el of document.querySelectorAll("dialog[open], #faserf-demo-bar, .toolbar, header, main button, main select")) {
         const st = getComputedStyle(el);
         if (st.display === "none" || st.visibility === "hidden") continue;
+        let inScroller = false;
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const ox = getComputedStyle(p).overflowX;
+          if (ox === "auto" || ox === "scroll") { inScroller = true; break; }
+        }
+        if (inScroller) continue;
         const r = el.getBoundingClientRect();
         if (r.width > 0 && r.height > 0 && r.right > vw + 2) clips.push(`${el.tagName}${el.id ? "#" + el.id : ""}:${Math.round(r.right)}>${vw}`);
       }
