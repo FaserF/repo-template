@@ -117,6 +117,27 @@ export class FaserfThemeSwitch extends LitElement {
     this.dispatchEvent(new CustomEvent<FaserfThemeState>("change", { bubbles: true, composed: true, detail: state }));
   }
 
+  private _onRadioKeyDown(e: KeyboardEvent, index: number): void {
+    const options: FaserfThemePreference[] = ["auto", "light", "dark"];
+    let nextIndex = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      nextIndex = (index + 1) % options.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      nextIndex = (index - 1 + options.length) % options.length;
+    } else if (e.key === "Home") {
+      nextIndex = 0;
+    } else if (e.key === "End") {
+      nextIndex = options.length - 1;
+    } else {
+      return;
+    }
+    e.preventDefault();
+    const next = options[nextIndex];
+    this._selectTheme(next);
+    const buttons = this.renderRoot.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+    buttons[nextIndex]?.focus();
+  }
+
   override render() {
     const options: Array<{ id: FaserfThemePreference; label: string }> = [
       { id: "auto", label: "Auto" },
@@ -127,13 +148,15 @@ export class FaserfThemeSwitch extends LitElement {
     return html`
       <div class="group" role="radiogroup" aria-label="Color theme">
         ${options.map(
-          (opt) => html`
+          (opt, idx) => html`
             <button
               type="button"
               role="radio"
               data-theme-option=${opt.id}
               aria-checked=${String(this.theme === opt.id)}
+              tabindex=${this.theme === opt.id ? 0 : -1}
               @click=${() => this._selectTheme(opt.id)}
+              @keydown=${(e: KeyboardEvent) => this._onRadioKeyDown(e, idx)}
             >
               ${opt.label}
             </button>

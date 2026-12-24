@@ -44,9 +44,11 @@ export function setStoredFaserfPrivacy(hidden: boolean, host?: HTMLElement | nul
 export function getStoredFaserfTheme(): FaserfThemeId {
   try {
     const raw = globalThis.localStorage?.getItem(THEME_STORAGE_KEY);
-    if (raw === "auto" || raw === "light" || raw === "dark") return raw;
-    if (raw === "glass" || raw === "oled") return "dark";
-    if (raw === "minimal") return "light";
+    const oled = globalThis.localStorage?.getItem(OLED_STORAGE_KEY) === "1";
+    if (raw === "oled") return "oled";
+    if (raw === "dark" || raw === "glass") return oled ? "oled" : "dark";
+    if (raw === "auto") return "auto";
+    if (raw === "light" || raw === "minimal") return "light";
   } catch {
     // Storage unavailable in restricted WebViews
   }
@@ -64,9 +66,7 @@ export function setStoredFaserfTheme(theme: FaserfThemeId, host?: HTMLElement | 
   const oled = theme === "oled";
   try {
     globalThis.localStorage?.setItem(THEME_STORAGE_KEY, normalized);
-    if (oled) {
-      globalThis.localStorage?.setItem(OLED_STORAGE_KEY, "1");
-    }
+    globalThis.localStorage?.setItem(OLED_STORAGE_KEY, oled ? "1" : "0");
   } catch {
     // Ignore storage quota / sandbox restrictions
   }
@@ -74,9 +74,11 @@ export function setStoredFaserfTheme(theme: FaserfThemeId, host?: HTMLElement | 
     host.setAttribute("data-faserf-theme", normalized);
     if (oled) {
       host.setAttribute("data-faserf-oled", "");
+    } else {
+      host.removeAttribute("data-faserf-oled");
     }
   }
-  return normalized;
+  return oled ? "oled" : normalized;
 }
 
 /**

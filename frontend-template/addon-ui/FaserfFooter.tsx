@@ -14,7 +14,6 @@ export interface FaserfFooterProps {
 }
 
 const DEFAULT_PROFILE = "https://github.com/FaserF";
-const DEFAULT_SPONSOR = "https://fabiseitz.de/sponsor.html";
 const DEFAULT_ATTRIBUTION = "https://github.com/FaserF/repo-template";
 const DEFAULT_AI_NOTICE =
   "AI Transparency: Artificial intelligence assists in developing, reviewing, and maintaining FaserF open-source repositories under human oversight.";
@@ -26,7 +25,7 @@ const DEFAULT_AI_NOTICE =
 export function FaserfFooter({
   repoUrl = DEFAULT_ATTRIBUTION,
   profileUrl = DEFAULT_PROFILE,
-  sponsorUrl = DEFAULT_SPONSOR,
+  sponsorUrl = "",
   attributionUrl = DEFAULT_ATTRIBUTION,
   attributionLabel = "FaserF/repo-template",
   showAiNotice = true,

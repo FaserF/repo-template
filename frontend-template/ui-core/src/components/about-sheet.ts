@@ -13,11 +13,43 @@ export class FaserfAboutSheet extends LitElement {
       width: min(34rem, calc(100vw - 2rem));
       max-height: min(86dvh, 42rem);
       overflow: hidden;
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      transition:
+        opacity var(--faserf-duration-base, 220ms) var(--faserf-ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)),
+        transform var(--faserf-duration-base, 220ms) var(--faserf-ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)),
+        overlay var(--faserf-duration-base, 220ms) allow-discrete,
+        display var(--faserf-duration-base, 220ms) allow-discrete;
+    }
+    @starting-style {
+      dialog[open] {
+        opacity: 0;
+        transform: translate3d(0, 14px, 0) scale(0.97);
+      }
+      dialog[open]::backdrop {
+        opacity: 0;
+      }
     }
     dialog::backdrop {
       background: var(--faserf-overlay, rgba(0, 0, 0, 0.6));
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
+      opacity: 1;
+      transition:
+        opacity var(--faserf-duration-base, 220ms) ease,
+        overlay var(--faserf-duration-base, 220ms) allow-discrete,
+        display var(--faserf-duration-base, 220ms) allow-discrete;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      dialog,
+      dialog::backdrop {
+        transition: none;
+        transform: none;
+      }
+      dialog::backdrop {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
     }
     .panel {
       display: flex;
@@ -62,6 +94,7 @@ export class FaserfAboutSheet extends LitElement {
     .body {
       padding: var(--faserf-space-lg, 1.5rem);
       overflow-y: auto;
+      overscroll-behavior: contain;
       display: flex;
       flex-direction: column;
       gap: var(--faserf-space-md, 1rem);
@@ -112,13 +145,20 @@ export class FaserfAboutSheet extends LitElement {
   @query("dialog") private _dialog?: HTMLDialogElement;
   private _lastFocus: HTMLElement | null = null;
 
+  private _getDeepActiveElement(): HTMLElement | null {
+    let active: Element | null = globalThis.document?.activeElement ?? null;
+    while (active && "shadowRoot" in active && (active as HTMLElement).shadowRoot?.activeElement) {
+      active = (active as HTMLElement).shadowRoot!.activeElement;
+    }
+    return active as HTMLElement | null;
+  }
+
   override updated(changed: PropertyValues<this>): void {
     if (!changed.has("open")) return;
     const dlg = this._dialog;
     if (!dlg) return;
     if (this.open) {
-      this._lastFocus =
-        (globalThis.document?.activeElement as HTMLElement | null) ?? null;
+      this._lastFocus = this._getDeepActiveElement();
       if (!dlg.open) {
         if (typeof dlg.showModal === "function") dlg.showModal();
         else dlg.setAttribute("open", "");
@@ -147,7 +187,7 @@ export class FaserfAboutSheet extends LitElement {
     const issueUrl = repoUrl ? `${repoUrl}/issues/new/choose` : "";
     return html`
       <dialog
-        aria-label=${this.heading}
+        aria-labelledby="about-sheet-title"
         @cancel=${(e: Event) => {
           e.preventDefault();
           this._requestClose();
@@ -157,7 +197,7 @@ export class FaserfAboutSheet extends LitElement {
         <div class="panel">
           <header>
             <div>
-              <h2>${this.heading}</h2>
+              <h2 id="about-sheet-title">${this.heading}</h2>
               <p class="meta">
                 ${this.version ? `v${this.version} · ` : ""}${this.license}
               </p>

@@ -30,8 +30,8 @@ export function GlassCard({ children, className = "", interactive = false, varia
             }
           : undefined
       }
-      className={`faserf-gpu-layer faserf-tab-enter rounded-[var(--faserf-radius-lg,18px)] border p-[var(--faserf-density-pad,1rem)] transition-all duration-200 hover:border-[color-mix(in_oklch,var(--faserf-accent)_32%,var(--faserf-border))] ${surfaceClasses} ${
-        interactive ? "faserf-spring min-h-[var(--faserf-tap-min,44px)] cursor-pointer hover:-translate-y-0.5 hover:shadow-[var(--faserf-shadow-3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)]" : ""
+      className={`faserf-tab-enter rounded-[var(--faserf-radius-lg,18px)] border p-[var(--faserf-density-pad,1rem)] transition-all duration-200 hover:border-[color-mix(in_oklch,var(--faserf-accent)_32%,var(--faserf-border))] motion-reduce:transition-none ${surfaceClasses} ${
+        interactive ? "faserf-spring min-h-[var(--faserf-tap-min,44px)] cursor-pointer hover:-translate-y-0.5 hover:shadow-[var(--faserf-shadow-3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] motion-reduce:hover:translate-y-0" : ""
       } ${className}`}
     >
       {children}

@@ -25,6 +25,30 @@ export class FaserfAppShell extends LitElement {
       backdrop-filter: var(--faserf-nav-blur, blur(20px) saturate(160%));
       -webkit-backdrop-filter: var(--faserf-nav-blur, blur(20px) saturate(160%));
     }
+    .skip-link {
+      position: absolute;
+      inset-inline-start: 0.75rem;
+      inset-block-start: -100%;
+      z-index: var(--faserf-z-toast, 100);
+      padding: 0.6rem 1rem;
+      border-radius: var(--faserf-radius-md, 12px);
+      background: var(--faserf-accent, oklch(0.58 0.17 265));
+      color: var(--faserf-on-accent, #ffffff);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .skip-link:focus {
+      inset-block-start: 0.75rem;
+      outline: 2px solid var(--faserf-focus-ring, var(--faserf-accent));
+      outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      header {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        background: var(--faserf-surface, #101620);
+      }
+    }
     .brand {
       display: flex;
       align-items: center;
@@ -71,7 +95,7 @@ export class FaserfAppShell extends LitElement {
     aside {
       display: none;
       padding: var(--faserf-space-md, 1rem);
-      border-right: 1px solid var(--faserf-border, rgba(127, 127, 127, 0.22));
+      border-inline-end: 1px solid var(--faserf-border, rgba(127, 127, 127, 0.22));
     }
     @media (min-width: 641px) {
       .layout.has-nav aside {
@@ -105,16 +129,36 @@ export class FaserfAppShell extends LitElement {
   @property({ type: String }) heading = "";
   @property({ type: String }) subtitle = "";
   @property({ type: Boolean, attribute: "has-nav" }) hasNav = false;
+  @property({ type: Number, attribute: "heading-level" }) headingLevel = 1;
+
+  private _renderHeading() {
+    if (!this.heading) return null;
+    switch (this.headingLevel) {
+      case 2:
+        return html`<h2 class="title">${this.heading}</h2>`;
+      case 3:
+        return html`<h3 class="title">${this.heading}</h3>`;
+      case 4:
+        return html`<h4 class="title">${this.heading}</h4>`;
+      case 5:
+        return html`<h5 class="title">${this.heading}</h5>`;
+      case 6:
+        return html`<h6 class="title">${this.heading}</h6>`;
+      default:
+        return html`<h1 class="title">${this.heading}</h1>`;
+    }
+  }
 
   override render() {
     return html`
+      <a class="skip-link" href="#main-content">Skip to content</a>
       <header>
         <div class="brand">
           <slot name="brand"></slot>
           ${this.heading || this.subtitle
             ? html`
                 <div class="titles">
-                  ${this.heading ? html`<h1 class="title">${this.heading}</h1>` : null}
+                  ${this._renderHeading()}
                   ${this.subtitle ? html`<p class="subtitle">${this.subtitle}</p>` : null}
                 </div>
               `

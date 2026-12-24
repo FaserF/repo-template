@@ -79,7 +79,7 @@ export function BentoKpiCard({
   );
 
   const base =
-    "flex min-w-0 flex-col gap-1 rounded-[var(--faserf-radius-lg,18px)] border border-[var(--faserf-border)] bg-[var(--faserf-surface)] p-[var(--faserf-density-pad,1rem)] text-left shadow-[var(--faserf-shadow-1)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] " +
+    "@container flex min-w-0 flex-col gap-1 rounded-[var(--faserf-radius-lg,18px)] border border-[var(--faserf-border)] bg-[var(--faserf-surface)] p-[var(--faserf-density-pad,1rem)] text-start shadow-[var(--faserf-shadow-1)] transition-transform duration-150 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 " +
     className;
 
   if (onClick) {

@@ -1,5 +1,5 @@
 import { ReactNode, useEffect } from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 
 export interface TvNavItem {
   id: string;
@@ -66,6 +66,8 @@ export function TvShell({
   children,
   bottomBar,
 }: TvShellProps) {
+  const prefersReducedMotion = useReducedMotion();
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const first = document.querySelector<HTMLElement>('[data-tv-focusable="true"]');
@@ -118,13 +120,13 @@ export function TvShell({
   }, [onBack, onMediaToggle, onMediaNext, onMediaPrev]);
 
   return (
-    <div className="relative z-10 flex min-h-screen bg-transparent text-white">
-      <aside className="group sticky top-0 z-20 flex h-screen w-20 shrink-0 flex-col gap-2 border-r border-white/[0.08] bg-black/55 px-3 py-6 backdrop-blur-2xl transition-all duration-300 focus-within:w-56 hover:w-56">
+    <div className="relative z-10 flex min-h-dvh bg-transparent text-[var(--faserf-text)]">
+      <aside className="group sticky top-0 z-20 flex h-dvh w-20 shrink-0 flex-col gap-2 border-e border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-elevated)] px-3 py-6 backdrop-blur-2xl transition-all duration-300 focus-within:w-56 hover:w-56 motion-reduce:transition-none motion-reduce:backdrop-blur-none">
         <div className="mb-5 flex items-center gap-3 overflow-hidden px-2">
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#1ed760] text-sm font-black text-black">
+          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[var(--faserf-accent)] text-sm font-black text-[var(--faserf-on-accent)]">
             {title.slice(0, 1).toUpperCase()}
           </div>
-          <span className="truncate text-base font-bold opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100">
+          <span className="truncate text-base font-bold opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none">
             {title}
           </span>
         </div>
@@ -133,21 +135,29 @@ export function TvShell({
           return (
             <button
               key={item.id}
+              type="button"
               data-tv-focusable="true"
+              aria-current={active ? "page" : undefined}
               onClick={() => onSelect(item.id)}
-              className={`tv-focus relative flex items-center gap-3.5 overflow-hidden rounded-2xl px-3.5 py-3 text-sm font-semibold transition-all ${
-                active ? "text-black" : "text-white/75 hover:bg-white/10 focus:bg-white/15 focus:text-white"
+              className={`tv-focus relative flex min-h-[var(--faserf-tap-min,44px)] items-center gap-3.5 overflow-hidden rounded-2xl px-3.5 py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] motion-reduce:transition-none ${
+                active
+                  ? "text-[var(--faserf-on-accent)]"
+                  : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-surface-3)] hover:text-[var(--faserf-text)] focus:bg-[var(--faserf-surface-3)] focus:text-[var(--faserf-text)]"
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="tv-nav-pill"
-                  transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                  className="absolute inset-0 -z-10 rounded-2xl bg-white"
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : { type: "spring", stiffness: 380, damping: 32 }
+                  }
+                  className="absolute inset-0 -z-10 rounded-2xl bg-[var(--faserf-accent)]"
                 />
               )}
               <span className="shrink-0">{item.icon}</span>
-              <span className="truncate opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100">
+              <span className="truncate opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none">
                 {item.label}
               </span>
             </button>

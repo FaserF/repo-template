@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 export type SheetTier = "mini" | "standard" | "fullscreen";
@@ -32,6 +32,7 @@ export function ModalSheet({
   maxWidthClass = "max-w-lg",
   children,
 }: ModalSheetProps) {
+  const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const lastFocusRef = useRef<HTMLElement | null>(null);
   const dragStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -80,7 +81,8 @@ export function ModalSheet({
   return (
     <dialog
       ref={dialogRef}
-      aria-label={typeof title === "string" ? title : "Dialog"}
+      aria-labelledby={title ? titleId : undefined}
+      aria-label={!title ? "Dialog" : undefined}
       onClose={() => {
         if (dialogRef.current) dialogRef.current.returnValue = "";
       }}
@@ -91,7 +93,7 @@ export function ModalSheet({
       onClick={(e) => {
         if (e.target === dialogRef.current) onClose();
       }}
-      className={`faserf-dialog faserf-glass-refractive faserf-safe-bottom m-auto flex w-full flex-col overflow-hidden rounded-t-3xl p-0 text-[var(--faserf-text)] shadow-[var(--faserf-shadow-4)] backdrop:bg-black/65 backdrop:backdrop-blur-md sm:rounded-3xl ${TIER_HEIGHT_CLASS[tier]} ${maxWidthClass}`}
+      className={`faserf-dialog faserf-glass-refractive faserf-safe-bottom m-auto flex w-full flex-col overflow-hidden rounded-t-3xl p-0 text-[var(--faserf-text)] shadow-[var(--faserf-shadow-4)] backdrop:bg-[var(--faserf-overlay,rgba(0,0,0,0.65))] backdrop:backdrop-blur-md motion-reduce:backdrop:backdrop-blur-none sm:rounded-3xl ${TIER_HEIGHT_CLASS[tier]} ${maxWidthClass}`}
     >
       {(title || subtitle || onTierChange) && (
         <div
@@ -103,7 +105,9 @@ export function ModalSheet({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               {title && (
-                <div className="truncate text-base font-bold text-[var(--faserf-text)]">{title}</div>
+                <h2 id={titleId} className="m-0 truncate text-base font-bold text-[var(--faserf-text)]">
+                  {title}
+                </h2>
               )}
               {subtitle && (
                 <div className="truncate text-xs text-[var(--faserf-text-muted)]">{subtitle}</div>
