@@ -27,7 +27,7 @@ v10 Fleet Standard: Reusable GitHub Actions, @faserf/* v10 UI Kits, Astro 7 Flag
 
 > Explore the website & interactive documentation at **[https://faserf.github.io/repo-template/](https://faserf.github.io/repo-template/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[🚀 Live Demo](https://faserf.github.io/repo-template/demo/) · [⚙️ Configuration](https://faserf.github.io/repo-template/docs/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/docs/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/docs/security/) · [📄 Android Packages](https://faserf.github.io/repo-template/docs/android_packages/) · [📄 Api Resilience](https://faserf.github.io/repo-template/docs/api-resilience/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/docs/ci_workflows/) · [📄 Fleet And Ai Governance](https://faserf.github.io/repo-template/docs/fleet_and_ai_governance/)
+[🚀 Live Demo](https://faserf.github.io/repo-template/demo/) · [⚙️ Configuration](https://faserf.github.io/repo-template/docs/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/docs/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/docs/security/) · [📄 Android Packages](https://faserf.github.io/repo-template/docs/android_packages/) · [📄 Api Resilience](https://faserf.github.io/repo-template/docs/api-resilience/) · [📄 App Control](https://faserf.github.io/repo-template/docs/app-control/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/docs/ci_workflows/)
 <!-- readme:docs-end -->
 
 <!-- readme:custom-start -->

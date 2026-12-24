@@ -183,6 +183,10 @@
     this.removeEventListener = function () {};
     record('WS', sUrl, 101);
   };
+  global.WebSocket.CONNECTING = 0;
+  global.WebSocket.OPEN = 1;
+  global.WebSocket.CLOSING = 2;
+  global.WebSocket.CLOSED = 3;
 
   function injectBarStyles() {
     if (document.getElementById('faserf-demo-bar-style')) return;

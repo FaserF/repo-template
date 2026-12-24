@@ -10,6 +10,7 @@ Use this skill to answer questions faster, avoid re-reading already-solved codeb
 ## Commands
 
 ### Deep Hybrid Search
+
 ```bash
 agy-vector-query "<question or error message>" --limit 6
 agy-vector-query "<topic>" --source agy_lesson --limit 5
@@ -17,12 +18,15 @@ agy-vector-query "<topic>" --source agy_artifact --limit 5
 ```
 
 ### Pin a Durable Lesson
+
 Only save reusable facts, bug->fix patterns, or architectural decisions (never secrets or raw tokens):
+
 ```bash
 agy-vector-remember "<concise lesson learned>" --title "<short title>"
 ```
 
 ### Sync & Status (Opt-In)
+
 ```bash
 agy-vector-sync --status
 agy-vector-sync --backfill --dry-run

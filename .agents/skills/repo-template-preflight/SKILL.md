@@ -14,6 +14,7 @@ Run standardized quality and safety checks from `FaserF/repo-template` without d
 ## 1. Locate `repo-template` Scripts
 
 Resolve the root directory in this order:
+
 1. Current repo if it contains `scripts/validate_prompts.py` and `scripts/check_private_data.py`.
 2. Sibling checkout `../repo-template`.
 3. Global synced cache `~/.gemini/config/cache/repo-template`.
@@ -50,6 +51,7 @@ ruff check scripts/ tests/ && pytest -q
 ## 3. Workflow Audit Checklist
 
 When creating or editing `.github/workflows/*.yml`:
+
 - Top-level `concurrency` is defined.
 - Verification, lint, scan, guard, and non-tag build workflows set `cancel-in-progress: true` (or `${{ !startsWith(github.ref, 'refs/tags/v') }}`).
 - Release, package publish, Pages deploy, and fleet-sync mutation workflows keep `cancel-in-progress: false`.

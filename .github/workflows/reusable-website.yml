@@ -51,6 +51,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
   pages: write
   id-token: write
 
@@ -103,6 +104,14 @@ jobs:
         with:
           node-version: ${{ inputs.node_version }}
 
+      - name: Configure GitHub Packages Auth for Demo Builds
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$NODE_AUTH_TOKEN" ]; then
+            echo "//npm.pkg.github.com/:_authToken=\${NODE_AUTH_TOKEN}" >> "$HOME/.npmrc"
+          fi
+
       - name: Install Website Template Dependencies
         working-directory: template-repo/website-template
         run: |
@@ -141,6 +150,7 @@ jobs:
         working-directory: template-repo/website-template
         env:
           LEGAL_IMPRESSUM_ADDRESS: ${{ secrets.LEGAL_IMPRESSUM_ADDRESS }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
           INPUT_CUSTOM_DOMAIN: ${{ inputs.custom_domain }}
           INPUT_SITE_URL: ${{ steps.meta.outputs.cf_site_url }}
           INPUT_BASE_PATH: "/"
@@ -160,6 +170,7 @@ jobs:
         working-directory: template-repo/website-template
         env:
           LEGAL_IMPRESSUM_ADDRESS: ${{ secrets.LEGAL_IMPRESSUM_ADDRESS }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
           INPUT_CUSTOM_DOMAIN: ""
           INPUT_SITE_URL: ${{ steps.meta.outputs.site_url }}
           INPUT_BASE_PATH: ${{ steps.meta.outputs.base_path }}

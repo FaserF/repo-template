@@ -11,6 +11,7 @@ Maximize token efficiency without losing quality by routing each task to the che
 | Small edits, tight edit-test loops, shell/lint commands, <150w Q&A | **Local `agy`** | Current | Handoff overhead exceeds savings |
 
 ## Safety & Efficiency Rules
+
 - Pass only minimal relevant snippets or error tails; never dump full repositories.
 - Never poll `agx_task_status` or long-running jobs in the main conversation context.
 - If `agx_task_status` returns `needs_approval` or `needs_input`, pause, summarize the question/risk, and wait for explicit user confirmation before calling `agx_task_reply(user_confirmed=True)`.
