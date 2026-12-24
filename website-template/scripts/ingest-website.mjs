@@ -169,12 +169,22 @@ function main() {
 
   if (demoMeta?.enabled) {
     const demoBase = `${basePrefix}/demo`.replace(/\/+/g, "/");
-    const redirects = [
-      `${demoBase}/assets/* ${demoBase}/assets/:splat 404`,
-      `${demoBase}/* ${demoBase}/index.html 200`,
-      "",
-    ].join("\n");
-    fs.writeFileSync(path.join(publicDest, "_redirects"), redirects, "utf-8");
+    const subPrefixes = new Set();
+    for (const rawRoute of demoMeta.routes || []) {
+      const cleanRoute = String(rawRoute || "").replace(/\/+/g, "/").replace(/\/$/, "");
+      if (!cleanRoute.startsWith(`${demoBase}/`)) continue;
+      const firstSeg = cleanRoute.slice(demoBase.length + 1).split("/")[0];
+      if (!firstSeg || firstSeg.includes(".") || firstSeg === "assets") continue;
+      subPrefixes.add(`${demoBase}/${firstSeg}`);
+    }
+    if (subPrefixes.size > 0) {
+      const redirects = [...subPrefixes]
+        .sort()
+        .map((prefix) => `${prefix}/* ${demoBase}/index.html 200`)
+        .concat([""])
+        .join("\n");
+      fs.writeFileSync(path.join(publicDest, "_redirects"), redirects, "utf-8");
+    }
   }
 
   if (customDomain) {

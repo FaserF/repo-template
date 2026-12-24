@@ -91,9 +91,24 @@ export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
 
   injectRuntimeScript(path.join(demoOut, "index.html"), basePrefix, fixtureData);
 
+  const routes = demoCfg.routes?.length ? demoCfg.routes : ["/demo/"];
+  const demoIndex = path.join(demoOut, "index.html");
+  if (fs.existsSync(demoIndex) && mode !== "ha-panel") {
+    const demoBase = `${basePrefix}/demo`.replace(/\/+/g, "/");
+    for (const rawRoute of routes) {
+      const cleanRoute = String(rawRoute || "").replace(/\/+/g, "/").replace(/\/$/, "");
+      if (!cleanRoute.startsWith(`${demoBase}/`)) continue;
+      const relSub = cleanRoute.slice(demoBase.length + 1).replace(/^\/+|\/+$/g, "");
+      if (!relSub || relSub.includes("..") || relSub.endsWith(".html")) continue;
+      const routeDir = path.join(demoOut, relSub);
+      fs.mkdirSync(routeDir, { recursive: true });
+      fs.copyFileSync(demoIndex, path.join(routeDir, "index.html"));
+    }
+  }
+
   const manifest = {
     mode,
-    discovered_routes: demoCfg.routes?.length ? demoCfg.routes : ["/demo/"],
+    discovered_routes: routes,
     expected_api_endpoints: demoCfg.expected_api_endpoints || [],
     interactive_selectors: demoCfg.interactive_selectors || ["#faserf-demo-reset-btn", "#faserf-demo-api-btn"],
   };
@@ -101,6 +116,7 @@ export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
   return {
     enabled: true,
     mode,
+    routes,
     href: `${basePrefix}/demo/`.replace(/\/+/g, "/"),
     label: demoCfg.label || "Live Demo",
   };
