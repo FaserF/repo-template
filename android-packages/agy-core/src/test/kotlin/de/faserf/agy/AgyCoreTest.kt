@@ -83,6 +83,10 @@ class AgyCoreTest {
                         serverError.compareAndSet(null, t)
                     }
 
+                    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                        webSocket.close(code, reason)
+                    }
+
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         val msg = JSONObject(text)
                         when (msg.optString("type")) {
@@ -143,7 +147,7 @@ class AgyCoreTest {
             assertEquals("$baseUrl/agy-headless?tab=chat&entry_id=e1&session_id=s1", HaAgyServiceClient.buildHaPanelUrl(baseUrl, "e1", "chat", "s1"))
             client.close()
         } finally {
-            server.shutdown()
+            runCatching { server.shutdown() }
         }
     }
 
