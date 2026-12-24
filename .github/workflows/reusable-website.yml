@@ -200,6 +200,8 @@ jobs:
           npm install --no-save playwright @axe-core/playwright
           if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
             npx playwright install --with-deps chromium
+          else
+            npx playwright install-deps chromium || true
           fi
           NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node ../scripts/test_ui_e2e.mjs --dist "$DIST_CHECK" --base "$E2E_BASE" --mode astro --auto-routes --screenshots .tmp-ui-shots
           if [ -f "$DIST_CHECK/demo/demo-manifest.json" ]; then
