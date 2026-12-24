@@ -82,7 +82,7 @@ const {
     {(brandHue !== undefined || accentColor) && (
       <style is:inline set:html={`:root{${
         brandHue !== undefined
-          ? `--faserf-accent-h:${brandHue};--faserf-accent-c:${brandChroma};--faserf-accent:oklch(0.56 ${brandChroma} ${brandHue});--faserf-accent-text:light-dark(oklch(0.40 ${brandChroma} ${brandHue}),oklch(0.78 ${Math.min(brandChroma, 0.14)} ${brandHue}));--faserf-focus-ring:light-dark(oklch(0.44 ${brandChroma} ${brandHue}),oklch(0.74 ${brandChroma} ${brandHue}));--faserf-on-accent:oklch(0.98 0.01 ${brandHue});`
+          ? `--faserf-accent-h:${brandHue};--faserf-accent-c:${brandChroma};--faserf-accent:oklch(0.45 ${brandChroma} ${brandHue});--faserf-accent-text:light-dark(oklch(0.36 ${brandChroma} ${brandHue}),oklch(0.82 ${Math.min(brandChroma, 0.13)} ${brandHue}));--faserf-focus-ring:light-dark(oklch(0.40 ${brandChroma} ${brandHue}),oklch(0.76 ${brandChroma} ${brandHue}));--faserf-on-accent:#ffffff;`
           : ""
       }${accentColor ? `--primary-color:${accentColor};--faserf-accent:${accentColor};` : ""}}`} />
     )}

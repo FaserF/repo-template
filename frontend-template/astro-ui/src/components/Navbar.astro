@@ -139,7 +139,6 @@ const langCodes = languages.map((l) => l.code);
         class={`faserf-bottom-dock__item ${isActive(item.href) ? "is-active" : ""}`}
         href={item.href}
         data-i18n={item.shortLabel ? undefined : item.i18nKey}
-        aria-label={item.label}
       >
         <span>{item.shortLabel || item.label}</span>
       </a>

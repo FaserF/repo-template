@@ -35,6 +35,8 @@
 
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
+    max-width: 100%;
     font-family: var(--faserf-font-sans);
     background-color: var(--faserf-bg);
     color: var(--faserf-text);

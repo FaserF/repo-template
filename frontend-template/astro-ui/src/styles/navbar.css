@@ -215,7 +215,7 @@
     font-family: var(--faserf-font-mono);
     font-size: 0.72rem;
     font-weight: 700;
-    opacity: 0.8;
+    opacity: 1;
   }
 
   .faserf-icon-btn {

@@ -68,9 +68,9 @@
   }
 
   .faserf-btn--primary {
-    background: var(--faserf-accent);
+    background: oklch(from var(--faserf-accent) 0.45 c h);
     border-color: transparent;
-    color: var(--faserf-on-accent);
+    color: #ffffff;
     box-shadow: var(--faserf-shadow-2);
   }
 

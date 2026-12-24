@@ -27,6 +27,8 @@
   /* ProductHeroStage */
   .faserf-hero-stage {
     position: relative;
+    max-width: 100%;
+    overflow-x: clip;
     padding-block: clamp(2.5rem, 6vw, 5rem) clamp(2rem, 4vw, 3.5rem);
     text-align: center;
   }
@@ -39,6 +41,8 @@
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
+    max-width: 100%;
+    white-space: normal;
     padding: 0.36rem 0.9rem;
     border-radius: var(--faserf-radius-full, 999px);
     border: 1px solid var(--faserf-glass-border-strong, var(--faserf-border));
