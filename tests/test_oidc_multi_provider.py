@@ -92,7 +92,8 @@ async def test_multi_provider_pkce_roundtrip() -> None:
         qs = parse_qs(urlparse(auth_url).query)
         assert qs["code_challenge_method"] == ["S256"]
         state = qs["state"][0]
-        state_data = jwt.decode(state, "unit-test-secret", algorithms=["HS256"])
+        assert len(state) <= 64
+        _, state_data = client._pending_states[state]
         assert state_data["p"] == "telegram"
 
         id_token = jwt.encode(

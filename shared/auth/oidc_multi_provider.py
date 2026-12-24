@@ -78,6 +78,7 @@ class MultiProviderOidcClient:
         self._state_ttl_sec = state_ttl_sec
         self._discovery_cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._jwks_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._pending_states: dict[str, tuple[float, dict[str, Any]]] = {}
 
     def get_provider(self, provider_id: str) -> OidcProviderSpec:
         spec = self._providers.get(provider_id)
@@ -193,17 +194,20 @@ class MultiProviderOidcClient:
         digest = hashlib.sha256(verifier.encode("ascii")).digest()
         challenge = base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
         nonce = secrets.token_urlsafe(24)
-        state = jwt.encode(
+        now = time.time()
+        for k in [k for k, (exp, _) in self._pending_states.items() if exp <= now]:
+            self._pending_states.pop(k, None)
+        # Telegram OIDC rejects long JWT state strings ("state too long"); use compact opaque state.
+        state = secrets.token_urlsafe(24)
+        self._pending_states[state] = (
+            now + self._state_ttl_sec,
             {
                 "p": provider_id,
                 "v": verifier,
                 "n": nonce,
                 "r": redirect_uri,
-                "exp": int(time.time()) + self._state_ttl_sec,
                 "t": "oidc_state",
             },
-            self._state_secret,
-            algorithm="HS256",
         )
         params = {
             "response_type": "code",
@@ -225,7 +229,13 @@ class MultiProviderOidcClient:
         *,
         expected_provider: str | None = None,
     ) -> tuple[str, dict[str, Any]]:
-        state_data = jwt.decode(state, self._state_secret, algorithms=["HS256"])
+        stored = self._pending_states.pop(state, None)
+        if stored is not None:
+            exp, state_data = stored
+            if exp <= time.time():
+                raise PyJWTError("OIDC state token expired")
+        else:
+            state_data = jwt.decode(state, self._state_secret, algorithms=["HS256"])
         if state_data.get("t") != "oidc_state":
             raise PyJWTError("Invalid OIDC state token type")
         provider_id = str(state_data.get("p") or "")
