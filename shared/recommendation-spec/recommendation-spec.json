@@ -1,0 +1,259 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Canonical cross-language recommendation contract shared by Kotlin (smarthome-launcher / recommendation-core) and C# (jellyfin-streamhub).",
+  "defaults": {
+    "seriesRatioPct": -1,
+    "animeRatioPct": -1,
+    "autoSeriesFallbackPct": 50,
+    "autoAnimeFallbackPct": 0,
+    "excludeWatched": true,
+    "excludeInProgress": true,
+    "earlyDropPenalty": true,
+    "minRating": 6.8,
+    "minEpisodes": 6,
+    "minYear": 0,
+    "maxYear": 0,
+    "excludedTags": [],
+    "excludedLanguages": [],
+    "manualScrollPauseSec": 20,
+    "sourceMode": "hybrid"
+  },
+  "tmdbGenreMap": {
+    "28": "Action",
+    "12": "Adventure",
+    "16": "Animation",
+    "35": "Comedy",
+    "80": "Crime",
+    "99": "Documentary",
+    "18": "Drama",
+    "10751": "Family",
+    "14": "Fantasy",
+    "36": "History",
+    "27": "Horror",
+    "10402": "Music",
+    "9648": "Mystery",
+    "10749": "Romance",
+    "878": "Science Fiction",
+    "10770": "TV Movie",
+    "53": "Thriller",
+    "10752": "War",
+    "37": "Western",
+    "10759": "Action & Adventure",
+    "10762": "Kids",
+    "10763": "News",
+    "10764": "Reality",
+    "10765": "Sci-Fi & Fantasy",
+    "10766": "Soap",
+    "10767": "Talk",
+    "10768": "War & Politics"
+  },
+  "genreNormalization": {
+    "Krimi": ["Crime"],
+    "Sci-Fi": ["Science Fiction"],
+    "Sci-Fi & Fantasy": ["Science Fiction", "Fantasy"],
+    "Action & Adventure": ["Action", "Adventure"],
+    "War & Politics": ["War", "Drama"]
+  },
+  "defaultNoiseGenres": [
+    "News",
+    "Talk",
+    "Reality",
+    "Soap",
+    "Kids",
+    "Variety",
+    "Game Show",
+    "Documentary"
+  ],
+  "scoring": {
+    "bayesian": {
+      "priorMean": 6.8,
+      "confidenceVotes": 180.0,
+      "unknownVoteWeight": 0.25,
+      "missingRatingPenalty": 0.8,
+      "ratingMultiplier": 5.0
+    },
+    "watchDepth": {
+      "episodeDepthPerEp": 0.6,
+      "episodeDepthCap": 80,
+      "completionRatioWeight": 25.0,
+      "favoriteBonus": 100.0,
+      "moviePlayCountMultiplier": 12.0,
+      "moviePlayCountCap": 6,
+      "moviePlayedBonus": 25.0,
+      "seriesPlayedBonus": 35.0,
+      "primaryLibraryBonus": 5.0
+    },
+    "recencyTiers": [
+      { "maxDays": 14, "boost": 20.0 },
+      { "maxDays": 45, "boost": 12.0 },
+      { "maxDays": 180, "boost": 5.0 }
+    ],
+    "genreAffinity": {
+      "weight": 26.0,
+      "saturationDivisor": 2.2,
+      "maxTrackedGenres": 15
+    },
+    "completeness": {
+      "hasGenres": 6.0,
+      "missingGenres": -8.0,
+      "hasOverview": 5.0,
+      "missingOverview": -6.0,
+      "hasTmdbId": 3.0,
+      "isLocalLibrary": 2.5
+    },
+    "bonuses": {
+      "animeThresholdRatio": 0.35,
+      "animeBonus": 6.0,
+      "seriesLongRunMinFloor": 10,
+      "seriesLongRunBonus": 3.0,
+      "seriesShortPenaltyThreshold": 4,
+      "seriesShortPenalty": -4.0,
+      "yearRecentMin": 2018,
+      "yearRecentBonus": 2.5,
+      "yearMidMin": 2010,
+      "yearMidBonus": 1.0
+    },
+    "earlyDropRule": {
+      "minPlayedEpisodes": 1,
+      "maxPlayedEpisodes": 2,
+      "minTotalEpisodes": 6,
+      "staleDays": 45,
+      "partialPlaybackStaleDays": 45,
+      "genrePenaltyPerDrop": 1.0,
+      "genrePenaltyWeight": 8.0,
+      "maxGenrePenalty": 12.0,
+      "franchisePenalty": 30.0
+    }
+  },
+  "quotas": {
+    "autoSentinel": -1,
+    "autoSeriesFallbackPct": 50,
+    "dimensions": ["mediaType (series vs movie)", "animation (anime vs non-anime)"],
+    "backfillOrder": [
+      "same_media_type_other_animation_bucket",
+      "other_media_type_preferred_animation_bucket",
+      "any_remaining_candidate"
+    ],
+    "franchiseDedupMinKeyLength": 5
+  },
+  "tagExclusion": {
+    "caseInsensitive": true,
+    "appliesToTasteProfile": true,
+    "appliesToCandidates": true
+  },
+  "testVectors": [
+    {
+      "id": "scoring_acclaimed_vs_fluke",
+      "description": "Bayesian shrinkage ensures widely acclaimed genre matches outscore unverified 10.0 flukes.",
+      "profile": {
+        "genreWeights": { "Science Fiction": 4.0, "Drama": 2.0 },
+        "animeAffinityRatio": 0.2,
+        "earlyDropGenrePenalties": {},
+        "droppedFranchiseKeys": []
+      },
+      "config": { "minEpisodes": 6, "earlyDropPenalty": true },
+      "candidates": [
+        {
+          "title": "Acclaimed Sci-Fi",
+          "mediaType": "series",
+          "rating": 8.4,
+          "voteCount": 1800,
+          "genres": ["Science Fiction", "Drama"],
+          "hasOverview": true,
+          "tmdbId": 1001,
+          "isLocalLibrary": true,
+          "isAnime": false,
+          "episodeCount": 12,
+          "year": 2022,
+          "expectedScore": 81.0
+        },
+        {
+          "title": "Unverified Fluke",
+          "mediaType": "movie",
+          "rating": 10.0,
+          "voteCount": 0,
+          "genres": [],
+          "hasOverview": false,
+          "tmdbId": null,
+          "isLocalLibrary": true,
+          "isAnime": false,
+          "episodeCount": null,
+          "year": 2005,
+          "expectedScore": 26.5
+        }
+      ]
+    },
+    {
+      "id": "early_drop_detection_and_penalty",
+      "description": "Series with 1..2 played episodes out of >=6 stale >45d triggers early-drop genre and franchise penalties.",
+      "history": [
+        {
+          "title": "Dropped Saga",
+          "mediaType": "series",
+          "playedEpisodes": 2,
+          "totalEpisodes": 12,
+          "daysSinceLastPlayed": 60,
+          "genres": ["Horror", "Mystery"]
+        },
+        {
+          "title": "Active Show",
+          "mediaType": "series",
+          "playedEpisodes": 2,
+          "totalEpisodes": 12,
+          "daysSinceLastPlayed": 5,
+          "genres": ["Drama"]
+        }
+      ],
+      "expected": {
+        "droppedEarly": ["Dropped Saga"],
+        "droppedFranchiseKeys": ["dropped saga"],
+        "inProgressKeys": ["dropped saga", "active show"],
+        "earlyDropGenrePenalties": { "Horror": 1.0, "Mystery": 1.0 },
+        "candidateScoreWithPenalty": {
+          "title": "Dropped Saga: Return",
+          "mediaType": "series",
+          "rating": 8.4,
+          "voteCount": 1800,
+          "genres": ["Horror"],
+          "hasOverview": true,
+          "tmdbId": 2002,
+          "isLocalLibrary": true,
+          "isAnime": false,
+          "episodeCount": 12,
+          "year": 2022,
+          "expectedScore": 25.27
+        }
+      }
+    },
+    {
+      "id": "quota_2d_80_20_series_60_40_anime",
+      "description": "Selecting 10 items with 80% series and 60% anime targets 5 anime series, 3 non-anime series, 1 anime movie, and 1 non-anime movie.",
+      "totalCount": 10,
+      "seriesRatioPct": 80,
+      "animeRatioPct": 60,
+      "expectedBuckets": {
+        "seriesAnime": 5,
+        "seriesNonAnime": 3,
+        "movieAnime": 1,
+        "movieNonAnime": 1
+      }
+    },
+    {
+      "id": "quota_auto_mode_and_tag_exclusion",
+      "description": "Auto mode (-1) infers series/anime ratios from non-excluded history and falls back to 50% series when history is empty; excluded tags apply case-insensitively to both profile and candidates.",
+      "excludedTags": ["Sample-Excluded"],
+      "fallbackWhenEmpty": {
+        "seriesRatioPct": -1,
+        "animeRatioPct": -1,
+        "resolvedSeriesRatioPct": 50,
+        "resolvedAnimeRatioPct": 0
+      },
+      "excludedItemSample": {
+        "title": "Tagged Item",
+        "tags": ["sample-excluded", "drama"],
+        "excludedFromTasteProfile": true,
+        "excludedFromCandidates": true
+      }
+    }
+  ]
+}
