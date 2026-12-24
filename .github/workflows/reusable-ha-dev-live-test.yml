@@ -67,9 +67,33 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: 0
+
+      - name: Detect Runtime Change (Smart Diff-Skip)
+        id: diffcheck
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref || '' }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+        run: |
+          SKIP="false"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF" 2>/dev/null || true
+            CHANGED=$(git diff --name-only "origin/${BASE_REF}...HEAD" 2>/dev/null || git diff --name-only "HEAD~1" HEAD 2>/dev/null || true)
+            if [ -n "$CHANGED" ]; then
+              NON_SKIP=$(printf '%s\n' "$CHANGED" | grep -vE '(\.md$|^docs/|^tests/|^translations/|^strings\.json$|\.lock$|^package-lock\.json$|^CHANGELOG\.md$|^AGENTS\.md$)' || true)
+              if [ -z "$NON_SKIP" ]; then
+                SKIP="true"
+                echo "::notice::PR touches only docs/tests/translations/lockfiles; skipping HA Dev Live verification."
+                echo "### HA Dev Live Test — \`SKIPPED\` (docs/tests/translations/lockfiles only)" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
+          echo "skip=$SKIP" >> "$GITHUB_OUTPUT"
 
       - name: Detect HA Domain & Panel
         id: meta
+        if: steps.diffcheck.outputs.skip != 'true'
         env:
           IN_DOMAIN: ${{ inputs.domain }}
           IN_PANEL: ${{ inputs.check_panel }}
@@ -91,6 +115,7 @@ jobs:
 
       - name: Run Primary HA Dev Live Verification
         id: primary
+        if: steps.diffcheck.outputs.skip != 'true'
         env:
           HA_DEV_URL: ${{ secrets.HA_DEV_URL }}
           HA_DEV_TOKEN: ${{ secrets.HA_DEV_TOKEN }}
@@ -210,7 +235,7 @@ jobs:
           echo "### Fallback: Ephemeral HA Docker — \`PASS\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: HA Panel JS Bundle Syntax Check
-        if: steps.meta.outputs.has_panel == 'true' && inputs.check_panel != 'false'
+        if: steps.diffcheck.outputs.skip != 'true' && steps.meta.outputs.has_panel == 'true' && inputs.check_panel != 'false'
         env:
           DOMAIN: ${{ steps.meta.outputs.domain }}
         run: |

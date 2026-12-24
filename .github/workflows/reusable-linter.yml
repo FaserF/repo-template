@@ -8,9 +8,9 @@ on:
         type: string
         default: "auto"
       autofix_pr:
-        description: "Opt-in PR-only auto-fix commit (NEVER commits directly to main/master)"
+        description: "PR-only auto-fix commit (NEVER commits directly to main/master)"
         type: boolean
-        default: false
+        default: true
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -177,11 +177,15 @@ jobs:
             exit 0
           fi
           MD_LINT="markdownlint-cli2@0.25.0"
+          MD_FIX=""
+          if [ "${{ inputs.autofix_pr }}" = "true" ] && [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.fork }}" = "false" ] && [ "${{ github.event.pull_request.draft }}" = "false" ]; then
+            MD_FIX="--fix"
+          fi
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
-            npx --yes "$MD_LINT" "**/*.md"
+            npx --yes "$MD_LINT" $MD_FIX "**/*.md"
           else
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
-            npx --yes "$MD_LINT" --config /tmp/.markdownlint-cli2.jsonc "**/*.md"
+            npx --yes "$MD_LINT" --config /tmp/.markdownlint-cli2.jsonc $MD_FIX "**/*.md"
           fi
 
       - name: MkDocs Strict Build Check

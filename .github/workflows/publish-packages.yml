@@ -61,6 +61,12 @@ jobs:
       - name: Check design token SSoT + Kotlin drift
         run: node scripts/check_css_tokens.mjs --with-kotlin
 
+      - name: Check npm workspace export version bump (PR guard)
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.base_ref }}" 2>/dev/null || true
+          node scripts/check_npm_export_bump.mjs --base "origin/${{ github.base_ref }}"
+
       - name: Install, build, and test frontend workspaces
         working-directory: frontend-template
         env:

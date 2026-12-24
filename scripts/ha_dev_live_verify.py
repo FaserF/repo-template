@@ -61,6 +61,37 @@ def _http_json(
         )
 
 
+def _http_json_retry(
+    url: str,
+    *,
+    method: str = "GET",
+    headers: dict[str, str] | None = None,
+    payload: dict[str, Any] | None = None,
+    timeout: int = 30,
+    max_attempts: int = 2,
+    backoff_s: int = 15,
+) -> tuple[int, dict[str, Any], dict[str, str]]:
+    """Retry transient network/timeout errors once before propagating."""
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return _http_json(
+                url,
+                method=method,
+                headers=headers,
+                payload=payload,
+                timeout=timeout,
+            )
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if attempt >= max_attempts:
+                raise
+            print(
+                f"::warning::Transient error on {method} {url} ({type(exc).__name__}: {exc}); "
+                f"retrying in {backoff_s}s ({attempt}/{max_attempts})..."
+            )
+            time.sleep(backoff_s)
+    raise RuntimeError("unreachable retry state")
+
+
 def _write_summary(lines: list[str]) -> None:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
@@ -200,7 +231,7 @@ def verify_live(args: argparse.Namespace) -> int:
     report: dict[str, Any] = {"mode": args.mode, "target": "ha-dev-live", "ok": False}
     try:
         if args.mode == "ha-config":
-            status, body, _ = _http_json(
+            status, body, _ = _http_json_retry(
                 f"{base_url}/_dev_control/check-config",
                 method="POST",
                 headers=ctrl_headers,
@@ -224,7 +255,7 @@ def verify_live(args: argparse.Namespace) -> int:
         deploy_headers = {**ctrl_headers, "X-Lock-Owner": owner}
         if args.github_token:
             deploy_headers["X-GitHub-Token"] = args.github_token
-        status, dep_body, _ = _http_json(
+        status, dep_body, _ = _http_json_retry(
             f"{base_url}/_dev_control/deploy-integration",
             method="POST",
             headers=deploy_headers,
@@ -265,11 +296,25 @@ def verify_live(args: argparse.Namespace) -> int:
         v_status, v_body = 0, {}
         ok = False
         for attempt in range(4):
-            v_status, v_body, _ = _http_json(
-                f"{base_url}/_dev_control/verify-integration?domain={args.domain}",
-                headers=v_headers,
-                timeout=60,
-            )
+            try:
+                v_status, v_body, _ = _http_json_retry(
+                    f"{base_url}/_dev_control/verify-integration?domain={args.domain}",
+                    headers=v_headers,
+                    timeout=60,
+                )
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                v_status, v_body = (
+                    0,
+                    {"ok": False, "ha_state": f"unreachable:{type(exc).__name__}"},
+                )
+                ok = False
+                if attempt < 3:
+                    print(
+                        f"HA Dev verify request raised {type(exc).__name__} (attempt {attempt + 1}/4); retrying in 15s..."
+                    )
+                    time.sleep(15)
+                    continue
+                break
             if v_status == 404:
                 # Compatibility with HA Dev add-on <1.3.0: fall back to /logs check
                 _, logs_body, _ = _http_json(
