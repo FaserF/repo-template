@@ -139,6 +139,7 @@ jobs:
       working_dir: "frontend-template/showcase"
       dist_dir: "frontend-template/showcase/dist"
       mode: "astro"
+      base_path: "/repo-template/demo"
       build_cmd: "npm --prefix .. ci --no-audit --no-fund && npm --prefix .. run build && npm run build"
       tier: ${{ github.event.inputs.tier || 'auto' }}
       check_offline: true

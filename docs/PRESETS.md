@@ -152,5 +152,7 @@ renovate:
 > [!TIP]
 > For interactive demos and component previews before choosing a UI mode (`ha-panel`, `addon-ui`, `astro`, `jellyfin-ui`), visit the [Live Playground](https://faserf.github.io/repo-template/demo/).
 
+---
+
 > [!NOTE]
 > Use [Template Drift Guard](TEMPLATE_DRIFT.md) (`keep_local_workflows: [...]`) whenever a repository requires bespoke workflows outside the reusable `@v10` catalog.

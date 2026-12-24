@@ -339,7 +339,7 @@ demo:
   label: "Live Playground"
   mode: "vite-spa"
   source_dir: "frontend-template/showcase"
-  build_cmd: "npm ci --no-audit --no-fund && SHOWCASE_BASE=/repo-template/demo npm run build"
+  build_cmd: "npm --prefix .. ci --no-audit --no-fund && npm --prefix .. run build && npm ci --no-audit --no-fund && SHOWCASE_BASE=/repo-template/demo npm run build"
   dist_subdir: "dist"
   routes:
     - "/demo/"
