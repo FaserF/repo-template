@@ -120,7 +120,7 @@ export function SsoLoginScreen({
               )}
             </div>
             <div className="mx-auto mb-4 flex items-center justify-center gap-2.5 text-[var(--faserf-accent)]">
-              <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+              <Loader2 className="h-5 w-5 faserf-nonlinear-spin motion-reduce:animate-none" aria-hidden="true" />
               <span className="text-sm font-semibold text-[var(--faserf-text)]">
                 Signing in with {autoSsoProviderName}…
               </span>
