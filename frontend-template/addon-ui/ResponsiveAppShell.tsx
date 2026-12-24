@@ -12,11 +12,18 @@ export interface SidebarNavItem<T extends string = string> {
   onClick?: () => void;
 }
 
+export interface SidebarNavGroup<T extends string = string> {
+  id: string;
+  label?: string;
+  items: ReadonlyArray<SidebarNavItem<T>>;
+}
+
 export interface ResponsiveAppShellProps<T extends string = string> {
   brandTitle: string;
   brandSubtitle?: string;
   brandIcon?: ReactNode;
   navItems: ReadonlyArray<SidebarNavItem<T>>;
+  navGroups?: ReadonlyArray<SidebarNavGroup<T>>;
   secondaryNavItems?: ReadonlyArray<SidebarNavItem<string>>;
   dockTabs: ReadonlyArray<DockTabItem<T>>;
   activeTab: T;
@@ -56,6 +63,7 @@ export function ResponsiveAppShell<T extends string>({
   brandSubtitle,
   brandIcon,
   navItems,
+  navGroups,
   secondaryNavItems = [],
   dockTabs,
   activeTab,
@@ -123,31 +131,68 @@ export function ResponsiveAppShell<T extends string>({
           </div>
 
           <nav className="faserf-touch-scroll flex-1 space-y-1 overflow-y-auto px-2.5 py-2" aria-label="Main navigation">
-            {navItems.map((item) => {
-              const isActive = item.active ?? item.id === activeTab;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => (item.onClick ? item.onClick() : onSelectTab(item.id))}
-                  title={sidebarCollapsed ? item.label : undefined}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`group flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] ${
-                    isActive
-                      ? "bg-[color-mix(in_oklch,var(--faserf-accent)_18%,transparent)] text-[var(--faserf-text)] shadow-[inset_0_1px_0_var(--faserf-glass-highlight)]"
-                      : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
-                  } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
-                >
-                  <span className={`shrink-0 ${isActive ? "text-[var(--faserf-accent)]" : ""}`}>{item.icon}</span>
-                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-                  {!sidebarCollapsed && item.badge !== undefined && (
-                    <span className="ms-auto rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-0.5 text-[10px] font-bold">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+            {navGroups && navGroups.length > 0
+              ? navGroups.map((group, gIdx) => (
+                  <div key={group.id} className={gIdx > 0 ? "mt-4 border-t border-[var(--faserf-glass-border)] pt-3" : ""}>
+                    {!sidebarCollapsed && group.label && (
+                      <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-[var(--faserf-text-subtle)]">
+                        {group.label}
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      {group.items.map((item) => {
+                        const isActive = item.active ?? item.id === activeTab;
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => (item.onClick ? item.onClick() : onSelectTab(item.id))}
+                            title={sidebarCollapsed ? item.label : undefined}
+                            aria-current={isActive ? "page" : undefined}
+                            className={`group flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] ${
+                              isActive
+                                ? "bg-[color-mix(in_oklch,var(--faserf-accent)_18%,transparent)] text-[var(--faserf-text)] shadow-[inset_0_1px_0_var(--faserf-glass-highlight)]"
+                                : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
+                            } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
+                          >
+                            <span className={`shrink-0 ${isActive ? "text-[var(--faserf-accent)]" : ""}`}>{item.icon}</span>
+                            {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                            {!sidebarCollapsed && item.badge !== undefined && (
+                              <span className="ms-auto rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-0.5 text-[10px] font-bold">
+                                {item.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              : navItems.map((item) => {
+                  const isActive = item.active ?? item.id === activeTab;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => (item.onClick ? item.onClick() : onSelectTab(item.id))}
+                      title={sidebarCollapsed ? item.label : undefined}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`group flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] ${
+                        isActive
+                          ? "bg-[color-mix(in_oklch,var(--faserf-accent)_18%,transparent)] text-[var(--faserf-text)] shadow-[inset_0_1px_0_var(--faserf-glass-highlight)]"
+                          : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-glass-surface-2)] hover:text-[var(--faserf-text)]"
+                      } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
+                    >
+                      <span className={`shrink-0 ${isActive ? "text-[var(--faserf-accent)]" : ""}`}>{item.icon}</span>
+                      {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                      {!sidebarCollapsed && item.badge !== undefined && (
+                        <span className="ms-auto rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-0.5 text-[10px] font-bold">
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
 
             {secondaryNavItems.length > 0 && (
               <div className="my-3 border-t border-[var(--faserf-glass-border)] pt-3">
@@ -273,14 +318,15 @@ export function ResponsiveAppShell<T extends string>({
         </div>
       )}
 
-      {/* Mobile Mini-Bar + FloatingDock (<=640px) */}
-      {mobileMiniBar && (
-        <div className="pointer-events-none fixed right-0 bottom-[calc(76px+env(safe-area-inset-bottom,0px))] left-0 z-30 px-3 min-[641px]:hidden">
-          <div className="pointer-events-auto">{mobileMiniBar}</div>
-        </div>
-      )}
+      {/* Mobile FloatingDock with docked Liquid Glass miniPlayerSlot (<=640px) */}
       <div className="min-[641px]:hidden">
-        <FloatingDock tabs={dockTabs} activeTab={activeTab} onSelect={onSelectTab} actionButton={dockActionButton} />
+        <FloatingDock
+          tabs={dockTabs}
+          activeTab={activeTab}
+          onSelect={onSelectTab}
+          actionButton={dockActionButton}
+          miniPlayerSlot={mobileMiniBar}
+        />
       </div>
     </div>
   );

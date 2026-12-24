@@ -145,9 +145,7 @@ export function FloatingDock<T extends string>({
       aria-label="Primary navigation"
     >
       {miniPlayerSlot && (
-        <div className="faserf-glass-refractive w-full overflow-hidden rounded-full px-3 py-1.5">
-          {miniPlayerSlot}
-        </div>
+        <div className="w-full">{miniPlayerSlot}</div>
       )}
       <div className="flex w-full items-center gap-2.5">
         <div

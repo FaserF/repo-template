@@ -330,7 +330,12 @@
     "scrimTop": { "$type": "number", "$value": 0.32, "$description": "Top artwork scrim opacity" },
     "scrimMid": { "$type": "number", "$value": 0.40, "$description": "Middle artwork scrim opacity" },
     "scrimBottom": { "$type": "number", "$value": 0.76, "$description": "Bottom artwork scrim opacity" },
-    "tonalSurfaceAlpha": { "$type": "number", "$value": 0.18, "$description": "Artwork tint blend factor on dark surfaces" }
+    "tonalSurfaceAlpha": { "$type": "number", "$value": 0.18, "$description": "Artwork tint blend factor on dark surfaces" },
+    "accentFallback": { "$type": "color", "$value": "#fa233b", "$description": "Apple Music crimson fallback when no artwork palette is active" }
+  },
+  "liquidGlass": {
+    "blurLg": { "$type": "dimension", "$value": "28px", "$description": "Liquid Glass primary blur radius" },
+    "saturate": { "$type": "number", "$value": "180%", "$description": "Liquid Glass backdrop saturation boost" }
   },
   "springs": {
     "playerSheet": { "dampingRatio": 1.0, "stiffness": 195, "visibilityThreshold": 0.5, "flingVelocityPx": 1000, "backdropScale": 0.92 },

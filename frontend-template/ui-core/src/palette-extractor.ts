@@ -18,17 +18,19 @@ export interface ArtworkPalette {
   oklch: { dominant: OklchColor; vibrant: OklchColor; muted: OklchColor };
 }
 
+export const DEFAULT_MEDIA_ACCENT = "#fa233b";
+
 const DEFAULT_PALETTE: ArtworkPalette = {
-  dominant: "#3b82f6",
-  vibrant: "#8b5cf6",
-  muted: "#1e293b",
+  dominant: "#fa233b",
+  vibrant: "#ff375f",
+  muted: "#3b1420",
   onDominant: "#f8fafc",
   onVibrant: "#f8fafc",
-  background: "#0b1120",
+  background: "#12060a",
   oklch: {
-    dominant: { l: 0.62, c: 0.18, h: 259 },
-    vibrant: { l: 0.61, c: 0.21, h: 292 },
-    muted: { l: 0.28, c: 0.04, h: 255 },
+    dominant: { l: 0.61, c: 0.23, h: 18 },
+    vibrant: { l: 0.66, c: 0.23, h: 14 },
+    muted: { l: 0.23, c: 0.07, h: 12 },
   },
 };
 
@@ -165,6 +167,8 @@ export async function extractArtworkPalette(imageUrl: string): Promise<ArtworkPa
     img.src = imageUrl;
   });
 }
+
+export const extractPaletteFromImageUrl = extractArtworkPalette;
 
 export function clearPaletteCache(): void {
   paletteCache.clear();

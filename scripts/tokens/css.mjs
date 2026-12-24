@@ -44,6 +44,9 @@ export function generateTokensCss(tokens, palette) {
         `    --faserf-artwork-scrim-mid: ${tokens.artwork.scrimMid.$value};`,
         `    --faserf-artwork-scrim-bottom: ${tokens.artwork.scrimBottom.$value};`,
         `    --faserf-artwork-tonal-alpha: ${tokens.artwork.tonalSurfaceAlpha.$value};`,
+        ...(tokens.artwork.accentFallback
+          ? [`    --faserf-media-accent-fallback: ${tokens.artwork.accentFallback.$value};`]
+          : []),
       ]
     : [];
   const zLines = Object.entries(tokens.z).map(
@@ -169,9 +172,14 @@ ${layoutLines.join("\n")}
     --faserf-footer-bg: color-mix(in oklch, var(--faserf-surface) 65%, transparent);
     --faserf-glass-blur: blur(28px) saturate(170%);
     --faserf-glass-blur-heavy: blur(40px) saturate(190%);
-    --faserf-mesh-1: oklch(0.62 0.18 150 / 0.28);
-    --faserf-mesh-2: oklch(0.55 0.20 275 / 0.24);
-    --faserf-mesh-3: oklch(0.60 0.16 230 / 0.20);
+    --faserf-glass-blur-lg: ${tokens.liquidGlass?.blurLg?.$value ?? "28px"};
+    --faserf-glass-saturate: ${tokens.liquidGlass?.saturate?.$value ?? "180%"};
+    --faserf-glass-pill-bg: color-mix(in oklch, var(--faserf-glass-surface-3) 82%, transparent);
+    --faserf-glass-pill-border: var(--faserf-glass-border-strong);
+    --faserf-glass-pill-shadow: inset 0 1px 0 var(--faserf-glass-highlight), 0 16px 40px oklch(0 0 0 / 0.28);
+    --faserf-mesh-1: oklch(0.62 0.22 18 / 0.30);
+    --faserf-mesh-2: oklch(0.55 0.20 310 / 0.24);
+    --faserf-mesh-3: oklch(0.60 0.16 245 / 0.20);
     --faserf-density-pad: 1rem;
     --faserf-density-row: 3.25rem;
 
