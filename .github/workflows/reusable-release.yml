@@ -143,7 +143,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_nuget.py; do
+          for f in github_api.py version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_nuget.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             elif [ -f ".github/scripts/$f" ]; then
@@ -152,7 +152,7 @@ jobs:
               curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
             fi
           done
-          cp /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
+          cp /tmp/fleet-scripts/github_api.py /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
 
       - name: Resolve Version, Channel & Changelog Details
         id: meta
