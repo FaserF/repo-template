@@ -167,6 +167,16 @@ function main() {
   ].join("\n");
   fs.writeFileSync(path.join(publicDest, "_headers"), headers, "utf-8");
 
+  if (demoMeta?.enabled) {
+    const demoBase = `${basePrefix}/demo`.replace(/\/+/g, "/");
+    const redirects = [
+      `${demoBase}/assets/* ${demoBase}/assets/:splat 404`,
+      `${demoBase}/* ${demoBase}/index.html 200`,
+      "",
+    ].join("\n");
+    fs.writeFileSync(path.join(publicDest, "_redirects"), redirects, "utf-8");
+  }
+
   if (customDomain) {
     fs.writeFileSync(path.join(publicDest, "CNAME"), `${customDomain}\n`, "utf-8");
   }
