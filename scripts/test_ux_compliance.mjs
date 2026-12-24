@@ -127,6 +127,24 @@ if (checkPwa) {
   if (!hasSw) warnings.push("[pwa] No sw-custom.js or sw.js found in repository.");
 }
 
+// 5. Auto-SSO logout safety guard (avoid redirect loops back into Auto-SSO)
+const usesAutoSso = uiFiles.some((f) => {
+  const txt = fs.readFileSync(f, "utf-8");
+  return txt.includes("faserf_auto_sso_attempted_") || txt.includes("telegram_auto_sso");
+});
+if (usesAutoSso) {
+  for (const f of uiFiles) {
+    const txt = fs.readFileSync(f, "utf-8");
+    if (!/handleLogout|onLogout/i.test(txt)) continue;
+    const rel = path.relative(rootDir, f).replace(/\\/g, "/");
+    if (/(?:location\.href\s*=\s*['"]\/login['"]|navigate\(\s*['"]\/login['"]\s*\))/.test(txt)) {
+      warnings.push(
+        `[auto-sso-logout] ${rel}: logout redirects to bare '/login' while Auto-SSO is active; use '/login?logout=1' to prevent instant re-login loops.`
+      );
+    }
+  }
+}
+
 for (const w of warnings) {
   console.log(`⚠️  ${w}`);
   if (strict) errors.push(w);

@@ -9,7 +9,7 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlparse
 
 import httpx
 import jwt
@@ -59,6 +59,46 @@ def resolve_request_origin(
     if proto and host:
         return f"{proto}://{host}".rstrip("/")
     return base_url.rstrip("/")
+
+
+def validate_authorize_url(
+    url: str,
+    *,
+    max_state_len: int = 64,
+) -> list[str]:
+    """Validate an OIDC authorization URL against PKCE, nonce, HTTPS, and Telegram state-length rules."""
+    parsed = urlparse(url)
+    qs = parse_qs(parsed.query)
+    issues: list[str] = []
+
+    if parsed.scheme != "https":
+        issues.append(f"Authorize URL must use https (got '{parsed.scheme}')")
+
+    state = (qs.get("state") or [""])[0]
+    if not state:
+        issues.append("Missing required 'state' parameter")
+    elif len(state) > max_state_len:
+        issues.append(
+            f"OIDC 'state' length {len(state)} exceeds max {max_state_len} chars (rejected by Telegram OIDC)"
+        )
+
+    nonce = (qs.get("nonce") or [""])[0]
+    if not nonce:
+        issues.append("Missing required 'nonce' parameter")
+
+    method = (qs.get("code_challenge_method") or [""])[0]
+    challenge = (qs.get("code_challenge") or [""])[0]
+    if method != "S256" or not challenge:
+        issues.append("PKCE S256 'code_challenge' and 'code_challenge_method=S256' are required")
+
+    redirect_uri = (qs.get("redirect_uri") or [""])[0]
+    if redirect_uri:
+        r_parsed = urlparse(redirect_uri)
+        is_local = (r_parsed.hostname or "").lower() in ("localhost", "127.0.0.1")
+        if r_parsed.scheme != "https" and not is_local:
+            issues.append(f"Non-local redirect_uri must use https (got '{redirect_uri}')")
+
+    return issues
 
 
 class MultiProviderOidcClient:

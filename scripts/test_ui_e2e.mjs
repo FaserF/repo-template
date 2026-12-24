@@ -44,6 +44,8 @@ const autoRoutes = args.includes("--auto-routes");
 const basePrefix = getArg("--base", "").replace(/\/$/, "");
 const screenshotDir = getArg("--screenshots", "");
 const checkOffline = args.includes("--check-offline");
+const checkSsoUx = args.includes("--check-sso-ux");
+const expectSsoOnly = args.includes("--expect-sso-only");
 const skipAxe = args.includes("--skip-axe");
 const smokeMode = args.includes("--smoke");
 const haMock = args.includes("--ha-mock");
@@ -359,6 +361,37 @@ try {
             .map((img) => img.src)
         );
         if (brokenImgs.length > 0) errs.push(`[${tag} ${route}] broken images: ${brokenImgs.join(", ")}`);
+
+        const routeIsLogin = /^\/login(?:\?|$|\/)/i.test(route);
+        if ((checkSsoUx || routeIsLogin) && vp.width <= 480) {
+          const ssoAudit = await page.evaluate(() => {
+            const buttons = [...document.querySelectorAll("button, a")]
+              .map((el) => {
+                const r = el.getBoundingClientRect();
+                const text = (el.textContent || "").trim().replace(/\s+/g, " ");
+                return { text, top: r.top, bottom: r.bottom, height: r.height, width: r.width };
+              })
+              .filter((b) => b.width > 0 && b.height > 0 && /telegram sso|home assistant sso|continue with/i.test(b.text));
+            const bodyText = (document.body.innerText || "").toLowerCase();
+            return {
+              vh: window.innerHeight,
+              buttons,
+              hasResetText: bodyText.includes("reset token"),
+              hasLocalAccess: bodyText.includes("local access"),
+            };
+          });
+          for (const btn of ssoAudit.buttons) {
+            if (btn.height < 44) {
+              errs.push(`[${tag} ${route}] SSO button "${btn.text}" height ${Math.round(btn.height)}px < 44px minimum tap target`);
+            }
+            if (btn.bottom > ssoAudit.vh) {
+              errs.push(`[${tag} ${route}] SSO button "${btn.text}" extends below mobile fold (bottom=${Math.round(btn.bottom)}px > vh=${ssoAudit.vh}px)`);
+            }
+          }
+          if (expectSsoOnly && (ssoAudit.hasResetText || ssoAudit.hasLocalAccess)) {
+            errs.push(`[${tag} ${route}] SSO-only mode leaked local login/reset controls (reset=${ssoAudit.hasResetText}, local=${ssoAudit.hasLocalAccess})`);
+          }
+        }
 
         if (mode === "astro" || mode === "pages") {
           for (const sel of [
