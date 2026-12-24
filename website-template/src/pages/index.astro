@@ -22,6 +22,16 @@ const heroActions = (cfg.hero.actions || []).map((a: any, i: number) => ({
   external: a.external,
   i18nKey: a.i18n_key || `hero.action.${i}`,
 }));
+if (cfg.demo?.enabled && !heroActions.some((a: any) => a.href === cfg.demo?.href)) {
+  heroActions.push({
+    label: cfg.demo.label || "Live Demo",
+    href: cfg.demo.href,
+    variant: "primary",
+    icon: "play",
+    external: false,
+    i18nKey: "hero.demo",
+  });
+}
 ---
 
 <WebsiteLayout title={cfg.site.title} description={cfg.site.description}>

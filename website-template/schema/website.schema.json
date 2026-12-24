@@ -304,6 +304,29 @@
         "exclude": { "type": "array", "items": { "type": "string" } }
       }
     },
+    "demo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "label": { "type": "string", "default": "Live Demo" },
+        "mode": {
+          "type": "string",
+          "enum": ["vite-spa", "ha-panel", "multi-device-launcher", "addons-store", "custom-dir"],
+          "default": "custom-dir"
+        },
+        "source_dir": { "type": "string" },
+        "build_cmd": { "type": "string" },
+        "dist_subdir": { "type": "string" },
+        "fixture_script": { "type": "string" },
+        "fixture_file": { "type": "string" },
+        "entry_tag": { "type": "string" },
+        "routes": { "type": "array", "items": { "type": "string" } },
+        "scenarios": { "type": "array", "items": { "type": "string" } },
+        "expected_api_endpoints": { "type": "array", "items": { "type": "string" } },
+        "interactive_selectors": { "type": "array", "items": { "type": "string" } }
+      }
+    },
     "i18n": {
       "type": "object",
       "additionalProperties": false,

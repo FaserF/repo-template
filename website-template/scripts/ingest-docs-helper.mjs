@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
 import picomatch from "picomatch";
+import { extractProjectReference } from "./extract-project-ref.mjs";
 
 export function splitFrontmatter(markdown) {
   const norm = String(markdown || "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
@@ -189,21 +190,50 @@ export function ingestWebsiteDocs({
   }
 
   const rootExtras = [
-    { enabled: docsCfg?.include_changelog !== false, file: "CHANGELOG.md", slug: "changelog", title: "Changelog" },
-    { enabled: docsCfg?.include_security !== false, file: "SECURITY.md", slug: "security", title: "Security Policy" },
-    { enabled: docsCfg?.include_architecture !== false, file: "ARCHITECTURE.md", slug: "architecture", title: "Architecture" },
+    { enabled: true, file: "README.md", slug: "readme", title: "Overview (README)", order: 1, stripExclude: true },
+    { enabled: true, file: "EXAMPLES.md", slug: "examples", title: "Examples", order: 20 },
+    { enabled: true, file: "SETUP.md", slug: "setup", title: "Setup Guide", order: 25 },
+    { enabled: true, file: "CONTRIBUTING.md", slug: "contributing", title: "Contributing", order: 88 },
+    { enabled: docsCfg?.include_changelog !== false, file: "CHANGELOG.md", slug: "changelog", title: "Changelog", order: 90 },
+    { enabled: docsCfg?.include_security !== false, file: "SECURITY.md", slug: "security", title: "Security Policy", order: 92 },
+    { enabled: docsCfg?.include_architecture !== false, file: "ARCHITECTURE.md", slug: "architecture", title: "Architecture", order: 30 },
+    { enabled: true, file: "THIRD_PARTY_NOTICES.md", slug: "third-party-notices", title: "Third-Party Notices", order: 95 },
   ];
+  const sanitizeRootExtra = (markdown, title) => {
+    let body = stripLeadingDuplicateH1(markdown, title);
+    const cleanRepo = String(repoUrl || "").replace(/\/+$/, "");
+    let inFence = false;
+    body = body.split("\n").map((line) => {
+      if (/^\s*(?:`{3,}|~{3,})/.test(line)) { inFence = !inFence; return line; }
+      if (inFence) return line;
+      let out = /^#\s+/.test(line) ? `#${line}` : line;
+      out = out.replace(/(!?\[[^\]]*\]\()([^)\s]+)([^)]*\))/g, (match, pre, target, post) => {
+        if (/^(?:https?:|\/\/|data:|mailto:|tel:|#)/i.test(target)) return match;
+        const clean = target.replace(/^\.\//, "");
+        if (/^security\.md$/i.test(clean)) return `${pre}${basePrefix}/docs/security/${post}`.replace(/\/+/g, "/");
+        if (/^changelog\.md$/i.test(clean)) return `${pre}${basePrefix}/docs/changelog/${post}`.replace(/\/+/g, "/");
+        if (cleanRepo) return `${pre}${cleanRepo}/${pre.startsWith("!") ? "raw" : "blob"}/${branch}/${clean}${post}`;
+        return match;
+      });
+      return out;
+    }).join("\n");
+    return convertGithubAlertsToHtml(body);
+  };
+
   for (const extra of rootExtras) {
     if (!extra.enabled) continue;
     const abs = path.join(sourceDir, extra.file);
     if (!fs.existsSync(abs) || pages.some((p) => p.slug === extra.slug)) continue;
-    const raw = fs.readFileSync(abs, "utf-8");
+    let raw = fs.readFileSync(abs, "utf-8");
+    if (extra.stripExclude) {
+      raw = raw.replace(/<!--\s*ha-marketplace:exclude-start\s*-->[\s\S]*?<!--\s*ha-marketplace:exclude-end\s*-->/gi, "");
+    }
     const { body: rawBody } = splitFrontmatter(raw);
-    const body = convertGithubAlertsToHtml(stripLeadingDuplicateH1(rawBody, extra.title));
-    const fmObj = { title: extra.title, group: "Project", order: 90 };
+    const body = sanitizeRootExtra(rawBody, extra.title);
+    const fmObj = { title: extra.title, group: "Project", order: extra.order };
     fs.writeFileSync(path.join(docsDest, `${extra.slug}.md`), `---\n${yaml.dump(fmObj).trim()}\n---\n\n${body.trimStart()}\n`, "utf-8");
     const url = `${basePrefix}/docs/${extra.slug}/`.replace(/\/+/g, "/");
-    pages.push({ slug: extra.slug, title: extra.title, group: "Project", url, order: 90 });
+    pages.push({ slug: extra.slug, title: extra.title, group: "Project", url, order: extra.order });
     searchIndex.push({
       title: extra.title,
       group: "Project",
@@ -211,6 +241,12 @@ export function ingestWebsiteDocs({
       excerpt: body.replace(/<[^>]+>/g, " ").replace(/[#*_>`[\]()]/g, " ").replace(/\s+/g, " ").trim().slice(0, 220),
     });
   }
+
+  const refRes = extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix });
+  for (const p of refRes.pages) {
+    if (!pages.some((x) => x.slug === p.slug)) pages.push(p);
+  }
+  searchIndex.push(...refRes.searchIndex);
 
   pages.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
   return { pages, searchIndex };

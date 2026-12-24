@@ -12,6 +12,7 @@ import yaml from "js-yaml";
 import Ajv from "ajv";
 import { generateDocsPwaAssets } from "../../pages-template/scripts/generate-pwa.mjs";
 import { ingestWebsiteDocs } from "./ingest-docs-helper.mjs";
+import { buildDemo } from "./build-demo.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.resolve(__dirname, "../schema/website.schema.json");
@@ -133,6 +134,13 @@ function main() {
     branch: rawCfg.site.branch || "main",
   });
 
+  const demoMeta = buildDemo({
+    sourceDir,
+    publicDest,
+    demoCfg: rawCfg.demo || null,
+    basePrefix,
+  });
+
   generateDocsPwaAssets({
     publicDest,
     title: rawCfg.site.title,
@@ -179,6 +187,7 @@ function main() {
     comparison: rawCfg.comparison || null,
     editionsOrDownloads: rawCfg.editions_or_downloads || null,
     contactModal: rawCfg.contact_modal || { enabled: false },
+    demo: demoMeta,
     docs: {
       enabled: rawCfg.docs?.enabled !== false,
       title: rawCfg.docs?.title || "Documentation",

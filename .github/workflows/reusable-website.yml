@@ -80,11 +80,13 @@ jobs:
           sparse-checkout: |
             website-template
             pages-template/scripts/generate-pwa.mjs
+            pages-template/src/preview
             frontend-template/astro-ui
             frontend-template/shared-tokens
             scripts/validate_ui_contract.mjs
             scripts/test_ux_compliance.mjs
             scripts/test_ui_e2e.mjs
+            scripts/verify_live_demo_e2e.mjs
 
       - name: Link Self-Build Template
         if: github.repository == 'FaserF/repo-template'
@@ -200,6 +202,9 @@ jobs:
             npx playwright install --with-deps chromium
           fi
           NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node ../scripts/test_ui_e2e.mjs --dist "$DIST_CHECK" --base "$E2E_BASE" --mode astro --auto-routes --screenshots .tmp-ui-shots
+          if [ -f "$DIST_CHECK/demo/demo-manifest.json" ]; then
+            NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node ../scripts/verify_live_demo_e2e.mjs --dist "$DIST_CHECK" --base "$E2E_BASE"
+          fi
 
       - name: Upload Cloudflare Artifact
         if: inputs.deploy_target == 'cloudflare-pages' || inputs.deploy_target == 'both'

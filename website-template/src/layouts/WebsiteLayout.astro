@@ -27,6 +27,7 @@ const defaultNav = [
   ...(cfg.showcaseTabs ? [{ label: "Showcase", href: withBase("/#showcase", basePrefix), i18nKey: "nav.showcase" }] : []),
   ...(cfg.bento ? [{ label: "Features", href: withBase("/#features", basePrefix), i18nKey: "nav.features" }] : []),
   ...(cfg.comparison ? [{ label: "Compare", href: withBase("/#comparison", basePrefix), i18nKey: "nav.compare" }] : []),
+  ...(cfg.demo?.enabled ? [{ label: cfg.demo.label || "Live Demo", shortLabel: "Demo", href: cfg.demo.href, i18nKey: "nav.demo" }] : []),
   ...(cfg.docs.enabled ? [{ label: "Docs", href: withBase("/docs/", basePrefix), i18nKey: "nav.docs" }] : []),
 ];
 

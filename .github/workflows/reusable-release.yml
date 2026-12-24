@@ -24,6 +24,7 @@ on:
         type: number
         default: 70
       skip_gates: { description: "Emergency hotfix bypass for pre-release gates", type: boolean, default: false }
+      demo_url: { description: "Optional live demo URL to smoke-check post-release", type: string, default: "" }
       template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v8" }
       runner: { description: "Runner (ubuntu-latest, self-hosted, auto)", type: string, default: "auto" }
     outputs:
@@ -456,6 +457,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HERMES_WEBHOOK_URL: ${{ secrets.HERMES_WEBHOOK_URL }}
           HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
+          DEMO_URL: ${{ inputs.demo_url }}
           SKIP_GATES: ${{ inputs.skip_gates }}
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |

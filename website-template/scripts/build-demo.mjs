@@ -1,0 +1,94 @@
+import { execSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const RUNTIME_SRC = path.resolve(__dirname, "../src/demo/faserf-demo-runtime.js");
+const HA_HOST_SRC = path.resolve(__dirname, "../../pages-template/src/preview/ha-host.html");
+const HA_MOCK_SRC = path.resolve(__dirname, "../../pages-template/src/preview/ha-mock-runtime.js");
+
+function copyDir(src, dest) {
+  if (!fs.existsSync(src)) return;
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name);
+    const d = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
+function injectRuntimeScript(htmlPath, basePrefix, fixtureJson) {
+  if (!fs.existsSync(htmlPath)) return;
+  let html = fs.readFileSync(htmlPath, "utf-8");
+  if (html.includes("faserf-demo-runtime.js")) return;
+  const runtimeUrl = `${basePrefix}/demo/faserf-demo-runtime.js`.replace(/\/+/g, "/");
+  const snippet = `<script>window.__FASERF_DEMO_CONFIG__=${JSON.stringify({
+    backUrl: `${basePrefix}/`.replace(/\/+/g, "/"),
+    fixtures: fixtureJson?.fixtures || {},
+    initialState: fixtureJson?.initialState || {},
+    scenarios: fixtureJson?.scenarios || ["demo_admin"],
+  })};</script><script src="${runtimeUrl}"></script>`;
+  html = html.includes("</head>") ? html.replace("</head>", `${snippet}</head>`) : `${snippet}${html}`;
+  fs.writeFileSync(htmlPath, html, "utf-8");
+}
+
+export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
+  if (!demoCfg || demoCfg.enabled !== true) return null;
+  const demoOut = path.join(publicDest, "demo");
+  fs.mkdirSync(demoOut, { recursive: true });
+  fs.copyFileSync(RUNTIME_SRC, path.join(demoOut, "faserf-demo-runtime.js"));
+
+  if (demoCfg.fixture_script) {
+    const cmd = demoCfg.fixture_script.endsWith(".py")
+      ? `python3 "${path.join(sourceDir, demoCfg.fixture_script)}"`
+      : `node "${path.join(sourceDir, demoCfg.fixture_script)}"`;
+    execSync(cmd, { cwd: sourceDir, stdio: "inherit" });
+  }
+
+  let fixtureData = {};
+  if (demoCfg.fixture_file) {
+    const fPath = path.join(sourceDir, demoCfg.fixture_file);
+    if (fs.existsSync(fPath)) fixtureData = JSON.parse(fs.readFileSync(fPath, "utf-8"));
+  }
+
+  if (demoCfg.build_cmd && demoCfg.source_dir) {
+    const workDir = path.join(sourceDir, demoCfg.source_dir);
+    if (fs.existsSync(workDir)) execSync(demoCfg.build_cmd, { cwd: workDir, stdio: "inherit" });
+  }
+
+  const mode = demoCfg.mode || "custom-dir";
+  if (mode === "ha-panel") {
+    if (fs.existsSync(HA_MOCK_SRC)) fs.copyFileSync(HA_MOCK_SRC, path.join(demoOut, "ha-mock-runtime.js"));
+    if (fs.existsSync(HA_HOST_SRC)) {
+      let hostHtml = fs.readFileSync(HA_HOST_SRC, "utf-8");
+      if (demoCfg.entry_tag) hostHtml = hostHtml.replace(/__ENTRY_TAG__/g, demoCfg.entry_tag);
+      fs.writeFileSync(path.join(demoOut, "index.html"), hostHtml, "utf-8");
+    }
+    fs.writeFileSync(path.join(demoOut, "demo-fixture.json"), `${JSON.stringify(fixtureData, null, 2)}\n`, "utf-8");
+  }
+
+  if (demoCfg.source_dir && demoCfg.dist_subdir) {
+    const srcBuilt = path.join(sourceDir, demoCfg.source_dir, demoCfg.dist_subdir);
+    if (fs.existsSync(srcBuilt)) copyDir(srcBuilt, demoOut);
+  } else if (demoCfg.source_dir && mode === "custom-dir") {
+    copyDir(path.join(sourceDir, demoCfg.source_dir), demoOut);
+  }
+
+  injectRuntimeScript(path.join(demoOut, "index.html"), basePrefix, fixtureData);
+
+  const manifest = {
+    mode,
+    discovered_routes: demoCfg.routes?.length ? demoCfg.routes : ["/demo/"],
+    expected_api_endpoints: demoCfg.expected_api_endpoints || [],
+    interactive_selectors: demoCfg.interactive_selectors || ["#faserf-demo-reset-btn", "#faserf-demo-api-btn"],
+  };
+  fs.writeFileSync(path.join(demoOut, "demo-manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`, "utf-8");
+  return {
+    enabled: true,
+    mode,
+    href: `${basePrefix}/demo/`.replace(/\/+/g, "/"),
+    label: demoCfg.label || "Live Demo",
+  };
+}

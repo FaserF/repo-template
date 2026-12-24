@@ -38,6 +38,7 @@ export interface WebsiteConfig {
   comparison?: any;
   editionsOrDownloads?: any;
   contactModal?: any;
+  demo?: { enabled: boolean; mode: string; href: string; label: string } | null;
   docs: {
     enabled: boolean;
     title: string;

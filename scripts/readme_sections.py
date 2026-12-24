@@ -189,10 +189,12 @@ def _build_badges(
 
 
 def _detect_docs_links(repo_root: Path, docs_url: str) -> list[tuple[str, str]]:
-    if not docs_url or "github.io" not in docs_url:
+    if not docs_url or docs_url.rstrip("/") == HA_OVERVIEW_URL:
         return []
     base = docs_url.rstrip("/") + "/"
     found: dict[str, tuple[str, str]] = {}
+    if (repo_root / ".website.yml").is_file() or (repo_root / "docs" / "demo").is_dir():
+        found["demo"] = ("🚀 Live Demo", f"{base}demo/")
     docs_dir = repo_root / "docs"
     if docs_dir.is_dir():
         for entry in sorted(docs_dir.iterdir()):
@@ -251,13 +253,13 @@ def _build_quick_links(
 
 
 def _build_docs_callout(docs_url: str, doc_links: list[tuple[str, str]]) -> str:
-    if not docs_url or "github.io" not in docs_url:
+    if not docs_url or docs_url.rstrip("/") == HA_OVERVIEW_URL:
         return ""
     lines = [
         "<!-- readme:docs-start -->",
-        "## 📖 Documentation & Guides",
+        "## 📖 Website, Live Demo & Documentation",
         "",
-        f"> Browse the interactive documentation UI at **[{docs_url}]({docs_url})** — featuring full-text search, dark/light mode, configuration guides, and FAQ.",
+        f"> Explore the website & interactive documentation at **[{docs_url}]({docs_url})** — featuring full-text search, dark/light mode, configuration guides, and FAQ.",
     ]
     if doc_links:
         lines.extend(["", " · ".join(f"[{lbl}]({url})" for lbl, url in doc_links[:8])])

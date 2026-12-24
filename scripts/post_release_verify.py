@@ -130,6 +130,25 @@ def verify_jellyfin_manifest(repo_root: Path, token: str = "") -> list[str]:
     return [f"No manifest.json entry matched meta.json guid={guid}"]
 
 
+def verify_demo_url(demo_url: str) -> list[str]:
+    """Smoke-check optional live demo URL and demo-manifest.json."""
+    if not demo_url:
+        return []
+    base = demo_url.rstrip("/")
+    errors: list[str] = []
+    for target in (f"{base}/", f"{base}/demo-manifest.json"):
+        req = urllib.request.Request(target, headers={"User-Agent": USER_AGENT})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                if resp.status >= 400:
+                    errors.append(f"Demo endpoint {target} returned HTTP {resp.status}")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            errors.append(f"Failed verifying demo endpoint {target}: {exc}")
+    if not errors:
+        print(f"Verified live demo URL: {base}/")
+    return errors
+
+
 def main() -> int:
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     tag = os.environ.get("RELEASE_TAG", "")
@@ -137,6 +156,7 @@ def main() -> int:
     token = os.environ.get("GH_TOKEN", "")
     webhook_url = os.environ.get("HERMES_WEBHOOK_URL", "").strip()
     webhook_secret = os.environ.get("HERMES_WEBHOOK_SECRET", "").strip()
+    demo_url = os.environ.get("DEMO_URL", "").strip()
     skip_gates = os.environ.get("SKIP_GATES", "false").lower() == "true"
 
     root = Path.cwd()
@@ -144,6 +164,8 @@ def main() -> int:
     if repo and tag:
         errors.extend(verify_hacs_zip(root, repo, tag, token=token))
         errors.extend(verify_jellyfin_manifest(root, token=token))
+    if demo_url:
+        errors.extend(verify_demo_url(demo_url))
 
     ok = not errors
     emit_release_webhook(

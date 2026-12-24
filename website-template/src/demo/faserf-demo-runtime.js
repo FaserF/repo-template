@@ -1,0 +1,221 @@
+/* Universal Serverless Live Demo Sandbox Runtime (fetch, XHR, EventSource, WebSocket + Sandbox Bar) */
+(function (global) {
+  'use strict';
+  if (global.__faserfDemoInstalled) return;
+  global.__faserfDemoInstalled = true;
+
+  var STORE_KEY = 'faserf_demo_state_v1';
+  var SCENARIO_KEY = 'faserf_demo_scenario';
+  var config = global.__FASERF_DEMO_CONFIG__ || {};
+  var fixtures = config.fixtures || {};
+  var apiLog = [];
+  var listeners = [];
+
+  function clone(v) {
+    return JSON.parse(JSON.stringify(v == null ? null : v));
+  }
+
+  function loadState() {
+    try {
+      var raw = sessionStorage.getItem(STORE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) { /* ignore storage errors */ }
+    return clone(config.initialState || {});
+  }
+
+  function saveState(next) {
+    try { sessionStorage.setItem(STORE_KEY, JSON.stringify(next)); } catch (_) { /* ignore */ }
+  }
+
+  var state = loadState();
+  var scenario = (function () {
+    try { return sessionStorage.getItem(SCENARIO_KEY) || (config.scenarios && config.scenarios[0]) || 'demo_admin'; }
+    catch (_) { return 'demo_admin'; }
+  })();
+
+  function record(method, url, status) {
+    apiLog.unshift({ method: method, url: url, status: status, at: new Date().toISOString() });
+    if (apiLog.length > 40) apiLog.pop();
+    listeners.forEach(function (fn) { try { fn(apiLog, state); } catch (_) { /* ignore */ } });
+  }
+
+  function matchFixture(method, rawUrl) {
+    var path = String(rawUrl || '').split('?')[0];
+    var verb = String(method || 'GET').toUpperCase();
+    var keys = Object.keys(fixtures);
+    for (var i = 0; i < keys.length; i += 1) {
+      var k = keys[i];
+      var spaceIdx = k.indexOf(' ');
+      var fVerb = spaceIdx > 0 ? k.slice(0, spaceIdx).toUpperCase() : '*';
+      var fPath = spaceIdx > 0 ? k.slice(spaceIdx + 1) : k;
+      if (fVerb !== '*' && fVerb !== verb) continue;
+      if (path === fPath || path.endsWith(fPath) || (fPath.endsWith('*') && path.indexOf(fPath.slice(0, -1)) !== -1)) {
+        return { key: k, data: fixtures[k] };
+      }
+    }
+    return null;
+  }
+
+  function resolvePayload(method, url, body) {
+    var hit = matchFixture(method, url);
+    if (typeof global.__FASERF_DEMO_HANDLER__ === 'function') {
+      var custom = global.__FASERF_DEMO_HANDLER__({ method: method, url: url, body: body, state: state, scenario: scenario, saveState: saveState });
+      if (custom !== undefined) return custom;
+    }
+    if (hit) {
+      if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+        try {
+          var parsed = typeof body === 'string' ? JSON.parse(body) : body;
+          if (parsed && typeof parsed === 'object') {
+            state._lastMutation = { method: method, url: url, body: parsed };
+            saveState(state);
+          }
+        } catch (_) { /* non-json body */ }
+      }
+      return clone(hit.data);
+    }
+    if (/\/api\//.test(url)) return { ok: true, demo: true, scenario: scenario, items: [] };
+    return undefined;
+  }
+
+  // 1. Intercept fetch
+  var origFetch = global.fetch ? global.fetch.bind(global) : null;
+  if (origFetch) {
+    global.fetch = function (input, init) {
+      var url = typeof input === 'string' ? input : (input && input.url) || '';
+      var method = (init && init.method) || (input && input.method) || 'GET';
+      var isLocalApi = /\/api\//.test(url) || Boolean(matchFixture(method, url));
+      if (!isLocalApi) return origFetch(input, init);
+      var payload = resolvePayload(method.toUpperCase(), url, init && init.body);
+      if (payload === undefined) return origFetch(input, init);
+      record(method.toUpperCase(), url, 200);
+      return Promise.resolve(new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }));
+    };
+  }
+
+  // 2. Intercept XMLHttpRequest (Axios compatibility)
+  if (global.XMLHttpRequest) {
+    var OrigXHR = global.XMLHttpRequest;
+    var origOpen = OrigXHR.prototype.open;
+    var origSend = OrigXHR.prototype.send;
+    OrigXHR.prototype.open = function (method, url) {
+      this.__demoMethod = String(method || 'GET').toUpperCase();
+      this.__demoUrl = String(url || '');
+      return origOpen.apply(this, arguments);
+    };
+    OrigXHR.prototype.send = function (body) {
+      var url = this.__demoUrl || '';
+      var method = this.__demoMethod || 'GET';
+      if (/\/api\//.test(url) || matchFixture(method, url)) {
+        var payload = resolvePayload(method, url, body);
+        if (payload !== undefined) {
+          var text = JSON.stringify(payload);
+          var xhr = this;
+          record(method, url, 200);
+          setTimeout(function () {
+            try {
+              Object.defineProperty(xhr, 'readyState', { value: 4, configurable: true });
+              Object.defineProperty(xhr, 'status', { value: 200, configurable: true });
+              Object.defineProperty(xhr, 'statusText', { value: 'OK', configurable: true });
+              Object.defineProperty(xhr, 'responseText', { value: text, configurable: true });
+              Object.defineProperty(xhr, 'response', { value: xhr.responseType === 'json' ? payload : text, configurable: true });
+            } catch (_) { /* ignore readonly props */ }
+            if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange();
+            if (typeof xhr.onload === 'function') xhr.onload();
+            xhr.dispatchEvent(new Event('load'));
+          }, 15);
+          return;
+        }
+      }
+      return origSend.apply(this, arguments);
+    };
+  }
+
+  // 3. Mock EventSource & WebSocket cleanly (no failing network sockets)
+  global.EventSource = function MockEventSource(url) {
+    this.url = url;
+    this.readyState = 1;
+    this.close = function () { this.readyState = 2; };
+    this.addEventListener = function () {};
+    this.removeEventListener = function () {};
+    record('SSE', String(url), 200);
+  };
+  var OrigWS = global.WebSocket;
+  global.WebSocket = function MockWebSocket(url) {
+    var sUrl = String(url || '');
+    if (OrigWS && /127\.0\.0\.1|localhost/.test(sUrl) && !/demo|mock|\/ws/.test(sUrl)) {
+      return new OrigWS(url);
+    }
+    this.url = sUrl;
+    this.readyState = 1;
+    this.send = function () { record('WS_TX', sUrl, 101); };
+    this.close = function () { this.readyState = 3; };
+    this.addEventListener = function () {};
+    this.removeEventListener = function () {};
+    record('WS', sUrl, 101);
+  };
+
+  // 4. Floating Collapsible Sandbox Bar
+  function mountBar() {
+    if (!document.body || document.getElementById('faserf-demo-bar')) return;
+    var backHref = config.backUrl || '../';
+    var bar = document.createElement('aside');
+    bar.id = 'faserf-demo-bar';
+    bar.setAttribute('aria-label', 'Live Demo Sandbox Controls');
+    bar.style.cssText = 'position:fixed;bottom:14px;right:14px;z-index:99999;font:500 12px/1.4 system-ui,sans-serif;background:rgba(15,23,42,.92);color:#f8fafc;border:1px solid rgba(148,163,184,.3);border-radius:999px;padding:6px 10px;display:flex;align-items:center;gap:8px;backdrop-filter:blur(16px);box-shadow:0 12px 30px rgba(0,0,0,.35);';
+
+    var label = document.createElement('span');
+    label.textContent = 'LIVE DEMO';
+    label.style.cssText = 'font-weight:800;letter-spacing:.05em;color:#38bdf8;padding-left:4px;';
+
+    var countBtn = document.createElement('button');
+    countBtn.type = 'button';
+    countBtn.id = 'faserf-demo-api-btn';
+    countBtn.textContent = 'API: 0';
+    countBtn.style.cssText = 'background:rgba(255,255,255,.1);color:#f8fafc;border:0;border-radius:999px;padding:4px 9px;cursor:pointer;font:inherit;min-height:30px;';
+
+    var resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.id = 'faserf-demo-reset-btn';
+    resetBtn.textContent = 'Reset Demo';
+    resetBtn.style.cssText = 'background:rgba(244,63,94,.22);color:#fecdd3;border:1px solid rgba(244,63,94,.4);border-radius:999px;padding:4px 9px;cursor:pointer;font:inherit;min-height:30px;';
+    resetBtn.onclick = function () {
+      try { sessionStorage.removeItem(STORE_KEY); sessionStorage.removeItem(SCENARIO_KEY); } catch (_) { /* ignore */ }
+      if (typeof global.__FASERF_DEMO_RESET__ === 'function') global.__FASERF_DEMO_RESET__();
+      else location.reload();
+    };
+
+    var backLink = document.createElement('a');
+    backLink.href = backHref;
+    backLink.textContent = '← Overview';
+    backLink.style.cssText = 'color:#e2e8f0;text-decoration:none;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.08);';
+
+    bar.append(label, countBtn, resetBtn, backLink);
+    document.body.appendChild(bar);
+
+    listeners.push(function (logs) {
+      countBtn.textContent = 'API: ' + logs.length;
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountBar);
+  else mountBar();
+
+  global.FaserfDemo = {
+    getState: function () { return clone(state); },
+    setState: function (next) { state = next; saveState(state); },
+    getScenario: function () { return scenario; },
+    setScenario: function (s) {
+      scenario = s;
+      try { sessionStorage.setItem(SCENARIO_KEY, s); } catch (_) { /* ignore */ }
+    },
+    getLog: function () { return clone(apiLog); },
+    reset: function () {
+      try { sessionStorage.removeItem(STORE_KEY); } catch (_) { /* ignore */ }
+      state = clone(config.initialState || {});
+    },
+  };
+})(window);
