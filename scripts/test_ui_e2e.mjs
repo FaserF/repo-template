@@ -460,29 +460,18 @@ try {
 
       if (vp.name === "desktop" && theme === themes[0]) {
         await page.evaluate(() => document.documentElement.classList.add("faserf-low-perf"));
-        const perfState = await page.evaluate(() => ({
-          hasClass: document.documentElement.classList.contains("faserf-low-perf"),
-          bodyAnim: getComputedStyle(document.body).animationName,
-        }));
-        if (!perfState.hasClass || perfState.bodyAnim !== "none") {
-          errs.push(`[${tag}] low-perf mode failed to suppress animations (${JSON.stringify(perfState)})`);
-        }
-        if (screenshotDir) {
-          await page.screenshot({ path: path.join(screenshotDir, "desktop-low-perf.png"), fullPage: false });
-        }
+        const perfState = await page.evaluate(() => ({ hasClass: document.documentElement.classList.contains("faserf-low-perf"), bodyAnim: getComputedStyle(document.body).animationName }));
+        if (!perfState.hasClass || perfState.bodyAnim !== "none") errs.push(`[${tag}] low-perf mode failed to suppress animations (${JSON.stringify(perfState)})`);
+        if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, "desktop-low-perf.png"), fullPage: false });
         await page.evaluate(() => document.documentElement.classList.remove("faserf-low-perf"));
-
         await page.setViewportSize({ width: 1024, height: 600 });
         await page.waitForTimeout(150);
-        const compactOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
-        if (compactOverflow) errs.push("[1024x600] horizontal overflow detected");
-
+        if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2)) errs.push("[1024x600] horizontal overflow detected");
         if (checkOffline) {
           await ctx.setOffline(true);
           await page.evaluate(() => window.dispatchEvent(new Event("offline")));
           await page.waitForTimeout(200);
-          const bodyLen = await page.evaluate(() => (document.body.textContent || "").trim().length);
-          if (bodyLen === 0) errs.push("[offline] page rendered blank while offline");
+          if (await page.evaluate(() => (document.body.textContent || "").trim().length) === 0) errs.push("[offline] page rendered blank while offline");
           await ctx.setOffline(false);
           await page.evaluate(() => window.dispatchEvent(new Event("online")));
         }

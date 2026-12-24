@@ -1,16 +1,16 @@
 /* Ecosystem accent hues (Token Contract v5) */
 :root,
 :root[data-faserf-eco="app"] {
-  --faserf-eco-accent: oklch(0.58 0.17 265);
+  --eco-accent: oklch(0.58 0.17 265);
 }
 :root[data-faserf-eco="ha"] {
-  --faserf-eco-accent: oklch(0.60 0.15 240);
+  --eco-accent: oklch(0.60 0.15 240);
 }
 :root[data-faserf-eco="jellyfin"] {
-  --faserf-eco-accent: oklch(0.55 0.20 300);
+  --eco-accent: oklch(0.55 0.20 300);
 }
 :root[data-faserf-eco="infra"] {
-  --faserf-eco-accent: oklch(0.60 0.11 190);
+  --eco-accent: oklch(0.60 0.11 190);
 }
 
 :root {
@@ -18,7 +18,7 @@
   --sl-font-mono: var(--faserf-font-mono, "IBM Plex Mono", ui-monospace, monospace);
   --faserf-tap-min: 44px;
 
-  --sl-color-accent: var(--faserf-eco-accent, var(--faserf-accent, oklch(0.60 0.15 240)));
+  --sl-color-accent: var(--eco-accent, var(--faserf-accent, oklch(0.60 0.15 240)));
   --sl-color-accent-low: color-mix(in oklch, var(--sl-color-accent) 18%, #070a0f);
   --sl-color-accent-high: color-mix(in oklch, var(--sl-color-accent) 42%, #ffffff);
   --sl-color-text-accent: var(--sl-color-accent-high);
@@ -40,7 +40,7 @@
 
 :root[data-theme="light"],
 :root[data-faserf-theme="light"] {
-  --sl-color-accent: color-mix(in oklch, var(--faserf-eco-accent) 88%, #000000);
+  --sl-color-accent: color-mix(in oklch, var(--eco-accent) 88%, #000000);
   --sl-color-accent-low: var(--faserf-accent-soft);
   --sl-color-accent-high: var(--faserf-accent-text);
   --sl-color-text-accent: var(--faserf-accent-text);
