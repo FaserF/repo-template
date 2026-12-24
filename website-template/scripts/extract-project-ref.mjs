@@ -9,8 +9,12 @@ function readJson(p) {
 
 function readYaml(p) {
   try {
-    const d = yaml.load(fs.readFileSync(p, "utf-8").replace(/^\uFEFF/, ""));
-    return d && typeof d === "object" ? d : null;
+    const docs = yaml.loadAll(fs.readFileSync(p, "utf-8").replace(/^\uFEFF/, ""));
+    const merged = {};
+    for (const d of docs) {
+      if (d && typeof d === "object") Object.assign(merged, d);
+    }
+    return Object.keys(merged).length > 0 ? merged : null;
   } catch { return null; }
 }
 
@@ -79,6 +83,8 @@ function extractHaAddons(sourceDir, docsDest, publicDest) {
     const cfg = readYaml(cfgPath);
     if (!cfg || !cfg.name) continue;
     const slug = String(cfg.slug || entry.name).toLowerCase();
+    const existingDocPath = path.join(docsDest, "addons", `${slug}.md`);
+    if (fs.existsSync(existingDocPath)) continue;
     const lines = [
       `> ${cfg.description || cfg.name}`,
       "",
@@ -115,8 +121,10 @@ function extractHaAddons(sourceDir, docsDest, publicDest) {
   }
   if (catalog.length > 0 && publicDest) {
     const out = path.join(publicDest, "demo", "addons-catalog.json");
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, `${JSON.stringify(catalog, null, 2)}\n`, "utf-8");
+    if (!fs.existsSync(out)) {
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, `${JSON.stringify(catalog, null, 2)}\n`, "utf-8");
+    }
   }
   return results;
 }
