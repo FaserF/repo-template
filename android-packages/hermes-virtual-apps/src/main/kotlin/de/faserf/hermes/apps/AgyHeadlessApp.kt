@@ -38,6 +38,18 @@ import kotlinx.coroutines.launch
 /** AGY Headless quota gauges (`gemini_weekly_rem`, `gemini_5h_rem`), active tasks & start/reply/cancel. */
 @Composable
 fun AgyHeadlessApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
+    // Delegate directly to the unified HA-backed Agents Control Center when provided by the host.
+    val nativeContent = env.nativeAgentsContent
+    if (nativeContent != null) {
+        nativeContent()
+        return
+    }
+    val openNative = env.openNativeAgentsCenter
+    if (openNative != null) {
+        LaunchedEffect(Unit) { openNative() }
+        return
+    }
+
     val scope = rememberCoroutineScope()
     var overview by remember { mutableStateOf(env.client.peekAgyOverview() ?: AgyOverview()) }
     var selectedNode by remember { mutableStateOf(overview.nodes.firstOrNull()?.node ?: "primary") }

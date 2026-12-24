@@ -134,6 +134,34 @@ class PluginRegistry {
     fun listByCapability(capability: PluginCapability): List<LauncherPlugin> =
         list().filter { capability in it.manifest.capabilities }
 
+    /**
+     * Evaluates `requires_plugins` dependencies for [slug] against this registry, [configStore],
+     * and an optional host [extraCheck] (e.g. verifying required URL/token fields are populated).
+     * Returns human-readable unmet dependency messages; empty list means all dependencies are met.
+     */
+    fun evaluateDependencies(
+        slug: String,
+        configStore: PluginConfigStore,
+        extraCheck: (String) -> String? = { null },
+    ): List<String> {
+        val plugin = plugins[slug] ?: return emptyList()
+        return buildList {
+            for (depSlug in plugin.manifest.requiresPlugins) {
+                val dep = plugins[depSlug]
+                if (dep == null) {
+                    add("Requires plugin '$depSlug' to be installed")
+                    continue
+                }
+                if (!configStore.load(dep.manifest).enabled) {
+                    add("Requires plugin '${dep.manifest.name}' to be enabled")
+                    continue
+                }
+                val extraIssue = extraCheck(depSlug)?.trim().orEmpty()
+                if (extraIssue.isNotEmpty()) add(extraIssue)
+            }
+        }
+    }
+
     suspend fun healthCheckAll(): Map<String, PluginHealthReport> = buildMap {
         for (plugin in list()) {
             val report = try {

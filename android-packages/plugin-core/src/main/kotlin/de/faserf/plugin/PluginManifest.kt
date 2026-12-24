@@ -106,6 +106,7 @@ data class PluginManifest(
     val options: Map<String, Any?> = emptyMap(),
     val schema: Map<String, PluginOptionSpec> = emptyMap(),
     val secrets: List<String> = emptyList(),
+    val requiresPlugins: List<String> = emptyList(),
 ) {
     /**
      * Returns true when this plugin is locked as an official built-in and cannot be uninstalled.
@@ -134,6 +135,7 @@ data class PluginManifest(
         put("allowed_domains", JSONArray(allowedDomains))
         put("options", JSONObject().apply { options.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } })
         put("secrets", JSONArray(secrets))
+        put("requires_plugins", JSONArray(requiresPlugins))
     }
 }
 

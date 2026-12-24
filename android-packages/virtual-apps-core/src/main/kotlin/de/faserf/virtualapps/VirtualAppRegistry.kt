@@ -132,13 +132,14 @@ object VirtualAppRegistry {
         VirtualAppManifest(
             id = HERMES_AGY,
             virtualPackage = "de.faserf.virtual.hermes.agy",
-            title = "AGY Headless",
-            subtitle = "Quota gauges, active tasks & quick replies",
+            title = "Agents",
+            subtitle = "Antigravity fleet, chat, quota & Android node",
             category = VirtualAppCategory.HERMES_ASSISTANT,
             iconKey = "agy",
             aliasClassName = "de.faserf.virtualapps.alias.AgyAlias",
+            requiredCapability = "home_assistant",
             supportsOffline = false,
-            legacyIds = listOf("agy_headless"),
+            legacyIds = listOf("agy_headless", "agents", "antigravity"),
         ),
         VirtualAppManifest(
             id = HERMES_AUTOMATIONS,

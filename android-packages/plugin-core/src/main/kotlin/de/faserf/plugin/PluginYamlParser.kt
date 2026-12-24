@@ -44,6 +44,10 @@ object PluginYamlParser {
         val permissions = root.stringList("permissions").mapNotNull { perm ->
             PluginPermission.fromWire(perm)
         }
+        val requiresPlugins = (root.stringList("requires_plugins") + root.stringList("dependencies"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
 
         return PluginManifest(
             slug = slug,
@@ -62,6 +66,7 @@ object PluginYamlParser {
             options = options,
             schema = schema,
             secrets = secrets,
+            requiresPlugins = requiresPlugins,
         )
     }
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import androidx.compose.runtime.Composable
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.ecosystem.hermes.HermesCapabilities
 import de.faserf.ecosystem.hermes.HermesDomainClient
@@ -16,7 +17,7 @@ enum class HermesVirtualAppId(
 ) {
     CHATS("chats", "Chats", "Specialist threads & synced messages"),
     MONITOR("monitor", "Monitor", "Fleet health, containers & schedules", aliases = listOf("control_center")),
-    AGY("agy", "AGY", "Quotas, active tasks & node control", aliases = listOf("agy_headless")),
+    AGY("agy", "Agents", "Antigravity fleet, chat, quota & Android node", requiredCapability = "home_assistant", aliases = listOf("agy_headless", "agents", "antigravity")),
     AUTOMATIONS("automations", "Automations", "Routines, scenes & timers"),
     NEWS("news", "News & Briefings", "Category feed, Reader & daily briefing", aliases = listOf("briefings_news")),
     CODING_FLEET("coding_fleet", "Code Agents", "Paseo sessions & PR checks", requiredCapability = "paseo"),
@@ -65,6 +66,8 @@ data class HermesVirtualAppEnv(
     val onOpenExternalUrl: (url: String, title: String) -> Unit = { _, _ -> },
     val onSpeakText: (text: String, enabled: Boolean) -> Unit = { _, _ -> },
     val onRequestVoiceInput: (onResult: (String) -> Unit) -> Unit = { _ -> },
+    val openNativeAgentsCenter: (() -> Unit)? = null,
+    val nativeAgentsContent: (@Composable () -> Unit)? = null,
 ) {
     fun canLiveSync(): Boolean =
         HermesEnergyPolicy.shouldKeepLiveSyncConnected(isForeground, isScreenOn, powerSave)
