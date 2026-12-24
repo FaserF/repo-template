@@ -115,6 +115,59 @@ const ogImageUrl = cfg.ogImageUrl || `${(cfg.site || 'https://faserf.github.io')
     syncSearchButtonA11y();
     window.addEventListener('resize', syncSearchButtonA11y, { passive: true });
   });
+
+  const initWtTabs = () => {
+    for (const root of document.querySelectorAll('[data-wt-tabs]')) {
+      if (!(root instanceof HTMLElement) || root.dataset.bound === '1') continue;
+      root.dataset.bound = '1';
+      const tabs = Array.from(root.querySelectorAll('[role="tab"]')).filter((el) => el instanceof HTMLElement);
+      const panels = Array.from(root.querySelectorAll('[role="tabpanel"]')).filter((el) => el instanceof HTMLElement);
+      if (!tabs.length) continue;
+
+      const findPanel = (tab) => {
+        const target = tab.getAttribute('data-tab-target') || tab.getAttribute('aria-controls');
+        return target
+          ? panels.find((p) => p.getAttribute('data-tab-panel') === target || p.id === target)
+          : undefined;
+      };
+
+      const activate = (idx, focusTab) => {
+        const nextIdx = (idx + tabs.length) % tabs.length;
+        const activePanel = findPanel(tabs[nextIdx]);
+        tabs.forEach((tab, i) => {
+          const selected = i === nextIdx;
+          tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+          tab.setAttribute('tabindex', selected ? '0' : '-1');
+          tab.classList.toggle('is-active', selected);
+        });
+        for (const panel of panels) panel.hidden = panel !== activePanel;
+        if (focusTab) tabs[nextIdx].focus();
+      };
+
+      activate(Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true')), false);
+      const keyMap = {
+        ArrowRight: (i) => i + 1,
+        ArrowLeft: (i) => i - 1,
+        Home: () => 0,
+        End: () => tabs.length - 1,
+      };
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => activate(idx, false));
+        tab.addEventListener('keydown', (event) => {
+          const next = keyMap[event.key];
+          if (!next) return;
+          event.preventDefault();
+          activate(next(idx), true);
+        });
+      });
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initWtTabs, { once: true });
+  } else {
+    initWtTabs();
+  }
+  document.addEventListener('astro:page-load', initWtTabs);
 </script>
 
 {enableMermaid && (

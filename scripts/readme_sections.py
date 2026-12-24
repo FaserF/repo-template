@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import subprocess
@@ -9,7 +10,11 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-__version__ = "8.10.0"
+import yaml
+
+__version__ = "10.0.0"
+
+_LOGGER = logging.getLogger(__name__)
 
 HA_OVERVIEW_URL = "https://fabiseitz.de/ha"
 SPONSOR_PAGE_URL = "https://github.com/sponsors/FaserF"
@@ -48,6 +53,7 @@ DOC_LABEL_MAP: dict[str, str] = {
 }
 
 PRIORITY_DOC_KEYS = (
+    "demo",
     "getting-started",
     "quickstart",
     "installation",
@@ -64,6 +70,25 @@ PRIORITY_DOC_KEYS = (
     "changelog",
     "security",
 )
+
+
+def _load_website_config(repo_root: Path | None) -> dict[str, Any]:
+    if repo_root is None:
+        return {}
+    cfg_path = repo_root / ".website.yml"
+    if not cfg_path.is_file():
+        return {}
+    try:
+        data = yaml.safe_load(cfg_path.read_text(encoding="utf-8-sig"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, yaml.YAMLError) as exc:
+        _LOGGER.warning("Failed to parse %s: %s", cfg_path, exc)
+        return {}
+
+
+def _is_website_demo_enabled(repo_root: Path | None) -> bool:
+    demo_cfg = _load_website_config(repo_root).get("demo")
+    return isinstance(demo_cfg, dict) and demo_cfg.get("enabled") is True
 
 
 def _detect_ci_workflow(repo_root: Path | None) -> str | None:
@@ -177,14 +202,22 @@ def _build_badges(
             "[![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)"
         )
     if docs_url:
-        label = (
-            "All_HA_Projects"
-            if docs_url.rstrip("/") == HA_OVERVIEW_URL
-            else "Astro_Starlight"
+        has_website_yml = (
+            repo_root is not None and (repo_root / ".website.yml").is_file()
         )
+        if docs_url.rstrip("/") == HA_OVERVIEW_URL:
+            label = "All_HA_Projects"
+        elif has_website_yml:
+            label = "Astro_7_Flagship"
+        else:
+            label = "Astro_Starlight"
         badges.append(
             f"[![Documentation](https://img.shields.io/badge/docs-{label}-blue.svg?style=flat-square)]({docs_url})"
         )
+        if _is_website_demo_enabled(repo_root):
+            badges.append(
+                f"[![Live Demo](https://img.shields.io/badge/demo-Live_Playground-10b981.svg?style=flat-square)]({docs_url.rstrip('/')}/demo/)"
+            )
     return badges
 
 
@@ -192,8 +225,10 @@ def _detect_docs_links(repo_root: Path, docs_url: str) -> list[tuple[str, str]]:
     if not docs_url or docs_url.rstrip("/") == HA_OVERVIEW_URL:
         return []
     base = docs_url.rstrip("/") + "/"
+    has_website_yml = (repo_root / ".website.yml").is_file()
+    doc_prefix = f"{base}docs/" if has_website_yml else base
     found: dict[str, tuple[str, str]] = {}
-    if (repo_root / ".website.yml").is_file() or (repo_root / "docs" / "demo").is_dir():
+    if _is_website_demo_enabled(repo_root) or (repo_root / "docs" / "demo").is_dir():
         found["demo"] = ("🚀 Live Demo", f"{base}demo/")
     docs_dir = repo_root / "docs"
     if docs_dir.is_dir():
@@ -207,11 +242,11 @@ def _detect_docs_links(repo_root: Path, docs_url: str) -> list[tuple[str, str]]:
                 DOC_LABEL_MAP.get(stem)
                 or f"📄 {entry.stem.replace('-', ' ').replace('_', ' ').title()}"
             )
-            found[stem] = (label, f"{base}{stem}/")
+            found[stem] = (label, f"{doc_prefix}{stem}/")
     if (repo_root / "CHANGELOG.md").is_file() and "changelog" not in found:
-        found["changelog"] = (DOC_LABEL_MAP["changelog"], f"{base}changelog/")
+        found["changelog"] = (DOC_LABEL_MAP["changelog"], f"{doc_prefix}changelog/")
     if (repo_root / "SECURITY.md").is_file() and "security" not in found:
-        found["security"] = (DOC_LABEL_MAP["security"], f"{base}security/")
+        found["security"] = (DOC_LABEL_MAP["security"], f"{doc_prefix}security/")
     ordered = [found.pop(key) for key in PRIORITY_DOC_KEYS if key in found]
     ordered.extend(found[key] for key in sorted(found))
     return ordered

@@ -7,6 +7,7 @@ tag ``TEMPLATE_VERSION`` (``@v8``).
 from __future__ import annotations
 
 import hashlib
+from typing import Any
 
 from .constants import TEMPLATE_REPO, TEMPLATE_VERSION
 
@@ -291,11 +292,44 @@ jobs:
 """
 
 
-def get_caller_workflow_deploy_docs() -> str:
+def get_caller_workflow_deploy_docs(
+    pages_cfg: dict[str, Any] | None = None,
+    *,
+    has_website_yml: bool = False,
+) -> str:
+    cfg = pages_cfg if isinstance(pages_cfg, dict) else {}
+    engine = str(cfg.get("engine") or "").strip().lower()
+    if engine == "website" or (has_website_yml and engine != "pages"):
+        target = str(cfg.get("deploy_target") or "github-pages").strip() or "github-pages"
+        cfg_path = str(cfg.get("config_path") or ".website.yml").strip() or ".website.yml"
+        with_lines = [
+            f'      deploy_target: "{target}"',
+            f'      config_path: "{cfg_path}"',
+            *(
+                f'      {k}: "{v.strip()}"'
+                for k in ("project_name", "custom_domain", "live_url")
+                if isinstance((v := cfg.get(k)), str) and v.strip()
+            ),
+            f'      template_ref: "{TEMPLATE_VERSION}"',
+            '      node_version: "24"',
+        ]
+        push_block = (
+            "  push:\n"
+            "    branches: [main, master]\n"
+            '    paths: [".website.yml", "docs/**", "README.md", "CHANGELOG.md", "SECURITY.md"]\n'
+        )
+        workflow = "reusable-website.yml"
+        secrets_block = "\n    secrets: inherit"
+    else:
+        with_lines = ["      config_path: .pages.yml", '      node_version: "24"']
+        push_block = ""
+        workflow = "reusable-pages.yml"
+        secrets_block = ""
+    with_block = "\n".join(with_lines)
     return f"""name: Deploy Docs
 
 on:
-  release:
+{push_block}  release:
     types: [published]
   workflow_dispatch:
 
@@ -310,9 +344,9 @@ concurrency:
 
 jobs:
   deploy:
-    uses: {TEMPLATE_REPO}/.github/workflows/reusable-pages.yml@{TEMPLATE_VERSION}
+    uses: {TEMPLATE_REPO}/.github/workflows/{workflow}@{TEMPLATE_VERSION}
     with:
-      config_path: .pages.yml
+{with_block}{secrets_block}
 """
 
 

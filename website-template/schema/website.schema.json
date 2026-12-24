@@ -92,6 +92,20 @@
         "light_image": { "type": "string" },
         "dark_image": { "type": "string" },
         "image_alt": { "type": "string" },
+        "badges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1 },
+              "value": { "type": "string" },
+              "tone": { "type": "string", "enum": ["accent", "ok", "warn", "neutral"], "default": "neutral" },
+              "href": { "type": "string" }
+            }
+          }
+        },
         "actions": {
           "type": "array",
           "items": {
@@ -325,6 +339,54 @@
         "scenarios": { "type": "array", "items": { "type": "string" } },
         "expected_api_endpoints": { "type": "array", "items": { "type": "string" } },
         "interactive_selectors": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "install_tabs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tabs"],
+      "properties": {
+        "heading": { "type": "string" },
+        "lead": { "type": "string" },
+        "tabs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label", "command"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "label": { "type": "string", "minLength": 1 },
+              "icon": { "type": "string" },
+              "badge": { "type": "string" },
+              "command": { "type": "string", "minLength": 1 },
+              "note": { "type": "string" },
+              "cta_label": { "type": "string" },
+              "cta_href": { "type": "string" },
+              "external": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "custom_sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "slot"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "slot": {
+            "type": "string",
+            "enum": ["before_showcase", "after_showcase", "after_bento", "before_downloads", "after_downloads"]
+          },
+          "heading": { "type": "string" },
+          "lead": { "type": "string" },
+          "markdown_file": { "type": "string" },
+          "body": { "type": "string" }
+        }
       }
     },
     "i18n": {

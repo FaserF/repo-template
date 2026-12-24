@@ -1,0 +1,198 @@
+---
+import Icon from "./Icon.astro";
+
+export interface InstallTab {
+  id: string;
+  label: string;
+  icon?: string;
+  badge?: string;
+  command: string;
+  note?: string;
+  ctaLabel?: string;
+  ctaHref?: string;
+  external?: boolean;
+}
+
+export interface Props {
+  id?: string;
+  heading?: string;
+  lead?: string;
+  tabs: InstallTab[];
+}
+
+const { id = "quick-install", heading, lead, tabs = [] } = Astro.props;
+---
+
+{tabs.length > 0 && (
+  <section class="faserf-section" id={id}>
+    <div class="faserf-container">
+      {heading && <h2 class="faserf-section__title">{heading}</h2>}
+      {lead && <p class="faserf-section__lead">{lead}</p>}
+
+      <div class="faserf-itabs" data-faserf-install-tabs={id}>
+        <div class="faserf-itabs__list" role="tablist" aria-label={heading || "Installation options"}>
+          {tabs.map((tab, idx) => (
+            <button
+              type="button"
+              role="tab"
+              class="faserf-itabs__tab"
+              id={`${id}-tab-${tab.id}`}
+              aria-selected={idx === 0 ? "true" : "false"}
+              aria-controls={`${id}-panel-${tab.id}`}
+              tabindex={idx === 0 ? "0" : "-1"}
+            >
+              {tab.icon && <Icon name={tab.icon} size={16} />}
+              <span>{tab.label}</span>
+              {tab.badge && <span class="faserf-itabs__badge">{tab.badge}</span>}
+            </button>
+          ))}
+        </div>
+
+        {tabs.map((tab, idx) => (
+          <div
+            role="tabpanel"
+            id={`${id}-panel-${tab.id}`}
+            aria-labelledby={`${id}-tab-${tab.id}`}
+            class="faserf-itabs__panel"
+            hidden={idx === 0 ? undefined : true}
+          >
+            <div class="faserf-itabs__card">
+              <div class="faserf-itabs__row">
+                <pre class="faserf-itabs__pre" tabindex="0"><code id={`${id}-cmd-${tab.id}`}>{tab.command}</code></pre>
+                <button
+                  type="button"
+                  class="faserf-btn faserf-btn--ghost faserf-itabs__copy"
+                  data-copy-target={`${id}-cmd-${tab.id}`}
+                  aria-label={`Copy ${tab.label} command`}
+                >
+                  <svg class="faserf-icon faserf-itabs__ico-copy" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                  <Icon name="check" size={16} class="faserf-itabs__ico-done" />
+                  <span data-copy-label>Copy</span>
+                </button>
+              </div>
+              {(tab.note || tab.ctaHref) && (
+                <div class="faserf-itabs__foot">
+                  {tab.note && <p class="faserf-itabs__note">{tab.note}</p>}
+                  {tab.ctaHref && (
+                    <a
+                      class="faserf-btn faserf-btn--primary faserf-itabs__cta"
+                      href={tab.ctaHref}
+                      target={tab.external ? "_blank" : undefined}
+                      rel={tab.external ? "noopener noreferrer" : undefined}
+                    >
+                      <span>{tab.ctaLabel || "Open guide"}</span>
+                      {tab.external && <Icon name="external-link" size={15} />}
+                    </a>
+                  )}
+                </div>
+              )}
+              <span class="faserf-itabs__sr" role="status" aria-live="polite" data-copy-status></span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+)}
+
+<style>
+  .faserf-itabs__list { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; border-block-end: 1px solid var(--faserf-border); margin-bottom: var(--faserf-space-md, 1rem); }
+  .faserf-itabs__tab {
+    position: relative; appearance: none; display: inline-flex; align-items: center; gap: 0.45rem;
+    min-height: var(--faserf-tap-min, 44px); padding: 0.55rem 0.95rem; border: 0; background: transparent;
+    color: var(--faserf-text-muted); font: inherit; font-size: var(--faserf-text-sm); font-weight: 600;
+    cursor: pointer; transition: color var(--faserf-duration-fast, 160ms) var(--faserf-ease-standard);
+  }
+  .faserf-itabs__tab:hover { color: var(--faserf-text); }
+  .faserf-itabs__tab[aria-selected="true"] { color: var(--faserf-accent-text); }
+  .faserf-itabs__tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 -1px; border-block-end: 3px solid var(--faserf-accent); }
+  .faserf-itabs__badge {
+    font-size: var(--faserf-text-xs); font-weight: 600; padding: 0.14rem 0.5rem;
+    border-radius: var(--faserf-radius-full, 999px); border: 1px solid var(--faserf-border);
+    background: var(--faserf-accent-soft); color: var(--faserf-accent-text);
+  }
+  .faserf-itabs__tab:focus-visible, .faserf-itabs__copy:focus-visible, .faserf-itabs__cta:focus-visible, .faserf-itabs__pre:focus-visible {
+    outline: 2px solid var(--faserf-focus-ring); outline-offset: 2px;
+  }
+  .faserf-itabs__card {
+    display: flex; flex-direction: column; gap: 0.85rem; padding: var(--faserf-space-md, 1rem) var(--faserf-space-lg, 1.25rem);
+    border-radius: var(--faserf-radius-lg, 18px); border: 1px solid var(--faserf-border-strong); background: var(--faserf-surface);
+  }
+  .faserf-itabs__row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.75rem; min-width: 0; }
+  .faserf-itabs__pre {
+    flex: 1 1 260px; min-width: 0; margin: 0; padding: 0.85rem 1rem; overflow-x: auto;
+    border-radius: var(--faserf-radius-md, 12px); border: 1px solid var(--faserf-border);
+    background: var(--faserf-bg); color: var(--faserf-text); font-family: var(--faserf-font-mono);
+    font-size: 0.84rem; line-height: 1.5; white-space: pre;
+  }
+  .faserf-itabs__copy, .faserf-itabs__cta { min-height: var(--faserf-tap-min, 44px); display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; }
+  .faserf-itabs__copy :global(.faserf-itabs__ico-done) { display: none; }
+  .faserf-itabs__copy[data-copied] { background: var(--faserf-ok-soft); border-color: var(--faserf-ok); color: var(--faserf-ok); }
+  .faserf-itabs__copy[data-copied] .faserf-itabs__ico-copy { display: none; }
+  .faserf-itabs__copy[data-copied] :global(.faserf-itabs__ico-done) { display: inline-block; }
+  .faserf-itabs__copy[data-failed] { background: var(--faserf-warn-soft); border-color: var(--faserf-warn); color: var(--faserf-warn); }
+  .faserf-itabs__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .faserf-itabs__note { margin: 0; font-size: var(--faserf-text-sm); color: var(--faserf-text-muted); flex: 1 1 220px; }
+  .faserf-itabs__sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+</style>
+
+<script is:inline>
+  (() => {
+    const timers = new WeakMap();
+    const init = () => {
+      document.querySelectorAll("[data-faserf-install-tabs]").forEach((root) => {
+        if (root.getAttribute("data-bound") === "1") return;
+        root.setAttribute("data-bound", "1");
+        const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
+        const panels = Array.from(root.querySelectorAll('[role="tabpanel"]'));
+        const activate = (target, focus = false) => {
+          const panelId = target.getAttribute("aria-controls");
+          tabs.forEach((t) => {
+            const active = t === target;
+            t.setAttribute("aria-selected", String(active));
+            t.tabIndex = active ? 0 : -1;
+          });
+          panels.forEach((p) => { p.hidden = p.id !== panelId; });
+          if (focus) target.focus();
+        };
+        tabs.forEach((tab, idx) => {
+          tab.addEventListener("click", () => activate(tab, false));
+          tab.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowRight") { e.preventDefault(); activate(tabs[(idx + 1) % tabs.length], true); }
+            else if (e.key === "ArrowLeft") { e.preventDefault(); activate(tabs[(idx - 1 + tabs.length) % tabs.length], true); }
+            else if (e.key === "Home") { e.preventDefault(); activate(tabs[0], true); }
+            else if (e.key === "End") { e.preventDefault(); activate(tabs[tabs.length - 1], true); }
+          });
+        });
+        root.querySelectorAll("[data-copy-target]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const code = document.getElementById(btn.getAttribute("data-copy-target") || "");
+            const text = code ? (code.textContent || "").trim() : "";
+            if (!text) return;
+            const label = btn.querySelector("[data-copy-label]");
+            const status = btn.closest(".faserf-itabs__card")?.querySelector("[data-copy-status]");
+            let ok = false;
+            try { await navigator.clipboard.writeText(text); ok = true; } catch { ok = false; }
+            clearTimeout(timers.get(btn));
+            btn.removeAttribute("data-copied");
+            btn.removeAttribute("data-failed");
+            btn.setAttribute(ok ? "data-copied" : "data-failed", "");
+            const msg = ok ? "Copied!" : "Copy failed";
+            if (label) label.textContent = msg;
+            if (status) { status.textContent = ""; requestAnimationFrame(() => { status.textContent = msg; }); }
+            timers.set(btn, setTimeout(() => {
+              btn.removeAttribute("data-copied");
+              btn.removeAttribute("data-failed");
+              if (label) label.textContent = "Copy";
+              if (status) status.textContent = "";
+            }, 1800));
+          });
+        });
+      });
+    };
+    init();
+    document.addEventListener("astro:page-load", init);
+  })();
+</script>

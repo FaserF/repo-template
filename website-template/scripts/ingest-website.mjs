@@ -11,7 +11,11 @@ import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import Ajv from "ajv";
 import { generateDocsPwaAssets } from "../../pages-template/scripts/generate-pwa.mjs";
-import { ingestWebsiteDocs } from "./ingest-docs-helper.mjs";
+import {
+  ingestWebsiteDocs,
+  convertGithubAlertsToHtml,
+  convertMermaidFencesToHtml,
+} from "./ingest-docs-helper.mjs";
 import { buildDemo } from "./build-demo.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -53,6 +57,44 @@ function normalizeBasePath(raw) {
   const trimmed = String(raw || "/").trim();
   if (!trimmed || trimmed === "/") return "/";
   return `/${trimmed.replace(/^\/+|\/+$/g, "")}`;
+}
+
+function renderCustomSectionHtml(raw) {
+  const enhanced = convertMermaidFencesToHtml(convertGithubAlertsToHtml(String(raw || "").replace(/\r\n/g, "\n")));
+  return enhanced
+    .split(/\n{2,}/)
+    .map((block) => {
+      const trimmed = block.trim();
+      if (!trimmed) return "";
+      return /^<(?:\/?[a-zA-Z]|!)/.test(trimmed) ? trimmed : `<p>${trimmed}</p>`;
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+function buildCustomSections(rawSections, sourceDir) {
+  if (!Array.isArray(rawSections)) return [];
+  const realRoot = fs.realpathSync(sourceDir);
+  return rawSections.map((sec) => {
+    let raw = sec.body || "";
+    if (sec.markdown_file) {
+      const mdPath = path.resolve(sourceDir, String(sec.markdown_file));
+      const rel = path.relative(sourceDir, mdPath);
+      if (path.isAbsolute(String(sec.markdown_file)) || rel.startsWith("..") || path.isAbsolute(rel)) {
+        console.warn(`Skipping custom_sections[${sec.id}] markdown_file outside sourceDir: ${sec.markdown_file}`);
+      } else if (fs.existsSync(mdPath) && fs.statSync(mdPath).isFile()) {
+        const realRel = path.relative(realRoot, fs.realpathSync(mdPath));
+        if (realRel.startsWith("..") || path.isAbsolute(realRel)) {
+          console.warn(`Skipping custom_sections[${sec.id}] symlink outside sourceDir: ${sec.markdown_file}`);
+        } else {
+          raw = fs.readFileSync(mdPath, "utf-8").replace(/^\uFEFF/, "");
+        }
+      } else {
+        console.warn(`Missing custom_sections[${sec.id}] markdown_file: ${sec.markdown_file}`);
+      }
+    }
+    return { id: sec.id, slot: sec.slot, heading: sec.heading, lead: sec.lead, html: renderCustomSectionHtml(raw) };
+  });
 }
 
 function main() {
@@ -123,6 +165,7 @@ function main() {
   const bento = rawCfg.bento
     ? { ...rawCfg.bento, cards: (rawCfg.bento.cards || []).map(resolveMedia) }
     : null;
+  const customSections = buildCustomSections(rawCfg.custom_sections, sourceDir);
 
   const docsRes = ingestWebsiteDocs({
     sourceDir,
@@ -202,10 +245,12 @@ function main() {
     theme: rawCfg.theme || { default_mode: "auto", eco: "app" },
     hero,
     notice: rawCfg.notice || null,
+    installTabs: rawCfg.install_tabs || null,
     showcaseTabs,
     bento,
     comparison: rawCfg.comparison || null,
     editionsOrDownloads: rawCfg.editions_or_downloads || null,
+    customSections,
     contactModal: rawCfg.contact_modal || { enabled: false },
     demo: demoMeta,
     docs: {

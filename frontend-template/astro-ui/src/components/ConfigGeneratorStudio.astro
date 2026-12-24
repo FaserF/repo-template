@@ -1,0 +1,245 @@
+---
+// Interactive Fleet Config Generator (.github/repo-config.yml & .website.yml)
+const defaultYaml = [
+  "# FaserF Fleet Repository Configuration (v10)",
+  "# Schema version: 1.2 · node_version: 24 · Standards: Dec 2026",
+  "type: ha-integration",
+  "node_version: 24",
+  "deprecated: false",
+  "ha_integration:",
+  "  domain: my_project",
+  "  categories: [local_services]",
+  '  min_ha_version: "2026.12.0"',
+  "frontend: { enabled: false, mode: none }",
+  'pages: { enabled: true, engine: website-template, site_url: "https://faserf.github.io/my-project/" }',
+  "sponsors: { enabled: true, github: FaserF }",
+  "profile: full",
+  "ai_solver: { enabled: true, auto_triage: true, interactive_commands: true }",
+  "renovate: { enabled: true }",
+  "ui: { theme_default: auto, nav_layout: adaptive, languages: [{ code: en, label: English }] }",
+].join("\n");
+---
+<section class="faserf-section" id="config-generator">
+  <div class="faserf-container">
+    <h2 class="faserf-section__title">Interactive Fleet Config Generator</h2>
+    <p class="faserf-section__lead">
+      Generate compliant v10 <code>.github/repo-config.yml</code> and <code>.website.yml</code> manifests targeting Node 24, Dec 2026 standards, and EN-only defaults with zero private domains.
+    </p>
+
+    <div class="cfg-studio__grid">
+      <form class="faserf-card cfg-studio__form" id="cfg-form" onsubmit="return false;">
+        <div class="cfg-studio__field">
+          <label for="cfg-archetype">Archetype</label>
+          <select id="cfg-archetype" class="cfg-studio__input">
+            <option value="ha-integration">ha-integration</option>
+            <option value="ha-addon">ha-addon</option>
+            <option value="python">python</option>
+            <option value="go">go</option>
+            <option value="android">android</option>
+            <option value="jellyfin-plugin">jellyfin-plugin</option>
+            <option value="generic">generic</option>
+          </select>
+        </div>
+        <div class="cfg-studio__field">
+          <label for="cfg-repo-name">Repository Name</label>
+          <input id="cfg-repo-name" class="cfg-studio__input" type="text" value="my-project" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="cfg-studio__row">
+          <div class="cfg-studio__field">
+            <label for="cfg-ci-profile">CI Profile</label>
+            <select id="cfg-ci-profile" class="cfg-studio__input">
+              <option value="full">full</option>
+              <option value="minimal">minimal</option>
+            </select>
+          </div>
+          <div class="cfg-studio__field">
+            <label for="cfg-ui-kit">UI Kit</label>
+            <select id="cfg-ui-kit" class="cfg-studio__input">
+              <option value="none">none</option>
+              <option value="ha-panel">ha-panel</option>
+              <option value="addon-ui">addon-ui</option>
+            </select>
+          </div>
+        </div>
+        <div class="cfg-studio__field">
+          <label for="cfg-website-engine">Website Engine</label>
+          <select id="cfg-website-engine" class="cfg-studio__input">
+            <option value="website-template">website-template</option>
+            <option value="pages-template">pages-template</option>
+          </select>
+        </div>
+        <fieldset class="cfg-studio__checks">
+          <legend>Automation &amp; Community</legend>
+          <label class="cfg-studio__check"><input type="checkbox" id="cfg-ai-solver" checked /> <span>AI Solver</span></label>
+          <label class="cfg-studio__check"><input type="checkbox" id="cfg-renovate" checked /> <span>Renovate Sync</span></label>
+          <label class="cfg-studio__check"><input type="checkbox" id="cfg-sponsors" checked /> <span>Sponsors</span></label>
+        </fieldset>
+      </form>
+
+      <div class="faserf-card cfg-studio__output-card">
+        <div class="cfg-studio__tabs-bar">
+          <div class="cfg-studio__tablist" role="tablist" aria-label="Generated configuration file">
+            <button type="button" role="tab" id="cfg-tab-repo" class="cfg-studio__tab" aria-selected="true" aria-controls="cfg-panel" data-cfg-tab="repo-config">.github/repo-config.yml</button>
+            <button type="button" role="tab" id="cfg-tab-web" class="cfg-studio__tab" aria-selected="false" aria-controls="cfg-panel" data-cfg-tab="website">.website.yml</button>
+          </div>
+          <div class="faserf-btn-row">
+            <button type="button" class="faserf-btn faserf-btn--ghost cfg-studio__tap" id="cfg-copy-btn">Copy YAML</button>
+            <button type="button" class="faserf-btn faserf-btn--primary cfg-studio__tap" id="cfg-download-btn">Download File</button>
+          </div>
+        </div>
+        <div id="cfg-panel" role="tabpanel" aria-labelledby="cfg-tab-repo" class="cfg-studio__panel">
+          <pre class="cfg-studio__pre" tabindex="0"><code id="cfg-output-code">{defaultYaml}</code></pre>
+        </div>
+        <p class="cfg-studio__status" id="cfg-status" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .cfg-studio__grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  @media (min-width: 960px) { .cfg-studio__grid { grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.3fr); align-items: start; } }
+  .cfg-studio__form, .cfg-studio__output-card { display: flex; flex-direction: column; gap: 0.95rem; min-width: 0; }
+  .cfg-studio__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  @media (max-width: 480px) { .cfg-studio__row { grid-template-columns: minmax(0, 1fr); } }
+  .cfg-studio__field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+  .cfg-studio__field label { font-size: var(--faserf-text-xs); font-weight: 600; color: var(--faserf-text-muted); }
+  .cfg-studio__input {
+    min-height: var(--faserf-tap-min, 44px); width: 100%; padding: 0.5rem 0.75rem; border-radius: var(--faserf-radius-sm, 10px);
+    border: 1px solid var(--faserf-border-strong); background: var(--faserf-surface-2); color: var(--faserf-text); font-size: var(--faserf-text-sm);
+  }
+  .cfg-studio__checks { border: 1px solid var(--faserf-border); border-radius: var(--faserf-radius-sm, 10px); padding: 0.65rem 0.85rem; margin: 0; }
+  .cfg-studio__checks legend { font-size: var(--faserf-text-xs); font-weight: 600; color: var(--faserf-text-muted); padding: 0 0.3rem; }
+  .cfg-studio__check { display: inline-flex; align-items: center; gap: 0.45rem; min-height: var(--faserf-tap-min, 44px); margin-right: 1rem; font-size: var(--faserf-text-sm); cursor: pointer; }
+  .cfg-studio__check input { width: 18px; height: 18px; accent-color: var(--faserf-accent); }
+  .cfg-studio__tabs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .cfg-studio__tablist { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .cfg-studio__tab {
+    min-height: var(--faserf-tap-min, 44px); padding: 0.45rem 0.9rem; border-radius: var(--faserf-radius-full, 999px);
+    border: 1px solid var(--faserf-border); background: var(--faserf-surface-2); color: var(--faserf-text);
+    font-family: var(--faserf-font-mono); font-size: var(--faserf-text-xs); font-weight: 600; cursor: pointer;
+  }
+  .cfg-studio__tab[aria-selected="true"] { background: var(--faserf-accent-soft); border-color: var(--faserf-accent); color: var(--faserf-accent-text); }
+  .cfg-studio__tap { min-height: var(--faserf-tap-min, 44px); }
+  .cfg-studio__panel { min-width: 0; }
+  .cfg-studio__pre {
+    margin: 0; padding: 1rem; border-radius: var(--faserf-radius-md, 14px); background: var(--faserf-bg);
+    border: 1px solid var(--faserf-border); color: var(--faserf-text); font-family: var(--faserf-font-mono);
+    font-size: 0.78rem; line-height: 1.55; max-height: 26rem; overflow: auto; max-width: 100%;
+  }
+  .cfg-studio__status { margin: 0; min-height: 1.1rem; font-size: var(--faserf-text-xs); color: var(--faserf-text-muted); }
+</style>
+
+<script>
+  const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+  const archetypeEl = el<HTMLSelectElement>("cfg-archetype");
+  const repoEl = el<HTMLInputElement>("cfg-repo-name");
+  const profileEl = el<HTMLSelectElement>("cfg-ci-profile");
+  const uiKitEl = el<HTMLSelectElement>("cfg-ui-kit");
+  const engineEl = el<HTMLSelectElement>("cfg-website-engine");
+  const aiEl = el<HTMLInputElement>("cfg-ai-solver");
+  const renovEl = el<HTMLInputElement>("cfg-renovate");
+  const sponsorsEl = el<HTMLInputElement>("cfg-sponsors");
+  const outEl = el("cfg-output-code");
+  const panelEl = el("cfg-panel");
+  const statusEl = el("cfg-status");
+
+  let activeTab: "repo-config" | "website" = "repo-config";
+  const ecoMap: Record<string, string> = { "ha-integration": "ha", "ha-addon": "ha", "jellyfin-plugin": "jellyfin", go: "infra" };
+  const sanitize = (raw: string) => raw.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "my-project";
+
+  const buildRepoConfig = () => {
+    const type = archetypeEl?.value || "generic";
+    const repo = sanitize(repoEl?.value || "my-project");
+    const uiMode = uiKitEl?.value || "none";
+    const engine = engineEl?.value || "website-template";
+    const ai = Boolean(aiEl?.checked);
+    const lines = [
+      "# FaserF Fleet Repository Configuration (v10)",
+      "# Schema version: 1.2 · node_version: 24 · Standards: Dec 2026",
+      `type: ${type}`,
+      "node_version: 24",
+      "deprecated: false",
+      ...(type === "ha-integration" ? ["ha_integration:", `  domain: ${repo.replace(/[^a-z0-9]+/g, "_")}`, "  categories: [local_services]", '  min_ha_version: "2026.12.0"'] : []),
+      ...(type === "python" ? ['python: { python_version: "3.14" }'] : []),
+      ...(type === "go" ? ['go: { go_version: "1.26" }'] : []),
+      `frontend: { enabled: ${uiMode !== "none"}, mode: ${uiMode} }`,
+      `pages: { enabled: true, engine: ${engine}, site_url: "https://faserf.github.io/${repo}/" }`,
+      `sponsors: { enabled: ${Boolean(sponsorsEl?.checked)}${sponsorsEl?.checked ? ", github: FaserF" : ""} }`,
+      `profile: ${profileEl?.value || "full"}`,
+      `ai_solver: { enabled: ${ai}, auto_triage: ${ai}, interactive_commands: ${ai} }`,
+      `renovate: { enabled: ${Boolean(renovEl?.checked)} }`,
+      "ui: { theme_default: auto, nav_layout: adaptive, languages: [{ code: en, label: English }] }",
+    ];
+    return lines.join("\n");
+  };
+
+  const buildWebsiteYaml = () => {
+    const type = archetypeEl?.value || "generic";
+    const repo = sanitize(repoEl?.value || "my-project");
+    const engine = engineEl?.value || "website-template";
+    return [
+      `# FaserF Website Manifest (v10 · ${engine})`,
+      "# node_version: 24 · Standards: Dec 2026",
+      "site:",
+      `  title: "${repo}"`,
+      `  description: "Documentation and landing page for ${repo}."`,
+      '  url: "https://faserf.github.io"',
+      `  base_path: "/${repo}/"`,
+      `  repo_url: "https://github.com/FaserF/${repo}"`,
+      '  default_lang: "en"',
+      `  engine: "${engine}"`,
+      "  node_version: 24",
+      '  legal: { name: "FaserF Project", email: "contact@example.com", hosting_provider: "github-pages" }',
+      `theme: { brand_hue: 252, brand_chroma: 0.16, default_mode: "auto", eco: "${ecoMap[type] || "app"}" }`,
+      "hero:",
+      `  status_pill: "v10 · ${type}"`,
+      '  status_tone: "ok"',
+      `  title: "${repo}"`,
+      '  highlight: "Built on Dec 2026 standards."',
+      '  subtitle: "Zero-CDN OKLCH themes, accessible UI contracts, and automated docs."',
+      "  actions:",
+      '    - { label: "Read Docs", href: "/docs/", variant: "primary" }',
+      `    - { label: "GitHub", href: "https://github.com/FaserF/${repo}", variant: "ghost" }`,
+      'docs: { enabled: true, dir: "docs", title: "Documentation" }',
+    ].join("\n");
+  };
+
+  const activeYaml = () => (activeTab === "website" ? buildWebsiteYaml() : buildRepoConfig());
+  const render = () => { if (outEl) outEl.textContent = activeYaml(); };
+
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-cfg-tab]"));
+  const selectTab = (tab: "repo-config" | "website") => {
+    activeTab = tab;
+    tabs.forEach((b) => b.setAttribute("aria-selected", String(b.dataset.cfgTab === tab)));
+    panelEl?.setAttribute("aria-labelledby", tab === "website" ? "cfg-tab-web" : "cfg-tab-repo");
+    render();
+  };
+  tabs.forEach((btn, idx) => {
+    btn.addEventListener("click", () => selectTab((btn.dataset.cfgTab as "repo-config" | "website") || "repo-config"));
+    btn.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const next = tabs[(idx + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus();
+      selectTab((next.dataset.cfgTab as "repo-config" | "website") || "repo-config");
+    });
+  });
+
+  [archetypeEl, repoEl, profileEl, uiKitEl, engineEl, aiEl, renovEl, sponsorsEl].forEach((input) => {
+    input?.addEventListener("input", render);
+    input?.addEventListener("change", render);
+  });
+  el("cfg-copy-btn")?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(activeYaml()); if (statusEl) statusEl.textContent = `Copied ${activeTab === "website" ? ".website.yml" : ".github/repo-config.yml"} to clipboard.`; }
+    catch { if (statusEl) statusEl.textContent = "Clipboard unavailable in this browser context."; }
+  });
+  el("cfg-download-btn")?.addEventListener("click", () => {
+    const filename = activeTab === "website" ? ".website.yml" : "repo-config.yml";
+    const url = URL.createObjectURL(new Blob([activeYaml() + "\n"], { type: "text/yaml;charset=utf-8" }));
+    const a = document.createElement("a"); a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    if (statusEl) statusEl.textContent = `Downloaded ${filename}.`;
+  });
+  render();
+</script>

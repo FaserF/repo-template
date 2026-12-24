@@ -26,7 +26,10 @@
     "./components/ProjectNoticeCard.astro": "./src/components/ProjectNoticeCard.astro",
     "./components/InterestModal.astro": "./src/components/InterestModal.astro",
     "./components/LegalImprint.astro": "./src/components/LegalImprint.astro",
-    "./components/LegalPrivacy.astro": "./src/components/LegalPrivacy.astro"
+    "./components/LegalPrivacy.astro": "./src/components/LegalPrivacy.astro",
+    "./components/QuickInstallTabs.astro": "./src/components/QuickInstallTabs.astro",
+    "./components/HaMockStudio.astro": "./src/components/HaMockStudio.astro",
+    "./components/ConfigGeneratorStudio.astro": "./src/components/ConfigGeneratorStudio.astro"
   },
   "files": [
     "src/"

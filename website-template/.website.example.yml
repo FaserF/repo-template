@@ -25,6 +25,13 @@ hero:
   title: "Ship polished product sites"
   highlight: "with integrated docs."
   subtitle: "Zero-CDN, OKLCH Light/Dark/OLED, bilingual EN/DE, accessible tabs & native modal, and German § 5 DDG legal pages."
+  badges:
+    - label: "Astro"
+      value: "7.x"
+      tone: "ok"
+    - label: "License"
+      value: "MIT"
+      tone: "neutral"
   actions:
     - label: "Read Docs"
       href: "/docs/"
@@ -42,6 +49,24 @@ notice:
   body: "Every section on this page is generated from a validated .website.yml manifest alongside your repository docs/**/*.md files."
   icon: "shield"
   tone: "info"
+
+install_tabs:
+  heading: "Quick Install"
+  lead: "Choose your preferred workflow to ingest and build your product site."
+  tabs:
+    - id: "npm"
+      label: "npm"
+      icon: "terminal"
+      badge: "Recommended"
+      command: "npm ci && npm run ingest -- --source .. && npm run build"
+      note: "Requires Node.js 24+ and a valid .website.yml in your repository root."
+      cta_label: "Read Setup Guide"
+      cta_href: "/docs/"
+    - id: "preview"
+      label: "Preview"
+      icon: "play"
+      command: "npm run preview -- --host"
+      note: "Serves the generated static bundle locally with Pagefind search."
 
 showcase_tabs:
   heading: "Interactive Showcase"
@@ -103,6 +128,16 @@ editions_or_downloads:
       icon: "github"
       href: "https://github.com/FaserF/repo-template"
       cta_label: "Open GitHub"
+
+custom_sections:
+  - id: "release-note"
+    slot: "after_bento"
+    heading: "Declarative Custom Sections"
+    lead: "Inject HTML, GitHub-style alerts, or Mermaid diagrams into named layout slots."
+    # markdown_file: "docs/custom-section.md"
+    body: |
+      > [!TIP]
+      > Point `markdown_file` at a repository file (for example `docs/overview-snippet.md`) to keep content in sync.
 
 contact_modal:
   enabled: true

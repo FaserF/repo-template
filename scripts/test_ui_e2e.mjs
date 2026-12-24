@@ -444,7 +444,10 @@ try {
               if (!(await page.locator("#faserf-lang-menu").isVisible())) {
                 errs.push(`[${tag}] language dropdown menu did not open`);
               } else {
-                await page.locator("[data-set-lang]").nth(1).click();
+                const langOpts = page.locator("[data-set-lang]");
+                if ((await langOpts.count()) > 1) {
+                  await langOpts.nth(1).click();
+                }
               }
             }
             const okBtn = page.locator("#faserf-nocookie-ok");
