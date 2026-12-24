@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.settingsui
 
-import de.faserf.settingsui.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,12 +36,95 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/**
+ * M3 Expressive Android 18 Beta top-level category row used on the root Settings screen.
+ */
+@Composable
+internal fun PixelCategoryCard(
+    section: SettingsSection,
+    shape: RoundedCornerShape,
+    isDark: Boolean,
+    onClick: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val (iconBg, iconTint) = SettingsIconsAndPalette.tintPair(section.iconTint, isDark)
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(42.dp).clip(CircleShape).background(iconBg),
+            ) {
+                Icon(
+                    imageVector = SettingsIconsAndPalette.iconFor(section.iconKey),
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = section.title,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!section.subtitle.isNullOrBlank()) {
+                    Text(
+                        text = section.subtitle,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            section.badge?.let { badge ->
+                val (bg, tint) = SettingsIconsAndPalette.tintPair(badge.tone, isDark)
+                Surface(shape = RoundedCornerShape(999.dp), color = bg) {
+                    Text(
+                        text = badge.label,
+                        color = tint,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
 
 @Composable
 internal fun PixelSegmentedSection(
@@ -87,7 +168,7 @@ internal fun PixelSearchResultsList(
 ) {
     if (results.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.settings_no_matches), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("No matching settings", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
@@ -118,6 +199,7 @@ private fun PixelEntryCard(
     onOpenSubPage: (SettingsEntry.SubPage) -> Unit,
     onOpenChoice: (SettingsEntry.SingleChoice) -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
     val (iconBg, iconTint) = SettingsIconsAndPalette.tintPair(entry.iconTint, isDark)
     val onRowClick: (() -> Unit)? = when (entry) {
         is SettingsEntry.OsSystemEntry -> entry.onOpen
@@ -140,9 +222,17 @@ private fun PixelEntryCard(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (entry.available) 1f else 0.55f)
             .clip(shape)
-            .then(if (onRowClick != null) Modifier.clickable(onClick = onRowClick) else Modifier),
+            .then(
+                if (onRowClick != null) {
+                    Modifier.clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onRowClick()
+                    }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -171,11 +261,7 @@ private fun PixelEntryCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    val subtitle = listOfNotNull(
-                        breadcrumbHint,
-                        if (!entry.available) (entry.unavailableReason ?: "Not installed") else null,
-                        summaryText,
-                    ).joinToString(" · ")
+                    val subtitle = listOfNotNull(breadcrumbHint, summaryText).joinToString(" · ")
                     if (subtitle.isNotBlank()) {
                         Text(
                             text = subtitle,
@@ -293,6 +379,6 @@ internal fun PixelSingleChoiceDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_action_close)) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
     )
 }

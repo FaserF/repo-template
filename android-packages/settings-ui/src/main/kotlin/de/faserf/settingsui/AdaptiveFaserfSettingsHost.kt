@@ -4,6 +4,7 @@ package de.faserf.settingsui
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -18,6 +19,7 @@ fun AdaptiveFaserfSettingsHost(
     modifier: Modifier = Modifier,
     title: String = "Settings",
     isDark: Boolean = true,
+    followSystemTheme: Boolean = false,
     isTv: Boolean = detectIsTelevision(LocalContext.current),
     onExit: (() -> Unit)? = null,
 ) {
@@ -29,11 +31,13 @@ fun AdaptiveFaserfSettingsHost(
             onDismissOverlay = onExit,
         )
     } else {
+        val resolvedDark = if (followSystemTheme) isSystemInDarkTheme() else isDark
         Pixel11ProSettingsShell(
             schema = schema,
             modifier = modifier,
             rootTitle = title,
-            isDark = isDark,
+            isDark = resolvedDark,
+            useDynamicColor = followSystemTheme,
             onExitRoot = onExit,
         )
     }
