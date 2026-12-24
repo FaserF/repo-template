@@ -45,6 +45,10 @@ if (!liveUrl) {
     let f = path.join(distDir, p === "/" ? "index.html" : p);
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
     if (!fs.existsSync(f) && fs.existsSync(`${f}.html`)) f = `${f}.html`;
+    if (!fs.existsSync(f) && p.startsWith("/demo/")) {
+      const spaFallback = path.join(distDir, "demo", "index.html");
+      if (fs.existsSync(spaFallback)) f = spaFallback;
+    }
     if (!fs.existsSync(f)) { res.writeHead(404); res.end("Not found"); return; }
     res.writeHead(200, { "Content-Type": MIME[path.extname(f)] || "application/octet-stream" });
     fs.createReadStream(f).pipe(res);
