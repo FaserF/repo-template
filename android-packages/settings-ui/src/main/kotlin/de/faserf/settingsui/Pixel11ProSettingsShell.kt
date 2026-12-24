@@ -41,6 +41,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,6 +57,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,14 +65,55 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 
 /**
- * 1:1 Google Pixel 11 Pro Android 16/17 M3 Expressive Settings shell.
- * Edge-to-edge SurfaceContainerLowest, collapsible LargeTopAppBar, persistent search pill,
- * account/device header chip, segmented 28.dp/4.dp rounded card groups with 2.dp gap,
- * and sub-page drill-down with predictive Back gesture support.
+ * Pixel 11 Pro / Android 18 Beta M3 Expressive Settings shell.
+ * Edge-to-edge Dynamic Monet Light/Dark scheme, collapsible LargeTopAppBar, persistent search pill,
+ * account/device header chip, category-first drill-down with segmented 28.dp/4.dp rounded card groups,
+ * and smooth predictive Back gesture support.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Pixel11ProSettingsShell(
+    schema: SettingsSchema,
+    modifier: Modifier = Modifier,
+    rootTitle: String = "Settings",
+    isDark: Boolean = true,
+    useDynamicColor: Boolean = false,
+    onExitRoot: (() -> Unit)? = null,
+) {
+    val context = LocalContext.current
+    val colorScheme = remember(useDynamicColor, isDark, context) {
+        when {
+            useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+                if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            }
+            isDark -> darkColorScheme()
+            else -> lightColorScheme()
+        }
+    }
+    if (useDynamicColor) {
+        MaterialTheme(colorScheme = colorScheme) {
+            Pixel11ProSettingsContent(
+                schema = schema,
+                modifier = modifier,
+                rootTitle = rootTitle,
+                isDark = isDark,
+                onExitRoot = onExitRoot,
+            )
+        }
+    } else {
+        Pixel11ProSettingsContent(
+            schema = schema,
+            modifier = modifier,
+            rootTitle = rootTitle,
+            isDark = isDark,
+            onExitRoot = onExitRoot,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Pixel11ProSettingsContent(
     schema: SettingsSchema,
     modifier: Modifier = Modifier,
     rootTitle: String = "Settings",
@@ -179,18 +225,22 @@ fun Pixel11ProSettingsShell(
                                 PixelAccountHeaderChip(header = header, isDark = isDark)
                             }
                         }
-                        orderedSections.forEach { section ->
-                            val visibleEntries = section.groups
-                                .flatMap { it.entries }
-                                .filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
-                            if (visibleEntries.isNotEmpty()) {
-                                item(key = "section_${section.id}") {
-                                    PixelSegmentedSection(
-                                        title = section.title,
-                                        entries = visibleEntries,
+                        val visibleCategories = orderedSections.filter { section ->
+                            section.groups.any { group ->
+                                group.entries.any { it.isVisibleOn(SettingsFormFactor.PHONE) }
+                            }
+                        }
+                        item(key = "categories_group") {
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                visibleCategories.forEachIndexed { index, section ->
+                                    PixelCategoryCard(
+                                        section = section,
+                                        shape = SettingsIconsAndPalette.segmentedShape(index, visibleCategories.size),
                                         isDark = isDark,
-                                        onOpenSubPage = { page -> navStack = navStack.pushSubPage(page) },
-                                        onOpenChoice = { activeChoice = it },
+                                        onClick = { navStack = navStack.pushSection(section) },
                                     )
                                 }
                             }

@@ -204,6 +204,7 @@ data class SettingsSection(
     val subtitle: String? = null,
     val iconKey: String = "settings",
     val iconTint: SettingsTone = SettingsTone.PRIMARY,
+    val badge: SettingsBadge? = null,
     val groups: List<SettingsCardGroup>,
     val order: Int = 0,
     val osQuickChips: List<SettingsEntry.OsSystemEntry> = emptyList(),

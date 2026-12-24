@@ -3,6 +3,7 @@ package de.faserf.settingsui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -48,6 +49,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -125,6 +127,7 @@ fun GoogleTvStreamerSettingsShell(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
                     TvQuickSettingsOverlay(
                         title = title,
+                        accountHeader = schema.accountHeader,
                         sections = orderedSections,
                         deviceSwitcher = schema.deviceSwitcher,
                         rootRequesters = rootRequesters,
@@ -155,6 +158,7 @@ fun GoogleTvStreamerSettingsShell(
 @Composable
 private fun TvQuickSettingsOverlay(
     title: String,
+    accountHeader: SettingsAccountHeader?,
     sections: List<SettingsSection>,
     deviceSwitcher: SettingsDeviceSwitcher?,
     rootRequesters: MutableMap<String, FocusRequester>,
@@ -185,12 +189,42 @@ private fun TvQuickSettingsOverlay(
             .padding(vertical = 18.dp),
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 22.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = TvIdleText,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = TvIdleText,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (accountHeader != null && accountHeader.deviceLabel.isNotBlank()) {
+                        Text(
+                            text = "${accountHeader.displayName} · ${accountHeader.deviceLabel}",
+                            fontSize = 12.sp,
+                            color = TvMutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                accountHeader?.badge?.let { badge ->
+                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0x2838BDF8)) {
+                        Text(
+                            text = badge.label,
+                            color = Color(0xFF7DD3FC),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
             if (deviceSwitcher != null && deviceSwitcher.devices.size > 1) {
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -243,6 +277,7 @@ private fun TvRootSectionPill(
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(targetValue = if (focused) 1.02f else 1f, label = "tvSectionScale")
     val bg = if (focused) TvFocusPillBg else TvIdlePillBg
     val fg = if (focused) TvFocusPillText else TvIdleText
     val subFg = if (focused) TvFocusPillText.copy(alpha = 0.76f) else TvMutedText
@@ -251,13 +286,14 @@ private fun TvRootSectionPill(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .alpha(if (section.available) 1f else 0.55f)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(bg)
             .border(
-                width = if (focused) 3.dp else 1.dp,
-                color = if (focused) TvFocusBorderColor else Color.Transparent,
-                shape = RoundedCornerShape(18.dp),
+                width = if (focused) 2.dp else 1.dp,
+                color = if (focused) TvFocusBorderColor else Color(0x14FFFFFF),
+                shape = RoundedCornerShape(24.dp),
             )
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
             .clickable(onClick = onClick)
@@ -275,6 +311,20 @@ private fun TvRootSectionPill(
             if (!section.subtitle.isNullOrBlank()) {
                 Text(section.subtitle, color = subFg, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        section.badge?.let { badge ->
+            val pillBg = if (focused) Color(0xFF1F2937) else Color(0x3338BDF8)
+            val pillFg = if (focused) Color.White else Color(0xFF7DD3FC)
+            Surface(shape = RoundedCornerShape(999.dp), color = pillBg) {
+                Text(
+                    text = badge.label,
+                    color = pillFg,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                )
+            }
+            Spacer(Modifier.width(6.dp))
         }
         Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = fg)
     }
