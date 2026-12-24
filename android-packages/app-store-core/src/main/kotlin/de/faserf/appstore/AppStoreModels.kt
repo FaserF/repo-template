@@ -98,10 +98,59 @@ data class StoreAppListing(
 ) {
     val isInstalled: Boolean get() = !installedVersionName.isNullOrBlank() || installedVersionCode != null
     val hasUpdate: Boolean
-        get() = isInstalled && (
-            (installedVersionCode != null && versionCode > installedVersionCode) ||
-                (!installedVersionName.isNullOrBlank() && versionName.isNotBlank() && versionName != installedVersionName)
-            )
+        get() = isInstalled && when {
+            installedVersionCode != null && versionCode > 0L -> versionCode > installedVersionCode
+            !installedVersionName.isNullOrBlank() && versionName.isNotBlank() -> isNewerVersion(versionName, installedVersionName)
+            else -> false
+        }
+}
+
+/**
+ * Compares candidate and installed version strings using SemVer-aware numeric ordering.
+ * Returns true only when [candidate] is strictly newer than [installed].
+ */
+fun isNewerVersion(candidate: String, installed: String): Boolean {
+    val cleanCand = candidate.trim().removePrefix("v").removePrefix("V")
+    val cleanInst = installed.trim().removePrefix("v").removePrefix("V")
+    if (cleanCand.isEmpty() || cleanInst.isEmpty() || cleanCand == cleanInst) return false
+    val (candCore, candPre) = splitVersionCoreAndPre(cleanCand)
+    val (instCore, instPre) = splitVersionCoreAndPre(cleanInst)
+    val maxLen = maxOf(candCore.size, instCore.size)
+    for (i in 0 until maxLen) {
+        val c = candCore.getOrElse(i) { 0 }
+        val ins = instCore.getOrElse(i) { 0 }
+        if (c != ins) return c > ins
+    }
+    if (candPre == instPre) return false
+    if (candPre.isEmpty()) return true
+    if (instPre.isEmpty()) return false
+    return comparePreRelease(candPre, instPre) > 0
+}
+
+private fun splitVersionCoreAndPre(version: String): Pair<List<Int>, String> {
+    val noBuild = version.substringBefore('+')
+    val coreStr = noBuild.substringBefore('-')
+    val preStr = noBuild.substringAfter('-', missingDelimiterValue = "")
+    val core = coreStr.split('.').map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
+    return core to preStr
+}
+
+private fun comparePreRelease(a: String, b: String): Int {
+    val ap = a.split('.')
+    val bp = b.split('.')
+    val n = minOf(ap.size, bp.size)
+    for (i in 0 until n) {
+        val ai = ap[i].toIntOrNull()
+        val bi = bp[i].toIntOrNull()
+        val cmp = when {
+            ai != null && bi != null -> ai.compareTo(bi)
+            ai != null -> -1
+            bi != null -> 1
+            else -> ap[i].compareTo(bp[i], ignoreCase = true)
+        }
+        if (cmp != 0) return cmp
+    }
+    return ap.size.compareTo(bp.size)
 }
 
 /**

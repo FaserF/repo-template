@@ -199,4 +199,30 @@ class AppStoreCoreTest {
         assertFalse(AppStoreConfig(enableGplayApi = false, gplayApiTosAccepted = true).isGplayApiPermitted)
         assertTrue(AppStoreConfig(enableGplayApi = true, gplayApiTosAccepted = true).isGplayApiPermitted)
     }
+
+    @Test
+    fun hasUpdateUsesSemVerOrderingAndVersionCodePrecedence() {
+        assertTrue(isNewerVersion("1.2.1", "1.2.0"))
+        assertTrue(isNewerVersion("v2.0.0", "1.9.9"))
+        assertTrue(isNewerVersion("1.0.0", "1.0.0-beta.1"))
+        assertTrue(isNewerVersion("1.0.0-beta.2", "1.0.0-beta.1"))
+        assertFalse(isNewerVersion("1.2.0", "v1.2.0"))
+        assertFalse(isNewerVersion("0.5.6", "0.8.9-dev0"))
+        assertFalse(isNewerVersion("1.0.0-rc.1", "1.0.0"))
+
+        val olderRemote = StoreAppListing(
+            id = "org.example.app",
+            title = "Example",
+            backend = StoreBackend.GITHUB_RELEASES,
+            versionName = "0.5.6",
+            installedVersionName = "0.8.9-dev0",
+        )
+        assertFalse(olderRemote.hasUpdate)
+
+        val newerCode = olderRemote.copy(versionCode = 20L, installedVersionCode = 19L)
+        assertTrue(newerCode.hasUpdate)
+
+        val olderCode = olderRemote.copy(versionName = "9.9.9", versionCode = 18L, installedVersionCode = 19L)
+        assertFalse(olderCode.hasUpdate)
+    }
 }
