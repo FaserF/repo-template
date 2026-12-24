@@ -312,15 +312,20 @@ jobs:
         if: steps.meta.outputs.skip_release != 'true'
         shell: bash
         run: |
+          OUT=""
           if [ -f "packages/faserf-agy-theme/plugin.json" ]; then
             node packages/faserf-agy-theme/scripts/generate-agy-theme.mjs --check
             node --test packages/faserf-agy-theme/theme.test.mjs
             mkdir -p dist_theme
             (cd packages/faserf-agy-theme && zip -r ../../dist_theme/faserf-agy-theme.zip plugin.json themes cli assets scripts)
-            echo "files=dist_theme/faserf-agy-theme.zip" >> "$GITHUB_OUTPUT"
-          else
-            echo "files=" >> "$GITHUB_OUTPUT"
+            OUT="dist_theme/faserf-agy-theme.zip"
           fi
+          if [ -f "packages/faserf-agy-memory/plugin.json" ]; then
+            mkdir -p dist_theme
+            (cd packages/faserf-agy-memory && zip -r ../../dist_theme/faserf-agy-memory.zip plugin.json hooks.json rules skills scripts -x "*/__pycache__/*" "*.pyc")
+            OUT="${OUT:+${OUT},}dist_theme/faserf-agy-memory.zip"
+          fi
+          echo "files=${OUT}" >> "$GITHUB_OUTPUT"
 
       - name: Combine All Release Artifacts
         id: all-assets

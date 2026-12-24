@@ -332,24 +332,44 @@ AGENT_TOOLING_SECTION = f"""
 * **Template-First (`FaserF/repo-template` SSoT):** Centralize reusable CI workflows (`reusable-*.yml@v10`), design tokens (`@faserf/tokens@10`), UI kits (`@faserf/*`), SDKs (`faserf-*`), and resilient HTTP clients in [`FaserF/repo-template`](https://github.com/FaserF/repo-template). If a shared capability is missing there, implement it in `FaserF/repo-template` first — **push directly to `main` when acting as repository owner (`FaserF`), or open a focused Pull Request for everyone else** — and run guided `/grill-me` playbooks via `prompts/` (`python3 scripts/run_prompt.py`).
 """
 
+VECTOR_MEMORY_MARKER = "<!-- faserf-vector-memory-v10 -->"
+VECTOR_MEMORY_SECTION = f"""
+---
+
+{VECTOR_MEMORY_MARKER}
+
+## Vector-First Knowledge Lookup (`faserf-agy-memory`)
+
+* **Use Injected Context First:** When `<VECTOR_MEMORY_CONTEXT>` is injected at Turn 0, reuse its prior solutions, file paths, and lessons learned before broad file scanning.
+* **Query Before Blind Exploration:** When starting an unfamiliar or multi-file topic without a high-confidence match, run `agy-vector-query "<topic>"` (see `.agents/skills/vector-memory/SKILL.md`) before reading more than 3 files.
+* **Opt-In Learning Only:** Continuous chat upload to pgvector stays strictly opt-in (`AGY_VECTOR_SYNC_ENABLED=true`). Never commit private endpoints or credentials.
+"""
+
 
 def ensure_agent_tooling_and_template_rules(clone_path: Path, changes: SyncChangeSet) -> int:
-    """Idempotently ensure AGENTS.md enforces local gh CLI, MCPHub MCP, and repo-template centralization."""
+    """Idempotently ensure AGENTS.md enforces local gh CLI, MCPHub MCP, template-first & vector-first rules."""
     doc = clone_path / "AGENTS.md"
     if not doc.is_file():
         return 0
     original = doc.read_text(encoding="utf-8", errors="ignore")
-    if AGENT_TOOLING_MARKER in original:
+    patched = original
+    notes: list[str] = []
+    if AGENT_TOOLING_MARKER not in patched:
+        if len(patched.splitlines()) + len(AGENT_TOOLING_SECTION.splitlines()) <= 500:
+            patched = patched.rstrip() + "\n" + AGENT_TOOLING_SECTION.lstrip("\n")
+            notes.append("added local gh CLI, MCPHub MCP, and repo-template centralization rules")
+    if VECTOR_MEMORY_MARKER not in patched:
+        if len(patched.splitlines()) + len(VECTOR_MEMORY_SECTION.splitlines()) <= 500:
+            patched = patched.rstrip() + "\n" + VECTOR_MEMORY_SECTION.lstrip("\n")
+            notes.append("added vector-first lookup rule")
+    if patched == original:
         return 0
-    if len(original.splitlines()) + len(AGENT_TOOLING_SECTION.splitlines()) > 500:
-        return 0
-    patched = original.rstrip() + "\n" + AGENT_TOOLING_SECTION.lstrip("\n")
     doc.write_text(patched, encoding="utf-8", newline="\n")
     changes.configs.append(
         ChangeEntry(
             name="AGENTS.md",
             action="updated",
-            note="v10 codemod: added local gh CLI, MCPHub MCP, and repo-template centralization rules",
+            note="v10 codemod: " + "; ".join(notes),
         )
     )
     return 1

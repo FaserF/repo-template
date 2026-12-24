@@ -1,0 +1,34 @@
+{
+  "faserf-agy-memory-pre-invocation": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/hook_pre_invocation.py",
+        "timeout": 3
+      }
+    ]
+  },
+  "faserf-agy-memory-pre-tool-nudge": {
+    "PreToolUse": [
+      {
+        "matcher": "read_file|grep_search|find_by_name|run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ./scripts/hook_pre_tool_nudge.py",
+            "timeout": 2
+          }
+        ]
+      }
+    ]
+  },
+  "faserf-agy-memory-stop-sync": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/hook_stop_sync.py",
+        "timeout": 3
+      }
+    ]
+  }
+}
