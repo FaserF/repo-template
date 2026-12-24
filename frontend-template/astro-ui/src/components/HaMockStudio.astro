@@ -120,8 +120,8 @@
     font-size: var(--faserf-text-xs); font-weight: 700; padding: 0.2rem 0.55rem;
     border-radius: var(--faserf-radius-full, 999px); background: var(--faserf-surface-3); color: var(--faserf-text);
   }
-  .ha-studio__state--ok { background: var(--faserf-ok-soft); color: var(--faserf-ok); }
-  .ha-studio__state--warn { background: var(--faserf-warn-soft); color: var(--faserf-warn); }
+  .ha-studio__state--ok { background: var(--faserf-ok-soft); color: color-mix(in oklch, var(--faserf-ok) 72%, var(--faserf-text)); }
+  .ha-studio__state--warn { background: var(--faserf-warn-soft); color: color-mix(in oklch, var(--faserf-warn) 58%, var(--faserf-text)); }
   .ha-studio__light-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
   .ha-studio__brightness-wrap { flex: 1 1 90px; display: flex; align-items: center; min-height: var(--faserf-tap-min, 44px); }
   .ha-studio__brightness-wrap input { width: 100%; accent-color: var(--faserf-accent); cursor: pointer; }

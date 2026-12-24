@@ -50,7 +50,7 @@ const isHaRepo = cfg.repoType === 'ha-integration' || cfg.repoType === 'ha-addon
         @FaserF Profile
         <svg class="faserf-ext-icon" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 8.5 3.5M4.5 3.5h4v4" /></svg>
       </a>
-      <a href={meta.sponsorUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor>
+      <a href={meta.sponsorUrl || DEFAULT_META.sponsorUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor>
         Support / Donate
       </a>
       <a href={meta.attributionUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-attribution>

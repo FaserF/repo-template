@@ -9,6 +9,12 @@ import {
 } from "./ui-core/src/theme";
 import "./ui-core/src/index";
 import { buildSmoothPath } from "./ui-core/src/components/charts";
+import {
+  DEFAULT_MEDIA_ACCENT,
+  clearPaletteCache,
+  extractPaletteFromImageUrl,
+  extractPaletteFromPixels,
+} from "./ui-core/src/palette-extractor";
 import type { FaserfAboutSheet, FaserfDataTable, FaserfThemeSwitch } from "./ui-core/src/index";
 
 describe("@faserf/ui-core theme runtime", () => {
@@ -163,5 +169,23 @@ describe("@faserf/ui-core custom elements", () => {
     );
     expect(Math.min(...coords)).toBeGreaterThanOrEqual(16);
     expect(Math.max(...coords)).toBeLessThanOrEqual(180);
+  });
+
+  it("extractPaletteFromImageUrl falls back to Apple Music crimson and caches pixel palettes", async () => {
+    clearPaletteCache();
+    const fallback = await extractPaletteFromImageUrl("");
+    expect(fallback.dominant).toBe(DEFAULT_MEDIA_ACCENT);
+
+    const pixels = new Uint8ClampedArray(64 * 4);
+    for (let i = 0; i < 64; i += 1) {
+      pixels[i * 4] = 20;
+      pixels[i * 4 + 1] = 180;
+      pixels[i * 4 + 2] = 220;
+      pixels[i * 4 + 3] = 255;
+    }
+    const first = extractPaletteFromPixels(pixels, "test-cover");
+    const second = extractPaletteFromPixels(new Uint8ClampedArray(4), "test-cover");
+    expect(second.dominant).toBe(first.dominant);
+    clearPaletteCache();
   });
 });

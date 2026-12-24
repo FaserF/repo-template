@@ -54,8 +54,8 @@ export function HorizontalShelf({
       {(title || headerAction) && (
         <div className="mb-3 flex items-end justify-between gap-3">
           <div className="min-w-0">
-            {title && <h2 className="truncate text-[19px] font-bold tracking-tight text-white">{title}</h2>}
-            {subtitle && <p className="truncate text-xs text-white/55">{subtitle}</p>}
+            {title && <h2 className="truncate text-[19px] font-bold tracking-tight text-[var(--faserf-text)]">{title}</h2>}
+            {subtitle && <p className="truncate text-xs text-[var(--faserf-text-muted)]">{subtitle}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {headerAction}
@@ -66,7 +66,7 @@ export function HorizontalShelf({
                   aria-label="Scroll left"
                   disabled={!canLeft}
                   onClick={() => scrollBy(-scrollStepPx)}
-                  className="grid h-7 w-7 place-items-center rounded-full bg-white/[0.08] text-white/80 transition hover:bg-white/[0.16] disabled:opacity-25"
+                  className="grid h-8 w-8 place-items-center rounded-full bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] transition hover:bg-[var(--faserf-surface-3)] disabled:opacity-25"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -75,7 +75,7 @@ export function HorizontalShelf({
                   aria-label="Scroll right"
                   disabled={!canRight}
                   onClick={() => scrollBy(scrollStepPx)}
-                  className="grid h-7 w-7 place-items-center rounded-full bg-white/[0.08] text-white/80 transition hover:bg-white/[0.16] disabled:opacity-25"
+                  className="grid h-8 w-8 place-items-center rounded-full bg-[var(--faserf-glass-surface-2)] text-[var(--faserf-text)] transition hover:bg-[var(--faserf-surface-3)] disabled:opacity-25"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>

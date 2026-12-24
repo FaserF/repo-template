@@ -171,6 +171,7 @@
     --faserf-artwork-scrim-mid: 0.4;
     --faserf-artwork-scrim-bottom: 0.76;
     --faserf-artwork-tonal-alpha: 0.18;
+    --faserf-media-accent-fallback: #fa233b;
 
     /* Z-Index Scale */
     --faserf-z-dropdown: 40;
@@ -188,9 +189,14 @@
     --faserf-footer-bg: color-mix(in oklch, var(--faserf-surface) 65%, transparent);
     --faserf-glass-blur: blur(28px) saturate(170%);
     --faserf-glass-blur-heavy: blur(40px) saturate(190%);
-    --faserf-mesh-1: oklch(0.62 0.18 150 / 0.28);
-    --faserf-mesh-2: oklch(0.55 0.20 275 / 0.24);
-    --faserf-mesh-3: oklch(0.60 0.16 230 / 0.20);
+    --faserf-glass-blur-lg: 28px;
+    --faserf-glass-saturate: 180%;
+    --faserf-glass-pill-bg: color-mix(in oklch, var(--faserf-glass-surface-3) 82%, transparent);
+    --faserf-glass-pill-border: var(--faserf-glass-border-strong);
+    --faserf-glass-pill-shadow: inset 0 1px 0 var(--faserf-glass-highlight), 0 16px 40px oklch(0 0 0 / 0.28);
+    --faserf-mesh-1: oklch(0.62 0.22 18 / 0.30);
+    --faserf-mesh-2: oklch(0.55 0.20 310 / 0.24);
+    --faserf-mesh-3: oklch(0.60 0.16 245 / 0.20);
     --faserf-density-pad: 1rem;
     --faserf-density-row: 3.25rem;
 

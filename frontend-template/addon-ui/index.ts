@@ -54,9 +54,14 @@ export { ModalSheet, type ModalSheetProps } from "./ModalSheet";
 export { NonLinearLoader, type NonLinearLoaderProps } from "./NonLinearLoader";
 export { OfflineStatusBanner, type OfflineStatusBannerProps } from "./OfflineStatusBanner";
 export { OpenIssuesList, type AddonGitHubIssue, type OpenIssuesListProps } from "./OpenIssuesList";
+export { ArtworkCard, type ArtworkCardProps } from "./ArtworkCard";
+export { FloatingMiniPlayer, type FloatingMiniPlayerProps } from "./FloatingMiniPlayer";
+export { ImmersivePlayerSheet, type ImmersivePlayerSheetProps } from "./ImmersivePlayerSheet";
+export { LiquidMeshBackdrop, type LiquidMeshBackdropProps } from "./LiquidMeshBackdrop";
 export {
   ResponsiveAppShell,
   type ResponsiveAppShellProps,
+  type SidebarNavGroup,
   type SidebarNavItem,
 } from "./ResponsiveAppShell";
 export {

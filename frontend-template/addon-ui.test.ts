@@ -67,4 +67,29 @@ describe("@faserf/tokens & @faserf/addon-ui", () => {
     expect(hookSrc).toContain("choose");
     expect(hookSrc).toContain("logout");
   });
+
+  it("exports Apple Music Liquid Glass & Revera Immersive primitives from addon-ui", () => {
+    const indexSrc = readFileSync(resolve(__dirname, "addon-ui/index.ts"), "utf-8");
+    for (const symbol of [
+      "ArtworkCard",
+      "FloatingMiniPlayer",
+      "ImmersivePlayerSheet",
+      "LiquidMeshBackdrop",
+      "SidebarNavGroup",
+    ]) {
+      expect(indexSrc).toContain(symbol);
+    }
+
+    const shellSrc = readFileSync(resolve(__dirname, "addon-ui/ResponsiveAppShell.tsx"), "utf-8");
+    expect(shellSrc).toContain("navGroups");
+    expect(shellSrc).toContain("miniPlayerSlot={mobileMiniBar}");
+
+    const shelfSrc = readFileSync(resolve(__dirname, "addon-ui/HorizontalShelf.tsx"), "utf-8");
+    expect(shelfSrc).toContain("--faserf-text");
+    expect(shelfSrc).not.toContain("text-white/55");
+
+    const miniSrc = readFileSync(resolve(__dirname, "addon-ui/FloatingMiniPlayer.tsx"), "utf-8");
+    expect(miniSrc).toContain("EqualizerBars");
+    expect(miniSrc).toContain("--faserf-glass-pill-bg");
+  });
 });

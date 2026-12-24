@@ -110,6 +110,11 @@ jobs:
           python3 scripts/check_kotlin_safety.py --self-test
           python3 scripts/check_kotlin_safety.py android-packages
 
+      - name: Compose UI & Design Hygiene Gate
+        run: |
+          python3 scripts/check_compose_ui_hygiene.py --self-test
+          python3 scripts/check_compose_ui_hygiene.py android-packages
+
       - name: Test de.faserf Maven AARs & JVM JARs
         working-directory: android-packages
         run: |

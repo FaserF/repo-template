@@ -76,7 +76,7 @@ export function EqualizerBars({
             ref={(el) => {
               barRefs.current[idx] = el;
             }}
-            className="origin-bottom rounded-full bg-[var(--faserf-accent,#1ed760)]"
+            className="origin-bottom rounded-full bg-[var(--faserf-accent,#fa233b)]"
             style={{ width: dim.w, height: dim.h, transform: "scaleY(0.18)", willChange: "transform" }}
           />
         ))}
@@ -99,7 +99,7 @@ export function EqualizerBars({
               ? { duration: 0.85 + idx * 0.14, repeat: Infinity, ease: "easeInOut" }
               : { duration: 0.25, ease: "easeOut" }
           }
-          className="origin-bottom rounded-full bg-[var(--faserf-accent,#1ed760)]"
+          className="origin-bottom rounded-full bg-[var(--faserf-accent,#fa233b)]"
           style={{ width: dim.w, height: dim.h, willChange: "transform" }}
         />
       ))}
