@@ -135,7 +135,7 @@ jobs:
           for mod in compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps video-bridge-core integration-core pixel-ai-core privatedns-core notify-android; do
             AAR_TASKS+=(":${mod}:testDebugUnitTest" ":${mod}:assembleRelease")
           done
-          ./gradlew --no-daemon :cast-core:test :cinema-protocol-core:test :plugin-core:test :agy-core:test :notify-core:test :app-control-core:test :cast-core:jar :cinema-protocol-core:jar :plugin-core:jar :agy-core:jar :notify-core:jar :app-control-core:jar
+          ./gradlew --no-daemon :cast-core:test :cinema-protocol-core:test :plugin-core:test :agy-core:test :notify-core:test :app-control-core:test :streaming-hub-core:test :messaging-hub-core:test :app-store-core:test :google-home-core:test :recommendation-core:test :wallpaper-style-core:test :cast-core:jar :cinema-protocol-core:jar :plugin-core:jar :agy-core:jar :notify-core:jar :app-control-core:jar :streaming-hub-core:jar :messaging-hub-core:jar :app-store-core:jar :google-home-core:jar :recommendation-core:jar :wallpaper-style-core:jar
           ./gradlew --no-daemon "${AAR_TASKS[@]}"
 
       - name: Publish de.faserf Maven AARs & JVM JARs
@@ -147,7 +147,7 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < ../VERSION)
-          for mod in compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps cast-core cinema-protocol-core plugin-core agy-core video-bridge-core integration-core pixel-ai-core privatedns-core notify-core notify-android app-control-core; do
+          for mod in compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps cast-core cinema-protocol-core plugin-core agy-core video-bridge-core integration-core pixel-ai-core privatedns-core notify-core notify-android app-control-core streaming-hub-core messaging-hub-core app-store-core google-home-core recommendation-core wallpaper-style-core; do
             URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/${mod}/${VER}/${mod}-${VER}.pom"
             HTTP_CODE=$(curl -sSL -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
             if [ "$HTTP_CODE" = "200" ]; then

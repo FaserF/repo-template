@@ -189,6 +189,21 @@
         "needs-review"
       ]
     }
+    {
+      "description": "Group Virtual Android & scrcpy-web Docker images (redroid, ghcr.io/faserf/virtual-android, scrcpy-web)",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/faserf/virtual-android",
+        "redroid/redroid",
+        "shmayro/scrcpy-web"
+      ],
+      "groupName": "faserf-virtual-android",
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    }
   ],
   "customManagers": [
     {
@@ -202,6 +217,18 @@
       ],
       "depNameTemplate": "FaserF/repo-template",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "Track Virtual Android and scrcpy-web Docker image refs in workflows and compose defaults",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.*\\.ya?ml$/",
+        "/^docker/virtual-android/docker-compose\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "(?<depName>ghcr\\.io/faserf/virtual-android|redroid/redroid|shmayro/scrcpy-web):(?<currentValue>[A-Za-z0-9_.-]+)"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }
