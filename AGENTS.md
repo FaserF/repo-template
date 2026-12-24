@@ -92,14 +92,16 @@ Use pre-configured SSH aliases, gateway environment variables, and local helpers
 
 | Target / Tool | Access Pattern | Typical Use |
 |---|---|---|
-| **SSH: `dell-worker`** | `ssh dell-worker` (or local shell when already on worker) | Preferred node for heavy Docker builds, full test suites, Android/Gradle, and multi-repo checks |
-| **SSH: `oracle-vm`** | `ssh oracle-vm` | Primary 24/7 ARM64 host for running stacks, Komodo (`:9120`), MCPHub, and live container logs |
-| **SSH: `ha`** | `ssh ha` | Home Assistant OS host for `/config`, `ha-api` checks, and dev add-on debugging |
-| **MCPHub Gateway** | `$MCPHUB_URL` + `Authorization: Bearer $MCPHUB_TOKEN` | Single gateway for external MCP servers (avoid duplicating local MCP configs) |
+| **Remote Exec (`mcphub_remote.py`)** | `python3 scripts/mcphub_remote.py exec <host> "<cmd>"` | MCPHub-first remote execution with smart compaction + `.raw` recovery and automatic native SSH fallback |
+| **SSH: `dell-worker`** | MCPHub `dell` first, fallback `ssh dell-worker` | Preferred node for heavy Docker builds, full test suites, Android/Gradle, and multi-repo checks |
+| **SSH: `oracle-vm`** | MCPHub (when mapped), fallback `ssh oracle-vm` | Primary 24/7 ARM64 host for running stacks, Komodo (`:9120`), MCPHub, and live container logs |
+| **SSH: `ha`** | HA MCPHub / `ha-api` first, fallback `ssh ha` | Home Assistant OS host for `/config`, `ha-api` checks, and dev add-on debugging |
+| **MCPHub Gateway** | `$MCPHUB_URL` + `Authorization: Bearer $MCPHUB_TOKEN` | Single gateway for external MCP servers (avoid duplicating local MCP configs); supports `MCPHUB_USE_INFISICAL=true` |
 | **ADB via MCPHub** | MCPHub ADB tools or remote TCP port `5555` | Fast APK install, UI inspection, logcat, and screenshot checks on the testbed (physical devices require user approval) |
 | **HA Dev Add-on / Instance** | Dev add-on container + `ha-api` CLI (`states --compact`, `logs --tail 30 --level error`) | Isolated add-on/integration smoke tests before pushing releases |
 | **Infisical (Secrets SSoT)** | `$INFISICAL_HOST` / Infisical CLI (`infisical run -- ...`) | Inject runtime secrets into local test/dev commands; never edit `.env` with real tokens |
 
+* **MCPHub-first guide:** See [`docs/mcphub-first-ssh.md`](docs/mcphub-first-ssh.md) for routing, compaction budgets, `.raw` recovery, and native SSH fallback policy.
 * **Centralized `/grill-me` Prompt Playbooks:** Run interactive playbooks directly from [`prompts/`](prompts/README.md) via `.agents/skills/prompt-playbooks/SKILL.md` or `python3 scripts/run_prompt.py` (see [`docs/PROMPT_PLAYBOOKS.md`](docs/PROMPT_PLAYBOOKS.md)).
 * **Fast-check rule:** Prefer targeted single-file tests locally on `dell-worker` before triggering remote or full CI runs.
 

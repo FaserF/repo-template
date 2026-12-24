@@ -328,7 +328,7 @@ AGENT_TOOLING_SECTION = f"""
 ## Tooling, MCPHub & Template-First Centralization (`v10`)
 
 * **Local `gh` CLI First:** Always use local `gh` CLI subcommands (`gh pr`, `gh issue`, `gh run`, `gh workflow`, `gh release`, `gh repo`) with `--json` / `--jq` for GitHub operations (`gh api` only when no subcommand exists).
-* **MCPHub MCP for External Integrations:** Route external tool and service calls (Home Assistant, ADB, Playwright, docs, search, external APIs) exclusively through MCPHub (`$MCPHUB_URL` with `Authorization: Bearer $MCPHUB_TOKEN`). Do not spawn duplicate local MCP servers or hardcode credentials.
+* **MCPHub-First Strategy (Infisical + SSH Fallback):** Prefer MCPHub (`$MCPHUB_URL`, `Authorization: Bearer $MCPHUB_TOKEN`, optional `MCPHUB_USE_INFISICAL=true`) for external services and remote host execution via `scripts/mcphub_remote.py` (smart compaction with `.raw` recovery) whenever it saves tokens or centralizes auth. Keep native SSH (`ssh <alias>`) as fallback if MCPHub is unreachable. Never spawn duplicate local MCP servers or hardcode credentials.
 * **Template-First (`FaserF/repo-template` SSoT):** Centralize reusable CI workflows (`reusable-*.yml@v10`), design tokens (`@faserf/tokens@10`), UI kits (`@faserf/*`), SDKs (`faserf-*`), and resilient HTTP clients in [`FaserF/repo-template`](https://github.com/FaserF/repo-template). If a shared capability is missing there, implement it in `FaserF/repo-template` first — **push directly to `main` when acting as repository owner (`FaserF`), or open a focused Pull Request for everyone else** — and run guided `/grill-me` playbooks via `prompts/` (`python3 scripts/run_prompt.py`).
 """
 
@@ -354,10 +354,15 @@ def ensure_agent_tooling_and_template_rules(clone_path: Path, changes: SyncChang
     original = doc.read_text(encoding="utf-8", errors="ignore")
     patched = original
     notes: list[str] = []
+    old_mcp_line = "* **MCPHub MCP for External Integrations:** Route external tool and service calls (Home Assistant, ADB, Playwright, docs, search, external APIs) exclusively through MCPHub (`$MCPHUB_URL` with `Authorization: Bearer $MCPHUB_TOKEN`). Do not spawn duplicate local MCP servers or hardcode credentials."
+    new_mcp_line = "* **MCPHub-First Strategy (Infisical + SSH Fallback):** Prefer MCPHub (`$MCPHUB_URL`, `Authorization: Bearer $MCPHUB_TOKEN`, optional `MCPHUB_USE_INFISICAL=true`) for external services and remote host execution via `scripts/mcphub_remote.py` (smart compaction with `.raw` recovery) whenever it saves tokens or centralizes auth. Keep native SSH (`ssh <alias>`) as fallback if MCPHub is unreachable. Never spawn duplicate local MCP servers or hardcode credentials."
     if AGENT_TOOLING_MARKER not in patched:
         if len(patched.splitlines()) + len(AGENT_TOOLING_SECTION.splitlines()) <= 500:
             patched = patched.rstrip() + "\n" + AGENT_TOOLING_SECTION.lstrip("\n")
-            notes.append("added local gh CLI, MCPHub MCP, and repo-template centralization rules")
+            notes.append("added local gh CLI, MCPHub-first SSH, and repo-template centralization rules")
+    elif old_mcp_line in patched:
+        patched = patched.replace(old_mcp_line, new_mcp_line)
+        notes.append("upgraded MCPHub rule to MCPHub-first SSH + Infisical + native SSH fallback")
     if VECTOR_MEMORY_MARKER not in patched:
         if len(patched.splitlines()) + len(VECTOR_MEMORY_SECTION.splitlines()) <= 500:
             patched = patched.rstrip() + "\n" + VECTOR_MEMORY_SECTION.lstrip("\n")
