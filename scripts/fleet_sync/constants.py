@@ -8,7 +8,7 @@ from typing import Any
 
 TEMPLATE_REPO = "FaserF/repo-template"
 # Floating major tag that downstream caller workflows pin to (``@v8``).
-TEMPLATE_VERSION = "v8"
+TEMPLATE_VERSION = "v9"
 TEMPLATE_MAJOR = 8
 # Fallback full release used for wheel URLs / ``template_version`` when the
 # repository ``VERSION`` file is still on an older major (pre-release window).
