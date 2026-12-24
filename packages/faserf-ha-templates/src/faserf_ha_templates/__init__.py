@@ -14,12 +14,8 @@ from .notify_base import (
 )
 
 __all__ = [
-    "CANONICAL_TOPIC_SLUGS",
-    "TRIAGE_TIERS",
-    "FaserfBotApi9NotifyEntity",
     "addon_client_base",
     "addon_discovery",
-    "build_bot_api9_notification_payload",
     "config_flow_base",
     "config_flow_helpers",
     "config_flow_introspection",
@@ -50,10 +46,14 @@ __all__ = [
     "ws_api_base",
 ]
 
-# Re-export primary ecosystem helpers for convenience
+# Re-export primary ecosystem & notify helpers for convenience
 _ = (
+    CANONICAL_TOPIC_SLUGS,
     ECOSYSTEM_KEY,
     EVENT_PEER_REGISTERED,
+    TRIAGE_TIERS,
+    FaserfBotApi9NotifyEntity,
     async_register_faserf_integration,
+    build_bot_api9_notification_payload,
     get_ecosystem_peers,
 )
