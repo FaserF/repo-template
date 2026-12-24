@@ -167,15 +167,11 @@ def get_caller_workflow_security_scanner(repo_name: str = "") -> str:
     return f"""name: Security Scanner
 
 on:
-  push:
-    branches: [main, master]
-    paths-ignore:
-      - "docs/**"
-      - ".github/ISSUE_TEMPLATE/**"
   pull_request:
     branches: [main, master]
     paths-ignore:
       - "docs/**"
+      - "*.md"
       - ".github/ISSUE_TEMPLATE/**"
   schedule:
     - cron: "{cron}"
@@ -331,6 +327,8 @@ def get_caller_workflow_pr_automation() -> str:
 on:
   pull_request:
     branches: [main, master]
+    paths:
+      - "**/*.sh"
 
 permissions:
   contents: write

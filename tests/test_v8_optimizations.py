@@ -12,10 +12,12 @@ from scripts import fleet_sweep, release_packaging
 from scripts.fleet_sync.callers_bots import (
     get_caller_workflow_close_fixed_issues,
     get_caller_workflow_maintenance,
+    get_caller_workflow_pr_automation,
     get_caller_workflow_security_scanner,
 )
 from scripts.fleet_sync.callers_ci import (
     get_caller_workflow_codeql,
+    get_caller_workflow_ha_config_test,
     get_caller_workflow_scheduled_beta,
 )
 from scripts.fleet_sync.sync_apply import apply_sync_to_clone
@@ -215,3 +217,34 @@ def test_dynamic_pr_summary_is_deterministic_and_collapsible() -> None:
     assert "<!-- rebase-check -->- [ ] If you want to rebase/retry this PR" in b1
     assert "<!-- auto-merge-check -->- [ ] Enable auto-merge" in b1
     assert "<!-- close-ignore-check -->- [ ] Close and skip this sync" in b1
+
+
+def test_workflow_throttle_and_path_filter_guards() -> None:
+    sec_wf = get_caller_workflow_security_scanner("FaserF/ha-openwrt")
+    assert "\n  push:" not in sec_wf
+    assert "pull_request:" in sec_wf
+
+    pr_auto = get_caller_workflow_pr_automation()
+    assert 'paths:\n      - "**/*.sh"' in pr_auto
+
+    ha_cfg = get_caller_workflow_ha_config_test()
+    assert "paths-ignore:" in ha_cfg
+    assert '"docs/**"' in ha_cfg
+
+    linter_text = (REPO_ROOT / ".github/workflows/reusable-linter.yml").read_text(
+        encoding="utf-8"
+    )
+    assert linter_text.count("actions/setup-node@") == 1
+
+    wf_dir = REPO_ROOT / ".github/workflows"
+    assert "schedule:" not in (wf_dir / "close-fixed-issues.yaml").read_text(
+        encoding="utf-8"
+    )
+    assert "schedule:" not in (wf_dir / "maintenance.yml").read_text(encoding="utf-8")
+    assert "pull_request:" not in (wf_dir / "maintenance.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "\n  push:" not in (wf_dir / "codeql.yml").read_text(encoding="utf-8")
+    assert '"15 5 * * *"' in (wf_dir / "workflow-health-watch.yml").read_text(
+        encoding="utf-8"
+    )

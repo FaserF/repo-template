@@ -33,10 +33,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork == false && github.head_ref || '' }}
-          fetch-depth: 1
+          fetch-depth: 2
 
-      - name: Detect Project Components
+      - name: Detect Project Components & Changed Scopes
         id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
         run: |
           has_py="false"
           has_node="false"
@@ -54,15 +57,41 @@ jobs:
           if [ -n "$(find . -name '*.md' -not -path './.git/*' -not -path './node_modules/*' -print -quit)" ]; then
             has_md="true"
           fi
+          changed_md="true"
+          changed_readme="true"
+          changed_mkdocs="true"
+          changed_node="true"
+          if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "pull_request" ]; then
+            diff_files=""
+            if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              diff_files="$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null || true)"
+            elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              diff_files="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)"
+            fi
+            if [ -n "$diff_files" ]; then
+              changed_md="false"
+              changed_readme="false"
+              changed_mkdocs="false"
+              changed_node="false"
+              printf '%s\n' "$diff_files" | grep -qE '\.md$' && changed_md="true"
+              printf '%s\n' "$diff_files" | grep -qE '^(README\.md|\.github/(repo-config|hermes-repo)\.yml|custom_components/|config\.yaml|manifest\.json)' && changed_readme="true"
+              printf '%s\n' "$diff_files" | grep -qE '^(mkdocs\.yml|docs/)' && changed_mkdocs="true"
+              printf '%s\n' "$diff_files" | grep -qE '(package(-lock)?\.json|tsconfig\.json|eslint|\.(js|jsx|mjs|cjs|ts|tsx|css|scss|vue|svelte|astro))$' && changed_node="true"
+            fi
+          fi
           {
             echo "has_python=$has_py"
             echo "has_node=$has_node"
             echo "has_sh=$has_sh"
             echo "has_md=$has_md"
+            echo "changed_md=$changed_md"
+            echo "changed_readme=$changed_readme"
+            echo "changed_mkdocs=$changed_mkdocs"
+            echo "changed_node=$changed_node"
           } >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js Environment
-        if: steps.detect.outputs.has_node == 'true' || steps.detect.outputs.has_md == 'true'
+        if: (steps.detect.outputs.has_node == 'true' && steps.detect.outputs.changed_node == 'true') || (steps.detect.outputs.has_md == 'true' && steps.detect.outputs.changed_md == 'true')
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
@@ -117,7 +146,7 @@ jobs:
           fi
 
       - name: Standardized README Sync & Parity Check
-        if: hashFiles('.github/repo-config.yml', '.github/hermes-repo.yml') != ''
+        if: hashFiles('.github/repo-config.yml', '.github/hermes-repo.yml') != '' && steps.detect.outputs.changed_readme == 'true'
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
           BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts"
@@ -141,7 +170,7 @@ jobs:
           fi
 
       - name: Markdown & Docs Linter (markdownlint-cli2)
-        if: steps.detect.outputs.has_md == 'true'
+        if: steps.detect.outputs.has_md == 'true' && steps.detect.outputs.changed_md == 'true'
         run: |
           if ! command -v npx >/dev/null 2>&1; then
             echo "::warning::npx not found on runner; skipping markdownlint-cli2."
@@ -156,7 +185,7 @@ jobs:
           fi
 
       - name: MkDocs Strict Build Check
-        if: hashFiles('mkdocs.yml') != ''
+        if: hashFiles('mkdocs.yml') != '' && steps.detect.outputs.changed_mkdocs == 'true'
         run: |
           python3 -m pip install --quiet --upgrade pip
           if [ -f docs/requirements.txt ]; then
@@ -221,16 +250,8 @@ jobs:
             done
           fi
 
-      - name: Setup Node.js (for Web & Frontend Linting)
-        if: steps.detect.outputs.has_node == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: "26"
-          registry-url: "https://npm.pkg.github.com"
-          scope: "@faserf"
-
       - name: Web & Frontend Linting (Multi-Path)
-        if: steps.detect.outputs.has_node == 'true'
+        if: steps.detect.outputs.has_node == 'true' && steps.detect.outputs.changed_node == 'true'
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

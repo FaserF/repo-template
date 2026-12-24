@@ -126,7 +126,7 @@ jobs:
           python3 "$INFRA" detect-matrix
 
   backend:
-    name: Backend & API (${{ needs.detect.outputs.archetype }} Â· ${{ needs.detect.outputs.tier }})
+    name: Backend & API (${{ needs.detect.outputs.archetype }} · ${{ needs.detect.outputs.tier }})
     needs: [detect]
     if: >-
       needs.detect.outputs.changed_backend == 'true' &&

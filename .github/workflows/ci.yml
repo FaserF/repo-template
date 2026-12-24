@@ -38,6 +38,41 @@ permissions:
   packages: read
 
 jobs:
+  changes:
+    name: Detect UI & Frontend Changes
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      frontend_template: ${{ steps.filter.outputs.frontend_template }}
+      pages_template: ${{ steps.filter.outputs.pages_template }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      - id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: |
+          frontend_changed="true"
+          pages_changed="true"
+          if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "pull_request" ]; then
+            diff_files=""
+            if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              diff_files="$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null || true)"
+            elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+              diff_files="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)"
+            fi
+            if [ -n "$diff_files" ]; then
+              frontend_changed="false"
+              pages_changed="false"
+              printf '%s\n' "$diff_files" | grep -qE '^(frontend-template/|scripts/check_css_tokens\.mjs|\.github/workflows/ci\.yml)' && frontend_changed="true"
+              printf '%s\n' "$diff_files" | grep -qE '^(pages-template/|frontend-template/|\.github/workflows/ci\.yml)' && pages_changed="true"
+            fi
+          fi
+          echo "frontend_template=$frontend_changed" >> "$GITHUB_OUTPUT"
+          echo "pages_template=$pages_changed" >> "$GITHUB_OUTPUT"
+
   version-check:
     name: Version Stamp Check
     runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
@@ -51,6 +86,8 @@ jobs:
 
   frontend-template:
     name: Frontend Template Workspaces
+    needs: [changes]
+    if: needs.changes.outputs.frontend_template == 'true'
     runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 15
     defaults:
@@ -81,6 +118,8 @@ jobs:
     secrets: inherit
 
   ui-audit:
+    needs: [changes]
+    if: needs.changes.outputs.pages_template == 'true'
     uses: ./.github/workflows/reusable-ui-audit.yml
     with:
       working_dir: "pages-template"
@@ -93,6 +132,8 @@ jobs:
     secrets: inherit
 
   ui-showcase-audit:
+    needs: [changes]
+    if: needs.changes.outputs.frontend_template == 'true'
     uses: ./.github/workflows/reusable-ui-audit.yml
     with:
       working_dir: "frontend-template/showcase"

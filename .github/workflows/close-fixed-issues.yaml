@@ -1,8 +1,7 @@
 name: Auto-Close Fixed Issues
 
+# Daily sweeping is centralized in fleet-sweep.yml. Keep manual-only here.
 on:
-  schedule:
-    - cron: "0 4 * * *"
   workflow_dispatch:
 
 permissions:

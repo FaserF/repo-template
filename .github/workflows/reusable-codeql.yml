@@ -11,6 +11,10 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v8"
 
 permissions:
   security-events: write
@@ -33,14 +37,28 @@ jobs:
       actions: read
       contents: read
     steps:
+      - name: Skip Scheduled Scan if Unchanged
+        id: gate
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+        run: |
+          GATE="/tmp/workflow_run_gate.py"
+          curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          python3 "$GATE" --mode unchanged --workflow codeql.yml
+
       - name: Checkout Code
+        if: steps.gate.outputs.should_run != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Initialize CodeQL
+        if: steps.gate.outputs.should_run != 'false'
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           languages: ${{ inputs.language }}
           build-mode: ${{ inputs.language == 'go' && 'autobuild' || 'none' }}
 
       - name: Perform CodeQL Analysis
+        if: steps.gate.outputs.should_run != 'false'
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4

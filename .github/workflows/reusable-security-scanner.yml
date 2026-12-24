@@ -45,8 +45,20 @@ jobs:
       pull-requests: write
 
     steps:
+      - name: Skip Scheduled Scan if Unchanged
+        id: gate
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+        run: |
+          GATE="/tmp/workflow_run_gate.py"
+          curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          python3 "$GATE" --mode unchanged --workflow security-scanner.yml
+
       - name: Check Bot App Secrets
         id: app-token-check
+        if: steps.gate.outputs.should_run != 'false'
         env:
           BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
           BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
@@ -60,7 +72,7 @@ jobs:
 
       - name: Generate Bot Token
         id: app-token
-        if: ${{ steps.app-token-check.outputs.ready == 'true' }}
+        if: ${{ steps.gate.outputs.should_run != 'false' && steps.app-token-check.outputs.ready == 'true' }}
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
         continue-on-error: true
         with:
@@ -68,17 +80,20 @@ jobs:
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
       - name: Checkout Repository
+        if: steps.gate.outputs.should_run != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           fetch-depth: ${{ inputs.mode == 'diff' && 2 || 0 }}
 
       - name: Setup Python (3.14 default, 3.15 optional)
+        if: steps.gate.outputs.should_run != 'false'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
 
       - name: Execute Security Scanner & Remediation Engine
+        if: steps.gate.outputs.should_run != 'false'
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           BOT_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}

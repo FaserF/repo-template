@@ -402,8 +402,16 @@ def get_caller_workflow_ha_config_test(repo_cfg: dict | None = None) -> str:
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
   pull_request:
     branches: [main, master]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".github/ISSUE_TEMPLATE/**"
   schedule:
     - cron: "0 6 * * *"
   workflow_dispatch:

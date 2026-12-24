@@ -2,7 +2,7 @@ name: Workflow Health Watch
 
 on:
   schedule:
-    - cron: "15 */6 * * *"
+    - cron: "15 5 * * *"
   workflow_dispatch:
     inputs:
       dry_run:

@@ -11,6 +11,14 @@ on:
         description: "Optional newline-separated regex patterns passed to lychee --exclude"
         type: string
         default: ""
+      daily_gate:
+        description: "Limit external lychee link checks on push events to max once per 24h when changed"
+        type: boolean
+        default: true
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v8"
 
 permissions:
   contents: read
@@ -67,8 +75,22 @@ jobs:
           fi
           echo "flags=$flags" >> "$GITHUB_OUTPUT"
 
+      - name: Check Daily Run Gate (push)
+        id: gate
+        if: inputs.daily_gate == true && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+        run: |
+          GATE="scripts/workflow_run_gate.py"
+          if [ ! -f "$GATE" ]; then
+            curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/workflow_run_gate.py" -o /tmp/workflow_run_gate.py || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+            GATE="/tmp/workflow_run_gate.py"
+          fi
+          python3 "$GATE" --mode daily-if-changed --min-hours 24 --workflow link-checker.yaml
+
       - name: Check Links
-        if: github.event.repository.private != true || vars.ENABLE_PRIVATE_LINK_CHECK == 'true'
+        if: (github.event.repository.private != true || vars.ENABLE_PRIVATE_LINK_CHECK == 'true') && steps.gate.outputs.should_run != 'false'
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
         with:
           args: >-
