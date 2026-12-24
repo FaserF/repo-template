@@ -194,11 +194,21 @@ export {
 export { MeshBackdrop, type MeshBackdropProps } from "./MeshBackdrop";
 export { PrivacyValue, type PrivacyValueProps } from "./PrivacyValue";
 export { SecretTokenField, type SecretTokenFieldProps } from "./SecretTokenField";
+export {
+  SsoLoginScreen,
+  type SsoLoginScreenProps,
+  type SsoProviderOption,
+} from "./SsoLoginScreen";
 export { ToastBar, type ToastBarProps } from "./ToastBar";
 export { TreeExplorer, type TreeExplorerProps, type TreeNode } from "./TreeExplorer";
 export { TvShell, type TvNavItem } from "./TvShell";
 export { UnsavedChangesBanner, type UnsavedChangesBannerProps } from "./UnsavedChangesBanner";
 export { UpdateBanner, type PendingUpdateItem, type UpdateBannerProps } from "./UpdateBanner";
 export { UpdateSettings, type UpdateSettingsProps } from "./UpdateSettings";
+export {
+  useOidcAutoSso,
+  type UseOidcAutoSsoOptions,
+  type UseOidcAutoSsoResult,
+} from "./useOidcAutoSso";
 export { useUpdate } from "./useUpdate";
 export { initTelegramMiniAppChrome, usePwaInstall } from "./usePwaInstall";
