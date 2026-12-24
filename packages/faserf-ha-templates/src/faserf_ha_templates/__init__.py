@@ -14,8 +14,10 @@ from .notify_base import (
 )
 
 __all__ = [
+    "a2a_router_base",
     "addon_client_base",
     "addon_discovery",
+    "agent_supervisor_base",
     "config_flow_base",
     "config_flow_helpers",
     "config_flow_introspection",
@@ -41,6 +43,7 @@ __all__ = [
     "portal_ast",
     "repairs_base",
     "scraping_base",
+    "smart_task_router_base",
     "static_files",
     "update_base",
     "ws_api_base",

@@ -7,6 +7,7 @@ add-ons from ``FaserF/repo-template``.
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import secrets
 import time
 from collections.abc import Mapping
@@ -34,6 +35,10 @@ else:
     _tokens_spec.loader.exec_module(_tokens)
 
 INGRESS_ALLOWED_PEERS = _tokens.INGRESS_ALLOWED_PEERS
+# Covers HA Core (172.30.32.1), Supervisor (172.30.32.2), and sibling Hassio containers (172.30.33.0/24).
+INGRESS_ALLOWED_NETWORKS: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (
+    ipaddress.ip_network("172.30.32.0/23"),
+)
 AddonAuthConfig = _tokens.AddonAuthConfig
 _parse_str_tuple = _tokens._parse_str_tuple
 b64u_decode = _tokens.b64u_decode
@@ -102,10 +107,28 @@ class AddonAuthManager:
         return self._secret_cache
 
     def is_ingress_peer(self, remote_ip: str | None) -> bool:
-        """Return True if the TCP peer IP is HA Supervisor Ingress or loopback."""
+        """Return True if the TCP peer IP is HA Supervisor Ingress, Hassio CIDR, or loopback."""
         if not remote_ip:
             return False
-        return remote_ip.strip() in self.config.allowed_ingress_peers
+        raw = remote_ip.strip()
+        if not raw:
+            return False
+        if raw in self.config.allowed_ingress_peers:
+            return True
+        candidate = raw[7:] if raw.lower().startswith("::ffff:") else raw
+        if candidate in self.config.allowed_ingress_peers:
+            return True
+        try:
+            addr = ipaddress.ip_address(candidate)
+        except ValueError:
+            return False
+        if addr.is_loopback:
+            return True
+        if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+            addr = addr.ipv4_mapped
+            if addr.is_loopback:
+                return True
+        return any(addr in net for net in INGRESS_ALLOWED_NETWORKS)
 
     def is_auth_required(
         self, remote_ip: str | None, *, has_ingress_header: bool = False
@@ -362,6 +385,8 @@ class AddonAuthManager:
 
 
 __all__ = [
+    "INGRESS_ALLOWED_NETWORKS",
+    "INGRESS_ALLOWED_PEERS",
     "AddonAuthManager",
     "SupervisorOidcAutoConfigurator",
 ]

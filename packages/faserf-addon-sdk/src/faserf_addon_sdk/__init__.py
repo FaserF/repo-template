@@ -1,6 +1,18 @@
 """FaserF Home Assistant Add-on SDK."""
 
-from .addon_auth import AddonAuthConfig, AddonAuthManager
+from .a2a_core import (
+    A2A_PROTOCOL_VERSION,
+    SUPPORTED_A2A_METHODS,
+    A2ADispatcher,
+    A2AHandler,
+    build_agent_card,
+)
+from .addon_auth import (
+    INGRESS_ALLOWED_NETWORKS,
+    INGRESS_ALLOWED_PEERS,
+    AddonAuthConfig,
+    AddonAuthManager,
+)
 from .backup_hooks import (
     BACKUP_FORMAT_VERSION,
     compute_checksum,
@@ -20,6 +32,7 @@ from .ha_addon_discovery import (
     build_mcp_config,
     default_addon_hostname,
 )
+from .hardware_probe import clear_hardware_metrics_cache, collect_hardware_metrics
 from .health_routes import (
     SCHEMA_VERSION as HEALTH_SCHEMA_VERSION,
 )
@@ -66,9 +79,15 @@ except ImportError as _update_exc:
 
 
 __all__ = [
+    "A2A_PROTOCOL_VERSION",
     "BACKUP_FORMAT_VERSION",
     "HEALTH_SCHEMA_VERSION",
+    "INGRESS_ALLOWED_NETWORKS",
+    "INGRESS_ALLOWED_PEERS",
     "MCP_PROTOCOL_VERSION",
+    "SUPPORTED_A2A_METHODS",
+    "A2ADispatcher",
+    "A2AHandler",
     "AddonAuthConfig",
     "AddonAuthManager",
     "AddonLogConfig",
@@ -85,9 +104,12 @@ __all__ = [
     "TerminalBridge",
     "TerminalTarget",
     "async_addon_github_get",
+    "build_agent_card",
     "build_fastapi_mcp_router",
     "build_health_payload",
     "build_mcp_config",
+    "clear_hardware_metrics_cache",
+    "collect_hardware_metrics",
     "compute_checksum",
     "create_aiohttp_log_middleware",
     "default_addon_hostname",
