@@ -5,10 +5,13 @@ Reads ``VERSION`` at the repository root and ensures lockstep versions across:
   - ``pyproject.toml`` (root template package only; Python SDKs keep their own SemVer)
   - ``frontend-template/package.json``
   - ``frontend-template/*/package.json``
+  - ``frontend-template/scaffold/package.json.template``
+  - ``frontend-template/scaffold/addon-ui/package.json.template``
   - ``pages-template/package.json``
+  - ``website-template/package.json``
   - internal ``@faserf/*`` dependency / peerDependency ranges (``^<major.minor.patch>``)
   - ``scripts/fleet_template_sync.py`` ``__version__``
-  - ``scripts/fleet_sync/constants.py`` ``TEMPLATE_VERSION`` (floating major ``v<major>``)
+  - ``scripts/fleet_sync/constants.py`` ``TEMPLATE_VERSION``, ``TEMPLATE_MAJOR``, ``TEMPLATE_RELEASE_FALLBACK``
   - Template version headers in ``docs/*.md``
 
 Usage:
@@ -51,7 +54,10 @@ def major_tag(version: str) -> str:
 def _package_json_targets(root: Path) -> list[Path]:
     candidates: list[Path] = [
         root / "frontend-template" / "package.json",
+        root / "frontend-template" / "scaffold" / "package.json.template",
+        root / "frontend-template" / "scaffold" / "addon-ui" / "package.json.template",
         root / "pages-template" / "package.json",
+        root / "website-template" / "package.json",
     ]
     fe_dir = root / "frontend-template"
     if fe_dir.is_dir():
@@ -150,7 +156,9 @@ def _stamp_doc_headers(root: Path, version: str, check: bool) -> list[str]:
 def stamp_all(root: Path = REPO_ROOT, check: bool = False) -> list[str]:
     """Run all version checks/stamps and return a list of drift descriptions."""
     version = read_target_version(root)
+    major = version.split(".", 1)[0]
     mtag = major_tag(version)
+    fallback_release = f"{major}.0.0"
     drift: list[str] = []
 
     for pkg in _package_json_targets(root):
@@ -181,12 +189,31 @@ def stamp_all(root: Path = REPO_ROOT, check: bool = False) -> list[str]:
             check=check,
         )
     )
+    constants_py = root / "scripts" / "fleet_sync" / "constants.py"
     drift.extend(
         _stamp_regex(
-            root / "scripts" / "fleet_sync" / "constants.py",
+            constants_py,
             r'^(TEMPLATE_VERSION\s*=\s*")[^"]+(")',
             rf"\g<1>{mtag}\g<2>",
             f"TEMPLATE_VERSION != {mtag}",
+            check=check,
+        )
+    )
+    drift.extend(
+        _stamp_regex(
+            constants_py,
+            r"^(TEMPLATE_MAJOR\s*=\s*)\d+",
+            rf"\g<1>{major}",
+            f"TEMPLATE_MAJOR != {major}",
+            check=check,
+        )
+    )
+    drift.extend(
+        _stamp_regex(
+            constants_py,
+            r'^(TEMPLATE_RELEASE_FALLBACK\s*=\s*")[^"]+(")',
+            rf"\g<1>{fallback_release}\g<2>",
+            f"TEMPLATE_RELEASE_FALLBACK != {fallback_release}",
             check=check,
         )
     )

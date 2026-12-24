@@ -1,23 +1,34 @@
+<!-- readme:header-start -->
 # {{REPO_NAME}}
 
 <!-- ha-marketplace:exclude-start -->
 [![CI](https://github.com/FaserF/{{REPO_NAME}}/actions/workflows/ci.yml/badge.svg)](https://github.com/FaserF/{{REPO_NAME}}/actions/workflows/ci.yml)
-[![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/{{REPO_NAME}}?style=flat-square)](https://github.com/FaserF/{{REPO_NAME}}/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Template](https://img.shields.io/badge/template-v10_Fleet_Standard-blue.svg?style=flat-square)](https://github.com/FaserF/repo-template)
+[![Docs](https://img.shields.io/badge/docs-v10_Ready-10b981.svg?style=flat-square)](https://faserf.github.io/{{REPO_NAME}}/)
+[![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg?style=flat-square)](https://github.com/apps/faserf-hermes-agent)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 <!-- ha-marketplace:exclude-end -->
 
 {{REPO_DESCRIPTION}}
 
----
+> [!NOTE]
+> Built on the **FaserF v10 Fleet Standard** — reusable CI/CD workflows (`@v10`), automated docs/site builds, and lockstep releases.
 
+## Quick Links
+
+| | | | |
+| :--- | :--- | :--- | :--- |
+| [Docs](https://faserf.github.io/{{REPO_NAME}}/) | [Features](#features) | [Installation](#installation--usage) | [Issues](https://github.com/FaserF/{{REPO_NAME}}/issues) |
+| [Releases](https://github.com/FaserF/{{REPO_NAME}}/releases) | [Agent Commands](#autonomous-agent-commands) | [Contributing](#contributing) | [License](#license) |
+<!-- readme:header-end -->
+
+<!-- readme:custom-start -->
 ## Features
 
-- Standardized architecture and rigorous automated quality checks.
+- Standardized architecture and rigorous automated quality checks (`reusable-ci.yml@v10`).
 - Continuous Integration, CodeQL security scanning, and modern linting via reusable fleet workflows.
 - Autonomous issue triage, pre-flight verification, and code reviews assisted by [faserf-hermes-agent[bot]](https://github.com/apps/faserf-hermes-agent).
-
----
 
 ## Installation & Usage
 
@@ -26,18 +37,16 @@
 git clone https://github.com/FaserF/{{REPO_NAME}}.git
 cd {{REPO_NAME}}
 ```
+<!-- readme:custom-end -->
 
----
-
+<!-- readme:footer-start -->
 ## Autonomous Agent Commands
 
-You can interact with `faserf-hermes-agent[bot]` in issues and pull requests using standard commands:
+Interact with `faserf-hermes-agent[bot]` in issues and pull requests:
 
 - `@faserf-hermes-agent review` — Request an on-demand, line-by-line automated code review with suggestions.
 - `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation via Hermes AI Solver.
 - `@faserf-hermes-agent help` — Display supported commands and capabilities.
-
----
 
 ## Contributing
 
@@ -46,3 +55,4 @@ Contributions, issues, and feature requests are welcome! Feel free to check the 
 ## License
 
 Distributed under the [MIT License](LICENSE).
+<!-- readme:footer-end -->

@@ -2,6 +2,7 @@
 import { getCollection, render } from "astro:content";
 import WebsiteLayout from "../../layouts/WebsiteLayout.astro";
 import DocsSearch from "../../components/DocsSearch.astro";
+import DocsEnhancements from "../../components/DocsEnhancements.astro";
 import { loadWebsiteConfig } from "../../lib/config";
 import "../../styles/docs.css";
 
@@ -75,6 +76,7 @@ const currentSlug = entry.id.replace(/\/index$/i, "").toLowerCase();
       {headings.map((h) => <a href={`#${h.slug}`} data-depth={h.depth} data-toc-link={h.slug}>{h.text}</a>)}
     </aside>
   </div>
+  <DocsEnhancements />
 </WebsiteLayout>
 
 <script is:inline>

@@ -75,6 +75,65 @@ export function convertGithubAlertsToHtml(markdown) {
   return out.join("\n");
 }
 
+export function convertMermaidFencesToHtml(markdown) {
+  const lines = String(markdown || "").split("\n");
+  const out = [];
+  let fenceChar = "";
+  let fenceLen = 0;
+  let inMermaid = false;
+  let mermaidLines = [];
+  let mermaidOpenLine = "";
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!fenceChar) {
+      const openMatch = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+      if (openMatch) {
+        const marker = openMatch[1];
+        const info = openMatch[2].trim().toLowerCase();
+        fenceChar = marker[0];
+        fenceLen = marker.length;
+        if (/^mermaid(?:\s|$)/.test(info)) {
+          inMermaid = true;
+          mermaidLines = [];
+          mermaidOpenLine = line;
+        } else {
+          out.push(line);
+        }
+        continue;
+      }
+      out.push(line);
+      continue;
+    }
+
+    const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
+    if (closeRe.test(line)) {
+      if (inMermaid) {
+        const b64 = Buffer.from(mermaidLines.join("\n"), "utf-8").toString("base64");
+        out.push(
+          `<div class="wt-mermaid" data-wt-mermaid data-mermaid-b64="${b64}"><pre class="mermaid"></pre></div>`
+        );
+        inMermaid = false;
+        mermaidLines = [];
+        mermaidOpenLine = "";
+      } else {
+        out.push(line);
+      }
+      fenceChar = "";
+      fenceLen = 0;
+      continue;
+    }
+
+    if (inMermaid) mermaidLines.push(line);
+    else out.push(line);
+  }
+
+  if (inMermaid) {
+    out.push(mermaidOpenLine, ...mermaidLines);
+  }
+  return out.join("\n");
+}
+
 function walkFiles(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -137,6 +196,7 @@ export function ingestWebsiteDocs({
       const title = deriveTitle(srcPath, data, rawBody);
       let body = stripLeadingDuplicateH1(rawBody, title);
       body = convertGithubAlertsToHtml(body);
+      body = convertMermaidFencesToHtml(body);
       const relDir = path.posix.dirname(rel);
       const cleanRepo = String(repoUrl || "").replace(/\/+$/, "");
 
@@ -215,9 +275,18 @@ export function ingestWebsiteDocs({
         if (cleanRepo) return `${pre}${cleanRepo}/${pre.startsWith("!") ? "raw" : "blob"}/${branch}/${clean}${post}`;
         return match;
       });
+      out = out.replace(/(\b(?:src|srcset)=["'])([^"']+)(["'])/gi, (match, pre, target, post) => {
+        if (/^(?:https?:|\/\/|data:|\/)/i.test(target)) return match;
+        const clean = target.replace(/^\.\//, "");
+        if (clean.startsWith(`${docsRel}/`)) {
+          return `${pre}${basePrefix}/docs-assets/${clean.slice(docsRel.length + 1)}${post}`.replace(/\/+/g, "/");
+        }
+        if (cleanRepo) return `${pre}${cleanRepo}/raw/${branch}/${clean}${post}`;
+        return match;
+      });
       return out;
     }).join("\n");
-    return convertGithubAlertsToHtml(body);
+    return convertMermaidFencesToHtml(convertGithubAlertsToHtml(body));
   };
 
   for (const extra of rootExtras) {

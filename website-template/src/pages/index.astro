@@ -2,11 +2,13 @@
 import WebsiteLayout from "../layouts/WebsiteLayout.astro";
 import ProductHeroStage from "@faserf/astro-ui/components/ProductHeroStage.astro";
 import ProjectNoticeCard from "@faserf/astro-ui/components/ProjectNoticeCard.astro";
+import QuickInstallTabs from "@faserf/astro-ui/components/QuickInstallTabs.astro";
 import InteractiveShowcaseTabs from "@faserf/astro-ui/components/InteractiveShowcaseTabs.astro";
 import BentoGrid from "@faserf/astro-ui/components/BentoGrid.astro";
 import BentoCard from "@faserf/astro-ui/components/BentoCard.astro";
 import ComparisonMatrix from "@faserf/astro-ui/components/ComparisonMatrix.astro";
 import Icon from "@faserf/astro-ui/components/Icon.astro";
+import DocsEnhancements from "../components/DocsEnhancements.astro";
 import { loadWebsiteConfig, withBase } from "../lib/config";
 
 const cfg = loadWebsiteConfig();
@@ -32,6 +34,16 @@ if (cfg.demo?.enabled && !heroActions.some((a: any) => a.href === cfg.demo?.href
     i18nKey: "hero.demo",
   });
 }
+
+const heroBadges: Array<{ label: string; value?: string; tone?: string; href?: string }> =
+  Array.isArray(cfg.hero?.badges) ? cfg.hero.badges : [];
+const customSections = Array.isArray(cfg.customSections) ? cfg.customSections : [];
+const sectionsFor = (slot: string) => customSections.filter((s) => s.slot === slot);
+const needsDocsEnhancements = customSections.some(
+  (s) => typeof s.html === "string" && /data-wt-mermaid|data-wt-tabs|<pre/i.test(s.html),
+);
+const badgeToneClass = (tone?: string) =>
+  tone === "ok" ? "faserf-pill--ok" : tone === "warn" ? "faserf-pill--warn" : "";
 ---
 
 <WebsiteLayout title={cfg.site.title} description={cfg.site.description}>
@@ -52,6 +64,25 @@ if (cfg.demo?.enabled && !heroActions.some((a: any) => a.href === cfg.demo?.href
     imageAlt={cfg.hero.image_alt || cfg.site.title}
   />
 
+  {heroBadges.length > 0 && (
+    <div class="faserf-container" aria-label="Project highlights" style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.5rem;margin-block:0.25rem 1.25rem;">
+      {heroBadges.map((b) => {
+        const cls = `faserf-pill ${badgeToneClass(b.tone)}`.trim();
+        const style = b.tone === "neutral"
+          ? "margin:0;background:var(--faserf-surface-2);color:var(--faserf-text-muted);border-color:var(--faserf-border);"
+          : "margin:0;";
+        const text = b.value ? `${b.label}: ${b.value}` : b.label;
+        const href = b.href ? withBase(b.href, base) : "";
+        const isExt = /^https?:\/\//i.test(href);
+        return href ? (
+          <a href={href} class={cls} style={style} target={isExt ? "_blank" : undefined} rel={isExt ? "noopener noreferrer" : undefined}>{text}</a>
+        ) : (
+          <span class={cls} style={style}>{text}</span>
+        );
+      })}
+    </div>
+  )}
+
   {cfg.notice && (
     <ProjectNoticeCard
       id="notice"
@@ -70,6 +101,24 @@ if (cfg.demo?.enabled && !heroActions.some((a: any) => a.href === cfg.demo?.href
       }))}
     />
   )}
+
+  {cfg.installTabs && cfg.installTabs.tabs?.length > 0 && (
+    <QuickInstallTabs
+      id="install"
+      heading={cfg.installTabs.heading}
+      lead={cfg.installTabs.lead}
+      tabs={cfg.installTabs.tabs.map((t: any) => ({
+        id: t.id, label: t.label, icon: t.icon, badge: t.badge, command: t.command,
+        note: t.note, ctaLabel: t.cta_label, ctaHref: t.cta_href ? withBase(t.cta_href, base) : undefined, external: t.external,
+      }))}
+    />
+  )}
+
+  {sectionsFor("before_showcase").map((sec) => (
+    <section class="faserf-section" id={sec.id}><div class="faserf-container">
+      {sec.heading && <h2 class="faserf-section__title">{sec.heading}</h2>}{sec.lead && <p class="faserf-section__lead">{sec.lead}</p>}<div class="wt-docs-article" set:html={sec.html} />
+    </div></section>
+  ))}
 
   {cfg.showcaseTabs && cfg.showcaseTabs.tabs?.length > 0 && (
     <InteractiveShowcaseTabs
@@ -95,6 +144,12 @@ if (cfg.demo?.enabled && !heroActions.some((a: any) => a.href === cfg.demo?.href
       }))}
     />
   )}
+
+  {sectionsFor("after_showcase").map((sec) => (
+    <section class="faserf-section" id={sec.id}><div class="faserf-container">
+      {sec.heading && <h2 class="faserf-section__title">{sec.heading}</h2>}{sec.lead && <p class="faserf-section__lead">{sec.lead}</p>}<div class="wt-docs-article" set:html={sec.html} />
+    </div></section>
+  ))}
 
   {cfg.bento && cfg.bento.cards?.length > 0 && (
     <BentoGrid
@@ -126,6 +181,12 @@ if (cfg.demo?.enabled && !heroActions.some((a: any) => a.href === cfg.demo?.href
     </BentoGrid>
   )}
 
+  {sectionsFor("after_bento").map((sec) => (
+    <section class="faserf-section" id={sec.id}><div class="faserf-container">
+      {sec.heading && <h2 class="faserf-section__title">{sec.heading}</h2>}{sec.lead && <p class="faserf-section__lead">{sec.lead}</p>}<div class="wt-docs-article" set:html={sec.html} />
+    </div></section>
+  ))}
+
   {cfg.comparison && cfg.comparison.rows?.length > 0 && (
     <ComparisonMatrix
       id="comparison"
@@ -152,6 +213,12 @@ if (cfg.demo?.enabled && !heroActions.some((a: any) => a.href === cfg.demo?.href
       }))}
     />
   )}
+
+  {sectionsFor("before_downloads").map((sec) => (
+    <section class="faserf-section" id={sec.id}><div class="faserf-container">
+      {sec.heading && <h2 class="faserf-section__title">{sec.heading}</h2>}{sec.lead && <p class="faserf-section__lead">{sec.lead}</p>}<div class="wt-docs-article" set:html={sec.html} />
+    </div></section>
+  ))}
 
   {cfg.editionsOrDownloads && cfg.editionsOrDownloads.items?.length > 0 && (
     <section class="faserf-section" id="downloads">
@@ -197,4 +264,12 @@ if (cfg.demo?.enabled && !heroActions.some((a: any) => a.href === cfg.demo?.href
       </div>
     </section>
   )}
+
+  {sectionsFor("after_downloads").map((sec) => (
+    <section class="faserf-section" id={sec.id}><div class="faserf-container">
+      {sec.heading && <h2 class="faserf-section__title">{sec.heading}</h2>}{sec.lead && <p class="faserf-section__lead">{sec.lead}</p>}<div class="wt-docs-article" set:html={sec.html} />
+    </div></section>
+  ))}
+
+  {needsDocsEnhancements && <DocsEnhancements />}
 </WebsiteLayout>

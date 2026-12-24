@@ -1,0 +1,234 @@
+---
+// Interactive Home Assistant Integration Panel & Add-on Ingress Web UI sandbox
+---
+<section class="faserf-section" id="ha-mock">
+  <div class="faserf-container">
+    <h2 class="faserf-section__title">HA Integration Panel &amp; Add-on Ingress Preview</h2>
+    <p class="faserf-section__lead">
+      Interactive shell preview built with <code>@faserf/tokens</code> CSS variables. Toggle entities or simulate a redacted auth error to inspect the JSONL ring-buffer logger contract.
+    </p>
+
+    <div class="ha-studio__chrome-bar" role="group" aria-label="Preview chrome mode">
+      <button type="button" class="faserf-btn faserf-btn--ghost ha-studio__tap" data-ha-chrome="ha-panel" aria-pressed="true">HA Integration Panel · Lit 3</button>
+      <button type="button" class="faserf-btn faserf-btn--ghost ha-studio__tap" data-ha-chrome="addon-ui" aria-pressed="false">Add-on Ingress · React 19</button>
+    </div>
+
+    <div class="ha-studio__frame" id="ha-mock-frame" data-chrome="ha-panel">
+      <div class="ha-studio__accent-bar" aria-hidden="true"></div>
+      <div class="ha-studio__header">
+        <div class="ha-studio__title-wrap">
+          <span class="ha-studio__dot" aria-hidden="true"></span>
+          <strong id="ha-mock-shell-title">Home Assistant Panel · /faserf_fleet</strong>
+        </div>
+        <span class="ha-studio__badge" id="ha-mock-shell-badge">Lit 3 · Custom Panel</span>
+      </div>
+
+      <div class="ha-studio__entities" role="list" aria-label="Synthetic Home Assistant entities">
+        <article class="ha-studio__entity" role="listitem">
+          <div class="ha-studio__entity-top">
+            <span class="ha-studio__entity-id">sensor.router_wan_latency</span>
+            <span class="ha-studio__state faserf-num" id="ha-state-sensor">14.2 ms</span>
+          </div>
+          <p class="ha-studio__entity-name">Router WAN Latency</p>
+          <button type="button" class="faserf-btn faserf-btn--ghost ha-studio__tap" data-ha-service="network.ping_wan">Ping WAN</button>
+        </article>
+
+        <article class="ha-studio__entity" role="listitem">
+          <div class="ha-studio__entity-top">
+            <span class="ha-studio__entity-id">switch.guest_wifi</span>
+            <span class="ha-studio__state" id="ha-state-switch">OFF</span>
+          </div>
+          <p class="ha-studio__entity-name">Guest Wi-Fi</p>
+          <button type="button" class="faserf-btn faserf-btn--ghost ha-studio__tap" data-ha-toggle="switch.guest_wifi" aria-pressed="false">Toggle Switch</button>
+        </article>
+
+        <article class="ha-studio__entity" role="listitem">
+          <div class="ha-studio__entity-top">
+            <span class="ha-studio__entity-id">light.office_desk</span>
+            <span class="ha-studio__state ha-studio__state--ok faserf-num" id="ha-state-light">ON · 78%</span>
+          </div>
+          <p class="ha-studio__entity-name">Office Desk Light</p>
+          <div class="ha-studio__light-controls">
+            <button type="button" class="faserf-btn faserf-btn--ghost ha-studio__tap" data-ha-toggle="light.office_desk" aria-pressed="true">Toggle Light</button>
+            <label class="ha-studio__brightness-wrap" for="ha-light-slider">
+              <span class="sr-only">Desk light brightness</span>
+              <input id="ha-light-slider" type="range" min="10" max="100" value="78" aria-label="Office desk brightness percentage" />
+            </label>
+          </div>
+        </article>
+
+        <article class="ha-studio__entity" role="listitem">
+          <div class="ha-studio__entity-top">
+            <span class="ha-studio__entity-id">update.faserf_fleet_node</span>
+            <span class="ha-studio__state ha-studio__state--warn faserf-num" id="ha-state-update">v9.1.2 → v10.0.0</span>
+          </div>
+          <p class="ha-studio__entity-name">FaserF Fleet Node</p>
+          <button type="button" class="faserf-btn faserf-btn--primary ha-studio__tap" data-ha-service="update.install" id="ha-update-btn">Install v10.0.0</button>
+        </article>
+      </div>
+
+      <div class="ha-studio__logger">
+        <div class="ha-studio__logger-head">
+          <div>
+            <strong>Redacted JSONL Ring-Buffer Log</strong>
+            <span class="ha-studio__logger-meta">faserf_ha_templates.logging_base / createFaserfLogger</span>
+          </div>
+          <div class="faserf-btn-row">
+            <button type="button" class="faserf-btn faserf-btn--ghost ha-studio__tap" id="ha-log-auth-err">Simulate Auth Error (Redacted)</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost ha-studio__tap" id="ha-log-copy">Copy JSONL</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost ha-studio__tap" id="ha-log-clear">Clear</button>
+          </div>
+        </div>
+        <pre class="ha-studio__log-out" id="ha-log-output" aria-live="polite" tabindex="0"></pre>
+        <p class="ha-studio__feedback" id="ha-log-feedback" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .ha-studio__chrome-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+  .ha-studio__tap { min-height: var(--faserf-tap-min, 44px); }
+  .ha-studio__frame {
+    position: relative; overflow: hidden; border-radius: var(--faserf-radius-lg, 18px);
+    border: 1px solid var(--faserf-border-strong); background: var(--faserf-surface);
+    box-shadow: var(--faserf-shadow-2); transition: border-color 180ms ease;
+  }
+  .ha-studio__frame[data-chrome="addon-ui"] { border-color: var(--faserf-info); }
+  .ha-studio__accent-bar { height: 4px; background: var(--faserf-accent); transition: background-color 180ms ease; }
+  .ha-studio__frame[data-chrome="addon-ui"] .ha-studio__accent-bar { background: linear-gradient(90deg, var(--faserf-info), var(--faserf-accent)); }
+  .ha-studio__header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
+    padding: 1rem 1.25rem; background: var(--faserf-surface-2); border-bottom: 1px solid var(--faserf-border);
+  }
+  .ha-studio__title-wrap { display: inline-flex; align-items: center; gap: 0.55rem; min-width: 0; font-size: var(--faserf-text-sm); }
+  .ha-studio__dot { width: 10px; height: 10px; border-radius: 999px; background: var(--faserf-ok); flex-shrink: 0; }
+  .ha-studio__badge {
+    font-size: var(--faserf-text-xs); font-weight: 600; padding: 0.28rem 0.65rem; border-radius: var(--faserf-radius-full, 999px);
+    border: 1px solid var(--faserf-border); background: var(--faserf-accent-soft); color: var(--faserf-accent-text);
+  }
+  .ha-studio__frame[data-chrome="addon-ui"] .ha-studio__badge { background: var(--faserf-info-soft); color: var(--faserf-info); }
+  .ha-studio__entities { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.9rem; padding: 1.25rem; }
+  .ha-studio__entity {
+    display: flex; flex-direction: column; gap: 0.65rem; min-width: 0; padding: 1rem;
+    border-radius: var(--faserf-radius-md, 14px); background: var(--faserf-surface-2); border: 1px solid var(--faserf-border);
+  }
+  .ha-studio__entity-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+  .ha-studio__entity-id { font-family: var(--faserf-font-mono); font-size: var(--faserf-text-xs); color: var(--faserf-text-muted); overflow-wrap: anywhere; }
+  .ha-studio__entity-name { margin: 0; font-weight: 600; font-size: var(--faserf-text-sm); color: var(--faserf-text); }
+  .ha-studio__state {
+    font-size: var(--faserf-text-xs); font-weight: 700; padding: 0.2rem 0.55rem;
+    border-radius: var(--faserf-radius-full, 999px); background: var(--faserf-surface-3); color: var(--faserf-text);
+  }
+  .ha-studio__state--ok { background: var(--faserf-ok-soft); color: var(--faserf-ok); }
+  .ha-studio__state--warn { background: var(--faserf-warn-soft); color: var(--faserf-warn); }
+  .ha-studio__light-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+  .ha-studio__brightness-wrap { flex: 1 1 90px; display: flex; align-items: center; min-height: var(--faserf-tap-min, 44px); }
+  .ha-studio__brightness-wrap input { width: 100%; accent-color: var(--faserf-accent); cursor: pointer; }
+  .ha-studio__logger { border-top: 1px solid var(--faserf-border); padding: 1.1rem 1.25rem; background: var(--faserf-bg); }
+  .ha-studio__logger-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.75rem; }
+  .ha-studio__logger-meta { display: block; font-family: var(--faserf-font-mono); font-size: var(--faserf-text-xs); color: var(--faserf-text-muted); margin-top: 0.2rem; }
+  .ha-studio__log-out {
+    margin: 0; padding: 0.85rem; border-radius: var(--faserf-radius-md, 14px); background: var(--faserf-surface);
+    border: 1px solid var(--faserf-border); color: var(--faserf-text); font-family: var(--faserf-font-mono);
+    font-size: 0.76rem; line-height: 1.55; max-height: 14rem; overflow: auto; white-space: pre; max-width: 100%;
+  }
+  .ha-studio__feedback { margin: 0.45rem 0 0; min-height: 1.1rem; font-size: var(--faserf-text-xs); color: var(--faserf-text-muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); border: 0; }
+</style>
+
+<script>
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+  const MAX_LOGS = 20;
+  const ring: string[] = [];
+  const logOut = byId("ha-log-output");
+  const feedback = byId("ha-log-feedback");
+  const frame = byId("ha-mock-frame");
+  const shellTitle = byId("ha-mock-shell-title");
+  const shellBadge = byId("ha-mock-shell-badge");
+  const sensorEl = byId("ha-state-sensor");
+  const switchEl = byId("ha-state-switch");
+  const lightEl = byId("ha-state-light");
+  const lightSlider = byId<HTMLInputElement>("ha-light-slider");
+  const updateEl = byId("ha-state-update");
+  const updateBtn = byId<HTMLButtonElement>("ha-update-btn");
+
+  let switchOn = false;
+  let lightOn = true;
+  let brightness = 78;
+  let updated = false;
+  let pingIdx = 0;
+  const pings = ["12.8 ms", "15.4 ms", "11.9 ms", "14.2 ms", "18.1 ms"];
+
+  const renderLogs = () => {
+    if (!logOut) return;
+    logOut.textContent = ring.length ? ring.join("\n") : "// Log buffer empty. Interact with an entity above.";
+    logOut.scrollTop = logOut.scrollHeight;
+  };
+  const pushLog = (level: string, event: string, extra: Record<string, unknown>) => {
+    ring.push(JSON.stringify({ ts: new Date().toISOString(), level, logger: "faserf.showcase", event, ...extra }));
+    if (ring.length > MAX_LOGS) ring.shift();
+    renderLogs();
+  };
+  const setStatus = (msg: string) => { if (feedback) feedback.textContent = msg; };
+
+  pushLog("INFO", "panel_initialized", { mode: "ha-panel", redaction: "enabled" });
+  pushLog("INFO", "entity_sync_complete", { count: 4, latency_ms: 14.2 });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-ha-chrome]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mode = btn.dataset.haChrome || "ha-panel";
+      document.querySelectorAll("[data-ha-chrome]").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      frame?.setAttribute("data-chrome", mode);
+      if (shellTitle) shellTitle.textContent = mode === "addon-ui" ? "Add-on Ingress · X-Forwarded-Prefix" : "Home Assistant Panel · /faserf_fleet";
+      if (shellBadge) shellBadge.textContent = mode === "addon-ui" ? "React 19 · Tailwind v4" : "Lit 3 · Custom Panel";
+      pushLog("INFO", "chrome_switched", { mode });
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-ha-toggle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const entity = btn.dataset.haToggle;
+      if (entity === "switch.guest_wifi") {
+        switchOn = !switchOn;
+        btn.setAttribute("aria-pressed", String(switchOn));
+        if (switchEl) { switchEl.textContent = switchOn ? "ON" : "OFF"; switchEl.classList.toggle("ha-studio__state--ok", switchOn); }
+        pushLog("INFO", "entity_toggled", { entity_id: entity, state: switchOn ? "on" : "off" });
+      } else if (entity === "light.office_desk") {
+        lightOn = !lightOn;
+        btn.setAttribute("aria-pressed", String(lightOn));
+        if (lightEl) { lightEl.textContent = lightOn ? `ON · ${brightness}%` : "OFF · 0%"; lightEl.classList.toggle("ha-studio__state--ok", lightOn); }
+        pushLog("INFO", "entity_toggled", { entity_id: entity, state: lightOn ? "on" : "off", brightness: lightOn ? brightness : 0 });
+      }
+    });
+  });
+
+  lightSlider?.addEventListener("input", () => { brightness = Number(lightSlider.value); if (lightOn && lightEl) lightEl.textContent = `ON · ${brightness}%`; });
+  lightSlider?.addEventListener("change", () => { if (lightOn) pushLog("INFO", "light_brightness_set", { entity_id: "light.office_desk", brightness }); });
+
+  document.querySelectorAll<HTMLButtonElement>("[data-ha-service]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const svc = btn.dataset.haService;
+      if (svc === "network.ping_wan") {
+        const val = pings[pingIdx++ % pings.length];
+        if (sensorEl) sensorEl.textContent = val;
+        pushLog("INFO", "service_called", { service: svc, entity_id: "sensor.router_wan_latency", value: val });
+      } else if (svc === "update.install") {
+        updated = !updated;
+        if (updateEl) { updateEl.textContent = updated ? "v10.0.0 · Installed" : "v9.1.2 → v10.0.0"; updateEl.classList.toggle("ha-studio__state--ok", updated); updateEl.classList.toggle("ha-studio__state--warn", !updated); }
+        if (updateBtn) updateBtn.textContent = updated ? "Simulate v9.1.2" : "Install v10.0.0";
+        pushLog("INFO", "service_called", { service: svc, entity_id: "update.faserf_fleet_node", installed_version: updated ? "10.0.0" : "9.1.2" });
+      }
+    });
+  });
+
+  byId("ha-log-auth-err")?.addEventListener("click", () => {
+    pushLog("ERROR", "config_entry_auth_failed", { status: 401, api_token: "***REDACTED***", password: "***REDACTED***", retry: "reauth_required" });
+    setStatus("Logged redacted 401 auth error event.");
+  });
+  byId("ha-log-clear")?.addEventListener("click", () => { ring.length = 0; renderLogs(); setStatus("Ring buffer cleared."); });
+  byId("ha-log-copy")?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(ring.join("\n")); setStatus("Copied JSONL buffer to clipboard."); }
+    catch { setStatus("Clipboard unavailable in this browser context."); }
+  });
+</script>

@@ -292,11 +292,16 @@ def _sync_workflows(
 
     raw_pages = repo_cfg.get("pages")
     pages_cfg: dict[str, Any] = raw_pages if isinstance(raw_pages, dict) else {}
-    if (clone_path / "mkdocs.yml").is_file() or pages_cfg.get("enabled") is True:
+    has_website_yml = (clone_path / ".website.yml").is_file()
+    if (
+        (clone_path / "mkdocs.yml").is_file()
+        or pages_cfg.get("enabled") is True
+        or has_website_yml
+    ):
         _write_caller_if_not_kept(
             workflows_dir,
             "deploy_docs.yml",
-            get_caller_workflow_deploy_docs(),
+            get_caller_workflow_deploy_docs(pages_cfg, has_website_yml=has_website_yml),
             keep_local,
             changes,
         )

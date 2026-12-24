@@ -54,7 +54,7 @@ readme:
   owner: FaserF
   repo_name: repo-template
   title: "FaserF Repo Template"
-  tagline: "Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and Astro Starlight GitHub Pages engine for all FaserF repositories."
+  tagline: "v10 Fleet Standard: Reusable GitHub Actions, @faserf/* v10 UI Kits, Astro 7 Flagship Website Engine, Live Playground, and Multi-Language SDKs."
   docs_url: "https://faserf.github.io/repo-template/"
   banner:
     mode: capsule

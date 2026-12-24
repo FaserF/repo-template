@@ -1,0 +1,101 @@
+# Fleet Registry & AI Governance
+
+`FaserF/repo-template` centralizes repository governance, autonomous maintenance, PR review, and runner-quota management across the `@FaserF` fleet using declarative metadata, a dedicated GitHub App bot (`faserf-hermes-agent[bot]`), and reusable workflows.
+
+## Centralized Fleet Registry (`fleet.yml`)
+
+`fleet.yml` is the single inventory read by `scripts/fleet_template_sync.py` and `.github/workflows/fleet-sync.yml` (runs every Monday at `04:00 UTC`, or via `repository_dispatch` / `workflow_dispatch`).
+
+### Schema Keys
+
+- **Top-level**: `version`, `owner`, `exclude`, `ignored` (`name`, `reason`), `repos`
+- **Per-repository fields**: `name`, `type`, `eco`, `language`, plus optional `fork`, `readme_managed`, `replaces`, `visibility`
+
+### Managed Archetype Snapshot
+
+| Dimension | Distribution (56 managed, 25 ignored, 2 excluded) |
+|---|---|
+| **Archetypes (`type`)** | `ha-integration` (39), `python` (4), `jellyfin-plugin` (4), `generic` (3), `ha-addon` (1), `ha-config` (1), `go` (1), `web` (1), `flutter` (1), `android-app` (1) |
+| **Ecosystems (`eco`)** | `ha` (41), `app` (9), `jellyfin` (4), `infra` (2) |
+| **Languages** | `Python` (45), `C#` (4), `JavaScript` (3), `Go` (1), `Dart` (1), `Kotlin` (1) |
+
+`fleet-sync.yml` authenticates via a short-lived GitHub App token (`BOT_APP_ID` / `BOT_PRIVATE_KEY`), executes `fleet_template_sync.py --all --auto-register --apply`, and opens PRs for newly registered repositories. Template drift checks and Renovate coordination are detailed in [Template Drift](TEMPLATE_DRIFT.md) and [Renovate Sync](RENOVATE_SYNC.md).
+
+## Interactive Bot (`@faserf-hermes-agent`)
+
+`.github/workflows/reusable-hermes-bot.yml` processes interactive commands in issue and PR comments with strict anti-loop filters:
+
+- Ignores bot actors (`Bot`, `*[bot]`, `app/*`), automated PRs (`renovate/*`, `dependabot/*`), and Dependency Dashboard issues.
+- Strips Markdown blockquotes (`>`) before parsing so quoted prior bot responses never re-trigger commands.
+
+### Supported Commands
+
+| Command | Slash / Checkbox Alias | Action |
+|---|---|---|
+| `@faserf-hermes-agent review` | `recheck`, `deep`, `/review`, `[x] Request re-review` | Triggers PR review workflow |
+| `@faserf-hermes-agent resolve` | `autofix`, `fix-ci`, `rebase`, `merge`, `/resolve`, `[x] Auto-fix` | Dispatches autonomous AI Solver |
+| `@faserf-hermes-agent triage` | `re-triage`, `checklist`, `/triage` | Re-runs issue diagnostic checklist |
+| `@faserf-hermes-agent doc` | `docs`, `document`, `/docs`, `[x] Update docs` | Requests documentation update |
+| `@faserf-hermes-agent e2e` | `/e2e` | Triggers E2E verification |
+| `@faserf-hermes-agent pause` | `[x] Pause automated reviews` | Pauses automated review comments |
+| `@faserf-hermes-agent escalate` | `/escalate` | Escalates thread for manual attention |
+| `@faserf-hermes-agent help` | `/help` | Posts command reference |
+
+### Dynamic RBAC
+
+Caller authorization is resolved per repository:
+
+1. Repository owner is always authorized.
+2. Explicit `admins:` list in `.github/hermes-repo.yml` grants command rights.
+3. If `allow_collaborators` is not set to `false`, `OWNER`/`MEMBER`/`COLLABORATOR` associations (or `admin`/`write` collaborator permission via GitHub API) are permitted.
+
+## Autonomous AI Solver & Verification Loop
+
+```mermaid
+flowchart LR
+  T["Trigger: ai:ready label,\n@hermes resolve, or CI failure"] --> S["reusable-ai-solver.yml\n(scripts/ai_solver.py)"]
+  S --> R["reusable-pr-reviewer.yml\n(scripts/pr_reviewer.py)"]
+  R --> V["reusable-ai-verify.yml\n(pre-release critic gate)"]
+  V -->|passed| REL["reusable-release.yml"]
+  V -->|failed| S
+```
+
+### `reusable-ai-solver.yml`
+
+- **Triggers**: `ai:ready` / `openhands:ready` labels, interactive `resolve` commands, failed `workflow_run` events on PRs/default branch, or manual `workflow_dispatch` (`target_number`).
+- **Execution**: Resolves target PR/issue context and failed run ID, configures OmniRoute (`OMNIROUTE_BASE_URL`, `model`: default `auto/coding`), and runs up to `max_iterations` (default `35`) with a `timeout_minutes` guard (default `45`).
+- **Concurrency & safety**: Serialized per repo + PR/issue/branch (`cancel-in-progress: false`); skips `renovate/*`, `dependabot/*`, and `ai/*` recursion loops.
+
+### `reusable-pr-reviewer.yml`
+
+- **Triggers**: `pull_request` / `pull_request_target` (skips drafts unless `review_requested`, skips `[skip hermes]`, `[skip review]`, `[skip ci]`, and bot dependency PRs).
+- **Safe auto-fix**: When `auto_commit_safe_fixes: true` on a writable same-repo branch, `scripts/pr_reviewer.py` may commit minimal verified fixes using the bot identity.
+- **Resilience**: Runs Python `3.15` (falling back to `3.14`), fetches helper scripts from `template_ref` when absent locally, and updates the status comment (`<!-- hermes-ai-reviewer-status -->`) on failure/cancellation.
+
+### `reusable-ai-verify.yml`
+
+- Pre-release AI verification gate invoked by `reusable-release.yml` (default model `auto/smart`, timeout `15 min`).
+- Outputs `verify_status` (`passed` or `failed`) and `verify_summary` to block broken releases before publishing tags or artifacts.
+
+## Ephemeral Runner Quota Controller
+
+`.github/workflows/runner-quota-controller.yml` runs daily at `04:00 UTC` (on a public repo so it consumes zero billed minutes), on `repository_dispatch: [billing_limit_hit]`, or manually via `workflow_dispatch`.
+
+`scripts/runner_quota_controller.py` manages the single canonical Actions variable `USE_GITHUB_RUNNERS` with hysteresis to avoid flapping:
+
+| Rule / Threshold | Constant | Effect |
+|---|---|---|
+| Low percentage buffer | `LOW_PCT_THRESHOLD = 10.0%` | Flips `USE_GITHUB_RUNNERS` to `"false"` |
+| Low absolute buffer | `LOW_MINUTES_THRESHOLD = 200.0` min | Flips `USE_GITHUB_RUNNERS` to `"false"` |
+| Recovery threshold | `RESET_PCT_THRESHOLD = 25.0%` | Restores `USE_GITHUB_RUNNERS` to `"true"` |
+| Billing failure regex | `BILLING_ERROR_RE` / `billing_limit_hit` | Immediately forces `"false"` |
+| Stale queue check | `STALE_QUEUE_HOURS = 2` | Flags stalled self-hosted queues |
+
+Workflow inputs: `dry_run` (preview without changes), `force_state` (`auto`, `"true"`, `"false"`), and `cleanup_legacy` (removes deprecated `FORCE_SELF_HOSTED_RUNNER` and `USE_SELF_HOSTED_RUNNERS` variables). All reusable workflows honor `USE_GITHUB_RUNNERS`, preferring `ubuntu-latest` for interactive runs when quota permits and falling back to self-hosted Linux runners when exhausted.
+
+## Related Documentation
+
+- [CI Workflows](CI_WORKFLOWS.md) — reusable workflow catalog and runner expressions
+- [Template Drift](TEMPLATE_DRIFT.md) — drift detection and remediation across synced repos
+- [Renovate Sync](RENOVATE_SYNC.md) — Single-PR Train dependency management
+- [Presets](PRESETS.md) — repository archetypes mapped in `fleet.yml`

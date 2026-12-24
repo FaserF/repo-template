@@ -1,7 +1,7 @@
 <!-- readme:header-start -->
 <!-- ha-marketplace:exclude-start -->
 <p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=03a9f4&height=200&section=header&text=FaserF%20Repo%20Template&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=Centralized%20GitHub%20Actions%20workflows%2C%20%40faserf/%2A%20UI/UX%20packages%2C%20Python%20SDKs%2C%20and%20Astro...&descAlignY=68&descSize=18" alt="FaserF Repo Template Banner" width="100%">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=03a9f4&height=200&section=header&text=FaserF%20Repo%20Template&fontSize=44&fontColor=ffffff&fontAlignY=40&desc=v10%20Fleet%20Standard%3A%20Reusable%20GitHub%20Actions%2C%20%40faserf/%2A%20v10%20UI%20Kits%2C%20Astro%207%20Flagship%20We...&descAlignY=68&descSize=18" alt="FaserF Repo Template Banner" width="100%">
 </p>
 <!-- ha-marketplace:exclude-end -->
 
@@ -12,10 +12,11 @@
 [![GitHub Release](https://img.shields.io/github/v/release/FaserF/repo-template?style=flat-square)](https://github.com/FaserF/repo-template/releases)
 [![License](https://img.shields.io/github/license/FaserF/repo-template.svg?style=flat-square)](LICENSE)
 [![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)
-[![Documentation](https://img.shields.io/badge/docs-Astro_Starlight-blue.svg?style=flat-square)](https://faserf.github.io/repo-template/)
+[![Documentation](https://img.shields.io/badge/docs-Astro_7_Flagship-blue.svg?style=flat-square)](https://faserf.github.io/repo-template/)
+[![Live Demo](https://img.shields.io/badge/demo-Live_Playground-10b981.svg?style=flat-square)](https://faserf.github.io/repo-template/demo/)
 <!-- ha-marketplace:exclude-end -->
 
-Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and Astro Starlight GitHub Pages engine for all FaserF repositories.
+v10 Fleet Standard: Reusable GitHub Actions, @faserf/* v10 UI Kits, Astro 7 Flagship Website Engine, Live Playground, and Multi-Language SDKs.
 
 ## 🧭 Quick Links
 
@@ -30,23 +31,60 @@ Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and
 
 > Explore the website & interactive documentation at **[https://faserf.github.io/repo-template/](https://faserf.github.io/repo-template/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[⚙️ Configuration](https://faserf.github.io/repo-template/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/security/) · [📄 Api Resilience](https://faserf.github.io/repo-template/api-resilience/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/ci_workflows/) · [📄 Frontend Ui](https://faserf.github.io/repo-template/frontend_ui/) · [📄 Github Cli](https://faserf.github.io/repo-template/github-cli/) · [📄 Logging](https://faserf.github.io/repo-template/logging/)
+[🚀 Live Demo](https://faserf.github.io/repo-template/demo/) · [⚙️ Configuration](https://faserf.github.io/repo-template/docs/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/docs/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/docs/security/) · [📄 Android Packages](https://faserf.github.io/repo-template/docs/android_packages/) · [📄 Api Resilience](https://faserf.github.io/repo-template/docs/api-resilience/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/docs/ci_workflows/) · [📄 Fleet And Ai Governance](https://faserf.github.io/repo-template/docs/fleet_and_ai_governance/)
 <!-- readme:docs-end -->
 
 <!-- readme:custom-start -->
-## ✨ Features
+## 📸 Live Flagship Site & Interactive Playground
 
-- **Reusable GitHub Actions**: Centralized CI, Linter, Release, CodeQL, Security Scanner, AI Solver, PR Reviewer, and Astro Starlight GitHub Pages workflows.
-- **Centralized UI/UX Packages (`@faserf/*` v10.0.0)**:
-  - `@faserf/tokens` — Single DTCG `oklch()` token SSoT, Light/Dark/OLED, 6 eco & 5 brand presets, density, Kotlin & Dart outputs.
-  - `@faserf/ui-core` — Lit 3 web components, 4-state async contract, `fmt*` formatters, and Fritsch-Carlson chart helpers.
-  - `@faserf/ha-ui` — Lit 3 Home Assistant Integration Panel kit and `vite-repo-meta` plugin.
-  - `@faserf/addon-ui` — React 19 + Tailwind v4 components for Home Assistant Add-on Ingress Web UIs.
-  - `@faserf/astro-ui` — Astro 7 layout, Popover navbar, footer, and product website components.
-  - `@faserf/jellyfin-ui` — Copy-mode Jellyfin plugin Dashboard & configuration UI kit.
-  - `@faserf/pwa-core`, `@faserf/toolchain`, `@faserf/update-client` — Shared PWA, Vite/Vitest/TS/ESLint presets, and update client.
-- **Centralized Python Packages**: `faserf-addon-sdk` and `faserf-ha-templates` built and attached to every unified release.
-- **Astro Starlight Documentation Engine (`pages-template`)**: Zero-boilerplate documentation ingestion and deployment for all FaserF repositories.
+<p align="center">
+  <a href="https://faserf.github.io/repo-template/demo/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/playground-dark.webp">
+      <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/playground-light.webp">
+      <img alt="FaserF Repo Template v10 Interactive Playground preview" src="docs/assets/screenshots/playground-dark.webp" width="100%">
+    </picture>
+  </a>
+</p>
+
+> Explore the live **[Design System v10 Studio, HA Panel & Ingress Sandbox, and Fleet Config Generator](https://faserf.github.io/repo-template/demo/)** — zero backend, Light/Dark/OLED, 6 eco & 5 brand presets, and instant YAML export.
+
+## 🏗️ Ecosystem Architecture
+
+```mermaid
+flowchart LR
+    T["FaserF/repo-template v10"] --> W["Reusable CI/CD (@v10)<br/>50+ Workflows"]
+    T --> U["@faserf/* v10 UI Kits<br/>9 Lockstep Packages"]
+    T --> S["Web & Docs Engines<br/>Astro 7 · Starlight · Mermaid v13"]
+    T --> L["Multi-Language SDKs<br/>Python · Android · Go · .NET 10"]
+    W & U & S & L --> F["Fleet Repositories<br/>Renovate Train · Drift Guard · AI Ops"]
+```
+
+## 📦 Package & SDK Matrix
+
+| Suite | Highlights | Runtime / Stack | Guide |
+| :--- | :--- | :--- | :--- |
+| **`@faserf/*` v10 (9 packages)** | `tokens`, `ui-core`, `ha-ui`, `addon-ui`, `astro-ui`, `jellyfin-ui`, `pwa-core`, `toolchain`, `update-client` | Node 24/26 · Astro 7 · React 19 · Lit 3 · Tailwind v4 | [Frontend UI Kits](docs/FRONTEND_UI.md) |
+| **Python SDKs (5 packages)** | `faserf-addon-sdk`, `faserf-ha-templates`, `faserf-ai-core`, `faserf-update-core`, `faserf-agy-theme` | Python 3.14 / 3.15 | [Python & Go SDKs](docs/PYTHON_AND_GO_SDKS.md) |
+| **Android Suite (26 modules)** | `compose-designsystem`, `ecosystem-core`, `cast-core`, `cinema-protocol-core`, `updater-*`, `wallpaper-style-core` | Kotlin · Jetpack Compose · Maven | [Android Packages](docs/ANDROID_PACKAGES.md) |
+| **Go & .NET Libraries** | `go/updatecheck`, `FaserF.Jellyfin.Common` (+ tests) | Go 1.25–1.27 · .NET 10 | [Python & Go SDKs](docs/PYTHON_AND_GO_SDKS.md) |
+| **Web & Docs Engines** | Flagship `website-template` (`.website.yml`) & Starlight `pages-template` (`.pages.yml`) | Astro 7 · Mermaid v13 · Pagefind | [Website & Pages](docs/WEBSITE_AND_PAGES.md) |
+
+## ⚙️ Reusable Workflow Suites
+
+| Category | Workflows | Key Capabilities |
+| :--- | :--- | :--- |
+| **CI & Quality** | `reusable-ci.yml`, `reusable-ci-core.yml`, `reusable-linter.yml` | 3-tier matrix (`short` / `normal` / `full`), Ruff, ESLint, MyPy, `<= 500`-line & UTF-8 guards |
+| **Security & Policy** | `reusable-codeql.yml`, `reusable-security-scanner.yml`, `reusable-deprecated-guard.yml` | CodeQL, Bandit, Gitleaks, private-data & drift guards |
+| **Release & Publish** | `reusable-release.yml`, `reusable-dev-bump.yml`, `reusable-android-maven-publish.yml` | Semantic releases, SHA-256 notes, wheels & Maven publishing |
+| **Publishing & E2E** | `reusable-website.yml`, `reusable-pages.yml`, `reusable-ui-e2e.yml` | Zero-CDN Astro 7 / Starlight deploy, Playwright Axe & Live Demo E2E |
+| **Fleet & AI Ops** | `reusable-hermes-bot.yml`, `reusable-ai-solver.yml`, `reusable-pr-reviewer.yml` | Autonomous PR reviews, issue solving, runner quota control ([Guide](docs/FLEET_AND_AI_GOVERNANCE.md)) |
+
+## ✨ Core Standards (December 2026 · v10)
+
+- **Zero-CDN & Legal Ready**: Self-hosted variable typography, inline SVG icons, Mermaid v13 theme-sync, and German § 5 DDG / § 18 MStV / § 25 TDDDG compliance (`LEGAL_IMPRESSUM_ADDRESS` secret + `noindex` headers).
+- **Single-PR Release Train**: Consolidated Renovate sync (`renovate/default.json`) with automated template drift protection ([Renovate Sync](docs/RENOVATE_SYNC.md)).
+- **Unified Logging & MCP**: Shared redaction ring buffers ([Logging](docs/logging.md)), zero-dependency MCP Streamable HTTP (`2025-03-26`, [MCP Standard](docs/mcp-server-standard.md)), and conformance-tested updates ([Updates](docs/updates.md)).
 <!-- readme:custom-end -->
 
 <!-- readme:install-start -->

@@ -33,10 +33,12 @@ export interface WebsiteConfig {
   };
   hero: any;
   notice?: any;
+  installTabs?: any;
   showcaseTabs?: any;
   bento?: any;
   comparison?: any;
   editionsOrDownloads?: any;
+  customSections?: Array<{ id: string; slot: string; heading?: string; lead?: string; html: string }>;
   contactModal?: any;
   demo?: { enabled: boolean; mode: string; href: string; label: string } | null;
   docs: {

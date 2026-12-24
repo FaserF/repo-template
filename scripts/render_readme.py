@@ -59,7 +59,7 @@ else:
         _dest = _HERE / "readme_sections.py"
         if not _dest.is_file():
             urllib.request.urlretrieve(
-                f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v8'}/scripts/readme_sections.py",
+                f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v10'}/scripts/readme_sections.py",
                 _dest,
             )
         from readme_sections import (  # type: ignore[no-redef]
@@ -80,7 +80,7 @@ else:
             _resolve_sponsors,
         )
 
-__version__ = "8.10.0"
+__version__ = "10.0.0"
 
 __all__ = [
     "DOC_LABEL_MAP",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shared FaserF v6 release-train Renovate preset for downstream fleet repositories",
+  "description": "Shared FaserF v10 release-train Renovate preset for downstream fleet repositories",
   "extends": [
     "config:recommended",
     ":dependencyDashboard",

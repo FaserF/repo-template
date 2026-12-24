@@ -4,15 +4,17 @@ on:
   push:
     branches: [main, master]
     paths:
-      - "docs/**"
-      - "pages-template/**"
+      - ".website.yml"
+      - "website-template/**"
+      - "frontend-template/showcase/**"
       - "frontend-template/shared-tokens/**"
       - "frontend-template/astro-ui/**"
+      - "docs/**"
       - "README.md"
       - "CHANGELOG.md"
-      - ".pages.yml"
+      - "SECURITY.md"
       - ".github/workflows/deploy_docs.yml"
-      - ".github/workflows/reusable-pages.yml"
+      - ".github/workflows/reusable-website.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,7 +29,10 @@ concurrency:
 
 jobs:
   deploy:
-    uses: ./.github/workflows/reusable-pages.yml
+    uses: ./.github/workflows/reusable-website.yml
     with:
-      template_ref: "v7"
+      deploy_target: "github-pages"
+      config_path: ".website.yml"
+      template_ref: "main"
       node_version: "24"
+    secrets: inherit

@@ -211,9 +211,11 @@ def test_v5_frontend_codemod_renames_and_package_mode(tmp_path: Path) -> None:
     )
     assert count == 2
 
+    from scripts.fleet_sync.constants import TEMPLATE_MAJOR
+
     updated_pkg = json.loads(pkg.read_text(encoding="utf-8"))
-    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == "^8.0.0"
-    assert updated_pkg["dependencies"]["@faserf/tokens"] == "^8.0.0"
+    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == f"^{TEMPLATE_MAJOR}.0.0"
+    assert updated_pkg["dependencies"]["@faserf/tokens"] == f"^{TEMPLATE_MAJOR}.0.0"
     assert updated_pkg["dependencies"]["react"] == "^19.0.0"
 
     updated_app = app.read_text(encoding="utf-8")
@@ -238,3 +240,90 @@ def test_legacy_hermes_repo_yml_migrates(tmp_path: Path) -> None:
         and "hermes-repo.yml -> .github/repo-config.yml" in c.note
         for c in changes.configs
     )
+
+
+def test_version_stamp_website_scaffold_and_constants(tmp_path: Path) -> None:
+    (tmp_path / "VERSION").write_text("10.1.0\n", encoding="utf-8")
+
+    website_pkg = tmp_path / "website-template" / "package.json"
+    website_pkg.parent.mkdir(parents=True)
+    website_pkg.write_text(
+        json.dumps(
+            {
+                "name": "faserf-website-template",
+                "version": "9.0.0",
+                "dependencies": {
+                    "@faserf/astro-ui": "file:../frontend-template/astro-ui",
+                    "@faserf/tokens": "^9.0.0",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    scaffold_pkg = tmp_path / "frontend-template" / "scaffold" / "package.json.template"
+    scaffold_pkg.parent.mkdir(parents=True)
+    scaffold_pkg.write_text(
+        json.dumps(
+            {
+                "name": "__PKG_NAME__",
+                "version": "9.0.0",
+                "dependencies": {"@faserf/ha-ui": "^9.0.0"},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    addon_pkg = (
+        tmp_path
+        / "frontend-template"
+        / "scaffold"
+        / "addon-ui"
+        / "package.json.template"
+    )
+    addon_pkg.parent.mkdir(parents=True)
+    addon_pkg.write_text(
+        json.dumps(
+            {
+                "name": "__PKG_NAME__",
+                "version": "9.0.0",
+                "devDependencies": {"@faserf/toolchain": "^9.0.0"},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    const_py = tmp_path / "scripts" / "fleet_sync" / "constants.py"
+    const_py.parent.mkdir(parents=True)
+    const_py.write_text(
+        'TEMPLATE_VERSION = "v9"\n'
+        "TEMPLATE_MAJOR = 9\n"
+        'TEMPLATE_RELEASE_FALLBACK = "9.0.0"\n',
+        encoding="utf-8",
+    )
+
+    assert version_stamp.stamp_all(root=tmp_path, check=True)
+    version_stamp.stamp_all(root=tmp_path, check=False)
+    assert version_stamp.stamp_all(root=tmp_path, check=True) == []
+
+    website_data = json.loads(website_pkg.read_text(encoding="utf-8"))
+    assert website_data["version"] == "10.1.0"
+    assert (
+        website_data["dependencies"]["@faserf/astro-ui"]
+        == "file:../frontend-template/astro-ui"
+    )
+    assert website_data["dependencies"]["@faserf/tokens"] == "^10.1.0"
+
+    scaffold_data = json.loads(scaffold_pkg.read_text(encoding="utf-8"))
+    assert scaffold_data["name"] == "__PKG_NAME__"
+    assert scaffold_data["version"] == "10.1.0"
+    assert scaffold_data["dependencies"]["@faserf/ha-ui"] == "^10.1.0"
+
+    addon_data = json.loads(addon_pkg.read_text(encoding="utf-8"))
+    assert addon_data["version"] == "10.1.0"
+    assert addon_data["devDependencies"]["@faserf/toolchain"] == "^10.1.0"
+
+    const_text = const_py.read_text(encoding="utf-8")
+    assert 'TEMPLATE_VERSION = "v10"' in const_text
+    assert "TEMPLATE_MAJOR = 10" in const_text
+    assert 'TEMPLATE_RELEASE_FALLBACK = "10.0.0"' in const_text

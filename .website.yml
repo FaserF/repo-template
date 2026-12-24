@@ -1,0 +1,349 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/FaserF/repo-template/main/website-template/schema/website.schema.json
+site:
+  title: "FaserF Repo Template"
+  description: "Centralized GitHub Actions workflows, @faserf/* v10 UI/UX packages, multi-language SDKs, and Astro 7 flagship website engine for the FaserF ecosystem."
+  url: "https://faserf.github.io"
+  base_path: "/repo-template"
+  repo_url: "https://github.com/FaserF/repo-template"
+  branch: "main"
+  author: "Fabian Seitz (FaserF)"
+  sponsor_url: "https://github.com/sponsors/FaserF"
+  default_lang: "en"
+  languages:
+    - code: "en"
+      label: "English"
+  nav:
+    - label: "Overview"
+      short_label: "Home"
+      href: "/"
+    - label: "Showcase"
+      href: "/#showcase"
+    - label: "Capabilities"
+      href: "/#features"
+    - label: "Comparison"
+      href: "/#comparison"
+    - label: "Docs"
+      href: "/docs/"
+    - label: "Live Playground"
+      short_label: "Playground"
+      href: "/demo/"
+  legal:
+    name: "Fabian Seitz"
+    hosting_provider: "github-pages"
+    uses_turnstile: false
+    uses_github_api: false
+
+theme:
+  brand_hue: 222
+  brand_chroma: 0.16
+  default_mode: "auto"
+  eco: "app"
+
+hero:
+  status_pill: "Fleet Standard v10 · Dec 2026"
+  status_tone: "ok"
+  status_icon: "sparkles"
+  title: "One template engine for"
+  highlight: "every FaserF repository."
+  subtitle: "Reusable @v10 GitHub Actions, 9 lockstep @faserf/* v10 UI packages, an Astro 7 flagship website & docs engine with Mermaid v13, multi-language SDKs, and an interactive Live Playground."
+  light_image: "docs/assets/screenshots/hero-light.webp"
+  dark_image: "docs/assets/screenshots/hero-dark.webp"
+  image_alt: "FaserF Repo Template v10 flagship website and documentation portal preview"
+  badges:
+    - label: "Workflows"
+      value: "50+ @v10"
+      tone: "accent"
+      href: "/docs/ci_workflows/"
+    - label: "UI Packages"
+      value: "9 @faserf/*"
+      tone: "ok"
+      href: "/docs/frontend_ui/"
+    - label: "Runtimes"
+      value: "Node 24/26 · Py 3.14/3.15"
+      tone: "neutral"
+    - label: "Compliance"
+      value: "Zero-CDN · § 5 DDG"
+      tone: "ok"
+      href: "/docs/website_and_pages/"
+  actions:
+    - label: "Launch Live Playground"
+      href: "/demo/"
+      variant: "primary"
+      icon: "play"
+    - label: "Read Documentation"
+      href: "/docs/"
+      variant: "ghost"
+      icon: "book"
+    - label: "Explore on GitHub"
+      href: "https://github.com/FaserF/repo-template"
+      variant: "ghost"
+      icon: "github"
+      external: true
+
+notice:
+  badge: "December 2026 · v10 Baseline"
+  title: "Unified modern toolchain across the entire fleet"
+  body: "Standardized on Node.js 24/26, Python 3.14/3.15, Go 1.25–1.27, .NET 10, Astro 7.5+, React 19, Lit 3, Tailwind v4, Mermaid v13, and official actions/*@v7 workflows with strict <= 500-line file budgets and zero-CDN privacy."
+  icon: "shield"
+  tone: "info"
+  links:
+    - label: "CI Workflows"
+      href: "/docs/ci_workflows/"
+    - label: "Website & Pages Engine"
+      href: "/docs/website_and_pages/"
+    - label: "Frontend UI Kits"
+      href: "/docs/frontend_ui/"
+
+install_tabs:
+  heading: "Adopt the Fleet Standard in Minutes"
+  lead: "Drop in a thin caller workflow, Renovate single-PR release train, or lockstep @faserf/* v10 UI packages."
+  tabs:
+    - id: "ci-caller"
+      label: "Thin CI Caller"
+      icon: "layers"
+      badge: "GitHub Actions"
+      command: |
+        jobs:
+          ci:
+            uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v10
+            with:
+              project_type: "auto"
+              tier: "auto"
+              template_ref: "v10"
+            secrets: inherit
+      note: "Auto-detects HA Integrations, Add-ons, Python, Go, Android, .NET 10, and Astro 7 frontends."
+      cta_label: "CI Workflows Guide"
+      cta_href: "/docs/ci_workflows/"
+    - id: "renovate"
+      label: "Renovate Train"
+      icon: "shield"
+      badge: "Single PR"
+      command: |
+        {
+          "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+          "extends": ["github>FaserF/repo-template//renovate/default"]
+        }
+      note: "Commit to .github/renovate.json to group workflows, @faserf/* kits, and SDKs into one PR."
+      cta_label: "Renovate Sync Guide"
+      cta_href: "/docs/renovate_sync/"
+    - id: "ui-kits"
+      label: "@faserf/* v10 UI"
+      icon: "sparkles"
+      badge: "Astro 7 / Lit 3 / React 19"
+      command: "npm install @faserf/tokens @faserf/ui-core @faserf/astro-ui"
+      note: "DTCG oklch() tokens, OLED mode, QuickInstallTabs, HaMockStudio, and ConfigGeneratorStudio."
+      cta_label: "Open Live Playground"
+      cta_href: "/demo/"
+
+showcase_tabs:
+  heading: "Interactive Platform Showcase"
+  lead: "Explore the live v10 Design System, Home Assistant & Add-on sandbox, Fleet Config Generator, and hub-and-spoke architecture."
+  tabs:
+    - id: "design-system"
+      label: "Design System v10"
+      icon: "layers"
+      badge: "9 Packages"
+      title: "DTCG OKLCH tokens across Web, Kotlin & Dart"
+      subtitle: "Single source of truth powering Auto/Light/Dark + OLED themes, 6 eco presets, 5 brand presets, density scaling, and 4-state async primitives."
+      bullets:
+        - "9 lockstep @faserf/* v10.0.0 packages (Lit 3, React 19, Astro 7)"
+        - "Zero external CDNs with bundled variable typography and inline SVG icons"
+        - "Automated Fritsch-Carlson charts, WCAG contrast ramps, and 44px tap targets"
+      light_image: "docs/assets/screenshots/playground-light.webp"
+      dark_image: "docs/assets/screenshots/playground-dark.webp"
+      image_alt: "FaserF Design System v10 interactive studio showing theme, eco, brand, and density controls"
+    - id: "ha-preview"
+      label: "HA & Add-on Preview"
+      icon: "shield"
+      badge: "Mock Runtime"
+      title: "Live HA Panel & Ingress Web UI sandbox"
+      subtitle: "Preview Lit 3 Home Assistant Integration Panels and React 19 Add-on Ingress shells with interactive entities and redacted JSONL logging."
+      bullets:
+        - "Toggle synthetic switches, lights, sensors, and fleet updates live"
+        - "Switch chrome between HA Integration Panel and Add-on Ingress shell"
+        - "Real-time JSONL ring-buffer logs with automatic ***REDACTED*** secret masking"
+      light_image: "docs/assets/screenshots/hamock-light.webp"
+      dark_image: "docs/assets/screenshots/hamock-dark.webp"
+      image_alt: "Interactive Home Assistant panel and Add-on Ingress preview with redacted JSONL logs"
+    - id: "config-gen"
+      label: "Config Generator"
+      icon: "code"
+      badge: "YAML Builder"
+      title: "Generate valid repo-config.yml & .website.yml"
+      subtitle: "Pick an archetype, toggle CI profile, UI kit, website engine, and fleet automation to export copy-ready v10 configuration files."
+      bullets:
+        - "Supports HA Integration, HA Add-on, Python, Go, Android, Jellyfin, and Generic"
+        - "Live tabbed YAML preview with 1-click Copy and Blob Download"
+        - "Targets v10 workflows, Node 24, and EN-only zero-CDN defaults"
+      light_image: "docs/assets/screenshots/configgen-light.webp"
+      dark_image: "docs/assets/screenshots/configgen-dark.webp"
+      image_alt: "Interactive Fleet Config Generator producing repo-config.yml and .website.yml"
+    - id: "architecture"
+      label: "Fleet Architecture"
+      icon: "sparkles"
+      badge: "50+ Workflows"
+      title: "Hub-and-spoke standardization at fleet scale"
+      subtitle: "Centralized reusable workflows, UI kits, docs engines, multi-language SDKs, Renovate single-PR trains, and AI governance."
+      bullets:
+        - "Auto-detecting 3-tier CI matrix (short / normal / full) with runner quota control"
+        - "Template drift guard, UTF-8/emoji integrity, and private-data scanners"
+        - "Unified GitHub Releases attaching Python wheels, SDKs, and @faserf/* packages"
+      light_image: "docs/assets/architecture-light.svg"
+      dark_image: "docs/assets/architecture-dark.svg"
+      image_alt: "FaserF Repo Template v10 hub-and-spoke architecture diagram"
+
+bento:
+  heading: "Built for consistency, speed, and zero boilerplate"
+  lead: "Everything a modern open-source fleet repository needs, maintained in one versioned source of truth."
+  cards:
+    - eyebrow: "CI/CD Engine"
+      title: "50+ Reusable Workflows"
+      body: "Thin caller workflows for CI, CodeQL, security scanning, releases, Docker, Android/Flutter, HA live tests, and Playwright E2E gates."
+      icon: "layers"
+      col_span: 6
+      href: "/docs/ci_workflows/"
+      link_label: "Browse workflow catalog"
+    - eyebrow: "Publishing"
+      title: "Astro 7 & Starlight Engines"
+      body: "Flagship .website.yml sites with Mermaid v13, Pagefind search, copyable code blocks, Live /demo/ sandboxes, and Starlight docs mode."
+      icon: "book"
+      col_span: 6
+      href: "/docs/website_and_pages/"
+      link_label: "Compare site engines"
+    - eyebrow: "UI/UX"
+      title: "@faserf/* v10 Package Suite"
+      body: "9 lockstep packages covering DTCG oklch() tokens, Lit 3 web components, React 19 Ingress UIs, Astro 7 layouts, Jellyfin UI, and PWA tooling."
+      icon: "sparkles"
+      col_span: 4
+      href: "/docs/frontend_ui/"
+      link_label: "View UI kits"
+    - eyebrow: "SDKs"
+      title: "Python, Go, .NET & Android"
+      body: "Shared faserf-addon-sdk, faserf-ha-templates, faserf-ai-core, go/updatecheck, FaserF.Jellyfin.Common, and 26 Gradle Android modules."
+      icon: "code"
+      col_span: 4
+      href: "/docs/python_and_go_sdks/"
+      link_label: "Explore SDKs"
+    - eyebrow: "Automation"
+      title: "Renovate & Drift Guards"
+      body: "Single-PR release train syncing workflows, UI kits, and toolchain pins automatically while blocking unintended drift."
+      icon: "shield"
+      col_span: 4
+      href: "/docs/renovate_sync/"
+      link_label: "See sync lifecycle"
+    - eyebrow: "Governance"
+      title: "Autonomous AI & Fleet Ops"
+      body: "Centralized fleet registry, @faserf-hermes-agent PR reviews and issue solving, and hysteresis-based runner quota routing."
+      icon: "github"
+      col_span: 12
+      href: "/docs/fleet_and_ai_governance/"
+      link_label: "Read governance guide"
+
+comparison:
+  heading: "Ad-hoc Multi-Repo Setup vs. FaserF/repo-template v10"
+  lead: "Eliminate duplicated workflows, diverging themes, and manual maintenance across dozens of repositories."
+  gratitude:
+    title: "Powered by modern open standards"
+    body: "Built on Astro 7, Lit 3, React 19, Tailwind v4, Mermaid v13, Pagefind, DTCG tokens, and native web platform APIs."
+    link: "https://github.com/FaserF/repo-template"
+    link_label: "Star on GitHub"
+  feature_col_label: "Area"
+  other_col_label: "Ad-hoc Setup"
+  ours_col_label: "repo-template v10"
+  rows:
+    - feature: "CI/CD Pipelines"
+      other: "Copy-pasted YAML drifting per repo"
+      ours: "50+ thin reusable-*@v10 workflows with auto-detection"
+    - feature: "Design System"
+      other: "Hardcoded hex colors and inconsistent components"
+      ours: "9 lockstep @faserf/* v10 packages from DTCG oklch() SSoT"
+    - feature: "Docs & Live Demos"
+      other: "Plain Markdown README or stale static site"
+      ours: "Astro 7 flagship site, Mermaid v13, Pagefind & /demo/ runtime"
+    - feature: "Privacy & Legal"
+      other: "External CDNs, cookie risk, manual legal notices"
+      ours: "Zero-CDN, § 5 DDG & § 25 TDDDG compliant, noindex headers"
+    - feature: "Dependency Sync"
+      other: "Dozens of noisy separate bump PRs"
+      ours: "Consolidated Renovate single-PR release train"
+    - feature: "Drift Protection"
+      other: "Silent accidental edits break conventions"
+      ours: "Automated drift, UTF-8, privacy & <= 500-line guards"
+    - feature: "Cross-Language SDKs"
+      other: "Re-implemented logging, MCP & update checks"
+      ours: "Shared Python, Go, .NET 10 & 26 Android Gradle modules"
+    - feature: "AI Governance"
+      other: "Manual triage and ad-hoc review scripts"
+      ours: "Autonomous PR review, issue solver & runner quota routing"
+
+editions_or_downloads:
+  heading: "Ecosystem Artifacts & Entry Points"
+  lead: "Jump directly to each standardized package suite, template catalog, or interactive tool."
+  items:
+    - title: "Live Interactive Playground"
+      subtitle: "Test Design System v10, HA Panel & Ingress mock preview, and the Fleet Config Generator in your browser."
+      badge: "Interactive"
+      icon: "play"
+      href: "/demo/"
+      cta_label: "Open Playground"
+      meta: ["Zero backend", "Light / Dark / OLED", "Live YAML export"]
+    - title: "@faserf/* v10 Web Packages"
+      subtitle: "Lockstep npm/ESM UI kits for Astro 7, React 19, Lit 3, HA panels, Jellyfin plugins, and PWA builds."
+      badge: "v10.0.0"
+      icon: "layers"
+      href: "/docs/frontend_ui/"
+      cta_label: "Read UI Guide"
+      meta: ["9 packages", "DTCG OKLCH", "WCAG verified"]
+    - title: "Python, Go & .NET SDKs"
+      subtitle: "Shared add-on SDK, HA integration templates, AI core, update checker, and Jellyfin common library."
+      badge: "Multi-Lang"
+      icon: "code"
+      href: "/docs/python_and_go_sdks/"
+      cta_label: "Explore SDKs"
+      meta: ["Python 3.14/3.15", "Go 1.25–1.27", ".NET 10"]
+    - title: "Android Gradle Suite"
+      subtitle: "26 Kotlin/Compose modules spanning design system, cast, cinema, ecosystem, updater, and wallpaper style."
+      badge: "26 Modules"
+      icon: "shield"
+      href: "/docs/android_packages/"
+      cta_label: "View Modules"
+      meta: ["Compose", "Maven publishing", "Safety checks"]
+    - title: "Archetype Presets"
+      subtitle: "Copy-paste .github/repo-config.yml blueprints for HA integrations, add-ons, Python, Go, Android, and Astro."
+      badge: "Ready-to-Use"
+      icon: "book"
+      href: "/docs/presets/"
+      cta_label: "Copy Presets"
+      meta: ["v10 schema", "Zero boilerplate"]
+    - title: "GitHub Repository"
+      subtitle: "Inspect workflows, schemas, templates, conformance suites, and release artifacts on GitHub."
+      badge: "MIT License"
+      icon: "github"
+      href: "https://github.com/FaserF/repo-template"
+      cta_label: "Open GitHub"
+      meta: ["Open Source", "Active Fleet SSoT"]
+
+contact_modal:
+  enabled: false
+
+docs:
+  enabled: true
+  dir: "docs"
+  title: "Documentation"
+  include_changelog: true
+  include_security: true
+  include_architecture: false
+
+demo:
+  enabled: true
+  label: "Live Playground"
+  mode: "vite-spa"
+  source_dir: "frontend-template/showcase"
+  build_cmd: "npm --prefix .. ci --no-audit --no-fund && npm --prefix .. run build && npm ci --no-audit --no-fund && SHOWCASE_BASE=/repo-template/demo npm run build"
+  dist_subdir: "dist"
+  routes:
+    - "/demo/"
+  interactive_selectors:
+    - "#oled-toggle-btn"
+    - "[data-eco-btn='ha']"
+    - "#cfg-archetype"

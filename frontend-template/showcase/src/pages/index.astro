@@ -8,15 +8,17 @@ import StatusBadge from "@faserf/astro-ui/components/StatusBadge.astro";
 import GitHubWidget from "@faserf/astro-ui/components/GitHubWidget.astro";
 import NoCookieBanner from "@faserf/astro-ui/components/NoCookieBanner.astro";
 import AppInstallBanner from "@faserf/astro-ui/components/AppInstallBanner.astro";
+import HaMockStudio from "@faserf/astro-ui/components/HaMockStudio.astro";
+import ConfigGeneratorStudio from "@faserf/astro-ui/components/ConfigGeneratorStudio.astro";
 import pkg from "../../package.json";
 
 const version = pkg.version;
 
 const navItems = [
-  { label: "Home", href: "/" },
+  { label: "Home", href: "./" },
   { label: "Matrix", href: "#ecosystems" },
-  { label: "Components", href: "#components" },
-  { label: "Charts", href: "#charts" },
+  { label: "HA Mock", href: "#ha-mock" },
+  { label: "Generator", href: "#config-generator" },
   { label: "Packages", href: "#data" },
   { label: "GitHub", href: "https://github.com/FaserF/repo-template" },
 ];
@@ -57,8 +59,8 @@ const packages = [
 ---
 
 <BaseLayout
-  title={`FaserF Design System v${version} Showcase`}
-  description="Live verification showcase for all 9 @faserf/* packages, 6 eco presets, 5 brand presets, density, OLED, charts, and 4-state async demos"
+  title={`FaserF Design System v${version} Interactive Playground`}
+  description="Live interactive playground for all 9 @faserf/* packages, HA Integration Panel & Add-on Ingress preview, and Fleet Config Generator"
   defaultTheme="auto"
   eco="app"
   lang="en"
@@ -66,39 +68,49 @@ const packages = [
   manifest="./manifest.webmanifest"
   pwaSwUrl="./sw.js"
 >
-  <Navbar slot="navbar" brand="FaserF UI" brandHref="/" items={navItems} languages={languages} />
+  <Navbar slot="navbar" brand="FaserF UI" brandHref="./" items={navItems} languages={languages} />
 
   <HeroSection
-    eyebrow={`Design System v${version}`}
+    eyebrow={`Design System v${version} · Interactive Playground`}
     title="Unified"
     highlight="FaserF UI"
-    subtitle="Single DTCG oklch token source, 9 lockstep @faserf/* packages, Auto / Light / Dark + OLED themes, 6 eco presets, 5 brand presets, density scaling, and 4-state async contracts."
+    subtitle="Single DTCG oklch token source, 9 lockstep @faserf/* packages, HA/Add-on Ingress mock preview, Fleet Config Generator, OLED themes, 6 eco presets, and 5 brand presets."
     actions={[
-      { label: "Components", href: "#components", variant: "primary" },
-      { label: "Sponsor on GitHub", href: "https://github.com/sponsors/FaserF", variant: "ghost" },
+      { label: "HA & Add-on Preview", href: "#ha-mock", variant: "primary" },
+      { label: "Config Generator", href: "#config-generator", variant: "ghost" },
     ]}
   />
+
+  <nav class="studio-nav" aria-label="Playground sections">
+    <div class="studio-nav__pill">
+      <a class="studio-nav__link" href="#ecosystems">Design System v10</a>
+      <a class="studio-nav__link" href="#ha-mock">HA &amp; Add-on Preview</a>
+      <a class="studio-nav__link" href="#config-generator">Fleet Config Generator</a>
+      <a class="studio-nav__link studio-nav__link--ext" href="../">Back to Website</a>
+      <a class="studio-nav__link studio-nav__link--ext" href="https://faserf.github.io/repo-template/docs/">Documentation</a>
+    </div>
+  </nav>
 
   <section class="faserf-section" id="ecosystems">
     <div class="faserf-container">
       <h2 class="faserf-section__title">Theme, Eco, Brand &amp; Density Matrix</h2>
       <p class="faserf-section__lead">Switch Auto / Light / Dark, OLED dark-only mode, 6 ecosystem presets, 5 brand presets, and layout density live.</p>
 
-      <div class="faserf-card" style="display:flex;flex-direction:column;gap:1.1rem;">
-        <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between;">
+      <div class="faserf-card studio-matrix">
+        <div class="studio-matrix__top">
           <faserf-theme-switch></faserf-theme-switch>
           <div class="faserf-btn-row" role="group" aria-label="Layout density">
-            <button type="button" class="faserf-btn faserf-btn--ghost" data-density-btn="comfortable" aria-pressed="true" style="min-height:var(--faserf-tap-min,44px);">Comfortable</button>
-            <button type="button" class="faserf-btn faserf-btn--ghost" data-density-btn="compact" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">Compact</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" data-density-btn="comfortable" aria-pressed="true">Comfortable</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" data-density-btn="compact" aria-pressed="false">Compact</button>
           </div>
-          <button type="button" class="faserf-btn faserf-btn--ghost" id="oled-toggle-btn" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">OLED Dark</button>
+          <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" id="oled-toggle-btn" aria-pressed="false">OLED Dark</button>
         </div>
 
         <div>
-          <p class="faserf-section__lead" style="margin:0 0 0.5rem;font-size:0.85rem;">Ecosystem Presets (6)</p>
+          <p class="studio-label">Ecosystem Presets (6)</p>
           <div class="faserf-btn-row" role="group" aria-label="Ecosystem accent preset">
             {ecos.map((eco) => (
-              <button type="button" class="faserf-btn faserf-btn--ghost" data-eco-btn={eco.id} aria-pressed={eco.id === "app" ? "true" : "false"} style="min-height:var(--faserf-tap-min,44px);">
+              <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" data-eco-btn={eco.id} aria-pressed={eco.id === "app" ? "true" : "false"}>
                 {eco.label}
               </button>
             ))}
@@ -106,10 +118,10 @@ const packages = [
         </div>
 
         <div>
-          <p class="faserf-section__lead" style="margin:0 0 0.5rem;font-size:0.85rem;">Brand Presets (5)</p>
+          <p class="studio-label">Brand Presets (5)</p>
           <div class="faserf-btn-row" role="group" aria-label="Brand palette preset">
             {brands.map((brand) => (
-              <button type="button" class="faserf-btn faserf-btn--ghost" data-brand-btn={brand.id} aria-pressed={brand.id === "indigo-emerald" ? "true" : "false"} style="min-height:var(--faserf-tap-min,44px);">
+              <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" data-brand-btn={brand.id} aria-pressed={brand.id === "indigo-emerald" ? "true" : "false"}>
                 {brand.label}
               </button>
             ))}
@@ -118,6 +130,10 @@ const packages = [
       </div>
     </div>
   </section>
+
+  <HaMockStudio />
+
+  <ConfigGeneratorStudio />
 
   <section class="faserf-section" id="components">
     <div class="faserf-container">
@@ -131,13 +147,13 @@ const packages = [
       </div>
 
       <div class="faserf-card" style="margin-bottom:1.5rem;">
-        <div style="display:flex;flex-wrap:wrap;gap:0.5rem;align-items:center;justify-content:space-between;margin-bottom:1rem;">
+        <div class="studio-async-head">
           <strong>Interactive 4-State Async Contract</strong>
           <div class="faserf-btn-row" role="group" aria-label="Switch async view state">
-            <button type="button" class="faserf-btn faserf-btn--ghost" data-state-btn="data" aria-pressed="true" style="min-height:var(--faserf-tap-min,44px);">Data</button>
-            <button type="button" class="faserf-btn faserf-btn--ghost" data-state-btn="loading" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">Loading</button>
-            <button type="button" class="faserf-btn faserf-btn--ghost" data-state-btn="empty" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">Empty</button>
-            <button type="button" class="faserf-btn faserf-btn--ghost" data-state-btn="error" aria-pressed="false" style="min-height:var(--faserf-tap-min,44px);">Error</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" data-state-btn="data" aria-pressed="true">Data</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" data-state-btn="loading" aria-pressed="false">Loading</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" data-state-btn="empty" aria-pressed="false">Empty</button>
+            <button type="button" class="faserf-btn faserf-btn--ghost studio-tap" data-state-btn="error" aria-pressed="false">Error</button>
           </div>
         </div>
 
@@ -177,16 +193,9 @@ const packages = [
       </div>
 
       <div class="faserf-btn-row" style="margin-bottom:1.5rem;">
-        <button type="button" class="faserf-btn faserf-btn--primary" id="open-about-btn" style="min-height:var(--faserf-tap-min,44px);">Open About Sheet</button>
+        <button type="button" class="faserf-btn faserf-btn--primary studio-tap" id="open-about-btn">Open About Sheet</button>
       </div>
-      <faserf-about-sheet
-        id="demo-about"
-        heading="FaserF Design System"
-        version={version}
-        license="MIT"
-        github-repo="FaserF/repo-template"
-        credits={JSON.stringify(packages.map((p) => p.pkg))}
-      ></faserf-about-sheet>
+      <faserf-about-sheet id="demo-about" heading="FaserF Design System" version={version} license="MIT" github-repo="FaserF/repo-template" credits={JSON.stringify(packages.map((p) => p.pkg))}></faserf-about-sheet>
     </div>
   </section>
 
@@ -195,9 +204,9 @@ const packages = [
       <h2 class="faserf-section__title">Monotone Cubic Chart &amp; Tabular KPIs</h2>
       <p class="faserf-section__lead">Zero overshoot sparkline rendered with Fritsch-Carlson cubic Hermite interpolation and <code>tabular-nums</code>.</p>
       <div class="faserf-card">
-        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0.75rem;margin-bottom:0.75rem;">
+        <div class="studio-async-head">
           <strong>Contrast Score Trend (AA &ge; 4.5:1)</strong>
-          <span style="font-variant-numeric:tabular-nums;color:var(--faserf-text-muted);font-size:0.9rem;">Min 4.62 · Avg 8.14 · Peak 14.80</span>
+          <span class="faserf-num" style="color:var(--faserf-text-muted);font-size:0.9rem;">Min 4.62 · Avg 8.14 · Peak 14.80</span>
         </div>
         <svg id="showcase-chart" viewBox="0 0 600 160" width="100%" height="160" role="img" aria-label="Contrast score trend sparkline" style="display:block;overflow:visible;">
           <line x1="0" y1="140" x2="600" y2="140" stroke="var(--faserf-border)" stroke-width="1" />
@@ -220,23 +229,39 @@ const packages = [
     </div>
   </section>
 
-  <Footer
-    slot="footer"
-    brand="FaserF Design System"
-    tagline="Centralized UI/UX showcase and contract test harness."
-    repoUrl="https://github.com/FaserF/repo-template"
-    profileUrl="https://github.com/FaserF"
-    sponsorUrl="https://github.com/sponsors/FaserF"
-    attributionUrl="https://github.com/FaserF/repo-template"
-    showAiNotice={true}
-  >
-    <StatusBadge slot="status" label={`v${version} Showcase`} state="ok" />
+  <Footer slot="footer" brand="FaserF Design System" tagline="Centralized UI/UX showcase and interactive playground." repoUrl="https://github.com/FaserF/repo-template" profileUrl="https://github.com/FaserF" sponsorUrl="https://github.com/sponsors/FaserF" attributionUrl="https://github.com/FaserF/repo-template" showAiNotice={true}>
+    <StatusBadge slot="status" label={`v${version} Playground`} state="ok" />
   </Footer>
 
   <Fragment slot="banners">
     <NoCookieBanner />
     <AppInstallBanner />
   </Fragment>
+
+  <style is:global>
+    .studio-nav { position: sticky; top: 4.75rem; z-index: 40; display: flex; justify-content: center; padding: 0.75rem 1rem 0; }
+    .studio-nav__pill {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem;
+      max-width: 100%; padding: 0.4rem; border-radius: var(--faserf-radius-full, 999px);
+      background: var(--faserf-glass-elevated); border: 1px solid var(--faserf-glass-border-strong);
+      backdrop-filter: var(--faserf-glass-blur); -webkit-backdrop-filter: var(--faserf-glass-blur);
+      box-shadow: var(--faserf-shadow-2);
+    }
+    .studio-nav__link {
+      display: inline-flex; align-items: center; min-height: var(--faserf-tap-min, 44px); padding: 0 0.9rem;
+      border-radius: var(--faserf-radius-full, 999px); text-decoration: none;
+      font-size: var(--faserf-text-xs); font-weight: 600; color: var(--faserf-text); white-space: nowrap;
+    }
+    .studio-nav__link:hover { background: var(--faserf-accent-soft); color: var(--faserf-accent-text); }
+    .studio-nav__link--ext { color: var(--faserf-accent-text); border: 1px solid var(--faserf-border); }
+    .studio-matrix { display: flex; flex-direction: column; gap: 1.1rem; }
+    .studio-matrix__top, .studio-async-head { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; }
+    .studio-label { margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--faserf-text-muted); }
+    .studio-tap { min-height: var(--faserf-tap-min, 44px); }
+    [data-eco-btn][aria-pressed="true"], [data-brand-btn][aria-pressed="true"], [data-density-btn][aria-pressed="true"], [data-state-btn][aria-pressed="true"], [data-ha-chrome][aria-pressed="true"], #oled-toggle-btn[aria-pressed="true"] {
+      background: var(--faserf-accent-soft); border-color: var(--faserf-accent); color: var(--faserf-accent-text);
+    }
+  </style>
 
   <script define:vars={{ packages }}>
     window.__faserfShowcasePackages = packages;
@@ -251,18 +276,12 @@ const packages = [
       rows: Array<Record<string, string>>;
     }) | null;
     if (table) {
-      table.columns = [
-        { key: "pkg", label: "Package" },
-        { key: "ver", label: "Version" },
-        { key: "stack", label: "Stack" },
-      ];
+      table.columns = [{ key: "pkg", label: "Package" }, { key: "ver", label: "Version" }, { key: "stack", label: "Stack" }];
       table.rows = pkgs;
     }
 
     const about = document.getElementById("demo-about") as (HTMLElement & { open: boolean }) | null;
-    document.getElementById("open-about-btn")?.addEventListener("click", () => {
-      if (about) about.open = true;
-    });
+    document.getElementById("open-about-btn")?.addEventListener("click", () => { if (about) about.open = true; });
 
     const syncPressed = (selector: string, attr: string, activeVal: string) => {
       document.querySelectorAll(selector).forEach((btn) => {
@@ -270,35 +289,21 @@ const packages = [
       });
     };
 
-    document.querySelectorAll("[data-eco-btn]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const eco = btn.getAttribute("data-eco-btn");
-        if (eco) {
-          document.documentElement.setAttribute("data-faserf-eco", eco);
-          syncPressed("[data-eco-btn]", "data-eco-btn", eco);
-        }
+    const bindAttrSwitch = (selector: string, attr: string, targetAttr: string) => {
+      document.querySelectorAll(selector).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const val = btn.getAttribute(attr);
+          if (val) {
+            document.documentElement.setAttribute(targetAttr, val);
+            syncPressed(selector, attr, val);
+          }
+        });
       });
-    });
+    };
 
-    document.querySelectorAll("[data-brand-btn]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const brand = btn.getAttribute("data-brand-btn");
-        if (brand) {
-          document.documentElement.setAttribute("data-faserf-brand", brand);
-          syncPressed("[data-brand-btn]", "data-brand-btn", brand);
-        }
-      });
-    });
-
-    document.querySelectorAll("[data-density-btn]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const density = btn.getAttribute("data-density-btn");
-        if (density) {
-          document.documentElement.setAttribute("data-faserf-density", density);
-          syncPressed("[data-density-btn]", "data-density-btn", density);
-        }
-      });
-    });
+    bindAttrSwitch("[data-eco-btn]", "data-eco-btn", "data-faserf-eco");
+    bindAttrSwitch("[data-brand-btn]", "data-brand-btn", "data-faserf-brand");
+    bindAttrSwitch("[data-density-btn]", "data-density-btn", "data-faserf-density");
 
     const oledBtn = document.getElementById("oled-toggle-btn");
     oledBtn?.addEventListener("click", () => {
@@ -314,21 +319,15 @@ const packages = [
       }
     });
 
-    document.querySelectorAll("[data-state-btn]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const next = btn.getAttribute("data-state-btn") || "data";
-        syncPressed("[data-state-btn]", "data-state-btn", next);
-        document.querySelectorAll("[data-state-panel]").forEach((panel) => {
-          (panel as HTMLElement).hidden = panel.getAttribute("data-state-panel") !== next;
-        });
-      });
-    });
-
-    document.querySelector("faserf-error-state")?.addEventListener("retry", () => {
-      syncPressed("[data-state-btn]", "data-state-btn", "data");
+    const setAsyncState = (next: string) => {
+      syncPressed("[data-state-btn]", "data-state-btn", next);
       document.querySelectorAll("[data-state-panel]").forEach((panel) => {
-        (panel as HTMLElement).hidden = panel.getAttribute("data-state-panel") !== "data";
+        (panel as HTMLElement).hidden = panel.getAttribute("data-state-panel") !== next;
       });
+    };
+    document.querySelectorAll("[data-state-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => setAsyncState(btn.getAttribute("data-state-btn") || "data"));
     });
+    document.querySelector("faserf-error-state")?.addEventListener("retry", () => setAsyncState("data"));
   </script>
 </BaseLayout>

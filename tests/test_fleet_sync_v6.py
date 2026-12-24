@@ -13,6 +13,7 @@ from scripts.fleet_sync import (
     SyncChangeSet,
     ensure_renovate_template_rule,
 )
+from scripts.fleet_sync.callers_ci import get_caller_workflow_deploy_docs
 from scripts.fleet_sync.sync_apply import apply_sync_to_clone
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -168,12 +169,14 @@ def test_apply_sync_v6_full_ha_integration_converges_with_zero_drift(
     ren_cfg = json.loads((gh / "renovate.json").read_text(encoding="utf-8"))
     assert ren_cfg["extends"] == [RENOVATE_PRESET]
 
+    from scripts.fleet_sync.constants import TEMPLATE_MAJOR
+
     # frontend/package.json rewritten
     pkg = json.loads((fe / "package.json").read_text(encoding="utf-8"))
     assert "lit" not in pkg.get("dependencies", {})
     assert "vite" not in pkg.get("devDependencies", {})
-    assert pkg["dependencies"]["@faserf/ha-ui"] == "^8.0.0"
-    assert pkg["devDependencies"]["@faserf/toolchain"] == "^8.0.0"
+    assert pkg["dependencies"]["@faserf/ha-ui"] == f"^{TEMPLATE_MAJOR}.0.0"
+    assert pkg["devDependencies"]["@faserf/toolchain"] == f"^{TEMPLATE_MAJOR}.0.0"
 
     # vite.panel.config.ts replaced with 3-line helper
     vite_cfg = (fe / "vite.panel.config.ts").read_text(encoding="utf-8")
@@ -248,3 +251,69 @@ def test_renovate_jellyfin_plugin_preset_contract(tmp_path: Path) -> None:
     assert ren_cfg["extends"] == [RENOVATE_PRESET, RENOVATE_JELLYFIN_PRESET]
     assert "packageRules" not in ren_cfg
     assert _check_renovate_preset(repo, {}) == []
+
+
+def test_get_caller_workflow_deploy_docs_variants() -> None:
+    default_wf = get_caller_workflow_deploy_docs()
+    assert f"reusable-pages.yml@{TEMPLATE_VERSION}" in default_wf
+    assert "config_path: .pages.yml" in default_wf
+    assert 'node_version: "24"' in default_wf
+    assert "reusable-website.yml" not in default_wf
+
+    auto_wf = get_caller_workflow_deploy_docs(has_website_yml=True)
+    assert f"reusable-website.yml@{TEMPLATE_VERSION}" in auto_wf
+    assert 'deploy_target: "github-pages"' in auto_wf
+    assert 'config_path: ".website.yml"' in auto_wf
+    assert f'template_ref: "{TEMPLATE_VERSION}"' in auto_wf
+    assert 'node_version: "24"' in auto_wf
+    assert "secrets: inherit" in auto_wf
+    assert '".website.yml"' in auto_wf
+    assert "project_name:" not in auto_wf
+    assert "custom_domain:" not in auto_wf
+    assert "live_url:" not in auto_wf
+
+    full_wf = get_caller_workflow_deploy_docs(
+        {
+            "engine": "website",
+            "deploy_target": "both",
+            "project_name": "demo",
+            "custom_domain": "example.org",
+            "live_url": "https://example.org",
+        }
+    )
+    assert f"reusable-website.yml@{TEMPLATE_VERSION}" in full_wf
+    assert 'deploy_target: "both"' in full_wf
+    assert 'project_name: "demo"' in full_wf
+    assert 'custom_domain: "example.org"' in full_wf
+    assert 'live_url: "https://example.org"' in full_wf
+    assert "secrets: inherit" in full_wf
+
+    override_wf = get_caller_workflow_deploy_docs(
+        {"engine": "pages"}, has_website_yml=True
+    )
+    assert f"reusable-pages.yml@{TEMPLATE_VERSION}" in override_wf
+    assert "reusable-website.yml" not in override_wf
+
+
+def test_apply_sync_generates_website_caller_for_website_yml(tmp_path: Path) -> None:
+    repo = tmp_path / "web-demo"
+    gh = repo / ".github"
+    gh.mkdir(parents=True)
+    (repo / ".website.yml").write_text("site:\n  title: Demo\n", encoding="utf-8")
+    (gh / "repo-config.yml").write_text(
+        "type: generic\n"
+        "pages:\n"
+        "  deploy_target: cloudflare-pages\n"
+        "  project_name: web-demo\n"
+        "readme:\n"
+        "  managed: false\n",
+        encoding="utf-8",
+    )
+
+    apply_sync_to_clone(repo, "FaserF/web-demo", template_dir=ROOT)
+    deploy_wf = (gh / "workflows" / "deploy_docs.yml").read_text(encoding="utf-8")
+    assert f"reusable-website.yml@{TEMPLATE_VERSION}" in deploy_wf
+    assert 'deploy_target: "cloudflare-pages"' in deploy_wf
+    assert 'project_name: "web-demo"' in deploy_wf
+    assert 'config_path: ".website.yml"' in deploy_wf
+    assert "secrets: inherit" in deploy_wf
