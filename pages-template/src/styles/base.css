@@ -77,15 +77,15 @@ body {
 @keyframes faserf-fade-up {
   from {
     opacity: 0;
-    transform: translate3d(0, 12px, 0);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
   }
 }
 
 header.header {
+  height: var(--sl-nav-height, 3.5rem);
+  min-height: var(--sl-nav-height, 3.5rem);
   background: var(--sl-color-bg-nav);
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
