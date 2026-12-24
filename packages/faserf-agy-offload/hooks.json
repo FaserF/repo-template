@@ -1,15 +1,11 @@
 {
-  "hooks": {
+  "faserf-agy-offload-pre-invocation": {
+    "enabled": true,
     "PreInvocation": [
       {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 scripts/hook_pre_invocation.py",
-            "timeout": 3
-          }
-        ]
+        "type": "command",
+        "command": "python3 ./scripts/hook_pre_invocation.py",
+        "timeout": 3
       }
     ]
   }

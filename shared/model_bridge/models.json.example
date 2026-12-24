@@ -1,0 +1,36 @@
+{
+  "models": [
+    {
+      "name": "models/omniroute-auto-smart",
+      "displayName": "OmniRoute Auto Smart",
+      "provider": "custom",
+      "apiKey": "${OMNIROUTE_API_KEY}",
+      "apiUrl": "${OMNIROUTE_URL}/chat/completions",
+      "externalModelName": "auto/smart"
+    },
+    {
+      "name": "models/omniroute-auto-coding",
+      "displayName": "OmniRoute Auto Coding",
+      "provider": "custom",
+      "apiKey": "${OMNIROUTE_API_KEY}",
+      "apiUrl": "${OMNIROUTE_URL}/chat/completions",
+      "externalModelName": "auto/coding"
+    },
+    {
+      "name": "models/omniroute-auto-fast",
+      "displayName": "OmniRoute Auto Fast",
+      "provider": "custom",
+      "apiKey": "${OMNIROUTE_API_KEY}",
+      "apiUrl": "${OMNIROUTE_URL}/chat/completions",
+      "externalModelName": "auto/fast"
+    },
+    {
+      "name": "models/local-qwen4",
+      "displayName": "Local Qwen4",
+      "provider": "custom",
+      "apiKey": "${OMNIROUTE_API_KEY}",
+      "apiUrl": "${OMNIROUTE_URL}/chat/completions",
+      "externalModelName": "local/qwen4"
+    }
+  ]
+}
