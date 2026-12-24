@@ -80,6 +80,8 @@ jobs:
             scripts/validate_ui_contract.mjs
             scripts/test_ui_e2e.mjs
             scripts/test_ux_compliance.mjs
+            scripts/check_css_tokens.mjs
+            scripts/check_frontend_peer_deps.mjs
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -96,6 +98,19 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
           ${{ inputs.build_cmd }}
+
+      - name: Run @faserf Peer Deps & CSS Token / Import Order Guards
+        run: |
+          PEER_SCRIPT="scripts/check_frontend_peer_deps.mjs"
+          if [ ! -f "$PEER_SCRIPT" ]; then PEER_SCRIPT=".faserf-template/scripts/check_frontend_peer_deps.mjs"; fi
+          if [ -f "${{ inputs.working_dir }}/package.json" ]; then
+            node "$PEER_SCRIPT" --dir "${{ inputs.working_dir }}"
+          fi
+          CSS_SCRIPT="scripts/check_css_tokens.mjs"
+          if [ ! -f "$CSS_SCRIPT" ]; then CSS_SCRIPT=".faserf-template/scripts/check_css_tokens.mjs"; fi
+          if [ -d "${{ inputs.working_dir }}/src" ]; then
+            node "$CSS_SCRIPT" "${{ inputs.working_dir }}/src"
+          fi
 
       - name: Run Static UI/UX Contract Validator
         if: inputs.url == ''

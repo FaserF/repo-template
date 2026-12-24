@@ -50,13 +50,27 @@ function findIssues(filePath, defined, checkUnlayeredChrome) {
   const text = fs.readFileSync(filePath, "utf8");
   const lines = text.split(/\r?\n/);
 
-  let layerDepth = 0;
   let braceDepth = 0;
   let layerOpenDepths = [];
+  let seenNonImportRule = false;
+  let nonImportLine = 0;
 
   lines.forEach((line, idx) => {
     const trimmed = line.trim();
-    if (trimmed.startsWith("/*") || trimmed.startsWith("*")) return;
+    if (!trimmed || trimmed.startsWith("/*") || trimmed.startsWith("*") || trimmed.startsWith("//")) return;
+
+    if (filePath.endsWith(".css")) {
+      const isImport = /^@import\b/i.test(trimmed);
+      const isCharsetOrEmptyLayer = /^@charset\b/i.test(trimmed) || /^@layer\s+[a-z0-9_.,\s-]+;\s*$/i.test(trimmed);
+      if (isImport && seenNonImportRule) {
+        issues.push(
+          `${filePath}:${idx + 1} @import must precede all other CSS statements (first non-import statement was on line ${nonImportLine})`
+        );
+      } else if (!isImport && !isCharsetOrEmptyLayer && !seenNonImportRule && /^@(?:source|variant|theme|config|utility|plugin|apply|layer)\b|^[.#a-z[:]/i.test(trimmed)) {
+        seenNonImportRule = true;
+        nonImportLine = idx + 1;
+      }
+    }
 
     for (const m of line.matchAll(VAR_REF_RE)) {
       const token = m[1];
