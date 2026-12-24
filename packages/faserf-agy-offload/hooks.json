@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreInvocation": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 scripts/hook_pre_invocation.py",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}
