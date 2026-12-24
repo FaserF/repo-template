@@ -87,6 +87,10 @@ on:
       VIRTUAL_ANDROID_ADB:
         required: false
 
+concurrency:
+  group: android-apk-${{ github.workflow }}-${{ inputs.project_dir }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+
 jobs:
   build-apk:
     timeout-minutes: 30

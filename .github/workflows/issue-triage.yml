@@ -10,6 +10,10 @@ on:
         required: true
         type: string
 
+concurrency:
+  group: issue-triage-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   issues: write
