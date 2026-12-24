@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 const distDir = resolve(process.argv[2] || "dist");
 
 function addExt(full, spec) {
-  if (spec.endsWith(".js") || spec.endsWith(".json") || spec.endsWith(".css")) return spec;
+  if (spec.endsWith(".js") || spec.endsWith(".json")) return spec;
   const target = resolve(dirname(full), spec);
   try {
     if (statSync(`${target}.js`).isFile() || statSync(`${target}.d.ts`).isFile()) {
