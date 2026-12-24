@@ -278,6 +278,11 @@ a:hover { text-decoration: underline; }
 .badge-info { color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 .badge-success { color: var(--success); border-color: color-mix(in srgb, var(--success) 45%, transparent); }
 .badge-warning { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
+:root[data-theme="light"] .badge-warning,
+:root[data-faserf-theme="light"] .badge-warning {
+  color: var(--faserf-warn-text, #92400e);
+  border-color: color-mix(in srgb, #b45309 45%, transparent);
+}
 .badge-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 
 .modal {
@@ -332,6 +337,11 @@ a:hover { text-decoration: underline; }
   .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
   .copy-row { flex-wrap: wrap; }
   .input-sm { width: 100%; }
+  .tabs {
+    padding-inline-end: 1.5rem;
+    mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

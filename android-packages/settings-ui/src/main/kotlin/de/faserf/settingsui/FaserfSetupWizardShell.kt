@@ -321,7 +321,7 @@ private fun TvSetupWizardLayout(
                         Icon(
                             imageVector = if (done) Icons.Rounded.CheckCircle else SettingsIconsAndPalette.iconFor(step.iconKey),
                             contentDescription = null,
-                            tint = if (done) Color(0xFF6EE7B7) else if (current) Color.White else TvSettingsColors.MutedText,
+                            tint = if (done) MaterialTheme.colorScheme.tertiary else if (current) Color.White else TvSettingsColors.MutedText,
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(12.dp))
