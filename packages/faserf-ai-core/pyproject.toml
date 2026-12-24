@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-ai-core"
-version = "8.5.1"
+version = "8.9.0"
 description = "Shared AI primitives for the FaserF fleet: canonical topics, tiered 384d ONNX/lexical embeddings, pgvector hybrid RRF, semantic coalescing, Telegram Bot API 9.x HTML rendering, streaming drafts, auto-pins, unified chat protocol, RBAC action registry, and offline intent routing."
 readme = "README.md"
 license = "MIT"

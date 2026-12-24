@@ -137,6 +137,7 @@ def cmd_py_packages() -> int:
                     "import importlib, importlib.metadata\n"
                     "for mod, dist, expected_extras in (\n"
                     "    ('faserf_addon_sdk', 'faserf-addon-sdk', {'test'}),\n"
+                    "    ('faserf_ai_core', 'faserf-ai-core', set()),\n"
                     "    ('faserf_ha_templates', 'faserf-ha-templates', {'test', 'lint'}),\n"
                     "):\n"
                     "    try:\n"

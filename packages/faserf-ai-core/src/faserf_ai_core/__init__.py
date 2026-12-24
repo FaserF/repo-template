@@ -50,7 +50,7 @@ from .vector import (
     reciprocal_rank_fusion,
 )
 
-__version__ = "8.5.1"
+__version__ = "8.9.0"
 
 __all__ = [
     "CANONICAL_TOPICS",
