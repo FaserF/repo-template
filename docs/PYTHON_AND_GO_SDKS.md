@@ -55,6 +55,10 @@ Unified cross-platform GitHub Releases update checker, cache, fallback parser, d
 - **Asset install**: `assets.py`, `download.py`, `install_fs.py`, `desktop.py`
 - **Optional extras**: `aiohttp`, `httpx`, `test`.
 
+### `faserf-ctl`
+
+Unified app control CLI, Desktop HTTP / Android ADB transports, YAML E2E flow runner, JUnit XML reporter, and manifest coverage checker (`packages/faserf-ctl/`, Python `>=3.14`). See [App Control & E2E](app-control.md).
+
 ### `faserf-agy-theme`
 
 Official FaserF v10 theme plugin (`packages/faserf-agy-theme/`), derived 100% from `@faserf/tokens` W3C DTCG OKLCH tokens.

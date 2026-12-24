@@ -1,0 +1,255 @@
+name: Reusable Desktop E2E (Windows Installer + Linux Compose UI)
+
+on:
+  workflow_call:
+    inputs:
+      installer_artifact_name:
+        description: "Workflow artifact name containing the Windows Inno Setup installer EXE"
+        type: string
+        default: ""
+      installer_glob:
+        description: "Glob pattern matching the installer EXE inside the downloaded artifact"
+        type: string
+        default: "*.exe"
+      app_exe_relpath:
+        description: "Installed executable relative to install directory"
+        type: string
+        default: "SmartHomeLauncher.exe"
+      flows_dir:
+        description: "Directory containing Desktop faserf-ctl YAML flows"
+        type: string
+        default: "e2e/flows/desktop"
+      common_flows_dir:
+        description: "Optional directory containing cross-platform faserf-ctl YAML flows"
+        type: string
+        default: "e2e/flows/common"
+      mock_server_cmd:
+        description: "Optional background command to start local mock servers before Windows E2E"
+        type: string
+        default: ""
+      control_port:
+        description: "Loopback HTTP port passed to --control-api"
+        type: string
+        default: "18923"
+      gradle_test_task:
+        description: "Gradle task for Linux headless Compose Desktop UI tests"
+        type: string
+        default: ":app-desktop:test"
+      docker_compose_file:
+        description: "Optional docker-compose file for Linux E2E fixtures"
+        type: string
+        default: ""
+      run_windows:
+        description: "Run Windows installer + faserf-ctl E2E job"
+        type: boolean
+        default: true
+      run_linux:
+        description: "Run Linux xvfb-run Compose UI test job"
+        type: boolean
+        default: true
+      template_ref:
+        description: "FaserF/repo-template ref used to install faserf-ctl"
+        type: string
+        default: "v10"
+      python_version:
+        description: "Python version for faserf-ctl and mock servers"
+        type: string
+        default: "3.14"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+jobs:
+  windows-e2e:
+    name: Windows Installer & Control E2E
+    if: ${{ inputs.run_windows }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Checkout repo-template (faserf-ctl)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: .repo-template
+          sparse-checkout: packages/faserf-ctl
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install faserf-ctl
+        shell: pwsh
+        run: python -m pip install --upgrade pip && python -m pip install ./.repo-template/packages/faserf-ctl
+
+      - name: Download Windows Installer Artifact
+        if: ${{ inputs.installer_artifact_name != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.installer_artifact_name }}
+          path: .e2e-installer
+
+      - name: Silent Install, Run faserf-ctl Flows & Verify Uninstall
+        shell: pwsh
+        env:
+          INSTALLER_GLOB: ${{ inputs.installer_glob }}
+          APP_EXE_RELPATH: ${{ inputs.app_exe_relpath }}
+          FLOWS_DIR: ${{ inputs.flows_dir }}
+          COMMON_FLOWS_DIR: ${{ inputs.common_flows_dir }}
+          MOCK_SERVER_CMD: ${{ inputs.mock_server_cmd }}
+          CONTROL_PORT: ${{ inputs.control_port }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path ".e2e-out" | Out-Null
+          $installDir = Join-Path $env:RUNNER_TEMP "faserf-desktop-install"
+          $dataDir = Join-Path $env:RUNNER_TEMP "faserf-desktop-data"
+          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+
+          $installer = Get-ChildItem -Path ".e2e-installer" -Filter $env:INSTALLER_GLOB -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $installer) {
+            throw "No installer matching '$env:INSTALLER_GLOB' found in .e2e-installer"
+          }
+
+          Write-Host "Installing $($installer.FullName) silently into $installDir"
+          $installProc = Start-Process -FilePath $installer.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$installDir" -Wait -PassThru
+          if ($installProc.ExitCode -ne 0) {
+            throw "Silent installer exited with code $($installProc.ExitCode)"
+          }
+
+          $appExe = Join-Path $installDir $env:APP_EXE_RELPATH
+          if (-not (Test-Path $appExe)) {
+            throw "Installed app executable not found at $appExe"
+          }
+
+          $mockProc = $null
+          $appProc = $null
+          try {
+            if ($env:MOCK_SERVER_CMD) {
+              Write-Host "Starting mock server: $env:MOCK_SERVER_CMD"
+              $mockProc = Start-Process -FilePath "pwsh" -ArgumentList "-NoProfile", "-Command", $env:MOCK_SERVER_CMD -PassThru
+              Start-Sleep -Seconds 3
+            }
+
+            Write-Host "Launching $appExe --control-api $env:CONTROL_PORT --data-dir $dataDir"
+            $appProc = Start-Process -FilePath $appExe -ArgumentList "--control-api", $env:CONTROL_PORT, "--data-dir", $dataDir -RedirectStandardOutput ".e2e-out/app-stdout.log" -RedirectStandardError ".e2e-out/app-stderr.log" -PassThru
+
+            $controlJson = Join-Path $dataDir "control.json"
+            $ready = $false
+            for ($i = 0; $i -lt 45; $i++) {
+              if (Test-Path $controlJson) {
+                faserf-ctl --target desktop --control-file $controlJson ping | Out-Null
+                if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+              }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) {
+              throw "Desktop control API did not become ready within 45s"
+            }
+
+            $flowArgs = @()
+            if ($env:COMMON_FLOWS_DIR -and (Test-Path $env:COMMON_FLOWS_DIR)) { $flowArgs += $env:COMMON_FLOWS_DIR }
+            if ($env:FLOWS_DIR -and (Test-Path $env:FLOWS_DIR)) { $flowArgs += $env:FLOWS_DIR }
+            if ($flowArgs.Count -gt 0) {
+              faserf-ctl --target desktop --control-file $controlJson run @flowArgs --out ".e2e-out/flows" --junit ".e2e-out/desktop-junit.xml"
+              if ($LASTEXITCODE -ne 0) {
+                throw "faserf-ctl desktop flows failed with exit code $LASTEXITCODE"
+              }
+            } else {
+              Write-Host "::warning::No flow directories found; ran control ping smoke only."
+            }
+          } finally {
+            if ($appProc -and -not $appProc.HasExited) { Stop-Process -Id $appProc.Id -Force -ErrorAction SilentlyContinue }
+            if ($mockProc -and -not $mockProc.HasExited) { Stop-Process -Id $mockProc.Id -Force -ErrorAction SilentlyContinue }
+          }
+
+          $uninstaller = Get-ChildItem -Path $installDir -Filter "unins*.exe" -File -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($uninstaller) {
+            Write-Host "Running silent uninstaller: $($uninstaller.FullName)"
+            $uninstProc = Start-Process -FilePath $uninstaller.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
+            if ($uninstProc.ExitCode -ne 0) {
+              throw "Silent uninstaller exited with code $($uninstProc.ExitCode)"
+            }
+            Start-Sleep -Seconds 2
+            if (Test-Path $appExe) {
+              throw "App executable still exists after uninstall: $appExe"
+            }
+          } else {
+            Write-Host "::warning::No unins*.exe found in $installDir; skipping uninstall check."
+          }
+
+      - name: Upload Windows E2E Artifacts
+        if: always() && hashFiles('.e2e-out/**') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        continue-on-error: true
+        with:
+          name: desktop-windows-e2e-artifacts
+          path: .e2e-out/
+          retention-days: 5
+
+  linux-compose-e2e:
+    name: Linux Headless Compose UI E2E
+    if: ${{ inputs.run_linux }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Install xvfb
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb
+
+      - name: Start Docker Fixtures
+        if: ${{ inputs.docker_compose_file != '' }}
+        env:
+          COMPOSE_FILE: ${{ inputs.docker_compose_file }}
+        run: |
+          if [ -f "$COMPOSE_FILE" ]; then
+            docker compose -f "$COMPOSE_FILE" up -d --wait
+          else
+            echo "::warning::Docker compose file '$COMPOSE_FILE' not found; running without fixtures."
+          fi
+
+      - name: Run Headless Compose UI Tests
+        env:
+          GRADLE_TASK: ${{ inputs.gradle_test_task }}
+        run: |
+          chmod +x ./gradlew
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew --no-daemon $GRADLE_TASK
+
+      - name: Stop Docker Fixtures
+        if: always() && inputs.docker_compose_file != ''
+        env:
+          COMPOSE_FILE: ${{ inputs.docker_compose_file }}
+        run: |
+          if [ -f "$COMPOSE_FILE" ]; then
+            docker compose -f "$COMPOSE_FILE" down -v --remove-orphans || true
+          fi
+
+      - name: Upload Linux Compose UI Test Reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        continue-on-error: true
+        with:
+          name: desktop-linux-compose-e2e-artifacts
+          path: |
+            **/build/test-results/test/**
+            **/build/reports/tests/test/**
+          if-no-files-found: ignore
+          retention-days: 5

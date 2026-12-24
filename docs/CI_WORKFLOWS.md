@@ -54,7 +54,8 @@ flowchart LR
 | `reusable-release.yml` | 4-Stage Release Confidence Gate | `resolve-plan` → blocking `pre-release-ci` (`full` on stable) → `ai-verify` → publish + `SHA256SUMS.txt` → `post-release-verify` |
 | `reusable-docker-build.yml` | GHCR Build + Health & Rollback | Multi-arch QEMU build, stack snapshot, deploy, health poll, and failure alert |
 | `reusable-android-apk.yml` | Android APK Build & Sign | Gradle APK build for companion and standalone Android apps |
-| `reusable-android-e2e.yml` | Android Emulator E2E | Automated instrumentation / UI smoke tests against Android runtime |
+| `reusable-android-e2e.yml` | Virtual Android E2E | Uniform containerized Redroid (`redroid/redroid:15.0.0_64only-latest`) + `faserf-ctl` / Maestro / crash scan |
+| `reusable-desktop-e2e.yml` | Desktop Installer & Compose E2E | Windows silent install/control/uninstall + Linux `xvfb-run` Compose UI tests against Docker fixtures |
 | `reusable-android-maven-publish.yml` | Maven AAR Publish | Publishes `de.faserf` packages from `android-packages/` to GitHub Packages |
 | `reusable-flutter-ci.yml` | Flutter CI & Targets | Companion workflows: `reusable-flutter-web.yml`, `reusable-flutter-apk.yml`, `reusable-flutter-windows.yml` |
 | `reusable-codeql.yml` | CodeQL Static Analysis | Language-aware security scanning across PRs and default branch |

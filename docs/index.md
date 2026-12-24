@@ -85,6 +85,7 @@ flowchart TB
 | :--- | :--- |
 | [Python & Go SDKs](PYTHON_AND_GO_SDKS.md) | `faserf-ha-templates`, `faserf-addon-sdk`, `faserf-update-core`, `faserf-ai-core`, and `go/updatecheck` |
 | [Android Packages](ANDROID_PACKAGES.md) | Compose design system, updater modules, and shared Kotlin libraries (`de.faserf`) |
+| [App Control & E2E](app-control.md) | Unified `app-control-core`, `faserf-ctl` CLI/runner, and reusable Desktop/Android E2E workflows |
 | [Unified Logging](logging.md) | Cross-stack logging contract, secret redaction, ring buffer, and frontend → HA bridge |
 | [MCP Server Standard](mcp-server-standard.md) | Opt-in stateless Streamable HTTP MCP core (`2025-03-26`) for add-ons and integrations |
 | [Unified Update Platform](updates.md) | Zero-token GitHub Releases update engine, SHA-256 verification, and atomic rollback |

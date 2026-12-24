@@ -45,6 +45,7 @@ All 26 modules declared in `android-packages/settings.gradle.kts`, grouped by ar
 | `:pixel-ai-core` | AAR | `:ecosystem-core` | On-device / Pixel AI integration helpers |
 | `:recommendation-core` | JVM JAR | — | Cross-app recommendation ranking & contracts |
 | `:plugin-core` | JVM JAR | — | Shared plugin manifest & lifecycle contracts |
+| `:app-control-core` | JVM JAR | — | Unified app control protocol codec, `ControlRegistry`, `ControlTarget` & `ControlDispatcher` |
 
 ### Connectivity, Hubs & Personalization
 

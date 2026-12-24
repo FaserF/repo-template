@@ -1,4 +1,4 @@
-name: Reusable Virtual Android E2E (Maestro / UIAutomator)
+name: Reusable Virtual Android E2E (Redroid / faserf-ctl / Maestro)
 
 on:
   workflow_call:
@@ -20,7 +20,7 @@ on:
         type: string
         default: ""
       dpad_smoke_keys:
-        description: "Optional space-separated Android keycodes to replay during smoke test (e.g. '22 20 19 4')"
+        description: "Optional space-separated Android keycodes to replay during smoke test"
         type: string
         default: ""
       verify_script:
@@ -35,18 +35,30 @@ on:
         description: "Capture dumpsys gfxinfo frame timing stats into .e2e-out/gfxinfo.txt"
         type: boolean
         default: true
+      ctl_flows_dir:
+        description: "Optional directory containing faserf-ctl YAML flows"
+        type: string
+        default: ""
+      common_flows_dir:
+        description: "Optional directory containing shared common faserf-ctl YAML flows"
+        type: string
+        default: ""
       maestro_flows_dir:
         description: "Directory containing Maestro YAML flows (runs if directory exists)"
         type: string
         default: ".maestro"
       uiautomator_test_package:
-        description: "Optional instrumentation runner target (e.g. com.example.test/androidx.test.runner.AndroidJUnitRunner)"
+        description: "Optional instrumentation runner target"
         type: string
         default: ""
       adb_target:
-        description: "Virtual Android ADB endpoint override (falls back to VIRTUAL_ANDROID_ADB var/secret)"
+        description: "Virtual Android ADB endpoint override (falls back to VIRTUAL_ANDROID_ADB or local Redroid container)"
         type: string
         default: ""
+      virtual_android_image:
+        description: "Prebuilt Virtual Android Docker image used uniformly on Dell self-hosted and ubuntu-latest"
+        type: string
+        default: "redroid/redroid:15.0.0_64only-latest"
       continue_on_unavailable:
         description: "Warn, report in summary, and succeed when Virtual Android / ADB is offline"
         type: boolean
@@ -55,6 +67,14 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', 'dell-worker', 'virtual-android', or 'auto')"
         type: string
         default: "auto"
+      template_ref:
+        description: "FaserF/repo-template ref used to install faserf-ctl"
+        type: string
+        default: "v10"
+      python_version:
+        description: "Python version for faserf-ctl"
+        type: string
+        default: "3.14"
     secrets:
       VIRTUAL_ANDROID_ADB:
         required: false
@@ -64,16 +84,35 @@ permissions:
 
 concurrency:
   group: android-e2e-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   android-e2e:
-    name: Virtual Android E2E (Maestro / UIAutomator)
+    name: Virtual Android E2E (Redroid / faserf-ctl / Maestro)
     timeout-minutes: 25
-    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || (inputs.runner == 'virtual-android' && fromJSON('["self-hosted", "linux", "dell-worker", "virtual-android"]') || (inputs.runner == 'dell-worker' && fromJSON('["self-hosted", "linux", "dell-worker"]') || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest'))) }}
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'virtual-android' || inputs.runner == 'dell-worker') && fromJSON('["self-hosted", "linux", "dell-worker"]') || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest')) }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Checkout repo-template (faserf-ctl)
+        if: ${{ inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: .repo-template
+          sparse-checkout: packages/faserf-ctl
+
+      - name: Setup Python & faserf-ctl
+        if: ${{ inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install faserf-ctl
+        if: ${{ inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '' }}
+        run: python3 -m pip install --quiet ./.repo-template/packages/faserf-ctl
 
       - name: Download APK Artifact
         if: ${{ inputs.apk_artifact_name != '' }}
@@ -82,12 +121,13 @@ jobs:
           name: ${{ inputs.apk_artifact_name }}
           path: .e2e-apk
 
-      - name: Ensure ADB & Check Virtual Android Availability
+      - name: Ensure ADB & Start Prebuilt Virtual Android Container
         id: adb-check
         env:
           INPUT_ADB_TARGET: ${{ inputs.adb_target }}
           SECRET_ADB_TARGET: ${{ secrets.VIRTUAL_ANDROID_ADB }}
           VAR_ADB_TARGET: ${{ vars.VIRTUAL_ANDROID_ADB }}
+          VIRTUAL_ANDROID_IMAGE: ${{ inputs.virtual_android_image }}
           CONTINUE_UNAVAILABLE: ${{ inputs.continue_on_unavailable }}
         run: |
           if ! command -v adb >/dev/null 2>&1; then
@@ -96,31 +136,69 @@ jobs:
             fi
           fi
           TARGET="${INPUT_ADB_TARGET:-${SECRET_ADB_TARGET:-${VAR_ADB_TARGET:-${VIRTUAL_ANDROID_ADB:-}}}}"
-          if ! command -v adb >/dev/null 2>&1 || [ -z "$TARGET" ]; then
+          STARTED_CONTAINER="false"
+
+          probe_adb() {
+            local ep="$1"
+            timeout 15 adb connect "$ep" >/dev/null 2>&1 && timeout 15 adb -s "$ep" shell getprop ro.build.version.release >/tmp/android_ver.txt 2>/dev/null
+          }
+
+          if [ -n "$TARGET" ] && command -v adb >/dev/null 2>&1 && probe_adb "$TARGET"; then
+            echo "Connected to existing Virtual Android target: $TARGET"
+          elif command -v docker >/dev/null 2>&1 && command -v adb >/dev/null 2>&1; then
+            echo "Starting prebuilt Virtual Android container ($VIRTUAL_ANDROID_IMAGE)..."
+            docker rm -f faserf-virtual-android >/dev/null 2>&1 || true
+            BINDER_ARGS=""
+            if [ -d /dev/binderfs ]; then
+              BINDER_ARGS="-v /dev/binderfs:/dev/binderfs:rw"
+            else
+              sudo modprobe binder_linux devices="binder,hwbinder,vndbinder" 2>/dev/null || true
+            fi
+            # shellcheck disable=SC2086
+            if docker run -d --name faserf-virtual-android --privileged $BINDER_ARGS \
+              -p 127.0.0.1:5555:5555 \
+              "$VIRTUAL_ANDROID_IMAGE" \
+              androidboot.redroid_gpu_mode=guest \
+              androidboot.use_memfd=1 >/dev/null 2>&1; then
+              STARTED_CONTAINER="true"
+              TARGET="127.0.0.1:5555"
+              BOOTED="false"
+              for _ in $(seq 1 40); do
+                if probe_adb "$TARGET"; then
+                  BOOT_OK="$(timeout 10 adb -s "$TARGET" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)"
+                  if [ "$BOOT_OK" = "1" ]; then
+                    BOOTED="true"
+                    break
+                  fi
+                fi
+                sleep 3
+              done
+              if [ "$BOOTED" != "true" ]; then
+                docker logs --tail 50 faserf-virtual-android || true
+                TARGET=""
+              fi
+            fi
+          fi
+
+          if [ -z "$TARGET" ] || ! [ -s /tmp/android_ver.txt ]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
-            MSG="Virtual Android ADB unavailable (adb binary or VIRTUAL_ANDROID_ADB missing)."
+            echo "started_container=$STARTED_CONTAINER" >> "$GITHUB_OUTPUT"
+            MSG="Virtual Android unavailable (external ADB unreachable and container '$VIRTUAL_ANDROID_IMAGE' did not boot)."
             echo "::warning::$MSG"
             echo "### Virtual Android E2E: Skipped" >> "$GITHUB_STEP_SUMMARY"
             echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
             if [ "$CONTINUE_UNAVAILABLE" != "true" ]; then exit 1; fi
             exit 0
           fi
-          if ! timeout 15 adb connect "$TARGET" >/dev/null 2>&1 || ! timeout 15 adb -s "$TARGET" shell getprop ro.build.version.release >/tmp/android_ver.txt 2>/dev/null; then
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            MSG="Virtual Android target '$TARGET' unreachable."
-            echo "::warning::$MSG"
-            echo "### Virtual Android E2E: Skipped" >> "$GITHUB_STEP_SUMMARY"
-            echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
-            if [ "$CONTINUE_UNAVAILABLE" != "true" ]; then exit 1; fi
-            exit 0
-          fi
+
           VER="$(tr -d '\r\n' < /tmp/android_ver.txt)"
           {
             echo "available=true"
             echo "target=$TARGET"
             echo "android_version=$VER"
+            echo "started_container=$STARTED_CONTAINER"
           } >> "$GITHUB_OUTPUT"
-          echo "Connected to Virtual Android ($TARGET, Android $VER)"
+          echo "Connected to Virtual Android ($TARGET, Android $VER, container=$STARTED_CONTAINER)"
 
       - name: Install APK & Verify Package Version
         if: steps.adb-check.outputs.available == 'true'
@@ -141,25 +219,24 @@ jobs:
             if ! INSTALL_OUT="$(adb -s "$ADB_TARGET" install -r -g "$APK_FILE" 2>&1)"; then
               echo "$INSTALL_OUT"
               if [ -n "$PACKAGE_NAME" ] && echo "$INSTALL_OUT" | grep -Eq "INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_VERSION_DOWNGRADE"; then
-                echo "Signature/version mismatch on virtual testbed; uninstalling stale $PACKAGE_NAME and reinstalling..."
                 adb -s "$ADB_TARGET" uninstall "$PACKAGE_NAME" || true
                 adb -s "$ADB_TARGET" install -r -g "$APK_FILE"
               else
                 exit 1
               fi
-            else
-              echo "$INSTALL_OUT"
             fi
           fi
           if [ -n "$PACKAGE_NAME" ]; then
             adb -s "$ADB_TARGET" shell dumpsys package "$PACKAGE_NAME" | grep -m1 versionName | tee .e2e-out/version.txt || true
           fi
 
-      - name: Run Maestro or UIAutomator Scenarios
+      - name: Run faserf-ctl, Maestro & Verification Scenarios
         if: steps.adb-check.outputs.available == 'true'
         env:
           ADB_TARGET: ${{ steps.adb-check.outputs.target }}
           ANDROID_VERSION: ${{ steps.adb-check.outputs.android_version }}
+          CTL_FLOWS_DIR: ${{ inputs.ctl_flows_dir }}
+          COMMON_FLOWS_DIR: ${{ inputs.common_flows_dir }}
           FLOWS_DIR: ${{ inputs.maestro_flows_dir }}
           UI_RUNNER: ${{ inputs.uiautomator_test_package }}
           PACKAGE_NAME: ${{ inputs.package_name }}
@@ -171,21 +248,7 @@ jobs:
         run: |
           mkdir -p .e2e-out
           adb -s "$ADB_TARGET" logcat -c || true
-          if [ -n "$FLOWS_DIR" ] && [ -d "$FLOWS_DIR" ] && find "$FLOWS_DIR" -name '*.yaml' -o -name '*.yml' | grep -q .; then
-            if ! command -v maestro >/dev/null 2>&1; then
-              curl -Ls "https://get.maestro.mobile.dev" | bash || true
-              export PATH="$PATH:$HOME/.maestro/bin"
-            fi
-            if command -v maestro >/dev/null 2>&1; then
-              echo "Running Maestro flows from $FLOWS_DIR"
-              maestro --device "$ADB_TARGET" test "$FLOWS_DIR" --format junit --output .e2e-out/maestro-report.xml
-            else
-              echo "::warning::Maestro CLI could not be installed; falling back to smoke launch."
-            fi
-          elif [ -n "$UI_RUNNER" ]; then
-            echo "Running UIAutomator runner: $UI_RUNNER"
-            adb -s "$ADB_TARGET" shell am instrument -w "$UI_RUNNER" | tee .e2e-out/uiautomator.log
-          fi
+
           if [ -n "$MAIN_ACTIVITY" ]; then
             adb -s "$ADB_TARGET" shell am start -W -n "$MAIN_ACTIVITY" || true
             sleep 4
@@ -193,31 +256,54 @@ jobs:
             adb -s "$ADB_TARGET" shell monkey -p "$PACKAGE_NAME" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
             sleep 5
           fi
+
+          CTL_STATUS="skipped"
+          CTL_PATHS=()
+          [ -n "$COMMON_FLOWS_DIR" ] && [ -d "$COMMON_FLOWS_DIR" ] && CTL_PATHS+=("$COMMON_FLOWS_DIR")
+          [ -n "$CTL_FLOWS_DIR" ] && [ -d "$CTL_FLOWS_DIR" ] && CTL_PATHS+=("$CTL_FLOWS_DIR")
+          if [ "${#CTL_PATHS[@]}" -gt 0 ] && command -v faserf-ctl >/dev/null 2>&1; then
+            echo "Running faserf-ctl flows: ${CTL_PATHS[*]}"
+            if faserf-ctl --target adb --serial "$ADB_TARGET" --package "${PACKAGE_NAME:-app.flick.tv}" run "${CTL_PATHS[@]}" --out .e2e-out/ctl --junit .e2e-out/android-ctl-junit.xml; then
+              CTL_STATUS="passed"
+            else
+              CTL_STATUS="failed"
+              echo "::error::faserf-ctl Android flows failed."
+              exit 1
+            fi
+          fi
+
+          if [ -n "$FLOWS_DIR" ] && [ -d "$FLOWS_DIR" ] && find "$FLOWS_DIR" -name '*.yaml' -o -name '*.yml' | grep -q .; then
+            if ! command -v maestro >/dev/null 2>&1; then
+              curl -Ls --connect-timeout 15 --max-time 60 "https://get.maestro.mobile.dev" | bash || true
+              export PATH="$PATH:$HOME/.maestro/bin"
+            fi
+            if command -v maestro >/dev/null 2>&1; then
+              maestro --device "$ADB_TARGET" test "$FLOWS_DIR" --format junit --output .e2e-out/maestro-report.xml
+            fi
+          elif [ -n "$UI_RUNNER" ]; then
+            adb -s "$ADB_TARGET" shell am instrument -w "$UI_RUNNER" | tee .e2e-out/uiautomator.log
+          fi
+
           if [ -n "$DPAD_SMOKE_KEYS" ]; then
             for keycode in $DPAD_SMOKE_KEYS; do
               adb -s "$ADB_TARGET" shell input keyevent "$keycode" || true
               sleep 1
             done
           fi
+
           VERIFY_STATUS="skipped"
-          if [ -n "$VERIFY_SCRIPT" ]; then
-            if [ -f "$VERIFY_SCRIPT" ]; then
-              echo "Running multi-view verification script: $VERIFY_SCRIPT"
-              if bash "$VERIFY_SCRIPT" "$ADB_TARGET" "$PACKAGE_NAME" ".e2e-out"; then
-                VERIFY_STATUS="passed"
-              else
-                VERIFY_STATUS="failed"
-                echo "::error::Verification script $VERIFY_SCRIPT failed."
-                exit 1
-              fi
+          if [ -n "$VERIFY_SCRIPT" ] && [ -f "$VERIFY_SCRIPT" ]; then
+            if bash "$VERIFY_SCRIPT" "$ADB_TARGET" "$PACKAGE_NAME" ".e2e-out"; then
+              VERIFY_STATUS="passed"
             else
-              echo "::warning::verify_script '$VERIFY_SCRIPT' not found in repo."
+              VERIFY_STATUS="failed"
+              echo "::error::Verification script $VERIFY_SCRIPT failed."
+              exit 1
             fi
           fi
+
           APP_PID=""
-          if [ -n "$PACKAGE_NAME" ]; then
-            APP_PID="$(adb -s "$ADB_TARGET" shell pidof "$PACKAGE_NAME" 2>/dev/null | tr -d '\r\n' || true)"
-          fi
+          [ -n "$PACKAGE_NAME" ] && APP_PID="$(adb -s "$ADB_TARGET" shell pidof "$PACKAGE_NAME" 2>/dev/null | tr -d '\r\n' || true)"
           GFX_SUMMARY="not captured"
           if [ "$CAPTURE_GFXINFO" = "true" ] && [ -n "$PACKAGE_NAME" ]; then
             adb -s "$ADB_TARGET" shell dumpsys gfxinfo "$PACKAGE_NAME" > .e2e-out/gfxinfo.txt 2>/dev/null || true
@@ -227,24 +313,24 @@ jobs:
           adb -s "$ADB_TARGET" exec-out screencap -p > .e2e-out/e2e-screen.png || true
           adb -s "$ADB_TARGET" logcat -d -t 500 > .e2e-out/logcat.txt || true
           CRASH_STATUS="clean"
-          if grep -Eq "FATAL EXCEPTION|ANR in " .e2e-out/logcat.txt; then
-            CRASH_STATUS="crash/ANR detected"
-          fi
+          grep -Eq "FATAL EXCEPTION|ANR in " .e2e-out/logcat.txt && CRASH_STATUS="crash/ANR detected"
           {
             echo "### Virtual Android E2E Summary"
             echo "- **Android Version:** \`$ANDROID_VERSION\`"
             echo "- **Package:** \`${PACKAGE_NAME:-n/a}\` (PID: \`${APP_PID:-not-running}\`)"
-            echo "- **Frame Stats:** $GFX_SUMMARY"
+            echo "- **faserf-ctl Flows:** $CTL_STATUS"
             echo "- **View Script:** $VERIFY_STATUS"
+            echo "- **Frame Stats:** $GFX_SUMMARY"
             echo "- **Logcat Check:** $CRASH_STATUS"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "$CRASH_STATUS" != "clean" ]; then
-            if [ "$FAIL_ON_CRASH" = "true" ]; then
-              echo "::error::Crash or ANR pattern detected in logcat; inspect artifact .e2e-out/logcat.txt"
-              exit 1
-            fi
-            echo "::warning::Crash or ANR pattern detected in logcat; inspect artifact .e2e-out/logcat.txt"
+          if [ "$CRASH_STATUS" != "clean" ] && [ "$FAIL_ON_CRASH" = "true" ]; then
+            echo "::error::Crash or ANR pattern detected in logcat; inspect .e2e-out/logcat.txt"
+            exit 1
           fi
+
+      - name: Cleanup Ephemeral Virtual Android Container
+        if: always() && steps.adb-check.outputs.started_container == 'true'
+        run: docker rm -f faserf-virtual-android >/dev/null 2>&1 || true
 
       - name: Upload E2E Artifacts
         if: always() && hashFiles('.e2e-out/**') != ''

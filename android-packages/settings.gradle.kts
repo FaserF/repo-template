@@ -35,4 +35,5 @@ include(
     ":wallpaper-style-core",
     ":notify-core",
     ":notify-android",
+    ":app-control-core",
 )
