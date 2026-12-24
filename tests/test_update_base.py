@@ -177,3 +177,136 @@ def test_lazy_update_cache_defers_disk_read(
     assert calls == 0
     assert entity._cache.store.get("FaserF/ha-demo").etag == "W/123"
     assert calls == 1
+
+
+@pytest.mark.asyncio
+async def test_self_update_skips_when_managed_by_marketplace(tmp_path: Path) -> None:
+    from faserf_ha_templates.self_update_base import (
+        async_setup_self_update,
+        is_managed_by_marketplace,
+    )
+
+    comp = tmp_path / "demo"
+    comp.mkdir()
+    (comp / "manifest.json").write_text(
+        json.dumps(
+            {
+                "domain": "demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "issue_tracker": "https://github.com/FaserF/ha-demo/issues",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    repo_obj = MagicMock()
+    repo_obj.data.full_name = "FaserF/ha-demo"
+    repo_obj.data.installed = True
+    manager = MagicMock()
+    manager.repositories.list_all.return_value = [repo_obj]
+
+    hass = MagicMock()
+    hass.data = {"marketplace": manager}
+    hass.config.path.return_value = str(tmp_path / ".faserf_update" / "demo-cache.json")
+    hass.config_entries.async_entries.return_value = []
+    hass.async_add_executor_job = lambda fn, *a: fn(*a)
+    hass.is_running = True
+    entry = MagicMock(domain="demo", options={})
+    added: list[object] = []
+
+    assert is_managed_by_marketplace(hass, "FaserF/ha-demo") is True
+    assert is_managed_by_marketplace(hass, "FaserF/ha-other") is False
+    result = await async_setup_self_update(
+        hass, entry, added.extend, component_dir=comp
+    )
+    assert result is False
+    assert added == []
+
+
+@pytest.mark.asyncio
+async def test_self_update_adds_entity_when_not_managed(tmp_path: Path) -> None:
+    from faserf_ha_templates.self_update_base import async_setup_self_update
+
+    comp = tmp_path / "demo"
+    comp.mkdir()
+    (comp / "manifest.json").write_text(
+        json.dumps(
+            {
+                "domain": "demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "issue_tracker": "https://github.com/FaserF/ha-demo/issues",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    hass = MagicMock()
+    hass.data = {}
+    hass.config.path.return_value = str(tmp_path / ".faserf_update" / "demo-cache.json")
+    hass.config_entries.async_entries.return_value = []
+    hass.async_add_executor_job = lambda fn, *a: fn(*a)
+    hass.is_running = True
+    entry = MagicMock(domain="demo", options={})
+    added: list[object] = []
+
+    result = await async_setup_self_update(
+        hass, entry, added.extend, component_dir=comp
+    )
+    assert result is True
+    assert len(added) == 1
+
+
+@pytest.mark.asyncio
+async def test_self_update_defers_until_started_when_marketplace_pending(
+    tmp_path: Path,
+) -> None:
+    from faserf_ha_templates.self_update_base import async_setup_self_update
+
+    comp = tmp_path / "demo"
+    comp.mkdir()
+    (comp / "manifest.json").write_text(
+        json.dumps(
+            {
+                "domain": "demo",
+                "name": "Demo",
+                "version": "1.0.0",
+                "issue_tracker": "https://github.com/FaserF/ha-demo/issues",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    listeners: list[object] = []
+    hass = MagicMock()
+    hass.data = {}
+    hass.config.path.return_value = str(tmp_path / ".faserf_update" / "demo-cache.json")
+    hass.config_entries.async_entries.side_effect = lambda d: (
+        [MagicMock(runtime_data=None)] if d == "marketplace" else []
+    )
+    hass.async_add_executor_job = lambda fn, *a: fn(*a)
+    hass.is_running = False
+    hass.bus.async_listen_once.side_effect = lambda _ev, cb: (
+        listeners.append(cb) or (lambda: None)
+    )
+    entry = MagicMock(domain="demo", options={})
+    added: list[object] = []
+
+    result = await async_setup_self_update(
+        hass, entry, added.extend, component_dir=comp
+    )
+    assert result is False
+    assert added == []
+    assert len(listeners) == 1
+
+    # Simulate marketplace initializing before EVENT_HOMEASSISTANT_STARTED fires
+    repo_obj = MagicMock()
+    repo_obj.data.full_name = "FaserF/ha-demo"
+    repo_obj.data.installed = True
+    manager = MagicMock()
+    manager.repositories = {"1": repo_obj}
+    hass.data["marketplace"] = manager
+
+    await listeners[0]()  # type: ignore[operator]
+    assert added == []
