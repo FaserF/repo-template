@@ -74,6 +74,8 @@ class AISolverTests(unittest.TestCase):
             }
             with (
                 patch.dict(os.environ, env_updates, clear=False),
+                patch.object(solver, "acquire_lease", return_value=(True, "ok")),
+                patch.object(solver, "release_lease"),
                 patch.object(solver, "count_recent_auto_commits", return_value=0),
                 patch.object(
                     solver, "build_context_prompt", return_value=("prompt", [])
@@ -114,6 +116,8 @@ class AISolverTests(unittest.TestCase):
             )
             with (
                 patch.dict(os.environ, env_updates, clear=False),
+                patch.object(solver, "acquire_lease", return_value=(True, "ok")),
+                patch.object(solver, "release_lease"),
                 patch.object(solver, "count_recent_auto_commits", return_value=0),
                 patch.object(
                     solver, "build_context_prompt", return_value=("prompt", [])
@@ -125,6 +129,8 @@ class AISolverTests(unittest.TestCase):
 
             with (
                 patch.dict(os.environ, env_updates, clear=False),
+                patch.object(solver, "acquire_lease", return_value=(True, "ok")),
+                patch.object(solver, "release_lease"),
                 patch.object(solver, "count_recent_auto_commits", return_value=0),
                 patch.object(
                     solver, "build_context_prompt", return_value=("prompt", [])
