@@ -101,14 +101,14 @@ const {
                   {hasDual ? (
                     <>
                       <picture class="faserf-theme-img faserf-theme-img--light">
-                        <img src={tab.lightImage} alt={tab.imageAlt || tab.title} loading="lazy" decoding="async" />
+                        <img src={tab.lightImage} alt={tab.imageAlt || tab.title} width="1440" height="900" loading="lazy" decoding="async" />
                       </picture>
                       <picture class="faserf-theme-img faserf-theme-img--dark">
-                        <img src={tab.darkImage} alt={tab.imageAlt || tab.title} loading="lazy" decoding="async" />
+                        <img src={tab.darkImage} alt={tab.imageAlt || tab.title} width="1440" height="900" loading="lazy" decoding="async" />
                       </picture>
                     </>
                   ) : (
-                    <img class="faserf-theme-img" src={single} alt={tab.imageAlt || tab.title} loading="lazy" decoding="async" />
+                    <img class="faserf-theme-img" src={single} alt={tab.imageAlt || tab.title} width="1440" height="900" loading="lazy" decoding="async" />
                   )}
                 </div>
               )}

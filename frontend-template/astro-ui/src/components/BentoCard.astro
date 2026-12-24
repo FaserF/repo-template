@@ -69,14 +69,14 @@ const isExt = Boolean(href?.startsWith("http"));
       {hasDual ? (
         <>
           <picture class="faserf-theme-img faserf-theme-img--light">
-            <img src={lightImage} alt={imageAlt || title} loading="lazy" decoding="async" />
+            <img src={lightImage} alt={imageAlt || title} width="1440" height="900" loading="lazy" decoding="async" />
           </picture>
           <picture class="faserf-theme-img faserf-theme-img--dark">
-            <img src={darkImage} alt={imageAlt || title} loading="lazy" decoding="async" />
+            <img src={darkImage} alt={imageAlt || title} width="1440" height="900" loading="lazy" decoding="async" />
           </picture>
         </>
       ) : (
-        <img class="faserf-theme-img" src={single} alt={imageAlt || title} loading="lazy" decoding="async" />
+        <img class="faserf-theme-img" src={single} alt={imageAlt || title} width="1440" height="900" loading="lazy" decoding="async" />
       )}
     </div>
   )}
