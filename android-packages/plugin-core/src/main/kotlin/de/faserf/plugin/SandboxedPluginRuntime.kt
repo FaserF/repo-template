@@ -148,6 +148,14 @@ class SandboxedPluginRuntime(
     private val limits: PluginExecutionLimits = PluginExecutionLimits(),
 ) {
     private val storages = ConcurrentHashMap<String, PluginScopedStorage>()
+    private val rhinoSandbox = RhinoPluginSandbox(
+        httpClient = httpClient,
+        limits = RhinoSandboxLimits(
+            timeoutMs = limits.timeoutMs.coerceAtLeast(5_000L),
+            maxHttpRequests = limits.maxHttpRequests,
+            maxPayloadBytes = limits.maxPayloadBytes,
+        ),
+    )
 
     fun storageFor(slug: String): PluginScopedStorage =
         storages.getOrPut(slug) { InMemoryPluginScopedStorage(limits) }
@@ -188,9 +196,13 @@ class SandboxedPluginRuntime(
             throw PluginSecurityException("Plugin source exceeds max payload size (${limits.maxPayloadBytes} bytes)")
         }
         withTimeout(limits.timeoutMs) {
+            val trimmedSource = pluginSource.trim()
+            val storage = storageFor(manifest.slug)
+            if (!trimmedSource.startsWith("{") && !JSON_HOOK_BLOCK.containsMatchIn(pluginSource)) {
+                return@withTimeout executeRhinoHook(manifest, pluginSource, hook, context, storage)
+            }
             val hooksObj = extractHooksObject(pluginSource)
             val hookSpec = hooksObj.opt(hook.wireName) ?: return@withTimeout JSONObject()
-            val storage = storageFor(manifest.slug)
             var httpCount = 0
 
             val resultObj = when (hookSpec) {
@@ -220,6 +232,35 @@ class SandboxedPluginRuntime(
             }
             resultObj
         }
+    }
+
+    private fun executeRhinoHook(
+        manifest: PluginManifest,
+        source: String,
+        hook: PluginHook,
+        context: JSONObject,
+        storage: PluginScopedStorage,
+    ): JSONObject {
+        val result = when (hook) {
+            PluginHook.ON_HOME_SHELVES -> rhinoSandbox.invokeFunction(
+                manifest, source, "homeShelves", listOf(context), storage, listOf("onHomeShelves"),
+            )
+            PluginHook.ON_SEARCH -> rhinoSandbox.invokeFunction(
+                manifest, source, "search", listOf(context.optString("query", ""), context), storage, listOf("onSearch"),
+            )
+            PluginHook.ON_ACTION -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "executeAction",
+                listOf(context.optString("actionId", ""), context.optJSONObject("params") ?: JSONObject(), context),
+                storage,
+                listOf("onAction"),
+            )
+            PluginHook.ON_SETTINGS_CHANGED -> rhinoSandbox.invokeFunction(
+                manifest, source, "onSettingsChanged", listOf(context), storage, listOf("healthCheck"),
+            )
+        }
+        return result.getOrThrow()
     }
 
     companion object {
@@ -267,6 +308,7 @@ class SandboxedPluginRuntime(
             if (scheme != "http" && scheme != "https") return false
             if (!uri.userInfo.isNullOrEmpty()) return false
             val host = uri.host?.lowercase() ?: return false
+            if (isBlockedMetadataHost(host)) return false
             return allowedDomains.any { rawRule ->
                 val rule = rawRule.trim().lowercase()
                 when {
@@ -278,6 +320,15 @@ class SandboxedPluginRuntime(
                     else -> host == rule
                 }
             }
+        }
+
+        private fun isBlockedMetadataHost(host: String): Boolean {
+            val clean = host.trim('[', ']').lowercase()
+            return clean == "169.254.169.254" ||
+                clean.startsWith("169.254.") ||
+                clean == "metadata.google.internal" ||
+                clean == "metadata.goog" ||
+                clean == "fd00:ec2::254"
         }
 
         private fun extractHooksObject(source: String): JSONObject {

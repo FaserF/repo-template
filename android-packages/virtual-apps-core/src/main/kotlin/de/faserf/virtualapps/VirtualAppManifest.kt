@@ -58,6 +58,7 @@ data class VirtualAppManifest(
     val supportsOffline: Boolean = false,
     val defaultAliasOnPhone: Boolean = false,
     val defaultAliasOnTv: Boolean = false,
+    val enabledByDefault: Boolean = true,
     val legacyIds: List<String> = emptyList(),
 ) {
     fun supportsFormFactor(isTv: Boolean): Boolean = if (isTv) supportsTv else supportsPhone

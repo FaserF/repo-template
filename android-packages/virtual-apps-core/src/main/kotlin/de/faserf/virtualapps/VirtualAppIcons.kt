@@ -9,9 +9,12 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
@@ -20,6 +23,7 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -46,6 +50,10 @@ object VirtualAppIcons {
         "agy", "agents" -> Icons.Rounded.AutoAwesome
         "integrations" -> Icons.Rounded.Extension
         "updates" -> Icons.Rounded.SystemUpdate
+        "store" -> Icons.Rounded.ShoppingBag
+        "streaming_hub" -> Icons.Rounded.LiveTv
+        "messaging_hub" -> Icons.Rounded.Forum
+        "google_home" -> Icons.Rounded.Home
         "automations" -> Icons.Rounded.Bolt
         "news" -> Icons.Rounded.Newspaper
         "coding_fleet" -> Icons.Rounded.Code
@@ -69,6 +77,10 @@ object VirtualAppIcons {
         VirtualAppRegistry.CORE_AGENTS -> FaserfEcoAccents.App.accent
         VirtualAppRegistry.CORE_INTEGRATIONS -> FaserfEcoAccents.Ha.accent
         VirtualAppRegistry.CORE_UPDATES -> FaserfEcoAccents.Nexscore.accent
+        VirtualAppRegistry.CORE_STORE -> FaserfEcoAccents.Nexscore.accent
+        VirtualAppRegistry.CORE_STREAMING_HUB -> FaserfEcoAccents.Jellyfin.accent
+        VirtualAppRegistry.CORE_MESSAGING_HUB -> FaserfEcoAccents.App.accent
+        VirtualAppRegistry.CORE_GOOGLE_HOME -> FaserfEcoAccents.Ha.accent
         VirtualAppRegistry.HERMES_FINANCE -> FaserfEcoAccents.Nexscore.accent
         VirtualAppRegistry.HERMES_GAMESEERR -> FaserfEcoAccents.Switchcraft.accent
         VirtualAppRegistry.HERMES_MONITOR,

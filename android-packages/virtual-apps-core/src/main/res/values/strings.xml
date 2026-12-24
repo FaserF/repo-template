@@ -26,4 +26,12 @@
     <string name="vapp_core_integrations_sub">Connected servers, plugins &amp; extensions</string>
     <string name="vapp_core_updates_title">Updates</string>
     <string name="vapp_core_updates_sub">App updates, release notes &amp; channel manager</string>
+    <string name="vapp_core_store_title">Store</string>
+    <string name="vapp_core_store_sub">F-Droid, GitHub Releases, Play Market &amp; WinGet apps</string>
+    <string name="vapp_core_streaming_hub_title">Streaming Hub</string>
+    <string name="vapp_core_streaming_hub_sub">Unified Netflix, Prime Video &amp; Disney+ watchlist</string>
+    <string name="vapp_core_messaging_hub_title">Messaging Hub</string>
+    <string name="vapp_core_messaging_hub_sub">Unified inbox across WhatsApp, Telegram &amp; Signal</string>
+    <string name="vapp_core_google_home_title">Google Home</string>
+    <string name="vapp_core_google_home_sub">Smart home rooms, devices &amp; Gemini assistant</string>
 </resources>

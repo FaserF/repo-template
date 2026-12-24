@@ -2,7 +2,7 @@
 package de.faserf.virtualapps
 
 /**
- * Canonical registry of the Core 9 apps and 12 Hermes domain virtual apps (21 total).
+ * Canonical registry of the Core 13 apps and 12 Hermes domain virtual apps (25 total).
  */
 object VirtualAppRegistry {
     const val CORE_SETTINGS = "settings"
@@ -14,6 +14,10 @@ object VirtualAppRegistry {
     const val CORE_AGENTS = "agents"
     const val CORE_INTEGRATIONS = "integrations"
     const val CORE_UPDATES = "updates"
+    const val CORE_STORE = "store"
+    const val CORE_STREAMING_HUB = "streaming_hub"
+    const val CORE_MESSAGING_HUB = "messaging_hub"
+    const val CORE_GOOGLE_HOME = "google_home"
 
     const val HERMES_CHATS = "chats"
     const val HERMES_MONITOR = "monitor"
@@ -145,6 +149,66 @@ object VirtualAppRegistry {
             supportsOffline = true,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
+            enabledByDefault = true,
+        ),
+        VirtualAppManifest(
+            id = CORE_STORE,
+            virtualPackage = "de.faserf.virtual.store",
+            title = "Store",
+            subtitle = "F-Droid, GitHub Releases, Play Market & WinGet apps",
+            category = VirtualAppCategory.CORE,
+            iconKey = "store",
+            deepLinkUri = "faserf-app://store",
+            aliasClassName = "de.faserf.virtualapps.alias.StoreAlias",
+            supportsOffline = true,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+            enabledByDefault = true,
+        ),
+        VirtualAppManifest(
+            id = CORE_STREAMING_HUB,
+            virtualPackage = "de.faserf.virtual.streaminghub",
+            title = "Streaming Hub",
+            subtitle = "Unified Netflix, Prime Video & Disney+ watchlist",
+            category = VirtualAppCategory.CORE,
+            iconKey = "streaming_hub",
+            deepLinkUri = "faserf-app://streaming-hub",
+            aliasClassName = "de.faserf.virtualapps.alias.StreamingHubAlias",
+            supportsOffline = false,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+            enabledByDefault = true,
+            legacyIds = listOf("streaming-hub"),
+        ),
+        VirtualAppManifest(
+            id = CORE_MESSAGING_HUB,
+            virtualPackage = "de.faserf.virtual.messaginghub",
+            title = "Messaging Hub",
+            subtitle = "Unified inbox across WhatsApp, Telegram & Signal",
+            category = VirtualAppCategory.CORE,
+            iconKey = "messaging_hub",
+            deepLinkUri = "faserf-app://messaging-hub",
+            aliasClassName = "de.faserf.virtualapps.alias.MessagingHubAlias",
+            supportsOffline = true,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+            enabledByDefault = true,
+            legacyIds = listOf("messaging-hub"),
+        ),
+        VirtualAppManifest(
+            id = CORE_GOOGLE_HOME,
+            virtualPackage = "de.faserf.virtual.googlehome",
+            title = "Google Home",
+            subtitle = "Smart home rooms, devices & Gemini assistant",
+            category = VirtualAppCategory.CORE,
+            iconKey = "google_home",
+            deepLinkUri = "faserf-app://google-home",
+            aliasClassName = "de.faserf.virtualapps.alias.GoogleHomeAlias",
+            supportsOffline = false,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = true,
+            enabledByDefault = true,
+            legacyIds = listOf("google-home"),
         ),
     )
 
@@ -288,8 +352,12 @@ object VirtualAppRegistry {
         }
     }
 
-    fun findByDeepLink(uri: String?): VirtualAppManifest? =
-        VirtualAppManifest.parseDeepLinkId(uri)?.let(::findById)
+    fun findByDeepLink(uri: String?): VirtualAppManifest? {
+        val parsed = VirtualAppManifest.parseDeepLinkId(uri) ?: return null
+        return allApps.firstOrNull {
+            VirtualAppManifest.parseDeepLinkId(it.deepLinkUri).equals(parsed, ignoreCase = true)
+        } ?: findById(parsed)
+    }
 
     fun appsForFormFactor(
         isTv: Boolean,

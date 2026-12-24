@@ -19,6 +19,10 @@ object VirtualAppLocalization {
             VirtualAppRegistry.CORE_AGENTS -> R.string.vapp_core_agents_title
             VirtualAppRegistry.CORE_INTEGRATIONS -> R.string.vapp_core_integrations_title
             VirtualAppRegistry.CORE_UPDATES -> R.string.vapp_core_updates_title
+            VirtualAppRegistry.CORE_STORE -> R.string.vapp_core_store_title
+            VirtualAppRegistry.CORE_STREAMING_HUB -> R.string.vapp_core_streaming_hub_title
+            VirtualAppRegistry.CORE_MESSAGING_HUB -> R.string.vapp_core_messaging_hub_title
+            VirtualAppRegistry.CORE_GOOGLE_HOME -> R.string.vapp_core_google_home_title
             else -> return app.title
         }
         return context.getString(resId)
@@ -35,6 +39,10 @@ object VirtualAppLocalization {
             VirtualAppRegistry.CORE_AGENTS -> R.string.vapp_core_agents_sub
             VirtualAppRegistry.CORE_INTEGRATIONS -> R.string.vapp_core_integrations_sub
             VirtualAppRegistry.CORE_UPDATES -> R.string.vapp_core_updates_sub
+            VirtualAppRegistry.CORE_STORE -> R.string.vapp_core_store_sub
+            VirtualAppRegistry.CORE_STREAMING_HUB -> R.string.vapp_core_streaming_hub_sub
+            VirtualAppRegistry.CORE_MESSAGING_HUB -> R.string.vapp_core_messaging_hub_sub
+            VirtualAppRegistry.CORE_GOOGLE_HOME -> R.string.vapp_core_google_home_sub
             else -> return app.subtitle
         }
         return context.getString(resId)
