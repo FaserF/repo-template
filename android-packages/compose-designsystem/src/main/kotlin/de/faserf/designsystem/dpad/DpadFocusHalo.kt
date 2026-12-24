@@ -1,7 +1,6 @@
 package de.faserf.designsystem.dpad
 
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -11,27 +10,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.glass.FaserfGlassTier
-import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.designsystem.tokens.FaserfTvTokens
-import kotlin.math.roundToInt
 
 /**
- * Interruptible spring-driven 10-ft TV focus halo & elevation modifier.
- * Uses GPU `graphicsLayer` + `drawBehind` with zero blur so TV SoCs stay locked at 60 fps.
+ * Deprecated alias kept for source compatibility; delegates to the unified [faserfFocus] modifier.
  */
+@Deprecated(
+    message = "Use unified faserfFocus(...) modifier instead.",
+    replaceWith = ReplaceWith(
+        "faserfFocus(shape = shape, accent = accent, borderWidth = borderWidth, focusedScale = focusedScale, focused = focused, glassTier = glassTier)",
+    ),
+)
 fun Modifier.faserfTvFocusCard(
     focused: Boolean,
     shape: Shape = RoundedCornerShape(16.dp),
@@ -39,52 +35,14 @@ fun Modifier.faserfTvFocusCard(
     accent: Color = FaserfTvTokens.FocusFill,
     borderWidth: Dp = 2.5.dp,
     glassTier: FaserfGlassTier? = null,
-): Modifier = composed {
-    val tier = glassTier ?: LocalFaserfGlassTier.current
-    val scale by animateFloatAsState(
-        targetValue = if (focused) focusedScale else 1f,
-        animationSpec = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) {
-            FaserfMotion.fastTween()
-        } else {
-            FaserfMotion.focusGlide()
-        },
-        label = "tv_halo_scale",
-    )
-    val haloAlpha by animateFloatAsState(
-        targetValue = if (focused) 1f else 0f,
-        animationSpec = FaserfMotion.focusGlide(),
-        label = "tv_halo_alpha",
-    )
-    val rimColor = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) accent else Color.White
-    this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-            shadowElevation = if (focused && tier != FaserfGlassTier.OLED_ZERO_BLUR) 16f else 0f
-            this.shape = shape
-            clip = false
-        }
-        .drawBehind {
-            if (haloAlpha > 0.01f && tier != FaserfGlassTier.OLED_ZERO_BLUR) {
-                val glowStroke = borderWidth.toPx() * 2.2f
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            accent.copy(alpha = 0.28f * haloAlpha),
-                            accent.copy(alpha = 0.08f * haloAlpha),
-                        ),
-                    ),
-                    cornerRadius = CornerRadius(18.dp.toPx(), 18.dp.toPx()),
-                    style = Stroke(width = glowStroke),
-                )
-            }
-        }
-        .border(
-            width = borderWidth,
-            color = rimColor.copy(alpha = haloAlpha),
-            shape = shape,
-        )
-}
+): Modifier = faserfFocus(
+    shape = shape,
+    accent = accent,
+    borderWidth = borderWidth,
+    focusedScale = focusedScale,
+    focused = focused,
+    glassTier = glassTier,
+)
 
 /**
  * Sliding pill indicator for TV top tab bars & phone segmented selectors.

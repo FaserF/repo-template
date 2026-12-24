@@ -41,10 +41,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,6 +60,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.tokens.FaserfEco
+import de.faserf.designsystem.tokens.FaserfShapes
+import de.faserf.designsystem.tokens.FaserfTheme
+import de.faserf.designsystem.tokens.FaserfTypography
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -77,21 +79,22 @@ fun Pixel11ProSettingsShell(
     modifier: Modifier = Modifier,
     rootTitle: String = "Settings",
     isDark: Boolean = true,
+    oled: Boolean = false,
+    eco: FaserfEco = FaserfEco.APP,
     useDynamicColor: Boolean = false,
     onExitRoot: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val colorScheme = remember(useDynamicColor, isDark, context) {
-        when {
-            useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-            isDark -> darkColorScheme()
-            else -> lightColorScheme()
+    val useSystemDynamic = useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    if (useSystemDynamic) {
+        val dynamicScheme = remember(isDark, context) {
+            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-    }
-    if (useDynamicColor) {
-        MaterialTheme(colorScheme = colorScheme) {
+        MaterialTheme(
+            colorScheme = dynamicScheme,
+            typography = FaserfTypography,
+            shapes = FaserfShapes,
+        ) {
             Pixel11ProSettingsContent(
                 schema = schema,
                 modifier = modifier,
@@ -101,13 +104,15 @@ fun Pixel11ProSettingsShell(
             )
         }
     } else {
-        Pixel11ProSettingsContent(
-            schema = schema,
-            modifier = modifier,
-            rootTitle = rootTitle,
-            isDark = isDark,
-            onExitRoot = onExitRoot,
-        )
+        FaserfTheme(eco = eco, darkTheme = isDark, oled = oled) {
+            Pixel11ProSettingsContent(
+                schema = schema,
+                modifier = modifier,
+                rootTitle = rootTitle,
+                isDark = isDark,
+                onExitRoot = onExitRoot,
+            )
+        }
     }
 }
 

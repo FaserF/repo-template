@@ -37,4 +37,9 @@
     <string name="update_view_on_github">Release auf GitHub ansehen</string>
     <string name="update_release_notes_title">Versionshinweise</string>
     <string name="update_no_release_notes">Noch keine Versionshinweise geladen.</string>
+    <string name="update_cd_back">Zurück</string>
+    <string name="update_cd_add_source">Update-Quelle hinzufügen</string>
+    <string name="update_cd_search">Updates suchen</string>
+    <string name="update_show_all_ha">Alle HA anzeigen (%1$d)</string>
+    <string name="update_not_detected_header">Auf diesem System nicht erkannt (%1$d)</string>
 </resources>
