@@ -76,10 +76,26 @@ sealed class FaserfDeepLink {
         override val profile: String? = null
         override val serverId: String? = null
     }
+
+    data class VideoPlay(
+        val videoId: String,
+        val startMs: Long = 0L,
+    ) : FaserfDeepLink() {
+        override val profile: String? = null
+        override val serverId: String? = null
+    }
 }
 
+data class ExternalJellyfinIntentSpec(
+    val packageName: String,
+    val dataUri: String,
+    val itemId: String,
+    val startMs: Long = 0L,
+    val stringExtras: Map<String, String> = emptyMap(),
+)
+
 /**
- * Pure JVM parser and builder for `faserf-app://` Cinema, Music, and Store deep links.
+ * Pure JVM parser and builder for `faserf-app://` Cinema, Music, Video, and Store deep links.
  */
 object FaserfDeepLinks {
     const val SCHEME = "faserf-app"
@@ -130,8 +146,50 @@ object FaserfDeepLinks {
                 "play" -> FaserfDeepLink.MusicPlay(itemId, mode, startMs, profile, serverId)
                 else -> null
             }
+            "video" -> when (action) {
+                "play" -> {
+                    val vid = (params["videoId"] ?: itemId)?.trim()?.ifEmpty { null }
+                    vid?.let { FaserfDeepLink.VideoPlay(videoId = it, startMs = startMs ?: 0L) }
+                }
+                else -> null
+            }
             else -> null
         }
+    }
+
+    /**
+     * Builds an item-specific deep-link spec for external Jellyfin clients
+     * (`org.jellyfin.androidtv`, `org.jellyfin.mobile`, `dev.jdtech.jellyfin`, `io.streamyfin`).
+     */
+    fun buildExternalJellyfinItemSpec(
+        clientPackage: String,
+        serverUrl: String,
+        itemId: String,
+        startMs: Long = 0L,
+    ): ExternalJellyfinIntentSpec {
+        val pkg = clientPackage.trim().ifBlank { "org.jellyfin.androidtv" }
+        val cleanBase = serverUrl.trim().trimEnd('/')
+        val cleanId = itemId.trim()
+        val startTicks = startMs.coerceAtLeast(0L) * 10_000L
+        val uri = when {
+            pkg == "dev.jdtech.jellyfin" -> "findroid://item/$cleanId"
+            pkg == "io.streamyfin" -> "streamyfin://item/$cleanId"
+            cleanBase.isNotEmpty() -> "$cleanBase/web/index.html#!/details?id=${encodeQueryParam(cleanId)}"
+            else -> "jellyfin://item/${encodeQueryParam(cleanId)}"
+        }
+        val extras = buildMap {
+            put("ItemId", cleanId)
+            put("item_id", cleanId)
+            if (cleanBase.isNotEmpty()) put("server_url", cleanBase)
+            if (startTicks > 0L) put("StartPositionTicks", startTicks.toString())
+        }
+        return ExternalJellyfinIntentSpec(
+            packageName = pkg,
+            dataUri = uri,
+            itemId = cleanId,
+            startMs = startMs.coerceAtLeast(0L),
+            stringExtras = extras,
+        )
     }
 
     fun build(link: FaserfDeepLink): String {
@@ -196,6 +254,14 @@ object FaserfDeepLinks {
                 val tab = link.tab?.trim()?.lowercase()?.ifEmpty { null }
                 return if (tab != null) "$SCHEME://store/${encodeQueryParam(tab)}" else "$SCHEME://store"
             }
+            is FaserfDeepLink.VideoPlay -> Triple(
+                "video",
+                "play",
+                buildMap<String, String?> {
+                    put("videoId", link.videoId)
+                    put("startMs", link.startMs.takeIf { it > 0L }?.toString())
+                },
+            )
         }
         val query = params.entries
             .filter { !it.value.isNullOrBlank() }

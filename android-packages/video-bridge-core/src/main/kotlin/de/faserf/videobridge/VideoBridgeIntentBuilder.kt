@@ -51,6 +51,8 @@ object VideoBridgeIntentBuilder {
     const val EXTRA_INCOGNITO = "incognito"
     const val EXTRA_ADD_TO_QUEUE = "add_to_queue"
     const val EXTRA_VIDEO_ID = "video_id"
+    const val EXTRA_POSITION_SEC = "position_sec"
+    const val EXTRA_START_TIME_MS = "start_time_ms"
 
     fun buildVideoPlaySpec(
         backend: InstalledVideoBackend,
@@ -97,6 +99,10 @@ object VideoBridgeIntentBuilder {
         }
         if (videoId != null) {
             strExtras[EXTRA_VIDEO_ID] = videoId
+        }
+        if (safeStart > 0L) {
+            strExtras[EXTRA_POSITION_SEC] = safeStart.toString()
+            strExtras[EXTRA_START_TIME_MS] = (safeStart * 1000L).toString()
         }
 
         return VideoIntentSpec(

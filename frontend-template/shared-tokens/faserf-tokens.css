@@ -151,6 +151,8 @@
     --faserf-duration-s: 180ms;
     --faserf-duration-base: 240ms;
     --faserf-duration-m: 260ms;
+    --faserf-duration-morph: 320ms;
+    --faserf-duration-previewFade: 220ms;
     --faserf-duration-slow: 360ms;
     --faserf-duration-l: 420ms;
     --faserf-ease-standard: cubic-bezier(0.2, 0, 0, 1);

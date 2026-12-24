@@ -11,6 +11,8 @@ object FaserfMotionTokens {
     const val DurationSMs: Int = 180
     const val DurationBaseMs: Int = 240
     const val DurationMMs: Int = 260
+    const val DurationMorphMs: Int = 320
+    const val DurationPreviewFadeMs: Int = 220
     const val DurationSlowMs: Int = 360
     const val DurationLMs: Int = 420
     const val SheetFlingVelocityPx: Float = 1000f
@@ -35,4 +37,8 @@ object FaserfSprings {
     val GlyphSwap = FaserfSpringSpec(dampingRatio = 0.55f, stiffness = 400f)
     val PauseShrink = FaserfSpringSpec(dampingRatio = 0.75f, stiffness = 200f)
     val NavRepulsion = FaserfSpringSpec(dampingRatio = 0.35f, stiffness = 300f)
+    val ContainerMorph = FaserfSpringSpec(dampingRatio = 0.82f, stiffness = 340f)
+    val FocusGlide = FaserfSpringSpec(dampingRatio = 0.78f, stiffness = 520f)
+    val DragSettle = FaserfSpringSpec(dampingRatio = 0.74f, stiffness = 460f)
+    val PredictiveBack = FaserfSpringSpec(dampingRatio = 0.9f, stiffness = 420f)
 }

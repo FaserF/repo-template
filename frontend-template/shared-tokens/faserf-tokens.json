@@ -226,6 +226,8 @@
       "s": { "$type": "duration", "$value": "180ms" },
       "base": { "$type": "duration", "$value": "240ms" },
       "m": { "$type": "duration", "$value": "260ms" },
+      "morph": { "$type": "duration", "$value": "320ms" },
+      "previewFade": { "$type": "duration", "$value": "220ms" },
       "slow": { "$type": "duration", "$value": "360ms" },
       "l": { "$type": "duration", "$value": "420ms" }
     },
@@ -266,7 +268,11 @@
     "nextKick": { "dampingRatio": 0.52, "stiffness": 540, "popScale": 1.1, "kickDp": 6.5 },
     "glyphSwap": { "dampingRatio": 0.55, "stiffness": 400, "enterScale": 0.6 },
     "pauseShrink": { "dampingRatio": 0.75, "stiffness": 200, "target": 0.86 },
-    "navRepulsion": { "dampingRatio": 0.35, "stiffness": 300, "longPressScale": 1.019 }
+    "navRepulsion": { "dampingRatio": 0.35, "stiffness": 300, "longPressScale": 1.019 },
+    "containerMorph": { "dampingRatio": 0.82, "stiffness": 340 },
+    "focusGlide": { "dampingRatio": 0.78, "stiffness": 520 },
+    "dragSettle": { "dampingRatio": 0.74, "stiffness": 460 },
+    "predictiveBack": { "dampingRatio": 0.9, "stiffness": 420 }
   },
   "glassTiers": {
     "ULTRA_LENS": { "scale": 0.33, "thinDp": 56, "largeDp": 200, "blurMin": 3.5, "blurMax": 14, "tintAlphaMin": 0.42, "tintAlphaMax": 0.6, "rimDp": 0.75, "rimAlpha": 0.9, "pressBulge": 0.35 },

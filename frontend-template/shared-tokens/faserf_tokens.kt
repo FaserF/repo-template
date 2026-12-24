@@ -134,6 +134,8 @@ object FaserfMotionTokens {
     const val DurationSMs: Int = 180
     const val DurationBaseMs: Int = 240
     const val DurationMMs: Int = 260
+    const val DurationMorphMs: Int = 320
+    const val DurationPreviewFadeMs: Int = 220
     const val DurationSlowMs: Int = 360
     const val DurationLMs: Int = 420
     val SpringSnappy = FaserfSpringToken(dampingRatio = 0.78f, stiffness = 520f)

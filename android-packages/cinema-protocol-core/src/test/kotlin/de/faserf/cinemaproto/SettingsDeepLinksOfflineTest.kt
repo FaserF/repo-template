@@ -126,6 +126,15 @@ class SettingsDeepLinksOfflineTest {
         assertEquals(FaserfDeepLink.Store(tab = "official"), FaserfDeepLinks.parse("faserf-app://store/official"))
         assertEquals(FaserfDeepLink.Store(tab = "studio"), FaserfDeepLinks.parse("faserf-app://store?tab=studio"))
         assertEquals("faserf-app://store/github", FaserfDeepLinks.build(FaserfDeepLink.Store(tab = "github")))
+
+        val videoPlay = FaserfDeepLinks.parse("faserf-app://video/play?videoId=dQw4w9WgXcQ&startMs=15000")
+        assertEquals(FaserfDeepLink.VideoPlay(videoId = "dQw4w9WgXcQ", startMs = 15_000L), videoPlay)
+        assertEquals("faserf-app://video/play?videoId=dQw4w9WgXcQ&startMs=15000", FaserfDeepLinks.build(videoPlay!!))
+
+        val findroid = FaserfDeepLinks.buildExternalJellyfinItemSpec("dev.jdtech.jellyfin", "https://jf.example", "abc123", 4000L)
+        assertEquals("findroid://item/abc123", findroid.dataUri)
+        assertEquals("abc123", findroid.stringExtras["ItemId"])
+        assertEquals("40000000", findroid.stringExtras["StartPositionTicks"])
     }
 
     @Test

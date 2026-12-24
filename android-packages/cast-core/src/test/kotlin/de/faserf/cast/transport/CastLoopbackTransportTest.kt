@@ -81,6 +81,7 @@ class CastLoopbackTransportTest {
                                 is CastItem.Video -> "Video:${item.itemId}"
                                 is CastItem.LiveTv -> "Live:${item.channelId}"
                                 is CastItem.MusicQueue -> item.title ?: "MusicQueue"
+                                is CastItem.YouTubeVideo -> item.title ?: "YouTube:${item.videoId}"
                             }
                             server.sendEvent(
                                 session.sessionId,
