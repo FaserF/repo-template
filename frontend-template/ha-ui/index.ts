@@ -307,6 +307,15 @@ export {
   type HaLogViewerOptions,
   type LogLevel,
 } from "./log-viewer";
+export {
+  haStandardPanelStyles,
+  renderStandardPanel,
+  type StandardPanelDiagnosticItem,
+  type StandardPanelHealthItem,
+  type StandardPanelKpi,
+  type StandardPanelOptions,
+  type StandardPanelSectionSlots,
+} from "./standard-panel";
 export type {
   HaFieldDocs,
   HaPanelConfig,

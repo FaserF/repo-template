@@ -2,7 +2,6 @@ import { LitElement, css, html } from "lit";
 import { property } from "lit/decorators.js";
 
 const DEFAULT_PROFILE = "https://github.com/FaserF";
-const DEFAULT_SPONSOR = "https://fabiseitz.de/sponsor.html";
 const DEFAULT_ATTRIBUTION = "https://github.com/FaserF/repo-template";
 const DEFAULT_AI_NOTICE =
   "AI Transparency: Artificial intelligence assists in developing, reviewing, and maintaining FaserF open-source repositories under human oversight.";
@@ -61,7 +60,7 @@ export class FaserfFooter extends LitElement {
 
   @property({ type: String, attribute: "repo-url" }) repoUrl = DEFAULT_ATTRIBUTION;
   @property({ type: String, attribute: "profile-url" }) profileUrl = DEFAULT_PROFILE;
-  @property({ type: String, attribute: "sponsor-url" }) sponsorUrl = DEFAULT_SPONSOR;
+  @property({ type: String, attribute: "sponsor-url" }) sponsorUrl = "";
   @property({ type: String, attribute: "attribution-url" }) attributionUrl = DEFAULT_ATTRIBUTION;
   @property({ type: String, attribute: "attribution-label" }) attributionLabel = "FaserF/repo-template";
   @property({ type: Boolean, attribute: "show-ai-notice" }) showAiNotice = true;
@@ -78,9 +77,9 @@ export class FaserfFooter extends LitElement {
           <a href=${this.profileUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-profile>
             @FaserF ↗
           </a>
-          <a href=${this.sponsorUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor class="sponsor">
-            ♥ Support / Donate
-          </a>
+          ${this.sponsorUrl
+            ? html`<a href=${this.sponsorUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor class="sponsor">♥ Support / Donate</a>`
+            : null}
           <a href=${this.attributionUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-attribution>
             ${this.attributionLabel}
           </a>

@@ -15,7 +15,8 @@ export interface Props {
   brandChroma?: number;
   accentColor?: string;
   robots?: string;
-  eco?: "ha" | "jellyfin" | "infra" | "app";
+  eco?: "ha" | "jellyfin" | "infra" | "app" | "nexscore" | "switchcraft";
+  brand?: "default" | "indigo-emerald" | "navy-cyan" | "fintech" | "media" | "infra";
   defaultTheme?: "auto" | "dark" | "light";
   manifest?: string;
   pwaSwUrl?: string;
@@ -40,6 +41,7 @@ const {
   accentColor,
   robots,
   eco = "app",
+  brand,
   defaultTheme = "auto",
   manifest,
   pwaSwUrl,
@@ -51,10 +53,24 @@ const {
   enableScrollReveal = true,
   enableScrollSpy = false,
 } = Astro.props;
+
+const computeOnAccent = (hex?: string): string => {
+  if (!hex) return "#ffffff";
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return "#ffffff";
+  const raw = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const r = lin(Number.parseInt(raw.slice(0, 2), 16) / 255);
+  const g = lin(Number.parseInt(raw.slice(2, 4), 16) / 255);
+  const b = lin(Number.parseInt(raw.slice(4, 6), 16) / 255);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.4 ? "#09090b" : "#ffffff";
+};
+const computedOnAccent = computeOnAccent(accentColor);
 ---
 
 <!doctype html>
-<html lang={lang} data-faserf-theme={defaultTheme} data-faserf-eco={eco}>
+<html lang={lang} data-faserf-theme={defaultTheme} data-faserf-eco={eco} data-faserf-brand={brand}>
   <head>
     <meta charset="UTF-8" />
     <meta name="color-scheme" content="light dark" />
@@ -86,7 +102,7 @@ const {
         brandHue !== undefined
           ? `--faserf-accent-h:${brandHue};--faserf-accent-c:${brandChroma};--faserf-accent:oklch(0.45 ${brandChroma} ${brandHue});--faserf-accent-text:light-dark(oklch(0.36 ${brandChroma} ${brandHue}),oklch(0.82 ${Math.min(brandChroma, 0.13)} ${brandHue}));--faserf-focus-ring:light-dark(oklch(0.40 ${brandChroma} ${brandHue}),oklch(0.76 ${brandChroma} ${brandHue}));--faserf-on-accent:#ffffff;`
           : ""
-      }${accentColor ? `--primary-color:${accentColor};--faserf-accent:${accentColor};` : ""}}`} />
+      }${accentColor ? `--primary-color:${accentColor};--faserf-accent:${accentColor};--faserf-on-accent:${computedOnAccent};--faserf-accent-text:light-dark(${computedOnAccent === "#09090b" ? "#09090b" : accentColor},${computedOnAccent === "#ffffff" ? "color-mix(in oklch," + accentColor + " 70%,white)" : accentColor});` : ""}}`} />
     )}
     <script is:inline define:vars={{ defaultTheme }}>
       (() => {

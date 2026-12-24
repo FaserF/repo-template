@@ -49,7 +49,7 @@ export function AddonShell<T extends string>({
 }: AddonShellProps<T>) {
   return (
     <div className={`relative flex min-h-dvh w-full flex-col overflow-x-clip bg-[var(--faserf-surface-1)] text-[var(--primary-text-color)] ${className}`}>
-      <header className="sticky top-0 z-20 border-b border-[var(--faserf-glass-border)] bg-[var(--faserf-nav-bg,color-mix(in_srgb,var(--faserf-surface-2)_82%,transparent))] backdrop-blur-xl">
+      <header className="sticky top-0 z-20 border-b border-[var(--faserf-glass-border)] bg-[var(--faserf-nav-bg,color-mix(in_srgb,var(--faserf-surface-2)_82%,transparent))] backdrop-blur-xl motion-reduce:backdrop-blur-none">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-2.5">
             {brandIcon && (
@@ -72,7 +72,7 @@ export function AddonShell<T extends string>({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-28 sm:px-5 sm:pb-32">
+      <main className="@container mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-28 sm:px-5 sm:pb-32">
         {banners && <div className="mb-4 space-y-2.5">{banners}</div>}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div

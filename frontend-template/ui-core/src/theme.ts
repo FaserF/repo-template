@@ -1,6 +1,6 @@
 export type FaserfThemePreference = "auto" | "light" | "dark";
 export type FaserfResolvedTheme = "light" | "dark";
-export type FaserfEco = "ha" | "jellyfin" | "infra" | "app";
+export type FaserfEco = "ha" | "jellyfin" | "infra" | "app" | "nexscore" | "switchcraft";
 export type FaserfBrand =
   | "default"
   | "indigo-emerald"
@@ -8,6 +8,37 @@ export type FaserfBrand =
   | "fintech"
   | "media"
   | "infra";
+
+export const FASERF_ECOS: readonly FaserfEco[] = [
+  "app",
+  "ha",
+  "jellyfin",
+  "infra",
+  "nexscore",
+  "switchcraft",
+];
+
+export const FASERF_BRANDS: readonly FaserfBrand[] = [
+  "default",
+  "indigo-emerald",
+  "navy-cyan",
+  "fintech",
+  "media",
+  "infra",
+];
+
+export const FASERF_ECO_DEFAULT_BRAND: Readonly<Record<FaserfEco, FaserfBrand>> = {
+  app: "default",
+  ha: "navy-cyan",
+  jellyfin: "media",
+  infra: "infra",
+  nexscore: "fintech",
+  switchcraft: "indigo-emerald",
+};
+
+export function getDefaultBrandForEco(eco: FaserfEco): FaserfBrand {
+  return FASERF_ECO_DEFAULT_BRAND[eco] ?? "default";
+}
 
 export const FASERF_THEME_STORAGE_KEY = "faserf-theme";
 export const FASERF_OLED_STORAGE_KEY = "faserf-oled";

@@ -92,7 +92,7 @@ export function ResponsiveAppShell<T extends string>({
       <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop & Tablet (>=641px) Collapsible Glass Sidebar */}
         <aside
-          className={`hidden shrink-0 flex-col border-r border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1,var(--faserf-glass-bg))] backdrop-blur-2xl transition-[width] duration-200 min-[641px]:flex ${
+          className={`hidden shrink-0 flex-col border-e border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-surface-1,var(--faserf-glass-bg))] backdrop-blur-2xl transition-[width] duration-200 motion-reduce:transition-none motion-reduce:backdrop-blur-none min-[641px]:flex ${
             sidebarCollapsed ? "w-[74px]" : "w-60 xl:w-64"
           }`}
         >
@@ -141,7 +141,7 @@ export function ResponsiveAppShell<T extends string>({
                   <span className={`shrink-0 ${isActive ? "text-[var(--faserf-accent)]" : ""}`}>{item.icon}</span>
                   {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                   {!sidebarCollapsed && item.badge !== undefined && (
-                    <span className="ml-auto rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-0.5 text-[10px] font-bold">
+                    <span className="ms-auto rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-0.5 text-[10px] font-bold">
                       {item.badge}
                     </span>
                   )}
@@ -164,7 +164,7 @@ export function ResponsiveAppShell<T extends string>({
                     <span className="shrink-0">{item.icon}</span>
                     {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                     {!sidebarCollapsed && item.badge !== undefined && (
-                      <span className="ml-auto rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-0.5 text-[10px]">
+                      <span className="ms-auto rounded-full bg-[var(--faserf-glass-surface-2)] px-2 py-0.5 text-[10px]">
                         {item.badge}
                       </span>
                     )}

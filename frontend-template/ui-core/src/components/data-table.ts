@@ -30,7 +30,17 @@ export class FaserfDataTable extends LitElement {
     td {
       padding: var(--faserf-space-sm, 0.75rem) var(--faserf-space-md, 1rem);
       border-bottom: 1px solid var(--faserf-border, rgba(127, 127, 127, 0.16));
-      text-align: left;
+      text-align: start;
+      font-variant-numeric: tabular-nums;
+    }
+    .align-left {
+      text-align: start;
+    }
+    .align-right {
+      text-align: end;
+    }
+    .align-center {
+      text-align: center;
     }
     th {
       font-size: var(--faserf-text-xs, 0.75rem);
@@ -60,19 +70,22 @@ export class FaserfDataTable extends LitElement {
         border-bottom: 1px solid var(--faserf-border, rgba(127, 127, 127, 0.22));
         padding: var(--faserf-space-xs, 0.5rem) var(--faserf-space-sm, 0.75rem);
       }
-      td {
+      td,
+      td.align-left,
+      td.align-right,
+      td.align-center {
         display: flex;
         justify-content: space-between;
         gap: var(--faserf-space-sm, 0.75rem);
         border-bottom: none;
         padding: 4px 0;
-        text-align: right;
+        text-align: end;
       }
       td::before {
         content: attr(data-label);
         font-weight: 600;
         color: var(--faserf-text-muted, #94a3b8);
-        text-align: left;
+        text-align: start;
       }
     }
   `;
@@ -111,23 +124,23 @@ export class FaserfDataTable extends LitElement {
     }
     return html`
       <div class="table-wrap" data-faserf-data-table>
-        <table>
+        <table role="table">
           ${this.caption ? html`<caption>${this.caption}</caption>` : null}
-          <thead>
-            <tr>
+          <thead role="rowgroup">
+            <tr role="row">
               ${this.columns.map(
                 (col) =>
-                  html`<th scope="col" style=${`text-align:${col.align ?? "left"}`}>${col.label}</th>`,
+                  html`<th scope="col" role="columnheader" class=${`align-${col.align ?? "left"}`}>${col.label}</th>`,
               )}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             ${this.rows.map(
               (row) => html`
-                <tr>
+                <tr role="row">
                   ${this.columns.map(
                     (col) => html`
-                      <td data-label=${col.label} style=${`text-align:${col.align ?? "left"}`}>
+                      <td role="cell" data-label=${col.label} class=${`align-${col.align ?? "left"}`}>
                         ${fmtValue(row[col.key])}
                       </td>
                     `,
