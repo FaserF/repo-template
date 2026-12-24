@@ -10,7 +10,7 @@ import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-__version__ = "8.10.0"
+__version__ = "9.2.1"
 
 DEFAULT_MAX_LINES = 500
 HARD_MAX_LINES = 500

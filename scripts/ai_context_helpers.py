@@ -51,7 +51,7 @@ else:
         fetch_unresolved_threads as _fetch_unresolved_threads,
     )
 
-__version__ = "8.10.0"
+__version__ = "9.2.1"
 
 __all__ = [
     "DEFAULT_OMNIROUTE_MODELS",

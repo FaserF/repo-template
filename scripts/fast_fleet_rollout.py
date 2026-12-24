@@ -18,7 +18,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "9.2.0"
+__version__ = "9.2.1"
 
 BOT_NAME = "faserf-hermes-agent[bot]"
 BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"

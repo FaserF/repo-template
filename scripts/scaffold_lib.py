@@ -50,7 +50,7 @@ except ImportError:
     )
 
 DOMAIN_RE = re.compile(r"^[a-z][a-z0-9_]{1,49}$")
-__version__ = "8.10.0"
+__version__ = "9.2.1"
 
 __all__ = [
     "DOMAIN_RE",

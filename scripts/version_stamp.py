@@ -27,7 +27,7 @@ import re
 import sys
 from pathlib import Path
 
-__version__ = "8.10.0"
+__version__ = "9.2.1"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEP_SECTIONS = (

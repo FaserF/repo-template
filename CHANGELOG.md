@@ -1,5 +1,116 @@
 # Changelog
 
+## 9.2.1 (2026-12-24)
+
+> [!CAUTION]
+> **This release contains breaking changes. Please review before updating.**
+>
+> - ****astro-ui:** V9.0.0 Linear/Vercel hairline tokens, preload font, no popup banner, collapsible demo bar, clipping E2E gates** ([3ffd714](https://github.com/FaserF/repo-template/commit/3ffd714))
+
+### ✨ New Features
+
+- **scripts:** Add fast parallel fleet rollout and batch CI watcher ([#41](https://github.com/FaserF/repo-template/issues/41)) ([7138f8a](https://github.com/FaserF/repo-template/commit/7138f8a))
+- **notify,sdk:** Unified notification envelope, autopilot, web push & Android notify SDKs (v9.2.0) ([#40](https://github.com/FaserF/repo-template/issues/40)) ([0ddf652](https://github.com/FaserF/repo-template/commit/0ddf652))
+- **android-packages:** Centralize media wallpaper policy, auto-dimming, and rich weather/calendar formatters ([d3f4008](https://github.com/FaserF/repo-template/commit/d3f4008))
+- **ui,transit:** Centralize liquid glass primitives, location-aware transit & live integration engine, and compose UI hygiene gate ([fb3e0d9](https://github.com/FaserF/repo-template/commit/fb3e0d9))
+- **website,docs,fleet-sync:** Ship v10 flagship site, playground, docs, and fleet centralization ([51870dd](https://github.com/FaserF/repo-template/commit/51870dd))
+- **api:** Add reusable resilient API client, gh CLI wrapper, and standards ([d377dfb](https://github.com/FaserF/repo-template/commit/d377dfb))
+- **wallpaper-style:** Add unified Material You tonal engine & wallpaper catalog ([639a791](https://github.com/FaserF/repo-template/commit/639a791))
+- **app-store-core:** Add SemVer-aware isNewerVersion helper and tests ([201b5e4](https://github.com/FaserF/repo-template/commit/201b5e4))
+- **cast-core:** Add continuity, trust zone policy, DLNA/SSDP, Google Cast session, and handoff models ([1820dcf](https://github.com/FaserF/repo-template/commit/1820dcf))
+- **templates:** Migrate scaffold, showcase, pages, website, morphe-portal & e2e to v10.0.0 ([f16b343](https://github.com/FaserF/repo-template/commit/f16b343))
+- **android:** Add FaserfTheme, unify faserfFocus, tokenize glass/TV shells, and adapt updater UI ([d0d4798](https://github.com/FaserF/repo-template/commit/d0d4798))
+- **tokens:** Unify v10.0.0 DTCG SSoT, alpha-composited WCAG tests, and AGY themes ([a0b6620](https://github.com/FaserF/repo-template/commit/a0b6620))
+- **auth:** Centralize dual-OIDC helpers and mobile-first SsoLoginScreen ([1670480](https://github.com/FaserF/repo-template/commit/1670480))
+- **plugin-core,virtual-apps:** Add Rhino JS sandbox, E2EE fleet sync engine & hub virtual apps ([dcf0a91](https://github.com/FaserF/repo-template/commit/dcf0a91))
+- **android-packages:** Add streaming, messaging, app-store, google-home, and recommendation cores ([e121def](https://github.com/FaserF/repo-template/commit/e121def))
+- **android-packages:** Bump to 9.1.0 with launcher primitives, icon renderer, protocol & bridge fixes ([1dfa82e](https://github.com/FaserF/repo-template/commit/1dfa82e))
+- **astro-ui:** V9.0.1 opaque bottom dock/navbar, form-grid CSS, demo auto-dark sync, rAF spotlight ([a766545](https://github.com/FaserF/repo-template/commit/a766545))
+- **astro-ui:** V9.0.0 Linear/Vercel hairline tokens, preload font, no popup banner, collapsible demo bar, clipping E2E gates ([3ffd714](https://github.com/FaserF/repo-template/commit/3ffd714))
+- **agy,plugin-core:** Add de.faserf:agy-core, Zero-G mascot/Tamagotchi UI, smart suggestions & plugin dependencies ([c844b61](https://github.com/FaserF/repo-template/commit/c844b61))
+- **fleet-sync:** Trigger deploy_docs on release published instead of push ([6942a9c](https://github.com/FaserF/repo-template/commit/6942a9c))
+- **sdk,ha-templates,ci:** Add A2A core, hardware probe, smart router, supervisor base, Hassio CIDR auth, and fix reusable AI solver ([76b8fe8](https://github.com/FaserF/repo-template/commit/76b8fe8))
+- **android-packages:** Add spatial morphing, custom-DPI engine, universal Google Cast handoff & inline video preview ([7ad4b42](https://github.com/FaserF/repo-template/commit/7ad4b42))
+- **website-wave2:** Add faserf-demo-runtime, deep ref extractor, demo verifier, and custom-domain README links ([ec14877](https://github.com/FaserF/repo-template/commit/ec14877))
+- **ai-core:** Add shared runtime modes and outbound policy evaluator ([d588cf2](https://github.com/FaserF/repo-template/commit/d588cf2))
+- **android-packages:** Pixel 11 Pro category settings, Google TV Streamer primitives, OOBE wizard & adaptive OTA UI ([c48846e](https://github.com/FaserF/repo-template/commit/c48846e))
+- **website:** Upgrade @faserf/astro-ui 8.10.0, add website-template and reusable-website.yml ([883ed5e](https://github.com/FaserF/repo-template/commit/883ed5e))
+- **ai-core:** Add faserf-ai-core, Bot API 9.x notify base, ThreadChatWorkspace, and 10-topic chat DTOs ([b6fd709](https://github.com/FaserF/repo-template/commit/b6fd709))
+- **github-api:** Centralize GitHub API client with optional token and HA Sentinel proxy ([6973735](https://github.com/FaserF/repo-template/commit/6973735))
+- **github:** Centralize cached, rate-limit-aware GitHub API clients ([#38](https://github.com/FaserF/repo-template/issues/38)) ([466a49b](https://github.com/FaserF/repo-template/commit/466a49b))
+- **android-packages:** Wire plugin-core and FaserfDeepLink.Store for v8.8.0 ([b38a27e](https://github.com/FaserF/repo-template/commit/b38a27e))
+
+### 🐛 Bug Fixes
+
+- **ci,a11y,pages,style:** Format Python files, fix HaMockStudio warn contrast, fallback sponsorUrl in Footer ([26f0dae](https://github.com/FaserF/repo-template/commit/26f0dae))
+- **website,ci,docs:** Build @faserf workspaces for demo, set showcase base_path, fix markdownlint ([6509b9a](https://github.com/FaserF/repo-template/commit/6509b9a))
+- **pages:** Grant packages: read for @faserf GitHub Packages install ([28b0d09](https://github.com/FaserF/repo-template/commit/28b0d09))
+- **pages:** Authenticate @faserf scope against GitHub Packages ([2fa65fb](https://github.com/FaserF/repo-template/commit/2fa65fb))
+- **ha-ui,pages:** Append .js for tokens.css.ts in ESM dist, bump 10.0.2, fix warn token ([41bbfe5](https://github.com/FaserF/repo-template/commit/41bbfe5))
+- **ci,tokens:** Align v9 fleet ref, fix tokens CSS import, bump 10.0.1 for deps ([69bcda0](https://github.com/FaserF/repo-template/commit/69bcda0))
+- **cast-core:** Guard acceptLoop against RejectedExecutionException on shutdown ([20e5d3b](https://github.com/FaserF/repo-template/commit/20e5d3b))
+- **ci,tokens:** Add __version__ to check_kotlin_safety.py & export ./faserf-tokens.css ([4c620c3](https://github.com/FaserF/repo-template/commit/4c620c3))
+- **update-core:** Lazy-load update cache and offload cache I/O off event loop ([36ddfbd](https://github.com/FaserF/repo-template/commit/36ddfbd))
+- **ci,pages-template:** Trim test_ui_e2e.mjs <= 500 lines and use local --eco-accent var ([fc20f2a](https://github.com/FaserF/repo-template/commit/fc20f2a))
+- **pages-template:** Eliminate tablet CLS by locking header height and using opacity-only hero fade ([ddf4917](https://github.com/FaserF/repo-template/commit/ddf4917))
+- **addon-ui:** Use faserf-nonlinear-spin in SsoLoginScreen for strict UX compliance ([7b00448](https://github.com/FaserF/repo-template/commit/7b00448))
+- **auth:** Compact opaque OIDC state for Telegram & ruff format ([#39](https://github.com/FaserF/repo-template/issues/39)) ([d6e9a71](https://github.com/FaserF/repo-template/commit/d6e9a71))
+- **updater-core:** Read OkHttp response body inside single use block (9.1.2) ([34038ce](https://github.com/FaserF/repo-template/commit/34038ce))
+- **messaging-hub-core:** Track source and test files under core package ([239c852](https://github.com/FaserF/repo-template/commit/239c852))
+- **website-template:** Materialize demo SPA sub-routes and emit non-looping _redirects ([13b3a31](https://github.com/FaserF/repo-template/commit/13b3a31))
+- **website-template:** Emit Cloudflare Pages _redirects SPA fallback for /demo/* ([2d7bb4a](https://github.com/FaserF/repo-template/commit/2d7bb4a))
+- **ci,i18n,readme:** Resolve CI/linter failures, escape table pipes, and install HA verify deps ([b3feb2e](https://github.com/FaserF/repo-template/commit/b3feb2e))
+- **compose-designsystem:** Add missing androidx.compose.ui.unit.dp import in ZeroGBackdropCanvas ([8bcb3bb](https://github.com/FaserF/repo-template/commit/8bcb3bb))
+- **sdk,ha-templates,ci:** Avoid RFC1918 literals, offload manifest read, align astro-ui version stamp ([4ba243f](https://github.com/FaserF/repo-template/commit/4ba243f))
+- **astro-ui:** Reserve tablet/mobile hero heights to eliminate CLS ([24f6d3c](https://github.com/FaserF/repo-template/commit/24f6d3c))
+- **website-template:** Inline stylesheets to eliminate CSS-load CLS ([3f02092](https://github.com/FaserF/repo-template/commit/3f02092))
+- **astro-ui:** Place data-i18n on hero action span to preserve icons and stop CLS ([fb3f334](https://github.com/FaserF/repo-template/commit/fb3f334))
+- **tokens:** Use font-display optional to eliminate webfont CLS spikes ([bb3686b](https://github.com/FaserF/repo-template/commit/bb3686b))
+- **astro-ui:** Add intrinsic 16:10 image dimensions to prevent mobile CLS ([6e7cf71](https://github.com/FaserF/repo-template/commit/6e7cf71))
+- **astro-ui:** Bump 8.12.0, fix ShowcaseTabs img overflow, default visible data-reveal, sync lang aria-label ([22598a3](https://github.com/FaserF/repo-template/commit/22598a3))
+- **astro-ui:** Bump 8.11.1, make ComparisonMatrix scrollable region keyboard-focusable ([6d5474c](https://github.com/FaserF/repo-template/commit/6d5474c))
+- **website-template:** Sanitize dots from addon slugs to match Astro content IDs ([fd30e14](https://github.com/FaserF/repo-template/commit/fd30e14))
+- **website-template:** Merge multi-doc YAML and skip overwriting existing addon docs/catalog ([d860699](https://github.com/FaserF/repo-template/commit/d860699))
+- **website-template:** Align ha-panel demo output with ha-host.html (demo-data.json, preview-meta.json, bundle/) ([ffc9621](https://github.com/FaserF/repo-template/commit/ffc9621))
+
+### ⚡ Performance
+
+- **android-packages:** Demand-driven clocks, power-saver gates, HTTP pooling & 9.1.1 ([c5fd2c0](https://github.com/FaserF/repo-template/commit/c5fd2c0))
+- **android:** Unify shared-clock skeletons, HTTP pool, SWR cache & HA WebSocket repo ([2567c60](https://github.com/FaserF/repo-template/commit/2567c60))
+
+### 🎨 UI / Translations
+
+- **ui:** Wave 0 core web kits a11y, native dialog, OLED fix, and privacy cleanup ([3be7ff7](https://github.com/FaserF/repo-template/commit/3be7ff7))
+- **python:** Format check_kotlin_safety.py and OIDC modules with ruff ([321407e](https://github.com/FaserF/repo-template/commit/321407e))
+- Apply ruff format to unformatted python files ([65de532](https://github.com/FaserF/repo-template/commit/65de532))
+- **addon-sdk:** Ruff format release_cache.py ([35fc9c1](https://github.com/FaserF/repo-template/commit/35fc9c1))
+- **i18n:** Remove duplicate helper definitions in i18n_formats_addons.py (F811) ([f65b98d](https://github.com/FaserF/repo-template/commit/f65b98d))
+- **i18n:** Define LANG_FILE_RE, _normalize_lang, and _flatten_dict in i18n_formats_addons.py ([dea938d](https://github.com/FaserF/repo-template/commit/dea938d))
+- **i18n:** Import shared helpers in i18n_formats_addons.py ([09e854fd](https://github.com/FaserF/repo-template/commit/09e854fd))
+- **i18n:** Pass SKIP_DIRS into i18n_formats_addons._discover_ha_addons ([5eb3aab](https://github.com/FaserF/repo-template/commit/5eb3aab))
+- **i18n:** Add __version__ to i18n_formats_addons.py ([1d51a2a](https://github.com/FaserF/repo-template/commit/1d51a2a))
+- **i18n:** Split add-on discovery into i18n_formats_addons.py (<500 lines) ([164895a](https://github.com/FaserF/repo-template/commit/164895a))
+- **python:** Format remaining files with ruff ([8b6ca87](https://github.com/FaserF/repo-template/commit/8b6ca87))
+- **mcp:** Format mcp_server, mcp_server_base, and docs with ruff ([d23cb8b](https://github.com/FaserF/repo-template/commit/d23cb8b))
+- **python:** Format release staging and sentinel auto-onboarding files with ruff ([dee3fa9](https://github.com/FaserF/repo-template/commit/dee3fa9))
+
+### 📚 Documentation
+
+- **agents:** Add privacy-safe fast access and testing guidance ([d1c2e28](https://github.com/FaserF/repo-template/commit/d1c2e28))
+- **readme:** Skip .repo-template when introspecting CLI flags and API routes ([842434b](https://github.com/FaserF/repo-template/commit/842434b))
+
+### 🔧 Maintenance
+
+- **version:** Downgrade manual bump before automated release ([0303178](https://github.com/FaserF/repo-template/commit/0303178), [096d9b3](https://github.com/FaserF/repo-template/commit/096d9b3), [4b59756](https://github.com/FaserF/repo-template/commit/4b59756), +3 more)
+- **fleet:** Register ha-infisical integration ([906dfe3](https://github.com/FaserF/repo-template/commit/906dfe3))
+- **version:** Sync manifests & python packages to VERSION=9.1.2 ([d60def3](https://github.com/FaserF/repo-template/commit/d60def3))
+- **version:** Restore VERSION=9.1.2 ([cd786ac](https://github.com/FaserF/repo-template/commit/cd786ac))
+- **fleet:** Mark ha-revera merged into ha-smarthome-launcher ([#36](https://github.com/FaserF/repo-template/issues/36)) ([2a2a7c1](https://github.com/FaserF/repo-template/commit/2a2a7c1))
+
+### 📦 Other Changes
+
+- Merge commit '05ef50b' into HEAD ([1ae786a](https://github.com/FaserF/repo-template/commit/1ae786a))
+
 ## 8.10.0 (2026-12-24)
 
 ### ✨ New Features

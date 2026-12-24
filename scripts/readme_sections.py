@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 import yaml
 
-__version__ = "10.0.0"
+__version__ = "9.2.1"
 
 _LOGGER = logging.getLogger(__name__)
 

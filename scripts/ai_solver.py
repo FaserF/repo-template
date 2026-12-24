@@ -69,7 +69,7 @@ AUTO_COMMIT_TAGS = _tools.AUTO_COMMIT_TAGS
 MAX_AUTO_COMMITS_PER_PR = _tools.MAX_AUTO_COMMITS_PER_PR
 write_outcome = _tools.write_outcome
 
-__version__ = "8.10.0"
+__version__ = "9.2.1"
 
 __all__ = [
     "AUTO_COMMIT_TAGS",

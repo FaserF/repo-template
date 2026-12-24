@@ -14,7 +14,7 @@ import re
 import sys
 import tempfile
 
-__version__ = "10.0.0"
+__version__ = "9.2.1"
 
 USE_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.use\s*\{")
 BODY_STRING_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.body\??\.string\s*\(")

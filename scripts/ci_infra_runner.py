@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "8.10.0"
+__version__ = "9.2.1"
 
 
 def cmd_detect_matrix() -> int:

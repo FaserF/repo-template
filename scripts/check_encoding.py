@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-__version__ = "8.10.0"
+__version__ = "9.2.1"
 
 TEXT_EXTENSIONS = {
     ".md",
