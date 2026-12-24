@@ -32,4 +32,5 @@ include(
     ":app-store-core",
     ":google-home-core",
     ":recommendation-core",
+    ":wallpaper-style-core",
 )
