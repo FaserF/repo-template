@@ -34,7 +34,7 @@ on:
 
 concurrency:
   group: ${{{{ github.workflow }}}}-${{{{ github.event.issue.number || github.event.inputs.issue_number || github.ref }}}}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -68,7 +68,7 @@ on:
 
 concurrency:
   group: ${{{{ github.workflow }}}}-${{{{ github.event.issue.number || github.event.pull_request.number || github.ref }}}}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -179,7 +179,7 @@ on:
 
 concurrency:
   group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
-  cancel-in-progress: ${{{{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}}}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -213,7 +213,7 @@ on:
 
 concurrency:
   group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
-  cancel-in-progress: ${{{{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}}}
+  cancel-in-progress: true
 
 permissions:
   contents: read

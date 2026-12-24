@@ -35,7 +35,7 @@ on:
 jobs:
   resolve:
     name: AI Autonomous Solver
-    timeout-minutes: ${{ inputs.timeout_minutes || 45 }}
+    timeout-minutes: ${{ inputs.timeout_minutes || 30 }}
     concurrency:
       group: ai-solver-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.head_branch || github.ref }}
       cancel-in-progress: false
@@ -261,7 +261,7 @@ jobs:
             mkdir -p /tmp/ai_solver_pkg/scripts
             : > /tmp/ai_solver_pkg/scripts/__init__.py
             for f in github_api.py check_file_line_limit.py ai_omniroute.py ai_context_helpers.py ai_critic_gate.py ai_lease.py ai_solver_tools.py ai_solver.py; do
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/${f}" -o "/tmp/ai_solver_pkg/scripts/${f}"
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/${f}" -o "/tmp/ai_solver_pkg/scripts/${f}"
             done
             PYTHONPATH="/tmp/ai_solver_pkg:/tmp/ai_solver_pkg/scripts" python3 /tmp/ai_solver_pkg/scripts/ai_solver.py
           fi

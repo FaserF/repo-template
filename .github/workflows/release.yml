@@ -81,6 +81,11 @@ on:
         default: false
         type: boolean
 
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   packages: write

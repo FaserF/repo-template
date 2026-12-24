@@ -12,7 +12,7 @@ on:
 
 concurrency:
   group: issue-triage-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read

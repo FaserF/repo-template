@@ -13,6 +13,11 @@ on:
         type: boolean
         default: false
 
+
+concurrency:
+  group: scaffold-addon-${{ github.ref }}-${{ github.run_id }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 

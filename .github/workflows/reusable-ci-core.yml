@@ -40,7 +40,7 @@ permissions:
   packages: read
 concurrency:
   group: ci-core-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+  cancel-in-progress: true
 jobs:
   detect:
     name: Detect Archetype & CI Tier
@@ -121,7 +121,7 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
           python3 "$INFRA" detect-matrix
 
   backend:
@@ -171,7 +171,7 @@ jobs:
         run: |
           RUNNER="scripts/ci_backend_runner.py"
           if [ ! -f "$RUNNER" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_backend_runner.py" -o /tmp/ci_backend_runner.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_backend_runner.py" -o /tmp/ci_backend_runner.py
             RUNNER="/tmp/ci_backend_runner.py"
           fi
           python "$RUNNER"
@@ -320,7 +320,7 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           TPL_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts"
-          fetch_s() { if [ -f "scripts/$1" ]; then echo "scripts/$1"; else curl -fsSL "$TPL_RAW/$1" -o "/tmp/$1" && echo "/tmp/$1"; fi; }
+          fetch_s() { if [ -f "scripts/$1" ]; then echo "scripts/$1"; else curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "$TPL_RAW/$1" -o "/tmp/$1" && echo "/tmp/$1"; fi; }
           UX_SCRIPT="$(fetch_s test_ux_compliance.mjs)"
           CONTRACT_SCRIPT="$(fetch_s validate_ui_contract.mjs)"
           TOKENS_SCRIPT="$(fetch_s check_css_tokens.mjs)"
@@ -344,7 +344,7 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
           python3 "$INFRA" validate-config
 
       - name: Ecosystem Contract & Spec Validation
@@ -354,7 +354,7 @@ jobs:
           ARCHETYPE: ${{ needs.detect.outputs.archetype }}
         run: |
           CONTRACT="scripts/check_ecosystem_contracts.py"
-          [ -f "$CONTRACT" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_ecosystem_contracts.py" -o /tmp/check_ecosystem_contracts.py; CONTRACT="/tmp/check_ecosystem_contracts.py"; }
+          [ -f "$CONTRACT" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_ecosystem_contracts.py" -o /tmp/check_ecosystem_contracts.py; CONTRACT="/tmp/check_ecosystem_contracts.py"; }
           FLAGS=""
           [ "$IS_PRIVATE" = "true" ] && FLAGS="--allow-private"
           python3 "$CONTRACT" --repo-root . --archetype "$ARCHETYPE" $FLAGS
@@ -394,7 +394,7 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
           python3 "$INFRA" shell-checks
 
   e2e:
@@ -431,7 +431,7 @@ jobs:
           ROUTES: ${{ needs.detect.outputs.testing_e2e_routes }}
         run: |
           E2E="scripts/test_ui_e2e.mjs"
-          [ -f "$E2E" ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
+          [ -f "$E2E" ] || curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
           [ -f "$E2E" ] || E2E="/tmp/test_ui_e2e.mjs"
           bash -c "$START_CMD" &
           APP_PID=$!

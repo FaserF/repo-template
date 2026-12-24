@@ -15,9 +15,10 @@ Use this skill to execute standardized `FaserF/repo-template` playbooks (`prompt
 
 ## Step 1: Discover Context Silently (Do Not Block on Facts You Can Read)
 
-1. Read [prompts/README.md](../../../prompts/README.md) to identify matching playbooks (`scaffolding/*`, `architecture/*`, `quality/*`, `devops/*`, `docs/*`, `homeassistant/*`).
-2. Read `fleet.yml` (and inspect sibling directories `../<repo>` if available) so you know the exact managed `@FaserF` repositories, archetypes, and languages.
-3. Read the chosen playbook `prompts/<category>/<slug>.md`.
+1. Resolve the `repo-template` root in order: current repo (if `prompts/README.md` exists), sibling `../repo-template`, or global synced cache `~/.gemini/config/cache/repo-template/`.
+2. Read `<TPL_DIR>/prompts/README.md` to identify matching playbooks (`scaffolding/*`, `architecture/*`, `quality/*`, `devops/*`, `docs/*`, `homeassistant/*`).
+3. Read `<TPL_DIR>/fleet.yml` (and inspect sibling directories `../<repo>` if available) so you know the exact managed `@FaserF` repositories, archetypes, and languages.
+4. Read the chosen playbook `<TPL_DIR>/prompts/<category>/<slug>.md` (or launch via `python3 <TPL_DIR>/scripts/run_prompt.py`).
 
 ## Step 2: Mandatory Adaptive `/grill-me` Interview (Before Writing Code)
 
