@@ -137,3 +137,43 @@ def test_self_update_owner_repo_derivation() -> None:
         is None
     )
     assert FaserFIntegrationSelfUpdateEntity is not None
+
+
+def test_lazy_update_cache_defers_disk_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from faserf_ha_templates.self_update_base import FaserFIntegrationSelfUpdateEntity
+    from faserf_update_core import RepoCacheEntry, UpdateCacheStore
+
+    cache_file = tmp_path / ".faserf_update" / "demo-cache.json"
+    cache_file.parent.mkdir(parents=True)
+    seed = UpdateCacheStore(cache_file)
+    seed.set("FaserF/ha-demo", RepoCacheEntry(etag="W/123", fetched_at=100.0))
+
+    calls = 0
+    real_read_text = Path.read_text
+
+    def _counting_read_text(self: Path, *args: object, **kwargs: object) -> str:
+        nonlocal calls
+        if self == cache_file:
+            calls += 1
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", _counting_read_text)
+
+    hass = MagicMock()
+    hass.config.path.return_value = str(cache_file)
+    entry = MagicMock(domain="demo", options={})
+    entity = FaserFIntegrationSelfUpdateEntity(
+        hass,
+        entry,
+        manifest={
+            "domain": "demo",
+            "name": "Demo",
+            "version": "1.0.0",
+            "documentation": "https://github.com/FaserF/ha-demo",
+        },
+    )
+    assert calls == 0
+    assert entity._cache.store.get("FaserF/ha-demo").etag == "W/123"
+    assert calls == 1
