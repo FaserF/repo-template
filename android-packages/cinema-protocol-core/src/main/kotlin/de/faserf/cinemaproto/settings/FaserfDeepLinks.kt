@@ -22,7 +22,8 @@ enum class DeepLinkPlayMode(val wireName: String) {
 }
 
 /**
- * Typed deep-link targets for `faserf-app://cinema/open|play|live` and `faserf-app://music/open|play`.
+ * Typed deep-link targets for `faserf-app://cinema/open|play|live`,
+ * `faserf-app://music/open|play`, and `faserf-app://store[/<tab>]`.
  */
 sealed class FaserfDeepLink {
     abstract val profile: String?
@@ -68,10 +69,17 @@ sealed class FaserfDeepLink {
         override val profile: String? = null,
         override val serverId: String? = null,
     ) : FaserfDeepLink()
+
+    data class Store(
+        val tab: String? = null,
+    ) : FaserfDeepLink() {
+        override val profile: String? = null
+        override val serverId: String? = null
+    }
 }
 
 /**
- * Pure JVM parser and builder for `faserf-app://` Cinema and Music deep links.
+ * Pure JVM parser and builder for `faserf-app://` Cinema, Music, and Store deep links.
  */
 object FaserfDeepLinks {
     const val SCHEME = "faserf-app"
@@ -86,9 +94,15 @@ object FaserfDeepLinks {
         if (!SCHEME.equals(uri.scheme, ignoreCase = true)) return null
         val host = uri.host?.lowercase() ?: return null
         val segments = uri.path.orEmpty().trim('/').split('/').filter { it.isNotEmpty() }
+        val params = parseQuery(uri.rawQuery)
+
+        if (host == "store") {
+            val tab = (params["tab"] ?: segments.firstOrNull())?.trim()?.lowercase()?.ifEmpty { null }
+            return FaserfDeepLink.Store(tab = tab)
+        }
+
         val action = segments.firstOrNull()?.lowercase() ?: return null
         val trailingId = segments.getOrNull(1)
-        val params = parseQuery(uri.rawQuery)
 
         val itemId = params["id"] ?: trailingId
         val profile = params["profile"]
@@ -178,6 +192,10 @@ object FaserfDeepLinks {
                     put("server", link.serverId)
                 },
             )
+            is FaserfDeepLink.Store -> {
+                val tab = link.tab?.trim()?.lowercase()?.ifEmpty { null }
+                return if (tab != null) "$SCHEME://store/${encodeQueryParam(tab)}" else "$SCHEME://store"
+            }
         }
         val query = params.entries
             .filter { !it.value.isNullOrBlank() }

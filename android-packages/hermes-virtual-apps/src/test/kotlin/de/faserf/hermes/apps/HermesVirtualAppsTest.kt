@@ -54,18 +54,30 @@ class HermesVirtualAppsTest {
         assertTrue(caps.mcphubConnected)
 
         val threads = HermesDomainParsers.parseThreads(
-            JSONObject("""{"threads":[{"thread_id":"main","name":"Hermes Main","unread":2,"preview":"Ready"}]}"""),
+            JSONObject("""{"threads":[{"thread_id":"infra","name":"Infra & Ops","badge":"🛡️ Infra","pinned_card":"All OK","role_level":100,"unread":2,"preview":"Ready"}]}"""),
         )
         assertEquals(1, threads.size)
-        assertEquals("main", threads.first().id)
+        assertEquals("infra", threads.first().id)
         assertEquals(2, threads.first().unreadCount)
+        assertEquals("🛡️ Infra", threads.first().badge)
+        assertEquals("All OK", threads.first().pinnedCard)
+        assertEquals(100, threads.first().roleLevel)
 
         val msgs = HermesDomainParsers.parseMessages(
-            JSONObject("""{"messages":[{"id":"m1","role":"assistant","text":"Hello"}]}"""),
-            threadId = "main",
+            JSONObject("""{"messages":[{"id":"m1","role":"assistant","text":"Hello","expandable_details":"Trace","resolved_by":"admin","occurrence_count":3,"actions":[{"action_id":"restart","label":"Neustart","destructive":true}]}]}"""),
+            threadId = "infra",
         )
         assertEquals("Hello", msgs.first().content)
-        assertEquals("main", msgs.first().threadId)
+        assertEquals("infra", msgs.first().threadId)
+        assertEquals("Trace", msgs.first().expandableDetails)
+        assertEquals("admin", msgs.first().resolvedBy)
+        assertEquals(3, msgs.first().occurrenceCount)
+        assertEquals("restart", msgs.first().actions.first().actionId)
+        assertTrue(msgs.first().actions.first().destructive)
+
+        assertEquals(10, HermesDomainClient.canonicalFallbackThreads().size)
+        assertEquals("/api/v1/chats/threads", HermesEndpoints.CHAT_THREADS)
+        assertEquals("/api/v1/chats/threads/%s/actions", HermesEndpoints.THREAD_ACTIONS)
 
         val fleet = HermesDomainParsers.parseFleetStatus(
             JSONObject("""{"services":[{"id":"komodo","name":"Komodo","group":"Komodo","status":"healthy","latency_ms":12}],"crons":[{"id":"c1","name":"Sync","schedule":"*/5 * * * *","status":"ok"}]}"""),

@@ -78,6 +78,8 @@ on:
         required: false
       ANDROID_KEY_ALIAS:
         required: false
+      ANDROID_KEYSTORE_ALIAS:
+        required: false
       ANDROID_KEY_PASSWORD:
         required: false
       BOT_PAT:
@@ -91,6 +93,8 @@ jobs:
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     permissions:
       contents: write
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.parallel=true -Dorg.gradle.caching=true -Dorg.gradle.configuration-cache=true -Dorg.gradle.configuration-cache.problems=warn"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -119,38 +123,41 @@ jobs:
             echo "HAS_KEYSTORE=false" >> "$GITHUB_ENV"
           fi
 
-      - name: Run Android Lint
-        if: ${{ inputs.run_lint }}
-        working-directory: ${{ inputs.project_dir }}
-        run: |
-          if [ "${{ inputs.use_gradlew }}" = "true" ] && [ -f ./gradlew ]; then
-            chmod +x ./gradlew && ./gradlew --no-daemon lintDebug ${{ inputs.gradle_args }}
-          else
-            gradle lintDebug ${{ inputs.gradle_args }}
-          fi
-
-      - name: Build Android APK
+      - name: Lint & Build Android APK
         working-directory: ${{ inputs.project_dir }}
         env:
           KEYSTORE_FILE: release.jks
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          FLICK_KEYSTORE_FILE: release.jks
-          FLICK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          FLICK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          FLICK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS_PRIMARY: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_ALIAS_FALLBACK: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          KEY_PASSWORD_PRIMARY: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          EFF_ALIAS="${KEY_ALIAS_PRIMARY:-$KEY_ALIAS_FALLBACK}"
+          EFF_KEY_PASS="${KEY_PASSWORD_PRIMARY:-$KEYSTORE_PASSWORD}"
+          export KEY_ALIAS="$EFF_ALIAS"
+          export KEY_PASSWORD="$EFF_KEY_PASS"
+          export FLICK_KEYSTORE_FILE="release.jks"
+          export FLICK_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+          export FLICK_KEY_ALIAS="$EFF_ALIAS"
+          export FLICK_KEY_PASSWORD="$EFF_KEY_PASS"
           if [ "${{ inputs.use_gradlew }}" = "true" ] && [ -f ./gradlew ]; then
-            GRADLE_CMD="sh ./gradlew --no-daemon"
+            chmod +x ./gradlew
+            GRADLE_CMD="sh ./gradlew --parallel --build-cache"
           else
-            GRADLE_CMD="gradle"
+            GRADLE_CMD="gradle --parallel --build-cache"
+          fi
+          TASKS=()
+          if [ "${{ inputs.run_lint }}" = "true" ]; then
+            TASKS+=(lintDebug)
           fi
           if [ "$HAS_KEYSTORE" = "true" ]; then
-            $GRADLE_CMD assembleRelease ${{ inputs.gradle_args }}
+            TASKS+=(assembleRelease)
+            $GRADLE_CMD "${TASKS[@]}" ${{ inputs.gradle_args }}
             cp app/build/outputs/apk/release/*.apk "${{ inputs.apk_filename }}"
           else
-            $GRADLE_CMD assembleDebug ${{ inputs.gradle_args }}
+            TASKS+=(assembleDebug)
+            $GRADLE_CMD "${TASKS[@]}" ${{ inputs.gradle_args }}
             cp app/build/outputs/apk/debug/*.apk "${{ inputs.apk_filename }}"
           fi
 

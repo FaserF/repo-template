@@ -6,10 +6,20 @@ from .ecosystem import (
     async_register_faserf_integration,
     get_ecosystem_peers,
 )
+from .notify_base import (
+    CANONICAL_TOPIC_SLUGS,
+    TRIAGE_TIERS,
+    FaserfBotApi9NotifyEntity,
+    build_bot_api9_notification_payload,
+)
 
 __all__ = [
+    "CANONICAL_TOPIC_SLUGS",
+    "TRIAGE_TIERS",
+    "FaserfBotApi9NotifyEntity",
     "addon_client_base",
     "addon_discovery",
+    "build_bot_api9_notification_payload",
     "config_flow_base",
     "config_flow_helpers",
     "config_flow_introspection",
@@ -24,6 +34,7 @@ __all__ = [
     "llm_api_base",
     "logging_base",
     "migration_base",
+    "notify_base",
     "panel_api_base",
     "panel_base",
     "panel_loader",

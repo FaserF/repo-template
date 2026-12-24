@@ -2,7 +2,8 @@ blueprint:
   name: "Hermes Single-Bot Notification Template (HA 2026 UI)"
   description: >
     Canonical reusable notification blueprint routing alerts through `hermes_agent.notify`
-    with topic routing, quiet-hour silencing, and zero `!secret` dependencies.
+    with canonical topic keys, triage tiers, coalescing tags, Bot API 9.x formatting,
+    and zero hardcoded private IDs.
   domain: automation
   input:
     trigger_entity:
@@ -25,23 +26,83 @@ blueprint:
       selector:
         text:
           multiline: true
-    hermes_thread_id:
-      name: Hermes Telegram Topic Thread ID
-      default: "305748"
+    topic:
+      name: Canonical Topic Slug
+      default: "smarthome"
+      selector:
+        select:
+          options:
+            - label: "🛡️ Infra & Ops"
+              value: "infra"
+            - label: "💻 Code & Architecture"
+              value: "code"
+            - label: "🏠 Smart Home & Media"
+              value: "smarthome"
+            - label: "📬 Comms & Office"
+              value: "comms"
+            - label: "🔍 QA & Inspection"
+              value: "qa"
+            - label: "💶 Finance, Contracts & Shopping"
+              value: "finance"
+            - label: "🎮 Devices & Gaming PC"
+              value: "devices"
+            - label: "🚆 Mobility & Wetter"
+              value: "commute"
+            - label: "🧹 Janitor & Self-Healing"
+              value: "janitor"
+            - label: "✨ Assistenz & Diverses"
+              value: "assistant"
+    triage_tier:
+      name: Triage Tier
+      default: "normal"
+      selector:
+        select:
+          options:
+            - label: "Normal"
+              value: "normal"
+            - label: "Digest (quiet batch)"
+              value: "digest"
+            - label: "Urgent (bypass quiet hours)"
+              value: "urgent"
+    tag:
+      name: Coalescing Tag (optional)
+      default: ""
       selector:
         text: {}
-    telegram_chat_id:
-      name: Target Chat Alias or ID
-      default: "fabian"
+    replace_tag:
+      name: Replace Existing Tag (optional)
+      default: ""
       selector:
         text: {}
-    enrich:
-      name: AI Enrich via OmniRoute
+    expandable_details:
+      name: Expandable Details (optional)
+      default: ""
+      selector:
+        text:
+          multiline: true
+    feedback:
+      name: Include Default Feedback Buttons
       default: false
       selector:
         boolean: {}
-    urgent:
-      name: Urgent (bypass quiet hours)
+    effect:
+      name: Telegram Message Effect (optional)
+      default: ""
+      selector:
+        select:
+          options:
+            - label: "None"
+              value: ""
+            - label: "Fire"
+              value: "fire"
+            - label: "Thumbs Up"
+              value: "thumbs_up"
+            - label: "Heart"
+              value: "heart"
+            - label: "Party"
+              value: "party"
+    enrich:
+      name: AI Enrich via Router
       default: false
       selector:
         boolean: {}
@@ -60,17 +121,26 @@ triggers:
 variables:
   notify_title: !input notify_title
   notify_message: !input notify_message
-  hermes_thread_id: !input hermes_thread_id
-  telegram_chat_id: !input telegram_chat_id
+  topic: !input topic
+  triage_tier: !input triage_tier
+  tag: !input tag
+  replace_tag: !input replace_tag
+  expandable_details: !input expandable_details
+  feedback: !input feedback
+  effect: !input effect
   enrich: !input enrich
-  urgent: !input urgent
 
 actions:
   - action: hermes_agent.notify
     data:
-      chat_id: "{{ telegram_chat_id }}"
-      thread_id: "{{ hermes_thread_id }}"
+      topic: "{{ topic }}"
+      triage_tier: "{{ triage_tier }}"
       title: "{{ notify_title }}"
       message: "{{ notify_message }}"
+      tag: "{{ tag }}"
+      replace_tag: "{{ replace_tag }}"
+      expandable_details: "{{ expandable_details }}"
+      feedback: "{{ feedback }}"
+      effect: "{{ effect }}"
       enrich: "{{ enrich }}"
-      disable_notification: "{{ not urgent and is_state('binary_sensor.quiet_hours_active', 'on') }}"
+      disable_notification: "{{ triage_tier == 'digest' or (triage_tier != 'urgent' and is_state('binary_sensor.quiet_hours_active', 'on')) }}"
