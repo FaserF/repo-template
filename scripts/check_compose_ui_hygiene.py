@@ -17,7 +17,9 @@ import tempfile
 
 __version__ = "1.0.0"
 
-THEME_FUN_RE = re.compile(r"@Composable\s+(?:(?:private|internal|public)\s+)?fun\s+\w*Theme\s*\(")
+THEME_FUN_RE = re.compile(
+    r"@Composable\s+(?:(?:private|internal|public)\s+)?fun\s+\w*Theme\s*\("
+)
 TV_M3_IMPORT_RE = re.compile(r"\bimport\s+androidx\.tv\.material3\.MaterialTheme\b")
 TV_M3_QUALIFIED_RE = re.compile(r"\bandroidx\.tv\.material3\.MaterialTheme\s*\(")
 M3_IMPORT_RE = re.compile(r"\bimport\s+androidx\.compose\.material3\.MaterialTheme\b")
@@ -97,7 +99,9 @@ def scan_web_contracts(root: pathlib.Path) -> list[str]:
 
     media_types = root / "web" / "src" / "media" / "mediaTypes.ts"
     if media_types.is_file():
-        content = _strip_comments(media_types.read_text(encoding="utf-8", errors="replace"))
+        content = _strip_comments(
+            media_types.read_text(encoding="utf-8", errors="replace")
+        )
         match = CLASSIC_LOOK_RE.search(content)
         if match:
             ln = _line_no(content, match.start())
@@ -115,14 +119,22 @@ def scan_root(root: pathlib.Path) -> tuple[int, list[str]]:
     if root.is_file():
         if root.suffix == ".kt":
             scanned += 1
-            errors.extend(scan_kotlin_file(root, root.read_text(encoding="utf-8", errors="replace")))
+            errors.extend(
+                scan_kotlin_file(
+                    root, root.read_text(encoding="utf-8", errors="replace")
+                )
+            )
         return scanned, errors
 
     for kt_file in sorted(root.rglob("*.kt")):
         if "build" in kt_file.parts or ".gradle" in kt_file.parts:
             continue
         scanned += 1
-        errors.extend(scan_kotlin_file(kt_file, kt_file.read_text(encoding="utf-8", errors="replace")))
+        errors.extend(
+            scan_kotlin_file(
+                kt_file, kt_file.read_text(encoding="utf-8", errors="replace")
+            )
+        )
     errors.extend(scan_web_contracts(root))
     return scanned, errors
 
@@ -151,20 +163,32 @@ def self_test() -> int:
 
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
-        assert any("TV_THEME_WITHOUT_M3" in e for e in scan_kotlin_file(tmp / "Theme.kt", bad_tv_theme))
+        assert any(
+            "TV_THEME_WITHOUT_M3" in e
+            for e in scan_kotlin_file(tmp / "Theme.kt", bad_tv_theme)
+        )
         assert not scan_kotlin_file(tmp / "Theme.kt", good_tv_theme)
         color_errs = scan_kotlin_file(tmp / "Colors.kt", bad_color)
-        assert len(color_errs) == 3 and all("HARDCODED_M3_LIGHT_PURPLE" in e for e in color_errs)
+        assert len(color_errs) == 3 and all(
+            "HARDCODED_M3_LIGHT_PURPLE" in e for e in color_errs
+        )
         assert not scan_kotlin_file(tmp / "test" / "ColorsTest.kt", bad_color)
-        assert any("OVERLAY_HOST_SAFETY" in e for e in scan_kotlin_file(tmp / "FaserfOverlayHost.kt", bad_overlay))
+        assert any(
+            "OVERLAY_HOST_SAFETY" in e
+            for e in scan_kotlin_file(tmp / "FaserfOverlayHost.kt", bad_overlay)
+        )
         assert not scan_kotlin_file(tmp / "FaserfOverlayHost.kt", good_overlay)
 
         web_app = tmp / "web" / "src" / "App.tsx"
         web_app.parent.mkdir(parents=True)
-        web_app.write_text("export function App() { return <div />; }\n", encoding="utf-8")
+        web_app.write_text(
+            "export function App() { return <div />; }\n", encoding="utf-8"
+        )
         media_types = tmp / "web" / "src" / "media" / "mediaTypes.ts"
         media_types.parent.mkdir(parents=True)
-        media_types.write_text('export type LookMode = "classic" | "liquid";\n', encoding="utf-8")
+        media_types.write_text(
+            'export type LookMode = "classic" | "liquid";\n', encoding="utf-8"
+        )
         web_errs = scan_web_contracts(tmp)
         assert len(web_errs) == 2 and all("WEB_DESIGN_CONTRACT" in e for e in web_errs)
 
@@ -190,7 +214,9 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 1
-    print(f"check_compose_ui_hygiene.py: OK ({total_scanned} Kotlin files scanned, 0 issues)")
+    print(
+        f"check_compose_ui_hygiene.py: OK ({total_scanned} Kotlin files scanned, 0 issues)"
+    )
     return 0
 
 
