@@ -1,5 +1,31 @@
 # Changelog
 
+## 8.10.0 (2026-12-24)
+
+### ✨ New Features
+
+- **website-wave2:** Add faserf-demo-runtime, deep ref extractor, demo verifier, and custom-domain README links ([ec14877](https://github.com/FaserF/repo-template/commit/ec14877))
+- **ai-core:** Add shared runtime modes and outbound policy evaluator ([d588cf2](https://github.com/FaserF/repo-template/commit/d588cf2))
+- **android-packages:** Pixel 11 Pro category settings, Google TV Streamer primitives, OOBE wizard & adaptive OTA UI ([c48846e](https://github.com/FaserF/repo-template/commit/c48846e))
+- **website:** Upgrade @faserf/astro-ui 8.10.0, add website-template and reusable-website.yml ([883ed5e](https://github.com/FaserF/repo-template/commit/883ed5e))
+- **ai-core:** Add faserf-ai-core, Bot API 9.x notify base, ThreadChatWorkspace, and 10-topic chat DTOs ([b6fd709](https://github.com/FaserF/repo-template/commit/b6fd709))
+- **github-api:** Centralize GitHub API client with optional token and HA Sentinel proxy ([6973735](https://github.com/FaserF/repo-template/commit/6973735))
+- **github:** Centralize cached, rate-limit-aware GitHub API clients ([#38](https://github.com/FaserF/repo-template/issues/38)) ([466a49b](https://github.com/FaserF/repo-template/commit/466a49b))
+
+### 🐛 Bug Fixes
+
+- **astro-ui:** Bump 8.11.1, make ComparisonMatrix scrollable region keyboard-focusable ([6d5474c](https://github.com/FaserF/repo-template/commit/6d5474c))
+- **website-template:** Sanitize dots from addon slugs to match Astro content IDs ([fd30e14](https://github.com/FaserF/repo-template/commit/fd30e14))
+- **website-template:** Merge multi-doc YAML and skip overwriting existing addon docs/catalog ([d860699](https://github.com/FaserF/repo-template/commit/d860699))
+- **website-template:** Align ha-panel demo output with ha-host.html (demo-data.json, preview-meta.json, bundle/) ([ffc9621](https://github.com/FaserF/repo-template/commit/ffc9621))
+- **astro-ui:** Bump 8.11.0, fix WCAG AA contrast, dock label-content-name, and horizontal overflow ([128349d](https://github.com/FaserF/repo-template/commit/128349d))
+- **ha-templates:** Keep only submodules in __all__ to fix standalone import test ([284d585](https://github.com/FaserF/repo-template/commit/284d585))
+- **ha-templates:** Add mypy ignore-errors header to github_api_base.py ([a0d5486](https://github.com/FaserF/repo-template/commit/a0d5486))
+
+### 🎨 UI / Translations
+
+- **addon-sdk:** Ruff format release_cache.py ([35fc9c1](https://github.com/FaserF/repo-template/commit/35fc9c1))
+
 ## 8.9.0 (2026-12-23)
 
 ### 🔄 CI / CD

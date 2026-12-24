@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-__version__ = "8.9.0"
+__version__ = "8.10.0"
 
 HA_OVERVIEW_URL = "https://fabiseitz.de/ha"
 SPONSOR_PAGE_URL = "https://github.com/sponsors/FaserF"

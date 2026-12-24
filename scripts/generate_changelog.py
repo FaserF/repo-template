@@ -112,7 +112,7 @@ else:
             resolve_github_login,
         )
 
-__version__ = "8.9.0"
+__version__ = "8.10.0"
 
 _is_ignored_author = is_ignored_author
 _render_bucket_items = render_bucket_items

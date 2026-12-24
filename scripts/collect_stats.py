@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__version__ = "8.9.0"
+__version__ = "8.10.0"
 
 EXT_GROUPS: dict[str, set[str]] = {
     "python": {".py"},
