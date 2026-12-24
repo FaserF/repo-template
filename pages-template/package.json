@@ -1,6 +1,6 @@
 {
   "name": "faserf-pages-template",
-  "version": "9.0.1",
+  "version": "9.1.2",
   "private": true,
   "type": "module",
   "description": "Lean Microsoft-Learn-style Astro Starlight documentation engine for FaserF repositories",
