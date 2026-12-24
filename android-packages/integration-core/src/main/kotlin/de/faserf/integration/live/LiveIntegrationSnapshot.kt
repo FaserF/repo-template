@@ -102,10 +102,11 @@ object LiveIntegrationFormatter {
         val entities = parseEntities(states)
         if (entities.isEmpty()) return emptyMap()
         val result = LinkedHashMap<String, LiveIntegrationSnapshot>()
+        val activeWarning = RichWeatherWarningParser.parseFromHaStates(states, german)
         for (matcher in MATCHERS) {
             val matched = entities.filter(matcher::matches)
             if (matched.isEmpty()) continue
-            result[matcher.id] = buildSnapshot(matcher, matched, german)
+            result[matcher.id] = buildSnapshot(matcher, matched, activeWarning, german)
         }
         return result
     }
@@ -136,6 +137,7 @@ object LiveIntegrationFormatter {
     private fun buildSnapshot(
         matcher: IntegrationMatcher,
         matched: List<HaEntity>,
+        activeWarning: RichWeatherWarning?,
         german: Boolean,
     ): LiveIntegrationSnapshot {
         val health = evaluateHealth(matcher.id, matched)
@@ -145,20 +147,20 @@ object LiveIntegrationFormatter {
         val primary = active.firstOrNull() ?: matched.first()
 
         return when (matcher.id) {
-            "weather" -> buildWeatherSnapshot(matcher.id, title, primary, badge, health, german)
-            "calendar" -> buildCalendarSnapshot(matcher.id, title, primary, active.size, matched.size, badge, health, german)
+            "weather" -> buildWeatherSnapshot(matcher.id, title, primary, activeWarning, badge, health, german)
+            "calendar" -> buildCalendarSnapshot(matcher.id, title, matched, active.size, matched.size, badge, health, german)
             else -> {
                 val headline = if (primary.isUnavailable) {
                     if (german) "Keine Daten" else "No data"
                 } else {
                     "${shortLabel(primary)}: ${primary.formattedValue}"
                 }
-                val subtitle = if (german) {
-                    "${active.size}/${matched.size} aktiv"
-                } else {
-                    "${active.size}/${matched.size} active"
-                }
                 val metrics = matched.take(MAX_METRICS).map { "${shortLabel(it)}: ${it.formattedValue}" }
+                val contextualSub = active.drop(1).take(2)
+                    .joinToString(" · ") { "${shortLabel(it)}: ${it.formattedValue}" }
+                val subtitle = contextualSub.ifBlank {
+                    if (german) "${active.size}/${matched.size} aktiv" else "${active.size}/${matched.size} active"
+                }
                 LiveIntegrationSnapshot(
                     id = matcher.id,
                     title = title,
@@ -177,8 +179,9 @@ object LiveIntegrationFormatter {
         id: String,
         title: String,
         entity: HaEntity,
+        activeWarning: RichWeatherWarning?,
         badge: String,
-        health: LiveIntegrationHealth,
+        baseHealth: LiveIntegrationHealth,
         german: Boolean,
     ): LiveIntegrationSnapshot {
         val attrs = entity.attributes
@@ -190,7 +193,14 @@ object LiveIntegrationFormatter {
             temp != null -> "$temp$tempUnit · $condition"
             else -> condition
         }
+        val health = when {
+            activeWarning != null && activeWarning.level >= 3 -> LiveIntegrationHealth.ERROR
+            activeWarning != null -> maxOf(baseHealth, LiveIntegrationHealth.WARN)
+            else -> baseHealth
+        }
+        val resolvedBadge = if (activeWarning != null) activeWarning.compactBanner(german) else formatHealthBadge(health, german)
         val metrics = buildList {
+            activeWarning?.let { add(it.fullDetailText(german)) }
             attrs?.opt("humidity")?.takeIf { it != JSONObject.NULL }?.let {
                 add((if (german) "Luftfeuchte: " else "Humidity: ") + "$it%")
             }
@@ -198,13 +208,22 @@ object LiveIntegrationFormatter {
                 val windUnit = attrs.optString("wind_speed_unit", "km/h").ifBlank { "km/h" }
                 add((if (german) "Wind: " else "Wind: ") + "$it $windUnit")
             }
+            attrs?.opt("pressure")?.takeIf { it != JSONObject.NULL }?.let {
+                val pUnit = attrs.optString("pressure_unit", "hPa").ifBlank { "hPa" }
+                add((if (german) "Luftdruck: " else "Pressure: ") + "$it $pUnit")
+            }
         }.take(MAX_METRICS)
+        val subtitle = activeWarning?.fullDetailText(german)
+            ?: listOfNotNull(
+                entity.friendlyName.takeIf { it.isNotBlank() },
+                metrics.firstOrNull(),
+            ).joinToString(" · ").ifBlank { entity.entityId }
         return LiveIntegrationSnapshot(
             id = id,
             title = title,
             headline = headline,
-            subtitle = entity.friendlyName.ifBlank { entity.entityId },
-            badge = badge,
+            subtitle = subtitle,
+            badge = resolvedBadge,
             routingMode = IntegrationRoutingMode.HOME_ASSISTANT,
             health = health,
             metrics = metrics,
@@ -214,29 +233,56 @@ object LiveIntegrationFormatter {
     private fun buildCalendarSnapshot(
         id: String,
         title: String,
-        entity: HaEntity,
+        matched: List<HaEntity>,
         activeCount: Int,
         totalCount: Int,
         badge: String,
         health: LiveIntegrationHealth,
         german: Boolean,
     ): LiveIntegrationSnapshot {
-        val attrs = entity.attributes
-        val eventMessage = attrs?.optString("message", "").orEmpty().trim()
-        val startTime = attrs?.optString("start_time", "").orEmpty().trim()
+        val relevant = matched.filterNot { ent ->
+            ent.entityId.contains("workday") || ent.entityId.contains("feiertag")
+        }.ifEmpty { matched }
+        data class CalItem(val message: String, val start: String, val end: String, val location: String, val description: String)
+        val events = relevant.mapNotNull { ent ->
+            val attrs = ent.attributes ?: return@mapNotNull null
+            val msg = attrs.optString("message", "").trim()
+            if (msg.isEmpty()) return@mapNotNull null
+            CalItem(
+                message = msg,
+                start = attrs.optString("start_time", "").trim(),
+                end = attrs.optString("end_time", "").trim(),
+                location = attrs.optString("location", "").trim(),
+                description = attrs.optString("description", "").trim(),
+            )
+        }.sortedBy { it.start.ifBlank { "9999" } }
+
+        val primary = events.firstOrNull()
+        val fallbackEntity = relevant.firstOrNull() ?: matched.first()
         val headline = when {
-            eventMessage.isNotEmpty() -> eventMessage
-            entity.isUnavailable -> if (german) "Nicht verfügbar" else "Unavailable"
-            entity.state.equals("on", ignoreCase = true) -> if (german) "Aktiver Termin" else "Active event"
+            primary != null -> primary.message
+            fallbackEntity.isUnavailable -> if (german) "Nicht verfügbar" else "Unavailable"
+            fallbackEntity.state.equals("on", ignoreCase = true) -> if (german) "Aktiver Termin" else "Active event"
             else -> if (german) "Keine anstehenden Termine" else "No upcoming events"
         }
-        val subtitle = startTime.ifBlank {
+        val subtitle = if (primary != null) {
+            val startTime = primary.start.substringAfter(' ').substringAfter('T').take(5)
+            val endTime = primary.end.substringAfter(' ').substringAfter('T').take(5)
+            val timeRange = when {
+                startTime.isNotEmpty() && endTime.isNotEmpty() && startTime != endTime -> "$startTime–$endTime"
+                startTime.isNotEmpty() -> startTime
+                else -> primary.start.take(10)
+            }
+            listOf(timeRange, primary.location, primary.description.take(80))
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
+        } else {
             if (german) "$activeCount/$totalCount Kalender aktiv" else "$activeCount/$totalCount calendars active"
         }
-        val metrics = buildList {
-            if (eventMessage.isNotEmpty()) add(eventMessage)
-            if (startTime.isNotEmpty()) add(startTime)
-        }.take(MAX_METRICS)
+        val metrics = events.take(MAX_METRICS).map { ev ->
+            val extra = listOf(ev.start.take(16), ev.location).filter { it.isNotBlank() }.joinToString(" · ")
+            if (extra.isNotEmpty()) "${ev.message} ($extra)" else ev.message
+        }
         return LiveIntegrationSnapshot(
             id = id,
             title = title,

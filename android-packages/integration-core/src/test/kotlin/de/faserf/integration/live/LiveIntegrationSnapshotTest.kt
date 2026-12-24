@@ -105,4 +105,81 @@ class LiveIntegrationSnapshotTest {
         assertEquals(LiveIntegrationHealth.OFFLINE, insights[2].health)
         assertTrue(LiveIntegrationFormatter.buildProactiveInsights(JSONArray()).isEmpty())
     }
+
+    @Test
+    fun parsesRichWeatherWarningAndMultiCalendarDetails() {
+        val states = JSONArray()
+            .put(
+                state(
+                    "weather.home",
+                    "rainy",
+                    "Local Weather",
+                    extraAttrs = mapOf("temperature" to 11, "humidity" to 92, "pressure" to 1004),
+                ),
+            )
+            .put(
+                state(
+                    "sensor.dwd_weather_warning",
+                    "2",
+                    "DWD Warning",
+                    extraAttrs = mapOf(
+                        "warning_1_level" to 2,
+                        "warning_1_name" to "DAUERREGEN",
+                        "warning_1_headline" to "Amtliche WARNUNG vor DAUERREGEN",
+                        "warning_1_description" to "Es tritt ergiebiger Dauerregen mit 45 l/m2 auf.",
+                        "warning_1_instruction" to "Überflutete Straßen meiden.",
+                        "warning_1_start" to "2026-12-24 14:00:00",
+                        "warning_1_end" to "2026-12-24 22:00:00",
+                        "region_name" to "Test Region",
+                    ),
+                ),
+            )
+            .put(state("calendar.workday_sensor", "on", "Workday Sensor", extraAttrs = mapOf("message" to "Workday")))
+            .put(
+                state(
+                    "calendar.personal",
+                    "on",
+                    "Personal",
+                    extraAttrs = mapOf(
+                        "message" to "Dentist",
+                        "start_time" to "2026-12-24 15:00:00",
+                        "end_time" to "2026-12-24 16:00:00",
+                        "location" to "Main Street 4",
+                        "description" to "Annual checkup",
+                    ),
+                ),
+            )
+            .put(
+                state(
+                    "calendar.family",
+                    "on",
+                    "Family",
+                    extraAttrs = mapOf(
+                        "message" to "Dinner",
+                        "start_time" to "2026-12-24 19:00:00",
+                        "end_time" to "2026-12-24 21:00:00",
+                    ),
+                ),
+            )
+            .put(state("sensor.openwrt_connected_clients", "14", "Clients"))
+            .put(state("sensor.openwrt_wan_status", "Online", "WAN"))
+
+        val snapshots = LiveIntegrationFormatter.extractFromHaStates(states, german = true)
+        val weather = snapshots["weather"]!!
+        assertEquals(LiveIntegrationHealth.WARN, weather.health)
+        assertTrue(weather.badge.contains("Stufe 2"))
+        assertTrue(weather.badge.contains("14:00–22:00"))
+        assertTrue(weather.subtitle.contains("45 l/m2"))
+        assertTrue(weather.subtitle.contains("Überflutete Straßen meiden"))
+
+        val cal = snapshots["calendar"]!!
+        assertEquals("Dentist", cal.headline)
+        assertTrue(cal.subtitle.contains("15:00–16:00"))
+        assertTrue(cal.subtitle.contains("Main Street 4"))
+        assertTrue(cal.subtitle.contains("Annual checkup"))
+        assertTrue(cal.metrics.any { it.contains("Dinner") })
+
+        val openwrt = snapshots["openwrt"]!!
+        assertTrue(openwrt.subtitle.contains("WAN: Online"))
+    }
 }
