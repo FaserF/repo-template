@@ -82,7 +82,7 @@ function extractHaAddons(sourceDir, docsDest, publicDest) {
     if (!fs.existsSync(cfgPath)) continue;
     const cfg = readYaml(cfgPath);
     if (!cfg || !cfg.name) continue;
-    const slug = String(cfg.slug || entry.name).toLowerCase();
+    const slug = String(cfg.slug || entry.name).toLowerCase().replace(/[^a-z0-9_-]/g, "");
     const existingDocPath = path.join(docsDest, "addons", `${slug}.md`);
     if (fs.existsSync(existingDocPath)) continue;
     const lines = [
