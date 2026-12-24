@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.updater.CustomUpdateSource
 import de.faserf.updater.InstalledAppSummary
 import de.faserf.updater.ManagedUpdateItem
@@ -68,6 +69,7 @@ fun CentralizedUpdateScreen(
     onAddCustomSource: (CustomUpdateSource) -> Unit,
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isTv: Boolean = false,
 ) {
     var filter by remember { mutableStateOf(UpdateFilterState(selectedDeviceId = UpdateFilterState.DEVICE_ALL)) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -76,6 +78,13 @@ fun CentralizedUpdateScreen(
         UpdateFilterEngine.filterAndPartition(items, localDeviceId, filter)
     }
     val showDeviceBadges = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL
+    val focusAccent = MaterialTheme.colorScheme.primary
+    val chipShape = RoundedCornerShape(10.dp)
+    val horizontalPadding = if (isTv) 48.dp else 16.dp
+    val itemSpacing = if (isTv) 14.dp else 10.dp
+
+    fun Modifier.tvFocus(shape: RoundedCornerShape = chipShape): Modifier =
+        if (isTv) this.faserfFocus(shape = shape, accent = focusAccent) else this
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -84,27 +93,34 @@ fun CentralizedUpdateScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.update_fleet_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.tvFocus(RoundedCornerShape(999.dp)),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.update_cd_back),
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showAddDialog = true }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "Add update source")
+                    IconButton(
+                        onClick = { showAddDialog = true },
+                        modifier = Modifier.tvFocus(RoundedCornerShape(999.dp)),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.update_cd_add_source),
+                        )
                     }
                 },
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Rounded.Add, contentDescription = "Add GitHub or Store source")
-            }
-        },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = itemSpacing),
+            verticalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {
             item(key = "hero") {
                 UpdateHeroCard(
@@ -130,10 +146,15 @@ fun CentralizedUpdateScreen(
                 OutlinedTextField(
                     value = filter.searchQuery,
                     onValueChange = { filter = filter.copy(searchQuery = it) },
-                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.update_cd_search),
+                        )
+                    },
                     placeholder = { Text(stringResource(R.string.update_search_placeholder)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(12.dp)),
                 )
             }
 
@@ -144,6 +165,7 @@ fun CentralizedUpdateScreen(
                             selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL,
                             onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_ALL) },
                             label = { Text(stringResource(R.string.update_scope_all)) },
+                            modifier = Modifier.tvFocus(),
                         )
                     }
                     item {
@@ -151,6 +173,7 @@ fun CentralizedUpdateScreen(
                             selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_THIS,
                             onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_THIS) },
                             label = { Text(stringResource(R.string.update_scope_device)) },
+                            modifier = Modifier.tvFocus(),
                         )
                     }
                     items(partitioned.devices.filter { it.first != localDeviceId }, key = { it.first }) { (id, label) ->
@@ -158,6 +181,7 @@ fun CentralizedUpdateScreen(
                             selected = filter.selectedDeviceId == id,
                             onClick = { filter = filter.copy(selectedDeviceId = id) },
                             label = { Text(label) },
+                            modifier = Modifier.tvFocus(),
                         )
                     }
                 }
@@ -170,6 +194,7 @@ fun CentralizedUpdateScreen(
                             selected = filter.statusFilter == st && filter.selectedCategory == null,
                             onClick = { filter = filter.copy(statusFilter = st, selectedCategory = null) },
                             label = { Text(st.label) },
+                            modifier = Modifier.tvFocus(),
                         )
                     }
                     items(UpdateCategory.entries, key = { it.wire }) { cat ->
@@ -179,6 +204,7 @@ fun CentralizedUpdateScreen(
                                 filter = filter.copy(selectedCategory = if (filter.selectedCategory == cat) null else cat)
                             },
                             label = { Text(cat.label) },
+                            modifier = Modifier.tvFocus(),
                         )
                     }
                     if (partitioned.hiddenHaUpToDateCount > 0 || filter.showAllHaUpToDate) {
@@ -186,7 +212,10 @@ fun CentralizedUpdateScreen(
                             FilterChip(
                                 selected = filter.showAllHaUpToDate,
                                 onClick = { filter = filter.copy(showAllHaUpToDate = !filter.showAllHaUpToDate) },
-                                label = { Text("Show all HA (${partitioned.hiddenHaUpToDateCount})") },
+                                label = {
+                                    Text(stringResource(R.string.update_show_all_ha, partitioned.hiddenHaUpToDateCount))
+                                },
+                                modifier = Modifier.tvFocus(),
                             )
                         }
                     }
@@ -220,7 +249,7 @@ fun CentralizedUpdateScreen(
                 item(key = "undetected_header") {
                     Column(modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)) {
                         Text(
-                            text = "Not detected on this system (${partitioned.undetected.size})",
+                            text = stringResource(R.string.update_not_detected_header, partitioned.undetected.size),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

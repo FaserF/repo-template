@@ -305,7 +305,7 @@ private fun TvSetupWizardLayout(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.width(300.dp).fillMaxHeight(),
             ) {
-                Text(stringResource(R.string.settings_setup_title), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = TvIdleText)
+                Text(stringResource(R.string.settings_setup_title), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = TvSettingsColors.IdleText)
                 Spacer(Modifier.height(8.dp))
                 steps.forEachIndexed { idx, step ->
                     val current = idx == activeIndex
@@ -321,7 +321,7 @@ private fun TvSetupWizardLayout(
                         Icon(
                             imageVector = if (done) Icons.Rounded.CheckCircle else SettingsIconsAndPalette.iconFor(step.iconKey),
                             contentDescription = null,
-                            tint = if (done) Color(0xFF6EE7B7) else if (current) Color.White else TvMutedText,
+                            tint = if (done) Color(0xFF6EE7B7) else if (current) Color.White else TvSettingsColors.MutedText,
                             modifier = Modifier.size(22.dp),
                         )
                         Spacer(Modifier.width(12.dp))
@@ -329,7 +329,7 @@ private fun TvSetupWizardLayout(
                             text = step.title,
                             fontSize = 15.sp,
                             fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (current) Color.White else TvMutedText,
+                            color = if (current) Color.White else TvSettingsColors.MutedText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -348,12 +348,12 @@ private fun TvSetupWizardLayout(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     ) {
-                        Text(step.title, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = TvIdleText)
-                        Text(step.subtitle, fontSize = 16.sp, color = TvMutedText)
+                        Text(step.title, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = TvSettingsColors.IdleText)
+                        Text(step.subtitle, fontSize = 16.sp, color = TvSettingsColors.MutedText)
                         Surface(
                             shape = RoundedCornerShape(24.dp),
-                            color = TvOverlaySurface,
-                            modifier = Modifier.fillMaxWidth().border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(24.dp)),
+                            color = TvSettingsColors.OverlaySurface,
+                            modifier = Modifier.fillMaxWidth().border(1.dp, TvSettingsColors.IdleBorder, RoundedCornerShape(24.dp)),
                         ) {
                             Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 content(step)
@@ -384,11 +384,11 @@ private fun TvWizardActionPill(label: String, primary: Boolean, onClick: () -> U
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(if (focused) 1.04f else 1f, label = "tvOobeBtnScale")
     val bg = when {
-        focused -> TvFocusPillBg
+        focused -> TvSettingsColors.FocusPillBg
         primary -> Color(0x3838BDF8)
-        else -> TvIdlePillBg
+        else -> TvSettingsColors.IdlePillBg
     }
-    val fg = if (focused) TvFocusPillText else TvIdleText
+    val fg = if (focused) TvSettingsColors.FocusPillText else TvSettingsColors.IdleText
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

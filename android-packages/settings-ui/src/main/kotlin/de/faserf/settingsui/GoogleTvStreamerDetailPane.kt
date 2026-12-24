@@ -40,6 +40,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,7 +54,7 @@ import de.faserf.ecosystem.logging.FaserfLogger
 /**
  * 2-pane Google TV Streamer drill-down view:
  * - Left 300.dp pane: breadcrumb trail, section title, and live focused-item preview
- * - Right pane: inverse #E8EAED / #1F1F1F focus pill list with 3.dp focus border
+ * - Right pane: inverse focus pill list with theme-token 3.dp focus border
  */
 @Composable
 internal fun TvTwoPaneDetailView(
@@ -58,6 +63,7 @@ internal fun TvTwoPaneDetailView(
     frame: SettingsNavFrame,
     restoreFocusEntryId: String?,
     onFocusRestored: () -> Unit,
+    onHorizontalControlFocused: (Boolean) -> Unit = {},
     onBack: () -> Unit,
     onPushSubPage: (SettingsEntry.SubPage) -> Unit,
 ) {
@@ -85,7 +91,7 @@ internal fun TvTwoPaneDetailView(
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(TvOverlaySurface)
+            .background(TvSettingsColors.OverlaySurface)
             .padding(horizontal = 48.dp, vertical = 32.dp),
     ) {
         Column(
@@ -97,7 +103,7 @@ internal fun TvTwoPaneDetailView(
         ) {
             Text(
                 text = (listOf(rootTitle) + breadcrumbs).joinToString("  ›  "),
-                color = TvMutedText,
+                color = TvSettingsColors.MutedText,
                 fontSize = 12.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -106,7 +112,7 @@ internal fun TvTwoPaneDetailView(
             Text(
                 text = frame.title,
                 style = MaterialTheme.typography.headlineMedium,
-                color = TvIdleText,
+                color = TvSettingsColors.IdleText,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(22.dp))
@@ -114,11 +120,11 @@ internal fun TvTwoPaneDetailView(
                 Icon(
                     imageVector = SettingsIconsAndPalette.iconFor(entry.iconKey),
                     contentDescription = null,
-                    tint = TvFocusPillBg,
+                    tint = TvSettingsColors.FocusPillBg,
                     modifier = Modifier.size(36.dp),
                 )
                 Spacer(Modifier.height(10.dp))
-                Text(entry.title, color = TvIdleText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Text(entry.title, color = TvSettingsColors.IdleText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                 val preview = when (entry) {
                     is SettingsEntry.Toggle -> entry.resolvedSummary()
                     is SettingsEntry.SingleChoice -> entry.selectedLabel()
@@ -127,13 +133,13 @@ internal fun TvTwoPaneDetailView(
                 }
                 if (!preview.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(preview, color = TvMutedText, fontSize = 13.sp, lineHeight = 18.sp)
+                    Text(preview, color = TvSettingsColors.MutedText, fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
             Spacer(Modifier.height(28.dp))
             Text(
                 text = "Press Back or Left to return",
-                color = TvMutedText.copy(alpha = 0.72f),
+                color = TvSettingsColors.MutedText.copy(alpha = 0.72f),
                 fontSize = 12.sp,
                 modifier = Modifier.clickable(onClick = onBack),
             )
@@ -149,7 +155,10 @@ internal fun TvTwoPaneDetailView(
                 TvInverseFocusPillRow(
                     entry = entry,
                     modifier = Modifier.focusRequester(requester),
-                    onFocused = { focusedEntry = entry },
+                    onFocused = {
+                        focusedEntry = entry
+                        onHorizontalControlFocused(entry is SettingsEntry.SliderStep || entry is SettingsEntry.Toggle)
+                    },
                     onClick = {
                         when (entry) {
                             is SettingsEntry.OsSystemEntry -> entry.onOpen()
@@ -183,9 +192,9 @@ private fun TvInverseFocusPillRow(
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val bg = if (focused) TvFocusPillBg else TvIdlePillBg
-    val fg = if (focused) TvFocusPillText else TvIdleText
-    val subFg = if (focused) TvFocusPillText.copy(alpha = 0.78f) else TvMutedText
+    val bg = if (focused) TvSettingsColors.FocusPillBg else TvSettingsColors.IdlePillBg
+    val fg = if (focused) TvSettingsColors.FocusPillText else TvSettingsColors.IdleText
+    val subFg = if (focused) TvSettingsColors.FocusPillText.copy(alpha = 0.78f) else TvSettingsColors.MutedText
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -196,9 +205,37 @@ private fun TvInverseFocusPillRow(
             .background(bg)
             .border(
                 width = if (focused) 3.dp else 1.dp,
-                color = if (focused) TvFocusBorderColor else Color.Transparent,
+                color = if (focused) TvSettingsColors.FocusBorder else Color.Transparent,
                 shape = RoundedCornerShape(18.dp),
             )
+            .onKeyEvent { ev ->
+                if (ev.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (entry) {
+                    is SettingsEntry.SliderStep -> {
+                        val step = (entry.valueRange.endInclusive - entry.valueRange.start) / 10f
+                        when (ev.key) {
+                            Key.DirectionLeft -> {
+                                entry.onValueChange((entry.value - step).coerceAtLeast(entry.valueRange.start))
+                                true
+                            }
+                            Key.DirectionRight -> {
+                                entry.onValueChange((entry.value + step).coerceAtMost(entry.valueRange.endInclusive))
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                    is SettingsEntry.Toggle -> {
+                        if (entry.enabled && (ev.key == Key.DirectionLeft || ev.key == Key.DirectionRight)) {
+                            entry.onCheckedChange(ev.key == Key.DirectionRight)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    else -> false
+                }
+            }
             .onFocusChanged {
                 val now = it.isFocused || it.hasFocus
                 if (now != focused) {

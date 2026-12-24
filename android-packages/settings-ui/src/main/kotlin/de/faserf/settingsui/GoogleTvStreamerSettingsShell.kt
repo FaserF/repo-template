@@ -53,103 +53,125 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.tokens.FaserfEco
+import de.faserf.designsystem.tokens.FaserfTheme
 import de.faserf.ecosystem.logging.FaserfLogger
 
-internal val TvScrimColor = Color(0x99040812)
-internal val TvOverlaySurface = Color(0xFF141820)
-internal val TvFocusPillBg = Color(0xFFE8EAED)
-internal val TvFocusPillText = Color(0xFF1F1F1F)
-internal val TvIdlePillBg = Color(0x18FFFFFF)
-internal val TvIdleText = Color(0xFFE8EAED)
-internal val TvMutedText = Color(0xFFAEB4BE)
-internal val TvFocusBorderColor = Color(0xFFFFFFFF)
+/**
+ * Theme-token-backed color accessors for the TV Settings shell, detail pane, and setup wizard.
+ */
+internal object TvSettingsColors {
+    val Scrim: Color @Composable get() = MaterialTheme.colorScheme.scrim
+    val OverlaySurface: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerLow
+    val FocusPillBg: Color @Composable get() = MaterialTheme.colorScheme.onSurface
+    val FocusPillText: Color @Composable get() = MaterialTheme.colorScheme.surface
+    val IdlePillBg: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.56f)
+    val IdleText: Color @Composable get() = MaterialTheme.colorScheme.onSurface
+    val MutedText: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+    val FocusBorder: Color @Composable get() = MaterialTheme.colorScheme.primary
+    val IdleBorder: Color @Composable get() = MaterialTheme.colorScheme.outlineVariant
+}
 
 /**
  * 1:1 Google TV Streamer Android TV 14 Settings shell.
- * - Top level: right-anchored 420.dp floating quick-settings overlay over dimmed 0x99040812 scrim
+ * - Top level: right-anchored 420.dp floating quick-settings overlay over dimmed theme scrim
  * - #1 Android OS Settings at top with default D-Pad focus + quick OS chips
  * - Exact order: 1. Android OS Settings, 2. Launcher, 3. Remote Control,
  *   4. Media Hub, 5. Hermes & Virtual Apps, 6. Updates & About
  * - Drill-down: 2-pane split view (300.dp left preview/breadcrumb pane + right inverse focus pills)
  * - Zero live RenderNode blur on TV; deterministic FocusRequester restoration on BACK / DPAD_LEFT.
+ * - `Key.DirectionLeft` pop is scoped via bubbling `onKeyEvent` and skipped when a horizontal
+ *   control (slider/toggle/input) holds focus.
  */
 @Composable
 fun GoogleTvStreamerSettingsShell(
     schema: SettingsSchema,
     modifier: Modifier = Modifier,
     title: String = "Settings",
+    eco: FaserfEco = FaserfEco.APP,
+    oled: Boolean = false,
     onDismissOverlay: (() -> Unit)? = null,
 ) {
-    val orderedSections = remember(schema) { schema.orderedForTv() }
-    var navStack by remember { mutableStateOf(SettingsNavigationStack()) }
-    var pendingRestoreFocusId by remember { mutableStateOf<String?>(null) }
-    val rootRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+    FaserfTheme(eco = eco, darkTheme = true, oled = oled) {
+        val orderedSections = remember(schema) { schema.orderedForTv() }
+        var navStack by remember { mutableStateOf(SettingsNavigationStack()) }
+        var pendingRestoreFocusId by remember { mutableStateOf<String?>(null) }
+        var detailControlsConsumeLeft by remember { mutableStateOf(false) }
+        val rootRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
 
-    fun popFrame() {
-        val (next, restoreId) = navStack.pop()
-        pendingRestoreFocusId = restoreId
-        navStack = next
-    }
+        fun popFrame() {
+            val (next, restoreId) = navStack.pop()
+            pendingRestoreFocusId = restoreId
+            detailControlsConsumeLeft = false
+            navStack = next
+        }
 
-    BackHandler(enabled = !navStack.isAtRoot || onDismissOverlay != null) {
-        if (!navStack.isAtRoot) popFrame() else onDismissOverlay?.invoke()
-    }
+        BackHandler(enabled = !navStack.isAtRoot || onDismissOverlay != null) {
+            if (!navStack.isAtRoot) popFrame() else onDismissOverlay?.invoke()
+        }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(TvScrimColor)
-            .onPreviewKeyEvent { ev ->
-                if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionLeft && !navStack.isAtRoot) {
-                    popFrame()
-                    true
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(TvSettingsColors.Scrim)
+                .onKeyEvent { ev ->
+                    if (
+                        ev.type == KeyEventType.KeyDown &&
+                        ev.key == Key.DirectionLeft &&
+                        !navStack.isAtRoot &&
+                        !detailControlsConsumeLeft
+                    ) {
+                        popFrame()
+                        true
+                    } else {
+                        false
+                    }
+                },
+        ) {
+            AnimatedContent(
+                targetState = navStack.current,
+                transitionSpec = {
+                    (fadeIn() + slideInHorizontally { it / 5 }) togetherWith
+                        (fadeOut() + slideOutHorizontally { -it / 6 })
+                },
+                label = "gtv_settings_shell",
+                modifier = Modifier.fillMaxSize(),
+            ) { activeFrame ->
+                if (activeFrame == null) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+                        TvQuickSettingsOverlay(
+                            title = title,
+                            accountHeader = schema.accountHeader,
+                            sections = orderedSections,
+                            deviceSwitcher = schema.deviceSwitcher,
+                            rootRequesters = rootRequesters,
+                            pendingRestoreFocusId = pendingRestoreFocusId,
+                            onFocusRestored = { pendingRestoreFocusId = null },
+                            onOpenSection = { section ->
+                                navStack = navStack.pushSection(section, returnFocusId = section.id)
+                            },
+                        )
+                    }
                 } else {
-                    false
-                }
-            },
-    ) {
-        AnimatedContent(
-            targetState = navStack.current,
-            transitionSpec = {
-                (fadeIn() + slideInHorizontally { it / 5 }) togetherWith
-                    (fadeOut() + slideOutHorizontally { -it / 6 })
-            },
-            label = "gtv_settings_shell",
-            modifier = Modifier.fillMaxSize(),
-        ) { activeFrame ->
-            if (activeFrame == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
-                    TvQuickSettingsOverlay(
-                        title = title,
-                        accountHeader = schema.accountHeader,
-                        sections = orderedSections,
-                        deviceSwitcher = schema.deviceSwitcher,
-                        rootRequesters = rootRequesters,
-                        pendingRestoreFocusId = pendingRestoreFocusId,
+                    TvTwoPaneDetailView(
+                        rootTitle = title,
+                        breadcrumbs = navStack.breadcrumbs,
+                        frame = activeFrame,
+                        restoreFocusEntryId = pendingRestoreFocusId,
                         onFocusRestored = { pendingRestoreFocusId = null },
-                        onOpenSection = { section ->
-                            navStack = navStack.pushSection(section, returnFocusId = section.id)
+                        onHorizontalControlFocused = { detailControlsConsumeLeft = it },
+                        onBack = ::popFrame,
+                        onPushSubPage = { subPage ->
+                            navStack = navStack.pushSubPage(subPage, returnFocusId = subPage.id)
                         },
                     )
                 }
-            } else {
-                TvTwoPaneDetailView(
-                    rootTitle = title,
-                    breadcrumbs = navStack.breadcrumbs,
-                    frame = activeFrame,
-                    restoreFocusEntryId = pendingRestoreFocusId,
-                    onFocusRestored = { pendingRestoreFocusId = null },
-                    onBack = ::popFrame,
-                    onPushSubPage = { subPage ->
-                        navStack = navStack.pushSubPage(subPage, returnFocusId = subPage.id)
-                    },
-                )
             }
         }
     }
@@ -182,7 +204,7 @@ private fun TvQuickSettingsOverlay(
 
     Surface(
         shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
-        color = TvOverlaySurface,
+        color = TvSettingsColors.OverlaySurface,
         modifier = Modifier
             .fillMaxHeight()
             .width(420.dp)
@@ -198,7 +220,7 @@ private fun TvQuickSettingsOverlay(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.headlineSmall,
-                        color = TvIdleText,
+                        color = TvSettingsColors.IdleText,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -207,17 +229,17 @@ private fun TvQuickSettingsOverlay(
                         Text(
                             text = "${accountHeader.displayName} · ${accountHeader.deviceLabel}",
                             fontSize = 12.sp,
-                            color = TvMutedText,
+                            color = TvSettingsColors.MutedText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 accountHeader?.badge?.let { badge ->
-                    Surface(shape = RoundedCornerShape(999.dp), color = Color(0x2838BDF8)) {
+                    Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text(
                             text = badge.label,
-                            color = Color(0xFF7DD3FC),
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -232,12 +254,12 @@ private fun TvQuickSettingsOverlay(
                         val selected = dev.id == deviceSwitcher.selectedDeviceId
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (selected) TvFocusPillBg else TvIdlePillBg,
+                            color = if (selected) TvSettingsColors.FocusPillBg else TvSettingsColors.IdlePillBg,
                             modifier = Modifier.clickable { deviceSwitcher.onSelectDevice(dev.id) },
                         ) {
                             Text(
                                 text = dev.name,
-                                color = if (selected) TvFocusPillText else TvIdleText,
+                                color = if (selected) TvSettingsColors.FocusPillText else TvSettingsColors.IdleText,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -278,9 +300,9 @@ private fun TvRootSectionPill(
 ) {
     var focused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(targetValue = if (focused) 1.02f else 1f, label = "tvSectionScale")
-    val bg = if (focused) TvFocusPillBg else TvIdlePillBg
-    val fg = if (focused) TvFocusPillText else TvIdleText
-    val subFg = if (focused) TvFocusPillText.copy(alpha = 0.76f) else TvMutedText
+    val bg = if (focused) TvSettingsColors.FocusPillBg else TvSettingsColors.IdlePillBg
+    val fg = if (focused) TvSettingsColors.FocusPillText else TvSettingsColors.IdleText
+    val subFg = if (focused) TvSettingsColors.FocusPillText.copy(alpha = 0.76f) else TvSettingsColors.MutedText
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -292,7 +314,7 @@ private fun TvRootSectionPill(
             .background(bg)
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) TvFocusBorderColor else Color(0x14FFFFFF),
+                color = if (focused) TvSettingsColors.FocusBorder else TvSettingsColors.IdleBorder,
                 shape = RoundedCornerShape(24.dp),
             )
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
@@ -313,8 +335,8 @@ private fun TvRootSectionPill(
             }
         }
         section.badge?.let { badge ->
-            val pillBg = if (focused) Color(0xFF1F2937) else Color(0x3338BDF8)
-            val pillFg = if (focused) Color.White else Color(0xFF7DD3FC)
+            val pillBg = if (focused) MaterialTheme.colorScheme.inverseSurface else MaterialTheme.colorScheme.secondaryContainer
+            val pillFg = if (focused) MaterialTheme.colorScheme.inverseOnSurface else MaterialTheme.colorScheme.onSecondaryContainer
             Surface(shape = RoundedCornerShape(999.dp), color = pillBg) {
                 Text(
                     text = badge.label,
@@ -351,8 +373,8 @@ private fun TvQuickOsChip(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val bg = if (focused) TvFocusPillBg else Color(0x24FFFFFF)
-    val fg = if (focused) TvFocusPillText else TvIdleText
+    val bg = if (focused) TvSettingsColors.FocusPillBg else TvSettingsColors.IdlePillBg
+    val fg = if (focused) TvSettingsColors.FocusPillText else TvSettingsColors.IdleText
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -361,7 +383,7 @@ private fun TvQuickOsChip(
             .background(bg)
             .border(
                 width = if (focused) 3.dp else 0.dp,
-                color = if (focused) TvFocusBorderColor else Color.Transparent,
+                color = if (focused) TvSettingsColors.FocusBorder else Color.Transparent,
                 shape = RoundedCornerShape(999.dp),
             )
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
