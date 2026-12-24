@@ -198,6 +198,27 @@ def main() -> int:
             and set(args.github_before) != {"0"}
         ):
             base = args.github_before
+            try:
+                _run_git(["cat-file", "-e", f"{base}^{{commit}}"])
+            except subprocess.CalledProcessError:
+                try:
+                    _run_git(["fetch", "--no-tags", "--depth=50", "origin", base])
+                    _run_git(["cat-file", "-e", f"{base}^{{commit}}"])
+                except subprocess.CalledProcessError:
+                    if args.default_branch:
+                        remote_ref = f"refs/remotes/origin/{args.default_branch}"
+                        _run_git(
+                            [
+                                "fetch",
+                                "--no-tags",
+                                "--depth=50",
+                                "origin",
+                                f"+refs/heads/{args.default_branch}:{remote_ref}",
+                            ]
+                        )
+                        base = _run_git(["merge-base", "HEAD", remote_ref]).strip()
+                    else:
+                        return 0
         elif args.default_branch:
             remote_ref = f"refs/remotes/origin/{args.default_branch}"
             _run_git(
