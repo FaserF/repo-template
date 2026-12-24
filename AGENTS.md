@@ -74,3 +74,11 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
 * **Diagnostics:** Define `ISSUE_KEYS_TO_REDACT` in `diagnostics.py` whenever the integration creates repair issues containing sensitive placeholders/data (`host`, `ip`, `mac`, `email`, `phone`, `token`, `username`, etc.).
 * **Auth Providers:** Opt-in MFA via `MfaLoginFlow` (`support_mfa` removed in 2026.11).
 * **Ingress (Add-ons/Apps):** Prefer `X-Forwarded-Prefix` with `X-Ingress-Path` fallback (`X-Ingress-Path` removed in 2027.12).
+
+---
+
+## 7. GitHub CLI & External API Resilience Standard
+
+* **`gh` CLI First:** Always prefer high-level `gh` CLI subcommands (`gh run`, `gh pr`, `gh issue`, `gh repo`, `gh workflow`, `gh release`) with `--json` / `--jq` instead of raw `gh api` (raw `gh api` only when no subcommand exists). Avoid tight polling loops. See [`docs/github-cli.md`](docs/github-cli.md).
+* **Reusable API Client & Caching:** Reuse [`shared/api_client/`](shared/api_client/) for external REST calls to enforce identifying `User-Agent` / `Accept` / `Accept-Encoding` headers, SQLite `ETag`/`Last-Modified` (`HTTP 304` zero-cost) caching, `Retry-After`/`X-RateLimit-*` adaptive pacing, and ban-protection circuit breakers. See [`docs/api-resilience.md`](docs/api-resilience.md).
+* **CI Efficiency:** Always configure `concurrency:` groups (`cancel-in-progress` on non-default branches), `paths:` filters, `workflow_dispatch:`, and dependency caches in workflows.
