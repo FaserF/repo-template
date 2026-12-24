@@ -300,8 +300,12 @@ def get_caller_workflow_deploy_docs(
     cfg = pages_cfg if isinstance(pages_cfg, dict) else {}
     engine = str(cfg.get("engine") or "").strip().lower()
     if engine == "website" or (has_website_yml and engine != "pages"):
-        target = str(cfg.get("deploy_target") or "github-pages").strip() or "github-pages"
-        cfg_path = str(cfg.get("config_path") or ".website.yml").strip() or ".website.yml"
+        target = (
+            str(cfg.get("deploy_target") or "github-pages").strip() or "github-pages"
+        )
+        cfg_path = (
+            str(cfg.get("config_path") or ".website.yml").strip() or ".website.yml"
+        )
         with_lines = [
             f'      deploy_target: "{target}"',
             f'      config_path: "{cfg_path}"',

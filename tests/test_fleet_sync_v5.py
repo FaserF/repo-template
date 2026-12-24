@@ -273,7 +273,11 @@ def test_version_stamp_website_scaffold_and_constants(tmp_path: Path) -> None:
     )
 
     addon_pkg = (
-        tmp_path / "frontend-template" / "scaffold" / "addon-ui" / "package.json.template"
+        tmp_path
+        / "frontend-template"
+        / "scaffold"
+        / "addon-ui"
+        / "package.json.template"
     )
     addon_pkg.parent.mkdir(parents=True)
     addon_pkg.write_text(
@@ -302,7 +306,10 @@ def test_version_stamp_website_scaffold_and_constants(tmp_path: Path) -> None:
 
     website_data = json.loads(website_pkg.read_text(encoding="utf-8"))
     assert website_data["version"] == "10.1.0"
-    assert website_data["dependencies"]["@faserf/astro-ui"] == "file:../frontend-template/astro-ui"
+    assert (
+        website_data["dependencies"]["@faserf/astro-ui"]
+        == "file:../frontend-template/astro-ui"
+    )
     assert website_data["dependencies"]["@faserf/tokens"] == "^10.1.0"
 
     scaffold_data = json.loads(scaffold_pkg.read_text(encoding="utf-8"))

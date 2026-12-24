@@ -115,7 +115,11 @@ class RateLimitGuard:
             last = self._last_request.get(host, 0.0)
             wait = max(0.0, (last + self.min_interval_s) - ref)
             snap = self._snapshots.get(host)
-            if snap and snap.remaining is not None and snap.remaining <= self.reserve_remaining:
+            if (
+                snap
+                and snap.remaining is not None
+                and snap.remaining <= self.reserve_remaining
+            ):
                 if snap.reset_at and snap.reset_at > ref:
                     wait = max(wait, min(self.max_backoff_s, snap.reset_at - ref))
             return wait

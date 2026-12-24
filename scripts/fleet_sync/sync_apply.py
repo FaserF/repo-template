@@ -301,9 +301,7 @@ def _sync_workflows(
         _write_caller_if_not_kept(
             workflows_dir,
             "deploy_docs.yml",
-            get_caller_workflow_deploy_docs(
-                pages_cfg, has_website_yml=has_website_yml
-            ),
+            get_caller_workflow_deploy_docs(pages_cfg, has_website_yml=has_website_yml),
             keep_local,
             changes,
         )
