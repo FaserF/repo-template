@@ -31,7 +31,9 @@ if __package__:
         _detect_ci_workflow,
         _detect_docs_links,
         _detect_repo_slug,
+        _is_private_repo,
         _resolve_sponsors,
+        sanitize_docs_url,
     )
 else:
     try:
@@ -50,7 +52,9 @@ else:
             _detect_ci_workflow,
             _detect_docs_links,
             _detect_repo_slug,
+            _is_private_repo,
             _resolve_sponsors,
+            sanitize_docs_url,
         )
     except ModuleNotFoundError:
         import os
@@ -77,7 +81,9 @@ else:
             _detect_ci_workflow,
             _detect_docs_links,
             _detect_repo_slug,
+            _is_private_repo,
             _resolve_sponsors,
+            sanitize_docs_url,
         )
 
 __version__ = "9.2.1"
@@ -203,11 +209,12 @@ def render_readme(repo_root: Path) -> str:
     logo = str(readme_cfg.get("logo") or "").strip()
     raw_pages = cfg.get("pages")
     pages_cfg: dict[str, Any] = raw_pages if isinstance(raw_pages, dict) else {}
-    docs_url = str(
-        readme_cfg.get("docs_url") or pages_cfg.get("site_url") or ""
-    ).strip()
+    docs_url = sanitize_docs_url(
+        str(readme_cfg.get("docs_url") or pages_cfg.get("site_url") or "")
+    )
     if not docs_url and pages_cfg.get("enabled"):
         docs_url = f"https://{owner.lower()}.github.io/{slug_repo}/"
+    is_private = _is_private_repo(cfg, readme_cfg)
     zip_name = str(readme_cfg.get("zip_name") or (f"{domain}.zip" if domain else ""))
     sponsors = _resolve_sponsors(cfg, readme_cfg, owner)
     show_support = bool(sponsors["enabled"])
@@ -218,7 +225,14 @@ def render_readme(repo_root: Path) -> str:
     doc_links = _detect_docs_links(repo_root, docs_url)
 
     header_parts: list[str] = []
-    banner_md = _build_banner(repo_slug, title, tagline, repo_type, readme_cfg)
+    banner_md = _build_banner(
+        repo_slug,
+        title,
+        tagline,
+        repo_type,
+        readme_cfg,
+        is_private=is_private,
+    )
     if banner_md:
         header_parts.append(
             f"<!-- ha-marketplace:exclude-start -->\n{banner_md}\n<!-- ha-marketplace:exclude-end -->"
@@ -236,6 +250,7 @@ def render_readme(repo_root: Path) -> str:
         zip_name,
         repo_root=repo_root,
         has_releases=bool(readme_cfg.get("has_releases", True)),
+        is_private=is_private,
     )
     header_parts.append(
         "<!-- ha-marketplace:exclude-start -->\n"

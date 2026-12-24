@@ -131,6 +131,8 @@ def sync_repo_config_yml(
     repo_full_name: str,
     repo_type: str,
     changes: SyncChangeSet,
+    *,
+    repo_meta: dict[str, Any] | None = None,
 ) -> None:
     """Create, migrate (``.github/hermes-repo.yml`` -> ``repo-config.yml``), or update repo config."""
     cfg_path = github_dir / "repo-config.yml"
@@ -208,6 +210,22 @@ def sync_repo_config_yml(
             releases["release_sync"] = desired_sync
             updated = True
             notes.append(f"enabled release_sync -> {desired_sync['counterpart_repo']}")
+
+    try:
+        from scripts.readme_sections import reconcile_readme_config
+    except ImportError:
+        from readme_sections import reconcile_readme_config  # type: ignore[import-not-found,no-redef]
+    readme_notes = reconcile_readme_config(
+        github_dir.parent,
+        repo_full_name,
+        repo_type,
+        data,
+        repo_meta=repo_meta,
+    )
+    if readme_notes:
+        updated = True
+        notes.extend(readme_notes)
+
     if updated:
         cfg_path.write_text(
             "# Repository Configuration\n" + yaml.safe_dump(data, sort_keys=False),

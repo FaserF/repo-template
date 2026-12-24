@@ -91,6 +91,27 @@ def check_readme_sections(text: str, *, auto_mode: bool) -> list[str]:
     return [f"Missing required auto-README section: {sec}" for sec in missing]
 
 
+def check_readme_standards(repo_root: Path, text: str) -> list[str]:
+    """Flag retired banners, bogus docs badges, and private-repo dynamic badges."""
+    errors: list[str] = []
+    if "capsule-render.vercel.app" in text:
+        errors.append(
+            "Deprecated capsule-render banner detected in README.md; re-render via repo-template."
+        )
+    if re.search(r"docs-[^\)\s]+.*github\.com/apps/faserf-hermes-agent", text):
+        errors.append(
+            "Invalid docs badge pointing to github.com/apps/faserf-hermes-agent in README.md."
+        )
+    cfg_path = repo_root / ".github" / "repo-config.yml"
+    if cfg_path.is_file():
+        cfg_text = cfg_path.read_text(encoding="utf-8-sig", errors="ignore")
+        if re.search(r"(?m)^\s*private\s*:\s*true\s*$", cfg_text) and "img.shields.io/github/" in text:
+            errors.append(
+                "Private repository README.md contains dynamic img.shields.io/github/ badge(s)."
+            )
+    return errors
+
+
 def check_repo_parity(
     repo_root: Path, *, require_auto_sections: bool = False
 ) -> list[str]:
@@ -102,6 +123,7 @@ def check_repo_parity(
     errors: list[str] = []
     errors.extend(check_readme_links(repo_root, text))
     errors.extend(check_readme_version_parity(repo_root, text))
+    errors.extend(check_readme_standards(repo_root, text))
     auto_mode = require_auto_sections or "<!-- readme:auto-start -->" in text
     errors.extend(check_readme_sections(text, auto_mode=auto_mode))
     return errors

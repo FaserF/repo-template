@@ -326,6 +326,8 @@ def apply_sync_to_clone(
     repo_full_name: str,
     template_dir: Path | None = None,
     sync_tool_version: str = "6.0.0",
+    *,
+    repo_meta: dict[str, Any] | None = None,
 ) -> SyncChangeSet:
     """Apply template sync updates inside a checked-out repo and return SyncChangeSet."""
     tpl_dir = template_dir or TEMPLATE_LOCAL_DIR
@@ -340,7 +342,13 @@ def apply_sync_to_clone(
 
     prev_manifest = load_sync_manifest(github_dir)
     template_scripts = collect_template_script_versions(tpl_dir)
-    sync_repo_config_yml(github_dir, repo_full_name, repo_type, changes)
+    sync_repo_config_yml(
+        github_dir,
+        repo_full_name,
+        repo_type,
+        changes,
+        repo_meta=repo_meta,
+    )
     repo_cfg = _load_repo_cfg(github_dir)
     keep_local = _keep_local_workflows(repo_cfg)
 

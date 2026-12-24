@@ -18,6 +18,7 @@ _LOGGER = logging.getLogger(__name__)
 
 HA_OVERVIEW_URL = "https://fabiseitz.de/ha"
 SPONSOR_PAGE_URL = "https://github.com/sponsors/FaserF"
+BOGUS_DOCS_URL_SUBSTRINGS: tuple[str, ...] = ("github.com/apps/faserf-hermes-agent",)
 
 TYPE_ACCENTS: dict[str, str] = {
     "ha-integration": "03a9f4",
@@ -111,18 +112,68 @@ def _detect_ci_workflow(repo_root: Path | None) -> str | None:
     return None
 
 
+def sanitize_docs_url(docs_url: str) -> str:
+    """Return empty string when docs_url points to a non-documentation app link."""
+    cleaned = str(docs_url or "").strip()
+    if not cleaned:
+        return ""
+    lower = cleaned.lower()
+    if any(sub in lower for sub in BOGUS_DOCS_URL_SUBSTRINGS):
+        return ""
+    return cleaned
+
+
+def _is_private_repo(cfg: dict[str, Any], readme_cfg: dict[str, Any]) -> bool:
+    """Return True when the repository is marked private via config or CI env."""
+    if cfg.get("private") is True or readme_cfg.get("private") is True:
+        return True
+    if cfg.get("private") is False or readme_cfg.get("private") is False:
+        return False
+    return os.environ.get("GITHUB_REPOSITORY_VISIBILITY", "").strip().lower() == "private"
+
+
+def _detect_license_label(repo_root: Path | None) -> str:
+    """Best-effort offline license label for static private-repo badges."""
+    if repo_root is None:
+        return ""
+    pkg_json = repo_root / "package.json"
+    if pkg_json.is_file():
+        m = re.search(r'"license"\s*:\s*"([^"]+)"', pkg_json.read_text(encoding="utf-8-sig", errors="ignore"))
+        if m:
+            return m.group(1).strip()
+    for name in ("LICENSE", "LICENSE.md", "LICENSE.txt"):
+        lic = repo_root / name
+        if not lic.is_file():
+            continue
+        head = lic.read_text(encoding="utf-8-sig", errors="ignore")[:800].lower()
+        if "mit license" in head or "permission is hereby granted, free of charge" in head:
+            return "MIT"
+        if "apache license" in head and "version 2.0" in head:
+            return "Apache-2.0"
+        if "gnu general public license" in head:
+            return "GPL-3.0" if "version 3" in head else "GPL"
+        if "bsd 3-clause" in head:
+            return "BSD-3-Clause"
+        if "isc license" in head:
+            return "ISC"
+    return ""
+
+
 def _build_banner(
-    repo_slug: str, title: str, tagline: str, repo_type: str, readme_cfg: dict[str, Any]
+    repo_slug: str,
+    title: str,
+    tagline: str,
+    repo_type: str,
+    readme_cfg: dict[str, Any],
+    *,
+    is_private: bool = False,
 ) -> str:
+    del tagline, repo_type
     raw = readme_cfg.get("banner")
-    if raw is False:
+    if raw is False or is_private:
         return ""
     cfg = raw if isinstance(raw, dict) else {}
-    mode = (
-        str(cfg.get("mode") or ("github" if "/" in repo_slug else "capsule"))
-        .strip()
-        .lower()
-    )
+    mode = str(cfg.get("mode") or "github").strip().lower()
     if mode == "none":
         return ""
     if mode == "custom":
@@ -132,29 +183,9 @@ def _build_banner(
             if url
             else ""
         )
-    if mode == "capsule":
-        accent = str(cfg.get("color") or TYPE_ACCENTS.get(repo_type, "03a9f4")).lstrip(
-            "#"
-        )
-        b_type = str(cfg.get("type") or "waving")
-        height = int(cfg.get("height") or 200)
-        desc = str(cfg.get("subtitle") or tagline or "").strip()
-        if len(desc) > 90:
-            desc = desc[:87].rstrip() + "..."
-        params = [
-            f"type={quote(b_type)}",
-            f"color={quote(accent)}",
-            f"height={height}",
-            "section=header",
-            f"text={quote(title)}",
-            "fontSize=44",
-            "fontColor=ffffff",
-            "fontAlignY=40" if desc else "fontAlignY=50",
-        ]
-        if desc:
-            params.extend([f"desc={quote(desc)}", "descAlignY=68", "descSize=18"])
-        url = "https://capsule-render.vercel.app/api?" + "&".join(params)
-        return f'<p align="center">\n  <img src="{url}" alt="{title} Banner" width="100%">\n</p>'
+    # Retired 'capsule' mode automatically upgrades to GitHub OpenGraph preview on public repos.
+    if "/" not in repo_slug:
+        return ""
     url = f"https://opengraph.githubassets.com/1/{repo_slug}"
     return f'<p align="center">\n  <img src="{url}" alt="{title} Banner" width="100%">\n</p>'
 
@@ -167,39 +198,50 @@ def _build_badges(
     zip_name: str,
     repo_root: Path | None = None,
     has_releases: bool = True,
+    *,
+    is_private: bool = False,
 ) -> list[str]:
     badges: list[str] = []
-    ci_wf = _detect_ci_workflow(repo_root)
-    if ci_wf:
+    docs_url = sanitize_docs_url(docs_url)
+    if is_private:
         badges.append(
-            f"[![CI](https://github.com/{repo_slug}/actions/workflows/{ci_wf}/badge.svg)](https://github.com/{repo_slug}/actions/workflows/{ci_wf})"
+            "![Private](https://img.shields.io/badge/visibility-private-6b7280?style=flat-square)"
         )
-    if has_releases:
-        badges.append(
-            f"[![GitHub Release](https://img.shields.io/github/v/release/{repo_slug}?style=flat-square)](https://github.com/{repo_slug}/releases)"
-        )
+        lic_label = _detect_license_label(repo_root)
+        if lic_label:
+            encoded_lic = quote(lic_label, safe="")
+            badges.append(
+                f"[![License](https://img.shields.io/badge/license-{encoded_lic}-blue?style=flat-square)](LICENSE)"
+            )
     else:
+        ci_wf = _detect_ci_workflow(repo_root)
+        if ci_wf:
+            badges.append(
+                f"[![CI](https://img.shields.io/github/actions/workflow/status/{repo_slug}/{ci_wf}?label=CI&style=flat-square)](https://github.com/{repo_slug}/actions/workflows/{ci_wf})"
+            )
+        if has_releases:
+            badges.append(
+                f"[![GitHub Release](https://img.shields.io/github/v/release/{repo_slug}?style=flat-square)](https://github.com/{repo_slug}/releases)"
+            )
+        else:
+            badges.append(
+                f"[![Last Commit](https://img.shields.io/github/last-commit/{repo_slug}?style=flat-square)](https://github.com/{repo_slug}/commits)"
+            )
         badges.append(
-            f"[![Last Commit](https://img.shields.io/github/last-commit/{repo_slug}?style=flat-square)](https://github.com/{repo_slug}/commits)"
+            f"[![License](https://img.shields.io/github/license/{repo_slug}.svg?style=flat-square)](LICENSE)"
         )
-    badges.append(
-        f"[![License](https://img.shields.io/github/license/{repo_slug}.svg?style=flat-square)](LICENSE)"
-    )
     if repo_type == "ha-integration" and domain:
-        if zip_name:
+        if zip_name and not is_private and has_releases:
             badges.insert(
                 1,
                 f"[![Downloads (Current release)](https://img.shields.io/github/downloads/{repo_slug}/latest/{zip_name}?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/{repo_slug}/releases)",
             )
-        badges.append(
-            f"[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository={repo_slug}&category=integration)"
-        )
+        if not is_private:
+            badges.append(
+                f"[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository={repo_slug}&category=integration)"
+            )
         badges.append(
             f"[![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain={domain})"
-        )
-    else:
-        badges.append(
-            "[![Hermes Agent](https://img.shields.io/badge/managed_by-Hermes_Fleet_AI-blue.svg)](https://github.com/apps/faserf-hermes-agent)"
         )
     if docs_url:
         has_website_yml = (
@@ -278,13 +320,7 @@ def _build_quick_links(
         else f"[💬 Discussions](https://github.com/{repo_slug}/discussions)",
         "[📄 License](#-license)",
     ]
-    return (
-        "## 🧭 Quick Links\n\n"
-        "| | | | |\n"
-        "| :--- | :--- | :--- | :--- |\n"
-        f"| {' | '.join(links[:4])} |\n"
-        f"| {' | '.join(links[4:])} |"
-    )
+    return "## 🧭 Quick Links\n\n" + " · ".join(links)
 
 
 def _build_docs_callout(docs_url: str, doc_links: list[tuple[str, str]]) -> str:
@@ -448,9 +484,12 @@ def _detect_repo_slug(
             timeout=3,
             check=False,
         )
-        m = re.search(r"github\.com[:/]([^/]+/[^/.\s]+)", res.stdout or "")
+        m = re.search(
+            r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$",
+            (res.stdout or "").strip(),
+        )
         if m:
-            return m.group(1).removesuffix(".git")
+            return m.group(1)
     except (OSError, subprocess.SubprocessError):
         pass
     explicit_owner = str(readme_cfg.get("owner") or "").strip()
@@ -471,3 +510,83 @@ def _detect_repo_slug(
         or repo_root.resolve().name
     )
     return f"{owner}/{safe_name}"
+
+
+def reconcile_readme_config(
+    repo_root: Path,
+    repo_full_name: str,
+    repo_type: str,
+    data: dict[str, Any],
+    *,
+    repo_meta: dict[str, Any] | None = None,
+) -> list[str]:
+    """Centralized README option policy: align repo-config.yml with live repo state.
+
+    Returns a list of human-readable change notes (empty when already aligned).
+    """
+    del repo_root, repo_type
+    notes: list[str] = []
+    meta = repo_meta if isinstance(repo_meta, dict) else {}
+
+    readme_cfg = data.get("readme")
+    if not isinstance(readme_cfg, dict):
+        readme_cfg = {}
+        data["readme"] = readme_cfg
+
+    owner, repo_name = (
+        repo_full_name.split("/", 1)
+        if "/" in repo_full_name
+        else ("FaserF", repo_full_name)
+    )
+    if readme_cfg.get("owner") != owner:
+        readme_cfg["owner"] = owner
+        notes.append(f"set readme.owner={owner}")
+    if readme_cfg.get("repo_name") != repo_name:
+        readme_cfg["repo_name"] = repo_name
+        notes.append(f"set readme.repo_name={repo_name}")
+
+    # Reconcile visibility when live metadata is provided
+    if "isPrivate" in meta and isinstance(meta["isPrivate"], bool):
+        is_private = meta["isPrivate"]
+        if is_private and data.get("private") is not True:
+            data["private"] = True
+            notes.append("marked repository private=true")
+        elif not is_private and data.get("private") is True:
+            data.pop("private", None)
+            notes.append("cleared private flag (repo is now public)")
+        if "private" in readme_cfg:
+            readme_cfg.pop("private", None)
+            notes.append("moved private flag to top-level config")
+    else:
+        is_private = _is_private_repo(data, readme_cfg)
+
+    # Reconcile release existence when live metadata is provided
+    if "latestRelease" in meta:
+        has_releases = meta["latestRelease"] is not None
+        if not has_releases and readme_cfg.get("has_releases") is not False:
+            readme_cfg["has_releases"] = False
+            notes.append("set readme.has_releases=false (no releases published)")
+        elif has_releases and readme_cfg.get("has_releases") is False:
+            readme_cfg["has_releases"] = True
+            notes.append("set readme.has_releases=true (release detected)")
+
+    # Retire bogus docs_url pointing to the Hermes GitHub App
+    raw_docs_url = str(readme_cfg.get("docs_url") or "").strip()
+    if raw_docs_url and not sanitize_docs_url(raw_docs_url):
+        readme_cfg.pop("docs_url", None)
+        notes.append("removed non-documentation readme.docs_url")
+
+    # Retire capsule-render banner mode centrally
+    banner_cfg = readme_cfg.get("banner")
+    if isinstance(banner_cfg, dict) and str(banner_cfg.get("mode") or "").lower() == "capsule":
+        desired_mode = "none" if is_private else "github"
+        banner_cfg["mode"] = desired_mode
+        notes.append(f"upgraded readme.banner.mode capsule -> {desired_mode}")
+    elif is_private and isinstance(banner_cfg, dict) and str(banner_cfg.get("mode") or "").lower() == "github":
+        banner_cfg["mode"] = "none"
+        notes.append("set readme.banner.mode=none for private repo")
+    elif not is_private and banner_cfg is None:
+        readme_cfg["banner"] = {"mode": "github"}
+        notes.append("set default readme.banner.mode=github")
+
+    return notes

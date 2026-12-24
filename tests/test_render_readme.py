@@ -185,7 +185,11 @@ def test_dynamic_banners_and_docs_deeplinks(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     rendered = render_readme(tmp_path)
-    assert "capsule-render.vercel.app/api?" in rendered
+    assert "capsule-render.vercel.app" not in rendered
+    assert "https://opengraph.githubassets.com/1/FaserF/ha-demo" in rendered
+    assert "managed_by-Hermes_Fleet_AI" not in rendered
+    assert "| :--- | :--- | :--- | :--- |" not in rendered
+    assert " · " in rendered
     assert "https://fabiseitz.de/ha" in rendered
     assert "https://faserf.github.io/ha-demo/faq/" in rendered
     assert "https://faserf.github.io/ha-demo/configuration/" in rendered
@@ -227,6 +231,80 @@ def test_repo_slug_guard_and_bom_cleanup(tmp_path: Path, monkeypatch) -> None:
     assert "\ufeff" not in rendered
     assert "FaserF/repo-template" not in rendered
     assert "## Features\n\n- Guard groups" in rendered
+
+
+def test_repo_slug_preserves_dots(tmp_path: Path, monkeypatch) -> None:
+    import subprocess
+
+    from scripts.readme_sections import _detect_repo_slug
+
+    class _FakeCompleted:
+        stdout = "https://github.com/FaserF/fabiseitz.de.git\n"
+
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _FakeCompleted())
+    assert _detect_repo_slug(tmp_path, "fabiseitz.de", {}) == "FaserF/fabiseitz.de"
+
+
+def test_private_repo_and_no_releases_badges_and_reconcile(tmp_path: Path) -> None:
+    from scripts.check_readme_parity import check_readme_standards
+    from scripts.readme_sections import reconcile_readme_config
+
+    gh = tmp_path / ".github"
+    gh.mkdir(parents=True)
+    (tmp_path / "LICENSE").write_text(
+        "MIT License\n\nPermission is hereby granted, free of charge",
+        encoding="utf-8",
+    )
+    wf_dir = gh / "workflows"
+    wf_dir.mkdir()
+    (wf_dir / "ci.yml").write_text("name: CI\n", encoding="utf-8")
+
+    cfg = {
+        "type": "python",
+        "readme": {
+            "docs_url": "https://github.com/apps/faserf-hermes-agent",
+            "banner": {"mode": "capsule"},
+        },
+    }
+    notes = reconcile_readme_config(
+        tmp_path,
+        "FaserF/secret-tool",
+        "python",
+        cfg,
+        repo_meta={"isPrivate": True, "latestRelease": None},
+    )
+    assert notes
+    assert cfg["private"] is True
+    assert cfg["readme"]["has_releases"] is False
+    assert "docs_url" not in cfg["readme"]
+    assert cfg["readme"]["banner"]["mode"] == "none"
+
+    import yaml
+
+    (gh / "repo-config.yml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
+    rendered = render_readme(tmp_path)
+    assert "opengraph.githubassets.com" not in rendered
+    assert "capsule-render.vercel.app" not in rendered
+    assert "img.shields.io/github/" not in rendered
+    assert "visibility-private" in rendered
+    assert "license-MIT-blue" in rendered
+    assert "managed_by-Hermes_Fleet_AI" not in rendered
+    assert check_readme_standards(tmp_path, rendered) == []
+    assert check_readme_standards(
+        tmp_path, "![b](https://capsule-render.vercel.app/api?text=x)"
+    )
+
+    # Transition private -> public and publish first release
+    cfg2_notes = reconcile_readme_config(
+        tmp_path,
+        "FaserF/secret-tool",
+        "python",
+        cfg,
+        repo_meta={"isPrivate": False, "latestRelease": {"tagName": "v1.0.0"}},
+    )
+    assert cfg2_notes
+    assert "private" not in cfg
+    assert cfg["readme"]["has_releases"] is True
 
 
 def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> None:

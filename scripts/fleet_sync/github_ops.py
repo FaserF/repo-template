@@ -65,6 +65,27 @@ def find_open_template_prs(repo_full_name: str) -> list[dict[str, Any]]:
     return matched
 
 
+def _fetch_repo_metadata(repo_full_name: str) -> dict[str, Any] | None:
+    """Fetch live GitHub repo metadata for centralized README config reconciliation."""
+    code, out, _ = run_cmd(
+        [
+            "gh",
+            "repo",
+            "view",
+            repo_full_name,
+            "--json",
+            "isPrivate,latestRelease,licenseInfo,homepageUrl,defaultBranchRef",
+        ]
+    )
+    if code != 0 or not out:
+        return None
+    try:
+        data = json.loads(out)
+        return data if isinstance(data, dict) else None
+    except json.JSONDecodeError:
+        return None
+
+
 def sync_repository(
     repo_full_name: str,
     apply: bool = True,
@@ -74,6 +95,7 @@ def sync_repository(
     log.info("Processing repository %s ...", repo_full_name)
     open_prs = find_open_template_prs(repo_full_name)
     primary_pr = open_prs[0] if open_prs else None
+    repo_meta = _fetch_repo_metadata(repo_full_name)
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         clone_path = Path(tmp_dir) / "repo"
@@ -118,7 +140,10 @@ def sync_repository(
         run_cmd(["git", "checkout", "-B", branch_name], cwd=clone_path)
 
         changes = apply_sync_to_clone(
-            clone_path, repo_full_name, sync_tool_version=sync_tool_version
+            clone_path,
+            repo_full_name,
+            sync_tool_version=sync_tool_version,
+            repo_meta=repo_meta,
         )
         _, status_out, _ = run_cmd(["git", "status", "--porcelain"], cwd=clone_path)
         if not status_out.strip():
