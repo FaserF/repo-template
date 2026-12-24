@@ -82,6 +82,13 @@ class CastLoopbackTransportTest {
                                 is CastItem.LiveTv -> "Live:${item.channelId}"
                                 is CastItem.MusicQueue -> item.title ?: "MusicQueue"
                                 is CastItem.YouTubeVideo -> item.title ?: "YouTube:${item.videoId}"
+                                is CastItem.CameraStream -> item.title ?: "Cam:${item.entityId}"
+                                is CastItem.VirtualApp -> item.title ?: "App:${item.appId}"
+                                is CastItem.WebUrl -> item.title ?: item.url
+                                is CastItem.ClipboardFile -> item.fileName ?: item.kind
+                                is CastItem.ScreenMirror -> "Mirror:${item.wsUrl}"
+                                is CastItem.TogetherJoin -> "Together:${item.roomId}"
+                                is CastItem.VoiceCallTransfer -> "Call:${item.callId}"
                             }
                             server.sendEvent(
                                 session.sessionId,
@@ -235,5 +242,82 @@ class CastLoopbackTransportTest {
         assertEquals(2_000L, policy.delayForAttempt(2, rng))
         assertEquals(4_000L, policy.delayForAttempt(3, rng))
         assertEquals(5_000L, policy.delayForAttempt(4, rng))
+    }
+
+    @Test
+    fun connectAndAwaitReadyLoadAckAndHubFingerprintAutoTrust() = runBlocking {
+        val receiverStore = InMemoryCastPairedPeerStore()
+        val senderStore = InMemoryCastPairedPeerStore()
+        val pairingPrompts = AtomicInteger(0)
+        val transferOutReceived = AtomicReference<CastCommand.RequestTransferOut?>(null)
+        lateinit var server: CastReceiverServer
+        server = CastReceiverServer(
+            receiverId = "tv-hub-trusted",
+            receiverName = "Hub Trusted TV",
+            peerStore = receiverStore,
+            bindAddress = InetAddress.getLoopbackAddress(),
+            port = 0,
+            heartbeatIntervalMs = 0L,
+            expectedHubFingerprint = "hub-fp-abc123",
+            handler = object : CastReceiverHandler {
+                override suspend fun onPairingRequest(request: CastPairingRequest): Boolean {
+                    pairingPrompts.incrementAndGet()
+                    return true
+                }
+
+                override suspend fun onCommand(session: CastClientSessionInfo, command: CastCommand) {
+                    when (command) {
+                        is CastCommand.Load -> {
+                            server.sendEvent(
+                                session.sessionId,
+                                CastEvent.LoadAck(ok = true, code = "loaded", message = "ok", itemType = command.item.typeName),
+                            )
+                        }
+                        is CastCommand.RequestTransferOut -> {
+                            transferOutReceived.set(command)
+                            server.sendEvent(
+                                session.sessionId,
+                                CastEvent.TransferState("""{"state":"ready","target":"${command.requesterDeviceId}"}"""),
+                            )
+                        }
+                        else -> Unit
+                    }
+                }
+            },
+        )
+        val port = server.start()
+        val client = CastSenderClient(
+            senderId = "phone-hub",
+            senderName = "Hub Phone",
+            peerStore = senderStore,
+            reconnectPolicy = CastReconnectPolicy(enabled = false),
+            hubFingerprint = "hub-fp-abc123",
+        )
+        try {
+            val target = CastServiceAnnouncement("tv-hub-trusted", "Hub Trusted TV", "127.0.0.1", port, source = CastDiscoverySource.LOOPBACK)
+            val ready = client.connectAndAwaitReady(target, timeoutMs = 5_000L)
+            assertTrue("Expected connected: $ready", ready.isSuccess)
+            assertEquals("HOME_LAN with matching hub fingerprint must auto-trust", 0, pairingPrompts.get())
+
+            val ackResult = client.sendLoadAndAwaitAck(
+                CastCommand.Load(sampleAccess, CastItem.Video("v-1", audioStreamIndex = 1, subtitleStreamIndex = 2, title = "Movie")),
+                timeoutMs = 5_000L,
+            )
+            assertTrue("Expected LoadAck: $ackResult", ackResult.isSuccess)
+            val ack = ackResult.getOrThrow()
+            assertTrue(ack.ok)
+            assertEquals(CastItem.TYPE_VIDEO, ack.itemType)
+
+            val transferCmd = CastCommand.RequestTransferOut("phone-hub", "Hub Phone")
+            assertTrue(client.sendCommand(transferCmd).isSuccess)
+            val transferEvt = withTimeout(5_000L) {
+                client.events.first { it is CastEvent.TransferState } as CastEvent.TransferState
+            }
+            assertEquals(transferCmd, transferOutReceived.get())
+            assertTrue(transferEvt.payloadJson.contains("phone-hub"))
+        } finally {
+            client.close()
+            server.close()
+        }
     }
 }

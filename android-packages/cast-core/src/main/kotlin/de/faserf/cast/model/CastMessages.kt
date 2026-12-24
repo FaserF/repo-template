@@ -21,6 +21,10 @@ sealed interface CastCommand {
     data class QueueRemove(val index: Int) : CastCommand
     data class QueueShuffle(val enabled: Boolean) : CastCommand
     data object RequestSnapshot : CastCommand
+    data class RequestTransferOut(
+        val requesterDeviceId: String,
+        val requesterDeviceName: String,
+    ) : CastCommand
     data class Disconnect(val reason: String? = null) : CastCommand
 }
 
@@ -47,6 +51,17 @@ sealed interface CastEvent {
         val queueItems: List<CastQueueEntry>,
         val activeQueueIndex: Int,
         val shuffled: Boolean = false,
+    ) : CastEvent
+
+    data class TransferState(
+        val payloadJson: String,
+    ) : CastEvent
+
+    data class LoadAck(
+        val ok: Boolean,
+        val code: String,
+        val message: String,
+        val itemType: String,
     ) : CastEvent
 }
 
@@ -83,6 +98,9 @@ object CastMessageCodec {
             is CastCommand.QueueRemove -> JSONObject().put("cmd", "queue_remove").put("index", command.index)
             is CastCommand.QueueShuffle -> JSONObject().put("cmd", "queue_shuffle").put("enabled", command.enabled)
             CastCommand.RequestSnapshot -> JSONObject().put("cmd", "request_snapshot")
+            is CastCommand.RequestTransferOut -> JSONObject().put("cmd", "request_transfer_out")
+                .put("requesterDeviceId", command.requesterDeviceId)
+                .put("requesterDeviceName", command.requesterDeviceName)
             is CastCommand.Disconnect -> JSONObject().put("cmd", "disconnect")
                 .apply { command.reason?.let { put("reason", it) } }
         }
@@ -120,6 +138,10 @@ object CastMessageCodec {
             "queue_remove" -> CastCommand.QueueRemove(json.getInt("index"))
             "queue_shuffle" -> CastCommand.QueueShuffle(json.getBoolean("enabled"))
             "request_snapshot" -> CastCommand.RequestSnapshot
+            "request_transfer_out" -> CastCommand.RequestTransferOut(
+                requesterDeviceId = json.getString("requesterDeviceId"),
+                requesterDeviceName = json.optString("requesterDeviceName", json.getString("requesterDeviceId")),
+            )
             "disconnect" -> CastCommand.Disconnect(json.optStringOrNull("reason"))
             else -> throw IllegalArgumentException("Unknown CastCommand: $cmd")
         }
@@ -149,6 +171,15 @@ object CastMessageCodec {
                 .put("queueItems", JSONArray().apply { event.queueItems.forEach { put(it.toJson()) } })
                 .put("activeQueueIndex", event.activeQueueIndex)
                 .put("shuffled", event.shuffled)
+            is CastEvent.TransferState -> JSONObject()
+                .put("evt", "transfer_state")
+                .put("payloadJson", event.payloadJson)
+            is CastEvent.LoadAck -> JSONObject()
+                .put("evt", "load_ack")
+                .put("ok", event.ok)
+                .put("code", event.code)
+                .put("message", event.message)
+                .put("itemType", event.itemType)
         }
         return json.toString().toByteArray(Charsets.UTF_8)
     }
@@ -179,6 +210,15 @@ object CastMessageCodec {
                 queueItems = json.optJSONArray("queueItems").toList { CastQueueEntry.fromJson(it) },
                 activeQueueIndex = json.optInt("activeQueueIndex", -1),
                 shuffled = json.optBoolean("shuffled", false),
+            )
+            "transfer_state" -> CastEvent.TransferState(
+                payloadJson = json.getString("payloadJson"),
+            )
+            "load_ack" -> CastEvent.LoadAck(
+                ok = json.getBoolean("ok"),
+                code = json.optString("code", if (json.getBoolean("ok")) "ok" else "error"),
+                message = json.optString("message", ""),
+                itemType = json.optString("itemType", ""),
             )
             else -> throw IllegalArgumentException("Unknown CastEvent: $evt")
         }

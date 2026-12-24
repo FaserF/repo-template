@@ -3,25 +3,34 @@ package de.faserf.cast.googlecast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
 import java.io.IOException
-import java.net.InetSocketAddress
-import java.security.SecureRandom
-import java.security.cert.X509Certificate
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLSocket
-import javax.net.ssl.X509TrustManager
+
+/** Queue entry serialized for Google Cast `QUEUE_LOAD`. */
+data class CastQueueLoadItem(
+    val contentUrl: String,
+    val contentType: String,
+    val title: String,
+    val subtitle: String = "",
+    val artworkUrl: String = "",
+    val startTimeSec: Double = 0.0,
+    val streamType: String = "BUFFERED",
+)
 
 /**
- * Pure Kotlin JVM Google Cast v2 protocol codec & lightweight TLSv1.2 Default Media Receiver
- * (`CC1AD845`) sender client supporting `CONNECT`, `PING`, `LAUNCH`, and `MEDIA LOAD/PAUSE/PLAY/SEEK`.
+ * Pure Kotlin JVM Google Cast v2 protocol codec supporting `CONNECT`, `PING`, `LAUNCH`,
+ * `LOAD`, `QUEUE_LOAD`, custom CAF namespaces, and YouTube MDX.
  */
 object GoogleCastCodec {
     const val NS_CONNECTION = "urn:x-cast:com.google.cast.tp.connection"
     const val NS_HEARTBEAT = "urn:x-cast:com.google.cast.tp.heartbeat"
     const val NS_RECEIVER = "urn:x-cast:com.google.cast.receiver"
     const val NS_MEDIA = "urn:x-cast:com.google.cast.media"
+    const val NS_HANDOFF = "urn:x-cast:de.faserf.launcher.handoff"
+    const val NS_YOUTUBE_MDX = "urn:x-cast:com.google.youtube.mdx"
+
     const val DEFAULT_MEDIA_RECEIVER_APP_ID = "CC1AD845"
+    const val YOUTUBE_APP_ID = "233637DE"
+    const val HOME_ASSISTANT_APP_ID = "B12CE3CA"
 
     data class CastMessageFrame(
         val sourceId: String,
@@ -33,19 +42,13 @@ object GoogleCastCodec {
     /** Encodes a `CastMessage` protobuf (proto2 wire format) prefixed with a 4-byte BE length. */
     fun encodeFrame(frame: CastMessageFrame): ByteArray {
         val body = ByteArrayOutputStream().apply {
-            // field 1: protocol_version = CASTV2_1_0 (0)
             writeVarintTag(1, 0)
             writeVarint(0)
-            // field 2: source_id (string)
             writeStringField(2, frame.sourceId)
-            // field 3: destination_id (string)
             writeStringField(3, frame.destinationId)
-            // field 4: namespace (string)
             writeStringField(4, frame.namespace)
-            // field 5: payload_type = STRING (0)
             writeVarintTag(5, 0)
             writeVarint(0)
-            // field 6: payload_utf8 (string)
             writeStringField(6, frame.payloadUtf8)
         }.toByteArray()
 
@@ -94,15 +97,13 @@ object GoogleCastCodec {
         return CastMessageFrame(source, dest, ns, payload)
     }
 
-    fun buildLoadJson(
-        requestId: Int,
+    fun buildMediaObject(
         contentUrl: String,
         contentType: String,
         title: String,
         subtitle: String = "",
         artworkUrl: String = "",
-        positionMs: Long = 0L,
-        autoplay: Boolean = true,
+        streamType: String = "BUFFERED",
     ): JSONObject {
         val metadata = JSONObject().apply {
             put("metadataType", if (contentType.startsWith("audio/")) 3 else 0)
@@ -114,18 +115,67 @@ object GoogleCastCodec {
                 put("images", JSONArray().put(JSONObject().put("url", artworkUrl)))
             }
         }
-        val media = JSONObject().apply {
+        return JSONObject().apply {
             put("contentId", contentUrl)
-            put("streamType", "BUFFERED")
+            put("streamType", streamType)
             put("contentType", contentType)
             put("metadata", metadata)
         }
+    }
+
+    fun buildLoadJson(
+        requestId: Int,
+        contentUrl: String,
+        contentType: String,
+        title: String,
+        subtitle: String = "",
+        artworkUrl: String = "",
+        positionMs: Long = 0L,
+        autoplay: Boolean = true,
+        streamType: String = "BUFFERED",
+    ): JSONObject = JSONObject().apply {
+        put("type", "LOAD")
+        put("requestId", requestId)
+        put("autoplay", autoplay)
+        put("currentTime", positionMs.coerceAtLeast(0L) / 1000.0)
+        put("media", buildMediaObject(contentUrl, contentType, title, subtitle, artworkUrl, streamType))
+    }
+
+    fun buildQueueLoadJson(
+        requestId: Int,
+        items: List<CastQueueLoadItem>,
+        startIndex: Int = 0,
+        positionMs: Long = 0L,
+        repeatMode: String = "REPEAT_OFF",
+    ): JSONObject {
+        require(items.isNotEmpty()) { "items must not be empty" }
+        val safeStart = startIndex.coerceIn(0, items.lastIndex)
+        val jsonItems = JSONArray()
+        items.forEachIndexed { idx, entry ->
+            jsonItems.put(
+                JSONObject().apply {
+                    put("autoplay", true)
+                    put("startTime", if (idx == safeStart && positionMs > 0L) positionMs / 1000.0 else entry.startTimeSec)
+                    put(
+                        "media",
+                        buildMediaObject(
+                            contentUrl = entry.contentUrl,
+                            contentType = entry.contentType,
+                            title = entry.title,
+                            subtitle = entry.subtitle,
+                            artworkUrl = entry.artworkUrl,
+                            streamType = entry.streamType,
+                        ),
+                    )
+                },
+            )
+        }
         return JSONObject().apply {
-            put("type", "LOAD")
+            put("type", "QUEUE_LOAD")
             put("requestId", requestId)
-            put("autoplay", autoplay)
-            put("currentTime", positionMs.coerceAtLeast(0L) / 1000.0)
-            put("media", media)
+            put("startIndex", safeStart)
+            put("repeatMode", repeatMode)
+            put("items", jsonItems)
         }
     }
 
@@ -169,19 +219,9 @@ data class GoogleCastResult(val ok: Boolean, val message: String)
 
 /**
  * Synchronous blocking Google Cast v2 sender (call from `Dispatchers.IO`).
+ * Delegates to [GoogleCastSession] so `LOAD` verifies real `MEDIA_STATUS` and catches `LOAD_FAILED`.
  */
 object GoogleCastV2Client {
-    private const val SENDER_ID = "sender-0"
-    private const val RECEIVER_ID = "receiver-0"
-    private const val CONNECT_TIMEOUT_MS = 5000
-    private const val SO_TIMEOUT_MS = 7000
-
-    private val castTrustManager = object : X509TrustManager {
-        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-        override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-    }
-
     fun loadMedia(
         host: String,
         port: Int = GoogleCastTxtParser.DEFAULT_CAST_PORT,
@@ -192,75 +232,55 @@ object GoogleCastV2Client {
         artworkUrl: String = "",
         positionMs: Long = 0L,
         appId: String = GoogleCastCodec.DEFAULT_MEDIA_RECEIVER_APP_ID,
+    ): GoogleCastResult = loadMediaExtended(
+        host = host,
+        port = port,
+        contentUrl = contentUrl,
+        contentType = contentType,
+        title = title,
+        subtitle = subtitle,
+        artworkUrl = artworkUrl,
+        positionMs = positionMs,
+        appId = appId,
+        streamType = "BUFFERED",
+        customNamespace = null,
+    )
+
+    fun loadMediaExtended(
+        host: String,
+        port: Int = GoogleCastTxtParser.DEFAULT_CAST_PORT,
+        contentUrl: String,
+        contentType: String,
+        title: String,
+        subtitle: String = "",
+        artworkUrl: String = "",
+        positionMs: Long = 0L,
+        appId: String = GoogleCastCodec.DEFAULT_MEDIA_RECEIVER_APP_ID,
+        streamType: String = "BUFFERED",
+        customNamespace: String? = null,
     ): GoogleCastResult {
         if (host.isBlank() || contentUrl.isBlank()) {
             return GoogleCastResult(false, "Missing Cast host or media URL")
         }
         return runCatching {
-            openCastSocket(host, port).use { socket ->
-                val input = DataInputStream(socket.inputStream)
-                val out = socket.outputStream
-                fun send(dest: String, ns: String, json: JSONObject) {
-                    out.write(GoogleCastCodec.encodeFrame(GoogleCastCodec.CastMessageFrame(SENDER_ID, dest, ns, json.toString())))
-                    out.flush()
-                }
-                fun readFrame(): GoogleCastCodec.CastMessageFrame {
-                    val len = input.readInt()
-                    if (len <= 0 || len > 1_048_576) throw IOException("Invalid Cast frame size: $len")
-                    val body = ByteArray(len)
-                    input.readFully(body)
-                    return GoogleCastCodec.decodeBody(body)
-                }
-
-                send(RECEIVER_ID, GoogleCastCodec.NS_CONNECTION, JSONObject().put("type", "CONNECT"))
-                send(RECEIVER_ID, GoogleCastCodec.NS_RECEIVER, JSONObject().put("type", "LAUNCH").put("requestId", 1).put("appId", appId))
-
-                var transportId: String? = null
-                repeat(12) {
-                    val frame = readFrame()
-                    if (frame.namespace == GoogleCastCodec.NS_HEARTBEAT && frame.payloadUtf8.contains("\"PING\"")) {
-                        send(RECEIVER_ID, GoogleCastCodec.NS_HEARTBEAT, JSONObject().put("type", "PONG"))
-                    } else if (frame.namespace == GoogleCastCodec.NS_RECEIVER) {
-                        val json = JSONObject(frame.payloadUtf8)
-                        val apps = json.optJSONObject("status")?.optJSONArray("applications")
-                        if (apps != null) {
-                            for (i in 0 until apps.length()) {
-                                val app = apps.optJSONObject(i) ?: continue
-                                if (app.optString("appId") == appId) {
-                                    transportId = app.optString("transportId").takeIf { it.isNotBlank() }
-                                }
-                            }
-                        }
-                    }
-                    if (transportId != null) return@repeat
-                }
-                val dest = transportId ?: return@runCatching GoogleCastResult(false, "Cast receiver failed to launch")
-                send(dest, GoogleCastCodec.NS_CONNECTION, JSONObject().put("type", "CONNECT"))
-                val load = GoogleCastCodec.buildLoadJson(
-                    requestId = 2,
+            GoogleCastSession(host, port).use { session ->
+                val connectRes = session.connect()
+                if (!connectRes.ok) return@runCatching connectRes
+                val launchRes = session.launchApp(appId, customNamespace = customNamespace)
+                if (!launchRes.ok) return@runCatching launchRes
+                val mediaRes = session.loadMedia(
                     contentUrl = contentUrl,
                     contentType = contentType,
                     title = title,
                     subtitle = subtitle,
                     artworkUrl = artworkUrl,
                     positionMs = positionMs,
+                    streamType = streamType,
                 )
-                send(dest, GoogleCastCodec.NS_MEDIA, load)
-                GoogleCastResult(true, "Casting \"$title\"")
+                GoogleCastResult(mediaRes.ok, mediaRes.message)
             }
         }.getOrElse { err ->
             GoogleCastResult(false, err.message ?: "Google Cast connection failed")
         }
-    }
-
-    private fun openCastSocket(host: String, port: Int): SSLSocket {
-        val ssl = SSLContext.getInstance("TLSv1.2").apply {
-            init(null, arrayOf(castTrustManager), SecureRandom())
-        }
-        val socket = ssl.socketFactory.createSocket() as SSLSocket
-        socket.soTimeout = SO_TIMEOUT_MS
-        socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-        socket.startHandshake()
-        return socket
     }
 }

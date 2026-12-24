@@ -25,7 +25,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +35,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -95,6 +99,7 @@ class CastSenderClient(
     private val onPairingConfirm: suspend (CastSessionState.PairingRequired) -> Boolean = { true },
     private val reconnectPolicy: CastReconnectPolicy = CastReconnectPolicy(),
     private val okHttpClient: OkHttpClient = defaultOkHttpClient(),
+    private val hubFingerprint: String? = null,
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _sessionState = MutableStateFlow<CastSessionState>(CastSessionState.Disconnected)
@@ -130,6 +135,63 @@ class CastSenderClient(
         this.attemptCounter = 0
         reconnectJob?.cancel()
         openConnection(target, attempt = 1)
+    }
+
+    /**
+     * Connects to [target] and suspends until the encrypted handshake completes, is refused,
+     * errors, or exceeds [timeoutMs].
+     */
+    suspend fun connectAndAwaitReady(
+        target: CastServiceAnnouncement,
+        useTls: Boolean = false,
+        timeoutMs: Long = 8_000L,
+    ): Result<CastSessionState.Connected> {
+        val current = _sessionState.value
+        if (current is CastSessionState.Connected && currentTarget?.id == target.id) {
+            return Result.success(current)
+        }
+        connect(target, useTls)
+        val terminal = withTimeoutOrNull(timeoutMs) {
+            _sessionState.first {
+                it is CastSessionState.Connected ||
+                    it is CastSessionState.Refused ||
+                    it is CastSessionState.Error
+            }
+        } ?: return Result.failure(java.util.concurrent.TimeoutException("Cast connect timed out after ${timeoutMs}ms"))
+        return when (terminal) {
+            is CastSessionState.Connected -> Result.success(terminal)
+            is CastSessionState.Refused -> Result.failure(SecurityException("Cast refused: ${terminal.reason}"))
+            is CastSessionState.Error -> Result.failure(IllegalStateException(terminal.message))
+            else -> Result.failure(IllegalStateException("Unexpected Cast state: $terminal"))
+        }
+    }
+
+    /**
+     * Sends [command] and awaits a matching [CastEvent.LoadAck] (or [CastEvent.Error]) within [timeoutMs].
+     */
+    suspend fun sendLoadAndAwaitAck(
+        command: CastCommand.Load,
+        timeoutMs: Long = 8_000L,
+    ): Result<CastEvent.LoadAck> = coroutineScope {
+        val subscribed = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            withTimeoutOrNull(timeoutMs) {
+                _events.first { evt ->
+                    (evt is CastEvent.LoadAck && (evt.itemType.isEmpty() || evt.itemType == command.item.typeName)) ||
+                        evt is CastEvent.Error
+                }
+            }
+        }
+        val sendResult = sendCommand(command)
+        if (sendResult.isFailure) {
+            subscribed.cancel()
+            return@coroutineScope Result.failure(sendResult.exceptionOrNull() ?: IllegalStateException("Send failed"))
+        }
+        when (val evt = subscribed.await()) {
+            is CastEvent.LoadAck -> Result.success(evt)
+            is CastEvent.Error -> Result.failure(IllegalStateException("${evt.code}: ${evt.message}"))
+            null -> Result.failure(java.util.concurrent.TimeoutException("Timed out waiting for LoadAck after ${timeoutMs}ms"))
+            else -> Result.failure(IllegalStateException("Unexpected event while awaiting LoadAck: $evt"))
+        }
     }
 
     fun sendCommand(command: CastCommand): Result<Unit> = runCatching {
@@ -213,6 +275,7 @@ class CastSenderClient(
                 protocolVersion = CastProtocol.PROTOCOL_VERSION,
                 curve = CastCrypto.CURVE_SECP256R1,
                 clientNonce = CastCrypto.encodeBase64(clientNonce),
+                hubFingerprint = hubFingerprint,
             )
             webSocket.send(CastHandshakeCodec.encode(hello))
         }

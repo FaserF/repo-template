@@ -13,6 +13,7 @@ sealed interface CastHandshakeMessage {
         val curve: String = "secp256r1",
         val clientNonce: String,
         val supportsPairing: Boolean = true,
+        val hubFingerprint: String? = null,
     ) : CastHandshakeMessage
 
     data class Auth(
@@ -73,6 +74,7 @@ object CastHandshakeCodec {
                 .put("curve", message.curve)
                 .put("clientNonce", message.clientNonce)
                 .put("supportsPairing", message.supportsPairing)
+                .apply { message.hubFingerprint?.let { put("hubFingerprint", it) } }
             is CastHandshakeMessage.Auth -> JSONObject()
                 .put("type", "auth")
                 .put("peerId", message.peerId)
@@ -125,6 +127,7 @@ object CastHandshakeCodec {
                 curve = json.optString("curve", "secp256r1"),
                 clientNonce = json.getString("clientNonce"),
                 supportsPairing = json.optBoolean("supportsPairing", true),
+                hubFingerprint = json.optStringOrNull("hubFingerprint"),
             )
             "auth" -> CastHandshakeMessage.Auth(
                 peerId = json.getString("peerId"),
