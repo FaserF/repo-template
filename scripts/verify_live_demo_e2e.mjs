@@ -115,7 +115,7 @@ for (const vp of viewports) {
     if (vp.name === "desktop" && AxeBuilder) {
       const axe = await new AxeBuilder({ page }).analyze();
       const serious = axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
-      if (serious.length) errors.push(`[${vp.name}] Axe (${fullPath}): ${serious.map((v) => v.id).join(", ")}`);
+      if (serious.length) errors.push(`[${vp.name}] Axe (${fullPath}): ${serious.map((v) => `${v.id}(${(v.nodes?.[0]?.target || []).join(" ")})`).join(", ")}`);
     }
   }
   await ctx.close();
