@@ -199,8 +199,22 @@ class CastReceiverServer(
                 if (!running.get()) return
                 continue
             }
+            if (!running.get()) {
+                closeQuietly(client)
+                return
+            }
             client.soTimeout = CastProtocol.HEARTBEAT_TIMEOUT_MS.toInt()
-            clientExecutor?.execute { handleConnection(client) }
+            try {
+                val exec = clientExecutor
+                if (exec == null || exec.isShutdown) {
+                    closeQuietly(client)
+                    return
+                }
+                exec.execute { handleConnection(client) }
+            } catch (ignored: java.util.concurrent.RejectedExecutionException) {
+                closeQuietly(client)
+                if (!running.get()) return
+            }
         }
     }
 
