@@ -105,6 +105,11 @@ jobs:
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
 
+      - name: Kotlin Resource-Lifecycle Safety Gate
+        run: |
+          python3 scripts/check_kotlin_safety.py --self-test
+          python3 scripts/check_kotlin_safety.py android-packages
+
       - name: Test de.faserf Maven AARs & JVM JARs
         working-directory: android-packages
         run: |
