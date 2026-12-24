@@ -27,4 +27,9 @@ include(
     ":integration-core",
     ":privatedns-core",
     ":pixel-ai-core",
+    ":streaming-hub-core",
+    ":messaging-hub-core",
+    ":app-store-core",
+    ":google-home-core",
+    ":recommendation-core",
 )
