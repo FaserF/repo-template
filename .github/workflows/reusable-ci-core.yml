@@ -31,20 +31,16 @@ on:
         description: "Minimum required code coverage percentage (0-100) for non-short CI runs"
         type: number
         default: 70
-
     outputs:
       archetype:
         description: "Detected project archetype (empty when skipped via [skip-tests])"
         value: ${{ jobs.detect.outputs.archetype }}
-
 permissions:
   contents: read
   packages: read
-
 concurrency:
   group: ci-core-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
-
 jobs:
   detect:
     name: Detect Archetype & CI Tier
@@ -95,7 +91,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 2
-
       - name: Private Data & Credential Diff Guard
         if: github.event_name == 'push' || github.event_name == 'pull_request'
         env:
@@ -141,7 +136,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
-
       - name: Hassfest Validation
         if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short'
         uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master

@@ -30,7 +30,7 @@ Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and
 
 > Explore the website & interactive documentation at **[https://faserf.github.io/repo-template/](https://faserf.github.io/repo-template/)** — featuring full-text search, dark/light mode, configuration guides, and FAQ.
 
-[⚙️ Configuration](https://faserf.github.io/repo-template/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/security/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/ci_workflows/) · [📄 Frontend Ui](https://faserf.github.io/repo-template/frontend_ui/) · [📄 Logging](https://faserf.github.io/repo-template/logging/) · [📄 Mcp Server Standard](https://faserf.github.io/repo-template/mcp-server-standard/) · [📄 Presets](https://faserf.github.io/repo-template/presets/)
+[⚙️ Configuration](https://faserf.github.io/repo-template/configuration/) · [📋 Changelog](https://faserf.github.io/repo-template/changelog/) · [🛡️ Security](https://faserf.github.io/repo-template/security/) · [📄 Api Resilience](https://faserf.github.io/repo-template/api-resilience/) · [📄 Ci Workflows](https://faserf.github.io/repo-template/ci_workflows/) · [📄 Frontend Ui](https://faserf.github.io/repo-template/frontend_ui/) · [📄 Github Cli](https://faserf.github.io/repo-template/github-cli/) · [📄 Logging](https://faserf.github.io/repo-template/logging/)
 <!-- readme:docs-end -->
 
 <!-- readme:custom-start -->

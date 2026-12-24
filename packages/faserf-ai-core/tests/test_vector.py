@@ -204,3 +204,66 @@ def test_retention_policy_and_compaction_summary() -> None:
     assert "qa" in summary
     assert "comms" in summary
     assert build_compaction_summary([]) == "Keine Einträge zur Verdichtung."
+
+
+def test_pgvector_halfvec_iterative_scan_and_trgm_degradation() -> None:
+    store = HybridPgVectorStore("mem_half", dims=384, use_halfvec=True)
+    half_sql = store.build_hybrid_search_sql()
+    assert "(embedding::halfvec(384)) <=> $1::halfvec(384)" in half_sql
+    assert "tsv_simple" in half_sql
+
+    class UndefinedFunctionError(Exception):
+        pass
+
+    class DegradingConn:
+        def __init__(self) -> None:
+            self.executed: list[str] = []
+            self.fetches: list[str] = []
+
+        async def execute(self, sql: str, *_args: object) -> None:
+            self.executed.append(sql)
+            if "hnsw.iterative_scan" in sql:
+                raise RuntimeError(
+                    "unrecognized configuration parameter hnsw.iterative_scan"
+                )
+            if "pg_trgm" in sql:
+                raise UndefinedFunctionError("extension pg_trgm is not available")
+
+        async def fetch(self, sql: str, *_args: object) -> list[dict[str, object]]:
+            self.fetches.append(sql)
+            if "similarity(" in sql:
+                raise UndefinedFunctionError(
+                    "function similarity(text, text) does not exist"
+                )
+            return [
+                {
+                    "doc_id": "hv1",
+                    "content": "Halfvec hit",
+                    "metadata": {},
+                    "vector_score": 0.95,
+                    "lexical_score": 0.75,
+                    "score": 0.033,
+                }
+            ]
+
+    conn = DegradingConn()
+    emb = [0.0] * 384
+    emb[0] = 1.0
+
+    # Test search first when pg_trgm fails dynamically with UndefinedFunctionError
+    store_dyn = HybridPgVectorStore("mem_dyn", use_halfvec=True)
+    hits = asyncio.run(
+        store_dyn.search(conn, query_text="Halfvec", query_embedding=emb)
+    )
+    assert len(hits) == 1
+    assert hits[0].doc_id == "hv1"
+    assert any("SAVEPOINT faserf_hnsw_scan" in s for s in conn.executed)
+    assert any("ROLLBACK TO SAVEPOINT faserf_hnsw_scan" in s for s in conn.executed)
+    assert len(conn.fetches) == 2
+    assert "similarity(" in conn.fetches[0]
+    assert "similarity(" not in conn.fetches[1]
+
+    # ensure_schema also degrades gracefully when pg_trgm extension cannot be created
+    store_ddl = HybridPgVectorStore("mem_ddl")
+    asyncio.run(store_ddl.ensure_schema(conn))
+    assert "pg_trgm" not in conn.executed[-1]

@@ -42,7 +42,9 @@ class CachedResponse:
 class ConditionalHttpCache:
     """Thread-safe SQLite-backed conditional cache with TTL and ETag support."""
 
-    def __init__(self, path: str | Path = ":memory:", *, default_ttl_s: float = 300.0) -> None:
+    def __init__(
+        self, path: str | Path = ":memory:", *, default_ttl_s: float = 300.0
+    ) -> None:
         self.default_ttl_s = default_ttl_s
         self._lock = threading.Lock()
         self._path = str(path)
@@ -67,9 +69,16 @@ class ConditionalHttpCache:
         self._conn.commit()
 
     @staticmethod
-    def build_key(method: str, url: str, params: dict[str, Any] | None = None, scope: str = "") -> str:
+    def build_key(
+        method: str, url: str, params: dict[str, Any] | None = None, scope: str = ""
+    ) -> str:
         raw = json.dumps(
-            {"m": method.upper(), "u": url, "p": sorted((params or {}).items()), "s": scope},
+            {
+                "m": method.upper(),
+                "u": url,
+                "p": sorted((params or {}).items()),
+                "s": scope,
+            },
             sort_keys=True,
             default=str,
         )

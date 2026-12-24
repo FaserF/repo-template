@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faserf.github.io/repo-template/schemas/notification-envelope.schema.json",
+  "title": "FaserF Canonical Multi-Surface Notification Envelope",
+  "version": "1.0.0",
+  "description": "Wire contract for multi-surface notifications across AegisBot (Telegram Bot API 9.x), Home Assistant Companion App, SmartHome Launcher HUD, VAPID WebPush, and ntfy/UnifiedPush.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "topic", "triage_tier", "message"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique notification envelope identifier."
+    },
+    "idempotency_key": {
+      "type": ["string", "null"],
+      "description": "Deterministic deduplication and outbox replay key."
+    },
+    "topic": {
+      "type": "string",
+      "enum": [
+        "infra",
+        "code",
+        "smarthome",
+        "comms",
+        "qa",
+        "finance",
+        "devices",
+        "commute",
+        "janitor",
+        "assistant"
+      ],
+      "default": "assistant"
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1,
+      "default": "general",
+      "description": "Domain category slug used for feedback callbacks and filtering."
+    },
+    "triage_tier": {
+      "type": "string",
+      "enum": ["normal", "digest", "urgent"],
+      "default": "normal"
+    },
+    "silent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Suppress audible/vibration alert on target surface."
+    },
+    "live_card_scope": {
+      "type": ["string", "null"],
+      "description": "Scope key binding in-place Live-Card updates."
+    },
+    "draft_stream_id": {
+      "type": ["string", "null"],
+      "description": "Active streaming draft identifier for Bot API 9.x sendMessageDraft."
+    },
+    "checklist_items": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/$defs/checklist_item" }
+    },
+    "title": {
+      "type": ["string", "null"]
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parse_mode": {
+      "type": "string",
+      "enum": ["HTML", "Markdown", "PlainText"],
+      "default": "HTML"
+    },
+    "tag": {
+      "type": ["string", "null"]
+    },
+    "replace_tag": {
+      "type": ["string", "null"]
+    },
+    "occurrence_count": {
+      "type": "integer",
+      "minimum": 1,
+      "default": 1
+    },
+    "expandable_details": {
+      "type": ["string", "null"]
+    },
+    "actions": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/$defs/action_spec" }
+    },
+    "copy_buttons": {
+      "type": "array",
+      "default": [],
+      "items": { "$ref": "#/$defs/copy_button_spec" }
+    },
+    "media_url": {
+      "type": ["string", "null"]
+    },
+    "show_caption_above_media": {
+      "type": "boolean",
+      "default": false
+    },
+    "effect": {
+      "type": ["string", "null"]
+    },
+    "tts_policy": {
+      "type": "string",
+      "enum": ["never", "urgent_only", "attention_aware", "always"],
+      "default": "never"
+    },
+    "target_surfaces": {
+      "type": "array",
+      "default": [],
+      "items": {
+        "type": "string",
+        "enum": ["telegram", "companion_push", "launcher_hud", "webpush", "ntfy", "tts"]
+      }
+    },
+    "escalate_after_s": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "fallback_policy": {
+      "type": "string",
+      "enum": ["none", "companion_and_ntfy", "emergency_telegram", "all_available"],
+      "default": "companion_and_ntfy"
+    }
+  },
+  "$defs": {
+    "checklist_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 },
+        "checked": { "type": "boolean", "default": false },
+        "parse_mode": { "type": ["string", "null"], "default": "HTML" }
+      }
+    },
+    "action_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "callback_data": { "type": ["string", "null"] },
+        "url": { "type": ["string", "null"] },
+        "web_app_url": { "type": ["string", "null"] },
+        "destructive": { "type": "boolean", "default": false }
+      }
+    },
+    "copy_button_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "copy_text"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "copy_text": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    }
+  }
+}

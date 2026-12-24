@@ -11,8 +11,13 @@ from faserf_ai_core.telegram import (
     CopyButtonSpec,
     DraftStreamBudgeter,
     PinnedDashboardSpec,
+    build_autopilot_buttons,
+    build_checklist_payload,
+    build_feedback_row,
     build_inline_keyboard,
+    build_media_caption_payload,
     build_reaction_payload,
+    build_send_message_draft,
     enforce_du_form,
     markdown_to_telegram_html,
     render_expandable_block,
@@ -193,3 +198,70 @@ def test_auto_pins_hash_ignores_volatile_timestamps() -> None:
     )
     changed_third, _ = should_update_pin(hash_a, render_pinned_dashboard(spec_c))
     assert changed_third is True
+
+
+def test_dec2026_bot_api9_draft_checklist_media_and_callbacks() -> None:
+    draft = build_send_message_draft(
+        -100123,
+        "Streaming...",
+        draft_id="dr-9",
+        message_thread_id=7,
+        show_caption_above_media=True,
+    )
+    assert draft["method"] == "sendMessageDraft"
+    assert draft["draft_id"] == "dr-9"
+    assert draft["message_thread_id"] == 7
+    assert draft["show_caption_above_media"] is True
+    assert draft["disable_notification"] is True
+
+    send_cl = build_checklist_payload(
+        -100123,
+        "Deployment Schritte",
+        [
+            {"id": "1", "text": "Backup", "checked": True},
+            {"id": "2", "text": "Rollout"},
+        ],
+        message_thread_id=7,
+    )
+    assert send_cl["method"] == "sendChecklist"
+    assert send_cl["checklist"]["tasks"][0]["is_completed"] is True
+    assert send_cl["checklist"]["tasks"][1]["is_completed"] is False
+
+    edit_cl = build_checklist_payload(
+        -100123,
+        "Deployment Schritte",
+        [{"id": "1", "text": "Backup", "checked": True}],
+        message_id=555,
+    )
+    assert edit_cl["method"] == "editMessageChecklist"
+    assert edit_cl["message_id"] == 555
+
+    media = build_media_caption_payload(
+        -100123,
+        "https://example.org/cam.jpg",
+        caption="Hofkamera",
+        show_caption_above_media=True,
+    )
+    assert media["method"] == "sendPhoto"
+    assert media["show_caption_above_media"] is True
+
+    fb_row = build_feedback_row("security")
+    assert [b["callback_data"] for b in fb_row] == [
+        "fb:up:security",
+        "fb:snooze_2h:security",
+        "fb:less:security",
+    ]
+    ap_btns = build_autopilot_buttons(action_id="a1", pattern_id="night_lights")
+    assert [b["callback_data"] for b in ap_btns] == [
+        "autopilot:undo:a1",
+        "autopilot:block:night_lights",
+    ]
+    kb = build_inline_keyboard(
+        [],
+        feedback_category="climate",
+        autopilot_undo_id="u9",
+        autopilot_block_pattern="eco_heat",
+    )
+    assert len(kb["inline_keyboard"]) == 2
+    assert kb["inline_keyboard"][0][0]["callback_data"] == "autopilot:undo:u9"
+    assert kb["inline_keyboard"][1][0]["callback_data"] == "fb:up:climate"

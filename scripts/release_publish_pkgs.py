@@ -183,16 +183,23 @@ def cmd_npm_detect() -> int:
     return 0
 
 
+def _semver_tup(raw: object) -> tuple[int, int, int] | None:
+    m = re.match(r"^[\^~]?(\d+)\.(\d+)\.(\d+)", str(raw or "").strip())
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+
 def cmd_npm_align() -> int:
     tag_ver = os.environ.get("RELEASE_TAG", "").lstrip("v").strip()
-    if not (tag_ver and re.match(r"^\d+\.\d+\.\d+$", tag_ver)):
+    tag_sv = _semver_tup(tag_ver)
+    if not (tag_ver and tag_sv and re.match(r"^\d+\.\d+\.\d+$", tag_ver)):
         return 0
     for root in os.environ.get("NPM_ROOTS", "").split():
         rp = pathlib.Path(root) / "package.json"
         if not rp.is_file():
             continue
         data = json.loads(rp.read_text(encoding="utf-8"))
-        if data.get("version") != tag_ver:
+        root_sv = _semver_tup(data.get("version"))
+        if data.get("version") != tag_ver and not (root_sv and root_sv > tag_sv):
             data["version"] = tag_ver
             rp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             print(f"Aligned {rp} -> {tag_ver}")
@@ -203,7 +210,8 @@ def cmd_npm_align() -> int:
                     continue
                 w = json.loads(wp.read_text(encoding="utf-8"))
                 changed = False
-                if w.get("version") != tag_ver:
+                w_sv = _semver_tup(w.get("version"))
+                if w.get("version") != tag_ver and not (w_sv and w_sv > tag_sv):
                     w["version"] = tag_ver
                     changed = True
                 for dep_key in ("dependencies", "peerDependencies"):
@@ -215,8 +223,11 @@ def cmd_npm_align() -> int:
                                 and isinstance(v, str)
                                 and re.match(r"^[\^~]?\d+\.\d+\.\d+$", v)
                             ):
+                                v_sv = _semver_tup(v)
                                 prefix = v[0] if v[0] in "^~" else ""
-                                if v != f"{prefix}{tag_ver}":
+                                if v != f"{prefix}{tag_ver}" and not (
+                                    v_sv and v_sv > tag_sv
+                                ):
                                     deps[k] = f"{prefix}{tag_ver}"
                                     changed = True
                 if changed:

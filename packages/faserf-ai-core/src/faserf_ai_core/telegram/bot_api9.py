@@ -1,10 +1,20 @@
-"""Telegram Bot API 9.x inline keyboards, copy_text buttons, effects & reactions."""
+"""Telegram Bot API 9.x inline keyboards, copy_text buttons, live drafts, checklists & reactions."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
+
+from .live_features import (
+    STANDARD_FEEDBACK_ACTIONS,
+    build_autopilot_buttons,
+    build_checklist_payload,
+    build_feedback_callback,
+    build_feedback_row,
+    build_media_caption_payload,
+    build_send_message_draft,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,14 +79,30 @@ def build_inline_keyboard(
     rows: Sequence[Sequence[ButtonSpec]],
     include_default_feedback: bool = False,
     feedback_prefix: str = "fb",
+    *,
+    feedback_category: str | None = None,
+    autopilot_undo_id: str | None = None,
+    autopilot_block_pattern: str | None = None,
 ) -> dict[str, Any]:
-    """Build a Telegram ``reply_markup`` dict with optional default feedback row."""
+    """Build a Telegram ``reply_markup`` dict with optional feedback & autopilot rows."""
     encoded_rows: list[list[dict[str, Any]]] = []
     for row in rows:
         encoded = [_encode_button(btn) for btn in row]
         if encoded:
             encoded_rows.append(encoded)
-    if include_default_feedback:
+
+    autopilot_row = build_autopilot_buttons(
+        action_id=autopilot_undo_id,
+        pattern_id=autopilot_block_pattern,
+    )
+    if autopilot_row:
+        encoded_rows.append(autopilot_row)
+
+    if feedback_category is not None:
+        encoded_rows.append(
+            build_feedback_row(feedback_category, prefix=feedback_prefix)
+        )
+    elif include_default_feedback:
         prefix = feedback_prefix.strip(":") or "fb"
         encoded_rows.append(
             [
@@ -106,8 +132,15 @@ def build_reaction_payload(
 __all__ = [
     "DEFAULT_FEEDBACK_BUTTONS",
     "MESSAGE_EFFECTS",
+    "STANDARD_FEEDBACK_ACTIONS",
     "ActionButtonSpec",
     "CopyButtonSpec",
+    "build_autopilot_buttons",
+    "build_checklist_payload",
+    "build_feedback_callback",
+    "build_feedback_row",
     "build_inline_keyboard",
+    "build_media_caption_payload",
     "build_reaction_payload",
+    "build_send_message_draft",
 ]

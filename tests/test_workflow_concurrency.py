@@ -28,4 +28,6 @@ def test_core_workflows_define_concurrency_and_parse() -> None:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert isinstance(data, dict), f"Invalid YAML mapping in {name}"
         conc = data.get("concurrency")
-        assert isinstance(conc, dict) and conc.get("group"), f"Missing concurrency.group in {name}"
+        assert isinstance(conc, dict) and conc.get("group"), (
+            f"Missing concurrency.group in {name}"
+        )

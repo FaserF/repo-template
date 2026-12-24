@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faserf.github.io/repo-template/schemas/presence-attention.schema.json",
+  "title": "FaserF Presence & Attention Telemetry State",
+  "version": "1.0.0",
+  "description": "Canonical per-device attention and presence signal driving Attention-First multi-surface notification routing and Smart Silent policy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["device_id", "platform", "foreground", "screen_on", "last_active_ts"],
+  "properties": {
+    "device_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable client or Home Assistant device identifier."
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "android_tv",
+        "android_mobile",
+        "android_tablet",
+        "desktop",
+        "web_pwa",
+        "ios",
+        "smart_speaker",
+        "unknown"
+      ],
+      "description": "Client form-factor and operating platform."
+    },
+    "foreground": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the SmartHome Launcher or Hub UI is currently visible in foreground."
+    },
+    "screen_on": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the device screen is powered on and unlocked/interactive."
+    },
+    "input_focused": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the user is actively interacting via keyboard, remote, or touch."
+    },
+    "media_playing": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when video or audio playback is currently active on this device or room."
+    },
+    "in_call": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when an active voice/video call or meeting is detected."
+    },
+    "work_focus": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when deep-work focus or OS Do-Not-Disturb focus mode is enabled."
+    },
+    "sleeping": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when household or user sleep mode is active."
+    },
+    "quiet_hours": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when scheduled quiet hours are active."
+    },
+    "area_id": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Home Assistant area slug where the device is located."
+    },
+    "speaker_entity": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Associated Home Assistant media_player or tts entity for spoken alerts."
+    },
+    "last_active_ts": {
+      "type": ["number", "string"],
+      "description": "Unix epoch timestamp (seconds) or ISO-8601 UTC timestamp of last observed user activity."
+    }
+  }
+}

@@ -62,7 +62,18 @@ from .mcp_core import (
     verify_token,
 )
 from .mcp_server import build_fastapi_mcp_router, ensure_mcp_token
+from .push_routes import (
+    NtfyWakePublisher,
+    build_ntfy_wake_payload,
+    format_webpush_payload,
+    make_aiohttp_push_routes,
+)
 from .release_cache import ETagReleaseCache
+from .retry_queue import (
+    ADDON_RETRY_BACKOFF_S,
+    DiskBackedRetryQueue,
+    QueuedServiceJob,
+)
 from .telemetry_hooks import JsonlTelemetryEmitter
 from .terminal_bridge import TerminalBridge, TerminalTarget
 
@@ -80,6 +91,7 @@ except ImportError as _update_exc:
 
 __all__ = [
     "A2A_PROTOCOL_VERSION",
+    "ADDON_RETRY_BACKOFF_S",
     "BACKUP_FORMAT_VERSION",
     "HEALTH_SCHEMA_VERSION",
     "INGRESS_ALLOWED_NETWORKS",
@@ -91,6 +103,7 @@ __all__ = [
     "AddonAuthConfig",
     "AddonAuthManager",
     "AddonLogConfig",
+    "DiskBackedRetryQueue",
     "ETagReleaseCache",
     "HaLogFormatter",
     "HeartbeatMutex",
@@ -98,6 +111,8 @@ __all__ = [
     "McpServerConfig",
     "McpServerCore",
     "McpToolSpec",
+    "NtfyWakePublisher",
+    "QueuedServiceJob",
     "RingBufferHandler",
     "SecretRedactingFilter",
     "SupervisorDiscoveryClient",
@@ -108,6 +123,7 @@ __all__ = [
     "build_fastapi_mcp_router",
     "build_health_payload",
     "build_mcp_config",
+    "build_ntfy_wake_payload",
     "clear_hardware_metrics_cache",
     "collect_hardware_metrics",
     "compute_checksum",
@@ -116,10 +132,12 @@ __all__ = [
     "ensure_mcp_token",
     "export_state",
     "extract_token",
+    "format_webpush_payload",
     "install_asyncio_exception_handler",
     "load_addon_log_config",
     "make_addon_sentinel_proxy",
     "make_aiohttp_health_routes",
+    "make_aiohttp_push_routes",
     "make_log_routes",
     "read_backup_file",
     "redact_secrets",

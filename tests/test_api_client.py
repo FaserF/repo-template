@@ -32,15 +32,25 @@ def test_parse_retry_after_seconds() -> None:
 
 
 def test_rate_limit_guard_opens_circuit_and_recovers() -> None:
-    guard = RateLimitGuard(min_interval_s=0.0, reserve_remaining=5, circuit_threshold=2, max_backoff_s=60.0)
+    guard = RateLimitGuard(
+        min_interval_s=0.0, reserve_remaining=5, circuit_threshold=2, max_backoff_s=60.0
+    )
     now = 1000.0
-    assert guard.record_response("api.example.test", 429, {"Retry-After": "10"}, now=now) == 10.0
+    assert (
+        guard.record_response("api.example.test", 429, {"Retry-After": "10"}, now=now)
+        == 10.0
+    )
     assert guard.check_allowed("api.example.test", now=now) == 0.0
-    assert guard.record_response("api.example.test", 429, {"Retry-After": "10"}, now=now) == 10.0
+    assert (
+        guard.record_response("api.example.test", 429, {"Retry-After": "10"}, now=now)
+        == 10.0
+    )
     with pytest.raises(CircuitOpenError):
         guard.check_allowed("api.example.test", now=now + 1.0)
     assert guard.check_allowed("api.example.test", now=now + 15.0) == 0.0
-    guard.record_response("api.example.test", 200, {"X-RateLimit-Remaining": "50"}, now=now + 15.0)
+    guard.record_response(
+        "api.example.test", 200, {"X-RateLimit-Remaining": "50"}, now=now + 15.0
+    )
     assert guard.snapshot("api.example.test").remaining == 50
 
 
@@ -95,8 +105,12 @@ def test_resilient_client_serves_stale_cache_when_circuit_open() -> None:
         guard = RateLimitGuard(circuit_threshold=1, max_backoff_s=30.0)
         url = "https://api.example.test/data"
         key = cache.build_key("GET", url)
-        cache.put(key, url, 200, json.dumps({"ok": "stale"}), {"ETag": '"e1"'}, ttl_s=0.0)
-        guard.record_response("api.example.test", 429, {"Retry-After": "30"}, now=time.time())
+        cache.put(
+            key, url, 200, json.dumps({"ok": "stale"}), {"ETag": '"e1"'}, ttl_s=0.0
+        )
+        guard.record_response(
+            "api.example.test", 429, {"Retry-After": "30"}, now=time.time()
+        )
         client = ResilientApiClient(cache=cache, guard=guard)
         try:
             res = await client.request_cached("GET", url)
@@ -123,8 +137,12 @@ def test_run_gh_json_caches_results(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     cache = ConditionalHttpCache(default_ttl_s=60.0)
-    first = run_gh_json(["run", "list", "--json", "databaseId"], cache=cache, ttl_s=60.0)
-    second = run_gh_json(["run", "list", "--json", "databaseId"], cache=cache, ttl_s=60.0)
+    first = run_gh_json(
+        ["run", "list", "--json", "databaseId"], cache=cache, ttl_s=60.0
+    )
+    second = run_gh_json(
+        ["run", "list", "--json", "databaseId"], cache=cache, ttl_s=60.0
+    )
     assert first == second == [{"id": 1}]
     assert calls == 1
     cache.close()
