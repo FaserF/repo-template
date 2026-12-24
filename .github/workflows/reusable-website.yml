@@ -53,7 +53,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  deployments: write
 
 jobs:
   build-and-gate:
@@ -149,9 +148,10 @@ jobs:
           rm -rf "$GITHUB_WORKSPACE/dist-cf"
           cp -r dist "$GITHUB_WORKSPACE/dist-cf"
 
-      - name: Build GitHub Pages with custom domain CNAME unset if dual deploy
+      - name: Log Dual Deploy Base Paths
         if: inputs.deploy_target == 'both'
-        run: echo "Dual deploy: Cloudflare uses root /, GitHub Pages uses ${{ steps.meta.outputs.base_path }}"
+        run: |
+          echo "Dual deploy: Cloudflare uses root /, GitHub Pages uses ${{ steps.meta.outputs.base_path }}"
 
       - name: Ingest & Build Site (for GitHub Pages)
         if: inputs.deploy_target == 'github-pages' || inputs.deploy_target == 'both'
@@ -239,11 +239,8 @@ jobs:
           path: dist-cf
 
       - name: Deploy via Wrangler
-        uses: cloudflare/wrangler-action@v3
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist-cf --project-name=${{ inputs.project_name }} --branch=${{ inputs.production_branch }}
+          command: pages deploy dist-cf --project-name=${{ inputs.project_name }} --branch=${{ inputs.production_branch }} --commit-dirty=true
