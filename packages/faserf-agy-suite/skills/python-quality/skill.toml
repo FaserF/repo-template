@@ -1,0 +1,10 @@
+[skill]
+name = "python-quality"
+version = "1.0.0"
+entry = "SKILL.md"
+kernel_dependencies = ["doctrine", "methods", "character", "security"]
+
+[pipeline]
+pre_check = "verify_inputs_and_boundaries"
+verification = "ground_truth_state_check"
+on_failure = "preserve_traceback_and_escalate"

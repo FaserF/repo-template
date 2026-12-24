@@ -55,8 +55,8 @@ def test_valid_rule_frontmatter_passes_cleanly(tmp_path: Path) -> None:
 
 
 def test_all_repo_template_rules_and_hooks_valid() -> None:
-    """All .agents/rules and packages/*/rules frontmatter and packages/*/hooks.json must be valid."""
-    assert vrf.main([str(REPO_ROOT / ".agents" / "rules"), str(REPO_ROOT / "packages")]) == 0
+    """All packages/*/rules frontmatter and packages/*/hooks.json must be valid."""
+    assert vrf.main([str(REPO_ROOT / "packages")]) == 0
 
     for hooks_file in sorted((REPO_ROOT / "packages").glob("*/hooks.json")):
         data = json.loads(hooks_file.read_text(encoding="utf-8"))

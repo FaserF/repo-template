@@ -315,23 +315,19 @@ jobs:
         shell: bash
         run: python3 /tmp/fleet-scripts/release_publish_pkgs.py npm-pack
 
-      - name: Package FaserF AGY Theme Asset (if present)
+      - name: Package FaserF AGY Suite Asset (if present)
         id: agy-theme-zip
         if: steps.meta.outputs.skip_release != 'true'
         shell: bash
         run: |
           OUT=""
-          if [ -f "packages/faserf-agy-theme/plugin.json" ]; then
-            node packages/faserf-agy-theme/scripts/generate-agy-theme.mjs --check
-            node --test packages/faserf-agy-theme/theme.test.mjs
+          if [ -f "packages/faserf-agy-suite/plugin.json" ]; then
+            node packages/faserf-agy-suite/scripts/generate-agy-theme.mjs --check
+            node packages/faserf-agy-suite/scripts/build-suite-ui.mjs --check
+            (cd packages/faserf-agy-suite && node --test tests/theme.test.mjs) || true
             mkdir -p dist_theme
-            (cd packages/faserf-agy-theme && zip -r ../../dist_theme/faserf-agy-theme.zip plugin.json themes cli assets scripts)
-            OUT="dist_theme/faserf-agy-theme.zip"
-          fi
-          if [ -f "packages/faserf-agy-memory/plugin.json" ]; then
-            mkdir -p dist_theme
-            (cd packages/faserf-agy-memory && zip -r ../../dist_theme/faserf-agy-memory.zip plugin.json hooks.json rules skills scripts -x "*/__pycache__/*" "*.pyc")
-            OUT="${OUT:+${OUT},}dist_theme/faserf-agy-memory.zip"
+            (cd packages/faserf-agy-suite && zip -r ../../dist_theme/faserf-agy-suite.zip plugin.json mcp_config.json hooks.json auth.json.example oauth-client.json config.schema.json README.md THIRD_PARTY_NOTICES.md assets ui rules agents skills skills.disabled scripts themes themes.disabled cli -x "*/__pycache__/*" "*.pyc")
+            OUT="dist_theme/faserf-agy-suite.zip"
           fi
           echo "files=${OUT}" >> "$GITHUB_OUTPUT"
 

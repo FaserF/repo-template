@@ -255,7 +255,6 @@ def sync_scripts_and_files(
         return
 
     for src_rel in (
-        "AGENTS.md",
         "LICENSE",
         "SECURITY.md",
         ".gitignore",
@@ -269,14 +268,9 @@ def sync_scripts_and_files(
         ".github/ISSUE_TEMPLATE/bug_report.yml",
         ".github/ISSUE_TEMPLATE/feature_request.yml",
         ".github/ISSUE_TEMPLATE/config.yml",
-        "packages/faserf-agy-memory/skills/vector-memory/SKILL.md",
     ):
         src_path = template_dir / src_rel
-        dst_rel = (
-            ".agents/skills/vector-memory/SKILL.md"
-            if src_rel == "packages/faserf-agy-memory/skills/vector-memory/SKILL.md"
-            else src_rel
-        )
+        dst_rel = src_rel
         dst_path = clone_path / dst_rel
         if not src_path.exists():
             continue
@@ -322,6 +316,10 @@ def sync_scripts_and_files(
             changes.configs.append(ChangeEntry(name=src_rel, action="added"))
         elif new_txt != old_txt:
             changes.configs.append(ChangeEntry(name=src_rel, action="updated"))
+
+    from .agents_md import sync_agents_md
+
+    sync_agents_md(clone_path, repo_full_name, repo_type, repo_cfg, changes)
 
     # Sync centralized Python lint/type configs into .github/faserf/
     py_cfg_dir = template_dir / "templates" / "python-config"

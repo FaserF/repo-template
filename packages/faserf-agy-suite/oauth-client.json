@@ -1,0 +1,12 @@
+{
+  "client_id": "https://raw.githubusercontent.com/FaserF/repo-template/main/packages/faserf-agy-suite/oauth-client.json",
+  "client_name": "FaserF AGY Suite",
+  "client_uri": "https://faserf.github.io/repo-template/docs/agy-suite/",
+  "redirect_uris": [
+    "http://127.0.0.1:18923/callback",
+    "http://localhost:18923/callback"
+  ],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}

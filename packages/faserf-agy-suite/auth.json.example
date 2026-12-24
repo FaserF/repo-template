@@ -1,0 +1,24 @@
+{
+  "_comment": "Copy to auth.json inside your local plugin directory (never commit real client secrets or personal domains).",
+  "providers": {
+    "ha-oidc": {
+      "type": "oauth2",
+      "domains": ["auth.example.com"],
+      "clis": ["agy-suite"],
+      "oauth2": {
+        "authorizeUrl": "https://auth.example.com/authorize",
+        "tokenUrl": "https://auth.example.com/token",
+        "clientId": "REPLACE_WITH_OIDC_CLIENT_ID",
+        "scopes": ["openid", "profile", "email"]
+      },
+      "delivery": "env",
+      "env": {
+        "AGY_SUITE_OIDC_TOKEN": "{access_token}"
+      },
+      "identity": {
+        "url": "https://auth.example.com/userinfo",
+        "jsonPath": "preferred_username"
+      }
+    }
+  }
+}

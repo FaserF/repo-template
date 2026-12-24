@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Zero-dependency stdio MCP server + SEP-1865 MCP App Settings UI for faserf-agy-suite."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+
+from auth_manager import (  # noqa: E402
+    complete_oidc_callback,
+    oidc_logout,
+    redacted_status,
+    set_service_credentials,
+    start_oidc_flow,
+)
+from config_store import (  # noqa: E402
+    RECOMMENDED_SKILLS,
+    apply_skill_state,
+    apply_theme_state,
+    list_skill_states,
+    load_config,
+    plugin_root,
+    save_config,
+    set_dotted_value,
+)
+from doctor import run_doctor  # noqa: E402
+from fleet_client import fleet_status, load_nodes  # noqa: E402
+from fswarm_orchestrator import dispatch_fswarm, get_fswarm_status, plan_fswarm  # noqa: E402
+from mcp_tools import APP_URI, get_tool_defs  # noqa: E402
+from mcphub_proxy import call_mcphub_tool  # noqa: E402
+from paseo_client import paseo_list  # noqa: E402
+from prompt_optimizer import optimize_prompt  # noqa: E402
+from ssh_client import discover_ssh_hosts, ssh_exec  # noqa: E402
+
+PROTOCOL_VERSION = "2025-11-25"
+
+
+def _settings_html() -> str:
+    path = plugin_root() / "ui" / "settings.html"
+    return path.read_text(encoding="utf-8") if path.is_file() else "<h3>Missing ui/settings.html</h3>"
+
+
+def _snapshot() -> dict[str, Any]:
+    return {
+        "config": load_config(),
+        "skills": list_skill_states(),
+        "recommended_skills": sorted(RECOMMENDED_SKILLS),
+        "auth": redacted_status(),
+        "ssh_hosts": discover_ssh_hosts(),
+        "fleet_nodes": load_nodes(),
+        "fswarm": get_fswarm_status(),
+        "themes_active": len(list((plugin_root() / "themes").glob("*.json"))),
+    }
+
+
+def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name in ("open_suite_settings", "suite_get_config"):
+        snap = _snapshot()
+        return {
+            "content": [{"type": "text", "text": f"FaserF AGY Suite ready (fallback={snap['config']['modules']['relay']['mode']}, opt={snap['config']['modules']['prompt_optimizer']['enabled']})."}],
+            "structuredContent": snap,
+        }
+    if name == "suite_update_config":
+        cfg = load_config(include_env=False)
+        key, val = str(args["key"]), args["value"]
+        set_dotted_value(cfg, key, val)
+        save_config(cfg)
+        if key == "modules.theme.enabled":
+            apply_theme_state(bool(val))
+        return {"content": [{"type": "text", "text": f"Updated {key}"}], "structuredContent": _snapshot()}
+    if name == "suite_toggle_skill":
+        skill_name, enabled = str(args["name"]), bool(args["enabled"])
+        apply_skill_state(skill_name, enabled)
+        cfg = load_config(include_env=False)
+        cfg.setdefault("skills", {})[skill_name] = enabled
+        save_config(cfg)
+        return {"content": [{"type": "text", "text": f"Skill {skill_name} -> {enabled}"}], "structuredContent": _snapshot()}
+    if name == "suite_reset_skills":
+        cfg = load_config(include_env=False)
+        for s_name in list_skill_states():
+            en = s_name in RECOMMENDED_SKILLS
+            apply_skill_state(s_name, en)
+            cfg.setdefault("skills", {})[s_name] = en
+        save_config(cfg)
+        return {"content": [{"type": "text", "text": "Reset skills to recommended defaults."}], "structuredContent": _snapshot()}
+    if name == "suite_set_relay_mode":
+        mode = str(args["mode"])
+        cfg = load_config(include_env=False)
+        cfg["modules"]["relay"]["mode"] = mode
+        save_config(cfg)
+        return {"content": [{"type": "text", "text": f"Fallback mode set to {mode}."}], "structuredContent": _snapshot()}
+    if name == "suite_set_service_cred":
+        svc = str(args["service"])
+        url = str(args.get("url") or "").strip()
+        tok = str(args.get("token") or "").strip()
+        if url:
+            cfg = load_config(include_env=False)
+            cfg.setdefault("services", {})["embed_url" if svc == "vector" else f"{svc}_url"] = url.rstrip("/")
+            save_config(cfg)
+        set_service_credentials(svc, url=url, token=tok)
+        return {"content": [{"type": "text", "text": f"Saved credentials for {svc}."}], "structuredContent": _snapshot()}
+    if name == "suite_start_oidc_login":
+        cfg = load_config()
+        issuer = str(args.get("issuer_url") or cfg["services"].get("oidc_issuer_url") or "")
+        client_id = str(args.get("client_id") or cfg["services"].get("oidc_client_id") or "")
+        res = start_oidc_flow(issuer, client_id, open_browser=False)
+        snap = _snapshot()
+        snap["oidc_flow"] = res
+        return {"content": [{"type": "text", "text": f"OIDC login ready: {res['auth_url']}"}], "structuredContent": snap}
+    if name == "suite_complete_oidc_login":
+        res = complete_oidc_callback(str(args["callback_input"]))
+        return {"content": [{"type": "text", "text": f"OIDC signed in: {res.get('subject')}"}], "structuredContent": _snapshot()}
+    if name == "suite_oidc_logout":
+        oidc_logout()
+        return {"content": [{"type": "text", "text": "Signed out of HA OIDC SSO."}], "structuredContent": _snapshot()}
+    if name == "suite_doctor":
+        doc = run_doctor()
+        return {"content": [{"type": "text", "text": json.dumps(doc, indent=2)}], "structuredContent": doc}
+    if name == "suite_upsert_ssh_host":
+        alias = str(args["alias"]).strip()
+        cfg = load_config(include_env=False)
+        hosts = [h for h in (cfg.setdefault("ssh", {}).get("hosts") or []) if h.get("alias") != alias]
+        hosts.append({
+            "alias": alias,
+            "ssh_host": str(args.get("ssh_host") or alias).strip(),
+            "role": str(args.get("role") or "node").strip(),
+            "mcphub_tool": str(args.get("mcphub_tool") or "").strip(),
+            "require_approval": bool(args.get("require_approval", False)),
+        })
+        cfg["ssh"]["hosts"] = hosts
+        save_config(cfg)
+        return {"content": [{"type": "text", "text": f"Saved SSH host {alias}."}], "structuredContent": _snapshot()}
+    if name == "suite_delete_ssh_host":
+        alias = str(args["alias"]).strip()
+        cfg = load_config(include_env=False)
+        cfg.setdefault("ssh", {})["hosts"] = [h for h in (cfg.get("ssh", {}).get("hosts") or []) if h.get("alias") != alias]
+        save_config(cfg)
+        return {"content": [{"type": "text", "text": f"Removed SSH host {alias}."}], "structuredContent": _snapshot()}
+    if name == "suite_upsert_fleet_node":
+        node_name = str(args["name"]).strip()
+        cfg = load_config(include_env=False)
+        nodes = [n for n in (cfg.setdefault("services", {}).get("fleet_nodes") or []) if n.get("name") != node_name]
+        nodes.append({
+            "name": node_name,
+            "url": str(args["url"]).strip().rstrip("/"),
+            "role": str(args.get("role") or "worker").strip(),
+            "capabilities": list(args.get("capabilities") or []),
+            "require_approval": bool(args.get("require_approval", False)),
+        })
+        cfg["services"]["fleet_nodes"] = nodes
+        save_config(cfg)
+        return {"content": [{"type": "text", "text": f"Saved fleet node {node_name}."}], "structuredContent": _snapshot()}
+    if name == "suite_delete_fleet_node":
+        node_name = str(args["name"]).strip()
+        cfg = load_config(include_env=False)
+        cfg.setdefault("services", {})["fleet_nodes"] = [
+            n for n in (cfg.get("services", {}).get("fleet_nodes") or []) if n.get("name") != node_name
+        ]
+        save_config(cfg)
+        return {"content": [{"type": "text", "text": f"Removed fleet node {node_name}."}], "structuredContent": _snapshot()}
+    if name == "suite_mcphub_call":
+        res = call_mcphub_tool(str(args["tool_name"]), args.get("arguments") or {})
+        return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "structuredContent": res}
+    if name == "suite_omniroute_optimize":
+        res = optimize_prompt(str(args["prompt"]), force=True)
+        return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "structuredContent": res}
+    if name == "suite_paseo_list":
+        try:
+            out = json.dumps(paseo_list(), indent=2, ensure_ascii=False)
+        except Exception as exc:
+            out = json.dumps({"ok": False, "error": str(exc)})
+        return {"content": [{"type": "text", "text": out}]}
+    if name == "suite_ssh_hosts":
+        hosts = discover_ssh_hosts()
+        return {"content": [{"type": "text", "text": json.dumps(hosts, indent=2)}], "structuredContent": {"hosts": hosts}}
+    if name == "suite_ssh_exec":
+        res = ssh_exec(str(args["host"]), str(args["command"]), approved=bool(args.get("approved", False)))
+        return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "structuredContent": res}
+    if name == "suite_fleet_status":
+        nodes = fleet_status()
+        return {"content": [{"type": "text", "text": json.dumps(nodes, indent=2)}], "structuredContent": {"nodes": nodes}}
+    if name == "suite_fswarm_plan":
+        plan = plan_fswarm(str(args["goal"]), force_mode=str(args.get("mode") or ""))
+        return {"content": [{"type": "text", "text": json.dumps(plan, indent=2)}], "structuredContent": plan}
+    if name == "suite_fswarm_dispatch":
+        res = dispatch_fswarm(str(args["goal"]), dry_run=bool(args.get("dry_run", False)), approved=bool(args.get("approved", False)), force_mode=str(args.get("mode") or ""))
+        return {"content": [{"type": "text", "text": json.dumps(res, indent=2)}], "structuredContent": res}
+    if name == "suite_fswarm_status":
+        st = get_fswarm_status()
+        return {"content": [{"type": "text", "text": json.dumps(st, indent=2)}], "structuredContent": st}
+    if name == "suite_refresh_theme_scene":
+        proc = subprocess.run(["node", str(SCRIPT_DIR / "update-scene.mjs")], capture_output=True, text=True, timeout=20, check=False)
+        msg = (proc.stdout or proc.stderr or "scene updated").strip()
+        return {"content": [{"type": "text", "text": msg}], "structuredContent": _snapshot()}
+    raise ValueError(f"Unknown tool: {name}")
+
+
+def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
+    """Process one JSON-RPC 2.0 message and return a response dict (or None for notifications)."""
+    method = req.get("method")
+    req_id = req.get("id")
+    params = req.get("params") or {}
+    if req_id is None:
+        return None
+    try:
+        if method == "initialize":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "faserf-agy-suite-mcp", "version": "1.2.0"}}}
+        if method == "ping":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {}}
+        if method == "tools/list":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": get_tool_defs()}}
+        if method == "tools/call":
+            result = _call_tool(str(params["name"]), dict(params.get("arguments") or {}))
+            return {"jsonrpc": "2.0", "id": req_id, "result": result}
+        if method == "resources/list":
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"resources": [{"uri": APP_URI, "name": "FaserF AGY Suite Settings", "mimeType": "text/html;profile=mcp-app", "_meta": {"ui": {"prefersBorder": False}}}]}}
+        if method == "resources/read":
+            if params.get("uri") == APP_URI:
+                return {"jsonrpc": "2.0", "id": req_id, "result": {"contents": [{"uri": APP_URI, "mimeType": "text/html;profile=mcp-app", "text": _settings_html(), "_meta": {"ui": {"prefersBorder": False}}}]}}
+            raise ValueError(f"Unknown resource URI: {params.get('uri')}")
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
+    except Exception as exc:
+        return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": str(exc)}}
+
+
+def main() -> int:
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        resp = handle_request(msg)
+        if resp is not None:
+            sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

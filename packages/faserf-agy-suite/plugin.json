@@ -1,0 +1,66 @@
+{
+  "name": "faserf-agy-suite",
+  "displayName": "FaserF AGY Suite",
+  "version": "1.1.0",
+  "description": "Unified Antigravity SSoT plugin: Vector Memory, Fleet/A2A, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, toggleable skills, MCP App Settings UI, and opt-out FaserF Themes.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "FaserF",
+    "url": "https://github.com/FaserF"
+  },
+  "homepage": "https://faserf.github.io/repo-template/docs/agy-suite/",
+  "repository": "https://github.com/FaserF/repo-template",
+  "suggestedPrompts": [
+    "/suite-settings Open FaserF AGY Suite settings panel",
+    "/fswarm Run hybrid AGY + Fleet swarm (OmniRoute, Paseo, Hermes, A2A)",
+    "/relay Toggle OmniRoute prompt optimizer or emergency relay"
+  ],
+  "extensions": {
+    "com.google.antigravity": {
+      "contextProviders": {
+        "suite": {
+          "trigger": "suite",
+          "label": "AGY Suite",
+          "command": ["python3", "${PLUGIN_ROOT}/scripts/context_provider.py", "suite"],
+          "debounceMs": 200,
+          "options": ["multi-word"]
+        },
+        "fleet": {
+          "trigger": "fleet",
+          "label": "AGY Fleet",
+          "command": ["python3", "${PLUGIN_ROOT}/scripts/context_provider.py", "fleet"],
+          "debounceMs": 250,
+          "options": ["multi-word"]
+        },
+        "memory": {
+          "trigger": "memory",
+          "label": "Vector Memory",
+          "command": ["python3", "${PLUGIN_ROOT}/scripts/context_provider.py", "memory"],
+          "debounceMs": 300,
+          "options": ["multi-word"]
+        },
+        "ssh": {
+          "trigger": "ssh",
+          "label": "Direct SSH",
+          "command": ["python3", "${PLUGIN_ROOT}/scripts/context_provider.py", "ssh"],
+          "debounceMs": 150,
+          "options": ["multi-word"]
+        },
+        "omniroute": {
+          "trigger": "omniroute",
+          "label": "OmniRoute",
+          "command": ["python3", "${PLUGIN_ROOT}/scripts/context_provider.py", "omniroute"],
+          "debounceMs": 200,
+          "options": ["multi-word"]
+        },
+        "fswarm": {
+          "trigger": "fswarm",
+          "label": "Hybrid Swarm",
+          "command": ["python3", "${PLUGIN_ROOT}/scripts/context_provider.py", "fswarm"],
+          "debounceMs": 200,
+          "options": ["multi-word"]
+        }
+      }
+    }
+  }
+}

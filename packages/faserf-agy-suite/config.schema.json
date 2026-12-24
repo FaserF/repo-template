@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FaserF AGY Suite Configuration",
+  "type": "object",
+  "properties": {
+    "version": { "type": "string", "default": "1.0.0" },
+    "platform": { "type": "string", "enum": ["agy", "opencode", "paseo", "kilo"], "default": "agy" },
+    "modules": {
+      "type": "object",
+      "properties": {
+        "memory": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "sync_enabled": { "type": "boolean", "default": false },
+            "learn_lessons": { "type": "boolean", "default": true }
+          }
+        },
+        "fleet": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "auto_compact_pct": { "type": "integer", "minimum": 30, "maximum": 95, "default": 75 },
+            "prefer_transport": { "type": "string", "enum": ["mcphub-first", "ssh-first"], "default": "mcphub-first" }
+          }
+        },
+        "offload": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "default_model": { "type": "string", "default": "auto/fast" }
+          }
+        },
+        "prompt_optimizer": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "cascade": {
+              "type": "array",
+              "items": { "type": "string" },
+              "default": ["auto/fast", "auto/smart"]
+            },
+            "caveman_mode": { "type": "boolean", "default": true },
+            "min_prompt_chars": { "type": "integer", "minimum": 20, "default": 60 },
+            "timeout_seconds": { "type": "number", "minimum": 0.5, "maximum": 10.0, "default": 2.5 }
+          }
+        },
+        "relay": {
+          "type": "object",
+          "properties": {
+            "mode": { "type": "string", "enum": ["off", "omniroute", "paseo"], "default": "off" },
+            "omniroute_model": { "type": "string", "default": "auto/smart" },
+            "paseo_repo": { "type": "string", "default": "" }
+          }
+        },
+        "theme": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "variant": { "type": "string", "enum": ["faserf-dark", "faserf-light", "faserf-oled"], "default": "faserf-dark" }
+          }
+        },
+        "standards": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true }
+          }
+        }
+      }
+    },
+    "services": {
+      "type": "object",
+      "properties": {
+        "mcphub_url": { "type": "string", "default": "" },
+        "omniroute_url": { "type": "string", "default": "" },
+        "paseo_url": { "type": "string", "default": "" },
+        "opencode_url": { "type": "string", "default": "" },
+        "embed_url": { "type": "string", "default": "" },
+        "oidc_issuer_url": { "type": "string", "default": "" },
+        "oidc_client_id": { "type": "string", "default": "" }
+      }
+    },
+    "ssh": {
+      "type": "object",
+      "properties": {
+        "hosts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "alias": { "type": "string" },
+              "ssh_host": { "type": "string" },
+              "mcphub_tool": { "type": "string" },
+              "role": { "type": "string" },
+              "require_approval": { "type": "boolean", "default": false }
+            }
+          }
+        }
+      }
+    },
+    "skills": {
+      "type": "object",
+      "additionalProperties": { "type": "boolean" }
+    }
+  }
+}

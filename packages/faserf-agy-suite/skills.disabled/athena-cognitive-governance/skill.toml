@@ -1,0 +1,5 @@
+[skill]
+name = "athena-cognitive-governance"
+version = "1.0.0"
+description = "Athena-Public cognitive governance, Lambda risk routing, Meta-Awareness anti-sycophancy kernel, Problem Framing (R1-R14 + VOI), and GTO decision screening."
+triggers = ["should i", "decision", "frame_open", "context_gate", "substance decode", "kelly", "ruin", "wargame", "architecture decision", "athena"]

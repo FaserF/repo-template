@@ -70,6 +70,7 @@ flowchart TB
 | [Archetype Presets](PRESETS.md) | Copy-paste presets for HA integrations, add-ons, Docker, Go/Python, Android, and websites |
 | [Renovate Sync](RENOVATE_SYNC.md) | Consolidated `FaserF stack` single-PR release train and automatic panel rebuilds |
 | [Template Drift Guard](TEMPLATE_DRIFT.md) | Policy invariants enforced by `scripts/check_template_drift.py` and safe customization paths |
+| [FaserF AGY Suite](agy-suite/index.md) | Unified Antigravity SSoT plugin (Memory, Fleet/A2A, OmniRoute Relay & Optimizer, MCPHub, SSH, OIDC, Theme) |
 
 ### Frontend, Sites & Design System
 
