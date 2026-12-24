@@ -3,6 +3,8 @@ package de.faserf.ecosystem.discovery
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.Handler
+import android.os.Looper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,17 +71,23 @@ object DiscoveryParser {
 
 class ServiceDiscovery(
     private val context: Context,
+    private val autoStopTimeoutMs: Long = AUTO_STOP_TIMEOUT_MS,
     private val onAutoSelect: ((DiscoveredService) -> Unit)? = null,
 ) {
     private val _services = MutableStateFlow<Map<String, DiscoveredService>>(emptyMap())
     val services: StateFlow<Map<String, DiscoveredService>> = _services.asStateFlow()
     private val nsd by lazy { context.getSystemService(Context.NSD_SERVICE) as? NsdManager }
     private val listeners = mutableListOf<NsdManager.DiscoveryListener>()
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private val autoStopRunnable = Runnable { stop() }
 
     fun start() {
         stop()
         startMdns(DiscoveryParser.MDNS_MEDIA_HUB, "media_hub")
         startMdns(DiscoveryParser.MDNS_HERMES, "hermes")
+        if (autoStopTimeoutMs > 0L) {
+            mainHandler.postDelayed(autoStopRunnable, autoStopTimeoutMs)
+        }
     }
 
     fun ingestMqttAnnouncement(topic: String, payload: String): DiscoveredService? {
@@ -120,8 +128,13 @@ class ServiceDiscovery(
     }
 
     fun stop() {
+        runCatching { mainHandler.removeCallbacks(autoStopRunnable) }
         val manager = nsd ?: return
         listeners.forEach { runCatching { manager.stopServiceDiscovery(it) } }
         listeners.clear()
+    }
+
+    companion object {
+        const val AUTO_STOP_TIMEOUT_MS = 15_000L
     }
 }

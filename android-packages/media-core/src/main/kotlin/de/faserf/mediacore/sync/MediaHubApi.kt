@@ -1,5 +1,6 @@
 package de.faserf.mediacore.sync
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,10 +19,7 @@ data class ApiResult(val code: Int, val ok: Boolean, val body: String)
 class MediaHubApi(
     private val baseUrlProvider: () -> String,
     private val tokenProvider: () -> String,
-    val http: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .build(),
+    val http: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 8_000, readTimeoutMs = 15_000),
 ) {
     private val jsonMedia = "application/json".toMediaType()
     private fun base(): String = baseUrlProvider().trim().trimEnd('/')

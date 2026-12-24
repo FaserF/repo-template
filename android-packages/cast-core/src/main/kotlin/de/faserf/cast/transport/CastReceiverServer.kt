@@ -87,6 +87,8 @@ class CastReceiverServer(
     private var acceptExecutor: ExecutorService? = null
     private var clientExecutor: ExecutorService? = null
     private var heartbeatExecutor: ScheduledExecutorService? = null
+    private val heartbeatLock = Any()
+    private var heartbeatFuture: java.util.concurrent.ScheduledFuture<*>? = null
 
     /** Actual TCP port the server is bound to (or `-1` if stopped). */
     val boundPort: Int
@@ -113,15 +115,31 @@ class CastReceiverServer(
         }
 
         acceptExecutor?.execute { acceptLoop(socket) }
-        if (heartbeatIntervalMs > 0L) {
-            heartbeatExecutor?.scheduleAtFixedRate(
-                { sendHeartbeats() },
-                heartbeatIntervalMs,
-                heartbeatIntervalMs,
-                TimeUnit.MILLISECONDS,
-            )
-        }
         return socket.localPort
+    }
+
+    private fun startHeartbeatIfNeeded() {
+        if (heartbeatIntervalMs <= 0L || !running.get()) return
+        synchronized(heartbeatLock) {
+            if (heartbeatFuture != null || sessions.isEmpty()) return
+            val exec = heartbeatExecutor ?: return
+            heartbeatFuture = runCatching {
+                exec.scheduleAtFixedRate(
+                    { sendHeartbeats() },
+                    heartbeatIntervalMs,
+                    heartbeatIntervalMs,
+                    TimeUnit.MILLISECONDS,
+                )
+            }.getOrNull()
+        }
+    }
+
+    private fun stopHeartbeatIfIdle() {
+        synchronized(heartbeatLock) {
+            if (sessions.isNotEmpty()) return
+            heartbeatFuture?.cancel(false)
+            heartbeatFuture = null
+        }
     }
 
     fun sendEvent(sessionId: String, event: CastEvent): Boolean {
@@ -143,6 +161,10 @@ class CastReceiverServer(
 
     override fun close() {
         if (!running.compareAndSet(true, false)) return
+        synchronized(heartbeatLock) {
+            heartbeatFuture?.cancel(false)
+            heartbeatFuture = null
+        }
         heartbeatExecutor?.shutdownNow()
         acceptExecutor?.shutdownNow()
         sessions.values.forEach { it.close("server_shutdown") }
@@ -193,6 +215,7 @@ class CastReceiverServer(
             val established = performHandshake(ws, sessionId, remoteAddress) ?: return
             active = established
             sessions[sessionId] = established
+            startHeartbeatIfNeeded()
             activeControllerId.compareAndSet(null, sessionId)
             established.sendEvent(
                 CastEvent.Welcome(
@@ -214,6 +237,7 @@ class CastReceiverServer(
         } finally {
             if (active != null) {
                 sessions.remove(sessionId)
+                stopHeartbeatIfIdle()
                 activeControllerId.compareAndSet(sessionId, sessions.keys.firstOrNull())
                 active.wipe()
                 handler.onSessionClosed(active.info, closeReason)

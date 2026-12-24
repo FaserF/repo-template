@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.integration
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -151,9 +152,6 @@ class HaPanelAuthBridge(
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val defaultClient: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 10_000)
     }
 }

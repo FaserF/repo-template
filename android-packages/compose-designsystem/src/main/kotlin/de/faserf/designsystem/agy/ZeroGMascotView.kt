@@ -29,6 +29,8 @@ import de.faserf.agy.mascot.MascotMood
 import de.faserf.agy.mascot.ZeroGSceneMath
 import de.faserf.agy.mascot.ZeroGSeason
 import de.faserf.agy.mascot.ZeroGWeather
+import de.faserf.designsystem.glass.rememberIsLifecycleAtLeast
+import de.faserf.designsystem.glass.rememberIsPowerSaveMode
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -47,12 +49,16 @@ fun ZeroGMascotView(
     weather: ZeroGWeather = ZeroGWeather.CLEAR,
     reducedMotion: Boolean = false,
     patrolAmplitude: Float = 0.25f,
+    isActive: Boolean = true,
 ) {
     val accent = remember(season) { ZeroGSceneMath.seasonAccent(season) }
+    val isResumed = rememberIsLifecycleAtLeast()
+    val powerSave = rememberIsPowerSaveMode()
+    val staticMode = reducedMotion || !isActive || !isResumed || powerSave
     var elapsedSec by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(reducedMotion) {
-        if (reducedMotion) return@LaunchedEffect
+    LaunchedEffect(staticMode) {
+        if (staticMode) return@LaunchedEffect
         val start = withFrameNanos { it }
         while (true) {
             withFrameNanos { now ->
@@ -61,7 +67,7 @@ fun ZeroGMascotView(
         }
     }
 
-    val pose = ZeroGSceneMath.computePose(elapsedSec, mood, reducedMotion, patrolAmplitude)
+    val pose = ZeroGSceneMath.computePose(elapsedSec, mood, staticMode, patrolAmplitude)
     val primary = Color(ZeroGSceneMath.PRIMARY_HEX)
     val link = Color(ZeroGSceneMath.LINK_HEX)
     val codeFg = Color(ZeroGSceneMath.CODE_FG_HEX)

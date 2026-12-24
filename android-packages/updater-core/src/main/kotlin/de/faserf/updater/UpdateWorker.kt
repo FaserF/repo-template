@@ -95,6 +95,7 @@ class UpdateWorker(
         ) {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .setRequiresBatteryNotLow(true)
                 .build()
             val req = PeriodicWorkRequestBuilder<UpdateWorker>(24, TimeUnit.HOURS)
                 .setConstraints(constraints)
@@ -108,7 +109,7 @@ class UpdateWorker(
                     ),
                 )
                 .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork("faserf_update_$ownerRepo", ExistingPeriodicWorkPolicy.UPDATE, req)
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork("faserf_update_$ownerRepo", ExistingPeriodicWorkPolicy.KEEP, req)
         }
     }
 }

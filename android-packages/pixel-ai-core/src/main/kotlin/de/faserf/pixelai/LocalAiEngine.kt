@@ -3,6 +3,7 @@ package de.faserf.pixelai
 
 import android.content.Context
 import android.content.pm.PackageManager
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -111,10 +112,7 @@ class HttpOmniRouteFallback(
 
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val defaultClient: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 12_000)
     }
 }
 
