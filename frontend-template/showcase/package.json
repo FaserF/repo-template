@@ -1,6 +1,6 @@
 {
   "name": "faserf-ui-showcase",
-  "version": "8.10.0",
+  "version": "8.12.0",
   "private": true,
   "type": "module",
   "description": "Live Design-System v6 Showcase for testing every @faserf/ui-core, @faserf/astro-ui & @faserf/tokens component",
@@ -10,9 +10,9 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@faserf/astro-ui": "^8.10.0",
-    "@faserf/tokens": "^8.10.0",
-    "@faserf/ui-core": "^8.10.0",
+    "@faserf/astro-ui": "^8.12.0",
+    "@faserf/tokens": "^8.12.0",
+    "@faserf/ui-core": "^8.12.0",
     "astro": "^7.5.2",
     "lit": "^3.3.3"
   }

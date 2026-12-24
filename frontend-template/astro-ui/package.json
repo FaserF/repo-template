@@ -32,8 +32,8 @@
     "src/"
   ],
   "peerDependencies": {
-    "@faserf/tokens": "^8.10.0",
-    "@faserf/ui-core": "^8.10.0",
+    "@faserf/tokens": "^8.12.0",
+    "@faserf/ui-core": "^8.12.0",
     "astro": "^7.5.2"
   }
 }
