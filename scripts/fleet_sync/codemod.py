@@ -386,6 +386,27 @@ def ensure_agent_tooling_and_template_rules(
     return 1
 
 
+def ensure_agx_offload_rule(clone_path: Path, changes: SyncChangeSet) -> int:
+    """Idempotently append the optional AGX Offload & Routing Policy section to AGENTS.md."""
+    marker = "<!-- faserf-agx-offload-v1 -->"
+    doc = clone_path / "AGENTS.md"
+    if not doc.is_file():
+        return 0
+    original = doc.read_text(encoding="utf-8", errors="ignore")
+    if marker in original:
+        return 0
+    section = '\n---\n\n<!-- faserf-agx-offload-v1 -->\n\n## AGX Offload & Routing Policy (Optional Gemini Web Pool)\n\nWhen an `agx` MCP server is available (separate Gemini Web Agent quota), offload only when reasoning or research effort clearly exceeds handoff overhead:\n\n* **Delegate to `agx` (via a lightweight `flash_lite`/`flash` subagent calling `agx_task_start` + `agx_task_status`):**\n  * Deep web/documentation research, API comparisons, and best-practice lookups.\n  * Architecture design, data models, refactoring strategies, trade-off analyses, and multi-step plans before editing.\n  * Second-opinion reviews for complex bugs, security concerns, or performance bottlenecks (compact text context only).\n* **Execute directly locally (never offload to `agx`):**\n  * File/code edits, multi-file refactors, shell commands, builds, tests, linters, and tight edit-test loops.\n  * Short or trivial questions (~150 words or fewer) and simple syntax/logic fixes.\n* **Efficiency & Approval Gate:**\n  * Pass only minimal relevant snippets or errors — never dump a full repository.\n  * Never poll `agx_task_status` in the main conversation context; consume condensed results instead of echoing them verbatim.\n  * If `agx_task_status` returns `needs_approval` or `needs_input`, pause, summarize the question/risk, and obtain explicit user approval before calling `agx_task_reply(user_confirmed=True)`.\n'
+    doc.write_text(original.rstrip() + "\n" + section, encoding="utf-8", newline="\n")
+    changes.configs.append(
+        ChangeEntry(
+            name="AGENTS.md",
+            action="updated",
+            note="v10 codemod: added AGX Offload & Routing Policy section",
+        )
+    )
+    return 1
+
+
 def apply_v6_codemod(
     clone_path: Path,
     repo_type: str,
@@ -433,6 +454,7 @@ def apply_v6_codemod(
     ):
         modified += 1
     modified += update_agent_file_line_limit(clone_path, changes)
+    modified += ensure_agx_offload_rule(clone_path, changes)
     modified += ensure_agent_tooling_and_template_rules(clone_path, changes)
 
     return modified
