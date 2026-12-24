@@ -11,7 +11,9 @@ from dataclasses import dataclass, field
 from .html_renderer import render_expandable_block
 
 _VOLATILE_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?\b"),
+    re.compile(
+        r"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?\b"
+    ),
     re.compile(r"\b\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}(?::\d{2})?\b"),
     re.compile(r"\b\d{2}:\d{2}(?::\d{2})?\s*Uhr\b", re.IGNORECASE),
     re.compile(r"<i>Stand:[^<]*</i>", re.IGNORECASE),

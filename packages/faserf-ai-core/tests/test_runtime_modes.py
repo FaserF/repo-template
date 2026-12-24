@@ -88,9 +88,7 @@ def test_method_sets_and_helpers() -> None:
         (OperationMode.DRY_RUN, SystemMode.DEMO),
     ],
 )
-def test_read_only_always_allowed(
-    op_mode: OperationMode, sys_mode: SystemMode
-) -> None:
+def test_read_only_always_allowed(op_mode: OperationMode, sys_mode: SystemMode) -> None:
     result = evaluate_outbound_policy(
         "getChat",
         operation_mode=op_mode,
@@ -160,7 +158,14 @@ def test_dry_run_always_blocks_destructive(policy: DryRunMentionPolicy) -> None:
 
 
 @pytest.mark.parametrize(
-    ("policy", "is_mention", "is_admin", "expected_decision", "expected_reason", "bypass"),
+    (
+        "policy",
+        "is_mention",
+        "is_admin",
+        "expected_decision",
+        "expected_reason",
+        "bypass",
+    ),
     [
         (
             DryRunMentionPolicy.EVERYONE,
@@ -254,7 +259,9 @@ def test_invalid_enum_strings_raise_value_error() -> None:
     with pytest.raises(ValueError):
         evaluate_outbound_policy("sendMessage", operation_mode="invalid")
     with pytest.raises(ValueError):
-        evaluate_outbound_policy("sendMessage", operation_mode="live", system_mode="bad")
+        evaluate_outbound_policy(
+            "sendMessage", operation_mode="live", system_mode="bad"
+        )
     with pytest.raises(ValueError):
         evaluate_outbound_policy(
             "sendMessage", operation_mode="dry_run", mention_policy="nobody"

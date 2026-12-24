@@ -9,7 +9,9 @@ from unittest.mock import patch
 from scripts.workflow_run_gate import evaluate_runs, main
 
 
-def _run(run_id: int, sha: str, hours_ago: float, *, conclusion: str = "success") -> dict:
+def _run(
+    run_id: int, sha: str, hours_ago: float, *, conclusion: str = "success"
+) -> dict:
     ts = dt.datetime(2026, 12, 24, 12, 0, tzinfo=dt.UTC) - dt.timedelta(hours=hours_ago)
     return {
         "id": run_id,
@@ -24,7 +26,9 @@ NOW = dt.datetime(2026, 12, 24, 12, 0, tzinfo=dt.UTC)
 
 
 def test_no_prior_run_executes() -> None:
-    should_run, reason = evaluate_runs([], mode="unchanged", current_sha="aaa1111", now=NOW)
+    should_run, reason = evaluate_runs(
+        [], mode="unchanged", current_sha="aaa1111", now=NOW
+    )
     assert should_run is True
     assert "no prior" in reason
 
@@ -32,7 +36,9 @@ def test_no_prior_run_executes() -> None:
 def test_unchanged_sha_skips_in_both_modes() -> None:
     runs = [_run(10, "aaa1111", 48)]
     for mode in ("unchanged", "daily-if-changed"):
-        should_run, reason = evaluate_runs(runs, mode=mode, current_sha="aaa1111", now=NOW)
+        should_run, reason = evaluate_runs(
+            runs, mode=mode, current_sha="aaa1111", now=NOW
+        )
         assert should_run is False
         assert "unchanged" in reason
 

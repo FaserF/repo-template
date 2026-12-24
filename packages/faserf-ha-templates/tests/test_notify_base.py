@@ -94,7 +94,9 @@ def test_hermes_notify_blueprint_has_all_topics_tiers_and_no_private_ids() -> No
     )
     data = yaml.load(raw, Loader=_HaYamlLoader)  # noqa: S506
     inputs = data["blueprint"]["input"]
-    topic_opts = [opt["value"] for opt in inputs["topic"]["selector"]["select"]["options"]]
+    topic_opts = [
+        opt["value"] for opt in inputs["topic"]["selector"]["select"]["options"]
+    ]
     tier_opts = [
         opt["value"] for opt in inputs["triage_tier"]["selector"]["select"]["options"]
     ]

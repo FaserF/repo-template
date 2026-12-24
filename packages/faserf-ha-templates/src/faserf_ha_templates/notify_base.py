@@ -52,7 +52,9 @@ def _normalize_du_and_html(text: str) -> str:
 
         return markdown_to_telegram_html(enforce_du_form(text))
     except ImportError:
-        logger.debug("faserf_ai_core unavailable; using standalone Du-Form HTML fallback")
+        logger.debug(
+            "faserf_ai_core unavailable; using standalone Du-Form HTML fallback"
+        )
         normalized = text
         for pattern, replacement in _FALLBACK_DU_PATTERNS:
             normalized = pattern.sub(replacement, normalized)
@@ -113,7 +115,10 @@ def _build_reply_markup(
             rows.append(
                 [
                     {"text": "👍 Hilfreich", "callback_data": f"{prefix}:useful"[:64]},
-                    {"text": "⏰ 2h Snooze", "callback_data": f"{prefix}:snooze_2h"[:64]},
+                    {
+                        "text": "⏰ 2h Snooze",
+                        "callback_data": f"{prefix}:snooze_2h"[:64],
+                    },
                     {"text": "🔇 Weniger", "callback_data": f"{prefix}:less"[:64]},
                 ]
             )

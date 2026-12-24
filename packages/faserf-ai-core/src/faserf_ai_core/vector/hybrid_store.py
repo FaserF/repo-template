@@ -229,16 +229,22 @@ class HybridPgVectorStore:
                 query_embedding, emb
             )
             d_tokens = set(tokenize_lexical(content))
-            overlap = len(q_tokens & d_tokens) / max(len(q_tokens), 1) if q_tokens else 0.0
+            overlap = (
+                len(q_tokens & d_tokens) / max(len(q_tokens), 1) if q_tokens else 0.0
+            )
             lex_scores[doc_id] = overlap
 
         v_ranked = [
             did
-            for did, _ in sorted(vec_scores.items(), key=lambda item: (-item[1], item[0]))
+            for did, _ in sorted(
+                vec_scores.items(), key=lambda item: (-item[1], item[0])
+            )
         ]
         l_ranked = [
             did
-            for did, sc in sorted(lex_scores.items(), key=lambda item: (-item[1], item[0]))
+            for did, sc in sorted(
+                lex_scores.items(), key=lambda item: (-item[1], item[0])
+            )
             if sc > 0.0
         ]
         fused = reciprocal_rank_fusion(v_ranked, l_ranked, k=k)[:limit]

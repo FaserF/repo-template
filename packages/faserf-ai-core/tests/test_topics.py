@@ -42,7 +42,9 @@ def test_get_topic_spec_fallback() -> None:
 
 def test_load_topic_thread_map_env_and_yaml(tmp_path: Path) -> None:
     cfg = tmp_path / "topics.yaml"
-    cfg.write_text("topics:\n  infra: 101\n  code: '202'\n  bad: nope\n", encoding="utf-8")
+    cfg.write_text(
+        "topics:\n  infra: 101\n  code: '202'\n  bad: nope\n", encoding="utf-8"
+    )
 
     env = {"HERMES_TOPIC_IDS_JSON": json.dumps({"code": 999, "qa": "303", "zero": 0})}
     mapping = load_topic_thread_map(env=env, yaml_path=cfg)

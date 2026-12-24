@@ -38,7 +38,12 @@ _DU_REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bklicken Sie\b"), "klicke"),
     (re.compile(r"\bNutzen Sie\b"), "Nutze"),
     (re.compile(r"\bnutzen Sie\b"), "nutze"),
-    (re.compile(r"\b(Für|für|Gegen|gegen|Ohne|ohne|Um|um|Durch|durch|An|an|Auf|auf|Über|über|Unter|unter)\s+Sie\b"), r"\1 dich"),
+    (
+        re.compile(
+            r"\b(Für|für|Gegen|gegen|Ohne|ohne|Um|um|Durch|durch|An|an|Auf|auf|Über|über|Unter|unter)\s+Sie\b"
+        ),
+        r"\1 dich",
+    ),
     (re.compile(r"\bIhnen\b"), "dir"),
     (re.compile(r"\bIhrer\b"), "deiner"),
     (re.compile(r"\bIhren\b"), "deinen"),
@@ -136,7 +141,9 @@ def render_expandable_block(summary: str, details: str) -> str:
     clean_details = html.escape(details.strip())
     if not clean_details:
         return f"<b>{clean_summary}</b>"
-    return f"<blockquote expandable><b>{clean_summary}</b>\n{clean_details}</blockquote>"
+    return (
+        f"<blockquote expandable><b>{clean_summary}</b>\n{clean_details}</blockquote>"
+    )
 
 
 def render_live_card(

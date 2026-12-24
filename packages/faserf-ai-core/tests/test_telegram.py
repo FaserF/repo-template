@@ -52,11 +52,17 @@ def test_du_form_and_markdown_html_renderer() -> None:
     )
     rendered = markdown_to_telegram_html(md)
     assert "<b>Status</b> &lt;ok&gt; &amp; bereit" in rendered
-    assert "<blockquote expandable>Log &lt;entry&gt; &amp; <i>detail</i></blockquote>" in rendered
+    assert (
+        "<blockquote expandable>Log &lt;entry&gt; &amp; <i>detail</i></blockquote>"
+        in rendered
+    )
     assert "<code>echo hi</code>" in rendered
 
     block = render_expandable_block("Mehr Details", "Zeile 1 <a&b>")
-    assert block == "<blockquote expandable><b>Mehr Details</b>\nZeile 1 &lt;a&amp;b&gt;</blockquote>"
+    assert (
+        block
+        == "<blockquote expandable><b>Mehr Details</b>\nZeile 1 &lt;a&amp;b&gt;</blockquote>"
+    )
 
     card = render_live_card(
         badge="🛡️ Infra",
@@ -88,7 +94,11 @@ def test_bot_api9_keyboards_effects_and_reactions() -> None:
     assert rows[0][0]["copy_text"] == {"text": "docker compose up -d"}
     assert rows[0][1]["callback_data"] == "act:confirm"
     assert rows[1][0]["web_app"] == {"url": "https://example.org/app"}
-    assert [b["text"] for b in rows[2]] == ["👍 Hilfreich", "⏰ 2h Snooze", "🔇 Weniger"]
+    assert [b["text"] for b in rows[2]] == [
+        "👍 Hilfreich",
+        "⏰ 2h Snooze",
+        "🔇 Weniger",
+    ]
     assert rows[2][0]["callback_data"] == "fb1:useful"
 
     assert "fire" in MESSAGE_EFFECTS

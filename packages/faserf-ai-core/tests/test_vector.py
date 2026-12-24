@@ -172,9 +172,27 @@ def test_retention_policy_and_compaction_summary() -> None:
     now = 100 * 86400.0
     entries = [
         {"topic": "infra", "summary": "Frequent fix", "hit_count": 4, "created_at": 0},
-        {"topic": "qa", "summary": "Old routine log", "hit_count": 0, "created_at": 0, "scope": "routine"},
-        {"topic": "code", "summary": "Recent note", "hit_count": 1, "created_at": now - 86400, "scope": "routine"},
-        {"topic": "comms", "summary": "Old group note", "hit_count": 0, "created_at": now - 70 * 86400, "scope": "group"},
+        {
+            "topic": "qa",
+            "summary": "Old routine log",
+            "hit_count": 0,
+            "created_at": 0,
+            "scope": "routine",
+        },
+        {
+            "topic": "code",
+            "summary": "Recent note",
+            "hit_count": 1,
+            "created_at": now - 86400,
+            "scope": "routine",
+        },
+        {
+            "topic": "comms",
+            "summary": "Old group note",
+            "hit_count": 0,
+            "created_at": now - 70 * 86400,
+            "scope": "group",
+        },
     ]
     promote, keep, expire = policy.partition_entries(entries, now=now)
     assert len(promote) == 1

@@ -21,7 +21,9 @@ from faserf_ai_core.vector import TieredOnnxEmbedder
 
 
 def test_chat_protocol_dtos_and_sse_roundtrip() -> None:
-    thread = ChatThreadDTO(id="infra", title="Infra & Ops", badge="🛡️ Infra", unread_count=2)
+    thread = ChatThreadDTO(
+        id="infra", title="Infra & Ops", badge="🛡️ Infra", unread_count=2
+    )
     assert ChatThreadDTO.from_dict(thread.to_dict()).badge == "🛡️ Infra"
 
     msg = ChatMessageDTO(
@@ -37,14 +39,18 @@ def test_chat_protocol_dtos_and_sse_roundtrip() -> None:
     assert rehydrated.actions[0].destructive is True
     assert rehydrated.occurrence_count == 3
 
-    req = SendThreadMessageRequest.from_dict({"thread_id": "infra", "message": "Status?"})
+    req = SendThreadMessageRequest.from_dict(
+        {"thread_id": "infra", "message": "Status?"}
+    )
     assert req.surface == "hub"
     act_req = ThreadActionRequest.from_dict({"thread_id": "infra", "action_id": "ping"})
     assert act_req.action_id == "ping"
     act_resp = ThreadActionResponse.from_dict({"ok": True, "status": "executed"})
     assert act_resp.ok is True
 
-    sse = ChatSseEvent(event="draft", thread_id="infra", data={"text": "Hi"}, event_id="1").to_sse()
+    sse = ChatSseEvent(
+        event="draft", thread_id="infra", data={"text": "Hi"}, event_id="1"
+    ).to_sse()
     assert "id: 1\n" in sse
     assert "event: draft\n" in sse
     assert '"thread_id": "infra"' in sse
@@ -52,7 +58,9 @@ def test_chat_protocol_dtos_and_sse_roundtrip() -> None:
 
 def test_action_registry_rbac_confirm_and_exports() -> None:
     now = 1_000.0
-    registry = ActionRegistry(secret_key="unit-test-key", token_ttl_s=60, clock=lambda: now)
+    registry = ActionRegistry(
+        secret_key="unit-test-key", token_ttl_s=60, clock=lambda: now
+    )
     registry.register(
         ActionSpec(
             action_id="fleet.status",
@@ -93,7 +101,9 @@ def test_action_registry_rbac_confirm_and_exports() -> None:
 
     # Admin requires HMAC/TTL confirm token
     challenge = asyncio.run(
-        registry.execute("stack.restart", actor_id="admin", actor_role=RoleLevel.INSTANCE_ADMIN)
+        registry.execute(
+            "stack.restart", actor_id="admin", actor_role=RoleLevel.INSTANCE_ADMIN
+        )
     )
     assert challenge["requires_confirm"] is True
     token = challenge["confirm_token"]

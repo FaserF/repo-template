@@ -201,9 +201,9 @@ class ActionRegistry:
             buttons = [
                 ActionButtonSpec(
                     label=f"⚠️ {s.label}" if s.destructive else s.label,
-                    callback_data=(s.callback_data or f"{callback_prefix}:{s.action_id}")[
-                        :64
-                    ],
+                    callback_data=(
+                        s.callback_data or f"{callback_prefix}:{s.action_id}"
+                    )[:64],
                 )
                 for s in grouped[category]
             ]

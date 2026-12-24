@@ -19,7 +19,9 @@ class RetentionPolicy:
 
     def max_age_seconds(self, scope: str = "routine") -> int:
         """Return max retention age in seconds for a scope (``routine`` or ``group``)."""
-        days = self.group_days if scope.strip().lower() == "group" else self.routine_days
+        days = (
+            self.group_days if scope.strip().lower() == "group" else self.routine_days
+        )
         return max(0, days) * 86400
 
     def should_promote(self, hit_count: int, *, pinned: bool = False) -> bool:
