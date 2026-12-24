@@ -141,6 +141,10 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
+  - name: ha-infisical
+    type: ha-integration
+    eco: ha
+    language: Python
   - name: ha-kadermanager
     type: ha-integration
     eco: ha
