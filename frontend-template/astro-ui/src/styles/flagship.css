@@ -99,8 +99,14 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    align-content: center;
     gap: var(--faserf-space-sm, 0.75rem);
     margin-bottom: var(--faserf-space-xl, 2rem);
+  }
+  @media (max-width: 960px) {
+    .faserf-hero-stage__title { min-height: 2.2em; }
+    .faserf-hero-stage__subtitle { min-height: 6.8em; }
+    .faserf-hero-stage__actions { min-height: 108px; }
   }
   .faserf-stage-frame {
     position: relative;
