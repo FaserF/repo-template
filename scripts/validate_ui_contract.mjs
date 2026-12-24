@@ -65,6 +65,12 @@ function detectBasePrefix(dir) {
       // Ignore malformed manifest; handled by PWA checks.
     }
   }
+  const idxHtml = path.join(dir, "index.html");
+  if (fs.existsSync(idxHtml)) {
+    const html = fs.readFileSync(idxHtml, "utf-8");
+    const m = html.match(/(?:href|src)=["'](\/[^"']+?)\/_astro\//);
+    if (m && m[1]) return m[1].replace(/\/+$/, "");
+  }
   return "";
 }
 
