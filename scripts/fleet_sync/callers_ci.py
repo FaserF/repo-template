@@ -295,16 +295,8 @@ def get_caller_workflow_deploy_docs() -> str:
     return f"""name: Deploy Docs
 
 on:
-  push:
-    branches: [main, master]
-    paths:
-      - "docs/**"
-      - "frontend/**"
-      - "custom_components/*/static/**"
-      - ".pages.yml"
-      - "README.md"
-      - "CHANGELOG.md"
-      - ".github/workflows/deploy_docs.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
