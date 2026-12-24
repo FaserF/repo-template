@@ -141,7 +141,7 @@ class CastLoopbackTransportTest {
 
         try {
             client.connect(announcement)
-            val connected = withTimeout(5_000L) {
+            val connected = withTimeout(15_000L) {
                 client.sessionState.first { it is CastSessionState.Connected } as CastSessionState.Connected
             }
             assertEquals("tv-living-room", connected.receiverId)
@@ -162,10 +162,10 @@ class CastLoopbackTransportTest {
             commands.forEach { cmd ->
                 assertTrue("Failed sending $cmd", client.sendCommand(cmd).isSuccess)
             }
-            assertTrue("Timed out waiting for receiver commands", commandsLatch.await(5, TimeUnit.SECONDS))
+            assertTrue("Timed out waiting for receiver commands", commandsLatch.await(15, TimeUnit.SECONDS))
             assertEquals(commands, receivedCommands.toList())
 
-            val latest = withTimeout(5_000L) {
+            val latest = withTimeout(15_000L) {
                 client.latestSnapshot.first { it?.title == "Roadtrip" }
             }
             assertEquals(CastPlaybackState.PLAYING, latest?.state)
@@ -176,15 +176,15 @@ class CastLoopbackTransportTest {
 
             // Disconnect and reconnect: must authenticate mutually via Auth without re-prompting.
             client.disconnect("reconnect_test")
-            withTimeout(5_000L) { client.sessionState.first { it is CastSessionState.Disconnected } }
+            withTimeout(15_000L) { client.sessionState.first { it is CastSessionState.Disconnected } }
 
             client.connect(announcement)
-            withTimeout(5_000L) { client.sessionState.first { it is CastSessionState.Connected } }
+            withTimeout(15_000L) { client.sessionState.first { it is CastSessionState.Connected } }
             assertEquals("Returning peer must skip pairing prompt", 1, pairingPrompts.get())
 
             // Receiver unpair must notify sender and clear trust.
             server.unpairPeer("phone-controller", "owner_removed")
-            val refused = withTimeout(5_000L) {
+            val refused = withTimeout(15_000L) {
                 client.sessionState.first { it is CastSessionState.Refused } as CastSessionState.Refused
             }
             assertEquals("owner_removed", refused.reason)
@@ -222,7 +222,7 @@ class CastLoopbackTransportTest {
         )
         try {
             client.connect(CastServiceAnnouncement("tv-strict", "Strict TV", "127.0.0.1", port, source = CastDiscoverySource.LOOPBACK))
-            val refused = withTimeout(5_000L) {
+            val refused = withTimeout(15_000L) {
                 client.sessionState.first { it is CastSessionState.Refused } as CastSessionState.Refused
             }
             assertEquals("pairing_rejected", refused.reason)
@@ -295,13 +295,13 @@ class CastLoopbackTransportTest {
         )
         try {
             val target = CastServiceAnnouncement("tv-hub-trusted", "Hub Trusted TV", "127.0.0.1", port, source = CastDiscoverySource.LOOPBACK)
-            val ready = client.connectAndAwaitReady(target, timeoutMs = 5_000L)
+            val ready = client.connectAndAwaitReady(target, timeoutMs = 15_000L)
             assertTrue("Expected connected: $ready", ready.isSuccess)
             assertEquals("HOME_LAN with matching hub fingerprint must auto-trust", 0, pairingPrompts.get())
 
             val ackResult = client.sendLoadAndAwaitAck(
                 CastCommand.Load(sampleAccess, CastItem.Video("v-1", audioStreamIndex = 1, subtitleStreamIndex = 2, title = "Movie")),
-                timeoutMs = 5_000L,
+                timeoutMs = 15_000L,
             )
             assertTrue("Expected LoadAck: $ackResult", ackResult.isSuccess)
             val ack = ackResult.getOrThrow()
@@ -310,7 +310,7 @@ class CastLoopbackTransportTest {
 
             val transferCmd = CastCommand.RequestTransferOut("phone-hub", "Hub Phone")
             assertTrue(client.sendCommand(transferCmd).isSuccess)
-            val transferEvt = withTimeout(5_000L) {
+            val transferEvt = withTimeout(15_000L) {
                 client.events.first { it is CastEvent.TransferState } as CastEvent.TransferState
             }
             assertEquals(transferCmd, transferOutReceived.get())

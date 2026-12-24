@@ -124,7 +124,8 @@ jobs:
           for mod in compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps video-bridge-core integration-core pixel-ai-core privatedns-core notify-android; do
             AAR_TASKS+=(":${mod}:testDebugUnitTest" ":${mod}:assembleRelease")
           done
-          ./gradlew --no-daemon "${AAR_TASKS[@]}" :cast-core:test :cinema-protocol-core:test :plugin-core:test :agy-core:test :notify-core:test :cast-core:jar :cinema-protocol-core:jar :plugin-core:jar :agy-core:jar :notify-core:jar
+          ./gradlew --no-daemon :cast-core:test :cinema-protocol-core:test :plugin-core:test :agy-core:test :notify-core:test :cast-core:jar :cinema-protocol-core:jar :plugin-core:jar :agy-core:jar :notify-core:jar
+          ./gradlew --no-daemon "${AAR_TASKS[@]}"
 
       - name: Publish de.faserf Maven AARs & JVM JARs
         if: github.event_name != 'pull_request'
