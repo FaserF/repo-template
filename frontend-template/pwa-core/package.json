@@ -1,6 +1,6 @@
 {
   "name": "@faserf/pwa-core",
-  "version": "10.0.0",
+  "version": "10.1.0",
   "description": "Framework-agnostic FaserF v6 PWA preset, SW lifecycle helper, offline template, Offline Mutation Queue, Network Supervisor, Adaptive Performance Engine & Dynamic Status Favicon",
   "license": "MIT",
   "type": "module",
@@ -62,6 +62,14 @@
     "./pwa-head": {
       "types": "./dist/pwa-head.d.ts",
       "import": "./dist/pwa-head.js"
+    },
+    "./web-push-sw": {
+      "types": "./dist/web-push-sw.d.ts",
+      "import": "./dist/web-push-sw.js"
+    },
+    "./push-client": {
+      "types": "./dist/push-client.d.ts",
+      "import": "./dist/push-client.js"
     },
     "./sw-custom.js": "./src/sw-custom.js",
     "./offline.html": "./src/offline.html"

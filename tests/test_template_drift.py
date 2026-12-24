@@ -120,25 +120,28 @@ def test_policy_drift_passes_clean_v6_repo_with_keep_local_workflows(
     (gh / "renovate.json").write_text(
         json.dumps({"extends": [RENOVATE_PRESET]}), encoding="utf-8"
     )
+    from scripts.fleet_sync.constants import TEMPLATE_MAJOR, TEMPLATE_VERSION
+
+    ver = f"{TEMPLATE_MAJOR}.0.0"
     (gh / "template-sync.json").write_text(
-        json.dumps({"template_ref": "v8"}), encoding="utf-8"
+        json.dumps({"template_ref": TEMPLATE_VERSION}), encoding="utf-8"
     )
     (fe / "package.json").write_text(
         json.dumps(
             {
-                "dependencies": {"@faserf/ha-ui": "^8.0.0"},
-                "devDependencies": {"@faserf/toolchain": "^8.0.0"},
+                "dependencies": {"@faserf/ha-ui": f"^{ver}"},
+                "devDependencies": {"@faserf/toolchain": f"^{ver}"},
             }
         ),
         encoding="utf-8",
     )
     (tmp_path / "requirements_test.txt").write_text(
-        "faserf-ha-templates[test] @ https://github.com/FaserF/repo-template/releases/download/v8.0.0/faserf_ha_templates-8.0.0-py3-none-any.whl\n"
+        f"faserf-ha-templates[test] @ https://github.com/FaserF/repo-template/releases/download/v{ver}/faserf_ha_templates-{ver}-py3-none-any.whl\n"
         "curl_cffi==0.17.1\n",
         encoding="utf-8",
     )
     (wf / "ci.yml").write_text(
-        "name: CI\non: push\njobs:\n  ci:\n    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v8\n",
+        f"name: CI\non: push\njobs:\n  ci:\n    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@{TEMPLATE_VERSION}\n",
         encoding="utf-8",
     )
     (wf / "update_rewe_certs.yml").write_text(

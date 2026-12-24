@@ -326,5 +326,9 @@ export function generatePwaAssetsAndMeta({
     repoUrl: repoUrl || 'https://github.com/FaserF/repo-template',
     eco,
   });
-  return { ...DEFAULT_META, ...(readJsonSafe(DEFAULT_META_PATH) || {}) };
+  const rawMeta = readJsonSafe(DEFAULT_META_PATH) || {};
+  const nonEmptyMeta = Object.fromEntries(
+    Object.entries(rawMeta).filter(([, v]) => v !== '' && v !== null && v !== undefined)
+  );
+  return { ...DEFAULT_META, ...nonEmptyMeta };
 }

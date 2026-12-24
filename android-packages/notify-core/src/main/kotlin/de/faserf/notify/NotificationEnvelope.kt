@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.notify
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class TriageTier(val wireName: String) {
+    SILENT("silent"), AMBIENT("ambient"), NORMAL("normal"), URGENT("urgent"), CRITICAL("critical");
+
+    companion object {
+        fun fromWire(raw: String?): TriageTier =
+            entries.firstOrNull { it.wireName.equals(raw?.trim(), ignoreCase = true) } ?: NORMAL
+    }
+}
+
+data class ChecklistItem(val id: String, val label: String, val checked: Boolean = false) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("label", label).put("checked", checked)
+
+    companion object {
+        fun fromJson(obj: JSONObject): ChecklistItem =
+            ChecklistItem(obj.optString("id").trim(), obj.optString("label").trim(), obj.optBoolean("checked", false))
+    }
+}
+
+data class NotifyAction(
+    val id: String, val label: String, val url: String = "",
+    val callbackUrl: String = "", val destructive: Boolean = false, val undo: Boolean = false,
+) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("label", label).put("url", url)
+        .put("callback_url", callbackUrl).put("destructive", destructive).put("undo", undo)
+
+    companion object {
+        fun fromJson(obj: JSONObject): NotifyAction = NotifyAction(
+            id = obj.str("id", "action"), label = obj.str("label", "title"), url = obj.optString("url").trim(),
+            callbackUrl = obj.str("callback_url", "callbackUrl"),
+            destructive = obj.optBoolean("destructive", false), undo = obj.optBoolean("undo", false),
+        )
+    }
+}
+
+data class LiveCardSpec(
+    val progress: Int? = null, val etaText: String = "", val statusText: String = "",
+    val checklist: List<ChecklistItem> = emptyList(), val undoActionId: String = "",
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        if (progress != null) put("progress", progress.coerceIn(0, 100))
+        put("eta_text", etaText).put("status_text", statusText).put("undo_action_id", undoActionId)
+        put("checklist", JSONArray(checklist.map { it.toJson() }))
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject): LiveCardSpec = LiveCardSpec(
+            progress = obj.optIntOrNull("progress")?.coerceIn(0, 100),
+            etaText = obj.str("eta_text", "etaText"),
+            statusText = obj.str("status_text", "statusText"),
+            undoActionId = obj.str("undo_action_id", "undoActionId"),
+            checklist = obj.optJSONArray("checklist").toObjectList().map(ChecklistItem::fromJson).filter { it.id.isNotBlank() },
+        )
+    }
+}
+
+data class NotificationEnvelope(
+    val id: String,
+    val replaceTag: String = "",
+    val dismissId: String = "",
+    val threadId: String = "",
+    val topic: String = "smarthome",
+    val title: String = "",
+    val message: String = "",
+    val badge: String = "",
+    val occurrenceCount: Int = 1,
+    val triageTier: TriageTier = TriageTier.NORMAL,
+    val silent: Boolean = false,
+    val badgeCount: Int? = null,
+    val expandableDetails: String = "",
+    val accentHex: String = "",
+    val mediaUrl: String = "",
+    val url: String = "",
+    val callbackUrl: String = "",
+    val channel: String = "alerts",
+    val position: String = "top_end",
+    val durationSeconds: Int = 8,
+    val postSystemNotification: Boolean = true,
+    val timestampMs: Long = 0L,
+    val actions: List<NotifyAction> = emptyList(),
+    val liveCard: LiveCardSpec? = null,
+) {
+    val effectiveId: String get() = replaceTag.ifBlank { id }
+    val isSilentHud: Boolean get() = silent || triageTier == TriageTier.SILENT
+    val resolvedAccentHex: String
+        get() = accentHex.ifBlank {
+            when (triageTier) {
+                TriageTier.CRITICAL -> "#EF4444"
+                TriageTier.URGENT -> "#F97316"
+                TriageTier.SILENT, TriageTier.AMBIENT -> "#94A3B8"
+                TriageTier.NORMAL -> "#38BDF8"
+            }
+        }
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id).put("replace_tag", replaceTag).put("dismiss_id", dismissId).put("thread_id", threadId)
+        put("topic", topic).put("title", title).put("message", message).put("badge", badge)
+        put("occurrence_count", occurrenceCount.coerceAtLeast(1)).put("triage_tier", triageTier.wireName)
+        put("silent", isSilentHud).put("expandable_details", expandableDetails).put("accent_hex", accentHex)
+        put("media_url", mediaUrl).put("url", url).put("callback_url", callbackUrl).put("channel", channel)
+        put("position", position).put("duration_s", durationSeconds).put("timestamp_ms", timestampMs)
+        put("post_system_notification", postSystemNotification)
+        put("actions", JSONArray(actions.map { it.toJson() }))
+        if (badgeCount != null) put("badge_count", badgeCount)
+        if (liveCard != null) put("live_card", liveCard.toJson())
+    }
+
+    fun toJsonString(): String = toJson().toString()
+
+    companion object {
+        fun fromJson(raw: String): NotificationEnvelope = fromJson(JSONObject(raw))
+        fun fromJson(obj: JSONObject): NotificationEnvelope {
+            val tier = TriageTier.fromWire(obj.str("triage_tier", "triageTier"))
+            val tag = obj.str("replace_tag", "replaceTag", "tag")
+            return NotificationEnvelope(
+                id = obj.optString("id").trim().ifBlank { tag }.ifBlank { "notice_${System.currentTimeMillis()}" },
+                replaceTag = tag,
+                dismissId = obj.str("dismiss_id", "dismissId"),
+                threadId = obj.str("thread_id", "threadId"),
+                topic = obj.optString("topic").trim().ifBlank { "smarthome" },
+                title = obj.optString("title").trim(),
+                message = obj.str("message", "body"),
+                badge = obj.str("badge", "source_label"),
+                occurrenceCount = obj.optInt("occurrence_count", obj.optInt("occurrenceCount", 1)).coerceAtLeast(1),
+                triageTier = tier,
+                silent = obj.optBoolean("silent", false) || tier == TriageTier.SILENT,
+                badgeCount = obj.optIntOrNull("badge_count") ?: obj.optIntOrNull("badgeCount"),
+                expandableDetails = obj.str("expandable_details", "expandableDetails", "details"),
+                accentHex = obj.str("accent_hex", "accentHex"),
+                mediaUrl = obj.str("media_url", "mediaUrl"),
+                url = obj.optString("url").trim(),
+                callbackUrl = obj.str("callback_url", "callbackUrl"),
+                channel = obj.optString("channel").trim().ifBlank { "alerts" },
+                position = obj.optString("position").trim().ifBlank { "top_end" },
+                durationSeconds = obj.optInt("duration_s", obj.optInt("durationSeconds", 8)).coerceIn(2, 120),
+                postSystemNotification = obj.optBoolean("post_system_notification", obj.optBoolean("postSystemNotification", true)),
+                timestampMs = obj.optLong("timestamp_ms", obj.optLong("timestampMs", 0L)),
+                actions = obj.optJSONArray("actions").toObjectList().map(NotifyAction::fromJson).filter { it.id.isNotBlank() && it.label.isNotBlank() },
+                liveCard = (obj.optJSONObject("live_card") ?: obj.optJSONObject("liveCard"))?.let(LiveCardSpec::fromJson),
+            )
+        }
+    }
+}
+
+data class AutopilotStatusBadge(
+    val mode: String, val label: String, val active: Boolean,
+    val pendingApprovals: Int = 0, val summary: String = "", val accentHex: String = "#38BDF8",
+) {
+    fun toJson(): JSONObject = JSONObject().put("mode", mode).put("label", label).put("active", active)
+        .put("pending_approvals", pendingApprovals).put("summary", summary).put("accent_hex", accentHex)
+
+    companion object {
+        fun fromJson(obj: JSONObject): AutopilotStatusBadge = AutopilotStatusBadge(
+            mode = obj.optString("mode", "idle").trim(), label = obj.optString("label").trim(),
+            active = obj.optBoolean("active", false),
+            pendingApprovals = obj.optInt("pending_approvals", obj.optInt("pendingApprovals", 0)).coerceAtLeast(0),
+            summary = obj.optString("summary").trim(), accentHex = obj.str("accent_hex", "accentHex").ifBlank { "#38BDF8" },
+        )
+    }
+}
+
+data class ScreensaverApplianceCard(
+    val id: String, val name: String, val stateLabel: String,
+    val progressPercent: Int? = null, val etaMinutes: Int? = null,
+    val etaLabel: String = "", val icon: String = "", val accentHex: String = "#38BDF8", val urgent: Boolean = false,
+) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("state_label", stateLabel)
+        .put("eta_label", etaLabel).put("icon", icon).put("accent_hex", accentHex).put("urgent", urgent).apply {
+            if (progressPercent != null) put("progress_percent", progressPercent.coerceIn(0, 100))
+            if (etaMinutes != null) put("eta_minutes", etaMinutes.coerceAtLeast(0))
+        }
+
+    companion object {
+        fun fromJson(obj: JSONObject): ScreensaverApplianceCard = ScreensaverApplianceCard(
+            id = obj.optString("id").trim(),
+            name = obj.optString("name").trim(),
+            stateLabel = obj.str("state_label", "stateLabel"),
+            progressPercent = (obj.optIntOrNull("progress_percent") ?: obj.optIntOrNull("progressPercent"))?.coerceIn(0, 100),
+            etaMinutes = (obj.optIntOrNull("eta_minutes") ?: obj.optIntOrNull("etaMinutes"))?.coerceAtLeast(0),
+            etaLabel = obj.str("eta_label", "etaLabel"),
+            icon = obj.optString("icon").trim(),
+            accentHex = obj.str("accent_hex", "accentHex").ifBlank { "#38BDF8" },
+            urgent = obj.optBoolean("urgent", false),
+        )
+    }
+}
+
+data class ScreensaverLivePayload(
+    val timestampMs: Long = 0L,
+    val scenarioLabel: String = "",
+    val haOnline: Boolean = true,
+    val autopilot: AutopilotStatusBadge? = null,
+    val appliances: List<ScreensaverApplianceCard> = emptyList(),
+    val activeNotices: List<NotificationEnvelope> = emptyList(),
+    val kpiPills: List<String> = emptyList(),
+    val weatherWarning: String = "",
+) {
+    fun toJson(): JSONObject = JSONObject().put("timestamp_ms", timestampMs).put("scenario_label", scenarioLabel)
+        .put("ha_online", haOnline).put("weather_warning", weatherWarning)
+        .put("appliances", JSONArray(appliances.map { it.toJson() }))
+        .put("active_notices", JSONArray(activeNotices.map { it.toJson() }))
+        .put("kpi_pills", JSONArray(kpiPills)).apply { if (autopilot != null) put("autopilot", autopilot.toJson()) }
+
+    fun toJsonString(): String = toJson().toString()
+
+    companion object {
+        fun fromJson(raw: String): ScreensaverLivePayload = fromJson(JSONObject(raw))
+        fun fromJson(obj: JSONObject): ScreensaverLivePayload = ScreensaverLivePayload(
+            timestampMs = obj.optLong("timestamp_ms", obj.optLong("timestampMs", 0L)),
+            scenarioLabel = obj.str("scenario_label", "scenarioLabel"),
+            haOnline = obj.optBoolean("ha_online", obj.optBoolean("haOnline", true)),
+            autopilot = obj.optJSONObject("autopilot")?.let(AutopilotStatusBadge::fromJson),
+            appliances = obj.optJSONArray("appliances").toObjectList().map(ScreensaverApplianceCard::fromJson),
+            activeNotices = (obj.optJSONArray("active_notices") ?: obj.optJSONArray("activeNotices")).toObjectList().map(NotificationEnvelope::fromJson),
+            kpiPills = (obj.optJSONArray("kpi_pills") ?: obj.optJSONArray("kpiPills")).toStringList(),
+            weatherWarning = obj.str("weather_warning", "weatherWarning"),
+        )
+    }
+}
+
+private fun JSONObject.str(vararg keys: String): String = keys.firstNotNullOfOrNull { optString(it).trim().takeIf(String::isNotEmpty) }.orEmpty()
+private fun JSONObject.optIntOrNull(key: String): Int? = if (has(key) && !isNull(key)) optInt(key) else null
+private fun JSONArray?.toObjectList(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull(::optJSONObject)
+private fun JSONArray?.toStringList(): List<String> = if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).trim().takeIf(String::isNotEmpty) }

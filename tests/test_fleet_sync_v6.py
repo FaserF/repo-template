@@ -169,12 +169,14 @@ def test_apply_sync_v6_full_ha_integration_converges_with_zero_drift(
     ren_cfg = json.loads((gh / "renovate.json").read_text(encoding="utf-8"))
     assert ren_cfg["extends"] == [RENOVATE_PRESET]
 
+    from scripts.fleet_sync.constants import TEMPLATE_MAJOR
+
     # frontend/package.json rewritten
     pkg = json.loads((fe / "package.json").read_text(encoding="utf-8"))
     assert "lit" not in pkg.get("dependencies", {})
     assert "vite" not in pkg.get("devDependencies", {})
-    assert pkg["dependencies"]["@faserf/ha-ui"] == "^8.0.0"
-    assert pkg["devDependencies"]["@faserf/toolchain"] == "^8.0.0"
+    assert pkg["dependencies"]["@faserf/ha-ui"] == f"^{TEMPLATE_MAJOR}.0.0"
+    assert pkg["devDependencies"]["@faserf/toolchain"] == f"^{TEMPLATE_MAJOR}.0.0"
 
     # vite.panel.config.ts replaced with 3-line helper
     vite_cfg = (fe / "vite.panel.config.ts").read_text(encoding="utf-8")

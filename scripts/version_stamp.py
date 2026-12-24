@@ -68,6 +68,11 @@ def _package_json_targets(root: Path) -> list[Path]:
     return [p for p in candidates if p.is_file()]
 
 
+def _semver_tuple(raw: str) -> tuple[int, int, int] | None:
+    m = re.match(r"^[\^~]?(\d+)\.(\d+)\.(\d+)", str(raw).strip())
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+
 def _stamp_package_json(path: Path, version: str, check: bool) -> list[str]:
     """Check or update ``version`` and internal ``@faserf/*`` ranges in a package.json."""
     raw = path.read_text(encoding="utf-8")
@@ -77,7 +82,11 @@ def _stamp_package_json(path: Path, version: str, check: bool) -> list[str]:
     drift: list[str] = []
     rel = path.relative_to(path.anchor) if path.is_absolute() else path
     rel_name = str(rel)
-    if data.get("version") != version:
+    target_tup = _semver_tuple(version)
+    cur_ver = str(data.get("version") or "")
+    cur_tup = _semver_tuple(cur_ver)
+    is_ahead = bool(cur_tup and target_tup and cur_tup > target_tup)
+    if cur_ver != version and not is_ahead:
         drift.append(f"{rel_name}: version {data.get('version')!r} != {version!r}")
         data["version"] = version
 
@@ -91,7 +100,9 @@ def _stamp_package_json(path: Path, version: str, check: bool) -> list[str]:
                 continue
             if dep_spec.startswith(("file:", "workspace:", "link:", "git+")):
                 continue
-            if dep_spec != target_range:
+            dep_tup = _semver_tuple(dep_spec)
+            dep_ahead = bool(dep_tup and target_tup and dep_tup > target_tup)
+            if dep_spec != target_range and not dep_ahead:
                 drift.append(
                     f"{rel_name}: {section}.{dep_name} {dep_spec!r} != {target_range!r}"
                 )

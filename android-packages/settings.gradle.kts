@@ -33,4 +33,6 @@ include(
     ":google-home-core",
     ":recommendation-core",
     ":wallpaper-style-core",
+    ":notify-core",
+    ":notify-android",
 )

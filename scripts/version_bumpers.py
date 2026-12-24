@@ -167,6 +167,11 @@ def write_version_files(
                 json.dumps(pkg, indent=2) + "\n", encoding="utf-8"
             )
 
+    def _sv(v: object) -> tuple[int, int, int] | None:
+        m = re.match(r"^[\^~]?(\d+)\.(\d+)\.(\d+)", str(v or "").strip())
+        return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+    clean_sv = _sv(clean)
     for sub_pkg in sorted(
         list(Path(".").glob("frontend-template/package.json"))
         + list(Path(".").glob("frontend-template/*/package.json"))
@@ -175,13 +180,23 @@ def write_version_files(
         if not sub_pkg.is_file():
             continue
         pkg = json.loads(sub_pkg.read_text(encoding="utf-8"))
-        changed = pkg.get("version") != clean
-        pkg["version"] = clean
+        cur_sv = _sv(pkg.get("version"))
+        changed = False
+        if pkg.get("version") != clean and not (
+            cur_sv and clean_sv and cur_sv > clean_sv
+        ):
+            pkg["version"] = clean
+            changed = True
         for dep_key in ("dependencies", "peerDependencies"):
             deps = pkg.get(dep_key)
             if isinstance(deps, dict):
                 for k in list(deps):
-                    if k.startswith("@faserf/") and deps[k] != f"^{clean}":
+                    dep_sv = _sv(deps[k])
+                    if (
+                        k.startswith("@faserf/")
+                        and deps[k] != f"^{clean}"
+                        and not (dep_sv and clean_sv and dep_sv > clean_sv)
+                    ):
                         deps[k] = f"^{clean}"
                         changed = True
         if changed:

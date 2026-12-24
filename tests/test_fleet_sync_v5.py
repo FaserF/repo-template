@@ -211,9 +211,11 @@ def test_v5_frontend_codemod_renames_and_package_mode(tmp_path: Path) -> None:
     )
     assert count == 2
 
+    from scripts.fleet_sync.constants import TEMPLATE_MAJOR
+
     updated_pkg = json.loads(pkg.read_text(encoding="utf-8"))
-    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == "^8.0.0"
-    assert updated_pkg["dependencies"]["@faserf/tokens"] == "^8.0.0"
+    assert updated_pkg["dependencies"]["@faserf/ha-ui"] == f"^{TEMPLATE_MAJOR}.0.0"
+    assert updated_pkg["dependencies"]["@faserf/tokens"] == f"^{TEMPLATE_MAJOR}.0.0"
     assert updated_pkg["dependencies"]["react"] == "^19.0.0"
 
     updated_app = app.read_text(encoding="utf-8")
