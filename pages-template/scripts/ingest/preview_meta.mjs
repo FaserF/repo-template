@@ -13,7 +13,7 @@ export const DEFAULT_META_PATH = path.resolve(__dirname, '../../../frontend-temp
 
 export const DEFAULT_META = {
   profileUrl: 'https://github.com/FaserF',
-  sponsorUrl: 'https://fabiseitz.de/sponsor.html',
+  sponsorUrl: 'https://github.com/sponsors/FaserF',
   attributionUrl: 'https://github.com/FaserF/repo-template',
   attributionLabel: 'FaserF/repo-template',
   aiNotice:

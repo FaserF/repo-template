@@ -1,27 +1,9 @@
-import { defineConfig } from "vite";
-import { compression } from "vite-plugin-compression2";
-import { haRepoMetaPlugin } from "./shared/vite-repo-meta.ts";
+import { defineHaPanelConfig } from "@faserf/toolchain/vite/ha-panel";
 
-export default defineConfig({
-  base: "./",
-  build: {
-    outDir: "../custom_components/__DOMAIN__/static/panel",
-    emptyOutDir: true,
-    target: "es2021",
-    lib: {
-      entry: "panel/src/index.ts",
-      formats: ["es"],
-      fileName: () => "__PANEL_ENTRY__",
-    },
-    rollupOptions: {
-      output: {
-        chunkFileNames: "chunks/[name]-[hash].js",
-      },
-    },
-  },
-  plugins: [
-    haRepoMetaPlugin(),
-    compression({ algorithm: "gzip", exclude: [/\.(br|gz)$/] }),
-    compression({ algorithm: "brotliCompress", exclude: [/\.(br|gz)$/] }),
-  ],
+export default defineHaPanelConfig({
+  domain: "__DOMAIN__",
+  fileName: "__PANEL_ENTRY__",
+  entry: "panel/src/index.ts",
+  outDir: "../custom_components/__DOMAIN__/static/panel",
+  sizeBudgetKb: 95,
 });

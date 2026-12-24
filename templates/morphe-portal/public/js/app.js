@@ -260,21 +260,42 @@
     $("modal-qr").showModal();
   }
 
+  function activateTab(btn) {
+    const name = btn.dataset.tab;
+    document.querySelectorAll(".tab").forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", String(active));
+      b.setAttribute("tabindex", active ? "0" : "-1");
+    });
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      const active = p.id === `panel-${name}`;
+      p.classList.toggle("active", active);
+      p.hidden = !active;
+    });
+    if (name === "runs") loadRuns();
+  }
+
   function setupTabs() {
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const name = btn.dataset.tab;
-        document.querySelectorAll(".tab").forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle("active", active);
-          b.setAttribute("aria-selected", String(active));
-        });
-        document.querySelectorAll(".tab-panel").forEach((p) => {
-          const active = p.id === `panel-${name}`;
-          p.classList.toggle("active", active);
-          p.hidden = !active;
-        });
-        if (name === "runs") loadRuns();
+    const tabs = [...document.querySelectorAll(".tab")];
+    tabs.forEach((btn, idx) => {
+      btn.addEventListener("click", () => activateTab(btn));
+      btn.addEventListener("keydown", (ev) => {
+        if (ev.key === "ArrowRight" || ev.key === "ArrowLeft") {
+          ev.preventDefault();
+          const dir = ev.key === "ArrowRight" ? 1 : -1;
+          const next = tabs[(idx + dir + tabs.length) % tabs.length];
+          next.focus();
+          activateTab(next);
+        } else if (ev.key === "Home") {
+          ev.preventDefault();
+          tabs[0].focus();
+          activateTab(tabs[0]);
+        } else if (ev.key === "End") {
+          ev.preventDefault();
+          tabs[tabs.length - 1].focus();
+          activateTab(tabs[tabs.length - 1]);
+        }
       });
     });
   }
@@ -371,10 +392,38 @@
     setupInspector();
     setupModals();
 
-    $("btn-theme").addEventListener("click", () => {
-      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", next);
-      try { localStorage.setItem("automorph-theme", next); } catch (_e) {}
+    const themeBtn = $("btn-theme");
+    const oledBtn = $("btn-oled");
+    const applyPortalTheme = (mode, oled) => {
+      const root = document.documentElement;
+      const eff = mode === "light" || mode === "dark"
+        ? mode
+        : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      root.setAttribute("data-faserf-theme", mode);
+      root.setAttribute("data-theme", eff);
+      if (eff === "dark" && oled) root.setAttribute("data-faserf-oled", "");
+      else root.removeAttribute("data-faserf-oled");
+      if (themeBtn) themeBtn.textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
+      if (oledBtn) {
+        oledBtn.disabled = eff !== "dark";
+        oledBtn.setAttribute("aria-pressed", eff === "dark" && oled ? "true" : "false");
+      }
+      try {
+        localStorage.setItem("faserf-theme", mode);
+        localStorage.setItem("faserf-oled", oled ? "1" : "0");
+      } catch (_e) {}
+    };
+    let curMode = document.documentElement.getAttribute("data-faserf-theme") || "auto";
+    let curOled = document.documentElement.hasAttribute("data-faserf-oled");
+    applyPortalTheme(curMode, curOled);
+    themeBtn?.addEventListener("click", () => {
+      const order = ["auto", "light", "dark"];
+      curMode = order[(order.indexOf(curMode) + 1) % order.length];
+      applyPortalTheme(curMode, curOled);
+    });
+    oledBtn?.addEventListener("click", () => {
+      curOled = !curOled;
+      applyPortalTheme(curMode, curOled);
     });
     $("app-search").addEventListener("input", (e) => { state.filter = e.target.value; renderApps(); });
     $("feed-token-input").addEventListener("input", () => { updateFeedUrls(); renderApps(); });

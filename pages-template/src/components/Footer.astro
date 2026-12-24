@@ -7,9 +7,12 @@ import Pagination from 'virtual:starlight/components/Pagination';
 
 const DEFAULT_META = {
   profileUrl: 'https://github.com/FaserF',
-  sponsorUrl: 'https://fabiseitz.de/sponsor.html',
+  sponsorUrl: 'https://github.com/sponsors/FaserF',
   attributionUrl: 'https://github.com/FaserF/repo-template',
   attributionLabel: 'FaserF/repo-template',
+  haIndexUrl: '',
+  imprintUrl: '',
+  privacyUrl: '',
   aiNotice:
     'AI Transparency: Artificial intelligence assists in developing, reviewing, and maintaining FaserF open-source repositories under human oversight.',
 };
@@ -37,8 +40,8 @@ const isHaRepo = cfg.repoType === 'ha-integration' || cfg.repoType === 'ha-addon
         GitHub Repository
         <svg class="faserf-ext-icon" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 8.5 3.5M4.5 3.5h4v4" /></svg>
       </a>
-      {isHaRepo && (
-        <a href="https://fabiseitz.de/ha" target="_blank" rel="noopener noreferrer">
+      {isHaRepo && meta.haIndexUrl && (
+        <a href={meta.haIndexUrl} target="_blank" rel="noopener noreferrer">
           All HA Projects
           <svg class="faserf-ext-icon" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 8.5 3.5M4.5 3.5h4v4" /></svg>
         </a>
@@ -48,23 +51,27 @@ const isHaRepo = cfg.repoType === 'ha-integration' || cfg.repoType === 'ha-addon
         <svg class="faserf-ext-icon" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5 8.5 3.5M4.5 3.5h4v4" /></svg>
       </a>
       <a href={meta.sponsorUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-sponsor>
-        ♥ Support / Donate
+        Support / Donate
       </a>
       <a href={meta.attributionUrl} target="_blank" rel="noopener noreferrer" data-faserf-footer-attribution>
         {meta.attributionLabel}
       </a>
-      <a href="https://fabiseitz.de/impressum" target="_blank" rel="noopener noreferrer">
-        Imprint (§ 5 DDG)
-      </a>
-      <a href="https://fabiseitz.de/datenschutzerklaerung" target="_blank" rel="noopener noreferrer">
-        Privacy Policy (DSGVO / TDDDG)
-      </a>
+      {meta.imprintUrl && (
+        <a href={meta.imprintUrl} target="_blank" rel="noopener noreferrer">
+          Imprint (§ 5 DDG)
+        </a>
+      )}
+      {meta.privacyUrl && (
+        <a href={meta.privacyUrl} target="_blank" rel="noopener noreferrer">
+          Privacy Policy (DSGVO / TDDDG)
+        </a>
+      )}
     </nav>
     <p class="faserf-sl-footer__ai" data-faserf-ai-notice>
       {meta.aiNotice}
     </p>
     <p class="faserf-sl-footer__copy">
-      Unified FaserF Design v8 · No tracking cookies (§ 25 Abs. 2 Nr. 2 TDDDG) · Self-hosted fonts &amp; icons (zero external CDNs) · Built with Astro Starlight &amp; @faserf/tokens
+      Unified FaserF Design v10 · No tracking cookies (§ 25 Abs. 2 Nr. 2 TDDDG) · Self-hosted fonts &amp; icons (zero external CDNs) · Built with Astro Starlight &amp; @faserf/tokens
     </p>
   </div>
 </footer>
@@ -91,8 +98,6 @@ const isHaRepo = cfg.repoType === 'ha-integration' || cfg.repoType === 'ha-addon
     border: 1px solid var(--sl-color-hairline);
     background: var(--sl-color-gray-6);
     box-shadow: var(--faserf-inner-highlight);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
     font-size: 0.84rem;
     color: var(--sl-color-gray-3);
   }

@@ -1,5 +1,5 @@
-/* FaserF Visual Identity — v7.0.0 Starlight Design System (via @faserf/tokens) */
-@import "../../../frontend-template/shared-tokens/faserf-tokens.css";
-@import "../../../frontend-template/shared-tokens/faserf-themes.css";
+/* FaserF Visual Identity — v10.0.0 Starlight Design System (via @faserf/tokens) */
+@import "@faserf/tokens/faserf-tokens.css";
+@import "@faserf/tokens/faserf-themes.css";
 @import "./base.css";
 @import "./components.css";

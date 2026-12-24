@@ -37,11 +37,14 @@ Centralized GitHub Actions workflows, @faserf/* UI/UX packages, Python SDKs, and
 ## ✨ Features
 
 - **Reusable GitHub Actions**: Centralized CI, Linter, Release, CodeQL, Security Scanner, AI Solver, PR Reviewer, and Astro Starlight GitHub Pages workflows.
-- **Centralized UI/UX Packages (`@faserf/*`)**:
-  - `@faserf/tokens` — 120+Hz adaptive glassmorphism CSS tokens, Light/Dark/OLED/Minimal themes, fonts, and Flutter tokens.
-  - `@faserf/ha-ui` — Lit 3 Home Assistant Integration Panel kit, `HaPanelBase`, and `vite-repo-meta` plugin.
+- **Centralized UI/UX Packages (`@faserf/*` v10.0.0)**:
+  - `@faserf/tokens` — Single DTCG `oklch()` token SSoT, Light/Dark/OLED, 6 eco & 5 brand presets, density, Kotlin & Dart outputs.
+  - `@faserf/ui-core` — Lit 3 web components, 4-state async contract, `fmt*` formatters, and Fritsch-Carlson chart helpers.
+  - `@faserf/ha-ui` — Lit 3 Home Assistant Integration Panel kit and `vite-repo-meta` plugin.
   - `@faserf/addon-ui` — React 19 + Tailwind v4 components for Home Assistant Add-on Ingress Web UIs.
-  - `@faserf/jellyfin-ui` — Zero-dependency Jellyfin plugin Dashboard & configuration UI kit.
+  - `@faserf/astro-ui` — Astro 7 layout, Popover navbar, footer, and product website components.
+  - `@faserf/jellyfin-ui` — Copy-mode Jellyfin plugin Dashboard & configuration UI kit.
+  - `@faserf/pwa-core`, `@faserf/toolchain`, `@faserf/update-client` — Shared PWA, Vite/Vitest/TS/ESLint presets, and update client.
 - **Centralized Python Packages**: `faserf-addon-sdk` and `faserf-ha-templates` built and attached to every unified release.
 - **Astro Starlight Documentation Engine (`pages-template`)**: Zero-boilerplate documentation ingestion and deployment for all FaserF repositories.
 <!-- readme:custom-end -->

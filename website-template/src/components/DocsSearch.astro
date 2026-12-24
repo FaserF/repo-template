@@ -1,0 +1,161 @@
+---
+export interface Props {
+  basePrefix?: string;
+}
+
+const { basePrefix = "" } = Astro.props;
+const pagefindJs = `${basePrefix}/pagefind/pagefind.js`.replace(/\/+/g, "/");
+---
+
+<div class="wt-docs-search" data-wt-pagefind-root data-pagefind-js={pagefindJs}>
+  <label class="sr-only" for="wt-docs-search-input">Search documentation</label>
+  <input
+    type="search"
+    class="wt-docs-search-input"
+    id="wt-docs-search-input"
+    placeholder="Search docs…"
+    aria-label="Search documentation"
+    aria-controls="wt-docs-search-results"
+    aria-expanded="false"
+    autocomplete="off"
+  />
+  <div
+    id="wt-docs-search-status"
+    class="sr-only"
+    role="status"
+    aria-live="polite"
+  ></div>
+  <div
+    id="wt-docs-search-results"
+    class="wt-docs-search-results"
+    role="listbox"
+    aria-label="Search results"
+    hidden
+  ></div>
+</div>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-wt-pagefind-root]");
+    if (!root || root.getAttribute("data-bound") === "1") return;
+    root.setAttribute("data-bound", "1");
+
+    const input = document.getElementById("wt-docs-search-input");
+    const box = document.getElementById("wt-docs-search-results");
+    const status = document.getElementById("wt-docs-search-status");
+    const pagefindUrl = root.getAttribute("data-pagefind-js") || "/pagefind/pagefind.js";
+    if (!input || !box || !status) return;
+
+    let pagefind = null;
+    let loadFailed = false;
+    let activeIdx = -1;
+
+    const closeResults = () => {
+      box.hidden = true;
+      box.textContent = "";
+      input.setAttribute("aria-expanded", "false");
+      activeIdx = -1;
+    };
+
+    const setActive = (idx) => {
+      const items = [...box.querySelectorAll("a[role='option']")];
+      if (!items.length) { activeIdx = -1; return; }
+      activeIdx = (idx + items.length) % items.length;
+      items.forEach((el, i) => {
+        const selected = i === activeIdx;
+        el.setAttribute("aria-selected", selected ? "true" : "false");
+        el.classList.toggle("is-active", selected);
+        if (selected) el.scrollIntoView({ block: "nearest" });
+      });
+    };
+
+    const ensurePagefind = async () => {
+      if (pagefind || loadFailed) return pagefind;
+      try {
+        pagefind = await import(/* @vite-ignore */ pagefindUrl);
+        if (pagefind && typeof pagefind.init === "function") await pagefind.init();
+      } catch {
+        loadFailed = true;
+        pagefind = null;
+      }
+      return pagefind;
+    };
+
+    let timer = null;
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (!q) {
+        status.textContent = "";
+        closeResults();
+        return;
+      }
+      timer = setTimeout(async () => {
+        const pf = await ensurePagefind();
+        box.textContent = "";
+        if (!pf) {
+          const msg = document.createElement("p");
+          msg.className = "wt-docs-search-empty";
+          msg.textContent = "Search index unavailable. Run a production build to generate Pagefind.";
+          box.appendChild(msg);
+          box.hidden = false;
+          input.setAttribute("aria-expanded", "true");
+          status.textContent = msg.textContent;
+          return;
+        }
+        const search = await pf.search(q);
+        const results = await Promise.all((search.results || []).slice(0, 8).map((r) => r.data()));
+        if (!results.length) {
+          const msg = document.createElement("p");
+          msg.className = "wt-docs-search-empty";
+          msg.textContent = `No results found for "${q}".`;
+          box.appendChild(msg);
+          box.hidden = false;
+          input.setAttribute("aria-expanded", "true");
+          status.textContent = msg.textContent;
+          return;
+        }
+        for (const r of results) {
+          const a = document.createElement("a");
+          a.href = r.url;
+          a.setAttribute("role", "option");
+          a.setAttribute("aria-selected", "false");
+          const title = document.createElement("strong");
+          title.textContent = r.meta?.title || r.url;
+          a.appendChild(title);
+          if (r.excerpt) {
+            const sub = document.createElement("span");
+            sub.className = "wt-docs-search-excerpt";
+            sub.textContent = r.excerpt.replace(/<[^>]+>/g, "");
+            a.appendChild(sub);
+          }
+          box.appendChild(a);
+        }
+        box.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+        activeIdx = -1;
+        status.textContent = `${results.length} result${results.length === 1 ? "" : "s"} found.`;
+      }, 120);
+    });
+
+    input.addEventListener("keydown", (ev) => {
+      if (box.hidden) return;
+      if (ev.key === "ArrowDown") {
+        ev.preventDefault();
+        setActive(activeIdx + 1);
+      } else if (ev.key === "ArrowUp") {
+        ev.preventDefault();
+        setActive(activeIdx - 1);
+      } else if (ev.key === "Enter" && activeIdx >= 0) {
+        const items = [...box.querySelectorAll("a[role='option']")];
+        if (items[activeIdx]) {
+          ev.preventDefault();
+          items[activeIdx].click();
+        }
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeResults();
+      }
+    });
+  })();
+</script>

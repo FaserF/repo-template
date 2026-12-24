@@ -1,4 +1,4 @@
-/* Ecosystem accent hues (Token Contract v5) */
+/* Ecosystem accent hues (Token Contract v10) */
 :root,
 :root[data-faserf-eco="app"] {
   --eco-accent: oklch(0.58 0.17 265);
@@ -11,6 +11,12 @@
 }
 :root[data-faserf-eco="infra"] {
   --eco-accent: oklch(0.60 0.11 190);
+}
+:root[data-faserf-eco="nexscore"] {
+  --eco-accent: oklch(0.58 0.18 295);
+}
+:root[data-faserf-eco="switchcraft"] {
+  --eco-accent: oklch(0.62 0.15 160);
 }
 
 :root {
@@ -114,6 +120,15 @@ header.header {
   -webkit-text-fill-color: transparent;
 }
 
+@media (forced-colors: active) {
+  .hero h1,
+  :root[data-theme="light"] .hero h1 {
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+    color: CanvasText;
+  }
+}
+
 .hero .tagline {
   font-size: clamp(1rem, 1.35vw, 1.2rem);
   line-height: 1.55;
@@ -154,6 +169,13 @@ header.header {
   background: var(--sl-color-accent);
   border-color: var(--sl-color-accent);
   color: var(--faserf-on-accent, #0b0e14);
+}
+
+:root[data-theme="light"] .faserf-md-button--primary,
+:root[data-faserf-theme="light"] .faserf-md-button--primary {
+  background: color-mix(in oklch, var(--eco-accent) 76%, #000000);
+  border-color: color-mix(in oklch, var(--eco-accent) 76%, #000000);
+  color: #ffffff;
 }
 
 .hero .actions a:hover,

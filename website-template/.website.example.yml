@@ -7,7 +7,7 @@ site:
   default_lang: "en"
   legal:
     name: "Fabian Seitz"
-    email: "contact@fabiseitz.de"
+    email: "contact@example.com"
     hosting_provider: "both"
     uses_turnstile: false
     uses_github_api: false
@@ -107,7 +107,7 @@ editions_or_downloads:
 contact_modal:
   enabled: true
   id: "interest-modal"
-  email: "contact@fabiseitz.de"
+  email: "contact@example.com"
   subject_prefix: "Website Template Feedback"
   tracks:
     - id: "feedback"

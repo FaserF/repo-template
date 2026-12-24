@@ -1,0 +1,7 @@
+import { defineAddonConfig } from "@faserf/toolchain/vite/addon";
+
+export default defineAddonConfig({
+  base: "./",
+  outDir: "dist",
+  tailwind: true,
+});
