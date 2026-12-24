@@ -81,6 +81,7 @@ flowchart LR
 - **Zero-CDN & Legal Ready**: Self-hosted variable typography, inline SVG icons, Mermaid v13 theme-sync, and German § 5 DDG / § 18 MStV / § 25 TDDDG compliance (`LEGAL_IMPRESSUM_ADDRESS` secret + `noindex` headers).
 - **Single-PR Release Train**: Consolidated Renovate sync (`renovate/default.json`) with automated template drift protection ([Renovate Sync](docs/RENOVATE_SYNC.md)).
 - **Unified Logging & MCP**: Shared redaction ring buffers ([Logging](docs/logging.md)), zero-dependency MCP Streamable HTTP (`2025-03-26`, [MCP Standard](docs/mcp-server-standard.md)), and conformance-tested updates ([Updates](docs/updates.md)).
+- **Antigravity Model Bridge & Rule Hygiene**: Opt-in OmniRoute custom model bridge SSoT (`shared/model_bridge/models.json.example` + `patch_free_antigravity.mjs` injecting `quotaInfo: { remainingFraction: 1.0 }`), flat `PreInvocation` hook schema in `packages/faserf-agy-offload/hooks.json`, and YAML frontmatter validation/auto-fix (`scripts/validate_rules_frontmatter.py`, [Fleet & AI Governance](docs/FLEET_AND_AI_GOVERNANCE.md)).
 <!-- readme:custom-end -->
 
 <!-- readme:install-start -->

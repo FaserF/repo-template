@@ -93,6 +93,14 @@ flowchart LR
 
 Workflow inputs: `dry_run` (preview without changes), `force_state` (`auto`, `"true"`, `"false"`), and `cleanup_legacy` (removes deprecated `FORCE_SELF_HOSTED_RUNNER` and `USE_SELF_HOSTED_RUNNERS` variables). All reusable workflows honor `USE_GITHUB_RUNNERS`, preferring `ubuntu-latest` for interactive runs when quota permits and falling back to self-hosted Linux runners when exhausted.
 
+## Antigravity Model Bridge, Hooks & Rule Frontmatter Hygiene
+
+Centralized SSoT assets keep Antigravity CLI, Desktop, and `antigravity-headless` Docker nodes consistent:
+
+- **Opt-In Model Bridge (`shared/model_bridge/`):** `models.json.example` defines OmniRoute custom models (`auto/smart`, `auto/coding`, `auto/fast`, optional `local/qwen4`). `patch_free_antigravity.mjs` idempotently patches `free-antigravity-cli/dist/proxy.js` so `/v1internal:fetchAvailableModels` returns `quotaInfo: { remainingFraction: 1.0, resetTime: ... }` — preventing CLI `1.6.4+` and the Mobile App from marking custom models as `Out of quota`.
+- **Rule YAML Frontmatter Validator (`scripts/validate_rules_frontmatter.py`):** Scans `.agents/rules/`, `.gemini/config/rules/`, and `packages/*/rules/` for invalid YAML sequence values on scalar keys (`trigger`, `description`, `globs`, `paths`, `name`, `alwaysApply`) that fail with `cannot unmarshal !!seq into string`. Pass `--fix` to flatten them safely.
+- **Plugin Hook Schema (`tests/test_rules_frontmatter_and_hooks.py`):** Enforces flat `PreInvocation` entries (no top-level `"hooks"` wrapper) across `packages/*/hooks.json`, matching Antigravity CLI `1.6.4+` and Desktop (repaired in `packages/faserf-agy-offload/hooks.json`).
+
 ## Related Documentation
 
 - [CI Workflows](CI_WORKFLOWS.md) — reusable workflow catalog and runner expressions

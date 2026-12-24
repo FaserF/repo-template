@@ -25,3 +25,9 @@ python3 scripts/offload_cli.py paseo spawn --repo owner/repo --prompt "Fix faili
 python3 scripts/offload_cli.py opencode run --prompt "Audit auth middleware for edge cases"
 python3 scripts/offload_cli.py fleet status
 ```
+
+## Hooks & Validation
+
+`hooks.json` uses the flat Antigravity CLI `1.6.4+` / Desktop `PreInvocation` schema (no top-level `"hooks"` wrapper), invoking `python3 ./scripts/hook_pre_invocation.py` with a 3 s timeout to suggest OmniRoute, AGX, or Paseo/OpenCode offloading without blocking prompts. Schema and rule frontmatter compliance are tested by `tests/test_rules_frontmatter_and_hooks.py`.
+
+Restart Antigravity Desktop once after updating `hooks.json` or plugin manifests so new chats load the updated hook automatically.
