@@ -30,14 +30,16 @@
     "tailwind.css"
   ],
   "peerDependencies": {
-    "@faserf/pwa-core": "^10.0.0",
-    "@faserf/tokens": "^10.0.0",
-    "@faserf/ui-core": "^10.0.0",
-    "@faserf/update-client": "^10.0.0",
     "framer-motion": "^12.0.0 || ^15.0.0",
     "lucide-react": ">=0.400.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tailwindcss": "^4.3.5"
+  },
+  "dependencies": {
+    "@faserf/pwa-core": "^10.0.0",
+    "@faserf/tokens": "^10.0.0",
+    "@faserf/ui-core": "^10.0.0",
+    "@faserf/update-client": "^10.0.0"
   }
 }
