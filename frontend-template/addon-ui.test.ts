@@ -48,4 +48,23 @@ describe("@faserf/tokens & @faserf/addon-ui", () => {
       expect(readFileSync(fontPath).byteLength).toBeGreaterThan(1000);
     }
   });
+
+  it("exports mobile-first SsoLoginScreen and useOidcAutoSso with safe-area and 44px+ targets", () => {
+    const indexSrc = readFileSync(resolve(__dirname, "addon-ui/index.ts"), "utf-8");
+    expect(indexSrc).toContain("SsoLoginScreen");
+    expect(indexSrc).toContain("useOidcAutoSso");
+
+    const screenSrc = readFileSync(resolve(__dirname, "addon-ui/SsoLoginScreen.tsx"), "utf-8");
+    expect(screenSrc).toContain("min-h-dvh");
+    expect(screenSrc).toContain("safe-area-inset-top");
+    expect(screenSrc).toContain("min-h-[48px]");
+    expect(screenSrc).toContain("autoSsoPending");
+    expect(screenSrc).toContain("lg:grid-cols-2");
+
+    const hookSrc = readFileSync(resolve(__dirname, "addon-ui/useOidcAutoSso.ts"), "utf-8");
+    expect(hookSrc).toContain("faserf_auto_sso_attempted_");
+    expect(hookSrc).toContain("breakglass");
+    expect(hookSrc).toContain("choose");
+    expect(hookSrc).toContain("logout");
+  });
 });

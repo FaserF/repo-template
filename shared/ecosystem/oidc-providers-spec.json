@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "description": "Canonical multi-provider OpenID Connect (OIDC) specification and auth feature flags for FaserF services.",
+  "routes": {
+    "v1_api": {
+      "config": "/api/v1/auth/config",
+      "oidc_config": "/api/v1/auth/oidc/config",
+      "login": "/api/v1/auth/oidc/{provider}/login",
+      "callback": "/api/v1/auth/oidc/{provider}/callback",
+      "legacy_ha_login": "/api/v1/auth/oidc/login",
+      "legacy_ha_callback": "/api/v1/auth/oidc/callback"
+    },
+    "hub_api": {
+      "oidc_config": "/api/auth/oidc/config",
+      "login": "/api/auth/oidc/{provider}/login",
+      "callback": "/api/auth/oidc/{provider}/callback",
+      "legacy_ha_login": "/api/auth/oidc/login",
+      "legacy_ha_callback": "/api/auth/oidc/callback"
+    }
+  },
+  "providers": {
+    "telegram": {
+      "id": "telegram",
+      "display_name": "Telegram SSO",
+      "issuer": "https://oauth.telegram.org",
+      "discovery_url": "https://oauth.telegram.org/.well-known/openid-configuration",
+      "scopes": "openid profile",
+      "pkce": "S256",
+      "algorithms": ["RS256", "ES256", "EdDSA"],
+      "token_endpoint_auth_methods": ["client_secret_post", "client_secret_basic"],
+      "requires_confidential_client": true,
+      "claims": {
+        "sub": "sub",
+        "id": "id",
+        "username": "preferred_username",
+        "name": "name",
+        "picture": "picture"
+      },
+      "userinfo_endpoint_available": false,
+      "notes": "Requires a BotFather OIDC client_id and client_secret. User claims are embedded directly in id_token."
+    },
+    "ha": {
+      "id": "ha",
+      "display_name": "Home Assistant SSO",
+      "scopes": "openid profile email groups",
+      "pkce": "S256",
+      "algorithms": ["RS256", "ES256"],
+      "token_endpoint_auth_methods": ["client_secret_basic", "client_secret_post"],
+      "requires_confidential_client": true,
+      "claims": {
+        "sub": "sub",
+        "email": "email",
+        "username": "preferred_username",
+        "name": "name",
+        "groups": "groups"
+      },
+      "userinfo_endpoint_available": true
+    }
+  },
+  "feature_flags": {
+    "AUTH_LOCAL_ENABLED": "Enable username/password local login.",
+    "AUTH_BREAKGLASS_ENABLED": "Allow hidden ?breakglass=1 local login fallback with X-Breakglass: 1 header.",
+    "AUTH_REGISTRATION_ENABLED": "Allow self-service local account registration.",
+    "AUTH_PASSKEY_ENABLED": "Allow WebAuthn/Passkey login endpoints and UI.",
+    "AUTH_GITHUB_ENABLED": "Allow GitHub OAuth login endpoints and UI.",
+    "AUTH_TELEGRAM_LEGACY_WIDGET_ENABLED": "Allow legacy HMAC Telegram Login Widget verification and UI.",
+    "AUTH_TELEGRAM_OIDC_ENABLED": "Enable native Telegram OIDC (oauth.telegram.org) SSO.",
+    "AUTH_TELEGRAM_AUTO_SSO": "Redirect once per browser session straight to Telegram OIDC; fall back to provider chooser on cancel/error/logout.",
+    "OIDC_ENABLED": "Enable Home Assistant (or primary generic) OIDC SSO.",
+    "OIDC_FORCE_SSO": "Force automatic redirect to primary generic OIDC provider.",
+    "OIDC_SEAMLESS_SSO": "Opt-in seamless auto-redirect for generic OIDC provider."
+  },
+  "auto_sso_skip_params": ["logout", "choose", "breakglass", "local", "oidc_code", "oidc_error"],
+  "static_pages_guidance": {
+    "secret_exposure_warning": "Never inject OIDC client_secret values into static GitHub Pages builds via repository secrets; built HTML/JS bundles are publicly readable.",
+    "recommended_pattern": "Use shared/auth/oidc-broker-client.js pointing at a server-side OIDC broker endpoint that holds the confidential client_secret."
+  }
+}
