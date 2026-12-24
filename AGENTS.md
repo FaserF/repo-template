@@ -82,3 +82,21 @@ Mandatory operational guidelines and standards for AI coding agents (Antigravity
 * **`gh` CLI First:** Always prefer high-level `gh` CLI subcommands (`gh run`, `gh pr`, `gh issue`, `gh repo`, `gh workflow`, `gh release`) with `--json` / `--jq` instead of raw `gh api` (raw `gh api` only when no subcommand exists). Avoid tight polling loops. See [`docs/github-cli.md`](docs/github-cli.md).
 * **Reusable API Client & Caching:** Reuse [`shared/api_client/`](shared/api_client/) for external REST calls to enforce identifying `User-Agent` / `Accept` / `Accept-Encoding` headers, SQLite `ETag`/`Last-Modified` (`HTTP 304` zero-cost) caching, `Retry-After`/`X-RateLimit-*` adaptive pacing, and ban-protection circuit breakers. See [`docs/api-resilience.md`](docs/api-resilience.md).
 * **CI Efficiency:** Always configure `concurrency:` groups (`cancel-in-progress` on non-default branches), `paths:` filters, `workflow_dispatch:`, and dependency caches in workflows.
+
+---
+
+## 8. Fast Access & Testing Environment (Privacy-Safe Reference)
+
+Use pre-configured SSH aliases, gateway environment variables, and local helpers for fast verification. Never commit personal domains, VPN/Tailscale IPs, home paths, usernames, or raw credentials.
+
+| Target / Tool | Access Pattern | Typical Use |
+|---|---|---|
+| **SSH: `dell-worker`** | `ssh dell-worker` (or local shell when already on worker) | Preferred node for heavy Docker builds, full test suites, Android/Gradle, and multi-repo checks |
+| **SSH: `oracle-vm`** | `ssh oracle-vm` | Primary 24/7 ARM64 host for running stacks, Komodo (`:9120`), MCPHub, and live container logs |
+| **SSH: `ha`** | `ssh ha` | Home Assistant OS host for `/config`, `ha-api` checks, and dev add-on debugging |
+| **MCPHub Gateway** | `$MCPHUB_URL` + `Authorization: Bearer $MCPHUB_TOKEN` | Single gateway for external MCP servers (avoid duplicating local MCP configs) |
+| **ADB via MCPHub** | MCPHub ADB tools or remote TCP port `5555` | Fast APK install, UI inspection, logcat, and screenshot checks on the testbed (physical devices require user approval) |
+| **HA Dev Add-on / Instance** | Dev add-on container + `ha-api` CLI (`states --compact`, `logs --tail 30 --level error`) | Isolated add-on/integration smoke tests before pushing releases |
+| **Infisical (Secrets SSoT)** | `$INFISICAL_HOST` / Infisical CLI (`infisical run -- ...`) | Inject runtime secrets into local test/dev commands; never edit `.env` with real tokens |
+
+* **Fast-check rule:** Prefer targeted single-file tests locally on `dell-worker` before triggering remote or full CI runs.
