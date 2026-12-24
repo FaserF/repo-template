@@ -52,7 +52,16 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
             mcphub_url,
             headers=hdrs,
             method="POST",
-            body={"jsonrpc": "2.0", "id": 1, "method": "ping", "params": {}},
+            body={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-11-25",
+                    "capabilities": {},
+                    "clientInfo": {"name": "faserf-agy-suite-doctor", "version": "1.2.0"},
+                },
+            },
             timeout=timeout,
         )
     else:
