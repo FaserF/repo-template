@@ -132,6 +132,7 @@ def cmd_combine_files() -> int:
         "FILES_NUGET",
         "FILES_NPM",
         "FILES_THEME",
+        "FILES_MCPHUB",
     ):
         for line in os.environ.get(var, "").splitlines():
             for token in line.strip().split():

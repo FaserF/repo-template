@@ -137,6 +137,12 @@ SCOPE_MAP = {
     "renovate": "chore",
     "deps": "chore",
     "dependencies": "chore",
+    "mcp": "feat",
+    "mcphub": "feat",
+    "connector": "feat",
+    "connectors": "feat",
+    "plugin": "feat",
+    "plugins": "feat",
 }
 INTERNAL_SCOPES = {
     "ci",

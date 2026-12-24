@@ -429,6 +429,27 @@ def cmd_post_dev_bump() -> int:
     return 0
 
 
+def cmd_mcphub_plugins() -> int:
+    """Validate, align version, and pack MCPHub custom plugins if present."""
+    plugins_dir = pathlib.Path("plugins/mcphub")
+    if not list(plugins_dir.glob("*/mcphub-plugin.json")):
+        _write_gh_output("has_mcphub_plugins", "false")
+        return 0
+    tag_ver = os.environ.get("RELEASE_TAG", "").lstrip("v").strip()
+    script = pathlib.Path(__file__).resolve().parent / "mcphub_plugins.py"
+    if tag_ver and re.match(r"^\d+\.\d+\.\d+", tag_ver):
+        subprocess.run([sys.executable, str(script), "align-version", str(plugins_dir), tag_ver], check=True)
+    subprocess.run([sys.executable, str(script), "validate", str(plugins_dir)], check=True)
+    out_dir = pathlib.Path("dist_mcphub")
+    cmd = [sys.executable, str(script), "pack", str(plugins_dir), "--out", str(out_dir)]
+    if tag_ver and re.match(r"^\d+\.\d+\.\d+", tag_ver):
+        cmd.extend(["--version", tag_ver])
+    subprocess.run(cmd, check=True)
+    _write_gh_output("has_mcphub_plugins", "true")
+    _write_gh_output("files", "\n".join(str(p) for p in sorted(out_dir.iterdir()) if p.is_file()), multiline=True)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -441,6 +462,7 @@ def main(argv: list[str] | None = None) -> int:
             "npm-align",
             "npm-pack",
             "npm-publish",
+            "mcphub-plugins",
             "combine-files",
             "git-bump-tag",
             "floating-tag",
@@ -463,6 +485,7 @@ def main(argv: list[str] | None = None) -> int:
         "npm-align": cmd_npm_align,
         "npm-pack": cmd_npm_pack,
         "npm-publish": cmd_npm_publish,
+        "mcphub-plugins": cmd_mcphub_plugins,
         "combine-files": cmd_combine_files,
         "git-bump-tag": cmd_git_bump_tag,
         "floating-tag": cmd_floating_tag,

@@ -143,7 +143,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in github_api.py version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_nuget.py; do
+          for f in github_api.py version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_nuget.py mcphub_plugins.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             elif [ -f ".github/scripts/$f" ]; then
@@ -266,6 +266,14 @@ jobs:
         shell: bash
         run: python3 /tmp/fleet-scripts/release_publish_pkgs.py py-packages
 
+      - name: Validate & Pack MCPHub Custom Plugins
+        id: mcphub-plugins
+        if: steps.meta.outputs.skip_release != 'true'
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        shell: bash
+        run: python3 /tmp/fleet-scripts/release_publish_pkgs.py mcphub-plugins
+
       - name: Detect Publishable npm Workspaces / Packages
         id: npm-pub-detect
         if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true
@@ -330,7 +338,7 @@ jobs:
       - name: Combine All Release Artifacts
         id: all-assets
         if: steps.meta.outputs.skip_release != 'true'
-        env: { FILES_EXTRA: "${{ inputs.extra_files }}", FILES_JELLYFIN: "${{ steps.jellyfin-zip.outputs.files }}", FILES_HACS: "${{ steps.hacs-zip.outputs.files }}", FILES_PY: "${{ steps.py-packages.outputs.files }}", FILES_NUGET: "${{ steps.nuget-packages.outputs.files }}", FILES_NPM: "${{ steps.npm-tarballs.outputs.files }}", FILES_THEME: "${{ steps.agy-theme-zip.outputs.files }}" }
+        env: { FILES_EXTRA: "${{ inputs.extra_files }}", FILES_JELLYFIN: "${{ steps.jellyfin-zip.outputs.files }}", FILES_HACS: "${{ steps.hacs-zip.outputs.files }}", FILES_PY: "${{ steps.py-packages.outputs.files }}", FILES_NUGET: "${{ steps.nuget-packages.outputs.files }}", FILES_NPM: "${{ steps.npm-tarballs.outputs.files }}", FILES_THEME: "${{ steps.agy-theme-zip.outputs.files }}", FILES_MCPHUB: "${{ steps.mcphub-plugins.outputs.files }}" }
         shell: bash
         run: python3 /tmp/fleet-scripts/release_publish_nuget.py combine-files
       - name: Generate Release SHA256SUMS.txt

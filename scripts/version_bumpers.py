@@ -216,6 +216,17 @@ def write_version_files(
             Path("VERSION").write_text(f"{clean}{suffix}", encoding="utf-8")
     if Path("pubspec.yaml").is_file():
         _write_pubspec_version(Path("pubspec.yaml"), clean)
+    for mp_path in sorted(Path(".").glob("plugins/mcphub/*/mcphub-plugin.json")):
+        try:
+            mp_data = json.loads(mp_path.read_text(encoding="utf-8"))
+            if isinstance(mp_data, dict) and mp_data.get("version") != clean:
+                mp_data["version"] = clean
+                mp_path.write_text(
+                    json.dumps(mp_data, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
+        except (OSError, json.JSONDecodeError):
+            continue
 
     extra_files = rel_cfg.get("extra_version_files")
     if isinstance(extra_files, list):
