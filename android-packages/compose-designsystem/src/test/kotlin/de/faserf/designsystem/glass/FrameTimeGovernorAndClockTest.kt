@@ -16,13 +16,14 @@ class FrameTimeGovernorAndClockTest {
             convergeAfterWindows = 2,
         )
         assertFalse(gov.isConverged)
-        repeat(8) { gov.recordFrameMs(28f) }
+        repeat(4) { gov.recordFrameMs(28f) }
         assertEquals(FaserfGlassTier.TV_TONAL_GLASS, gov.currentTier)
 
         gov.requestResample()
         assertFalse(gov.isConverged)
         repeat(16) { gov.recordFrameMs(8f) }
         assertTrue(gov.isConverged)
+        assertEquals(FaserfGlassTier.TV_TONAL_GLASS, gov.currentTier)
     }
 
     @Test
