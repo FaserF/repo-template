@@ -1,0 +1,97 @@
+name: Runner Quota Controller
+
+on:
+  schedule:
+    - cron: "0 4 * * *" # Daily at 04:00 UTC (public repo -> 0 billed minutes)
+  repository_dispatch:
+    types: [billing_limit_hit]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview variable changes without modifying repositories"
+        type: boolean
+        default: false
+      force_state:
+        description: "Optional manual override for USE_GITHUB_RUNNERS"
+        type: choice
+        default: "auto"
+        options:
+          - auto
+          - "true"
+          - "false"
+      cleanup_legacy:
+        description: "Remove deprecated FORCE_SELF_HOSTED_RUNNER / USE_SELF_HOSTED_RUNNERS"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-quota-controller
+  cancel-in-progress: false
+
+jobs:
+  quota-controller:
+    name: Sync Private Repo Runner Mode
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Bot App Secrets
+        id: app-token-check
+        env:
+          BOT_APP_ID: ${{ secrets.BOT_APP_ID }}
+          BOT_PRIVATE_KEY: ${{ secrets.BOT_PRIVATE_KEY }}
+        run: |
+          if [ -n "$BOT_APP_ID" ] && [ -n "$BOT_PRIVATE_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate Bot Token
+        id: app-token
+        if: steps.app-token-check.outputs.ready == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        continue-on-error: true
+        with:
+          client-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
+      - name: Install PyYAML
+        run: python -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
+
+      - name: Run Runner Quota Controller
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          GH_BILLING_TOKEN: ${{ secrets.GH_BILLING_TOKEN }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+          FORCE_STATE: ${{ github.event.inputs.force_state || 'auto' }}
+          CLEANUP_LEGACY: ${{ github.event.inputs.cleanup_legacy || 'false' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          ARGS=""
+          if [ "$DRY_RUN" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          if [ "$EVENT_NAME" = "repository_dispatch" ]; then
+            ARGS="$ARGS --force-state false"
+          elif [ "$FORCE_STATE" = "true" ] || [ "$FORCE_STATE" = "false" ]; then
+            ARGS="$ARGS --force-state $FORCE_STATE"
+          fi
+          if [ "$CLEANUP_LEGACY" = "true" ]; then
+            ARGS="$ARGS --cleanup-legacy"
+          fi
+          python3 scripts/runner_quota_controller.py $ARGS

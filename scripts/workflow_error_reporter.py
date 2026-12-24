@@ -243,8 +243,15 @@ def scan_repositories(repos: list[str], *, dry_run: bool = True) -> dict[str, in
         )
         or []
     )
-    stats = {"scanned": 0, "created": 0, "updated": 0, "ignored": 0}
+    stats = {
+        "scanned": 0,
+        "created": 0,
+        "updated": 0,
+        "ignored": 0,
+        "billing_dispatched": 0,
+    }
     created_count = 0
+    billing_alert_sent = False
 
     for repo in repos:
         stats["scanned"] += 1
@@ -268,6 +275,35 @@ def scan_repositories(repos: list[str], *, dry_run: bool = True) -> dict[str, in
                     if failed_step:
                         break
             logs = _gh_text(f"repos/{repo}/actions/runs/{run_id}/logs")
+            if (
+                not billing_alert_sent
+                and not dry_run
+                and re.search(
+                    r"recent account payments have failed|spending limit needs to be increased|used all of your included.*minutes",
+                    logs,
+                    re.IGNORECASE,
+                )
+            ):
+                subprocess.run(
+                    [
+                        "gh",
+                        "api",
+                        "-X",
+                        "POST",
+                        f"repos/{TEMPLATE_REPO}/dispatches",
+                        "-f",
+                        "event_type=billing_limit_hit",
+                    ],
+                    check=False,
+                    capture_output=True,
+                )
+                billing_alert_sent = True
+                stats["billing_dispatched"] = 1
+                log.warning(
+                    "Detected billing limit in %s run %s; dispatched billing_limit_hit",
+                    repo,
+                    run_id,
+                )
             clf = classify_failure(wf_name, logs, failed_step)
             if clf.kind != "template_bug":
                 stats["ignored"] += 1
