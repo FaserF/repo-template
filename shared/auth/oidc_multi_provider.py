@@ -40,9 +40,7 @@ class OidcProviderSpec:
 
     @property
     def is_configured(self) -> bool:
-        return bool(
-            self.enabled and self.canonical_issuer and self.client_id.strip()
-        )
+        return bool(self.enabled and self.canonical_issuer and self.client_id.strip())
 
 
 def resolve_request_origin(

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.transport
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.ecosystem.logging.FaserfLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,11 +30,7 @@ class CompanionWsTransport(
     override val port: Int = DEFAULT_PORT,
     private val authToken: String = "",
     private val mqttFallback: MqttFallbackBridge? = null,
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(0, TimeUnit.MILLISECONDS)
-        .pingInterval(15, TimeUnit.SECONDS)
-        .build(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 4_000, readTimeoutMs = 0, pingIntervalMs = 15_000),
 ) : TvTransport {
     override val kind: TransportKind = TransportKind.COMPANION_WS
     private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)

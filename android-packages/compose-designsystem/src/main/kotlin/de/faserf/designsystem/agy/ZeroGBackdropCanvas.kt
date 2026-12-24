@@ -22,6 +22,8 @@ import de.faserf.agy.mascot.ZeroGSceneMath
 import de.faserf.agy.mascot.ZeroGSeason
 import de.faserf.agy.mascot.ZeroGTimeOfDay
 import de.faserf.agy.mascot.ZeroGWeather
+import de.faserf.designsystem.glass.rememberIsLifecycleAtLeast
+import de.faserf.designsystem.glass.rememberIsPowerSaveMode
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -37,13 +39,17 @@ fun ZeroGBackdropCanvas(
     time: ZeroGTimeOfDay = ZeroGTimeOfDay.NIGHT,
     weather: ZeroGWeather = ZeroGWeather.CLEAR,
     reducedMotion: Boolean = false,
+    isActive: Boolean = true,
 ) {
     val palette = remember(time) { ZeroGSceneMath.timePalette(time) }
     val accent = remember(season) { ZeroGSceneMath.seasonAccent(season) }
+    val isResumed = rememberIsLifecycleAtLeast()
+    val powerSave = rememberIsPowerSaveMode()
+    val animate = !reducedMotion && isActive && isResumed && !powerSave
     var elapsedSec by remember { mutableFloatStateOf(0f) }
 
-    LaunchedEffect(reducedMotion) {
-        if (reducedMotion) return@LaunchedEffect
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
         val startNanos = withFrameNanos { it }
         while (true) {
             withFrameNanos { now ->

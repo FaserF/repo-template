@@ -1,5 +1,10 @@
 package de.faserf.mediacore.sync
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -125,9 +130,15 @@ object PlaybackStateReducer {
 class PlaybackSocket(
     private val baseUrlProvider: () -> String,
     private val tokenProvider: () -> String,
-    private val http: OkHttpClient = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).pingInterval(20, TimeUnit.SECONDS).build(),
+    private val http: OkHttpClient = FaserfHttpPool.websocketClient(pingIntervalMs = 20_000),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    context: Context? = null,
+    private val networkAvailableProvider: (() -> Boolean)? = null,
 ) {
+    private val connectivityManager: ConnectivityManager? =
+        context?.applicationContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var paused = false
     private val _state = MutableStateFlow(PlaybackSnapshot())
     val state: StateFlow<PlaybackSnapshot> = _state.asStateFlow()
     private val _phase = MutableStateFlow(ConnectionPhase.IDLE)
@@ -141,9 +152,28 @@ class PlaybackSocket(
     private val reqSeq = AtomicInteger(0)
     private val pendingAcks = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
 
+    fun pause() {
+        paused = true
+        unregisterNetworkCallback()
+        reconnectJob?.cancel(); reconnectJob = null
+        socket?.close(1000, "paused"); socket = null
+        _phase.value = ConnectionPhase.IDLE
+    }
+
+    fun resume() {
+        paused = false
+        registerNetworkCallback()
+        if (isOnline()) connect()
+    }
+
     fun connect() {
         val base = baseUrlProvider().trim()
-        if (base.isBlank() || socket != null) return
+        if (base.isBlank() || socket != null || paused) return
+        registerNetworkCallback()
+        if (!isOnline()) {
+            _phase.value = ConnectionPhase.IDLE
+            return
+        }
         closedManually = false
         _phase.value = if (attempt > 0) ConnectionPhase.RECONNECTING else ConnectionPhase.CONNECTING
         socket = http.newWebSocket(Request.Builder().url(PlaybackStateReducer.buildWsUrl(base, tokenProvider())).build(), object : WebSocketListener() {
@@ -166,11 +196,50 @@ class PlaybackSocket(
         socket = null
         pendingAcks.values.forEach { it.complete(false) }
         pendingAcks.clear()
-        if (closedManually) { _phase.value = ConnectionPhase.CLOSED; return }
+        if (closedManually || paused) {
+            _phase.value = if (closedManually) ConnectionPhase.CLOSED else ConnectionPhase.IDLE
+            return
+        }
+        if (!isOnline()) {
+            _phase.value = ConnectionPhase.IDLE
+            return
+        }
         val waitMs = BackoffSchedule.delayMs(attempt++)
         _phase.value = ConnectionPhase.RECONNECTING
         reconnectJob?.cancel()
-        reconnectJob = scope.launch { delay(waitMs); if (!closedManually) connect() }
+        reconnectJob = scope.launch {
+            delay(waitMs)
+            if (!closedManually && !paused && isOnline()) connect()
+        }
+    }
+
+    private fun isOnline(): Boolean {
+        networkAvailableProvider?.let { return it() }
+        val cm = connectivityManager ?: return true
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun registerNetworkCallback() {
+        val cm = connectivityManager ?: return
+        if (networkCallback != null) return
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (!closedManually && !paused && socket == null) connect()
+            }
+        }
+        runCatching {
+            cm.registerDefaultNetworkCallback(cb)
+            networkCallback = cb
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val cm = connectivityManager ?: return
+        val cb = networkCallback ?: return
+        networkCallback = null
+        runCatching { cm.unregisterNetworkCallback(cb) }
     }
 
     suspend fun sendCommand(command: JSONObject, timeoutMs: Long = 6000L): Boolean {
@@ -195,6 +264,8 @@ class PlaybackSocket(
 
     fun close() {
         closedManually = true
+        paused = false
+        unregisterNetworkCallback()
         reconnectJob?.cancel(); reconnectJob = null
         socket?.close(1000, "client_close"); socket = null
         _phase.value = ConnectionPhase.CLOSED

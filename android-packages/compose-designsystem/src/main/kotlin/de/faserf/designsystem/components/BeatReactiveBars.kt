@@ -14,6 +14,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.glass.rememberIsLifecycleAtLeast
+import de.faserf.designsystem.glass.rememberIsPowerSaveMode
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
@@ -28,12 +30,16 @@ fun BeatReactiveBars(
     modifier: Modifier = Modifier.size(width = 20.dp, height = 16.dp),
     color: Color = Color.White,
     spectrum: FloatArray? = null,
+    isActive: Boolean = true,
 ) {
     val restHeights = remember { floatArrayOf(0.10f, 0.22f, 0.13f, 0.19f, 0.09f) }
+    val isResumed = rememberIsLifecycleAtLeast()
+    val powerSave = rememberIsPowerSaveMode()
+    val animate = isPlaying && isActive && isResumed && !powerSave
     var tickMs by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(isPlaying) {
-        if (!isPlaying) return@LaunchedEffect
+    LaunchedEffect(animate) {
+        if (!animate) return@LaunchedEffect
         while (true) {
             tickMs += 33L
             delay(33L)
@@ -46,7 +52,7 @@ fun BeatReactiveBars(
         val barWidth = (size.width - gap * (count - 1)) / count
         for (i in 0 until count) {
             val hFrac = when {
-                !isPlaying -> restHeights[i]
+                !animate -> restHeights[i]
                 spectrum != null && i < spectrum.size -> spectrum[i].coerceIn(0.12f, 1f)
                 else -> {
                     val phase = (tickMs / 900.0) * 2.0 * PI + i * 0.9

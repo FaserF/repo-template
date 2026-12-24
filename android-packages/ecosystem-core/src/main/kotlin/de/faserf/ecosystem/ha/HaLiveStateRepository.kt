@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.ecosystem.ha
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.ecosystem.logging.FaserfLogger
 import kotlinx.coroutines.CancellationException
@@ -65,7 +69,14 @@ class HaLiveStateRepository(
     private val wsHttp: OkHttpClient = FaserfHttpPool.websocketClient(pingIntervalMs = 20_000),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val clockMs: () -> Long = { System.currentTimeMillis() },
+    context: Context? = null,
+    private val networkAvailableProvider: (() -> Boolean)? = null,
 ) {
+    private val connectivityManager: ConnectivityManager? =
+        context?.applicationContext?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var networkAvailable: Boolean = true
+    private var networkWakeup = CompletableDeferred<Unit>()
     private val entitiesById = ConcurrentHashMap<String, HaLiveEntity>()
     private val _state = MutableStateFlow(HaLiveSnapshot())
     val state: StateFlow<HaLiveSnapshot> = _state.asStateFlow()
@@ -103,14 +114,54 @@ class HaLiveStateRepository(
         }
     }
 
+    fun pause() = setForeground(false)
+
+    fun resume() = setForeground(true)
+
     fun setForeground(isForeground: Boolean) {
         if (foreground == isForeground) return
         foreground = isForeground
-        if (isForeground && baseUrl.isNotBlank() && token.isNotBlank()) {
-            restartSocket()
-        } else if (!isForeground) {
+        if (isForeground) {
+            registerNetworkCallback()
+            if (baseUrl.isNotBlank() && token.isNotBlank()) restartSocket()
+        } else {
+            unregisterNetworkCallback()
             stopSocket()
         }
+    }
+
+    private fun isOnline(): Boolean {
+        networkAvailableProvider?.let { return it() }
+        val cm = connectivityManager ?: return true
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun registerNetworkCallback() {
+        val cm = connectivityManager ?: return
+        if (networkCallback != null) return
+        networkAvailable = isOnline()
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                networkAvailable = true
+                if (!networkWakeup.isCompleted) networkWakeup.complete(Unit)
+            }
+            override fun onLost(network: Network) {
+                networkAvailable = isOnline()
+            }
+        }
+        runCatching {
+            cm.registerDefaultNetworkCallback(cb)
+            networkCallback = cb
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val cm = connectivityManager ?: return
+        val cb = networkCallback ?: return
+        networkCallback = null
+        runCatching { cm.unregisterNetworkCallback(cb) }
     }
 
     suspend fun refreshNow(): Boolean = withContext(Dispatchers.IO) {
@@ -209,6 +260,16 @@ class HaLiveStateRepository(
     private suspend fun runWebSocketLoop() {
         var backoffMs = 1_000L
         while (scope.isActive && foreground && baseUrl.isNotBlank() && token.isNotBlank()) {
+            if (!isOnline()) {
+                _state.update { it.copy(isConnected = false, isSyncing = false) }
+                val wait = CompletableDeferred<Unit>().also { networkWakeup = it }
+                if (connectivityManager != null) {
+                    wait.await()
+                } else {
+                    delay(5_000L)
+                }
+                continue
+            }
             val url = baseUrl
             val tok = token
             val wsUrl = url.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/api/websocket"

@@ -60,15 +60,31 @@ class UpdateRepository(
                 .build()
 
             val resp = runCatching { client.newCall(req).execute() }.getOrNull()
-            if (resp != null && resp.use { it.code } == 304 && entry.releases.isNotEmpty()) {
+            var status = 0
+            var body = ""
+            var newEtag = entry.etag
+            var retryAfter: Long? = null
+            var reset: Long? = null
+            var rem: String? = null
+            resp?.use { r ->
+                status = r.code
+                newEtag = r.header("ETag") ?: entry.etag
+                when (status) {
+                    200 -> body = r.body?.string().orEmpty()
+                    304 -> Unit
+                    else -> {
+                        retryAfter = r.header("Retry-After")?.toLongOrNull()
+                        reset = r.header("X-RateLimit-Reset")?.toLongOrNull()
+                        rem = r.header("X-RateLimit-Remaining")
+                    }
+                }
+            }
+            if (status == 304 && entry.releases.isNotEmpty()) {
                 entry = entry.copy(fetchedAtSec = now, nextAllowedAtSec = 0L, backoffStep = 0, source = UpdateSource.API, lastError = null)
                 cache.set(ownerRepo, entry)
                 return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, false, now)
             }
-            if (resp != null && resp.code == 200) {
-                val body = resp.body?.string().orEmpty()
-                val newEtag = resp.header("ETag") ?: entry.etag
-                resp.close()
+            if (status == 200) {
                 val releases = runCatching { parseReleasesJson(body) }.getOrNull()
                 if (releases != null) {
                     entry = RepoCacheEntry(newEtag, now, 0L, 0, UpdateSource.API, null, releases)
@@ -76,12 +92,6 @@ class UpdateRepository(
                     return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, false, now)
                 }
             }
-
-            val status = resp?.code ?: 0
-            val retryAfter = resp?.header("Retry-After")?.toLongOrNull()
-            val reset = resp?.header("X-RateLimit-Reset")?.toLongOrNull()
-            val rem = resp?.header("X-RateLimit-Remaining")
-            resp?.close()
 
             val isRateLimited = status == 429 || (status == 403 && (rem == null || rem == "0"))
             val (nextAllowed, step, reason) = if (isRateLimited) {

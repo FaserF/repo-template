@@ -120,6 +120,7 @@ class CastCryptoTest {
             )
             store1.upsert(peer)
             store1.touch("phone-abc", 5678L)
+            store1.flush()
 
             val store2 = JsonFileCastPairedPeerStore(file)
             val reloaded = store2.get("phone-abc")

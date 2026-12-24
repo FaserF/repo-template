@@ -3,6 +3,7 @@ package de.faserf.ecosystem.auth
 import android.content.Context
 import android.content.SharedPreferences
 import de.faserf.ecosystem.config.EncryptedPrefsFactory
+import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,7 +19,7 @@ data class TvQrPollResult(val status: String, val deviceToken: String = "", val 
 
 class MediaHubAuth(
     context: Context,
-    private val http: OkHttpClient = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build(),
+    private val http: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 8_000, readTimeoutMs = 12_000),
     prefsName: String = "faserf_media_auth",
 ) {
     private val prefs: SharedPreferences = EncryptedPrefsFactory.create(context, prefsName)

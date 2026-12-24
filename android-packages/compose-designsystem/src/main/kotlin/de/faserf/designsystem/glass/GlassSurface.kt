@@ -1,11 +1,5 @@
 package de.faserf.designsystem.glass
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -13,8 +7,17 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -24,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.designsystem.tokens.FaserfGlassTokens
 
@@ -85,43 +89,75 @@ fun TvAntiBandingScrim(
 }
 
 /**
+ * Ref-counted demand-driven shimmer clock state. Zero frame ticks occur while [subscribers] == 0.
+ */
+@Stable
+class SkeletonClockState {
+    private val _phase = mutableFloatStateOf(-0.8f)
+    val phase: State<Float> get() = _phase
+    var subscribers by mutableIntStateOf(0)
+        private set
+
+    fun acquire() {
+        subscribers++
+    }
+
+    fun release() {
+        if (subscribers > 0) subscribers--
+    }
+
+    internal fun setPhase(value: Float) {
+        _phase.floatValue = value
+    }
+}
+
+/**
  * Single shared shimmer animation phase (`State<Float>?`) for all [FaserfSkeleton] widgets inside
  * a [FaserfSkeletonClockProvider]. `null` disables shimmer (used on `OLED_ZERO_BLUR` / static mode).
  */
 val LocalSkeletonPhase = compositionLocalOf<State<Float>?> { null }
 
+/** Ref-counted demand-driven clock holder provided by [FaserfSkeletonClockProvider]. */
+val LocalSkeletonClock = compositionLocalOf<SkeletonClockState?> { null }
+
 /**
- * Provides ONE shared infinite animation clock for all descendant [FaserfSkeleton] instances,
- * eliminating per-tile `rememberInfiniteTransition` allocations on low-end TV hardware.
- * Automatically disables animation on [FaserfGlassTier.OLED_ZERO_BLUR].
+ * Provides ONE demand-driven animation clock for all descendant [FaserfSkeleton] instances.
+ * The frame loop runs ONLY while at least 1 [FaserfSkeleton] is mounted, lifecycle is `STARTED`,
+ * Power Saver mode is OFF, and [tier] != [FaserfGlassTier.OLED_ZERO_BLUR].
  */
 @Composable
 fun FaserfSkeletonClockProvider(
     tier: FaserfGlassTier = LocalFaserfGlassTier.current,
     content: @Composable () -> Unit,
 ) {
-    if (tier == FaserfGlassTier.OLED_ZERO_BLUR) {
-        CompositionLocalProvider(LocalSkeletonPhase provides null, content = content)
-        return
+    val clock = remember { SkeletonClockState() }
+    val isStarted = rememberIsLifecycleAtLeast(Lifecycle.State.STARTED)
+    val powerSave = rememberIsPowerSaveMode()
+    val enabled = tier != FaserfGlassTier.OLED_ZERO_BLUR && !powerSave
+    val shouldRun = enabled && isStarted && clock.subscribers > 0
+
+    LaunchedEffect(shouldRun, clock) {
+        if (!shouldRun) return@LaunchedEffect
+        val durationNanos = 1_350_000_000f
+        val startNanos = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                val t = ((now - startNanos) % durationNanos.toLong()) / durationNanos
+                clock.setPhase(-0.8f + t * 2.6f)
+            }
+        }
     }
-    val transition = rememberInfiniteTransition(label = "faserf_skeleton_clock")
-    val phase = transition.animateFloat(
-        initialValue = -0.8f,
-        targetValue = 1.8f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1350, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "faserf_skeleton_shared_shift",
+
+    CompositionLocalProvider(
+        LocalSkeletonClock provides if (enabled) clock else null,
+        LocalSkeletonPhase provides if (enabled) clock.phase else null,
+        content = content,
     )
-    CompositionLocalProvider(LocalSkeletonPhase provides phase, content = content)
 }
 
 /**
- * Tier-aware skeleton placeholder. Reads [LocalSkeletonPhase] strictly inside the draw phase
- * (`drawBehind`) so shimmer ticks never trigger Compose recomposition.
- * Falls back to a flat static surface when [LocalFaserfGlassTier] is [FaserfGlassTier.OLED_ZERO_BLUR]
- * or no clock provider is installed.
+ * Tier-aware skeleton placeholder. Registers with [LocalSkeletonClock] only while mounted and
+ * reads [LocalSkeletonPhase] strictly inside `drawBehind` so shimmer ticks never recompose.
  */
 @Composable
 fun FaserfSkeleton(
@@ -131,10 +167,15 @@ fun FaserfSkeleton(
     highlightColor: Color = FaserfDarkColors.Surface3,
 ) {
     val tier = LocalFaserfGlassTier.current
+    val clock = LocalSkeletonClock.current
     val sharedPhase = LocalSkeletonPhase.current
     if (tier == FaserfGlassTier.OLED_ZERO_BLUR || sharedPhase == null) {
         Box(modifier = modifier.clip(shape).background(baseColor, shape))
         return
+    }
+    DisposableEffect(clock) {
+        clock?.acquire()
+        onDispose { clock?.release() }
     }
     Box(
         modifier = modifier

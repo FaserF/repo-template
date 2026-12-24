@@ -89,48 +89,103 @@ class InMemoryCastPairedPeerStore : CastPairedPeerStore {
 /**
  * Atomic JSON-file-backed [CastPairedPeerStore] for Desktop JVM and simple Android setups.
  *
- * Uses temp-file + atomic rename writes and attempts POSIX `0600` file permissions.
+ * Uses lazy on-demand disk loading, debounced background [touch] writes, temp-file + atomic
+ * rename writes, and attempts POSIX `0600` file permissions.
  * Strictly stores [CastPairedPeer] pairing entries only (never media server tokens).
  */
-class JsonFileCastPairedPeerStore(private val file: File) : CastPairedPeerStore {
+class JsonFileCastPairedPeerStore(
+    private val file: File,
+    private val touchDebounceMs: Long = 2_000L,
+) : CastPairedPeerStore {
     private val lock = Any()
     private val peers = LinkedHashMap<String, CastPairedPeer>()
+    private var loaded = false
+    private var dirtyTouch = false
+    private var touchFlushFuture: java.util.concurrent.ScheduledFuture<*>? = null
 
-    init {
-        synchronized(lock) { loadLocked() }
+    override fun get(peerId: String): CastPairedPeer? = synchronized(lock) {
+        ensureLoadedLocked()
+        peers[peerId]
     }
 
-    override fun get(peerId: String): CastPairedPeer? = synchronized(lock) { peers[peerId] }
-
     override fun getAll(): List<CastPairedPeer> = synchronized(lock) {
+        ensureLoadedLocked()
         peers.values.sortedByDescending { it.lastSeenMs }
     }
 
     override fun upsert(peer: CastPairedPeer) {
         synchronized(lock) {
+            ensureLoadedLocked()
             peers[peer.peerId] = peer
+            cancelPendingTouchLocked()
             saveLocked()
         }
     }
 
     override fun remove(peerId: String): Boolean = synchronized(lock) {
+        ensureLoadedLocked()
         val removed = peers.remove(peerId) != null
-        if (removed) saveLocked()
+        if (removed) {
+            cancelPendingTouchLocked()
+            saveLocked()
+        }
         removed
     }
 
     override fun touch(peerId: String, timestampMs: Long) {
         synchronized(lock) {
+            ensureLoadedLocked()
             val existing = peers[peerId] ?: return
             peers[peerId] = existing.copy(lastSeenMs = timestampMs)
-            saveLocked()
+            dirtyTouch = true
+            if (touchDebounceMs <= 0L) {
+                dirtyTouch = false
+                saveLocked()
+            } else if (touchFlushFuture == null) {
+                touchFlushFuture = touchWriter.schedule(
+                    { flush() },
+                    touchDebounceMs,
+                    java.util.concurrent.TimeUnit.MILLISECONDS,
+                )
+            }
         }
     }
 
     override fun clear() {
         synchronized(lock) {
+            loaded = true
             peers.clear()
+            cancelPendingTouchLocked()
             saveLocked()
+        }
+    }
+
+    /** Flushes any pending debounced [touch] updates immediately. */
+    fun flush() {
+        synchronized(lock) {
+            touchFlushFuture?.cancel(false)
+            touchFlushFuture = null
+            if (!dirtyTouch) return
+            dirtyTouch = false
+            saveLocked()
+        }
+    }
+
+    private fun ensureLoadedLocked() {
+        if (loaded) return
+        loaded = true
+        loadLocked()
+    }
+
+    private fun cancelPendingTouchLocked() {
+        touchFlushFuture?.cancel(false)
+        touchFlushFuture = null
+        dirtyTouch = false
+    }
+
+    companion object {
+        private val touchWriter = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "cast-peer-store-writer").apply { isDaemon = true }
         }
     }
 

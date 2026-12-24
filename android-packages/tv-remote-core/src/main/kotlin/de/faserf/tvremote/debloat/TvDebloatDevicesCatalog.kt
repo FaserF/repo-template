@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.debloat
 
+import de.faserf.ecosystem.http.FaserfHttpPool
 import de.faserf.ecosystem.logging.FaserfLogger
 import de.faserf.tvremote.devices.TvKeyValueStore
 import de.faserf.tvremote.transport.AdbWirelessPairing
@@ -44,10 +45,7 @@ data class ProtectedCatalogData(
  */
 class TvDebloatDevicesCatalog(
     private val store: TvKeyValueStore,
-    private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(12, TimeUnit.SECONDS)
-        .build(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 12_000),
     defaultBaseUrl: String = DEFAULT_BASE_URL,
 ) {
     var baseUrl: String = defaultBaseUrl.trimEnd('/')

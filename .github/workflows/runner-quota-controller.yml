@@ -34,7 +34,7 @@ concurrency:
 jobs:
   quota-controller:
     name: Sync Private Repo Runner Mode
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: Check Bot App Secrets
@@ -82,16 +82,16 @@ jobs:
           CLEANUP_LEGACY: ${{ github.event.inputs.cleanup_legacy || 'false' }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
-          ARGS=""
+          ARGS=()
           if [ "$DRY_RUN" = "true" ]; then
-            ARGS="$ARGS --dry-run"
+            ARGS+=(--dry-run)
           fi
           if [ "$EVENT_NAME" = "repository_dispatch" ]; then
-            ARGS="$ARGS --force-state false"
+            ARGS+=(--force-state false)
           elif [ "$FORCE_STATE" = "true" ] || [ "$FORCE_STATE" = "false" ]; then
-            ARGS="$ARGS --force-state $FORCE_STATE"
+            ARGS+=(--force-state "$FORCE_STATE")
           fi
           if [ "$CLEANUP_LEGACY" = "true" ]; then
-            ARGS="$ARGS --cleanup-legacy"
+            ARGS+=(--cleanup-legacy)
           fi
-          python3 scripts/runner_quota_controller.py $ARGS
+          python3 scripts/runner_quota_controller.py "${ARGS[@]}"
