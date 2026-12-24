@@ -1,0 +1,42 @@
+# Reusable Virtual Android 15 stack for Dell Precision, Oracle VM (Komodo), local dev, and CI.
+# Usage:
+#   docker compose up -d
+#   docker compose --profile web up -d   # includes optional scrcpy-web viewer
+services:
+  virtual-android:
+    image: ${VIRTUAL_ANDROID_IMAGE:-ghcr.io/faserf/virtual-android:15}
+    container_name: ${VIRTUAL_ANDROID_CONTAINER_NAME:-faserf-virtual-android}
+    privileged: true
+    restart: unless-stopped
+    ports:
+      - "${VIRTUAL_ANDROID_ADB_BIND:-127.0.0.1:5555}:5555"
+    volumes:
+      - virtual_android_data:/data
+    command:
+      - androidboot.redroid_gpu_mode=${REDROID_GPU_MODE:-guest}
+      - androidboot.use_memfd=1
+      - androidboot.redroid_width=${REDROID_WIDTH:-1920}
+      - androidboot.redroid_height=${REDROID_HEIGHT:-1080}
+      - androidboot.redroid_dpi=${REDROID_DPI:-320}
+    healthcheck:
+      test: ["CMD-SHELL", "getprop sys.boot_completed | grep -q 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 25s
+
+  scrcpy-web:
+    image: ${SCRCPY_WEB_IMAGE:-shmayro/scrcpy-web:latest}
+    container_name: ${SCRCPY_WEB_CONTAINER_NAME:-faserf-virtual-android-web}
+    profiles: ["web"]
+    restart: unless-stopped
+    depends_on:
+      - virtual-android
+    ports:
+      - "${SCRCPY_WEB_BIND:-127.0.0.1:8000}:8000"
+    environment:
+      - ADB_HOST=virtual-android
+      - ADB_PORT=5555
+
+volumes:
+  virtual_android_data:

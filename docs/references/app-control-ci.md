@@ -26,7 +26,8 @@ Runs two parallel jobs with finite timeouts (`<= 30m`) and non-tag concurrency c
 
 Uses a **uniform containerized Virtual Android runtime** across both self-hosted Dell workers (`["self-hosted", "linux", "dell-worker"]`) and `ubuntu-latest`:
 
-- **Prebuilt image**: `redroid/redroid:15.0.0_64only-latest` (configurable via `virtual_android_image`).
+- **Prebuilt image**: `ghcr.io/faserf/virtual-android:15` (built from `docker/virtual-android/Dockerfile` over `redroid/redroid:15.0.0_64only-latest` via `build-virtual-android.yml`; falls back automatically to local Dockerfile build or upstream `redroid:15`).
+- **Provisioning**: Runs `docker/virtual-android/provision-android.sh` to install the APK **without** pre-granting runtime permissions (no `adb install -g`), optionally set Default HOME Launcher (`set_home_launcher`), and trigger HA Dev OIDC / central account sync via `faserf-ctl` when env vars are set.
 - **Connection strategy**: Reuses `adb_target` / `VIRTUAL_ANDROID_ADB` when provided and reachable; otherwise boots an ephemeral local Redroid container with `androidboot.redroid_gpu_mode=guest` and `androidboot.use_memfd=1` on `127.0.0.1:5555` and cleans it up on exit.
 - **Test runners**:
   - `faserf-ctl` flows via `common_flows_dir` and `ctl_flows_dir` (`--target adb`, emits `.e2e-out/android-ctl-junit.xml`).

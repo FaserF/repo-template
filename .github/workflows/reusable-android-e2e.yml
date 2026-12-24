@@ -19,6 +19,14 @@ on:
         description: "Optional explicit component to launch (e.g. com.example/.MainActivity)"
         type: string
         default: ""
+      set_home_launcher:
+        description: "Set target package as Default HOME launcher without pre-granting runtime permissions"
+        type: boolean
+        default: false
+      home_activity:
+        description: "Optional explicit HOME activity component for cmd package set-home-activity"
+        type: string
+        default: ""
       dpad_smoke_keys:
         description: "Optional space-separated Android keycodes to replay during smoke test"
         type: string
@@ -56,9 +64,9 @@ on:
         type: string
         default: ""
       virtual_android_image:
-        description: "Prebuilt Virtual Android Docker image used uniformly on Dell self-hosted and ubuntu-latest"
+        description: "Prebuilt Virtual Android Docker image (falls back to docker/virtual-android/Dockerfile or redroid:15)"
         type: string
-        default: "redroid/redroid:15.0.0_64only-latest"
+        default: "ghcr.io/faserf/virtual-android:15"
       continue_on_unavailable:
         description: "Warn, report in summary, and succeed when Virtual Android / ADB is offline"
         type: boolean
@@ -68,7 +76,7 @@ on:
         type: string
         default: "auto"
       template_ref:
-        description: "FaserF/repo-template ref used to install faserf-ctl"
+        description: "FaserF/repo-template ref used to install faserf-ctl & provisioning helpers"
         type: string
         default: "v10"
       python_version:
@@ -95,14 +103,15 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Checkout repo-template (faserf-ctl)
-        if: ${{ inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '' }}
+      - name: Checkout repo-template (faserf-ctl & virtual-android)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
           ref: ${{ inputs.template_ref }}
           path: .repo-template
-          sparse-checkout: packages/faserf-ctl
+          sparse-checkout: |
+            packages/faserf-ctl
+            docker/virtual-android
 
       - name: Setup Python & faserf-ctl
         if: ${{ inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '' }}
@@ -146,7 +155,20 @@ jobs:
           if [ -n "$TARGET" ] && command -v adb >/dev/null 2>&1 && probe_adb "$TARGET"; then
             echo "Connected to existing Virtual Android target: $TARGET"
           elif command -v docker >/dev/null 2>&1 && command -v adb >/dev/null 2>&1; then
-            echo "Starting prebuilt Virtual Android container ($VIRTUAL_ANDROID_IMAGE)..."
+            IMAGE_TO_RUN="$VIRTUAL_ANDROID_IMAGE"
+            if ! docker image inspect "$IMAGE_TO_RUN" >/dev/null 2>&1 && ! docker pull "$IMAGE_TO_RUN" >/dev/null 2>&1; then
+              if [ -f ".repo-template/docker/virtual-android/Dockerfile" ]; then
+                echo "Image '$IMAGE_TO_RUN' unavailable; building local docker/virtual-android/Dockerfile..."
+                if docker build -t faserf-virtual-android:local .repo-template/docker/virtual-android >/dev/null 2>&1; then
+                  IMAGE_TO_RUN="faserf-virtual-android:local"
+                else
+                  IMAGE_TO_RUN="redroid/redroid:15.0.0_64only-latest"
+                fi
+              else
+                IMAGE_TO_RUN="redroid/redroid:15.0.0_64only-latest"
+              fi
+            fi
+            echo "Starting prebuilt Virtual Android container ($IMAGE_TO_RUN)..."
             docker rm -f faserf-virtual-android >/dev/null 2>&1 || true
             BINDER_ARGS=""
             if [ -d /dev/binderfs ]; then
@@ -157,7 +179,7 @@ jobs:
             # shellcheck disable=SC2086
             if docker run -d --name faserf-virtual-android --privileged $BINDER_ARGS \
               -p 127.0.0.1:5555:5555 \
-              "$VIRTUAL_ANDROID_IMAGE" \
+              "$IMAGE_TO_RUN" \
               androidboot.redroid_gpu_mode=guest \
               androidboot.use_memfd=1 >/dev/null 2>&1; then
               STARTED_CONTAINER="true"
@@ -200,12 +222,14 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Connected to Virtual Android ($TARGET, Android $VER, container=$STARTED_CONTAINER)"
 
-      - name: Install APK & Verify Package Version
+      - name: Provision Virtual Android (Install APK without Pre-Granted Permissions)
         if: steps.adb-check.outputs.available == 'true'
         env:
           ADB_TARGET: ${{ steps.adb-check.outputs.target }}
           INPUT_APK_PATH: ${{ inputs.apk_path }}
           PACKAGE_NAME: ${{ inputs.package_name }}
+          SET_HOME_LAUNCHER: ${{ inputs.set_home_launcher }}
+          HOME_ACTIVITY: ${{ inputs.home_activity }}
         run: |
           mkdir -p .e2e-out
           APK_FILE=""
@@ -214,18 +238,12 @@ jobs:
           elif [ -d .e2e-apk ]; then
             APK_FILE="$(find .e2e-apk -name '*.apk' | head -n 1 || true)"
           fi
-          if [ -n "$APK_FILE" ]; then
-            echo "Installing APK: $APK_FILE"
-            if ! INSTALL_OUT="$(adb -s "$ADB_TARGET" install -r -g "$APK_FILE" 2>&1)"; then
-              echo "$INSTALL_OUT"
-              if [ -n "$PACKAGE_NAME" ] && echo "$INSTALL_OUT" | grep -Eq "INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_VERSION_DOWNGRADE"; then
-                adb -s "$ADB_TARGET" uninstall "$PACKAGE_NAME" || true
-                adb -s "$ADB_TARGET" install -r -g "$APK_FILE"
-              else
-                exit 1
-              fi
-            fi
-          fi
+          PROV_ARGS=(--target "$ADB_TARGET")
+          [ -n "$APK_FILE" ] && PROV_ARGS+=(--apk "$APK_FILE")
+          [ -n "$PACKAGE_NAME" ] && PROV_ARGS+=(--package "$PACKAGE_NAME")
+          [ "$SET_HOME_LAUNCHER" = "true" ] && PROV_ARGS+=(--set-home)
+          [ -n "$HOME_ACTIVITY" ] && PROV_ARGS+=(--home-activity "$HOME_ACTIVITY")
+          bash .repo-template/docker/virtual-android/provision-android.sh "${PROV_ARGS[@]}"
           if [ -n "$PACKAGE_NAME" ]; then
             adb -s "$ADB_TARGET" shell dumpsys package "$PACKAGE_NAME" | grep -m1 versionName | tee .e2e-out/version.txt || true
           fi

@@ -1,0 +1,60 @@
+name: Build & Publish Virtual Android Image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docker/virtual-android/**"
+      - ".github/workflows/build-virtual-android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "docker/virtual-android/**"
+      - ".github/workflows/build-virtual-android.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: build-virtual-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-virtual-android:
+    name: Build & Push ghcr.io/faserf/virtual-android:15
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push Multi-Arch Virtual Android 15 Image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: docker/virtual-android
+          file: docker/virtual-android/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ghcr.io/faserf/virtual-android:15
+            ghcr.io/faserf/virtual-android:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
