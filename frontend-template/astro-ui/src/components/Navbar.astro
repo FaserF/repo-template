@@ -263,6 +263,7 @@ const langCodes = languages.map((l) => l.code);
       const syncLang = (lang) => {
         const cur = lang || detectLang();
         if (currentLabel) currentLabel.textContent = cur.toUpperCase();
+        if (trigger) trigger.setAttribute("aria-label", `Language: ${cur.toUpperCase()}`);
         document.querySelectorAll("[data-set-lang]").forEach((btn) => {
           const active = btn.getAttribute("data-set-lang") === cur;
           btn.classList.toggle("is-active", active);

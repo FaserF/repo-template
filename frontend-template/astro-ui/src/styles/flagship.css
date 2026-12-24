@@ -8,6 +8,17 @@
   .faserf-theme-img {
     display: block;
     width: 100%;
+    max-width: 100%;
+    height: auto;
+    overflow: hidden;
+    border-radius: var(--faserf-radius-md, 14px);
+  }
+  .faserf-theme-img img,
+  .faserf-showcase__panel-inner img,
+  .faserf-bento-card__media img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
     height: auto;
     border-radius: var(--faserf-radius-md, 14px);
   }
@@ -167,11 +178,17 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
     gap: var(--faserf-space-lg, 1.5rem);
     align-items: center;
+    min-width: 0;
+    overflow: hidden;
     padding: var(--faserf-space-lg, 1.5rem);
     border-radius: var(--faserf-radius-lg, 18px);
     border: 1px solid var(--faserf-glass-border, var(--faserf-border));
     background: var(--faserf-glass-surface-2, var(--faserf-surface));
     box-shadow: var(--faserf-shadow-2), inset 0 1px 0 var(--faserf-glass-highlight, transparent);
+  }
+  .faserf-showcase__panel-inner > * {
+    min-width: 0;
+    overflow: hidden;
   }
   @media (max-width: 860px) {
     .faserf-showcase__panel-inner { grid-template-columns: 1fr; }
@@ -237,6 +254,8 @@
   .faserf-bento-card__media {
     margin-top: auto;
     padding-top: 0.5rem;
+    min-width: 0;
+    overflow: hidden;
   }
 
   /* ComparisonMatrix & ProjectNoticeCard */
