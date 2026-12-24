@@ -179,9 +179,8 @@ ${layoutLines.join("\n")}
     --ha-list-padding: 8px 0;
     --ha-list-gap: 4px;
 
-    /* ── Deprecated v4 Aliases (remove in v6.0.0) ── */
+    /* ── Deprecated v4 Aliases (clean 3-tier surface hierarchy preserved) ── */
     --faserf-surface-1: var(--faserf-bg);
-    --faserf-surface-2: var(--faserf-surface);
     --faserf-surface-elevated: var(--faserf-surface-2);
     --faserf-text-primary: var(--faserf-text);
     --faserf-text-secondary: var(--faserf-text-muted);
@@ -212,7 +211,7 @@ ${layoutLines.join("\n")}
     --faserf-loss: var(--faserf-err);
     --faserf-loss-bg: var(--faserf-err-soft);
     --faserf-neutral-pill: color-mix(in oklch, var(--faserf-text-muted) 14%, transparent);
-    --faserf-theme-name: "FaserF v5 Auto";
+    --faserf-theme-name: "FaserF v10 Auto";
   }
 }
 
@@ -236,7 +235,6 @@ ${layoutLines.join("\n")}
   .faserf-gpu-layer {
     transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
-    will-change: transform, opacity;
     contain: layout style;
   }
 
@@ -313,17 +311,6 @@ ${layoutLines.join("\n")}
     --faserf-density-row: 2.5rem;
   }
 
-  [data-amoled="true"] {
-    color-scheme: dark;
-    --faserf-bg: oklch(0 0 0);
-    --faserf-surface: oklch(0.09 0.005 265);
-    --faserf-surface-2: oklch(0.13 0.008 265);
-    --faserf-surface-3: oklch(0.18 0.010 265);
-    --faserf-glass-surface-1: oklch(1 0 0 / 0.03);
-    --faserf-glass-surface-2: oklch(1 0 0 / 0.055);
-    --faserf-glass-surface-3: oklch(0.07 0.004 265 / 0.92);
-  }
-
   .faserf-card-interactive {
     transition:
       transform var(--faserf-duration-base) var(--faserf-ease-emphasized),
@@ -344,7 +331,6 @@ ${layoutLines.join("\n")}
     transition:
       opacity 540ms var(--faserf-ease-emphasized),
       transform 540ms var(--faserf-ease-emphasized);
-    will-change: transform, opacity;
   }
 
   .faserf-reveal.is-visible {

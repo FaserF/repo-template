@@ -1,0 +1,15 @@
+{
+  "name": "FaserF Light",
+  "type": "light",
+  "colors": {
+    "background": "#fafafa",
+    "surface": "#ffffff",
+    "accent": "#4873de",
+    "text": "#09090b",
+    "muted": "#52525b",
+    "border": "#e4e4e7",
+    "success": "#006c28",
+    "warning": "#9d5400",
+    "error": "#b71824"
+  }
+}

@@ -1,39 +1,63 @@
-"""Validate cross-platform Material You / M3 Expressive + Glassmorphism design tokens."""
+"""Validate unified v10 FaserF DTCG design tokens across CSS, Dart, and Kotlin targets."""
 
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TOKENS_JSON = ROOT / "shared" / "design" / "m3-expressive-tokens.json"
-TOKENS_CSS = ROOT / "shared" / "design" / "m3-expressive.css"
-TOKENS_KT = ROOT / "templates" / "android-core" / "theme" / "M3ExpressiveTokens.kt"
+TOKENS_JSON = ROOT / "frontend-template" / "shared-tokens" / "faserf-tokens.json"
+TOKENS_CSS = ROOT / "frontend-template" / "shared-tokens" / "faserf-tokens.css"
+THEMES_CSS = ROOT / "frontend-template" / "shared-tokens" / "faserf-themes.css"
+TOKENS_DART = ROOT / "frontend-template" / "shared-tokens" / "faserf_tokens.dart"
+TOKENS_KT = (
+    ROOT
+    / "android-packages"
+    / "compose-designsystem"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "de"
+    / "faserf"
+    / "designsystem"
+    / "tokens"
+    / "FaserfColorTokens.kt"
+)
 
-HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
-
-def test_m3_expressive_tokens_json_valid() -> None:
+def test_v10_tokens_ssot_valid() -> None:
     data = json.loads(TOKENS_JSON.read_text(encoding="utf-8"))
-    assert data["name"] == "faserf-m3-expressive-glass"
-    for key in ("pill", "xl", "lg", "md", "sm"):
-        assert isinstance(data["radii_dp"][key], int) and data["radii_dp"][key] > 0
-    for name, value in data["colors_dark"].items():
-        assert HEX_RE.match(value), f"Invalid hex color for {name}: {value}"
-    assert data["glass"]["disable_blur_on_low_ram_tv"] is True
+    assert data["meta"]["version"] == "10.0.0"
+    assert set(data["color"]["eco"].keys()) == {
+        "app",
+        "ha",
+        "jellyfin",
+        "infra",
+        "nexscore",
+        "switchcraft",
+    }
+    assert set(data["color"]["brand"].keys()) == {
+        "indigo-emerald",
+        "navy-cyan",
+        "fintech",
+        "media",
+        "infra",
+    }
 
 
-def test_css_and_kotlin_mirror_primary_colors() -> None:
-    data = json.loads(TOKENS_JSON.read_text(encoding="utf-8"))
+def test_generated_targets_aligned_with_v10_ssot() -> None:
     css = TOKENS_CSS.read_text(encoding="utf-8")
+    themes = THEMES_CSS.read_text(encoding="utf-8")
+    dart = TOKENS_DART.read_text(encoding="utf-8")
     kt = TOKENS_KT.read_text(encoding="utf-8")
-    for key in (
-        "surface_base",
-        "accent_primary",
-        "accent_secondary",
-        "accent_tertiary",
-    ):
-        hex_val = data["colors_dark"][key]
-        assert hex_val.lower() in css.lower(), f"Missing {hex_val} in CSS"
-        assert f"0xFF{hex_val[1:].upper()}" in kt, f"Missing {hex_val} in Kotlin"
+
+    assert "FaserF Design Tokens v10.0.0" in css
+    assert "--faserf-surface-2: var(--faserf-surface);" not in css
+    assert '[data-amoled="true"]' not in css
+    for eco in ("app", "ha", "jellyfin", "infra", "nexscore", "switchcraft"):
+        assert f'[data-faserf-eco="{eco}"]' in themes
+    for brand in ("indigo-emerald", "navy-cyan", "fintech", "media", "infra"):
+        assert f'[data-faserf-brand="{brand}"]' in themes
+    assert "FaserF Design Tokens v10.0.0" in dart
+    assert "FaserF Design Tokens v10.0.0" in kt
+    assert "object FaserfEcoAccents" in kt

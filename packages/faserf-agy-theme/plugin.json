@@ -1,8 +1,8 @@
 {
   "name": "faserf-agy-theme",
-  "displayName": "FaserF Dark",
-  "version": "8.4.0",
-  "description": "Official FaserF v8 Dark UI theme — deep royal cobalt-indigo (#3b5bdb), 3-tier obsidian-navy glassmorphism, frosted reading-column framing, and the cute dynamic Living Cyber-Orb mascot reacting to season, time of day, and weather.",
+  "displayName": "FaserF v10",
+  "version": "10.0.0",
+  "description": "Official FaserF v10 UI theme suite (Light, Dark, OLED) derived 100% from @faserf/tokens W3C DTCG OKLCH tokens with the animated Living Cyber-Orb mascot.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "FaserF",
@@ -12,7 +12,7 @@
   "repository": "https://github.com/FaserF/repo-template",
   "suggestedPrompts": [
     "Update my FaserF Dark mascot scene to live weather",
-    "Preview FaserF Dark summer dusk rain mascot",
-    "Check WCAG AA contrast ratios for FaserF Dark v3"
+    "Preview FaserF OLED theme contrast ratios",
+    "Check WCAG AA contrast ratios for FaserF v10 themes"
   ]
 }

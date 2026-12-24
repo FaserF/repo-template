@@ -1,0 +1,62 @@
+{
+  "id": "faserf-light",
+  "label": "FaserF Light",
+  "mode": "light",
+  "seeds": {
+    "background": "#fafafa",
+    "foreground": "#09090b",
+    "primary": "#4873de",
+    "primaryForeground": "#010203",
+    "codeForeground": "#006460",
+    "sidebar": "#ffffff",
+    "card": "#ffffff",
+    "homeGlow": "#4873de47",
+    "border": "#09090b14",
+    "cardBorder": "#1017231c",
+    "link": "#1e41a8",
+    "success": "#006c28",
+    "warning": "#9d5400",
+    "error": "#b71824",
+    "sidebarStrong": "#fafafa",
+    "cardStrong": "#f4f4f5",
+    "borderStrong": "#09090b75",
+    "cardBorderStrong": "#10172333"
+  },
+  "syntax": {
+    "comment": "#64646d",
+    "punctuation": "#52525b",
+    "property": "#006460",
+    "deleted": "#b71824",
+    "inserted": "#006c28",
+    "tag": "#1e41a8",
+    "constant": "#9d5400",
+    "number": "#9d5400",
+    "string": "#006c28",
+    "attrName": "#006460",
+    "builtin": "#6022a2",
+    "operator": "#52525b",
+    "variable": "#09090b",
+    "attrValue": "#006c28",
+    "keyword": "#6022a2",
+    "function": "#1e41a8",
+    "className": "#9d5400",
+    "regex": "#006460"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/home.svg",
+      "rendering": "auto",
+      "opacity": 0.22
+    },
+    "chat": {
+      "src": "assets/chat.svg",
+      "rendering": "auto",
+      "opacity": 0.16
+    },
+    "chatColumn": {
+      "src": "assets/chat-column.svg",
+      "rendering": "auto",
+      "opacity": 0.18
+    }
+  }
+}

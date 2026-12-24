@@ -1,0 +1,62 @@
+{
+  "id": "faserf-oled",
+  "label": "FaserF OLED",
+  "mode": "dark",
+  "seeds": {
+    "background": "#000000",
+    "foreground": "#f4f7fa",
+    "primary": "#4873de",
+    "primaryForeground": "#010203",
+    "codeForeground": "#51cec7",
+    "sidebar": "#040507",
+    "card": "#040507",
+    "homeGlow": "#4873de47",
+    "border": "#ffffff21",
+    "cardBorder": "#ffffff21",
+    "link": "#88afff",
+    "success": "#4ac06c",
+    "warning": "#f5a91f",
+    "error": "#f75d59",
+    "sidebarStrong": "#000000",
+    "cardStrong": "#0b0d12",
+    "borderStrong": "#6a727d",
+    "cardBorderStrong": "#ffffff38"
+  },
+  "syntax": {
+    "comment": "#79818b",
+    "punctuation": "#9fa9b4",
+    "property": "#51cec7",
+    "deleted": "#f75d59",
+    "inserted": "#4ac06c",
+    "tag": "#88afff",
+    "constant": "#f5a91f",
+    "number": "#f5a91f",
+    "string": "#4ac06c",
+    "attrName": "#51cec7",
+    "builtin": "#c099ff",
+    "operator": "#9fa9b4",
+    "variable": "#f4f7fa",
+    "attrValue": "#4ac06c",
+    "keyword": "#c099ff",
+    "function": "#88afff",
+    "className": "#f5a91f",
+    "regex": "#51cec7"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/home.svg",
+      "rendering": "auto",
+      "opacity": 0.96
+    },
+    "chat": {
+      "src": "assets/chat.svg",
+      "rendering": "auto",
+      "opacity": 0.78
+    },
+    "chatColumn": {
+      "src": "assets/chat-column.svg",
+      "rendering": "auto",
+      "opacity": 0.85
+    }
+  }
+}

@@ -2,8 +2,8 @@
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "meta": {
     "name": "@faserf/tokens",
-    "version": "8.2.0",
-    "description": "Single source of truth for FaserF v8.0 design tokens (W3C DTCG format)"
+    "version": "10.0.0",
+    "description": "Single source of truth for FaserF v10.0 design tokens (W3C DTCG format)"
   },
   "color": {
     "theme": {
@@ -17,7 +17,7 @@
         "text-muted": { "$type": "color", "$value": "oklch(0.442 0.015 286)", "$description": "Muted text (#52525B)" },
         "text-subtle": { "$type": "color", "$value": "oklch(0.505 0.014 286)", "$description": "Subtle caption text (>=4.5:1)" },
         "border": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.08)", "$description": "Crisp 1px hairline border" },
-        "border-strong": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.18)", "$description": "Hover/strong hairline border" },
+        "border-strong": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.46)", "$description": "Hover/strong hairline border (>=3:1 alpha-composited on bg/surface)" },
         "ok": { "$type": "color", "$value": "oklch(0.46 0.14 150)", "$description": "Success / positive semantic color" },
         "ok-soft": { "$type": "color", "$value": "oklch(0.46 0.14 150 / 0.12)", "$description": "Soft success background" },
         "on-ok": { "$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on ok fill" },
@@ -50,7 +50,7 @@
         "text-muted": { "$type": "color", "$value": "oklch(0.712 0.012 286)", "$description": "Muted text (#A1A1AA, >=4.5:1)" },
         "text-subtle": { "$type": "color", "$value": "oklch(0.640 0.012 286)", "$description": "Subtle caption text" },
         "border": { "$type": "color", "$value": "oklch(1 0 0 / 0.08)", "$description": "Crisp 1px hairline border" },
-        "border-strong": { "$type": "color", "$value": "oklch(1 0 0 / 0.16)", "$description": "Hover/strong hairline border" },
+        "border-strong": { "$type": "color", "$value": "oklch(1 0 0 / 0.38)", "$description": "Hover/strong hairline border (>=3:1 alpha-composited on bg/surface)" },
         "ok": { "$type": "color", "$value": "oklch(0.72 0.16 150)", "$description": "Success / positive semantic color" },
         "ok-soft": { "$type": "color", "$value": "oklch(0.72 0.16 150 / 0.16)", "$description": "Soft success background" },
         "on-ok": { "$type": "color", "$value": "oklch(0.12 0.015 150)", "$description": "Text on ok fill" },
@@ -167,6 +167,81 @@
         "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.15 30)" },
         "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.16 30)" },
         "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.15 30)" }
+      }
+    },
+    "brand": {
+      "indigo-emerald": {
+        "$description": "Indigo primary with emerald secondary brand preset",
+        "l": 0.56,
+        "c": 0.205,
+        "h": 277,
+        "accent": { "$type": "color", "$value": "oklch(0.56 0.205 277)" },
+        "on-accent": { "$type": "color", "$value": "oklch(0.99 0.005 277)" },
+        "accent-text-light": { "$type": "color", "$value": "oklch(0.45 0.20 277)" },
+        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.14 277)" },
+        "focus-ring-light": { "$type": "color", "$value": "oklch(0.50 0.20 277)" },
+        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.16 277)" },
+        "secondary": { "$type": "color", "$value": "oklch(0.696 0.149 162)" },
+        "secondary-soft": { "$type": "color", "$value": "oklch(0.696 0.149 162 / 0.14)" }
+      },
+      "navy-cyan": {
+        "$description": "Deep navy dark surfaces with cyan primary and violet secondary",
+        "l": 0.78,
+        "c": 0.155,
+        "h": 215,
+        "accent": { "$type": "color", "$value": "oklch(0.78 0.155 215)" },
+        "on-accent": { "$type": "color", "$value": "oklch(0.14 0.03 255)" },
+        "accent-text-light": { "$type": "color", "$value": "oklch(0.46 0.14 220)" },
+        "accent-text-dark": { "$type": "color", "$value": "oklch(0.80 0.14 215)" },
+        "focus-ring-light": { "$type": "color", "$value": "oklch(0.50 0.14 220)" },
+        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.76 0.14 215)" },
+        "secondary": { "$type": "color", "$value": "oklch(0.50 0.21 305)" },
+        "secondary-soft": { "$type": "color", "$value": "oklch(0.50 0.21 305 / 0.16)" },
+        "dark-surfaces": {
+          "bg": { "$type": "color", "$value": "oklch(0.16 0.055 268)" },
+          "surface": { "$type": "color", "$value": "oklch(0.21 0.06 268)" },
+          "surface-2": { "$type": "color", "$value": "oklch(0.26 0.065 268)" },
+          "surface-3": { "$type": "color", "$value": "oklch(0.31 0.07 268)" }
+        }
+      },
+      "fintech": {
+        "$description": "Emerald primary with blue secondary for fintech dashboards",
+        "l": 0.62,
+        "c": 0.17,
+        "h": 155,
+        "accent": { "$type": "color", "$value": "oklch(0.62 0.17 155)" },
+        "on-accent": { "$type": "color", "$value": "oklch(0.10 0.02 155)" },
+        "accent-text-light": { "$type": "color", "$value": "oklch(0.43 0.15 155)" },
+        "accent-text-dark": { "$type": "color", "$value": "oklch(0.78 0.14 155)" },
+        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.15 155)" },
+        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.74 0.14 155)" },
+        "secondary": { "$type": "color", "$value": "oklch(0.60 0.15 240)" }
+      },
+      "media": {
+        "$description": "Violet primary with blue secondary for media applications",
+        "l": 0.55,
+        "c": 0.20,
+        "h": 300,
+        "accent": { "$type": "color", "$value": "oklch(0.55 0.20 300)" },
+        "on-accent": { "$type": "color", "$value": "oklch(0.99 0.005 300)" },
+        "accent-text-light": { "$type": "color", "$value": "oklch(0.42 0.19 300)" },
+        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.15 300)" },
+        "focus-ring-light": { "$type": "color", "$value": "oklch(0.46 0.19 300)" },
+        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.16 300)" },
+        "secondary": { "$type": "color", "$value": "oklch(0.60 0.15 240)" }
+      },
+      "infra": {
+        "$description": "Teal primary with emerald secondary for infrastructure tools",
+        "l": 0.60,
+        "c": 0.11,
+        "h": 190,
+        "accent": { "$type": "color", "$value": "oklch(0.60 0.11 190)" },
+        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 190)" },
+        "accent-text-light": { "$type": "color", "$value": "oklch(0.44 0.11 190)" },
+        "accent-text-dark": { "$type": "color", "$value": "oklch(0.78 0.11 190)" },
+        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.11 190)" },
+        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.11 190)" },
+        "secondary": { "$type": "color", "$value": "oklch(0.62 0.17 150)" }
       }
     }
   },

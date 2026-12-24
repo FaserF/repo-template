@@ -1,4 +1,4 @@
-# @faserf/tokens v5.0.0
+# @faserf/tokens v10.0.0
 
 Single source of truth for FaserF design tokens across Web, Home Assistant panels, Flutter, and Jetpack Compose.
 
@@ -19,11 +19,11 @@ node --test frontend-template/shared-tokens/tokens.test.ts
 
 ## Outputs
 
-- `faserf-tokens.css` — `@layer faserf.tokens`, OKLCH + `light-dark()`, `--faserf-accent-50..950` ramp, `@property` registrations, deprecated v4 aliases.
-- `faserf-themes.css` — `data-faserf-theme="auto|light|dark"`, `data-faserf-oled`, `data-faserf-eco`, self-hosted variable fonts, `forced-colors` & `prefers-contrast` modes.
-- `faserf-base.css` — `@layer faserf.base`, reset, `:focus-visible`, `100dvh`, safe-area helpers, `--faserf-tap-min` utility, reduced-motion defaults.
+- `faserf-tokens.css` — `@layer faserf.tokens`, OKLCH + `light-dark()`, `--faserf-accent-50..950` ramp, `@property` registrations, clean 3-tier surface hierarchy.
+- `faserf-themes.css` — `data-faserf-theme="auto|light|dark"`, `data-faserf-oled`, `data-faserf-eco` (6 presets), `data-faserf-brand` (5 presets), self-hosted variable fonts, `forced-colors` & `prefers-contrast` modes.
+- `faserf-base.css` — `@layer faserf.base`, reset, `:focus-visible`, `100dvh`, safe-area helpers, `--faserf-tap-min` utility, `tabular-nums` KPI/table rules, reduced-motion blur disabling.
 - `faserf_tokens.dart` — Flutter `Color` constants, `FaserfEcoAccents`, and `FaserfThemeData.build()`.
-- `faserf_tokens.kt` — Jetpack Compose `Color` objects.
+- `../../android-packages/compose-designsystem/src/main/kotlin/de/faserf/designsystem/tokens/FaserfColorTokens.kt` — Jetpack Compose `Color`, `Motion`, `Glass`, and `Tv` token objects.
 - `../ha-ui/tokens.css.ts` — Lit `haUiTokens` without hardcoded hex fallbacks.
 
 ## v4 → v5 Migration Table

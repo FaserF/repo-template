@@ -1,0 +1,15 @@
+{
+  "name": "FaserF OLED",
+  "type": "dark",
+  "colors": {
+    "background": "#000000",
+    "surface": "#040507",
+    "accent": "#4873de",
+    "text": "#f4f7fa",
+    "muted": "#9fa9b4",
+    "border": "#16181e",
+    "success": "#4ac06c",
+    "warning": "#f5a91f",
+    "error": "#f75d59"
+  }
+}

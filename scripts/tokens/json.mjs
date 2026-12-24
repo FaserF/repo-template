@@ -242,7 +242,6 @@ export function buildTokenOutputs(tokens) {
     [path.join(TOKENS_DIR, "faserf-tokens.css"), generateTokensCss(tokens, palette)],
     [path.join(TOKENS_DIR, "faserf-themes.css"), generateThemesCss(palette)],
     [path.join(TOKENS_DIR, "faserf_tokens.dart"), generateDart(palette)],
-    [path.join(TOKENS_DIR, "faserf_tokens.kt"), generateKotlin(palette, tokens, "de.faserf.tokens")],
     [path.join(HA_UI_DIR, "tokens.css.ts"), generateHaUiTokensTs(palette)],
     ...Object.entries(dsTokens).map(([name, content]) => [path.join(ANDROID_DS_TOKENS_DIR, name), content]),
   ];

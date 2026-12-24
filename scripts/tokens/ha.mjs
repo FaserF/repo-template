@@ -3,7 +3,7 @@
  */
 
 export function generateThemesCss(palette) {
-  const { version, light, dark, oled, ecos } = palette;
+  const { version, light, dark, oled, ecos, brands = {} } = palette;
   const ecoBlocks = Object.entries(ecos).map(([name, e]) => `  [data-faserf-eco="${name}"] {
     --faserf-accent-l: ${e.l};
     --faserf-accent-c: ${e.c};
@@ -13,6 +13,28 @@ export function generateThemesCss(palette) {
     --faserf-accent-text: light-dark(${e["accent-text-light"].$value}, ${e["accent-text-dark"].$value});
     --faserf-focus-ring: light-dark(${e["focus-ring-light"].$value}, ${e["focus-ring-dark"].$value});
   }`);
+
+  const brandBlocks = Object.entries(brands).map(([name, b]) => {
+    const lines = [
+      `    --faserf-accent-l: ${b.l};`,
+      `    --faserf-accent-c: ${b.c};`,
+      `    --faserf-accent-h: ${b.h};`,
+      `    --faserf-accent: ${b.accent.$value};`,
+      `    --faserf-on-accent: ${b["on-accent"].$value};`,
+      `    --faserf-accent-text: light-dark(${b["accent-text-light"].$value}, ${b["accent-text-dark"].$value});`,
+      `    --faserf-focus-ring: light-dark(${b["focus-ring-light"].$value}, ${b["focus-ring-dark"].$value});`,
+    ];
+    if (b.secondary?.$value) lines.push(`    --faserf-brand-secondary: ${b.secondary.$value};`);
+    if (b["secondary-soft"]?.$value) lines.push(`    --faserf-brand-secondary-soft: ${b["secondary-soft"].$value};`);
+    let block = `  [data-faserf-brand="${name}"] {\n${lines.join("\n")}\n  }`;
+    if (b["dark-surfaces"]) {
+      const darkSurfLines = Object.entries(b["dark-surfaces"]).map(
+        ([sk, sv]) => `    --faserf-${sk}: ${sv.$value};`
+      );
+      block += `\n\n  html[data-faserf-theme="dark"][data-faserf-brand="${name}"],\n  [data-faserf-theme="dark"][data-faserf-brand="${name}"] {\n${darkSurfLines.join("\n")}\n  }`;
+    }
+    return block;
+  });
 
   const oledVars = Object.entries(oled)
     .map(([k, v]) => `    --faserf-${k}: ${v.$value};`)
@@ -167,75 +189,12 @@ ${oledVars}
   /* Ecosystem Accents */
 ${ecoBlocks.join("\n\n")}
 
-  /* Opt-in Brand Presets (v8.0) — preserve distinct app palettes on OKLCH tokens */
+  /* Opt-in Brand Presets (v10.0) — generated from faserf-tokens.json */
   [data-faserf-brand="default"] {
     --faserf-brand-secondary: var(--faserf-accent-400);
   }
 
-  [data-faserf-brand="indigo-emerald"] {
-    --faserf-accent-l: 0.585;
-    --faserf-accent-c: 0.205;
-    --faserf-accent-h: 277;
-    --faserf-accent: oklch(0.585 0.205 277);
-    --faserf-on-accent: oklch(0.99 0.005 277);
-    --faserf-accent-text: light-dark(oklch(0.45 0.20 277), oklch(0.76 0.14 277));
-    --faserf-focus-ring: light-dark(oklch(0.50 0.20 277), oklch(0.72 0.16 277));
-    --faserf-brand-secondary: oklch(0.696 0.149 162);
-    --faserf-brand-secondary-soft: oklch(0.696 0.149 162 / 0.14);
-  }
-
-  [data-faserf-brand="navy-cyan"] {
-    --faserf-accent-l: 0.78;
-    --faserf-accent-c: 0.155;
-    --faserf-accent-h: 215;
-    --faserf-accent: oklch(0.78 0.155 215);
-    --faserf-on-accent: oklch(0.14 0.03 255);
-    --faserf-accent-text: light-dark(oklch(0.46 0.14 220), oklch(0.80 0.14 215));
-    --faserf-focus-ring: light-dark(oklch(0.50 0.14 220), oklch(0.76 0.14 215));
-    --faserf-brand-secondary: oklch(0.50 0.21 305);
-    --faserf-brand-secondary-soft: oklch(0.50 0.21 305 / 0.16);
-  }
-
-  html[data-faserf-theme="dark"][data-faserf-brand="navy-cyan"],
-  [data-faserf-theme="dark"][data-faserf-brand="navy-cyan"] {
-    --faserf-bg: oklch(0.16 0.055 268);
-    --faserf-surface: oklch(0.21 0.06 268);
-    --faserf-surface-2: oklch(0.26 0.065 268);
-    --faserf-surface-3: oklch(0.31 0.07 268);
-  }
-
-  [data-faserf-brand="fintech"] {
-    --faserf-accent-l: 0.62;
-    --faserf-accent-c: 0.17;
-    --faserf-accent-h: 155;
-    --faserf-accent: oklch(0.62 0.17 155);
-    --faserf-on-accent: oklch(0.10 0.02 155);
-    --faserf-accent-text: light-dark(oklch(0.43 0.15 155), oklch(0.78 0.14 155));
-    --faserf-focus-ring: light-dark(oklch(0.48 0.15 155), oklch(0.74 0.14 155));
-    --faserf-brand-secondary: oklch(0.60 0.15 240);
-  }
-
-  [data-faserf-brand="media"] {
-    --faserf-accent-l: 0.55;
-    --faserf-accent-c: 0.20;
-    --faserf-accent-h: 300;
-    --faserf-accent: oklch(0.55 0.20 300);
-    --faserf-on-accent: oklch(0.99 0.005 300);
-    --faserf-accent-text: light-dark(oklch(0.42 0.19 300), oklch(0.76 0.15 300));
-    --faserf-focus-ring: light-dark(oklch(0.46 0.19 300), oklch(0.72 0.16 300));
-    --faserf-brand-secondary: oklch(0.60 0.15 240);
-  }
-
-  [data-faserf-brand="infra"] {
-    --faserf-accent-l: 0.60;
-    --faserf-accent-c: 0.11;
-    --faserf-accent-h: 190;
-    --faserf-accent: oklch(0.60 0.11 190);
-    --faserf-on-accent: oklch(0.08 0.01 190);
-    --faserf-accent-text: light-dark(oklch(0.44 0.11 190), oklch(0.78 0.11 190));
-    --faserf-focus-ring: light-dark(oklch(0.48 0.11 190), oklch(0.72 0.11 190));
-    --faserf-brand-secondary: oklch(0.62 0.17 150);
-  }
+${brandBlocks.join("\n\n")}
 
   /* Legacy v4 accent selectors mapped to v5 eco tokens */
   [data-faserf-accent="cyan"] {

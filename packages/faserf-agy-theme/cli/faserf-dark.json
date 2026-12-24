@@ -2,12 +2,12 @@
   "name": "FaserF Dark",
   "type": "dark",
   "colors": {
-    "background": "#070b14",
-    "surface": "#0e1422",
-    "accent": "#3b5bdb",
-    "text": "#eef2f9",
-    "muted": "#8e9eb5",
-    "border": "#1e293d",
+    "background": "#09090b",
+    "surface": "#111114",
+    "accent": "#4873de",
+    "text": "#fafafa",
+    "muted": "#a1a1a9",
+    "border": "#232327",
     "success": "#4ac06c",
     "warning": "#f5a91f",
     "error": "#f75d59"

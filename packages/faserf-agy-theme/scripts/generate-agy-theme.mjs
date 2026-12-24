@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Generate the FaserF Dark v3 Antigravity UI & CLI theme plugin
- * deterministically from @faserf/tokens (W3C DTCG JSON) + Living Cyber-Orb scene-svg.mjs.
+ * Generate the FaserF v10 Antigravity UI & CLI theme plugin (Light, Dark, OLED)
+ * deterministically from @faserf/tokens (faserf-tokens.json) — zero hardcoded palette hexes.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -45,6 +45,11 @@ function oklchToSrgb({ l, c, h, a }) {
   return { r: encode(lin[0]), g: encode(lin[1]), b: encode(lin[2]), a: Math.max(0, Math.min(1, a)) };
 }
 
+function withAlpha(input, alpha) {
+  const c = parseOklch(input);
+  return `oklch(${c.l} ${c.c} ${c.h} / ${alpha})`;
+}
+
 function toHex(color, includeAlpha = false) {
   const b2h = (n) => Math.round(Math.max(0, Math.min(1, n)) * 255).toString(16).padStart(2, "0");
   const base = `#${b2h(color.r)}${b2h(color.g)}${b2h(color.b)}`;
@@ -56,9 +61,18 @@ function oklchHex(val) {
   return toHex(c, c.a < 1);
 }
 
+function oklchOpaqueHex(val) {
+  const c = oklchToSrgb(parseOklch(val));
+  return toHex(c, false);
+}
+
 function hexToRgb(hex) {
   const h = hex.replace("#", "").slice(0, 6);
-  return { r: parseInt(h.slice(0, 2), 16) / 255, g: parseInt(h.slice(2, 4), 16) / 255, b: parseInt(h.slice(4, 6), 16) / 255 };
+  return {
+    r: parseInt(h.slice(0, 2), 16) / 255,
+    g: parseInt(h.slice(2, 4), 16) / 255,
+    b: parseInt(h.slice(4, 6), 16) / 255,
+  };
 }
 
 function relLuminance(hex) {
@@ -71,64 +85,60 @@ function assertContrast(label, fg, bg, min) {
   const l1 = relLuminance(fg);
   const l2 = relLuminance(bg);
   const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-  if (ratio < min) throw new Error(`WCAG contrast fail for ${label} (${fg} on ${bg}): ${ratio.toFixed(2)}:1 < ${min}:1`);
+  if (ratio < min) {
+    throw new Error(`WCAG contrast fail for ${label} (${fg} on ${bg}): ${ratio.toFixed(2)}:1 < ${min}:1`);
+  }
 }
 
-function buildFiles() {
-  const tokens = JSON.parse(fs.readFileSync(tokensPath, "utf8"));
-  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
-  const dark = tokens.color.theme.dark;
-  const jellyfin = tokens.color.eco.jellyfin;
+function buildThemeBundle(variant, tokens) {
+  const baseTheme = variant === "oled" ? tokens.color.theme.dark : tokens.color.theme[variant];
+  const t = { ...baseTheme, ...tokens.color.theme[variant] };
+  const isLight = variant === "light";
+  const ecoApp = tokens.color.eco.app;
+  const ecoInfra = tokens.color.eco.infra;
+  const ecoJellyfin = tokens.color.eco.jellyfin;
 
-  const bg = "#070b14";
-  const sidebar = "#060911";
-  const card = "#0e1422";
-  const cardStrong = "#151e30";
-  const fg = "#eef2f9";
-  const muted = "#8e9eb5";
-  const primary = "#3b5bdb";
-  const primaryFg = "#f8fafc";
-  const link = "#6d8dff";
-  const codeFg = "#56b6c2";
-  const success = oklchHex(dark.ok.$value);
-  const warning = oklchHex(dark.warn.$value);
-  const error = oklchHex(dark.err.$value);
-  const violet = oklchHex(jellyfin["accent-text-dark"].$value);
-  const commentHex = "#8093ad";
+  const bg = oklchOpaqueHex(t.bg.$value);
+  const sidebar = oklchOpaqueHex(t.surface.$value);
+  const sidebarStrong = oklchOpaqueHex(t.bg.$value);
+  const card = oklchOpaqueHex(t.surface.$value);
+  const cardStrong = oklchOpaqueHex(t["surface-2"].$value);
+  const fg = oklchOpaqueHex(t.text.$value);
+  const muted = oklchOpaqueHex(t["text-muted"].$value);
+  const commentHex = oklchOpaqueHex(t["text-subtle"].$value);
+  const primary = oklchOpaqueHex(ecoApp.accent.$value);
+  const primaryFg = oklchOpaqueHex(ecoApp["on-accent"].$value);
+  const link = oklchOpaqueHex(isLight ? ecoApp["accent-text-light"].$value : ecoApp["accent-text-dark"].$value);
+  const codeFg = oklchOpaqueHex(isLight ? ecoInfra["accent-text-light"].$value : ecoInfra["accent-text-dark"].$value);
+  const violet = oklchOpaqueHex(isLight ? ecoJellyfin["accent-text-light"].$value : ecoJellyfin["accent-text-dark"].$value);
+  const success = oklchOpaqueHex(t.ok.$value);
+  const warning = oklchOpaqueHex(t.warn.$value);
+  const error = oklchOpaqueHex(t.err.$value);
+  const border = oklchHex(t.border.$value);
+  const borderStrong = oklchHex(t["border-strong"].$value);
+  const cardBorder = oklchHex(t["glass-border"].$value);
+  const cardBorderStrong = oklchHex(t["glass-border-strong"].$value);
+  const homeGlow = oklchHex(withAlpha(ecoApp.accent.$value, 0.28));
 
-  assertContrast("foreground/background", fg, bg, 4.5);
-  assertContrast("foreground/card", fg, card, 4.5);
-  assertContrast("primaryForeground/primary", primaryFg, primary, 4.5);
-  assertContrast("link/background", link, bg, 4.5);
-  assertContrast("link/card", link, card, 4.5);
-  assertContrast("codeForeground/background", codeFg, bg, 3.0);
-  assertContrast("success/background", success, bg, 3.0);
-  assertContrast("warning/background", warning, bg, 3.0);
-  assertContrast("error/background", error, bg, 3.0);
-  assertContrast("comment/background", commentHex, bg, 3.0);
-  assertContrast("comment/card", commentHex, card, 3.0);
+  assertContrast(`${variant} foreground/background`, fg, bg, 4.5);
+  assertContrast(`${variant} foreground/card`, fg, card, 4.5);
+  assertContrast(`${variant} primaryForeground/primary`, primaryFg, primary, 4.5);
+  assertContrast(`${variant} link/background`, link, bg, 4.5);
+  assertContrast(`${variant} link/card`, link, card, 4.5);
+  assertContrast(`${variant} codeForeground/background`, codeFg, bg, 3.0);
+  assertContrast(`${variant} success/background`, success, bg, 3.0);
+  assertContrast(`${variant} warning/background`, warning, bg, 3.0);
+  assertContrast(`${variant} error/background`, error, bg, 3.0);
+  assertContrast(`${variant} comment/background`, commentHex, bg, 3.0);
+  assertContrast(`${variant} comment/card`, commentHex, card, 3.0);
 
-  const pluginJson = {
-    name: "faserf-agy-theme",
-    displayName: "FaserF Dark",
-    version: meta.version,
-    description:
-      "Official FaserF v8 Dark UI theme — deep royal cobalt-indigo (#3b5bdb), 3-tier obsidian-navy glassmorphism, frosted reading-column framing, and the cute dynamic Living Cyber-Orb mascot reacting to season, time of day, and weather.",
-    logo: "assets/logo.svg",
-    author: { name: "FaserF", url: "https://github.com/FaserF" },
-    homepage: "https://github.com/FaserF/repo-template",
-    repository: "https://github.com/FaserF/repo-template",
-    suggestedPrompts: [
-      "Update my FaserF Dark mascot scene to live weather",
-      "Preview FaserF Dark summer dusk rain mascot",
-      "Check WCAG AA contrast ratios for FaserF Dark v3",
-    ],
-  };
+  const label = variant === "light" ? "FaserF Light" : variant === "oled" ? "FaserF OLED" : "FaserF Dark";
+  const mode = isLight ? "light" : "dark";
 
   const themeJson = {
-    id: "faserf-dark",
-    label: "FaserF Dark",
-    mode: "dark",
+    id: `faserf-${variant}`,
+    label,
+    mode,
     seeds: {
       background: bg,
       foreground: fg,
@@ -137,17 +147,17 @@ function buildFiles() {
       codeForeground: codeFg,
       sidebar,
       card,
-      homeGlow: "#3b5bdb5c",
-      border: "#ffffff1c",
-      cardBorder: "#ffffff24",
+      homeGlow,
+      border,
+      cardBorder,
       link,
       success,
       warning,
       error,
-      sidebarStrong: "#04070d",
+      sidebarStrong,
       cardStrong,
-      borderStrong: "#6d8dff48",
-      cardBorderStrong: "#6d8dff55",
+      borderStrong,
+      cardBorderStrong,
     },
     syntax: {
       comment: commentHex,
@@ -170,19 +180,49 @@ function buildFiles() {
       regex: codeFg,
     },
     wallpapers: {
-      home: { src: "assets/home.svg", rendering: "auto", opacity: 0.96 },
-      chat: { src: "assets/chat.svg", rendering: "auto", opacity: 0.78 },
-      chatColumn: { src: "assets/chat-column.svg", rendering: "auto", opacity: 0.85 },
+      home: { src: "assets/home.svg", rendering: "auto", opacity: isLight ? 0.22 : 0.96 },
+      chat: { src: "assets/chat.svg", rendering: "auto", opacity: isLight ? 0.16 : 0.78 },
+      chatColumn: { src: "assets/chat-column.svg", rendering: "auto", opacity: isLight ? 0.18 : 0.85 },
     },
   };
 
+  const cliBorder = oklchOpaqueHex(t["surface-3"].$value);
   const cliThemeJson = {
-    name: "FaserF Dark",
-    type: "dark",
-    colors: { background: bg, surface: card, accent: primary, text: fg, muted, border: "#1e293d", success, warning, error },
+    name: label,
+    type: mode,
+    colors: { background: bg, surface: card, accent: primary, text: fg, muted, border: cliBorder, success, warning, error },
+  };
+
+  return { themeJson, cliThemeJson, colors: { card, link, primary, codeFg, fg } };
+}
+
+function buildFiles() {
+  const tokens = JSON.parse(fs.readFileSync(tokensPath, "utf8"));
+  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+
+  const light = buildThemeBundle("light", tokens);
+  const dark = buildThemeBundle("dark", tokens);
+  const oled = buildThemeBundle("oled", tokens);
+
+  const pluginJson = {
+    name: "faserf-agy-theme",
+    displayName: "FaserF v10",
+    version: meta.version,
+    description:
+      "Official FaserF v10 UI theme suite (Light, Dark, OLED) derived 100% from @faserf/tokens W3C DTCG OKLCH tokens with the animated Living Cyber-Orb mascot.",
+    logo: "assets/logo.svg",
+    author: { name: "FaserF", url: "https://github.com/FaserF" },
+    homepage: "https://github.com/FaserF/repo-template",
+    repository: "https://github.com/FaserF/repo-template",
+    suggestedPrompts: [
+      "Update my FaserF Dark mascot scene to live weather",
+      "Preview FaserF OLED theme contrast ratios",
+      "Check WCAG AA contrast ratios for FaserF v10 themes",
+    ],
   };
 
   const { homeSvg, chatSvg, chatColumnSvg } = renderSceneSvgs({ season: "winter", time: "day", weather: "snow" });
+  const { card, link, primary, codeFg, fg } = dark.colors;
   const logoSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
     <linearGradient id="lg" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -199,8 +239,12 @@ function buildFiles() {
 
   return {
     "plugin.json": `${JSON.stringify(pluginJson, null, 2)}\n`,
-    "themes/faserf-dark.json": `${JSON.stringify(themeJson, null, 2)}\n`,
-    "cli/faserf-dark.json": `${JSON.stringify(cliThemeJson, null, 2)}\n`,
+    "themes/faserf-light.json": `${JSON.stringify(light.themeJson, null, 2)}\n`,
+    "themes/faserf-dark.json": `${JSON.stringify(dark.themeJson, null, 2)}\n`,
+    "themes/faserf-oled.json": `${JSON.stringify(oled.themeJson, null, 2)}\n`,
+    "cli/faserf-light.json": `${JSON.stringify(light.cliThemeJson, null, 2)}\n`,
+    "cli/faserf-dark.json": `${JSON.stringify(dark.cliThemeJson, null, 2)}\n`,
+    "cli/faserf-oled.json": `${JSON.stringify(oled.cliThemeJson, null, 2)}\n`,
     "assets/home.svg": homeSvg,
     "assets/chat.svg": chatSvg,
     "assets/chat-column.svg": chatColumnSvg,

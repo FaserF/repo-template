@@ -63,12 +63,14 @@ export function extractPalette(tokens) {
   const dark = tokens.color.theme.dark;
   const oled = tokens.color.theme.oled;
   const ecos = tokens.color.eco;
+  const brands = tokens.color.brand || {};
   return {
     version: tokens.meta.version,
     light,
     dark,
     oled,
     ecos,
+    brands,
     defaultEco: ecos.app,
   };
 }
