@@ -91,7 +91,7 @@ All files in `prompts/` are enforced by [`scripts/validate_prompts.py`](../scrip
 
 1. **Location & Size:** Store playbooks at `prompts/<category>/<slug>.md` (`scaffolding`, `architecture`, `quality`, `devops`, `docs`, `homeassistant`), strictly `<= 500` lines (ideal `< 160` lines), with no binary assets in `prompts/`.
 2. **Required YAML Frontmatter:** `id`, `title`, `category`, `summary`, `recommended_for`, and `replaces`.
-3. **Mandatory Sections:** `Mandatory Interactive \`/grill-me\` Intake`, `FaserF/repo-template` Template-First centralization rule, local `gh` CLI + external MCPHub MCP guidance, and `Verification Checklist`.
+3. **Mandatory Sections:** ``Mandatory Interactive `/grill-me` Intake``, `FaserF/repo-template` Template-First centralization rule, local `gh` CLI + external MCPHub MCP guidance, and `Verification Checklist`.
 4. **Banned Legacy Anti-Patterns & Privacy:** `NO INTERACTIVITY`, `IMMEDIATE EXECUTION`, `Portainer`, personal domains, private/Tailscale IPs, and OS user-home directory paths fail validation immediately.
 
 ```bash
