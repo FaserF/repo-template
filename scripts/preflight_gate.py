@@ -21,7 +21,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 
 DEFAULT_SKIP_HA_LIVE_PATHS = [
     "*.md",

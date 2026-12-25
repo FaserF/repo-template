@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 import yaml
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 
 _LOGGER = logging.getLogger(__name__)
 

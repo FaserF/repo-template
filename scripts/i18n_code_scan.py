@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 
 from i18n_formats import (
     SKIP_DIRS,

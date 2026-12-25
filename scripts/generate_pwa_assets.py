@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from PIL import Image as PILImage
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 
 # Maskable safe zone: inscribed square inside the W3C 80% diameter safe circle.
 # For 512x512: 512 * 0.8 / sqrt(2) = 289.6 -> 290px centered.

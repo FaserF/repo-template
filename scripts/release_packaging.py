@@ -16,7 +16,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 
 
 def _write_gh_output(key: str, value: str, multiline: bool = False) -> None:

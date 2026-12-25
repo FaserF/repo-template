@@ -13,7 +13,7 @@ import subprocess
 import sys
 import urllib.request
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 
 
 def _run(cmd: list[str], cwd: pathlib.Path | None = None, check: bool = True) -> int:

@@ -52,7 +52,7 @@ else:
             write_version_files,
         )
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 
 __all__ = [
     "VER_RE",

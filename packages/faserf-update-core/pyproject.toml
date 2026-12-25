@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-update-core"
-version = "10.1.1"
+version = "10.2.0"
 description = "Unified cross-platform GitHub Releases update checker, cache, fallback, download verifier, and atomic swap library for FaserF projects"
 readme = "README.md"
 license = "MIT"

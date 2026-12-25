@@ -1,5 +1,59 @@
 # Changelog
 
+## 10.2.0 (2026-12-25)
+
+### ✨ New Features
+
+- **frontend-template:** Fix mojibake, add v10.2 charts/popover/disclosure/badge/pwa-preset & lit tsconfig ([e7d74eb](https://github.com/FaserF/repo-template/commit/e7d74eb))
+- **repo-template:** Mandate proactive swarm-review/fswarm, add shared ha-ui utilities, fix audit context and tighten AGX budget ([90f6d79](https://github.com/FaserF/repo-template/commit/90f6d79))
+- **repo-template:** Tighten AGX audit budget, add shared ha-ui utilities, detect hashed panel classes and clean proactive rule ([67274d9](https://github.com/FaserF/repo-template/commit/67274d9))
+- **agy-core,virtual-apps:** Add hub/paseo bridge, obsidian-glass icons & unified antigravity routing ([238c94c](https://github.com/FaserF/repo-template/commit/238c94c))
+- **faserf-agy-suite:** Add AGX chat model ladder with timeout cancel & rolling backend_health telemetry ([8efd187](https://github.com/FaserF/repo-template/commit/8efd187))
+- **updater-ui:** Unify 3-tab floating glass Updater Hub with timeline changelog & animated progress stages ([0c3884a](https://github.com/FaserF/repo-template/commit/0c3884a))
+- **updater,notify:** Add ChangelogParser, EMA speed/ETA, safety/local-network guards, API 36 live updates & 3-step perms ([5543dfb](https://github.com/FaserF/repo-template/commit/5543dfb))
+- **designsystem:** Add Haze 2.3.0 floating glass bars, expressive transitions, wavy progress & predictive back ([923c15d](https://github.com/FaserF/repo-template/commit/923c15d))
+- **faserf-agy-suite:** Add deterministic post-review grounding verifier & block raw RAG dumps on code audits ([6f0a44c](https://github.com/FaserF/repo-template/commit/6f0a44c))
+- **faserf-agy-suite:** Add 5-backend fswarm routing (incl. AGX), official swarm parity, quality guard & monorepo review context ([ef15cfe](https://github.com/FaserF/repo-template/commit/ef15cfe))
+- **android:** Add unified virtual app/media shells, 24 layered adaptive icons, Google Clock & vault UI ([c431f51](https://github.com/FaserF/repo-template/commit/c431f51))
+- **automation-core:** Add weekday bedtime, deep saver, dual-sim, url vpn & confirmation gate ([994c033](https://github.com/FaserF/repo-template/commit/994c033))
+- **automation-core:** Add alarm clock trigger, doorbell chime, network wait & smart presets ([d08918d](https://github.com/FaserF/repo-template/commit/d08918d))
+- **updater-ui:** Add showTopBar and otaHeaderContent slot for Settings embedding ([8daec38](https://github.com/FaserF/repo-template/commit/8daec38))
+- **notify,ecosystem:** Centralize 5-group NotificationRegistry, RichNotificationDispatcher & Android18PlatformCompat ([4839002](https://github.com/FaserF/repo-template/commit/4839002))
+- **automation-core:** Expand Tasker 1:1 variables, control flow, XML codec, full persistence & permissions ([a9e1c28](https://github.com/FaserF/repo-template/commit/a9e1c28))
+- **virtual-android:** Add lxcfs resource reporting ([#943](https://github.com/FaserF/repo-template/issues/943)) and Android 16 on amd64 ([f332ea8](https://github.com/FaserF/repo-template/commit/f332ea8))
+- **agy-suite:** Add Official Swarm UI plan.json writer, screenshot timeline, and v1.4.2 primitives ([4e590fe](https://github.com/FaserF/repo-template/commit/4e590fe))
+
+### 🐛 Bug Fixes
+
+- **fswarm:** Eliminate mcphub 2x timeout retry, add cooldown CB, throttle omniroute & stay <=500L ([8353419](https://github.com/FaserF/repo-template/commit/8353419))
+- **fswarm:** Eliminate flaky timeouts with cooldown, semaphore, retry, omniroute-first audits and isolated tests ([5054d5b](https://github.com/FaserF/repo-template/commit/5054d5b))
+- **faserf-agy-suite:** Health-aware routing, fast-fail CB, Lit UI scan, BrokenPipe guard & rich audit context ([63b4eeb](https://github.com/FaserF/repo-template/commit/63b4eeb))
+- **faserf-agy-suite:** Parallelize mcp_server, add wall-clock budgets and prioritize omniroute for docs/security audits ([84668be](https://github.com/FaserF/repo-template/commit/84668be))
+- **settings-ui:** Resolve active navStack frame and choice dialog live from schema ([bc50cce](https://github.com/FaserF/repo-template/commit/bc50cce))
+- **updater-core:** Normalize String.compareTo result to -1..1 in VersionPrecedence ([16d896c](https://github.com/FaserF/repo-template/commit/16d896c))
+- **updater-core:** Treat _variant/-latest suffixes as incomparable tags in VersionPrecedence ([e7b0c63](https://github.com/FaserF/repo-template/commit/e7b0c63))
+- **updater-core:** Replace deprecated createTempDir with Files.createTempDirectory for Kotlin 2.4 ([8a680c6](https://github.com/FaserF/repo-template/commit/8a680c6))
+- **faserf-agy-suite:** Align AGX model ladder with helium alias, fail fast on error previews, fix undefined model ([91f4039](https://github.com/FaserF/repo-template/commit/91f4039))
+- **compose-designsystem:** Expose compose-bom as api for material3 consumers ([a3c3c05](https://github.com/FaserF/repo-template/commit/a3c3c05))
+- **updater-core:** Handle nullable VersionPrecedence.compare in isIgnored ([59d675c](https://github.com/FaserF/repo-template/commit/59d675c))
+- **notify-android:** Use Field.isAccessible instead of Java 9 trySetAccessible on Android ([70f6f16](https://github.com/FaserF/repo-template/commit/70f6f16))
+- **android:** Pin material-icons-extended:1.7.8 explicitly for Compose BOM 2026.12.00 ([9c5988e](https://github.com/FaserF/repo-template/commit/9c5988e))
+- **updater-core:** Construct LocalNetworkGuard test IPs from bytes to satisfy private-data guard ([1edf6dd](https://github.com/FaserF/repo-template/commit/1edf6dd))
+- **faserf-agy-suite:** Emit standalone gradlew -p desktop command when desktop has settings.gradle.kts ([2417f37](https://github.com/FaserF/repo-template/commit/2417f37))
+- **faserf-agy-suite:** Reject async dispatch receipts, map security/docs hermes profiles, tighten ro-audit routing ([8889923](https://github.com/FaserF/repo-template/commit/8889923))
+- **faserf-agy-suite:** Do not trigger hardware approval gate on read-only audits or grounded repo text ([3edbf88](https://github.com/FaserF/repo-template/commit/3edbf88))
+- **update-client:** Treat _variant/-latest suffixes as incomparable tags ([b986a38](https://github.com/FaserF/repo-template/commit/b986a38))
+- **release,conformance:** Align bash mutable tags, declare monorepo_release_scope __version__, refresh frontend lockfiles ([efce3fb](https://github.com/FaserF/repo-template/commit/efce3fb))
+- **update,release:** Harden UpdateChecker kwargs, suppress self_update with Marketplace, extend version precedence & default workflows to v10 ([d29c47f](https://github.com/FaserF/repo-template/commit/d29c47f))
+
+### 📚 Documentation
+
+- **faserf-agy-suite:** Make hybrid /fswarm the default rule for non-trivial tasks ([4861ed1](https://github.com/FaserF/repo-template/commit/4861ed1))
+
+### 🔧 Maintenance
+
+- **renovate:** Track redroid Android 15-18 major updates and compose.yaml files ([d5cb577](https://github.com/FaserF/repo-template/commit/d5cb577))
+
 ## 10.1.1 (2026-12-25)
 
 ### ✨ New Features

@@ -85,7 +85,7 @@ else:
         get_caller_workflow_template_sync_pr,
     )
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 
 __all__ = [
     "CALVER_REPOS",

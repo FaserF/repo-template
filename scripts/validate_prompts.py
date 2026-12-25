@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 ALLOWED_CATEGORIES = (
     "scaffolding",
     "architecture",

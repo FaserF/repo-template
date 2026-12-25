@@ -26,7 +26,7 @@ except ImportError:
         generate_app_icons,
     )
 
-__version__ = "10.1.1"
+__version__ = "10.2.0"
 __all__ = [
     "ICO_SIZES",
     "MSIX_TARGET_SIZES",
