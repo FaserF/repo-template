@@ -37,7 +37,7 @@ jobs:
     name: 7+2 Pillar Swarm Review
     timeout-minutes: 30
     concurrency:
-      group: swarm-review-${{ github.repository }}-${{ inputs.target_number || github.ref }}
+      group: reusable-swarm-review-${{ github.repository }}-${{ inputs.target_number || github.ref }}
       cancel-in-progress: ${{ inputs.mode == 'audit-only' }}
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     permissions:

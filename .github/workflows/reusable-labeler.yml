@@ -16,7 +16,7 @@ permissions:
 jobs:
   label:
     concurrency:
-      group: labeler-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+      group: reusable-labeler-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
       cancel-in-progress: true
     if: github.event_name != 'pull_request_target' || github.event.pull_request.draft != true
     timeout-minutes: 5

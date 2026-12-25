@@ -29,7 +29,7 @@ permissions:
 jobs:
   evaluate:
     concurrency:
-      group: scheduled-beta-${{ github.ref }}
+      group: reusable-scheduled-beta-eval-${{ github.ref }}
       cancel-in-progress: false
     name: Evaluate Weekly Beta Eligibility
     timeout-minutes: 10
@@ -140,7 +140,7 @@ jobs:
 
   publish-beta:
     concurrency:
-      group: scheduled-beta-${{ github.ref }}
+      group: reusable-scheduled-beta-pub-${{ github.ref }}
       cancel-in-progress: false
     name: Publish Weekly Beta Release
     needs: evaluate

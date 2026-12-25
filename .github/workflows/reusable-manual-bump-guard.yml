@@ -19,7 +19,7 @@ permissions:
 jobs:
   guard:
     concurrency:
-      group: manual-bump-guard-${{ github.ref }}
+      group: reusable-manual-bump-guard-${{ github.ref }}
       cancel-in-progress: true
     name: Enforce Automated Release on Manual Bump
     if: >-
