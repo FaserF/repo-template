@@ -19,6 +19,13 @@ description: "Design, hook lifecycle, ToS-safe prompt optimization, MCP App SEP-
 - When exporting to `paseo`: excludes the `paseo` and `suite-settings` skills and prepends a platform guard to `AGENTS.md`.
 - `hook_pre_invocation.py` checks `cfg["platform"]` and skips relay instructions if `relay_mode == platform`.
 
+## Unified Logging & Opt-In GitHub Issue Reporter
+
+- `scripts/sync-shared-specs.mjs` mirrors `shared/logging/log-spec.json` and `shared/issue-reporter/{redactor-rules,error-filters,dedup-spec,template-conventions}.json` + `reporter.py` into `scripts/vendor_shared/` (verified by `--check` in CI).
+- `scripts/suite_logger.py` installs global `sys`/`threading` excepthooks, redacts every entry before persisting to rotated `logs.jsonl` (`250` cap), and exposes a rate-limited FE→BE bridge (`suite_logs_ingest`, `POST /api/logs/client` in `antigravity-headless`).
+- `scripts/issue_reporter_service.py` is **strictly opt-in** (default OFF in public repo). Auth resolves `gh auth token` → `GITHUB_TOKEN`/`GH_TOKEN` → GitHub Device Flow / PAT (`auth.local.json`).
+- Before submitting any issue or duplicate comment, `verify_no_leaks()` blocks unredacted secrets, tokens, emails, Tailscale IPs, or private domains; `error-filters.json` drops transient network/auth/rate-limit/lifecycle noise; failed transient submits enter a persistent exponential-backoff outbox (`issue_outbox.json`).
+
 ## MCP App Protocol (SEP-1865) & `@faserf/tokens` v10
 
 - `scripts/mcp_server.py` implements stdio JSON-RPC 2.0 with zero external Python packages.

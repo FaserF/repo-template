@@ -322,6 +322,7 @@ jobs:
         run: |
           OUT=""
           if [ -f "packages/faserf-agy-suite/plugin.json" ]; then
+            node packages/faserf-agy-suite/scripts/sync-shared-specs.mjs --check
             node packages/faserf-agy-suite/scripts/generate-agy-theme.mjs --check
             node packages/faserf-agy-suite/scripts/build-suite-ui.mjs --check
             (cd packages/faserf-agy-suite && node --test tests/theme.test.mjs) || true

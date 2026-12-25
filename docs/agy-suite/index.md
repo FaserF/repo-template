@@ -15,7 +15,8 @@ One modular, single-source-of-truth plugin replacing all legacy FaserF Antigravi
 
 | Capability | Module | Default |
 |---|---|---|
-| **MCP App Settings UI** | 7-tab `ui://faserf-agy-suite/settings.html` built from `@faserf/tokens` v10 (`aux_pane` + `global`) | ON |
+| **MCP App Settings UI** | 8-tab `ui://faserf-agy-suite/settings.html` built from `@faserf/tokens` v10 (`aux_pane` + `global`) | ON |
+| **Unified Logging & Issue Reporter** | `log-spec.json` ring buffer (`250`), FE→BE bridge, opt-in GitHub issues (`gh` CLI / Device Flow / PAT, leak-guard, dedup, outbox) | Logging ON · Reporter OFF (opt-in) |
 | **Hybrid `/fswarm`** | Native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A (`<15%` auto DAG) | ON (opt-out) |
 | **Vector Memory (`pgvector`)** | Turn-0 recall, `PreToolUse` nudge, opt-in `Stop` sync | Query ON (opt-out), Sync OFF (opt-in) |
 | **Fleet & A2A Orchestrator** | Node status, domain-aware routing, AgentCards, JSON-RPC 2.0 | ON (opt-out) |

@@ -10,7 +10,8 @@ Full documentation: **[https://faserf.github.io/repo-template/docs/agy-suite/](h
 
 ## Highlights
 
-- **MCP App Settings UI (`ui://faserf-agy-suite/settings.html`)** — 7-tab SEP-1865 UI built directly from `@faserf/tokens` v10 (`build-suite-ui.mjs`), with `aux_pane` (`hideFloatingComposer: true`), `global` sidebar view, context pills, and background task launcher.
+- **MCP App Settings UI (`ui://faserf-agy-suite/settings.html`)** — 8-tab SEP-1865 UI built directly from `@faserf/tokens` v10 (`build-suite-ui.mjs`), including **Logs & Issues**, `aux_pane` (`hideFloatingComposer: true`), `global` sidebar view, live **Doctor**, SSH/Fleet CRUD, and HA OIDC SSO (CIMD + PKCE).
+- **Unified Logging & Opt-In GitHub Issue Reporter** — mirrors `repo-template/shared/{logging,issue-reporter}` via `sync-shared-specs.mjs --check` (`suite_logger.py` ring buffer `250`, FE→BE bridge, secret/domain/IP redaction, `gh` CLI login + Device Flow / PAT, `ha-sentinel`-grade leak-guard, noise filtering, dedup, rate limiting & persistent retry outbox).
 - **Hybrid `/fswarm` Orchestrator** — combines 1:1 native Antigravity `swarm` with parallel OmniRoute, Paseo, Hermes (MCPHub), and remote A2A nodes; automatically switches to Zero-Host-Token DAG when local quota `< 15%` or Emergency Relay is active.
 - **Dual-Mode Emergency Relay** — `/relay-omniroute`, `/relay-paseo`, `/relay-off` in-session relay + true zero-quota CLI (`suite_cli.py relay "<prompt>"`).
 - **ToS-Safe OmniRoute Prompt Optimizer** — opt-out `PreInvocation` hook routing through `auto/fast` → `auto/smart` cascades to compress filler (optional caveman mode) while preserving every path, identifier, and constraint verbatim.
@@ -23,15 +24,20 @@ Full documentation: **[https://faserf.github.io/repo-template/docs/agy-suite/](h
 ## Quick Start
 
 ```bash
-# Check status or compact agy CLI statusLine
+# Check status, live doctor, logs, or opt-in GitHub issue reporter
 python3 scripts/suite_cli.py status
+python3 scripts/suite_cli.py doctor
+python3 scripts/suite_cli.py logs list --limit 20
+python3 scripts/suite_cli.py issues status
+python3 scripts/suite_cli.py issues preview
 python3 scripts/suite_cli.py statusline
 
 # Plan or dry-run hybrid /fswarm (auto-switches to zero_host_dag below 15% quota)
 python3 scripts/suite_cli.py fswarm plan "Update HA integration diagnostics; Triage OmniRoute logs"
 python3 scripts/suite_cli.py fswarm run "Refactor helper; Audit CI workflow" --dry-run
 
-# Verify generated theme and @faserf/tokens v10 UI
+# Verify synced SharedSpecs, generated theme, and @faserf/tokens v10 UI
+node scripts/sync-shared-specs.mjs --check
 node scripts/generate-agy-theme.mjs --check
 node scripts/build-suite-ui.mjs --check
 

@@ -76,7 +76,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
 def default_config() -> dict[str, Any]:
     """Return a clean default configuration dictionary."""
     return {
-        "version": "1.1.0",
+        "version": "1.3.0",
         "platform": "agy",
         "modules": {
             "memory": {"enabled": True, "sync_enabled": False, "learn_lessons": True},
@@ -106,6 +106,15 @@ def default_config() -> dict[str, Any]:
             "relay": {"mode": "off", "omniroute_model": "auto/smart", "paseo_repo": ""},
             "theme": {"enabled": True, "variant": "faserf-dark"},
             "standards": {"enabled": True},
+            "logging": {"level": "info", "format": "ha", "frontend_forwarding": True},
+            "issue_reporter": {
+                "enabled": False,
+                "mode": "preview",
+                "repo": "FaserF/repo-template",
+                "max_per_hour": 5,
+                "dedup_window_seconds": 3600,
+                "github_device_client_id": "",
+            },
         },
         "services": {
             "mcphub_url": "",
@@ -180,6 +189,7 @@ def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
         ("AGY_FSWARM_ENABLED", ("modules", "fswarm", "enabled")),
         ("AGY_FASERF_STANDARDS", ("modules", "standards", "enabled")),
         ("AGY_PROMPT_OPTIMIZER_ENABLED", ("modules", "prompt_optimizer", "enabled")),
+        ("AGY_ISSUE_REPORTER_ENABLED", ("modules", "issue_reporter", "enabled")),
     )
     for env_key, path in env_bool_map:
         parsed = _parse_bool(os.environ.get(env_key))
@@ -197,6 +207,10 @@ def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
         ("AGY_SUITE_PLATFORM", ("platform",)),
         ("AGY_RELAY_MODE", ("modules", "relay", "mode")),
         ("AGY_FSWARM_MODE", ("modules", "fswarm", "mode")),
+        ("AGY_LOG_LEVEL", ("modules", "logging", "level")),
+        ("AGY_LOG_FORMAT", ("modules", "logging", "format")),
+        ("AGY_ISSUE_REPORTER_MODE", ("modules", "issue_reporter", "mode")),
+        ("AGY_ISSUE_REPORTER_REPO", ("modules", "issue_reporter", "repo")),
     )
     for env_key, path in env_str_map:
         raw = os.environ.get(env_key, "").strip()

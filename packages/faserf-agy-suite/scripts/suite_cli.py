@@ -34,11 +34,25 @@ from config_store import (  # noqa: E402
 )
 from doctor import run_doctor  # noqa: E402
 from fswarm_orchestrator import dispatch_fswarm, get_fswarm_status, plan_fswarm  # noqa: E402
+from issue_reporter_service import (  # noqa: E402
+    capture_error,
+    flush_outbox,
+    get_issue_reporter_status,
+    github_auth_status,
+    list_drafts,
+    submit_draft,
+)
 from omniroute_client import chat_completion  # noqa: E402
 from paseo_client import paseo_spawn  # noqa: E402
 from prompt_optimizer import optimize_prompt  # noqa: E402
 from sanitize_rules_frontmatter import sanitize_dir  # noqa: E402
 from ssh_client import discover_ssh_hosts, ssh_exec  # noqa: E402
+from suite_logger import (  # noqa: E402
+    clear_logs,
+    export_logs_jsonl,
+    get_recent_logs,
+    install_global_excepthooks,
+)
 from sync_platforms import sync_platform  # noqa: E402
 
 
@@ -173,6 +187,28 @@ def _build_parser() -> argparse.ArgumentParser:
     san_p.add_argument("directory", type=Path)
     san_p.add_argument("--check", action="store_true")
 
+    lg_p = sub.add_parser("logs", help="Inspect, export, or clear unified structured logs")
+    lg_sub = lg_p.add_subparsers(dest="action", required=True)
+    lg_ls = lg_sub.add_parser("list")
+    lg_ls.add_argument("--limit", type=int, default=50)
+    lg_ls.add_argument("--origin", default="")
+    lg_ls.add_argument("--level", default="")
+    lg_ex = lg_sub.add_parser("export")
+    lg_ex.add_argument("--limit", type=int, default=100)
+    lg_sub.add_parser("clear")
+
+    is_p = sub.add_parser("issues", help="Opt-in GitHub Issue Reporter (gh login, drafts, preview, submit, flush)")
+    is_sub = is_p.add_subparsers(dest="action", required=True)
+    is_sub.add_parser("status")
+    is_sub.add_parser("auth")
+    is_sub.add_parser("drafts")
+    is_prev = is_sub.add_parser("preview")
+    is_prev.add_argument("--error-type", default="SampleError")
+    is_prev.add_argument("--message", default="Sample redacted issue preview from suite_cli.py")
+    is_subm = is_sub.add_parser("submit")
+    is_subm.add_argument("fingerprint")
+    is_sub.add_parser("flush")
+
     return p
 
 
@@ -197,6 +233,31 @@ def main(argv: list[str] | None = None) -> int:
 
     args = _build_parser().parse_args(raw_argv)
 
+    install_global_excepthooks("suite_cli")
+    if args.cmd == "logs":
+        if args.action == "list":
+            _print_json(get_recent_logs(limit=args.limit, origin=args.origin, level=args.level))
+        elif args.action == "export":
+            print(export_logs_jsonl(limit=args.limit))
+        else:
+            _print_json(clear_logs())
+        return 0
+    if args.cmd == "issues":
+        if args.action == "status":
+            _print_json(get_issue_reporter_status())
+        elif args.action == "auth":
+            _print_json(github_auth_status())
+        elif args.action == "drafts":
+            _print_json(list_drafts())
+        elif args.action == "preview":
+            _print_json(capture_error(args.error_type, args.message, force_preview=True))
+        elif args.action == "submit":
+            res = submit_draft(args.fingerprint)
+            _print_json(res)
+            return 0 if res.get("ok") else 1
+        else:
+            _print_json(flush_outbox())
+        return 0
     if args.cmd == "doctor":
         doc = run_doctor()
         _print_json(doc)

@@ -350,8 +350,13 @@ def dispatch_fswarm(
                     "elapsed_ms": int((time.monotonic() - started) * 1000),
                 }
             except Exception as exc:
+                from suite_logger import log_event
+
+                log_event("warning", f"fswarm.{backend}", f"Subtask '{task['id']}' failed on {backend}: {exc}", error=exc, emit_stderr=False)
                 failures[backend] = failures.get(backend, 0) + 1
                 attempts.append({"backend": backend, "ok": False, "error": str(exc)[:200]})
+                if failures[backend] >= 2:
+                    log_event("warning", f"fswarm.{backend}", f"Circuit breaker opened for {backend} after 2 failures.", emit_stderr=False)
         return {
             "id": task["id"],
             "title": task["title"],

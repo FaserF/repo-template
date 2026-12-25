@@ -11,7 +11,9 @@ from typing import Any
 from auth_manager import get_service_token, redacted_status
 from config_store import load_config
 from fleet_client import fleet_status
+from issue_reporter_service import get_issue_reporter_status
 from ssh_client import discover_ssh_hosts
+from suite_logger import get_logging_stats
 
 
 def _probe_http(url: str, *, headers: dict[str, str] | None = None, method: str = "GET", body: dict[str, Any] | None = None, timeout: float = 4.0) -> dict[str, Any]:
@@ -108,6 +110,18 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
 
     ssh_hosts = discover_ssh_hosts()
     checks["ssh"] = {"ok": len(ssh_hosts) > 0, "count": len(ssh_hosts)}
+    checks["logging"] = get_logging_stats()
+    ir = get_issue_reporter_status()
+    checks["issue_reporter"] = {
+        "ok": (not ir["enabled"]) or ir["auth"]["authenticated"] or ir["mode"] == "preview",
+        "enabled": ir["enabled"],
+        "mode": ir["mode"],
+        "repo": ir["repo"],
+        "gh_authenticated": ir["auth"]["authenticated"],
+        "auth_source": ir["auth"]["source"],
+        "drafts_count": ir["drafts_count"],
+        "outbox_count": ir["outbox_count"],
+    }
 
     return {
         "ok": all(v.get("ok") for k, v in checks.items() if k in ("mcphub", "omniroute", "oidc")),

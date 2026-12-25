@@ -37,7 +37,7 @@ def test_plugin_json_valid_and_logo_exists() -> None:
     assert len(data["suggestedPrompts"]) <= 3
     providers = data["extensions"]["com.google.antigravity"]["contextProviders"]
     assert {"suite", "fleet", "memory", "ssh", "omniroute", "fswarm"} <= set(providers.keys())
-    assert data["version"] == "1.1.0"
+    assert data["version"] == "1.3.0"
 
 
 def test_hooks_json_flat_schema_and_rules_no_frontmatter() -> None:

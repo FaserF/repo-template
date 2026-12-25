@@ -89,6 +89,7 @@ function buildHtml() {
     '  <button data-tab="swarm">Swarm &amp; Fleet</button>',
     '  <button data-tab="auth">Services &amp; Auth</button>',
     '  <button data-tab="relay">Optimizer &amp; Fallback</button>',
+    '  <button data-tab="logs">Logs &amp; Issues</button>',
     '  <button data-tab="skills">Skills</button>',
     '  <button data-tab="ssh">SSH &amp; Transport</button>',
     '  <button data-tab="theme">Theme</button>',

@@ -109,7 +109,10 @@ def _vector_context(prompt: str, cfg: dict[str, Any]) -> str:
         if not lines:
             return ""
         return "<VECTOR_MEMORY_CONTEXT>\n" + "\n".join(lines)[:2000] + "\n</VECTOR_MEMORY_CONTEXT>"
-    except Exception:
+    except Exception as exc:
+        from suite_logger import log_event
+
+        log_event("warning", "hook_pre_invocation.vector", f"Vector memory lookup skipped: {exc}", error=exc, emit_stderr=False)
         return ""
 
 
@@ -117,7 +120,10 @@ def main() -> int:
     try:
         raw = sys.stdin.read()
         payload = json.loads(raw) if raw.strip() else {}
-    except (OSError, ValueError):
+    except (OSError, ValueError) as exc:
+        from suite_logger import log_event
+
+        log_event("debug", "hook_pre_invocation", f"Invalid hook stdin JSON: {exc}", emit_stderr=False)
         print('{"terminationBehavior": ""}')
         return 0
     if not isinstance(payload, dict):
