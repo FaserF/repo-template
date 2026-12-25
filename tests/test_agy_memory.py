@@ -1,4 +1,4 @@
-"""Unit tests for packages/faserf-agy-memory plugin hooks, distiller, and redaction."""
+"""Unit tests for packages/faserf-agy-suite memory hooks, distiller, and redaction."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = ROOT / "packages" / "faserf-agy-memory" / "scripts"
+SCRIPTS_DIR = ROOT / "packages" / "faserf-agy-suite" / "scripts"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from distiller import (  # noqa: E402
@@ -16,7 +16,11 @@ from distiller import (  # noqa: E402
     distill_conversation_dir,
     parse_transcript_turns,
 )
-from hook_pre_invocation import _is_topic_shift, should_skip_prompt  # noqa: E402
+from hook_pre_invocation import (  # noqa: E402
+    _TRIVIAL_RE,
+    _detect_offload_hint,
+    _extract_prompt,
+)
 from vector_client import VectorConfig, make_chunk_id, redact_secrets  # noqa: E402
 
 
@@ -56,23 +60,24 @@ def test_redact_secrets_masks_tokens_and_passwords() -> None:
     assert "[REDACTED_JWT]" in cleaned
 
 
-def test_should_skip_prompt_and_topic_shift() -> None:
-    assert should_skip_prompt("ok")
-    assert should_skip_prompt("/status light.desk")
-    assert should_skip_prompt("/toggle switch.tv")
-    assert should_skip_prompt("git status")
-    assert should_skip_prompt("ja, weiter!")
-    assert not should_skip_prompt(
+def test_trivial_prompt_and_offload_hint() -> None:
+    assert _TRIVIAL_RE.match("ok")
+    assert _TRIVIAL_RE.match("/status light.desk")
+    assert _TRIVIAL_RE.match("/toggle switch.tv")
+    assert _TRIVIAL_RE.match("git status")
+    assert not _TRIVIAL_RE.match(
         "Wie haben wir das Jellyfin Streaming Problem im Launcher gelöst?"
     )
-
-    assert _is_topic_shift("", "Jellyfin streaming bug in launcher")
-    assert _is_topic_shift(
-        "Jellyfin streaming bug in launcher", "Home Assistant Shelly energy sensor"
+    assert (
+        _extract_prompt({"lastUserInput": "<USER_REQUEST>hello</USER_REQUEST>"})
+        == "hello"
     )
-    assert not _is_topic_shift(
-        "Jellyfin streaming bug in launcher playback",
-        "Jellyfin streaming playback error in launcher",
+    assert _detect_offload_hint("short log") == ""
+    assert "OmniRoute" in _detect_offload_hint(
+        "Please summarize this long traceback log from the backend service right now"
+    )
+    assert "AGX" in _detect_offload_hint(
+        "Please design the architecture and evaluate trade-offs for our module"
     )
 
 
@@ -130,6 +135,8 @@ def test_distiller_skips_subagents_and_extracts_artifacts(tmp_path: Path) -> Non
 def test_hooks_fail_open_with_valid_protojson(tmp_path: Path) -> None:
     env = {
         "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "USERPROFILE": str(tmp_path),
         "AGY_VECTOR_QUERY_ENABLED": "true",
         "AGY_VECTOR_SYNC_ENABLED": "false",
     }

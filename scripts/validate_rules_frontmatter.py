@@ -8,7 +8,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-SCALAR_KEYS = frozenset({"trigger", "description", "globs", "glob", "paths", "name", "alwaysApply"})
+__version__ = "10.1.0"
+
+SCALAR_KEYS = frozenset(
+    {"trigger", "description", "globs", "glob", "paths", "name", "alwaysApply"}
+)
 
 
 def _split_frontmatter(text: str) -> tuple[list[str] | None, str]:
@@ -42,9 +46,19 @@ def _inspect_and_fix_lines(lines: list[str]) -> tuple[list[str], list[str]]:
             k_clean = key.strip()
             v_clean = val.strip()
             # Inline YAML list e.g. globs: ["*.py", "*.md"]
-            if k_clean in SCALAR_KEYS and v_clean.startswith("[") and v_clean.endswith("]"):
-                inner = [item.strip().strip("\"'") for item in v_clean[1:-1].split(",") if item.strip()]
-                errors.append(f"key '{k_clean}' has inline YAML sequence (cannot unmarshal !!seq into string)")
+            if (
+                k_clean in SCALAR_KEYS
+                and v_clean.startswith("[")
+                and v_clean.endswith("]")
+            ):
+                inner = [
+                    item.strip().strip("\"'")
+                    for item in v_clean[1:-1].split(",")
+                    if item.strip()
+                ]
+                errors.append(
+                    f"key '{k_clean}' has inline YAML sequence (cannot unmarshal !!seq into string)"
+                )
                 out.append(f'{k_clean}: "{", ".join(inner)}"')
                 i += 1
                 continue
@@ -52,7 +66,10 @@ def _inspect_and_fix_lines(lines: list[str]) -> tuple[list[str], list[str]]:
             if k_clean in SCALAR_KEYS and not v_clean:
                 j = i + 1
                 items: list[str] = []
-                while j < len(lines) and (lines[j].startswith((" ", "\t")) or lines[j].strip().startswith("- ")):
+                while j < len(lines) and (
+                    lines[j].startswith((" ", "\t"))
+                    or lines[j].strip().startswith("- ")
+                ):
                     sub = lines[j].strip()
                     if sub.startswith("- "):
                         items.append(sub[2:].strip().strip("\"'"))
@@ -62,7 +79,9 @@ def _inspect_and_fix_lines(lines: list[str]) -> tuple[list[str], list[str]]:
                     else:
                         break
                 if items:
-                    errors.append(f"key '{k_clean}' has block YAML sequence (cannot unmarshal !!seq into string)")
+                    errors.append(
+                        f"key '{k_clean}' has block YAML sequence (cannot unmarshal !!seq into string)"
+                    )
                     out.append(f'{k_clean}: "{", ".join(items)}"')
                     i = j
                     continue
@@ -82,7 +101,12 @@ def check_file(path: Path, *, fix: bool = False) -> dict[str, Any]:
         new_text = "---\n" + "\n".join(fixed_lines) + "\n---\n" + body
         path.write_text(new_text, encoding="utf-8")
         fixed = True
-    return {"path": str(path), "ok": not errors or fixed, "errors": errors, "fixed": fixed}
+    return {
+        "path": str(path),
+        "ok": not errors or fixed,
+        "errors": errors,
+        "fixed": fixed,
+    }
 
 
 def iter_rule_files(targets: list[Path]) -> list[Path]:
@@ -97,16 +121,26 @@ def iter_rule_files(targets: list[Path]) -> list[Path]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate/fix YAML frontmatter in rule Markdown files.")
+    parser = argparse.ArgumentParser(
+        description="Validate/fix YAML frontmatter in rule Markdown files."
+    )
     parser.add_argument("paths", nargs="*", help="Files or directories to scan.")
-    parser.add_argument("--fix", action="store_true", help="Auto-flatten YAML sequence values on scalar keys.")
+    parser.add_argument(
+        "--fix",
+        action="store_true",
+        help="Auto-flatten YAML sequence values on scalar keys.",
+    )
     parser.add_argument("--json", action="store_true", help="Output JSON report.")
     args = parser.parse_args(argv)
 
-    targets = [Path(p) for p in args.paths] if args.paths else [
-        Path(".agents/rules"),
-        Path("packages"),
-    ]
+    targets = (
+        [Path(p) for p in args.paths]
+        if args.paths
+        else [
+            Path(".agents/rules"),
+            Path("packages"),
+        ]
+    )
     files = iter_rule_files([t for t in targets if t.exists()])
     results = [
         check_file(f, fix=args.fix)
@@ -115,7 +149,11 @@ def main(argv: list[str] | None = None) -> int:
     ]
     bad = [r for r in results if not r["ok"]]
     if args.json:
-        print(json.dumps({"checked": len(results), "issues": bad, "ok": not bad}, indent=2))
+        print(
+            json.dumps(
+                {"checked": len(results), "issues": bad, "ok": not bad}, indent=2
+            )
+        )
     else:
         for r in results:
             if r["errors"]:

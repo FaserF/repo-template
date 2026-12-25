@@ -26,6 +26,7 @@ data class SyncedLyricLine(
  */
 object LrcCodec {
     private const val MIN_GAP_MS = 5_000L
+    private const val DEFAULT_LINE_DURATION_MS = 4_000L
     private const val MAX_OFFSET_MS = 10_000L
 
     private val LINE_TAG_RE = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
@@ -77,7 +78,15 @@ object LrcCodec {
         }
         val sorted = entries.sortedBy { it.first }
         val lines = sorted.mapIndexed { idx, (start, text, words) ->
-            val end = sorted.getOrNull(idx + 1)?.first?.let { max(start + 400L, it) } ?: (start + 4_000L)
+            val nextStart = sorted.getOrNull(idx + 1)?.first
+            val maxDefaultEnd = start + DEFAULT_LINE_DURATION_MS
+            val end = if (words.isNotEmpty()) {
+                words.last().endMs.coerceIn(start + 400L, max(start + 400L, nextStart ?: Long.MAX_VALUE))
+            } else if (nextStart != null) {
+                min(nextStart, maxDefaultEnd).coerceAtLeast(start + 400L)
+            } else {
+                maxDefaultEnd
+            }
             val finalWords = if (words.isNotEmpty()) words else interpolateWords(text, start, end)
             SyncedLyricLine(startMs = start, endMs = end, text = text, words = finalWords)
         }

@@ -67,7 +67,7 @@ def test_verification_workflows_cancel_superseded_runs() -> None:
         "hermes-bot.yml": True,
         "reusable-ci-core.yml": True,
         "reusable-android-apk.yml": True,
-        "reusable-android-e2e.yml": True,
+        "reusable-android-e2e.yml": "${{ !startsWith(github.ref, 'refs/tags/v') }}",
     }
     for name, expected in must_cancel.items():
         data = yaml.safe_load((WORKFLOWS_DIR / name).read_text(encoding="utf-8")) or {}
