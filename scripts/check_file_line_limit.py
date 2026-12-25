@@ -254,7 +254,15 @@ def load_line_limit_config(
     try:
         from scripts.repo_config import resolve_repo_config_path
     except ImportError:
-        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+        try:
+            from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+        except ImportError:
+            def resolve_repo_config_path(r: Path) -> Path | None:
+                for rel in (".github/repo-config.yml", ".github/hermes-repo.yml"):
+                    cand = r / rel
+                    if cand.is_file():
+                        return cand
+                return None
 
     errors: list[str] = []
     if requested_max > HARD_MAX_LINES:

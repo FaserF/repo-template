@@ -107,6 +107,7 @@ jobs:
             python3 scripts/ai_release_verify.py
           else
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_omniroute.py" -o /tmp/ai_omniroute.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_context_helpers.py" -o /tmp/ai_context_helpers.py
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ai_critic_gate.py" -o /tmp/ai_critic_gate.py
