@@ -48,7 +48,9 @@ def _default_sync_transport(
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             raw = resp.read().decode("utf-8", errors="replace")
-            return resp.status, dict(resp.headers.items()), raw
+            status = int(getattr(resp, "status", getattr(resp, "code", 200)))
+            hdrs = dict(resp.headers.items()) if getattr(resp, "headers", None) else {}
+            return status, hdrs, raw
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
         return exc.code, dict(exc.headers.items()) if exc.headers else {}, err_body
