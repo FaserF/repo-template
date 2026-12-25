@@ -450,7 +450,7 @@ def test_agx_model_ladder_and_backend_health_telemetry() -> None:
         "agx_cancel_tool": "agx-agx_task_cancel",
         "agx_model": "neon",
         "agx_feature_mode": "chat",
-        "agx_model_ladder": ["neon", "hydrogen"],
+        "agx_model_ladder": ["neon", "helium"],
     })
     models_seen: list[str] = []
 
@@ -462,7 +462,7 @@ def test_agx_model_ladder_and_backend_health_telemetry() -> None:
 
     out = fswarm_backends.exec_agx({"id": "t1", "prompt": "review"}, timeout_s=30, cfg=cfg, mcphub_fn=_fake_agx_ladder)
     assert "P2 a.py:1" in out
-    assert models_seen == ["neon", "hydrogen"]
+    assert models_seen == ["neon", "helium"]
 
     health = fswarm_features.update_backend_health(
         {},

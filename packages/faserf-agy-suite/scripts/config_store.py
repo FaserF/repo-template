@@ -99,7 +99,7 @@ def default_config() -> dict[str, Any]:
                 "agx_cancel_tool": "",
                 "agx_model": "neon",
                 "agx_feature_mode": "chat",
-                "agx_model_ladder": ["neon", "hydrogen", "auto"],
+                "agx_model_ladder": ["neon", "helium", "auto"],
                 "quality_guard": True,
                 "strict_zero_host": False,
                 "default_wake_tool": "",

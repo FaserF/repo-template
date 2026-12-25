@@ -177,7 +177,7 @@ def exec_agx(
     cancel_tool = str(fs_cfg.get("agx_cancel_tool") or "").strip()
     feature_mode = str(task.get("agx_feature_mode") or fs_cfg.get("agx_feature_mode") or "chat").strip()
     primary_model = str(task.get("agx_model") or fs_cfg.get("agx_model") or "neon").strip()
-    raw_ladder = fs_cfg.get("agx_model_ladder") or ["neon", "hydrogen", "auto"]
+    raw_ladder = fs_cfg.get("agx_model_ladder") or ["neon", "helium", "auto"]
     model_ladder = list(dict.fromkeys([primary_model, *(str(m).strip() for m in raw_ladder if str(m).strip())]))
     eff_timeout = max(15, min(timeout_s, 180))
 
@@ -219,6 +219,13 @@ def exec_agx(
                         errs = "; ".join(str(e) for e in (data.get("errors") or []))[:180]
                         last_err = RuntimeError(f"AGX task {task_id} ({model}) ended with status={state}" + (f": {errs}" if errs else ""))
                         break
+                    preview = str(data.get("live_text_preview") or "").lower()
+                    if "seem to be encountering an error" in preview:
+                        if cancel_tool:
+                            call_hub(cancel_tool, {"task_id": task_id}, timeout_s=10)
+                        last_err = RuntimeError(f"AGX task {task_id} ({model}) returned upstream error preview; cancelled")
+                        state = "failed"
+                        break
                 if state == "running":
                     if cancel_tool:
                         call_hub(cancel_tool, {"task_id": task_id}, timeout_s=10)
@@ -235,11 +242,11 @@ def exec_agx(
                     last_err = exc
                     continue
         if os.environ.get("AGX_URL", "").strip() or str((active_cfg.get("services") or {}).get("agx_url") or "").strip():
-            raw_http = _agx_http_chat(prompt, cfg=active_cfg, model=primary_model, timeout_s=eff_timeout, http_fn=http_fn)
+            raw_http = _agx_http_chat(prompt, cfg=active_cfg, model="auto", timeout_s=max(eff_timeout, 60), http_fn=http_fn)
             return validate_backend_output("agx", raw_http, enabled=quality_guard, max_chars=max_output_chars)
         raise last_err or RuntimeError("AGX ladder exhausted")
 
-    raw_text = _agx_http_chat(prompt, cfg=active_cfg, model=model, timeout_s=eff_timeout, http_fn=http_fn)
+    raw_text = _agx_http_chat(prompt, cfg=active_cfg, model=primary_model, timeout_s=max(eff_timeout, 60), http_fn=http_fn)
     return validate_backend_output("agx", raw_text, enabled=quality_guard, max_chars=max_output_chars)
 
 
