@@ -45,11 +45,11 @@ on:
 
 permissions:
   contents: read
+  deployments: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
-  deployments: write
 
 jobs:
   build-and-deploy:

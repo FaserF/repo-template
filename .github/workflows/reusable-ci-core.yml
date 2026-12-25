@@ -121,8 +121,8 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
-          python3 "$INFRA" detect-matrix
+          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py && curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          PYTHONPATH=/tmp python3 "$INFRA" detect-matrix
 
   backend:
     name: Backend & API (${{ needs.detect.outputs.archetype }} · ${{ needs.detect.outputs.tier }})
@@ -344,8 +344,8 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
-          python3 "$INFRA" validate-config
+          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py && curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          PYTHONPATH=/tmp python3 "$INFRA" validate-config
 
       - name: Ecosystem Contract & Spec Validation
         env:
@@ -394,8 +394,8 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v8' }}
         run: |
           INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
-          python3 "$INFRA" shell-checks
+          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py && curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
+          PYTHONPATH=/tmp python3 "$INFRA" shell-checks
 
   e2e:
     name: Fullstack / Custom E2E (${{ needs.detect.outputs.tier }})

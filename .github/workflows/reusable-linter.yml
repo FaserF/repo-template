@@ -145,6 +145,26 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'main' }}/scripts"
           MAIN_RAW="https://raw.githubusercontent.com/FaserF/repo-template/main/scripts"
+          SKIP_I18N=$(python3 - <<'PY'
+          import pathlib
+          try:
+              import yaml
+          except ImportError:
+              print("false"); raise SystemExit
+          for rel in (".github/repo-config.yml", ".github/hermes-repo.yml"):
+              p = pathlib.Path(rel)
+              if p.is_file():
+                  data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+                  checks = (data.get("preflight") or {}).get("checks") or {}
+                  if checks.get("i18n") is False:
+                      print("true"); raise SystemExit
+          print("false")
+          PY
+          )
+          if [ "$SKIP_I18N" = "true" ]; then
+            echo "::notice::Skipping universal i18n guard (preflight.checks.i18n: false in repo-config.yml)."
+            exit 0
+          fi
           if [ -f "scripts/check_i18n.py" ] && [ -f "scripts/i18n_formats.py" ] && [ -f "scripts/i18n_formats_addons.py" ] && [ -f "scripts/i18n_code_scan.py" ]; then
             python3 scripts/check_i18n.py --repo-root .
           else

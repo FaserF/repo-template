@@ -63,12 +63,12 @@ on:
 
 permissions:
   contents: read
+  packages: read
+  deployments: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
-  packages: read
-  deployments: write
 
 jobs:
   build-and-gate:

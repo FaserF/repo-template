@@ -85,11 +85,11 @@ on:
 
 permissions:
   contents: read
+  packages: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
-  packages: write
 
 jobs:
   docker-build-push:

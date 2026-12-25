@@ -51,13 +51,13 @@ on:
 
 permissions:
   contents: read
+  packages: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
-  packages: read
-  pages: write
-  id-token: write
 
 jobs:
   build-and-gate:

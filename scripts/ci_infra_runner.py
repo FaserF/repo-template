@@ -42,6 +42,7 @@ def cmd_detect_matrix() -> int:
         import urllib.request
 
         for name in (
+            "repo_config.py",
             "ci_matrix_capabilities.py",
             "ci_matrix_paths.py",
             "ci_matrix_detect.py",
