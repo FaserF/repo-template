@@ -14,11 +14,13 @@ import org.junit.Test
 
 class ShellAndRoutinePrimitivesTest {
     @Test
-    fun `scrollable pill tabs trigger on narrow phones or 5+ tabs`() {
+    fun `scrollable pill tabs trigger on narrow phones or 6+ tabs`() {
         assertFalse(shouldUseScrollablePillTabs(screenWidthDp = 412, tabCount = 3))
         assertFalse(shouldUseScrollablePillTabs(screenWidthDp = 412, tabCount = 4))
-        assertTrue(shouldUseScrollablePillTabs(screenWidthDp = 360, tabCount = 4))
-        assertTrue(shouldUseScrollablePillTabs(screenWidthDp = 412, tabCount = 5))
+        assertFalse(shouldUseScrollablePillTabs(screenWidthDp = 360, tabCount = 4))
+        assertFalse(shouldUseScrollablePillTabs(screenWidthDp = 412, tabCount = 5))
+        assertTrue(shouldUseScrollablePillTabs(screenWidthDp = 320, tabCount = 5))
+        assertTrue(shouldUseScrollablePillTabs(screenWidthDp = 412, tabCount = 6))
         assertTrue(shouldUseScrollablePillTabs(screenWidthDp = 412, tabCount = 2, forceScrollable = true))
     }
 

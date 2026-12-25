@@ -54,8 +54,8 @@ enum class TvGraphicsCapabilityTier(
     TIER_1_STICK_60FPS(
         supportsAgsl = false,
         supportsRenderEffectBlur = false,
-        supportsFocusGlow = true,
-        usesAntiBandingDither = true,
+        supportsFocusGlow = false,
+        usesAntiBandingDither = false,
     ),
 
     /** OLED mode: true black, zero blur, zero glow. */

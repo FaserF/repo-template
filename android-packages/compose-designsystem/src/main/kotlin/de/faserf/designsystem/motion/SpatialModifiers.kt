@@ -49,8 +49,10 @@ class ParallaxSensorState(private val alpha: Float = 0.30f) {
     fun ingestSample(rawX: Float, rawY: Float) {
         val nx = (rawX / 9.81f).coerceIn(-1f, 1f)
         val ny = (rawY / 9.81f).coerceIn(-1f, 1f)
-        tiltX += alpha * (nx - tiltX)
-        tiltY += alpha * (ny - tiltY)
+        val nextX = tiltX + alpha * (nx - tiltX)
+        val nextY = tiltY + alpha * (ny - tiltY)
+        if (kotlin.math.abs(nextX - tiltX) >= 0.0045f) tiltX = nextX
+        if (kotlin.math.abs(nextY - tiltY) >= 0.0045f) tiltY = nextY
     }
 
     fun reset() {

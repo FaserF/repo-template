@@ -204,9 +204,19 @@ fun SharedContainerMorphHost(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    val pBack = predictiveBackProgress()
+                    if (progress.value >= 0.999f && pBack <= 0.001f) {
+                        scaleX = 1f
+                        scaleY = 1f
+                        translationX = 0f
+                        translationY = 0f
+                        alpha = 1f
+                        clip = false
+                        return@graphicsLayer
+                    }
                     val frame = ContainerMorphMath.computeFrame(
                         openProgress = progress.value,
-                        predictiveBackProgress = predictiveBackProgress(),
+                        predictiveBackProgress = pBack,
                         originLeft = originRectInRoot?.left,
                         originTop = originRectInRoot?.top,
                         originWidth = originRectInRoot?.width,
