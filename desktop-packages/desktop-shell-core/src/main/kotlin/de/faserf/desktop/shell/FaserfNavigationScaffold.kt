@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +57,7 @@ data class FaserfNavItem(
     val icon: ImageVector,
     val badgeCount: Int = 0,
     val contentDescription: String = label,
+    val testTag: String? = null,
 )
 
 /** A logical group of navigation items with an optional subtle uppercase header. */
@@ -218,6 +220,7 @@ private fun SidebarHeaderRow(
             Box(
                 modifier = Modifier
                     .size(32.dp)
+                    .testTag("action/sidebar.toggle")
                     .clip(RoundedCornerShape(8.dp))
                     .background(bg)
                     .clickable(
@@ -268,6 +271,7 @@ private fun SidebarNavItemRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(metrics.navItemHeight)
+            .then(if (item.testTag != null) Modifier.testTag(item.testTag) else Modifier)
             .clip(RoundedCornerShape(10.dp))
             .background(pillColor)
             .clickable(

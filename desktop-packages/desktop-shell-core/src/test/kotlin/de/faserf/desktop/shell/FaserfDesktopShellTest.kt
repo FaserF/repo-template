@@ -52,11 +52,12 @@ class FaserfDesktopShellTest {
             id = "primary",
             title = "Home",
             items = listOf(
-                FaserfNavItem("home", "Home", Icons.Rounded.Home),
+                FaserfNavItem("home", "Home", Icons.Rounded.Home, testTag = "route/home"),
                 FaserfNavItem("settings", "Settings", Icons.Rounded.Settings, badgeCount = 2),
             ),
         )
         assertEquals(2, section.items.size)
+        assertEquals("route/home", section.items[0].testTag)
         assertEquals(2, section.items[1].badgeCount)
     }
 
