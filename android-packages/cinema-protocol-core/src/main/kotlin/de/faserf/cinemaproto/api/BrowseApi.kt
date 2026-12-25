@@ -2,7 +2,9 @@
 package de.faserf.cinemaproto.api
 
 import de.faserf.cinemaproto.common.optIntOrNull
+import de.faserf.cinemaproto.common.optNonBlankString
 import de.faserf.cinemaproto.common.toObjectList
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Jellyfin & Emby library browsing, Continue Watching, Next Up, collections,
@@ -14,11 +16,68 @@ class BrowseApi(
 ) {
     private val serverId get() = transport.config.id
     private val serverKind get() = transport.config.kind
+    private val libraryNameCache = ConcurrentHashMap<String, String>()
 
     suspend fun getLibraries(): List<LibraryView> {
         val json = transport.getJsonObject("/Users/${transport.userId}/Views")
         return json.optJSONArray("Items").toObjectList().mapNotNull {
             MediaItemParser.parseLibraryView(it, serverId, transport.currentBaseUrl)
+        }
+    }
+
+    /**
+     * Resolves top-level Jellyfin/Emby library names (e.g. `Serien`, `Filme`, `Anime`) for each
+     * item using `/Views`, `parentId`, and a cached `/Items/{seriesId|id}/Ancestors` fallback.
+     */
+    suspend fun resolveLibraryNames(items: List<MediaItem>): Map<String, String> {
+        if (items.isEmpty()) return emptyMap()
+        val viewNameById = runCatching { getLibraries().associate { it.id to it.name } }
+            .getOrDefault(emptyMap())
+        val out = LinkedHashMap<String, String>(items.size)
+        for (item in items) {
+            val lookupId = item.seriesId?.takeIf { it.isNotBlank() } ?: item.id
+            val cached = libraryNameCache[lookupId]
+            if (!cached.isNullOrBlank()) {
+                out[item.id] = cached
+                continue
+            }
+            val direct = item.parentId?.let { viewNameById[it] }
+            if (!direct.isNullOrBlank()) {
+                libraryNameCache[lookupId] = direct
+                out[item.id] = direct
+                continue
+            }
+            val resolved = runCatching {
+                val ancestors = transport.getJsonArray(
+                    "/Items/$lookupId/Ancestors",
+                    mapOf("UserId" to transport.userId),
+                ).toObjectList()
+                val folder = ancestors.firstOrNull { anc ->
+                    val ancId = anc.optString("Id")
+                    val ancType = anc.optString("Type")
+                    viewNameById.containsKey(ancId) ||
+                        ancType.equals("CollectionFolder", ignoreCase = true) ||
+                        ancType.equals("UserView", ignoreCase = true)
+                }
+                folder?.let { anc ->
+                    viewNameById[anc.optString("Id")] ?: anc.optNonBlankString("Name")
+                }
+            }.getOrNull()
+            if (!resolved.isNullOrBlank()) {
+                libraryNameCache[lookupId] = resolved
+                out[item.id] = resolved
+            }
+        }
+        return out
+    }
+
+    suspend fun enrichWithLibraryNames(items: List<MediaItem>): List<MediaItem> {
+        if (items.isEmpty()) return items
+        val resolved = runCatching { resolveLibraryNames(items) }.getOrDefault(emptyMap())
+        if (resolved.isEmpty()) return items
+        return items.map { item ->
+            val lib = resolved[item.id]
+            if (lib.isNullOrBlank()) item else item.copy(libraryName = lib)
         }
     }
 
@@ -31,7 +90,7 @@ class BrowseApi(
             "Fields" to BrowseQueryOptions.DEFAULT_FIELDS.joinToString(","),
         )
         val json = transport.getJsonObject("/Users/${transport.userId}/Items/Resume", query)
-        return parseItems(json)
+        return enrichWithLibraryNames(parseItems(json))
     }
 
     suspend fun getNextUp(limit: Int = 24, seriesId: String? = null): List<MediaItem> {
@@ -42,7 +101,7 @@ class BrowseApi(
             "Fields" to BrowseQueryOptions.DEFAULT_FIELDS.joinToString(","),
         )
         val json = transport.getJsonObject("/Shows/NextUp", query)
-        return parseItems(json)
+        return enrichWithLibraryNames(parseItems(json))
     }
 
     suspend fun getLibraryItems(

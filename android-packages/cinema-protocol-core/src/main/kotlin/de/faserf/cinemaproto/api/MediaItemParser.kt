@@ -129,6 +129,7 @@ object MediaItemParser {
             badges = MediaBadgeParser.parse(primarySource),
             lastPlayedDate = userData?.optNonBlankString("LastPlayedDate"),
             dateCreated = obj.optNonBlankString("DateCreated"),
+            parentId = obj.optNonBlankString("ParentId"),
         )
     }
 

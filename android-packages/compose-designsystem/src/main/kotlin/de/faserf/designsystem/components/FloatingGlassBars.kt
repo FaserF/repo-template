@@ -230,10 +230,12 @@ fun FloatingPillBar(
                             label = "pill_item_color",
                         )
                         val onClick = rememberHapticClick(item.onClick)
+                        val compact5 = items.size >= 5
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(PillActionHeight)
+                                .padding(horizontal = if (compact5) 2.dp else 4.dp)
                                 .onPlaced { coords ->
                                     val x = coords.positionInParent().x.roundToInt()
                                     slots[idx] = x until (x + coords.size.width)
@@ -252,13 +254,15 @@ fun FloatingPillBar(
                             verticalArrangement = Arrangement.Center,
                         ) {
                             PillBadgedIcon(item.icon, item.badgeCount, contentColor, item.contentDescription ?: item.label)
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(if (compact5) 1.dp else 2.dp))
                             Text(
                                 text = item.label,
-                                fontSize = 11.sp,
+                                fontSize = if (compact5) 10.sp else 11.sp,
+                                lineHeight = if (compact5) 12.sp else 13.sp,
                                 fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
                                 color = contentColor,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }

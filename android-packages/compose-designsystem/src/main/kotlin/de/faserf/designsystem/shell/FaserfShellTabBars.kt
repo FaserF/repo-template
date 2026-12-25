@@ -76,7 +76,7 @@ fun shouldUseScrollablePillTabs(
     screenWidthDp: Int,
     tabCount: Int,
     forceScrollable: Boolean = false,
-): Boolean = forceScrollable || tabCount >= 5 || (screenWidthDp in 1..380 && tabCount >= 4)
+): Boolean = forceScrollable || tabCount >= 6 || (screenWidthDp in 1..339 && tabCount >= 5)
 
 /**
  * Non-truncating horizontally scrollable floating pill bar for narrow phone widths

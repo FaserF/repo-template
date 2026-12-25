@@ -177,7 +177,7 @@ fun FaserfVirtualAppShell(
     aboveBottomBarSlot: (@Composable () -> Unit)? = null,
     statusChip: (@Composable () -> Unit)? = null,
     primaryAction: (@Composable () -> Unit)? = null,
-    useTvTopPillBar: Boolean = true,
+    useTvTopPillBar: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     FaserfVirtualTheme(accentColor = accentColor) {
@@ -410,18 +410,16 @@ fun FaserfVirtualTopBar(
                 ) {
                     Text(
                         text = title,
-                        modifier = Modifier.weight(1f, fill = false),
                         style = if (isTv) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (!compactWidth) {
                         headerBadgeSlot?.invoke()
                         if (statusChip != null) statusChip()
-                        headerPill?.invoke()
-                    } else if (resolvedStatusChip == null) {
                         headerPill?.invoke()
                     }
                 }
@@ -463,7 +461,7 @@ fun FaserfVirtualTopBar(
                 }
             }
         }
-        if (compactWidth && resolvedStatusChip != null) {
+        if (compactWidth && (resolvedStatusChip != null || headerPill != null)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

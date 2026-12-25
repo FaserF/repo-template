@@ -19,7 +19,7 @@ work = "2.12.0"
 securityCrypto = "1.1.0-alpha06"
 tvprovider = "1.1.0"
 orgJson = "20240303"
-quickjs = "0.9.2"
+quickjs = "1.1.4"
 rhino = "1.7.15"
 dadb = "1.2.10"
 shizuku = "13.1.5"
@@ -70,7 +70,7 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 
 org-json = { module = "org.json:json", version.ref = "orgJson" }
-quickjs-android = { module = "app.cash.quickjs:quickjs-android", version.ref = "quickjs" }
+quickjs-android = { module = "io.github.dokar3:quickjs-kt-android", version.ref = "quickjs" }
 rhino = { module = "org.mozilla:rhino", version.ref = "rhino" }
 dadb = { module = "dev.mobile:dadb", version.ref = "dadb" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }

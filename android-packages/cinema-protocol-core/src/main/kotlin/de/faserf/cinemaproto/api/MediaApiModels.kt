@@ -155,6 +155,8 @@ data class MediaItem(
     val badges: MediaBadges = MediaBadges(),
     val lastPlayedDate: String? = null,
     val dateCreated: String? = null,
+    val parentId: String? = null,
+    val libraryName: String? = null,
 )
 
 /**
@@ -238,6 +240,7 @@ data class BrowseQueryOptions(
             "DateCreated",
             "PremiereDate",
             "ExternalUrls",
+            "ParentId",
         )
     }
 }

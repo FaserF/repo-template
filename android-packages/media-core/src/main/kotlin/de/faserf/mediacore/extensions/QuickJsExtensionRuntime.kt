@@ -1,7 +1,8 @@
 package de.faserf.mediacore.extensions
 
-import app.cash.quickjs.QuickJs
+import com.dokar.quickjs.QuickJs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.Closeable
@@ -11,10 +12,12 @@ interface JsSandboxEngine : Closeable {
     fun evaluateJson(script: String, fileName: String): String
 }
 
-private class CashQuickJsAdapter : JsSandboxEngine {
-    private val quickJs: QuickJs = QuickJs.create()
+private class DokarQuickJsAdapter(timeoutMs: Long) : JsSandboxEngine {
+    private val quickJs: QuickJs = QuickJs.create(Dispatchers.IO).apply {
+        evaluationTimeoutMillis = timeoutMs
+    }
     override fun evaluateJson(script: String, fileName: String): String =
-        quickJs.evaluate(script, fileName)?.toString().orEmpty()
+        runBlocking { quickJs.evaluate<Any?>(script, fileName) }?.toString().orEmpty()
     override fun close() {
         runCatching { quickJs.close() }
     }
@@ -30,9 +33,10 @@ data class ExtensionModuleSpec(
 /**
  * Bounded LRU pool (`12 modules × 2 engines`), `15_000ms` execution timeout,
  * and `512KB` per-extension KV storage guard for autonomous on-device QuickJS extensions.
+ * Backed by `io.github.dokar3:quickjs-kt-android` (16 KB ELF LOAD segment aligned).
  */
 class QuickJsExtensionRuntime(
-    private val engineFactory: () -> JsSandboxEngine = { CashQuickJsAdapter() },
+    private val engineFactory: () -> JsSandboxEngine = { DokarQuickJsAdapter(15_000L) },
     private val maxModules: Int = 12,
     private val maxEnginesPerModule: Int = 2,
     private val timeoutMs: Long = 15_000L,
