@@ -181,8 +181,8 @@ test("Fluid type scale uses clamp() and density tokens are defined", () => {
   assert.match(baseCss, /font-variant-numeric:\s*tabular-nums/);
 });
 
-test("v11.0.0 generated files preserve 3-tier surfaces, emit springs, OLED_ZERO_BLUR, and pure-JVM design-tokens", () => {
-  assert.equal(tokens.meta.version, "11.0.0");
+test("v11.1.0 generated files preserve 3-tier surfaces, emit springs, OLED_ZERO_BLUR, and pure-JVM design-tokens", () => {
+  assert.equal(tokens.meta.version, "11.1.0");
   const tokensCss = fs.readFileSync(path.join(__dirname, "faserf-tokens.css"), "utf-8");
   const themesCss = fs.readFileSync(path.join(__dirname, "faserf-themes.css"), "utf-8");
   const tailwindCss = fs.readFileSync(path.join(__dirname, "faserf-tailwind.css"), "utf-8");
@@ -232,8 +232,8 @@ test("v11.0.0 generated files preserve 3-tier surfaces, emit springs, OLED_ZERO_
   assert.match(uiCoreTokensTs, /FASERF_PHYSICS_SPRINGS/);
   assert.match(uiCoreTokensTs, /tier3Agsl/);
   assert.match(uiCoreTokensTs, /tier0OledPure/);
-  assert.match(dart, /FaserF Design Tokens v11\.0\.0/);
-  assert.match(colorKt, /FaserF Design Tokens v11\.0\.0/);
+  assert.match(dart, /FaserF Design Tokens v11\.1\.0/);
+  assert.match(colorKt, /FaserF Design Tokens v11\.1\.0/);
   assert.doesNotMatch(colorKt, /androidx\.compose/);
   assert.match(brandKt, /object FaserfBrandPresets/);
   assert.match(spaceKt, /object FaserfSpaceTokens/);

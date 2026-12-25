@@ -2,7 +2,7 @@
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "meta": {
     "name": "@faserf/tokens",
-    "version": "11.0.0",
+    "version": "11.1.0",
     "description": "Single source of truth for FaserF v11.0 design tokens (W3C DTCG format)"
   },
   "color": {
