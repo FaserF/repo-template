@@ -12,7 +12,7 @@ from auth_manager import get_service_token, redacted_status
 from config_store import load_config
 from fleet_client import fleet_status
 from issue_reporter_service import get_issue_reporter_status
-from ssh_client import discover_ssh_hosts
+from ssh_client import discover_ssh_hosts, get_ssh_settings
 from suite_logger import get_logging_stats
 
 
@@ -109,7 +109,16 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
     }
 
     ssh_hosts = discover_ssh_hosts()
-    checks["ssh"] = {"ok": len(ssh_hosts) > 0, "count": len(ssh_hosts)}
+    ssh_cfg = get_ssh_settings(cfg)
+    checks["ssh"] = {
+        "ok": len(ssh_hosts) > 0,
+        "count": len(ssh_hosts),
+        "prefer_transport": str(cfg.get("modules", {}).get("fleet", {}).get("prefer_transport") or "mcphub-first"),
+        "connect_timeout_s": ssh_cfg["connect_timeout_s"],
+        "retries": ssh_cfg["retries"],
+        "fallback_hosts_configured": sum(1 for h in ssh_hosts if h.get("fallback_hosts")),
+        "mcphub_tools_configured": sum(1 for h in ssh_hosts if h.get("mcphub_tool")),
+    }
     checks["logging"] = get_logging_stats()
     ir = get_issue_reporter_status()
     checks["issue_reporter"] = {

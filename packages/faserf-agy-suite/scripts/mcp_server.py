@@ -167,6 +167,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         hosts.append({
             "alias": alias,
             "ssh_host": str(args.get("ssh_host") or alias).strip(),
+            "fallback_hosts": [str(x).strip() for x in (args.get("fallback_hosts") or []) if str(x).strip()],
             "role": str(args.get("role") or "node").strip(),
             "mcphub_tool": str(args.get("mcphub_tool") or "").strip(),
             "require_approval": bool(args.get("require_approval", False)),
@@ -221,7 +222,8 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         hosts = discover_ssh_hosts()
         return {"content": [{"type": "text", "text": json.dumps(hosts, indent=2)}], "structuredContent": {"hosts": hosts}}
     if name == "suite_ssh_exec":
-        res = ssh_exec(str(args["host"]), str(args["command"]), approved=bool(args.get("approved", False)))
+        timeout_arg = int(args["timeout_s"]) if args.get("timeout_s") is not None else None
+        res = ssh_exec(str(args["host"]), str(args["command"]), timeout_s=timeout_arg, approved=bool(args.get("approved", False)))
         return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "structuredContent": res}
     if name == "suite_fleet_status":
         nodes = fleet_status()
@@ -296,7 +298,7 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
         return None
     try:
         if method == "initialize":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": "1.3.2"}}}
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": "1.3.3"}}}
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
         if method == "tools/list":

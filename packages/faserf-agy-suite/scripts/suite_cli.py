@@ -51,7 +51,7 @@ from omniroute_client import chat_completion  # noqa: E402
 from paseo_client import paseo_spawn  # noqa: E402
 from prompt_optimizer import optimize_prompt  # noqa: E402
 from sanitize_rules_frontmatter import sanitize_dir  # noqa: E402
-from ssh_client import discover_ssh_hosts, ssh_exec  # noqa: E402
+from ssh_client import discover_ssh_hosts, ssh_exec, ssh_push_dir  # noqa: E402
 from suite_logger import (  # noqa: E402
     clear_logs,
     export_logs_jsonl,
@@ -182,7 +182,14 @@ def _build_parser() -> argparse.ArgumentParser:
     ssh_run = ssh_sub.add_parser("exec")
     ssh_run.add_argument("host")
     ssh_run.add_argument("command")
+    ssh_run.add_argument("--timeout", type=int, default=None)
     ssh_run.add_argument("--approved", action="store_true")
+    ssh_push = ssh_sub.add_parser("push-dir")
+    ssh_push.add_argument("host")
+    ssh_push.add_argument("local_dir", type=Path)
+    ssh_push.add_argument("remote_dir")
+    ssh_push.add_argument("--timeout", type=int, default=60)
+    ssh_push.add_argument("--approved", action="store_true")
 
     syn_p = sub.add_parser("sync-platforms", help="Export skills & rules to opencode/paseo/kilo")
     syn_p.add_argument("--platform", choices=("opencode", "paseo", "kilo"), required=True)
@@ -398,7 +405,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "hosts":
             _print_json(discover_ssh_hosts())
             return 0
-        res = ssh_exec(args.host, args.command, approved=args.approved)
+        if args.action == "push-dir":
+            res = ssh_push_dir(args.host, args.local_dir, args.remote_dir, timeout_s=args.timeout, approved=args.approved)
+            _print_json(res)
+            return 0 if res.get("ok") else int(res.get("exit_code") or 1)
+        res = ssh_exec(args.host, args.command, timeout_s=args.timeout, approved=args.approved)
         _print_json(res)
         return 0 if res.get("ok") else int(res.get("exit_code") or 1)
 

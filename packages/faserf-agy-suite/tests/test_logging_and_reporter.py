@@ -76,6 +76,6 @@ def test_issue_reporter_gh_token_resolution_and_outbox(tmp_path: Path, monkeypat
         assert src == "gh-cli"
         assert login == "tester"
 
-    assert mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})["result"]["serverInfo"]["version"] == "1.3.2"
+    assert mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})["result"]["serverInfo"]["version"] == "1.3.3"
     tools = {t["name"] for t in mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]}
     assert {"suite_logs_get", "suite_logs_ingest", "suite_issues_status", "suite_issues_preview", "suite_github_auth_status"} <= tools

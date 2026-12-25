@@ -76,7 +76,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
 def default_config() -> dict[str, Any]:
     """Return a clean default configuration dictionary."""
     return {
-        "version": "1.3.2",
+        "version": "1.3.3",
         "platform": "agy",
         "modules": {
             "memory": {"enabled": True, "sync_enabled": False, "learn_lessons": True},
@@ -135,7 +135,15 @@ def default_config() -> dict[str, Any]:
             "oidc_client_id": DEFAULT_OIDC_CLIENT_ID,
             "fleet_nodes": [],
         },
-        "ssh": {"hosts": []},
+        "ssh": {
+            "connect_timeout_s": 8,
+            "default_timeout_s": 45,
+            "retries": 2,
+            "retry_backoff_s": 0.8,
+            "alive_interval_s": 5,
+            "alive_count_max": 2,
+            "hosts": [],
+        },
         "skills": {name: (name in RECOMMENDED_SKILLS) for name in ALL_KNOWN_SKILLS},
     }
 
