@@ -102,7 +102,7 @@ class FleetUpdaterCoreTest {
 
     @Test
     fun splitApkExtractorFiltersAbiAndBlocksTraversal() {
-        val tmpDir = createTempDir("split-test")
+        val tmpDir = java.nio.file.Files.createTempDirectory("split-test").toFile()
         try {
             val bundle = File(tmpDir, "app.apkm")
             ZipOutputStream(bundle.outputStream()).use { zos ->
