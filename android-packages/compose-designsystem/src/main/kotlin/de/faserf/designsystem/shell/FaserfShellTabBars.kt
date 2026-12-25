@@ -51,7 +51,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.components.FaserfTvPillDefaults
 import de.faserf.designsystem.components.FloatingPillItem
+import de.faserf.designsystem.components.resolveTvPillPalette
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.dpad.SlidingFocusPillIndicator
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.FaserfGlass
@@ -181,82 +184,94 @@ fun FaserfTvTopPillBar(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val colorScheme = MaterialTheme.colorScheme
+    val isOled = LocalFaserfIsOled.current
     val density = LocalDensity.current
     val bounds = remember { mutableStateMapOf<Int, Pair<Int, Int>>() }
     var focusedIdx by remember { mutableStateOf<Int?>(null) }
     val selectedIdx = items.indexOfFirst { it.selected }.coerceAtLeast(0)
     val indicatorIdx = focusedIdx ?: selectedIdx
     val activeSpan = bounds[indicatorIdx]
+    val activePalette = resolveTvPillPalette(
+        selected = true,
+        focused = focusedIdx != null,
+        colorScheme = colorScheme,
+        isOled = isOled,
+    )
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = FaserfTvTokens.TopBarHeightDp.dp)
-            .padding(horizontal = FaserfTvTokens.ShelfStartDp.dp, vertical = 8.dp)
-            .focusGroup(),
-        contentAlignment = Alignment.CenterStart,
-    ) {
+    ProvideFaserfTvPivotScroll {
         Box(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(vertical = 4.dp),
+            modifier = modifier
+                .fillMaxWidth()
+                .heightIn(min = FaserfTvTokens.TopBarHeightDp.dp)
+                .padding(horizontal = FaserfTvTokens.ShelfStartDp.dp, vertical = 8.dp)
+                .focusGroup(),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (activeSpan != null) {
-                SlidingFocusPillIndicator(
-                    targetOffsetX = with(density) { activeSpan.first.toDp() },
-                    targetWidth = with(density) { activeSpan.second.toDp() },
-                    height = 44.dp,
-                    fillColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
-                    borderColor = accent.copy(alpha = 0.60f),
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Box(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+                contentAlignment = Alignment.CenterStart,
             ) {
-                items.forEachIndexed { idx, item ->
-                    val isHighlighted = item.selected || focusedIdx == idx
-                    val fg by animateColorAsState(
-                        targetValue = if (isHighlighted) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        label = "tv_tab_fg",
+                if (activeSpan != null) {
+                    SlidingFocusPillIndicator(
+                        targetOffsetX = with(density) { activeSpan.first.toDp() },
+                        targetWidth = with(density) { activeSpan.second.toDp() },
+                        height = FaserfTvPillDefaults.Height,
+                        fillColor = activePalette.background,
+                        borderColor = activePalette.border,
                     )
-                    Row(
-                        modifier = Modifier
-                            .height(44.dp)
-                            .onPlaced { coords ->
-                                val x = coords.positionInParent().x.roundToInt()
-                                bounds[idx] = x to coords.size.width
-                            }
-                            .clip(CircleShape)
-                            .faserfFocus(
-                                shape = CircleShape,
-                                accent = accent,
-                                borderWidth = FaserfTvTokens.FocusRingWidthDp.dp,
-                                focusedScale = FaserfTvTokens.FocusScale,
-                                onFocusChange = { hasFocus ->
-                                    if (hasFocus) focusedIdx = idx else if (focusedIdx == idx) focusedIdx = null
-                                },
-                            )
-                            .semantics { selected = item.selected }
-                            .clickable(role = Role.Tab, onClick = item.onClick)
-                            .padding(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TabIconWithBadge(item, fg)
-                        Text(
-                            text = item.label,
-                            color = fg,
-                            fontSize = 14.sp,
-                            fontWeight = if (isHighlighted) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(FaserfTvPillDefaults.Spacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    items.forEachIndexed { idx, item ->
+                        val isHighlighted = item.selected || focusedIdx == idx
+                        val pillPalette = resolveTvPillPalette(
+                            selected = item.selected,
+                            focused = focusedIdx == idx,
+                            colorScheme = colorScheme,
+                            isOled = isOled,
                         )
+                        val fg by animateColorAsState(
+                            targetValue = pillPalette.foreground,
+                            label = "tv_tab_fg",
+                        )
+                        Row(
+                            modifier = Modifier
+                                .height(FaserfTvPillDefaults.Height)
+                                .onPlaced { coords ->
+                                    val x = coords.positionInParent().x.roundToInt()
+                                    bounds[idx] = x to coords.size.width
+                                }
+                                .clip(FaserfTvPillDefaults.Shape)
+                                .faserfFocus(
+                                    shape = FaserfTvPillDefaults.Shape,
+                                    accent = accent,
+                                    borderWidth = FaserfTvTokens.FocusRingWidthDp.dp,
+                                    focusedScale = FaserfTvTokens.FocusScale,
+                                    onFocusChange = { hasFocus ->
+                                        if (hasFocus) focusedIdx = idx else if (focusedIdx == idx) focusedIdx = null
+                                    },
+                                )
+                                .semantics { selected = item.selected }
+                                .clickable(role = Role.Tab, onClick = item.onClick)
+                                .padding(horizontal = FaserfTvPillDefaults.HorizontalPadding),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            TabIconWithBadge(item, fg)
+                            Text(
+                                text = item.label,
+                                color = fg,
+                                fontSize = 14.sp,
+                                fontWeight = if (isHighlighted) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }
@@ -337,64 +352,71 @@ fun FaserfScrollableTabPills(
     isTv: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
-            .focusGroup()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(if (isTv) 12.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        tabs.forEach { tab ->
-            val selected = tab.id == selectedTabId
-            val containerColor = if (selected) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerHigh
-            }
-            val contentColor = if (selected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            val borderColor = if (selected) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            }
-            Surface(
-                modifier = Modifier
-                    .heightIn(min = if (isTv) 48.dp else 40.dp)
-                    .clip(CircleShape)
-                    .faserfFocus(shape = CircleShape, accent = MaterialTheme.colorScheme.primary)
-                    .clickable { onSelectTab(tab.id) },
-                shape = CircleShape,
-                color = containerColor,
-                border = BorderStroke(1.dp, borderColor),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = if (isTv) 18.dp else 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    val pillContent: @Composable () -> Unit = {
+        Row(
+            modifier = modifier
+                .focusGroup()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(if (isTv) 12.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { tab ->
+                val selected = tab.id == selectedTabId
+                val containerColor = if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+                val contentColor = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val borderColor = if (selected) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                }
+                Surface(
+                    modifier = Modifier
+                        .heightIn(min = if (isTv) 48.dp else 40.dp)
+                        .clip(CircleShape)
+                        .faserfFocus(shape = CircleShape, accent = MaterialTheme.colorScheme.primary)
+                        .clickable { onSelectTab(tab.id) },
+                    shape = CircleShape,
+                    color = containerColor,
+                    border = BorderStroke(1.dp, borderColor),
                 ) {
-                    if (tab.badgeCount > 0) {
-                        BadgedBox(badge = { Badge { Text(if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString()) } }) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (isTv) 18.dp else 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (tab.badgeCount > 0) {
+                            BadgedBox(badge = { Badge { Text(if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString()) } }) {
+                                Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+                            }
+                        } else {
                             Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
                         }
-                    } else {
-                        Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = tab.label,
+                            style = if (isTv) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = contentColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Visible,
+                        )
                     }
-                    Text(
-                        text = tab.label,
-                        style = if (isTv) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = contentColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Visible,
-                    )
                 }
             }
         }
+    }
+    if (isTv) {
+        ProvideFaserfTvPivotScroll(content = pillContent)
+    } else {
+        pillContent()
     }
 }
 

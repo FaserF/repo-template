@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Static safety guard for Kotlin / OkHttp / Coil resource-lifecycle bugs.
+"""Static safety guard for Kotlin / OkHttp / Coil / OpenJDK 25 resource-lifecycle bugs.
 
 Checks:
 1. USE_AFTER_CLOSE: `resp.use { ... }` followed by reuse of `resp` in the same file.
 2. DOUBLE_BODY_READ: more than one `.body?.string()` / `.body.string()` on the same var in a function.
 3. UNPOOLED_IMAGELOADER: direct `ImageLoader(` outside singleton factory helpers.
+4. MESSAGE_QUEUE_REFLECTION: direct reflection into `android.os.MessageQueue` / `mMessages`.
+5. SYNC_IN_VALUE_CLASS: `synchronized(...)` inside an `@JvmInline value class`.
 """
 
 from __future__ import annotations
@@ -14,17 +16,38 @@ import re
 import sys
 import tempfile
 
-__version__ = "10.2.0"
+__version__ = "11.0.0"
 
 USE_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.use\s*\{")
 BODY_STRING_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.body\??\.string\s*\(")
 IMAGELOADER_CTOR_RE = re.compile(r"(?<![.\w])ImageLoader\s*\(")
+MESSAGE_QUEUE_CLASS_RE = re.compile(r"""Class\.forName\s*\(\s*["']android\.os\.MessageQueue["']\s*\)""")
+MESSAGE_QUEUE_FIELD_RE = re.compile(r"""getDeclaredField\s*\(\s*["']mMessages["']\s*\)""")
+INLINE_VALUE_CLASS_RE = re.compile(r"@JvmInline\s+(?:(?:public|internal|private|final)\s+)*value\s+class\b")
+SYNCHRONIZED_CALL_RE = re.compile(r"\bsynchronized\s*\(")
 
 ALLOWED_IMAGELOADER_FILES = {
     "FlickApplication.kt",
     "ImageLoaderFactory.kt",
     "FaserfImageLoader.kt",
 }
+
+
+def _is_test_path(path: pathlib.Path) -> bool:
+    return (
+        "test" in path.parts
+        or "androidTest" in path.parts
+        or path.name.endswith("Test.kt")
+    )
+
+
+def _strip_comments_only(text: str) -> str:
+    def _blank(match: re.Match[str]) -> str:
+        return "".join("\n" if ch == "\n" else " " for ch in match.group(0))
+
+    text = re.sub(r"//[^\n]*", _blank, text)
+    text = re.sub(r"/\*[\s\S]*?\*/", _blank, text)
+    return text
 
 
 def _strip_comments_and_strings(text: str) -> str:
@@ -155,12 +178,40 @@ def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
                 seen[var] = ln
 
     # 3. UNPOOLED_IMAGELOADER
-    if path.name not in ALLOWED_IMAGELOADER_FILES and "test" not in path.parts:
+    if path.name not in ALLOWED_IMAGELOADER_FILES and not _is_test_path(path):
         for im in IMAGELOADER_CTOR_RE.finditer(text):
             ln = _line_no(text, im.start())
             errors.append(
                 f"{path}:{ln}: [UNPOOLED_IMAGELOADER] Use context.imageLoader singleton instead of ImageLoader(context)"
             )
+
+    # 4. MESSAGE_QUEUE_REFLECTION (breaks lock-free MessageQueue in Android 17/18)
+    if not _is_test_path(path):
+        comments_stripped = _strip_comments_only(raw)
+        for mq in MESSAGE_QUEUE_CLASS_RE.finditer(comments_stripped):
+            ln = _line_no(comments_stripped, mq.start())
+            errors.append(
+                f"{path}:{ln}: [MESSAGE_QUEUE_REFLECTION] Avoid reflecting into android.os.MessageQueue (lock-free on Android 17/18)"
+            )
+        for mf in MESSAGE_QUEUE_FIELD_RE.finditer(comments_stripped):
+            ln = _line_no(comments_stripped, mf.start())
+            errors.append(
+                f"{path}:{ln}: [MESSAGE_QUEUE_REFLECTION] Avoid reflecting into MessageQueue.mMessages (lock-free on Android 17/18)"
+            )
+
+    # 5. SYNC_IN_VALUE_CLASS (unsafe monitor identity under OpenJDK 25 / inline value classes)
+    if not _is_test_path(path):
+        for vc in INLINE_VALUE_CLASS_RE.finditer(text):
+            brace_idx = text.find("{", vc.end())
+            if brace_idx < 0:
+                continue
+            end_idx = _find_block_end(text, brace_idx)
+            body = text[brace_idx : end_idx + 1]
+            for sm in SYNCHRONIZED_CALL_RE.finditer(body):
+                ln = _line_no(text, brace_idx + sm.start())
+                errors.append(
+                    f"{path}:{ln}: [SYNC_IN_VALUE_CLASS] Avoid synchronized(...) inside @JvmInline value class"
+                )
 
     return errors
 
@@ -196,6 +247,18 @@ def self_test() -> int:
     bad_coil = """
     fun load(context: Context) = ImageLoader(context)
     """
+    bad_mq = """
+    fun hook() {
+        val c = Class.forName("android.os.MessageQueue")
+        val f = c.getDeclaredField("mMessages")
+    }
+    """
+    bad_sync_vc = """
+    @JvmInline
+    value class Token(val raw: String) {
+        fun read(): String = synchronized(this) { raw }
+    }
+    """
     with tempfile.TemporaryDirectory() as td:
         p = pathlib.Path(td) / "Sample.kt"
         assert any("USE_AFTER_CLOSE" in e for e in scan_kotlin_source(p, bad_use)), (
@@ -210,6 +273,16 @@ def self_test() -> int:
         assert any(
             "UNPOOLED_IMAGELOADER" in e for e in scan_kotlin_source(p, bad_coil)
         ), "expected UNPOOLED_IMAGELOADER"
+        mq_errs = scan_kotlin_source(p, bad_mq)
+        assert len(mq_errs) == 2 and all(
+            "MESSAGE_QUEUE_REFLECTION" in e for e in mq_errs
+        ), f"expected 2 MESSAGE_QUEUE_REFLECTION errors, got {mq_errs}"
+        assert any(
+            "SYNC_IN_VALUE_CLASS" in e for e in scan_kotlin_source(p, bad_sync_vc)
+        ), "expected SYNC_IN_VALUE_CLASS"
+        test_p = pathlib.Path(td) / "test" / "SampleTest.kt"
+        assert not scan_kotlin_source(test_p, bad_mq), "test fixtures must be skipped"
+        assert not scan_kotlin_source(test_p, bad_sync_vc), "test fixtures must be skipped"
     print("check_kotlin_safety.py self-test OK")
     return 0
 

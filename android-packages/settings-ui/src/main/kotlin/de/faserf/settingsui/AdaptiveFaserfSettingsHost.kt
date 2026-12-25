@@ -4,14 +4,60 @@ package de.faserf.settingsui
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.adaptive.AdaptiveViewportMetrics
+import de.faserf.designsystem.adaptive.FoldableHingePosture
+import de.faserf.designsystem.adaptive.rememberAdaptiveViewportMetrics
+import de.faserf.designsystem.tokens.FaserfEco
+import de.faserf.designsystem.tokens.FaserfShapes
+import de.faserf.designsystem.tokens.FaserfTheme
+import de.faserf.designsystem.tokens.FaserfTypography
+import kotlinx.coroutines.CancellationException
 
 /**
- * Single universal entrypoint selecting [Pixel11ProSettingsShell] on Phone
- * and [GoogleTvStreamerSettingsShell] on Android TV from the exact same [SettingsSchema].
+ * Single universal entrypoint selecting:
+ * - [GoogleTvStreamerSettingsShell] on Android TV
+ * - True 2-pane Master-Detail split on tablets / foldables / desktop (respecting hinge occlusion gap)
+ * - Compact single-column [Pixel11ProSettingsShell] on phones and System App-Bubble viewports
  */
 @Composable
 fun AdaptiveFaserfSettingsHost(
@@ -30,8 +76,40 @@ fun AdaptiveFaserfSettingsHost(
             title = title,
             onDismissOverlay = onExit,
         )
+        return
+    }
+    val resolvedDark = if (followSystemTheme) isSystemInDarkTheme() else isDark
+    val viewport = rememberAdaptiveViewportMetrics(isTvHardware = false)
+    if (viewport.supportsTwoPaneDetail) {
+        val context = LocalContext.current
+        val useDynamic = followSystemTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (useDynamic) {
+            val scheme = remember(resolvedDark, context) {
+                if (resolvedDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            }
+            MaterialTheme(colorScheme = scheme, typography = FaserfTypography, shapes = FaserfShapes) {
+                AdaptiveTwoPaneSettingsContent(
+                    schema = schema,
+                    viewport = viewport,
+                    title = title,
+                    isDark = resolvedDark,
+                    modifier = modifier,
+                    onExit = onExit,
+                )
+            }
+        } else {
+            FaserfTheme(eco = FaserfEco.APP, darkTheme = resolvedDark, oled = false) {
+                AdaptiveTwoPaneSettingsContent(
+                    schema = schema,
+                    viewport = viewport,
+                    title = title,
+                    isDark = resolvedDark,
+                    modifier = modifier,
+                    onExit = onExit,
+                )
+            }
+        }
     } else {
-        val resolvedDark = if (followSystemTheme) isSystemInDarkTheme() else isDark
         Pixel11ProSettingsShell(
             schema = schema,
             modifier = modifier,
@@ -40,6 +118,180 @@ fun AdaptiveFaserfSettingsHost(
             useDynamicColor = followSystemTheme,
             onExitRoot = onExit,
         )
+    }
+}
+
+@Composable
+private fun AdaptiveTwoPaneSettingsContent(
+    schema: SettingsSchema,
+    viewport: AdaptiveViewportMetrics,
+    title: String,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    onExit: (() -> Unit)? = null,
+) {
+    val orderedSections = remember(schema) { schema.orderedForPhone() }
+    val visibleCategories = remember(orderedSections) {
+        orderedSections.filter { section ->
+            section.groups.any { group ->
+                group.entries.any { it.isVisibleOn(SettingsFormFactor.PHONE) }
+            }
+        }
+    }
+    var selectedSectionId by remember(visibleCategories) {
+        mutableStateOf(visibleCategories.firstOrNull()?.id)
+    }
+    var detailStack by remember(selectedSectionId) {
+        val section = visibleCategories.firstOrNull { it.id == selectedSectionId }
+        val initial = if (section != null) SettingsNavigationStack().pushSection(section) else SettingsNavigationStack()
+        mutableStateOf(initial)
+    }
+    var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
+    var backProgress by remember { mutableFloatStateOf(0f) }
+
+    val canPopSubPage = detailStack.frames.size > 1
+    PredictiveBackHandler(enabled = canPopSubPage) { events ->
+        try {
+            events.collect { ev -> backProgress = ev.progress.coerceIn(0f, 1f) }
+            backProgress = 0f
+            detailStack = detailStack.pop().first
+        } catch (cancel: CancellationException) {
+            backProgress = 0f
+            throw cancel
+        }
+    }
+    BackHandler(enabled = !canPopSubPage && onExit != null) { onExit?.invoke() }
+
+    val hingeGapDp = when {
+        viewport.foldPosture == FoldableHingePosture.BOOK_HALF_OPENED && viewport.hingeRectDp?.isSeparating == true ->
+            viewport.hingeRectDp!!.widthDp.coerceAtLeast(16f)
+        viewport.foldPosture == FoldableHingePosture.BOOK_HALF_OPENED -> 24f
+        else -> 16f
+    }
+
+    val resolvedFrame = remember(schema, detailStack) { detailStack.resolveCurrent(schema) }
+
+    Row(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        // Master Pane
+        Column(
+            modifier = Modifier
+                .weight(0.38f)
+                .fillMaxHeight(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            ) {
+                if (onExit != null) {
+                    IconButton(onClick = onExit) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                item(key = "master_categories") {
+                    Column(verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp)) {
+                        visibleCategories.forEachIndexed { index, section ->
+                            PixelCategoryCard(
+                                section = section,
+                                shape = SettingsIconsAndPalette.segmentedShape(index, visibleCategories.size),
+                                isDark = isDark,
+                                onClick = {
+                                    selectedSectionId = section.id
+                                    detailStack = SettingsNavigationStack().pushSection(section)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Foldable hinge occlusion gap / pane separator
+        Spacer(Modifier.width(hingeGapDp.dp))
+
+        // Detail Pane
+        Column(
+            modifier = Modifier
+                .weight(0.62f)
+                .fillMaxHeight()
+                .graphicsLayer {
+                    val scale = 1f - (backProgress * 0.04f)
+                    scaleX = scale
+                    scaleY = scale
+                },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            ) {
+                if (canPopSubPage) {
+                    IconButton(onClick = { detailStack = detailStack.pop().first }) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                }
+                Text(
+                    text = resolvedFrame?.title ?: "",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (resolvedFrame != null) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
+                    contentPadding = PaddingValues(bottom = 28.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    resolvedFrame.groups.forEach { group ->
+                        val visibleEntries = group.entries.filter { it.isVisibleOn(SettingsFormFactor.PHONE) }
+                        if (visibleEntries.isNotEmpty()) {
+                            item(key = "detail_${resolvedFrame.id}_${group.id}") {
+                                PixelSegmentedSection(
+                                    title = group.title,
+                                    entries = visibleEntries,
+                                    isDark = isDark,
+                                    onOpenSubPage = { page -> detailStack = detailStack.pushSubPage(page) },
+                                    onOpenChoice = { activeChoice = it },
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Spacer(Modifier.height(1.dp))
+                }
+            }
+        }
+    }
+
+    activeChoice?.let { choice ->
+        val liveChoice = resolvedFrame?.groups
+            ?.asSequence()
+            ?.flatMap { it.entries.asSequence() }
+            ?.filterIsInstance<SettingsEntry.SingleChoice>()
+            ?.firstOrNull { it.id == choice.id }
+            ?: choice
+        PixelSingleChoiceDialog(entry = liveChoice, onDismiss = { activeChoice = null })
     }
 }
 

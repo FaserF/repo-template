@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.ui
 
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,14 +15,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.tokens.FaserfDarkColors
+import kotlinx.coroutines.CancellationException
 import de.faserf.tvremote.apps.TvAppInfo
 import de.faserf.tvremote.apps.TvLauncherPreset
 import de.faserf.tvremote.cast.CastSessionState
@@ -144,32 +149,56 @@ fun TvRemoteVirtualAppScreen(
     var activeTab by remember { mutableStateOf(TvRemoteTab.HUB) }
     var appsSegmentIndex by remember { mutableIntStateOf(0) }
     var showDevicesSheet by remember { mutableStateOf(false) }
+    var backProgress by remember { mutableFloatStateOf(0f) }
+
+    PredictiveBackHandler(enabled = showDevicesSheet || activeTab != TvRemoteTab.HUB) { progressFlow ->
+        try {
+            progressFlow.collect { event -> backProgress = event.progress }
+            if (showDevicesSheet) {
+                showDevicesSheet = false
+            } else {
+                activeTab = TvRemoteTab.HUB
+            }
+        } catch (cancel: CancellationException) {
+            backProgress = 0f
+            throw cancel
+        } finally {
+            backProgress = 0f
+        }
+    }
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val scale = 1f - (backProgress * 0.04f)
+                scaleX = scale
+                scaleY = scale
+            }
             .background(FaserfDarkColors.Bg),
     ) {
         if (isTv) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(20.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                TvNavRail(activeTab = activeTab, onSelect = { activeTab = it }, state = state, tier = effectiveTier)
-                Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DeviceSwitcherPill(state = state, tier = effectiveTier, onClick = { showDevicesSheet = true })
-                    Box(modifier = Modifier.weight(1f)) {
-                        ActiveTabContent(
-                            tab = activeTab,
-                            state = state,
-                            callbacks = callbacks,
-                            tier = effectiveTier,
-                            isTv = true,
-                            appsSegmentIndex = appsSegmentIndex,
-                            onAppsSegmentChange = { appsSegmentIndex = it },
-                            onSelectTab = { activeTab = it },
-                            onOpenDevicesSheet = { showDevicesSheet = true },
-                        )
+            ProvideFaserfTvPivotScroll {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    TvNavRail(activeTab = activeTab, onSelect = { activeTab = it }, state = state, tier = effectiveTier)
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        DeviceSwitcherPill(state = state, tier = effectiveTier, onClick = { showDevicesSheet = true })
+                        Box(modifier = Modifier.weight(1f)) {
+                            ActiveTabContent(
+                                tab = activeTab,
+                                state = state,
+                                callbacks = callbacks,
+                                tier = effectiveTier,
+                                isTv = true,
+                                appsSegmentIndex = appsSegmentIndex,
+                                onAppsSegmentChange = { appsSegmentIndex = it },
+                                onSelectTab = { activeTab = it },
+                                onOpenDevicesSheet = { showDevicesSheet = true },
+                            )
+                        }
                     }
                 }
             }

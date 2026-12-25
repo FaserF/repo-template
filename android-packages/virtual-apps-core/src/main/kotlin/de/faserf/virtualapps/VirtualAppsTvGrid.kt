@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.dpad.explicitTabDownEntry
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.FaserfGlassTier
@@ -89,44 +90,46 @@ internal fun VirtualAppsTvGrid(
             fontWeight = FontWeight.SemiBold,
         )
         Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .explicitTabDownEntry(firstTileRequester),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            FilterChip(
-                selected = selectedCategory == null,
-                onClick = { onSelectCategory(null) },
-                label = { Text(stringResource(R.string.vapp_filter_all)) },
-                modifier = Modifier.faserfFocus(shape = RoundedCornerShape(999.dp)),
-            )
-            VirtualAppCategory.entries.forEach { cat ->
+        ProvideFaserfTvPivotScroll {
+            Row(
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .explicitTabDownEntry(firstTileRequester),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { onSelectCategory(cat) },
-                    label = { Text(cat.displayName) },
+                    selected = selectedCategory == null,
+                    onClick = { onSelectCategory(null) },
+                    label = { Text(stringResource(R.string.vapp_filter_all)) },
                     modifier = Modifier.faserfFocus(shape = RoundedCornerShape(999.dp)),
                 )
+                VirtualAppCategory.entries.forEach { cat ->
+                    FilterChip(
+                        selected = selectedCategory == cat,
+                        onClick = { onSelectCategory(cat) },
+                        label = { Text(cat.displayName) },
+                        modifier = Modifier.faserfFocus(shape = RoundedCornerShape(999.dp)),
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(18.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            contentPadding = PaddingValues(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.weight(1f),
-        ) {
-            itemsIndexed(apps, key = { _, app -> app.id }) { index, app ->
-                val availability = VirtualAppRegistry.resolveAvailability(app, availableCapabilities, isOnline)
-                TvVirtualAppTile(
-                    app = app,
-                    availability = availability,
-                    modifier = if (index == 0) Modifier.focusRequester(firstTileRequester) else Modifier,
-                    onOpen = { onOpenApp(app) },
-                    onActions = { onRequestActions(app) },
-                )
+            Spacer(Modifier.height(18.dp))
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(4),
+                contentPadding = PaddingValues(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                itemsIndexed(apps, key = { _, app -> app.id }) { index, app ->
+                    val availability = VirtualAppRegistry.resolveAvailability(app, availableCapabilities, isOnline)
+                    TvVirtualAppTile(
+                        app = app,
+                        availability = availability,
+                        modifier = if (index == 0) Modifier.focusRequester(firstTileRequester) else Modifier,
+                        onOpen = { onOpenApp(app) },
+                        onActions = { onRequestActions(app) },
+                    )
+                }
             }
         }
     }

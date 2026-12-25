@@ -5,12 +5,14 @@ import android.app.ActivityOptions
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
+import android.view.Surface
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
@@ -71,6 +73,59 @@ object Android18PlatformCompat {
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS
         }
         return Intent(action, Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /**
+     * Hints LTPO 1–120 Hz displays to ramp up to 120 Hz during spring/gesture animations.
+     * Uses `View.setRequestedFrameRate(float)` (API 35+) safely via reflection for SDK portability.
+     */
+    fun requestHighRefreshSpringBurst(view: View?, targetFps: Float = 120f): Boolean {
+        if (view == null || Build.VERSION.SDK_INT < 35) return false
+        return runCatching {
+            val method = view.javaClass.getMethod("setRequestedFrameRate", Float::class.javaPrimitiveType)
+            method.invoke(view, targetFps.coerceIn(60f, 120f))
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Hints LTPO displays to lock down to cinema cadence (`24f` / `23.976f`) for video playback surfaces,
+     * saving display power on Pixel 10 Pro and OLED TVs.
+     */
+    fun requestCinemaFrameRate(surface: Surface?, fps: Float = 24f): Boolean {
+        if (surface == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !surface.isValid) return false
+        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                surface.setFrameRate(
+                    fps.coerceIn(1f, 120f),
+                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                    Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+                )
+            } else {
+                surface.setFrameRate(
+                    fps.coerceIn(1f, 120f),
+                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                )
+            }
+            true
+        }.getOrDefault(false)
+    }
+
+    /**
+     * Enables Ultra HDR / wide-gamut HDR window color mode when the attached display supports HDR.
+     */
+    fun enableUltraHdrIfSupported(window: Window?): Boolean {
+        if (window == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return runCatching {
+            val isHdr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                window.context.resources.configuration.isScreenHdr
+            } else {
+                window.windowManager?.defaultDisplay?.isHdr == true
+            }
+            if (!isHdr) return false
+            window.colorMode = ActivityInfo.COLOR_MODE_HDR
+            true
+        }.getOrDefault(false)
     }
 
     object OemHaptics {

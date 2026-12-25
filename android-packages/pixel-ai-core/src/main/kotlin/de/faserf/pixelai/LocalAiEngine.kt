@@ -2,16 +2,15 @@
 package de.faserf.pixelai
 
 import android.content.Context
-import android.content.pm.PackageManager
 import de.faserf.aitransport.OpenAiChatClient
 import de.faserf.aitransport.OpenAiChatConfig
 import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import java.util.concurrent.TimeUnit
 
 enum class AiExecutionTier {
+    ON_DEVICE_NPU_MANAGER,
     ON_DEVICE_AICORE_NANO,
     ON_DEVICE_HEURISTIC,
     OMNIROUTE_FALLBACK,
@@ -34,23 +33,28 @@ interface OnDeviceNanoAdapter {
     suspend fun generate(request: AiSummaryRequest): Result<String>
 }
 
+/** Optional extension allowing an [OnDeviceNanoAdapter] to report whether NPU Manager or AICore handled the call. */
+interface TierReportingOnDeviceAdapter : OnDeviceNanoAdapter {
+    fun lastExecutionTier(): AiExecutionTier
+}
+
 /** Optional OmniRoute cloud fallback invoked ONLY when local AI is unavailable and opted in. */
 interface OmniRouteFallbackAdapter {
     fun isConfigured(): Boolean
     suspend fun generate(request: AiSummaryRequest): Result<String>
 }
 
-class DefaultAiCoreDetector(private val context: Context) : OnDeviceNanoAdapter {
-    private val app = context.applicationContext
+class DefaultAiCoreDetector(private val context: Context) : TierReportingOnDeviceAdapter {
+    private val runtime = PixelAiCoreRuntime(context.applicationContext)
 
-    override fun isAvailable(): Boolean = runCatching {
-        app.packageManager.getPackageInfo("com.google.android.aicore", PackageManager.GET_META_DATA)
-        true
-    }.getOrDefault(false)
+    fun probeCapabilities(): PixelAiCapabilityReport = runtime.probeCapabilities()
+
+    override fun lastExecutionTier(): AiExecutionTier = runtime.lastTier()
+
+    override fun isAvailable(): Boolean = runtime.hasOnDeviceAccelerator()
 
     override suspend fun generate(request: AiSummaryRequest): Result<String> =
-        // Reflection/ML Kit GenAI bridge slot: returns unavailable unless AICore client lib is bundled
-        Result.failure(UnsupportedOperationException("AICore GenAI client adapter not bound on this build"))
+        runtime.generateOnDevice(request, GenAiTaskKind.SUMMARIZATION).map { it.first }
 }
 
 class HttpOmniRouteFallback(
@@ -105,7 +109,10 @@ class LocalAiEngine(
         if (!request.requireCloudReasoning && preferLocal() && nanoAdapter.isAvailable()) {
             val localRes = nanoAdapter.generate(request)
             if (localRes.isSuccess && localRes.getOrNull().orEmpty().isNotBlank()) {
-                return AiSummaryResult(localRes.getOrThrow().trim(), AiExecutionTier.ON_DEVICE_AICORE_NANO)
+                val tier = (nanoAdapter as? TierReportingOnDeviceAdapter)?.lastExecutionTier()
+                    ?.takeIf { it == AiExecutionTier.ON_DEVICE_NPU_MANAGER || it == AiExecutionTier.ON_DEVICE_AICORE_NANO }
+                    ?: AiExecutionTier.ON_DEVICE_AICORE_NANO
+                return AiSummaryResult(localRes.getOrThrow().trim(), tier)
             }
             localFailed = true
         }
@@ -116,15 +123,6 @@ class LocalAiEngine(
                 return AiSummaryResult(cloudRes.getOrThrow().trim(), AiExecutionTier.OMNIROUTE_FALLBACK)
             }
         }
-        return AiSummaryResult(buildHeuristicSummary(request), AiExecutionTier.ON_DEVICE_HEURISTIC)
-    }
-
-    private fun buildHeuristicSummary(request: AiSummaryRequest): String {
-        val cleaned = request.contextLines.map { it.trim() }.filter { it.isNotEmpty() }
-        return when {
-            cleaned.isEmpty() -> request.prompt.trim().take(120)
-            cleaned.size == 1 -> cleaned.first().take(140)
-            else -> cleaned.take(2).joinToString(" • ").take(160)
-        }
+        return AiSummaryResult(PixelAiCoreRuntime.extractiveSummarize(request), AiExecutionTier.ON_DEVICE_HEURISTIC)
     }
 }

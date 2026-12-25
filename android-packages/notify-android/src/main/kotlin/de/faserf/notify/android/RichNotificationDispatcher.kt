@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import androidx.annotation.RequiresApi
@@ -14,6 +15,26 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import de.faserf.notify.NotificationEnvelope
 import de.faserf.notify.TriageTier
+
+/** Segment descriptor for Android 16 / 17 QPR3 / 18 `Notification.ProgressStyle`. */
+data class ProgressSegmentSpec(
+    val length: Int,
+    val colorArgb: Int? = null,
+)
+
+/** Milestone point descriptor for Android 16 / 17 QPR3 / 18 `Notification.ProgressStyle`. */
+data class ProgressPointSpec(
+    val position: Int,
+    val colorArgb: Int? = null,
+)
+
+/** Pure-JVM testable summary of Live Update extras & promoted pill chip eligibility. */
+data class LiveUpdateMetadata(
+    val isPromoted: Boolean,
+    val shortCriticalText: String,
+    val totalSegmentLength: Int,
+    val clampedProgress: Int?,
+)
 
 data class RichNotificationAction(
     val id: String,
@@ -44,6 +65,9 @@ data class RichNotificationRequest(
     val contentIntent: PendingIntent? = null,
     val actionBroadcastAction: String = ACTION_NOTIFY_BUTTON,
     val actionReceiverPackage: String? = null,
+    val progressSegments: List<ProgressSegmentSpec> = emptyList(),
+    val progressPoints: List<ProgressPointSpec> = emptyList(),
+    val progressTrackerIcon: Bitmap? = null,
 ) {
     companion object {
         const val ACTION_NOTIFY_BUTTON = "de.faserf.notify.ACTION_BUTTON"
@@ -64,6 +88,24 @@ data class RichNotificationRequest(
 object RichNotificationDispatcher {
     private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
     private const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
+
+    /** Pure-JVM helper computing promoted Live Update pill/progress metadata. */
+    fun buildLiveUpdateMetadata(
+        req: RichNotificationRequest,
+        apiLevel: Int = 36,
+    ): LiveUpdateMetadata {
+        val shortText = req.promotedShortText.trim().take(12)
+        val totalSeg = req.progressSegments.filter { it.length > 0 }.sumOf { it.length }
+        val max = if (totalSeg > 0) totalSeg else req.progressMax.coerceAtLeast(1)
+        val clamped = req.progress?.coerceIn(0, max)
+        val promoted = apiLevel >= 36 && req.ongoing && shortText.isNotEmpty()
+        return LiveUpdateMetadata(
+            isPromoted = promoted,
+            shortCriticalText = if (promoted) shortText else "",
+            totalSegmentLength = max,
+            clampedProgress = clamped,
+        )
+    }
 
     /** Maps a pure-JVM [NotificationEnvelope] into a [RichNotificationRequest]. */
     fun toRequest(
@@ -133,11 +175,12 @@ object RichNotificationDispatcher {
             FaserfNotificationChannelRegistry.ensureCustomChannel(context, req.channelId, req.channelId)
         }
 
-        val isLiveUpdate = req.promotedShortText.isNotBlank() && req.ongoing && Build.VERSION.SDK_INT >= 36
+        val meta = buildLiveUpdateMetadata(req, Build.VERSION.SDK_INT)
+        val isLiveUpdate = meta.isPromoted
         val extras = Bundle().apply {
             if (isLiveUpdate) {
                 putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
-                putString(EXTRA_SHORT_CRITICAL_TEXT, req.promotedShortText.take(12))
+                putString(EXTRA_SHORT_CRITICAL_TEXT, meta.shortCriticalText)
             }
         }
 
@@ -155,7 +198,7 @@ object RichNotificationDispatcher {
             builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         }
         if (isLiveUpdate) {
-            Api36LiveUpdateCompat.apply(builder, req.progress, req.progressMax, req.promotedShortText)
+            Api36LiveUpdateCompat.apply(builder, req, meta)
         }
 
         if (req.contentIntent != null) builder.setContentIntent(req.contentIntent)
@@ -247,27 +290,64 @@ object RichNotificationDispatcher {
     private object Api36LiveUpdateCompat {
         fun apply(
             builder: NotificationCompat.Builder,
-            progress: Int?,
-            progressMax: Int,
-            shortText: String,
+            req: RichNotificationRequest,
+            meta: LiveUpdateMetadata,
         ) {
-            // Apply Notification.ProgressStyle reflectively when running on API 36+ devices
-            // while remaining safe if a platform variant omits a beta setter.
+            // Apply Notification.ProgressStyle (segments, milestone points, tracker icon, short pill chip)
+            // safely on API 36 / 37 QPR3 / 18 while degrading cleanly if a platform variant omits a setter.
             runCatching {
                 val style = Notification.ProgressStyle()
-                val max = progressMax.coerceAtLeast(1)
-                if (progress != null) {
-                    style.setProgressSegments(listOf(Notification.ProgressStyle.Segment(max)))
-                    style.setProgress(progress.coerceIn(0, max))
+                val segments = req.progressSegments.filter { it.length > 0 }
+                if (segments.isNotEmpty()) {
+                    style.setProgressSegments(
+                        segments.map { spec ->
+                            Notification.ProgressStyle.Segment(spec.length).apply {
+                                if (spec.colorArgb != null) {
+                                    runCatching { setColor(spec.colorArgb) }
+                                }
+                            }
+                        },
+                    )
+                } else if (meta.clampedProgress != null) {
+                    style.setProgressSegments(listOf(Notification.ProgressStyle.Segment(meta.totalSegmentLength)))
+                }
+                if (meta.clampedProgress != null) {
+                    style.setProgress(meta.clampedProgress)
                 } else {
                     style.setProgressIndeterminate(true)
+                }
+                val points = req.progressPoints.filter { it.position >= 0 }
+                if (points.isNotEmpty()) {
+                    runCatching {
+                        val pointCls = Class.forName("android.app.Notification\$ProgressStyle\$Point")
+                        val ctor = pointCls.getConstructor(Int::class.javaPrimitiveType)
+                        val setColorMethod = pointCls.methods.firstOrNull {
+                            it.name == "setColor" && it.parameterTypes.size == 1
+                        }
+                        val pointObjs = points.map { spec ->
+                            ctor.newInstance(spec.position.coerceIn(0, meta.totalSegmentLength)).also { pt ->
+                                if (spec.colorArgb != null) setColorMethod?.invoke(pt, spec.colorArgb)
+                            }
+                        }
+                        style.javaClass.methods.firstOrNull {
+                            it.name == "setProgressPoints" && it.parameterTypes.size == 1
+                        }?.invoke(style, pointObjs)
+                    }
+                }
+                if (req.progressTrackerIcon != null) {
+                    runCatching {
+                        val icon = Icon.createWithBitmap(req.progressTrackerIcon)
+                        style.javaClass.methods.firstOrNull {
+                            it.name == "setProgressTrackerIcon" && it.parameterTypes.size == 1
+                        }?.invoke(style, icon)
+                    }
                 }
                 val nativeBuilder = builder.javaClass
                     .getDeclaredField("mBuilder")
                     .apply { isAccessible = true }
                     .get(builder) as? Notification.Builder
                 nativeBuilder?.setStyle(style)
-                nativeBuilder?.setShortCriticalText(shortText.take(12))
+                nativeBuilder?.setShortCriticalText(meta.shortCriticalText)
             }
         }
     }

@@ -72,5 +72,36 @@ class AdaptiveViewportMetricsTest {
         val m = AdaptiveViewportCalculator.compute(widthDp = 960, heightDp = 540, densityDpi = 320, isTvHardware = true)
         assertTrue(m.isTv)
         assertEquals(ViewportFormFactor.TV_10FT, m.formFactor)
+        assertEquals(FaserfWindowSizeClass.EXPANDED, m.windowSizeClass)
+        assertFalse(m.isFloatingBubbleViewport)
+    }
+
+    @Test
+    fun classifiesMandatoryWindowSizeClasses() {
+        assertEquals(FaserfWindowSizeClass.COMPACT, AdaptiveViewportCalculator.classifyWindowSizeClass(412))
+        assertEquals(FaserfWindowSizeClass.MEDIUM, AdaptiveViewportCalculator.classifyWindowSizeClass(600))
+        assertEquals(FaserfWindowSizeClass.EXPANDED, AdaptiveViewportCalculator.classifyWindowSizeClass(840))
+        assertEquals(FaserfWindowSizeClass.LARGE, AdaptiveViewportCalculator.classifyWindowSizeClass(1280))
+    }
+
+    @Test
+    fun detectsFoldableHingePostureAndDisablesTwoPaneInAppBubbles() {
+        val hinge = HingeOcclusionRect(leftDp = 410f, topDp = 0f, widthDp = 28f, heightDp = 900f)
+        val foldable = AdaptiveViewportCalculator.computeWithPosture(
+            widthDp = 848,
+            heightDp = 900,
+            densityDpi = 420,
+            foldPosture = FoldableHingePosture.BOOK_HALF_OPENED,
+            hingeRectDp = hinge,
+        )
+        assertEquals(FaserfWindowSizeClass.EXPANDED, foldable.windowSizeClass)
+        assertEquals(FoldableHingePosture.BOOK_HALF_OPENED, foldable.foldPosture)
+        assertTrue(foldable.hingeRectDp?.isSeparating == true)
+        assertTrue(foldable.supportsTwoPaneDetail)
+        assertFalse(foldable.isFloatingBubbleViewport)
+
+        val bubble = AdaptiveViewportCalculator.compute(widthDp = 380, heightDp = 500, densityDpi = 420)
+        assertTrue(bubble.isFloatingBubbleViewport)
+        assertFalse(bubble.supportsTwoPaneDetail)
     }
 }

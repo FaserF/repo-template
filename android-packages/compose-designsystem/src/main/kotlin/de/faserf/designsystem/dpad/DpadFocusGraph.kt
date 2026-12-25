@@ -6,10 +6,12 @@ import androidx.compose.animation.core.snap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -152,3 +154,20 @@ fun centeredBringIntoViewSpec(anchorFraction: Float = 0.35f): BringIntoViewSpec 
             return offset - targetOffset
         }
     }
+
+/**
+ * Provides TV 35% pivot scrolling for descendant `LazyRow`, `LazyColumn`, and `LazyVerticalGrid`
+ * containers via [LocalBringIntoViewSpec].
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun ProvideFaserfTvPivotScroll(
+    anchorFraction: Float = 0.35f,
+    content: @Composable () -> Unit,
+) {
+    val bringIntoViewSpec = remember(anchorFraction) { centeredBringIntoViewSpec(anchorFraction) }
+    CompositionLocalProvider(
+        LocalBringIntoViewSpec provides bringIntoViewSpec,
+        content = content,
+    )
+}

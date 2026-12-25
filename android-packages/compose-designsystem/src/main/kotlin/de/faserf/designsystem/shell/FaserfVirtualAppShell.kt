@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.shell
 
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,11 +41,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,12 +65,24 @@ import de.faserf.designsystem.components.FloatingBarsLayout
 import de.faserf.designsystem.components.FloatingPillBar
 import de.faserf.designsystem.components.FloatingPillItem
 import de.faserf.designsystem.components.LocalBottomBarInsetDp
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.LocalFaserfBackdropHaze
 import de.faserf.designsystem.glass.SkeletonSyncBadge
+import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.designsystem.tokens.FaserfEcoAccents
+import de.faserf.designsystem.tokens.FaserfLightColors
+import de.faserf.designsystem.tokens.FaserfOledColors
+import de.faserf.designsystem.tokens.FaserfShapes
 import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.designsystem.tokens.FaserfTypography
+import de.faserf.designsystem.tokens.LocalFaserfEco
+import de.faserf.designsystem.tokens.LocalFaserfIsDark
+import de.faserf.designsystem.tokens.LocalFaserfIsOled
+import de.faserf.designsystem.tokens.faserfColorScheme
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.CancellationException
 
 @Immutable
 data class FaserfVirtualTab(
@@ -78,62 +92,62 @@ data class FaserfVirtualTab(
     val badgeCount: Int = 0,
 )
 
-/** Unified Material 3 Expressive surface palette shared across all FaserF Virtual Apps. */
+/** Unified Material 3 Expressive surface palette derived from `:design-tokens`. */
 object FaserfVirtualPalette {
-    val Background = Color(0xFF0A0E17)
-    val SurfaceLowest = Color(0xFF080B12)
-    val SurfaceLow = Color(0xFF0E1420)
-    val Surface = Color(0xFF101624)
-    val SurfaceContainer = Color(0xFF151D2E)
-    val SurfaceContainerHigh = Color(0xFF1C263B)
-    val SurfaceContainerHighest = Color(0xFF243049)
-    val TextPrimary = Color(0xFFF1F5FB)
-    val TextSecondary = Color(0xFF9EACC4)
-    val Outline = Color(0xFF2A364F)
-    val OutlineSubtle = Color(0x26FFFFFF)
+    val Background: Color = FaserfDarkColors.Bg
+    val SurfaceLowest: Color = FaserfDarkColors.Bg
+    val SurfaceLow: Color = FaserfDarkColors.Surface
+    val Surface: Color = FaserfDarkColors.Surface
+    val SurfaceContainer: Color = FaserfDarkColors.Surface2
+    val SurfaceContainerHigh: Color = FaserfDarkColors.Surface3
+    val SurfaceContainerHighest: Color = FaserfDarkColors.Surface3
+    val TextPrimary: Color = FaserfDarkColors.Text
+    val TextSecondary: Color = FaserfDarkColors.TextMuted
+    val Outline: Color = FaserfDarkColors.BorderStrong
+    val OutlineSubtle: Color = FaserfDarkColors.Border
 }
 
 /**
- * Wraps any virtual app in the unified FaserF Material 3 Expressive dark color scheme
- * so every screen shares identical surfaces, typography contrast, and tonal hierarchy.
+ * Wraps any virtual app in the unified FaserF Material 3 Expressive color scheme derived from
+ * [faserfColorScheme], automatically honoring Light, Dark, and OLED Zero-Glow modes.
  */
 @Composable
 fun FaserfVirtualTheme(
-    accentColor: Color = Color(0xFF60A5FA),
+    accentColor: Color = FaserfEcoAccents.App.accent,
     content: @Composable () -> Unit,
 ) {
-    val onAccent = if (accentColor.luminance() > 0.42f) Color(0xFF07101F) else Color(0xFFF8FAFC)
-    val primaryContainer = lerp(FaserfVirtualPalette.SurfaceContainerHigh, accentColor, 0.24f)
-    val onPrimaryContainer = lerp(accentColor, Color.White, 0.62f)
-    val secondaryContainer = lerp(FaserfVirtualPalette.SurfaceContainer, accentColor, 0.16f)
-    val scheme = remember(accentColor) {
-        darkColorScheme(
+    val eco = LocalFaserfEco.current
+    val isDark = LocalFaserfIsDark.current
+    val isOled = LocalFaserfIsOled.current
+    val scheme = remember(accentColor, eco, isDark, isOled) {
+        val base = faserfColorScheme(eco = eco, darkTheme = isDark, oled = isOled)
+        val onAccent = if (accentColor.luminance() > 0.42f) FaserfLightColors.Text else FaserfDarkColors.Text
+        val primaryContainer = when {
+            isDark && isOled -> FaserfOledColors.Surface3
+            isDark -> lerp(base.surfaceContainerHigh, accentColor, 0.24f)
+            else -> lerp(base.surfaceContainerHigh, accentColor, 0.14f)
+        }
+        val onPrimaryContainer = if (isDark) {
+            lerp(accentColor, FaserfDarkColors.Text, 0.56f)
+        } else {
+            lerp(accentColor, FaserfLightColors.Text, 0.35f)
+        }
+        val secondaryContainer = lerp(base.surfaceContainer, accentColor, if (isDark) 0.16f else 0.10f)
+        base.copy(
             primary = accentColor,
             onPrimary = onAccent,
             primaryContainer = primaryContainer,
             onPrimaryContainer = onPrimaryContainer,
-            secondary = lerp(accentColor, Color(0xFF94A3B8), 0.38f),
-            onSecondary = onAccent,
             secondaryContainer = secondaryContainer,
-            onSecondaryContainer = FaserfVirtualPalette.TextPrimary,
-            background = FaserfVirtualPalette.Background,
-            onBackground = FaserfVirtualPalette.TextPrimary,
-            surface = FaserfVirtualPalette.Surface,
-            onSurface = FaserfVirtualPalette.TextPrimary,
-            surfaceVariant = FaserfVirtualPalette.SurfaceContainerHigh,
-            onSurfaceVariant = FaserfVirtualPalette.TextSecondary,
-            surfaceContainerLowest = FaserfVirtualPalette.SurfaceLowest,
-            surfaceContainerLow = FaserfVirtualPalette.SurfaceLow,
-            surfaceContainer = FaserfVirtualPalette.SurfaceContainer,
-            surfaceContainerHigh = FaserfVirtualPalette.SurfaceContainerHigh,
-            surfaceContainerHighest = FaserfVirtualPalette.SurfaceContainerHighest,
-            outline = FaserfVirtualPalette.Outline,
-            outlineVariant = Color(0x3894A3B8),
-            error = Color(0xFFF87171),
-            onError = Color(0xFF1F0707),
+            onSecondaryContainer = base.onSurface,
         )
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(
+        colorScheme = scheme,
+        typography = FaserfTypography,
+        shapes = FaserfShapes,
+        content = content,
+    )
 }
 
 /**
@@ -167,8 +181,25 @@ fun FaserfVirtualAppShell(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     FaserfVirtualTheme(accentColor = accentColor) {
+        var backProgress by remember { mutableFloatStateOf(0f) }
+        PredictiveBackHandler(enabled = true) { progressFlow ->
+            try {
+                progressFlow.collect { event -> backProgress = event.progress }
+                onBack()
+            } catch (cancel: CancellationException) {
+                backProgress = 0f
+                throw cancel
+            } finally {
+                backProgress = 0f
+            }
+        }
         val rootMod = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val scale = 1f - (backProgress * 0.04f)
+                scaleX = scale
+                scaleY = scale
+            }
             .background(MaterialTheme.colorScheme.background)
             .let { if (applySafeInsets) it.windowInsetsPadding(WindowInsets.safeDrawing) else it }
 
@@ -208,49 +239,98 @@ fun FaserfVirtualAppShell(
         val useScrollablePhoneBar = !isTv && !useSidebar && !useScrollablePills && hasTabs &&
             shouldUseScrollablePillTabs(config.screenWidthDp, tabs.size)
 
-        if (useTvTopBar) {
-            Column(modifier = rootMod) {
-                topBar()
-                FaserfTvTopPillBar(items = pillItems)
-                CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
-                    Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
-                }
-                if (aboveBottomBarSlot != null) {
-                    Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
-                        aboveBottomBarSlot()
+        val shellContent: @Composable () -> Unit = {
+            if (useTvTopBar) {
+                Column(modifier = rootMod) {
+                    topBar()
+                    FaserfTvTopPillBar(items = pillItems)
+                    CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
+                        Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                    }
+                    if (aboveBottomBarSlot != null) {
+                        Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
+                            aboveBottomBarSlot()
+                        }
                     }
                 }
-            }
-        } else if (useScrollablePills) {
-            Column(modifier = rootMod) {
-                topBar()
-                FaserfScrollableTabPills(
-                    tabs = tabs,
-                    selectedTabId = selectedTabId,
-                    onSelectTab = onSelectTab,
-                    isTv = isTv,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = if (isTv) FaserfTvTokens.ShelfStartDp.dp else 12.dp,
-                            vertical = if (isTv) 8.dp else 6.dp,
-                        ),
-                )
-                CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
-                    Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+            } else if (useScrollablePills) {
+                Column(modifier = rootMod) {
+                    topBar()
+                    FaserfScrollableTabPills(
+                        tabs = tabs,
+                        selectedTabId = selectedTabId,
+                        onSelectTab = onSelectTab,
+                        isTv = isTv,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = if (isTv) FaserfTvTokens.ShelfStartDp.dp else 12.dp,
+                                vertical = if (isTv) 8.dp else 6.dp,
+                            ),
+                    )
+                    CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
+                        Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                    }
+                    if (aboveBottomBarSlot != null) {
+                        DockedAboveBottomBar(isTv = isTv, slot = aboveBottomBarSlot)
+                    }
                 }
-                if (aboveBottomBarSlot != null) {
-                    DockedAboveBottomBar(isTv = isTv, slot = aboveBottomBarSlot)
+            } else if (useSidebar) {
+                Row(modifier = rootMod) {
+                    FaserfGlassSidebar(items = pillItems)
+                    VerticalDivider(
+                        modifier = Modifier.padding(vertical = 20.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        topBar()
+                        CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
+                            Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                        }
+                        if (aboveBottomBarSlot != null) {
+                            DockedAboveBottomBar(isTv = isTv, slot = aboveBottomBarSlot)
+                        }
+                    }
                 }
-            }
-        } else if (useSidebar) {
-            Row(modifier = rootMod) {
-                FaserfGlassSidebar(items = pillItems)
-                VerticalDivider(
-                    modifier = Modifier.padding(vertical = 20.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
-                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            } else if (hasTabs) {
+                val backdropHaze = rememberHazeState()
+                FloatingBarsLayout(
+                    modifier = rootMod,
+                    topBar = {},
+                    bottomBar = {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            CompositionLocalProvider(LocalFaserfBackdropHaze provides backdropHaze) {
+                                if (aboveBottomBarSlot != null) {
+                                    Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
+                                        aboveBottomBarSlot()
+                                    }
+                                }
+                                if (useScrollablePhoneBar) {
+                                    FaserfScrollablePillTabBar(items = pillItems)
+                                } else {
+                                    FloatingPillBar(items = pillItems)
+                                }
+                            }
+                        }
+                    },
+                ) { _, bottomHeight ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hazeSource(backdropHaze),
+                    ) {
+                        topBar()
+                        CompositionLocalProvider(LocalBottomBarInsetDp provides bottomHeight) {
+                            Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                        }
+                    }
+                }
+            } else {
+                Column(modifier = rootMod) {
                     topBar()
                     CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
                         Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
@@ -260,53 +340,11 @@ fun FaserfVirtualAppShell(
                     }
                 }
             }
-        } else if (hasTabs) {
-            val backdropHaze = rememberHazeState()
-            FloatingBarsLayout(
-                modifier = rootMod,
-                topBar = {},
-                bottomBar = {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        CompositionLocalProvider(LocalFaserfBackdropHaze provides backdropHaze) {
-                            if (aboveBottomBarSlot != null) {
-                                Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
-                                    aboveBottomBarSlot()
-                                }
-                            }
-                            if (useScrollablePhoneBar) {
-                                FaserfScrollablePillTabBar(items = pillItems)
-                            } else {
-                                FloatingPillBar(items = pillItems)
-                            }
-                        }
-                    }
-                },
-            ) { _, bottomHeight ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .hazeSource(backdropHaze),
-                ) {
-                    topBar()
-                    CompositionLocalProvider(LocalBottomBarInsetDp provides bottomHeight) {
-                        Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
-                    }
-                }
-            }
+        }
+        if (isTv) {
+            ProvideFaserfTvPivotScroll(content = shellContent)
         } else {
-            Column(modifier = rootMod) {
-                topBar()
-                CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
-                    Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
-                }
-                if (aboveBottomBarSlot != null) {
-                    DockedAboveBottomBar(isTv = isTv, slot = aboveBottomBarSlot)
-                }
-            }
+            shellContent()
         }
     }
 }

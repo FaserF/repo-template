@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.shell
 
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,7 +45,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.tokens.FaserfEcoAccents
+import kotlinx.coroutines.CancellationException
 import kotlin.math.abs
 
 @Immutable
@@ -52,7 +56,7 @@ data class MediaSourceOption(
     val id: String,
     val label: String,
     val subtitle: String = "",
-    val accentColor: Color = Color(0xFF60A5FA),
+    val accentColor: Color = FaserfEcoAccents.App.accent,
 )
 
 /**
@@ -88,6 +92,15 @@ fun FaserfMediaShell(
 ) {
     var showSourceSheet by remember { mutableStateOf(false) }
     val activeSource = sources.firstOrNull { it.id == selectedSourceId } ?: sources.firstOrNull()
+
+    PredictiveBackHandler(enabled = showSourceSheet) { progressFlow ->
+        try {
+            progressFlow.collect { /* system modal sheet tracks gesture */ }
+            showSourceSheet = false
+        } catch (cancel: CancellationException) {
+            throw cancel
+        }
+    }
 
     FaserfVirtualAppShell(
         title = title,
@@ -132,16 +145,23 @@ fun FaserfMediaShell(
         },
         statusChip = statusChip,
         primaryAction = primaryAction,
-        content = content,
+        content = {
+            if (isTv) {
+                ProvideFaserfTvPivotScroll { content() }
+            } else {
+                content()
+            }
+        },
     )
 
     if (showSourceSheet && onSelectSource != null && sources.isNotEmpty()) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val colorScheme = MaterialTheme.colorScheme
         ModalBottomSheet(
             onDismissRequest = { showSourceSheet = false },
             sheetState = sheetState,
-            containerColor = FaserfVirtualPalette.SurfaceContainer,
-            contentColor = FaserfVirtualPalette.TextPrimary,
+            containerColor = colorScheme.surfaceContainer,
+            contentColor = colorScheme.onSurface,
         ) {
             Column(
                 modifier = Modifier
@@ -154,7 +174,7 @@ fun FaserfMediaShell(
                     text = sourceSheetTitle,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = FaserfVirtualPalette.TextPrimary,
+                    color = colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
                 sources.forEach { src ->
@@ -163,12 +183,13 @@ fun FaserfMediaShell(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
+                            .let { if (isTv) it.faserfFocus(RoundedCornerShape(16.dp), accent = src.accentColor) else it }
                             .clickable {
                                 onSelectSource(src.id)
                                 showSourceSheet = false
                             },
                         shape = RoundedCornerShape(16.dp),
-                        color = if (selected) src.accentColor.copy(alpha = 0.16f) else FaserfVirtualPalette.SurfaceContainerHigh,
+                        color = if (selected) src.accentColor.copy(alpha = 0.16f) else colorScheme.surfaceContainerHigh,
                         border = BorderStroke(
                             1.dp,
                             if (selected) src.accentColor.copy(alpha = 0.45f) else Color.Transparent,
@@ -190,7 +211,7 @@ fun FaserfMediaShell(
                                     text = src.label,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = FaserfVirtualPalette.TextPrimary,
+                                    color = colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -198,7 +219,7 @@ fun FaserfMediaShell(
                                     Text(
                                         text = src.subtitle,
                                         fontSize = 12.sp,
-                                        color = FaserfVirtualPalette.TextSecondary,
+                                        color = colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                     )

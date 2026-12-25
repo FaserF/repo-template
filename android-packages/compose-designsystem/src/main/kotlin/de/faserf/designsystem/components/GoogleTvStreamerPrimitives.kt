@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,9 +17,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,42 +33,97 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
+import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.glass.FaserfGlass
+import de.faserf.designsystem.tokens.FaserfEcoAccents
+import de.faserf.designsystem.tokens.FaserfOledColors
+import de.faserf.designsystem.tokens.FaserfTvTokens
+import de.faserf.designsystem.tokens.LocalFaserfIsOled
 
 data class TvStreamerTabItem(
     val id: String,
     val label: String,
 )
 
+/** Shared TV pill tab-bar metrics and colors reused by [TvStreamerPillTabBar] and `FaserfTvTopPillBar`. */
+internal object FaserfTvPillDefaults {
+    val Shape = CircleShape
+    val Height = 44.dp
+    val Spacing = 10.dp
+    val HorizontalPadding = 18.dp
+    val VerticalPadding = 9.dp
+}
+
+@Immutable
+internal data class FaserfTvPillPalette(
+    val background: Color,
+    val foreground: Color,
+    val border: Color,
+)
+
+internal fun resolveTvPillPalette(
+    selected: Boolean,
+    focused: Boolean,
+    colorScheme: ColorScheme,
+    isOled: Boolean,
+): FaserfTvPillPalette = when {
+    focused -> FaserfTvPillPalette(
+        background = if (isOled) colorScheme.onSurface else colorScheme.primaryContainer,
+        foreground = if (isOled) colorScheme.surface else colorScheme.onPrimaryContainer,
+        border = if (isOled) colorScheme.onSurface else colorScheme.primary,
+    )
+    selected -> FaserfTvPillPalette(
+        background = colorScheme.primaryContainer.copy(alpha = if (isOled) 0.34f else 0.78f),
+        foreground = colorScheme.onPrimaryContainer,
+        border = colorScheme.primary.copy(alpha = if (isOled) 0.72f else 0.60f),
+    )
+    else -> FaserfTvPillPalette(
+        background = if (isOled) colorScheme.surfaceContainerLow else colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+        foreground = colorScheme.onSurfaceVariant,
+        border = colorScheme.outlineVariant.copy(alpha = if (isOled) 0.55f else 0.35f),
+    )
+}
+
 /**
- * Pure-Foundation Google TV Streamer building blocks shared across all TV media/hub screens
- * (zero Material3 conflict with either `androidx.tv.material3` or mobile `material3`).
+ * Pure-Foundation + M3-token Google TV Streamer building blocks shared across TV media/hub screens
+ * (zero `androidx.tv.material3` conflict; honors Light, Dark, and OLED Zero-Glow tokens).
  */
 @Composable
 fun TvStreamerAmbientBackdrop(
-    accentColor: Color = Color(0xFF38BDF8),
+    accentColor: Color = FaserfEcoAccents.App.accent,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val isOled = LocalFaserfIsOled.current
+    val colorScheme = MaterialTheme.colorScheme
+    val backgroundModifier = if (isOled) {
+        Modifier.background(FaserfOledColors.Bg)
+    } else {
+        Modifier.background(
+            Brush.radialGradient(
+                colors = listOf(
+                    accentColor.copy(alpha = 0.16f),
+                    colorScheme.surfaceContainerLowest,
+                    colorScheme.background,
+                ),
+                center = Offset(240f, 120f),
+                radius = 1200f,
+            ),
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(accentColor.copy(alpha = 0.16f), Color(0xFF0B0E14), Color(0xFF070A0F)),
-                    center = Offset(240f, 120f),
-                    radius = 1200f,
-                ),
-            ),
+            .then(backgroundModifier),
         content = content,
     )
 }
@@ -75,10 +133,12 @@ fun TvStreamerCategoryHeader(
     title: String,
     subtitle: String = "",
     statusPill: String? = null,
-    accentColor: Color = Color(0xFF7DD3FC),
+    accentColor: Color = FaserfEcoAccents.App.accentTextDark,
     modifier: Modifier = Modifier,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val isOled = LocalFaserfIsOled.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -88,15 +148,20 @@ fun TvStreamerCategoryHeader(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 BasicText(
                     text = title,
-                    style = TextStyle(color = Color(0xFFE8EAED), fontSize = 26.sp, fontWeight = FontWeight.SemiBold),
+                    style = TextStyle(color = colorScheme.onSurface, fontSize = 26.sp, fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (!statusPill.isNullOrBlank()) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(accentColor.copy(alpha = 0.20f))
+                            .clip(FaserfTvPillDefaults.Shape)
+                            .background(if (isOled) colorScheme.surfaceContainerLow else accentColor.copy(alpha = 0.20f))
+                            .border(
+                                width = if (isOled) 1.dp else 0.dp,
+                                color = if (isOled) colorScheme.outline else Color.Transparent,
+                                shape = FaserfTvPillDefaults.Shape,
+                            )
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         BasicText(
@@ -110,7 +175,7 @@ fun TvStreamerCategoryHeader(
             if (subtitle.isNotBlank()) {
                 BasicText(
                     text = subtitle,
-                    style = TextStyle(color = Color(0xFFAEB4BE), fontSize = 13.sp),
+                    style = TextStyle(color = colorScheme.onSurfaceVariant, fontSize = 13.sp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -128,45 +193,57 @@ fun TvStreamerPillTabBar(
     modifier: Modifier = Modifier,
     firstTabFocusRequester: FocusRequester? = null,
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        itemsIndexed(tabs, key = { _, t -> t.id }) { idx, tab ->
-            var focused by remember { mutableStateOf(false) }
-            val selected = idx == selectedIndex
-            val scale by animateFloatAsState(if (focused) 1.05f else 1f, label = "tvTabScale")
-            val bg = when {
-                focused -> Color(0xFFE8EAED)
-                selected -> Color(0x38FFFFFF)
-                else -> Color(0x16FFFFFF)
-            }
-            val fg = if (focused) Color(0xFF141820) else Color(0xFFE8EAED)
-            Box(
-                modifier = Modifier
-                    .then(if (idx == 0 && firstTabFocusRequester != null) Modifier.focusRequester(firstTabFocusRequester) else Modifier)
-                    .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(bg)
-                    .border(
-                        width = if (focused) 2.dp else 1.dp,
-                        color = if (focused) Color.White else if (selected) Color(0x44FFFFFF) else Color(0x12FFFFFF),
-                        shape = RoundedCornerShape(999.dp),
-                    )
-                    .onFocusChanged { focused = it.isFocused || it.hasFocus }
-                    .clickable { onSelect(idx) }
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
-            ) {
-                BasicText(
-                    text = tab.label,
-                    style = TextStyle(
-                        color = fg,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
-                    ),
-                    maxLines = 1,
+    val colorScheme = MaterialTheme.colorScheme
+    val isOled = LocalFaserfIsOled.current
+    ProvideFaserfTvPivotScroll {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(FaserfTvPillDefaults.Spacing),
+            modifier = modifier.fillMaxWidth(),
+        ) {
+            itemsIndexed(tabs, key = { _, t -> t.id }) { idx, tab ->
+                var focused by remember { mutableStateOf(false) }
+                val selected = idx == selectedIndex
+                val palette = resolveTvPillPalette(
+                    selected = selected,
+                    focused = focused,
+                    colorScheme = colorScheme,
+                    isOled = isOled,
                 )
+                Box(
+                    modifier = Modifier
+                        .then(if (idx == 0 && firstTabFocusRequester != null) Modifier.focusRequester(firstTabFocusRequester) else Modifier)
+                        .clip(FaserfTvPillDefaults.Shape)
+                        .background(palette.background, FaserfTvPillDefaults.Shape)
+                        .border(
+                            width = if (focused) FaserfTvTokens.FocusBorderDp.dp else 1.dp,
+                            color = palette.border,
+                            shape = FaserfTvPillDefaults.Shape,
+                        )
+                        .faserfFocus(
+                            shape = FaserfTvPillDefaults.Shape,
+                            accent = colorScheme.primary,
+                            borderWidth = FaserfTvTokens.FocusRingWidthDp.dp,
+                            focusedScale = FaserfTvTokens.FocusScale,
+                            onFocusChange = { focused = it },
+                        )
+                        .clickable { onSelect(idx) }
+                        .padding(
+                            horizontal = FaserfTvPillDefaults.HorizontalPadding,
+                            vertical = FaserfTvPillDefaults.VerticalPadding,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = tab.label,
+                        style = TextStyle(
+                            color = palette.foreground,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }
@@ -177,24 +254,32 @@ fun TvStreamerHeroCard(
     eyebrow: String,
     title: String,
     subtitle: String,
-    accentColor: Color = Color(0xFF38BDF8),
+    accentColor: Color = FaserfEcoAccents.App.accent,
     primaryLabel: String,
     onPrimary: () -> Unit,
     secondaryLabel: String? = null,
     onSecondary: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val isOled = LocalFaserfIsOled.current
+    val shape = RoundedCornerShape(FaserfGlass.RadiusXl)
+    val bgModifier = if (isOled) {
+        Modifier.background(FaserfOledColors.Surface)
+    } else {
+        Modifier.background(
+            Brush.horizontalGradient(
+                listOf(accentColor.copy(alpha = 0.22f), colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)),
+            ),
+        )
+    }
     Column(
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(accentColor.copy(alpha = 0.22f), Color(0xE6141820)),
-                ),
-            )
-            .border(1.dp, Color(0x24FFFFFF), RoundedCornerShape(24.dp))
+            .clip(shape)
+            .then(bgModifier)
+            .border(1.dp, colorScheme.outlineVariant, shape)
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
         if (eyebrow.isNotBlank()) {
@@ -205,14 +290,14 @@ fun TvStreamerHeroCard(
         }
         BasicText(
             text = title,
-            style = TextStyle(color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
+            style = TextStyle(color = colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (subtitle.isNotBlank()) {
             BasicText(
                 text = subtitle,
-                style = TextStyle(color = Color(0xFFCBD5E1), fontSize = 14.sp),
+                style = TextStyle(color = colorScheme.onSurfaceVariant, fontSize = 14.sp),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -229,26 +314,37 @@ fun TvStreamerHeroCard(
 
 @Composable
 private fun TvHeroButton(label: String, primary: Boolean, onClick: () -> Unit) {
+    val colorScheme = MaterialTheme.colorScheme
+    val isOled = LocalFaserfIsOled.current
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.05f else 1f, label = "tvHeroBtnScale")
-    val bg = when {
-        focused -> Color(0xFFE8EAED)
-        primary -> Color(0x38FFFFFF)
-        else -> Color(0x18FFFFFF)
-    }
+    val palette = resolveTvPillPalette(
+        selected = primary,
+        focused = focused,
+        colorScheme = colorScheme,
+        isOled = isOled,
+    )
     Box(
         modifier = Modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(RoundedCornerShape(999.dp))
-            .background(bg)
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0x28FFFFFF), RoundedCornerShape(999.dp))
-            .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .clip(FaserfTvPillDefaults.Shape)
+            .background(palette.background, FaserfTvPillDefaults.Shape)
+            .border(
+                width = if (focused) FaserfTvTokens.FocusBorderDp.dp else 1.dp,
+                color = palette.border,
+                shape = FaserfTvPillDefaults.Shape,
+            )
+            .faserfFocus(
+                shape = FaserfTvPillDefaults.Shape,
+                accent = colorScheme.primary,
+                borderWidth = FaserfTvTokens.FocusRingWidthDp.dp,
+                focusedScale = FaserfTvTokens.FocusScale,
+                onFocusChange = { focused = it },
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
         BasicText(
             text = label,
-            style = TextStyle(color = if (focused) Color(0xFF141820) else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            style = TextStyle(color = palette.foreground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 1,
         )
     }

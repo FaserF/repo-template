@@ -20,6 +20,34 @@ enum class ViewportFormFactor {
     HIGH_DPI_PHONE_OR_FOLDABLE,
 }
 
+/** Android 17 / 18 mandatory WindowSizeClass width breakpoints. */
+enum class FaserfWindowSizeClass {
+    COMPACT,
+    MEDIUM,
+    EXPANDED,
+    LARGE,
+}
+
+/** Foldable hinge posture for adaptive 2-pane split layouts. */
+enum class FoldableHingePosture {
+    FLAT,
+    TABLETOP_HALF_OPENED,
+    BOOK_HALF_OPENED,
+}
+
+/** Pure-JVM hinge occlusion bounds in dp. */
+@Immutable
+data class HingeOcclusionRect(
+    val leftDp: Float,
+    val topDp: Float,
+    val widthDp: Float,
+    val heightDp: Float,
+) {
+    val rightDp: Float get() = leftDp + widthDp
+    val bottomDp: Float get() = topDp + heightDp
+    val isSeparating: Boolean get() = widthDp > 0f && heightDp > 0f
+}
+
 @Immutable
 data class CellLayoutMetrics(
     val columns: Int,
@@ -52,7 +80,14 @@ data class AdaptiveViewportMetrics(
     val recommendedDockSlots: Int,
     val bentoColumns: Int,
     val folderColumns: Int,
+    val windowSizeClass: FaserfWindowSizeClass = AdaptiveViewportCalculator.classifyWindowSizeClass(widthDp),
+    val foldPosture: FoldableHingePosture = FoldableHingePosture.FLAT,
+    val hingeRectDp: HingeOcclusionRect? = null,
+    val isFloatingBubbleViewport: Boolean = AdaptiveViewportCalculator.isFloatingBubbleViewport(widthDp, heightDp),
 ) {
+    val supportsTwoPaneDetail: Boolean
+        get() = !isFloatingBubbleViewport && windowSizeClass != FaserfWindowSizeClass.COMPACT
+
     fun computeCellMetrics(
         availableWidthDp: Float,
         availableHeightDp: Float,
@@ -76,7 +111,7 @@ data class AdaptiveViewportMetrics(
 }
 
 /**
- * Pure JVM calculator for Custom-DPI smartphone, foldable, and TV layout sizing.
+ * Pure JVM calculator for Custom-DPI smartphone, foldable, bubble, and TV layout sizing.
  */
 object AdaptiveViewportCalculator {
     const val MIN_COLUMNS = 4
@@ -86,6 +121,19 @@ object AdaptiveViewportCalculator {
     const val MIN_DOCK_SLOTS = 4
     const val MAX_DOCK_SLOTS = 7
 
+    const val BUBBLE_MAX_WIDTH_DP = 440
+    const val BUBBLE_MAX_HEIGHT_DP = 560
+
+    fun classifyWindowSizeClass(widthDp: Int): FaserfWindowSizeClass = when {
+        widthDp >= 1200 -> FaserfWindowSizeClass.LARGE
+        widthDp >= 840 -> FaserfWindowSizeClass.EXPANDED
+        widthDp >= 600 -> FaserfWindowSizeClass.MEDIUM
+        else -> FaserfWindowSizeClass.COMPACT
+    }
+
+    fun isFloatingBubbleViewport(widthDp: Int, heightDp: Int): Boolean =
+        widthDp < BUBBLE_MAX_WIDTH_DP && heightDp < BUBBLE_MAX_HEIGHT_DP
+
     fun compute(
         widthDp: Int,
         heightDp: Int,
@@ -93,6 +141,26 @@ object AdaptiveViewportCalculator {
         fontScale: Float = 1.0f,
         isTvHardware: Boolean = false,
         formFactorOverride: String = "auto",
+    ): AdaptiveViewportMetrics = computeWithPosture(
+        widthDp = widthDp,
+        heightDp = heightDp,
+        densityDpi = densityDpi,
+        fontScale = fontScale,
+        isTvHardware = isTvHardware,
+        formFactorOverride = formFactorOverride,
+        foldPosture = FoldableHingePosture.FLAT,
+        hingeRectDp = null,
+    )
+
+    fun computeWithPosture(
+        widthDp: Int,
+        heightDp: Int,
+        densityDpi: Int = 420,
+        fontScale: Float = 1.0f,
+        isTvHardware: Boolean = false,
+        formFactorOverride: String = "auto",
+        foldPosture: FoldableHingePosture,
+        hingeRectDp: HingeOcclusionRect? = null,
     ): AdaptiveViewportMetrics {
         val safeW = widthDp.coerceAtLeast(240)
         val safeH = heightDp.coerceAtLeast(240)
@@ -118,6 +186,7 @@ object AdaptiveViewportCalculator {
             else -> Quint(4, if (isLandscape) 4 else 5, 5, 1, 3)
         }
         val useSideRail = !isTv && isLandscape && safeH < 520
+        val bubble = !isTv && isFloatingBubbleViewport(safeW, safeH)
         return AdaptiveViewportMetrics(
             formFactor = formFactor,
             widthDp = safeW,
@@ -133,6 +202,10 @@ object AdaptiveViewportCalculator {
             recommendedDockSlots = recDock,
             bentoColumns = if (!isTv && isLandscape && bentoCols < 2) 2 else bentoCols,
             folderColumns = folderCols,
+            windowSizeClass = classifyWindowSizeClass(safeW),
+            foldPosture = foldPosture,
+            hingeRectDp = hingeRectDp,
+            isFloatingBubbleViewport = bubble,
         )
     }
 
