@@ -97,7 +97,7 @@ object VersionPrecedence {
                 ia is Long && ib is Long -> ia.compareTo(ib)
                 ia is Long && ib is String -> -1
                 ia is String && ib is Long -> 1
-                else -> ia.toString().compareTo(ib.toString())
+                else -> ia.toString().compareTo(ib.toString()).coerceIn(-1, 1)
             }
         }
         return a.size.compareTo(b.size)
