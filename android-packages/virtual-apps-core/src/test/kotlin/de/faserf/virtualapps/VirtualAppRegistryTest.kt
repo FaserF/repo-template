@@ -9,18 +9,18 @@ import org.junit.Test
 
 class VirtualAppRegistryTest {
     @Test
-    fun `registry exposes core 13 and 12 hermes domain virtual apps`() {
-        assertEquals(13, VirtualAppRegistry.coreApps.size)
+    fun `registry exposes core 11 and 12 hermes domain virtual apps`() {
+        assertEquals(11, VirtualAppRegistry.coreApps.size)
         assertEquals(12, VirtualAppRegistry.hermesDomainApps.size)
-        assertEquals(25, VirtualAppRegistry.allApps.size)
+        assertEquals(23, VirtualAppRegistry.allApps.size)
 
         val expectedCore = setOf(
-            "settings", "tv_remote", "cinema", "music", "video", "hermes",
+            "settings", "tv_remote", "media", "music", "hermes",
             "agents", "integrations", "updates",
-            "store", "streaming_hub", "messaging_hub", "google_home",
+            "store", "messaging_hub", "google_home",
         )
         assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
-        assertTrue(VirtualAppRegistry.coreApps.all { it.enabledByDefault })
+        assertTrue(VirtualAppRegistry.allApps.all { it.enabledByDefault && it.defaultAliasOnPhone })
 
         val expectedHermes = setOf(
             "chats", "monitor", "automations", "news", "coding_fleet",
@@ -31,7 +31,7 @@ class VirtualAppRegistryTest {
     }
 
     @Test
-    fun `all manifests are valid with unique ids packages aliases and deep links`() {
+    fun `all manifests are valid with unique ids packages aliases deep links and short drawer titles`() {
         val all = VirtualAppRegistry.allApps
         assertEquals(all.size, all.map { it.id }.toSet().size)
         assertEquals(all.size, all.map { it.virtualPackage }.toSet().size)
@@ -39,30 +39,34 @@ class VirtualAppRegistryTest {
         assertEquals(all.size, all.map { it.deepLinkUri }.toSet().size)
 
         val expectedDeepLinks = mapOf(
-            "streaming_hub" to "faserf-app://streaming-hub",
             "messaging_hub" to "faserf-app://messaging-hub",
             "google_home" to "faserf-app://google-home",
         )
         all.forEach { app ->
             assertTrue("Manifest ${app.id} errors: ${app.validate()}", app.validate().isEmpty())
             assertEquals(expectedDeepLinks[app.id] ?: "faserf-app://${app.id}", app.deepLinkUri)
+            assertTrue("Title too long for 4-col drawer: ${app.title}", app.title.length <= 12)
             assertTrue(app.supportsPhone)
             assertTrue(app.supportsTv)
         }
     }
 
     @Test
-    fun `lookup resolves canonical ids legacy aliases and deep links`() {
+    fun `lookup resolves canonical ids legacy media aliases and deep links`() {
         assertEquals("monitor", VirtualAppRegistry.findById("control_center")?.id)
         assertEquals("gameseerr", VirtualAppRegistry.findById("game_seerr")?.id)
-        assertEquals("cinema", VirtualAppRegistry.findById("media_hub")?.id)
+        assertEquals("media", VirtualAppRegistry.findById("media_hub")?.id)
+        assertEquals("media", VirtualAppRegistry.findById("cinema")?.id)
+        assertEquals("media", VirtualAppRegistry.findById("video")?.id)
+        assertEquals("media", VirtualAppRegistry.findById("streaming_hub")?.id)
         assertEquals("agents", VirtualAppRegistry.findById("agy")?.id)
         assertEquals("de.faserf.virtual.hermes.agy", VirtualAppRegistry.findById("agents")?.virtualPackage)
         assertEquals("music", VirtualAppRegistry.findById("music")?.id)
-        assertEquals("video", VirtualAppRegistry.findById("video")?.id)
         assertEquals("tv_remote", VirtualAppRegistry.findByDeepLink("faserf-app://tv_remote?tab=apps")?.id)
         assertEquals("store", VirtualAppRegistry.findByDeepLink("faserf-app://store")?.id)
-        assertEquals("streaming_hub", VirtualAppRegistry.findByDeepLink("faserf-app://streaming-hub")?.id)
+        assertEquals("media", VirtualAppRegistry.findByDeepLink("faserf-app://cinema")?.id)
+        assertEquals("media", VirtualAppRegistry.findByDeepLink("faserf-app://video")?.id)
+        assertEquals("media", VirtualAppRegistry.findByDeepLink("faserf-app://streaming-hub")?.id)
         assertEquals("messaging_hub", VirtualAppRegistry.findByDeepLink("faserf-app://messaging-hub")?.id)
         assertEquals("google_home", VirtualAppRegistry.findByDeepLink("faserf-app://google-home")?.id)
         assertNull(VirtualAppRegistry.findByDeepLink("https://example.com/tv_remote"))

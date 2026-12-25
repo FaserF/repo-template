@@ -28,7 +28,7 @@ class VirtualAppShortcutSpecTest {
 
         assertEquals(ShortcutSpecBuilder.MAX_DYNAMIC_SHORTCUTS, batch.size)
         assertEquals(listOf(0, 1, 2, 3), batch.map { it.rank })
-        assertEquals(listOf("settings", "tv_remote", "cinema", "music"), batch.map { it.appId })
+        assertEquals(listOf("settings", "tv_remote", "media", "music"), batch.map { it.appId })
     }
 
     @Test

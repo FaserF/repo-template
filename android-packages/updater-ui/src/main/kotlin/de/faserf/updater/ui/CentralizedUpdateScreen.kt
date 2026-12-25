@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.shell.FaserfVirtualTheme
 import de.faserf.updater.CustomUpdateSource
 import de.faserf.updater.InstalledAppSummary
 import de.faserf.updater.ManagedUpdateItem
@@ -88,9 +89,10 @@ fun CentralizedUpdateScreen(
     fun Modifier.tvFocus(shape: RoundedCornerShape = chipShape): Modifier =
         if (isTv) this.faserfFocus(shape = shape, accent = focusAccent) else this
 
+    FaserfVirtualTheme(accentColor = MaterialTheme.colorScheme.primary) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             if (showTopBar) {
                 TopAppBar(
@@ -161,7 +163,8 @@ fun CentralizedUpdateScreen(
                     },
                     placeholder = { Text(stringResource(R.string.update_search_placeholder)) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(12.dp)),
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(999.dp)),
                 )
             }
 
@@ -283,5 +286,6 @@ fun CentralizedUpdateScreen(
             onAdd = onAddCustomSource,
             onDismiss = { showAddDialog = false },
         )
+    }
     }
 }

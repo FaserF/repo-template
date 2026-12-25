@@ -82,4 +82,24 @@
     <string name="hva_windows_omnidesk_host">Windows- / OmniDesk-Host</string>
     <string name="hva_xray_allocation">X-Ray-Asset-Allokation</string>
     <string name="hva_url_hint">https://…</string>
+    <string name="hva_chats_title">Chats</string>
+    <string name="hva_chats_subtitle">Topic-Threads synchron mit Hermes Hub</string>
+    <string name="hva_chat_empty_title">Noch keine Nachrichten</string>
+    <string name="hva_chat_empty_body">Schreibe eine Nachricht oder wähle einen Schnellbefehl.</string>
+    <string name="hva_chat_you">Du</string>
+    <string name="hva_offline_cache_notice">Offline-Cache aktiv — ausgehende Nachrichten landen in der Outbox.</string>
+    <string name="hva_queued">Offline-Queue</string>
+    <string name="hva_live">Live</string>
+    <string name="hva_show_details">Details anzeigen</string>
+    <string name="hva_hide_details">Details ausblenden</string>
+    <string name="hva_voice_input">Spracheingabe</string>
+    <string name="hva_chat_sent_live">An Hermes Hub gesendet</string>
+    <string name="hva_chat_queued_offline">Offline eingereiht (Synchronisation folgt)</string>
+    <string name="hva_chat_voice_listening">Spracheingabe aktiv…</string>
+    <string name="hva_chat_voice_captured">Sprache übernommen</string>
+    <string name="hva_chat_voice_stopped">Spracheingabe gestoppt</string>
+    <string name="hva_prompt_fleet">Fleet-Status prüfen</string>
+    <string name="hva_prompt_quotas">AGY-Quoten checken</string>
+    <string name="hva_prompt_news">Tages-News zusammenfassen</string>
+    <string name="hva_prompt_tasks">Offene Tasks zeigen</string>
 </resources>

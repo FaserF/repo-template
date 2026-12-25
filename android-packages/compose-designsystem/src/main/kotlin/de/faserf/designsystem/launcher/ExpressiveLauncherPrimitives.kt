@@ -96,7 +96,7 @@ fun CountBadgePill(
             .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
             .clip(CircleShape)
             .background(containerColor, CircleShape)
-            .border(1.dp, Color(0x66FFFFFF), CircleShape)
+            .border(1.5.dp, Color(0xCC0A0E17), CircleShape)
             .padding(horizontal = 4.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -265,7 +265,48 @@ fun ExpressiveGlassDock(
     }
 }
 
-/** Pill-shaped search bar with ellipsized query/placeholder and trailing action slots. */
+/** Crisp Material 3 vector Work Profile briefcase badge rendered outside the squircle clip. */
+@Composable
+fun WorkProfileBadge(
+    modifier: Modifier = Modifier,
+    containerColor: Color = Color(0xFFE8F0FE),
+    iconTint: Color = Color(0xFF0B57D0),
+    ringColor: Color = Color(0xFF0A0E17),
+    icon: (@Composable () -> Unit)? = null,
+) {
+    Box(
+        modifier = modifier
+            .size(18.dp)
+            .clip(CircleShape)
+            .background(containerColor, CircleShape)
+            .border(1.5.dp, ringColor, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) {
+            icon()
+        } else {
+            androidx.compose.foundation.Canvas(modifier = Modifier.size(10.dp)) {
+                val w = size.width
+                val h = size.height
+                drawRoundRect(
+                    color = iconTint,
+                    topLeft = Offset(w * 0.05f, h * 0.26f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.90f, h * 0.68f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.14f, w * 0.14f),
+                )
+                drawRoundRect(
+                    color = iconTint,
+                    topLeft = Offset(w * 0.28f, h * 0.06f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.44f, h * 0.28f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.10f, w * 0.10f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = (w * 0.13f).coerceAtLeast(1.2f)),
+                )
+            }
+        }
+    }
+}
+
+/** Pill-shaped search bar with refined Pixel M3 tonal surface and balanced trailing action slots. */
 @Composable
 fun ExpressiveSearchPill(
     text: String,
@@ -279,18 +320,18 @@ fun ExpressiveSearchPill(
     GlassSurface(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .height(52.dp)
             .clickable(onClick = onClick),
         tier = tier,
         shape = RoundedCornerShape(FaserfGlass.RadiusPill),
-        fill = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) Color(0xFF090C12) else FaserfGlass.Fill,
-        borderColor = FaserfGlass.HairlineStrong,
+        fill = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) Color(0xFF0E131D) else Color(0xE21A2233),
+        borderColor = Color(0x28FFFFFF),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(horizontal = 16.dp),
+                .height(52.dp)
+                .padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -302,14 +343,14 @@ fun ExpressiveSearchPill(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
-                    color = if (isPlaceholder) Color(0xB3FFFFFF) else Color.White,
-                    fontSize = 14.sp,
+                    color = if (isPlaceholder) Color(0xC2E2E8F0) else Color.White,
+                    fontSize = 15.sp,
                     fontWeight = if (isPlaceholder) FontWeight.Normal else FontWeight.Medium,
                 ),
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 content = trailingActions,
             )
         }

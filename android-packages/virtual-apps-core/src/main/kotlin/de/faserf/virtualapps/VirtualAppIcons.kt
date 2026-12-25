@@ -40,7 +40,7 @@ object VirtualAppIcons {
     fun iconFor(iconKey: String): ImageVector = when (iconKey.lowercase()) {
         "settings" -> Icons.Rounded.Settings
         "tv_remote" -> Icons.Rounded.SettingsRemote
-        "cinema" -> Icons.Rounded.Movie
+        "cinema", "media" -> Icons.Rounded.Movie
         "music" -> Icons.Rounded.MusicNote
         "video" -> Icons.Rounded.SmartDisplay
         "media_hub" -> Icons.Rounded.PlayCircle
@@ -70,6 +70,7 @@ object VirtualAppIcons {
     fun accentFor(app: VirtualAppManifest): Color = when (app.id) {
         VirtualAppRegistry.CORE_SETTINGS -> FaserfEcoAccents.Infra.accent
         VirtualAppRegistry.CORE_TV_REMOTE -> FaserfEcoAccents.Ha.accent
+        VirtualAppRegistry.CORE_MEDIA,
         VirtualAppRegistry.CORE_CINEMA,
         VirtualAppRegistry.CORE_MUSIC -> FaserfEcoAccents.Jellyfin.accent
         VirtualAppRegistry.CORE_VIDEO -> FaserfEcoAccents.Switchcraft.accent

@@ -79,11 +79,12 @@ data class IconCacheKey(
 }
 
 /**
- * Resolved drawable plus archive state (API 35+ archived apps).
+ * Resolved drawable plus archive and work-profile state (API 35+ archived apps).
  */
 data class ResolvedAppIcon(
     val drawable: Drawable,
     val isArchived: Boolean = false,
+    val isWorkProfile: Boolean = false,
 )
 
 /**
@@ -214,6 +215,7 @@ object AdaptiveAppIconRenderer {
         if (cleanPkg.isEmpty()) return null
 
         val targetUser = userHandle ?: Process.myUserHandle()
+        val isWork = targetUser != Process.myUserHandle()
         val launcherApps = context.getSystemService(LauncherApps::class.java)
         if (launcherApps != null) {
             val match = runCatching {
@@ -222,11 +224,13 @@ object AdaptiveAppIconRenderer {
                 list.firstOrNull { targetComp == null || it.componentName == targetComp } ?: list.firstOrNull()
             }.getOrNull()
             if (match != null) {
-                val drawable = runCatching { match.getBadgedIcon(0) }.getOrNull()
+                // Always prefer unbadged getIcon(0) so Work Profile apps preserve AdaptiveIconDrawable.
+                val drawable = runCatching { match.getIcon(0) }.getOrNull()
+                    ?: runCatching { match.getBadgedIcon(0) }.getOrNull()
                 if (drawable != null) {
                     val archived = Build.VERSION.SDK_INT >= 35 &&
                         Api35ArchiveOps.isArchived(match.applicationInfo)
-                    return ResolvedAppIcon(drawable = drawable, isArchived = archived)
+                    return ResolvedAppIcon(drawable = drawable, isArchived = archived, isWorkProfile = isWork)
                 }
             }
         }
@@ -235,7 +239,7 @@ object AdaptiveAppIconRenderer {
             context.packageManager.getApplicationIcon(cleanPkg)
         }.getOrNull() ?: return null
 
-        return ResolvedAppIcon(drawable = pmIcon, isArchived = detectArchived(context, cleanPkg))
+        return ResolvedAppIcon(drawable = pmIcon, isArchived = detectArchived(context, cleanPkg), isWorkProfile = isWork)
     }
 
     fun renderBitmap(
@@ -293,14 +297,7 @@ object AdaptiveAppIconRenderer {
         if (isAdaptive) {
             Api26AdaptiveIconOps.drawAdaptive(canvas, resolved.drawable, sizePx, themed, fgTint, bgTint)
         } else {
-            // Tonal glass backing strictly for transparent legacy/vector icons.
-            val backingColor = if (bgTint != 0) bgTint else Color.argb(0x42, 0x1E, 0x29, 0x3B)
-            canvas.drawColor(backingColor)
-            val inset = (sizePx * 0.09f).roundToInt()
-            resolved.drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
-            if (themed) resolved.drawable.colorFilter = highContrastMonoFilter(fgTint)
-            resolved.drawable.draw(canvas)
-            if (themed) resolved.drawable.colorFilter = null
+            LegacyIconNormalizer.drawNormalized(canvas, resolved.drawable, sizePx, themed, fgTint, bgTint)
         }
         canvas.restoreToCount(save)
 

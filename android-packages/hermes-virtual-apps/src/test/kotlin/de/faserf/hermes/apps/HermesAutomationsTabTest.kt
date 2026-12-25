@@ -97,7 +97,7 @@ class HermesAutomationsTabTest {
     fun `4 tabs, 11 opt-in presets, and Automation XML round-trip behave cleanly`() {
         assertEquals(4, AutomationsTab.entries.size)
         val presets = SmartAutomationPresets.all("Home*")
-        assertEquals(11, presets.size)
+        assertEquals(27, presets.size)
         assertTrue(presets.none { it.enabled })
 
         val xml = AutomationXmlCodec.exportXml(presets.take(1))

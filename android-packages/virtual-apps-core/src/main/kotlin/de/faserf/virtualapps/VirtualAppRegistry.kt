@@ -2,11 +2,13 @@
 package de.faserf.virtualapps
 
 /**
- * Canonical registry of the Core 13 apps and 12 Hermes domain virtual apps (25 total).
+ * Canonical registry of the Core 11 apps (including unified Media alongside Music)
+ * and 12 Hermes domain virtual apps (23 total).
  */
 object VirtualAppRegistry {
     const val CORE_SETTINGS = "settings"
     const val CORE_TV_REMOTE = "tv_remote"
+    const val CORE_MEDIA = "media"
     const val CORE_CINEMA = "cinema"
     const val CORE_MUSIC = "music"
     const val CORE_VIDEO = "video"
@@ -45,12 +47,13 @@ object VirtualAppRegistry {
             supportsOffline = true,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
+            enabledByDefault = true,
             legacyIds = listOf("central_settings"),
         ),
         VirtualAppManifest(
             id = CORE_TV_REMOTE,
             virtualPackage = "de.faserf.virtual.tvremote",
-            title = "Remote Control",
+            title = "Remote",
             subtitle = "D-Pad, apps, files & debloat",
             category = VirtualAppCategory.CORE,
             iconKey = "tv_remote",
@@ -58,21 +61,23 @@ object VirtualAppRegistry {
             supportsOffline = true,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = false,
-            legacyIds = listOf("remote_devices"),
+            enabledByDefault = true,
+            legacyIds = listOf("remote_devices", "remote"),
         ),
         VirtualAppManifest(
-            id = CORE_CINEMA,
-            virtualPackage = "de.faserf.virtual.cinema",
-            title = "Cinema",
-            subtitle = "Movies, series, Live TV & requests",
+            id = CORE_MEDIA,
+            virtualPackage = "de.faserf.virtual.media",
+            title = "Media",
+            subtitle = "Movies, series, YouTube, Live TV & downloads",
             category = VirtualAppCategory.CORE,
-            iconKey = "cinema",
-            aliasClassName = "de.faserf.virtualapps.alias.CinemaAlias",
+            iconKey = "media",
+            aliasClassName = "de.faserf.virtualapps.alias.MediaAlias",
             requiredCapability = "media_hub",
-            supportsOffline = false,
+            supportsOffline = true,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
-            legacyIds = listOf("media_hub"),
+            enabledByDefault = true,
+            legacyIds = listOf("cinema", "video", "streaming_hub", "streaming-hub", "media_hub", "mediahub"),
         ),
         VirtualAppManifest(
             id = CORE_MUSIC,
@@ -86,19 +91,7 @@ object VirtualAppRegistry {
             supportsOffline = false,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
-        ),
-        VirtualAppManifest(
-            id = CORE_VIDEO,
-            virtualPackage = "de.faserf.virtual.video",
-            title = "Video",
-            subtitle = "Subscriptions, recommendations, history & instant search",
-            category = VirtualAppCategory.CORE,
-            iconKey = "video",
-            aliasClassName = "de.faserf.virtualapps.alias.VideoAlias",
-            requiredCapability = "video_bridge",
-            supportsOffline = false,
-            defaultAliasOnPhone = true,
-            defaultAliasOnTv = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = CORE_HERMES,
@@ -111,6 +104,7 @@ object VirtualAppRegistry {
             supportsOffline = true,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = CORE_AGENTS,
@@ -124,12 +118,13 @@ object VirtualAppRegistry {
             supportsOffline = false,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
+            enabledByDefault = true,
             legacyIds = listOf("agy_headless", "agy", "antigravity"),
         ),
         VirtualAppManifest(
             id = CORE_INTEGRATIONS,
             virtualPackage = "de.faserf.virtual.integrations",
-            title = "Integrations",
+            title = "Plugins",
             subtitle = "Connected servers, plugins & extensions",
             category = VirtualAppCategory.CORE,
             iconKey = "integrations",
@@ -137,6 +132,7 @@ object VirtualAppRegistry {
             supportsOffline = true,
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = CORE_UPDATES,
@@ -166,24 +162,9 @@ object VirtualAppRegistry {
             enabledByDefault = true,
         ),
         VirtualAppManifest(
-            id = CORE_STREAMING_HUB,
-            virtualPackage = "de.faserf.virtual.streaminghub",
-            title = "Streaming Hub",
-            subtitle = "Unified Netflix, Prime Video & Disney+ watchlist",
-            category = VirtualAppCategory.CORE,
-            iconKey = "streaming_hub",
-            deepLinkUri = "faserf-app://streaming-hub",
-            aliasClassName = "de.faserf.virtualapps.alias.StreamingHubAlias",
-            supportsOffline = false,
-            defaultAliasOnPhone = true,
-            defaultAliasOnTv = true,
-            enabledByDefault = true,
-            legacyIds = listOf("streaming-hub"),
-        ),
-        VirtualAppManifest(
             id = CORE_MESSAGING_HUB,
             virtualPackage = "de.faserf.virtual.messaginghub",
-            title = "Messaging Hub",
+            title = "Messages",
             subtitle = "Unified inbox across WhatsApp, Telegram & Signal",
             category = VirtualAppCategory.CORE,
             iconKey = "messaging_hub",
@@ -193,7 +174,7 @@ object VirtualAppRegistry {
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
             enabledByDefault = true,
-            legacyIds = listOf("messaging-hub"),
+            legacyIds = listOf("messaging-hub", "messaging"),
         ),
         VirtualAppManifest(
             id = CORE_GOOGLE_HOME,
@@ -208,7 +189,7 @@ object VirtualAppRegistry {
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
             enabledByDefault = true,
-            legacyIds = listOf("google-home"),
+            legacyIds = listOf("google-home", "googlehome"),
         ),
     )
 
@@ -222,6 +203,8 @@ object VirtualAppRegistry {
             iconKey = "chats",
             aliasClassName = "de.faserf.virtualapps.alias.ChatsAlias",
             supportsOffline = true,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = HERMES_MONITOR,
@@ -232,70 +215,85 @@ object VirtualAppRegistry {
             iconKey = "monitor",
             aliasClassName = "de.faserf.virtualapps.alias.MonitorAlias",
             supportsOffline = false,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
             legacyIds = listOf("control_center"),
         ),
         VirtualAppManifest(
             id = HERMES_AUTOMATIONS,
             virtualPackage = "de.faserf.virtual.hermes.automations",
-            title = "Automations",
+            title = "Routines",
             subtitle = "Scenes, routines & cross-device schedules",
             category = VirtualAppCategory.HERMES_FLEET,
             iconKey = "automations",
             aliasClassName = "de.faserf.virtualapps.alias.AutomationsAlias",
             requiredCapability = "home_assistant",
             supportsOffline = true,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
+            legacyIds = listOf("routines", "automation"),
         ),
         VirtualAppManifest(
             id = HERMES_NEWS,
             virtualPackage = "de.faserf.virtual.hermes.news",
-            title = "News & Briefings",
+            title = "News",
             subtitle = "Personalized feed, Reader & daily briefing",
             category = VirtualAppCategory.HERMES_KNOWLEDGE,
             iconKey = "news",
             aliasClassName = "de.faserf.virtualapps.alias.NewsAlias",
             supportsOffline = true,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
             legacyIds = listOf("briefings_news"),
         ),
         VirtualAppManifest(
             id = HERMES_CODING_FLEET,
             virtualPackage = "de.faserf.virtual.hermes.coding",
-            title = "Code Agents",
+            title = "Coding",
             subtitle = "Remote coding sessions, PRs & checks",
             category = VirtualAppCategory.HERMES_FLEET,
             iconKey = "coding_fleet",
             aliasClassName = "de.faserf.virtualapps.alias.CodingFleetAlias",
             requiredCapability = "paseo",
             supportsOffline = false,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = HERMES_TEAM_AGORA,
             virtualPackage = "de.faserf.virtual.hermes.agora",
-            title = "Team Agora",
+            title = "Agora",
             subtitle = "Specialists, Council threads & Kanban tasks",
             category = VirtualAppCategory.HERMES_ASSISTANT,
             iconKey = "team_agora",
             aliasClassName = "de.faserf.virtualapps.alias.TeamAgoraAlias",
             supportsOffline = false,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = HERMES_KNOWLEDGE_MEMORY,
             virtualPackage = "de.faserf.virtual.hermes.memory",
-            title = "Knowledge & Memory",
+            title = "Memory",
             subtitle = "Hybrid RAG search, notes & action receipts",
             category = VirtualAppCategory.HERMES_KNOWLEDGE,
             iconKey = "knowledge_memory",
             aliasClassName = "de.faserf.virtualapps.alias.KnowledgeMemoryAlias",
             supportsOffline = true,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = HERMES_FINANCE,
             virtualPackage = "de.faserf.virtual.hermes.finance",
-            title = "Wealth & Finance",
+            title = "Finance",
             subtitle = "Portfolio X-Ray, cashflow & savings analytics",
             category = VirtualAppCategory.HERMES_LIFESTYLE,
             iconKey = "finance",
             aliasClassName = "de.faserf.virtualapps.alias.FinanceAlias",
             supportsOffline = false,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = HERMES_GAMESEERR,
@@ -307,6 +305,8 @@ object VirtualAppRegistry {
             aliasClassName = "de.faserf.virtualapps.alias.GameSeerrAlias",
             requiredCapability = "gameseerr",
             supportsOffline = false,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
             legacyIds = listOf("game_seerr"),
         ),
         VirtualAppManifest(
@@ -319,6 +319,8 @@ object VirtualAppRegistry {
             aliasClassName = "de.faserf.virtualapps.alias.ShopStudioAlias",
             requiredCapability = "shop_studio",
             supportsOffline = false,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = HERMES_OMNIDESK,
@@ -330,16 +332,20 @@ object VirtualAppRegistry {
             aliasClassName = "de.faserf.virtualapps.alias.OmniDeskAlias",
             requiredCapability = "omnidesk",
             supportsOffline = true,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
         ),
         VirtualAppManifest(
             id = HERMES_PWA_HOST,
             virtualPackage = "de.faserf.virtual.hermes.pwa",
-            title = "Web & PWA Host",
+            title = "Web Apps",
             subtitle = "Self-hosted web panels & pinned shortcuts",
             category = VirtualAppCategory.HERMES_WEB,
             iconKey = "pwa_host",
             aliasClassName = "de.faserf.virtualapps.alias.PwaHostAlias",
             supportsOffline = true,
+            defaultAliasOnPhone = true,
+            enabledByDefault = true,
         ),
     )
 
@@ -378,12 +384,15 @@ object VirtualAppRegistry {
                 reason = "Requires '$required' capability on the connected host",
             )
         }
+        if (!isOnline && !app.supportsOffline) {
+            return VirtualAppAvailability.OfflineLimited(
+                reason = "Requires an active connection to the connected host",
+            )
+        }
         if (!isOnline) {
-            return if (app.supportsOffline) {
-                VirtualAppAvailability.OfflineLimited("Showing cached data while offline")
-            } else {
-                VirtualAppAvailability.OfflineLimited("Queued or limited until connection resumes")
-            }
+            return VirtualAppAvailability.OfflineLimited(
+                reason = "Offline cache active — queued actions sync when online",
+            )
         }
         return VirtualAppAvailability.Available
     }
@@ -393,21 +402,12 @@ object VirtualAppRegistry {
         isTv: Boolean,
         category: VirtualAppCategory? = null,
     ): List<VirtualAppManifest> {
-        val pool = appsForFormFactor(isTv = isTv, category = category)
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) return pool
-        return pool.filter { app ->
-            app.title.lowercase().contains(q) ||
-                app.subtitle.lowercase().contains(q) ||
-                app.id.contains(q) ||
-                app.category.displayName.lowercase().contains(q) ||
-                app.legacyIds.any { it.lowercase().contains(q) }
-        }.sortedByDescending { app ->
-            when {
-                app.title.lowercase() == q || app.id == q -> 3
-                app.title.lowercase().startsWith(q) -> 2
-                else -> 1
-            }
+        val clean = query.trim().lowercase()
+        return appsForFormFactor(isTv = isTv, category = category).filter { app ->
+            clean.isEmpty() ||
+                app.title.lowercase().contains(clean) ||
+                app.subtitle.lowercase().contains(clean) ||
+                app.id.lowercase().contains(clean)
         }
     }
 }
