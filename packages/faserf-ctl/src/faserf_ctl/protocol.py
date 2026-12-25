@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import logging
+import tempfile
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
+
+LOGGER = logging.getLogger(__name__)
 
 
 class ControlProtocolError(RuntimeError):
@@ -110,10 +116,33 @@ class ControlClient:
             args=dict(args) if args else {},
         )
         response = await self._transport.send(request)
+        if (
+            response.ok
+            and isinstance(response.data, dict)
+            and response.data.get("spilled") is True
+            and isinstance(response.data.get("path"), str)
+        ):
+            response = await self._unwrap_spilled(response)
         if raise_on_error and not response.ok:
             code = response.error.code if response.error else "UNKNOWN_ERROR"
             msg = response.error.message if response.error else "Command failed"
             raise ControlProtocolError(code, msg)
+        return response
+
+    async def _unwrap_spilled(self, response: ControlResponse) -> ControlResponse:
+        remote_path = str(response.data["path"])
+        try:
+            with tempfile.TemporaryDirectory(prefix="faserf_ctl_spill_") as tmp_dir:
+                local_path = str(Path(tmp_dir) / "response.json")
+                pulled = await self._transport.pull_file(remote_path, local_path)
+                if not pulled:
+                    LOGGER.warning("Could not pull spilled response %s", remote_path)
+                    return response
+                raw = json.loads(Path(pulled).read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    return ControlResponse.from_dict(raw)
+        except Exception as exc:
+            LOGGER.warning("Failed to unwrap spilled response %s: %s", remote_path, exc)
         return response
 
     async def ping(self) -> ControlResponse:
