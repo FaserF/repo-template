@@ -143,6 +143,10 @@ def paseo_spawn(
         )
         if res.get("ok"):
             return _extract_mcp_payload(res)
+        err = res.get("error")
+        if isinstance(err, dict) and err.get("isError"):
+            detail = _extract_mcp_payload({"result": err})
+            raise RuntimeError(f"Paseo MCPHub error: {json.dumps(detail, ensure_ascii=False)[:240]}")
 
     payload: dict[str, Any] = {"prompt": prompt, "mode": mode}
     if repo:
