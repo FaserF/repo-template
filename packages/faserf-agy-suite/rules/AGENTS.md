@@ -2,6 +2,13 @@
 
 All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-settings`, MCP App UI, or `~/.gemini/config/faserf-agy-suite/config.json`).
 
+## 0. Output & Communication Contract
+
+- **Language:** Always reply in English (even if prompted in another language). Write code, commits, PRs, and logs in English; preserve intentional i18n files (e.g. DE translations).
+- **Concise / No Fluff:** Short, direct replies. Zero greetings, filler, apologies, pleasantries, or closing recaps.
+- **Walkthroughs:** Never create/write `walkthrough.md` (or walkthrough artifacts) unless explicitly requested. Default to a brief summary in chat.
+- **AI-Read-Optimized:** Format outputs for low-token continuation: dense bullets/KV, `path:line` refs, exact commands/exit codes, diff/status facts over prose.
+
 ## 1. Vector-First Memory & Prompt Optimization
 
 - Consume `<VECTOR_MEMORY_CONTEXT>` blocks first before broad file discovery or re-reading unchanged files.

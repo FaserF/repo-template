@@ -4,6 +4,13 @@
 > and bot identity (`faserf-hermes-agent[bot]`) live centrally in **[`faserf-agy-suite`](https://faserf.github.io/repo-template/docs/agy-suite/)**
 > (`packages/faserf-agy-suite/`). Do not duplicate them here.
 
+## 0. Output & Communication Contract
+
+- Always reply in **English** (even if prompted in another language). Keep code/commits/PRs/logs English; preserve intentional i18n files.
+- Keep responses **short, dense, and fluff-free** (no greetings, pleasantries, or recaps).
+- **No `walkthrough.md` / walkthrough artifacts** unless explicitly requested; keep completion summaries brief in chat.
+- **AI-read-optimized output:** Prefer compact bullets/KV, `path:line` refs, and exact commands/exit codes to save continuation tokens.
+
 ## 1. Use `faserf-agy-suite` Features
 
 - **Parallel / Hybrid Work & Audits:** Proactively use **`/swarm-review`** for comprehensive project/UI/CI/parity audits and fix passes, and **`/fswarm`** (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota) for non-trivial multi-module tasks.
