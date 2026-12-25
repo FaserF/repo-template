@@ -103,6 +103,7 @@ jobs:
             DB_HELPER="scripts/ci_test_db.py"
             if [ ! -f "$DB_HELPER" ]; then
               curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_test_db.py" -o /tmp/ci_test_db.py
+              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py
               DB_HELPER="/tmp/ci_test_db.py"
             fi
             USE_PG=$(python3 "$DB_HELPER" detect)
