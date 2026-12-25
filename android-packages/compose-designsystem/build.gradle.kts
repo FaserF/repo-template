@@ -38,6 +38,7 @@ dependencies {
     api(project(":agy-core"))
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     api("androidx.compose.material3:material3")
+    api("androidx.compose.material:material-icons-extended:1.7.8")
     api("dev.chrisbanes.haze:haze:2.3.0")
     api("dev.chrisbanes.haze:haze-blur:2.3.0")
     implementation("androidx.activity:activity-compose:1.13.1")
