@@ -12,7 +12,7 @@ All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-se
 - Offload bulk logs/summaries/triage to OmniRoute (`auto/fast`); multi-file async coding to Paseo/OpenCode; deep research to AGX via `flash_lite` subagents.
 - Read targeted line slices for files > 200 lines; batch independent calls in parallel.
 - When `tokrim` (`tkr`) compacts CLI output, inspect the referenced `.raw` file instead of re-running commands.
-- Never invoke native `swarm` unprompted; use `/fswarm` for token-efficient hybrid AGY + Fleet swarms.
+- Never invoke native `swarm` unprompted; use `/fswarm` for hybrid AGY + Fleet swarms and `/swarm-review` for 6-pillar project audits, fixes, coverage & final review.
 
 ## 3. GitHub CLI, MCPHub & Direct SSH
 - Prefer high-level `gh` CLI subcommands (`gh pr`, `gh run`, `gh issue`, `gh release`, `gh repo`) with `--json`/`--jq` over raw API calls. No tight polling loops.
@@ -23,6 +23,7 @@ All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-se
 - Keep code, tests, docs, rules, skills, and workflows `<= 500` lines (target `< 250` lines).
 - Exception hygiene: NEVER use `raise e` (use `raise ... from e` or bare `raise`) and NEVER use silent `except: pass`.
 - Read/write all text explicitly as UTF-8. Never commit personal domains, Tailscale/RFC1918 IPs, local paths, or secrets into public repos.
-- Git safety: commit as `faserf-hermes-agent[bot]` with conventional commits; never run `git add -A`, `git stash`, `git reset --hard`, or `git push --force`.
+- Git safety: commit as `faserf-hermes-agent[bot]` with conventional commits after **every completed subtask** (never accumulate huge uncommitted batches); never run `git add -A`, `git stash`, `git reset --hard`, or `git push --force`.
 - Modern fleet targets: Python 3.14/3.15, Node.js 24/26, Go 1.25–1.27, GitHub Actions `checkout@v7`, `setup-python@v7`, `setup-node@v7`, `github-script@v9`, HA 2026.12+.
 - CI invariants: `cancel-in-progress: true` on verification/lint/non-tag builds, `false` on irreversible publish/release/sync jobs, finite `timeout-minutes` on every job.
+- **Opt-Out Repo-Template Scaffolding:** While `modules.repo_scaffold.enabled` is `true` (default), scaffold new repositories from `modules.repo_scaffold.template_repo` (`FaserF/repo-template`) via `suite_cli.py scaffold` (or `scripts/scaffold_lib.py` / `gh repo create --template`) instead of creating blank repos. Disable via Settings UI or `suite_cli.py config set modules.repo_scaffold.enabled false`.

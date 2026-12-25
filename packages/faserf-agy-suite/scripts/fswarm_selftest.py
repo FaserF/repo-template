@@ -112,6 +112,15 @@ def run_fswarm_selftest(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     gate = fo.dispatch_fswarm("Run CUDA test on workstation", cfg=active_cfg, approved=False, persist=False)
     checks["approval_gate"] = {"ok": gate["ok"] is False and gate["results"][0].get("blocked") == "approval_required"}
 
+    no_ext_cfg = json.loads(json.dumps(active_cfg))
+    no_ext_cfg["modules"]["fswarm"]["backends"] = {"omniroute": False, "paseo": False, "hermes": False, "remote_a2a": False}
+    fb_res = fo.dispatch_fswarm("Check fallback honesty", cfg=no_ext_cfg, force_mode="zero_host_dag", persist=False)
+    fb_item = fb_res["results"][0] if fb_res.get("results") else {}
+    checks["local_flash_honesty"] = {
+        "ok": fb_res["ok"] is False and fb_item.get("ok") is False and fb_item.get("needs_local_fallback") is True,
+        "detail": f"ok={fb_item.get('ok')} needs_local={fb_item.get('needs_local_fallback')}",
+    }
+
     fleet_tool = str(fs_cfg.get("fleet_status_tool") or "").strip()
     hermes_status_tool = str(fs_cfg.get("hermes_status_tool") or "").strip()
     for key, tool, args in (
@@ -131,7 +140,7 @@ def run_fswarm_selftest(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     except Exception as exc:
         checks["omniroute"] = {"ok": False, "detail": str(exc)[:160]}
 
-    nodes = fleet_status(timeout=4.0)
+    nodes = fleet_status(timeout=4.0, cfg=active_cfg)
     max_load = float(active_cfg.get("modules", {}).get("fswarm", {}).get("max_load_ratio", 4.0))
     online_nodes: dict[str, str] = {}
     a2a_ok = False
@@ -140,9 +149,13 @@ def run_fswarm_selftest(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
             continue
         try:
             fo._check_node_headroom(n["name"], "coding", n, max_load_ratio=max_load)
-            resp = a2a_call(n["url"], "agents/status", {}, timeout=6.0)
-            ok_n = bool((resp.get("result") or {}).get("ok"))
-            online_nodes[n["name"]] = "ok" if ok_n else "status_false"
+            if n.get("transport") == "mcphub":
+                ok_n = bool(n.get("online")) and not bool(n.get("quota_exhausted"))
+                online_nodes[n["name"]] = str(n.get("detail") or "mcphub:online")
+            else:
+                resp = a2a_call(n["url"], "agents/status", {}, timeout=6.0)
+                ok_n = bool((resp.get("result") or {}).get("ok"))
+                online_nodes[n["name"]] = "ok" if ok_n else "status_false"
             if ok_n:
                 a2a_ok = True
         except Exception as exc:

@@ -43,7 +43,7 @@ def _post_json(
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json, text/event-stream",
-        "User-Agent": "faserf-agy-suite/1.3.1",
+        "User-Agent": "faserf-agy-suite/1.4.0",
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -79,7 +79,7 @@ def _ensure_session(url: str, token: str, timeout_s: int) -> str:
         "params": {
             "protocolVersion": _PROTOCOL_VERSION,
             "capabilities": {},
-            "clientInfo": {"name": "faserf-agy-suite", "version": "1.3.1"},
+            "clientInfo": {"name": "faserf-agy-suite", "version": "1.4.0"},
         },
     }
     code, hdrs, raw = _post_json(url, init_body, token=token, timeout_s=min(timeout_s, 15))

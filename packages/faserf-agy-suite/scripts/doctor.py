@@ -12,13 +12,13 @@ from auth_manager import get_service_token, redacted_status
 from config_store import load_config
 from fleet_client import fleet_status
 from issue_reporter_service import get_issue_reporter_status
-from ssh_client import discover_ssh_hosts
+from ssh_client import discover_ssh_hosts, get_ssh_settings
 from suite_logger import get_logging_stats
 
 
 def _probe_http(url: str, *, headers: dict[str, str] | None = None, method: str = "GET", body: dict[str, Any] | None = None, timeout: float = 4.0) -> dict[str, Any]:
     t0 = time.monotonic()
-    hdrs = {"Accept": "application/json", "User-Agent": "faserf-agy-suite/1.2"}
+    hdrs = {"Accept": "application/json", "User-Agent": "faserf-agy-suite/1.4.0"}
     if headers:
         hdrs.update(headers)
     data = None
@@ -61,7 +61,7 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
                 "params": {
                     "protocolVersion": "2025-11-25",
                     "capabilities": {},
-                    "clientInfo": {"name": "faserf-agy-suite-doctor", "version": "1.2.0"},
+                    "clientInfo": {"name": "faserf-agy-suite-doctor", "version": "1.4.0"},
                 },
             },
             timeout=timeout,
@@ -76,7 +76,7 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
         tok = get_service_token("omniroute")
         if tok:
             hdrs["Authorization"] = f"Bearer {tok}"
-        checks["omniroute"] = _probe_http(f"{base}/models", headers=hdrs, timeout=timeout)
+        checks["omniroute"] = _probe_http(f"{base}/models", headers=hdrs, timeout=max(timeout, 6.0))
     else:
         checks["omniroute"] = {"ok": False, "error": "not_configured"}
 
@@ -99,17 +99,27 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
     else:
         checks["oidc"] = {"ok": False, "error": "not_configured"}
 
-    nodes = fleet_status(timeout=min(timeout, 3.0))
+    nodes = fleet_status(timeout=min(timeout, 3.0), cfg=cfg)
     online_nodes = sum(1 for n in nodes if n.get("online"))
     checks["fleet"] = {
         "ok": online_nodes > 0,
         "online": online_nodes,
         "total": len(nodes),
+        "transport": nodes[0].get("transport", "http") if nodes else "none",
         "nodes": [{"name": n["name"], "online": n["online"], "detail": n["detail"]} for n in nodes],
     }
 
     ssh_hosts = discover_ssh_hosts()
-    checks["ssh"] = {"ok": len(ssh_hosts) > 0, "count": len(ssh_hosts)}
+    ssh_cfg = get_ssh_settings(cfg)
+    checks["ssh"] = {
+        "ok": len(ssh_hosts) > 0,
+        "count": len(ssh_hosts),
+        "prefer_transport": str(cfg.get("modules", {}).get("fleet", {}).get("prefer_transport") or "mcphub-first"),
+        "connect_timeout_s": ssh_cfg["connect_timeout_s"],
+        "retries": ssh_cfg["retries"],
+        "fallback_hosts_configured": sum(1 for h in ssh_hosts if h.get("fallback_hosts")),
+        "mcphub_tools_configured": sum(1 for h in ssh_hosts if h.get("mcphub_tool")),
+    }
     checks["logging"] = get_logging_stats()
     ir = get_issue_reporter_status()
     checks["issue_reporter"] = {

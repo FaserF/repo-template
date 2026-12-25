@@ -12,8 +12,9 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
+import fswarm_backends as fb
 from config_store import load_config, suite_data_dir
-from fleet_client import a2a_call, fleet_status, load_nodes, wake_sleeping_node
+from fleet_client import a2a_call, fleet_status, load_nodes
 from fswarm_selftest import probe_local_quota_pct as _probe_local_quota_pct
 from mcphub_proxy import call_mcphub_tool
 from omniroute_client import chat_completion
@@ -39,8 +40,13 @@ _FALLBACK_CHAINS: dict[str, list[str]] = {
     "coding": ["paseo", "remote_a2a", "omniroute", "local_flash"],
     "infra": ["hermes", "remote_a2a", "omniroute", "local_flash"],
     "research": ["omniroute", "hermes", "local_flash"],
-    "local": ["native_swarm", "omniroute", "paseo"],
+    "local": ["native_swarm", "omniroute", "paseo", "local_flash"],
 }
+
+# Backwards-compatible aliases used by tests and fswarm_selftest.
+_find_node_url = fb.find_node_url
+_check_node_headroom = fb.check_node_headroom
+
 
 def get_fswarm_status() -> dict[str, Any]:
     """Return persisted /fswarm execution summary and active config."""
@@ -53,8 +59,11 @@ def get_fswarm_status() -> dict[str, Any]:
         "effective_mode": resolve_execution_mode(cfg),
         "low_quota_threshold_pct": int(fs_cfg.get("low_quota_threshold_pct", 15)),
         "max_load_ratio": float(fs_cfg.get("max_load_ratio", 4.0)),
+        "max_output_chars": int(fs_cfg.get("max_output_chars", 6000)),
         "paseo_provider": str(fs_cfg.get("paseo_provider") or ""),
         "default_wake_tool": str(fs_cfg.get("default_wake_tool") or ""),
+        "fleet_status_tool": str(fs_cfg.get("fleet_status_tool") or ""),
+        "fleet_dispatch_tool": str(fs_cfg.get("fleet_dispatch_tool") or ""),
         "hermes_tool": str(fs_cfg.get("hermes_tool") or ""),
         "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
         "backends": dict(fs_cfg.get("backends") or {}),
@@ -182,6 +191,7 @@ def plan_fswarm(
     cfg: dict[str, Any] | None = None,
     local_quota_pct: float | None = None,
     force_mode: str = "",
+    repo: str = "",
 ) -> dict[str, Any]:
     """Decompose a goal into routed native + external fleet subtasks."""
     active_cfg = cfg or load_config()
@@ -206,31 +216,37 @@ def plan_fswarm(
         if node_meta.get("require_approval"):
             requires_approval = True
 
-        chain = list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"]))
+        custom_chain = item.get("fallback_chain")
+        chain = list(custom_chain) if isinstance(custom_chain, list) and custom_chain else list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"]))
         if requires_approval and chain[0] == "native_swarm":
             chain = ["remote_a2a", "omniroute", "local_flash"]
         if mode == "zero_host_dag":
             chain = [b for b in chain if b != "native_swarm"] or ["omniroute", "paseo", "local_flash"]
         chain = [b for b in chain if b in ("native_swarm", "local_flash") or backends_on.get(b, True)] or ["local_flash"]
+        if "local_flash" not in chain and mode == "zero_host_dag":
+            chain.append("local_flash")
 
+        task_repo = str(item.get("repo") or item.get("cwd") or repo or "").strip()
         planned.append(
             {
                 "id": str(item.get("id") or f"t{idx}"),
                 "title": title[:120],
                 "prompt": prompt,
                 "domain": domain,
+                "repo": task_repo,
                 "primary_backend": chain[0],
                 "target_node": target_node,
                 "fallback_chain": chain,
                 "requires_approval": requires_approval,
                 "wake_needed": bool((node_meta.get("wake_tool") or default_wake) and target_node and not requires_approval),
-                "model_hint": "auto/fast" if domain == "research" else ("auto/smart" if domain == "infra" else "auto/coding"),
+                "model_hint": str(item.get("model_hint") or ("auto/fast" if domain == "research" else ("auto/smart" if domain == "infra" else "auto/coding"))),
             }
         )
 
     return {
         "ok": True,
         "goal": goal,
+        "repo": repo,
         "mode": mode,
         "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
         "native_swarm_tasks": [t for t in planned if t["primary_backend"] == "native_swarm"],
@@ -239,125 +255,55 @@ def plan_fswarm(
     }
 
 
-def _find_node_url(target_node: str) -> str:
-    nodes = load_nodes()
-    if not target_node:
-        for node in nodes:
-            if not node.get("require_approval"):
-                return str(node["url"])
-        return ""
-    needle = target_node.lower()
-    for node in nodes:
-        if needle in str(node.get("name") or "").lower() or needle in str(node.get("role") or "").lower():
-            return str(node["url"])
-    return ""
-
-
-def _check_node_headroom(target: str, domain: str, info: dict[str, Any], *, max_load_ratio: float = 4.0) -> None:
-    if info.get("quota_exhausted"):
-        raise RuntimeError(f"Quota guard blocked {target}: quota_exhausted=true")
-    hw = info.get("hardware") if isinstance(info.get("hardware"), dict) else {}
-    ram_free = hw.get("ram_free_mb")
-    min_ram = 4096 if domain == "heavy" else 512
-    if isinstance(ram_free, (int, float)) and ram_free < min_ram:
-        raise RuntimeError(f"Resource guard blocked {target}: ram_free_mb={ram_free} < {min_ram}")
-    agents_running = int(info.get("agents_running") or 0) or (1 if info.get("running") else 0)
-    cpu_load = hw.get("cpu_load_pct")
-    if agents_running > 0 and isinstance(cpu_load, (int, float)) and cpu_load >= 90:
-        raise RuntimeError(f"Resource guard blocked {target}: busy (agents={agents_running}, cpu_load_pct={cpu_load})")
-    cpu_cnt = float(hw.get("cpu_count") or 0)
-    load_1m = float(hw.get("load_1m") or 0)
-    if cpu_cnt > 0 and load_1m > (max_load_ratio * cpu_cnt):
-        raise RuntimeError(f"Resource guard blocked {target}: load_1m={load_1m} > {max_load_ratio * cpu_cnt}")
-
-
 def _exec_remote_a2a(
     task: dict[str, Any],
     *,
     auto_wake: bool,
     approved: bool,
     timeout_s: int,
+    cfg: dict[str, Any] | None = None,
+    repo: str = "",
     fleet_map: dict[str, dict[str, Any]] | None = None,
     max_load_ratio: float = 4.0,
+    max_output_chars: int = 6000,
 ) -> str:
-    target = task["target_node"]
-    url = _find_node_url(target)
-    if target:
-        live = fleet_map if fleet_map is not None else {str(n.get("name") or "").lower(): n for n in fleet_status(timeout=3.0)}
-        info = live.get(target.lower()) or {}
-        if info.get("online"):
-            _check_node_headroom(target, task["domain"], info, max_load_ratio=max_load_ratio)
-        elif auto_wake:
-            woke = wake_sleeping_node(target, prompt=task["prompt"], approved=approved, timeout_s=min(45, timeout_s))
-            if not woke.get("ok"):
-                raise RuntimeError(f"Auto-wake failed for {target}: {woke.get('error')}")
-            url = _find_node_url(target) or url
-        else:
-            raise RuntimeError(f"Target A2A node '{target}' is offline and auto_wake is disabled.")
-    if not url:
-        raise RuntimeError(f"No reachable A2A node URL for target '{target or 'default'}'")
-    res = a2a_call(url, "tasks/send", {"prompt": task["prompt"], "timeout": timeout_s}, timeout=float(min(timeout_s, 60)))
-    result = res.get("result") if isinstance(res, dict) else {}
-    if isinstance(result, dict):
-        state = str((result.get("status") or {}).get("state") or "").lower()
-        if result.get("ok") is False or state in ("failed", "rejected", "canceled"):
-            raise RuntimeError(f"A2A task {state or 'failed'}: {str(result.get('output') or result)[:240]}")
-        task_id = str(result.get("id") or "")
-        if task_id and state in ("submitted", "working"):
-            deadline = time.monotonic() + min(timeout_s, 90)
-            while time.monotonic() < deadline:
-                time.sleep(2.0)
-                poll = a2a_call(url, "tasks/get", {"id": task_id}, timeout=15.0)
-                pr = poll.get("result") if isinstance(poll, dict) else {}
-                pstate = str((pr.get("status") or {}).get("state") or "").lower()
-                if pstate in ("failed", "rejected", "canceled") or pr.get("ok") is False:
-                    raise RuntimeError(f"A2A task {pstate or 'failed'}: {str(pr.get('output') or pr)[:240]}")
-                if pstate == "completed":
-                    return json.dumps(pr, ensure_ascii=False)[:1500]
-            raise RuntimeError(f"A2A task {task_id} timed out.")
-    return json.dumps(result or res, ensure_ascii=False)[:1500]
-
-
-def _exec_paseo(task: dict[str, Any], *, timeout_s: int) -> str:
-    spawned = paseo_spawn("", task["prompt"], mode="coding", title=task["title"])
-    status = str((spawned or {}).get("status") or "").lower()
-    if status in ("error", "failed", "stopped", "canceled"):
-        raise RuntimeError(f"Paseo spawn failed ({status}): {json.dumps(spawned, ensure_ascii=False)[:220]}")
-    agent_id = str((spawned or {}).get("agentId") or (spawned or {}).get("id") or "")
-    if agent_id:
-        deadline = time.monotonic() + min(timeout_s, 60)
-        while time.monotonic() < deadline:
-            time.sleep(2.0)
-            st = paseo_status(agent_id)
-            pstate = str((st or {}).get("status") or "").lower()
-            if pstate in ("error", "failed", "stopped", "canceled"):
-                raise RuntimeError(f"Paseo agent {agent_id} {pstate}: {json.dumps(st, ensure_ascii=False)[:220]}")
-            if pstate in ("idle", "closed", "completed", "done"):
-                return json.dumps(st, ensure_ascii=False)[:1500]
-    return json.dumps(spawned, ensure_ascii=False)[:1500]
-
-
-def _exec_hermes(task: dict[str, Any], *, timeout_s: int, cfg: dict[str, Any] | None = None) -> str:
-    fs_cfg = (cfg or load_config()).get("modules", {}).get("fswarm", {})
-    tool = str(fs_cfg.get("hermes_tool") or "").strip()
-    if not tool:
-        raise RuntimeError("Hermes MCPHub tool is not configured (set modules.fswarm.hermes_tool).")
-    profiles = dict(fs_cfg.get("hermes_profiles") or {})
-    specialist = str(profiles.get(task["domain"]) or profiles.get("default") or task["domain"])
-    res = call_mcphub_tool(
-        tool,
-        {"specialist": specialist, "prompt": task["prompt"], "async_mode": False, "mirror_to_telegram": False},
-        timeout_s=min(timeout_s, 60),
+    return fb.exec_remote_a2a(
+        task,
+        auto_wake=auto_wake,
+        approved=approved,
+        timeout_s=timeout_s,
+        cfg=cfg,
+        repo=repo,
+        fleet_map=fleet_map,
+        max_load_ratio=max_load_ratio,
+        max_output_chars=max_output_chars,
+        a2a_fn=a2a_call if a2a_call is not fb.a2a_call else None,
+        url_fn=_find_node_url if _find_node_url is not fb.find_node_url else None,
+        headroom_fn=_check_node_headroom if _check_node_headroom is not fb.check_node_headroom else None,
     )
-    if not res.get("ok"):
-        err_text = str(res.get("error") or "hermes MCPHub call failed")
-        rag_tool = str(fs_cfg.get("hermes_rag_tool") or "").strip()
-        if "profile_unknown" in err_text and rag_tool and task["domain"] in ("research", "infra"):
-            rag_res = call_mcphub_tool(rag_tool, {"query": task["prompt"][:200]}, timeout_s=min(timeout_s, 20))
-            if rag_res.get("ok"):
-                return json.dumps(rag_res.get("result"), ensure_ascii=False)[:1500]
-        raise RuntimeError(err_text)
-    return json.dumps(res.get("result"), ensure_ascii=False)[:1500]
+
+
+def _exec_paseo(task: dict[str, Any], *, timeout_s: int, cfg: dict[str, Any] | None = None, repo: str = "", max_output_chars: int = 6000) -> str:
+    return fb.exec_paseo(
+        task,
+        timeout_s=timeout_s,
+        cfg=cfg,
+        repo=repo,
+        max_output_chars=max_output_chars,
+        spawn_fn=paseo_spawn if paseo_spawn is not fb.paseo_spawn else None,
+        status_fn=paseo_status if paseo_status is not fb.paseo_status else None,
+    )
+
+
+def _exec_hermes(task: dict[str, Any], *, timeout_s: int, cfg: dict[str, Any] | None = None, repo: str = "", max_output_chars: int = 6000) -> str:
+    return fb.exec_hermes(
+        task,
+        timeout_s=timeout_s,
+        cfg=cfg,
+        repo=repo,
+        max_output_chars=max_output_chars,
+        mcphub_fn=call_mcphub_tool if call_mcphub_tool is not fb.call_mcphub_tool else None,
+    )
 
 
 def _exec_backend(
@@ -367,18 +313,22 @@ def _exec_backend(
     auto_wake: bool,
     approved: bool,
     timeout_s: int,
+    cfg: dict[str, Any] | None = None,
+    repo: str = "",
     fleet_map: dict[str, dict[str, Any]] | None = None,
     max_load_ratio: float = 4.0,
-) -> str:
+    max_output_chars: int = 6000,
+) -> tuple[bool, str]:
+    """Execute one backend. Returns (succeeded_externally, output)."""
     if backend == "remote_a2a":
-        return _exec_remote_a2a(task, auto_wake=auto_wake, approved=approved, timeout_s=timeout_s, fleet_map=fleet_map, max_load_ratio=max_load_ratio)
+        return True, _exec_remote_a2a(task, auto_wake=auto_wake, approved=approved, timeout_s=timeout_s, cfg=cfg, repo=repo, fleet_map=fleet_map, max_load_ratio=max_load_ratio, max_output_chars=max_output_chars)
     if backend == "paseo":
-        return _exec_paseo(task, timeout_s=timeout_s)
+        return True, _exec_paseo(task, timeout_s=timeout_s, cfg=cfg, repo=repo, max_output_chars=max_output_chars)
     if backend == "hermes":
-        return _exec_hermes(task, timeout_s=timeout_s)
+        return True, _exec_hermes(task, timeout_s=timeout_s, cfg=cfg, repo=repo, max_output_chars=max_output_chars)
     if backend == "omniroute":
-        return chat_completion(task["prompt"], model=task["model_hint"], timeout=min(timeout_s, 60))
-    return f"[LOCAL_FLASH_FALLBACK] Execute subtask locally with flash subagent: {task['prompt']}"
+        return True, fb.exec_omniroute(task, timeout_s=timeout_s, repo=repo, max_output_chars=max_output_chars, chat_fn=chat_completion if chat_completion is not fb.chat_completion else None)
+    return False, f"[LOCAL_FLASH_FALLBACK] Execute subtask locally with native swarm/subagent: {task['prompt']}"
 
 
 def dispatch_fswarm(
@@ -391,17 +341,19 @@ def dispatch_fswarm(
     cfg: dict[str, Any] | None = None,
     local_quota_pct: float | None = None,
     force_mode: str = "",
+    repo: str = "",
     persist: bool = True,
 ) -> dict[str, Any]:
     """Execute external /fswarm subtasks in parallel with thread-safe circuit breaker."""
     active_cfg = cfg or load_config()
-    plan = plan_fswarm(goal, subtasks=subtasks, cfg=active_cfg, local_quota_pct=local_quota_pct, force_mode=force_mode)
+    plan = plan_fswarm(goal, subtasks=subtasks, cfg=active_cfg, local_quota_pct=local_quota_pct, force_mode=force_mode, repo=repo)
     if dry_run:
-        return {**plan, "dry_run": True, "results": []}
+        return {**plan, "dry_run": True, "results": [], "fallback_tasks": []}
 
     fs_cfg = active_cfg.get("modules", {}).get("fswarm", {})
     auto_wake = bool(fs_cfg.get("auto_wake_nodes", True))
     max_load_ratio = float(fs_cfg.get("max_load_ratio", 4.0))
+    max_output_chars = max(500, int(fs_cfg.get("max_output_chars", 6000)))
     max_workers = max(1, int(fs_cfg.get("max_parallel_external", 6)))
     ext = plan["external_tasks"]
     fleet_map: dict[str, dict[str, Any]] = {}
@@ -416,12 +368,9 @@ def dispatch_fswarm(
         started = time.monotonic()
         if task["requires_approval"] and not approved:
             return {
-                "id": task["id"],
-                "title": task["title"],
-                "ok": False,
-                "blocked": "approval_required",
-                "backend_used": None,
-                "attempts": [],
+                "id": task["id"], "title": task["title"], "ok": False,
+                "blocked": "approval_required", "needs_local_fallback": False,
+                "backend_used": None, "attempts": [],
                 "output": f"Approval required before dispatching to {task['target_node']}.",
                 "elapsed_ms": int((time.monotonic() - started) * 1000),
             }
@@ -430,15 +379,33 @@ def dispatch_fswarm(
             if backend == "native_swarm":
                 continue
             with cb_lock:
-                if failures.get(backend, 0) >= 2:
+                if backend != "local_flash" and failures.get(backend, 0) >= 2:
                     attempts.append({"backend": backend, "skipped": "circuit_open"})
                     continue
             try:
-                out = _exec_backend(backend, task, auto_wake=auto_wake, approved=approved, timeout_s=timeout_s, fleet_map=fleet_map, max_load_ratio=max_load_ratio)
+                external_ok, out = _exec_backend(
+                    backend, task, auto_wake=auto_wake, approved=approved,
+                    timeout_s=timeout_s, cfg=active_cfg, repo=repo,
+                    fleet_map=fleet_map, max_load_ratio=max_load_ratio,
+                    max_output_chars=max_output_chars,
+                )
+                if not external_ok:
+                    attempts.append({"backend": backend, "ok": False, "fallback": "local_required"})
+                    return {
+                        "id": task["id"], "title": task["title"], "ok": False,
+                        "needs_local_fallback": True, "backend_used": "local_flash",
+                        "attempts": attempts, "output": out[:max_output_chars],
+                        "elapsed_ms": int((time.monotonic() - started) * 1000),
+                    }
                 with cb_lock:
                     failures[backend] = 0
                 attempts.append({"backend": backend, "ok": True})
-                return {"id": task["id"], "title": task["title"], "ok": True, "backend_used": backend, "attempts": attempts, "output": out[:1500], "elapsed_ms": int((time.monotonic() - started) * 1000)}
+                return {
+                    "id": task["id"], "title": task["title"], "ok": True,
+                    "needs_local_fallback": False, "backend_used": backend,
+                    "attempts": attempts, "output": out[:max_output_chars],
+                    "elapsed_ms": int((time.monotonic() - started) * 1000),
+                }
             except Exception as exc:
                 from suite_logger import log_event
 
@@ -450,12 +417,9 @@ def dispatch_fswarm(
                 if tripped:
                     log_event("warning", f"fswarm.{backend}", f"Circuit breaker opened for {backend} after 2 failures.", emit_stderr=False)
         return {
-            "id": task["id"],
-            "title": task["title"],
-            "ok": False,
-            "backend_used": None,
-            "attempts": attempts,
-            "output": "All fallback backends failed.",
+            "id": task["id"], "title": task["title"], "ok": False,
+            "needs_local_fallback": True, "backend_used": None,
+            "attempts": attempts, "output": "All fallback backends failed.",
             "elapsed_ms": int((time.monotonic() - started) * 1000),
         }
 
@@ -464,12 +428,15 @@ def dispatch_fswarm(
         for fut in as_completed(futs):
             results.append(fut.result())
 
+    fallback_tasks = [r for r in results if r.get("needs_local_fallback")]
     summary = {
         "ok": all(r["ok"] for r in results) if results else True,
         "ts": int(time.time()),
         "goal": goal[:200],
+        "repo": repo,
         "mode": plan["mode"],
         "native_swarm_tasks": plan["native_swarm_tasks"],
+        "fallback_tasks": fallback_tasks,
         "results": results,
     }
     if persist:

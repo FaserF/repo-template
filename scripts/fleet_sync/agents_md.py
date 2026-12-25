@@ -137,7 +137,7 @@ def render_agents_md(repo_full_name: str, repo_type: str, repo_cfg: dict[str, An
         "> and bot identity (`faserf-hermes-agent[bot]`) live centrally in **[`faserf-agy-suite`](https://faserf.github.io/repo-template/docs/agy-suite/)**\n"
         "> (installed from `FaserF/repo-template/packages/faserf-agy-suite`). Do not duplicate them here.\n\n"
         "## 1. Use `faserf-agy-suite` Features\n\n"
-        "- **Parallel / Hybrid Work:** Use `/fswarm` (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota).\n"
+        "- **Parallel / Hybrid Work:** Use `/fswarm` (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota) and `/swarm-review` (6-pillar audit, fix, CI/coverage & final-reviewer swarm).\n"
         "- **Offloading & Delegation:** `/fleet` & `/delegate` (node routing), `/omniroute` (`auto/fast` log/doc triage), `/paseo` (async repo edits), `/ssh-remote` (unified SSH).\n"
         "- **Knowledge & Preflight:** `/vector-memory` (recall prior solutions), `/prompt-playbooks` (interactive `/grill-me` flows), `/repo-template-preflight` (pre-push checks).\n"
         "- **Context Providers:** `@suite`, `@fswarm`, `@fleet`, `@memory`, `@ssh`, `@omniroute` · **Settings UI:** `/suite-settings` · **Quota Fallback:** `/relay`.\n"

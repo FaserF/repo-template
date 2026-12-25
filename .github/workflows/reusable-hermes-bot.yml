@@ -112,9 +112,10 @@ jobs:
             const isPauseCmd = /\[x\]\s*(?:⏸️\s*)?Pause automated reviews|@faserf-hermes-agent\s+pause/i.test(commandText);
             const isE2eCmd = /@faserf-hermes-agent\s+e2e|\/e2e/i.test(commandText);
             const isEscalateCmd = /@faserf-hermes-agent\s+escalate|\/escalate/i.test(commandText);
+            const isSwarmReviewCmd = /(?:@faserf-hermes-agent\s+swarm-review|\/swarm-review)(?:\s+([^\n]*))?/i.exec(commandText);
             const isHelpCmd = /@faserf-hermes-agent\s+help|\/help/i.test(commandText);
 
-            if (!isReviewCmd && !isResolveCmd && !isTriageCmd && !isPauseCmd && !isHelpCmd && !isDocCmd && !isE2eCmd && !isEscalateCmd) {
+            if (!isReviewCmd && !isResolveCmd && !isTriageCmd && !isPauseCmd && !isHelpCmd && !isDocCmd && !isE2eCmd && !isEscalateCmd && !isSwarmReviewCmd) {
               return;
             }
 
@@ -174,6 +175,7 @@ jobs:
                 `* PR title \`[skip hermes]\` / \`[skip review]\` — Skip automated review on this PR.\n` +
                 `* \`@faserf-hermes-agent help\` — Display this command reference.\n\n` +
                 `**Restricted Maintainer Actions (${adminListText}):**\n` +
+                `* \`@faserf-hermes-agent swarm-review [audit|autofix] [pillars]\` (alias: \`/swarm-review\`) — Run 6-pillar review, coverage & optional autofix swarm.\n` +
                 `* \`@faserf-hermes-agent autofix\` (or \`resolve\`, \`fix-ci\`, \`[x] ⚡ Auto-fix\`) — Autonomous AI Solver to fix CI/action errors and push commits.\n` +
                 `* \`@faserf-hermes-agent e2e\` — Dispatch full-tier CI including live E2E testbeds.\n` +
                 `* \`@faserf-hermes-agent escalate\` — Escalate directly to Oracle Hermes / Dell DinD worker.\n` +
@@ -187,6 +189,52 @@ jobs:
                 issue_number: issueNumber,
                 body: helpBody
               });
+              return;
+            }
+
+            if (isSwarmReviewCmd) {
+              const rawArgs = (isSwarmReviewCmd[1] || "").trim().toLowerCase();
+              const srMode = /\bautofix\b|\bfix\b/.test(rawArgs) ? "autofix" : "audit-only";
+              const pillarTokens = rawArgs.replace(/\b(?:audit-only|audit|autofix|fix)\b/g, "").trim();
+              const srPillars = pillarTokens ? pillarTokens.split(/[\s,]+/).filter(Boolean).join(",") : "all";
+              if (srMode === "autofix" && !canExecuteCritical) {
+                const adminListText = configuredAdmins.length > 0 ? configuredAdmins.map(a => '@' + a).join(', ') : 'repository maintainers';
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  body: `> [!WARNING]\n> 🔒 **Permission Denied**\n> \`/swarm-review autofix\` is restricted to configured maintainers (\`${adminListText}\`). Use \`/swarm-review audit\` for read-only analysis.`
+                });
+                return;
+              }
+              try {
+                await github.rest.actions.createWorkflowDispatch({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  workflow_id: "swarm-review.yml",
+                  ref: context.payload.repository.default_branch || "main",
+                  inputs: { mode: srMode, pillars: srPillars, target_number: String(issueNumber) }
+                });
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  body: `<!-- hermes-swarm-review-status -->\n> 🐝 **Swarm Review Dispatched** by @${sender} (\`mode=${srMode}\`, \`pillars=${srPillars}\`). Report will be posted here shortly.`
+                });
+              } catch (e) {
+                await github.rest.issues.addLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  labels: ["ai:ready"]
+                }).catch(() => null);
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  body: `> 🐝 **Swarm Review Queued:** \`swarm-review.yml\` not yet present in this repo; applied \`ai:ready\` label for fallback solver.`
+                });
+              }
               return;
             }
 

@@ -118,6 +118,118 @@ def test_a2a_and_paseo_failures_trigger_fallback(monkeypatch) -> None:
         assert "error" in str(exc)
 
 
+def test_probe_node_status_short_circuits_on_timeout(monkeypatch) -> None:
+    import fleet_client
+
+    calls: list[str] = []
+
+    def _fake_http(url: str, **_kw):
+        calls.append(url)
+        return 0, {"ok": False, "error": "timed out"}
+
+    monkeypatch.setattr(fleet_client, "http_json", _fake_http)
+    res = fleet_client._probe_node_status({"name": "n1", "url": "http://127.0.0.1:9999", "role": "worker", "require_approval": False}, "", 1.0)
+    assert res["online"] is False
+    assert calls == ["http://127.0.0.1:9999/api/status"]
+
+
+def test_fleet_status_mcphub_first_and_fallback(monkeypatch) -> None:
+    import fleet_client
+
+    cfg = _sample_cfg()
+    cfg["services"]["mcphub_url"] = "https://mcphub.example.invalid/mcp"
+    cfg["modules"]["fleet"]["prefer_transport"] = "mcphub-first"
+    cfg["modules"]["fswarm"]["fleet_status_tool"] = "demo-fleet-status"
+    monkeypatch.setattr(fleet_client, "load_nodes", lambda: cfg["services"]["fleet_nodes"])
+    monkeypatch.setattr(
+        fleet_client,
+        "call_mcphub_tool",
+        lambda tool, _args, timeout_s=10: {
+            "ok": True,
+            "result": {
+                "content": [
+                    {
+                        "type": "text",
+                        "text": json.dumps(
+                            {
+                                "nodes": [
+                                    {"name": "Worker One", "node": "worker-1", "online": True, "state": "idle", "acp_connected": True, "running": False}
+                                ]
+                            }
+                        ),
+                    }
+                ]
+            },
+        },
+    )
+    nodes = fleet_client.fleet_status(cfg=cfg)
+    worker = next(n for n in nodes if n["name"] == "worker-1")
+    assert worker["online"] is True
+    assert worker["transport"] == "mcphub"
+    assert worker["domains"] == ["heavy"]
+    assert any(n["name"] == "gpu-box" and n["require_approval"] for n in nodes)
+
+
+def test_dispatch_fswarm_local_flash_honesty_and_subtasks(monkeypatch) -> None:
+    cfg = _sample_cfg()
+    cfg["modules"]["fswarm"]["backends"] = {"omniroute": False, "paseo": False, "hermes": False, "remote_a2a": False}
+    res = fswarm_orchestrator.dispatch_fswarm(
+        "fallback check",
+        subtasks=[{"id": "s1", "title": "Audit", "prompt": "Audit logs", "domain": "research"}],
+        cfg=cfg,
+        force_mode="zero_host_dag",
+        repo="org/repo",
+        persist=False,
+    )
+    assert res["ok"] is False
+    assert len(res["fallback_tasks"]) == 1
+    item = res["results"][0]
+    assert item["ok"] is False
+    assert item["needs_local_fallback"] is True
+    assert item["backend_used"] == "local_flash"
+
+
+def test_select_online_node_skips_offline_and_approval_nodes() -> None:
+    import fswarm_backends
+
+    fleet_map = {
+        "gpu-box": {"name": "gpu-box", "online": True, "require_approval": True, "domains": ["coding"]},
+        "offline": {"name": "offline", "online": False, "require_approval": False, "domains": ["heavy"]},
+        "worker-1": {"name": "worker-1", "online": True, "require_approval": False, "domains": ["heavy"], "transport": "mcphub", "running": False},
+    }
+    name, info = fswarm_backends.select_online_node("", "heavy", fleet_map)
+    assert name == "worker-1"
+    assert info["online"] is True
+
+
+def test_exec_hermes_and_paseo_propagate_cfg_and_repo(monkeypatch) -> None:
+    import fswarm_backends
+
+    cfg = _sample_cfg()
+    seen_hub: dict = {}
+
+    def _fake_hub(tool, args, timeout_s=30):
+        seen_hub["tool"] = tool
+        seen_hub["args"] = args
+        return {"ok": True, "result": {"answer": "done"}}
+
+    out = fswarm_backends.exec_hermes({"domain": "infra", "prompt": "check"}, timeout_s=30, cfg=cfg, repo="org/demo", mcphub_fn=_fake_hub)
+    assert seen_hub["tool"] == "demo-hermes-delegate"
+    assert "[Repo: org/demo]" in seen_hub["args"]["prompt"]
+    assert "done" in out
+
+    seen_paseo: dict = {}
+
+    def _fake_spawn(repo, prompt, **kw):
+        seen_paseo.update({"repo": repo, "prompt": prompt, **kw})
+        return {"id": "p1", "status": "completed"}
+
+    fswarm_backends.exec_paseo({"title": "Fix", "prompt": "fix bug"}, timeout_s=30, cfg=cfg, repo="org/demo", spawn_fn=_fake_spawn, status_fn=lambda _i: {"status": "completed"})
+    assert seen_paseo["repo"] == "org/demo"
+    assert seen_paseo["provider"] == "demo/provider"
+
+
+
 def test_mcphub_session_handshake_and_paseo_parser(monkeypatch) -> None:
     calls: list[tuple[str, str]] = []
 
@@ -165,11 +277,11 @@ def test_dispatch_fswarm_fallback_cascade_and_state_persistence(tmp_path: Path, 
     monkeypatch.setattr(fswarm_orchestrator, "fleet_status", lambda timeout=3.0: [])
     called: list[str] = []
 
-    def fake_exec(backend: str, task: dict, *, auto_wake: bool, approved: bool, timeout_s: int, **_kw) -> str:
+    def fake_exec(backend: str, task: dict, *, auto_wake: bool, approved: bool, timeout_s: int, **_kw) -> tuple[bool, str]:
         called.append(backend)
         if backend in ("remote_a2a", "paseo", "hermes"):
             raise RuntimeError(f"{backend} offline")
-        return f"handled by {backend}"
+        return True, f"handled by {backend}"
 
     monkeypatch.setattr(fswarm_orchestrator, "_exec_backend", fake_exec)
     res = fswarm_orchestrator.dispatch_fswarm("Update HA addon manifest.json", cfg=_sample_cfg(), local_quota_pct=50)

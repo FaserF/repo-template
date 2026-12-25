@@ -27,6 +27,7 @@ RECOMMENDED_SKILLS: frozenset[str] = frozenset(
         "omniroute",
         "relay",
         "fswarm",
+        "swarm-review",
         "ssh-remote",
         "prompt-playbooks",
         "repo-template-preflight",
@@ -48,6 +49,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
     "omniroute",
     "relay",
     "fswarm",
+    "swarm-review",
     "ssh-remote",
     "prompt-playbooks",
     "repo-template-preflight",
@@ -76,7 +78,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
 def default_config() -> dict[str, Any]:
     """Return a clean default configuration dictionary."""
     return {
-        "version": "1.3.2",
+        "version": "1.4.0",
         "platform": "agy",
         "modules": {
             "memory": {"enabled": True, "sync_enabled": False, "learn_lessons": True},
@@ -86,9 +88,11 @@ def default_config() -> dict[str, Any]:
                 "mode": "hybrid",
                 "low_quota_threshold_pct": 15,
                 "max_load_ratio": 4.0,
+                "max_output_chars": 6000,
                 "paseo_provider": "",
                 "default_wake_tool": "",
                 "fleet_status_tool": "",
+                "fleet_dispatch_tool": "",
                 "hermes_tool": "",
                 "hermes_rag_tool": "",
                 "hermes_status_tool": "",
@@ -103,6 +107,34 @@ def default_config() -> dict[str, Any]:
                     "hermes": True,
                     "remote_a2a": True,
                 },
+            },
+            "swarm_review": {
+                "enabled": True,
+                "default_mode": "autopilot",
+                "auto_select_by_archetype": True,
+                "default_pillars": [
+                    "ui-ux-motion",
+                    "security-guard",
+                    "docs-readme",
+                    "feature-parity",
+                    "bugs-logic-flow",
+                    "ci-tests-coverage",
+                    "efficiency-power",
+                ],
+                "enable_browser_checks": True,
+                "enable_monitor": True,
+                "enable_final_reviewer": True,
+                "live_adapters": {
+                    "ha": {"ssh_host": "", "backup_tool": "", "check_config_tool": "", "restart_tool": "", "allow_live_restart": False},
+                    "jellyfin": {"ssh_host": "", "plugin_dir": "", "info_tool": "", "libraries_tool": "", "sessions_tool": "", "restart_tool": "", "allow_deploy_restart": False},
+                    "seerr": {"status_tool": ""},
+                },
+            },
+            "repo_scaffold": {
+                "enabled": True,
+                "template_repo": "FaserF/repo-template",
+                "default_owner": "",
+                "default_visibility": "private",
             },
             "offload": {"enabled": True, "default_model": "auto/fast"},
             "prompt_optimizer": {
@@ -135,7 +167,15 @@ def default_config() -> dict[str, Any]:
             "oidc_client_id": DEFAULT_OIDC_CLIENT_ID,
             "fleet_nodes": [],
         },
-        "ssh": {"hosts": []},
+        "ssh": {
+            "connect_timeout_s": 8,
+            "default_timeout_s": 45,
+            "retries": 2,
+            "retry_backoff_s": 0.8,
+            "alive_interval_s": 5,
+            "alive_count_max": 2,
+            "hosts": [],
+        },
         "skills": {name: (name in RECOMMENDED_SKILLS) for name in ALL_KNOWN_SKILLS},
     }
 
@@ -196,6 +236,8 @@ def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
         ("AGY_FASERF_OFFLOAD", ("modules", "offload", "enabled")),
         ("AGY_FASERF_FLEET", ("modules", "fleet", "enabled")),
         ("AGY_FSWARM_ENABLED", ("modules", "fswarm", "enabled")),
+        ("AGY_SWARM_REVIEW_ENABLED", ("modules", "swarm_review", "enabled")),
+        ("AGY_REPO_SCAFFOLD_ENABLED", ("modules", "repo_scaffold", "enabled")),
         ("AGY_FASERF_STANDARDS", ("modules", "standards", "enabled")),
         ("AGY_PROMPT_OPTIMIZER_ENABLED", ("modules", "prompt_optimizer", "enabled")),
         ("AGY_ISSUE_REPORTER_ENABLED", ("modules", "issue_reporter", "enabled")),

@@ -3,7 +3,7 @@
   "title": "FaserF AGY Suite Configuration",
   "type": "object",
   "properties": {
-    "version": { "type": "string", "default": "1.0.0" },
+    "version": { "type": "string", "default": "1.4.0" },
     "platform": { "type": "string", "enum": ["agy", "opencode", "paseo", "kilo"], "default": "agy" },
     "modules": {
       "type": "object",
@@ -22,6 +22,59 @@
             "enabled": { "type": "boolean", "default": true },
             "auto_compact_pct": { "type": "integer", "minimum": 30, "maximum": 95, "default": 75 },
             "prefer_transport": { "type": "string", "enum": ["mcphub-first", "ssh-first"], "default": "mcphub-first" }
+          }
+        },
+        "fswarm": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "mode": { "type": "string", "enum": ["hybrid", "zero_host_dag"], "default": "hybrid" },
+            "low_quota_threshold_pct": { "type": "integer", "minimum": 0, "maximum": 100, "default": 15 },
+            "max_load_ratio": { "type": "number", "minimum": 1, "maximum": 32, "default": 4.0 },
+            "max_output_chars": { "type": "integer", "minimum": 500, "maximum": 32000, "default": 6000 },
+            "paseo_provider": { "type": "string", "default": "" },
+            "default_wake_tool": { "type": "string", "default": "" },
+            "fleet_status_tool": { "type": "string", "default": "" },
+            "fleet_dispatch_tool": { "type": "string", "default": "" },
+            "hermes_tool": { "type": "string", "default": "" },
+            "hermes_rag_tool": { "type": "string", "default": "" },
+            "hermes_status_tool": { "type": "string", "default": "" },
+            "hermes_profiles": { "type": "object", "additionalProperties": { "type": "string" } },
+            "approval_keywords": { "type": "array", "items": { "type": "string" } },
+            "auto_wake_nodes": { "type": "boolean", "default": true },
+            "auto_idle_stop": { "type": "boolean", "default": true },
+            "max_parallel_external": { "type": "integer", "minimum": 1, "maximum": 16, "default": 6 },
+            "backends": {
+              "type": "object",
+              "properties": {
+                "omniroute": { "type": "boolean", "default": true },
+                "paseo": { "type": "boolean", "default": true },
+                "hermes": { "type": "boolean", "default": true },
+                "remote_a2a": { "type": "boolean", "default": true }
+              }
+            }
+          }
+        },
+        "swarm_review": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "default_mode": { "type": "string", "enum": ["autopilot", "audit-only", "confirm-plan"], "default": "autopilot" },
+            "auto_select_by_archetype": { "type": "boolean", "default": true },
+            "default_pillars": { "type": "array", "items": { "type": "string" } },
+            "enable_browser_checks": { "type": "boolean", "default": true },
+            "enable_monitor": { "type": "boolean", "default": true },
+            "enable_final_reviewer": { "type": "boolean", "default": true },
+            "live_adapters": { "type": "object" }
+          }
+        },
+        "repo_scaffold": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "template_repo": { "type": "string", "default": "FaserF/repo-template" },
+            "default_owner": { "type": "string", "default": "" },
+            "default_visibility": { "type": "string", "enum": ["private", "public", "internal"], "default": "private" }
           }
         },
         "offload": {
@@ -65,6 +118,25 @@
           "properties": {
             "enabled": { "type": "boolean", "default": true }
           }
+        },
+        "logging": {
+          "type": "object",
+          "properties": {
+            "level": { "type": "string", "enum": ["debug", "info", "warning", "error"], "default": "info" },
+            "format": { "type": "string", "default": "ha" },
+            "frontend_forwarding": { "type": "boolean", "default": true }
+          }
+        },
+        "issue_reporter": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "mode": { "type": "string", "enum": ["preview", "comment_on_duplicate", "auto_submit"], "default": "preview" },
+            "repo": { "type": "string", "default": "FaserF/repo-template" },
+            "max_per_hour": { "type": "integer", "minimum": 1, "maximum": 60, "default": 5 },
+            "dedup_window_seconds": { "type": "integer", "minimum": 60, "default": 3600 },
+            "github_device_client_id": { "type": "string", "default": "" }
+          }
         }
       }
     },
@@ -77,12 +149,34 @@
         "opencode_url": { "type": "string", "default": "" },
         "embed_url": { "type": "string", "default": "" },
         "oidc_issuer_url": { "type": "string", "default": "" },
-        "oidc_client_id": { "type": "string", "default": "" }
+        "oidc_client_id": { "type": "string", "default": "" },
+        "fleet_nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "url": { "type": "string" },
+              "role": { "type": "string" },
+              "capabilities": { "type": "array", "items": { "type": "string" } },
+              "domains": { "type": "array", "items": { "type": "string" } },
+              "keywords": { "type": "array", "items": { "type": "string" } },
+              "wake_tool": { "type": "string" },
+              "require_approval": { "type": "boolean", "default": false }
+            }
+          }
+        }
       }
     },
     "ssh": {
       "type": "object",
       "properties": {
+        "connect_timeout_s": { "type": "integer", "minimum": 2, "maximum": 30, "default": 8 },
+        "default_timeout_s": { "type": "integer", "minimum": 5, "maximum": 600, "default": 45 },
+        "retries": { "type": "integer", "minimum": 1, "maximum": 5, "default": 2 },
+        "retry_backoff_s": { "type": "number", "minimum": 0, "maximum": 10, "default": 0.8 },
+        "alive_interval_s": { "type": "integer", "minimum": 2, "maximum": 60, "default": 5 },
+        "alive_count_max": { "type": "integer", "minimum": 1, "maximum": 10, "default": 2 },
         "hosts": {
           "type": "array",
           "items": {
@@ -90,6 +184,7 @@
             "properties": {
               "alias": { "type": "string" },
               "ssh_host": { "type": "string" },
+              "fallback_hosts": { "type": "array", "items": { "type": "string" } },
               "mcphub_tool": { "type": "string" },
               "role": { "type": "string" },
               "require_approval": { "type": "boolean", "default": false }

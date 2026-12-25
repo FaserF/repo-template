@@ -53,6 +53,7 @@ from mcp_tools import APP_URI, get_tool_defs  # noqa: E402
 from mcphub_proxy import call_mcphub_tool  # noqa: E402
 from paseo_client import paseo_list  # noqa: E402
 from prompt_optimizer import optimize_prompt  # noqa: E402
+from repo_scaffold import create_scaffold, plan_scaffold  # noqa: E402
 from ssh_client import discover_ssh_hosts, ssh_exec  # noqa: E402
 from suite_logger import (  # noqa: E402
     clear_logs,
@@ -63,6 +64,7 @@ from suite_logger import (  # noqa: E402
     log_event,
     register_error_callback,
 )
+from swarm_review import plan_swarm_review, run_swarm_review  # noqa: E402
 
 install_global_excepthooks("mcp_server")
 register_error_callback(
@@ -167,6 +169,7 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         hosts.append({
             "alias": alias,
             "ssh_host": str(args.get("ssh_host") or alias).strip(),
+            "fallback_hosts": [str(x).strip() for x in (args.get("fallback_hosts") or []) if str(x).strip()],
             "role": str(args.get("role") or "node").strip(),
             "mcphub_tool": str(args.get("mcphub_tool") or "").strip(),
             "require_approval": bool(args.get("require_approval", False)),
@@ -221,16 +224,56 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         hosts = discover_ssh_hosts()
         return {"content": [{"type": "text", "text": json.dumps(hosts, indent=2)}], "structuredContent": {"hosts": hosts}}
     if name == "suite_ssh_exec":
-        res = ssh_exec(str(args["host"]), str(args["command"]), approved=bool(args.get("approved", False)))
+        timeout_arg = int(args["timeout_s"]) if args.get("timeout_s") is not None else None
+        res = ssh_exec(str(args["host"]), str(args["command"]), timeout_s=timeout_arg, approved=bool(args.get("approved", False)))
         return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "structuredContent": res}
     if name == "suite_fleet_status":
         nodes = fleet_status()
         return {"content": [{"type": "text", "text": json.dumps(nodes, indent=2)}], "structuredContent": {"nodes": nodes}}
     if name == "suite_fswarm_plan":
-        plan = plan_fswarm(str(args["goal"]), force_mode=str(args.get("mode") or ""))
+        plan = plan_fswarm(
+            str(args["goal"]),
+            subtasks=args.get("subtasks") if isinstance(args.get("subtasks"), list) else None,
+            force_mode=str(args.get("mode") or ""),
+            repo=str(args.get("repo") or ""),
+        )
         return {"content": [{"type": "text", "text": json.dumps(plan, indent=2)}], "structuredContent": plan}
     if name == "suite_fswarm_dispatch":
-        res = dispatch_fswarm(str(args["goal"]), dry_run=bool(args.get("dry_run", False)), approved=bool(args.get("approved", False)), force_mode=str(args.get("mode") or ""))
+        res = dispatch_fswarm(
+            str(args["goal"]),
+            subtasks=args.get("subtasks") if isinstance(args.get("subtasks"), list) else None,
+            dry_run=bool(args.get("dry_run", False)),
+            approved=bool(args.get("approved", False)),
+            force_mode=str(args.get("mode") or ""),
+            repo=str(args.get("repo") or ""),
+        )
+        return {"content": [{"type": "text", "text": json.dumps(res, indent=2)}], "structuredContent": res}
+    if name == "suite_swarm_review_plan":
+        plan = plan_swarm_review(
+            str(args.get("repo_path") or "."),
+            pillars=str(args.get("pillars") or "all"),
+            mode=str(args.get("mode") or "autopilot"),
+            force_fswarm_mode=str(args.get("fswarm_mode") or ""),
+        )
+        return {"content": [{"type": "text", "text": json.dumps(plan, indent=2)}], "structuredContent": plan}
+    if name == "suite_swarm_review_run":
+        res = run_swarm_review(
+            str(args.get("repo_path") or "."),
+            pillars=str(args.get("pillars") or "all"),
+            mode=str(args.get("mode") or "audit-only"),
+            dry_run=bool(args.get("dry_run", False)),
+            force_fswarm_mode=str(args.get("fswarm_mode") or ""),
+        )
+        return {"content": [{"type": "text", "text": res["markdown"]}], "structuredContent": res}
+    if name == "suite_scaffold_repo":
+        dry = bool(args.get("dry_run", True))
+        kwargs = {
+            "repo_type": str(args.get("repo_type") or "python"),
+            "owner": str(args.get("owner") or ""),
+            "visibility": str(args.get("visibility") or ""),
+            "target_dir": str(args.get("target_dir") or ""),
+        }
+        res = plan_scaffold(str(args["name"]), **kwargs) if dry else create_scaffold(str(args["name"]), dry_run=False, **kwargs)
         return {"content": [{"type": "text", "text": json.dumps(res, indent=2)}], "structuredContent": res}
     if name == "suite_fswarm_status":
         st = get_fswarm_status()
@@ -296,7 +339,7 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
         return None
     try:
         if method == "initialize":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": "1.3.2"}}}
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": "1.4.0"}}}
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
         if method == "tools/list":

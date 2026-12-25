@@ -50,14 +50,16 @@ from issue_reporter_service import (  # noqa: E402
 from omniroute_client import chat_completion  # noqa: E402
 from paseo_client import paseo_spawn  # noqa: E402
 from prompt_optimizer import optimize_prompt  # noqa: E402
+from repo_scaffold import create_scaffold, plan_scaffold  # noqa: E402
 from sanitize_rules_frontmatter import sanitize_dir  # noqa: E402
-from ssh_client import discover_ssh_hosts, ssh_exec  # noqa: E402
+from ssh_client import discover_ssh_hosts, ssh_exec, ssh_push_dir  # noqa: E402
 from suite_logger import (  # noqa: E402
     clear_logs,
     export_logs_jsonl,
     get_recent_logs,
     install_global_excepthooks,
 )
+from swarm_review import plan_swarm_review, run_swarm_review  # noqa: E402
 from sync_platforms import sync_platform  # noqa: E402
 
 
@@ -122,11 +124,39 @@ def _build_parser() -> argparse.ArgumentParser:
     fs_plan = fs_sub.add_parser("plan")
     fs_plan.add_argument("goal")
     fs_plan.add_argument("--mode", default="")
+    fs_plan.add_argument("--repo", default="")
+    fs_plan.add_argument("--subtasks-json", default="")
     fs_run = fs_sub.add_parser("run")
     fs_run.add_argument("goal")
     fs_run.add_argument("--dry-run", action="store_true")
     fs_run.add_argument("--approved", action="store_true")
     fs_run.add_argument("--mode", default="")
+    fs_run.add_argument("--repo", default="")
+    fs_run.add_argument("--subtasks-json", default="")
+
+    rv_p = sub.add_parser("review", help="Universal 6-pillar /swarm-review planner & runner")
+    rv_sub = rv_p.add_subparsers(dest="action", required=True)
+    for act in ("plan", "run"):
+        rp = rv_sub.add_parser(act)
+        rp.add_argument("path", nargs="?", default=".")
+        rp.add_argument("--pillars", default="all")
+        rp.add_argument("--mode", default="autopilot" if act == "plan" else "audit-only")
+        rp.add_argument("--fswarm-mode", default="")
+        rp.add_argument("--format", choices=("json", "markdown"), default="json")
+        if act == "run":
+            rp.add_argument("--dry-run", action="store_true")
+
+    sc_p = sub.add_parser("scaffold", help="Opt-out repo-template scaffolding for new repositories")
+    sc_sub = sc_p.add_subparsers(dest="action", required=True)
+    for act in ("plan", "create"):
+        sp = sc_sub.add_parser(act)
+        sp.add_argument("name")
+        sp.add_argument("--type", dest="repo_type", default="python")
+        sp.add_argument("--owner", default="")
+        sp.add_argument("--visibility", default="")
+        sp.add_argument("--target-dir", default="")
+        if act == "create":
+            sp.add_argument("--dry-run", action="store_true")
 
     cfg_p = sub.add_parser("config", help="Read/write config.json")
     cfg_sub = cfg_p.add_subparsers(dest="action", required=True)
@@ -182,7 +212,14 @@ def _build_parser() -> argparse.ArgumentParser:
     ssh_run = ssh_sub.add_parser("exec")
     ssh_run.add_argument("host")
     ssh_run.add_argument("command")
+    ssh_run.add_argument("--timeout", type=int, default=None)
     ssh_run.add_argument("--approved", action="store_true")
+    ssh_push = ssh_sub.add_parser("push-dir")
+    ssh_push.add_argument("host")
+    ssh_push.add_argument("local_dir", type=Path)
+    ssh_push.add_argument("remote_dir")
+    ssh_push.add_argument("--timeout", type=int, default=60)
+    ssh_push.add_argument("--approved", action="store_true")
 
     syn_p = sub.add_parser("sync-platforms", help="Export skills & rules to opencode/paseo/kilo")
     syn_p.add_argument("--platform", choices=("opencode", "paseo", "kilo"), required=True)
@@ -279,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FaserF {mode_tag} | relay:{relay} | opt:{opt} | sk:{sum(skills.values())}/{len(skills)}")
         return 0
     if args.cmd == "fswarm":
+        subtasks_parsed = json.loads(args.subtasks_json) if getattr(args, "subtasks_json", "") else None
         if args.action == "status":
             _print_json(get_fswarm_status())
         elif args.action == "selftest":
@@ -286,10 +324,33 @@ def main(argv: list[str] | None = None) -> int:
             _print_json(res)
             return 0 if res.get("ok") else 1
         elif args.action == "plan":
-            _print_json(plan_fswarm(args.goal, force_mode=args.mode))
+            _print_json(plan_fswarm(args.goal, subtasks=subtasks_parsed, force_mode=args.mode, repo=args.repo))
         else:
-            _print_json(dispatch_fswarm(args.goal, dry_run=args.dry_run, approved=args.approved, force_mode=args.mode))
+            _print_json(dispatch_fswarm(args.goal, subtasks=subtasks_parsed, dry_run=args.dry_run, approved=args.approved, force_mode=args.mode, repo=args.repo))
         return 0
+    if args.cmd == "review":
+        if args.action == "plan":
+            res = plan_swarm_review(args.path, pillars=args.pillars, mode=args.mode, force_fswarm_mode=args.fswarm_mode)
+            if args.format == "markdown":
+                from swarm_review import format_review_markdown
+
+                print(format_review_markdown(res))
+            else:
+                _print_json(res)
+            return 0
+        res = run_swarm_review(args.path, pillars=args.pillars, mode=args.mode, dry_run=args.dry_run, force_fswarm_mode=args.fswarm_mode)
+        if args.format == "markdown":
+            print(res["markdown"])
+        else:
+            _print_json(res)
+        return 0
+    if args.cmd == "scaffold":
+        if args.action == "plan":
+            _print_json(plan_scaffold(args.name, repo_type=args.repo_type, owner=args.owner, visibility=args.visibility, target_dir=args.target_dir))
+            return 0
+        res = create_scaffold(args.name, repo_type=args.repo_type, owner=args.owner, visibility=args.visibility, target_dir=args.target_dir, dry_run=args.dry_run)
+        _print_json(res)
+        return 0 if res.get("ok", True) else 1
     if args.cmd in ("status", "health"):
         cfg = load_config()
         skills = list_skill_states()
@@ -398,7 +459,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "hosts":
             _print_json(discover_ssh_hosts())
             return 0
-        res = ssh_exec(args.host, args.command, approved=args.approved)
+        if args.action == "push-dir":
+            res = ssh_push_dir(args.host, args.local_dir, args.remote_dir, timeout_s=args.timeout, approved=args.approved)
+            _print_json(res)
+            return 0 if res.get("ok") else int(res.get("exit_code") or 1)
+        res = ssh_exec(args.host, args.command, timeout_s=args.timeout, approved=args.approved)
         _print_json(res)
         return 0 if res.get("ok") else int(res.get("exit_code") or 1)
 

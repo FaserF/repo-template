@@ -41,3 +41,4 @@ The planner selects one of two modes automatically:
 
 - Status: `python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" fswarm status` or `suite_fswarm_status()`.
 - Non-destructive live selftest: `python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" fswarm selftest` or `suite_fswarm_selftest()`.
+- Structured 6-pillar full-repo audit/fix/verify/final-review preset: use **`/swarm-review`** (`suite_cli.py review plan|run` / `suite_swarm_review_*`).

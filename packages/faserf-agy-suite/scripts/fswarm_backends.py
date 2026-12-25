@@ -1,0 +1,259 @@
+"""Backend execution helpers for hybrid /fswarm (MCPHub-first A2A, Paseo, Hermes, OmniRoute)."""
+
+from __future__ import annotations
+
+import json
+import time
+from typing import Any
+
+from config_store import load_config
+from fleet_client import (
+    a2a_call,
+    dispatch_mcphub_fleet,
+    fleet_status,
+    load_nodes,
+    wake_sleeping_node,
+)
+from mcphub_proxy import call_mcphub_tool
+from omniroute_client import chat_completion
+from paseo_client import paseo_spawn, paseo_status
+
+
+def find_node_url(target_node: str) -> str:
+    """Resolve a target fleet node URL by name or role (never returns approval-gated nodes by default)."""
+    nodes = load_nodes()
+    if not target_node:
+        for node in nodes:
+            if not node.get("require_approval"):
+                return str(node["url"])
+        return ""
+    needle = target_node.lower()
+    for node in nodes:
+        if needle in str(node.get("name") or "").lower() or needle in str(node.get("role") or "").lower():
+            return str(node["url"])
+    return ""
+
+
+def check_node_headroom(target: str, domain: str, info: dict[str, Any], *, max_load_ratio: float = 4.0) -> None:
+    """Enforce quota, RAM, busy-CPU, and load-ratio guards before dispatching to a node."""
+    if info.get("quota_exhausted"):
+        raise RuntimeError(f"Quota guard blocked {target}: quota_exhausted=true")
+    hw = info.get("hardware") if isinstance(info.get("hardware"), dict) else {}
+    ram_free = hw.get("ram_free_mb")
+    min_ram = 4096 if domain == "heavy" else 512
+    if isinstance(ram_free, (int, float)) and ram_free < min_ram:
+        raise RuntimeError(f"Resource guard blocked {target}: ram_free_mb={ram_free} < {min_ram}")
+    agents_running = int(info.get("agents_running") or 0) or (1 if info.get("running") else 0)
+    cpu_load = hw.get("cpu_load_pct")
+    if agents_running > 0 and isinstance(cpu_load, (int, float)) and cpu_load >= 90:
+        raise RuntimeError(f"Resource guard blocked {target}: busy (agents={agents_running}, cpu_load_pct={cpu_load})")
+    cpu_cnt = float(hw.get("cpu_count") or 0)
+    load_1m = float(hw.get("load_1m") or 0)
+    if cpu_cnt > 0 and load_1m > (max_load_ratio * cpu_cnt):
+        raise RuntimeError(f"Resource guard blocked {target}: load_1m={load_1m} > {max_load_ratio * cpu_cnt}")
+
+
+def select_online_node(
+    target: str,
+    domain: str,
+    fleet_map: dict[str, dict[str, Any]],
+    *,
+    max_load_ratio: float = 4.0,
+) -> tuple[str, dict[str, Any]]:
+    """Select an explicit target node or the best online, non-approval, headroom-healthy node."""
+    if target:
+        return target, fleet_map.get(target.lower()) or {}
+    best_name = ""
+    best_info: dict[str, Any] = {}
+    best_score = -1
+    for key, info in fleet_map.items():
+        if not info.get("online") or info.get("require_approval"):
+            continue
+        try:
+            check_node_headroom(info.get("name") or key, domain, info, max_load_ratio=max_load_ratio)
+        except RuntimeError:
+            continue
+        score = 10
+        if domain in [str(d).lower() for d in (info.get("domains") or [])]:
+            score += 50
+        if info.get("transport") == "mcphub":
+            score += 5
+        if not info.get("running"):
+            score += 8
+        if score > best_score:
+            best_score = score
+            best_name = str(info.get("name") or key)
+            best_info = info
+    return best_name, best_info
+
+
+def _format_output(value: Any, max_chars: int) -> str:
+    if isinstance(value, str):
+        return value[:max_chars]
+    return json.dumps(value, ensure_ascii=False)[:max_chars]
+
+
+def _prompt_with_repo(task: dict[str, Any], repo: str = "") -> str:
+    target_repo = str(task.get("repo") or repo or "").strip()
+    if target_repo and "[Repo:" not in task["prompt"]:
+        return f"[Repo: {target_repo}]\n{task['prompt']}"
+    return task["prompt"]
+
+
+def exec_remote_a2a(
+    task: dict[str, Any],
+    *,
+    auto_wake: bool,
+    approved: bool,
+    timeout_s: int,
+    cfg: dict[str, Any] | None = None,
+    repo: str = "",
+    fleet_map: dict[str, dict[str, Any]] | None = None,
+    max_load_ratio: float = 4.0,
+    max_output_chars: int = 6000,
+    a2a_fn: Any = None,
+    url_fn: Any = None,
+    headroom_fn: Any = None,
+) -> str:
+    """Dispatch task to remote node via MCPHub-first (when configured), falling back to direct A2A HTTP."""
+    active_cfg = cfg if cfg is not None else load_config()
+    eff_timeout = max(10, min(timeout_s, 300))
+    call_a2a = a2a_fn or a2a_call
+    resolve_url = url_fn or find_node_url
+    guard = headroom_fn or check_node_headroom
+    live = (
+        fleet_map
+        if fleet_map is not None
+        else ({} if a2a_fn is not None else {str(n.get("name") or "").lower(): n for n in fleet_status(timeout=3.0)})
+    )
+    target, info = select_online_node(str(task.get("target_node") or ""), task["domain"], live, max_load_ratio=max_load_ratio)
+    prompt = _prompt_with_repo(task, repo)
+    if target:
+        if info.get("online"):
+            guard(target, task["domain"], info, max_load_ratio=max_load_ratio)
+        elif auto_wake and a2a_fn is None:
+            woke = wake_sleeping_node(target, prompt=prompt, approved=approved, timeout_s=min(45, eff_timeout))
+            if not woke.get("ok"):
+                raise RuntimeError(f"Auto-wake failed for {target}: {woke.get('error')}")
+        elif not info and a2a_fn is None:
+            raise RuntimeError(f"Target A2A node '{target}' is offline and auto_wake is disabled.")
+        elif info and not info.get("online") and a2a_fn is None:
+            raise RuntimeError(f"Target A2A node '{target}' is offline and auto_wake is disabled.")
+
+    prefer = str(active_cfg.get("modules", {}).get("fleet", {}).get("prefer_transport") or "mcphub-first").lower()
+    dispatch_tool = str(active_cfg.get("modules", {}).get("fswarm", {}).get("fleet_dispatch_tool") or "").strip()
+    if a2a_fn is None and prefer == "mcphub-first" and dispatch_tool and target and info.get("online"):
+        hub_res = dispatch_mcphub_fleet(target, prompt, cfg=active_cfg, approved=approved, timeout_s=eff_timeout)
+        if hub_res.get("ok"):
+            return _format_output(hub_res.get("result"), max_output_chars)
+        if info.get("transport") == "mcphub":
+            raise RuntimeError(f"MCPHub fleet dispatch failed for {target}: {str(hub_res.get('error'))[:220]}")
+
+    url = resolve_url(target)
+    if not url:
+        raise RuntimeError(f"No reachable A2A node URL for target '{target or 'default'}'")
+    res = call_a2a(url, "tasks/send", {"prompt": prompt, "timeout": eff_timeout}, timeout=float(min(eff_timeout, 120)))
+    result = res.get("result") if isinstance(res, dict) else {}
+    if isinstance(result, dict):
+        state = str((result.get("status") or {}).get("state") or "").lower()
+        if result.get("ok") is False or state in ("failed", "rejected", "canceled"):
+            raise RuntimeError(f"A2A task {state or 'failed'}: {str(result.get('output') or result)[:240]}")
+        task_id = str(result.get("id") or "")
+        if task_id and state in ("submitted", "working"):
+            deadline = time.monotonic() + eff_timeout
+            while time.monotonic() < deadline:
+                time.sleep(2.0)
+                poll = call_a2a(url, "tasks/get", {"id": task_id}, timeout=15.0)
+                pr = poll.get("result") if isinstance(poll, dict) else {}
+                pstate = str((pr.get("status") or {}).get("state") or "").lower()
+                if pstate in ("failed", "rejected", "canceled") or pr.get("ok") is False:
+                    raise RuntimeError(f"A2A task {pstate or 'failed'}: {str(pr.get('output') or pr)[:240]}")
+                if pstate == "completed":
+                    return _format_output(pr, max_output_chars)
+            raise RuntimeError(f"A2A task {task_id} timed out after {eff_timeout}s.")
+    return _format_output(result or res, max_output_chars)
+
+
+def exec_paseo(
+    task: dict[str, Any],
+    *,
+    timeout_s: int,
+    cfg: dict[str, Any] | None = None,
+    repo: str = "",
+    max_output_chars: int = 6000,
+    spawn_fn: Any = None,
+    status_fn: Any = None,
+) -> str:
+    """Spawn and poll a Paseo coding agent with full cfg/repo propagation."""
+    eff_timeout = max(10, min(timeout_s, 300))
+    target_repo = str(task.get("repo") or repo or "").strip()
+    spawner = spawn_fn or paseo_spawn
+    poller = status_fn or paseo_status
+    provider = str((cfg or {}).get("modules", {}).get("fswarm", {}).get("paseo_provider") or "").strip()
+    spawn_kwargs: dict[str, Any] = {"mode": "coding", "title": task["title"]}
+    if provider:
+        spawn_kwargs["provider"] = provider
+    spawned = spawner(target_repo, task["prompt"], **spawn_kwargs)
+    status = str((spawned or {}).get("status") or "").lower()
+    if status in ("error", "failed", "stopped", "canceled"):
+        raise RuntimeError(f"Paseo spawn failed ({status}): {json.dumps(spawned, ensure_ascii=False)[:220]}")
+    agent_id = str((spawned or {}).get("agentId") or (spawned or {}).get("id") or "")
+    if agent_id:
+        deadline = time.monotonic() + eff_timeout
+        while time.monotonic() < deadline:
+            time.sleep(2.0)
+            st = poller(agent_id)
+            pstate = str((st or {}).get("status") or "").lower()
+            if pstate in ("error", "failed", "stopped", "canceled"):
+                raise RuntimeError(f"Paseo agent {agent_id} {pstate}: {json.dumps(st, ensure_ascii=False)[:220]}")
+            if pstate in ("idle", "closed", "completed", "done"):
+                return _format_output(st, max_output_chars)
+    return _format_output(spawned, max_output_chars)
+
+
+def exec_hermes(
+    task: dict[str, Any],
+    *,
+    timeout_s: int,
+    cfg: dict[str, Any] | None = None,
+    repo: str = "",
+    max_output_chars: int = 6000,
+    mcphub_fn: Any = None,
+) -> str:
+    """Invoke configured Hermes specialist tool via MCPHub with optional RAG fallback."""
+    fs_cfg = (cfg if cfg is not None else load_config()).get("modules", {}).get("fswarm", {})
+    tool = str(fs_cfg.get("hermes_tool") or "").strip()
+    if not tool:
+        raise RuntimeError("Hermes MCPHub tool is not configured (set modules.fswarm.hermes_tool).")
+    profiles = dict(fs_cfg.get("hermes_profiles") or {})
+    specialist = str(profiles.get(task["domain"]) or profiles.get("default") or task["domain"])
+    call_hub = mcphub_fn or call_mcphub_tool
+    eff_timeout = max(10, min(timeout_s, 180))
+    res = call_hub(
+        tool,
+        {"specialist": specialist, "prompt": _prompt_with_repo(task, repo), "async_mode": False, "mirror_to_telegram": False},
+        timeout_s=eff_timeout,
+    )
+    if not res.get("ok"):
+        err_text = str(res.get("error") or "hermes MCPHub call failed")
+        rag_tool = str(fs_cfg.get("hermes_rag_tool") or "").strip()
+        if "profile_unknown" in err_text and rag_tool and task["domain"] in ("research", "infra"):
+            rag_res = call_hub(rag_tool, {"query": task["prompt"][:200]}, timeout_s=min(eff_timeout, 25))
+            if rag_res.get("ok"):
+                return _format_output(rag_res.get("result"), max_output_chars)
+        raise RuntimeError(err_text)
+    return _format_output(res.get("result"), max_output_chars)
+
+
+def exec_omniroute(
+    task: dict[str, Any],
+    *,
+    timeout_s: int,
+    repo: str = "",
+    max_output_chars: int = 6000,
+    chat_fn: Any = None,
+) -> str:
+    """Invoke OmniRoute chat completion for research/triage/review/fallback subtasks."""
+    fn = chat_fn or chat_completion
+    out = fn(_prompt_with_repo(task, repo), model=task["model_hint"], timeout=max(10, min(timeout_s, 120)))
+    return str(out)[:max_output_chars]

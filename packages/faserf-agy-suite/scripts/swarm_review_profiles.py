@@ -1,0 +1,219 @@
+"""Modular archetype profiles, pillar specs & specialist signals for /swarm-review."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+CORE_PILLARS: tuple[str, ...] = (
+    "ui-ux-motion",
+    "security-guard",
+    "docs-readme",
+    "feature-parity",
+    "bugs-logic-flow",
+    "ci-tests-coverage",
+    "efficiency-power",
+)
+
+LIVE_PILLARS: tuple[str, ...] = (
+    "ha-live-ops",
+    "jellyfin-live-ops",
+)
+
+ALL_PILLARS: tuple[str, ...] = (*CORE_PILLARS, *LIVE_PILLARS)
+
+PILLAR_ALIASES: dict[str, str] = {
+    "ui": "ui-ux-motion", "ux": "ui-ux-motion", "motion": "ui-ux-motion", "animations": "ui-ux-motion", "ui-ux-motion": "ui-ux-motion",
+    "sec": "security-guard", "security": "security-guard", "privacy": "security-guard", "security-guard": "security-guard",
+    "doc": "docs-readme", "docs": "docs-readme", "readme": "docs-readme", "docs-readme": "docs-readme",
+    "feature": "feature-parity", "features": "feature-parity", "parity": "feature-parity", "todo": "feature-parity", "tbd": "feature-parity", "feature-parity": "feature-parity",
+    "bug": "bugs-logic-flow", "bugs": "bugs-logic-flow", "logic": "bugs-logic-flow", "flow": "bugs-logic-flow", "bugs-logic-flow": "bugs-logic-flow",
+    "ci": "ci-tests-coverage", "test": "ci-tests-coverage", "tests": "ci-tests-coverage", "coverage": "ci-tests-coverage", "ci-tests-coverage": "ci-tests-coverage",
+    "eff": "efficiency-power", "efficiency": "efficiency-power", "perf": "efficiency-power", "power": "efficiency-power", "energy": "efficiency-power", "battery": "efficiency-power", "strom": "efficiency-power", "efficiency-power": "efficiency-power",
+    "ha": "ha-live-ops", "ha-ops": "ha-live-ops", "ha-config": "ha-live-ops", "homeassistant": "ha-live-ops", "ha-live-ops": "ha-live-ops",
+    "jf": "jellyfin-live-ops", "jellyfin": "jellyfin-live-ops", "seerr": "jellyfin-live-ops", "jellyfin-live-ops": "jellyfin-live-ops",
+}
+
+PILLAR_SPECS: dict[str, dict[str, str]] = {
+    "ui-ux-motion": {
+        "title": "UI, UX, Accessibility & Motion",
+        "domain": "research",
+        "ownership": "UI templates, CSS/tokens, frontend/Compose components, SVG/animations, UI tests",
+        "checklist": "WCAG 2.2 AA contrast & focus rings, @faserf/tokens@10 oklch() usage (or Compose TV D-pad focus), smooth transitions/animations, prefers-reduced-motion guard, CLS/layout-shift stability, empty/loading/error states, responsive viewports, and headless/Playwright checks where runnable.",
+    },
+    "security-guard": {
+        "title": "Security, Privacy & OWASP 2025/2026",
+        "domain": "research",
+        "ownership": "Auth/RBAC/OIDC, diagnostics redaction, input validation, secret/privacy guards, workflow permissions",
+        "checklist": "Zero hardcoded secrets/tokens/personal domains/RFC1918/Tailscale IPs/user-home paths, safe subprocess/eval/innerHTML usage, auth/CSRF/WebSocket permission checks, redaction (e.g. ISSUE_KEYS_TO_REDACT), least-privilege CI permissions, SHA-pinned Actions.",
+    },
+    "docs-readme": {
+        "title": "README, Docs & Metadata Sync",
+        "domain": "research",
+        "ownership": "README.md, docs/, AGENTS.md, changelog/metadata references",
+        "checklist": "Broken relative markdown links, stale versions/counts/CLI flags/env vars, AGENTS.md alignment, HA Marketplace exclude markers (<!-- ha-marketplace:exclude-start/end -->) on HA repos, clear quickstart & troubleshooting.",
+    },
+    "feature-parity": {
+        "title": "Feature Parity, TODO/TBD & Promises",
+        "domain": "research",
+        "ownership": "Incomplete features, dead config keys, stubs matching README/docs/UI claims",
+        "checklist": "Resolve or accurately document TODO/FIXME/TBD/XXX/NotImplementedError/stub paths; verify every feature promised in README/docs/UI/schema is implemented end-to-end (UI <-> backend/CLI/MCP <-> tests).",
+    },
+    "bugs-logic-flow": {
+        "title": "Bugs, Logic, Flow & Code Hygiene",
+        "domain": "research",
+        "ownership": "Runtime logic modules, coordinators, clients, error handling, dependency manifests",
+        "checklist": "State-machine/race/timeout/retry bugs, exception hygiene (no `raise e`, no silent `except: pass`), HA 2026.12+ UpdateFailedUnreachable vs UpdateFailed semantics, UTF-8 explicit I/O, files <= 500 lines, no test deps in runtime [project].dependencies.",
+    },
+    "ci-tests-coverage": {
+        "title": "CI Workflows, Tests & Coverage",
+        "domain": "research",
+        "ownership": ".github/workflows/*.yml, test suites, coverage configs, verification scripts",
+        "checklist": "Dec 2026 CI invariants (checkout@v7, setup-python@v7, setup-node@v7, github-script@v9, SHA-pinning, finite timeout-minutes on non-caller jobs, cancel-in-progress rules), measure coverage (pytest --cov / vitest --coverage / dotnet test), add missing unit/regression tests for untested critical paths.",
+    },
+    "efficiency-power": {
+        "title": "Efficiency, Optimization & Power Saving",
+        "domain": "research",
+        "ownership": "Polling/caching/batching, HTTP resilience, bundle sizes, idle CPU/RAM/battery/energy usage",
+        "checklist": "Eliminate tight polling loops, short sleeps, uncached repeated HTTP calls, and redundant refreshes; apply ETag/caching/debounce/batching; trim bundle size & re-renders; optimize Android battery/wake-locks/Doze, HA recorder/standby/energy automations, and token/compute efficiency.",
+    },
+    "ha-live-ops": {
+        "title": "HA Live System, Automations, Add-ons & Repairs",
+        "domain": "ha",
+        "ownership": "configuration.yaml, automations.yaml, scripts.yaml, dashboards/, blueprints/, packages/",
+        "checklist": "BACKUP-FIRST via configured backup_tool before any live change. Inspect live HA via SSH/MCPHub: system health (CPU/RAM/disk), Core & Supervisor logs/errors, Repairs, Add-ons (updates/idle waste), Automations/Blueprints (loops, /1m polling, redundancy), Notifications, Lovelace Dashboards, and Energy/Standby savings. Apply safe YAML fixes in Git + validate with ha core check; ask before destructive live actions (removing add-ons, core restart, breaking entity renames).",
+    },
+    "jellyfin-live-ops": {
+        "title": "Jellyfin & Seerr Live Ops, ABI & Plugin Deploy",
+        "domain": "heavy",
+        "ownership": "*.csproj, *.cs, build.yaml, meta.json, plugin config UI, Jellyfin/Seerr integration",
+        "checklist": "Inspect live Jellyfin (version/ABI, installed plugins, libraries, active sessions, logs via configured MCPHub tools/SSH) and Seerr request/sync health. Audit C#/.NET 9/10 ABI compatibility, async I/O (no .Result/.Wait() deadlocks), caching/HTTP resilience, unit tests, dotnet build/test. When allow_deploy_restart=true, deploy built plugin DLL, restart Jellyfin via configured restart_tool, and verify post-restart logs show clean load with zero errors.",
+    },
+}
+
+_ARCHETYPE_PILLARS: dict[str, tuple[str, ...]] = {
+    "ha-config": ("ha-live-ops", "security-guard", "bugs-logic-flow", "efficiency-power", "docs-readme", "ci-tests-coverage"),
+    "jellyfin-plugin": ("jellyfin-live-ops", "security-guard", "bugs-logic-flow", "efficiency-power", "feature-parity", "docs-readme", "ci-tests-coverage"),
+    "android-app": CORE_PILLARS,
+}
+
+_TIGHT_POLL_RE = re.compile(r"\b(?:time\.sleep|asyncio\.sleep)\(\s*0?(?:\.\d+|1(?:\.0)?)\s*\)|\bminutes:\s*['\"]?/1['\"]?\b|\bseconds:\s*['\"]?/\d{1,2}['\"]?\b|\bscan_interval['\"]?\s*[:=]\s*(?:[1-9]|1\d|2\d)\b")
+_SYNC_BLOCK_CS_RE = re.compile(r"\.(?:Result|Wait\(\)|GetAwaiter\(\)\.GetResult\(\))\b")
+_WAKELOCK_RE = re.compile(r"(?:newWakeLock|WakeLock|\.acquire\(|AlarmManager\.setRepeating|GlobalScope\.launch)")
+_FREQUENT_TP_RE = re.compile(r"platform:\s*time_pattern|trigger:\s*time_pattern")
+_JF_PKG_RE = re.compile(r"(?:Jellyfin\.Controller|MediaBrowser\.Controller|Jellyfin\.Model)", re.I)
+
+
+def default_live_adapters(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Return normalized live adapter configuration (zero hardcoded private values)."""
+    raw = ((cfg or {}).get("modules") or {}).get("swarm_review", {}).get("live_adapters") or {}
+    ha_raw = raw.get("ha") if isinstance(raw.get("ha"), dict) else {}
+    jf_raw = raw.get("jellyfin") if isinstance(raw.get("jellyfin"), dict) else {}
+    se_raw = raw.get("seerr") if isinstance(raw.get("seerr"), dict) else {}
+    return {
+        "ha": {
+            "ssh_host": str(ha_raw.get("ssh_host") or "").strip(),
+            "backup_tool": str(ha_raw.get("backup_tool") or "").strip(),
+            "check_config_tool": str(ha_raw.get("check_config_tool") or "").strip(),
+            "restart_tool": str(ha_raw.get("restart_tool") or "").strip(),
+            "allow_live_restart": bool(ha_raw.get("allow_live_restart", False)),
+        },
+        "jellyfin": {
+            "ssh_host": str(jf_raw.get("ssh_host") or "").strip(),
+            "plugin_dir": str(jf_raw.get("plugin_dir") or "").strip(),
+            "info_tool": str(jf_raw.get("info_tool") or "").strip(),
+            "libraries_tool": str(jf_raw.get("libraries_tool") or "").strip(),
+            "sessions_tool": str(jf_raw.get("sessions_tool") or "").strip(),
+            "restart_tool": str(jf_raw.get("restart_tool") or "").strip(),
+            "allow_deploy_restart": bool(jf_raw.get("allow_deploy_restart", False)),
+        },
+        "seerr": {"status_tool": str(se_raw.get("status_tool") or "").strip()},
+    }
+
+
+def detect_extended_archetype(root: Path) -> str | None:
+    """Detect specialized archetypes: ha-config, jellyfin-plugin, android-app."""
+    if (root / "configuration.yaml").is_file() and (
+        (root / "automations.yaml").is_file() or (root / "scripts.yaml").is_file() or (root / "dashboards").is_dir() or (root / "packages").is_dir()
+    ):
+        return "ha-config"
+    csprojs = list(root.glob("*.csproj")) + list(root.glob("*/*.csproj"))
+    if any(_JF_PKG_RE.search(p.read_text(encoding="utf-8", errors="replace")) for p in csprojs[:12]):
+        return "jellyfin-plugin"
+    if (root / "build.yaml").is_file() and (csprojs or list(root.glob("*.sln"))):
+        return "jellyfin-plugin"
+    if (root / "settings.gradle.kts").is_file() or (root / "settings.gradle").is_file():
+        if list(root.glob("**/AndroidManifest.xml")) or (root / "app" / "src" / "main").is_dir():
+            return "android-app"
+    return None
+
+
+def select_pillars_for_profile(
+    profile: dict[str, Any],
+    raw_pillars: str | list[str] | None,
+    *,
+    cfg: dict[str, Any] | None = None,
+) -> tuple[list[str], list[str]]:
+    """Return (selected_pillars, skipped_pillars) honoring archetype auto-selection."""
+    sr_cfg = ((cfg or {}).get("modules") or {}).get("swarm_review") or {}
+    auto_select = bool(sr_cfg.get("auto_select_by_archetype", True))
+    is_all = not raw_pillars or (isinstance(raw_pillars, str) and raw_pillars.strip().lower() in ("all", "*"))
+
+    if not is_all:
+        tokens = raw_pillars if isinstance(raw_pillars, list) else re.split(r"[,\s]+", str(raw_pillars))
+        chosen = [PILLAR_ALIASES[t.strip().lower()] for t in tokens if t.strip().lower() in PILLAR_ALIASES]
+        unique = list(dict.fromkeys(chosen)) or list(CORE_PILLARS)
+        skipped = [p for p in ALL_PILLARS if p not in unique]
+        return unique, skipped
+
+    repo_type = str(profile.get("repo_type") or "generic")
+    has_ui = bool(profile.get("has_ui", False))
+    if auto_select and repo_type in _ARCHETYPE_PILLARS:
+        base = list(_ARCHETYPE_PILLARS[repo_type])
+        if repo_type == "jellyfin-plugin" and has_ui and "ui-ux-motion" not in base:
+            base.insert(1, "ui-ux-motion")
+        skipped = [p for p in ALL_PILLARS if p not in base]
+        return base, skipped
+
+    configured = sr_cfg.get("default_pillars")
+    if isinstance(configured, list) and configured:
+        base = list(dict.fromkeys(PILLAR_ALIASES[str(x).strip().lower()] for x in configured if str(x).strip().lower() in PILLAR_ALIASES))
+    else:
+        base = list(CORE_PILLARS)
+    if auto_select and not has_ui and "ui-ux-motion" in base:
+        base = [p for p in base if p != "ui-ux-motion"]
+    skipped = [p for p in ALL_PILLARS if p not in base]
+    return base, skipped
+
+
+def scan_specialist_line(
+    rel: str,
+    ext: str,
+    idx: int,
+    line: str,
+    *,
+    is_test: bool,
+    eff_hits: list[str],
+    ha_hits: list[str],
+    jf_hits: list[str],
+    add_hit: Any,
+) -> None:
+    """Inspect one source/config line for efficiency-power, ha-live-ops & jellyfin-live-ops signals."""
+    if is_test:
+        return
+    if _TIGHT_POLL_RE.search(line) and "swarm_review" not in rel:
+        add_hit(eff_hits, rel, idx, f"tight poll/sleep/interval: {line.strip()[:70]}")
+    if ext in (".kt", ".java") and _WAKELOCK_RE.search(line):
+        add_hit(eff_hits, rel, idx, f"battery/wake-lock risk: {line.strip()[:70]}")
+    if ext in (".yaml", ".yml") and _FREQUENT_TP_RE.search(line):
+        add_hit(ha_hits, rel, idx, f"time_pattern trigger (check efficiency): {line.strip()[:70]}")
+    if ext == ".cs" and _SYNC_BLOCK_CS_RE.search(line):
+        add_hit(jf_hits, rel, idx, f"blocking async call (.Result/.Wait): {line.strip()[:70]}")
+
+
+def is_caller_only_workflow(text: str) -> bool:
+    """Return True if every job in a workflow calls a reusable workflow (cannot set timeout-minutes)."""
+    uses_reusable = bool(re.search(r"^\s+uses:\s*(?:\./\.github/workflows/|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/\.github/workflows/)", text, re.M))
+    has_runs_on = bool(re.search(r"^\s+runs-on:", text, re.M))
+    return uses_reusable and not has_runs_on
