@@ -33,7 +33,7 @@
 - **updater-core:** Normalize String.compareTo result to -1..1 in VersionPrecedence ([16d896c](https://github.com/FaserF/repo-template/commit/16d896c))
 - **updater-core:** Treat _variant/-latest suffixes as incomparable tags in VersionPrecedence ([e7b0c63](https://github.com/FaserF/repo-template/commit/e7b0c63))
 - **updater-core:** Replace deprecated createTempDir with Files.createTempDirectory for Kotlin 2.4 ([8a680c6](https://github.com/FaserF/repo-template/commit/8a680c6))
-- **faserf-agy-suite:** Align AGX model ladder with helium alias, fail fast on error previews, fix undefined model ([91f4039](https://github.com/FaserF/repo-template/commit/91f4039))
+- **faserf-agy-suite:** Align AGX model ladder with helium alias, fail fast on error previews, fix unset model ([91f4039](https://github.com/FaserF/repo-template/commit/91f4039))
 - **compose-designsystem:** Expose compose-bom as api for material3 consumers ([a3c3c05](https://github.com/FaserF/repo-template/commit/a3c3c05))
 - **updater-core:** Handle nullable VersionPrecedence.compare in isIgnored ([59d675c](https://github.com/FaserF/repo-template/commit/59d675c))
 - **notify-android:** Use Field.isAccessible instead of Java 9 trySetAccessible on Android ([70f6f16](https://github.com/FaserF/repo-template/commit/70f6f16))
