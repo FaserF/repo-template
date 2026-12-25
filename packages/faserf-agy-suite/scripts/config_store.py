@@ -7,10 +7,14 @@ import json
 import logging
 import os
 import shutil
+import threading
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("faserf_agy_suite.config")
+
+_CONFIG_CACHE_LOCK = threading.Lock()
+_CONFIG_CACHE: tuple[tuple[str, int, int], dict[str, Any]] | None = None
 
 PLUGIN_NAME = "faserf-agy-suite"
 DEFAULT_OIDC_CLIENT_ID = "https://raw.githubusercontent.com/FaserF/repo-template/main/packages/faserf-agy-suite/oauth-client.json"
@@ -277,12 +281,24 @@ def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
 
 def load_config(*, include_env: bool = True) -> dict[str, Any]:
     """Load merged defaults + disk config.json + optional env overrides."""
+    global _CONFIG_CACHE
     cfg = default_config()
     p = config_path()
     if p.is_file():
         try:
-            loaded = json.loads(p.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
+            st = p.stat()
+            cache_key = (str(p), st.st_mtime_ns, st.st_size)
+            loaded: dict[str, Any] | None = None
+            with _CONFIG_CACHE_LOCK:
+                if _CONFIG_CACHE is not None and _CONFIG_CACHE[0] == cache_key:
+                    loaded = _CONFIG_CACHE[1]
+            if loaded is None:
+                parsed = json.loads(p.read_text(encoding="utf-8"))
+                if isinstance(parsed, dict):
+                    loaded = parsed
+                    with _CONFIG_CACHE_LOCK:
+                        _CONFIG_CACHE = (cache_key, parsed)
+            if loaded is not None:
                 cfg = _deep_merge(cfg, loaded)
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning("Failed reading %s: %s", p, exc)
@@ -293,11 +309,14 @@ def load_config(*, include_env: bool = True) -> dict[str, Any]:
 
 def save_config(cfg: dict[str, Any]) -> Path:
     """Atomically persist config.json with restricted permissions on POSIX."""
+    global _CONFIG_CACHE
     p = config_path()
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     tmp.replace(p)
+    with _CONFIG_CACHE_LOCK:
+        _CONFIG_CACHE = None
     try:
         os.chmod(p, 0o600)
     except OSError as exc:

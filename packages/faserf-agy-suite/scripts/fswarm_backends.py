@@ -135,9 +135,20 @@ def exec_remote_a2a(
             woke = wake_sleeping_node(target, prompt=prompt, approved=approved, timeout_s=min(45, eff_timeout))
             if not woke.get("ok"):
                 raise RuntimeError(f"Auto-wake failed for {target}: {woke.get('error')}")
-        elif not info and a2a_fn is None:
-            raise RuntimeError(f"Target A2A node '{target}' is offline and auto_wake is disabled.")
-        elif info and not info.get("online") and a2a_fn is None:
+            ready_deadline = time.monotonic() + min(15.0, float(eff_timeout))
+            while time.monotonic() < ready_deadline:
+                rem = ready_deadline - time.monotonic()
+                refreshed = {str(n.get("name") or "").lower(): n for n in fleet_status(timeout=min(3.0, max(0.5, rem)))}
+                cand = refreshed.get(target.lower())
+                if cand and cand.get("online"):
+                    info = cand
+                    guard(target, task["domain"], info, max_load_ratio=max_load_ratio)
+                    break
+                rem = ready_deadline - time.monotonic()
+                if rem <= 0:
+                    break
+                time.sleep(min(2.0, rem))
+        elif a2a_fn is None:
             raise RuntimeError(f"Target A2A node '{target}' is offline and auto_wake is disabled.")
 
     prefer = str(active_cfg.get("modules", {}).get("fleet", {}).get("prefer_transport") or "mcphub-first").lower()
@@ -162,8 +173,12 @@ def exec_remote_a2a(
         if task_id and state in ("submitted", "working"):
             deadline = time.monotonic() + eff_timeout
             while time.monotonic() < deadline:
-                time.sleep(2.0)
-                poll = call_a2a(url, "tasks/get", {"id": task_id}, timeout=15.0)
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    break
+                time.sleep(min(2.0, rem))
+                poll_timeout = min(15.0, max(1.0, deadline - time.monotonic()))
+                poll = call_a2a(url, "tasks/get", {"id": task_id}, timeout=poll_timeout)
                 pr = poll.get("result") if isinstance(poll, dict) else {}
                 pstate = str((pr.get("status") or {}).get("state") or "").lower()
                 if pstate in ("failed", "rejected", "canceled") or pr.get("ok") is False:
@@ -201,13 +216,17 @@ def exec_paseo(
     if agent_id:
         deadline = time.monotonic() + eff_timeout
         while time.monotonic() < deadline:
-            time.sleep(2.0)
+            rem = deadline - time.monotonic()
+            if rem <= 0:
+                break
+            time.sleep(min(2.0, rem))
             st = poller(agent_id)
             pstate = str((st or {}).get("status") or "").lower()
             if pstate in ("error", "failed", "stopped", "canceled"):
                 raise RuntimeError(f"Paseo agent {agent_id} {pstate}: {json.dumps(st, ensure_ascii=False)[:220]}")
             if pstate in ("idle", "closed", "completed", "done"):
                 return _format_output(st, max_output_chars)
+        raise RuntimeError(f"Paseo agent {agent_id} timed out after {eff_timeout}s.")
     return _format_output(spawned, max_output_chars)
 
 

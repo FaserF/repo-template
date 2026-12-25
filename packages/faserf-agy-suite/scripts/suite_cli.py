@@ -134,7 +134,7 @@ def _build_parser() -> argparse.ArgumentParser:
     fs_run.add_argument("--repo", default="")
     fs_run.add_argument("--subtasks-json", default="")
 
-    rv_p = sub.add_parser("review", help="Universal 6-pillar /swarm-review planner & runner")
+    rv_p = sub.add_parser("review", help="Universal 7+2 pillar /swarm-review planner & runner")
     rv_sub = rv_p.add_subparsers(dest="action", required=True)
     for act in ("plan", "run"):
         rp = rv_sub.add_parser(act)
@@ -434,7 +434,7 @@ def main(argv: list[str] | None = None) -> int:
             tok = sys.stdin.read().strip() if args.token_stdin else ""
             if args.url:
                 cfg = load_config(include_env=False)
-                url_key = f"{args.service}_url"
+                url_key = "embed_url" if args.service == "vector" else f"{args.service}_url"
                 if url_key in cfg.get("services", {}):
                     cfg["services"][url_key] = args.url.strip().rstrip("/")
                     save_config(cfg)

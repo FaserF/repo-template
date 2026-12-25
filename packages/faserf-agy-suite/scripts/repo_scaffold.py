@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
@@ -71,9 +72,10 @@ def plan_scaffold(
     local_tpl = find_local_template_repo()
     vis_flag = f"--{eff_vis}"
     gh_cmd = ["gh", "repo", "create", full_name, vis_flag, "--template", sc["template_repo"]]
+    payload_json = json.dumps({"owner": eff_owner or "OWNER", "repo": clean_name, "type": eff_type})
     wf_cmd = [
         "gh", "workflow", "run", "scaffold-repo.yml", "-R", sc["template_repo"],
-        "-f", f'payload_json={{"owner":"{eff_owner or "OWNER"}","repo":"{clean_name}","type":"{eff_type}"}}',
+        "-f", f"payload_json={payload_json}",
     ]
     local_cmd: list[str] = []
     if local_tpl is not None:
@@ -118,7 +120,7 @@ def create_scaffold(
         return {**plan, "dry_run": dry_run, "executed": False}
     local_cmd = plan["commands"]["local_scaffold_lib"]
     if local_cmd and target_dir.strip():
-        proc = subprocess.run(local_cmd, capture_output=True, text=True, timeout=60, check=False)
+        proc = subprocess.run(local_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False)
         return {
             **plan,
             "executed": True,
@@ -130,7 +132,7 @@ def create_scaffold(
     if not shutil.which("gh"):
         return {**plan, "executed": False, "ok": False, "error": "gh CLI not found in PATH; run commands manually."}
     gh_cmd = plan["commands"]["gh_template"]
-    proc = subprocess.run(gh_cmd, capture_output=True, text=True, timeout=60, check=False)
+    proc = subprocess.run(gh_cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, check=False)
     return {
         **plan,
         "executed": True,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -98,6 +99,8 @@ _ARCHETYPE_PILLARS: dict[str, tuple[str, ...]] = {
     "android-app": CORE_PILLARS,
 }
 
+IGNORE_DIRS: frozenset[str] = frozenset({".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build", ".astro", "coverage", "htmlcov", ".next", "bin", "obj"})
+
 _TIGHT_POLL_RE = re.compile(r"\b(?:time\.sleep|asyncio\.sleep)\(\s*0?(?:\.\d+|1(?:\.0)?)\s*\)|\bminutes:\s*['\"]?/1['\"]?\b|\bseconds:\s*['\"]?/\d{1,2}['\"]?\b|\bscan_interval['\"]?\s*[:=]\s*(?:[1-9]|1\d|2\d)\b")
 _SYNC_BLOCK_CS_RE = re.compile(r"\.(?:Result|Wait\(\)|GetAwaiter\(\)\.GetResult\(\))\b")
 _WAKELOCK_RE = re.compile(r"(?:newWakeLock|WakeLock|\.acquire\(|AlarmManager\.setRepeating|GlobalScope\.launch)")
@@ -132,6 +135,16 @@ def default_live_adapters(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     }
 
 
+def _has_pruned_file(root: Path, predicate: Any) -> bool:
+    for cur, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in IGNORE_DIRS)
+        cur_path = Path(cur)
+        for fname in sorted(files):
+            if predicate(cur_path, fname):
+                return True
+    return False
+
+
 def detect_extended_archetype(root: Path) -> str | None:
     """Detect specialized archetypes: ha-config, jellyfin-plugin, android-app."""
     if (root / "configuration.yaml").is_file() and (
@@ -144,7 +157,7 @@ def detect_extended_archetype(root: Path) -> str | None:
     if (root / "build.yaml").is_file() and (csprojs or list(root.glob("*.sln"))):
         return "jellyfin-plugin"
     if (root / "settings.gradle.kts").is_file() or (root / "settings.gradle").is_file():
-        if list(root.glob("**/AndroidManifest.xml")) or (root / "app" / "src" / "main").is_dir():
+        if (root / "app" / "src" / "main").is_dir() or _has_pruned_file(root, lambda _d, f: f == "AndroidManifest.xml"):
             return "android-app"
     return None
 

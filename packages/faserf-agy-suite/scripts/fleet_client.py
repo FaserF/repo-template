@@ -147,10 +147,7 @@ def score_candidate(node: CandidateNode, task: str = "") -> dict[str, Any]:
     reasons: list[str] = []
     eligible = True
 
-    approval_kws = _approval_keywords()
-    if node.require_approval and (
-        any(k in low for k in approval_kws) or node.name.lower() in low or node.require_approval
-    ):
+    if node.require_approval:
         return {
             "name": node.name,
             "url": node.url,

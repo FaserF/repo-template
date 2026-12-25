@@ -11,6 +11,7 @@ from config_store import load_config
 from fswarm_orchestrator import dispatch_fswarm, resolve_execution_mode
 from swarm_review_profiles import (
     ALL_PILLARS,
+    IGNORE_DIRS,
     PILLAR_ALIASES,
     PILLAR_SPECS,
     default_live_adapters,
@@ -32,7 +33,7 @@ __all__ = [
     "scan_repo_signals",
 ]
 
-_IGNORE_DIRS = frozenset({".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build", ".astro", "coverage", "htmlcov", ".next", "bin", "obj"})
+_IGNORE_DIRS = IGNORE_DIRS
 _UI_EXTS = frozenset({".css", ".scss", ".html", ".tsx", ".jsx", ".vue", ".svelte"})
 _CODE_EXTS = frozenset({".py", ".ts", ".tsx", ".js", ".mjs", ".jsx", ".go", ".dart", ".kt", ".java", ".cs"})
 _MAX_SCAN_FILES = 650
@@ -96,8 +97,12 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
     has_ui = (
         any((root / d).is_dir() for d in ("frontend", "web", "ui"))
         or (root / "packages" / "faserf-agy-suite" / "ui").is_dir()
-        or bool(list(root.glob("**/Configuration/*.html")) + list(root.glob("**/compose/**/*.kt")))
         or ext_type == "android-app"
+        or any(
+            (p.parent.name == "Configuration" and p.suffix.lower() == ".html")
+            or ("compose" in p.relative_to(root).parts and p.suffix.lower() == ".kt")
+            for p in _iter_repo_files(root)
+        )
     )
 
     if has_plugin and (root / "scripts" / "fleet_sync").is_dir():
@@ -186,6 +191,8 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
     ui_files, has_reduced_motion, has_motion = 0, False, False
     buckets: dict[str, list[str]] = {p: [] for p in ALL_PILLARS}
     src_count = test_count = 0
+    readme_seen = False
+    readme_text = ""
 
     for fpath in files:
         rel = fpath.relative_to(root).as_posix()
@@ -204,6 +211,9 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
         text = _safe_read(fpath)
         if not text:
             continue
+        if rel == "README.md":
+            readme_seen = True
+            readme_text = text
         lines = text.splitlines()
 
         if (ext in _CODE_EXTS or is_workflow) and len(lines) > 500 and not is_test:
@@ -239,8 +249,10 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
                 has_reduced_motion = True
             if "@keyframes" in text or "transition:" in text or "animation:" in text:
                 has_motion = True
-            if "tokens" not in rel.lower() and "theme" not in rel.lower() and len(_HEX_COLOR_RE.findall(text)) >= 6:
-                _add_hit(buckets["ui-ux-motion"], rel, 0, f"{len(_HEX_COLOR_RE.findall(text))} raw hex colors (check token usage)")
+            if "tokens" not in rel.lower() and "theme" not in rel.lower():
+                hex_matches = _HEX_COLOR_RE.findall(text)
+                if len(hex_matches) >= 6:
+                    _add_hit(buckets["ui-ux-motion"], rel, 0, f"{len(hex_matches)} raw hex colors (check token usage)")
 
         for idx, line in enumerate(lines, 1):
             if _TODO_RE.search(line) and not is_test:
@@ -267,8 +279,10 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
         _add_hit(buckets["ui-ux-motion"], ".", 0, "CSS animations/transitions found without prefers-reduced-motion guard")
     if "AGENTS.md" not in prof["docs"]:
         _add_hit(buckets["docs-readme"], "AGENTS.md", 0, "missing AGENTS.md")
-    if prof["repo_type"] == "ha-integration" and (root / "README.md").is_file() and "ha-marketplace:exclude-start" not in _safe_read(root / "README.md"):
-        _add_hit(buckets["docs-readme"], "README.md", 0, "missing ha-marketplace:exclude markers")
+    if prof["repo_type"] == "ha-integration" and (root / "README.md").is_file():
+        eff_readme = readme_text if readme_seen else _safe_read(root / "README.md")
+        if "ha-marketplace:exclude-start" not in eff_readme:
+            _add_hit(buckets["docs-readme"], "README.md", 0, "missing ha-marketplace:exclude markers")
 
     pyproj = root / "pyproject.toml"
     if pyproj.is_file():

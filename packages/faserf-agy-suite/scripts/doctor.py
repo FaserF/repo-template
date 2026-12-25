@@ -6,6 +6,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from auth_manager import get_service_token, redacted_status
@@ -44,13 +45,15 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
     svc = cfg.get("services") or {}
     checks: dict[str, dict[str, Any]] = {}
 
-    mcphub_url = str(svc.get("mcphub_url") or "").strip()
-    if mcphub_url:
+    def _check_mcphub() -> dict[str, Any]:
+        mcphub_url = str(svc.get("mcphub_url") or "").strip()
+        if not mcphub_url:
+            return {"ok": False, "error": "not_configured"}
         hdrs = {"Accept": "application/json, text/event-stream"}
         tok = get_service_token("mcphub")
         if tok:
             hdrs["Authorization"] = f"Bearer {tok}"
-        checks["mcphub"] = _probe_http(
+        return _probe_http(
             mcphub_url,
             headers=hdrs,
             method="POST",
@@ -66,22 +69,22 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
             },
             timeout=timeout,
         )
-    else:
-        checks["mcphub"] = {"ok": False, "error": "not_configured"}
 
-    omni_url = str(svc.get("omniroute_url") or "").strip().rstrip("/")
-    if omni_url:
+    def _check_omniroute() -> dict[str, Any]:
+        omni_url = str(svc.get("omniroute_url") or "").strip().rstrip("/")
+        if not omni_url:
+            return {"ok": False, "error": "not_configured"}
         base = omni_url if omni_url.endswith("/v1") else f"{omni_url}/v1"
         hdrs = {}
         tok = get_service_token("omniroute")
         if tok:
             hdrs["Authorization"] = f"Bearer {tok}"
-        checks["omniroute"] = _probe_http(f"{base}/models", headers=hdrs, timeout=max(timeout, 6.0))
-    else:
-        checks["omniroute"] = {"ok": False, "error": "not_configured"}
+        return _probe_http(f"{base}/models", headers=hdrs, timeout=max(timeout, 6.0))
 
-    paseo_url = str(svc.get("paseo_url") or "").strip().rstrip("/")
-    if paseo_url:
+    def _check_paseo() -> dict[str, Any]:
+        paseo_url = str(svc.get("paseo_url") or "").strip().rstrip("/")
+        if not paseo_url:
+            return {"ok": False, "error": "not_configured"}
         hdrs = {}
         tok = get_service_token("paseo")
         if tok:
@@ -89,25 +92,36 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
         res = _probe_http(f"{paseo_url}/api/health", headers=hdrs, timeout=timeout)
         if not res["ok"]:
             res = _probe_http(f"{paseo_url}/api/agents", headers=hdrs, timeout=timeout)
-        checks["paseo"] = res
-    else:
-        checks["paseo"] = {"ok": False, "error": "not_configured"}
+        return res
 
-    oidc_url = str(svc.get("oidc_issuer_url") or "").strip().rstrip("/")
-    if oidc_url:
-        checks["oidc"] = _probe_http(f"{oidc_url}/.well-known/openid-configuration", timeout=timeout)
-    else:
-        checks["oidc"] = {"ok": False, "error": "not_configured"}
+    def _check_oidc() -> dict[str, Any]:
+        oidc_url = str(svc.get("oidc_issuer_url") or "").strip().rstrip("/")
+        if not oidc_url:
+            return {"ok": False, "error": "not_configured"}
+        return _probe_http(f"{oidc_url}/.well-known/openid-configuration", timeout=timeout)
 
-    nodes = fleet_status(timeout=min(timeout, 3.0), cfg=cfg)
-    online_nodes = sum(1 for n in nodes if n.get("online"))
-    checks["fleet"] = {
-        "ok": online_nodes > 0,
-        "online": online_nodes,
-        "total": len(nodes),
-        "transport": nodes[0].get("transport", "http") if nodes else "none",
-        "nodes": [{"name": n["name"], "online": n["online"], "detail": n["detail"]} for n in nodes],
+    def _check_fleet() -> dict[str, Any]:
+        nodes = fleet_status(timeout=min(timeout, 3.0), cfg=cfg)
+        online_nodes = sum(1 for n in nodes if n.get("online"))
+        return {
+            "ok": online_nodes > 0,
+            "online": online_nodes,
+            "total": len(nodes),
+            "transport": nodes[0].get("transport", "http") if nodes else "none",
+            "nodes": [{"name": n["name"], "online": n["online"], "detail": n["detail"]} for n in nodes],
+        }
+
+    probe_fns = {
+        "mcphub": _check_mcphub,
+        "omniroute": _check_omniroute,
+        "paseo": _check_paseo,
+        "oidc": _check_oidc,
+        "fleet": _check_fleet,
     }
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        futs = {name: pool.submit(fn) for name, fn in probe_fns.items()}
+        for name, fut in futs.items():
+            checks[name] = fut.result()
 
     ssh_hosts = discover_ssh_hosts()
     ssh_cfg = get_ssh_settings(cfg)

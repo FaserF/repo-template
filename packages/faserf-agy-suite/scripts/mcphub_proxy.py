@@ -13,9 +13,19 @@ from auth_manager import get_service_token
 from config_store import load_config
 
 _SESSION_LOCK = threading.Lock()
+_INIT_LOCKS: dict[str, threading.Lock] = {}
 _SESSIONS: dict[str, tuple[str, float]] = {}
 _SESSION_TTL_S = 600.0
 _PROTOCOL_VERSION = "2025-11-25"
+
+
+def _get_init_lock(url: str) -> threading.Lock:
+    with _SESSION_LOCK:
+        lock = _INIT_LOCKS.get(url)
+        if lock is None:
+            lock = threading.Lock()
+            _INIT_LOCKS[url] = lock
+        return lock
 
 
 def _parse_mcp_response(raw: str) -> dict[str, Any]:
@@ -60,9 +70,14 @@ def _post_json(
         return exc.code, resp_headers, err_body
 
 
-def _invalidate_session(url: str) -> None:
+def _invalidate_session(url: str, expected_sid: str | None = None) -> None:
     with _SESSION_LOCK:
-        _SESSIONS.pop(url, None)
+        if expected_sid is None:
+            _SESSIONS.pop(url, None)
+            return
+        cached = _SESSIONS.get(url)
+        if cached and cached[0] == expected_sid:
+            _SESSIONS.pop(url, None)
 
 
 def _ensure_session(url: str, token: str, timeout_s: int) -> str:
@@ -72,32 +87,39 @@ def _ensure_session(url: str, token: str, timeout_s: int) -> str:
         if cached and (now - cached[1]) < _SESSION_TTL_S:
             return cached[0]
 
-    init_body = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "initialize",
-        "params": {
-            "protocolVersion": _PROTOCOL_VERSION,
-            "capabilities": {},
-            "clientInfo": {"name": "faserf-agy-suite", "version": "1.4.0"},
-        },
-    }
-    code, hdrs, raw = _post_json(url, init_body, token=token, timeout_s=min(timeout_s, 15))
-    if code == 0 or code >= 400:
-        raise RuntimeError(f"MCPHub initialize HTTP {code}: {raw[:200]}")
-    sid = hdrs.get("mcp-session-id", "").strip()
-    if not sid:
-        return ""
-    _post_json(
-        url,
-        {"jsonrpc": "2.0", "method": "notifications/initialized"},
-        token=token,
-        session_id=sid,
-        timeout_s=min(timeout_s, 10),
-    )
-    with _SESSION_LOCK:
-        _SESSIONS[url] = (sid, time.monotonic())
-    return sid
+    with _get_init_lock(url):
+        now = time.monotonic()
+        with _SESSION_LOCK:
+            cached = _SESSIONS.get(url)
+            if cached and (now - cached[1]) < _SESSION_TTL_S:
+                return cached[0]
+
+        init_body = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": _PROTOCOL_VERSION,
+                "capabilities": {},
+                "clientInfo": {"name": "faserf-agy-suite", "version": "1.4.0"},
+            },
+        }
+        code, hdrs, raw = _post_json(url, init_body, token=token, timeout_s=min(timeout_s, 15))
+        if code == 0 or code >= 400:
+            raise RuntimeError(f"MCPHub initialize HTTP {code}: {raw[:200]}")
+        sid = hdrs.get("mcp-session-id", "").strip()
+        if not sid:
+            return ""
+        _post_json(
+            url,
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            token=token,
+            session_id=sid,
+            timeout_s=min(timeout_s, 10),
+        )
+        with _SESSION_LOCK:
+            _SESSIONS[url] = (sid, time.monotonic())
+        return sid
 
 
 def call_mcphub_tool(
@@ -120,11 +142,12 @@ def call_mcphub_tool(
         "params": {"name": tool_name, "arguments": arguments or {}},
     }
     for attempt in range(2):
+        sid = ""
         try:
             sid = _ensure_session(url, token, timeout_s)
             code, _hdrs, raw = _post_json(url, body, token=token, session_id=sid, timeout_s=timeout_s)
             if code in (400, 404) and attempt == 0:
-                _invalidate_session(url)
+                _invalidate_session(url, sid)
                 continue
             if code >= 400:
                 return {"ok": False, "error": f"MCPHub HTTP {code}: {raw[:240]}"}
@@ -137,7 +160,8 @@ def call_mcphub_tool(
             return {"ok": True, "result": result}
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, RuntimeError) as exc:
             if attempt == 0:
-                _invalidate_session(url)
+                if sid:
+                    _invalidate_session(url, sid)
                 continue
             return {"ok": False, "error": str(exc)}
     return {"ok": False, "error": "MCPHub request failed after session retry."}

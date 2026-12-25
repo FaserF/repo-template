@@ -88,15 +88,21 @@ def _load_state() -> dict[str, Any]:
     return {"runs": []}
 
 
+_STATE_LOCK = threading.Lock()
+
+
 def _save_run(summary: dict[str, Any]) -> None:
-    state = _load_state()
-    runs = list(state.get("runs") or [])
-    runs.append(summary)
-    state["runs"] = runs[-10:]
-    state["last_run"] = summary
-    p = _state_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+    with _STATE_LOCK:
+        state = _load_state()
+        runs = list(state.get("runs") or [])
+        runs.append(summary)
+        state["runs"] = runs[-10:]
+        state["last_run"] = summary
+        p = _state_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(p)
 
 
 def resolve_execution_mode(
@@ -361,7 +367,7 @@ def dispatch_fswarm(
         fleet_map = {str(n.get("name") or "").lower(): n for n in fleet_status(timeout=3.0)}
 
     cb_lock = threading.Lock()
-    failures: dict[str, int] = {}
+    failures: dict[tuple[str, str], int] = {}
     results: list[dict[str, Any]] = []
 
     def _run_one(task: dict[str, Any]) -> dict[str, Any]:
@@ -374,12 +380,14 @@ def dispatch_fswarm(
                 "output": f"Approval required before dispatching to {task['target_node']}.",
                 "elapsed_ms": int((time.monotonic() - started) * 1000),
             }
+        target_key = str(task.get("target_node") or "").strip().lower()
         attempts: list[dict[str, Any]] = []
         for backend in task["fallback_chain"]:
             if backend == "native_swarm":
                 continue
+            cb_key = (backend, target_key)
             with cb_lock:
-                if backend != "local_flash" and failures.get(backend, 0) >= 2:
+                if backend != "local_flash" and failures.get(cb_key, 0) >= 2:
                     attempts.append({"backend": backend, "skipped": "circuit_open"})
                     continue
             try:
@@ -398,7 +406,7 @@ def dispatch_fswarm(
                         "elapsed_ms": int((time.monotonic() - started) * 1000),
                     }
                 with cb_lock:
-                    failures[backend] = 0
+                    failures[cb_key] = 0
                 attempts.append({"backend": backend, "ok": True})
                 return {
                     "id": task["id"], "title": task["title"], "ok": True,
@@ -411,11 +419,12 @@ def dispatch_fswarm(
 
                 log_event("warning", f"fswarm.{backend}", f"Subtask '{task['id']}' failed on {backend}: {exc}", error=exc, emit_stderr=False)
                 with cb_lock:
-                    failures[backend] = failures.get(backend, 0) + 1
-                    tripped = failures[backend] >= 2
+                    failures[cb_key] = failures.get(cb_key, 0) + 1
+                    tripped = failures[cb_key] >= 2
                 attempts.append({"backend": backend, "ok": False, "error": str(exc)[:200]})
                 if tripped:
-                    log_event("warning", f"fswarm.{backend}", f"Circuit breaker opened for {backend} after 2 failures.", emit_stderr=False)
+                    label = f"{backend}:{target_key}" if target_key else backend
+                    log_event("warning", f"fswarm.{backend}", f"Circuit breaker opened for {label} after 2 failures.", emit_stderr=False)
         return {
             "id": task["id"], "title": task["title"], "ok": False,
             "needs_local_fallback": True, "backend_used": None,
