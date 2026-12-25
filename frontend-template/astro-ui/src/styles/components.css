@@ -2,6 +2,7 @@
   .faserf-hero {
     position: relative;
     padding-block: clamp(3rem, 7vw, 5.75rem) clamp(2.25rem, 4.5vw, 3.75rem);
+    view-transition-name: faserf-hero;
   }
 
   .faserf-hero__eyebrow {
@@ -77,18 +78,18 @@
   }
 
   .faserf-btn--primary {
-    background: oklch(from var(--faserf-accent) 0.45 c h);
+    background: var(--faserf-accent);
     border-color: transparent;
-    color: #ffffff;
+    color: var(--faserf-on-accent);
   }
 
   .faserf-btn--primary:hover {
-    background: oklch(from var(--faserf-accent) 0.50 c h);
+    background: color-mix(in oklch, var(--faserf-accent) 90%, var(--faserf-text));
     transform: translate3d(0, -1px, 0);
   }
 
   .faserf-btn--primary:active {
-    background: oklch(from var(--faserf-accent) 0.40 c h);
+    background: color-mix(in oklch, var(--faserf-accent) 84%, #000000);
     transform: scale(0.97);
   }
 

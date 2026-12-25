@@ -72,38 +72,31 @@ header.header {
   height: var(--sl-nav-height, 3.5rem);
   min-height: var(--sl-nav-height, 3.5rem);
   background: var(--sl-color-bg-nav);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(var(--faserf-glass-blur-heavy, 22px)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--faserf-glass-blur-heavy, 22px)) saturate(180%);
   border-bottom: 1px solid var(--sl-color-hairline-light);
+  view-transition-name: faserf-navbar;
 }
 
 .hero {
   animation: faserf-fade-up 420ms var(--faserf-spring, cubic-bezier(0.22, 1, 0.36, 1)) both;
   padding-block: clamp(2rem, 5vw, 4rem);
+  view-transition-name: faserf-hero;
+}
+
+.hero .image {
+  view-transition-name: faserf-artwork;
 }
 
 .hero h1 {
   font-size: clamp(2.1rem, 4.4vw, 3.6rem);
   letter-spacing: -0.03em;
   line-height: 1.08;
-  background: linear-gradient(135deg, var(--sl-color-text) 55%, var(--sl-color-accent-high));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-:root[data-theme="light"] .hero h1 {
-  background: linear-gradient(135deg, var(--faserf-text, #09090b) 55%, var(--sl-color-accent));
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--sl-color-text);
 }
 
 @media (forced-colors: active) {
-  .hero h1,
-  :root[data-theme="light"] .hero h1 {
-    background: none;
-    -webkit-text-fill-color: CanvasText;
+  .hero h1 {
     color: CanvasText;
   }
 }
@@ -135,8 +128,10 @@ header.header {
     background-color 180ms ease;
 }
 
-@view-transition {
-  navigation: auto;
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   @view-transition {
@@ -176,19 +171,21 @@ details.faserf-collapsible {
   margin: 1rem 0;
   padding: 0.85rem 1.1rem;
   border-radius: 14px;
-  border: 1px solid var(--sl-color-hairline);
-  border-left: 4px solid var(--sl-color-accent);
-  background: var(--sl-color-gray-6);
+  border: 1px solid color-mix(in oklch, var(--sl-color-accent) 34%, var(--sl-color-hairline));
+  background: color-mix(in oklch, var(--sl-color-accent) 6%, var(--sl-color-gray-6));
   box-shadow: var(--faserf-inner-highlight);
 }
 details.faserf-collapsible--tip {
-  border-left-color: var(--faserf-ok, oklch(0.72 0.16 150));
+  border-color: color-mix(in oklch, var(--faserf-ok, oklch(0.72 0.16 150)) 38%, var(--sl-color-hairline));
+  background: color-mix(in oklch, var(--faserf-ok, oklch(0.72 0.16 150)) 7%, var(--sl-color-gray-6));
 }
 details.faserf-collapsible--caution {
-  border-left-color: var(--faserf-warn, oklch(0.79 0.16 75));
+  border-color: color-mix(in oklch, var(--faserf-warn, oklch(0.79 0.16 75)) 40%, var(--sl-color-hairline));
+  background: color-mix(in oklch, var(--faserf-warn, oklch(0.79 0.16 75)) 8%, var(--sl-color-gray-6));
 }
 details.faserf-collapsible--danger {
-  border-left-color: var(--faserf-err, oklch(0.68 0.19 25));
+  border-color: color-mix(in oklch, var(--faserf-err, oklch(0.68 0.19 25)) 40%, var(--sl-color-hairline));
+  background: color-mix(in oklch, var(--faserf-err, oklch(0.68 0.19 25)) 8%, var(--sl-color-gray-6));
 }
 details.faserf-collapsible > summary {
   cursor: pointer;

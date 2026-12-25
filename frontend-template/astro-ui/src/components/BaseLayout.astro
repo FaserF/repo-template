@@ -16,7 +16,7 @@ export interface Props {
   accentColor?: string;
   robots?: string;
   eco?: "ha" | "jellyfin" | "infra" | "app" | "nexscore" | "switchcraft";
-  brand?: "default" | "indigo-emerald" | "navy-cyan" | "fintech" | "media" | "infra";
+  brand?: "default" | "indigo-emerald" | "navy-cyan" | "fintech" | "media" | "infra" | "coral";
   defaultTheme?: "auto" | "dark" | "light";
   manifest?: string;
   pwaSwUrl?: string;
@@ -175,20 +175,26 @@ const computedOnAccent = computeOnAccent(accentColor);
     <script is:inline>
       (() => {
         const initInteractive = () => {
-          const nav = document.querySelector(".faserf-navbar");
-          const bar = document.getElementById("faserf-scroll-progress");
-          const onScroll = () => {
-            const y = window.scrollY;
-            if (nav) nav.classList.toggle("is-scrolled", y > 16);
-            if (bar) {
-              const max = document.documentElement.scrollHeight - window.innerHeight;
-              bar.style.transform = `scaleX(${max > 0 ? Math.min(1, Math.max(0, y / max)) : 0})`;
+          const supportsScrollTimeline =
+            typeof CSS !== "undefined" &&
+            typeof CSS.supports === "function" &&
+            CSS.supports("animation-timeline", "scroll()");
+          if (!supportsScrollTimeline) {
+            const nav = document.querySelector(".faserf-navbar");
+            const bar = document.getElementById("faserf-scroll-progress");
+            const onScroll = () => {
+              const y = window.scrollY;
+              if (nav) nav.classList.toggle("is-scrolled", y > 16);
+              if (bar) {
+                const max = document.documentElement.scrollHeight - window.innerHeight;
+                bar.style.transform = `scaleX(${max > 0 ? Math.min(1, Math.max(0, y / max)) : 0})`;
+              }
+            };
+            onScroll();
+            if (!window.__faserfScrollBound) {
+              window.__faserfScrollBound = true;
+              window.addEventListener("scroll", onScroll, { passive: true });
             }
-          };
-          onScroll();
-          if (!window.__faserfScrollBound) {
-            window.__faserfScrollBound = true;
-            window.addEventListener("scroll", onScroll, { passive: true });
           }
           if (
             !window.__faserfSpotlightBound &&
@@ -249,15 +255,48 @@ const computedOnAccent = computeOnAccent(accentColor);
         [data-reveal] {
           opacity: 1;
           transform: translate3d(0, 0, 0);
-          transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-          transition-delay: var(--reveal-delay, 0ms);
         }
-        [data-reveal].is-revealed {
-          opacity: 1;
-          transform: translate3d(0, 0, 0);
+        @keyframes faserf-reveal-in {
+          from {
+            opacity: 0;
+            transform: translate3d(0, 18px, 0);
+          }
+          to {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+          }
+        }
+        @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+          @supports ((animation-timeline: view()) and (animation-range: entry)) {
+            [data-reveal] {
+              animation: faserf-reveal-in linear both;
+              animation-timeline: view();
+              animation-range: entry 0% cover 24%;
+              animation-delay: var(--reveal-delay, 0ms);
+            }
+          }
+          @supports not ((animation-timeline: view()) and (animation-range: entry)) {
+            [data-reveal]:not(.is-revealed) {
+              opacity: 0;
+              transform: translate3d(0, 14px, 0);
+              transition:
+                opacity 360ms var(--faserf-ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)),
+                transform 420ms var(--faserf-ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1));
+              transition-delay: var(--reveal-delay, 0ms);
+            }
+            [data-reveal].is-revealed {
+              opacity: 1;
+              transform: translate3d(0, 0, 0);
+            }
+          }
         }
         @media (prefers-reduced-motion: reduce) {
-          [data-reveal] { opacity: 1; transform: none; transition: none; }
+          [data-reveal] {
+            opacity: 1 !important;
+            transform: none !important;
+            animation: none !important;
+            transition: none !important;
+          }
         }
       </style>
     )}
@@ -268,7 +307,12 @@ const computedOnAccent = computeOnAccent(accentColor);
             const nodes = document.querySelectorAll("[data-reveal]");
             if (!nodes.length) return;
             const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            if (reduced || !("IntersectionObserver" in window)) {
+            const supportsViewTimeline =
+              typeof CSS !== "undefined" &&
+              typeof CSS.supports === "function" &&
+              CSS.supports("animation-timeline", "view()") &&
+              CSS.supports("animation-range", "entry");
+            if (reduced || supportsViewTimeline || !("IntersectionObserver" in window)) {
               nodes.forEach((el) => el.classList.add("is-revealed"));
               return;
             }
@@ -283,27 +327,12 @@ const computedOnAccent = computeOnAccent(accentColor);
               },
               { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
             );
-            const revealVisible = () => {
-              const vh = window.innerHeight || 900;
-              nodes.forEach((el) => {
-                if (el.classList.contains("is-revealed")) return;
-                const r = el.getBoundingClientRect();
-                if (r.top < vh * 1.05) {
-                  el.classList.add("is-revealed");
-                  io.unobserve(el);
-                }
-              });
-            };
             nodes.forEach((el) => {
               const r = el.getBoundingClientRect();
               if (r.top < (window.innerHeight || 900) * 1.05) el.classList.add("is-revealed");
               else io.observe(el);
             });
-            if (!window.__faserfRevealScrollBound) {
-              window.__faserfRevealScrollBound = true;
-              window.addEventListener("scroll", revealVisible, { passive: true });
-            }
-            window.addEventListener("beforeprint", () => nodes.forEach((el) => el.classList.add("is-revealed")));
+            window.addEventListener("beforeprint", () => nodes.forEach((el) => el.classList.add("is-revealed")), { once: true });
           };
           initReveal();
           document.addEventListener("astro:page-load", initReveal);

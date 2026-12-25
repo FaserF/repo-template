@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AmbientRibbonEngine } from "@faserf/ui-core";
+import { readMeshMotionState } from "./mesh-backdrop-shared";
 
 export interface MeshBackdropProps {
   colors?: [string, string, string];
@@ -10,12 +11,19 @@ export interface MeshBackdropProps {
   resolutionScale?: number;
 }
 
+// AmbientRibbonEngine.interpolateColor expects #rrggbb strings for smooth RGB crossfading.
+const DEFAULT_CANVAS_COLORS: [string, string, string] = [
+  "#4873de",
+  "#864ad2",
+  "#00958f",
+];
+
 /**
  * GPU-composited ambient ribbon backdrop powered by @faserf/ui-core AmbientRibbonEngine.
- * Automatically solid #000000 in OLED mode and static under reduced motion.
+ * Shares reduced-motion / low-perf detection with LiquidMeshBackdrop.
  */
 export function MeshBackdrop({
-  colors = ["#4873de", "#864ad2", "#00958f"],
+  colors = DEFAULT_CANVAS_COLORS,
   toColors,
   crossfadeProgress = 0,
   oled = false,
@@ -24,13 +32,7 @@ export function MeshBackdrop({
 }: MeshBackdropProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<AmbientRibbonEngine | null>(null);
-
-  const prefersReduced =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const lowPerf =
-    typeof document !== "undefined" &&
-    document.documentElement.classList.contains("faserf-low-perf");
+  const { prefersReduced, lowPerf } = readMeshMotionState();
 
   useEffect(() => {
     if (oled || !canvasRef.current) return;

@@ -2,136 +2,31 @@ import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
 import picomatch from "picomatch";
+import {
+  splitFrontmatter as sharedSplitFrontmatter,
+  deriveDocTitle,
+  stripLeadingDuplicateH1,
+  convertGithubAlerts,
+  convertMermaidFencesToHtml,
+} from "../../frontend-template/astro-ui/src/lib/docs-preprocess.mjs";
 import { extractProjectReference } from "./extract-project-ref.mjs";
 
+export { convertMermaidFencesToHtml };
+
 export function splitFrontmatter(markdown) {
-  const norm = String(markdown || "").replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
-  if (!norm.startsWith("---\n")) return { data: {}, body: norm };
-  const end = norm.indexOf("\n---\n", 4);
-  if (end === -1) return { data: {}, body: norm };
-  try {
-    const data = yaml.load(norm.slice(4, end)) || {};
-    return { data: typeof data === "object" ? data : {}, body: norm.slice(end + 5) };
-  } catch {
-    return { data: {}, body: norm };
-  }
+  return sharedSplitFrontmatter(markdown, yaml.load);
 }
 
 export function deriveTitle(filePath, fm, body) {
-  if (fm.title) return String(fm.title).trim();
-  const h1 = body.match(/^#\s+(.+)$/m);
-  if (h1) return h1[1].replace(/[*_`]/g, "").trim();
-  const base = path.basename(filePath, path.extname(filePath));
-  if (base.toLowerCase() === "index") return "Overview";
-  return base.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function stripLeadingDuplicateH1(body, title) {
-  const normTitle = title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const lines = body.replace(/^\n+/, "").split("\n");
-  if (lines[0] && /^#\s+/.test(lines[0])) {
-    const h1Text = lines[0].replace(/^#\s+/, "").replace(/[*_`]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    if (h1Text === normTitle || h1Text.length > 0) {
-      return lines.slice(1).join("\n").replace(/^\n+/, "");
-    }
-  }
-  return body;
+  return deriveDocTitle(filePath, fm, body, "Overview");
 }
 
 export function convertGithubAlertsToHtml(markdown) {
-  const lines = String(markdown || "").split("\n");
-  const out = [];
-  let inFence = false;
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (/^\s*(?:`{3,}|~{3,})/.test(line)) {
-      inFence = !inFence;
-      out.push(line);
-      continue;
-    }
-    if (inFence) {
-      out.push(line);
-      continue;
-    }
-    const m = line.match(/^\s*>\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i);
-    if (m) {
-      const kind = m[1].toLowerCase();
-      const bodyLines = [];
-      if (m[2].trim()) bodyLines.push(m[2].trim());
-      while (i + 1 < lines.length && /^\s*>/.test(lines[i + 1])) {
-        i += 1;
-        bodyLines.push(lines[i].replace(/^\s*>\s?/, ""));
-      }
-      out.push(`<aside class="wt-alert wt-alert--${kind}" role="note">`);
-      out.push(`<span class="wt-alert__title">${m[1].toUpperCase()}</span>`);
-      out.push("");
-      out.push(...bodyLines);
-      out.push("");
-      out.push(`</aside>`);
-      continue;
-    }
-    out.push(line);
-  }
-  return out.join("\n");
-}
-
-export function convertMermaidFencesToHtml(markdown) {
-  const lines = String(markdown || "").split("\n");
-  const out = [];
-  let fenceChar = "";
-  let fenceLen = 0;
-  let inMermaid = false;
-  let mermaidLines = [];
-  let mermaidOpenLine = "";
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (!fenceChar) {
-      const openMatch = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
-      if (openMatch) {
-        const marker = openMatch[1];
-        const info = openMatch[2].trim().toLowerCase();
-        fenceChar = marker[0];
-        fenceLen = marker.length;
-        if (/^mermaid(?:\s|$)/.test(info)) {
-          inMermaid = true;
-          mermaidLines = [];
-          mermaidOpenLine = line;
-        } else {
-          out.push(line);
-        }
-        continue;
-      }
-      out.push(line);
-      continue;
-    }
-
-    const closeRe = new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`);
-    if (closeRe.test(line)) {
-      if (inMermaid) {
-        const b64 = Buffer.from(mermaidLines.join("\n"), "utf-8").toString("base64");
-        out.push(
-          `<div class="wt-mermaid" data-wt-mermaid data-mermaid-b64="${b64}"><pre class="mermaid"></pre></div>`
-        );
-        inMermaid = false;
-        mermaidLines = [];
-        mermaidOpenLine = "";
-      } else {
-        out.push(line);
-      }
-      fenceChar = "";
-      fenceLen = 0;
-      continue;
-    }
-
-    if (inMermaid) mermaidLines.push(line);
-    else out.push(line);
-  }
-
-  if (inMermaid) {
-    out.push(mermaidOpenLine, ...mermaidLines);
-  }
-  return out.join("\n");
+  return convertGithubAlerts(markdown, {
+    format: "html",
+    classPrefix: "wt-alert",
+    allowLegacyBold: false,
+  });
 }
 
 function walkFiles(dir, out = []) {
@@ -175,30 +70,27 @@ export function ingestWebsiteDocs({
   };
 
   if (fs.existsSync(docsSrc) && fs.statSync(docsSrc).isDirectory()) {
-    const all = walkFiles(docsSrc);
     const mdSet = new Set();
-    for (const f of all) {
+    for (const f of walkFiles(docsSrc)) {
       const rel = path.relative(docsSrc, f).replace(/\\/g, "/");
       if (rel.toLowerCase() === "index.html") continue;
       if (excludeMatchers.some((m) => m(rel))) continue;
-      if (/\.(?:png|jpe?g|webp|gif|svg|ico)$/i.test(rel)) {
-        copyDocAsset(f, rel);
-      } else if (/\.(?:md|mdx)$/i.test(rel)) {
-        mdSet.add(rel);
-      }
+      if (/\.(?:png|jpe?g|webp|gif|svg|ico)$/i.test(rel)) copyDocAsset(f, rel);
+      else if (/\.(?:md|mdx)$/i.test(rel)) mdSet.add(rel);
     }
 
     const validSlugs = new Set([...mdSet].map(slugFromRel));
+    const cleanRepo = String(repoUrl || "").replace(/\/+$/, "");
+
     for (const rel of [...mdSet].sort()) {
       const srcPath = path.join(docsSrc, rel);
       const raw = fs.readFileSync(srcPath, "utf-8");
       const { data, body: rawBody } = splitFrontmatter(raw);
       const title = deriveTitle(srcPath, data, rawBody);
-      let body = stripLeadingDuplicateH1(rawBody, title);
+      let body = stripLeadingDuplicateH1(rawBody, title, { stripAny: true });
       body = convertGithubAlertsToHtml(body);
       body = convertMermaidFencesToHtml(body);
       const relDir = path.posix.dirname(rel);
-      const cleanRepo = String(repoUrl || "").replace(/\/+$/, "");
 
       body = body.replace(/(!?\[[^\]]*\]\()([^)\s]+)([^)]*\))/g, (match, pre, target, post) => {
         if (/^(?:https?:|\/\/|data:|mailto:|tel:|#)/i.test(target)) return match;
@@ -215,9 +107,7 @@ export function ingestWebsiteDocs({
           }
           return match;
         }
-        if (isImg) {
-          return `${pre}${basePrefix}/docs-assets/${resolved}${post}`.replace(/\/+/g, "/");
-        }
+        if (isImg) return `${pre}${basePrefix}/docs-assets/${resolved}${post}`.replace(/\/+/g, "/");
         if (/\.(?:md|mdx)$/i.test(resolved)) {
           const s = slugFromRel(resolved);
           if (validSlugs.has(s)) {
@@ -259,8 +149,9 @@ export function ingestWebsiteDocs({
     { enabled: docsCfg?.include_architecture !== false, file: "ARCHITECTURE.md", slug: "architecture", title: "Architecture", order: 30 },
     { enabled: true, file: "THIRD_PARTY_NOTICES.md", slug: "third-party-notices", title: "Third-Party Notices", order: 95 },
   ];
+
   const sanitizeRootExtra = (markdown, title) => {
-    let body = stripLeadingDuplicateH1(markdown, title);
+    let body = stripLeadingDuplicateH1(markdown, title, { stripAny: true });
     const cleanRepo = String(repoUrl || "").replace(/\/+$/, "");
     let inFence = false;
     body = body.split("\n").map((line) => {

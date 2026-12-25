@@ -1,0 +1,20 @@
+---
+import WebsiteLayout from "../layouts/WebsiteLayout.astro";
+import TokenMotionStudio from "@faserf/astro-ui/components/TokenMotionStudio.astro";
+import { loadWebsiteConfig } from "../lib/config";
+
+const cfg = loadWebsiteConfig();
+const defaultEco = cfg.theme?.eco || "app";
+const defaultMode = cfg.theme?.default_mode === "light" ? "light" : "dark";
+---
+
+<WebsiteLayout
+  title={`Interactive Studio v11 · ${cfg.site.title}`}
+  description="Interactive OKLCH token, spring physics curve, OLED zero-blur, and device-tier studio."
+>
+  <TokenMotionStudio
+    id="token-motion-studio"
+    defaultEco={defaultEco}
+    defaultMode={defaultMode}
+  />
+</WebsiteLayout>

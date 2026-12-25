@@ -42,6 +42,7 @@
     overflow-x: clip;
     padding-block: clamp(2.5rem, 6vw, 5rem) clamp(2rem, 4vw, 3.5rem);
     text-align: center;
+    view-transition-name: faserf-hero;
   }
   .faserf-hero-stage__inner {
     display: flex;
@@ -83,10 +84,7 @@
     font-weight: 800;
   }
   .faserf-hero-stage__gradient {
-    background: linear-gradient(125deg, var(--faserf-text) 0%, var(--faserf-accent-text) 65%, var(--faserf-accent) 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: var(--faserf-accent-text);
   }
   .faserf-hero-stage__subtitle {
     margin: 0 0 var(--faserf-space-xl, 2rem);
@@ -103,11 +101,6 @@
     gap: var(--faserf-space-sm, 0.75rem);
     margin-bottom: var(--faserf-space-xl, 2rem);
   }
-  @media (max-width: 960px) {
-    .faserf-hero-stage__title { min-height: 2.2em; }
-    .faserf-hero-stage__subtitle { min-height: 6.8em; }
-    .faserf-hero-stage__actions { min-height: 108px; }
-  }
   .faserf-stage-frame {
     position: relative;
     width: 100%;
@@ -117,6 +110,7 @@
     border-radius: var(--faserf-radius-xl, 20px);
     border: 1px solid var(--faserf-border-strong);
     background: var(--faserf-surface);
+    view-transition-name: faserf-artwork;
   }
   .faserf-stage-frame img {
     display: block;

@@ -16,6 +16,7 @@
     "./styles.css": "./src/styles/astro-ui.css",
     "./i18n": "./src/lib/i18n.ts",
     "./icons": "./src/lib/icons.ts",
+    "./docs-preprocess": "./src/lib/docs-preprocess.mjs",
     "./components/*": "./src/components/*",
     "./components/Icon.astro": "./src/components/Icon.astro",
     "./components/ProductHeroStage.astro": "./src/components/ProductHeroStage.astro",
@@ -29,7 +30,8 @@
     "./components/LegalPrivacy.astro": "./src/components/LegalPrivacy.astro",
     "./components/QuickInstallTabs.astro": "./src/components/QuickInstallTabs.astro",
     "./components/HaMockStudio.astro": "./src/components/HaMockStudio.astro",
-    "./components/ConfigGeneratorStudio.astro": "./src/components/ConfigGeneratorStudio.astro"
+    "./components/ConfigGeneratorStudio.astro": "./src/components/ConfigGeneratorStudio.astro",
+    "./components/TokenMotionStudio.astro": "./src/components/TokenMotionStudio.astro"
   },
   "files": [
     "src/"

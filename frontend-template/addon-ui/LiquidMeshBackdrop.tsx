@@ -1,3 +1,5 @@
+import { DEFAULT_MESH_CSS_FALLBACKS, resolveMeshIntensity } from "./mesh-backdrop-shared";
+
 export interface LiquidMeshBackdropProps {
   enabled?: boolean;
   amoledBlack?: boolean;
@@ -9,27 +11,24 @@ export interface LiquidMeshBackdropProps {
   className?: string;
 }
 
-const FALLBACK_DOMINANT = "var(--faserf-media-accent-fallback)";
-const FALLBACK_VIBRANT = "var(--faserf-accent)";
-const FALLBACK_MUTED = "var(--faserf-info)";
-
 /**
  * GPU-friendly 3-orb Liquid Glass ambient mesh backdrop driven by artwork palette colors.
- * Respects OLED black mode, performance intensity, and prefers-reduced-motion.
+ * Shares palette defaults and reduced-motion / low-perf detection with MeshBackdrop.
  */
 export function LiquidMeshBackdrop({
   enabled = true,
   amoledBlack = false,
-  dominantHex = FALLBACK_DOMINANT,
-  vibrantHex = FALLBACK_VIBRANT,
-  mutedHex = FALLBACK_MUTED,
+  dominantHex = DEFAULT_MESH_CSS_FALLBACKS.dominant,
+  vibrantHex = DEFAULT_MESH_CSS_FALLBACKS.vibrant,
+  mutedHex = DEFAULT_MESH_CSS_FALLBACKS.muted,
   intensity = "full",
   position = "fixed",
   className = "",
 }: LiquidMeshBackdropProps) {
   const posClass = position === "fixed" ? "fixed inset-0" : "absolute inset-0";
+  const effective = resolveMeshIntensity(enabled, amoledBlack, intensity);
 
-  if (amoledBlack) {
+  if (effective === "oled") {
     return (
       <div
         aria-hidden="true"
@@ -40,7 +39,7 @@ export function LiquidMeshBackdrop({
     );
   }
 
-  if (!enabled || intensity === "off") {
+  if (effective === "off") {
     return (
       <div
         aria-hidden="true"
@@ -51,7 +50,7 @@ export function LiquidMeshBackdrop({
     );
   }
 
-  const isFull = intensity === "full";
+  const isFull = effective === "full";
   const orbOpacity = isFull ? "opacity-[0.34]" : "opacity-[0.18]";
   const orb2Opacity = isFull ? "opacity-[0.24]" : "opacity-[0.12]";
   const orb3Opacity = isFull ? "opacity-[0.18]" : "opacity-[0.10]";
@@ -62,7 +61,7 @@ export function LiquidMeshBackdrop({
     <div
       aria-hidden="true"
       data-testid="liquid-mesh-backdrop"
-      data-intensity={intensity}
+      data-intensity={effective}
       className={`pointer-events-none ${posClass} z-0 overflow-hidden bg-[var(--faserf-bg)] transition-opacity duration-500 ease-out ${className}`}
     >
       <style>{`

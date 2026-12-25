@@ -6,6 +6,7 @@
 
 <div class="faserf-theme-control" role="group" aria-label="Theme mode" data-faserf-theme-control>
   <div class="faserf-theme-seg">
+    <span class="faserf-theme-indicator" aria-hidden="true" data-theme-indicator></span>
     <button type="button" class="faserf-theme-btn" data-theme-choice="auto" aria-pressed="true" title="Follow system theme">
       Auto
     </button>
@@ -52,12 +53,31 @@
       /* ignore storage errors */
     }
 
+    const positionIndicator = (root: Element, immediate = false) => {
+      const seg = root.querySelector<HTMLElement>('.faserf-theme-seg');
+      const indicator = root.querySelector<HTMLElement>('[data-theme-indicator]');
+      const activeBtn = root.querySelector<HTMLButtonElement>('[data-theme-choice].is-active');
+      if (!seg || !indicator || !activeBtn) return;
+      const offset = activeBtn.offsetLeft;
+      const width = activeBtn.offsetWidth;
+      if (immediate) indicator.style.transition = 'none';
+      indicator.style.width = `${width}px`;
+      indicator.style.transform = `translate3d(${offset}px, 0, 0)`;
+      indicator.classList.add('is-ready');
+      if (immediate) {
+        // Force style commit before restoring animated transitions
+        void indicator.offsetWidth;
+        indicator.style.transition = '';
+      }
+    };
+
     for (const root of document.querySelectorAll('[data-faserf-theme-control]')) {
       for (const btn of root.querySelectorAll<HTMLButtonElement>('[data-theme-choice]')) {
         const active = btn.dataset.themeChoice === mode;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         btn.classList.toggle('is-active', active);
       }
+      positionIndicator(root);
       const oledBtn = root.querySelector<HTMLButtonElement>('[data-oled-toggle]');
       if (oledBtn) {
         const enabled = effective === 'dark';
@@ -123,6 +143,7 @@
     flex-shrink: 0;
   }
   .faserf-theme-seg {
+    position: relative;
     display: inline-flex;
     align-items: center;
     padding: 2px;
@@ -130,8 +151,28 @@
     border: 1px solid var(--sl-color-hairline);
     background: var(--sl-color-gray-6);
   }
+  .faserf-theme-indicator {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 0;
+    border-radius: 999px;
+    background: var(--faserf-accent);
+    pointer-events: none;
+    opacity: 0;
+    transition:
+      transform var(--faserf-spring-tab-pill-duration, 320ms) var(--faserf-spring-tab-pill, cubic-bezier(0.22, 1, 0.36, 1)),
+      width var(--faserf-spring-tab-pill-duration, 320ms) var(--faserf-spring-tab-pill, cubic-bezier(0.22, 1, 0.36, 1)),
+      opacity 120ms ease;
+    will-change: transform, width;
+  }
+  .faserf-theme-indicator.is-ready {
+    opacity: 1;
+  }
   .faserf-theme-btn,
   .faserf-oled-btn {
+    position: relative;
+    z-index: 1;
     appearance: none;
     border: 0;
     background: transparent;
@@ -153,8 +194,13 @@
     color: var(--sl-color-text);
   }
   .faserf-theme-btn.is-active {
-    background: var(--faserf-accent);
+    background: transparent;
     color: var(--faserf-on-accent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .faserf-theme-indicator {
+      transition: none;
+    }
   }
   .faserf-oled-btn {
     border: 1px solid var(--sl-color-hairline);

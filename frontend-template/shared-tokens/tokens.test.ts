@@ -9,7 +9,7 @@ const tokensPath = path.join(__dirname, "faserf-tokens.json");
 const tokens = JSON.parse(fs.readFileSync(tokensPath, "utf-8"));
 const ANDROID_DESIGN_TOKENS_DIR = path.resolve(
   __dirname,
-  "../../android-packages/design-tokens/src/main/kotlin/de/faserf/designsystem/tokens"
+  "../../android-packages/design-tokens/src/main/kotlin/de/faserf/tokens"
 );
 
 interface OklchColor {

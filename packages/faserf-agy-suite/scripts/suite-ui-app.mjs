@@ -22,6 +22,34 @@ export function bootSuiteApp(createBridge) {
   const feQueue = [];
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const setSafeHtml = (el, html) => {
+    if (!el) return;
+    if (typeof DOMParser === "undefined") { el.textContent = ""; return; }
+    const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+    doc.body.querySelectorAll("script,iframe,object,embed,link,meta,base").forEach((n) => n.remove());
+    doc.body.querySelectorAll("*").forEach((n) => {
+      for (const a of Array.from(n.attributes)) {
+        const k = a.name.toLowerCase();
+        if (k.startsWith("on") || k === "srcdoc" || ((k === "href" || k === "src") && /^\s*(?:javascript|vbscript|data):/i.test(a.value))) n.removeAttribute(a.name);
+      }
+    });
+    el.replaceChildren(...doc.body.childNodes);
+  };
+  const runSuiteVt = (fn) => {
+    const rm = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (rm || typeof document.startViewTransition !== "function") { fn(); return; }
+    try { document.startViewTransition(fn); } catch { fn(); }
+  };
+  const syncTabThumb = () => {
+    const nav = document.getElementById("tabs");
+    const active = nav?.querySelector("[role='tab'][aria-selected='true']");
+    if (!nav || !active || !active.offsetWidth) return;
+    nav.style.setProperty("--tx", `${active.offsetLeft}px`);
+    nav.style.setProperty("--ty", `${active.offsetTop}px`);
+    nav.style.setProperty("--tw", `${active.offsetWidth}px`);
+    nav.style.setProperty("--th", `${active.offsetHeight}px`);
+    nav.dataset.thumbReady = "true";
+  };
   const statsUi = typeof createStatsHelpers === "function" ? createStatsHelpers(esc) : null;
   const toast = (msg, isErr = false) => {
     const el = document.getElementById("toast");
@@ -92,16 +120,19 @@ export function bootSuiteApp(createBridge) {
   };
 
   const switchTab = (tab, focusTab = false) => {
-    activeTab = tab;
-    document.querySelectorAll("#tabs [role='tab']").forEach((b) => {
-      const sel = b.dataset.tab === tab;
-      b.classList.toggle("active", sel); b.setAttribute("aria-selected", sel ? "true" : "false"); b.setAttribute("tabindex", sel ? "0" : "-1");
-      if (sel && focusTab) b.focus();
+    runSuiteVt(() => {
+      activeTab = tab;
+      document.querySelectorAll("#tabs [role='tab']").forEach((b) => {
+        const sel = b.dataset.tab === tab;
+        b.classList.toggle("active", sel); b.setAttribute("aria-selected", sel ? "true" : "false"); b.setAttribute("tabindex", sel ? "0" : "-1");
+        if (sel && focusTab) b.focus();
+      });
+      syncTabThumb();
+      document.getElementById("content")?.setAttribute("aria-labelledby", `tab-${tab}`);
+      if (tab === "logs") refreshLogsAndIssues();
+      if (["overview", "swarm", "logs"].includes(tab) && !statsData && !statsLoading) refreshStats();
+      render();
     });
-    document.getElementById("content")?.setAttribute("aria-labelledby", `tab-${tab}`);
-    if (tab === "logs") refreshLogsAndIssues();
-    if (["overview", "swarm", "logs"].includes(tab) && !statsData && !statsLoading) refreshStats();
-    render();
   };
 
   const refreshLogsAndIssues = async () => {
@@ -327,7 +358,7 @@ export function bootSuiteApp(createBridge) {
     on("lg-lvl", "change", (e) => { logLevel = e.target.value; refreshLogsAndIssues(); });
     on("btn-lg-copy", "click", () => { navigator.clipboard?.writeText(logJsonl).catch(() => {}); toast("JSONL copied"); });
     on("btn-lg-clr", "click", () => callTool("suite_logs_clear").then(() => { logRows = []; logJsonl = ""; render(); toast("Logs cleared"); }));
-    on("sk-filter", "input", (e) => { skillQuery = e.target.value; const grid = c.querySelector(".skills-grid"); if (grid && state) { grid.innerHTML = renderSkillsGridItems(state.skills || {}, skillQuery); bindSkillToggles(grid); } });
+    on("sk-filter", "input", (e) => { skillQuery = e.target.value; const grid = c.querySelector(".skills-grid"); if (grid && state) { setSafeHtml(grid, renderSkillsGridItems(state.skills || {}, skillQuery)); bindSkillToggles(grid); } });
     on("btn-reset-sk", "click", () => callTool("suite_reset_skills").then(() => toast("Skills reset")));
     bindSkillToggles(c);
     on("tr-sel", "change", (e) => callTool("suite_update_config", { key: "modules.fleet.prefer_transport", value: e.target.value }).then(() => toast("Transport updated")));
@@ -352,10 +383,13 @@ export function bootSuiteApp(createBridge) {
     const c = document.getElementById("content");
     if (!c) return;
     const views = { overview: () => renderOverview(cfg, mods, auth, skills, onCount), swarm: () => renderSwarm(mods), auth: () => renderAuth(cfg, auth), relay: () => renderRelay(mods), logs: () => renderLogsAndIssues(mods), skills: () => renderSkills(skills, onCount), ssh: () => renderSsh(mods), theme: () => renderTheme(mods) };
-    c.innerHTML = (views[activeTab] || views.overview)();
+    setSafeHtml(c, (views[activeTab] || views.overview)());
     bindTabHandlers(c);
+    syncTabThumb();
   }
 
+  window.addEventListener("resize", syncTabThumb);
+  requestAnimationFrame(syncTabThumb);
   document.getElementById("tabs")?.addEventListener("click", (e) => { const btn = e.target.closest("button[data-tab]"); if (btn) switchTab(btn.dataset.tab); });
   document.getElementById("tabs")?.addEventListener("keydown", (e) => { const tabs = [...document.querySelectorAll("#tabs [role='tab']")]; const i = tabs.indexOf(e.target.closest("[role='tab']")); if (i < 0) return; let n = -1; if (e.key === "ArrowRight") n = (i + 1) % tabs.length; else if (e.key === "ArrowLeft") n = (i - 1 + tabs.length) % tabs.length; else if (e.key === "Home") n = 0; else if (e.key === "End") n = tabs.length - 1; if (n >= 0) { e.preventDefault(); switchTab(tabs[n].dataset.tab, true); } });
   document.getElementById("opt-badge")?.addEventListener("click", () => switchTab("relay"));
@@ -363,5 +397,5 @@ export function bootSuiteApp(createBridge) {
   document.getElementById("relay-badge")?.addEventListener("click", () => switchTab("relay"));
   bridge.onToolInput?.(() => { const c = document.getElementById("content"); if (c && !state) c.setAttribute("aria-busy", "true"); });
   bridge.onToolResult((res) => { if (res?.structuredContent?.config) { state = res.structuredContent; if (!themeApplied) { applySavedTheme(state); themeApplied = true; } document.getElementById("content")?.removeAttribute("aria-busy"); render(); } });
-  bridge.connect().then(() => callTool("suite_get_config")).then(() => refreshStats()).catch((err) => { const c = document.getElementById("content"); if (c) c.innerHTML = `<div class="card muted">Failed to connect: ${esc(err?.message || err)}</div>`; });
+  bridge.connect().then(() => callTool("suite_get_config")).then(() => refreshStats()).catch((err) => { const c = document.getElementById("content"); if (c) { const box = document.createElement("div"); box.className = "card muted"; box.textContent = `Failed to connect: ${err?.message || err}`; c.replaceChildren(box); } });
 }

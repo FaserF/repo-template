@@ -10,7 +10,7 @@ import {
   redactDiagnosticsText,
   registerFaserfCustomCard,
 } from "./ha-ui/index";
-import { redactReportText } from "./addon-ui/dist/IssueReporterModal.js";
+import { redactReportText } from "./addon-ui/IssueReporterModal";
 
 describe("v6.2 harvested UI/UX helpers & theme fixes", () => {
   it("computes sparkline and smooth SVG bezier paths safely", () => {

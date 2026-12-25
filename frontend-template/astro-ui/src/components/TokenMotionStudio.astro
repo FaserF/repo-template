@@ -1,0 +1,368 @@
+---
+export interface Props { id?: string; heading?: string; lead?: string; defaultEco?: "app" | "ha" | "jellyfin" | "infra" | "nexscore" | "switchcraft"; defaultBrand?: "" | "indigo-emerald" | "navy-cyan" | "fintech" | "media" | "infra" | "coral"; defaultMode?: "light" | "dark" | "oled"; }
+const { id = "token-motion-studio", heading = "Token, Motion & Device-Tier Studio v11", lead = "Explore OKLCH ecosystem & brand presets, OLED zero-blur surfaces, real CSS linear() spring physics, 4 device-tier viewports, and 1-click exports.", defaultEco = "app", defaultBrand = "", defaultMode = "dark" } = Astro.props;
+
+const ECOS = [
+  { id: "app", label: "App", h: 265, c: 0.17, l: 0.58 },
+  { id: "ha", label: "Home Assistant", h: 240, c: 0.15, l: 0.6 },
+  { id: "jellyfin", label: "Jellyfin", h: 300, c: 0.2, l: 0.55 },
+  { id: "infra", label: "Infra", h: 190, c: 0.11, l: 0.6 },
+  { id: "nexscore", label: "NexScore", h: 150, c: 0.17, l: 0.62 },
+  { id: "switchcraft", label: "SwitchCraft", h: 30, c: 0.18, l: 0.6 },
+] as const;
+
+const BRANDS = [
+  { id: "indigo-emerald", label: "Indigo Emerald", h: 277, c: 0.205, l: 0.56 },
+  { id: "navy-cyan", label: "Navy Cyan", h: 215, c: 0.155, l: 0.78 },
+  { id: "fintech", label: "Fintech", h: 155, c: 0.17, l: 0.62 },
+  { id: "media", label: "Media", h: 300, c: 0.2, l: 0.55 },
+  { id: "infra", label: "Infra", h: 190, c: 0.11, l: 0.6 },
+  { id: "coral", label: "Coral", h: 15, c: 0.21, l: 0.6 },
+] as const;
+
+const SPRINGS = [
+  { id: "snappy", label: "snappy", ms: 356 },
+  { id: "fluid", label: "fluid", ms: 468 },
+  { id: "bouncy", label: "bouncy", ms: 484 },
+  { id: "tab-pill", label: "tab-pill", ms: 426 },
+  { id: "player-sheet", label: "player-sheet", ms: 630 },
+  { id: "spatial-snappy", label: "spatial-snappy", ms: 410 },
+  { id: "focus-glide", label: "focus-glide", ms: 356 },
+  { id: "predictive-back", label: "predictive-back", ms: 362 },
+] as const;
+
+const DEVICES = [
+  { id: "pixel", label: "Google Pixel 10 Pro" },
+  { id: "foldable", label: "Foldable 2-Pane" },
+  { id: "gtv", label: "Google TV 16 (10-ft D-pad Focus)" },
+  { id: "ha", label: "Home Assistant Ingress" },
+] as const;
+---
+
+<section class="faserf-section tms-root" id={id} data-tms-root data-default-eco={defaultEco} data-default-brand={defaultBrand} data-default-mode={defaultMode}>
+  <div class="faserf-container">
+    <h2 class="faserf-section__title">{heading}</h2>
+    <p class="faserf-section__lead">{lead}</p>
+
+    <div class="tms-shell">
+      <div class="tms-controls" aria-label="Studio controls">
+        <div class="tms-group">
+          <span class="tms-label">OKLCH Eco (6)</span>
+          <div class="tms-chip-row" role="group" aria-label="Ecosystem presets">
+            {ECOS.map((eco) => <button type="button" class={`tms-chip ${defaultEco === eco.id && !defaultBrand ? "is-active" : ""}`} data-tms-eco={eco.id} data-h={eco.h} data-c={eco.c} data-l={eco.l} aria-pressed={defaultEco === eco.id && !defaultBrand ? "true" : "false"}><span class="tms-swatch" style={`background:oklch(${eco.l} ${eco.c} ${eco.h})`} aria-hidden="true"></span><span>{eco.label}</span></button>)}
+          </div>
+        </div>
+        <div class="tms-group">
+          <span class="tms-label">Brand Presets (6 incl. coral)</span>
+          <div class="tms-chip-row" role="group" aria-label="Brand presets">
+            {BRANDS.map((brand) => <button type="button" class={`tms-chip ${defaultBrand === brand.id ? "is-active" : ""}`} data-tms-brand={brand.id} data-h={brand.h} data-c={brand.c} data-l={brand.l} aria-pressed={defaultBrand === brand.id ? "true" : "false"}><span class="tms-swatch" style={`background:oklch(${brand.l} ${brand.c} ${brand.h})`} aria-hidden="true"></span><span>{brand.label}</span></button>)}
+          </div>
+        </div>
+
+        <div class="tms-group tms-group--inline">
+          <div>
+            <span class="tms-label">Surface Mode</span>
+            <div class="tms-seg" role="group" aria-label="Surface mode">
+              <button type="button" class={`tms-seg__btn ${defaultMode === "light" ? "is-active" : ""}`} data-tms-mode="light" aria-pressed={defaultMode === "light" ? "true" : "false"}>Light</button>
+              <button type="button" class={`tms-seg__btn ${defaultMode === "dark" ? "is-active" : ""}`} data-tms-mode="dark" aria-pressed={defaultMode === "dark" ? "true" : "false"}>Dark</button>
+              <button type="button" class={`tms-seg__btn ${defaultMode === "oled" ? "is-active" : ""}`} data-tms-mode="oled" aria-pressed={defaultMode === "oled" ? "true" : "false"}>OLED Zero-Blur</button>
+            </div>
+          </div>
+          <div class="tms-readout" aria-live="polite">
+            <code data-tms-token-readout>eco:{defaultEco} · mode:{defaultMode} · blur:{defaultMode === "oled" ? "0px" : "20px"}</code>
+          </div>
+        </div>
+      </div>
+
+      <div class="tms-grid">
+        <div
+          class="tms-stage"
+          data-tms-stage
+          data-faserf-eco={defaultEco}
+          data-faserf-brand={defaultBrand || undefined}
+          data-faserf-theme={defaultMode === "light" ? "light" : "dark"}
+          data-faserf-oled={defaultMode === "oled" ? "" : undefined}
+          data-device="pixel"
+        >
+          <div class="tms-device-tabs" role="tablist" aria-label="Device tier frames">
+            {DEVICES.map((dev, idx) => <button type="button" role="tab" class={`tms-device-tab ${idx === 0 ? "is-active" : ""}`} data-tms-device={dev.id} aria-selected={idx === 0 ? "true" : "false"} tabindex={idx === 0 ? "0" : "-1"}>{dev.label}</button>)}
+          </div>
+
+          <div class="tms-viewport">
+            <div class="tms-frame" data-tms-frame>
+              <header class="tms-frame__bar">
+                <span class="tms-frame__dot" aria-hidden="true"></span>
+                <strong data-tms-frame-title>Google Pixel 10 Pro</strong>
+                <span class="tms-frame__meta" data-tms-frame-meta>412×915 · Glass</span>
+              </header>
+              <div class="tms-frame__body">
+                <aside class="tms-frame__rail" aria-label="Secondary pane">
+                  <span class="tms-mini-pill">Overview</span>
+                  <span class="tms-mini-pill is-on">Design Tokens</span>
+                  <span class="tms-mini-pill">Motion</span>
+                </aside>
+                <div class="tms-frame__content">
+                  <div class="tms-preview-card">
+                    <span class="tms-preview-eyebrow" data-tms-accent-label>OKLCH Accent</span>
+                    <h3>Unified v11 Surface</h3>
+                    <p>Contrast-safe <code>--faserf-on-accent</code> foreground and OLED-aware elevation.</p>
+                    <div class="tms-preview-actions">
+                      <button type="button" class="faserf-btn faserf-btn--primary tms-focus-item" data-dpad-item>Primary Action</button>
+                      <button type="button" class="faserf-btn faserf-btn--ghost tms-focus-item" data-dpad-item>Secondary</button>
+                      <button type="button" class="faserf-btn faserf-btn--ghost tms-focus-item" data-dpad-item>Settings</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <footer class="tms-frame__dock" aria-hidden="true">
+                <span class="is-on">Home</span><span>Docs</span><span>Demo</span>
+              </footer>
+            </div>
+          </div>
+        </div>
+
+        <div class="tms-panel">
+          <div class="tms-spring-head">
+            <div>
+              <span class="tms-label">Spring Physics Visualizer</span>
+              <code class="tms-spring-meta" data-tms-spring-meta>--faserf-spring-snappy (356ms)</code>
+            </div>
+            <button type="button" class="faserf-btn faserf-btn--primary tms-replay-btn" data-tms-replay>Replay Spring</button>
+          </div>
+
+          <div class="tms-chip-row tms-chip-row--compact" role="group" aria-label="Spring curves">
+            {SPRINGS.map((sp, idx) => <button type="button" class={`tms-chip tms-chip--sm ${idx === 0 ? "is-active" : ""}`} data-tms-spring={sp.id} data-ms={sp.ms} aria-pressed={idx === 0 ? "true" : "false"}>{sp.label}</button>)}
+          </div>
+
+          <svg class="tms-curve-svg" viewBox="0 0 320 120" role="img" aria-label="CSS linear spring curve graph">
+            <line x1="16" y1="98" x2="304" y2="98" class="tms-grid-line" />
+            <line x1="16" y1="30" x2="304" y2="30" class="tms-target-line" />
+            <text x="20" y="25" class="tms-svg-label">1.0 target</text>
+            <text x="20" y="112" class="tms-svg-label">0%</text>
+            <text x="278" y="112" class="tms-svg-label">100%</text>
+            <path d="M16 98 L304 30" class="tms-curve-path" data-tms-curve-path fill="none" />
+          </svg>
+
+          <div class="tms-track" aria-hidden="true">
+            <div class="tms-puck" data-tms-puck></div>
+          </div>
+
+          <div class="tms-export">
+            <div class="tms-export__bar">
+              <div class="tms-export__tabs" role="tablist" aria-label="Export format">
+                <button type="button" role="tab" class="tms-export__tab is-active" data-tms-export="css" aria-selected="true">CSS Variables</button>
+                <button type="button" role="tab" class="tms-export__tab" data-tms-export="yaml" aria-selected="false">.website.yml</button>
+                <button type="button" role="tab" class="tms-export__tab" data-tms-export="kotlin" aria-selected="false">Kotlin :design-tokens</button>
+              </div>
+              <button type="button" class="faserf-btn faserf-btn--ghost tms-copy-btn" data-tms-copy>Copy Export</button>
+            </div>
+            <pre class="tms-code"><code data-tms-export-code></code></pre>
+            <span class="tms-sr-only" aria-live="polite" data-tms-copy-status></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .tms-shell { display: grid; gap: 1rem; padding: 1.25rem; border-radius: var(--faserf-radius-xl, 20px); border: 1px solid var(--faserf-border); background: var(--faserf-surface); }
+  .tms-controls { display: grid; gap: 0.9rem; }
+  .tms-group { display: grid; gap: 0.45rem; }
+  .tms-group--inline { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
+  .tms-label { font-size: var(--faserf-text-xs, 0.75rem); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faserf-text-muted); }
+  .tms-chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .tms-chip-row--compact { gap: 0.35rem; }
+  .tms-chip { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 40px; padding: 0 0.78rem; border-radius: 999px; border: 1px solid var(--faserf-border); background: var(--faserf-surface-2); color: var(--faserf-text); font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
+  .tms-chip--sm { min-height: 34px; padding: 0 0.65rem; font-family: var(--faserf-font-mono); font-size: 0.72rem; }
+  .tms-chip.is-active { border-color: var(--faserf-accent); background: var(--faserf-accent-soft); color: var(--faserf-accent-text); }
+  .tms-chip:focus-visible, .tms-seg__btn:focus-visible, .tms-device-tab:focus-visible, .tms-export__tab:focus-visible, .tms-copy-btn:focus-visible, .tms-replay-btn:focus-visible, .tms-focus-item:focus-visible { outline: 2px solid var(--faserf-focus-ring); outline-offset: 2px; }
+  .tms-swatch { width: 10px; height: 10px; border-radius: 999px; flex: 0 0 auto; }
+  .tms-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--faserf-border); background: var(--faserf-surface-2); margin-top: 0.35rem; }
+  .tms-seg__btn { appearance: none; border: 0; background: transparent; color: var(--faserf-text-muted); font: inherit; font-size: 0.76rem; font-weight: 600; min-height: 36px; padding: 0 0.75rem; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .tms-seg__btn.is-active { background: var(--faserf-accent); color: var(--faserf-on-accent); }
+  .tms-readout code { font-family: var(--faserf-font-mono); font-size: 0.74rem; color: var(--faserf-accent-text); font-variant-numeric: tabular-nums; }
+  .tms-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  @media (max-width: 960px) { .tms-grid { grid-template-columns: minmax(0, 1fr); } }
+  .tms-stage { border-radius: var(--faserf-radius-lg, 18px); border: 1px solid var(--faserf-border); background: var(--faserf-bg); color: var(--faserf-text); padding: 0.9rem; display: grid; gap: 0.8rem; color-scheme: dark; }
+  .tms-stage[data-faserf-theme="light"] { color-scheme: light; }
+  .tms-device-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .tms-device-tab { appearance: none; border: 1px solid var(--faserf-border); background: var(--faserf-surface-2); color: var(--faserf-text-muted); border-radius: 999px; font: inherit; font-size: 0.72rem; font-weight: 600; min-height: 34px; padding: 0 0.7rem; cursor: pointer; }
+  .tms-device-tab.is-active { background: var(--faserf-accent); border-color: transparent; color: var(--faserf-on-accent); }
+  .tms-viewport { display: grid; place-items: center; min-height: 290px; padding: 0.5rem; border-radius: var(--faserf-radius-md, 14px); background: radial-gradient(circle at 20% 0%, color-mix(in oklch, var(--faserf-accent) 18%, transparent), transparent 60%); }
+  .tms-frame { width: 100%; border-radius: 18px; border: 1px solid var(--faserf-border-strong, var(--faserf-border)); background: var(--faserf-glass-elevated, var(--faserf-surface)); backdrop-filter: blur(var(--faserf-glass-blur-heavy, 20px)) saturate(170%); -webkit-backdrop-filter: blur(var(--faserf-glass-blur-heavy, 20px)) saturate(170%); overflow: hidden; transition: max-width 320ms var(--faserf-spring-fluid, cubic-bezier(0.22, 1, 0.36, 1)); }
+  .tms-stage[data-faserf-oled] .tms-frame { background: #000000; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .tms-stage[data-device="pixel"] .tms-frame { max-width: 340px; border-radius: 26px; }
+  .tms-stage[data-device="foldable"] .tms-frame { max-width: 560px; }
+  .tms-stage[data-device="gtv"] .tms-frame { max-width: 600px; aspect-ratio: 16 / 9; display: flex; flex-direction: column; }
+  .tms-stage[data-device="ha"] .tms-frame { max-width: 560px; border-radius: 12px; }
+  .tms-frame__bar { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.85rem; border-bottom: 1px solid var(--faserf-border); font-size: 0.74rem; }
+  .tms-frame__dot { width: 8px; height: 8px; border-radius: 999px; background: var(--faserf-accent); }
+  .tms-frame__meta { margin-left: auto; color: var(--faserf-text-muted); font-family: var(--faserf-font-mono); font-size: 0.68rem; font-variant-numeric: tabular-nums; }
+  .tms-frame__body { display: grid; grid-template-columns: 1fr; gap: 0.75rem; padding: 0.9rem; flex: 1; }
+  .tms-stage[data-device="foldable"] .tms-frame__body, .tms-stage[data-device="ha"] .tms-frame__body { grid-template-columns: 140px minmax(0, 1fr); }
+  .tms-frame__rail { display: none; flex-direction: column; gap: 0.3rem; padding-right: 0.65rem; border-right: 1px solid var(--faserf-border); }
+  .tms-stage[data-device="foldable"] .tms-frame__rail, .tms-stage[data-device="ha"] .tms-frame__rail { display: flex; }
+  .tms-mini-pill { font-size: 0.72rem; padding: 0.35rem 0.55rem; border-radius: 8px; color: var(--faserf-text-muted); }
+  .tms-mini-pill.is-on { background: var(--faserf-accent-soft); color: var(--faserf-accent-text); font-weight: 600; }
+  .tms-preview-card { display: grid; gap: 0.5rem; }
+  .tms-preview-card h3 { margin: 0; font-size: 1.05rem; }
+  .tms-preview-card p { margin: 0; font-size: 0.8rem; color: var(--faserf-text-muted); }
+  .tms-preview-eyebrow { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faserf-accent-text); }
+  .tms-preview-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; padding-top: 0.3rem; }
+  .tms-stage[data-device="gtv"] .tms-focus-item:focus, .tms-stage[data-device="gtv"] .tms-focus-item:first-child { outline: 3px solid var(--faserf-focus-ring); outline-offset: 3px; transform: scale(1.04); }
+  .tms-frame__dock { display: none; justify-content: space-around; padding: 0.45rem 0.6rem; border-top: 1px solid var(--faserf-border); font-size: 0.7rem; color: var(--faserf-text-muted); }
+  .tms-stage[data-device="pixel"] .tms-frame__dock { display: flex; }
+  .tms-frame__dock .is-on { color: var(--faserf-accent-text); font-weight: 700; }
+  .tms-panel { display: grid; gap: 0.8rem; min-width: 0; }
+  .tms-spring-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  .tms-spring-meta { display: block; font-family: var(--faserf-font-mono); font-size: 0.74rem; color: var(--faserf-accent-text); margin-top: 0.15rem; font-variant-numeric: tabular-nums; }
+  .tms-curve-svg { width: 100%; height: 120px; border-radius: var(--faserf-radius-md, 14px); border: 1px solid var(--faserf-border); background: var(--faserf-bg); }
+  .tms-grid-line { stroke: var(--faserf-border); stroke-width: 1; }
+  .tms-target-line { stroke: var(--faserf-text-subtle, var(--faserf-border-strong)); stroke-dasharray: 4 4; stroke-width: 1; }
+  .tms-curve-path { stroke: var(--faserf-accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  .tms-svg-label { fill: var(--faserf-text-muted); font-family: var(--faserf-font-mono); font-size: 9px; }
+  .tms-track { position: relative; height: 28px; border-radius: 999px; border: 1px solid var(--faserf-border); background: var(--faserf-surface-2); padding: 3px; }
+  .tms-puck { width: 20px; height: 20px; border-radius: 999px; background: var(--faserf-accent); transform: translate3d(0, 0, 0); }
+  .tms-puck.is-at-end { transform: translate3d(calc(min(260px, 60vw)), 0, 0); }
+  .tms-export { border-radius: var(--faserf-radius-md, 14px); border: 1px solid var(--faserf-border); background: var(--faserf-bg); overflow: hidden; }
+  .tms-export__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.45rem; border-bottom: 1px solid var(--faserf-border); background: var(--faserf-surface-2); }
+  .tms-export__tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  .tms-export__tab { appearance: none; border: 0; background: transparent; color: var(--faserf-text-muted); font: inherit; font-size: 0.72rem; font-weight: 600; min-height: 32px; padding: 0 0.6rem; border-radius: 8px; cursor: pointer; }
+  .tms-export__tab.is-active { background: var(--faserf-accent-soft); color: var(--faserf-accent-text); }
+  .tms-copy-btn { min-height: 32px; min-width: 7.2rem; padding: 0 0.7rem; font-size: 0.72rem; }
+  .tms-code { margin: 0; padding: 0.75rem 0.9rem; font-family: var(--faserf-font-mono); font-size: 0.72rem; line-height: 1.5; overflow-x: auto; color: var(--faserf-text); max-height: 190px; }
+  .tms-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  @media (prefers-reduced-motion: reduce) { .tms-frame, .tms-puck, .tms-chip { transition: none !important; } }
+</style>
+
+<script is:inline>
+  (() => {
+    const FALLBACK_CURVES = {
+      snappy: "linear(0, 0.0085 1.7%, 0.0318 3.3%, 0.1101 6.7%, 0.5267 19.2%, 0.7155 25.8%, 0.8516 32.5%, 0.9387 39.2%, 0.9921 46.7%, 1.0177 56.7%, 1.019 65.8%, 1)",
+      fluid: "linear(0, 0.0194 2.5%, 0.0901 5.8%, 0.5185 19.2%, 0.6956 25.8%, 0.8229 32.5%, 0.9062 39.2%, 0.965 47.5%, 0.9967 58.3%, 1.005 71.7%, 1)",
+      bouncy: "linear(0, 0.0279 2.5%, 0.1319 5.8%, 0.6487 16.7%, 0.8779 22.5%, 1.0082 27.5%, 1.08 32.5%, 1.104 36.7%, 1.0181 60%, 0.9889 80%, 1)",
+    };
+    const DEVICE_META = {
+      pixel: ["Google Pixel 10 Pro", "412×915 · Glass"],
+      foldable: ["Foldable 2-Pane", "840×900 · Hinge"],
+      gtv: ["Google TV 16 (10-ft D-pad Focus)", "1920×1080 · 10-ft"],
+      ha: ["Home Assistant Ingress", "1024×768 · Sidebar"],
+    };
+    const parseLinearStops = (raw) => {
+      const m = String(raw || "").match(/linear\(([^)]+)\)/i);
+      if (!m) return [[0, 0], [1, 1]];
+      const parts = m[1].split(",").map((s) => s.trim()).filter(Boolean);
+      return parts.map((p, idx) => {
+        const toks = p.split(/\s+/);
+        const y = parseFloat(toks[0]);
+        const x = toks[1] ? parseFloat(toks[1]) / 100 : parts.length > 1 ? idx / (parts.length - 1) : 0;
+        return [Number.isFinite(x) ? x : 0, Number.isFinite(y) ? y : 0];
+      });
+    };
+    const initStudio = (root) => {
+      if (root.dataset.tmsBound) return;
+      root.dataset.tmsBound = "1";
+      const stage = root.querySelector("[data-tms-stage]"), readout = root.querySelector("[data-tms-token-readout]");
+      const springMeta = root.querySelector("[data-tms-spring-meta]"), curvePath = root.querySelector("[data-tms-curve-path]");
+      const puck = root.querySelector("[data-tms-puck]"), exportCode = root.querySelector("[data-tms-export-code]");
+      const copyBtn = root.querySelector("[data-tms-copy]"), copyStatus = root.querySelector("[data-tms-copy-status]");
+      const frameTitle = root.querySelector("[data-tms-frame-title]"), frameMeta = root.querySelector("[data-tms-frame-meta]");
+      const state = { eco: root.dataset.defaultEco || "app", brand: root.dataset.defaultBrand || "", mode: root.dataset.defaultMode || "dark", spring: "snappy", ms: 356, device: "pixel", exportTab: "css", h: 265, c: 0.17, l: 0.58 };
+      const buildExport = () => {
+        const isOled = state.mode === "oled";
+        const themeVal = state.mode === "light" ? "light" : "dark";
+        if (state.exportTab === "yaml") {
+          return `theme:\n  eco: "${state.eco}"\n  ${state.brand ? `brand: "${state.brand}"\n  ` : ""}default_mode: "${themeVal}"\n  oled_zero_blur: ${isOled}\n  brand_hue: ${state.h}\n  brand_chroma: ${state.c}`;
+        }
+        if (state.exportTab === "kotlin") {
+          const obj = state.brand || state.eco;
+          return `object FaserfTokens {\n  const val PRESET = "${obj}"\n  const val THEME_MODE = "${state.mode}"\n  const val OLED_ZERO_BLUR = ${isOled}\n  const val ACCENT_OKLCH_L = ${state.l}f\n  const val ACCENT_OKLCH_C = ${state.c}f\n  const val ACCENT_OKLCH_H = ${state.h}f\n  const val SPRING_NAME = "${state.spring}"\n  const val SPRING_DURATION_MS = ${state.ms}\n}`;
+        }
+        return `:root {\n  /* eco="${state.eco}"${state.brand ? ` brand="${state.brand}"` : ""} mode="${state.mode}" */\n  --faserf-accent: oklch(${state.l} ${state.c} ${state.h});\n  --faserf-glass-blur-heavy: ${isOled ? "0px" : "20px"};\n  --faserf-motion-timing: var(--faserf-spring-${state.spring});\n  --faserf-motion-duration: ${state.ms}ms;\n}`;
+      };
+      const renderCurve = () => {
+        const computed = getComputedStyle(stage).getPropertyValue(`--faserf-spring-${state.spring}`).trim();
+        const raw = computed.startsWith("linear(") ? computed : (FALLBACK_CURVES[state.spring] || FALLBACK_CURVES.snappy);
+        const pts = parseLinearStops(raw);
+        const d = pts.map(([x, y], i) => `${i === 0 ? "M" : "L"}${(16 + x * 288).toFixed(1)} ${(98 - y * 68).toFixed(1)}`).join(" ");
+        curvePath.setAttribute("d", d);
+        springMeta.textContent = `--faserf-spring-${state.spring} (${state.ms}ms)`;
+      };
+      const sync = () => {
+        stage.setAttribute("data-faserf-eco", state.eco);
+        if (state.brand) stage.setAttribute("data-faserf-brand", state.brand);
+        else stage.removeAttribute("data-faserf-brand");
+        stage.setAttribute("data-faserf-theme", state.mode === "light" ? "light" : "dark");
+        if (state.mode === "oled") stage.setAttribute("data-faserf-oled", "");
+        else stage.removeAttribute("data-faserf-oled");
+        stage.setAttribute("data-device", state.device);
+        const meta = DEVICE_META[state.device] || DEVICE_META.pixel;
+        frameTitle.textContent = meta[0];
+        frameMeta.textContent = `${meta[1]}${state.mode === "oled" ? " · 0px blur" : ""}`;
+        readout.textContent = `${state.brand ? `brand:${state.brand}` : `eco:${state.eco}`} · mode:${state.mode} · blur:${state.mode === "oled" ? "0px" : "20px"}`;
+        exportCode.textContent = buildExport();
+        renderCurve();
+      };
+      const replay = () => {
+        const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        puck.style.transition = "none";
+        puck.classList.remove("is-at-end");
+        void puck.offsetWidth;
+        if (!reduced) {
+          puck.style.transition = `transform var(--faserf-spring-${state.spring}-duration, ${state.ms}ms) var(--faserf-spring-${state.spring}, cubic-bezier(0.22, 1, 0.36, 1))`;
+        }
+        puck.classList.add("is-at-end");
+      };
+      root.querySelectorAll("[data-tms-eco]").forEach((btn) => btn.addEventListener("click", () => {
+        state.eco = btn.dataset.tmsEco; state.brand = "";
+        state.h = Number(btn.dataset.h); state.c = Number(btn.dataset.c); state.l = Number(btn.dataset.l);
+        root.querySelectorAll("[data-tms-eco],[data-tms-brand]").forEach((b) => { const on = b === btn; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+        sync();
+      }));
+      root.querySelectorAll("[data-tms-brand]").forEach((btn) => btn.addEventListener("click", () => {
+        state.brand = btn.dataset.tmsBrand;
+        state.h = Number(btn.dataset.h); state.c = Number(btn.dataset.c); state.l = Number(btn.dataset.l);
+        root.querySelectorAll("[data-tms-eco],[data-tms-brand]").forEach((b) => { const on = b === btn; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+        sync();
+      }));
+      root.querySelectorAll("[data-tms-mode]").forEach((btn) => btn.addEventListener("click", () => {
+        state.mode = btn.dataset.tmsMode;
+        root.querySelectorAll("[data-tms-mode]").forEach((b) => { const on = b === btn; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+        sync();
+      }));
+      root.querySelectorAll("[data-tms-device]").forEach((btn) => btn.addEventListener("click", () => {
+        state.device = btn.dataset.tmsDevice;
+        root.querySelectorAll("[data-tms-device]").forEach((b) => { const on = b === btn; b.classList.toggle("is-active", on); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
+        sync();
+      }));
+      root.querySelectorAll("[data-tms-spring]").forEach((btn) => btn.addEventListener("click", () => {
+        state.spring = btn.dataset.tmsSpring; state.ms = Number(btn.dataset.ms || 356);
+        root.querySelectorAll("[data-tms-spring]").forEach((b) => { const on = b === btn; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+        sync(); replay();
+      }));
+      root.querySelectorAll("[data-tms-export]").forEach((btn) => btn.addEventListener("click", () => {
+        state.exportTab = btn.dataset.tmsExport;
+        root.querySelectorAll("[data-tms-export]").forEach((b) => { const on = b === btn; b.classList.toggle("is-active", on); b.setAttribute("aria-selected", String(on)); });
+        exportCode.textContent = buildExport();
+      }));
+      root.querySelector("[data-tms-replay]")?.addEventListener("click", replay);
+      copyBtn?.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(exportCode.textContent || ""); } catch {}
+        copyBtn.textContent = "Copied!";
+        copyStatus.textContent = "Export snippet copied to clipboard.";
+        setTimeout(() => { copyBtn.textContent = "Copy Export"; }, 1600);
+      });
+      stage.addEventListener("keydown", (e) => {
+        if (state.device !== "gtv") return;
+        const items = [...stage.querySelectorAll("[data-dpad-item]")];
+        const idx = items.indexOf(document.activeElement);
+        if (e.key === "ArrowRight") { e.preventDefault(); items[(idx + 1 + items.length) % items.length]?.focus(); }
+        else if (e.key === "ArrowLeft") { e.preventDefault(); items[(idx - 1 + items.length) % items.length]?.focus(); }
+      });
+      sync();
+    };
+    document.querySelectorAll("[data-tms-root]").forEach(initStudio);
+    document.addEventListener("astro:page-load", () => document.querySelectorAll("[data-tms-root]").forEach(initStudio));
+  })();
+</script>

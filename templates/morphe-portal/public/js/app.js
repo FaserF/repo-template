@@ -74,7 +74,7 @@
 
   function renderApps() {
     const grid = $("apps-grid");
-    grid.innerHTML = "";
+    grid.replaceChildren();
     const q = state.filter.toLowerCase();
     const fileByApp = new Map();
     for (const f of state.files) {
@@ -150,7 +150,7 @@
 
   function renderRuns() {
     const list = $("runs-list");
-    list.innerHTML = "";
+    list.replaceChildren();
     if (!state.runs.length) {
       const p = document.createElement("p");
       p.className = "muted";
@@ -249,7 +249,7 @@
 
   function showQrModal(url) {
     const box = $("qr-container");
-    box.innerHTML = "";
+    box.replaceChildren();
     const img = document.createElement("img");
     img.width = 200;
     img.height = 200;
@@ -310,7 +310,7 @@
       try {
         const info = await window.AutoMorphInspector.inspectApkFile(file);
         out.hidden = false;
-        out.innerHTML = "";
+        out.replaceChildren();
         const h3 = document.createElement("h3");
         h3.textContent = info.fileName;
         const tbl = document.createElement("table");

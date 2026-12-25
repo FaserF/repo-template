@@ -1,23 +1,11 @@
 import { useMemo, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
+import { buildRedactedIssueUrl, redactSecrets } from "@faserf/ui-core";
 import { ModalSheet } from "./ModalSheet";
 
-const REDACT_RULES: ReadonlyArray<[RegExp, string]> = [
-  [/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]"],
-  [/\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}\b|\bgithub_pat_[A-Za-z0-9_]{20,255}\b/g, "[REDACTED_TOKEN]"],
-  [/\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_TOKEN]"],
-  [/((?:Authorization|X-Api-Key|X-Auth-Token|Cookie|Set-Cookie)\s*[:=]\s*(?:(?:Bearer|Basic|Token)\s+)?)([^\s;"']+)/gi, "$1[REDACTED_TOKEN]"],
-  [/((?:password|passwd|pwd|secret|token|api[_-]?key|access_token|refresh_token|client_secret|pin|passphrase|session_id|cookie)\s*[:=]\s*['"]?)([^\s'",;}\]]+)/gi, "$1[REDACTED_SECRET]"],
-  [/\b[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9-]+)*\.(?:ts\.net|local|lan|home\.arpa|internal|fritz\.box)\b/gi, "[REDACTED_HOST]"],
-  [/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, "[REDACTED_EMAIL]"],
-  [/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, "[REDACTED_IP]"],
-  [/\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b/g, "[REDACTED_MAC]"],
-];
-
+/** Shared canonical diagnostic secret redactor (from @faserf/ui-core & shared/issue-reporter/redactor-rules.json). */
 export function redactReportText(raw: string): string {
-  let out = raw;
-  for (const [re, rep] of REDACT_RULES) out = out.replace(re, rep);
-  return out;
+  return redactSecrets(raw);
 }
 
 export interface IssueReporterModalProps {
@@ -59,13 +47,10 @@ export function IssueReporterModal({
       .join("\n\n");
   }, [desc, environment, attachDiag, diagnostics]);
 
-  const issueUrl = useMemo(() => {
-    const params = new URLSearchParams();
-    if (title.trim()) params.set("title", redactReportText(title.trim()));
-    params.set("body", payload.slice(0, 6000));
-    if (labels.length) params.set("labels", labels.join(","));
-    return `https://github.com/${githubRepo.replace(/^\/+|\/+$/g, "")}/issues/new?${params.toString()}`;
-  }, [githubRepo, title, payload, labels]);
+  const issueUrl = useMemo(
+    () => buildRedactedIssueUrl(githubRepo, title, payload, labels),
+    [githubRepo, title, payload, labels],
+  );
 
   const handleCopy = async () => {
     try {

@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, unsafeCSS } from "lit";
 import { property } from "lit/decorators.js";
 import {
   applyTheme,
@@ -7,6 +7,10 @@ import {
   type FaserfThemePreference,
   type FaserfThemeState,
 } from "../theme";
+import { FASERF_SPRING_LINEAR, runFaserfViewTransition } from "../motion";
+
+const TAB_PILL_EASING = unsafeCSS(FASERF_SPRING_LINEAR.tabPill.linear);
+const TAB_PILL_DUR = unsafeCSS(`${FASERF_SPRING_LINEAR.tabPill.durationMs}ms`);
 
 export class FaserfThemeSwitch extends LitElement {
   static styles = css`
@@ -17,6 +21,7 @@ export class FaserfThemeSwitch extends LitElement {
       flex-wrap: wrap;
     }
     .group {
+      position: relative;
       display: inline-flex;
       align-items: center;
       padding: 3px;
@@ -24,12 +29,35 @@ export class FaserfThemeSwitch extends LitElement {
       border: 1px solid var(--faserf-border, rgba(127, 127, 127, 0.25));
       background: var(--faserf-surface-2, rgba(127, 127, 127, 0.1));
       gap: 2px;
+      isolation: isolate;
+    }
+    .thumb {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 0;
+      z-index: 0;
+      border-radius: var(--faserf-radius-full, 999px);
+      background: var(--faserf-accent, oklch(0.58 0.17 265));
+      pointer-events: none;
+      opacity: 0;
+      transform: translate3d(var(--thumb-x, 3px), 0, 0);
+      width: var(--thumb-w, 0px);
+      transition:
+        transform var(--faserf-spring-tab-pill-dur, ${TAB_PILL_DUR}) var(--faserf-spring-tab-pill, ${TAB_PILL_EASING}),
+        width var(--faserf-spring-tab-pill-dur, ${TAB_PILL_DUR}) var(--faserf-spring-tab-pill, ${TAB_PILL_EASING}),
+        opacity var(--faserf-duration-fast, 140ms) var(--faserf-ease-standard, ease);
+    }
+    .group[data-thumb-ready="true"] .thumb {
+      opacity: 1;
     }
     button {
+      position: relative;
+      z-index: 1;
       appearance: none;
       border: 1px solid transparent;
       background: transparent;
-      color: var(--faserf-text-muted, #94a3b8);
+      color: var(--faserf-text-muted, oklch(0.712 0.012 286));
       font: inherit;
       font-size: var(--faserf-text-xs, 0.78rem);
       font-weight: 600;
@@ -43,17 +71,23 @@ export class FaserfThemeSwitch extends LitElement {
       justify-content: center;
       gap: 6px;
       transition:
-        background-color var(--faserf-duration-fast, 140ms) var(--faserf-ease-standard, ease),
         color var(--faserf-duration-fast, 140ms) var(--faserf-ease-standard, ease),
-        border-color var(--faserf-duration-fast, 140ms) var(--faserf-ease-standard, ease);
+        border-color var(--faserf-duration-fast, 140ms) var(--faserf-ease-standard, ease),
+        transform var(--faserf-duration-xs, 120ms) var(--faserf-ease-emphasized, ease-out);
     }
     button:hover:not(:disabled) {
-      color: var(--faserf-text, #f3f6fb);
+      color: var(--faserf-text, oklch(0.985 0 0));
+    }
+    button:active:not(:disabled) {
+      transform: scale(0.97);
     }
     button[aria-pressed="true"],
     button[aria-checked="true"] {
+      color: var(--faserf-on-accent, oklch(0.99 0 0));
+    }
+    .group:not([data-thumb-ready="true"]) button[aria-checked="true"],
+    .oled[aria-pressed="true"] {
       background: var(--faserf-accent, oklch(0.58 0.17 265));
-      color: var(--faserf-on-accent, #ffffff);
     }
     button:focus-visible {
       outline: 2px solid var(--faserf-focus-ring, var(--faserf-accent, oklch(0.58 0.17 265)));
@@ -68,8 +102,12 @@ export class FaserfThemeSwitch extends LitElement {
       cursor: not-allowed;
     }
     @media (prefers-reduced-motion: reduce) {
+      .thumb,
       button {
         transition: none;
+      }
+      button:active:not(:disabled) {
+        transform: none;
       }
     }
   `;
@@ -105,16 +143,36 @@ export class FaserfThemeSwitch extends LitElement {
     globalThis.document?.documentElement?.removeEventListener("faserf:theme-change", this._onExternalChange);
   }
 
+  override updated(): void {
+    this._syncThumb();
+  }
+
+  private _syncThumb(): void {
+    const group = this.renderRoot.querySelector<HTMLElement>(".group");
+    const active = group?.querySelector<HTMLButtonElement>('[role="radio"][aria-checked="true"]');
+    if (!group || !active) return;
+    const width = active.offsetWidth;
+    if (width > 0) {
+      group.style.setProperty("--thumb-x", `${active.offsetLeft}px`);
+      group.style.setProperty("--thumb-w", `${width}px`);
+      group.dataset.thumbReady = "true";
+    }
+  }
+
   private _selectTheme(next: FaserfThemePreference): void {
-    this.theme = next;
-    const state = applyTheme(next, this.oled, { persist: true });
-    this.dispatchEvent(new CustomEvent<FaserfThemeState>("change", { bubbles: true, composed: true, detail: state }));
+    void runFaserfViewTransition(() => {
+      this.theme = next;
+      const state = applyTheme(next, this.oled, { persist: true });
+      this.dispatchEvent(new CustomEvent<FaserfThemeState>("change", { bubbles: true, composed: true, detail: state }));
+    });
   }
 
   private _toggleOled(): void {
-    this.oled = !this.oled;
-    const state = applyTheme(this.theme, this.oled, { persist: true });
-    this.dispatchEvent(new CustomEvent<FaserfThemeState>("change", { bubbles: true, composed: true, detail: state }));
+    void runFaserfViewTransition(() => {
+      this.oled = !this.oled;
+      const state = applyTheme(this.theme, this.oled, { persist: true });
+      this.dispatchEvent(new CustomEvent<FaserfThemeState>("change", { bubbles: true, composed: true, detail: state }));
+    });
   }
 
   private _onRadioKeyDown(e: KeyboardEvent, index: number): void {
@@ -147,6 +205,7 @@ export class FaserfThemeSwitch extends LitElement {
     const oledDisabled = this.theme === "light";
     return html`
       <div class="group" role="radiogroup" aria-label="Color theme">
+        <span class="thumb" aria-hidden="true"></span>
         ${options.map(
           (opt, idx) => html`
             <button

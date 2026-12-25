@@ -54,6 +54,103 @@ export function resolveTranslation(
   return DEFAULT_CHROME_STRINGS[resolvedLang]?.[key];
 }
 
+const ALLOWED_INLINE_TAGS = new Set(["b", "strong", "i", "em", "code", "br", "span", "a"]);
+const SAFE_HREF_RE = /^(?:https?:\/\/|mailto:|\/(?!\/)|#)/i;
+
+/**
+ * Strips disallowed tags, event handlers, and unsafe URLs from an HTML string.
+ * Used as a pure fallback and for safe unit testing without assigning raw innerHTML.
+ */
+export function sanitizeInlineHtml(raw: string): string {
+  const input = String(raw ?? "");
+  if (!input.includes("<")) return input;
+  // Drop script/style/iframe/object/embed blocks and their contents first
+  let cleaned = input.replace(
+    /<(script|style|iframe|object|embed|svg|math)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    "",
+  );
+  // Strip remaining tags unless strictly allowlisted
+  cleaned = cleaned.replace(/<\/?([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>/g, (_match, tagName, rawAttrs) => {
+    const tag = String(tagName).toLowerCase();
+    if (!ALLOWED_INLINE_TAGS.has(tag)) return "";
+    const isClosing = _match.startsWith("</");
+    if (isClosing) return tag === "br" ? "" : `</${tag}>`;
+    if (tag === "br") return "<br>";
+    if (tag !== "a") return `<${tag}>`;
+    const hrefMatch = String(rawAttrs).match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i);
+    const href = (hrefMatch?.[1] ?? hrefMatch?.[2] ?? hrefMatch?.[3] ?? "").trim();
+    if (!href || !SAFE_HREF_RE.test(href)) return "<a>";
+    const escapedHref = href.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const targetBlank = /\btarget\s*=\s*["']?_blank["']?/i.test(String(rawAttrs));
+    return targetBlank
+      ? `<a href="${escapedHref}" target="_blank" rel="noopener noreferrer">`
+      : `<a href="${escapedHref}">`;
+  });
+  return cleaned;
+}
+
+function appendSanitizedInlineNodes(el: HTMLElement, value: string): void {
+  const sanitized = sanitizeInlineHtml(value);
+  if (!sanitized.includes("<")) {
+    el.textContent = sanitized;
+    return;
+  }
+  const elWithSetHtml = el as HTMLElement & {
+    setHTML?: (html: string, opts?: { sanitizer: { elements: string[]; attributes: string[] } }) => void;
+  };
+  if (typeof elWithSetHtml.setHTML === "function") {
+    elWithSetHtml.setHTML(sanitized, {
+      sanitizer: {
+        elements: [...ALLOWED_INLINE_TAGS],
+        attributes: ["href", "target", "rel"],
+      },
+    });
+    return;
+  }
+  if (typeof DOMParser !== "undefined") {
+    const parsed = new DOMParser().parseFromString(sanitized, "text/html");
+    const doc = el.ownerDocument || globalThis.document;
+    if (!doc || typeof doc.createTextNode !== "function") {
+      el.textContent = sanitized.replace(/<[^>]*>/g, "");
+      return;
+    }
+    const cloneSafe = (node: Node): Node | null => {
+      if (node.nodeType === 3) return doc.createTextNode(node.nodeValue || "");
+      if (node.nodeType !== 1) return null;
+      const src = node as Element;
+      const tag = src.tagName.toLowerCase();
+      if (!ALLOWED_INLINE_TAGS.has(tag)) return null;
+      const out = doc.createElement(tag);
+      if (tag === "a") {
+        const href = (src.getAttribute("href") || "").trim();
+        if (href && SAFE_HREF_RE.test(href)) out.setAttribute("href", href);
+        if (src.getAttribute("target") === "_blank") {
+          out.setAttribute("target", "_blank");
+          out.setAttribute("rel", "noopener noreferrer");
+        }
+      }
+      for (const child of Array.from(src.childNodes)) {
+        const cloned = cloneSafe(child);
+        if (cloned) out.appendChild(cloned);
+      }
+      return out;
+    };
+    const nodes = Array.from(parsed.body.childNodes)
+      .map(cloneSafe)
+      .filter((n): n is Node => n !== null);
+    if (typeof el.replaceChildren === "function") {
+      el.replaceChildren(...nodes);
+    } else if (typeof el.appendChild === "function") {
+      el.textContent = "";
+      for (const n of nodes) el.appendChild(n);
+    } else {
+      el.textContent = sanitized.replace(/<[^>]*>/g, "");
+    }
+    return;
+  }
+  el.textContent = sanitized.replace(/<[^>]+>/g, "");
+}
+
 export function applyTranslations(
   dict: Record<string, string>,
   root: ParentNode = document,
@@ -69,7 +166,7 @@ export function applyTranslations(
     const key = el.getAttribute("data-i18n-html");
     if (!key) return;
     const value = resolveTranslation(dict, key, lang);
-    if (value !== undefined) el.innerHTML = value;
+    if (value !== undefined) appendSanitizedInlineNodes(el, value);
   });
   root.querySelectorAll<HTMLElement>("[data-i18n-placeholder]").forEach((el) => {
     const key = el.getAttribute("data-i18n-placeholder");

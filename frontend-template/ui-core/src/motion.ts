@@ -88,3 +88,58 @@ export function createTweenTransition(
     ease: FASERF_EASINGS[easingKey],
   };
 }
+
+/** Returns true when the user prefers reduced motion via media query. */
+export function prefersReducedMotion(): boolean {
+  if (typeof globalThis.matchMedia !== "function") return false;
+  return globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Progressive-enhancement View Transitions helper.
+ * Respects `prefers-reduced-motion: reduce` and executes `updateDom` synchronously
+ * when `document.startViewTransition` is unavailable.
+ */
+export function runFaserfViewTransition(
+  updateDom: () => void | Promise<void>,
+): Promise<void> {
+  const doc = globalThis.document as
+    | (Document & {
+        startViewTransition?: (
+          cb: () => void | Promise<void>,
+        ) => { finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> };
+      })
+    | undefined;
+
+  if (!doc || typeof doc.startViewTransition !== "function" || prefersReducedMotion()) {
+    try {
+      const res = updateDom();
+      return res instanceof Promise ? res.then(() => undefined) : Promise.resolve();
+    } catch (err) {
+      return Promise.reject(err);
+    }
+  }
+
+  try {
+    const transition = doc.startViewTransition(() => updateDom());
+    return Promise.resolve(transition?.finished ?? transition?.updateCallbackDone).then(
+      () => undefined,
+      () => undefined,
+    );
+  } catch {
+    const res = updateDom();
+    return res instanceof Promise ? res.then(() => undefined) : Promise.resolve();
+  }
+}
+
+/** Apple-style rubber-band resistance beyond a drag boundary. */
+export function rubberbandOffset(overshoot: number, dimension: number, constant = 0.55): number {
+  const safeDim = Math.max(1, dimension);
+  return (overshoot * safeDim * constant) / (safeDim + constant * Math.abs(overshoot));
+}
+
+/** Exponential-decay momentum projection (px) matching fluid sheet physics. */
+export function projectMomentum(initialVelocityPxPerSec: number, decelerationRate = 0.998): number {
+  const clamped = Math.max(0.5, Math.min(0.9999, decelerationRate));
+  return ((initialVelocityPxPerSec / 1000) * clamped) / (1 - clamped);
+}
