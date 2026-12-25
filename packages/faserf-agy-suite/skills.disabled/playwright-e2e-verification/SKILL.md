@@ -12,8 +12,8 @@ Use this skill whenever creating, modifying, or debugging web interfaces, dashbo
 * **Playwright MCP Server:** `http://playwright-mcp:8931/mcp` (accessible directly via `playwright` MCP or through `mcphub` via `mcphub_discover_tools` / `mcphub_call_tool` with `server="playwright"`).
 * **Capabilities:** Headless Chromium 1129 with `--image-responses allow` (returns real PNG/JPEG buffers directly into multimodal vision context `gemini-flash-latest` / `coding-cascade`).
 * **Reachable Targets:**
-  * Local container dev servers (e.g., `http://localhost:5173`, `http://paseo:6767`, `http://jarvis-hub:8090`)
-  * Internal Docker network services (`jarvis-net`, `paseo-net`)
+  * Local container dev servers (e.g., `http://localhost:5173`, `<coding-ui-url>`, `<hub-url>`)
+  * Internal Docker network services (`<primary-net>`, `<agent-net>`)
   * Public production endpoints (`https://app.example.com`, `https://code.example.com`, `https://komodo.example.com`)
 
 ## 2. Mandatory 5-Step Browser Verification Workflow

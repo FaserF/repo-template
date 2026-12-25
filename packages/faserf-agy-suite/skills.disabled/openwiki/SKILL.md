@@ -39,7 +39,7 @@ OpenWiki tracks claims back to source evidence and Git commits so updates focus 
 
 ## 3. Multi-Repository Workspaces (`openwiki link`)
 
-Link distributed services (e.g. Jarvis Hub + Home Assistant + EntraMirror + AegisBot) into a unified knowledge workspace:
+Link distributed services (e.g. `<hub-repo>` + `<ha-repo>` + `<sso-repo>` + `<bot-repo>`) into a unified knowledge workspace:
 
 ```bash
 # From workspace directory:
@@ -49,7 +49,7 @@ openwiki link
 - **Set active search workspace:**
 
   ```bash
-  openwiki workspace use jarvis-ecosystem
+  openwiki workspace use <workspace-name>
   openwiki workspace current
   openwiki workspace clear
   ```
@@ -76,6 +76,6 @@ The static export contains `index.html`, `client.js`, `styles.css`, and `graph.j
 
 ## 5. Execution Environment & Routing
 
-- **Paseo / OpenCode Agents:** OpenWiki CLI is installed globally in `paseo-kilo` container. OpenCode mounts OpenWiki as a local stdio MCP server (`openwiki mcp`). Agents invoke search, read, and lifecycle tools natively.
+- **Paseo / OpenCode Agents:** OpenWiki CLI is installed globally in `<coding-agent-container>` container. OpenCode mounts OpenWiki as a local stdio MCP server (`openwiki mcp`). Agents invoke search, read, and lifecycle tools natively.
 - **Hermes Delegation:** Main Hermes delegates repository architectural queries to `code-architect`. `code-architect` consults OpenWiki (`openwiki_search`, `openwiki_read`) before delegating coding tasks to Paseo.
 - **Autonomous Review Gate:** When Paseo agents finish implementing architectural changes or API routes, they run `openwiki --update` in `/workspace/<repo>` before opening PRs.
