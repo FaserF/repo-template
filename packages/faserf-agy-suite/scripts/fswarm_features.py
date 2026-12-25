@@ -89,6 +89,7 @@ _FAST_FAIL_MARKERS: tuple[str, ...] = (
     "not configured",
     "timed out and was cancelled",
     "timed out after",
+    "mcp error: terminated",
 )
 
 

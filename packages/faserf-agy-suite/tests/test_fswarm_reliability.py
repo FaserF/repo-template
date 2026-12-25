@@ -45,7 +45,7 @@ def test_omniroute_balances_budget_so_fast_tier_runs(monkeypatch) -> None:
         return "No findings — checks clean"
 
     out = fswarm_backends.exec_omniroute(
-        {"model_hint": "auto/smart", "prompt": "audit", "domain": "docs", "read_only": True},
+        {"model_hint": "auto/smart", "prompt": "audit", "domain": "docs", "read_only": False},
         timeout_s=60,
         cfg=config_store.default_config(),
         chat_fn=_fake_chat,
@@ -55,6 +55,16 @@ def test_omniroute_balances_budget_so_fast_tier_runs(monkeypatch) -> None:
     assert models == ["auto/smart", "auto/coding", "auto/fast"]
     fast_timeout = dict(seen)["auto/fast"]
     assert fast_timeout >= 12
+
+    seen_ro: list[str] = []
+    out_ro = fswarm_backends.exec_omniroute(
+        {"model_hint": "auto/smart", "prompt": "audit", "domain": "docs", "read_only": True},
+        timeout_s=60,
+        cfg=config_store.default_config(),
+        chat_fn=lambda _p, *, model, **_kw: (seen_ro.append(model) or "No findings — clean"),
+    )
+    assert "No findings" in out_ro
+    assert seen_ro == ["auto/fast"]
 
 
 def test_backend_cooldown_and_half_open_probe(monkeypatch) -> None:

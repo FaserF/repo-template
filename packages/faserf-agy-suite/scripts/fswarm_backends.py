@@ -315,7 +315,7 @@ def exec_agx(
     )
 
 
-_OMNIROUTE_SEM = threading.BoundedSemaphore(3)
+_OMNIROUTE_SEM = threading.BoundedSemaphore(4)
 
 
 def exec_omniroute(
@@ -331,13 +331,16 @@ def exec_omniroute(
     fn = chat_fn or chat_completion
     prompt = _prompt_with_repo(task, repo)
     guard_on = _quality_guard_on(cfg)
-    primary = str(task.get("model_hint") or "auto/coding").strip()
-    ladder = list(dict.fromkeys([primary, *OMNIROUTE_CASCADE]))
+    primary = str(task.get("model_hint") or "auto/fast").strip()
+    if task.get("read_only"):
+        ladder = list(dict.fromkeys(["auto/fast", "auto/coding", primary, *OMNIROUTE_CASCADE]))
+    else:
+        ladder = list(dict.fromkeys([primary, *OMNIROUTE_CASCADE]))
     last_err: Exception | None = None
     deadline = time.monotonic() + max(15, min(timeout_s, 90))
     use_sem = chat_fn is None
     if use_sem:
-        rem_acq = max(1.0, min(deadline - time.monotonic(), 25.0))
+        rem_acq = max(5.0, deadline - time.monotonic() - 10.0)
         if not _OMNIROUTE_SEM.acquire(timeout=rem_acq):
             raise RuntimeError("OmniRoute concurrency slot wait timed out")
     try:
