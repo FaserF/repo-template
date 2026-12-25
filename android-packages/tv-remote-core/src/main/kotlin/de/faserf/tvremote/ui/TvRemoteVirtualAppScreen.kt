@@ -183,11 +183,13 @@ fun TvRemoteVirtualAppScreen(
                 activeTab = TvRemoteTab.entries.firstOrNull { it.name == id } ?: TvRemoteTab.REMOTE
             },
             headerPill = {
-                DeviceSwitcherPill(
-                    state = state,
-                    tier = effectiveTier,
-                    onClick = { showDevicesSheet = true },
-                )
+                if (state.activeDevice != null) {
+                    DeviceSwitcherPill(
+                        state = state,
+                        tier = effectiveTier,
+                        onClick = { showDevicesSheet = true },
+                    )
+                }
             },
             transparentBackground = true,
             aboveBottomBarSlot = if (state.nowPlaying.title.isNotBlank() && activeTab != TvRemoteTab.REMOTE) {
