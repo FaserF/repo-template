@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import threading
 import time
@@ -13,10 +14,16 @@ from auth_manager import get_service_token
 from config_store import load_config
 
 _SESSION_LOCK = threading.Lock()
+_REQ_COUNTER = itertools.count(2)
 _INIT_LOCKS: dict[str, threading.Lock] = {}
 _SESSIONS: dict[str, tuple[str, float]] = {}
 _SESSION_TTL_S = 600.0
 _PROTOCOL_VERSION = "2025-11-25"
+
+
+def _next_req_id() -> int:
+    with _SESSION_LOCK:
+        return next(_REQ_COUNTER)
 
 
 def _get_init_lock(url: str) -> threading.Lock:
@@ -137,7 +144,7 @@ def call_mcphub_tool(
 
     body = {
         "jsonrpc": "2.0",
-        "id": 2,
+        "id": _next_req_id(),
         "method": "tools/call",
         "params": {"name": tool_name, "arguments": arguments or {}},
     }

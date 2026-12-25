@@ -121,46 +121,61 @@ def run_fswarm_selftest(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         "detail": f"ok={fb_item.get('ok')} needs_local={fb_item.get('needs_local_fallback')}",
     }
 
+    from concurrent.futures import ThreadPoolExecutor
+
     fleet_tool = str(fs_cfg.get("fleet_status_tool") or "").strip()
     hermes_status_tool = str(fs_cfg.get("hermes_status_tool") or "").strip()
-    for key, tool, args in (
-        ("mcphub_session", fleet_tool, {}),
-        ("paseo_mcp", "paseo-list_hosts", {}),
-        ("hermes_mcp", hermes_status_tool, {}),
-    ):
+
+    def _check_mcp(key: str, tool: str, args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         if not tool:
-            checks[key] = {"ok": True, "detail": "skipped (not configured)"}
-            continue
-        res = call_mcphub_tool(tool, args, timeout_s=12)
-        checks[key] = {"ok": bool(res.get("ok")), "detail": "OK" if res.get("ok") else str(res.get("error"))[:160]}
+            return key, {"ok": True, "detail": "skipped (not configured)"}
+        res = call_mcphub_tool(tool, args, timeout_s=15)
+        return key, {"ok": bool(res.get("ok")), "detail": "OK" if res.get("ok") else str(res.get("error"))[:160]}
 
-    try:
-        reply = chat_completion("Reply with single word: OK", model="auto/fast", max_tokens=64, timeout=15)
-        checks["omniroute"] = {"ok": bool(reply), "detail": reply[:40]}
-    except Exception as exc:
-        checks["omniroute"] = {"ok": False, "detail": str(exc)[:160]}
-
-    nodes = fleet_status(timeout=4.0, cfg=active_cfg)
-    max_load = float(active_cfg.get("modules", {}).get("fswarm", {}).get("max_load_ratio", 4.0))
-    online_nodes: dict[str, str] = {}
-    a2a_ok = False
-    for n in nodes:
-        if not n.get("online"):
-            continue
+    def _check_omni() -> tuple[str, dict[str, Any]]:
         try:
-            fo._check_node_headroom(n["name"], "coding", n, max_load_ratio=max_load)
-            if n.get("transport") == "mcphub":
-                ok_n = bool(n.get("online")) and not bool(n.get("quota_exhausted"))
-                online_nodes[n["name"]] = str(n.get("detail") or "mcphub:online")
-            else:
-                resp = a2a_call(n["url"], "agents/status", {}, timeout=6.0)
-                ok_n = bool((resp.get("result") or {}).get("ok"))
-                online_nodes[n["name"]] = "ok" if ok_n else "status_false"
-            if ok_n:
-                a2a_ok = True
+            reply = chat_completion("Reply with single word: OK", model="auto/fast", max_tokens=64, timeout=15)
+            return "omniroute", {"ok": bool(reply), "detail": reply[:40]}
         except Exception as exc:
-            online_nodes[n["name"]] = str(exc)[:80]
-    checks["remote_a2a"] = {"ok": a2a_ok, "detail": online_nodes}
+            return "omniroute", {"ok": False, "detail": str(exc)[:160]}
+
+    def _check_a2a() -> tuple[str, dict[str, Any]]:
+        nodes = fleet_status(timeout=6.0, cfg=active_cfg)
+        max_load = float(active_cfg.get("modules", {}).get("fswarm", {}).get("max_load_ratio", 4.0))
+        online_nodes: dict[str, str] = {}
+        a2a_ok = False
+        for n in nodes:
+            if not n.get("online"):
+                continue
+            try:
+                fo._check_node_headroom(n["name"], "coding", n, max_load_ratio=max_load)
+                if n.get("transport") == "mcphub":
+                    ok_n = bool(n.get("online")) and not bool(n.get("quota_exhausted"))
+                    online_nodes[n["name"]] = str(n.get("detail") or "mcphub:online")
+                else:
+                    resp = a2a_call(n["url"], "agents/status", {}, timeout=6.0)
+                    ok_n = bool((resp.get("result") or {}).get("ok"))
+                    online_nodes[n["name"]] = "ok" if ok_n else "status_false"
+                if ok_n:
+                    a2a_ok = True
+            except Exception as exc:
+                online_nodes[n["name"]] = str(exc)[:80]
+        return "remote_a2a", {"ok": a2a_ok, "detail": online_nodes}
+
+    # Overlap independent OmniRoute HTTP check with sequential MCPHub probes to avoid saturating MCPHub.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        omni_fut = pool.submit(_check_omni)
+        for key, tool, args in (
+            ("mcphub_session", fleet_tool, {}),
+            ("paseo_mcp", "paseo-list_hosts", {}),
+            ("hermes_mcp", hermes_status_tool, {}),
+        ):
+            k, v = _check_mcp(key, tool, args)
+            checks[k] = v
+        k_a2a, v_a2a = _check_a2a()
+        checks[k_a2a] = v_a2a
+        k_omni, v_omni = omni_fut.result()
+        checks[k_omni] = v_omni
 
     return {
         "ok": all(v.get("ok") for v in checks.values()),

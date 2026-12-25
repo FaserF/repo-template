@@ -34,7 +34,7 @@ on:
 
 jobs:
   swarm-review:
-    name: 6-Pillar Swarm Review
+    name: 7+2 Pillar Swarm Review
     timeout-minutes: 30
     concurrency:
       group: swarm-review-${{ github.repository }}-${{ inputs.target_number || github.ref }}
@@ -97,7 +97,7 @@ jobs:
             EXTRA_ARGS="--dry-run"
           fi
           python3 _repo_template/packages/faserf-agy-suite/scripts/suite_cli.py \
-            review run . --pillars "$SR_PILLARS" --mode "$SR_MODE" \
+            review run . --pillars="$SR_PILLARS" --mode "$SR_MODE" \
             --fswarm-mode zero_host_dag --format markdown $EXTRA_ARGS > swarm-review-report.md
           cat swarm-review-report.md >> "$GITHUB_STEP_SUMMARY"
 

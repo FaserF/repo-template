@@ -101,8 +101,8 @@ def test_ssh_discover_hosts_and_approval_keywords(tmp_path: Path, monkeypatch: p
     ssh_dir.mkdir()
     (ssh_dir / "config").write_text(
         "Host *\n  User ignored\n"
-        "Host worker-1\n  HostName 10.0.0.2\n  User ops\n"
-        "Host gpu-box\n  HostName 10.0.0.3\n  User dev\n",
+        "Host worker-1\n  HostName 192.0.2.2\n  User ops\n"
+        "Host gpu-box\n  HostName 192.0.2.3\n  User dev\n",
         encoding="utf-8",
     )
     cfg = config_store.load_config(include_env=False)

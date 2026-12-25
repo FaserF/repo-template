@@ -196,8 +196,8 @@ jobs:
               const rawArgs = (isSwarmReviewCmd[1] || "").trim().toLowerCase();
               const srMode = /\bautofix\b|\bfix\b/.test(rawArgs) ? "autofix" : "audit-only";
               const pillarTokens = rawArgs.replace(/\b(?:audit-only|audit|autofix|fix)\b/g, "").trim();
-              const rawPillars = pillarTokens ? pillarTokens.split(/[\s,]+/).filter(Boolean).join(",") : "all";
-              const srPillars = /^[a-z0-9,]+$/.test(rawPillars) ? rawPillars : "all";
+              const rawPillars = pillarTokens ? pillarTokens.split(/[\s,]+/).filter(Boolean) : [];
+              const srPillars = rawPillars.length > 0 && rawPillars.every(t => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(t)) ? rawPillars.join(",") : "all";
               if (srMode === "autofix" && !canExecuteCritical) {
                 const adminListText = configuredAdmins.length > 0 ? configuredAdmins.map(a => '@' + a).join(', ') : 'repository maintainers';
                 await github.rest.issues.createComment({

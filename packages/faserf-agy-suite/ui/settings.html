@@ -310,7 +310,7 @@ function bootSuiteApp(createBridge) {
       <div class="row"><span>Browser / Motion Checks (Playwright)</span><input type="checkbox" id="sr-browser" aria-label="Enable browser checks" ${mods.swarm_review?.enable_browser_checks !== false ? "checked" : ""} /></div>
       <div class="row"><span>Stall Monitor (swarm_monitor cron)</span><input type="checkbox" id="sr-monitor" aria-label="Enable stall monitor" ${mods.swarm_review?.enable_monitor !== false ? "checked" : ""} /></div>
       <div class="row"><span>Independent Final Reviewer Gate</span><input type="checkbox" id="sr-final" aria-label="Enable independent final reviewer" ${mods.swarm_review?.enable_final_reviewer !== false ? "checked" : ""} /></div>
-      <div class="row"><span>Live Adapters (HA / Jellyfin / Seerr)</span><span class="muted">HA: ${mods.swarm_review?.live_adapters?.ha?.ssh_host || "unset"} · JF: ${mods.swarm_review?.live_adapters?.jellyfin?.info_tool ? "on" : "unset"}</span></div>
+      <div class="row"><span>Live Adapters (HA / Jellyfin / Seerr)</span><span class="muted">HA: ${esc(mods.swarm_review?.live_adapters?.ha?.ssh_host || "unset")} · JF: ${mods.swarm_review?.live_adapters?.jellyfin?.info_tool ? "on" : "unset"}</span></div>
       <div class="actions"><button type="button" class="ghost" id="btn-sr-plan">Preview Plan</button>${canMsg() ? '<button type="button" class="primary" id="btn-sr-run">Start /swarm-review</button>' : ""}</div>
     </div>
     <div class="card faserf-glass-refractive"><div class="row"><strong>Configured Fleet Nodes (${nodes.length})</strong><button type="button" class="ghost" id="btn-fleet-probe">Probe</button></div>${renderFleetProbeRows()}
