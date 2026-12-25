@@ -69,7 +69,8 @@ class UpdatePreferencesStore(context: Context) {
 
     fun isIgnored(candidateVersion: String): Boolean {
         val ignored = ignoredVersion ?: return false
-        return VersionPrecedence.compare(candidateVersion, ignored) <= 0
+        val cmp = VersionPrecedence.compare(candidateVersion, ignored) ?: return false
+        return cmp <= 0
     }
 
     companion object {
