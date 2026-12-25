@@ -404,41 +404,13 @@ export interface InfoPopoverOptions {
 /** Render a declarative WCAG-compliant info tooltip/popover button (zero imperative DOM hacks). */
 export function renderInfoPopover(opts: InfoPopoverOptions): TemplateResult {
   const tipId = `info-tip-${opts.id}`;
+  const onKey = (ev: KeyboardEvent) => { if (ev.key === "Escape" && opts.open) { ev.stopPropagation(); opts.onToggle(false); } };
+  const onClick = (ev: Event) => { ev.stopPropagation(); opts.onToggle(!opts.open); };
   return html`
-    <span
-      style="position:relative;display:inline-flex;align-items:center;"
-      @keydown=${(ev: KeyboardEvent) => {
-        if (ev.key === "Escape" && opts.open) {
-          ev.stopPropagation();
-          opts.onToggle(false);
-        }
-      }}
-    >
-      <button
-        type="button"
-        class="ha-ui-btn"
-        style="width:24px;height:24px;min-width:24px;padding:0;border-radius:999px;font-size:0.75rem;line-height:1;"
-        aria-label=${opts.label}
-        aria-expanded=${opts.open ? "true" : "false"}
-        aria-controls=${tipId}
-        @click=${(ev: Event) => {
-          ev.stopPropagation();
-          opts.onToggle(!opts.open);
-        }}
-      >
-        i
-      </button>
-      ${opts.open
-        ? html`
-            <div
-              id=${tipId}
-              role="tooltip"
-              style="position:absolute;z-index:40;top:calc(100% + 6px);right:0;min-width:200px;max-width:280px;padding:8px 10px;border-radius:10px;background:var(--faserf-surface-elevated, var(--faserf-surface));border:1px solid var(--faserf-border);box-shadow:var(--faserf-shadow-2, 0 8px 24px rgba(0,0,0,.28));color:var(--faserf-text);font-size:0.76rem;line-height:1.4;font-weight:400;"
-            >
-              ${opts.content}
-            </div>
-          `
-        : nothing}
+    <span style="position:relative;display:inline-flex;align-items:center;" @keydown=${onKey}>
+      <button type="button" class="ha-ui-btn" style="width:24px;height:24px;min-width:24px;padding:0;border-radius:999px;font-size:0.75rem;line-height:1;"
+        aria-label=${opts.label} aria-expanded=${opts.open ? "true" : "false"} aria-controls=${tipId} @click=${onClick}>i</button>
+      ${opts.open ? html`<div id=${tipId} role="tooltip" style="position:absolute;z-index:40;top:calc(100% + 6px);right:0;min-width:200px;max-width:280px;padding:8px 10px;border-radius:10px;background:var(--faserf-surface-elevated, var(--faserf-surface));border:1px solid var(--faserf-border);box-shadow:var(--faserf-shadow-2, 0 8px 24px rgba(0,0,0,.28));color:var(--faserf-text);font-size:0.76rem;line-height:1.4;font-weight:400;">${opts.content}</div>` : nothing}
     </span>
   `;
 }
