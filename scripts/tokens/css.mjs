@@ -58,6 +58,20 @@ export function generateTokensCss(tokens, palette) {
           : []),
       ]
     : [];
+  const sd = tokens.spatialDepth || {};
+  const sdSub = sd.subtle || {};
+  const sdCin = sd.cinema || {};
+  const spatialLines = [
+    `    --faserf-spatial-perspective: ${sd.perspectivePx ?? 1200}px;`,
+    `    --faserf-spatial-sway-duration: ${sd.swayDurationMs ?? 24000}ms;`,
+    `    --faserf-spatial-drift-duration: ${sd.driftDurationMs ?? 34000}ms;`,
+    `    --faserf-spatial-sway-deg: ${sdSub.swayDeg ?? 1.5}deg;`,
+    `    --faserf-spatial-cover-tilt-deg: ${sdSub.coverTiltDeg ?? 2.5}deg;`,
+    `    --faserf-spatial-bg-drift-px: ${sdSub.parallaxTvBgPx ?? 10}px;`,
+    `    --faserf-spatial-rim-top: light-dark(oklch(1 0 0 / ${sd.rimAlphaLight ?? 0.45}), oklch(1 0 0 / ${sd.rimAlphaDark ?? 0.14}));`,
+    `    --faserf-shadow-spatial-card: 0 2px 6px oklch(0 0 0 / ${sdSub.shadowAlphaAmbient ?? 0.2}), 0 14px 34px oklch(0 0 0 / ${sdSub.shadowAlphaKey ?? 0.34}), inset 0 1px 0 var(--faserf-spatial-rim-top);`,
+    `    --faserf-shadow-spatial-hero: 0 4px 12px oklch(0 0 0 / ${sdCin.shadowAlphaAmbient ?? 0.28}), 0 24px 60px oklch(0 0 0 / ${sdCin.shadowAlphaKey ?? 0.46}), inset 0 1px 0 var(--faserf-spatial-rim-top);`,
+  ];
   const zLines = Object.entries(tokens.z).map(
     ([k, v]) => `    --faserf-z-${k}: ${v.$value};`
   );
@@ -170,6 +184,9 @@ ${springLines.join("\n")}
     /* Focus & Artwork Tokens */
 ${focusLines.join("\n")}
 ${artworkLines.join("\n")}
+
+    /* Spatial Depth Tokens */
+${spatialLines.join("\n")}
 
     /* Z-Index Scale */
 ${zLines.join("\n")}
@@ -394,6 +411,58 @@ ${meshLines.join("\n")}
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background-color: var(--faserf-surface) !important;
+  }
+
+  /* Spatial Depth Mode Overrides & Restrained 3D Utilities */
+  [data-spatial-depth="cinema"] {
+    --faserf-spatial-sway-deg: ${sdCin.swayDeg ?? 2.4}deg;
+    --faserf-spatial-cover-tilt-deg: ${sdCin.coverTiltDeg ?? 4.5}deg;
+    --faserf-spatial-bg-drift-px: ${sdCin.parallaxTvBgPx ?? 18}px;
+    --faserf-shadow-spatial-card: 0 3px 10px oklch(0 0 0 / ${sdCin.shadowAlphaAmbient ?? 0.28}), 0 18px 44px oklch(0 0 0 / ${sdCin.shadowAlphaKey ?? 0.46}), inset 0 1px 0 var(--faserf-spatial-rim-top);
+  }
+
+  [data-spatial-depth="off"],
+  [data-faserf-oled] {
+    --faserf-spatial-sway-deg: 0deg;
+    --faserf-spatial-cover-tilt-deg: 0deg;
+    --faserf-spatial-bg-drift-px: 0px;
+    --faserf-shadow-spatial-card: none;
+    --faserf-shadow-spatial-hero: none;
+  }
+
+  .faserf-spatial-card {
+    box-shadow: var(--faserf-shadow-spatial-card);
+  }
+
+  .faserf-spatial-hero {
+    box-shadow: var(--faserf-shadow-spatial-hero);
+  }
+
+  .faserf-spatial-tilt-hover {
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition:
+      transform var(--faserf-duration-slow) var(--faserf-ease-emphasized),
+      box-shadow var(--faserf-duration-base) var(--faserf-ease-emphasized);
+  }
+
+  .faserf-spatial-tilt-hover:hover {
+    transform: perspective(var(--faserf-spatial-perspective)) translate3d(0, -3px, 6px) rotateX(1.2deg) rotateY(-1.2deg);
+    box-shadow: var(--faserf-shadow-spatial-hero);
+  }
+
+  [data-spatial-depth="off"] .faserf-spatial-tilt-hover:hover,
+  [data-faserf-oled] .faserf-spatial-tilt-hover:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .faserf-spatial-tilt-hover,
+    .faserf-spatial-tilt-hover:hover {
+      transform: none !important;
+      transition: none !important;
+    }
   }
 }
 `;

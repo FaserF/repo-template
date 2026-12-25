@@ -100,6 +100,10 @@ export const haUiTokens = css`
     --ha-ui-glass-blur: var(--faserf-glass-blur, blur(26px) saturate(170%));
     --ha-ui-shadow-soft: var(--faserf-shadow-2, 0 6px 20px oklch(0 0 0 / 0.14));
     --ha-ui-shadow-float: var(--faserf-shadow-3, 0 14px 36px oklch(0 0 0 / 0.24));
+    --ha-ui-spatial-perspective: var(--faserf-spatial-perspective, 1200px);
+    --ha-ui-spatial-rim-top: var(--faserf-spatial-rim-top, oklch(1 0 0 / 0.14));
+    --ha-ui-shadow-spatial-card: var(--faserf-shadow-spatial-card, 0 2px 6px oklch(0 0 0 / 0.2), 0 14px 34px oklch(0 0 0 / 0.34), inset 0 1px 0 oklch(1 0 0 / 0.14));
+    --ha-ui-shadow-spatial-hero: var(--faserf-shadow-spatial-hero, 0 4px 12px oklch(0 0 0 / 0.28), 0 24px 60px oklch(0 0 0 / 0.46), inset 0 1px 0 oklch(1 0 0 / 0.14));
     --ha-ui-focus-ring: 0 0 0 2px var(--faserf-focus-ring, Highlight);
     --ha-list-padding: 8px 0;
     --ha-list-gap: 4px;

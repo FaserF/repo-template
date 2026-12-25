@@ -144,3 +144,7 @@ export const FASERF_PHYSICS_SPRINGS = {
 export const FASERF_GENERATED_FOCUS_TOKENS = {"scale":1.06,"ringWidthPx":2,"glowAlpha":0.28} as const;
 
 export const FASERF_GENERATED_ARTWORK_TOKENS = {"minContrast":4.5,"scrimTop":0.32,"scrimMid":0.4,"scrimBottom":0.76,"tonalSurfaceAlpha":0.18} as const;
+
+export type FaserfSpatialDepthMode = "off" | "subtle" | "cinema";
+
+export const FASERF_GENERATED_SPATIAL_DEPTH_TOKENS = {"perspectivePx":1200,"swayDurationMs":24000,"driftDurationMs":34000,"dimFlatThreshold":0.55,"dimRampStart":0.85,"rimAlphaDark":0.14,"rimAlphaLight":0.45,"subtle":{"parallaxPhoneDp":4,"parallaxTvBgPx":10,"swayDeg":1.5,"coverTiltDeg":2.5,"focusTiltDeg":1.8,"shadowAlphaKey":0.34,"shadowAlphaAmbient":0.2,"elevationDp":10},"cinema":{"parallaxPhoneDp":6,"parallaxTvBgPx":18,"swayDeg":2.4,"coverTiltDeg":4.5,"focusTiltDeg":2.5,"shadowAlphaKey":0.46,"shadowAlphaAmbient":0.28,"elevationDp":16}} as const;

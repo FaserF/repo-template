@@ -198,6 +198,7 @@ test("v11.0.0 generated files preserve 3-tier surfaces, emit springs, OLED_ZERO_
   const motionKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfMotionTokens.kt"), "utf-8");
   const glassKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfGlassTokens.kt"), "utf-8");
   const tvKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfTvTokens.kt"), "utf-8");
+  const spatialKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfSpatialTokens.kt"), "utf-8");
 
   assert.match(tokensCss, /@layer faserf\.tokens, faserf\.base, faserf\.components, faserf\.utilities;/);
   assert.doesNotMatch(tokensCss, /--faserf-surface-2:\s*var\(--faserf-surface\)/);
@@ -242,4 +243,9 @@ test("v11.0.0 generated files preserve 3-tier surfaces, emit springs, OLED_ZERO_
   assert.match(glassKt, /Tier3AgslBlurDp/);
   assert.match(glassKt, /Tier0OledPureSurfaceArgb/);
   assert.match(tvKt, /object FaserfTvTokens/);
+  assert.match(spatialKt, /object FaserfSpatialTokens/);
+  assert.match(spatialKt, /enum class SpatialDepthMode/);
+  assert.match(tokensCss, /--faserf-spatial-perspective:/);
+  assert.match(tokensCss, /--faserf-shadow-spatial-card:/);
+  assert.match(uiCoreTokensTs, /FASERF_GENERATED_SPATIAL_DEPTH_TOKENS/);
 });

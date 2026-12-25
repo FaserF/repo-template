@@ -254,6 +254,108 @@ object FaserfTvTokens {
 }
 `;
 
+  const sd = tokens.spatialDepth || {};
+  const sdSub = sd.subtle || {};
+  const sdCin = sd.cinema || {};
+  const spatialKt = `${header}
+enum class SpatialDepthMode(val wireValue: String) {
+    OFF("off"),
+    SUBTLE("subtle"),
+    CINEMA("cinema");
+
+    companion object {
+        fun fromWire(raw: String?): SpatialDepthMode = when (raw?.trim()?.lowercase()) {
+            "off", "none", "false", "0" -> OFF
+            "cinema", "cinematic", "high", "strong" -> CINEMA
+            else -> SUBTLE
+        }
+    }
+}
+
+data class SpatialDepthSpec(
+    val parallaxPhoneDp: Float,
+    val parallaxTvBgPx: Float,
+    val swayDeg: Float,
+    val coverTiltDeg: Float,
+    val focusTiltDeg: Float,
+    val shadowAlphaKey: Float,
+    val shadowAlphaAmbient: Float,
+    val elevationDp: Float,
+)
+
+object FaserfSpatialTokens {
+    const val PerspectivePx: Float = ${sd.perspectivePx ?? 1200}f
+    const val SwayDurationMs: Long = ${sd.swayDurationMs ?? 24000}L
+    const val DriftDurationMs: Long = ${sd.driftDurationMs ?? 34000}L
+    const val DimFlatThreshold: Float = ${sd.dimFlatThreshold ?? 0.55}f
+    const val DimRampStart: Float = ${sd.dimRampStart ?? 0.85}f
+    const val RimAlphaDark: Float = ${sd.rimAlphaDark ?? 0.14}f
+    const val RimAlphaLight: Float = ${sd.rimAlphaLight ?? 0.45}f
+
+    val Off = SpatialDepthSpec(
+        parallaxPhoneDp = 0f,
+        parallaxTvBgPx = 0f,
+        swayDeg = 0f,
+        coverTiltDeg = 0f,
+        focusTiltDeg = 0f,
+        shadowAlphaKey = 0f,
+        shadowAlphaAmbient = 0f,
+        elevationDp = 0f,
+    )
+
+    val Subtle = SpatialDepthSpec(
+        parallaxPhoneDp = ${sdSub.parallaxPhoneDp ?? 4}f,
+        parallaxTvBgPx = ${sdSub.parallaxTvBgPx ?? 10}f,
+        swayDeg = ${sdSub.swayDeg ?? 1.5}f,
+        coverTiltDeg = ${sdSub.coverTiltDeg ?? 2.5}f,
+        focusTiltDeg = ${sdSub.focusTiltDeg ?? 1.8}f,
+        shadowAlphaKey = ${sdSub.shadowAlphaKey ?? 0.34}f,
+        shadowAlphaAmbient = ${sdSub.shadowAlphaAmbient ?? 0.2}f,
+        elevationDp = ${sdSub.elevationDp ?? 10}f,
+    )
+
+    val Cinema = SpatialDepthSpec(
+        parallaxPhoneDp = ${sdCin.parallaxPhoneDp ?? 6}f,
+        parallaxTvBgPx = ${sdCin.parallaxTvBgPx ?? 18}f,
+        swayDeg = ${sdCin.swayDeg ?? 2.4}f,
+        coverTiltDeg = ${sdCin.coverTiltDeg ?? 4.5}f,
+        focusTiltDeg = ${sdCin.focusTiltDeg ?? 2.5}f,
+        shadowAlphaKey = ${sdCin.shadowAlphaKey ?? 0.46}f,
+        shadowAlphaAmbient = ${sdCin.shadowAlphaAmbient ?? 0.28}f,
+        elevationDp = ${sdCin.elevationDp ?? 16}f,
+    )
+
+    fun specFor(mode: SpatialDepthMode): SpatialDepthSpec = when (mode) {
+        SpatialDepthMode.OFF -> Off
+        SpatialDepthMode.SUBTLE -> Subtle
+        SpatialDepthMode.CINEMA -> Cinema
+    }
+
+    /**
+     * Pure-JVM flatness guard returning an amplitude multiplier in \`[0f, 1f]\`.
+     * Returns \`0f\` (completely flat) for OFF, OLED, reduced-motion, night-clock, deep power save,
+     * or dim factors at/below [DimFlatThreshold]. Smoothly ramps down between [DimRampStart] and [DimFlatThreshold].
+     */
+    fun resolveEffectiveIntensity(
+        mode: SpatialDepthMode,
+        isOled: Boolean = false,
+        reducedMotion: Boolean = false,
+        isNightClock: Boolean = false,
+        deepPowerSave: Boolean = false,
+        dimFactor: Float = 1f,
+    ): Float {
+        if (mode == SpatialDepthMode.OFF || isOled || reducedMotion || isNightClock || deepPowerSave) {
+            return 0f
+        }
+        val clampedDim = dimFactor.coerceIn(0f, 1f)
+        if (clampedDim <= DimFlatThreshold) return 0f
+        if (clampedDim >= DimRampStart) return 1f
+        val span = (DimRampStart - DimFlatThreshold).coerceAtLeast(0.01f)
+        return ((clampedDim - DimFlatThreshold) / span).coerceIn(0f, 1f)
+    }
+}
+`;
+
   return {
     "FaserfColorTokens.kt": colorKt,
     "FaserfBrandTokens.kt": brandKt,
@@ -263,5 +365,6 @@ object FaserfTvTokens {
     "FaserfMotionTokens.kt": motionKt,
     "FaserfGlassTokens.kt": glassKt,
     "FaserfTvTokens.kt": tvKt,
+    "FaserfSpatialTokens.kt": spatialKt,
   };
 }

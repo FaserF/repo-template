@@ -214,6 +214,17 @@
     --faserf-artwork-tonal-alpha: 0.18;
     --faserf-media-accent-fallback: #fa233b;
 
+    /* Spatial Depth Tokens */
+    --faserf-spatial-perspective: 1200px;
+    --faserf-spatial-sway-duration: 24000ms;
+    --faserf-spatial-drift-duration: 34000ms;
+    --faserf-spatial-sway-deg: 1.5deg;
+    --faserf-spatial-cover-tilt-deg: 2.5deg;
+    --faserf-spatial-bg-drift-px: 10px;
+    --faserf-spatial-rim-top: light-dark(oklch(1 0 0 / 0.45), oklch(1 0 0 / 0.14));
+    --faserf-shadow-spatial-card: 0 2px 6px oklch(0 0 0 / 0.2), 0 14px 34px oklch(0 0 0 / 0.34), inset 0 1px 0 var(--faserf-spatial-rim-top);
+    --faserf-shadow-spatial-hero: 0 4px 12px oklch(0 0 0 / 0.28), 0 24px 60px oklch(0 0 0 / 0.46), inset 0 1px 0 var(--faserf-spatial-rim-top);
+
     /* Z-Index Scale */
     --faserf-z-dropdown: 40;
     --faserf-z-sticky: 45;
@@ -444,5 +455,57 @@
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background-color: var(--faserf-surface) !important;
+  }
+
+  /* Spatial Depth Mode Overrides & Restrained 3D Utilities */
+  [data-spatial-depth="cinema"] {
+    --faserf-spatial-sway-deg: 2.4deg;
+    --faserf-spatial-cover-tilt-deg: 4.5deg;
+    --faserf-spatial-bg-drift-px: 18px;
+    --faserf-shadow-spatial-card: 0 3px 10px oklch(0 0 0 / 0.28), 0 18px 44px oklch(0 0 0 / 0.46), inset 0 1px 0 var(--faserf-spatial-rim-top);
+  }
+
+  [data-spatial-depth="off"],
+  [data-faserf-oled] {
+    --faserf-spatial-sway-deg: 0deg;
+    --faserf-spatial-cover-tilt-deg: 0deg;
+    --faserf-spatial-bg-drift-px: 0px;
+    --faserf-shadow-spatial-card: none;
+    --faserf-shadow-spatial-hero: none;
+  }
+
+  .faserf-spatial-card {
+    box-shadow: var(--faserf-shadow-spatial-card);
+  }
+
+  .faserf-spatial-hero {
+    box-shadow: var(--faserf-shadow-spatial-hero);
+  }
+
+  .faserf-spatial-tilt-hover {
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition:
+      transform var(--faserf-duration-slow) var(--faserf-ease-emphasized),
+      box-shadow var(--faserf-duration-base) var(--faserf-ease-emphasized);
+  }
+
+  .faserf-spatial-tilt-hover:hover {
+    transform: perspective(var(--faserf-spatial-perspective)) translate3d(0, -3px, 6px) rotateX(1.2deg) rotateY(-1.2deg);
+    box-shadow: var(--faserf-shadow-spatial-hero);
+  }
+
+  [data-spatial-depth="off"] .faserf-spatial-tilt-hover:hover,
+  [data-faserf-oled] .faserf-spatial-tilt-hover:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .faserf-spatial-tilt-hover,
+    .faserf-spatial-tilt-hover:hover {
+      transform: none !important;
+      transition: none !important;
+    }
   }
 }

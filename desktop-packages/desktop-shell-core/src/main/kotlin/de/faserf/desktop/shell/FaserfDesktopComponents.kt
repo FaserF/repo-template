@@ -2,11 +2,13 @@
 package de.faserf.desktop.shell
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,16 +38,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.faserf.tokens.FaserfSpatialTokens
+import de.faserf.tokens.SpatialDepthMode
+
+/** Desktop-wide spatial depth mode (`OFF` / `SUBTLE` / `CINEMA`). */
+val LocalFaserfDesktopSpatialDepthMode = staticCompositionLocalOf { SpatialDepthMode.SUBTLE }
 
 /**
  * Translucent glass card with hairline border and guaranteed explicit [LocalContentColor].
@@ -57,31 +70,92 @@ fun FaserfGlassCard(
     contentPadding: PaddingValues = PaddingValues(16.dp),
     containerColor: Color = FaserfColors.GlassSurface,
     contentColor: Color = FaserfColors.Text,
+    elevated: Boolean = false,
+    enableHoverTilt: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = LocalFaserfPalette.current
+    val depthMode = LocalFaserfDesktopSpatialDepthMode.current
+    val depthSpec = FaserfSpatialTokens.specFor(depthMode)
+    val depthActive = depthMode != SpatialDepthMode.OFF
     val radius = LocalFaserfMetrics.current.cardCornerRadius
     val shape = RoundedCornerShape(radius)
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val borderColor by animateColorAsState(
-        if (hovered && onClick != null) palette.accent.copy(alpha = 0.55f) else palette.hairline,
+        if (hovered && (onClick != null || enableHoverTilt)) palette.accent.copy(alpha = 0.55f) else palette.hairline,
         tween(140),
         label = "glassCardBorder",
     )
+    val hoverTilt by animateFloatAsState(
+        targetValue = if (hovered && enableHoverTilt && depthActive) depthSpec.focusTiltDeg * 0.65f else 0f,
+        animationSpec = tween(180),
+        label = "glassCardTilt",
+    )
+    val hoverLift by animateFloatAsState(
+        targetValue = if (hovered && enableHoverTilt && depthActive) -2.5f else 0f,
+        animationSpec = tween(180),
+        label = "glassCardLift",
+    )
+    val shadowDp = if (depthActive) {
+        val base = depthSpec.elevationDp * (if (elevated || (hovered && enableHoverTilt)) 1.15f else 0.55f)
+        base.dp
+    } else {
+        0.dp
+    }
+    val rimAlpha = if (depthActive) {
+        if (palette.isDark) FaserfSpatialTokens.RimAlphaDark else FaserfSpatialTokens.RimAlphaLight
+    } else {
+        0f
+    }
 
     Surface(
-        modifier = modifier.then(
-            if (onClick != null) {
-                Modifier.clip(shape).clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = onClick,
-                )
-            } else {
-                Modifier
-            },
-        ),
+        modifier = modifier
+            .then(if (enableHoverTilt && onClick == null) Modifier.hoverable(interaction) else Modifier)
+            .graphicsLayer {
+                if (depthActive) {
+                    shadowElevation = shadowDp.toPx()
+                    this.shape = shape
+                    ambientShadowColor = Color.Black.copy(alpha = depthSpec.shadowAlphaAmbient)
+                    spotShadowColor = Color.Black.copy(alpha = depthSpec.shadowAlphaKey)
+                    translationY = hoverLift
+                    if (hoverTilt > 0.01f) {
+                        rotationX = hoverTilt * 0.7f
+                        rotationY = -hoverTilt * 0.7f
+                        cameraDistance = 14f * density
+                    }
+                    clip = false
+                }
+            }
+            .drawWithContent {
+                drawContent()
+                if (rimAlpha > 0f) {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = rimAlpha),
+                                Color.Transparent,
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(0f, size.height * 0.45f),
+                        ),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                }
+            }
+            .then(
+                if (onClick != null) {
+                    Modifier.clip(shape).clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        onClick = onClick,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         shape = shape,
         color = containerColor,
         contentColor = contentColor,
@@ -106,9 +180,20 @@ fun FaserfHeroBanner(
     modifier: Modifier = Modifier,
     badge: String? = null,
     leadingIcon: ImageVector? = null,
+    enableHoverTilt: Boolean = true,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val palette = LocalFaserfPalette.current
+    val depthMode = LocalFaserfDesktopSpatialDepthMode.current
+    val depthSpec = FaserfSpatialTokens.specFor(depthMode)
+    val depthActive = depthMode != SpatialDepthMode.OFF
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val hoverTilt by animateFloatAsState(
+        targetValue = if (hovered && enableHoverTilt && depthActive) depthSpec.focusTiltDeg * 0.6f else 0f,
+        animationSpec = tween(220),
+        label = "heroBannerTilt",
+    )
     val shape = RoundedCornerShape(LocalFaserfMetrics.current.cardCornerRadius + 4.dp)
     val gradient = Brush.horizontalGradient(
         colors = listOf(
@@ -120,6 +205,21 @@ fun FaserfHeroBanner(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (enableHoverTilt) Modifier.hoverable(interaction) else Modifier)
+            .graphicsLayer {
+                if (depthActive) {
+                    shadowElevation = (depthSpec.elevationDp * 1.15f).dp.toPx()
+                    this.shape = shape
+                    ambientShadowColor = Color.Black.copy(alpha = depthSpec.shadowAlphaAmbient)
+                    spotShadowColor = Color.Black.copy(alpha = depthSpec.shadowAlphaKey)
+                    if (hoverTilt > 0.01f) {
+                        rotationX = hoverTilt * 0.6f
+                        rotationY = -hoverTilt * 0.6f
+                        cameraDistance = 14f * density
+                    }
+                    clip = false
+                }
+            }
             .clip(shape)
             .background(gradient)
             .border(1.dp, palette.hairline, shape)

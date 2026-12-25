@@ -39,8 +39,12 @@ import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.motion.FaserfMotion
+import de.faserf.designsystem.motion.LocalFaserfSpatialDepthMode
+import de.faserf.designsystem.motion.faserfSpatialTiltImpulse
 import de.faserf.designsystem.tokens.FaserfTvTokens
 import de.faserf.designsystem.tokens.LocalFaserfIsOled
+import de.faserf.tokens.FaserfSpatialTokens
+import de.faserf.tokens.SpatialDepthMode
 import kotlinx.coroutines.launch
 
 /**
@@ -75,6 +79,7 @@ fun Modifier.faserfFocus(
     focusedScale: Float = FaserfTvTokens.FocusScale,
     focused: Boolean? = null,
     glassTier: FaserfGlassTier? = null,
+    spatialDepthMode: SpatialDepthMode? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
 ): Modifier = composed {
     var selfFocused by remember { mutableStateOf(false) }
@@ -82,6 +87,13 @@ fun Modifier.faserfFocus(
     val tier = glassTier ?: LocalFaserfGlassTier.current
     val isOled = tier == FaserfGlassTier.OLED_ZERO_BLUR || LocalFaserfIsOled.current
     val reducedMotion = rememberIsReducedMotion()
+    val depthMode = spatialDepthMode ?: LocalFaserfSpatialDepthMode.current
+    val depthIntensity = FaserfSpatialTokens.resolveEffectiveIntensity(
+        mode = depthMode,
+        isOled = isOled,
+        reducedMotion = reducedMotion,
+    )
+    val depthSpec = FaserfSpatialTokens.specFor(depthMode)
     val requester = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
 
@@ -110,10 +122,21 @@ fun Modifier.faserfFocus(
                 if (now) scope.launch { requester.bringIntoView() }
             }
         }
+        .faserfSpatialTiltImpulse(focused = isFocused, mode = depthMode)
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
-            shadowElevation = if (isFocused && !isOled && !reducedMotion) 14f else 0f
+            shadowElevation = if (isFocused && depthIntensity > 0f) {
+                (depthSpec.elevationDp * 1.4f * depthIntensity).dp.toPx()
+            } else if (isFocused && !isOled && !reducedMotion) {
+                14f
+            } else {
+                0f
+            }
+            if (isFocused && depthIntensity > 0f) {
+                ambientShadowColor = Color.Black.copy(alpha = depthSpec.shadowAlphaAmbient * depthIntensity)
+                spotShadowColor = Color.Black.copy(alpha = depthSpec.shadowAlphaKey * depthIntensity)
+            }
             this.shape = shape
             clip = false
         }
@@ -124,6 +147,9 @@ fun Modifier.faserfFocus(
                     outline = outline,
                     brush = Brush.verticalGradient(
                         listOf(
+                            Color.White.copy(alpha = (FaserfSpatialTokens.RimAlphaDark * 2.2f * depthIntensity * ringAlpha).coerceIn(0f, 0.55f))
+                                .takeIf { depthIntensity > 0f }
+                                ?: accent.copy(alpha = FaserfTvTokens.FocusGlowAlpha * ringAlpha),
                             accent.copy(alpha = FaserfTvTokens.FocusGlowAlpha * ringAlpha),
                             accent.copy(alpha = 0.08f * ringAlpha),
                         ),
