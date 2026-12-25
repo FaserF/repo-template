@@ -6,7 +6,7 @@
 
 ## 1. Use `faserf-agy-suite` Features
 
-- **Parallel / Hybrid Work:** `/fswarm` (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota).
+- **Parallel / Hybrid Work & Audits:** Proactively use **`/swarm-review`** for comprehensive project/UI/CI/parity audits and fix passes, and **`/fswarm`** (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota) for non-trivial multi-module tasks.
 - **Offloading & Delegation:** `/fleet`, `/delegate`, `/omniroute` (`auto/fast` triage), `/paseo` (async repo edits), `/ssh-remote`.
 - **Knowledge & Preflight:** `/vector-memory`, `/prompt-playbooks`, `/repo-template-preflight`.
 - **UI & Context:** `/suite-settings`, `@suite`, `@fswarm`, `@fleet`, `@memory`, `@ssh`, `@omniroute`, `suite_cli.py statusline`.

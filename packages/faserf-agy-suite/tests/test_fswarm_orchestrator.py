@@ -479,7 +479,8 @@ def test_agx_model_ladder_and_backend_health_telemetry() -> None:
     assert health["omniroute"]["avg_ms"] == 500
 
 
-def test_readonly_audit_chains_configurable() -> None:
+def test_readonly_audit_chains_configurable(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("AGY_SUITE_DATA_DIR", str(tmp_path))
     cfg = _sample_cfg()
     sec_plan = fswarm_orchestrator.plan_fswarm(
         "audit",
