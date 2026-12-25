@@ -47,6 +47,41 @@ Source: "$($AppDirs['arm64'])\*"; DestDir: "{app}"; Flags: ignoreversion recurse
     }
 
     $IconLine = if ($ResolvedIconPath) { "SetupIconFile=$ResolvedIconPath" } else { "" }
+    $LegacyUninstallCode = ""
+    if ($Identity.replacesInstallerGuids -and @($Identity.replacesInstallerGuids).Count -gt 0) {
+        $Calls = (@($Identity.replacesInstallerGuids) | ForEach-Object {
+            $g = ([string]$_).Trim()
+            if (-not $g.EndsWith("_is1")) { $g = "${g}_is1" }
+            "  UninstallLegacyApp('$g');"
+        }) -join "`n"
+        $LegacyUninstallCode = @"
+
+procedure UninstallLegacyApp(const AppKey: String);
+var
+  UninstallPath: String;
+  ResultCode: Integer;
+  SubKey: String;
+begin
+  SubKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + AppKey;
+  if not RegQueryStringValue(HKCU, SubKey, 'QuietUninstallString', UninstallPath) then
+    if not RegQueryStringValue(HKCU, SubKey, 'UninstallString', UninstallPath) then
+      if not RegQueryStringValue(HKLM, SubKey, 'QuietUninstallString', UninstallPath) then
+        if not RegQueryStringValue(HKLM, SubKey, 'UninstallString', UninstallPath) then
+          Exit;
+  UninstallPath := RemoveQuotes(UninstallPath);
+  if FileExists(UninstallPath) then
+    Exec(UninstallPath, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+$Calls
+  end;
+end;
+"@
+    }
 
     return @"
 #define Name "$AppName"
@@ -113,7 +148,7 @@ end;
 function IsX64: Boolean;
 begin
   Result := not IsArm64;
-end;
+end;$LegacyUninstallCode
 "@
 }
 

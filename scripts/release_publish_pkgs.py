@@ -395,6 +395,38 @@ def cmd_post_dev_bump() -> int:
     if not version_manager.should_post_dev_bump(flag):
         print("post_dev_bump skipped by repository configuration.")
         return 0
+    # Idempotency guard: if a tag-push re-run triggers after workflow_dispatch already
+    # bumped origin/<ref_name> to a -dev version, skip cleanly instead of failing non-fast-forward.
+    subprocess.run(
+        ["git", "fetch", "origin", ref_name, "--quiet"],
+        check=False,
+    )
+    remote_head = subprocess.run(
+        ["git", "rev-parse", f"origin/{ref_name}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    local_head = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if (
+        remote_head.returncode == 0
+        and local_head.returncode == 0
+        and remote_head.stdout.strip() != local_head.stdout.strip()
+        and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", "HEAD", f"origin/{ref_name}"],
+            check=False,
+        ).returncode
+        == 0
+    ):
+        print(
+            f"post_dev_bump skipped: origin/{ref_name} already moved ahead of {local_head.stdout.strip()[:7]}."
+        )
+        return 0
     proc = subprocess.run(
         [
             sys.executable,

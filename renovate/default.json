@@ -259,8 +259,9 @@
         "/^custom_components/[^/]+/manifest\\.json$/"
       ],
       "matchStrings": [
-        "(?<depName>faserf-(?:ha-templates|addon-sdk|ctl))(?:\\[[^\\]]+\\])?\\s*@\\s*https://github\\.com/FaserF/repo-template/releases/download/v(?<currentValue>[^/]+)/"
+        "(?<depName>faserf-(?:ha-templates|addon-sdk|ctl))(?<extras>\\[[^\\]]+\\])?\\s*@\\s*https://github\\.com/FaserF/repo-template/releases/download/v(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+[^/]*)/(?<wheelPkg>faserf_(?:ha_templates|addon_sdk|ctl))-[0-9]+\\.[0-9]+\\.[0-9]+[^-]*-py3-none-any\\.whl"
       ],
+      "autoReplaceStringTemplate": "{{{depName}}}{{{extras}}} @ https://github.com/FaserF/repo-template/releases/download/v{{{newValue}}}/{{{wheelPkg}}}-{{{newValue}}}-py3-none-any.whl",
       "packageNameTemplate": "FaserF/repo-template",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v(?<version>.*)$"

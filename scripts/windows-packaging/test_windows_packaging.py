@@ -95,3 +95,39 @@ def test_emit_inno_setup_and_msix_manifest_from_identity(tmp_path: Path) -> None
     assert 'Version="1.2.3.0"' in manifest_text
     assert 'Executable="DemoStudio.exe"' in manifest_text
     assert 'Protocol Name="faserf-demo"' in manifest_text
+    assert "UninstallLegacyApp" not in iss_text
+
+
+def test_emit_inno_setup_with_replaces_installer_guids(tmp_path: Path) -> None:
+    ps = _find_powershell()
+    if ps is None:
+        pytest.skip("PowerShell not available on host")
+
+    identity = dict(SAMPLE_IDENTITY)
+    identity["replacesInstallerGuids"] = ["{8D4F51D2-9072-4E2A-9D2B-411F5B789A1C}"]
+    id_file = tmp_path / "app-identity.json"
+    id_file.write_text(json.dumps(identity), encoding="utf-8")
+    out_dir = tmp_path / "out-legacy"
+
+    res_iss = subprocess.run(
+        [
+            ps,
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(INSTALLER),
+            "-IdentityPath",
+            str(id_file),
+            "-OutputDir",
+            str(out_dir),
+            "-EmitScriptOnly",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_iss.returncode == 0, res_iss.stderr
+    iss_text = (out_dir / "setup.iss").read_text(encoding="utf-8-sig")
+    assert "UninstallLegacyApp('{8D4F51D2-9072-4E2A-9D2B-411F5B789A1C}_is1')" in iss_text
+    assert "ssPostInstall" in iss_text
