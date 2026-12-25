@@ -70,6 +70,8 @@ fun CentralizedUpdateScreen(
     onOpenUrl: (String) -> Unit,
     modifier: Modifier = Modifier,
     isTv: Boolean = false,
+    showTopBar: Boolean = true,
+    otaHeaderContent: (@Composable () -> Unit)? = null,
 ) {
     var filter by remember { mutableStateOf(UpdateFilterState(selectedDeviceId = UpdateFilterState.DEVICE_ALL)) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -90,31 +92,33 @@ fun CentralizedUpdateScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.update_fleet_title)) },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.tvFocus(RoundedCornerShape(999.dp)),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.update_cd_back),
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { showAddDialog = true },
-                        modifier = Modifier.tvFocus(RoundedCornerShape(999.dp)),
-                    ) {
-                        Icon(
-                            Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.update_cd_add_source),
-                        )
-                    }
-                },
-            )
+            if (showTopBar) {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.update_fleet_title)) },
+                    navigationIcon = {
+                        IconButton(
+                            onClick = onBack,
+                            modifier = Modifier.tvFocus(RoundedCornerShape(999.dp)),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = stringResource(R.string.update_cd_back),
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = { showAddDialog = true },
+                            modifier = Modifier.tvFocus(RoundedCornerShape(999.dp)),
+                        ) {
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.update_cd_add_source),
+                            )
+                        }
+                    },
+                )
+            }
         },
     ) { innerPadding ->
         LazyColumn(
@@ -122,6 +126,9 @@ fun CentralizedUpdateScreen(
             contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = itemSpacing),
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {
+            if (otaHeaderContent != null) {
+                item(key = "ota_header") { otaHeaderContent() }
+            }
             item(key = "hero") {
                 UpdateHeroCard(
                     availableCount = partitioned.availableCount,
