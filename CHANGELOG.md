@@ -21,6 +21,9 @@
 
 - **docs:** Fix relative agy-suite link in PYTHON_AND_GO_SDKS.md and bump index.md to v11 ([4916745](https://github.com/FaserF/repo-template/commit/4916745))
 
+### 🔧 Maintenance
+
+- **frontend-template:** Sync package-lock.json for @faserf/ai-core@11.1.0 ([c85afdb](https://github.com/FaserF/repo-template/commit/c85afdb))
 ## 11.0.0 (2026-12-25)
 
 ### ✨ New Features
