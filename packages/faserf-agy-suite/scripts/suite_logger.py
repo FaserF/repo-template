@@ -15,6 +15,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    fcntl = None  # type: ignore[assignment]
+
 from config_store import load_config, suite_data_dir
 
 _VENDOR_DIR = Path(__file__).resolve().parent / "vendor_shared"
@@ -85,14 +90,24 @@ def _persist_record(record: dict[str, Any]) -> None:
     try:
         p = logs_path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        existing: list[str] = []
-        if p.is_file():
-            existing = p.read_text(encoding="utf-8", errors="replace").splitlines()
-        existing.append(json.dumps(record, ensure_ascii=False))
-        trimmed = existing[-RING_BUFFER_SIZE:]
-        tmp = p.with_suffix(".jsonl.tmp")
-        tmp.write_text("\n".join(trimmed) + "\n", encoding="utf-8")
-        tmp.replace(p)
+        lock_p = p.with_suffix(".jsonl.lock")
+        tmp = p.parent / f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with open(lock_p, "a+", encoding="utf-8") as lfh:
+            if fcntl is not None:
+                fcntl.flock(lfh.fileno(), fcntl.LOCK_EX)
+            try:
+                existing: list[str] = []
+                if p.is_file():
+                    existing = [
+                        ln for ln in p.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()
+                    ]
+                existing.append(json.dumps(record, ensure_ascii=False))
+                trimmed = existing[-RING_BUFFER_SIZE:]
+                tmp.write_text("\n".join(trimmed) + "\n", encoding="utf-8")
+                tmp.replace(p)
+            finally:
+                if fcntl is not None:
+                    fcntl.flock(lfh.fileno(), fcntl.LOCK_UN)
     except OSError as exc:
         sys.stderr.write(f"[suite_logger] failed persisting log record: {exc}\n")
 

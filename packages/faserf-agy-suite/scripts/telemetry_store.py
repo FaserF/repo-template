@@ -349,6 +349,8 @@ def backfill_from_legacy(*, force: bool = False) -> dict[str, int]:
                 m = _LOG_FAIL_RE.search(msg)
                 task_id = m.group(1) if m else ""
                 err_txt = m.group(3) if m else msg
+                if err_txt.strip().lower() in ("boom",):
+                    continue
                 prob = classify_problem(err_txt, status="failed")
                 ek = _make_key("legacy_log", idx, ts, backend, task_id, msg[:80])
                 if record_event(

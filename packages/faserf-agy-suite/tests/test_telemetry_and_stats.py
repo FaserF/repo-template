@@ -227,3 +227,34 @@ def test_classify_problem_variants() -> None:
     assert telemetry_store.classify_problem("", status="cooldown") == "cooldown"
     assert telemetry_store.classify_problem("", blocked="approval_required") == "approval_blocked"
     assert telemetry_store.classify_problem("", needs_local_fallback=True) == "local_fallback_leak"
+
+
+def test_optimizations_quoted_args_mcp_32602_and_fast_fail(monkeypatch, tmp_path: Path) -> None:
+    import fswarm_features
+
+    # 1. Double-JSON-quoted native swarm args from real AGY transcripts
+    tp = tmp_path / "brain" / "conv-quoted" / ".system_generated" / "logs" / "transcript.jsonl"
+    tp.parent.mkdir(parents=True, exist_ok=True)
+    tp.write_text(
+        json.dumps({
+            "created_at": "2026-12-25T15:00:00Z",
+            "input_tokens": 1000,
+            "output_tokens": 200,
+            "tool_calls": [{"name": "swarm", "args": {"action": '"add"', "n": '"3"'}}],
+        }) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("AGY_TRANSCRIPTS_DIR", str(tmp_path / "brain"))
+    nt = telemetry_sources.read_native_swarm_transcripts(None)
+    assert nt["workers_spawned"] == 3
+
+    # 2. MCP missing required argument returns JSON-RPC -32602 instead of raw KeyError
+    err = mcp_server.handle_request({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "suite_ssh_exec", "arguments": {}}})
+    assert err["error"]["code"] == -32602
+    assert "host" in err["error"]["message"]
+
+    # 3. Expanded deterministic fast-fail markers
+    assert fswarm_features.is_deterministic_infra_error("AGX task ended with status=failed")
+    assert fswarm_features.is_deterministic_infra_error("Jarvis MCP Error: HTTP 400: bad request")
+    assert fswarm_features.is_deterministic_infra_error("Jarvis MCP Error: terminated")
+

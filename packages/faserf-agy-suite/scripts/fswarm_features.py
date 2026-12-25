@@ -82,14 +82,21 @@ def is_backend_in_cooldown(
 EXTERNAL_BACKENDS: frozenset[str] = frozenset({"agx", "omniroute", "paseo", "hermes", "remote_a2a"})
 
 _FAST_FAIL_MARKERS: tuple[str, ...] = (
+    "http 400",
+    "http 500",
+    "http 502",
+    "http 503",
     "http 504",
     "opencode binary not found",
+    "binary not found",
     "profile_unknown",
     "unknown specialist",
     "not configured",
+    "status=failed",
     "timed out and was cancelled",
     "timed out after",
     "mcp error: terminated",
+    ": terminated",
 )
 
 
@@ -293,10 +300,11 @@ def update_backend_health(existing: dict[str, Any] | None, results: list[dict[st
                 continue
             entry = health.setdefault(backend, {"ok": 0, "fail": 0, "avg_ms": 0, "last_error": "", "consecutive_fails": 0, "last_fail_ts": 0})
             if att.get("ok"):
+                att_ms = int(att.get("elapsed_ms") or elapsed or 0)
                 prev_ok = int(entry.get("ok") or 0)
                 prev_avg = int(entry.get("avg_ms") or 0)
                 entry["ok"] = prev_ok + 1
-                entry["avg_ms"] = int(((prev_avg * prev_ok) + elapsed) / (prev_ok + 1)) if elapsed > 0 else prev_avg
+                entry["avg_ms"] = int(((prev_avg * prev_ok) + att_ms) / (prev_ok + 1)) if att_ms > 0 else prev_avg
                 entry["last_error"] = ""
                 entry["consecutive_fails"] = 0
             elif not att.get("skipped"):

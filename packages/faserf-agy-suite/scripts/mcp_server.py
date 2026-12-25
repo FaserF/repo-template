@@ -404,7 +404,14 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
         if method == "tools/list":
             return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": get_tool_defs()}}
         if method == "tools/call":
-            result = _call_tool(str(params["name"]), dict(params.get("arguments") or {}))
+            t_name = str(params.get("name") or "")
+            t_args = dict(params.get("arguments") or {})
+            t_def = next((t for t in get_tool_defs() if t["name"] == t_name), None)
+            if t_def is not None:
+                missing = [k for k in ((t_def.get("inputSchema") or {}).get("required") or []) if k not in t_args]
+                if missing:
+                    return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Missing required argument(s) for {t_name}: {', '.join(missing)}"}}
+            result = _call_tool(t_name, t_args)
             return {"jsonrpc": "2.0", "id": req_id, "result": result}
         if method == "resources/list":
             return {"jsonrpc": "2.0", "id": req_id, "result": {"resources": [{"uri": APP_URI, "name": "FaserF AGY Suite Settings", "mimeType": "text/html;profile=mcp-app", "_meta": {"ui": {"prefersBorder": False}}}]}}

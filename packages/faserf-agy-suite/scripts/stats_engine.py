@@ -360,7 +360,22 @@ def compute_stats(
         since_ts=since_ts, category=category, backend=backend,
         status=status, problem_type=problem_type, repo=repo, mode=mode,
     )
+    scoped_filter = bool(backend or category or status or problem_type or repo or mode)
     savings = _compute_savings(events, rng, since_ts, include_external=inc_ext, in_rate=in_rate, out_rate=out_rate)
+    if scoped_filter and inc_ext:
+        fs_tok = int(savings["by_source"]["fswarm"]["saved_tokens"])
+        opt_tok = int(savings["by_source"]["optimizer"]["saved_tokens"])
+        rel_tok = int(savings["by_source"]["relay_offload"]["saved_tokens"])
+        vec_tok = int(savings["by_source"]["vector_memory"]["saved_tokens"])
+        savings["totals"]["total_saved_tokens"] = fs_tok + opt_tok + rel_tok + vec_tok
+        savings["totals"]["total_saved_usd"] = round(
+            float(savings["by_source"]["fswarm"]["saved_usd"])
+            + float(savings["by_source"]["optimizer"]["saved_usd"])
+            + float(savings["by_source"]["relay_offload"]["saved_usd"])
+            + float(savings["by_source"]["vector_memory"]["saved_usd"]),
+            4,
+        )
+        savings["totals"]["external_excluded_due_to_filter"] = True
     errors = _compute_errors(events)
     efficiency = _compute_efficiency(events, savings, cfg)
     return {

@@ -251,12 +251,19 @@ def read_native_swarm_transcripts(
             calls += len(tcs)
             for tc in tcs:
                 args = tc.get("args") if isinstance(tc.get("args"), dict) else {}
-                if str(args.get("action") or "").lower() == "add":
+                raw_act = str(args.get("action") or "").strip().strip('"\'').lower()
+                if raw_act == "add":
                     tasks_arg = args.get("tasks")
+                    if isinstance(tasks_arg, str) and tasks_arg.strip().startswith("["):
+                        try:
+                            tasks_arg = json.loads(tasks_arg)
+                        except json.JSONDecodeError:
+                            tasks_arg = None
                     if isinstance(tasks_arg, list) and tasks_arg:
                         workers += len(tasks_arg)
                     else:
-                        workers += max(1, int(args.get("n") or 1))
+                        raw_n = str(args.get("n") or "1").strip().strip('"\'')
+                        workers += max(1, int(raw_n) if raw_n.isdigit() else 1)
             in_tok += int(obj.get("input_tokens") or 0)
             out_tok += int(obj.get("output_tokens") or 0)
             cache_tok += int(obj.get("cache_read_tokens") or 0)
