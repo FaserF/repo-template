@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-ctl"
-version = "10.2.0"
+version = "11.0.0"
 description = "Unified CLI, E2E YAML flow runner, and coverage reporter for FaserF app-control-core targets (Desktop HTTP and Android ADB)"
 readme = "README.md"
 license = "MIT"

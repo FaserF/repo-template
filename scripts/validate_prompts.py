@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate centralized FaserF v10 prompt playbooks under prompts/."""
+"""Validate centralized FaserF v11 prompt playbooks under prompts/."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Any
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-__version__ = "10.2.0"
+__version__ = "11.0.0"
 ALLOWED_CATEGORIES = (
     "scaffolding",
     "architecture",
@@ -202,7 +202,7 @@ def validate_prompts_tree(
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for prompt playbook validation."""
     parser = argparse.ArgumentParser(
-        description="Validate FaserF v10 prompt playbooks."
+        description="Validate FaserF v11 prompt playbooks."
     )
     parser.add_argument(
         "--prompts-dir",

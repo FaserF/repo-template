@@ -139,7 +139,7 @@ describe("HaPanelBase domain tabs", () => {
     }
   });
 
-  it("exports v10.2 renderDisclosure, renderEntityBadge, renderInfoPopover, and renderGlassModal", () => {
+  it("exports v11 renderDisclosure, renderEntityBadge, renderInfoPopover, and renderGlassModal", () => {
     expect(renderDisclosure({ summary: "Details", badge: 3, content: "ok" as never })).toBeTruthy();
     expect(renderEntityBadge({ label: "Trade Republic" })).toBeTruthy();
     expect(renderInfoPopover({ id: "t1", label: "Info", content: "Help", open: true, onToggle: () => {} })).toBeTruthy();

@@ -23,7 +23,7 @@ replaces:
   3. **Backup & Safety Confirmation:** For live production mutations, confirm a recent HA backup exists (or trigger one first) and confirm the exact scope (dashboard UX, automation/script refactor, entity/log repair, or dev add-on debugging).
 - **Round 2 — UX / Automation Design Choices:**
   1. **Dashboard Tiering (When UI-Related):** Tier-1 high-WAF main view (essential lighting, climate, security, media) vs. Tier-2 diagnostics/admin subviews (`!include` modular YAML files `<= 500` lines)?
-  2. **Reusable Theme / Card Extraction:** Confirm syncing shared themes/tokens via `@faserf/tokens@10` / `@faserf/ha-ui` in `FaserF/repo-template`.
+  2. **Reusable Theme / Card Extraction:** Confirm syncing shared themes/tokens via `@faserf/tokens@11` / `@faserf/ha-ui` in `FaserF/repo-template`.
 
 ## 2. Template-First Centralization & Tooling Mandate
 
@@ -32,13 +32,13 @@ replaces:
   - **Token-Efficient Live Inspection:** Prefer `ha-api states --compact <filter>`, `ha-api logs --tail 30 --level error`, `ssh ha`, and **MCPHub MCP** (`$MCPHUB_URL`) for Home Assistant / Playwright inspection.
   - **Local `gh` CLI:** Use `gh pr`, `gh issue`, `gh run` locally for versioned HA config and companion integration repositories.
 
-## 3. Execution Blueprint & Dec 2026 (`v10`) Standards
+## 3. Execution Blueprint & Dec 2026 (`v11`) Standards
 
 1. **Modular YAML & `<= 500`-Line Split:**
    - Keep `configuration.yaml`, `ui-lovelace.yaml`, `automations.yaml`, and `scripts.yaml` modular via `packages/` and `dashboards/views/*.yaml` (`!include`), keeping files concise and readable.
 2. **Resilient Automations & High-WAF Dashboards:**
    - Guard automations against `unavailable` / `unknown` entity transitions, startup races, and offline devices; prefer `mode: single` / `restart` / `queued` explicitly with meaningful `id` and `alias`.
-   - Design Tier-1 views with clear status chips, offline-aware fallback states, and `@faserf/tokens@10` theme variables.
+   - Design Tier-1 views with clear status chips, offline-aware fallback states, and `@faserf/tokens@11` theme variables.
 3. **Config Validation & Redacted Diagnostics:**
    - Validate configuration (`ha core check` / YAML schema check) before reloading services; never commit real `secrets.yaml` values, personal domains, or internal IPs to public repositories.
 

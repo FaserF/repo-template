@@ -1,7 +1,7 @@
 # External API Resilience, Caching & Ban-Protection Standard
 
 All `@FaserF` repositories calling GitHub or external REST APIs should reuse
-[`shared/api_client/`](../shared/api_client/) rather than rolling ad-hoc HTTP loops.
+`faserf-update-core` (`http_client.py`, `http_cache.py`, `rate_limit.py`, `gh_cli.py`) rather than rolling ad-hoc HTTP loops.
 
 ## Mandatory Request Headers
 

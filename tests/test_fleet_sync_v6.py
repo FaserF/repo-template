@@ -374,12 +374,12 @@ def test_v11_migration_codemod_upgrades_workflows_and_wheels(tmp_path: Path) -> 
         encoding="utf-8",
     )
     changes = SyncChangeSet(repo_full_name="FaserF/demo", repo_type="python")
-    # Default call before TEMPLATE_MAJOR >= 11 is a safe no-op.
-    assert apply_v11_migration_codemod(tmp_path, changes) == 0
+    # target_major < 11 is a safe no-op.
+    assert apply_v11_migration_codemod(tmp_path, changes, target_major=10) == 0
     assert "@v10" in caller.read_text(encoding="utf-8")
 
-    # Parameterized target_major=11 performs full migration idempotently.
-    assert apply_v11_migration_codemod(tmp_path, changes, target_major=11) == 3
+    # Default call (TEMPLATE_MAJOR >= 11) performs full migration idempotently.
+    assert apply_v11_migration_codemod(tmp_path, changes) == 3
     wf_txt = caller.read_text(encoding="utf-8")
     assert "reusable-ci.yml@v11" in wf_txt
     assert "reusable-ai-solver.yml@v11" in wf_txt

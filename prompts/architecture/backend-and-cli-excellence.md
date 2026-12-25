@@ -27,11 +27,11 @@ replaces:
 
 ## 2. Template-First Centralization & Tooling Mandate
 
-- **Centralize via `FaserF/repo-template` First:** Reuse `shared/api_client/`, `faserf-ha-templates`, `faserf-addon-sdk`, `faserf-update-core`, `faserf-ai-core`, and `go/updatecheck` instead of writing custom retry loops, logging redactors, or GitHub release pollers.
+- **Centralize via `FaserF/repo-template` First:** Reuse `faserf-update-core`, `faserf-ha-templates`, `faserf-addon-sdk`, `faserf-update-core`, `faserf-ai-core`, and `go/updatecheck` instead of writing custom retry loops, logging redactors, or GitHub release pollers.
 - **Upstream Missing Features:** If you need a new shared backoff policy, auth middleware, logging filter, or CLI helper useful across repos, add it to **`FaserF/repo-template` first** — **push directly to `main` if repository owner (`FaserF`), or submit a PR for everyone else** — then consume it downstream.
 - **Tooling Routing:** Use **local `gh` CLI** (`gh pr`, `gh issue`, `gh run`, `gh api` fallback only when no subcommand exists) locally, and **MCPHub MCP** (`$MCPHUB_URL`) for external tool/service inspection.
 
-## 3. Execution Blueprint & Dec 2026 (`v10`) Standards
+## 3. Execution Blueprint & Dec 2026 (`v11`) Standards
 
 1. **Clean Modular Services & CLI-First Decoupling:**
    - Decouple business logic from HTTP/GUI handlers so every critical workflow can run headlessly via CLI with deterministic exit codes and machine-readable `--json` diagnostics for AI self-healing.

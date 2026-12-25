@@ -34,13 +34,13 @@ replaces:
 - **Upstream Missing Features:** Implement missing reusable building blocks in **`FaserF/repo-template` first** — **push directly to `main` if repository owner (`FaserF`), or open an upstream PR for everyone else** — then integrate them into the target repository.
 - **Tooling Routing:** Use **local `gh` CLI** (`gh issue`, `gh pr`, `gh run` with `--json`/`--jq`) for backlog/CI triage, and **MCPHub MCP** (`$MCPHUB_URL`) for external runtime checks (HA, ADB, Playwright, docs).
 
-## 3. Execution Blueprint & Dec 2026 (`v10`) Standards
+## 3. Execution Blueprint & Dec 2026 (`v11`) Standards
 
 1. **Phase 1 — Stabilization & Full-Stack Gap Matrix:**
    - Trace **UI → API/Handler → Service → Storage → Tests**: flag dead UI buttons/toggles, orphaned backend endpoints/options lacking UI/CLI exposure, and untested error branches.
    - Fix existing broken tests, type errors, or lint failures before adding new surface area.
 2. **Phase 2 — End-to-End Milestone Implementation:**
-   - Deliver each approved feature across **all** layers (data model/config, async service, REST/WS/CLI/HA entity, `@faserf/*` v10 UI, i18n EN/DE where applicable, and automated tests).
+   - Deliver each approved feature across **all** layers (data model/config, async service, REST/WS/CLI/HA entity, `@faserf/*` v11 UI, i18n EN/DE where applicable, and automated tests).
    - Respect `<= 500` lines per file, strict typing, unified redacted logging, and `raise ... from err` exception hygiene.
 3. **Phase 3 — Self-Healing Verification Loop:**
    - Run targeted tests on `dell-worker` (or local shell), fix regressions iteratively until linters, typechecks, and unit/E2E suites are 100% green.

@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   e2e:
-    uses: FaserF/repo-template/.github/workflows/reusable-desktop-e2e.yml@v10
+    uses: FaserF/repo-template/.github/workflows/reusable-desktop-e2e.yml@v11
     with:
       gradle_test_task: ":app:test"
       java_version: "25"

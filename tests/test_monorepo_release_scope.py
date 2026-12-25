@@ -50,11 +50,11 @@ def test_stamp_changed_scopes_updates_only_changed_and_preserves_unchanged(tmp_p
     ha_toml.write_text('[project]\nname = "faserf-ha-templates"\nversion = "9.2.1"\n', encoding="utf-8")
 
     scopes = detect_changed_scopes(["packages/faserf-agy-suite/plugin.json"])
-    res = stamp_changed_scopes(tmp_path, "v10.5.0", scopes)
+    res = stamp_changed_scopes(tmp_path, "v11.5.0", scopes)
 
-    assert res["version"] == "10.5.0"
-    assert json.loads(plugin_json.read_text(encoding="utf-8"))["version"] == "10.5.0"
-    assert '"version": "10.5.0"' in cfg_py.read_text(encoding="utf-8")
+    assert res["version"] == "11.5.0"
+    assert json.loads(plugin_json.read_text(encoding="utf-8"))["version"] == "11.5.0"
+    assert '"version": "11.5.0"' in cfg_py.read_text(encoding="utf-8")
     assert 'version = "9.2.1"' in ha_toml.read_text(encoding="utf-8")
     assert "ha_templates" in res["skipped_scopes"]
 

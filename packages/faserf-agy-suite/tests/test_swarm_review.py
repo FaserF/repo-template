@@ -410,7 +410,7 @@ def test_lit_panel_ui_context_detects_ts_modules_and_hashed_utils(tmp_path: Path
     panel_dir = tmp_path / "frontend" / "panel" / "src"
     panel_dir.mkdir(parents=True)
     (panel_dir / "index.ts").write_text('export const x = "agy-u-deadbe";\n', encoding="utf-8")
-    (tmp_path / "frontend" / "package.json").write_text('{"name":"fe","dependencies":{"@faserf/ha-ui":"^10.1.1"}}', encoding="utf-8")
+    (tmp_path / "frontend" / "package.json").write_text('{"name":"fe","dependencies":{"@faserf/ha-ui":"^11.0.0"}}', encoding="utf-8")
     prof = {"name": "demo", "repo_type": "ha-integration", "languages": ["python", "javascript/typescript"], "docs": []}
     bundle = swarm_review_context.build_pillar_context_bundle(tmp_path, prof, "ui-ux-motion", {"hits": [], "ui_files": 1})
     assert "frontend/panel/src (1 TS modules): index.ts" in bundle

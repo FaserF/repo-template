@@ -60,10 +60,10 @@
         <article class="ha-studio__entity" role="listitem">
           <div class="ha-studio__entity-top">
             <span class="ha-studio__entity-id">update.faserf_fleet_node</span>
-            <span class="ha-studio__state ha-studio__state--warn faserf-num" id="ha-state-update">v9.1.2 → v10.0.0</span>
+            <span class="ha-studio__state ha-studio__state--warn faserf-num" id="ha-state-update">v10.2.0 → v11.0.0</span>
           </div>
           <p class="ha-studio__entity-name">FaserF Fleet Node</p>
-          <button type="button" class="faserf-btn faserf-btn--primary ha-studio__tap" data-ha-service="update.install" id="ha-update-btn">Install v10.0.0</button>
+          <button type="button" class="faserf-btn faserf-btn--primary ha-studio__tap" data-ha-service="update.install" id="ha-update-btn">Install v11.0.0</button>
         </article>
       </div>
 
@@ -215,9 +215,9 @@
         pushLog("INFO", "service_called", { service: svc, entity_id: "sensor.router_wan_latency", value: val });
       } else if (svc === "update.install") {
         updated = !updated;
-        if (updateEl) { updateEl.textContent = updated ? "v10.0.0 · Installed" : "v9.1.2 → v10.0.0"; updateEl.classList.toggle("ha-studio__state--ok", updated); updateEl.classList.toggle("ha-studio__state--warn", !updated); }
-        if (updateBtn) updateBtn.textContent = updated ? "Simulate v9.1.2" : "Install v10.0.0";
-        pushLog("INFO", "service_called", { service: svc, entity_id: "update.faserf_fleet_node", installed_version: updated ? "10.0.0" : "9.1.2" });
+        if (updateEl) { updateEl.textContent = updated ? "v11.0.0 · Installed" : "v10.2.0 → v11.0.0"; updateEl.classList.toggle("ha-studio__state--ok", updated); updateEl.classList.toggle("ha-studio__state--warn", !updated); }
+        if (updateBtn) updateBtn.textContent = updated ? "Simulate v10.2.0" : "Install v11.0.0";
+        pushLog("INFO", "service_called", { service: svc, entity_id: "update.faserf_fleet_node", installed_version: updated ? "11.0.0" : "10.2.0" });
       }
     });
   });

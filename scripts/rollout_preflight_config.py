@@ -21,7 +21,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "10.2.0"
+__version__ = "11.0.0"
 
 BOT_NAME = "faserf-hermes-agent[bot]"
 BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"

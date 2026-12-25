@@ -23,7 +23,7 @@ except ModuleNotFoundError:
         get_current_version,
     )
 
-__version__ = "10.2.0"
+__version__ = "11.0.0"
 
 BOT_AUTHORS = ("renovate", "dependabot", "github-actions", "faserf-hermes-agent")
 IGNORED_SUBJECT_RE = re.compile(

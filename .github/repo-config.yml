@@ -54,7 +54,7 @@ readme:
   owner: FaserF
   repo_name: repo-template
   title: "FaserF Repo Template"
-  tagline: "v10 Fleet Standard: Reusable GitHub Actions, @faserf/* v10 UI Kits, Astro 7 Flagship Website Engine, Live Playground, and Multi-Language SDKs."
+  tagline: "v11 Fleet Standard: Reusable GitHub Actions, @faserf/* v11 UI Kits, Astro 7 Flagship Website Engine, Live Playground, and Multi-Language SDKs."
   docs_url: "https://faserf.github.io/repo-template/"
   banner:
     mode: capsule

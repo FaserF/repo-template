@@ -7,7 +7,7 @@ GitHub API quota burn and workflow runner waste.
 
 - Use high-level subcommands by default: `gh run`, `gh pr`, `gh issue`, `gh repo`, `gh workflow`, `gh release`, `gh label`, `gh search`.
 - Filter payloads server-side/client-side with `--json <fields>` and `--jq '<expr>'` to reduce output tokens and follow-up calls.
-- **Forbid raw `gh api`** unless no high-level `gh` subcommand supports the endpoint (document the reason when passing `allow_raw_api=True` in `shared/api_client/github.py`).
+- **Forbid raw `gh api`** unless no high-level `gh` subcommand supports the endpoint (document the reason when passing `allow_raw_api=True` in `faserf_update_core.gh_cli`).
 
 ## 2. Rate-Limit & Polling Discipline
 

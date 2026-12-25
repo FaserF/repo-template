@@ -2,7 +2,7 @@
 id: homeassistant/new-ha-integration-or-addon
 title: New Home Assistant 2026.12+ Integration or Add-on
 category: homeassistant
-summary: Build or upgrade a Platinum-grade Home Assistant 2026.12+ custom integration (faserf-ha-templates) or HA add-on (faserf-addon-sdk) wired to repo-template v10.
+summary: Build or upgrade a Platinum-grade Home Assistant 2026.12+ custom integration (faserf-ha-templates) or HA add-on (faserf-addon-sdk) wired to repo-template v11.
 recommended_for: [ha-integration, ha-addon]
 replaces:
   - homeassistant/new_homeassistant_addon.md
@@ -28,7 +28,7 @@ replaces:
 
 ## 2. Template-First Centralization & Tooling Mandate
 
-- **Centralize via `FaserF/repo-template` First:** Build on `faserf-ha-templates` (base coordinator, config flow helpers, `logging_base`, test fixtures), `faserf-addon-sdk` (`logging_utils`, ingress/options helpers), `@faserf/ha-ui` / `@faserf/addon-ui` (`v10`), `shared/api_client/`, and thin `reusable-*.yml@v10` workflows.
+- **Centralize via `FaserF/repo-template` First:** Build on `faserf-ha-templates` (base coordinator, config flow helpers, `logging_base`, test fixtures), `faserf-addon-sdk` (`logging_utils`, ingress/options helpers), `@faserf/ha-ui` / `@faserf/addon-ui` (`v11`), `faserf-update-core`, and thin `reusable-*.yml@v11` workflows.
 - **Upstream Missing SDK/UI Helpers:** If you need a new coordinator helper, repair helper, Ingress middleware, or Lit component usable by other HA integrations/add-ons, implement it in **`FaserF/repo-template` first** — **push directly to `main` if repository owner (`FaserF`), or open an upstream PR for everyone else** — then consume it downstream.
 - **Tooling Routing:** Use **local `gh` CLI** (`gh repo`, `gh pr`, `gh run`, `gh release`) locally, and **MCPHub MCP** (`$MCPHUB_URL`) + `ssh ha` / dev HA instance (`ha-api --compact`) for live smoke tests.
 

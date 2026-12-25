@@ -34,7 +34,7 @@ replaces:
 - **Upstream Missing Generators/Templates:** If a reusable manifest parser, arc42 template, or reusable manual docs workflow belongs across multiple repos, add it to **`FaserF/repo-template` first** — **push directly to `main` if repository owner (`FaserF`), or open an upstream PR for everyone else** — then invoke it from the target repository.
 - **Tooling Routing:** Use **local `gh` CLI** (`gh repo`, `gh workflow`, `gh pr` with `--json`/`--jq`) locally, and **MCPHub MCP** (`$MCPHUB_URL`) for OpenWiki or external docs lookup.
 
-## 3. Execution Blueprint & Dec 2026 (`v10`) Standards
+## 3. Execution Blueprint & Dec 2026 (`v11`) Standards
 
 1. **Agent Context Trio (Zero Timestamp-Only Churn):**
    - `AGENTS.md`: Concise (`<= 250` lines), repo-tailored architecture summary, CLI commands, fast access/testing patterns, local `gh` CLI + MCPHub MCP mandate, and `FaserF/repo-template` centralization rule.

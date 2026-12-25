@@ -38,21 +38,21 @@ v10 Fleet Standard: Reusable GitHub Actions, @faserf/* v10 UI Kits, Astro 7 Flag
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/playground-dark.webp">
       <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/playground-light.webp">
-      <img alt="FaserF Repo Template v10 Interactive Playground preview" src="docs/assets/screenshots/playground-dark.webp" width="100%">
+      <img alt="FaserF Repo Template v11 Interactive Playground preview" src="docs/assets/screenshots/playground-dark.webp" width="100%">
     </picture>
   </a>
 </p>
 
-> Explore the live **[Design System v10 Studio, HA Panel & Ingress Sandbox, and Fleet Config Generator](https://faserf.github.io/repo-template/demo/)** — zero backend, Light/Dark/OLED, 6 eco & 5 brand presets, and instant YAML export.
+> Explore the live **[Design System v11 Studio, HA Panel & Ingress Sandbox, and Fleet Config Generator](https://faserf.github.io/repo-template/demo/)** — zero backend, Light/Dark/OLED, 6 eco & 6 brand presets, and instant YAML export.
 
 ## 🏗️ Ecosystem Architecture
 
 ```mermaid
 flowchart LR
-    T["FaserF/repo-template v10"] --> W["Reusable CI/CD (@v10)<br/>50+ Workflows"]
-    T --> U["@faserf/* v10 UI Kits<br/>9 Lockstep Packages"]
+    T["FaserF/repo-template v11"] --> W["Reusable CI/CD (@v11)<br/>44 Reusable · 72 Total"]
+    T --> U["@faserf/* v11 UI Kits<br/>9 Lockstep Packages"]
     T --> S["Web & Docs Engines<br/>Astro 7 · Starlight · Mermaid v13"]
-    T --> L["Multi-Language SDKs<br/>Python · Android · Go · .NET 10"]
+    T --> L["Multi-Language SDKs<br/>Python · Android/Desktop · Go · .NET 10"]
     W & U & S & L --> F["Fleet Repositories<br/>Renovate Train · Drift Guard · AI Ops"]
 ```
 
@@ -60,9 +60,9 @@ flowchart LR
 
 | Suite | Highlights | Runtime / Stack | Guide |
 | :--- | :--- | :--- | :--- |
-| **`@faserf/*` v10 (9 packages)** | `tokens`, `ui-core`, `ha-ui`, `addon-ui`, `astro-ui`, `jellyfin-ui`, `pwa-core`, `toolchain`, `update-client` | Node 24/26 · Astro 7 · React 19 · Lit 3 · Tailwind v4 | [Frontend UI Kits](docs/FRONTEND_UI.md) |
-| **Python SDKs (5 packages)** | `faserf-addon-sdk`, `faserf-ha-templates`, `faserf-ai-core`, `faserf-update-core`, `faserf-agy-theme` | Python 3.14 / 3.15 | [Python & Go SDKs](docs/PYTHON_AND_GO_SDKS.md) |
-| **Android Suite (26 modules)** | `compose-designsystem`, `ecosystem-core`, `cast-core`, `cinema-protocol-core`, `updater-*`, `wallpaper-style-core` | Kotlin · Jetpack Compose · Maven | [Android Packages](docs/ANDROID_PACKAGES.md) |
+| **`@faserf/*` v11 (9 packages)** | `tokens`, `ui-core`, `ha-ui`, `addon-ui`, `astro-ui`, `jellyfin-ui`, `pwa-core`, `toolchain`, `update-client` | Node 24/26 · Astro 7 · React 19 · Lit 3 · Tailwind v4 | [Frontend UI Kits](docs/FRONTEND_UI.md) |
+| **Python SDKs (5 packages) + Plugin** | `faserf-addon-sdk`, `faserf-ha-templates`, `faserf-ai-core`, `faserf-update-core`, `faserf-ctl` + unified `faserf-agy-suite` | Python 3.14 / 3.15 | [Python & Go SDKs](docs/PYTHON_AND_GO_SDKS.md) |
+| **Android Suite (34) + Desktop (2)** | `:design-tokens`, `:network-core`, `:ai-transport-core`, `:compose-designsystem`, `:ecosystem-core`, `:pixel-ai-core`, `:updater-*`, `:desktop-shell-core`, `:desktop-windows-core` | Kotlin 2.4.21 · AGP 9.5.3 · Compose · Maven | [Android Packages](docs/ANDROID_PACKAGES.md) |
 | **Go & .NET Libraries** | `go/updatecheck`, `FaserF.Jellyfin.Common` (+ tests) | Go 1.25–1.27 · .NET 10 | [Python & Go SDKs](docs/PYTHON_AND_GO_SDKS.md) |
 | **Web & Docs Engines** | Flagship `website-template` (`.website.yml`) & Starlight `pages-template` (`.pages.yml`) | Astro 7 · Mermaid v13 · Pagefind | [Website & Pages](docs/WEBSITE_AND_PAGES.md) |
 
@@ -76,12 +76,12 @@ flowchart LR
 | **Publishing & E2E** | `reusable-website.yml`, `reusable-pages.yml`, `reusable-ui-e2e.yml` | Zero-CDN Astro 7 / Starlight deploy, Playwright Axe & Live Demo E2E |
 | **Fleet & AI Ops** | `reusable-hermes-bot.yml`, `reusable-ai-solver.yml`, `reusable-pr-reviewer.yml` | Autonomous PR reviews, issue solving, runner quota control ([Guide](docs/FLEET_AND_AI_GOVERNANCE.md)) |
 
-## ✨ Core Standards (December 2026 · v10)
+## ✨ Core Standards (December 2026 · v11)
 
 - **Zero-CDN & Legal Ready**: Self-hosted variable typography, inline SVG icons, Mermaid v13 theme-sync, and German § 5 DDG / § 18 MStV / § 25 TDDDG compliance (`LEGAL_IMPRESSUM_ADDRESS` secret + `noindex` headers).
 - **Single-PR Release Train**: Consolidated Renovate sync (`renovate/default.json`) with automated template drift protection ([Renovate Sync](docs/RENOVATE_SYNC.md)).
 - **Unified Logging & MCP**: Shared redaction ring buffers ([Logging](docs/logging.md)), zero-dependency MCP Streamable HTTP (`2025-03-26`, [MCP Standard](docs/mcp-server-standard.md)), and conformance-tested updates ([Updates](docs/updates.md)).
-- **Antigravity Model Bridge & Rule Hygiene**: Opt-in OmniRoute custom model bridge SSoT (`shared/model_bridge/models.json.example` + `patch_free_antigravity.mjs` injecting `quotaInfo: { remainingFraction: 1.0 }`), flat `PreInvocation` hook schema in `packages/faserf-agy-offload/hooks.json`, and YAML frontmatter validation/auto-fix (`scripts/validate_rules_frontmatter.py`, [Fleet & AI Governance](docs/FLEET_AND_AI_GOVERNANCE.md)).
+- **Antigravity Suite, Model Bridge & Rule Hygiene**: Unified `faserf-agy-suite` plugin (replacing legacy standalone plugins), opt-in OmniRoute custom model bridge SSoT (`shared/model_bridge/models.json.example` + `patch_free_antigravity.mjs` injecting `quotaInfo: { remainingFraction: 1.0 }`), flat `PreInvocation` hook schema in `packages/faserf-agy-suite/hooks.json`, and YAML frontmatter validation/auto-fix (`scripts/validate_rules_frontmatter.py`, [Fleet & AI Governance](docs/FLEET_AND_AI_GOVERNANCE.md)).
 <!-- readme:custom-end -->
 
 <!-- readme:install-start -->

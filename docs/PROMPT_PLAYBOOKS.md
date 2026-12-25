@@ -4,14 +4,14 @@ sidebar:
   label: Prompt Playbooks
 ---
 
-# Prompt Playbooks & Interactive `/grill-me` Guide (`v10`)
+# Prompt Playbooks & Interactive `/grill-me` Guide (`v11`)
 
 `FaserF/repo-template` is the single source of truth for agentic engineering prompts across the `@FaserF` ecosystem, superseding the archived `FaserF/AI-prompts` repository.
 
-Every playbook in [`prompts/`](../prompts/README.md) replaces legacy *"NO INTERACTIVITY / IMMEDIATE EXECUTION"* one-shot prompts with two modern December 2026 (`v10`) invariants:
+Every playbook in [`prompts/`](../prompts/README.md) replaces legacy *"NO INTERACTIVITY / IMMEDIATE EXECUTION"* one-shot prompts with two modern December 2026 (`v11`) invariants:
 
 1. **Mandatory Adaptive `/grill-me` Intake:** Whether launched from `repo-template` or pasted manually into any AI IDE, the agent silently inspects codebase facts first and then interviews you in 1–2 concise rounds (`ask_question` with `(Recommended)` defaults) covering target repository, ownership delivery mode, scope, and playbook-specific trade-offs.
-2. **Template-First Centralization (`FaserF/repo-template` SSoT):** Shared CI/CD workflows, design tokens (`@faserf/tokens@10`), UI kits (`@faserf/*`), Python/Go/Android/.NET SDKs, resilient HTTP clients (`shared/api_client/`), and agent governance are always built centrally in `FaserF/repo-template` rather than duplicated per repository:
+2. **Template-First Centralization (`FaserF/repo-template` SSoT):** Shared CI/CD workflows, design tokens (`@faserf/tokens@11`), UI kits (`@faserf/*`), Python/Go/Android/.NET SDKs, resilient HTTP clients (`faserf-update-core`), and agent governance are always built centrally in `FaserF/repo-template` rather than duplicated per repository:
    - **Repository Owner (`FaserF`):** Commit and push missing reusable capabilities directly to `FaserF/repo-template` `main`, then consume them downstream.
    - **External Contributors / Non-Owner Contexts:** Open a focused Pull Request against `FaserF/repo-template`, then reference it downstream.
 
@@ -69,13 +69,13 @@ Open any Markdown file under [`prompts/<category>/<slug>.md`](../prompts/README.
 
 | Category | Playbook ID | Summary | Replaces Legacy `FaserF/AI-prompts` Files |
 | :--- | :--- | :--- | :--- |
-| **Scaffolding** | [`scaffolding/new-project`](../prompts/scaffolding/new-project.md) | Bootstrap a `v10` repository wired to presets, `reusable-*.yml@v10`, Renovate, and `fleet.yml` | `prompts/scaffolding/new_project.md` |
-| **Scaffolding** | [`scaffolding/modernize-existing-project`](../prompts/scaffolding/modernize-existing-project.md) | Upgrade an existing codebase to `<= 500`-line modules, strict typing, unified logging, and `v10` toolchains | `prompts/scaffolding/existing_project.md`, `prompts/roles/standard_agent.md` |
-| **Architecture** | [`architecture/backend-and-cli-excellence`](../prompts/architecture/backend-and-cli-excellence.md) | Async I/O, query tuning, `shared/api_client/` ETag/rate-limit resilience, and CLI-first headless debugging | `prompts/roles/backend_profi.md`, `prompts/tasks/cli_first_ai_auto_debug.md` |
-| **Architecture** | [`architecture/ui-ux-and-demo-polish`](../prompts/architecture/ui-ux-and-demo-polish.md) | `@faserf/tokens@10` (`oklch()`), `@faserf/*` UI kits, WCAG 2.2 AA, Playwright audit, and ephemeral demo modes | `prompts/roles/ui_ux_profi.md`, `prompts/tasks/better_demo_mode.md` |
+| **Scaffolding** | [`scaffolding/new-project`](../prompts/scaffolding/new-project.md) | Bootstrap a `v11` repository wired to presets, `reusable-*.yml@v11`, Renovate, and `fleet.yml` | `prompts/scaffolding/new_project.md` |
+| **Scaffolding** | [`scaffolding/modernize-existing-project`](../prompts/scaffolding/modernize-existing-project.md) | Upgrade an existing codebase to `<= 500`-line modules, strict typing, unified logging, and `v11` toolchains | `prompts/scaffolding/existing_project.md`, `prompts/roles/standard_agent.md` |
+| **Architecture** | [`architecture/backend-and-cli-excellence`](../prompts/architecture/backend-and-cli-excellence.md) | Async I/O, query tuning, `faserf-update-core` ETag/rate-limit resilience, and CLI-first headless debugging | `prompts/roles/backend_profi.md`, `prompts/tasks/cli_first_ai_auto_debug.md` |
+| **Architecture** | [`architecture/ui-ux-and-demo-polish`](../prompts/architecture/ui-ux-and-demo-polish.md) | `@faserf/tokens@11` (`oklch()`), `@faserf/*` UI kits, WCAG 2.2 AA, Playwright audit, and ephemeral demo modes | `prompts/roles/ui_ux_profi.md`, `prompts/tasks/better_demo_mode.md` |
 | **Quality** | [`quality/feature-audit-and-autopilot`](../prompts/quality/feature-audit-and-autopilot.md) | Trace UI↔Backend↔Test parity gaps and deliver scoped full-stack milestones | `prompts/tasks/check_all_features.md`, `prompts/tasks/ai_own_add_new_features.md`, `prompts/tasks/eat-sleap-code-repeat.md` |
 | **Quality** | [`quality/clean-pr-and-contribution`](../prompts/quality/clean-pr-and-contribution.md) | Single-responsibility diffs, Protocol 413 Git safety, atomic commits, and upstream rebases | `prompts/tasks/prepare-clean-pull-request.md`, `prompts/rules/clean-code-and-pr-discipline.md`, `guides-for-humans/github-guidelines.md` |
-| **DevOps** | [`devops/ci-workflows-and-local-preflight`](../prompts/devops/ci-workflows-and-local-preflight.md) | Thin `reusable-*.yml@v10` callers, Actions `@v7`/`@v9`, GHCR + Komodo stacks, and `dell-worker` preflight | `prompts/tasks/optimize_docker_github_workflows.md`, `prompts/tasks/local_ci_preflight.md`, `prompts/deployment/ghcr.io_release_preparation.md` |
+| **DevOps** | [`devops/ci-workflows-and-local-preflight`](../prompts/devops/ci-workflows-and-local-preflight.md) | Thin `reusable-*.yml@v11` callers, Actions `@v7`/`@v9`, GHCR + Komodo stacks, and `dell-worker` preflight | `prompts/tasks/optimize_docker_github_workflows.md`, `prompts/tasks/local_ci_preflight.md`, `prompts/deployment/ghcr.io_release_preparation.md` |
 | **Docs** | [`docs/project-metadata-and-arc42`](../prompts/docs/project-metadata-and-arc42.md) | Timestamp-free `AGENTS.md` / `project_manifest.json` / `project_connections.json` and manual `workflow_dispatch` arc42 docs | `prompts/tasks/generate_project_metadata.md`, `prompts/tasks/generate_project_documentation_ARC42.md` |
 | **Home Assistant** | [`homeassistant/ha-instance-operations`](../prompts/homeassistant/ha-instance-operations.md) | Backup-first HA `2026.12+` live operations via `ssh ha`, `ha-api --compact`, and tiered WAF dashboards | `prompts/homeassistant/HA_Antigravity_Protocol.md`, `prompts/homeassistant/antigravity_setup_guide.md` |
 | **Home Assistant** | [`homeassistant/new-ha-integration-or-addon`](../prompts/homeassistant/new-ha-integration-or-addon.md) | Build Platinum HA `2026.12+` custom integrations (`faserf-ha-templates`) or add-ons (`faserf-addon-sdk`) | `prompts/homeassistant/new_homeassistant_addon.md` |

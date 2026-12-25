@@ -37,12 +37,18 @@ _THEME_MINIMAL_ATTR_RE = re.compile(r'(data-faserf-theme\s*=\s*["\'])minimal(["\
 _THEME_ID_MAP_RE = re.compile(
     r"""(["'])(glass|minimal)\1(?=\s*[,\]\)\}]|\s*;\s*|\s*$)"""
 )
-_FASERF_OLD_RANGE_RE = re.compile(rf"^\^[1-{TEMPLATE_MAJOR - 1}](?:\.\d+){{0,2}}$")
+_FASERF_RANGE_RE = re.compile(r"^\^(\d+)(?:\.\d+){0,2}$")
 _SHARED_KIT_IMPORT_RE = re.compile(
     r"""(from\s+["'])(?:\.\.?/)+(?:frontend/)?shared/(?:ha-ui/)?(?:ha-panel-shell|index|tokens\.css)(?:\.ts|\.js)?(["'])"""
 )
 _REQ_NAME_RE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
 _TARGET_FASERF_RANGE = f"^{TEMPLATE_MAJOR}.0.0"
+
+
+def _is_old_faserf_range(spec: str) -> bool:
+    """Return True if ``spec`` is a ``^major[.minor[.patch]]`` range below ``TEMPLATE_MAJOR``."""
+    m = _FASERF_RANGE_RE.match(spec.strip())
+    return bool(m and 1 <= int(m.group(1)) < TEMPLATE_MAJOR)
 
 
 def _iter_source_files(root: Path) -> list[Path]:
@@ -76,7 +82,7 @@ def _codemod_package_json(pkg_path: Path, clone_path: Path, changes: SyncChangeS
         if not isinstance(dev_deps, dict):
             dev_deps = data["devDependencies"] = {}
         current_tc = dev_deps.get("@faserf/toolchain")
-        if not isinstance(current_tc, str) or _FASERF_OLD_RANGE_RE.match(current_tc.strip()):
+        if not isinstance(current_tc, str) or _is_old_faserf_range(current_tc):
             dev_deps["@faserf/toolchain"] = _TARGET_FASERF_RANGE
             notes.append(f"set @faserf/toolchain: {_TARGET_FASERF_RANGE}")
     bumped: list[str] = []
@@ -84,7 +90,7 @@ def _codemod_package_json(pkg_path: Path, clone_path: Path, changes: SyncChangeS
         deps = data.get(section)
         if isinstance(deps, dict):
             for dep_name, spec in list(deps.items()):
-                if dep_name.startswith("@faserf/") and isinstance(spec, str) and _FASERF_OLD_RANGE_RE.match(spec.strip()):
+                if dep_name.startswith("@faserf/") and isinstance(spec, str) and _is_old_faserf_range(spec):
                     deps[dep_name] = _TARGET_FASERF_RANGE
                     bumped.append(f"{dep_name}: {spec} -> {_TARGET_FASERF_RANGE}")
     if bumped:

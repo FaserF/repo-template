@@ -15,10 +15,12 @@
 
 ## 2. Repository SSoT Architecture
 
-- **`packages/faserf-agy-suite/`:** Single source of truth for the Antigravity plugin (v1.2), MCP App UI (`ui/settings.html` generated from `frontend-template/shared-tokens/*.css`), `/fswarm`, and toggleable skills/themes.
-- **`frontend-template/`:** Centralized `@faserf/tokens@10`, `@faserf/ui-core`, `@faserf/addon-ui`, `@faserf/ha-ui`, `@faserf/pwa-core`, `@faserf/toolchain`.
-- **`shared/`:** Shared Python SDKs (`faserf-ha-templates`, `faserf-addon-sdk`, `api_client/`).
-- **`.github/workflows/reusable-*.yml`:** Fleet reusable workflows (`@v10`).
+- **`packages/faserf-agy-suite/`:** Single source of truth for the Antigravity plugin (v1.4.2), MCP App UI (`ui/settings.html` generated from `frontend-template/shared-tokens/*.css`), `/fswarm`, `/swarm-review`, `hooks.json`, and toggleable skills/themes.
+- **`frontend-template/`:** Centralized `@faserf/*` v11 lockstep suite (9 packages: `tokens`, `ui-core`, `ha-ui`, `addon-ui`, `astro-ui`, `jellyfin-ui`, `pwa-core`, `toolchain`, `update-client`).
+- **`packages/`:** Python SDKs (5 packages: `faserf-addon-sdk`, `faserf-ha-templates`, `faserf-ai-core`, `faserf-update-core`, `faserf-ctl`), `FaserF.Jellyfin.Common` (.NET 10), and `faserf-agy-suite`.
+- **`shared/`:** Cross-language specs and schemas (`ecosystem/`, `issue-reporter/`, `logging/`, `model_bridge/`, `notifications/`, `recommendation-spec/`).
+- **`android-packages/` & `desktop-packages/`:** 34 Android/JVM Gradle modules (incl. `:design-tokens`, `:network-core`, `:ai-transport-core`) and 2 Desktop Kotlin/JVM modules (`:desktop-shell-core`, `:desktop-windows-core`).
+- **`.github/workflows/reusable-*.yml`:** Fleet reusable workflows (`@v11`; 44 reusable, 72 total).
 - **`scripts/fleet_sync/`:** Archetype-aware template & lean `AGENTS.md` synchronizer (`agents_md.py`).
 - **`docs/agy-suite/`:** GitHub Pages documentation for `faserf-agy-suite`.
 

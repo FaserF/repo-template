@@ -4,7 +4,7 @@ sidebar:
   label: Agent Best Practices
 ---
 
-# Agent Workflow Best Practices & Recommendations (`v10` · Dec 2026)
+# Agent Workflow Best Practices & Recommendations (`v11` · Dec 2026)
 
 Practical guidelines and architectural recommendations for humans and AI coding agents operating across `@FaserF` repositories.
 
@@ -32,11 +32,11 @@ Treat downstream repositories as thin domain applications built on top of `Faser
 | Capability | Where It Belongs | Canonical `repo-template` Location |
 | :--- | :--- | :--- |
 | CI, linting, E2E, CodeQL, release, runner quota | **Upstream (`repo-template`)** | `.github/workflows/reusable-*.yml` + `scripts/` |
-| Color palettes, spacing, typography, dark/OLED themes | **Upstream (`repo-template`)** | `packages/faserf-tokens` (`@faserf/tokens@10` DTCG `oklch()`) |
+| Color palettes, spacing, typography, dark/OLED themes | **Upstream (`repo-template`)** | `frontend-template/shared-tokens` (`@faserf/tokens@11` DTCG `oklch()`) |
 | Reusable web/HA/add-on/Jellyfin UI components | **Upstream (`repo-template`)** | `frontend-template/*`, `website-template/`, `pages-template/` |
 | HA coordinator/config-flow/logging/repair base classes | **Upstream (`repo-template`)** | `packages/faserf-ha-templates`, `packages/faserf-addon-sdk` |
 | Update checkers & SHA-256 release verification | **Upstream (`repo-template`)** | `packages/faserf-update-core`, `go/updatecheck`, `android-packages/*` |
-| Resilient external HTTP client (`ETag`/304/rate-limit) | **Upstream (`repo-template`)** | `shared/api_client/` |
+| Resilient external HTTP client (`ETag`/304/rate-limit) | **Upstream (`repo-template`)** | `packages/faserf-update-core` |
 | Domain-specific entities, routes, parsers, business rules | **Downstream Target Repo** | `custom_components/<domain>/`, `src/`, `backend/`, `feature/` |
 
 ### Owner vs. Contributor Delivery Rule

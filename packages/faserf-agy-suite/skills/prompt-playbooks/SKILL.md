@@ -1,7 +1,7 @@
 ---
 name: prompt-playbooks
 description: >-
-  Browse and execute centralized FaserF v10 engineering prompt playbooks from
+  Browse and execute centralized FaserF v11 engineering prompt playbooks from
   repo-template across any managed fleet repository or local path. Activate
   whenever the user asks to run, list, or pick a prompt playbook, or wants a
   guided /grill-me workflow for scaffolding, modernizing, UI/UX polish, backend
@@ -42,7 +42,7 @@ After inspecting the target repository's `AGENTS.md`, `.github/repo-config.yml`,
 ## Step 3: Enforce Template-First Centralization & Tooling Rules
 
 1. **Centralize via `FaserF/repo-template` First:**
-   - Never duplicate shared CI workflows, design tokens (`@faserf/tokens@10`), UI kits (`@faserf/*`), Python/Go/Android/.NET SDKs, resilient HTTP clients (`shared/api_client/`), or lint scripts inside downstream repositories.
+   - Never duplicate shared CI workflows, design tokens (`@faserf/tokens@11`), UI kits (`@faserf/*`), Python/Go/Android/.NET SDKs, resilient HTTP clients (`faserf-update-core`), or lint scripts inside downstream repositories.
    - If a reusable capability is missing in `FaserF/repo-template`, implement and verify it in **`FaserF/repo-template` first**:
      - **Repository Owner (`FaserF`):** Commit and push directly to `FaserF/repo-template` `main`.
      - **Everyone else:** Open a clean, single-purpose Pull Request against `FaserF/repo-template`.

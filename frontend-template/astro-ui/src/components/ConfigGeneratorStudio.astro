@@ -1,8 +1,8 @@
 ---
 // Interactive Fleet Config Generator (.github/repo-config.yml & .website.yml)
 const defaultYaml = [
-  "# FaserF Fleet Repository Configuration (v10)",
-  "# Schema version: 1.2 · node_version: 24 · Standards: Dec 2026",
+  "# FaserF Fleet Repository Configuration (v11)",
+  "# Schema version: 1.3 · node_version: 24 · Standards: Dec 2026",
   "type: ha-integration",
   "node_version: 24",
   "deprecated: false",
@@ -23,7 +23,7 @@ const defaultYaml = [
   <div class="faserf-container">
     <h2 class="faserf-section__title">Interactive Fleet Config Generator</h2>
     <p class="faserf-section__lead">
-      Generate compliant v10 <code>.github/repo-config.yml</code> and <code>.website.yml</code> manifests targeting Node 24, Dec 2026 standards, and EN-only defaults with zero private domains.
+      Generate compliant v11 <code>.github/repo-config.yml</code> and <code>.website.yml</code> manifests targeting Node 24, Dec 2026 standards, and EN-only defaults with zero private domains.
     </p>
 
     <div class="cfg-studio__grid">
@@ -155,8 +155,8 @@ const defaultYaml = [
     const engine = engineEl?.value || "website-template";
     const ai = Boolean(aiEl?.checked);
     const lines = [
-      "# FaserF Fleet Repository Configuration (v10)",
-      "# Schema version: 1.2 · node_version: 24 · Standards: Dec 2026",
+      "# FaserF Fleet Repository Configuration (v11)",
+      "# Schema version: 1.3 · node_version: 24 · Standards: Dec 2026",
       `type: ${type}`,
       "node_version: 24",
       "deprecated: false",
@@ -179,7 +179,7 @@ const defaultYaml = [
     const repo = sanitize(repoEl?.value || "my-project");
     const engine = engineEl?.value || "website-template";
     return [
-      `# FaserF Website Manifest (v10 · ${engine})`,
+      `# FaserF Website Manifest (v11 · ${engine})`,
       "# node_version: 24 · Standards: Dec 2026",
       "site:",
       `  title: "${repo}"`,
@@ -193,7 +193,7 @@ const defaultYaml = [
       '  legal: { name: "FaserF Project", email: "contact@example.com", hosting_provider: "github-pages" }',
       `theme: { brand_hue: 252, brand_chroma: 0.16, default_mode: "auto", eco: "${ecoMap[type] || "app"}" }`,
       "hero:",
-      `  status_pill: "v10 · ${type}"`,
+      `  status_pill: "v11 · ${type}"`,
       '  status_tone: "ok"',
       `  title: "${repo}"`,
       '  highlight: "Built on Dec 2026 standards."',

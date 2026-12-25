@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Interactive & CLI launcher for centralized FaserF v10 prompt playbooks.
+"""Interactive & CLI launcher for centralized FaserF v11 prompt playbooks.
 
 Supports:
   - Listing all consolidated playbooks (`--list`)
@@ -26,7 +26,7 @@ except ImportError:
     from validate_prompts import parse_frontmatter  # type: ignore[import-not-found,no-redef]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-__version__ = "10.2.0"
+__version__ = "11.0.0"
 
 
 @dataclass(frozen=True)
@@ -153,7 +153,7 @@ def build_session_prompt(
 
     return (
         f"/grill-me /plan\n\n"
-        f"# Active FaserF v10 Playbook Session: `{playbook.playbook_id}`\n\n"
+        f"# Active FaserF v11 Playbook Session: `{playbook.playbook_id}`\n\n"
         f"- **Selected Playbook:** {playbook.title} (`{playbook.playbook_id}`)\n"
         f"- **Target Repository:** {repo_label}\n"
         f"- **Local Checkout:** {loc_line}\n"
@@ -173,7 +173,7 @@ def build_session_prompt(
 def _interactive_pick(
     playbooks: list[Playbook], fleet_repos: list[dict[str, str]]
 ) -> tuple[Playbook, str, str, str]:
-    print("\n=== FaserF v10 Prompt Playbook Runner (/grill-me) ===")
+    print("\n=== FaserF v11 Prompt Playbook Runner (/grill-me) ===")
     for idx, pb in enumerate(playbooks, start=1):
         print(f"  [{idx:2d}] {pb.playbook_id:<44} {pb.title}")
     pb_choice = input("\nSelect playbook [1]: ").strip() or "1"
@@ -199,7 +199,7 @@ def _interactive_pick(
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for browsing, rendering, or launching FaserF playbooks."""
     parser = argparse.ArgumentParser(
-        description="Run centralized FaserF v10 prompt playbooks."
+        description="Run centralized FaserF v11 prompt playbooks."
     )
     parser.add_argument(
         "--list", action="store_true", help="List available playbooks and exit"

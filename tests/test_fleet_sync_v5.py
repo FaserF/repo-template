@@ -83,8 +83,8 @@ def test_version_stamp_write_and_check(tmp_path: Path) -> None:
     drift_after = version_stamp.stamp_all(root=tmp_path, check=True)
     assert drift_after == []
 
-    # Python SDK keeps its own SemVer line
-    assert 'version = "2.4.0"' in sdk_pyproject.read_text(encoding="utf-8")
+    # Python SDK is stamped lockstep with VERSION
+    assert 'version = "5.0.0"' in sdk_pyproject.read_text(encoding="utf-8")
     ha_ui_json = json.loads((fe_pkg / "package.json").read_text(encoding="utf-8"))
     assert ha_ui_json["version"] == "5.0.0"
     assert ha_ui_json["peerDependencies"]["@faserf/tokens"] == "^5.0.0"
@@ -243,7 +243,7 @@ def test_legacy_hermes_repo_yml_migrates(tmp_path: Path) -> None:
 
 
 def test_version_stamp_website_scaffold_and_constants(tmp_path: Path) -> None:
-    (tmp_path / "VERSION").write_text("10.1.0\n", encoding="utf-8")
+    (tmp_path / "VERSION").write_text("11.0.0\n", encoding="utf-8")
 
     website_pkg = tmp_path / "website-template" / "package.json"
     website_pkg.parent.mkdir(parents=True)
@@ -307,26 +307,26 @@ def test_version_stamp_website_scaffold_and_constants(tmp_path: Path) -> None:
     assert version_stamp.stamp_all(root=tmp_path, check=True) == []
 
     website_data = json.loads(website_pkg.read_text(encoding="utf-8"))
-    assert website_data["version"] == "10.1.0"
+    assert website_data["version"] == "11.0.0"
     assert (
         website_data["dependencies"]["@faserf/astro-ui"]
         == "file:../frontend-template/astro-ui"
     )
-    assert website_data["dependencies"]["@faserf/tokens"] == "^10.1.0"
+    assert website_data["dependencies"]["@faserf/tokens"] == "^11.0.0"
 
     scaffold_data = json.loads(scaffold_pkg.read_text(encoding="utf-8"))
     assert scaffold_data["name"] == "__PKG_NAME__"
-    assert scaffold_data["version"] == "10.1.0"
-    assert scaffold_data["dependencies"]["@faserf/ha-ui"] == "^10.1.0"
+    assert scaffold_data["version"] == "11.0.0"
+    assert scaffold_data["dependencies"]["@faserf/ha-ui"] == "^11.0.0"
 
     addon_data = json.loads(addon_pkg.read_text(encoding="utf-8"))
-    assert addon_data["version"] == "10.1.0"
-    assert addon_data["devDependencies"]["@faserf/toolchain"] == "^10.1.0"
+    assert addon_data["version"] == "11.0.0"
+    assert addon_data["devDependencies"]["@faserf/toolchain"] == "^11.0.0"
 
     const_text = const_py.read_text(encoding="utf-8")
-    assert 'TEMPLATE_VERSION = "v10"' in const_text
-    assert "TEMPLATE_MAJOR = 10" in const_text
-    assert 'TEMPLATE_RELEASE_FALLBACK = "10.0.0"' in const_text
+    assert 'TEMPLATE_VERSION = "v11"' in const_text
+    assert "TEMPLATE_MAJOR = 11" in const_text
+    assert 'TEMPLATE_RELEASE_FALLBACK = "11.0.0"' in const_text
 
 
 def test_agents_md_v11_ssot_and_no_legacy_appends(tmp_path: Path) -> None:

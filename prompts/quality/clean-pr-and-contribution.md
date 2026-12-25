@@ -33,7 +33,7 @@ replaces:
 - **Centralize via `FaserF/repo-template` First:** Before finalizing commits in a `@FaserF` repository, check whether any modified CI workflow, script, UI primitive, or SDK fix actually belongs in **`FaserF/repo-template`**. If so, land it in **`FaserF/repo-template` first** (**direct to `main` if repository owner `FaserF`; via PR for everyone else**) instead of creating template drift downstream.
 - **Tooling Routing:** Always use **local `gh` CLI** (`gh pr list`, `gh pr view`, `gh pr create`, `gh pr checks`, `gh run view` with `--json`/`--jq`) for PR/CI management, and **MCPHub MCP** (`$MCPHUB_URL`) for external verification tools.
 
-## 3. Execution Blueprint & Dec 2026 (`v10`) Standards
+## 3. Execution Blueprint & Dec 2026 (`v11`) Standards
 
 1. **Single-Responsibility & Zero Drive-By Noise:**
    - **1 PR / Commit Unit = 1 Purpose:** Separate preparatory refactors from behavioral feature changes.

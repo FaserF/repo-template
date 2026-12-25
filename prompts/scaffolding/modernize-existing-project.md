@@ -1,15 +1,15 @@
 ---
 id: scaffolding/modernize-existing-project
-title: Modernize Existing Project to v10 Standards
+title: Modernize Existing Project to v11 Standards
 category: scaffolding
-summary: Refactor and upgrade an existing repository to FaserF/repo-template v10 modularity, typing, logging, and CI standards without breaking architecture.
+summary: Refactor and upgrade an existing repository to FaserF/repo-template v11 modularity, typing, logging, and CI standards without breaking architecture.
 recommended_for: [all, python, node, go, android-app, ha-integration, ha-addon, jellyfin-plugin]
 replaces:
   - scaffolding/existing_project.md
   - roles/standard_agent.md
 ---
 
-# Playbook: Modernize Existing Project (`v10` Alignment)
+# Playbook: Modernize Existing Project (`v11` Alignment)
 
 ## 1. Mandatory Interactive `/grill-me` Intake
 
@@ -20,18 +20,18 @@ replaces:
 - **Round 1 — Target, Delivery & Modernization Scope:**
   1. **Target Repository:** Confirm the `@FaserF` repository (from `fleet.yml` or local path).
   2. **Actor & Delivery Mode:** Repository owner `FaserF` (`(Recommended)` direct push to `main` for upstream template work + agreed target delivery) or contributor mode (feature branch + PR)?
-  3. **Modernization Focus:** Full `v10` alignment (CI + SDKs + tokens + `<= 500`-line split), targeted module refactor, or runtime/dependency upgrade (Python 3.14+, Node 24/26, Go 1.25+)?
+  3. **Modernization Focus:** Full `v11` alignment (CI + SDKs + tokens + `<= 500`-line split), targeted module refactor, or runtime/dependency upgrade (Python 3.14+, Node 24/26, Go 1.25+)?
 - **Round 2 — Refactoring Boundaries:**
   1. **Backward Compatibility:** Public APIs, config schemas, DB migrations, or entity unique IDs that must remain strictly unchanged?
   2. **Centralization Candidates:** Present any duplicated helpers/workflows/UI code discovered in the repo and confirm extracting them to `FaserF/repo-template`.
 
 ## 2. Template-First Centralization & Tooling Mandate
 
-- **Centralize via `FaserF/repo-template` First:** Audit the target repo for duplicated scripts, legacy workflow YAML, vendored CSS tokens, custom update checkers, or raw HTTP wrappers. Replace them with `FaserF/repo-template` `v10` offerings (`reusable-*.yml@v10`, `@faserf/*` v10 packages, `faserf-*` SDKs, `shared/api_client/`).
+- **Centralize via `FaserF/repo-template` First:** Audit the target repo for duplicated scripts, legacy workflow YAML, vendored CSS tokens, custom update checkers, or raw HTTP wrappers. Replace them with `FaserF/repo-template` `v11` offerings (`reusable-*.yml@v11`, `@faserf/*` v11 packages, `faserf-*` SDKs, `faserf-update-core`).
 - **Upstream Missing Features:** When a pattern in the project solves a general problem missing from `FaserF/repo-template`, extract and ship it in **`FaserF/repo-template` first** — **push directly to `main` if repository owner (`FaserF`), or open an upstream PR for everyone else** — before refactoring the downstream repo to import it.
 - **Tooling Routing:** Use **local `gh` CLI** (`gh pr`, `gh issue`, `gh run`, `gh workflow`, `gh repo` with `--json`/`--jq`) for GitHub state/CI inspection, and **MCPHub MCP** (`$MCPHUB_URL`) for external integrations.
 
-## 3. Execution Blueprint & Dec 2026 (`v10`) Standards
+## 3. Execution Blueprint & Dec 2026 (`v11`) Standards
 
 1. **Preserve Stack Identity (Zero Unrequested Framework Swaps):**
    - Modernize idioms within the project's established architecture rather than introducing competing frameworks.

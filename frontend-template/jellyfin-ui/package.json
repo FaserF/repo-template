@@ -1,6 +1,6 @@
 {
   "name": "@faserf/jellyfin-ui",
-  "version": "10.2.0",
+  "version": "11.0.0",
   "description": "Zero-dependency FaserF Jellyfin plugin Dashboard & configuration UI kit built on @faserf/tokens v6",
   "license": "MIT",
   "main": "./jellyfin-ui.js",
@@ -28,7 +28,7 @@
     "index.d.ts"
   ],
   "peerDependencies": {
-    "@faserf/tokens": "^10.2.0",
-    "@faserf/ui-core": "^10.2.0"
+    "@faserf/tokens": "^11.0.0",
+    "@faserf/ui-core": "^11.0.0"
   }
 }

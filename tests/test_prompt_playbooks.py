@@ -1,4 +1,4 @@
-"""Tests for centralized v10 prompt playbooks, run_prompt CLI, and AGENTS.md codemod."""
+"""Tests for centralized v11 prompt playbooks, run_prompt CLI, and AGENTS.md codemod."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_real_prompts_tree_passes_validation() -> None:
-    """Every shipped playbook and README under prompts/ must pass strict v10 validation."""
+    """Every shipped playbook and README under prompts/ must pass strict v11 validation."""
     errors = validate_prompts.validate_prompts_tree(ROOT / "prompts")
     assert errors == []
     playbooks = run_prompt.load_playbooks(ROOT / "prompts")
@@ -111,7 +111,7 @@ def test_ai_prompts_moved_to_ignored_in_fleet_yml() -> None:
 
 
 def test_ensure_agent_tooling_codemod_is_idempotent(tmp_path: Path) -> None:
-    """AGENTS.md v10 tooling codemod must append once and stay idempotent on re-runs."""
+    """AGENTS.md v11 tooling codemod must append once and stay idempotent on re-runs."""
     agents = tmp_path / "AGENTS.md"
     agents.write_text(
         "# AI Agent Reference\n\n## 1. Rules\n- Keep files small.\n", encoding="utf-8"

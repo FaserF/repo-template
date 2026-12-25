@@ -195,7 +195,7 @@ describe("@faserf/ui-core custom elements", () => {
     clearPaletteCache();
   });
 
-  it("formats compact currency, localized time greetings, and renders v10.2 charts", () => {
+  it("formats compact currency, localized time greetings, and renders v11 charts", () => {
     expect(fmtCompactCurrency(1250000, "EUR", { locale: "de-DE" })).toMatch(/1,3|1,25/);
     expect(getTimeGreeting("de", "Alex", new Date(2026, 0, 1, 9, 0))).toBe("Guten Morgen, Alex");
     expect(getTimeGreeting("en", "", new Date(2026, 0, 1, 19, 0))).toBe("Good evening");

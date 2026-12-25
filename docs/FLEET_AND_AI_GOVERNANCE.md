@@ -1,6 +1,6 @@
 # Fleet Registry & AI Governance
 
-`FaserF/repo-template` centralizes repository governance, autonomous maintenance, PR review, and runner-quota management across the `@FaserF` fleet using declarative metadata, a dedicated GitHub App bot (`faserf-hermes-agent[bot]`), and reusable workflows.
+`FaserF/repo-template` centralizes repository governance, autonomous maintenance, PR review, and runner-quota management across the `@FaserF` fleet using declarative metadata (`.github/repo-config.yml`), lean `AGENTS.md` SSoT rendering, a dedicated GitHub App bot (`faserf-hermes-agent[bot]`), and `@v11` reusable workflows.
 
 ## Centralized Fleet Registry (`fleet.yml`)
 
@@ -20,6 +20,12 @@
 | **Languages** | `Python` (45), `C#` (4), `JavaScript` (3), `Go` (1), `Dart` (1), `Kotlin` (1) |
 
 `fleet-sync.yml` authenticates via a short-lived GitHub App token (`BOT_APP_ID` / `BOT_PRIVATE_KEY`), executes `fleet_template_sync.py --all --auto-register --apply`, and opens PRs for newly registered repositories. Template drift checks and Renovate coordination are detailed in [Template Drift](TEMPLATE_DRIFT.md) and [Renovate Sync](RENOVATE_SYNC.md).
+
+## Lean `AGENTS.md` SSoT & `v11` Rollout Tag Guard
+
+- **Lean `AGENTS.md` SSoT (`scripts/fleet_sync/agents_md.py`)**: Synced repositories receive a compact, archetype-aware `AGENTS.md` referencing `faserf-agy-suite` for generic rules (Git safety, UTF-8, `<= 500` lines, exception hygiene, bot identity) instead of duplicating boilerplate across dozens of repos.
+- **Repository Configuration (`.github/repo-config.yml`)**: Canonical schema v1.3 config controlling `type`, `frontend`, `pages`, `sponsors`, `ui`, `readme`, `preflight`, `ai_solver`, `code_review`, `releases`, `permissions`, and `line_limit.exclude` (supersedes legacy `.github/hermes-repo.yml`, which remains readable as a fallback during migration).
+- **`v11` Rollout Tag Guard (`scripts/fleet_sync/sync_apply.py`, `constants.py`)**: `TEMPLATE_VERSION = "v11"`, `TEMPLATE_MAJOR = 11`, and `TEMPLATE_RELEASE_FALLBACK = "11.0.0"` ensure fleet sync codemods (`apply_v11_migration_codemod`) pin caller workflows to `@v11` and never regress versions below the active template major.
 
 ## Interactive Bot (`@faserf-hermes-agent`)
 
@@ -46,7 +52,7 @@
 Caller authorization is resolved per repository:
 
 1. Repository owner is always authorized.
-2. Explicit `admins:` list in `.github/hermes-repo.yml` grants command rights.
+2. Explicit `admins:` list in `.github/repo-config.yml` grants command rights.
 3. If `allow_collaborators` is not set to `false`, `OWNER`/`MEMBER`/`COLLABORATOR` associations (or `admin`/`write` collaborator permission via GitHub API) are permitted.
 
 ## Autonomous AI Solver & Verification Loop
@@ -62,7 +68,7 @@ flowchart LR
 
 ### `reusable-ai-solver.yml`
 
-- **Triggers**: `ai:ready` / `openhands:ready` labels, interactive `resolve` commands, failed `workflow_run` events on PRs/default branch, or manual `workflow_dispatch` (`target_number`).
+- **Triggers**: `ai:ready` labels, interactive `resolve` commands, failed `workflow_run` events on PRs/default branch, or manual `workflow_dispatch` (`target_number`).
 - **Execution**: Resolves target PR/issue context and failed run ID, configures OmniRoute (`OMNIROUTE_BASE_URL`, `model`: default `auto/coding`), and runs up to `max_iterations` (default `35`) with a `timeout_minutes` guard (default `45`).
 - **Concurrency & safety**: Serialized per repo + PR/issue/branch (`cancel-in-progress: false`); skips `renovate/*`, `dependabot/*`, and `ai/*` recursion loops.
 
@@ -91,15 +97,14 @@ flowchart LR
 | Billing failure regex | `BILLING_ERROR_RE` / `billing_limit_hit` | Immediately forces `"false"` |
 | Stale queue check | `STALE_QUEUE_HOURS = 2` | Flags stalled self-hosted queues |
 
-Workflow inputs: `dry_run` (preview without changes), `force_state` (`auto`, `"true"`, `"false"`), and `cleanup_legacy` (removes deprecated `FORCE_SELF_HOSTED_RUNNER` and `USE_SELF_HOSTED_RUNNERS` variables). All reusable workflows honor `USE_GITHUB_RUNNERS`, preferring `ubuntu-latest` for interactive runs when quota permits and falling back to self-hosted Linux runners when exhausted.
-
-## Antigravity Model Bridge, Hooks & Rule Frontmatter Hygiene
+## Antigravity Suite, Hooks & Rule Frontmatter Hygiene
 
 Centralized SSoT assets keep Antigravity CLI, Desktop, and `antigravity-headless` Docker nodes consistent:
 
-- **Opt-In Model Bridge (`shared/model_bridge/`):** `models.json.example` defines OmniRoute custom models (`auto/smart`, `auto/coding`, `auto/fast`, optional `local/qwen4`). `patch_free_antigravity.mjs` idempotently patches `free-antigravity-cli/dist/proxy.js` so `/v1internal:fetchAvailableModels` returns `quotaInfo: { remainingFraction: 1.0, resetTime: ... }` — preventing CLI `1.6.4+` and the Mobile App from marking custom models as `Out of quota`.
-- **Rule YAML Frontmatter Validator (`scripts/validate_rules_frontmatter.py`):** Scans `.agents/rules/`, `.gemini/config/rules/`, and `packages/*/rules/` for invalid YAML sequence values on scalar keys (`trigger`, `description`, `globs`, `paths`, `name`, `alwaysApply`) that fail with `cannot unmarshal !!seq into string`. Pass `--fix` to flatten them safely.
-- **Plugin Hook Schema (`tests/test_rules_frontmatter_and_hooks.py`):** Enforces flat `PreInvocation` entries (no top-level `"hooks"` wrapper) across `packages/*/hooks.json`, matching Antigravity CLI `1.6.4+` and Desktop (repaired in `packages/faserf-agy-offload/hooks.json`).
+- **Unified Plugin (`packages/faserf-agy-suite/`)**: Replaces legacy standalone plugins (`faserf-agy-memory`, `agy-fleet`, `faserf-agy-offload`, `faserf-agy-theme`) with one MCP App UI, `/fswarm`, `/swarm-review`, Vector Memory, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, Direct SSH, and opt-out themes.
+- **Opt-In Model Bridge (`shared/model_bridge/`)**: `models.json.example` defines OmniRoute custom models (`auto/smart`, `auto/coding`, `auto/fast`, optional `local/qwen4`). `patch_free_antigravity.mjs` idempotently patches `free-antigravity-cli/dist/proxy.js` so `/v1internal:fetchAvailableModels` returns `quotaInfo: { remainingFraction: 1.0, resetTime: ... }`.
+- **Rule YAML Frontmatter Validator (`scripts/validate_rules_frontmatter.py`)**: Scans `.agents/rules/`, `.gemini/config/rules/`, and `packages/*/rules/` for invalid YAML sequence values on scalar keys (`trigger`, `description`, `globs`, `paths`, `name`, `alwaysApply`). Pass `--fix` to flatten them safely.
+- **Plugin Hook Schema (`tests/test_rules_frontmatter_and_hooks.py`)**: Enforces flat `PreInvocation` entries (no top-level `"hooks"` wrapper) across `packages/*/hooks.json`, matching Antigravity CLI `1.6.4+` and Desktop (canonical file: `packages/faserf-agy-suite/hooks.json`).
 
 ## Related Documentation
 

@@ -2,17 +2,17 @@
 """Single-source-of-truth version stamper for FaserF/repo-template.
 
 Reads ``VERSION`` at the repository root and ensures lockstep versions across:
-  - ``pyproject.toml`` (root template package only; Python SDKs keep their own SemVer)
-  - ``frontend-template/package.json``
-  - ``frontend-template/*/package.json``
-  - ``frontend-template/scaffold/package.json.template``
-  - ``frontend-template/scaffold/addon-ui/package.json.template``
-  - ``pages-template/package.json``
-  - ``website-template/package.json``
+  - ``pyproject.toml`` and all 5 Python SDK ``packages/*/pyproject.toml``
+    (including internal ``faserf-update-core>=X.Y.Z`` pins)
+  - ``packages/FaserF.Jellyfin.Common/FaserF.Jellyfin.Common.csproj``
+  - ``frontend-template/package.json``, all ``frontend-template/*/package.json``
+    (9 workspace packages + ``showcase``), ``scaffold/{,addon-ui/,jellyfin-ui/}package.json.template``
+  - ``pages-template/package.json`` & ``website-template/package.json``
+  - ``frontend-template/shared-tokens/faserf-tokens.json`` & ``faserf-meta.json``
   - internal ``@faserf/*`` dependency / peerDependency ranges (``^<major.minor.patch>``)
-  - ``scripts/fleet_template_sync.py`` ``__version__``
+  - ``scripts/*.py`` top-level ``__version__``
   - ``scripts/fleet_sync/constants.py`` ``TEMPLATE_VERSION``, ``TEMPLATE_MAJOR``, ``TEMPLATE_RELEASE_FALLBACK``
-  - Template version headers in ``docs/*.md``
+  - Template version headers/titles in ``docs/*.md`` (without breaking frontmatter)
 
 Usage:
   python scripts/version_stamp.py           # write mode
@@ -27,7 +27,7 @@ import re
 import sys
 from pathlib import Path
 
-__version__ = "10.2.0"
+__version__ = "11.0.0"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEP_SECTIONS = (
@@ -51,11 +51,21 @@ def major_tag(version: str) -> str:
     return f"v{version.split('.', 1)[0]}"
 
 
+PYTHON_SDK_DIRS = (
+    "faserf-addon-sdk",
+    "faserf-ai-core",
+    "faserf-ctl",
+    "faserf-ha-templates",
+    "faserf-update-core",
+)
+
+
 def _package_json_targets(root: Path) -> list[Path]:
     candidates: list[Path] = [
         root / "frontend-template" / "package.json",
         root / "frontend-template" / "scaffold" / "package.json.template",
         root / "frontend-template" / "scaffold" / "addon-ui" / "package.json.template",
+        root / "frontend-template" / "scaffold" / "jellyfin-ui" / "package.json.template",
         root / "pages-template" / "package.json",
         root / "website-template" / "package.json",
     ]
@@ -119,22 +129,54 @@ def _stamp_regex(
     replacement: str,
     label: str,
     check: bool,
+    *,
+    count: int = 1,
 ) -> list[str]:
     if not path.is_file():
         return []
     text = path.read_text(encoding="utf-8")
-    new_text, count = re.subn(pattern, replacement, text, count=1, flags=re.MULTILINE)
-    if count == 0:
-        return []
-    if new_text == text:
+    new_text, hits = re.subn(pattern, replacement, text, count=count, flags=re.MULTILINE)
+    if hits == 0 or new_text == text:
         return []
     if not check:
         path.write_text(new_text, encoding="utf-8")
     return [f"{path.name}: {label} drift"]
 
 
+def _stamp_token_json(root: Path, version: str, check: bool) -> list[str]:
+    """Update version fields in shared-tokens JSON metadata files."""
+    drift: list[str] = []
+    tokens_json = root / "frontend-template" / "shared-tokens" / "faserf-tokens.json"
+    if tokens_json.is_file():
+        data = json.loads(tokens_json.read_text(encoding="utf-8"))
+        meta = data.get("meta")
+        if isinstance(meta, dict) and meta.get("version") != version:
+            drift.append(
+                f"frontend-template/shared-tokens/faserf-tokens.json: meta.version {meta.get('version')!r} != {version!r}"
+            )
+            if not check:
+                major_minor = ".".join(version.split(".")[:2])
+                meta["version"] = version
+                desc = meta.get("description")
+                if isinstance(desc, str):
+                    meta["description"] = re.sub(r"\bv\d+\.\d+\b", f"v{major_minor}", desc)
+                tokens_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    meta_json = root / "frontend-template" / "shared-tokens" / "faserf-meta.json"
+    if meta_json.is_file():
+        data = json.loads(meta_json.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("version") != version:
+            drift.append(
+                f"frontend-template/shared-tokens/faserf-meta.json: version {data.get('version')!r} != {version!r}"
+            )
+            if not check:
+                data["version"] = version
+                meta_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    return drift
+
+
 def _stamp_doc_headers(root: Path, version: str, check: bool) -> list[str]:
-    """Update version headers in docs markdown files without touching SDK versions."""
+    """Update version headers/titles in docs markdown files without breaking frontmatter."""
     docs_dir = root / "docs"
     if not docs_dir.is_dir():
         return []
@@ -143,11 +185,22 @@ def _stamp_doc_headers(root: Path, version: str, check: bool) -> list[str]:
         r"^(# .*(?:repo-template|Design System|Frontend UI|@faserf/\w+).*?[—-]\s*v)(\d+\.\d+\.\d+)\b",
         re.MULTILINE | re.IGNORECASE,
     )
+    fm_title_re = re.compile(
+        r"^(title:.*?\(v)(\d+\.\d+\.\d+)(\).*)$",
+        re.MULTILINE,
+    )
     for md in sorted(docs_dir.glob("*.md")):
         text = md.read_text(encoding="utf-8")
         new_text = header_re.sub(rf"\g<1>{version}", text)
+        if new_text.startswith("---\n"):
+            end_idx = new_text.find("\n---\n", 4)
+            if end_idx != -1:
+                fm = new_text[: end_idx + 5]
+                body = new_text[end_idx + 5 :]
+                new_fm = fm_title_re.sub(rf"\g<1>{version}\g<3>", fm)
+                new_text = new_fm + body
         if new_text != text:
-            drift.append(f"docs/{md.name}: heading version != v{version}")
+            drift.append(f"docs/{md.name}: heading/title version != v{version}")
             if not check:
                 md.write_text(new_text, encoding="utf-8")
     return drift
@@ -171,6 +224,7 @@ def stamp_all(root: Path = REPO_ROOT, check: bool = False) -> list[str]:
             except ValueError:
                 drift.append(item)
 
+    drift.extend(_stamp_token_json(root, version, check=check))
     drift.extend(
         _stamp_regex(
             root / "pyproject.toml",
@@ -180,15 +234,48 @@ def stamp_all(root: Path = REPO_ROOT, check: bool = False) -> list[str]:
             check=check,
         )
     )
-    drift.extend(
-        _stamp_regex(
-            root / "scripts" / "fleet_template_sync.py",
-            r'^(__version__\s*=\s*")[^"]+(")',
+    for sdk_name in PYTHON_SDK_DIRS:
+        sdk_toml = root / "packages" / sdk_name / "pyproject.toml"
+        for item in _stamp_regex(
+            sdk_toml,
+            r'^(version\s*=\s*")[^"]+(")',
             rf"\g<1>{version}\g<2>",
-            f"__version__ != {version}",
+            f"version != {version}",
             check=check,
-        )
-    )
+        ):
+            drift.append(f"packages/{sdk_name}/{item}")
+        for item in _stamp_regex(
+            sdk_toml,
+            r'(faserf-update-core>=)\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?',
+            rf"\g<1>{version}",
+            f"faserf-update-core pin != >={version}",
+            check=check,
+            count=0,
+        ):
+            drift.append(f"packages/{sdk_name}/{item}")
+
+    csproj = root / "packages" / "FaserF.Jellyfin.Common" / "FaserF.Jellyfin.Common.csproj"
+    for item in _stamp_regex(
+        csproj,
+        r"(<Version>)[^<]+(</Version>)",
+        rf"\g<1>{version}\g<2>",
+        f"<Version> != {version}",
+        check=check,
+    ):
+        drift.append(f"packages/FaserF.Jellyfin.Common/{item}")
+
+    scripts_dir = root / "scripts"
+    if scripts_dir.is_dir():
+        for py_file in sorted(scripts_dir.glob("*.py")):
+            drift.extend(
+                _stamp_regex(
+                    py_file,
+                    r'^(__version__\s*=\s*")[^"]+(")',
+                    rf"\g<1>{version}\g<2>",
+                    f"__version__ != {version}",
+                    check=check,
+                )
+            )
     constants_py = root / "scripts" / "fleet_sync" / "constants.py"
     drift.extend(
         _stamp_regex(
