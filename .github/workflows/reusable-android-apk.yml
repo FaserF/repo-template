@@ -18,7 +18,7 @@ on:
       gradle_version:
         description: "Gradle version when gradlew is not committed"
         type: string
-        default: "8.14.2"
+        default: "9.9.4"
       java_version:
         description: "JDK version"
         type: string
