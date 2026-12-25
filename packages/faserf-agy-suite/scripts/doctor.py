@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -145,6 +146,12 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
         "auth_source": ir["auth"]["source"],
         "drafts_count": ir["drafts_count"],
         "outbox_count": ir["outbox_count"],
+    }
+    tkr_bin = shutil.which("tkr")
+    checks["tokrim"] = {
+        "ok": tkr_bin is not None,
+        "installed": tkr_bin is not None,
+        "path": tkr_bin or "",
     }
 
     return {
