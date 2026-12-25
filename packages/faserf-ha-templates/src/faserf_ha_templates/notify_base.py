@@ -78,12 +78,14 @@ def _normalize_plain_du(text: str) -> str:
     try:
         from faserf_ai_core.notify import strip_markdown_for_speech
 
-        return strip_markdown_for_speech(text)
+        normalized = strip_markdown_for_speech(text)
     except ImportError:
         normalized = text
         for pattern, replacement in _FALLBACK_DU_PATTERNS:
             normalized = pattern.sub(replacement, normalized)
-        return re.sub(r"<[^>]+>", " ", normalized).strip()
+    normalized = re.sub(r"\*\*([^*]+)\*\*", r"\1", normalized)
+    normalized = re.sub(r"`([^`]+)`", r"\1", normalized)
+    return re.sub(r"<[^>]+>", " ", normalized).strip()
 
 
 def _render_expandable(summary: str, details: str) -> str:

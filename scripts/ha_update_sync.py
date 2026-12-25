@@ -168,6 +168,10 @@ def sync_ha_update_base(
             "self_update_base.py",
             "Synced centralized HA self_update_base.py from repo-template",
         ),
+        (
+            "self_update_marketplace.py",
+            "Synced centralized HA self_update_marketplace.py from repo-template",
+        ),
     ):
         src_tpl = update_base_src.parent / tpl_name
         if not src_tpl.is_file():

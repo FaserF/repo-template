@@ -220,6 +220,7 @@ async def test_self_update_skips_when_managed_by_marketplace(tmp_path: Path) -> 
     result = await async_setup_self_update(
         hass, entry, added.extend, component_dir=comp
     )
+    # Check that Marketplace-present suppresses self-update by default
     assert result is False
     assert added == []
 
@@ -293,10 +294,20 @@ async def test_self_update_defers_until_started_when_marketplace_pending(
     entry = MagicMock(domain="demo", options={})
     added: list[object] = []
 
+    # Disabled globally whenever Marketplace is installed (unless opted in via enable_self_update).
     result = await async_setup_self_update(
         hass, entry, added.extend, component_dir=comp
     )
+    # Check that Marketplace-present suppresses self-update by default
     assert result is False
+    assert added == []
+
+    # When explicitly opted in, still defers until HA finishes starting.
+    entry_opt_in = MagicMock(domain="demo", options={"enable_self_update": True})
+    result_opt = await async_setup_self_update(
+        hass, entry_opt_in, added.extend, component_dir=comp
+    )
+    assert result_opt is False
     assert added == []
     assert len(listeners) == 1
 

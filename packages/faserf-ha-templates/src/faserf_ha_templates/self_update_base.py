@@ -16,6 +16,31 @@ from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
 
+try:
+    from .self_update_marketplace import (
+        CONF_ENABLE_SELF_UPDATE,
+        _has_marketplace_configured,
+        is_managed_by_marketplace,
+    )
+    from .self_update_marketplace import (
+        remove_stale_self_update_entity as _remove_stale_self_update_entity,
+    )
+    from .self_update_marketplace import (
+        should_suppress_self_update as _should_suppress_self_update,
+    )
+except ImportError:
+    from faserf_ha_templates.self_update_marketplace import (
+        CONF_ENABLE_SELF_UPDATE,
+        _has_marketplace_configured,
+        is_managed_by_marketplace,
+    )
+    from faserf_ha_templates.self_update_marketplace import (
+        remove_stale_self_update_entity as _remove_stale_self_update_entity,
+    )
+    from faserf_ha_templates.self_update_marketplace import (
+        should_suppress_self_update as _should_suppress_self_update,
+    )
+
 DEFAULT_CHECK_INTERVAL = timedelta(hours=24)
 _GITHUB_REPO_RE = re.compile(r"github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)")
 
@@ -243,6 +268,11 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
         """Refresh update metadata from GitHub Releases with ETag caching."""
         if not self._owner_repo or async_get_clientsession is None:
             return
+        if _should_suppress_self_update(
+            self.hass, self._entry, self._owner_repo, self._domain
+        ):
+            _remove_stale_self_update_entity(self.hass, self._domain)
+            return
         session = async_get_clientsession(self.hass)
         await async_fetch_github_release(
             session,
@@ -301,93 +331,6 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             raise
 
 
-def _iter_marketplace_repos(repos: object) -> list[object]:
-    """Return repository objects from dict or MarketplaceRepositories manager."""
-    if isinstance(repos, dict):
-        return list(repos.values())
-    list_all = getattr(repos, "list_all", None)
-    if callable(list_all):
-        items = list_all()
-        if isinstance(items, (list, tuple, set)):
-            return list(items)
-    if isinstance(list_all, (list, tuple, set)):
-        return list(list_all)
-    return []
-
-
-def _get_marketplace_managers(hass: Any) -> list[tuple[str, object]]:
-    """Return active Marketplace/HACS manager objects from hass.data or runtime_data."""
-    managers: list[tuple[str, object]] = []
-    data = getattr(hass, "data", None)
-    entries_api = getattr(hass, "config_entries", None)
-    async_entries = getattr(entries_api, "async_entries", None)
-    for domain in ("marketplace", "hacs"):
-        if isinstance(data, dict) and (mgr := data.get(domain)) is not None:
-            managers.append((domain, mgr))
-        if callable(async_entries):
-            entries = async_entries(domain)
-            if isinstance(entries, (list, tuple, set)):
-                for ce in entries:
-                    if (rd := getattr(ce, "runtime_data", None)) is not None:
-                        managers.append((domain, rd))
-    return managers
-
-
-def _has_marketplace_configured(hass: Any) -> bool:
-    """Return True when Home Assistant Marketplace or HACS is configured."""
-    entries_api = getattr(hass, "config_entries", None)
-    async_entries = getattr(entries_api, "async_entries", None)
-    if not callable(async_entries):
-        return False
-    for domain in ("marketplace", "hacs"):
-        entries = async_entries(domain)
-        if isinstance(entries, (list, tuple, set)) and entries:
-            return True
-    return False
-
-
-def is_managed_by_marketplace(hass: Any, owner_repo: str | None) -> bool:
-    """Return True if owner_repo is installed/managed via HA Marketplace or HACS."""
-    target = (owner_repo or "").strip().lower()
-    if not target:
-        return False
-    for _domain, manager in _get_marketplace_managers(hass):
-        repos = _iter_marketplace_repos(getattr(manager, "repositories", None))
-        for repo_obj in repos:
-            repo_data = getattr(repo_obj, "data", None)
-            full_name = str(getattr(repo_data, "full_name", "") or "").strip().lower()
-            if full_name != target:
-                continue
-            installed = getattr(repo_data, "installed", True)
-            if isinstance(installed, bool) and not installed:
-                continue
-            return True
-    return False
-
-
-def _remove_stale_self_update_entity(hass: Any, domain: str) -> None:
-    """Remove any previously registered self-update entity when Marketplace manages updates."""
-    try:
-        from homeassistant.helpers import entity_registry as er
-    except ImportError:
-        return
-    try:
-        ent_reg = er.async_get(hass)
-        entity_id = ent_reg.async_get_entity_id(
-            "update", domain, f"{domain}_self_update"
-        )
-        if entity_id:
-            ent_reg.async_remove(entity_id)
-            _LOGGER.info(
-                "Removed redundant self-update entity %s (managed by HA Marketplace/HACS)",
-                entity_id,
-            )
-    except Exception as exc:  # noqa: BLE001
-        _LOGGER.debug(
-            "Could not clean up stale self-update entity for %s: %s", domain, exc
-        )
-
-
 def _register_self_update_entity(
     hass: Any,
     entry: Any,
@@ -398,15 +341,15 @@ def _register_self_update_entity(
     component_dir: Path | None,
     manifest: dict[str, Any],
 ) -> bool:
-    """Register the fallback self-update entity once if not managed by Marketplace."""
+    """Register the fallback self-update entity once if not suppressed by Marketplace."""
     flag_key = f"{domain}_self_update_added"
     if hass.data.get(flag_key):
         return False
     resolved_repo = owner_repo or derive_owner_repo_from_manifest(manifest) or ""
-    if is_managed_by_marketplace(hass, resolved_repo):
+    if _should_suppress_self_update(hass, entry, resolved_repo, domain):
         _remove_stale_self_update_entity(hass, domain)
         _LOGGER.debug(
-            "Skipping self-update entity for %s (%s): managed by HA Marketplace/HACS",
+            "Skipping self-update entity for %s (%s): suppressed by HA Marketplace/HACS",
             domain,
             resolved_repo,
         )
@@ -431,7 +374,7 @@ async def async_setup_self_update(
     owner_repo: str | None = None,
     component_dir: Path | None = None,
 ) -> bool:
-    """Add the native self-update entity unless HA Marketplace/HACS manages the repo."""
+    """Add the native self-update entity unless HA Marketplace/HACS is installed."""
     if hasattr(hass, "async_add_executor_job"):
         import inspect
 
@@ -444,11 +387,19 @@ async def async_setup_self_update(
     if hass.data.get(flag_key):
         return False
 
-    if (
-        not is_managed_by_marketplace(
-            hass, owner_repo or derive_owner_repo_from_manifest(manifest) or ""
+    resolved_repo = owner_repo or derive_owner_repo_from_manifest(manifest) or ""
+    if _should_suppress_self_update(hass, entry, resolved_repo, domain):
+        _remove_stale_self_update_entity(hass, domain)
+        _LOGGER.debug(
+            "Skipping self-update entity for %s (%s): Marketplace installed (opt-in via %s)",
+            domain,
+            resolved_repo,
+            CONF_ENABLE_SELF_UPDATE,
         )
-        and _has_marketplace_configured(hass)
+        return False
+
+    if (
+        _has_marketplace_configured(hass)
         and not getattr(hass, "is_running", False)
         and hasattr(hass, "bus")
     ):
@@ -483,6 +434,7 @@ async def async_setup_self_update(
 
 
 __all__ = [
+    "CONF_ENABLE_SELF_UPDATE",
     "DEFAULT_CHECK_INTERVAL",
     "RESTART_REQUIRED_TRANSLATIONS",
     "FaserFIntegrationSelfUpdateEntity",

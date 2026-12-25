@@ -7,6 +7,7 @@ integrations, or imported directly when running inside ``repo-template``).
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 import shutil
@@ -207,15 +208,28 @@ async def async_fetch_github_release(
             resolved_proxy = make_sentinel_proxy_fn(hass)
         except ImportError:
             resolved_proxy = None
+    checker_kwargs: dict[str, Any] = {
+        "app_name": user_agent,
+        "ttl_seconds": float(ttl_seconds),
+        "manual_cooldown_seconds": float(DEFAULT_MANUAL_COOLDOWN_SECONDS),
+        "timeout_seconds": float(timeout_seconds),
+    }
+    try:
+        params = inspect.signature(UpdateChecker.__init__).parameters
+        accepts_var_kw = any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()
+        )
+    except (TypeError, ValueError):
+        params = {}
+        accepts_var_kw = False
+    if accepts_var_kw or "github_token" in params:
+        checker_kwargs["github_token"] = resolved_token
+    if accepts_var_kw or "sentinel_proxy" in params:
+        checker_kwargs["sentinel_proxy"] = resolved_proxy
     checker = UpdateChecker(
         AiohttpTransport(session),
         cache.store,
-        app_name=user_agent,
-        ttl_seconds=float(ttl_seconds),
-        manual_cooldown_seconds=float(DEFAULT_MANUAL_COOLDOWN_SECONDS),
-        timeout_seconds=float(timeout_seconds),
-        github_token=resolved_token,
-        sentinel_proxy=resolved_proxy,
+        **checker_kwargs,
     )
     result = await checker.check(
         owner_repo,

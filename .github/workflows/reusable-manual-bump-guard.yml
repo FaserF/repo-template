@@ -10,7 +10,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref"
         type: string
-        default: "v8"
+        default: "v10"
 
 permissions:
   contents: write

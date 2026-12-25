@@ -25,7 +25,7 @@ on:
         default: 70
       skip_gates: { description: "Emergency hotfix bypass for pre-release gates", type: boolean, default: false }
       demo_url: { description: "Optional live demo URL to smoke-check post-release", type: string, default: "" }
-      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v8" }
+      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v10" }
       runner: { description: "Runner (ubuntu-latest, self-hosted, auto)", type: string, default: "auto" }
     outputs:
       version: { description: "Resolved release version", value: "${{ jobs.release.outputs.version }}" }
@@ -149,7 +149,9 @@ jobs:
             elif [ -f ".github/scripts/$f" ]; then
               cp ".github/scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/$f" -o "/tmp/fleet-scripts/$f" || true
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 \
+                "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v10' }}/scripts/$f" \
+                -o "/tmp/fleet-scripts/$f" || { echo "::error::Failed to download release helper $f"; exit 1; }
             fi
           done
           cp /tmp/fleet-scripts/github_api.py /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
