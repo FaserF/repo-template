@@ -366,3 +366,23 @@ def test_dispatch_fswarm_blocks_unapproved_gpu_node(tmp_path: Path, monkeypatch)
     res = fswarm_orchestrator.dispatch_fswarm("Run CUDA test on gpu-box", cfg=cfg, approved=False)
     assert res["ok"] is False
     assert res["results"][0]["blocked"] == "approval_required"
+
+
+def test_readonly_audit_with_desktop_module_not_blocked_by_approval_gate() -> None:
+    cfg = _sample_cfg()
+    plan = fswarm_orchestrator.plan_fswarm(
+        "audit",
+        subtasks=[
+            {
+                "id": "sl-audit-docs-readme",
+                "title": "Audit docs",
+                "prompt": "Review docs\n\nGROUNDED REPO EVIDENCE:\nSubprojects: desktop(kotlin/desktop), gpu-box demo",
+                "domain": "docs",
+                "read_only": True,
+            }
+        ],
+        cfg=cfg,
+        force_mode="zero_host_dag",
+    )
+    assert plan["tasks"][0]["requires_approval"] is False
+    assert plan["tasks"][0]["target_node"] == ""

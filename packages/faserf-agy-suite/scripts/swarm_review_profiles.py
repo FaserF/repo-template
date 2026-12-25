@@ -99,7 +99,11 @@ _ARCHETYPE_PILLARS: dict[str, tuple[str, ...]] = {
     "android-app": CORE_PILLARS,
 }
 
-IGNORE_DIRS: frozenset[str] = frozenset({".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", "dist", "build", ".astro", "coverage", "htmlcov", ".next", "bin", "obj"})
+IGNORE_DIRS: frozenset[str] = frozenset({
+    ".git", ".gradle", ".kotlin", ".idea", "node_modules", ".venv", "venv",
+    "__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache",
+    "dist", "build", ".astro", "coverage", "htmlcov", ".next", "bin", "obj",
+})
 
 _TIGHT_POLL_RE = re.compile(r"\b(?:time\.sleep|asyncio\.sleep)\(\s*0?(?:\.\d+|1(?:\.0)?)\s*\)|\bminutes:\s*['\"]?/1['\"]?\b|\bseconds:\s*['\"]?/\d{1,2}['\"]?\b|\bscan_interval['\"]?\s*[:=]\s*(?:[1-9]|1\d|2\d)\b")
 _SYNC_BLOCK_CS_RE = re.compile(r"\.(?:Result|Wait\(\)|GetAwaiter\(\)\.GetResult\(\))\b")

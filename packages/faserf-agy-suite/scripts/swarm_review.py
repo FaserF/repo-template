@@ -479,7 +479,8 @@ def run_swarm_review(
     native_audits = [a for a in plan["phase1_audits"] if a.get("execution") != "fswarm"]
     subtasks = [
         {"id": a["id"], "title": a["title"], "prompt": a["prompt"], "domain": a["domain"], "repo": a["repo"],
-         "model_hint": a.get("model_hint") or "auto/smart", "workspace": a.get("workspace") or "inherit", "fork": a.get("fork")}
+         "model_hint": a.get("model_hint") or "auto/smart", "workspace": a.get("workspace") or "inherit",
+         "fork": a.get("fork"), "read_only": True}
         for a in fswarm_audits
     ]
     if dry_run or not subtasks:

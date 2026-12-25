@@ -160,24 +160,33 @@ def _split_goal(goal: str) -> list[str]:
     return parts or [goal.strip()]
 
 
+_APPROVAL_CONTEXT_CUT_RE = re.compile(r"\n\s*GROUNDED REPO EVIDENCE:.*$", re.S | re.I)
+
+
 def _pick_target_node(
     domain: str,
     text: str,
     nodes: list[dict[str, Any]],
     approval_keywords: list[str],
+    *,
+    is_readonly_audit: bool = False,
 ) -> tuple[str, bool]:
-    low = text.lower()
+    # Never let inline repository excerpts/module names (e.g. "desktop/") trigger hardware approval gates.
+    instruction = _APPROVAL_CONTEXT_CUT_RE.sub("", text)
+    low = instruction.lower()
     for node in nodes:
         if not node.get("require_approval"):
             continue
         names = [str(node.get("name") or "").lower(), *(str(k).lower() for k in (node.get("keywords") or []))]
         if any(tok and re.search(rf"\b{re.escape(tok)}\b", low) for tok in names):
-            return str(node.get("name") or "approval-gated-node"), True
-    for kw in approval_keywords:
-        tok = kw.strip().lower()
-        if tok and re.search(rf"\b{re.escape(tok)}\b", low):
-            gated = next((str(n["name"]) for n in nodes if n.get("require_approval")), "approval-gated-node")
-            return gated, True
+            if not is_readonly_audit:
+                return str(node.get("name") or "approval-gated-node"), True
+    if not is_readonly_audit:
+        for kw in approval_keywords:
+            tok = kw.strip().lower()
+            if tok and re.search(rf"\b{re.escape(tok)}\b", low):
+                gated = next((str(n["name"]) for n in nodes if n.get("require_approval")), "approval-gated-node")
+                return gated, True
     if domain in ("coding", "research", "security", "docs", "local"):
         return "", False
     for node in nodes:
@@ -227,7 +236,10 @@ def plan_fswarm(
         title = str(item.get("title") or item.get("prompt") or f"task-{idx}").strip()
         prompt = str(item.get("prompt") or title).strip()
         domain = str(item.get("domain") or _classify_domain(f"{title} {prompt}")).lower()
-        target_node, requires_approval = _pick_target_node(domain, f"{title} {prompt}", nodes, approval_kws)
+        is_ro_audit = bool(item.get("read_only")) or str(item.get("id") or "").endswith(
+            tuple(f"-audit-{p}" for p in ("ui-ux-motion", "security-guard", "docs-readme", "feature-parity", "bugs-logic-flow", "ci-tests-coverage", "efficiency-power"))
+        )
+        target_node, requires_approval = _pick_target_node(domain, f"{title}\n{prompt}", nodes, approval_kws, is_readonly_audit=is_ro_audit)
         if item.get("target_node"):
             target_node = str(item["target_node"]).strip()
         node_meta = node_map.get(target_node.lower()) or {}
