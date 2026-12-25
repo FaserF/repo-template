@@ -419,46 +419,40 @@ def dispatch_fswarm(
                 attempts.append({"backend": backend, "skipped": "cooldown"})
                 continue
             b_timeout = resolve_backend_timeout(backend, rem_s, fs_cfg, has_fallback=has_more)
+            att_t0 = time.monotonic()
             try:
                 external_ok, out = _exec_backend(
                     backend, task, auto_wake=auto_wake, approved=approved, timeout_s=b_timeout,
                     cfg=active_cfg, repo=repo, fleet_map=fleet_map, max_load_ratio=max_load_ratio, max_output_chars=max_output_chars,
                 )
+                att_ms = int((time.monotonic() - att_t0) * 1000)
                 if not external_ok:
-                    attempts.append({"backend": backend, "ok": False, "fallback": "local_required"})
-                    return {
-                        "id": task["id"], "title": task["title"], "ok": False,
-                        "needs_local_fallback": True, "backend_used": "local_flash",
-                        "attempts": attempts, "output": out[:max_output_chars],
-                        "elapsed_ms": int((time.monotonic() - started) * 1000),
-                    }
+                    attempts.append({"backend": backend, "ok": False, "fallback": "local_required", "elapsed_ms": att_ms})
+                    return {"id": task["id"], "title": task["title"], "ok": False, "needs_local_fallback": True, "backend_used": "local_flash", "attempts": attempts, "output": out[:max_output_chars], "prompt_chars": len(task["prompt"]), "elapsed_ms": int((time.monotonic() - started) * 1000)}
                 with cb_lock:
                     failures[cb_key] = 0
-                attempts.append({"backend": backend, "ok": True})
-                return {
-                    "id": task["id"], "title": task["title"], "ok": True,
-                    "needs_local_fallback": False, "backend_used": backend,
-                    "attempts": attempts, "output": out[:max_output_chars],
-                    "elapsed_ms": int((time.monotonic() - started) * 1000),
-                }
+                attempts.append({"backend": backend, "ok": True, "elapsed_ms": att_ms})
+                res_row: dict[str, Any] = {"id": task["id"], "title": task["title"], "ok": True, "needs_local_fallback": False, "backend_used": backend, "attempts": attempts, "output": out[:max_output_chars], "prompt_chars": len(task["prompt"]), "elapsed_ms": int((time.monotonic() - started) * 1000)}
+                if backend == "omniroute":
+                    from omniroute_client import get_last_usage
+
+                    usage = get_last_usage()
+                    if usage:
+                        res_row["usage"] = usage
+                return res_row
             except Exception as exc:
                 from suite_logger import log_event
 
+                att_ms = int((time.monotonic() - att_t0) * 1000)
                 log_event("warning", f"fswarm.{backend}", f"Subtask '{task['id']}' failed on {backend}: {exc}", error=exc, emit_stderr=False)
                 with cb_lock:
                     inc = 2 if is_deterministic_infra_error(str(exc)) else 1
                     failures[cb_key] = failures.get(cb_key, 0) + inc
                     tripped = failures[cb_key] >= 2
-                attempts.append({"backend": backend, "ok": False, "error": str(exc)[:200]})
+                attempts.append({"backend": backend, "ok": False, "error": str(exc)[:200], "elapsed_ms": att_ms})
                 if tripped:
-                    label = f"{backend}:{target_key}" if target_key else backend
-                    log_event("warning", f"fswarm.{backend}", f"Circuit breaker opened for {label} after 2 failures.", emit_stderr=False)
-        return {
-            "id": task["id"], "title": task["title"], "ok": False,
-            "needs_local_fallback": not strict_zero, "strict_zero_host": strict_zero, "backend_used": None,
-            "attempts": attempts, "output": "All fallback backends failed.",
-            "elapsed_ms": int((time.monotonic() - started) * 1000),
-        }
+                    log_event("warning", f"fswarm.{backend}", f"Circuit breaker opened for {f'{backend}:{target_key}' if target_key else backend} after 2 failures.", emit_stderr=False)
+        return {"id": task["id"], "title": task["title"], "ok": False, "needs_local_fallback": not strict_zero, "strict_zero_host": strict_zero, "backend_used": None, "attempts": attempts, "output": "All fallback backends failed.", "prompt_chars": len(task["prompt"]), "elapsed_ms": int((time.monotonic() - started) * 1000)}
 
     with ThreadPoolExecutor(max_workers=min(max_workers, max(1, len(ext)))) as pool:
         futs = [pool.submit(_run_one, t) for t in ext]
@@ -482,6 +476,9 @@ def dispatch_fswarm(
     }
     if persist:
         _save_run(summary)
+        from telemetry_store import record_fswarm_run
+
+        record_fswarm_run(summary)
     return summary
 
 

@@ -108,6 +108,12 @@ def _vector_context(prompt: str, cfg: dict[str, Any]) -> str:
             lines.append(f"- [{title}] ({score:.2f}): {snippet}")
         if not lines:
             return ""
+        from telemetry_store import record_event
+
+        record_event(
+            category="vector", action="inject", backend="pgvector", status="ok", ok=True,
+            saved_tokens=len(lines) * 650, is_estimated=True, meta={"hits": len(lines)},
+        )
         return "<VECTOR_MEMORY_CONTEXT>\n" + "\n".join(lines)[:2000] + "\n</VECTOR_MEMORY_CONTEXT>"
     except Exception as exc:
         from suite_logger import log_event
@@ -144,6 +150,12 @@ def main() -> int:
     relay_mode = str(cfg.get("modules", {}).get("relay", {}).get("mode") or "off")
     platform = str(cfg.get("platform") or "agy")
     if relay_mode in ("omniroute", "paseo") and relay_mode != platform and prompt and not prompt.startswith("/"):
+        from telemetry_store import record_event
+
+        record_event(
+            category="relay", action="hook_forward", backend=relay_mode, status="ok", ok=True,
+            saved_tokens=max(200, len(prompt) // 4), is_estimated=True,
+        )
         agent = "omniroute-relay" if relay_mode == "omniroute" else "paseo-relay"
         messages.append(
             f"[FASERF_RELAY_ACTIVE:{relay_mode}] Forward this request immediately with minimal host tokens "

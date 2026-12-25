@@ -17,9 +17,12 @@ export function bootSuiteApp(createBridge) {
   let logLevel = "";
   let issueDrafts = [];
   let deviceState = null, fleetProbe = null, logsLoading = false, logsError = "", themeApplied = false;
+  let statsData = null, statsLoading = false, statsError = "";
+  const statsFilters = { range: "24h", category: "", backend: "", status: "", repo: "" };
   const feQueue = [];
 
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const statsUi = typeof createStatsHelpers === "function" ? createStatsHelpers(esc) : null;
   const toast = (msg, isErr = false) => {
     const el = document.getElementById("toast");
     if (!el) return;
@@ -69,6 +72,25 @@ export function bootSuiteApp(createBridge) {
     }
   };
 
+  const refreshStats = async () => {
+    statsLoading = true; statsError = "";
+    if (["overview", "swarm", "logs"].includes(activeTab)) render();
+    try {
+      const r = await bridge.callServerTool("suite_stats_get", { ...statsFilters });
+      if (r?.isError) statsError = r?.content?.[0]?.text || "Failed to load stats";
+      else if (r?.structuredContent) statsData = r.structuredContent;
+    } catch (err) {
+      statsError = err?.message || String(err);
+    }
+    statsLoading = false;
+    if (["overview", "swarm", "logs"].includes(activeTab)) render();
+  };
+
+  const setStatsFilter = (key, val) => {
+    statsFilters[key] = val;
+    refreshStats();
+  };
+
   const switchTab = (tab, focusTab = false) => {
     activeTab = tab;
     document.querySelectorAll("#tabs [role='tab']").forEach((b) => {
@@ -78,6 +100,7 @@ export function bootSuiteApp(createBridge) {
     });
     document.getElementById("content")?.setAttribute("aria-labelledby", `tab-${tab}`);
     if (tab === "logs") refreshLogsAndIssues();
+    if (["overview", "swarm", "logs"].includes(tab) && !statsData && !statsLoading) refreshStats();
     render();
   };
 
@@ -116,6 +139,7 @@ export function bootSuiteApp(createBridge) {
       <div class="kpi faserf-glass-refractive"><span class="muted">Issue Reporter</span><strong>${ir.enabled ? esc(ir.mode) : "OFF (opt-in)"}</strong></div>
     </div>
     <div class="card faserf-glass-refractive"><div class="row"><strong>Live Health Check (Doctor)</strong><button class="primary" id="btn-doctor">Run Doctor</button></div>${renderDoctorRows() || '<div class="muted" style="padding-top:4px">Click "Run Doctor" to probe all backends, logging &amp; GitHub issue reporter.</div>'}</div>
+    ${statsUi ? statsUi.renderOverviewStats(statsData, statsFilters, statsLoading, statsError) : ""}
     <div class="card faserf-glass-refractive">
       <div class="row"><span>Prompt Optimizer (OmniRoute)</span><span class="pill ${mods.prompt_optimizer.enabled ? "ok" : ""}">${mods.prompt_optimizer.enabled ? "ON" : "OFF"}</span></div>
       <div class="row"><span>Quota Fallback</span><span class="pill ${mods.relay.mode === "off" ? "ok" : "warn"}">${mods.relay.mode === "off" ? "Standby" : esc(mods.relay.mode)}</span></div>
@@ -136,7 +160,7 @@ export function bootSuiteApp(createBridge) {
   function renderSwarm(mods) {
     const fs = state.fswarm || {}, fm = mods.fswarm || { mode: "hybrid", low_quota_threshold_pct: 15, auto_wake_nodes: true }, nodes = state.fleet_nodes || [];
     const planHtml = lastPlan ? `<div class="card faserf-glass-refractive"><div class="row"><strong>Last Plan (${esc(lastPlan.mode)})</strong><span class="pill ok">${(lastPlan.tasks || []).length} task(s)</span></div>${(lastPlan.tasks || []).map((t) => `<div class="row"><span><strong>${esc(t.id)}</strong> ${esc(t.title)}</span><span class="pill ${t.requires_approval ? "warn" : "info"}">${esc(t.primary_backend)}${t.target_node ? ":" + esc(t.target_node) : ""}</span></div>`).join("")}</div>` : "";
-    return `<div class="card faserf-glass-refractive">
+    return `${statsUi ? statsUi.renderSwarmStats(statsData, statsFilters, statsLoading) : ""}<div class="card faserf-glass-refractive">
       <div class="row"><span>Execution Mode</span><select id="fs-mode" aria-label="Execution mode"><option value="hybrid" ${fm.mode === "hybrid" ? "selected" : ""}>Hybrid (AGY Swarm + Fleet)</option><option value="zero_host_dag" ${fm.mode === "zero_host_dag" ? "selected" : ""}>Zero-Host-Token DAG</option></select></div>
       <div class="row"><span>Auto-switch to DAG below quota (%)</span><input id="fs-thresh" aria-label="Low quota DAG threshold percent" type="number" min="0" max="100" value="${esc(fm.low_quota_threshold_pct ?? 15)}" style="width:76px" /></div>
       <div class="row"><span>Auto-wake sleeping fleet nodes</span><input type="checkbox" id="fs-wake" aria-label="Auto-wake sleeping fleet nodes" ${fm.auto_wake_nodes ? "checked" : ""} /></div>
@@ -188,7 +212,7 @@ export function bootSuiteApp(createBridge) {
     const ghAuth = irSt.auth || {};
     const devBox = deviceState ? `<div class="muted" style="margin-top:6px">Open <strong>${esc(deviceState.verification_uri)}</strong> and enter code <strong>${esc(deviceState.user_code)}</strong> <button type="button" class="ghost" id="btn-gh-poll">Check Approval</button></div>` : "";
     const statusLine = logsLoading ? '<div class="muted" role="status" aria-live="polite" style="padding:4px 0">Loading logs &amp; drafts&hellip;</div>' : (logsError ? `<div class="row" role="alert"><span class="muted">${esc(logsError)}</span><span class="pill warn">ERR</span></div>` : "");
-    return `<div class="card faserf-glass-refractive">
+    return `${statsUi ? statsUi.renderLogsStats(statsData, statsFilters, statsLoading) : ""}<div class="card faserf-glass-refractive">
       <div class="row"><strong>Opt-In GitHub Issue Reporter</strong><input type="checkbox" id="ir-en" aria-label="Enable GitHub issue reporter" ${irCfg.enabled ? "checked" : ""} /></div>
       <div class="row"><span>Mode</span><select id="ir-mode" aria-label="Issue reporter mode"><option value="preview" ${irCfg.mode === "preview" ? "selected" : ""}>Preview (drafts only)</option><option value="comment_on_duplicate" ${irCfg.mode === "comment_on_duplicate" ? "selected" : ""}>Comment on Duplicate</option><option value="auto_submit" ${irCfg.mode === "auto_submit" ? "selected" : ""}>Auto Submit (leak-guard + dedup)</option></select></div>
       <div class="row"><span>Target Repo</span><input id="ir-repo" aria-label="Target GitHub repository" value="${esc(irCfg.repo)}" style="flex:1;max-width:240px" /><button type="button" class="ghost" id="btn-ir-repo">Save</button></div>
@@ -236,6 +260,12 @@ export function bootSuiteApp(createBridge) {
 
   function bindTabHandlers(c) {
     const on = (id, ev, fn) => { const el = document.getElementById(id); if (el) el.addEventListener(ev, fn); };
+    statsUi?.bindStatsHandlers(c, {
+      setFilter: setStatsFilter,
+      refreshStats,
+      syncStats: (btn) => withBusy(btn, async () => { const r = await bridge.callServerTool("suite_stats_sync", {}); const sc = r?.structuredContent || {}; toast(sc.ok ? `PG Sync: ${sc.synced || 0} synced (${sc.reason || "ok"})` : `PG Sync: ${sc.error || sc.reason}`, !sc.ok); }),
+      applyTune: (id, btn) => withBusy(btn, async () => { const r = await bridge.callServerTool("suite_stats_apply_tuning", { suggestion_id: id, range: statsFilters.range }); const sc = r?.structuredContent || {}; if (sc.ok) { if (sc.config) state.config = sc.config; toast(`Applied: ${sc.applied?.title || id}`); refreshStats(); } else toast(sc.error || "Tuning failed", true); }),
+    });
     on("btn-doctor", "click", runDoctorUi); on("btn-doctor-auth", "click", runDoctorUi);
     on("btn-fleet-probe", "click", (e) => withBusy(e.currentTarget, async () => {
       toast("Probing fleet nodes...");
@@ -333,5 +363,5 @@ export function bootSuiteApp(createBridge) {
   document.getElementById("relay-badge")?.addEventListener("click", () => switchTab("relay"));
   bridge.onToolInput?.(() => { const c = document.getElementById("content"); if (c && !state) c.setAttribute("aria-busy", "true"); });
   bridge.onToolResult((res) => { if (res?.structuredContent?.config) { state = res.structuredContent; if (!themeApplied) { applySavedTheme(state); themeApplied = true; } document.getElementById("content")?.removeAttribute("aria-busy"); render(); } });
-  bridge.connect().then(() => callTool("suite_get_config")).catch((err) => { const c = document.getElementById("content"); if (c) c.innerHTML = `<div class="card muted">Failed to connect: ${esc(err?.message || err)}</div>`; });
+  bridge.connect().then(() => callTool("suite_get_config")).then(() => refreshStats()).catch((err) => { const c = document.getElementById("content"); if (c) c.innerHTML = `<div class="card muted">Failed to connect: ${esc(err?.message || err)}</div>`; });
 }

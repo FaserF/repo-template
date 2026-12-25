@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -105,6 +106,7 @@ def optimize_prompt(
     caveman = bool(opt.get("caveman_mode", True))
 
     last_err = ""
+    t0 = time.monotonic()
     for model in allowed_cascade:
         try:
             rewritten = _call_chat(
@@ -118,6 +120,14 @@ def optimize_prompt(
             if rewritten:
                 saved = max(0, len(clean) - len(rewritten))
                 saved_pct = round((saved / len(clean)) * 100) if clean else 0
+                from telemetry_store import record_event
+
+                record_event(
+                    category="optimizer", action="optimize", backend=model, status="ok", ok=True,
+                    elapsed_ms=int((time.monotonic() - t0) * 1000),
+                    input_tokens=max(1, len(clean) // 4), output_tokens=max(1, len(rewritten) // 4),
+                    saved_tokens=saved // 4, is_estimated=True, meta={"saved_pct": saved_pct},
+                )
                 return {
                     "optimized": True,
                     "model": model,
@@ -131,4 +141,10 @@ def optimize_prompt(
             logger.debug("Prompt optimizer model %s failed: %s", model, exc)
             continue
 
+    from telemetry_store import record_event
+
+    record_event(
+        category="optimizer", action="optimize", backend=allowed_cascade[-1], status="failed",
+        ok=False, elapsed_ms=int((time.monotonic() - t0) * 1000), error_msg=last_err,
+    )
     return {"optimized": False, "reason": "all_models_failed", "error": last_err, "text": prompt}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import urllib.error
 import urllib.request
 from typing import Any
@@ -12,6 +13,13 @@ from auth_manager import get_service_token
 from config_store import load_config
 
 DEFAULT_MODELS: tuple[str, ...] = ("auto/fast", "auto/coding", "auto/smart")
+_LAST_USAGE = threading.local()
+
+
+def get_last_usage() -> dict[str, int]:
+    """Return token usage from the last chat_completion call on this thread."""
+    u = getattr(_LAST_USAGE, "data", None)
+    return dict(u) if isinstance(u, dict) else {}
 
 
 def _base_url() -> str:
@@ -74,8 +82,16 @@ def chat_completion(
         method="POST",
     )
     try:
+        _LAST_USAGE.data = {}
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        raw_usage = data.get("usage") if isinstance(data, dict) else None
+        if isinstance(raw_usage, dict):
+            _LAST_USAGE.data = {
+                "prompt_tokens": int(raw_usage.get("prompt_tokens") or 0),
+                "completion_tokens": int(raw_usage.get("completion_tokens") or 0),
+                "total_tokens": int(raw_usage.get("total_tokens") or 0),
+            }
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="ignore")[:240]
         raise RuntimeError(f"OmniRoute HTTP {exc.code}: {body}") from exc

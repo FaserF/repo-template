@@ -140,6 +140,17 @@
             "frontend_forwarding": { "type": "boolean", "default": true }
           }
         },
+        "telemetry": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "pg_sync": { "type": "boolean", "default": true },
+            "include_external_sources": { "type": "boolean", "default": true },
+            "retention_days": { "type": "integer", "minimum": 7, "maximum": 3650, "default": 365 },
+            "usd_per_1m_input": { "type": "number", "minimum": 0, "default": 2.0 },
+            "usd_per_1m_output": { "type": "number", "minimum": 0, "default": 12.0 }
+          }
+        },
         "issue_reporter": {
           "type": "object",
           "properties": {

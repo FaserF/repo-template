@@ -73,6 +73,9 @@ def main() -> int:
         conv_state["vector_searched"] = True
         state[conv_id] = conv_state
         _save_state(st_path, state)
+        from telemetry_store import record_event
+
+        record_event(category="vector", action="search_hit", backend="pgvector", status="ok", ok=True, saved_tokens=1200, is_estimated=True)
         print('{"decision": "allow"}')
         return 0
 
@@ -86,6 +89,9 @@ def main() -> int:
         conv_state["nudged"] = True
         state[conv_id] = conv_state
         _save_state(st_path, state)
+        from telemetry_store import record_event
+
+        record_event(category="vector", action="nudge", backend="pgvector", status="ok", ok=True, saved_tokens=0, is_estimated=True)
         print(
             json.dumps(
                 {

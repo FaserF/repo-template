@@ -23,7 +23,24 @@ function compactCss(raw) {
 }
 
 function stripExports(js) {
-  return js.replace(/^\s*export\s+/gm, "").trim();
+  return js
+    .replace(/^\s*export\s+/gm, "")
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("//"))
+    .join("\n")
+    .trim();
+}
+
+function compactJsBundle(js) {
+  // Join non-comment JS lines into compact chunks so generated ui/settings.html stays well under 500 lines.
+  const lines = js.split(/\r?\n/).filter(Boolean);
+  const chunks = [];
+  for (let i = 0; i < lines.length; i += 6) {
+    chunks.push(lines.slice(i, i + 6).join("\n"));
+  }
+  return chunks.join("\n");
 }
 
 function buildHtml() {
@@ -78,9 +95,24 @@ function buildHtml() {
     ".skel:nth-child(2){animation-delay:.12s}.skel:nth-child(3){animation-delay:.24s}.skel:nth-child(4){animation-delay:.36s}",
     "@keyframes fs-spin{to{transform:rotate(360deg)}}",
     "@keyframes fs-pulse{0%,100%{opacity:.55}50%{opacity:.95}}",
+    ".filter-bar{padding:8px 10px}",
+    ".pill.active{background:var(--faserf-accent);color:var(--faserf-on-accent);border-color:var(--faserf-accent);font-weight:600}",
+    ".bar-row{margin:6px 0}",
+    ".bar-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:3px}",
+    ".bar-track{height:6px;border-radius:var(--faserf-radius-full);background:var(--faserf-surface-2);border:1px solid var(--faserf-border);overflow:hidden}",
+    ".bar-fill{height:100%;border-radius:var(--faserf-radius-full);background:var(--faserf-accent)}",
+    ".bar-fill.warn{background:var(--faserf-warn)}",
+    ".table-wrap{overflow-x:auto;margin-top:6px}",
+    ".stats-table{width:100%;border-collapse:collapse;font-size:12px}",
+    ".stats-table th,.stats-table td{padding:5px 6px;text-align:left;border-bottom:1px solid var(--faserf-border)}",
+    ".stats-table th{color:var(--faserf-text-muted);font-weight:600;font-size:11px}",
+    ".stats-table tr:last-child td{border-bottom:0}",
+    ".insight-item{padding:4px 0;font-size:12px;border-bottom:1px solid var(--faserf-border)}",
+    ".insight-item:last-child{border-bottom:0}",
   ].join("");
 
   const bridgeJs = stripExports(fs.readFileSync(path.join(__dirname, "mcp-app-bridge.mjs"), "utf8"));
+  const statsJs = stripExports(fs.readFileSync(path.join(__dirname, "suite-ui-stats.mjs"), "utf8"));
   const appJs = stripExports(fs.readFileSync(path.join(__dirname, "suite-ui-app.mjs"), "utf8"));
 
   return [
@@ -111,8 +143,15 @@ function buildHtml() {
     '<main id="content" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"><div class="card faserf-glass-refractive loader-card" role="status" aria-live="polite"><div class="loader-ring"><svg class="loader-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M12 8v8M8 12h8"/></svg></div><div><strong>Loading FaserF AGY Suite&hellip;</strong><div class="muted">Synchronizing modules, /fswarm fleet nodes, OIDC &amp; skills</div></div><div class="skel-grid" aria-hidden="true"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></main>',
     '<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>',
     "<script>",
-    bridgeJs,
-    appJs,
+    compactJsBundle(`${bridgeJs}\n${statsJs}\n${appJs}`).split("\n").reduce((acc, line) => {
+      const last = acc[acc.length - 1];
+      if (last !== undefined && last.length < 480 && (last.endsWith(";") || last.endsWith("{") || last.endsWith("}") || last.endsWith(","))) {
+        acc[acc.length - 1] = `${last} ${line}`;
+      } else {
+        acc.push(line);
+      }
+      return acc;
+    }, []).join("\n"),
     "bootSuiteApp(createMcpAppBridge);",
     "</script>",
     "</body>",

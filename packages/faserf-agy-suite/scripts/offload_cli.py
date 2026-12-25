@@ -6,10 +6,16 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 from fleet_client import a2a_call, fleet_status
-from omniroute_client import chat_completion, summarize_text, triage_text
+from omniroute_client import (
+    chat_completion,
+    get_last_usage,
+    summarize_text,
+    triage_text,
+)
 from paseo_client import (
     opencode_run,
     opencode_status,
@@ -18,6 +24,7 @@ from paseo_client import (
     paseo_status,
     paseo_stop,
 )
+from telemetry_store import record_event
 
 
 def _read_text_arg(text: str | None, file_path: str | None) -> str:
@@ -73,29 +80,52 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    t0 = time.monotonic()
+    body_len = 0
     try:
         if args.group == "omniroute":
             body = _read_text_arg(args.text, args.file)
+            body_len = len(body)
             if args.cmd == "ask":
-                print(chat_completion(body, model=args.model))
+                out_txt = chat_completion(body, model=args.model)
             elif args.cmd == "triage":
-                print(triage_text(body, model=args.model))
+                out_txt = triage_text(body, model=args.model)
             else:
-                print(summarize_text(body, model=args.model))
+                out_txt = summarize_text(body, model=args.model)
+            usage = get_last_usage()
+            in_tok = int(usage.get("prompt_tokens") or max(1, body_len // 4))
+            out_tok = int(usage.get("completion_tokens") or max(0, len(out_txt) // 4))
+            record_event(
+                category="offload", action=f"omniroute.{args.cmd}", backend="omniroute", status="ok", ok=True,
+                elapsed_ms=int((time.monotonic() - t0) * 1000), input_tokens=in_tok, output_tokens=out_tok,
+                saved_tokens=in_tok + out_tok, is_estimated=not bool(usage),
+            )
+            print(out_txt)
             return 0
         if args.group == "paseo":
             if args.cmd == "list":
                 out = paseo_list()
             elif args.cmd == "spawn":
+                body_len = len(args.prompt)
                 out = paseo_spawn(args.repo, args.prompt, mode=args.mode)
             elif args.cmd == "status":
                 out = paseo_status(args.id)
             else:
                 out = paseo_stop(args.id)
+            if args.cmd == "spawn":
+                record_event(
+                    category="offload", action="paseo.spawn", backend="paseo", status="ok", ok=True, repo=args.repo,
+                    elapsed_ms=int((time.monotonic() - t0) * 1000), saved_tokens=max(400, body_len // 4), is_estimated=True,
+                )
             print(json.dumps(out, indent=2, ensure_ascii=False))
             return 0
         if args.group == "opencode":
             out = opencode_run(args.prompt, directory=args.directory) if args.cmd == "run" else opencode_status(args.id)
+            if args.cmd == "run":
+                record_event(
+                    category="offload", action="opencode.run", backend="paseo", status="ok", ok=True, repo=args.directory,
+                    elapsed_ms=int((time.monotonic() - t0) * 1000), saved_tokens=max(400, len(args.prompt) // 4), is_estimated=True,
+                )
             print(json.dumps(out, indent=2, ensure_ascii=False))
             return 0
         if args.group == "fleet":
@@ -103,9 +133,17 @@ def main(argv: list[str] | None = None) -> int:
                 out = fleet_status()
             else:
                 out = a2a_call(args.url, args.method, json.loads(args.params))
+                record_event(
+                    category="offload", action="fleet.a2a", backend="remote_a2a", status="ok", ok=True,
+                    elapsed_ms=int((time.monotonic() - t0) * 1000), saved_tokens=max(300, len(args.params) // 4), is_estimated=True,
+                )
             print(json.dumps(out, indent=2, ensure_ascii=False))
             return 0
     except Exception as exc:
+        record_event(
+            category="offload", action=f"{args.group}.{args.cmd}", backend=args.group if args.group != "opencode" else "paseo",
+            status="failed", ok=False, elapsed_ms=int((time.monotonic() - t0) * 1000), error_msg=str(exc),
+        )
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0

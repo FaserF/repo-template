@@ -93,7 +93,10 @@ def _relay_call(target: str, prompt: str, *, dry_run: bool = False) -> dict[str,
     if target == "omniroute":
         model = str(cfg["modules"]["relay"].get("omniroute_model") or "auto/smart")
         try:
+            from telemetry_store import record_event
+
             out = chat_completion(prompt, model=model, timeout=90)
+            record_event(category="relay", action="cli_relay", backend="omniroute", status="ok", ok=True, saved_tokens=max(100, (len(prompt) + len(out)) // 4), is_estimated=True)
             return {"ok": True, "target": "omniroute", "model": model, "output": out}
         except Exception as exc:
             return {"ok": False, "target": "omniroute", "model": model, "output": str(exc)}
@@ -267,19 +270,16 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     # Delegate heavy subcommands directly to existing stdlib CLIs
     raw_argv = list(sys.argv[1:] if argv is None else argv)
-    if raw_argv and raw_argv[0] in ("fleet", "offload", "memory"):
+    direct = {"stats": "stats_cli.py", "fleet": "fleet_cli.py", "offload": "offload_cli.py"}
+    if raw_argv and raw_argv[0] in (*direct, "memory"):
         sub_cmd, rest = raw_argv[0], raw_argv[1:]
-        if sub_cmd == "fleet":
-            script = SCRIPT_DIR / "fleet_cli.py"
-        elif sub_cmd == "offload":
-            script = SCRIPT_DIR / "offload_cli.py"
+        if sub_cmd in direct:
+            script = SCRIPT_DIR / direct[sub_cmd]
+        elif rest and rest[0] == "sync":
+            script, rest = SCRIPT_DIR / "cli_sync.py", rest[1:]
         else:
-            if rest and rest[0] == "sync":
-                script, rest = SCRIPT_DIR / "cli_sync.py", rest[1:]
-            else:
-                script = SCRIPT_DIR / "cli_query.py"
-                if rest and rest[0] == "query":
-                    rest = rest[1:]
+            script = SCRIPT_DIR / "cli_query.py"
+            rest = rest[1:] if rest and rest[0] == "query" else rest
         return subprocess.call([sys.executable, str(script), *rest])
 
     args = _build_parser().parse_args(raw_argv)
@@ -294,21 +294,16 @@ def main(argv: list[str] | None = None) -> int:
             _print_json(clear_logs())
         return 0
     if args.cmd == "issues":
-        if args.action == "status":
-            _print_json(get_issue_reporter_status())
-        elif args.action == "auth":
-            _print_json(github_auth_status())
-        elif args.action == "drafts":
-            _print_json(list_drafts())
-        elif args.action == "preview":
+        handlers = {"status": get_issue_reporter_status, "auth": github_auth_status, "drafts": list_drafts, "flush": flush_outbox}
+        if args.action in handlers:
+            _print_json(handlers[args.action]())
+            return 0
+        if args.action == "preview":
             _print_json(capture_error(args.error_type, args.message, force_preview=True))
-        elif args.action == "submit":
-            res = submit_draft(args.fingerprint)
-            _print_json(res)
-            return 0 if res.get("ok") else 1
-        else:
-            _print_json(flush_outbox())
-        return 0
+            return 0
+        res = submit_draft(args.fingerprint)
+        _print_json(res)
+        return 0 if res.get("ok") else 1
     if args.cmd == "doctor":
         doc = run_doctor()
         _print_json(doc)
@@ -321,7 +316,11 @@ def main(argv: list[str] | None = None) -> int:
         opt = "OPT" if mods["prompt_optimizer"]["enabled"] else "off"
         skills = list_skill_states()
         mode_tag = "DAG" if fs["effective_mode"] == "zero_host_dag" else "HYB"
-        print(f"FaserF {mode_tag} | relay:{relay} | opt:{opt} | sk:{sum(skills.values())}/{len(skills)}")
+        from stats_engine import get_statusline_snippet
+
+        sn = get_statusline_snippet()
+        tail = f" | {sn}" if sn else ""
+        print(f"FaserF {mode_tag} | relay:{relay} | opt:{opt} | sk:{sum(skills.values())}/{len(skills)}{tail}")
         return 0
     if args.cmd == "fswarm":
         subtasks_parsed = json.loads(args.subtasks_json) if getattr(args, "subtasks_json", "") else None

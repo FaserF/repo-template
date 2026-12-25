@@ -179,6 +179,14 @@ def default_config() -> dict[str, Any]:
             "theme": {"enabled": True, "variant": "faserf-dark"},
             "standards": {"enabled": True},
             "logging": {"level": "info", "format": "ha", "frontend_forwarding": True},
+            "telemetry": {
+                "enabled": True,
+                "pg_sync": True,
+                "include_external_sources": True,
+                "retention_days": 365,
+                "usd_per_1m_input": 2.0,
+                "usd_per_1m_output": 12.0,
+            },
             "issue_reporter": {
                 "enabled": False,
                 "mode": "preview",

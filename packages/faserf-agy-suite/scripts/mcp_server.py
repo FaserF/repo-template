@@ -348,6 +348,32 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         res = poll_github_device_flow(str(args["client_id"]), str(args["device_code"]))
         snap = _snapshot() if res.get("ok") else res
         return {"content": [{"type": "text", "text": json.dumps(res)}], "structuredContent": snap}
+    if name == "suite_stats_get":
+        from stats_engine import compute_stats
+
+        st = compute_stats(
+            time_range=str(args.get("range") or "24h"), view=str(args.get("view") or "all"),
+            backend=str(args.get("backend") or ""), category=str(args.get("category") or ""),
+            status=str(args.get("status") or ""), problem_type=str(args.get("problem_type") or ""),
+            repo=str(args.get("repo") or ""), mode=str(args.get("mode") or ""),
+            include_external=args.get("include_external") if isinstance(args.get("include_external"), bool) else None,
+        )
+        return {"content": [{"type": "text", "text": json.dumps(st, indent=2, ensure_ascii=False)}], "structuredContent": st}
+    if name == "suite_stats_sync":
+        from telemetry_pg_sync import sync_to_postgres
+
+        res = sync_to_postgres()
+        return {"content": [{"type": "text", "text": json.dumps(res)}], "structuredContent": res, "isError": not res.get("ok")}
+    if name == "suite_stats_apply_tuning":
+        from stats_engine import apply_tuning_suggestion
+
+        res = apply_tuning_suggestion(str(args["suggestion_id"]), time_range=str(args.get("range") or "7d"))
+        return {"content": [{"type": "text", "text": json.dumps(res)}], "structuredContent": {**res, "config": _snapshot()["config"]} if res.get("ok") else res, "isError": not res.get("ok")}
+    if name == "suite_stats_reset":
+        from telemetry_store import reset_telemetry
+
+        res = reset_telemetry()
+        return {"content": [{"type": "text", "text": json.dumps(res)}], "structuredContent": res}
     raise ValueError(f"Unknown tool: {name}")
 
 
