@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -35,11 +37,11 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -54,8 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,10 +69,10 @@ import de.faserf.designsystem.tokens.FaserfTypography
 import kotlinx.coroutines.CancellationException
 
 /**
- * Pixel 11 Pro / Android 18 Beta M3 Expressive Settings shell.
- * Edge-to-edge Dynamic Monet Light/Dark scheme, collapsible LargeTopAppBar, persistent search pill,
- * account/device header chip, category-first drill-down with segmented 28.dp/4.dp rounded card groups,
- * and smooth predictive Back gesture support.
+ * Pixel Android 17 Expressive Settings shell.
+ * Edge-to-edge unified dark/Monet surface, floating full-pill top search bar on root,
+ * compact sub-page chrome, solid-pastel circular icons, segmented 28.dp/6.dp card groups
+ * with 2.dp item gaps and 16.dp group spacing, and predictive Back gesture support.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,7 +132,6 @@ private fun Pixel11ProSettingsContent(
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
     var backProgress by remember { mutableFloatStateOf(0f) }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val orderedSections = remember(schema) { schema.orderedForPhone() }
     val searchResults = remember(schema, searchQuery) {
         SettingsSearchEngine.search(schema, searchQuery, SettingsFormFactor.PHONE)
@@ -152,7 +153,6 @@ private fun Pixel11ProSettingsContent(
     Scaffold(
         modifier = modifier
             .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
             .graphicsLayer {
                 val scale = 1f - (backProgress * 0.05f)
                 scaleX = scale
@@ -160,32 +160,55 @@ private fun Pixel11ProSettingsContent(
             },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
-            LargeTopAppBar(
-                title = {
-                    Text(
-                        text = navStack.current?.title ?: rootTitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Normal,
-                    )
-                },
-                navigationIcon = {
-                    if (!navStack.isAtRoot || onExitRoot != null) {
-                        IconButton(
-                            onClick = {
-                                if (!navStack.isAtRoot) navStack = navStack.pop().first else onExitRoot?.invoke()
-                            },
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            if (navStack.isAtRoot) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(
+                            start = if (onExitRoot != null) 8.dp else 16.dp,
+                            end = 16.dp,
+                            top = 10.dp,
+                            bottom = 8.dp,
+                        ),
+                ) {
+                    if (onExitRoot != null) {
+                        IconButton(onClick = onExitRoot) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
-                },
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-                scrollBehavior = scrollBehavior,
-            )
+                    PixelSearchPill(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = navStack.current?.title ?: rootTitle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navStack = navStack.pop().first }) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ),
+                )
+            }
         },
     ) { innerPadding ->
         Column(
@@ -193,12 +216,6 @@ private fun Pixel11ProSettingsContent(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            PixelSearchPill(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-
             AnimatedContent(
                 targetState = Pair(searchQuery.isNotBlank(), navStack.current),
                 transitionSpec = {
@@ -221,7 +238,7 @@ private fun Pixel11ProSettingsContent(
                 } else if (activeFrame == null) {
                     LazyColumn(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         val header = schema.accountHeader
@@ -254,7 +271,7 @@ private fun Pixel11ProSettingsContent(
                 } else {
                     LazyColumn(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         activeFrame.groups.forEach { group ->
@@ -294,11 +311,12 @@ private fun PixelSearchPill(
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.fillMaxWidth().height(52.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        modifier = modifier.fillMaxWidth().height(54.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = 18.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
@@ -309,7 +327,7 @@ private fun PixelSearchPill(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Search settings",
+                        text = stringResource(R.string.settings_search_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 16.sp,
                     )
@@ -365,29 +383,30 @@ private fun PixelAccountHeaderChip(
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(44.dp).clip(CircleShape).background(bg),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(bg),
             ) {
-                Text(resolvedInitials, color = tint, fontWeight = FontWeight.SemiBold)
+                Text(resolvedInitials, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(resolvedName, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 Text(
                     text = "${header.subtitle} · ${header.deviceLabel}",
-                    fontSize = 13.sp,
+                    fontSize = 13.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             header.badge?.let { badge ->
+                Spacer(Modifier.width(10.dp))
                 val (badgeBg, badgeTint) = SettingsIconsAndPalette.tintPair(badge.tone, isDark)
                 Surface(shape = RoundedCornerShape(999.dp), color = badgeBg) {
                     Text(
                         text = badge.label,
                         color = badgeTint,
                         fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }

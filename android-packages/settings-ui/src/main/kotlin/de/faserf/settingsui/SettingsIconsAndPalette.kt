@@ -8,10 +8,12 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -26,12 +28,15 @@ import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import de.faserf.designsystem.tokens.FaserfEcoAccents
 
 /**
- * Icon, tonal tint, and segmented corner helpers shared by Pixel & Google TV shells.
+ * Icon, vibrant solid-pastel circular badge tint, and segmented corner helpers
+ * shared by Pixel Android 17 Expressive & Google TV shells.
  */
 object SettingsIconsAndPalette {
+    /** High-contrast dark ink glyph rendered inside solid-pastel circular icon containers. */
+    private val PastelGlyphInk = Color(0xFF0B1221)
+
     fun iconFor(iconKey: String): ImageVector = when (iconKey.lowercase()) {
         "android_settings", "os" -> Icons.Rounded.Android
         "wifi", "network" -> Icons.Rounded.Wifi
@@ -39,8 +44,10 @@ object SettingsIconsAndPalette {
         "bluetooth", "remotes" -> Icons.Rounded.Bluetooth
         "screensaver", "wallpaper" -> Icons.Rounded.Wallpaper
         "launcher", "home" -> Icons.Rounded.Home
+        "devices" -> Icons.Rounded.Devices
         "tv_remote", "remote" -> Icons.Rounded.SettingsRemote
         "media_hub", "media" -> Icons.Rounded.PlayCircle
+        "music" -> Icons.Rounded.MusicNote
         "hermes", "assistant" -> Icons.Rounded.SmartToy
         "apps", "virtual_apps" -> Icons.Rounded.Apps
         "updates", "update" -> Icons.Rounded.SystemUpdate
@@ -55,20 +62,23 @@ object SettingsIconsAndPalette {
         else -> Icons.Rounded.Settings
     }
 
-    /** Returns `(containerColor, iconTint)` for circular 40.dp settings icons. */
+    /**
+     * Returns `(containerColor, iconTint)` for Pixel Android 17 Expressive 40.dp circular icons:
+     * a vibrant solid pastel circle paired with a crisp dark ink glyph (`#0B1221`).
+     */
     fun tintPair(tone: SettingsTone, isDark: Boolean): Pair<Color, Color> {
-        val accent = when (tone) {
-            SettingsTone.PRIMARY -> FaserfEcoAccents.App.accent
-            SettingsTone.SUCCESS -> if (isDark) Color(0xFF4AC06C) else Color(0xFF006C28)
-            SettingsTone.WARNING, SettingsTone.AMBER -> if (isDark) Color(0xFFF5A91F) else Color(0xFF9D5400)
-            SettingsTone.ERROR, SettingsTone.CORAL -> FaserfEcoAccents.Switchcraft.accent
-            SettingsTone.INFO -> FaserfEcoAccents.Ha.accent
-            SettingsTone.TEAL -> FaserfEcoAccents.Infra.accent
-            SettingsTone.PURPLE -> FaserfEcoAccents.Jellyfin.accent
-            SettingsTone.DEFAULT -> if (isDark) Color(0xFF9FA9B6) else Color(0xFF454E5A)
+        val pastelBg = when (tone) {
+            SettingsTone.PRIMARY -> Color(0xFF68D5FF)
+            SettingsTone.INFO -> Color(0xFF8AB8FF)
+            SettingsTone.TEAL -> Color(0xFF5CE1CA)
+            SettingsTone.SUCCESS -> Color(0xFF7BE4A3)
+            SettingsTone.WARNING, SettingsTone.AMBER -> Color(0xFFFFB86C)
+            SettingsTone.PURPLE -> Color(0xFFC4A5FF)
+            SettingsTone.CORAL -> Color(0xFFFF9EC7)
+            SettingsTone.ERROR -> Color(0xFFFF9B9B)
+            SettingsTone.DEFAULT -> if (isDark) Color(0xFFB8C7DC) else Color(0xFFC8D5E6)
         }
-        val bgAlpha = if (isDark) 0.22f else 0.14f
-        return accent.copy(alpha = bgAlpha) to accent
+        return pastelBg to PastelGlyphInk
     }
 
     fun segmentedShape(index: Int, count: Int): RoundedCornerShape {

@@ -36,4 +36,5 @@ include(
     ":notify-core",
     ":notify-android",
     ":app-control-core",
+    ":issue-reporter-core",
 )

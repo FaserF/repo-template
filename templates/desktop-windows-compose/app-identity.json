@@ -1,0 +1,12 @@
+{
+  "appName": "FaserF Desktop Starter",
+  "appId": "FaserF.DesktopStarter",
+  "exeName": "DesktopStarter.exe",
+  "publisher": "FaserF",
+  "urlScheme": "faserf-starter",
+  "version": "1.0.0",
+  "installerGuid": "00000000-0000-4000-8000-000000000001",
+  "backgroundColor": "#0B0E14",
+  "iconSource": "assets/icon.svg",
+  "description": "Native Windows 11 Compose Desktop Starter (compose-dcomp + JDK 25)"
+}
