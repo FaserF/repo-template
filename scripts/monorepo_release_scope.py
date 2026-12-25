@@ -11,6 +11,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+__version__ = "10.1.1"
+
+__version__ = "10.1.1"
+
 
 @dataclass(frozen=True)
 class PackageScope:

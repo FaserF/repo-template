@@ -53,7 +53,8 @@ faserf_normalize_ver() {
 
 faserf_is_mutable() {
   case "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" in
-    latest|main|master|edge|nightly|snapshot|canary|dev) return 0 ;;
+    latest|main|master|edge|nightly|snapshot|canary|dev|"up to date"|"update available"|unknown) return 0 ;;
+    *-latest|*_latest|*-nightly|*_nightly|*-edge|*_edge|*-canary|*_canary|*-snapshot|*_snapshot) return 0 ;;
     *) return 1 ;;
   esac
 }
