@@ -418,7 +418,8 @@ def test_quality_guard_rejects_async_receipt_and_hermes_security_fallback(monkey
         cfg=cfg,
         force_mode="zero_host_dag",
     )
-    assert plan["tasks"][0]["fallback_chain"] == ["agx", "omniroute", "hermes", "local_flash"]
+    assert plan["tasks"][0]["fallback_chain"] == ["omniroute", "agx", "hermes", "local_flash"]
+    assert plan["tasks"][0]["model_hint"] == "auto/coding"
 
     # Reject raw RAG dump on code reviews & never call hermes_rag_tool fallback for security audits
     try:
@@ -473,25 +474,14 @@ def test_agx_model_ladder_and_backend_health_telemetry() -> None:
             {"elapsed_ms": 600, "attempts": [{"backend": "omniroute", "ok": True}]},
         ],
     )
-    assert health["agx"]["fail"] == 1
-    assert health["agx"]["last_error"] == "1061"
-    assert health["omniroute"]["ok"] == 2
-    assert health["omniroute"]["avg_ms"] == 500
+    assert health["agx"]["fail"] == 1 and health["agx"]["last_error"] == "1061"
+    assert health["omniroute"]["ok"] == 2 and health["omniroute"]["avg_ms"] == 500
 
 
 def test_readonly_audit_chains_configurable(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("AGY_SUITE_DATA_DIR", str(tmp_path))
     cfg = _sample_cfg()
-    sec_plan = fswarm_orchestrator.plan_fswarm(
-        "audit",
-        subtasks=[{"id": "a-audit-security-guard", "title": "Sec", "prompt": "check", "domain": "security", "read_only": True}],
-        cfg=cfg, force_mode="zero_host_dag",
-    )
-    assert sec_plan["tasks"][0]["fallback_chain"] == ["omniroute", "agx", "hermes", "local_flash"]
+    s = [{"id": "a-audit-security-guard", "title": "Sec", "prompt": "check", "domain": "security", "read_only": True}]
+    assert fswarm_orchestrator.plan_fswarm("audit", subtasks=s, cfg=cfg, force_mode="zero_host_dag")["tasks"][0]["fallback_chain"] == ["omniroute", "agx", "hermes", "local_flash"]
     cfg["modules"]["fswarm"]["readonly_audit_chains"] = {"security": ["agx", "omniroute"]}
-    custom = fswarm_orchestrator.plan_fswarm(
-        "audit",
-        subtasks=[{"id": "a-audit-security-guard", "title": "Sec", "prompt": "check", "domain": "security", "read_only": True}],
-        cfg=cfg, force_mode="zero_host_dag", strict_zero_host=True,
-    )
-    assert custom["tasks"][0]["fallback_chain"] == ["agx", "omniroute"]
+    assert fswarm_orchestrator.plan_fswarm("audit", subtasks=s, cfg=cfg, force_mode="zero_host_dag", strict_zero_host=True)["tasks"][0]["fallback_chain"] == ["agx", "omniroute"]

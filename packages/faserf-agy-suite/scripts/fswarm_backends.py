@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
 from typing import Any
 
@@ -314,6 +315,9 @@ def exec_agx(
     )
 
 
+_OMNIROUTE_SEM = threading.BoundedSemaphore(3)
+
+
 def exec_omniroute(
     task: dict[str, Any],
     *,
@@ -323,26 +327,45 @@ def exec_omniroute(
     max_output_chars: int = 6000,
     chat_fn: Any = None,
 ) -> str:
-    """Invoke OmniRoute with defensive reviewer prompt, model hot-swap cascade & quality guard."""
+    """Invoke OmniRoute with concurrency throttle, balanced cascade budget & quality guard."""
     fn = chat_fn or chat_completion
     prompt = _prompt_with_repo(task, repo)
     guard_on = _quality_guard_on(cfg)
-    primary = str(task.get("model_hint") or "auto/smart").strip()
+    primary = str(task.get("model_hint") or "auto/coding").strip()
     ladder = list(dict.fromkeys([primary, *OMNIROUTE_CASCADE]))
     last_err: Exception | None = None
-    deadline = time.monotonic() + max(10, min(timeout_s, 90))
-    for model in ladder:
-        rem = deadline - time.monotonic()
-        if rem < 3.0:
-            last_err = last_err or RuntimeError("OmniRoute budget exhausted")
+    deadline = time.monotonic() + max(15, min(timeout_s, 90))
+    use_sem = chat_fn is None
+    if use_sem:
+        rem_acq = max(1.0, min(deadline - time.monotonic(), 25.0))
+        if not _OMNIROUTE_SEM.acquire(timeout=rem_acq):
+            raise RuntimeError("OmniRoute concurrency slot wait timed out")
+    try:
+        for attempt in range(2):
+            for idx, model in enumerate(ladder):
+                rem = deadline - time.monotonic()
+                if rem < 3.0:
+                    last_err = last_err or RuntimeError("OmniRoute budget exhausted")
+                    break
+                models_left = max(1, len(ladder) - idx)
+                reserve_fast = 15.0 if (models_left > 1 and "auto/fast" in ladder[idx + 1:]) else 0.0
+                denom = max(1, models_left - (1 if reserve_fast else 0))
+                per_call = max(12 if rem >= 12 else 5, min(30, int((rem - reserve_fast) / denom) + 4, int(rem)))
+                try:
+                    try:
+                        raw = fn(prompt, model=model, system=DEFENSIVE_REVIEW_SYSTEM, timeout=per_call)
+                    except TypeError:
+                        raw = fn(prompt, model=model, timeout=per_call)
+                    return validate_backend_output("omniroute", raw, enabled=guard_on, max_chars=max_output_chars)
+                except Exception as exc:
+                    last_err = exc
+            if attempt == 0 and (deadline - time.monotonic()) >= 8.0 and last_err is not None:
+                err_low = str(last_err).lower()
+                if "timed out" in err_low or "timeout" in err_low or "429" in err_low or "502" in err_low or "503" in err_low:
+                    time.sleep(min(2.0, max(0.2, (deadline - time.monotonic()) * 0.1)))
+                    continue
             break
-        per_call = max(5, min(30, int(rem)))
-        try:
-            try:
-                raw = fn(prompt, model=model, system=DEFENSIVE_REVIEW_SYSTEM, timeout=per_call)
-            except TypeError:
-                raw = fn(prompt, model=model, timeout=per_call)
-            return validate_backend_output("omniroute", raw, enabled=guard_on, max_chars=max_output_chars)
-        except Exception as exc:
-            last_err = exc
+    finally:
+        if use_sem:
+            _OMNIROUTE_SEM.release()
     raise RuntimeError(f"OmniRoute cascade exhausted ({','.join(ladder)}): {last_err}") from last_err

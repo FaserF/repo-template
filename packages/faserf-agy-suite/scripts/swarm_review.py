@@ -371,7 +371,7 @@ def plan_swarm_review(
         audits.append({
             "id": f"{worker_prefix}-audit-{pillar}", "pillar": pillar, "title": f"Audit: {spec['title']}",
             "domain": spec["domain"], "repo": str(root), "workspace": "inherit", "execution": exec_target,
-            "model_hint": "auto/smart" if pillar != "docs-readme" else "auto/fast",
+            "model_hint": "auto/coding" if pillar != "docs-readme" else "auto/fast",
             "signals_count": len(sig["hits"]), "signals": sig, "prompt": prompt,
             "tasks": shard_tasks, "n": 1, "screenshot_timeline": bool(pillar == "ui-ux-motion" and use_shots),
             "fork": "coordinator" if allow_fork else None,
@@ -477,7 +477,7 @@ def run_swarm_review(
     native_audits = [a for a in plan["phase1_audits"] if a.get("execution") != "fswarm"]
     subtasks = [
         {"id": a["id"], "title": a["title"], "prompt": a["prompt"], "domain": a["domain"], "repo": a["repo"],
-         "model_hint": a.get("model_hint") or "auto/smart", "workspace": a.get("workspace") or "inherit",
+         "model_hint": a.get("model_hint") or "auto/coding", "workspace": a.get("workspace") or "inherit",
          "fork": a.get("fork"), "read_only": True}
         for a in fswarm_audits
     ]

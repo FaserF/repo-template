@@ -148,12 +148,17 @@ def call_mcphub_tool(
         "method": "tools/call",
         "params": {"name": tool_name, "arguments": arguments or {}},
     }
+    deadline = time.monotonic() + max(5, int(timeout_s))
     for attempt in range(2):
+        rem = int(deadline - time.monotonic())
+        if rem < 2:
+            return {"ok": False, "error": f"MCPHub deadline exceeded ({timeout_s}s) before attempt {attempt + 1}."}
         sid = ""
         try:
-            sid = _ensure_session(url, token, timeout_s)
-            code, _hdrs, raw = _post_json(url, body, token=token, session_id=sid, timeout_s=timeout_s)
-            if code in (400, 404) and attempt == 0:
+            sid = _ensure_session(url, token, rem)
+            rem = max(1, int(deadline - time.monotonic()))
+            code, _hdrs, raw = _post_json(url, body, token=token, session_id=sid, timeout_s=rem)
+            if code in (400, 404) and attempt == 0 and (deadline - time.monotonic()) >= 4:
                 _invalidate_session(url, sid)
                 continue
             if code >= 400:
@@ -165,8 +170,9 @@ def call_mcphub_tool(
             if isinstance(result, dict) and result.get("isError"):
                 return {"ok": False, "error": result}
             return {"ok": True, "result": result}
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, RuntimeError) as exc:
-            if attempt == 0:
+        except (TimeoutError, OSError, urllib.error.URLError, json.JSONDecodeError, RuntimeError) as exc:
+            is_timeout = isinstance(exc, TimeoutError) or "timed out" in str(exc).lower()
+            if attempt == 0 and not is_timeout and (deadline - time.monotonic()) >= 4:
                 if sid:
                     _invalidate_session(url, sid)
                 continue

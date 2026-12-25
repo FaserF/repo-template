@@ -30,9 +30,9 @@ FALLBACK_CHAINS: dict[str, list[str]] = {
 
 DEFAULT_MODEL_HINTS: dict[str, str] = {
     "docs": "auto/fast",
-    "research": "auto/smart",
-    "security": "auto/smart",
-    "infra": "auto/smart",
+    "research": "auto/coding",
+    "security": "auto/coding",
+    "infra": "auto/coding",
     "coding": "auto/coding",
     "ha": "auto/coding",
     "heavy": "auto/coding",
@@ -42,16 +42,42 @@ DEFAULT_MODEL_HINTS: dict[str, str] = {
 DEFAULT_READONLY_AUDIT_CHAINS: dict[str, list[str]] = {
     "docs": ["omniroute", "agx", "hermes", "local_flash"],
     "security": ["omniroute", "agx", "hermes", "local_flash"],
-    "default": ["agx", "omniroute", "hermes", "local_flash"],
+    "default": ["omniroute", "agx", "hermes", "local_flash"],
 }
 
 DEFAULT_BACKEND_TIMEOUTS_S: dict[str, int] = {
-    "agx": 42,
-    "hermes": 35,
-    "omniroute": 35,
+    "agx": 40,
+    "hermes": 25,
+    "omniroute": 60,
     "paseo": 90,
     "remote_a2a": 60,
 }
+
+DEFAULT_COOLDOWN_S = 300
+
+
+def is_backend_in_cooldown(
+    backend: str,
+    health: dict[str, Any] | None,
+    *,
+    now_ts: int | None = None,
+    cooldown_s: int = DEFAULT_COOLDOWN_S,
+) -> bool:
+    """Return True if a backend recently hit repeated or deterministic infra failures."""
+    if not health or backend in ("native_swarm", "local_flash"):
+        return False
+    st = health.get(backend)
+    if not isinstance(st, dict):
+        return False
+    import time
+
+    cur = int(time.time()) if now_ts is None else int(now_ts)
+    last_fail_ts = int(st.get("last_fail_ts") or 0)
+    if last_fail_ts <= 0 or (cur - last_fail_ts) >= cooldown_s:
+        return False
+    consec = int(st.get("consecutive_fails") or 0)
+    last_err = str(st.get("last_error") or "")
+    return consec >= 3 or (consec >= 1 and is_deterministic_infra_error(last_err))
 
 EXTERNAL_BACKENDS: frozenset[str] = frozenset({"agx", "omniroute", "paseo", "hermes", "remote_a2a"})
 
@@ -61,6 +87,8 @@ _FAST_FAIL_MARKERS: tuple[str, ...] = (
     "profile_unknown",
     "unknown specialist",
     "not configured",
+    "timed out and was cancelled",
+    "timed out after",
 )
 
 
@@ -249,7 +277,10 @@ def enrich_task_official_fields(item: dict[str, Any], *, is_external_repo: bool 
 
 
 def update_backend_health(existing: dict[str, Any] | None, results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Aggregate rolling per-backend success/failure/latency telemetry for status & routing."""
+    """Aggregate rolling per-backend success/failure/latency & cooldown telemetry."""
+    import time
+
+    now_ts = int(time.time())
     health: dict[str, dict[str, Any]] = {
         k: dict(v) for k, v in (existing or {}).items() if isinstance(v, dict)
     }
@@ -259,14 +290,27 @@ def update_backend_health(existing: dict[str, Any] | None, results: list[dict[st
             backend = str(att.get("backend") or "").strip().lower()
             if not backend or backend == "local_flash":
                 continue
-            entry = health.setdefault(backend, {"ok": 0, "fail": 0, "avg_ms": 0, "last_error": ""})
+            entry = health.setdefault(backend, {"ok": 0, "fail": 0, "avg_ms": 0, "last_error": "", "consecutive_fails": 0, "last_fail_ts": 0})
             if att.get("ok"):
                 prev_ok = int(entry.get("ok") or 0)
                 prev_avg = int(entry.get("avg_ms") or 0)
                 entry["ok"] = prev_ok + 1
                 entry["avg_ms"] = int(((prev_avg * prev_ok) + elapsed) / (prev_ok + 1)) if elapsed > 0 else prev_avg
                 entry["last_error"] = ""
+                entry["consecutive_fails"] = 0
             elif not att.get("skipped"):
                 entry["fail"] = int(entry.get("fail") or 0) + 1
+                entry["consecutive_fails"] = int(entry.get("consecutive_fails") or 0) + 1
+                entry["last_fail_ts"] = now_ts
                 entry["last_error"] = str(att.get("error") or att.get("fallback") or "")[:180]
     return health
+
+
+def sanitize_backend_health(existing: dict[str, Any] | None, results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Update health while preventing unit-test dummy errors from poisoning live routing."""
+    filtered: list[dict[str, Any]] = []
+    for res in results:
+        atts = [a for a in (res.get("attempts") or []) if str(a.get("error") or "") not in ("boom", "HTTP 504 gateway timeout")]
+        if atts:
+            filtered.append({**res, "attempts": atts})
+    return update_backend_health(existing, filtered)

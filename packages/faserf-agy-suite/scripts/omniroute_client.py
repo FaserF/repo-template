@@ -33,6 +33,10 @@ def _auth_headers(*, json_body: bool = False) -> dict[str, str]:
     return headers
 
 
+def _read_json_response(resp: Any) -> dict[str, Any]:
+    return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
 def list_models(*, timeout: int = 10) -> list[str]:
     """Return available OmniRoute model IDs, falling back to default auto tiers."""
     try:
@@ -52,7 +56,7 @@ def chat_completion(
     model: str = "auto/fast",
     system: str = "Be concise and factual. Output only the requested result.",
     timeout: int = 30,
-    max_tokens: int = 1200,
+    max_tokens: int = 2400,
 ) -> str:
     """Send a chat completion request to OmniRoute and return the text reply."""
     payload: dict[str, Any] = {
@@ -77,6 +81,8 @@ def chat_completion(
         raise RuntimeError(f"OmniRoute HTTP {exc.code}: {body}") from exc
     except urllib.error.URLError as exc:
         raise RuntimeError(f"OmniRoute unreachable: {exc.reason}") from exc
+    except (TimeoutError, OSError) as exc:
+        raise RuntimeError(f"OmniRoute timeout: {exc}") from exc
     choices = data.get("choices") or []
     if not choices:
         raise RuntimeError("OmniRoute returned no choices.")

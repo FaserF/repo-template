@@ -23,7 +23,7 @@ DEFENSIVE_REVIEW_SYSTEM = (
     "'No findings — checks clean' instead of fabricating issues."
 )
 
-OMNIROUTE_CASCADE: tuple[str, ...] = ("auto/smart", "auto/coding", "auto/fast")
+OMNIROUTE_CASCADE: tuple[str, ...] = ("auto/coding", "auto/fast", "auto/smart")
 
 _REFUSAL_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bi\s+cannot\s+perform\s+a\s+security\s+audit\b", re.I),

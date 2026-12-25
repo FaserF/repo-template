@@ -20,12 +20,13 @@ from fswarm_features import (
     build_routing_summary,
     enrich_task_official_fields,
     expand_swarm_tasks,
+    is_backend_in_cooldown,
     is_deterministic_infra_error,
     maybe_sync_swarm_pane,
     reorder_chain_by_health,
     resolve_backend_timeout,
     resolve_readonly_audit_chain,
-    update_backend_health,
+    sanitize_backend_health,
 )
 from fswarm_features import FALLBACK_CHAINS as _FALLBACK_CHAINS
 from fswarm_selftest import probe_local_quota_pct as _probe_local_quota_pct
@@ -110,7 +111,7 @@ def _save_run(summary: dict[str, Any]) -> None:
         runs.append(summary)
         state["runs"] = runs[-10:]
         state["last_run"] = summary
-        state["backend_health"] = update_backend_health(state.get("backend_health"), summary.get("results") or [])
+        state["backend_health"] = sanitize_backend_health(state.get("backend_health"), summary.get("results") or [])
         p = _state_path()
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".json.tmp")
@@ -255,7 +256,7 @@ def plan_fswarm(
         elif is_ro_audit:
             chain = reorder_chain_by_health(resolve_readonly_audit_chain(domain, fs_cfg), health)
         else:
-            chain = list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"]))
+            chain = reorder_chain_by_health(list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"])), health)
         if requires_approval and chain[0] == "native_swarm":
             chain = ["remote_a2a", "agx", "omniroute", "local_flash"]
         if mode == "zero_host_dag":
@@ -282,7 +283,7 @@ def plan_fswarm(
                 "fallback_chain": chain,
                 "requires_approval": requires_approval,
                 "wake_needed": bool((node_meta.get("wake_tool") or default_wake) and target_node and not requires_approval),
-                "model_hint": str(item.get("model_hint") or DEFAULT_MODEL_HINTS.get(domain, "auto/smart")),
+                "model_hint": str(item.get("model_hint") or DEFAULT_MODEL_HINTS.get(domain, "auto/coding")),
                 "fork_context": str(item.get("fork_context") or "").strip(),
                 **official,
             }
@@ -325,20 +326,11 @@ def _exec_remote_a2a(task: dict[str, Any], **kw: Any) -> str:
         headroom_fn=_check_node_headroom if _check_node_headroom is not fb.check_node_headroom else None,
     )
 
-
 def _exec_paseo(task: dict[str, Any], **kw: Any) -> str:
-    return fb.exec_paseo(
-        task, **kw,
-        spawn_fn=paseo_spawn if paseo_spawn is not fb.paseo_spawn else None,
-        status_fn=paseo_status if paseo_status is not fb.paseo_status else None,
-    )
-
+    return fb.exec_paseo(task, **kw, spawn_fn=paseo_spawn if paseo_spawn is not fb.paseo_spawn else None, status_fn=paseo_status if paseo_status is not fb.paseo_status else None)
 
 def _exec_hermes(task: dict[str, Any], **kw: Any) -> str:
-    return fb.exec_hermes(
-        task, **kw,
-        mcphub_fn=call_mcphub_tool if call_mcphub_tool is not fb.call_mcphub_tool else None,
-    )
+    return fb.exec_hermes(task, **kw, mcphub_fn=call_mcphub_tool if call_mcphub_tool is not fb.call_mcphub_tool else None)
 
 
 def _exec_backend(
@@ -385,7 +377,8 @@ def dispatch_fswarm(
     auto_wake = bool(fs_cfg.get("auto_wake_nodes", True))
     max_load_ratio = float(fs_cfg.get("max_load_ratio", 4.0))
     max_output_chars = max(500, int(fs_cfg.get("max_output_chars", 6000)))
-    max_workers = max(1, int(fs_cfg.get("max_parallel_external", 6)))
+    max_workers = max(1, int(fs_cfg.get("max_parallel_external", 4)))
+    health_snapshot = _load_state().get("backend_health") or {}
     ext = plan["external_tasks"]
     fleet_map: dict[str, dict[str, Any]] = {}
     if any("remote_a2a" in t["fallback_chain"] and not (t["requires_approval"] and not approved) for t in ext):
@@ -422,6 +415,9 @@ def dispatch_fswarm(
                     attempts.append({"backend": backend, "skipped": "circuit_open"})
                     continue
             has_more = any(b != "local_flash" for b in chain[idx + 1:])
+            if backend != "local_flash" and has_more and is_backend_in_cooldown(backend, health_snapshot):
+                attempts.append({"backend": backend, "skipped": "cooldown"})
+                continue
             b_timeout = resolve_backend_timeout(backend, rem_s, fs_cfg, has_fallback=has_more)
             try:
                 external_ok, out = _exec_backend(

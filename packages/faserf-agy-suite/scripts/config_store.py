@@ -97,14 +97,14 @@ def default_config() -> dict[str, Any]:
                 "backend_timeouts_s": {
                     "agx": 42,
                     "hermes": 35,
-                    "omniroute": 35,
+                    "omniroute": 45,
                     "paseo": 90,
                     "remote_a2a": 60,
                 },
                 "readonly_audit_chains": {
                     "docs": ["omniroute", "agx", "hermes", "local_flash"],
                     "security": ["omniroute", "agx", "hermes", "local_flash"],
-                    "default": ["agx", "omniroute", "hermes", "local_flash"],
+                    "default": ["omniroute", "agx", "hermes", "local_flash"],
                 },
                 "paseo_provider": "",
                 "agx_tool": "",

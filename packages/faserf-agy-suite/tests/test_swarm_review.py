@@ -472,6 +472,7 @@ def test_health_aware_ranking_and_fast_fail_circuit_breaker(monkeypatch) -> None
 
     cfg = config_store.default_config()
     cfg["modules"]["fswarm"]["max_parallel_external"] = 1
+    cfg["modules"]["fswarm"]["readonly_audit_chains"] = {"default": ["agx", "omniroute", "hermes", "local_flash"]}
     calls: list[str] = []
 
     def _boom(backend, task, **_kw):
@@ -485,8 +486,8 @@ def test_health_aware_ranking_and_fast_fail_circuit_breaker(monkeypatch) -> None
     res = fswarm_orchestrator.dispatch_fswarm(
         "audit",
         subtasks=[
-            {"id": "t1", "title": "A1", "prompt": "p", "domain": "research", "read_only": True},
-            {"id": "t2", "title": "A2", "prompt": "p", "domain": "research", "read_only": True},
+            {"id": "t1", "title": "A1", "prompt": "p", "domain": "research", "read_only": True, "fallback_chain": ["agx", "omniroute", "local_flash"]},
+            {"id": "t2", "title": "A2", "prompt": "p", "domain": "research", "read_only": True, "fallback_chain": ["agx", "omniroute", "local_flash"]},
         ],
         cfg=cfg, force_mode="zero_host_dag", persist=False,
     )
