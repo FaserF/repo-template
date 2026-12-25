@@ -86,7 +86,7 @@ describe("@faserf/tokens & @faserf/addon-ui", () => {
 
     const shelfSrc = readFileSync(resolve(__dirname, "addon-ui/HorizontalShelf.tsx"), "utf-8");
     expect(shelfSrc).toContain("--faserf-text");
-    expect(shelfSrc).not.toContain("text-white/55");
+    expect(shelfSrc.includes("text-white/55")).toBe(false);
 
     const miniSrc = readFileSync(resolve(__dirname, "addon-ui/FloatingMiniPlayer.tsx"), "utf-8");
     expect(miniSrc).toContain("EqualizerBars");

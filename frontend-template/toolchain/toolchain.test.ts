@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defineHaPanelConfig } from "./src/vite/ha-panel";
+import { defineHaPanelConfig, defineHaPwaConfig } from "./src/vite/ha-panel";
 import { defineAddonConfig } from "./src/vite/addon";
 import { defineFaserfVitest } from "./src/vitest";
 import { parseBudgetArg } from "./src/bin/check-size";
@@ -61,5 +61,12 @@ describe("@faserf/toolchain", () => {
       maxKb: 95,
       label: "panel",
     });
+  });
+
+  it("defineHaPwaConfig configures base, publicDir, and pwa bundle name", () => {
+    const cfg = defineHaPwaConfig({ domain: "finance_hub" });
+    expect(cfg.base).toBe("/api/finance_hub/static/pwa/");
+    expect(cfg.publicDir).toBe("pwa/public");
+    expect(cfg.build?.outDir).toBe("../custom_components/finance_hub/static/pwa");
   });
 });

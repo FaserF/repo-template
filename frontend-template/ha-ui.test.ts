@@ -9,6 +9,10 @@ import {
   resolveFlowStepMeta,
   resolveInitialPanelRoute,
   resolveMenuOptionMeta,
+  renderDisclosure,
+  renderEntityBadge,
+  renderGlassModal,
+  renderInfoPopover,
   syncPanelUrl,
   HaPanelBase,
   type HaPanelTabDef,
@@ -133,5 +137,12 @@ describe("HaPanelBase domain tabs", () => {
     if (typeof window !== "undefined") {
       expect(window.location.search).toContain("tab=clients");
     }
+  });
+
+  it("exports v10.2 renderDisclosure, renderEntityBadge, renderInfoPopover, and renderGlassModal", () => {
+    expect(renderDisclosure({ summary: "Details", badge: 3, content: "ok" as never })).toBeTruthy();
+    expect(renderEntityBadge({ label: "Trade Republic" })).toBeTruthy();
+    expect(renderInfoPopover({ id: "t1", label: "Info", content: "Help", open: true, onToggle: () => {} })).toBeTruthy();
+    expect(renderGlassModal({ open: true, title: "Modal", onClose: () => {}, body: "hi" as never })).toBeTruthy();
   });
 });

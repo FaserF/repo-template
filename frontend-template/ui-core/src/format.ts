@@ -109,6 +109,35 @@ export function fmtCurrency(
   return fmtNumber(value, { style: "currency", currency, maximumFractionDigits: 2, ...opts });
 }
 
+/** Format large currency amounts compactly (e.g. `1,2 Tsd. €` / `$1.2K`). */
+export function fmtCompactCurrency(
+  value: unknown,
+  currency = "EUR",
+  opts?: FaserfNumberFormatOptions,
+): string {
+  return fmtNumber(value, {
+    style: "currency",
+    currency,
+    notation: "compact",
+    maximumFractionDigits: 1,
+    ...opts,
+  });
+}
+
+/** Localized time-of-day greeting for panel headers (`de` / `en`). */
+export function getTimeGreeting(locale = "en", userName?: string, now: Date = new Date()): string {
+  const hour = now.getHours();
+  const isDe = resolveLocale(locale).toLowerCase().startsWith("de");
+  let base: string;
+  if (isDe) {
+    base = hour < 5 ? "Gute Nacht" : hour < 12 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend";
+  } else {
+    base = hour < 5 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  }
+  const name = (userName ?? "").trim();
+  return name ? `${base}, ${name}` : base;
+}
+
 export interface FaserfDateFormatOptions extends FaserfFormatBase, Intl.DateTimeFormatOptions {}
 
 export function fmtDate(value: FaserfDateInput, opts?: FaserfDateFormatOptions): string {

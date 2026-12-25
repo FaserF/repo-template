@@ -101,3 +101,28 @@ export function defineHaPanelConfig(options: HaPanelConfigOptions): UserConfig {
   };
   return base;
 }
+
+export interface HaPwaConfigOptions extends Omit<HaPanelConfigOptions, "kind"> {
+  /** Public base URL serving the PWA assets (default: `/api/<domain>/static/pwa/`). */
+  base?: string;
+  /** Static public directory copied into `outDir` (default: `pwa/public`). */
+  publicDir?: string;
+}
+
+/** Vite preset for a Home Assistant integration standalone PWA bundle. */
+export function defineHaPwaConfig(options: HaPwaConfigOptions): UserConfig {
+  const slug = options.domain.replace(/_/g, "-");
+  return defineHaPanelConfig({
+    ...options,
+    kind: "panel",
+    entry: options.entry ?? "pwa/src/main.ts",
+    outDir: options.outDir ?? `../custom_components/${options.domain}/static/pwa`,
+    fileName: options.fileName ?? `${slug}-pwa.js`,
+    repoMeta: options.repoMeta ?? true,
+    extra: {
+      base: options.base ?? `/api/${options.domain}/static/pwa/`,
+      publicDir: options.publicDir ?? "pwa/public",
+      ...options.extra,
+    },
+  });
+}

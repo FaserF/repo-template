@@ -354,28 +354,92 @@ export interface GlassModalOptions {
   footer?: TemplateResult;
 }
 
-/** Render an accessible glassmorphic modal dialog. */
+/** Render an accessible glassmorphic modal dialog with Escape handling and focus restoration. */
 export function renderGlassModal(opts: GlassModalOptions): TemplateResult | typeof nothing {
   if (!opts.open) return nothing;
+  const opener = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+  const closeWithRestore = () => {
+    opts.onClose();
+    if (opener && typeof opener.focus === "function" && opener.isConnected) {
+      queueMicrotask(() => opener.focus());
+    }
+  };
   return html`
     <div
       class="ha-ui-modal-backdrop"
       role="dialog"
       aria-modal="true"
       aria-label=${opts.title}
+      tabindex="-1"
+      @keydown=${(ev: KeyboardEvent) => {
+        if (ev.key === "Escape") {
+          ev.stopPropagation();
+          closeWithRestore();
+        }
+      }}
       @click=${(ev: Event) => {
-        if (ev.target === ev.currentTarget) opts.onClose();
+        if (ev.target === ev.currentTarget) closeWithRestore();
       }}
     >
       <div class="ha-ui-modal gpu-layer">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
           <h3 style="margin:0;font-size:1.05rem;font-weight:700">${opts.title}</h3>
-          <button class="ha-icon-btn" aria-label="Close" @click=${opts.onClose}>✕</button>
+          <button type="button" class="ha-icon-btn" aria-label="Close" @click=${closeWithRestore}>✕</button>
         </div>
         <div>${opts.body}</div>
         ${opts.footer ? html`<div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px">${opts.footer}</div>` : nothing}
       </div>
     </div>
+  `;
+}
+
+export interface InfoPopoverOptions {
+  id: string;
+  label: string;
+  content: string;
+  open: boolean;
+  onToggle: (nextOpen: boolean) => void;
+}
+
+/** Render a declarative WCAG-compliant info tooltip/popover button (zero imperative DOM hacks). */
+export function renderInfoPopover(opts: InfoPopoverOptions): TemplateResult {
+  const tipId = `info-tip-${opts.id}`;
+  return html`
+    <span
+      style="position:relative;display:inline-flex;align-items:center;"
+      @keydown=${(ev: KeyboardEvent) => {
+        if (ev.key === "Escape" && opts.open) {
+          ev.stopPropagation();
+          opts.onToggle(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        class="ha-ui-btn"
+        style="width:24px;height:24px;min-width:24px;padding:0;border-radius:999px;font-size:0.75rem;line-height:1;"
+        aria-label=${opts.label}
+        aria-expanded=${opts.open ? "true" : "false"}
+        aria-controls=${tipId}
+        @click=${(ev: Event) => {
+          ev.stopPropagation();
+          opts.onToggle(!opts.open);
+        }}
+      >
+        i
+      </button>
+      ${opts.open
+        ? html`
+            <div
+              id=${tipId}
+              role="tooltip"
+              style="position:absolute;z-index:40;top:calc(100% + 6px);right:0;min-width:200px;max-width:280px;padding:8px 10px;border-radius:10px;background:var(--faserf-surface-elevated, var(--faserf-surface));border:1px solid var(--faserf-border);box-shadow:var(--faserf-shadow-2, 0 8px 24px rgba(0,0,0,.28));color:var(--faserf-text);font-size:0.76rem;line-height:1.4;font-weight:400;"
+            >
+              ${opts.content}
+            </div>
+          `
+        : nothing}
+    </span>
   `;
 }
 

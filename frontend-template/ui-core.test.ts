@@ -10,6 +10,12 @@ import {
 import "./ui-core/src/index";
 import { buildSmoothPath } from "./ui-core/src/components/charts";
 import {
+  renderMultiSeriesAreaChart,
+  renderPairedBarChart,
+  renderStackedMonthlyBarChart,
+} from "./ui-core/src/components/charts-advanced";
+import { fmtCompactCurrency, getTimeGreeting } from "./ui-core/src/format";
+import {
   DEFAULT_MEDIA_ACCENT,
   clearPaletteCache,
   extractPaletteFromImageUrl,
@@ -187,5 +193,23 @@ describe("@faserf/ui-core custom elements", () => {
     const second = extractPaletteFromPixels(new Uint8ClampedArray(4), "test-cover");
     expect(second.dominant).toBe(first.dominant);
     clearPaletteCache();
+  });
+
+  it("formats compact currency, localized time greetings, and renders v10.2 charts", () => {
+    expect(fmtCompactCurrency(1250000, "EUR", { locale: "de-DE" })).toMatch(/1,3|1,25/);
+    expect(getTimeGreeting("de", "Alex", new Date(2026, 0, 1, 9, 0))).toBe("Guten Morgen, Alex");
+    expect(getTimeGreeting("en", "", new Date(2026, 0, 1, 19, 0))).toBe("Good evening");
+
+    expect(
+      renderMultiSeriesAreaChart({
+        labels: ["Jan", "Feb", "Mar"],
+        series: [{ id: "nw", label: "Net Worth", values: [100, 120, 115], area: true }],
+        zeroBaseline: true,
+      }),
+    ).toBeTruthy();
+    expect(renderPairedBarChart([{ label: "Jan", primary: 3000, secondary: 2100 }])).toBeTruthy();
+    expect(
+      renderStackedMonthlyBarChart([{ label: "Jan", segments: [{ label: "ETF", value: 42 }] }]),
+    ).toBeTruthy();
   });
 });

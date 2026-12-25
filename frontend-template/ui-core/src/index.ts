@@ -42,3 +42,13 @@ export {
   type DonutSegment,
   type SparklineOptions,
 } from "./components/charts";
+export {
+  renderMultiSeriesAreaChart,
+  renderPairedBarChart,
+  renderStackedMonthlyBarChart,
+  type MultiSeriesAreaChartOptions,
+  type MultiSeriesLine,
+  type PairedBarChartOptions,
+  type PairedBarItem,
+  type StackedMonthBar,
+} from "./components/charts-advanced";
