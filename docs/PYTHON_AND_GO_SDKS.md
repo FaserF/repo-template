@@ -64,7 +64,7 @@ Unified app control CLI, Desktop HTTP / Android ADB transports, YAML E2E flow ru
 Single source of truth plugin (`packages/faserf-agy-suite/`, plugin version `1.4.2`) replacing all legacy standalone plugins (`faserf-agy-theme`, `faserf-agy-offload`, `faserf-agy-memory`, `agy-fleet`).
 
 - Ships MCP App Settings UI (`ui/settings.html`), `/fswarm`, `/swarm-review`, Vector Memory, Fleet/A2A, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, Direct SSH, HA OIDC SSO, flat `PreInvocation` hook schema (`hooks.json`), toggleable skills, and opt-out FaserF Themes (`themes/`, `cli/`, `assets/`, `scripts/generate-agy-theme.mjs`).
-- Docs: [AGY Suite](agy-suite/). Validated via `node --test packages/faserf-agy-suite/tests/theme.test.mjs` and `pytest packages/faserf-agy-suite/tests/`.
+- Docs: [AGY Suite](agy-suite/index.md). Validated via `node --test packages/faserf-agy-suite/tests/theme.test.mjs` and `pytest packages/faserf-agy-suite/tests/`.
 
 ## Go Module (`go/updatecheck`)
 

@@ -52,7 +52,7 @@ flowchart TB
 
 1. **Choose an archetype preset** from [Archetype Presets](PRESETS.md) and commit it to `.github/repo-config.yml`.
 2. **Add `.github/renovate.json`** extending `github>FaserF/repo-template//renovate/default` (see [Renovate Sync](RENOVATE_SYNC.md)).
-3. **Add thin caller workflows** in `.github/workflows/` referencing `FaserF/repo-template/.github/workflows/reusable-*.yml@v10` (see [CI Workflows](CI_WORKFLOWS.md)).
+3. **Add thin caller workflows** in `.github/workflows/` referencing `FaserF/repo-template/.github/workflows/reusable-*.yml@v11` (see [CI Workflows](CI_WORKFLOWS.md)).
 4. **Enable documentation or a product site** with `.pages.yml` (`reusable-pages.yml`) or flagship `.website.yml` (`reusable-website.yml`) — see [Website & Pages](WEBSITE_AND_PAGES.md).
 5. **Explore the live UI kits** in the [Interactive Live Playground](https://faserf.github.io/repo-template/demo/).
 
@@ -76,7 +76,7 @@ flowchart TB
 
 | Guide | Summary |
 | :--- | :--- |
-| [Frontend UI Kits](FRONTEND_UI.md) | All 9 `@faserf/*` `v10.0.0` packages, DTCG `oklch()` token fan-out, themes, and WCAG 2.2 AA |
+| [Frontend UI Kits](FRONTEND_UI.md) | All 9 `@faserf/*` `v11.0.0` packages, DTCG `oklch()` token fan-out, themes, and WCAG 2.2 AA |
 | [Website & Pages](WEBSITE_AND_PAGES.md) | Flagship `website-template` (`.website.yml`) vs. Starlight `pages-template` (`.pages.yml`) |
 | [Live Playground](https://faserf.github.io/repo-template/demo/) | Interactive showcase of themes, OLED, eco/brand presets, density, charts, and 4-state async views |
 
