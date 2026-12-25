@@ -21,8 +21,11 @@ class UpdateRepository(
     private val manualCooldownSeconds: Long = 900L,
     private val defaultBranch: String = "main",
     private val clockSec: () -> Long = { System.currentTimeMillis() / 1000L },
+    private val reuseWindowMs: Long = 15_000L,
+    private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) {
     private val mutexes = ConcurrentHashMap<String, Mutex>()
+    private val recentResults = ConcurrentHashMap<String, Pair<Long, AppUpdateCheck>>()
 
     private fun headers(etag: String = ""): Request.Builder.() -> Unit = {
         header("Accept", "application/vnd.github+json")
@@ -46,6 +49,13 @@ class UpdateRepository(
         val key = "$ownerRepo:${channel.wire}"
         val mutex = mutexes.getOrPut(key) { Mutex() }
         mutex.withLock {
+            val nowMs = clockMs()
+            if (!force && reuseWindowMs > 0L) {
+                val cached = recentResults[key]
+                if (cached != null && (nowMs - cached.first) in 0L until reuseWindowMs) {
+                    return@withLock cached.second
+                }
+            }
             val now = clockSec()
             var entry = cache.get(ownerRepo)
             val age = if (entry.fetchedAtSec > 0L) now - entry.fetchedAtSec else Long.MAX_VALUE
@@ -90,6 +100,7 @@ class UpdateRepository(
                 entry = entry.copy(fetchedAtSec = now, nextAllowedAtSec = 0L, backoffStep = 0, source = UpdateSource.API, lastError = null)
                 cache.set(ownerRepo, entry)
                 return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
+                    .also { recentResults[key] = nowMs to it }
             }
             if (status == 200) {
                 val releases = runCatching { parseReleasesJson(body) }.getOrNull()
@@ -97,6 +108,7 @@ class UpdateRepository(
                     entry = RepoCacheEntry(newEtag, now, 0L, 0, UpdateSource.API, null, releases)
                     cache.set(ownerRepo, entry)
                     return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
+                        .also { recentResults[key] = nowMs to it }
                 }
             }
 

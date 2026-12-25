@@ -45,6 +45,7 @@ object FaserfNotificationChannelRegistry {
 
     // Fleet & System
     const val CH_SYS_UPDATES = "sys_updates"
+    const val CH_FLEET_UPDATES = "fleet_updates"
     const val CH_SYS_BRIDGE = "sys_bridge"
 
     data class GroupSpec(val id: String, val nameEn: String, val nameDe: String)
@@ -82,7 +83,8 @@ object FaserfNotificationChannelRegistry {
         ChannelSpec(CH_MEDIA_DOWNLOADS, GROUP_MEDIA, "Offline Downloads", "Offline-Downloads", "Cinema, music, and media download progress", "Fortschritt für Cinema-, Musik- und Medien-Downloads", NotificationManager.IMPORTANCE_LOW),
         ChannelSpec(CH_COMMS_URGENT, GROUP_COMMS, "Urgent AI & Approvals", "Dringende KI- & Freigabe-Prompts", "Telegram/Hermes approval requests and urgent alerts", "Dringende Freigabeanfragen und wichtige Hinweise", NotificationManager.IMPORTANCE_HIGH, vibrate = true),
         ChannelSpec(CH_COMMS_GENERAL, GROUP_COMMS, "Hermes & Messages", "Hermes & Nachrichten", "Standard assistant replies and push messages", "Standard-Antworten des Assistenten und Push-Nachrichten", NotificationManager.IMPORTANCE_DEFAULT),
-        ChannelSpec(CH_SYS_UPDATES, GROUP_SYSTEM, "App & Fleet Updates", "App- & Flotten-Updates", "Available updates and install confirmations", "Verfügbare Updates und Installationsbestätigungen", NotificationManager.IMPORTANCE_DEFAULT),
+        ChannelSpec(CH_SYS_UPDATES, GROUP_SYSTEM, "App & System Updates", "App- & System-Updates", "Available launcher updates and install confirmations", "Verfügbare Launcher-Updates und Installationsbestätigungen", NotificationManager.IMPORTANCE_DEFAULT),
+        ChannelSpec(CH_FLEET_UPDATES, GROUP_SYSTEM, "Fleet & Managed App Updates", "Flotten- & App-Updates", "Available Morphe, catalog, plugin, and fleet updates", "Verfügbare Morphe-, Katalog-, Plugin- und Flotten-Updates", NotificationManager.IMPORTANCE_DEFAULT),
         ChannelSpec(CH_SYS_BRIDGE, GROUP_SYSTEM, "Background Bridge & Link", "Hintergrund-Bridge & Link", "Persistent MQTT bridge and Phone Link foreground service", "Dauerhafte MQTT-Bridge und Phone-Link-Hintergrunddienst", NotificationManager.IMPORTANCE_LOW),
     )
 

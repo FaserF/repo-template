@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.notify.android
 
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -8,6 +9,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 
@@ -69,8 +71,9 @@ object RichNotificationDispatcher {
             FaserfNotificationChannelRegistry.ensureCustomChannel(context, req.channelId, req.channelId)
         }
 
+        val isLiveUpdate = req.promotedShortText.isNotBlank() && req.ongoing && Build.VERSION.SDK_INT >= 36
         val extras = Bundle().apply {
-            if (req.promotedShortText.isNotBlank() && Build.VERSION.SDK_INT >= 36) {
+            if (isLiveUpdate) {
                 putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
                 putString(EXTRA_SHORT_CRITICAL_TEXT, req.promotedShortText.take(12))
             }
@@ -85,6 +88,13 @@ object RichNotificationDispatcher {
             .setSilent(req.silent)
             .setOnlyAlertOnce(req.ongoing)
             .addExtras(extras)
+
+        if (req.ongoing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        }
+        if (isLiveUpdate) {
+            Api36LiveUpdateCompat.apply(builder, req.progress, req.progressMax, req.promotedShortText)
+        }
 
         if (req.contentIntent != null) builder.setContentIntent(req.contentIntent)
         if (!req.groupKey.isNullOrBlank()) builder.setGroup(req.groupKey)
@@ -148,5 +158,55 @@ object RichNotificationDispatcher {
     fun cancel(context: Context, notificationId: Int, tag: String? = null) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (!tag.isNullOrBlank()) nm.cancel(tag, notificationId) else nm.cancel(notificationId)
+    }
+
+    /**
+     * Demotes an active Android 16/17 Promoted Live Update chip (`live = false`) before cancelling,
+     * preventing stale status-bar or One UI Now Bar chips from lingering after completion.
+     */
+    fun endLiveUpdate(
+        context: Context,
+        notificationId: Int,
+        tag: String? = null,
+        finalRequest: RichNotificationRequest? = null,
+        cancelAfter: Boolean = true,
+    ) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val stillActive = runCatching {
+            nm.activeNotifications.any { it.id == notificationId && (tag == null || it.tag == tag) }
+        }.getOrDefault(false)
+        if (stillActive && finalRequest != null) {
+            publish(context, finalRequest.copy(ongoing = false, promotedShortText = "", silent = true))
+        }
+        if (cancelAfter) cancel(context, notificationId, tag)
+    }
+
+    @RequiresApi(36)
+    private object Api36LiveUpdateCompat {
+        fun apply(
+            builder: NotificationCompat.Builder,
+            progress: Int?,
+            progressMax: Int,
+            shortText: String,
+        ) {
+            // Apply Notification.ProgressStyle reflectively when running on API 36+ devices
+            // while remaining safe if a platform variant omits a beta setter.
+            runCatching {
+                val style = Notification.ProgressStyle()
+                val max = progressMax.coerceAtLeast(1)
+                if (progress != null) {
+                    style.setProgressSegments(listOf(Notification.ProgressStyle.Segment(max)))
+                    style.setProgress(progress.coerceIn(0, max))
+                } else {
+                    style.setProgressIndeterminate(true)
+                }
+                val nativeBuilder = builder.javaClass
+                    .getDeclaredField("mBuilder")
+                    .takeIf { it.trySetAccessible() }
+                    ?.get(builder) as? Notification.Builder
+                nativeBuilder?.setStyle(style)
+                nativeBuilder?.setShortCriticalText(shortText.take(12))
+            }
+        }
     }
 }
