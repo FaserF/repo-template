@@ -55,6 +55,46 @@ DEFAULT_BACKEND_TIMEOUTS_S: dict[str, int] = {
 
 EXTERNAL_BACKENDS: frozenset[str] = frozenset({"agx", "omniroute", "paseo", "hermes", "remote_a2a"})
 
+_FAST_FAIL_MARKERS: tuple[str, ...] = (
+    "http 504",
+    "opencode binary not found",
+    "profile_unknown",
+    "unknown specialist",
+    "not configured",
+)
+
+
+def is_deterministic_infra_error(err_text: str) -> bool:
+    """Return True for infra errors where retrying the same backend immediately wastes budget."""
+    low = str(err_text or "").lower()
+    return any(m in low for m in _FAST_FAIL_MARKERS)
+
+
+def reorder_chain_by_health(chain: list[str], health: dict[str, Any] | None) -> list[str]:
+    """Promote healthy fast external backends ahead of recently failing/stalled ones."""
+    if not health or len(chain) <= 2:
+        return list(chain)
+    tail = [b for b in chain if b in ("native_swarm", "local_flash")]
+    ext = [b for b in chain if b not in ("native_swarm", "local_flash")]
+
+    def _score(idx_b: tuple[int, str]) -> tuple[int, int, int]:
+        idx, backend = idx_b
+        st = health.get(backend)
+        if not isinstance(st, dict):
+            return (1, 0, idx)
+        ok_cnt = int(st.get("ok") or 0)
+        fail_cnt = int(st.get("fail") or 0)
+        avg_ms = int(st.get("avg_ms") or 0)
+        last_err = str(st.get("last_error") or "")
+        if fail_cnt > ok_cnt or (fail_cnt > 0 and is_deterministic_infra_error(last_err)):
+            return (2, avg_ms or 999999, idx)
+        if ok_cnt > 0 and fail_cnt == 0:
+            return (0, avg_ms or 5000, idx)
+        return (1, avg_ms or 50000, idx)
+
+    ordered = [b for _, b in sorted(enumerate(ext), key=_score)]
+    return ordered + tail
+
 
 def resolve_readonly_audit_chain(domain: str, fs_cfg: dict[str, Any] | None = None) -> list[str]:
     """Return configured fallback chain for read-only audit subtasks."""

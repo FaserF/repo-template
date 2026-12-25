@@ -212,13 +212,95 @@ def _snippet_for_hit(root: Path, hit: str) -> str:
     return f"  ctx> {body}"
 
 
+def _read_json_safe(path: Path) -> dict[str, Any]:
+    import json
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _pillar_extra_evidence(root: Path, profile: dict[str, Any], pillar: str, sig: dict[str, Any]) -> list[str]:
+    extra: list[str] = []
+    if pillar == "docs-readme":
+        docs = profile.get("docs") or []
+        extra.append(f"Docs present: {', '.join(docs)}")
+        readme = root / "README.md"
+        if readme.is_file():
+            excerpt = "\n".join(
+                f"{i}: {ln}" for i, ln in enumerate(readme.read_text(encoding="utf-8", errors="replace").splitlines()[:35], start=1)
+            )
+            extra.append("README.md (lines 1-35):\n" + excerpt[:1050])
+    elif pillar == "ci-tests-coverage":
+        wfs = profile.get("workflows") or []
+        extra.append(
+            f"Workflows ({len(wfs)}): {', '.join(wfs[:24])} | "
+            f"src={sig.get('src_files', 0)} tests={sig.get('test_files', 0)} ratio={sig.get('test_ratio', 0)}"
+        )
+    elif pillar == "ui-ux-motion":
+        extra.append(
+            f"UI files={sig.get('ui_files', 0)} has_motion={sig.get('has_motion')} "
+            f"has_reduced_motion={sig.get('has_reduced_motion')}"
+        )
+        fe_pkg = root / "frontend" / "package.json"
+        if fe_pkg.is_file():
+            pkg = _read_json_safe(fe_pkg)
+            deps = {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})}
+            extra.append(f"frontend/package.json: name={pkg.get('name')} deps={sorted(deps.keys())}")
+        if (root / "frontend" / "shared").is_dir():
+            cnt = sum(1 for p in (root / "frontend" / "shared").rglob("*") if p.is_file())
+            extra.append(f"Notice: frontend/shared/ contains {cnt} files (verify if vendored/dead)")
+    elif pillar == "feature-parity":
+        for meta in ("hacs.json", "custom_components"):
+            p = root / meta
+            if meta == "hacs.json" and p.is_file():
+                h = _read_json_safe(p)
+                extra.append(f"hacs.json: homeassistant={h.get('homeassistant')} zip_release={h.get('zip_release')}")
+        manifests = list((root / "custom_components").glob("*/manifest.json")) if (root / "custom_components").is_dir() else []
+        if manifests:
+            m = _read_json_safe(manifests[0])
+            extra.append(f"manifest.json: domain={m.get('domain')} version={m.get('version')} reqs={len(m.get('requirements') or [])}")
+        views = sorted(p.name for p in (root / "frontend" / "panel" / "src" / "views").glob("*.ts")) if (root / "frontend" / "panel" / "src" / "views").is_dir() else []
+        if views:
+            extra.append(f"Frontend views ({len(views)}): {', '.join(views[:12])}")
+    elif pillar in ("bugs-logic-flow", "efficiency-power"):
+        sized: list[tuple[int, str]] = []
+        for f in iter_balanced_repo_files(root, limit=600):
+            if f.suffix.lower() not in (".py", ".ts", ".js", ".kt") or "static" in f.parts or "node_modules" in f.parts:
+                continue
+            try:
+                if f.stat().st_size > 200_000:
+                    continue
+                lc = len(f.read_text(encoding="utf-8", errors="replace").splitlines())
+                if lc >= 400:
+                    sized.append((lc, f.relative_to(root).as_posix()))
+            except OSError:
+                continue
+        if sized:
+            top = ", ".join(f"{p}({n}L)" for n, p in sorted(sized, reverse=True)[:10])
+            extra.append(f"Largest source files (>=400L): {top}")
+    elif pillar == "security-guard":
+        bp_dir = root / "blueprints"
+        if bp_dir.is_dir():
+            bps = sorted(p.relative_to(root).as_posix() for p in bp_dir.rglob("*.y*ml"))
+            if bps:
+                extra.append(f"Blueprints ({len(bps)}): {', '.join(bps[:8])}")
+        diag = list((root / "custom_components").glob("*/diagnostics.py")) if (root / "custom_components").is_dir() else []
+        if diag:
+            has_redact = "ISSUE_KEYS_TO_REDACT" in diag[0].read_text(encoding="utf-8", errors="replace")
+            extra.append(f"{diag[0].relative_to(root).as_posix()}: ISSUE_KEYS_TO_REDACT={has_redact}")
+    return extra
+
+
 def build_pillar_context_bundle(
     root: Path,
     profile: dict[str, Any],
     pillar: str,
     sig: dict[str, Any],
     *,
-    max_chars: int = 4200,
+    max_chars: int = 5600,
 ) -> str:
     """Build compact, file-grounded inline evidence so stateless backends analyze real repo code."""
     parts: list[str] = []
@@ -248,26 +330,7 @@ def build_pillar_context_bundle(
     else:
         parts.append("Pre-scan findings: 0 automated hits (inspect module/docs metadata below).")
 
-    if pillar == "docs-readme":
-        docs = profile.get("docs") or []
-        parts.append(f"Docs present: {', '.join(docs)}")
-        readme = root / "README.md"
-        if readme.is_file():
-            excerpt = "\n".join(
-                f"{i}: {ln}" for i, ln in enumerate(readme.read_text(encoding="utf-8", errors="replace").splitlines()[:35], start=1)
-            )
-            parts.append("README.md (lines 1-35):\n" + excerpt[:1050])
-    elif pillar == "ci-tests-coverage":
-        wfs = profile.get("workflows") or []
-        parts.append(
-            f"Workflows ({len(wfs)}): {', '.join(wfs[:24])} | "
-            f"src={sig.get('src_files', 0)} tests={sig.get('test_files', 0)} ratio={sig.get('test_ratio', 0)}"
-        )
-    elif pillar == "ui-ux-motion":
-        parts.append(
-            f"UI files={sig.get('ui_files', 0)} has_motion={sig.get('has_motion')} "
-            f"has_reduced_motion={sig.get('has_reduced_motion')}"
-        )
+    parts.extend(_pillar_extra_evidence(root, profile, pillar, sig))
 
     bundle = "\n\n".join(parts)
     if len(bundle) > max_chars:

@@ -412,3 +412,83 @@ def test_mcp_server_concurrent_ping_not_blocked_by_slow_tool(monkeypatch) -> Non
     replies = [json.loads(line) for line in buf.getvalue().splitlines() if line.strip()]
     assert [r["id"] for r in replies] == [2, 1]
 
+
+def test_regex_exec_ignored_and_lit_ts_ui_scanned_and_context_enriched(tmp_path: Path) -> None:
+    repo = _make_sample_repo(tmp_path)
+    (repo / "frontend" / "panel.ts").write_text(
+        "@customElement('demo-panel')\nexport class DemoPanel {\n"
+        "  static styles = css`:host { color:#111; background:#222; border:#333; fill:#444; stroke:#555; outline:#666; transition:opacity .2s; }`;\n"
+        "  parse(s: string) { return /tab=([a-z]+)/i.exec(s); }\n}\n",
+        encoding="utf-8",
+    )
+    (repo / "frontend" / "shared").mkdir(parents=True)
+    (repo / "frontend" / "shared" / "old.ts").write_text("export const x = 1;\n", encoding="utf-8")
+    profile = swarm_review.detect_repo_profile(repo)
+    signals = swarm_review.scan_repo_signals(repo, profile)
+    assert not any(".exec(" in h for h in signals["security-guard"]["hits"])
+    assert any("frontend/panel.ts" in h for h in signals["ui-ux-motion"]["hits"])
+    assert signals["ui-ux-motion"]["ui_files"] >= 1
+    plan = swarm_review.plan_swarm_review(repo, pillars="ui,parity", cfg=config_store.default_config())
+    ui_prompt = next(a["prompt"] for a in plan["phase1_audits"] if a["pillar"] == "ui-ux-motion")
+    assert "frontend/shared/" in ui_prompt
+    assert "demo-fe" in ui_prompt
+
+
+def test_mcp_server_handles_broken_pipe(monkeypatch) -> None:
+    import io
+
+    class _BrokenOut:
+        def write(self, _s: str) -> int:
+            raise BrokenPipeError(32, "Broken pipe")
+
+        def flush(self) -> None:
+            pass
+
+    monkeypatch.setattr(mcp_server.sys, "stdin", io.StringIO(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "ping"}) + "\n"))
+    monkeypatch.setattr(mcp_server.sys, "stdout", _BrokenOut())
+    assert mcp_server.main() == 0
+
+
+def test_health_aware_ranking_and_fast_fail_circuit_breaker(monkeypatch) -> None:
+    import fswarm_features
+    import fswarm_orchestrator
+
+    reordered = fswarm_features.reorder_chain_by_health(
+        ["agx", "hermes", "omniroute", "local_flash"],
+        {
+            "agx": {"ok": 0, "fail": 2, "avg_ms": 40000, "last_error": "timed out"},
+            "hermes": {"ok": 0, "fail": 1, "avg_ms": 30000, "last_error": "HTTP 504 gateway timeout"},
+            "omniroute": {"ok": 4, "fail": 0, "avg_ms": 2200, "last_error": ""},
+        },
+    )
+    assert reordered == ["omniroute", "hermes", "agx", "local_flash"]
+    assert fswarm_features.is_deterministic_infra_error("OpenCode binary not found") is True
+    assert fswarm_features.is_deterministic_infra_error("Jarvis MCP Error: HTTP 504") is True
+    assert fswarm_features.is_deterministic_infra_error("temporary network blip") is False
+
+    cfg = config_store.default_config()
+    cfg["modules"]["fswarm"]["max_parallel_external"] = 1
+    calls: list[str] = []
+
+    def _boom(backend, task, **_kw):
+        calls.append(f"{backend}:{task['id']}")
+        if backend == "agx":
+            raise RuntimeError("HTTP 504 gateway timeout")
+        return True, "ok from omniroute"
+
+    monkeypatch.setattr(fswarm_orchestrator, "_load_state", lambda: {"runs": []})
+    monkeypatch.setattr(fswarm_orchestrator, "_exec_backend", _boom)
+    res = fswarm_orchestrator.dispatch_fswarm(
+        "audit",
+        subtasks=[
+            {"id": "t1", "title": "A1", "prompt": "p", "domain": "research", "read_only": True},
+            {"id": "t2", "title": "A2", "prompt": "p", "domain": "research", "read_only": True},
+        ],
+        cfg=cfg, force_mode="zero_host_dag", persist=False,
+    )
+    assert res["ok"] is True
+    assert calls.count("agx:t1") == 1
+    assert calls.count("agx:t2") == 0
+    assert calls.count("omniroute:t1") == 1
+    assert calls.count("omniroute:t2") == 1
+

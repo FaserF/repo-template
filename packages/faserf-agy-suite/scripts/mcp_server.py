@@ -351,6 +351,18 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     raise ValueError(f"Unknown tool: {name}")
 
 
+def _plugin_version() -> str:
+    manifest = plugin_root() / "plugin.json"
+    if manifest.is_file():
+        try:
+            ver = str(json.loads(manifest.read_text(encoding="utf-8")).get("version") or "").strip()
+            if ver:
+                return ver
+        except (OSError, json.JSONDecodeError) as exc:
+            log_event("debug", "mcp_server", f"Could not read plugin.json version: {exc}", emit_stderr=False)
+    return "1.4.2"
+
+
 def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
     """Process one JSON-RPC 2.0 message and return a response dict (or None for notifications)."""
     method = req.get("method")
@@ -360,7 +372,7 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
         return None
     try:
         if method == "initialize":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": "1.4.0"}}}
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": _plugin_version()}}}
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
         if method == "tools/list":
@@ -383,13 +395,17 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
 _STDOUT_LOCK = threading.Lock()
 
 
-def _write_response(resp: dict[str, Any] | None) -> None:
+def _write_response(resp: dict[str, Any] | None) -> bool:
     if resp is None:
-        return
+        return True
     line = json.dumps(resp, ensure_ascii=False) + "\n"
-    with _STDOUT_LOCK:
-        sys.stdout.write(line)
-        sys.stdout.flush()
+    try:
+        with _STDOUT_LOCK:
+            sys.stdout.write(line)
+            sys.stdout.flush()
+        return True
+    except BrokenPipeError:
+        return False
 
 
 def _handle_and_reply(req: dict[str, Any]) -> None:
@@ -397,19 +413,22 @@ def _handle_and_reply(req: dict[str, Any]) -> None:
 
 
 def main() -> int:
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        for line in sys.stdin:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                msg = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if msg.get("method") == "tools/call" and msg.get("id") is not None:
-                pool.submit(_handle_and_reply, msg)
-            else:
-                _write_response(handle_request(msg))
+    try:
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for line in sys.stdin:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    msg = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if msg.get("method") == "tools/call" and msg.get("id") is not None:
+                    pool.submit(_handle_and_reply, msg)
+                elif not _write_response(handle_request(msg)):
+                    return 0
+    except BrokenPipeError:
+        return 0
     return 0
 
 

@@ -388,9 +388,11 @@ def test_readonly_audit_with_desktop_module_not_blocked_by_approval_gate() -> No
     assert plan["tasks"][0]["target_node"] == ""
 
 
-def test_quality_guard_rejects_async_receipt_and_hermes_security_fallback() -> None:
+def test_quality_guard_rejects_async_receipt_and_hermes_security_fallback(monkeypatch) -> None:
     import fswarm_backends
     import fswarm_quality
+
+    monkeypatch.setattr(fswarm_orchestrator, "_load_state", lambda: {"runs": []})
 
     try:
         fswarm_quality.validate_backend_output("remote_a2a", {"ok": True, "entry_id": "01ABC"})

@@ -20,7 +20,9 @@ from fswarm_features import (
     build_routing_summary,
     enrich_task_official_fields,
     expand_swarm_tasks,
+    is_deterministic_infra_error,
     maybe_sync_swarm_pane,
+    reorder_chain_by_health,
     resolve_backend_timeout,
     resolve_readonly_audit_chain,
     update_backend_health,
@@ -230,6 +232,7 @@ def plan_fswarm(
     planned: list[dict[str, Any]] = []
     nodes = load_nodes()
     node_map = {str(n.get("name") or "").lower(): n for n in nodes}
+    health = _load_state().get("backend_health") or {}
     approval_kws = [str(k) for k in (fs_cfg.get("approval_keywords") or ["gpu", "cuda", "workstation", "desktop"])]
     default_wake = str(fs_cfg.get("default_wake_tool") or "").strip()
     for idx, item in enumerate(raw_tasks, start=1):
@@ -250,7 +253,7 @@ def plan_fswarm(
         if isinstance(custom_chain, list) and custom_chain:
             chain = list(custom_chain)
         elif is_ro_audit:
-            chain = resolve_readonly_audit_chain(domain, fs_cfg)
+            chain = reorder_chain_by_health(resolve_readonly_audit_chain(domain, fs_cfg), health)
         else:
             chain = list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"]))
         if requires_approval and chain[0] == "native_swarm":
@@ -447,7 +450,8 @@ def dispatch_fswarm(
 
                 log_event("warning", f"fswarm.{backend}", f"Subtask '{task['id']}' failed on {backend}: {exc}", error=exc, emit_stderr=False)
                 with cb_lock:
-                    failures[cb_key] = failures.get(cb_key, 0) + 1
+                    inc = 2 if is_deterministic_infra_error(str(exc)) else 1
+                    failures[cb_key] = failures.get(cb_key, 0) + inc
                     tripped = failures[cb_key] >= 2
                 attempts.append({"backend": backend, "ok": False, "error": str(exc)[:200]})
                 if tripped:

@@ -268,7 +268,7 @@ def exec_hermes(
     fallback_keys = ("code-architect", "research", "infra", "default") if domain in ("security", "docs", "coding") else ("default", "research")
     specialist = str(profiles.get(domain) or next((profiles[k] for k in fallback_keys if profiles.get(k)), "") or domain)
     call_hub = mcphub_fn or call_mcphub_tool
-    eff_timeout = max(10, min(timeout_s, 180))
+    eff_timeout = max(8, min(timeout_s, 35 if task.get("read_only") else 120))
     res = call_hub(
         tool,
         {"specialist": specialist, "prompt": _prompt_with_repo(task, repo), "async_mode": False, "mirror_to_telegram": False},
@@ -330,13 +330,18 @@ def exec_omniroute(
     primary = str(task.get("model_hint") or "auto/smart").strip()
     ladder = list(dict.fromkeys([primary, *OMNIROUTE_CASCADE]))
     last_err: Exception | None = None
-    eff_timeout = max(10, min(timeout_s, 120))
+    deadline = time.monotonic() + max(10, min(timeout_s, 90))
     for model in ladder:
+        rem = deadline - time.monotonic()
+        if rem < 3.0:
+            last_err = last_err or RuntimeError("OmniRoute budget exhausted")
+            break
+        per_call = max(5, min(30, int(rem)))
         try:
             try:
-                raw = fn(prompt, model=model, system=DEFENSIVE_REVIEW_SYSTEM, timeout=eff_timeout)
+                raw = fn(prompt, model=model, system=DEFENSIVE_REVIEW_SYSTEM, timeout=per_call)
             except TypeError:
-                raw = fn(prompt, model=model, timeout=eff_timeout)
+                raw = fn(prompt, model=model, timeout=per_call)
             return validate_backend_output("omniroute", raw, enabled=guard_on, max_chars=max_output_chars)
         except Exception as exc:
             last_err = exc

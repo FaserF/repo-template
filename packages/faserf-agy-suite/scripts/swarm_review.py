@@ -59,7 +59,9 @@ _UNPINNED_ACTION_RE = re.compile(r"uses:\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[
 _OUTDATED_ACTION_RE = re.compile(r"(actions/(?:checkout|setup-python|setup-node)@[^\n#]*#\s*v([1-6])\b|actions/github-script@[^\n#]*#\s*v([1-8])\b|actions/(?:checkout|setup-python|setup-node)@v([1-6])\b|actions/github-script@v([1-8])\b)")
 _MD_LINK_RE = re.compile(r"\[[^\]]+\]\(([^)#\s]+)(?:#[^)]*)?\)")
 _HEX_COLOR_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b")
-_RISK_CALL_RE = re.compile(r"\b(?:eval\(|exec\(|shell\s*=\s*True|innerHTML\s*=|dangerouslySetInnerHTML)\b")
+_RISK_CALL_RE = re.compile(r"(?<!\.)\b(?:eval|exec)\s*\(|\bshell\s*=\s*True\b|\binnerHTML\s*=|\bdangerouslySetInnerHTML\b")
+_LIT_UI_RE = re.compile(r"@customElement\s*\(|\bcss`|\bhtml`")
+_CSS_BLOCK_RE = re.compile(r"\bcss`([^`]*)`", re.S)
 _RUNTIME_TEST_DEP_RE = re.compile(r"""["']\s*(pytest(?:-[a-z0-9_.-]+)?|ruff|mypy|coverage|unittest2|tox|nox)\b""", re.I)
 
 
@@ -255,13 +257,14 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
                             _add_hit(buckets["docs-readme"], rel, idx, f"broken relative link: {target}")
             continue
 
-        if ext in _UI_EXTS:
-            if "prefers-reduced-motion" in text:
-                has_reduced_motion = True
-            if "@keyframes" in text or "transition:" in text or "animation:" in text:
-                has_motion = True
+        if ext in _UI_EXTS or (ext == ".ts" and not is_test and _LIT_UI_RE.search(text)):
+            if ext == ".ts":
+                ui_files += 1
+            has_reduced_motion = has_reduced_motion or ("prefers-reduced-motion" in text)
+            has_motion = has_motion or any(k in text for k in ("@keyframes", "transition:", "animation:"))
             if "tokens" not in rel.lower() and "theme" not in rel.lower():
-                hex_matches = _HEX_COLOR_RE.findall(text)
+                scope_txt = "\n".join(_CSS_BLOCK_RE.findall(text)) if ext == ".ts" else text
+                hex_matches = _HEX_COLOR_RE.findall(scope_txt)
                 if len(hex_matches) >= 6:
                     _add_hit(buckets["ui-ux-motion"], rel, 0, f"{len(hex_matches)} raw hex colors (check token usage)")
         elif ext == ".kt" and not is_test and is_compose_ui_file(rel, text):
@@ -484,7 +487,7 @@ def run_swarm_review(
         dispatch = dispatch_fswarm(
             f"Swarm review audit for {plan['repo_profile']['name']}",
             subtasks=subtasks, cfg=active_cfg, force_mode="zero_host_dag", repo=plan["repo"],
-            persist=True, timeout_s=timeout_s, strict_zero_host=True if strict_zero_host else None,
+            persist=True, timeout_s=110 if timeout_s is None else timeout_s, strict_zero_host=True if strict_zero_host else None,
         )
         res = {**plan, "dry_run": False, "native_swarm_audits": native_audits, "dispatch": dispatch,
                "quality_review": verify_review_outputs(Path(plan["repo"]), dispatch.get("results") or [])}
