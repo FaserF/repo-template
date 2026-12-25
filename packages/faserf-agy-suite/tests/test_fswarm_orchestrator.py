@@ -417,3 +417,23 @@ def test_quality_guard_rejects_async_receipt_and_hermes_security_fallback() -> N
         force_mode="zero_host_dag",
     )
     assert plan["tasks"][0]["fallback_chain"] == ["agx", "omniroute", "hermes", "local_flash"]
+
+    # Reject raw RAG dump on code reviews & never call hermes_rag_tool fallback for security audits
+    try:
+        fswarm_quality.validate_backend_output("hermes", '{"ok": true, "backend": "pg19_halfvec_hnsw", "rag_hits": []}', reject_rag_dump=True)
+        raise AssertionError("Expected raw RAG dump to be rejected on code review")
+    except RuntimeError as exc:
+        assert "RAG" in str(exc)
+
+    rag_called: list[str] = []
+
+    def _fake_hub_unknown(tool: str, args: dict, timeout_s: int = 30):
+        rag_called.append(tool)
+        return {"ok": False, "error": "Unknown specialist 'security'"}
+
+    try:
+        fswarm_backends.exec_hermes({"domain": "security", "prompt": "audit", "read_only": True}, timeout_s=20, cfg=cfg, mcphub_fn=_fake_hub_unknown)
+        raise AssertionError("Expected Unknown specialist to raise instead of calling RAG")
+    except RuntimeError:
+        pass
+    assert rag_called == ["demo-hermes-delegate"]

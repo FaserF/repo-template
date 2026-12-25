@@ -260,7 +260,7 @@ def exec_hermes(
         raise RuntimeError("Hermes MCPHub tool is not configured (set modules.fswarm.hermes_tool).")
     profiles = dict(fs_cfg.get("hermes_profiles") or {})
     domain = str(task.get("domain") or "research").lower()
-    fallback_keys = ("research", "infra", "default") if domain in ("security", "docs") else ("default", "research")
+    fallback_keys = ("code-architect", "research", "infra", "default") if domain in ("security", "docs", "coding") else ("default", "research")
     specialist = str(profiles.get(domain) or next((profiles[k] for k in fallback_keys if profiles.get(k)), "") or domain)
     call_hub = mcphub_fn or call_mcphub_tool
     eff_timeout = max(10, min(timeout_s, 180))
@@ -273,12 +273,18 @@ def exec_hermes(
         err_text = str(res.get("error") or "hermes MCPHub call failed")
         err_low = err_text.lower()
         rag_tool = str(fs_cfg.get("hermes_rag_tool") or "").strip()
-        if ("profile_unknown" in err_low or "unknown specialist" in err_low) and rag_tool and domain in ("research", "infra", "security", "docs"):
+        is_code_audit = bool(task.get("read_only")) or domain in ("security", "docs", "coding")
+        if not is_code_audit and ("profile_unknown" in err_low or "unknown specialist" in err_low) and rag_tool and domain in ("research", "infra"):
             rag_res = call_hub(rag_tool, {"query": task["prompt"][:200]}, timeout_s=min(eff_timeout, 25))
             if rag_res.get("ok"):
-                return _format_output(rag_res.get("result"), max_output_chars)
+                return validate_backend_output("hermes", rag_res.get("result"), enabled=_quality_guard_on(cfg), max_chars=max_output_chars)
         raise RuntimeError(err_text)
-    return validate_backend_output("hermes", res.get("result"), enabled=_quality_guard_on(cfg), max_chars=max_output_chars)
+    return validate_backend_output(
+        "hermes", res.get("result"),
+        enabled=_quality_guard_on(cfg),
+        max_chars=max_output_chars,
+        reject_rag_dump=bool(task.get("read_only")) or domain in ("security", "docs", "coding"),
+    )
 
 
 def exec_agx(

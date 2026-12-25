@@ -19,6 +19,7 @@ from swarm_review_context import (
     detect_monorepo_details,
     is_compose_ui_file,
     iter_balanced_repo_files,
+    verify_review_outputs,
 )
 from swarm_review_profiles import (
     ALL_PILLARS,
@@ -38,15 +39,9 @@ from swarm_review_profiles import (
 )
 
 __all__ = [
-    "ALL_PILLARS",
-    "PILLAR_ALIASES",
-    "PILLAR_SPECS",
-    "detect_repo_profile",
-    "format_review_markdown",
-    "parse_pillars",
-    "plan_swarm_review",
-    "run_swarm_review",
-    "scan_repo_signals",
+    "ALL_PILLARS", "PILLAR_ALIASES", "PILLAR_SPECS", "detect_repo_profile",
+    "format_review_markdown", "parse_pillars", "plan_swarm_review",
+    "run_swarm_review", "scan_repo_signals",
 ]
 
 _IGNORE_DIRS = IGNORE_DIRS
@@ -454,6 +449,9 @@ def format_review_markdown(result: dict[str, Any]) -> str:
     if routing:
         by_b = ", ".join(f"`{k}`={v}" for k, v in (routing.get("by_backend") or {}).items())
         lines.append(f"- **Routing:** {by_b} · **AGY Offload:** `{routing.get('agy_host_offload_pct', 0)}%`")
+    qr = result.get("quality_review") or {}
+    if qr:
+        lines.append(f"- **Quality Review:** grounding_ok=`{qr.get('grounding_ok')}` · flagged=`{len(qr.get('flagged_hallucinations') or [])}`")
     dispatch_res = dispatch_obj.get("results") or []
     if dispatch_res:
         lines.extend(["", "### External `/fswarm` Audit Results", ""])
@@ -491,6 +489,7 @@ def run_swarm_review(
             subtasks=subtasks, cfg=active_cfg, force_mode="zero_host_dag",
             repo=plan["repo"], persist=True,
         )
-        res = {**plan, "dry_run": False, "native_swarm_audits": native_audits, "dispatch": dispatch}
+        res = {**plan, "dry_run": False, "native_swarm_audits": native_audits, "dispatch": dispatch,
+               "quality_review": verify_review_outputs(Path(plan["repo"]), dispatch.get("results") or [])}
     res["markdown"] = format_review_markdown(res)
     return res

@@ -250,8 +250,10 @@ def build_pillar_context_bundle(
         parts.append(f"Docs present: {', '.join(docs)}")
         readme = root / "README.md"
         if readme.is_file():
-            excerpt = "\n".join(readme.read_text(encoding="utf-8", errors="replace").splitlines()[:35])
-            parts.append("README.md (top 35 lines):\n" + excerpt[:900])
+            excerpt = "\n".join(
+                f"{i}: {ln}" for i, ln in enumerate(readme.read_text(encoding="utf-8", errors="replace").splitlines()[:35], start=1)
+            )
+            parts.append("README.md (lines 1-35):\n" + excerpt[:1050])
     elif pillar == "ci-tests-coverage":
         wfs = profile.get("workflows") or []
         parts.append(
@@ -268,3 +270,35 @@ def build_pillar_context_bundle(
     if len(bundle) > max_chars:
         return bundle[: max_chars - 24] + "\n... [context truncated]"
     return bundle
+
+
+_CITED_PATH_RE = re.compile(r"`((?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.-]+\.(?:py|kt|kts|java|ts|tsx|js|mjs|css|html|md|yml|yaml|json|xml))`")
+_UNCLOSED_COMMENT_CLAIM_RE = re.compile(r"(?:unclosed|missing[^\n]{0,40}-->|malformed)[^\n]{0,80}(?:comment|exclude-end|-->)", re.I)
+
+
+def verify_review_outputs(root: Path, results: list[dict[str, Any]]) -> dict[str, Any]:
+    """Deterministically check pillar outputs for hallucinated file paths or false HTML-comment claims."""
+    repo = Path(root).resolve()
+    flagged: list[dict[str, str]] = []
+    verified = 0
+    for item in results:
+        if not item.get("ok"):
+            continue
+        verified += 1
+        pid = str(item.get("id") or "")
+        text = str(item.get("output") or "")
+        seen_paths: set[str] = set()
+        for m in _CITED_PATH_RE.finditer(text):
+            rel = m.group(1).strip()
+            if rel in seen_paths or rel.startswith(("http://", "https://")):
+                continue
+            seen_paths.add(rel)
+            if not (repo / rel).exists():
+                flagged.append({"pillar": pid, "kind": "missing_path", "detail": f"cited path does not exist: {rel}"})
+        if _UNCLOSED_COMMENT_CLAIM_RE.search(text) and "README.md" in text:
+            readme = repo / "README.md"
+            if readme.is_file():
+                rt = readme.read_text(encoding="utf-8", errors="replace")
+                if rt.count("<!--") == rt.count("-->"):
+                    flagged.append({"pillar": pid, "kind": "false_unclosed_comment", "detail": "README.md has balanced <!-- and --> delimiters"})
+    return {"verified_pillars": verified, "flagged_hallucinations": flagged, "grounding_ok": not flagged}

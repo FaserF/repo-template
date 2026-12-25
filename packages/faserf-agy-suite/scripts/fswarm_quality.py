@@ -85,8 +85,15 @@ def extract_backend_text(value: Any) -> str:
     return str(value).strip()
 
 
-def validate_backend_output(backend: str, output: Any, *, enabled: bool = True, max_chars: int = 6000) -> str:
-    """Validate backend reply, rejecting empty text, safety refusals, and no-FS deflections."""
+def validate_backend_output(
+    backend: str,
+    output: Any,
+    *,
+    enabled: bool = True,
+    max_chars: int = 6000,
+    reject_rag_dump: bool = False,
+) -> str:
+    """Validate backend reply, rejecting empty text, safety refusals, no-FS deflections, and raw RAG dumps."""
     text = extract_backend_text(output)
     if not text:
         raise RuntimeError(f"{backend} returned empty output")
@@ -97,6 +104,8 @@ def validate_backend_output(backend: str, output: Any, *, enabled: bool = True, 
         for pat in _NO_FS_PATTERNS:
             if pat.search(text):
                 raise RuntimeError(f"{backend} output rejected by quality guard: no filesystem access deflection")
+        if reject_rag_dump and ('"rag_hits"' in text or '"pg19_halfvec_hnsw"' in text) and "P0" not in text and "P1" not in text and "P2" not in text and "No findings" not in text:
+            raise RuntimeError(f"{backend} output rejected by quality guard: raw RAG dump instead of code review")
         if text.startswith("{") and text.endswith("}"):
             try:
                 parsed = json.loads(text)

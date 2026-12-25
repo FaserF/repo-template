@@ -285,6 +285,25 @@ def test_monorepo_balanced_scan_compose_ui_and_grounded_context(tmp_path: Path) 
     assert "defensive" in sec["prompt"].lower()
 
 
+def test_verify_review_outputs_flags_hallucinated_paths_and_comments(tmp_path: Path) -> None:
+    import swarm_review_context
+
+    (tmp_path / "README.md").write_text("<!-- start -->\n# Title\n<!-- end -->\n", encoding="utf-8")
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    qr = swarm_review_context.verify_review_outputs(
+        tmp_path,
+        [
+            {"id": "docs", "ok": True, "output": "README.md has unclosed comment missing --> on exclude-end"},
+            {"id": "bugs", "ok": True, "output": "See `missing/fake_file.py` and `app.py`"},
+        ],
+    )
+    assert qr["grounding_ok"] is False
+    kinds = {f["kind"] for f in qr["flagged_hallucinations"]}
+    assert "false_unclosed_comment" in kinds
+    assert "missing_path" in kinds
+
+
+
 
 def test_v141_cli_mcphub_call(monkeypatch, capsys) -> None:
     import suite_cli
