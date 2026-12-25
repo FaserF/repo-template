@@ -39,7 +39,48 @@ DEFAULT_MODEL_HINTS: dict[str, str] = {
     "local": "auto/coding",
 }
 
+DEFAULT_READONLY_AUDIT_CHAINS: dict[str, list[str]] = {
+    "docs": ["omniroute", "agx", "hermes", "local_flash"],
+    "security": ["omniroute", "agx", "hermes", "local_flash"],
+    "default": ["agx", "omniroute", "hermes", "local_flash"],
+}
+
+DEFAULT_BACKEND_TIMEOUTS_S: dict[str, int] = {
+    "agx": 55,
+    "hermes": 35,
+    "omniroute": 35,
+    "paseo": 90,
+    "remote_a2a": 60,
+}
+
 EXTERNAL_BACKENDS: frozenset[str] = frozenset({"agx", "omniroute", "paseo", "hermes", "remote_a2a"})
+
+
+def resolve_readonly_audit_chain(domain: str, fs_cfg: dict[str, Any] | None = None) -> list[str]:
+    """Return configured fallback chain for read-only audit subtasks."""
+    cfg_chains = (fs_cfg or {}).get("readonly_audit_chains")
+    chains = cfg_chains if isinstance(cfg_chains, dict) else {}
+    raw = chains.get(domain) or chains.get("default") or DEFAULT_READONLY_AUDIT_CHAINS.get(domain) or DEFAULT_READONLY_AUDIT_CHAINS["default"]
+    return [str(b).strip().lower() for b in raw if str(b).strip()] if isinstance(raw, list) and raw else list(DEFAULT_READONLY_AUDIT_CHAINS["default"])
+
+
+def resolve_backend_timeout(
+    backend: str,
+    remaining_s: float,
+    fs_cfg: dict[str, Any] | None = None,
+    *,
+    has_fallback: bool = False,
+) -> int:
+    """Compute per-backend timeout capped by remaining wall-clock budget and fallback reserve."""
+    cfg_caps = (fs_cfg or {}).get("backend_timeouts_s")
+    caps = cfg_caps if isinstance(cfg_caps, dict) else {}
+    raw_cap = caps.get(backend, DEFAULT_BACKEND_TIMEOUTS_S.get(backend, 45))
+    cap = float(raw_cap) if isinstance(raw_cap, (int, float)) else 45.0
+    if has_fallback and remaining_s > 25.0:
+        budget = min(cap, max(10.0, remaining_s - 18.0))
+    else:
+        budget = min(cap, max(5.0, remaining_s))
+    return max(5, int(budget))
 
 
 def expand_swarm_tasks(raw_tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:

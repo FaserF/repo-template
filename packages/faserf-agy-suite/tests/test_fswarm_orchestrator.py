@@ -475,3 +475,20 @@ def test_agx_model_ladder_and_backend_health_telemetry() -> None:
     assert health["agx"]["last_error"] == "1061"
     assert health["omniroute"]["ok"] == 2
     assert health["omniroute"]["avg_ms"] == 500
+
+
+def test_readonly_audit_chains_configurable() -> None:
+    cfg = _sample_cfg()
+    sec_plan = fswarm_orchestrator.plan_fswarm(
+        "audit",
+        subtasks=[{"id": "a-audit-security-guard", "title": "Sec", "prompt": "check", "domain": "security", "read_only": True}],
+        cfg=cfg, force_mode="zero_host_dag",
+    )
+    assert sec_plan["tasks"][0]["fallback_chain"] == ["omniroute", "agx", "hermes", "local_flash"]
+    cfg["modules"]["fswarm"]["readonly_audit_chains"] = {"security": ["agx", "omniroute"]}
+    custom = fswarm_orchestrator.plan_fswarm(
+        "audit",
+        subtasks=[{"id": "a-audit-security-guard", "title": "Sec", "prompt": "check", "domain": "security", "read_only": True}],
+        cfg=cfg, force_mode="zero_host_dag", strict_zero_host=True,
+    )
+    assert custom["tasks"][0]["fallback_chain"] == ["agx", "omniroute"]

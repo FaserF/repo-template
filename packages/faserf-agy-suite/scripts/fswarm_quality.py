@@ -179,22 +179,30 @@ def exec_agx(
     primary_model = str(task.get("agx_model") or fs_cfg.get("agx_model") or "neon").strip()
     raw_ladder = fs_cfg.get("agx_model_ladder") or ["neon", "helium", "auto"]
     model_ladder = list(dict.fromkeys([primary_model, *(str(m).strip() for m in raw_ladder if str(m).strip())]))
-    eff_timeout = max(15, min(timeout_s, 180))
+    eff_timeout = max(10, min(timeout_s, 180))
+    ladder_deadline = time.monotonic() + eff_timeout
 
     if agx_tool:
         call_hub = mcphub_fn or call_mcphub_tool
         last_err: Exception | None = None
-        for model in model_ladder:
+        for idx, model in enumerate(model_ladder):
+            rem_total = ladder_deadline - time.monotonic()
+            if rem_total <= 2.0:
+                last_err = last_err or RuntimeError(f"AGX budget exhausted ({eff_timeout}s)")
+                break
+            models_left = max(1, len(model_ladder) - idx)
+            model_budget = max(10.0, min(rem_total, (rem_total / models_left) + 8.0))
+            wait_s = min(15, max(3, int(model_budget * 0.45)))
             args: dict[str, Any] = {
                 "prompt": f"{DEFENSIVE_REVIEW_SYSTEM}\n\n{prompt}",
                 "session_key": f"fswarm-{task.get('id') or 'default'}-{model}",
                 "relay_enabled": True,
-                "wait_seconds": min(25, eff_timeout),
+                "wait_seconds": wait_s,
                 "feature_mode": feature_mode,
             }
             if model:
                 args["model"] = model
-            res = call_hub(agx_tool, args, timeout_s=min(45, eff_timeout))
+            res = call_hub(agx_tool, args, timeout_s=max(5, min(int(model_budget) + 5, int(rem_total) + 2)))
             if not res.get("ok"):
                 last_err = RuntimeError(f"AGX MCPHub call failed ({model}): {str(res.get('error'))[:220]}")
                 continue
@@ -203,10 +211,11 @@ def exec_agx(
             state = str(data.get("status") or "").lower()
             task_id = str(data.get("task_id") or "").strip()
             if state == "running" and task_id and status_tool:
-                deadline = time.monotonic() + min(eff_timeout, 75)
-                while time.monotonic() < deadline:
-                    poll_wait = min(20, max(1, int(deadline - time.monotonic())))
-                    st = call_hub(status_tool, {"task_id": task_id, "wait_seconds": poll_wait}, timeout_s=min(35, poll_wait + 15))
+                poll_deadline = min(ladder_deadline, time.monotonic() + max(5.0, model_budget - wait_s))
+                while time.monotonic() < poll_deadline:
+                    poll_wait = min(12, max(1, int(poll_deadline - time.monotonic())))
+                    rem_poll = max(5, int(ladder_deadline - time.monotonic()) + 2)
+                    st = call_hub(status_tool, {"task_id": task_id, "wait_seconds": poll_wait}, timeout_s=min(poll_wait + 10, rem_poll))
                     if not st.get("ok"):
                         last_err = RuntimeError(f"AGX status poll failed ({model}): {str(st.get('error'))[:200]}")
                         state = "error"
@@ -222,13 +231,13 @@ def exec_agx(
                     preview = str(data.get("live_text_preview") or "").lower()
                     if "seem to be encountering an error" in preview:
                         if cancel_tool:
-                            call_hub(cancel_tool, {"task_id": task_id}, timeout_s=10)
+                            call_hub(cancel_tool, {"task_id": task_id}, timeout_s=5)
                         last_err = RuntimeError(f"AGX task {task_id} ({model}) returned upstream error preview; cancelled")
                         state = "failed"
                         break
                 if state == "running":
                     if cancel_tool:
-                        call_hub(cancel_tool, {"task_id": task_id}, timeout_s=10)
+                        call_hub(cancel_tool, {"task_id": task_id}, timeout_s=5)
                     last_err = RuntimeError(f"AGX task {task_id} ({model}) timed out and was cancelled")
                     continue
             elif state in ("failed", "cancelled", "canceled", "needs_approval", "needs_input"):
@@ -242,11 +251,14 @@ def exec_agx(
                     last_err = exc
                     continue
         if os.environ.get("AGX_URL", "").strip() or str((active_cfg.get("services") or {}).get("agx_url") or "").strip():
-            raw_http = _agx_http_chat(prompt, cfg=active_cfg, model="auto", timeout_s=max(eff_timeout, 60), http_fn=http_fn)
-            return validate_backend_output("agx", raw_http, enabled=quality_guard, max_chars=max_output_chars)
+            rem_http = ladder_deadline - time.monotonic()
+            if rem_http >= 8.0:
+                raw_http = _agx_http_chat(prompt, cfg=active_cfg, model="auto", timeout_s=int(rem_http), http_fn=http_fn)
+                return validate_backend_output("agx", raw_http, enabled=quality_guard, max_chars=max_output_chars)
+            raise last_err or RuntimeError("AGX ladder exhausted within timeout budget")
         raise last_err or RuntimeError("AGX ladder exhausted")
 
-    raw_text = _agx_http_chat(prompt, cfg=active_cfg, model=primary_model, timeout_s=max(eff_timeout, 60), http_fn=http_fn)
+    raw_text = _agx_http_chat(prompt, cfg=active_cfg, model=primary_model, timeout_s=eff_timeout, http_fn=http_fn)
     return validate_backend_output("agx", raw_text, enabled=quality_guard, max_chars=max_output_chars)
 
 

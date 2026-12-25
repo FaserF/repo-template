@@ -462,17 +462,14 @@ def format_review_markdown(result: dict[str, Any]) -> str:
 
 
 def run_swarm_review(
-    repo_path: str | Path = ".",
-    *,
-    pillars: str | list[str] | None = "all",
-    mode: str = "audit-only",
-    dry_run: bool = False,
-    force_fswarm_mode: str = "",
-    cfg: dict[str, Any] | None = None,
+    repo_path: str | Path = ".", *, pillars: str | list[str] | None = "all", mode: str = "audit-only",
+    dry_run: bool = False, force_fswarm_mode: str = "", strict_zero_host: bool = False,
+    timeout_s: int | None = None, cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Plan and execute read-only external pillar audits via /fswarm, flagging local fallbacks honestly."""
     active_cfg = cfg or load_config()
-    plan = plan_swarm_review(repo_path, pillars=pillars, mode=mode, force_fswarm_mode=force_fswarm_mode, cfg=active_cfg)
+    eff_mode = "zero_host_dag" if strict_zero_host else force_fswarm_mode
+    plan = plan_swarm_review(repo_path, pillars=pillars, mode=mode, force_fswarm_mode=eff_mode, cfg=active_cfg)
     fswarm_audits = [a for a in plan["phase1_audits"] if a.get("execution") == "fswarm"]
     native_audits = [a for a in plan["phase1_audits"] if a.get("execution") != "fswarm"]
     subtasks = [
@@ -486,8 +483,8 @@ def run_swarm_review(
     else:
         dispatch = dispatch_fswarm(
             f"Swarm review audit for {plan['repo_profile']['name']}",
-            subtasks=subtasks, cfg=active_cfg, force_mode="zero_host_dag",
-            repo=plan["repo"], persist=True,
+            subtasks=subtasks, cfg=active_cfg, force_mode="zero_host_dag", repo=plan["repo"],
+            persist=True, timeout_s=timeout_s, strict_zero_host=True if strict_zero_host else None,
         )
         res = {**plan, "dry_run": False, "native_swarm_audits": native_audits, "dispatch": dispatch,
                "quality_review": verify_review_outputs(Path(plan["repo"]), dispatch.get("results") or [])}

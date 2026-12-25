@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -240,13 +242,17 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         )
         return {"content": [{"type": "text", "text": json.dumps(plan, indent=2)}], "structuredContent": plan}
     if name == "suite_fswarm_dispatch":
+        timeout_arg = int(args["timeout_s"]) if args.get("timeout_s") is not None else None
+        strict_arg = bool(args["strict_zero_host"]) if args.get("strict_zero_host") is not None else None
         res = dispatch_fswarm(
             str(args["goal"]),
             subtasks=args.get("subtasks") if isinstance(args.get("subtasks"), list) else None,
             dry_run=bool(args.get("dry_run", False)),
             approved=bool(args.get("approved", False)),
+            timeout_s=timeout_arg,
             force_mode=str(args.get("mode") or ""),
             repo=str(args.get("repo") or ""),
+            strict_zero_host=strict_arg,
         )
         return {"content": [{"type": "text", "text": json.dumps(res, indent=2)}], "structuredContent": res}
     if name == "suite_swarm_review_plan":
@@ -258,12 +264,15 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
         )
         return {"content": [{"type": "text", "text": json.dumps(plan, indent=2)}], "structuredContent": plan}
     if name == "suite_swarm_review_run":
+        timeout_arg = int(args["timeout_s"]) if args.get("timeout_s") is not None else None
         res = run_swarm_review(
             str(args.get("repo_path") or "."),
             pillars=str(args.get("pillars") or "all"),
             mode=str(args.get("mode") or "audit-only"),
             dry_run=bool(args.get("dry_run", False)),
             force_fswarm_mode=str(args.get("fswarm_mode") or ""),
+            strict_zero_host=bool(args.get("strict_zero_host", False)),
+            timeout_s=timeout_arg,
         )
         return {"content": [{"type": "text", "text": res["markdown"]}], "structuredContent": res}
     if name == "suite_swarm_pane_write":
@@ -371,19 +380,36 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
         return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": str(exc)}}
 
 
+_STDOUT_LOCK = threading.Lock()
+
+
+def _write_response(resp: dict[str, Any] | None) -> None:
+    if resp is None:
+        return
+    line = json.dumps(resp, ensure_ascii=False) + "\n"
+    with _STDOUT_LOCK:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+
+
+def _handle_and_reply(req: dict[str, Any]) -> None:
+    _write_response(handle_request(req))
+
+
 def main() -> int:
-    for line in sys.stdin:
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            msg = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        resp = handle_request(msg)
-        if resp is not None:
-            sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
-            sys.stdout.flush()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                msg = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if msg.get("method") == "tools/call" and msg.get("id") is not None:
+                pool.submit(_handle_and_reply, msg)
+            else:
+                _write_response(handle_request(msg))
     return 0
 
 

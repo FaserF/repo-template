@@ -21,6 +21,8 @@ from fswarm_features import (
     enrich_task_official_fields,
     expand_swarm_tasks,
     maybe_sync_swarm_pane,
+    resolve_backend_timeout,
+    resolve_readonly_audit_chain,
     update_backend_health,
 )
 from fswarm_features import FALLBACK_CHAINS as _FALLBACK_CHAINS
@@ -213,13 +215,8 @@ def _pick_target_node(
 
 
 def plan_fswarm(
-    goal: str,
-    *,
-    subtasks: list[dict[str, Any]] | None = None,
-    cfg: dict[str, Any] | None = None,
-    local_quota_pct: float | None = None,
-    force_mode: str = "",
-    repo: str = "",
+    goal: str, *, subtasks: list[dict[str, Any]] | None = None, cfg: dict[str, Any] | None = None,
+    local_quota_pct: float | None = None, force_mode: str = "", repo: str = "", strict_zero_host: bool | None = None,
 ) -> dict[str, Any]:
     """Decompose a goal into routed native + external fleet subtasks."""
     active_cfg = cfg or load_config()
@@ -227,7 +224,7 @@ def plan_fswarm(
     fs_cfg = active_cfg.get("modules", {}).get("fswarm", {})
     backends_on = dict(fs_cfg.get("backends") or {})
     raw_tasks = expand_swarm_tasks(subtasks if subtasks else [{"title": s, "prompt": s} for s in _split_goal(goal)])
-    strict_zero_host = bool(fs_cfg.get("strict_zero_host", False))
+    strict_zero = bool(fs_cfg.get("strict_zero_host", False)) if strict_zero_host is None else bool(strict_zero_host)
     is_external_repo = bool(repo and Path(repo).resolve() != Path.cwd().resolve())
 
     planned: list[dict[str, Any]] = []
@@ -253,11 +250,7 @@ def plan_fswarm(
         if isinstance(custom_chain, list) and custom_chain:
             chain = list(custom_chain)
         elif is_ro_audit:
-            chain = (
-                ["omniroute", "agx", "hermes", "local_flash"]
-                if domain == "docs"
-                else (["hermes", "agx", "omniroute", "local_flash"] if domain == "security" else ["agx", "omniroute", "hermes", "local_flash"])
-            )
+            chain = resolve_readonly_audit_chain(domain, fs_cfg)
         else:
             chain = list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"]))
         if requires_approval and chain[0] == "native_swarm":
@@ -265,9 +258,9 @@ def plan_fswarm(
         if mode == "zero_host_dag":
             chain = [b for b in chain if b != "native_swarm"] or ["agx", "omniroute", "paseo", "local_flash"]
         chain = [b for b in chain if b in ("native_swarm", "local_flash") or backends_on.get(b, True)] or (
-            [] if strict_zero_host else ["local_flash"]
+            [] if strict_zero else ["local_flash"]
         )
-        if mode == "zero_host_dag" and strict_zero_host:
+        if mode == "zero_host_dag" and strict_zero:
             chain = [b for b in chain if b != "local_flash"]
         elif "local_flash" not in chain and mode == "zero_host_dag":
             chain.append("local_flash")
@@ -373,26 +366,19 @@ def _exec_backend(
 
 
 def dispatch_fswarm(
-    goal: str,
-    *,
-    subtasks: list[dict[str, Any]] | None = None,
-    dry_run: bool = False,
-    approved: bool = False,
-    timeout_s: int = 180,
-    cfg: dict[str, Any] | None = None,
-    local_quota_pct: float | None = None,
-    force_mode: str = "",
-    repo: str = "",
-    persist: bool = True,
-    conv_id: str = "",
+    goal: str, *, subtasks: list[dict[str, Any]] | None = None, dry_run: bool = False,
+    approved: bool = False, timeout_s: int | None = None, cfg: dict[str, Any] | None = None,
+    local_quota_pct: float | None = None, force_mode: str = "", repo: str = "",
+    persist: bool = True, conv_id: str = "", strict_zero_host: bool | None = None,
 ) -> dict[str, Any]:
     """Execute external /fswarm subtasks in parallel with thread-safe circuit breaker."""
     active_cfg = cfg or load_config()
-    plan = plan_fswarm(goal, subtasks=subtasks, cfg=active_cfg, local_quota_pct=local_quota_pct, force_mode=force_mode, repo=repo)
+    plan = plan_fswarm(goal, subtasks=subtasks, cfg=active_cfg, local_quota_pct=local_quota_pct, force_mode=force_mode, repo=repo, strict_zero_host=strict_zero_host)
     if dry_run:
         return {**plan, "dry_run": True, "results": [], "fallback_tasks": []}
-
     fs_cfg = active_cfg.get("modules", {}).get("fswarm", {})
+    strict_zero = bool(fs_cfg.get("strict_zero_host", False)) if strict_zero_host is None else bool(strict_zero_host)
+    task_budget_s = max(15, min(300, int(timeout_s if timeout_s is not None else (fs_cfg.get("task_timeout_s") or 115))))
     auto_wake = bool(fs_cfg.get("auto_wake_nodes", True))
     max_load_ratio = float(fs_cfg.get("max_load_ratio", 4.0))
     max_output_chars = max(500, int(fs_cfg.get("max_output_chars", 6000)))
@@ -417,21 +403,27 @@ def dispatch_fswarm(
                 "elapsed_ms": int((time.monotonic() - started) * 1000),
             }
         target_key = str(task.get("target_node") or "").strip().lower()
+        task_deadline = started + task_budget_s
         attempts: list[dict[str, Any]] = []
-        for backend in task["fallback_chain"]:
+        chain = task["fallback_chain"]
+        for idx, backend in enumerate(chain):
             if backend == "native_swarm":
                 continue
+            rem_s = task_deadline - time.monotonic()
+            if backend != "local_flash" and rem_s <= 3.0:
+                attempts.append({"backend": backend, "skipped": "budget_exhausted"})
+                break
             cb_key = (backend, target_key)
             with cb_lock:
                 if backend != "local_flash" and failures.get(cb_key, 0) >= 2:
                     attempts.append({"backend": backend, "skipped": "circuit_open"})
                     continue
+            has_more = any(b != "local_flash" for b in chain[idx + 1:])
+            b_timeout = resolve_backend_timeout(backend, rem_s, fs_cfg, has_fallback=has_more)
             try:
                 external_ok, out = _exec_backend(
-                    backend, task, auto_wake=auto_wake, approved=approved,
-                    timeout_s=timeout_s, cfg=active_cfg, repo=repo,
-                    fleet_map=fleet_map, max_load_ratio=max_load_ratio,
-                    max_output_chars=max_output_chars,
+                    backend, task, auto_wake=auto_wake, approved=approved, timeout_s=b_timeout,
+                    cfg=active_cfg, repo=repo, fleet_map=fleet_map, max_load_ratio=max_load_ratio, max_output_chars=max_output_chars,
                 )
                 if not external_ok:
                     attempts.append({"backend": backend, "ok": False, "fallback": "local_required"})
@@ -463,7 +455,7 @@ def dispatch_fswarm(
                     log_event("warning", f"fswarm.{backend}", f"Circuit breaker opened for {label} after 2 failures.", emit_stderr=False)
         return {
             "id": task["id"], "title": task["title"], "ok": False,
-            "needs_local_fallback": True, "backend_used": None,
+            "needs_local_fallback": not strict_zero, "strict_zero_host": strict_zero, "backend_used": None,
             "attempts": attempts, "output": "All fallback backends failed.",
             "elapsed_ms": int((time.monotonic() - started) * 1000),
         }

@@ -125,12 +125,12 @@ def _build_parser() -> argparse.ArgumentParser:
     fs_plan.add_argument("--subtasks-json", default="")
     fs_run = fs_sub.add_parser("run")
     fs_run.add_argument("goal")
-    fs_run.add_argument("--dry-run", action="store_true")
-    fs_run.add_argument("--approved", action="store_true")
-    fs_run.add_argument("--mode", default="")
-    fs_run.add_argument("--repo", default="")
-    fs_run.add_argument("--subtasks-json", default="")
-
+    for flag in ("--dry-run", "--approved"):
+        fs_run.add_argument(flag, action="store_true")
+    for flag in ("--mode", "--repo", "--subtasks-json"):
+        fs_run.add_argument(flag, default="")
+    fs_run.add_argument("--strict-zero-host", "--no-native-fallback", dest="strict_zero_host", action="store_true")
+    fs_run.add_argument("--timeout", type=int, default=None)
     rv_p = sub.add_parser("review", help="Universal 7+2 pillar /swarm-review planner & runner")
     rv_sub = rv_p.add_subparsers(dest="action", required=True)
     for act in ("plan", "run"):
@@ -142,6 +142,8 @@ def _build_parser() -> argparse.ArgumentParser:
         rp.add_argument("--format", choices=("json", "markdown"), default="json")
         if act == "run":
             rp.add_argument("--dry-run", action="store_true")
+            rp.add_argument("--timeout", type=int, default=None)
+            rp.add_argument("--strict-zero-host", "--no-native-fallback", dest="strict_zero_host", action="store_true")
     rv_pane = rv_sub.add_parser("pane", help="Write Official Swarm UI plan.json for a conversation")
     rv_pane.add_argument("--conv-id", required=True)
     rv_pane.add_argument("--repo", default=".")
@@ -332,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.action == "plan":
             _print_json(plan_fswarm(args.goal, subtasks=subtasks_parsed, force_mode=args.mode, repo=args.repo))
         else:
-            _print_json(dispatch_fswarm(args.goal, subtasks=subtasks_parsed, dry_run=args.dry_run, approved=args.approved, force_mode=args.mode, repo=args.repo))
+            _print_json(dispatch_fswarm(args.goal, subtasks=subtasks_parsed, dry_run=args.dry_run, approved=args.approved, force_mode=args.mode, repo=args.repo, timeout_s=args.timeout, strict_zero_host=True if args.strict_zero_host else None))
         return 0
     if args.cmd == "review":
         if args.action == "pane":
@@ -351,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 _print_json(res)
             return 0
-        res = run_swarm_review(args.path, pillars=args.pillars, mode=args.mode, dry_run=args.dry_run, force_fswarm_mode=args.fswarm_mode)
+        res = run_swarm_review(args.path, pillars=args.pillars, mode=args.mode, dry_run=args.dry_run, force_fswarm_mode=args.fswarm_mode, strict_zero_host=args.strict_zero_host, timeout_s=args.timeout)
         print(res["markdown"]) if args.format == "markdown" else _print_json(res)
         return 0
     if args.cmd == "scaffold":

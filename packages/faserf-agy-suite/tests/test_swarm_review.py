@@ -314,3 +314,101 @@ def test_v141_cli_mcphub_call(monkeypatch, capsys) -> None:
     out = json.loads(capsys.readouterr().out)
     assert out == {"ok": True, "tool": "jellyfin-info", "args": {"x": 1}, "timeout": 12}
 
+
+def test_wall_clock_budget_and_agx_ladder_shared_deadline(monkeypatch) -> None:
+    import time
+
+    import fswarm_orchestrator
+    import fswarm_quality
+
+    cfg = config_store.default_config()
+    cfg["modules"]["fswarm"].update({
+        "agx_tool": "agx-relay",
+        "agx_status_tool": "agx-status",
+        "agx_cancel_tool": "agx-cancel",
+        "agx_model": "neon",
+        "agx_model_ladder": ["neon", "helium", "auto"],
+        "task_timeout_s": 15,
+    })
+    clock = [100.0]
+    monkeypatch.setattr(fswarm_quality.time, "monotonic", lambda: clock[0])
+    seen_timeouts: list[int] = []
+
+    def _slow_agx(tool: str, args: dict, timeout_s: int = 30):
+        seen_timeouts.append(timeout_s)
+        clock[0] += 7.0
+        return {"ok": False, "error": "timeout"}
+
+    try:
+        fswarm_quality.exec_agx({"id": "t1"}, "audit", timeout_s=15, cfg=cfg, mcphub_fn=_slow_agx)
+        raise AssertionError("Expected AGX ladder budget exhaustion")
+    except RuntimeError:
+        pass
+    assert len(seen_timeouts) == 2  # 3rd model skipped once remaining budget <= 2s
+    assert all(t <= 17 for t in seen_timeouts)
+
+    # Dispatch enforces task_timeout_s & skips downstream backends when budget exhausted
+    real_mono = time.monotonic
+    dclock = [real_mono()]
+    monkeypatch.setattr(fswarm_orchestrator.time, "monotonic", lambda: dclock[0])
+    called: list[str] = []
+
+    def _slow_exec(backend: str, *_a, timeout_s: int = 30, **_kw):
+        called.append(f"{backend}:{timeout_s}")
+        dclock[0] += 14.0
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(fswarm_orchestrator, "_exec_backend", _slow_exec)
+    res = fswarm_orchestrator.dispatch_fswarm(
+        "audit",
+        subtasks=[{"id": "s1", "title": "Sec", "prompt": "check", "domain": "security", "read_only": True}],
+        cfg=cfg, force_mode="zero_host_dag", strict_zero_host=True, persist=False, timeout_s=15,
+    )
+    assert res["ok"] is False
+    assert res["results"][0]["needs_local_fallback"] is False
+    assert res["results"][0]["strict_zero_host"] is True
+    assert len(called) == 1
+    assert any(a.get("skipped") == "budget_exhausted" for a in res["results"][0]["attempts"])
+
+
+def test_run_swarm_review_strict_zero_host_and_cli_flags(tmp_path: Path, monkeypatch) -> None:
+    repo = _make_sample_repo(tmp_path)
+    seen: dict = {}
+
+    def _fake_dispatch(_goal, *, subtasks, **kwargs):
+        seen["kwargs"] = kwargs
+        seen["subtasks"] = subtasks
+        return {"ok": True, "results": [], "fallback_tasks": []}
+
+    monkeypatch.setattr(swarm_review, "dispatch_fswarm", _fake_dispatch)
+    res = swarm_review.run_swarm_review(
+        repo, pillars="bugs,docs", strict_zero_host=True, timeout_s=60, cfg=config_store.default_config(),
+    )
+    assert res["native_swarm_audits"] == []
+    assert seen["kwargs"]["strict_zero_host"] is True
+    assert seen["kwargs"]["timeout_s"] == 60
+    assert {s["id"].split("-audit-")[1] for s in seen["subtasks"]} == {"bugs-logic-flow", "docs-readme"}
+
+
+def test_mcp_server_concurrent_ping_not_blocked_by_slow_tool(monkeypatch) -> None:
+    import io
+    import time
+
+    def _slow_handle(req: dict):
+        if req.get("method") == "tools/call":
+            time.sleep(0.35)
+            return {"jsonrpc": "2.0", "id": req["id"], "result": {"content": []}}
+        return {"jsonrpc": "2.0", "id": req["id"], "result": {}}
+
+    monkeypatch.setattr(mcp_server, "handle_request", _slow_handle)
+    stdin_data = (
+        json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "slow"}}) + "\n"
+        + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}) + "\n"
+    )
+    buf = io.StringIO()
+    monkeypatch.setattr(mcp_server.sys, "stdin", io.StringIO(stdin_data))
+    monkeypatch.setattr(mcp_server.sys, "stdout", buf)
+    assert mcp_server.main() == 0
+    replies = [json.loads(line) for line in buf.getvalue().splitlines() if line.strip()]
+    assert [r["id"] for r in replies] == [2, 1]
+
