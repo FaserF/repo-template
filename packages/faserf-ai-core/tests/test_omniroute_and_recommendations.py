@@ -7,9 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 import faserf_ai_core
+import pytest
 from faserf_ai_core.omniroute import (
     CASCADE_MODELS,
     ActivityAdaptiveRefreshGate,
