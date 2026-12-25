@@ -65,6 +65,7 @@ data class NotificationEnvelope(
     val dismissId: String = "",
     val threadId: String = "",
     val topic: String = "smarthome",
+    val snoozeTopic: String = "",
     val title: String = "",
     val message: String = "",
     val badge: String = "",
@@ -86,7 +87,9 @@ data class NotificationEnvelope(
     val liveCard: LiveCardSpec? = null,
 ) {
     val effectiveId: String get() = replaceTag.ifBlank { id }
+    val effectiveSnoozeTopic: String get() = snoozeTopic.trim().ifBlank { topic.trim().ifBlank { "general" } }
     val isSilentHud: Boolean get() = silent || triageTier == TriageTier.SILENT
+    val allowSnooze: Boolean get() = !isSilentHud && (triageTier == TriageTier.AMBIENT || triageTier == TriageTier.NORMAL)
     val resolvedAccentHex: String
         get() = accentHex.ifBlank {
             when (triageTier) {
@@ -99,7 +102,7 @@ data class NotificationEnvelope(
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id).put("replace_tag", replaceTag).put("dismiss_id", dismissId).put("thread_id", threadId)
-        put("topic", topic).put("title", title).put("message", message).put("badge", badge)
+        put("topic", topic).put("snooze_topic", snoozeTopic).put("title", title).put("message", message).put("badge", badge)
         put("occurrence_count", occurrenceCount.coerceAtLeast(1)).put("triage_tier", triageTier.wireName)
         put("silent", isSilentHud).put("expandable_details", expandableDetails).put("accent_hex", accentHex)
         put("media_url", mediaUrl).put("url", url).put("callback_url", callbackUrl).put("channel", channel)
@@ -123,6 +126,7 @@ data class NotificationEnvelope(
                 dismissId = obj.str("dismiss_id", "dismissId"),
                 threadId = obj.str("thread_id", "threadId"),
                 topic = obj.optString("topic").trim().ifBlank { "smarthome" },
+                snoozeTopic = obj.str("snooze_topic", "snoozeTopic"),
                 title = obj.optString("title").trim(),
                 message = obj.str("message", "body"),
                 badge = obj.str("badge", "source_label"),

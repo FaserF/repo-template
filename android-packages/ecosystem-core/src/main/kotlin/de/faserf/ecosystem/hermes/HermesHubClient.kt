@@ -107,6 +107,24 @@ class HermesHubClient(
     suspend fun sendChat(message: String, miniApp: HermesMiniAppId = HermesMiniAppId.CHATS): JSONObject? =
         postJson("/api/v1/chat", JSONObject().put("message", message).put("surface", miniApp.name.lowercase()))
 
+    suspend fun pushLauncherInsights(batch: JSONObject): JSONObject? {
+        val resp = postJson(HermesEndpoints.LAUNCHER_INSIGHTS, batch)
+        if (resp == null) {
+            enqueueOffline(
+                HermesCommandItem(
+                    id = "insights_${System.currentTimeMillis()}",
+                    miniApp = HermesMiniAppId.MEMORY,
+                    payloadJson = batch.toString(),
+                    createdAtMs = System.currentTimeMillis(),
+                ),
+            )
+        }
+        return resp
+    }
+
+    suspend fun fetchLauncherEnrichment(deviceRole: String, weekday: Int, hour: Int): JSONObject? =
+        getJson("${HermesEndpoints.LAUNCHER_ENRICHMENT}?device_role=$deviceRole&weekday=$weekday&hour=$hour")
+
     suspend fun flushOutbox(): Int {
         val items = drainOffline()
         if (items.isEmpty()) return 0

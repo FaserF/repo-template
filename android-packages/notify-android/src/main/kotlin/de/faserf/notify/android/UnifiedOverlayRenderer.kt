@@ -20,6 +20,8 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import de.faserf.notify.NotificationEnvelope
 import de.faserf.notify.NotifyAction
+import de.faserf.notify.snooze.SnoozePreset
+import java.util.Locale
 
 enum class OverlayAnchor(val wireName: String, val androidGravity: Int) {
     TOP_END("top_end", Gravity.TOP or Gravity.END),
@@ -45,6 +47,8 @@ data class OverlayRenderModel(
     val etaLabel: String,
     val expandableDetails: String,
     val actions: List<NotifyAction>,
+    val allowSnooze: Boolean = false,
+    val snoozeTopic: String = "",
     val silentHudPill: Boolean,
     val interactive: Boolean,
     val accentHex: String,
@@ -55,6 +59,7 @@ data class OverlayRenderModel(
 data class OverlayCallbacks(
     val onAction: (envelope: NotificationEnvelope, action: NotifyAction) -> Unit = { _, _ -> },
     val onDismiss: (envelope: NotificationEnvelope) -> Unit = {},
+    val onSnooze: (envelope: NotificationEnvelope, preset: SnoozePreset) -> Unit = { _, _ -> },
     val onDetailsToggled: (expanded: Boolean) -> Unit = {},
     val onNavigationFeedback: () -> Unit = {},
 )
@@ -88,8 +93,10 @@ object UnifiedOverlayRenderer {
             etaLabel = eta,
             expandableDetails = details,
             actions = cappedActions,
+            allowSnooze = !silentPill && envelope.allowSnooze,
+            snoozeTopic = envelope.effectiveSnoozeTopic,
             silentHudPill = silentPill,
-            interactive = !silentPill && (cappedActions.isNotEmpty() || details.isNotEmpty()),
+            interactive = !silentPill && (cappedActions.isNotEmpty() || details.isNotEmpty() || envelope.allowSnooze),
             accentHex = normalizeHexColor(envelope.resolvedAccentHex),
             anchor = OverlayAnchor.fromWire(envelope.position),
             durationMs = envelope.durationSeconds.coerceIn(2, 120) * 1000L,
@@ -181,6 +188,29 @@ object UnifiedOverlayRenderer {
             }
             root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(12) })
         }
+        if (model.allowSnooze) {
+            val isGerman = Locale.getDefault().language.equals("de", ignoreCase = true)
+            val footer = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val dayLabel = if (isGerman) "Heute Ruhe" else "Mute today"
+            val weekLabel = if (isGerman) "7 Tage Pause" else "Mute 7 days"
+            val dayChip = buildSubtleSnoozeChip(context, dayLabel, accent, surface, muted, dp(10), dp(28)) {
+                callbacks.onSnooze(envelope, SnoozePreset.REST_OF_DAY)
+            }
+            val sep = buildText(context, " · ", 11f, Color.argb(120, 148, 163, 184), 1)
+            val weekChip = buildSubtleSnoozeChip(context, weekLabel, accent, surface, muted, dp(10), dp(28)) {
+                callbacks.onSnooze(envelope, SnoozePreset.ONE_WEEK)
+            }
+            footer.addView(dayChip)
+            footer.addView(sep)
+            footer.addView(weekChip)
+            root.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(6)
+                gravity = Gravity.END
+            })
+        }
         return root
     }
 
@@ -213,6 +243,21 @@ object UnifiedOverlayRenderer {
                 }
             }
             setOnClickListener { onClick(this) }
+        }
+    }
+
+    private fun buildSubtleSnoozeChip(context: Context, label: String, accent: Int, surface: Int, muted: Int, radiusPx: Int, minHeightPx: Int, onClick: () -> Unit): TextView {
+        val states = arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(android.R.attr.state_pressed), intArrayOf())
+        return TextView(context).apply {
+            text = label; textSize = 11f; gravity = Gravity.CENTER; minHeight = minHeightPx; setPadding(16, 4, 16, 4)
+            isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+            setTextColor(ColorStateList(states, intArrayOf(surface, surface, muted)))
+            background = StateListDrawable().apply {
+                addState(states[0], roundedShape(0xFFCBD5E1.toInt(), radiusPx, 1, accent))
+                addState(states[1], roundedShape(0xFFCBD5E1.toInt(), radiusPx, 1, accent))
+                addState(states[2], roundedShape(Color.argb(24, 148, 163, 184), radiusPx, 1, Color.argb(44, 148, 163, 184)))
+            }
+            setOnClickListener { onClick() }
         }
     }
 

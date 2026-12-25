@@ -32,6 +32,8 @@ object HermesEndpoints {
     const val GAMESEERR_DISCOVER = "/api/v1/gameseerr/discover"
     const val SHOP_DRAFTS = "/api/v1/shop/drafts"
     const val PWA_APPS = "/api/v1/pwa/apps"
+    const val LAUNCHER_INSIGHTS = "/api/v1/launcher/insights"
+    const val LAUNCHER_ENRICHMENT = "/api/v1/launcher/enrichment"
 }
 
 /**
@@ -362,6 +364,16 @@ class HermesDomainClient(
 
     suspend fun getPwaApps(): DomainResult<List<PwaAppEntry>> =
         fetchCached(HermesEndpoints.PWA_APPS, parser = HermesDomainParsers::parsePwaApps, fallback = emptyList())
+
+    suspend fun getLauncherEnrichment(deviceRole: String, weekday: Int, hour: Int): JSONObject? {
+        val path = "${HermesEndpoints.LAUNCHER_ENRICHMENT}?device_role=$deviceRole&weekday=$weekday&hour=$hour"
+        val live = hub.getJson(path)
+        if (live != null) {
+            cache.put(HermesEndpoints.LAUNCHER_ENRICHMENT, live)
+            return live
+        }
+        return cache.get(HermesEndpoints.LAUNCHER_ENRICHMENT)
+    }
 
     fun enqueueMutation(miniApp: HermesMiniAppId, payload: JSONObject) {
         val now = clockMs()
