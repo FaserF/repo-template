@@ -1,0 +1,8 @@
+on post-fs-data
+    mount none /lxcfs/proc/meminfo /proc/meminfo bind
+    mount none /lxcfs/proc/cpuinfo /proc/cpuinfo bind
+    mount none /lxcfs/proc/stat /proc/stat bind
+    mount none /lxcfs/proc/uptime /proc/uptime bind
+    mount none /lxcfs/proc/loadavg /proc/loadavg bind
+    mount none /lxcfs/proc/swaps /proc/swaps bind
+    mount none /lxcfs/proc/diskstats /proc/diskstats bind

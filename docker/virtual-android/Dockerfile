@@ -1,12 +1,17 @@
-# Thin multi-arch Virtual Android 15 image for FaserF CI, Dell Precision, Oracle VM, and local dev.
-# Built atop redroid/redroid:15.0.0_64only-latest (Android rootfs; no host package manager inside).
-FROM redroid/redroid:15.0.0_64only-latest
+# Multi-arch Virtual Android image for FaserF CI, Dell Precision, Oracle VM, and local dev.
+# - amd64 (GitHub CI): Android 16 via teddynight/redroid16 (includes remote-android/redroid-patches#5 fix)
+# - arm64 (Oracle VM): Android 15 via redroid/redroid (avoids redroid-doc#869 InputManagerGlobal NPE on ARM64)
+FROM teddynight/redroid16:latest AS base-amd64
+FROM redroid/redroid:15.0.0_64only-latest AS base-arm64
 
-LABEL org.opencontainers.image.title="FaserF Virtual Android 15" \
-      org.opencontainers.image.description="Prebuilt Redroid Android 15 testbed for FaserF CI, CLI, and AI agents" \
+FROM base-${TARGETARCH}
+
+LABEL org.opencontainers.image.title="FaserF Virtual Android" \
+      org.opencontainers.image.description="Prebuilt Redroid testbed (Android 16 amd64 / Android 15 arm64) with lxcfs support for FaserF CI, CLI, and AI agents" \
       org.opencontainers.image.source="https://github.com/FaserF/repo-template" \
       org.opencontainers.image.licenses="MIT"
 
+COPY --chmod=0644 redroid-lxcfs.rc /vendor/etc/init/redroid-lxcfs.rc
 COPY provision-android.sh /opt/faserf/provision-android.sh
 
 CMD ["androidboot.redroid_gpu_mode=guest", "androidboot.use_memfd=1"]
