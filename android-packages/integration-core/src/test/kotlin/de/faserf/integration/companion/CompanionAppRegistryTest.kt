@@ -11,9 +11,9 @@ import org.junit.Test
 class CompanionAppRegistryTest {
 
     @Test
-    fun catalogContainsAll18UniqueSpecs() {
+    fun catalogContainsAll24UniqueSpecs() {
         val specs = CompanionAppCatalog.specs
-        assertEquals(18, specs.size)
+        assertEquals(24, specs.size)
         val ids = specs.map { it.id }
         assertEquals(ids.size, ids.toSet().size)
         val expected = setOf(
@@ -21,6 +21,7 @@ class CompanionAppRegistryTest {
             "antigravity", "bitwarden", "google_calendar", "google_clock",
             "google_files", "google_gemini", "google_news", "google_maps",
             "mydealz", "reddit", "shielddns_pwa", "aegisbot_pwa", "home_assistant",
+            "finance_hub", "drillisch", "wikijs_pwa", "paperless_pwa", "komodo_pwa", "omniroute_pwa",
         )
         assertEquals(expected, ids.toSet())
     }
@@ -29,6 +30,7 @@ class CompanionAppRegistryTest {
     fun revancedAndMorpheHavePriorityOverStockYouTubeAndMusic() {
         val yt = CompanionAppCatalog.findById("youtube")!!
         val stockYtIndex = yt.packageCandidates.indexOf("com.google.android.youtube")
+        assertTrue(yt.packageCandidates.indexOf("org.smarttube.stable") in 0 until stockYtIndex)
         assertTrue(yt.packageCandidates.indexOf("app.revanced.android.youtube") in 0 until stockYtIndex)
         assertTrue(yt.packageCandidates.indexOf("app.morphe.android.youtube") in 0 until stockYtIndex)
 
@@ -36,6 +38,7 @@ class CompanionAppRegistryTest {
         val stockYtmIndex = ytm.packageCandidates.indexOf("com.google.android.apps.youtube.music")
         assertTrue(ytm.packageCandidates.indexOf("app.revanced.android.apps.youtube.music") in 0 until stockYtmIndex)
         assertTrue(ytm.packageCandidates.indexOf("app.morphe.android.apps.youtube.music") in 0 until stockYtmIndex)
+        assertTrue(ytm.packageCandidates.indexOf("com.google.android.youtube.tvmusic") in 0 until stockYtmIndex)
     }
 
     @Test

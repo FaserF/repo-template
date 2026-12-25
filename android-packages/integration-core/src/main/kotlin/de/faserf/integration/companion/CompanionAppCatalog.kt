@@ -39,7 +39,11 @@ object CompanionAppCatalog {
         ),
         CompanionAppSpec(
             id = "youtube", displayName = "YouTube", category = CompanionCategory.MEDIA,
-            packageCandidates = listOf("app.revanced.android.youtube", "app.rvx.android.youtube", "app.morphe.android.youtube", "com.google.android.youtube"),
+            packageCandidates = listOf(
+                "org.smarttube.stable", "org.smarttube.beta",
+                "app.revanced.android.youtube", "app.rvx.android.youtube", "app.morphe.android.youtube",
+                "com.google.android.youtube.tv", "com.google.android.youtube",
+            ),
             iconKey = "video", searchUriTemplate = "https://www.youtube.com/results?search_query={q}",
             quickActions = listOf(
                 CompanionAction("yt_subs", "Subscriptions", "Latest videos from your channels", "video", deepLinkUri = "https://www.youtube.com/feed/subscriptions"),
@@ -50,7 +54,7 @@ object CompanionAppCatalog {
             id = "yt_music", displayName = "YouTube Music", category = CompanionCategory.MEDIA,
             packageCandidates = listOf(
                 "app.revanced.android.apps.youtube.music", "app.rvx.android.apps.youtube.music",
-                "app.morphe.android.apps.youtube.music", "com.google.android.apps.youtube.music",
+                "app.morphe.android.apps.youtube.music", "com.google.android.youtube.tvmusic", "com.google.android.apps.youtube.music",
             ),
             iconKey = "music", searchUriTemplate = "https://music.youtube.com/search?q={q}",
             quickActions = listOf(
@@ -62,6 +66,7 @@ object CompanionAppCatalog {
             id = "antigravity", displayName = "Antigravity", category = CompanionCategory.AI_AGENT,
             packageCandidates = listOf("com.google.antigravity"), iconKey = "bolt",
             quickActions = listOf(
+                CompanionAction("agy_ha_app", "Open Hybrid App", "Native HA KPIs & Ingress Web UI", "bolt", internalRoute = "ha_app:antigravity"),
                 CompanionAction("agy_fleet", "Fleet Status", "Inspect active agents & tasks", "bolt", internalRoute = "antigravity_fleet"),
                 CompanionAction("agy_open", "Open App", "Launch Antigravity companion", "open"),
             ),
@@ -170,6 +175,60 @@ object CompanionAppCatalog {
                 CompanionAction("ha_controls", "Smart Home Controls", "Quick lights, rooms & climate", "home", internalRoute = "smart_home"),
                 CompanionAction("ha_mute_location", "Mute Location Warning", "Configure persistent notification rule", "mute", internalRoute = "notif_blocker_ha"),
                 CompanionAction("ha_open", "Open HA App", "Launch official Home Assistant", "open"),
+            ),
+        ),
+        CompanionAppSpec(
+            id = "finance_hub", displayName = "Finance Hub", category = CompanionCategory.PRODUCTIVITY,
+            packageCandidates = emptyList(), iconKey = "tag",
+            quickActions = listOf(
+                CompanionAction("fh_open", "Open Finance Hub", "Native KPIs & HA panel", "tag", internalRoute = "ha_app:finance_hub"),
+            ),
+        ),
+        CompanionAppSpec(
+            id = "drillisch", displayName = "Drillisch", category = CompanionCategory.NETWORK,
+            packageCandidates = emptyList(), iconKey = "dns",
+            quickActions = listOf(
+                CompanionAction("drillisch_open", "Data & Tariff", "Live mobile data & billing cycle", "dns", internalRoute = "ha_app:drillisch"),
+            ),
+        ),
+        CompanionAppSpec(
+            id = "wikijs_pwa", displayName = "Wiki.js", category = CompanionCategory.PRODUCTIVITY,
+            packageCandidates = emptyList(), iconKey = "news", isPwa = true,
+            pwaKeywords = listOf("wikijs", "wiki.js", "wiki"),
+            quickActions = listOf(
+                CompanionAction("wiki_home", "Open Wiki", "Browse documentation", "news", pwaPath = "/"),
+                CompanionAction("wiki_new", "New Page", "Create a new wiki page", "add", pwaPath = "/e/new"),
+                CompanionAction("wiki_ha", "HA Overview", "Optional HA metrics", "bolt", internalRoute = "ha_app:wikijs_pwa"),
+            ),
+        ),
+        CompanionAppSpec(
+            id = "paperless_pwa", displayName = "Paperless", category = CompanionCategory.PRODUCTIVITY,
+            packageCandidates = emptyList(), iconKey = "folder", isPwa = true,
+            pwaKeywords = listOf("paperless", "paperless-ngx"),
+            quickActions = listOf(
+                CompanionAction("pl_docs", "Documents", "Browse archived documents", "folder", pwaPath = "/documents"),
+                CompanionAction("pl_upload", "Upload / Inbox", "Review incoming scans", "download", pwaPath = "/documents?tags__id__all="),
+                CompanionAction("pl_ha", "HA Counters", "Live inbox & document KPIs", "bolt", internalRoute = "ha_app:paperless_pwa"),
+            ),
+        ),
+        CompanionAppSpec(
+            id = "komodo_pwa", displayName = "Komodo", category = CompanionCategory.SECURITY,
+            packageCandidates = emptyList(), iconKey = "shield", isPwa = true,
+            pwaKeywords = listOf("komodo"),
+            quickActions = listOf(
+                CompanionAction("komodo_stacks", "Stacks", "Inspect Docker stacks", "shield", pwaPath = "/stacks"),
+                CompanionAction("komodo_servers", "Servers", "Monitor fleet nodes", "dns", pwaPath = "/servers"),
+                CompanionAction("komodo_ha", "HA Overview", "Live stack & alert KPIs", "bolt", internalRoute = "ha_app:komodo_pwa"),
+            ),
+        ),
+        CompanionAppSpec(
+            id = "omniroute_pwa", displayName = "OmniRoute", category = CompanionCategory.AI_AGENT,
+            packageCandidates = emptyList(), iconKey = "ai", isPwa = true,
+            pwaKeywords = listOf("omniroute", "omni-route"),
+            quickActions = listOf(
+                CompanionAction("omni_dash", "Dashboard", "Open LLM routing dashboard", "ai", pwaPath = "/dashboard"),
+                CompanionAction("omni_models", "Models & Logs", "Inspect active routes & logs", "logs", pwaPath = "/logs"),
+                CompanionAction("omni_ha", "HA Metrics", "Live quota & latency KPIs", "bolt", internalRoute = "ha_app:omniroute_pwa"),
             ),
         ),
     )
