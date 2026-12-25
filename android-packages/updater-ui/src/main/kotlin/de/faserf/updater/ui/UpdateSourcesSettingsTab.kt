@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -104,10 +105,17 @@ fun UpdateSourcesSettingsTab(
                             Text(stringResource(R.string.update_settings_bg_notifs_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(stringResource(R.string.update_settings_bg_notifs_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = settings.backgroundNotificationsEnabled, onCheckedChange = onToggleBackgroundNotifications)
+                        Switch(
+                            checked = settings.backgroundNotificationsEnabled,
+                            onCheckedChange = onToggleBackgroundNotifications,
+                            modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                        )
                     }
                     if (!settings.notificationPermissionGranted) {
-                        Button(onClick = onRequestNotificationPermission, modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = onRequestNotificationPermission,
+                            modifier = Modifier.fillMaxWidth().let { if (isTv) it.faserfFocus(CircleShape) else it },
+                        ) {
                             Text(stringResource(R.string.update_settings_enable_notifs_cta))
                         }
                     }
@@ -133,6 +141,7 @@ fun UpdateSourcesSettingsTab(
                             checked = settings.includePrerelease || settings.isDevBuild,
                             enabled = !settings.isDevBuild,
                             onCheckedChange = onTogglePrerelease,
+                            modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
                         )
                     }
                 }
@@ -148,12 +157,19 @@ fun UpdateSourcesSettingsTab(
                             Text(stringResource(R.string.update_settings_metered_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(stringResource(R.string.update_settings_metered_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = settings.wifiOnlyMeteredGuard, onCheckedChange = onToggleMeteredGuard)
+                        Switch(
+                            checked = settings.wifiOnlyMeteredGuard,
+                            onCheckedChange = onToggleMeteredGuard,
+                            modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                        )
                     }
                     if (Build.VERSION.SDK_INT >= 37 && settings.localNetworkPermissionNeeded) {
                         Spacer(Modifier.height(2.dp))
                         Text(stringResource(R.string.update_settings_local_net_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OutlinedButton(onClick = onRequestLocalNetworkPermission, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = onRequestLocalNetworkPermission,
+                            modifier = Modifier.fillMaxWidth().let { if (isTv) it.faserfFocus(CircleShape) else it },
+                        ) {
                             Text(stringResource(R.string.update_settings_local_net_cta))
                         }
                     }
@@ -173,7 +189,10 @@ fun UpdateSourcesSettingsTab(
                             Text(stringResource(R.string.update_settings_ignored_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                             Text("v${ignoredVersion.removePrefix("v")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        OutlinedButton(onClick = onResetIgnoredVersion) { Text(stringResource(R.string.update_settings_ignored_reset)) }
+                        OutlinedButton(
+                            onClick = onResetIgnoredVersion,
+                            modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                        ) { Text(stringResource(R.string.update_settings_ignored_reset)) }
                     }
                 }
             }

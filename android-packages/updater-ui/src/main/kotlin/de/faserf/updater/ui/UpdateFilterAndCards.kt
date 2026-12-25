@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.m3.Markdown
+import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.updater.DetectionState
 import de.faserf.updater.InstallPhase
 import de.faserf.updater.ManagedUpdateItem
@@ -71,6 +73,7 @@ internal fun UpdateHeroCard(
     isChecking: Boolean,
     onCheckAll: () -> Unit,
     onUpdateAll: () -> Unit,
+    isTv: Boolean = false,
 ) {
     val hasUpdates = availableCount > 0
     Card(
@@ -114,13 +117,20 @@ internal fun UpdateHeroCard(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (hasUpdates) {
-                    Button(onClick = onUpdateAll) {
+                    Button(
+                        onClick = onUpdateAll,
+                        modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                    ) {
                         Icon(Icons.Rounded.CloudDownload, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.update_action_update_all))
                     }
                 }
-                OutlinedButton(onClick = onCheckAll, enabled = !isChecking) {
+                OutlinedButton(
+                    onClick = onCheckAll,
+                    enabled = !isChecking,
+                    modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                ) {
                     Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.update_action_check_all))
@@ -135,6 +145,7 @@ internal fun MorpheServerCard(
     lastRun: MorpheBuildRunStatus?,
     onRebuildAll: () -> Unit,
     onOpenRunUrl: (String) -> Unit,
+    isTv: Boolean = false,
 ) {
     val running = lastRun?.isRunning == true
     val conclusion = lastRun?.conclusion
@@ -160,11 +171,18 @@ internal fun MorpheServerCard(
                 Text(badgeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (lastRun != null && lastRun.htmlUrl.isNotBlank()) {
-                IconButton(onClick = { onOpenRunUrl(lastRun.htmlUrl) }) {
+                IconButton(
+                    onClick = { onOpenRunUrl(lastRun.htmlUrl) },
+                    modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                ) {
                     Icon(Icons.Rounded.OpenInNew, contentDescription = "Open run")
                 }
             }
-            OutlinedButton(onClick = onRebuildAll, enabled = !running) {
+            OutlinedButton(
+                onClick = onRebuildAll,
+                enabled = !running,
+                modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+            ) {
                 Text(if (running) "Running" else "Rebuild")
             }
         }
@@ -180,6 +198,7 @@ internal fun UpdateItemCard(
     onCancel: () -> Unit,
     onSkip: (() -> Unit)?,
     onOpenManual: (String) -> Unit,
+    isTv: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -221,15 +240,15 @@ internal fun UpdateItemCard(
                     Text(versionLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
                 }
                 if (item.isInProgress()) {
-                    IconButton(onClick = onCancel) { Icon(Icons.Rounded.Close, contentDescription = "Cancel") }
+                    IconButton(onClick = onCancel, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Icon(Icons.Rounded.Close, contentDescription = "Cancel") }
                 } else if (isUnavailable && item.canInstallWhenMissing && item.supportsRemoteTrigger) {
-                    OutlinedButton(onClick = onAction) { Text(stringResource(R.string.update_action_install_new)) }
+                    OutlinedButton(onClick = onAction, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_install_new)) }
                 } else if (item.challengeRequired && item.manualFallbackUrl.isNotBlank() && item.downloadUrl.isBlank()) {
-                    OutlinedButton(onClick = { onOpenManual(item.manualFallbackUrl) }) { Text(stringResource(R.string.update_action_store)) }
+                    OutlinedButton(onClick = { onOpenManual(item.manualFallbackUrl) }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_store)) }
                 } else if (item.hasUpdate && item.supportsRemoteTrigger) {
-                    Button(onClick = onAction) { Text(stringResource(R.string.update_action_install)) }
+                    Button(onClick = onAction, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_install)) }
                 } else if (item.changelogMarkdown.isNotBlank()) {
-                    IconButton(onClick = { expanded = !expanded }) {
+                    IconButton(onClick = { expanded = !expanded }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) {
                         Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
                     }
                 }
@@ -279,7 +298,7 @@ internal fun UpdateItemCard(
                     Markdown(content = item.changelogMarkdown)
                     if (onSkip != null && item.hasUpdate) {
                         Spacer(Modifier.height(4.dp))
-                        TextButton(onClick = onSkip) { Text(stringResource(R.string.update_action_skip_version)) }
+                        TextButton(onClick = onSkip, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_skip_version)) }
                     }
                 }
             }

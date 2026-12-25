@@ -49,6 +49,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -184,8 +187,9 @@ fun FaserfOtaUpdateScreen(
             userScrollEnabled = !isTv && tabIds.size > 1,
             key = { idx -> tabIds[idx] },
         ) { pageIdx ->
+            val isCurrentPage = pageIdx == pagerState.currentPage
             when (tabIds[pageIdx]) {
-                "fleet" -> Box(Modifier.fillMaxSize()) { fleetTabContent?.invoke() }
+                "fleet" -> Box(Modifier.fillMaxSize().focusProperties { canFocus = isCurrentPage }) { fleetTabContent?.invoke() }
                 "sources" -> if (settingsModel != null) {
                     UpdateSourcesSettingsTab(
                         settings = settingsModel,
@@ -198,20 +202,24 @@ fun FaserfOtaUpdateScreen(
                         onResetIgnoredVersion = onResetIgnoredVersion,
                         ignoredVersion = model.ignoredVersion,
                         isTv = isTv,
+                        modifier = Modifier.focusProperties { canFocus = isCurrentPage },
                     )
                 }
-                else -> DeviceUpdateTabContent(
-                    model = model,
-                    isTv = isTv,
-                    focusChangelog = focusChangelog,
-                    onCheck = onCheck,
-                    onDownload = onDownload,
-                    onInstall = onInstall,
-                    onCancel = onCancel,
-                    onRequestPermission = onRequestPermission,
-                    onIgnoreVersion = onIgnoreVersion,
-                    onOpenReleasePage = onOpenReleasePage,
-                )
+                else -> Box(Modifier.fillMaxSize().focusProperties { canFocus = isCurrentPage }) {
+                    DeviceUpdateTabContent(
+                        model = model,
+                        isTv = isTv,
+                        isActivePage = isCurrentPage,
+                        focusChangelog = focusChangelog,
+                        onCheck = onCheck,
+                        onDownload = onDownload,
+                        onInstall = onInstall,
+                        onCancel = onCancel,
+                        onRequestPermission = onRequestPermission,
+                        onIgnoreVersion = onIgnoreVersion,
+                        onOpenReleasePage = onOpenReleasePage,
+                    )
+                }
             }
         }
     }
@@ -221,6 +229,7 @@ fun FaserfOtaUpdateScreen(
 private fun DeviceUpdateTabContent(
     model: OtaUpdateUiModel,
     isTv: Boolean,
+    isActivePage: Boolean = true,
     focusChangelog: Boolean,
     onCheck: () -> Unit,
     onDownload: () -> Unit,
@@ -230,6 +239,14 @@ private fun DeviceUpdateTabContent(
     onIgnoreVersion: (() -> Unit)?,
     onOpenReleasePage: (() -> Unit)?,
 ) {
+    val primaryActionFocus = remember { FocusRequester() }
+    LaunchedEffect(isTv, isActivePage, model.phase) {
+        if (isTv && isActivePage) {
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(80L)
+            runCatching { primaryActionFocus.requestFocus() }
+        }
+    }
     val bottomInset = LocalBottomBarInsetDp.current
     val hPad = if (isTv) 32.dp else 16.dp
     val listState = rememberLazyListState()
@@ -278,6 +295,7 @@ private fun DeviceUpdateTabContent(
             DeviceOtaHeroCard(
                 model = model,
                 isTv = isTv,
+                primaryActionFocus = primaryActionFocus,
                 onCheck = onCheck,
                 onDownload = onDownload,
                 onInstall = onInstall,
@@ -344,6 +362,7 @@ private fun DeviceUpdateTabContent(
 private fun DeviceOtaHeroCard(
     model: OtaUpdateUiModel,
     isTv: Boolean,
+    primaryActionFocus: FocusRequester = remember { FocusRequester() },
     onCheck: () -> Unit,
     onDownload: () -> Unit,
     onInstall: () -> Unit,
@@ -425,15 +444,18 @@ private fun DeviceOtaHeroCard(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val primaryMod = Modifier.weight(1f).let {
+                    if (isTv) it.focusRequester(primaryActionFocus).faserfFocus(CircleShape) else it
+                }
                 when (model.phase) {
                     OtaUiPhase.Idle, OtaUiPhase.Current -> Button(
                         onClick = onCheck,
-                        modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(CircleShape) else it },
+                        modifier = primaryMod,
                     ) { Text(stringResource(R.string.update_check_for_updates)) }
                     OtaUiPhase.Available -> {
                         Button(
                             onClick = onDownload,
-                            modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(CircleShape) else it },
+                            modifier = primaryMod,
                         ) { Text(stringResource(R.string.update_download_cta, model.downloadSizeLabel?.let { " ($it)" }.orEmpty())) }
                         if (onIgnoreVersion != null) {
                             OutlinedButton(
@@ -444,11 +466,11 @@ private fun DeviceOtaHeroCard(
                     }
                     OtaUiPhase.Ready -> Button(
                         onClick = onInstall,
-                        modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(CircleShape) else it },
+                        modifier = primaryMod,
                     ) { Text(stringResource(R.string.update_install_now)) }
                     OtaUiPhase.Checking, OtaUiPhase.Downloading, OtaUiPhase.Verifying, OtaUiPhase.Installing -> OutlinedButton(
                         onClick = onCancel,
-                        modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(CircleShape) else it },
+                        modifier = primaryMod,
                     ) { Text(stringResource(R.string.update_action_cancel)) }
                 }
             }

@@ -138,6 +138,7 @@ fun CentralizedUpdateScreen(
                     isChecking = isChecking,
                     onCheckAll = onCheckAll,
                     onUpdateAll = { onUpdateAll(partitioned.active.filter { it.hasUpdate }) },
+                    isTv = isTv,
                 )
             }
 
@@ -147,6 +148,7 @@ fun CentralizedUpdateScreen(
                         lastRun = morpheLastRun,
                         onRebuildAll = onTriggerMorpheRebuild,
                         onOpenRunUrl = onOpenUrl,
+                        isTv = isTv,
                     )
                 }
             }
@@ -251,6 +253,7 @@ fun CentralizedUpdateScreen(
                         onCancel = { onCancelItem(item) },
                         onSkip = if (item.category == UpdateCategory.FLEET_HA) ({ onSkipItem(item) }) else null,
                         onOpenManual = onOpenUrl,
+                        isTv = isTv,
                     )
                 }
             }

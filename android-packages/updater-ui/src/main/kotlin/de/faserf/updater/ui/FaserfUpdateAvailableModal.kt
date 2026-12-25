@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -98,7 +99,11 @@ fun FaserfUpdateAvailableModal(
 
     val primaryFocus = remember { FocusRequester() }
     LaunchedEffect(isTv) {
-        if (isTv) runCatching { primaryFocus.requestFocus() }
+        if (isTv) {
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(80L)
+            runCatching { primaryFocus.requestFocus() }
+        }
     }
 
     val targetVersion = model.availableVersion.orEmpty().removePrefix("v")
@@ -117,7 +122,8 @@ fun FaserfUpdateAvailableModal(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xB8030712))
-            .clickable(enabled = !isBusy, onClick = onDismissLater),
+            .focusProperties { canFocus = false }
+            .then(if (!isTv) Modifier.clickable(enabled = !isBusy, onClick = onDismissLater) else Modifier),
         contentAlignment = if (isTv) Alignment.Center else Alignment.BottomCenter,
     ) {
         if (isTv) {

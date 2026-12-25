@@ -44,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -85,7 +86,11 @@ fun FaserfAppUpdatedModal(
     BackHandler(onBack = onDismiss)
     val primaryFocus = remember { FocusRequester() }
     LaunchedEffect(isTv) {
-        if (isTv) runCatching { primaryFocus.requestFocus() }
+        if (isTv) {
+            androidx.compose.runtime.withFrameNanos { }
+            kotlinx.coroutines.delay(80L)
+            runCatching { primaryFocus.requestFocus() }
+        }
     }
     val formattedDate = remember(releaseDate) { formatIsoReleaseDate(releaseDate) }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
@@ -94,7 +99,8 @@ fun FaserfAppUpdatedModal(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xB8030712))
-            .clickable(onClick = onDismiss),
+            .focusProperties { canFocus = false }
+            .then(if (!isTv) Modifier.clickable(onClick = onDismiss) else Modifier),
         contentAlignment = if (isTv) Alignment.Center else Alignment.BottomCenter,
     ) {
         if (isTv) {
@@ -104,8 +110,7 @@ fun FaserfAppUpdatedModal(
                 modifier = Modifier
                     .fillMaxWidth(0.90f)
                     .fillMaxHeight(0.86f)
-                    .border(1.dp, Color(0x3834D399), RoundedCornerShape(30.dp))
-                    .clickable(enabled = false) {},
+                    .border(1.dp, Color(0x3834D399), RoundedCornerShape(30.dp)),
             ) {
                 Column(modifier = Modifier.fillMaxSize().padding(26.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     UpdatedModalHeader(previousVersion, currentVersion, formattedDate, isTv = true)
