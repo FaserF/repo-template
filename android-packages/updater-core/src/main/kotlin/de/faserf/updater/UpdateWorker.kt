@@ -3,6 +3,8 @@ package de.faserf.updater
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -55,12 +57,14 @@ class UpdateWorker(
         val policy = AutoUpdatePolicy.fromWire(inputData.getString("policy"))
         val flavor = inputData.getString("flavor")?.takeIf { it.isNotBlank() }
         val abi = inputData.getString("abi")?.takeIf { it.isNotBlank() }
+            ?: Build.SUPPORTED_ABIS.firstOrNull()?.takeIf { it.isNotBlank() }
         if (policy == AutoUpdatePolicy.OFF) return Result.success()
 
         val pm = applicationContext.packageManager
+        val isTv = pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
         val installed = pm.getPackageInfo(applicationContext.packageName, 0).versionName.orEmpty()
         val updateRepo = UpdateRepository(UpdateCacheStore(applicationContext), appName = applicationContext.packageName, appVersion = installed)
-        return when (val res = updateRepo.check(repo, installed, channel, abi = abi, flavor = flavor)) {
+        return when (val res = updateRepo.check(repo, installed, channel, abi = abi, flavor = flavor, isTv = isTv)) {
             is AppUpdateCheck.Available -> {
                 UpdateNotifications.showAvailable(applicationContext, applicationContext.applicationInfo.loadLabel(pm).toString(), res.target.tagName)
                 if (policy == AutoUpdatePolicy.DOWNLOAD || policy == AutoUpdatePolicy.AUTO_INSTALL) {
