@@ -110,6 +110,22 @@ def test_ssh_exec_retries_and_falls_back_on_255(tmp_path: Path, monkeypatch) -> 
     assert res["attempts"] == 3
 
 
+def test_discover_ssh_hosts_auto_matches_prefixed_ssh_config_alias(tmp_path: Path, monkeypatch) -> None:
+    home = tmp_path / "home"
+    (home / ".ssh").mkdir(parents=True)
+    (home / ".ssh" / "config").write_text("Host oracle-vm\n  HostName example.invalid\n", encoding="utf-8")
+    monkeypatch.setattr(Path, "home", classmethod(lambda _cls: home))
+    _write_cfg(
+        tmp_path,
+        monkeypatch,
+        prefer="ssh-first",
+        hosts=[{"alias": "oracle", "ssh_host": "oracle", "fallback_hosts": [], "mcphub_tool": "", "role": "primary-vm", "require_approval": False}],
+    )
+    hosts = {h["alias"]: h for h in ssh_client.discover_ssh_hosts()}
+    assert hosts["oracle"]["ssh_host"] == "oracle-vm"
+    assert "oracle" in hosts["oracle"]["fallback_hosts"]
+
+
 def test_ssh_exec_does_not_retry_non_255_remote_error(tmp_path: Path, monkeypatch) -> None:
     _write_cfg(tmp_path, monkeypatch, prefer="ssh-first")
     calls: list[str] = []

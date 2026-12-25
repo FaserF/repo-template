@@ -47,6 +47,7 @@ from issue_reporter_service import (  # noqa: E402
     list_drafts,
     submit_draft,
 )
+from mcphub_proxy import call_mcphub_tool  # noqa: E402
 from omniroute_client import chat_completion  # noqa: E402
 from paseo_client import paseo_spawn  # noqa: E402
 from prompt_optimizer import optimize_prompt  # noqa: E402
@@ -220,6 +221,12 @@ def _build_parser() -> argparse.ArgumentParser:
     ssh_push.add_argument("remote_dir")
     ssh_push.add_argument("--timeout", type=int, default=60)
     ssh_push.add_argument("--approved", action="store_true")
+
+    mh_p = sub.add_parser("mcphub", help="Call MCPHub ($smart) gateway tools")
+    mh_c = mh_p.add_subparsers(dest="action", required=True).add_parser("call")
+    mh_c.add_argument("tool_name")
+    mh_c.add_argument("args_json", nargs="?", default="{}")
+    mh_c.add_argument("--timeout", type=int, default=30)
 
     syn_p = sub.add_parser("sync-platforms", help="Export skills & rules to opencode/paseo/kilo")
     syn_p.add_argument("--platform", choices=("opencode", "paseo", "kilo"), required=True)
@@ -466,6 +473,11 @@ def main(argv: list[str] | None = None) -> int:
         res = ssh_exec(args.host, args.command, timeout_s=args.timeout, approved=args.approved)
         _print_json(res)
         return 0 if res.get("ok") else int(res.get("exit_code") or 1)
+
+    if args.cmd == "mcphub":
+        res = call_mcphub_tool(args.tool_name, json.loads(args.args_json or "{}"), timeout_s=args.timeout)
+        _print_json(res)
+        return 0 if res.get("ok", True) and not res.get("error") else 1
 
     if args.cmd == "sync-platforms":
         _print_json(sync_platform(args.platform, args.target, dry_run=args.dry_run))

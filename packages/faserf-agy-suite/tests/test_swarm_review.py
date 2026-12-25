@@ -93,9 +93,10 @@ def test_plan_swarm_review_official_pattern_and_aliases(tmp_path: Path) -> None:
     assert plan["enable_monitor"] is True
     assert plan["enable_final_reviewer"] is True
     sp = plan["swarm_pane_plan"]
-    assert "monitor" in sp["tasks"]
-    assert "verifier" in sp["tasks"]
-    assert "final-reviewer" in sp["tasks"]
+    pfx = plan["worker_prefix"]
+    assert f"{pfx}-monitor" in sp["tasks"]
+    assert f"{pfx}-verifier" in sp["tasks"]
+    assert f"{pfx}-reviewer" in sp["tasks"]
     assert all(len(t["tasks"]) > 0 for t in sp["threads"])
 
 
@@ -122,7 +123,10 @@ def test_run_swarm_review_dry_run_and_mocked_dispatch(tmp_path: Path, monkeypatc
 
     monkeypatch.setattr(swarm_review, "dispatch_fswarm", _fake_dispatch)
     res = swarm_review.run_swarm_review(repo, pillars="bugs,docs", dry_run=False, cfg=config_store.default_config())
-    assert len(captured["subtasks"]) == 2
+    assert len(captured["subtasks"]) == 1
+    assert captured["subtasks"][0]["id"].endswith("-audit-docs-readme")
+    assert len(res["native_swarm_audits"]) == 1
+    assert res["native_swarm_audits"][0]["pillar"] == "bugs-logic-flow"
     assert captured["repo"] == str(repo.resolve())
     assert "LOCAL_FALLBACK" in res["markdown"]
     assert "Found raise e" in res["markdown"]
@@ -203,4 +207,53 @@ def test_reusable_caller_workflow_not_flagged_for_timeout(tmp_path: Path) -> Non
     )
     sigs = swarm_review.scan_repo_signals(repo)
     assert not any("timeout-minutes" in h for h in sigs["ci-tests-coverage"]["hits"])
+
+
+def test_v141_hybrid_first_prefix_and_test_vendor_detection(tmp_path: Path, monkeypatch) -> None:
+    repo = tmp_path / "smarthome-launcher"
+    (repo / "app" / "src" / "main").mkdir(parents=True)
+    (repo / "app" / "src" / "test").mkdir(parents=True)
+    (repo / "ui").mkdir(parents=True)
+    (repo / "settings.gradle.kts").write_text('rootProject.name = "sl"\n', encoding="utf-8")
+    (repo / "app" / "src" / "main" / "Main.kt").write_text("fun main() {}\n", encoding="utf-8")
+    (repo / "app" / "src" / "test" / "MainTest.kt").write_text("class MainTest {}\n", encoding="utf-8")
+    (repo / "ui" / "ui-core.js").write_text("eval('x');\n" * 520, encoding="utf-8")
+
+    cfg = config_store.default_config()
+    cfg["modules"]["relay"]["mode"] = "off"
+    monkeypatch.setattr(swarm_review, "resolve_execution_mode", lambda *_a, **_kw: "hybrid_native_swarm")
+    plan = swarm_review.plan_swarm_review(repo, pillars="all", cfg=cfg)
+    assert plan["worker_prefix"] == "sl"
+    assert plan["is_external_repo"] is True
+    assert plan["repo_profile"]["has_tests"] is True
+    assert plan["signals"]["ci-tests-coverage"]["test_files"] == 1
+    assert not any("ui-core.js" in h for h in plan["signals"]["bugs-logic-flow"]["hits"])
+    assert all(f["workspace"] == "inherit" and f["disjoint_ownership_required"] for f in plan["phase3_fixers"])
+    by_pillar = {a["pillar"]: a["execution"] for a in plan["phase1_audits"]}
+    assert by_pillar["docs-readme"] == "fswarm"
+    assert by_pillar["security-guard"] == "fswarm"
+    assert by_pillar["bugs-logic-flow"] == "native_swarm"
+    assert any(k.startswith("sl-") for k in plan["swarm_pane_plan"]["tasks"])
+
+    calls: list[list[dict]] = []
+
+    def _fake_dispatch(_goal, *, subtasks, **_kw):
+        calls.append(subtasks)
+        return {"ok": True, "results": [], "fallback_tasks": []}
+
+    monkeypatch.setattr(swarm_review, "dispatch_fswarm", _fake_dispatch)
+    res = swarm_review.run_swarm_review(repo, pillars="all", cfg=cfg)
+    assert len(calls) == 1
+    assert {s["id"] for s in calls[0]} == {f"sl-audit-{p}" for p in plan["hybrid_offload_pillars"]}
+    assert any(a["pillar"] == "bugs-logic-flow" for a in res["native_swarm_audits"])
+
+
+def test_v141_cli_mcphub_call(monkeypatch, capsys) -> None:
+    import suite_cli
+
+    monkeypatch.setattr(suite_cli, "call_mcphub_tool", lambda name, args, timeout_s=30: {"ok": True, "tool": name, "args": args, "timeout": timeout_s})
+    rc = suite_cli.main(["mcphub", "call", "jellyfin-info", '{"x":1}', "--timeout", "12"])
+    assert rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out == {"ok": True, "tool": "jellyfin-info", "args": {"x": 1}, "timeout": 12}
 

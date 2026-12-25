@@ -11,14 +11,19 @@ from config_store import load_config
 from fswarm_orchestrator import dispatch_fswarm, resolve_execution_mode
 from swarm_review_profiles import (
     ALL_PILLARS,
+    HYBRID_OFFLOAD_PILLARS,
     IGNORE_DIRS,
     PILLAR_ALIASES,
     PILLAR_SPECS,
+    build_live_prechecks,
     default_live_adapters,
     detect_extended_archetype,
     is_caller_only_workflow,
+    is_test_file,
+    is_vendored_or_generated,
     scan_specialist_line,
     select_pillars_for_profile,
+    slugify_repo_prefix,
 )
 
 __all__ = [
@@ -175,7 +180,12 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
         "repo_type": repo_type,
         "languages": languages,
         "has_ui": has_ui,
-        "has_tests": (root / "tests").is_dir() or (root / "frontend" / "package.json").is_file() or bool(list(root.glob("*Tests*"))),
+        "has_tests": (
+            (root / "tests").is_dir()
+            or (root / "frontend" / "package.json").is_file()
+            or bool(list(root.glob("*Tests*")))
+            or any(is_test_file(p.relative_to(root).as_posix(), p.name) for p in _iter_repo_files(root))
+        ),
         "workflows": workflows,
         "docs": docs,
         "verify_commands": cmds,
@@ -197,9 +207,12 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
     for fpath in files:
         rel = fpath.relative_to(root).as_posix()
         ext = fpath.suffix.lower()
-        is_test = "/tests/" in f"/{rel}" or rel.startswith("tests/") or ".test." in fpath.name or fpath.name.startswith("test_") or "Tests/" in rel
+        is_test = is_test_file(rel, fpath.name)
+        is_vendor = is_vendored_or_generated(rel, fpath.name)
         is_workflow = rel.startswith(".github/workflows/") and ext in (".yml", ".yaml")
         is_doc = ext == ".md"
+        if is_vendor and not is_workflow and not is_doc:
+            continue
         if ext in _CODE_EXTS:
             if is_test:
                 test_count += 1
@@ -321,6 +334,10 @@ def plan_swarm_review(
     signals = scan_repo_signals(root, profile)
     fswarm_mode = resolve_execution_mode(active_cfg, force_mode=force_fswarm_mode)
     live_adapters = default_live_adapters(active_cfg)
+    worker_prefix = slugify_repo_prefix(profile["name"])
+    is_external = root != Path.cwd().resolve()
+    fixer_workspace = "inherit" if is_external else "share"
+    offload_pillars = sorted(p for p in selected if p in HYBRID_OFFLOAD_PILLARS)
 
     audits: list[dict[str, Any]] = []
     fixers: list[dict[str, Any]] = []
@@ -328,31 +345,42 @@ def plan_swarm_review(
         spec = PILLAR_SPECS[pillar]
         sig = signals[pillar]
         hit_preview = "; ".join(sig["hits"][:6]) or "none detected in fast pre-scan"
+        exec_target = "fswarm" if (fswarm_mode == "zero_host_dag" or pillar in HYBRID_OFFLOAD_PILLARS) else "native_swarm"
         prompt = (
             f"[{pillar}] Audit repo '{profile['name']}' ({profile['repo_type']}, langs={profile['languages']}). "
             f"Checklist: {spec['checklist']} Pre-scan signals ({len(sig['hits'])}): {hit_preview}. "
             "Return prioritized P0-P3 findings with exact file paths, line numbers, root cause, and concrete minimal fix."
         )
-        audits.append({"id": f"audit-{pillar}", "pillar": pillar, "title": f"Audit: {spec['title']}", "domain": spec["domain"], "repo": str(root), "workspace": "inherit", "model_hint": "auto/smart", "signals_count": len(sig["hits"]), "signals": sig, "prompt": prompt})
-        fixers.append({"id": f"fix-{pillar}", "pillar": pillar, "title": f"Fix: {spec['title']}", "workspace": "share", "ownership": spec["ownership"]})
+        audits.append({
+            "id": f"{worker_prefix}-audit-{pillar}", "pillar": pillar, "title": f"Audit: {spec['title']}",
+            "domain": spec["domain"], "repo": str(root), "workspace": "inherit", "execution": exec_target,
+            "model_hint": "auto/smart", "signals_count": len(sig["hits"]), "signals": sig, "prompt": prompt,
+        })
+        fixers.append({
+            "id": f"{worker_prefix}-fix-{pillar}", "pillar": pillar, "title": f"Fix: {spec['title']}",
+            "workspace": fixer_workspace, "disjoint_ownership_required": is_external, "ownership": spec["ownership"],
+        })
 
-    task_map = {a["pillar"]: a["title"] for a in audits}
+    task_map = {f"{worker_prefix}-{a['pillar']}": a["title"] for a in audits}
+    mon_id, ver_id, rev_id = f"{worker_prefix}-monitor", f"{worker_prefix}-verifier", f"{worker_prefix}-reviewer"
     if sr_cfg.get("enable_monitor", True):
-        task_map["monitor"] = "Stall monitor (swarm_monitor 3m cron)"
-    task_map["verifier"] = "Run builds, lint, types, tests & coverage"
+        task_map[mon_id] = "Stall monitor (swarm_monitor 3m cron)"
+    task_map[ver_id] = "Run builds, lint, types, tests & coverage"
     if sr_cfg.get("enable_final_reviewer", True):
-        task_map["final-reviewer"] = "Independent adversarial diff gate"
+        task_map[rev_id] = "Independent adversarial diff gate"
 
     threads = [
-        {"id": "t-product", "title": "UI/UX, Docs & Live Ops", "goal": "Polish UI/motion, docs, parity, and live system ops.", "tasks": [p for p in selected if p in ("ui-ux-motion", "docs-readme", "feature-parity", "ha-live-ops", "jellyfin-live-ops")]},
-        {"id": "t-quality", "title": "Security, Logic, Efficiency & CI", "goal": "Harden security, fix bugs, save power & expand CI/coverage.", "tasks": [p for p in selected if p in ("security-guard", "bugs-logic-flow", "efficiency-power", "ci-tests-coverage")]},
-        {"id": "t-gate", "title": "Verify & Final Gate", "goal": "Verify checks green and pass independent diff review.", "tasks": [k for k in ("verifier", "final-reviewer", "monitor") if k in task_map]},
+        {"id": "t-product", "title": "UI/UX, Docs & Live Ops", "goal": "Polish UI/motion, docs, parity, and live system ops.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("ui-ux-motion", "docs-readme", "feature-parity", "ha-live-ops", "jellyfin-live-ops")]},
+        {"id": "t-quality", "title": "Security, Logic, Efficiency & CI", "goal": "Harden security, fix bugs, save power & expand CI/coverage.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("security-guard", "bugs-logic-flow", "efficiency-power", "ci-tests-coverage")]},
+        {"id": "t-gate", "title": "Verify & Final Gate", "goal": "Verify checks green and pass independent diff review.", "tasks": [k for k in (ver_id, rev_id, mon_id) if k in task_map]},
     ]
     threads = [t for t in threads if t["tasks"]]
 
     return {
         "ok": True, "repo": str(root), "repo_profile": profile, "mode": mode, "fswarm_mode": fswarm_mode,
+        "worker_prefix": worker_prefix, "is_external_repo": is_external, "hybrid_offload_pillars": offload_pillars,
         "pillars": selected, "skipped_pillars": skipped, "live_adapters": live_adapters,
+        "live_prechecks": build_live_prechecks(profile, live_adapters),
         "enable_browser_checks": bool(sr_cfg.get("enable_browser_checks", True)) and profile["has_ui"],
         "enable_monitor": bool(sr_cfg.get("enable_monitor", True)),
         "enable_final_reviewer": bool(sr_cfg.get("enable_final_reviewer", True)),
@@ -366,8 +394,8 @@ def plan_swarm_review(
             "Assign strictly disjoint file ownership per fixer worker; commit atomically after every completed subtask.",
         ],
         "phase3_fixers": fixers,
-        "phase4_verifier": {"id": "verifier", "commands": profile["verify_commands"], "browser_check": bool(sr_cfg.get("enable_browser_checks", True)) and profile["has_ui"]},
-        "phase5_final_reviewer": {"id": "final-reviewer", "rule": "Read-only independent gatekeeper. Never edited Phase 3 files. Reviews full git diff against active pillars, Dec 2026 standards, efficiency/power, coverage delta, and privacy rules. Must post APPROVE before [done]."},
+        "phase4_verifier": {"id": ver_id, "commands": profile["verify_commands"], "browser_check": bool(sr_cfg.get("enable_browser_checks", True)) and profile["has_ui"]},
+        "phase5_final_reviewer": {"id": rev_id, "rule": "Read-only independent gatekeeper. Never edited Phase 3 files. Reviews full git diff against active pillars, Dec 2026 standards, efficiency/power, coverage delta, and privacy rules. Must post APPROVE before [done]."},
     }
 
 
@@ -412,18 +440,20 @@ def run_swarm_review(
     """Plan and execute read-only external pillar audits via /fswarm, flagging local fallbacks honestly."""
     active_cfg = cfg or load_config()
     plan = plan_swarm_review(repo_path, pillars=pillars, mode=mode, force_fswarm_mode=force_fswarm_mode, cfg=active_cfg)
+    fswarm_audits = [a for a in plan["phase1_audits"] if a.get("execution") == "fswarm"]
+    native_audits = [a for a in plan["phase1_audits"] if a.get("execution") != "fswarm"]
     subtasks = [
         {"id": a["id"], "title": a["title"], "prompt": a["prompt"], "domain": a["domain"], "repo": a["repo"], "model_hint": "auto/smart"}
-        for a in plan["phase1_audits"]
+        for a in fswarm_audits
     ]
-    if dry_run:
-        res = {**plan, "dry_run": True, "dispatch": {"ok": True, "dry_run": True, "results": [], "fallback_tasks": []}}
+    if dry_run or not subtasks:
+        res = {**plan, "dry_run": dry_run, "native_swarm_audits": native_audits, "dispatch": {"ok": True, "dry_run": dry_run, "results": [], "fallback_tasks": []}}
     else:
         dispatch = dispatch_fswarm(
             f"Swarm review audit for {plan['repo_profile']['name']}",
-            subtasks=subtasks, cfg=active_cfg, force_mode=force_fswarm_mode or "zero_host_dag",
+            subtasks=subtasks, cfg=active_cfg, force_mode="zero_host_dag",
             repo=plan["repo"], persist=True,
         )
-        res = {**plan, "dry_run": False, "dispatch": dispatch}
+        res = {**plan, "dry_run": False, "native_swarm_audits": native_audits, "dispatch": dispatch}
     res["markdown"] = format_review_markdown(res)
     return res

@@ -15,7 +15,10 @@ Run `/swarm-review` to analyze, plan, fix, harden CI/test coverage, verify, and 
   ```bash
   python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" review plan [repo_path] --pillars all --mode autopilot
   python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" review run [repo_path] --pillars all --mode audit-only --format markdown
+  python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" mcphub call <tool_name> '{}'
   ```
+
+- **Hybrid-First Routing (v1.4.1):** Above 15% quota, `docs-readme`, `ci-tests-coverage`, `security-guard`, and `feature-parity` read-only audits offload automatically to `/fswarm` (`execution: "fswarm"`), while deep code/UI/live-ops audits, disjoint fixes, and `final-reviewer` run on native `/swarm` (`<prefix>-*` worker IDs; `workspace="inherit"` for external repos). Below 15% quota or during Emergency Relay, all pillars switch automatically to `zero_host_dag`.
 
 - **MCP:** `suite_swarm_review_plan(repo_path=..., pillars=..., mode=...)` and `suite_swarm_review_run(...)`
 - **GitHub Bot:** `@faserf-hermes-agent swarm-review [audit|autofix] [pillars]` or `/swarm-review` (dispatches `reusable-swarm-review.yml`)

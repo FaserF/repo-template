@@ -230,3 +230,63 @@ def is_caller_only_workflow(text: str) -> bool:
     uses_reusable = bool(re.search(r"^\s+uses:\s*(?:\./\.github/workflows/|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/\.github/workflows/)", text, re.M))
     has_runs_on = bool(re.search(r"^\s+runs-on:", text, re.M))
     return uses_reusable and not has_runs_on
+
+
+HYBRID_OFFLOAD_PILLARS: frozenset[str] = frozenset({
+    "docs-readme",
+    "ci-tests-coverage",
+    "security-guard",
+    "feature-parity",
+})
+
+_VENDOR_NAME_RE = re.compile(r"(?:\.min\.(?:js|css)|\.bundle\.js|^ui-core(?:-lit)?\.(?:js|css))$", re.I)
+_TEST_NAME_RE = re.compile(r"(?:\.test\.|\.spec\.|^test_.*|_test\.go$|Test\.(?:kt|java)$|Tests\.cs$)")
+
+
+def is_test_file(rel: str, name: str) -> bool:
+    """Detect test files across Python, JS/TS, Go, Gradle/Android, and C#/.NET."""
+    padded = f"/{rel}"
+    if any(tok in padded for tok in ("/tests/", "/src/test/", "/src/androidTest/", "/__tests__/", "Tests/")):
+        return True
+    if rel.startswith("tests/"):
+        return True
+    return bool(_TEST_NAME_RE.search(name))
+
+
+def is_vendored_or_generated(rel: str, name: str) -> bool:
+    """Skip vendored bundles, license HTML, and generated static assets during signal scans."""
+    padded = f"/{rel}"
+    if any(tok in padded for tok in ("/assets/licenses/", "/static/", "/vendor/")):
+        return True
+    return bool(_VENDOR_NAME_RE.search(name))
+
+
+def slugify_repo_prefix(name: str, max_len: int = 10) -> str:
+    """Return a short lowercase swarm roster prefix for a repository name."""
+    parts = [p for p in re.split(r"[^a-zA-Z0-9]+", name.lower()) if p]
+    if not parts:
+        return "repo"
+    if len(parts) >= 2:
+        abbr = "".join(p[0] for p in parts[:4])
+        if len(abbr) >= 2:
+            return abbr[:max_len]
+    return re.sub(r"[^a-z0-9]", "", parts[0])[:max_len] or "repo"
+
+
+def build_live_prechecks(profile: dict[str, Any], live_adapters: dict[str, Any]) -> list[dict[str, str]]:
+    """Build mandatory live pre-checks for ha-config and jellyfin-plugin archetypes."""
+    rtype = str(profile.get("repo_type") or "")
+    out: list[dict[str, str]] = []
+    if rtype == "ha-config":
+        ha = live_adapters.get("ha") or {}
+        host = str(ha.get("ssh_host") or "ha")
+        btool = str(ha.get("backup_tool") or "home-assistant-ha_manage_backup")
+        out.append({"id": "ha-backup-first", "required": "true", "command": f"mcphub:{btool} (fallback: ssh {host} \"ha backups new --name pre-swarm-review\")"})
+        out.append({"id": "ha-core-check", "required": "true", "command": f"ssh {host} \"ha core check\""})
+    elif rtype == "jellyfin-plugin":
+        jf = live_adapters.get("jellyfin") or {}
+        host = str(jf.get("ssh_host") or "oracle")
+        out.append({"id": "jf-system-info", "required": "true", "command": f"mcphub:{jf.get('info_tool') or 'jellyfin-jellyfin_get_system_info'}"})
+        if not str(jf.get("plugin_dir") or "").strip():
+            out.append({"id": "jf-discover-plugin-dir", "required": "true", "command": f"ssh {host} \"docker inspect jellyfin --format '{{{{range .Mounts}}}}{{{{.Source}}}} -> {{{{.Destination}}}}{{{{println}}}}{{{{end}}}}'\""})
+    return out

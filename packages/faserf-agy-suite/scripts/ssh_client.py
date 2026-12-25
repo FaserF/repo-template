@@ -133,6 +133,21 @@ def discover_ssh_hosts(*, include_ssh_config: bool = True) -> list[dict[str, Any
         except OSError as exc:
             logger.debug("Could not parse ~/.ssh/config: %s", exc)
 
+    # Auto-link config aliases (e.g. 'oracle' -> 'oracle-vm', 'dell' -> 'dell-worker')
+    ssh_cfg_aliases = [k for k, v in by_alias.items() if v.get("source") == "ssh_config"]
+    for alias, entry in by_alias.items():
+        if entry.get("source") != "config" or entry.get("ssh_host") in ssh_cfg_aliases:
+            continue
+        pref = f"{alias.lower()}-"
+        matches = [a for a in ssh_cfg_aliases if a.lower().startswith(pref)]
+        if matches:
+            entry["ssh_host"] = matches[0]
+            fb = list(entry.get("fallback_hosts") or [])
+            for extra in (*matches[1:], alias):
+                if extra != entry["ssh_host"] and extra not in fb:
+                    fb.append(extra)
+            entry["fallback_hosts"] = fb
+
     return list(by_alias.values())
 
 
