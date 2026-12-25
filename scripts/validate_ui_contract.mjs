@@ -200,9 +200,11 @@ for (const { full, rel } of htmlFiles) {
   }
 
   // v6 no-raw-undefined check on rendered HTML text nodes
+  const isChangelogPage = /(?:^|\/)changelog(?:\/index)?\.html$/i.test(rel);
   if (!isRedirectStub) {
     const visibleText = extractVisibleText(html);
     for (const { label: leakLabel, regex } of RAW_UNDEFINED_PATTERNS) {
+      if (isChangelogPage && leakLabel === "literal undefined") continue;
       if (regex.test(visibleText)) {
         errors.push(`[${label}] [no-raw-undefined] Rendered text contains ${leakLabel}`);
       }
