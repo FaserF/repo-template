@@ -125,15 +125,19 @@ def validate_capability_manifest(
         return ["$: manifest must be a JSON object"]
 
     resolved = _resolve_schema_path(schema_path)
+    used_jsonschema = False
     if resolved is not None:
         if not resolved.is_file():
             return [f"schema not found: {resolved}"]
-        errors.extend(_validate_with_jsonschema(manifest, resolved))
-        if errors:
-            # Still run duplicate/pairing checks below only if structure is iterable.
-            raw_caps = manifest.get("capabilities")
-            if not isinstance(raw_caps, list):
-                return errors
+        import importlib.util
+
+        if importlib.util.find_spec("jsonschema") is not None:
+            used_jsonschema = True
+            errors.extend(_validate_with_jsonschema(manifest, resolved))
+            if errors:
+                raw_caps = manifest.get("capabilities")
+                if not isinstance(raw_caps, list):
+                    return errors
 
     raw_caps = manifest.get("capabilities")
     if not isinstance(raw_caps, list):
@@ -178,7 +182,7 @@ def validate_capability_manifest(
                 errors.append(msg)
 
         # Fallback structural checks when jsonschema is unavailable or schema omitted.
-        if resolved is None:
+        if not used_jsonschema:
             for field in ("title", "description"):
                 val = entry.get(field)
                 if not isinstance(val, str) or not val.strip():
