@@ -66,6 +66,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: desktop-e2e-${{ github.workflow }}-${{ github.ref }}
@@ -127,7 +128,7 @@ jobs:
           }
 
           Write-Host "Installing $($installer.FullName) silently into $installDir"
-          $installProc = Start-Process -FilePath $installer.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$installDir" -Wait -PassThru
+          $installProc = Start-Process -FilePath $installer.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/NORUN=1", "/DIR=$installDir" -Wait -PassThru
           if ($installProc.ExitCode -ne 0) {
             throw "Silent installer exited with code $($installProc.ExitCode)"
           }
@@ -238,6 +239,8 @@ jobs:
         env:
           GRADLE_TASK: ${{ inputs.gradle_test_task }}
           DESKTOP_DIR: ${{ inputs.desktop_dir }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -n "$DESKTOP_DIR" ]; then
             cd "$DESKTOP_DIR"

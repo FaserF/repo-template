@@ -1,23 +1,32 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.ui
 
-import de.faserf.tvremote.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,7 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -37,10 +53,10 @@ import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.designsystem.tokens.FaserfEcoAccents
+import de.faserf.tvremote.R
 import de.faserf.tvremote.input.InputPadMode
 import de.faserf.tvremote.input.RemoteNowPlayingBar
-import de.faserf.tvremote.input.StreamingQuickDockRow
-import de.faserf.tvremote.input.UhidPointerAndGamepad
+import de.faserf.tvremote.input.StreamingPreset
 import de.faserf.tvremote.transport.RemoteKey
 
 @Composable
@@ -52,57 +68,95 @@ internal fun RemoteTabUi(
     var showKeyboard by remember { mutableStateOf(false) }
     var textDraft by remember { mutableStateOf("") }
     val volumeEnabled = !state.nowPlaying.fixedHdmiVolume
+    val haptics = LocalHapticFeedback.current
+
+    fun sendWithHaptic(key: RemoteKey, heavy: Boolean = false) {
+        haptics.performHapticFeedback(
+            if (heavy) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove,
+        )
+        callbacks.onSendKey(key)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (state.pinnedStreaming.isNotEmpty()) {
-            StreamingQuickDockRow(state.pinnedStreaming, tier, callbacks.onLaunchStreaming)
+            StreamingPillDock(state.pinnedStreaming, callbacks.onLaunchStreaming)
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            InputPadMode.entries.forEach { mode ->
-                val active = state.inputMode == mode
-                GlassSurface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .faserfFocus(shape = RoundedCornerShape(12.dp))
-                        .clickable { callbacks.onModeChange(mode) },
-                    tier = tier,
-                    shape = RoundedCornerShape(12.dp),
-                    fill = if (active) FaserfEcoAccents.App.accent else FaserfDarkColors.Surface2,
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                        Text(mode.name, color = FaserfDarkColors.Text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        }
+        ModeSegmentedPills(state.inputMode, callbacks.onModeChange)
 
-        GlassSurface(tier = tier, shape = RoundedCornerShape(22.dp), fill = FaserfDarkColors.Surface) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             when (state.inputMode) {
-                InputPadMode.DPAD -> DpadCluster(callbacks.onSendKey, tier)
-                InputPadMode.TOUCHPAD, InputPadMode.POINTER -> TouchpadSurface(state.inputMode, callbacks.onSendKey)
-                InputPadMode.GAMEPAD -> GamepadSurface(callbacks.onSendKey, tier)
+                InputPadMode.DPAD -> CircularDpadWheel(
+                    onDirection = { sendWithHaptic(it, heavy = false) },
+                    onCenter = { sendWithHaptic(RemoteKey.DPAD_CENTER, heavy = true) },
+                )
+                InputPadMode.TOUCHPAD, InputPadMode.POINTER -> InteractiveSwipeTouchpad(
+                    mode = state.inputMode,
+                    tier = tier,
+                    onSwipeKey = { sendWithHaptic(it, heavy = false) },
+                    onTapOk = { sendWithHaptic(RemoteKey.DPAD_CENTER, heavy = true) },
+                    onLongPressMenu = { sendWithHaptic(RemoteKey.MENU, heavy = true) },
+                )
+                InputPadMode.GAMEPAD -> ExpressiveGamepadCluster(tier = tier, onKey = { sendWithHaptic(it) })
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            RemoteKeyButton("Back", Modifier.weight(1f), tier) { callbacks.onSendKey(RemoteKey.BACK) }
-            RemoteKeyButton("Home", Modifier.weight(1f), tier) { callbacks.onSendKey(RemoteKey.HOME) }
-            RemoteKeyButton("Menu", Modifier.weight(1f), tier) { callbacks.onSendKey(RemoteKey.MENU) }
-            RemoteKeyButton("Type", Modifier.weight(1f), tier) { showKeyboard = true }
+        GlassSurface(
+            tier = tier,
+            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+            fill = FaserfDarkColors.Surface2,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ControlIconButton(
+                    icon = Icons.Rounded.PowerSettingsNew,
+                    label = stringResource(R.string.tvr_action_power),
+                    tint = FaserfDarkColors.Err,
+                    onClick = { sendWithHaptic(RemoteKey.POWER, heavy = true) },
+                )
+                ControlIconButton(
+                    icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                    label = stringResource(R.string.tvr_action_back),
+                    onClick = { sendWithHaptic(RemoteKey.BACK) },
+                )
+                ControlIconButton(
+                    icon = Icons.Rounded.Home,
+                    label = stringResource(R.string.tvr_action_home),
+                    onClick = { sendWithHaptic(RemoteKey.HOME) },
+                )
+                ControlIconButton(
+                    icon = Icons.Rounded.Menu,
+                    label = stringResource(R.string.tvr_action_menu),
+                    onClick = { sendWithHaptic(RemoteKey.MENU) },
+                )
+                ControlIconButton(
+                    icon = Icons.Rounded.Keyboard,
+                    label = stringResource(R.string.tvr_action_keyboard),
+                    onClick = { showKeyboard = true },
+                )
+            }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            RemoteKeyButton("Vol-", Modifier.weight(1f), tier, enabled = volumeEnabled) { callbacks.onSendKey(RemoteKey.VOLUME_DOWN) }
-            RemoteKeyButton("Mute", Modifier.weight(1f), tier, enabled = volumeEnabled) { callbacks.onSendKey(RemoteKey.VOLUME_MUTE) }
-            RemoteKeyButton("Vol+", Modifier.weight(1f), tier, enabled = volumeEnabled) { callbacks.onSendKey(RemoteKey.VOLUME_UP) }
-        }
+        VolumePillRocker(
+            enabled = volumeEnabled,
+            tier = tier,
+            onVolDown = { sendWithHaptic(RemoteKey.VOLUME_DOWN) },
+            onMute = { sendWithHaptic(RemoteKey.VOLUME_MUTE, heavy = true) },
+            onVolUp = { sendWithHaptic(RemoteKey.VOLUME_UP) },
+        )
         if (!volumeEnabled) {
             Text(
-                "HDMI fixed volume detected — adjust volume on your TV or receiver.",
+                text = stringResource(R.string.tvr_hdmi_fixed_volume),
                 color = FaserfDarkColors.TextMuted,
                 fontSize = 11.sp,
             )
@@ -111,30 +165,46 @@ internal fun RemoteTabUi(
         RemoteNowPlayingBar(
             state = state.nowPlaying,
             glassTier = tier,
-            onSendKey = callbacks.onSendKey,
+            onSendKey = { sendWithHaptic(it) },
             onSearchYouTube = callbacks.onSearchYouTube,
             onOpenInMediaHub = callbacks.onOpenInMediaHub,
         )
+        Spacer(Modifier.height(6.dp))
     }
 
     if (showKeyboard) {
         Dialog(onDismissRequest = { showKeyboard = false }) {
-            GlassSurface(tier = tier, shape = RoundedCornerShape(18.dp), fill = FaserfDarkColors.Surface) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.tvr_send_text_tv), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold)
+            GlassSurface(
+                tier = tier,
+                shape = RoundedCornerShape(TvRemoteDesignTokens.SheetRadius),
+                fill = FaserfDarkColors.Surface,
+            ) {
+                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.tvr_send_text_tv),
+                        color = FaserfDarkColors.Text,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                    )
                     OutlinedTextField(
                         value = textDraft,
                         onValueChange = { textDraft = it },
+                        placeholder = { Text(stringResource(R.string.tvr_send_text_hint)) },
                         singleLine = true,
+                        shape = RoundedCornerShape(TvRemoteDesignTokens.GroupRadius),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                         TextButton(onClick = { showKeyboard = false }) { Text(stringResource(R.string.tvr_action_cancel)) }
-                        Button(onClick = {
-                            callbacks.onSendText(textDraft)
-                            textDraft = ""
-                            showKeyboard = false
-                        }) { Text(stringResource(R.string.tvr_action_send)) }
+                        Spacer(Modifier.size(6.dp))
+                        Button(
+                            onClick = {
+                                if (textDraft.isNotBlank()) callbacks.onSendText(textDraft)
+                                textDraft = ""
+                                showKeyboard = false
+                            },
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                        ) { Text(stringResource(R.string.tvr_action_send)) }
                     }
                 }
             }
@@ -143,68 +213,88 @@ internal fun RemoteTabUi(
 }
 
 @Composable
-private fun DpadCluster(onSendKey: (RemoteKey) -> Unit, tier: FaserfGlassTier) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+private fun StreamingPillDock(pinned: List<StreamingPreset>, onLaunch: (StreamingPreset) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        RemoteKeyButton("▲", Modifier.fillMaxWidth(0.36f), tier) { onSendKey(RemoteKey.DPAD_UP) }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            RemoteKeyButton("◀", Modifier.weight(1f), tier) { onSendKey(RemoteKey.DPAD_LEFT) }
-            RemoteKeyButton("OK", Modifier.weight(1f), tier) { onSendKey(RemoteKey.DPAD_CENTER) }
-            RemoteKeyButton("▶", Modifier.weight(1f), tier) { onSendKey(RemoteKey.DPAD_RIGHT) }
-        }
-        RemoteKeyButton("▼", Modifier.fillMaxWidth(0.36f), tier) { onSendKey(RemoteKey.DPAD_DOWN) }
-    }
-}
-
-@Composable
-private fun TouchpadSurface(mode: InputPadMode, onSendKey: (RemoteKey) -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(180.dp)
-            .background(FaserfDarkColors.Surface2, RoundedCornerShape(22.dp))
-            .clickable { onSendKey(RemoteKey.DPAD_CENTER) },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            if (mode == InputPadMode.POINTER) "Virtual Mouse (Tap / 2-finger scroll)" else "Touchpad Surface (Tap = OK)",
-            color = FaserfDarkColors.TextMuted,
-            fontSize = 13.sp,
-        )
-    }
-}
-
-@Composable
-private fun GamepadSurface(onSendKey: (RemoteKey) -> Unit, tier: FaserfGlassTier) {
-    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.tvr_classic_gamepad), color = FaserfDarkColors.TextMuted, fontSize = 11.sp)
-        UhidPointerAndGamepad.NINTENDO_LAYOUT_BUTTONS.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                row.forEach { spec ->
-                    RemoteKeyButton(spec.label, Modifier.weight(1f), tier) { onSendKey(spec.key) }
-                }
+        pinned.forEach { preset ->
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+                    .background(FaserfDarkColors.Surface2)
+                    .faserfFocus(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+                    .clickable { onLaunch(preset) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Box(modifier = Modifier.size(8.dp).background(Color(preset.badgeColorHex), CircleShape))
+                Text(
+                    text = preset.name,
+                    color = FaserfDarkColors.Text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun RemoteKeyButton(
+private fun ModeSegmentedPills(activeMode: InputPadMode, onModeChange: (InputPadMode) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(FaserfDarkColors.Surface, RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        InputPadMode.entries.forEach { mode ->
+            val active = activeMode == mode
+            val label = when (mode) {
+                InputPadMode.DPAD -> stringResource(R.string.tvr_mode_dpad)
+                InputPadMode.TOUCHPAD -> stringResource(R.string.tvr_mode_touchpad)
+                InputPadMode.POINTER -> stringResource(R.string.tvr_mode_pointer)
+                InputPadMode.GAMEPAD -> stringResource(R.string.tvr_mode_gamepad)
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+                    .background(if (active) FaserfEcoAccents.App.accent else Color.Transparent)
+                    .faserfFocus(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+                    .clickable { onModeChange(mode) }
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (active) FaserfDarkColors.Text else FaserfDarkColors.TextMuted,
+                    fontSize = 11.sp,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ControlIconButton(
+    icon: ImageVector,
     label: String,
-    modifier: Modifier,
-    tier: FaserfGlassTier,
-    enabled: Boolean = true,
+    tint: Color = FaserfDarkColors.Text,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(
+    IconButton(
         onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.faserfFocus(shape = RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.size(48.dp).faserfFocus(CircleShape),
     ) {
-        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
     }
 }

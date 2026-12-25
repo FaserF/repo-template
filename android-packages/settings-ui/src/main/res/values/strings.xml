@@ -2,7 +2,7 @@
 <resources>
     <string name="settings_no_matches">No matching settings</string>
     <string name="settings_action_close">Close</string>
-    <string name="settings_search_hint">Search settings…</string>
+    <string name="settings_search_hint">Search Settings</string>
     <string name="settings_device_switcher">Device layout</string>
     <string name="settings_setup_title">Setup</string>
 </resources>

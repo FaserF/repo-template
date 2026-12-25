@@ -68,3 +68,26 @@ def test_resolve_json_path() -> None:
     assert resolve_json_path(data, "a.items.9.name") == (False, None)
     assert resolve_json_path(data, "a.missing") == (False, None)
     assert resolve_json_path(data, "") == (True, data)
+
+
+@pytest.mark.asyncio
+async def test_client_unwraps_spilled_response(tmp_path: Any) -> None:
+    import json
+
+    class SpillingTransport(FakeTransport):
+        async def pull_file(self, remote_path: str, local_path: str) -> str | None:
+            payload = {"id": "s1", "ok": True, "data": {"language": "de", "theme": "dark"}}
+            with open(local_path, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh)
+            return local_path
+
+    transport = SpillingTransport()
+    transport.next_response = ControlResponse(
+        id="s1",
+        ok=True,
+        data={"spilled": True, "path": "/storage/emulated/0/control/s1.json", "bytes": 24000},
+    )
+    client = ControlClient(transport)
+    resp = await client.state("settings")
+    assert resp.ok
+    assert resp.data == {"language": "de", "theme": "dark"}

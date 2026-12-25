@@ -8,6 +8,7 @@ on:
       - "VERSION"
       - "frontend-template/**"
       - "android-packages/**"
+      - "desktop-packages/**"
       - "packages/FaserF.Jellyfin.Common/**"
       - "packages/FaserF.Jellyfin.Common.Tests/**"
       - "scripts/tokens/**"
@@ -150,6 +151,57 @@ jobs:
           set -euo pipefail
           VER=$(tr -d '[:space:]' < ../VERSION)
           for mod in compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps cast-core cinema-protocol-core plugin-core agy-core video-bridge-core integration-core pixel-ai-core privatedns-core notify-core notify-android app-control-core streaming-hub-core messaging-hub-core app-store-core google-home-core recommendation-core wallpaper-style-core; do
+            URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/${mod}/${VER}/${mod}-${VER}.pom"
+            HTTP_CODE=$(curl -sSL -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "Skipping de.faserf:${mod}:${VER} (already published)"
+            else
+              echo "Publishing de.faserf:${mod}:${VER} (probe HTTP $HTTP_CODE)..."
+              ./gradlew --no-daemon ":${mod}:publishReleasePublicationToGitHubPackagesRepository"
+            fi
+          done
+
+  publish-desktop-maven:
+    needs: publish-maven
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Publish app-control-core to mavenLocal for desktop-windows-core
+        working-directory: android-packages
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app-control-core:publishToMavenLocal
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Test de.faserf Desktop JDK 25 Maven JARs
+        working-directory: desktop-packages
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :desktop-shell-core:test :desktop-windows-core:test :desktop-shell-core:jar :desktop-windows-core:jar
+
+      - name: Publish de.faserf Desktop Maven JARs
+        if: github.event_name != 'pull_request'
+        working-directory: desktop-packages
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VER=$(tr -d '[:space:]' < ../VERSION)
+          for mod in desktop-shell-core desktop-windows-core; do
             URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/${mod}/${VER}/${mod}-${VER}.pom"
             HTTP_CODE=$(curl -sSL -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
             if [ "$HTTP_CODE" = "200" ]; then

@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -47,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import de.faserf.settingsui.R
 
 /**
- * M3 Expressive Android 18 Beta top-level category row used on the root Settings screen.
+ * M3 Expressive Android 17 top-level category row used on the root Settings screen.
  */
 @Composable
 internal fun PixelCategoryCard(
@@ -71,11 +70,11 @@ internal fun PixelCategoryCard(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(42.dp).clip(CircleShape).background(iconBg),
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(iconBg),
             ) {
                 Icon(
                     imageVector = SettingsIconsAndPalette.iconFor(section.iconKey),
@@ -97,16 +96,16 @@ internal fun PixelCategoryCard(
                 if (!section.subtitle.isNullOrBlank()) {
                     Text(
                         text = section.subtitle,
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
+                        fontSize = 13.5.sp,
+                        lineHeight = 18.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
             section.badge?.let { badge ->
+                Spacer(Modifier.width(10.dp))
                 val (bg, tint) = SettingsIconsAndPalette.tintPair(badge.tone, isDark)
                 Surface(shape = RoundedCornerShape(999.dp), color = bg) {
                     Text(
@@ -117,13 +116,7 @@ internal fun PixelCategoryCard(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                     )
                 }
-                Spacer(Modifier.width(6.dp))
             }
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -267,16 +260,18 @@ private fun PixelEntryCard(
                     if (subtitle.isNotBlank()) {
                         Text(
                             text = subtitle,
-                            fontSize = 13.sp,
-                            lineHeight = 17.sp,
+                            fontSize = 13.5.sp,
+                            lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                PixelEntryTrailing(entry = entry, isDark = isDark)
+                if (hasTrailingContent(entry)) {
+                    Spacer(Modifier.width(10.dp))
+                    PixelEntryTrailing(entry = entry, isDark = isDark)
+                }
             }
             if (entry is SettingsEntry.SliderStep) {
                 Spacer(Modifier.height(6.dp))
@@ -290,6 +285,16 @@ private fun PixelEntryCard(
             }
         }
     }
+}
+
+private fun hasTrailingContent(entry: SettingsEntry): Boolean = when (entry) {
+    is SettingsEntry.Toggle,
+    is SettingsEntry.StatusPill,
+    is SettingsEntry.SliderStep -> true
+    is SettingsEntry.Action -> entry.badge != null
+    is SettingsEntry.SubPage,
+    is SettingsEntry.OsSystemEntry,
+    is SettingsEntry.SingleChoice -> false
 }
 
 @Composable
@@ -314,22 +319,21 @@ private fun PixelEntryTrailing(entry: SettingsEntry, isDark: Boolean) {
                     text = entry.statusLabel,
                     color = tint,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }
-        is SettingsEntry.SubPage,
-        is SettingsEntry.OsSystemEntry,
-        is SettingsEntry.SingleChoice -> Icon(
-            imageVector = Icons.Rounded.ChevronRight,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         is SettingsEntry.Action -> entry.badge?.let { badge ->
             val (bg, tint) = SettingsIconsAndPalette.tintPair(badge.tone, isDark)
             Surface(shape = RoundedCornerShape(999.dp), color = bg) {
-                Text(badge.label, color = tint, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                Text(
+                    text = badge.label,
+                    color = tint,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
             }
         }
         is SettingsEntry.SliderStep -> Text(
@@ -337,6 +341,9 @@ private fun PixelEntryTrailing(entry: SettingsEntry, isDark: Boolean) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        is SettingsEntry.SubPage,
+        is SettingsEntry.OsSystemEntry,
+        is SettingsEntry.SingleChoice -> Unit
     }
 }
 

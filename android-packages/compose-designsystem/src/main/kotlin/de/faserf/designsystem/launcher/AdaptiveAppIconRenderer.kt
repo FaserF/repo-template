@@ -296,7 +296,7 @@ object AdaptiveAppIconRenderer {
             // Tonal glass backing strictly for transparent legacy/vector icons.
             val backingColor = if (bgTint != 0) bgTint else Color.argb(0x42, 0x1E, 0x29, 0x3B)
             canvas.drawColor(backingColor)
-            val inset = (sizePx * 0.14f).roundToInt()
+            val inset = (sizePx * 0.09f).roundToInt()
             resolved.drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
             if (themed) resolved.drawable.colorFilter = highContrastMonoFilter(fgTint)
             resolved.drawable.draw(canvas)
