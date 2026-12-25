@@ -62,15 +62,21 @@ def _write_json_list(path: Path, items: list[dict[str, Any]]) -> None:
     tmp.replace(path)
 
 
-def _gh_cli_token() -> tuple[str, str]:
+_GH_AUTH_CACHE: tuple[float, tuple[str, str, str]] | None = None
+_GH_AUTH_TTL_S = 300.0
+
+
+def _gh_cli_token(*, fast: bool = False) -> tuple[str, str]:
     gh = shutil.which("gh")
     if not gh:
         return "", ""
     try:
-        tok_proc = subprocess.run([gh, "auth", "token"], capture_output=True, text=True, timeout=5, check=False)
+        tok_proc = subprocess.run([gh, "auth", "token"], capture_output=True, text=True, timeout=1.5 if fast else 5, check=False)
         token = tok_proc.stdout.strip() if tok_proc.returncode == 0 else ""
         if not token:
             return "", ""
+        if fast:
+            return token, ""
         user_proc = subprocess.run(
             [gh, "api", "user", "--jq", ".login"],
             capture_output=True,
@@ -84,26 +90,36 @@ def _gh_cli_token() -> tuple[str, str]:
         return "", ""
 
 
-def resolve_github_token() -> tuple[str, str, str]:
+def resolve_github_token(*, fast: bool = False) -> tuple[str, str, str]:
     """Return (token, source, login) without logging raw tokens."""
-    gh_tok, gh_user = _gh_cli_token()
-    if gh_tok:
-        return gh_tok, "gh-cli", gh_user
+    global _GH_AUTH_CACHE
     for env_key in ("GITHUB_TOKEN", "GH_TOKEN"):
         val = os.environ.get(env_key, "").strip()
         if val:
             return val, f"env:{env_key}", ""
+    now = time.monotonic()
+    if _GH_AUTH_CACHE is not None and (now - _GH_AUTH_CACHE[0]) < _GH_AUTH_TTL_S:
+        cached = _GH_AUTH_CACHE[1]
+        if fast or cached[2] or cached[1] != "gh-cli":
+            return cached
     auth = load_auth()
     gh = auth.get("github") if isinstance(auth.get("github"), dict) else {}
     tok = str(gh.get("token") or "").strip()
     if tok:
-        return tok, str(gh.get("method") or "pat"), str(gh.get("login") or "")
+        result = (tok, str(gh.get("method") or "pat"), str(gh.get("login") or ""))
+        _GH_AUTH_CACHE = (now, result)
+        return result
+    gh_tok, gh_user = _gh_cli_token(fast=fast)
+    if gh_tok:
+        result = (gh_tok, "gh-cli", gh_user)
+        _GH_AUTH_CACHE = (now, result)
+        return result
     return "", "missing", ""
 
 
-def github_auth_status() -> dict[str, Any]:
+def github_auth_status(*, fast: bool = False) -> dict[str, Any]:
     """Return redacted GitHub authentication status."""
-    tok, source, login = resolve_github_token()
+    tok, source, login = resolve_github_token(fast=fast)
     return {
         "authenticated": bool(tok),
         "source": source,
@@ -133,6 +149,8 @@ def validate_and_save_github_pat(token: str, *, method: str = "pat") -> dict[str
         raise RuntimeError(f"GitHub token validation failed (HTTP {exc.code}). Check 'repo' scope.") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         raise RuntimeError(f"GitHub API unreachable: {exc}") from exc
+    global _GH_AUTH_CACHE
+    _GH_AUTH_CACHE = None
     login = str(data.get("login") or "")
     auth = load_auth()
     auth["github"] = {"token": clean, "login": login, "method": method, "updated_at": int(time.time())}
@@ -142,6 +160,8 @@ def validate_and_save_github_pat(token: str, *, method: str = "pat") -> dict[str
 
 def clear_github_auth() -> dict[str, Any]:
     """Remove stored GitHub token from auth.local.json (does not touch system gh CLI)."""
+    global _GH_AUTH_CACHE
+    _GH_AUTH_CACHE = None
     auth = load_auth()
     auth.pop("github", None)
     save_auth(auth)
@@ -378,7 +398,7 @@ def flush_outbox() -> dict[str, Any]:
     return {"ok": True, "submitted": submitted, "remaining": len(kept)}
 
 
-def get_issue_reporter_status() -> dict[str, Any]:
+def get_issue_reporter_status(*, fast: bool = False) -> dict[str, Any]:
     """Return compact issue reporter status for UI/doctor/CLI."""
     ir = load_config().get("modules", {}).get("issue_reporter") or {}
     return {
@@ -386,7 +406,7 @@ def get_issue_reporter_status() -> dict[str, Any]:
         "mode": str(ir.get("mode") or "preview"),
         "repo": str(ir.get("repo") or DEFAULT_REPO),
         "max_per_hour": int(ir.get("max_per_hour") or 5),
-        "auth": github_auth_status(),
+        "auth": github_auth_status(fast=fast),
         "drafts_count": len(_read_json_list(_drafts_path())),
         "outbox_count": len(_read_json_list(_outbox_path())),
     }

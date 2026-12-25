@@ -33,7 +33,12 @@ from config_store import (  # noqa: E402
     set_dotted_value,
 )
 from doctor import run_doctor  # noqa: E402
-from fswarm_orchestrator import dispatch_fswarm, get_fswarm_status, plan_fswarm  # noqa: E402
+from fswarm_orchestrator import (  # noqa: E402
+    dispatch_fswarm,
+    get_fswarm_status,
+    plan_fswarm,
+    selftest_fswarm,
+)
 from issue_reporter_service import (  # noqa: E402
     capture_error,
     flush_outbox,
@@ -113,6 +118,7 @@ def _build_parser() -> argparse.ArgumentParser:
     fs_p = sub.add_parser("fswarm", help="Hybrid /fswarm orchestrator (native swarm + fleet)")
     fs_sub = fs_p.add_subparsers(dest="action", required=True)
     fs_sub.add_parser("status")
+    fs_sub.add_parser("selftest")
     fs_plan = fs_sub.add_parser("plan")
     fs_plan.add_argument("goal")
     fs_plan.add_argument("--mode", default="")
@@ -275,6 +281,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "fswarm":
         if args.action == "status":
             _print_json(get_fswarm_status())
+        elif args.action == "selftest":
+            res = selftest_fswarm()
+            _print_json(res)
+            return 0 if res.get("ok") else 1
         elif args.action == "plan":
             _print_json(plan_fswarm(args.goal, force_mode=args.mode))
         else:

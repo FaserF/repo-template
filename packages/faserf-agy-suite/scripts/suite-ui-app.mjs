@@ -248,6 +248,7 @@ export function bootSuiteApp(createBridge) {
   document.getElementById("opt-badge")?.addEventListener("click", () => switchTab("relay"));
   document.getElementById("fleet-badge")?.addEventListener("click", () => switchTab("swarm"));
   document.getElementById("relay-badge")?.addEventListener("click", () => switchTab("relay"));
-  bridge.onToolResult((res) => { if (res?.structuredContent?.config) { state = res.structuredContent; render(); } });
+  bridge.onToolInput?.(() => { const c = document.getElementById("content"); if (c && !state) c.setAttribute("aria-busy", "true"); });
+  bridge.onToolResult((res) => { if (res?.structuredContent?.config) { state = res.structuredContent; document.getElementById("content")?.removeAttribute("aria-busy"); render(); } });
   bridge.connect().then(() => callTool("suite_get_config")).catch((err) => { const c = document.getElementById("content"); if (c) c.innerHTML = `<div class="card muted">Failed to connect: ${esc(err?.message || err)}</div>`; });
 }

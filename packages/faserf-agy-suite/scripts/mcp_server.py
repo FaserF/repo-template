@@ -31,7 +31,12 @@ from config_store import (  # noqa: E402
 )
 from doctor import run_doctor  # noqa: E402
 from fleet_client import fleet_status, load_nodes  # noqa: E402
-from fswarm_orchestrator import dispatch_fswarm, get_fswarm_status, plan_fswarm  # noqa: E402
+from fswarm_orchestrator import (  # noqa: E402
+    dispatch_fswarm,
+    get_fswarm_status,
+    plan_fswarm,
+    selftest_fswarm,
+)
 from issue_reporter_service import (  # noqa: E402
     capture_error,
     clear_github_auth,
@@ -87,7 +92,7 @@ def _snapshot() -> dict[str, Any]:
         "ssh_hosts": discover_ssh_hosts(),
         "fleet_nodes": load_nodes(),
         "fswarm": get_fswarm_status(),
-        "issue_reporter": get_issue_reporter_status(),
+        "issue_reporter": get_issue_reporter_status(fast=True),
         "themes_active": len(list((plugin_root() / "themes").glob("*.json"))),
     }
 
@@ -227,6 +232,9 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     if name == "suite_fswarm_status":
         st = get_fswarm_status()
         return {"content": [{"type": "text", "text": json.dumps(st, indent=2)}], "structuredContent": st}
+    if name == "suite_fswarm_selftest":
+        st = selftest_fswarm()
+        return {"content": [{"type": "text", "text": json.dumps(st, indent=2)}], "structuredContent": st}
     if name == "suite_refresh_theme_scene":
         proc = subprocess.run(["node", str(SCRIPT_DIR / "update-scene.mjs")], capture_output=True, text=True, timeout=20, check=False)
         msg = (proc.stdout or proc.stderr or "scene updated").strip()
@@ -285,7 +293,7 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
         return None
     try:
         if method == "initialize":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "faserf-agy-suite-mcp", "version": "1.3.0"}}}
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": "1.3.1"}}}
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
         if method == "tools/list":

@@ -52,7 +52,7 @@ def chat_completion(
     model: str = "auto/fast",
     system: str = "Be concise and factual. Output only the requested result.",
     timeout: int = 30,
-    max_tokens: int = 800,
+    max_tokens: int = 1200,
 ) -> str:
     """Send a chat completion request to OmniRoute and return the text reply."""
     payload: dict[str, Any] = {
@@ -80,7 +80,10 @@ def chat_completion(
     choices = data.get("choices") or []
     if not choices:
         raise RuntimeError("OmniRoute returned no choices.")
-    return str((choices[0].get("message") or {}).get("content") or "").strip()
+    content = str((choices[0].get("message") or {}).get("content") or "").strip()
+    if not content:
+        raise RuntimeError("OmniRoute returned empty content (reasoning token budget exhausted).")
+    return content
 
 
 def triage_text(text: str, *, model: str = "auto/fast") -> str:

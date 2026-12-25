@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "faserf-agy-suite-mcp": {
+    "suite": {
       "command": "python3",
       "args": ["${PLUGIN_ROOT}/scripts/mcp_server.py"]
     }

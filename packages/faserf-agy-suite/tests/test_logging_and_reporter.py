@@ -69,12 +69,13 @@ def test_issue_reporter_leak_guard_and_noise_filter(tmp_path: Path, monkeypatch)
 
 def test_issue_reporter_gh_token_resolution_and_outbox(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("AGY_SUITE_DATA_DIR", str(tmp_path))
+    irs._GH_AUTH_CACHE = None
     with patch.object(irs, "_gh_cli_token", return_value=("gho_mocktoken", "tester")):
         tok, src, login = irs.resolve_github_token()
         assert tok == "gho_mocktoken"
         assert src == "gh-cli"
         assert login == "tester"
 
-    assert mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})["result"]["serverInfo"]["version"] == "1.3.0"
+    assert mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})["result"]["serverInfo"]["version"] == "1.3.1"
     tools = {t["name"] for t in mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]}
     assert {"suite_logs_get", "suite_logs_ingest", "suite_issues_status", "suite_issues_preview", "suite_github_auth_status"} <= tools

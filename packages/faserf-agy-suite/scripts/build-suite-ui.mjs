@@ -64,6 +64,14 @@ function buildHtml() {
     "#toast.show{opacity:1}",
     ".hdr-pills{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}",
     ".hdr-pills .pill{cursor:pointer}",
+    ".loader-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px 18px;text-align:center}",
+    ".loader-ring{width:38px;height:38px;border-radius:50%;border:3px solid var(--faserf-border);border-top-color:var(--faserf-accent);border-right-color:var(--faserf-info);animation:fs-spin .85s linear infinite;display:grid;place-items:center}",
+    ".loader-mark{width:18px;height:18px;color:var(--faserf-accent)}",
+    ".skel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;width:100%;max-width:620px;margin-top:8px}",
+    ".skel{height:48px;border-radius:var(--faserf-radius-md);background:var(--faserf-surface-2);border:1px solid var(--faserf-border);animation:fs-pulse 1.3s ease-in-out infinite}",
+    ".skel:nth-child(2){animation-delay:.12s}.skel:nth-child(3){animation-delay:.24s}.skel:nth-child(4){animation-delay:.36s}",
+    "@keyframes fs-spin{to{transform:rotate(360deg)}}",
+    "@keyframes fs-pulse{0%,100%{opacity:.55}50%{opacity:.95}}",
   ].join("");
 
   const bridgeJs = stripExports(fs.readFileSync(path.join(__dirname, "mcp-app-bridge.mjs"), "utf8"));
@@ -94,7 +102,7 @@ function buildHtml() {
     '  <button data-tab="ssh">SSH &amp; Transport</button>',
     '  <button data-tab="theme">Theme</button>',
     "</nav>",
-    '<main id="content"><div class="card faserf-glass-refractive muted">Connecting to FaserF AGY Suite MCP host...</div></main>',
+    '<main id="content"><div class="card faserf-glass-refractive loader-card" role="status" aria-live="polite"><div class="loader-ring"><svg class="loader-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M12 8v8M8 12h8"/></svg></div><div><strong>Loading FaserF AGY Suite&hellip;</strong><div class="muted">Synchronizing modules, /fswarm fleet nodes, OIDC &amp; skills</div></div><div class="skel-grid" aria-hidden="true"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></main>',
     '<div id="toast"></div>',
     "<script>",
     bridgeJs,

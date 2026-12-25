@@ -6,6 +6,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -210,42 +211,47 @@ def rank_candidates(candidates: list[CandidateNode], task: str = "") -> list[dic
     return scored
 
 
+def _probe_node_status(node: dict[str, Any], token: str, timeout: float) -> dict[str, Any]:
+    url = node["url"]
+    code, data = http_json(f"{url}/api/status", token=token, timeout=timeout)
+    ok = code == 200 and bool(data.get("ok", True))
+    detail = f"HTTP {code} (/api/status)" if code else str(data.get("error") or "unreachable")[:100]
+    if not ok:
+        for probe in ("/.well-known/agent.json", "/health"):
+            pcode, pdata = http_json(f"{url}{probe}", token=token, timeout=timeout)
+            if 200 <= pcode < 300:
+                ok, code, data, detail = True, pcode, pdata, f"HTTP {pcode} ({probe})"
+                break
+    hw = data.get("hardware") if isinstance(data.get("hardware"), dict) else {}
+    return {
+        "name": node["name"],
+        "url": url,
+        "role": node["role"],
+        "online": ok,
+        "ok": ok,
+        "http_status": code,
+        "detail": detail,
+        "node": data.get("node"),
+        "active_account": data.get("active_account"),
+        "running": data.get("running"),
+        "agents_running": data.get("agents_running"),
+        "context_usage_pct": data.get("context_usage_pct"),
+        "hardware": hw,
+        "require_approval": node["require_approval"],
+        "quota_exhausted": bool(data.get("quota_exhausted")),
+        "quota_available": bool(data.get("healthy_accounts", 0) > 0)
+        or (bool(data.get("authenticated")) and not bool(data.get("quota_exhausted"))),
+    }
+
+
 def fleet_status(*, timeout: float = 5.0) -> list[dict[str, Any]]:
-    """Probe /api/status, /.well-known/agent.json, or /health across discovered fleet nodes."""
+    """Probe /api/status, /.well-known/agent.json, or /health across fleet nodes in parallel."""
     token = env_token()
-    results: list[dict[str, Any]] = []
-    for node in load_nodes():
-        url = node["url"]
-        code, data = http_json(f"{url}/api/status", token=token, timeout=timeout)
-        ok = code == 200 and bool(data.get("ok", True))
-        detail = f"HTTP {code} (/api/status)" if code else str(data.get("error") or "unreachable")[:100]
-        if not ok:
-            for probe in ("/.well-known/agent.json", "/health"):
-                pcode, pdata = http_json(f"{url}{probe}", token=token, timeout=timeout)
-                if 200 <= pcode < 300:
-                    ok, code, data, detail = True, pcode, pdata, f"HTTP {pcode} ({probe})"
-                    break
-        hw = data.get("hardware") if isinstance(data.get("hardware"), dict) else {}
-        results.append(
-            {
-                "name": node["name"],
-                "url": url,
-                "role": node["role"],
-                "online": ok,
-                "ok": ok,
-                "http_status": code,
-                "detail": detail,
-                "node": data.get("node"),
-                "running": data.get("running"),
-                "agents_running": data.get("agents_running"),
-                "context_usage_pct": data.get("context_usage_pct"),
-                "hardware": hw,
-                "require_approval": node["require_approval"],
-                "quota_available": bool(data.get("healthy_accounts", 0) > 0)
-                or (bool(data.get("authenticated")) and not bool(data.get("quota_exhausted"))),
-            }
-        )
-    return results
+    nodes = load_nodes()
+    if not nodes:
+        return []
+    with ThreadPoolExecutor(max_workers=min(8, len(nodes))) as pool:
+        return list(pool.map(lambda node: _probe_node_status(node, token, timeout), nodes))
 
 
 def a2a_card(url: str, *, token: str = "", timeout: float = 10.0) -> tuple[int, dict[str, Any]]:
@@ -312,12 +318,20 @@ def wake_sleeping_node(
     approved: bool = False,
     timeout_s: int = 45,
 ) -> dict[str, Any]:
-    """Wake a sleeping remote node (HA add-on / Dell worker) via MCPHub fleet tools."""
+    """Wake a sleeping remote node (Dell worker / HA add-on) via MCPHub fleet tools."""
     low = node_name.strip().lower()
     if any(k in low for k in ("gaming", "fabian-pc", "workstation")) and not approved:
         return {"ok": False, "error": f"Approval required before waking {node_name}."}
+    if "dell" in low:
+        res = call_mcphub_tool(
+            "compute-workers-worker_wake_dell",
+            {"wait_for_boot": True, "inhibit_minutes": 90},
+            timeout_s=timeout_s,
+        )
+        if res.get("ok"):
+            return res
     return call_mcphub_tool(
-        "agy_fleet_route_task",
-        {"prompt": prompt, "target_node": node_name, "auto_wake": True, "dry_run": False},
+        "agy-fleet-agy_fleet_wake_node",
+        {"node_id": node_name},
         timeout_s=timeout_s,
     )

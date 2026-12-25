@@ -1,14 +1,103 @@
-"""Lightweight Streamable HTTP client for the centralized MCPHub ($smart) gateway."""
+"""Streamable HTTP JSON-RPC 2.0 client for the centralized MCPHub ($smart) gateway."""
 
 from __future__ import annotations
 
 import json
+import threading
+import time
 import urllib.error
 import urllib.request
 from typing import Any
 
 from auth_manager import get_service_token
 from config_store import load_config
+
+_SESSION_LOCK = threading.Lock()
+_SESSIONS: dict[str, tuple[str, float]] = {}
+_SESSION_TTL_S = 600.0
+_PROTOCOL_VERSION = "2025-11-25"
+
+
+def _parse_mcp_response(raw: str) -> dict[str, Any]:
+    """Parse SSE-framed or plain JSON MCP response payload."""
+    text = raw.strip()
+    if not text:
+        return {}
+    for line in reversed(text.splitlines()):
+        stripped = line.strip()
+        if stripped.startswith("data:"):
+            candidate = stripped[5:].strip()
+            if candidate:
+                return json.loads(candidate)
+    return json.loads(text)
+
+
+def _post_json(
+    url: str,
+    body: dict[str, Any],
+    *,
+    token: str = "",
+    session_id: str = "",
+    timeout_s: int = 30,
+) -> tuple[int, dict[str, str], str]:
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+        "User-Agent": "faserf-agy-suite/1.3.1",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    if session_id:
+        headers["Mcp-Session-Id"] = session_id
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            resp_headers = {k.lower(): v for k, v in resp.headers.items()}
+            return resp.status, resp_headers, resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        resp_headers = {k.lower(): v for k, v in (exc.headers.items() if exc.headers else ())}
+        err_body = exc.read().decode("utf-8", errors="replace") if exc.fp else str(exc)
+        return exc.code, resp_headers, err_body
+
+
+def _invalidate_session(url: str) -> None:
+    with _SESSION_LOCK:
+        _SESSIONS.pop(url, None)
+
+
+def _ensure_session(url: str, token: str, timeout_s: int) -> str:
+    now = time.monotonic()
+    with _SESSION_LOCK:
+        cached = _SESSIONS.get(url)
+        if cached and (now - cached[1]) < _SESSION_TTL_S:
+            return cached[0]
+
+    init_body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+            "protocolVersion": _PROTOCOL_VERSION,
+            "capabilities": {},
+            "clientInfo": {"name": "faserf-agy-suite", "version": "1.3.1"},
+        },
+    }
+    code, hdrs, raw = _post_json(url, init_body, token=token, timeout_s=min(timeout_s, 15))
+    if code == 0 or code >= 400:
+        raise RuntimeError(f"MCPHub initialize HTTP {code}: {raw[:200]}")
+    sid = hdrs.get("mcp-session-id", "").strip()
+    if not sid:
+        return ""
+    _post_json(
+        url,
+        {"jsonrpc": "2.0", "method": "notifications/initialized"},
+        token=token,
+        session_id=sid,
+        timeout_s=min(timeout_s, 10),
+    )
+    with _SESSION_LOCK:
+        _SESSIONS[url] = (sid, time.monotonic())
+    return sid
 
 
 def call_mcphub_tool(
@@ -17,37 +106,38 @@ def call_mcphub_tool(
     *,
     timeout_s: int = 30,
 ) -> dict[str, Any]:
-    """Invoke a tool on the configured MCPHub gateway via JSON-RPC 2.0."""
+    """Invoke a tool on the configured MCPHub gateway with cached Streamable HTTP session."""
     cfg = load_config()
     url = str(cfg.get("services", {}).get("mcphub_url") or "").strip()
     token = get_service_token("mcphub")
     if not url:
         return {"ok": False, "error": "MCPHub URL is not configured (set in Settings UI or MCPHUB_URL)."}
-    headers = {
-        "Content-Type": "application/json",
-        "Accept": "application/json, text/event-stream",
-        "User-Agent": "faserf-agy-suite/1.0",
-    }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
+
     body = {
         "jsonrpc": "2.0",
-        "id": 1,
+        "id": 2,
         "method": "tools/call",
         "params": {"name": tool_name, "arguments": arguments or {}},
     }
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            raw = resp.read().decode("utf-8", errors="replace")
-        # Handle SSE-framed JSON-RPC responses if returned by Streamable HTTP gateway
-        for line in reversed(raw.splitlines()):
-            if line.startswith("data:"):
-                raw = line[5:].strip()
-                break
-        parsed = json.loads(raw)
-        if "error" in parsed:
-            return {"ok": False, "error": parsed["error"]}
-        return {"ok": True, "result": parsed.get("result")}
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-        return {"ok": False, "error": str(exc)}
+    for attempt in range(2):
+        try:
+            sid = _ensure_session(url, token, timeout_s)
+            code, _hdrs, raw = _post_json(url, body, token=token, session_id=sid, timeout_s=timeout_s)
+            if code in (400, 404) and attempt == 0:
+                _invalidate_session(url)
+                continue
+            if code >= 400:
+                return {"ok": False, "error": f"MCPHub HTTP {code}: {raw[:240]}"}
+            parsed = _parse_mcp_response(raw)
+            if "error" in parsed:
+                return {"ok": False, "error": parsed["error"]}
+            result = parsed.get("result")
+            if isinstance(result, dict) and result.get("isError"):
+                return {"ok": False, "error": result}
+            return {"ok": True, "result": result}
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, RuntimeError) as exc:
+            if attempt == 0:
+                _invalidate_session(url)
+                continue
+            return {"ok": False, "error": str(exc)}
+    return {"ok": False, "error": "MCPHub request failed after session retry."}

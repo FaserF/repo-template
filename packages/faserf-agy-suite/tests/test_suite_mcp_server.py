@@ -37,7 +37,7 @@ def test_plugin_json_valid_and_logo_exists() -> None:
     assert len(data["suggestedPrompts"]) <= 3
     providers = data["extensions"]["com.google.antigravity"]["contextProviders"]
     assert {"suite", "fleet", "memory", "ssh", "omniroute", "fswarm"} <= set(providers.keys())
-    assert data["version"] == "1.3.0"
+    assert data["version"] == "1.3.1"
 
 
 def test_hooks_json_flat_schema_and_rules_no_frontmatter() -> None:
@@ -52,7 +52,7 @@ def test_hooks_json_flat_schema_and_rules_no_frontmatter() -> None:
 def test_mcp_server_initialize_resource_and_tools(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("AGY_SUITE_DATA_DIR", str(tmp_path))
     init = mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})
-    assert init["result"]["serverInfo"]["name"] == "faserf-agy-suite-mcp"
+    assert init["result"]["serverInfo"]["name"] == "suite"
 
     res = mcp_server.handle_request(
         {"jsonrpc": "2.0", "id": 2, "method": "resources/read", "params": {"uri": mcp_server.APP_URI}}
@@ -63,6 +63,12 @@ def test_mcp_server_initialize_resource_and_tools(tmp_path: Path, monkeypatch) -
 
     tools = mcp_server.handle_request({"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     tool_map = {t["name"]: t for t in tools["result"]["tools"]}
+    for tool_name in tool_map:
+        full_name = f"mcp_faserf-agy-suite_suite_{tool_name}"
+        assert len(full_name) <= 64, f"Tool name exceeds AGY 64-char limit: {full_name}"
+        assert re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", full_name)
+    assert "suite_fswarm_selftest" in tool_map
+    assert tool_map["open_suite_settings"]["title"] == "FaserF AGY Suite"
     assert {
         "open_suite_settings",
         "suite_get_config",

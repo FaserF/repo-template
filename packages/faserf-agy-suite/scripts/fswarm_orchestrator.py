@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -14,18 +14,34 @@ from typing import Any
 
 from config_store import load_config, suite_data_dir
 from fleet_client import a2a_call, fleet_status, load_nodes, wake_sleeping_node
+from fswarm_selftest import probe_local_quota_pct as _probe_local_quota_pct
 from mcphub_proxy import call_mcphub_tool
 from omniroute_client import chat_completion
 from paseo_client import paseo_spawn, paseo_status
 
 logger = logging.getLogger("faserf_agy_suite.fswarm")
 
-_APPROVAL_KEYWORDS = ("gaming", "fabian-pc", "gpu", "cuda", "workstation")
-_HA_KEYWORDS = ("ha-", "ha ", "hassio", "home assistant", "homeassistant", "/config", "manifest.json", "hacs", "addon", "supervisor")
-_HEAVY_KEYWORDS = ("docker", "gradle", "compile", "heavy", "multi-repo", "full test", "pytest ")
-_CODING_KEYWORDS = ("refactor", "pr ", "repo", "implement", "migrate", "feature", "fix ")
-_INFRA_KEYWORDS = ("komodo", "wiki", "hermes", "deploy", "container", "infisical")
-_RESEARCH_KEYWORDS = ("research", "review", "audit", "log", "triage", "docs", "summarize", "analyse", "analyze")
+_APPROVAL_RE = re.compile(r"\b(?:gaming(?:-pc)?|fabian-pc|gpu|cuda|workstation)\b", re.IGNORECASE)
+_HA_RE = re.compile(
+    r"\b(?:ha-[a-z0-9_]+|hassio|home\s*assistant|homeassistant|manifest\.json|hacs|add-?ons?|supervisor)\b|/config\b",
+    re.IGNORECASE,
+)
+_HEAVY_RE = re.compile(r"\b(?:docker|gradle|compile|heavy|multi-repo|full\s+test|pytest)\b", re.IGNORECASE)
+_INFRA_RE = re.compile(r"\b(?:komodo|wiki|hermes|deploy|containers?|infisical|tailscale|wartung)\b", re.IGNORECASE)
+_RESEARCH_RE = re.compile(
+    r"\b(?:research|review|audit|logs?|triage|docs?|summarize|analy[sz]e|analysiere|zusammenfassung|prüfe|übersicht)\b",
+    re.IGNORECASE,
+)
+_CODING_RE = re.compile(r"\b(?:refactor|pr|repo|implement|migrate|feature|fix|bugfix|patch)\b", re.IGNORECASE)
+
+_HERMES_SPECIALISTS: dict[str, str] = {
+    "infra": "infra-ops",
+    "ha": "smarthome-media",
+    "coding": "code-architect",
+    "heavy": "code-architect",
+    "research": "qa-inspector",
+    "local": "code-architect",
+}
 
 _FALLBACK_CHAINS: dict[str, list[str]] = {
     "ha": ["remote_a2a", "paseo", "hermes", "omniroute", "local_flash"],
@@ -35,6 +51,24 @@ _FALLBACK_CHAINS: dict[str, list[str]] = {
     "research": ["omniroute", "hermes", "local_flash"],
     "local": ["native_swarm", "omniroute", "paseo"],
 }
+
+def get_fswarm_status() -> dict[str, Any]:
+    """Return persisted /fswarm execution summary and active config."""
+    cfg = load_config()
+    fs_cfg = cfg.get("modules", {}).get("fswarm", {})
+    state = _load_state()
+    return {
+        "enabled": bool(fs_cfg.get("enabled", True)),
+        "configured_mode": str(fs_cfg.get("mode", "hybrid")),
+        "effective_mode": resolve_execution_mode(cfg),
+        "low_quota_threshold_pct": int(fs_cfg.get("low_quota_threshold_pct", 15)),
+        "max_load_ratio": float(fs_cfg.get("max_load_ratio", 4.0)),
+        "paseo_provider": str(fs_cfg.get("paseo_provider", "kilo/omniroute/coding-cascade")),
+        "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
+        "backends": dict(fs_cfg.get("backends") or {}),
+        "last_run": state.get("last_run"),
+        "history_count": len(state.get("runs") or []),
+    }
 
 
 def _state_path() -> Path:
@@ -64,33 +98,6 @@ def _save_run(summary: dict[str, Any]) -> None:
     p.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def get_fswarm_status() -> dict[str, Any]:
-    """Return persisted /fswarm execution summary and active config."""
-    cfg = load_config()
-    fs_cfg = cfg.get("modules", {}).get("fswarm", {})
-    state = _load_state()
-    return {
-        "enabled": bool(fs_cfg.get("enabled", True)),
-        "configured_mode": str(fs_cfg.get("mode", "hybrid")),
-        "effective_mode": resolve_execution_mode(cfg),
-        "low_quota_threshold_pct": int(fs_cfg.get("low_quota_threshold_pct", 15)),
-        "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
-        "backends": dict(fs_cfg.get("backends") or {}),
-        "last_run": state.get("last_run"),
-        "history_count": len(state.get("runs") or []),
-    }
-
-
-def _probe_local_quota_pct() -> float | None:
-    raw = os.environ.get("AGY_LOCAL_QUOTA_PCT", "").strip()
-    if raw:
-        try:
-            return float(raw)
-        except ValueError:
-            return None
-    return None
-
-
 def resolve_execution_mode(
     cfg: dict[str, Any] | None = None,
     *,
@@ -118,16 +125,15 @@ def resolve_execution_mode(
 
 
 def _classify_domain(text: str) -> str:
-    low = text.lower()
-    if any(k in low for k in _HA_KEYWORDS):
+    if _HA_RE.search(text):
         return "ha"
-    if any(k in low for k in _HEAVY_KEYWORDS):
+    if _HEAVY_RE.search(text):
         return "heavy"
-    if any(k in low for k in _INFRA_KEYWORDS):
+    if _INFRA_RE.search(text):
         return "infra"
-    if any(k in low for k in _RESEARCH_KEYWORDS):
+    if _RESEARCH_RE.search(text):
         return "research"
-    if any(k in low for k in _CODING_KEYWORDS):
+    if _CODING_RE.search(text):
         return "coding"
     return "local"
 
@@ -138,8 +144,7 @@ def _split_goal(goal: str) -> list[str]:
 
 
 def _pick_target_node(domain: str, text: str) -> tuple[str, bool]:
-    low = text.lower()
-    if any(k in low for k in _APPROVAL_KEYWORDS):
+    if _APPROVAL_RE.search(text):
         return "fabian-pc", True
     if domain == "ha":
         return "ha", False
@@ -182,12 +187,8 @@ def plan_fswarm(
         if requires_approval and chain[0] == "native_swarm":
             chain = ["remote_a2a", "omniroute", "local_flash"]
         if mode == "zero_host_dag":
-            chain = [b for b in chain if b != "native_swarm"]
-            if not chain:
-                chain = ["omniroute", "paseo", "local_flash"]
-        chain = [b for b in chain if b in ("native_swarm", "local_flash") or backends_on.get(b, True)]
-        if not chain:
-            chain = ["local_flash"]
+            chain = [b for b in chain if b != "native_swarm"] or ["omniroute", "paseo", "local_flash"]
+        chain = [b for b in chain if b in ("native_swarm", "local_flash") or backends_on.get(b, True)] or ["local_flash"]
 
         planned.append(
             {
@@ -216,75 +217,134 @@ def plan_fswarm(
 
 
 def _find_node_url(target_node: str) -> str:
+    nodes = load_nodes()
     if not target_node:
-        nodes = load_nodes()
-        return nodes[0]["url"] if nodes else ""
+        for node in nodes:
+            if not node.get("require_approval"):
+                return str(node["url"])
+        return ""
     needle = target_node.lower()
-    for node in load_nodes():
+    for node in nodes:
         if needle in str(node.get("name") or "").lower() or needle in str(node.get("role") or "").lower():
             return str(node["url"])
     return ""
 
 
-def _exec_remote_a2a(task: dict[str, Any], *, auto_wake: bool, approved: bool, timeout_s: int) -> str:
+def _check_node_headroom(target: str, domain: str, info: dict[str, Any], *, max_load_ratio: float = 4.0) -> None:
+    if info.get("quota_exhausted"):
+        raise RuntimeError(f"Quota guard blocked {target}: quota_exhausted=true")
+    hw = info.get("hardware") if isinstance(info.get("hardware"), dict) else {}
+    ram_free = hw.get("ram_free_mb")
+    min_ram = 4096 if domain == "heavy" else 512
+    if isinstance(ram_free, (int, float)) and ram_free < min_ram:
+        raise RuntimeError(f"Resource guard blocked {target}: ram_free_mb={ram_free} < {min_ram}")
+    agents_running = int(info.get("agents_running") or 0) or (1 if info.get("running") else 0)
+    cpu_load = hw.get("cpu_load_pct")
+    if agents_running > 0 and isinstance(cpu_load, (int, float)) and cpu_load >= 90:
+        raise RuntimeError(f"Resource guard blocked {target}: busy (agents={agents_running}, cpu_load_pct={cpu_load})")
+    cpu_cnt = float(hw.get("cpu_count") or 0)
+    load_1m = float(hw.get("load_1m") or 0)
+    if cpu_cnt > 0 and load_1m > (max_load_ratio * cpu_cnt):
+        raise RuntimeError(f"Resource guard blocked {target}: load_1m={load_1m} > {max_load_ratio * cpu_cnt}")
+
+
+def _exec_remote_a2a(
+    task: dict[str, Any],
+    *,
+    auto_wake: bool,
+    approved: bool,
+    timeout_s: int,
+    fleet_map: dict[str, dict[str, Any]] | None = None,
+    max_load_ratio: float = 4.0,
+) -> str:
     target = task["target_node"]
     url = _find_node_url(target)
-    if target and auto_wake:
-        live = {str(n.get("name") or "").lower(): n for n in fleet_status(timeout=3.0)}
+    if target:
+        live = fleet_map if fleet_map is not None else {str(n.get("name") or "").lower(): n for n in fleet_status(timeout=3.0)}
         info = live.get(target.lower()) or {}
-        hw = info.get("hardware") if isinstance(info.get("hardware"), dict) else {}
-        ram_free = hw.get("ram_free_mb")
-        cpu_load = hw.get("cpu_load_pct")
-        min_ram = 4096 if task["domain"] == "heavy" else 512
-        if isinstance(ram_free, (int, float)) and ram_free < min_ram:
-            raise RuntimeError(f"Resource guard blocked {target}: ram_free_mb={ram_free} < {min_ram}")
-        if isinstance(cpu_load, (int, float)) and cpu_load >= 90:
-            raise RuntimeError(f"Resource guard blocked {target}: cpu_load_pct={cpu_load} >= 90")
-        if not info.get("online"):
+        if info.get("online"):
+            _check_node_headroom(target, task["domain"], info, max_load_ratio=max_load_ratio)
+        elif auto_wake:
             woke = wake_sleeping_node(target, prompt=task["prompt"], approved=approved, timeout_s=min(45, timeout_s))
             if not woke.get("ok"):
                 raise RuntimeError(f"Auto-wake failed for {target}: {woke.get('error')}")
             url = _find_node_url(target) or url
+        else:
+            raise RuntimeError(f"Target A2A node '{target}' is offline and auto_wake is disabled.")
     if not url:
         raise RuntimeError(f"No reachable A2A node URL for target '{target or 'default'}'")
     res = a2a_call(url, "tasks/send", {"prompt": task["prompt"], "timeout": timeout_s}, timeout=float(min(timeout_s, 60)))
     result = res.get("result") if isinstance(res, dict) else {}
-    task_id = str(result.get("id") or "") if isinstance(result, dict) else ""
-    if task_id and str((result.get("status") or {}).get("state") or "").lower() in ("submitted", "working"):
-        deadline = time.monotonic() + min(timeout_s, 90)
-        while time.monotonic() < deadline:
-            time.sleep(2.0)
-            poll = a2a_call(url, "tasks/get", {"id": task_id}, timeout=15.0)
-            pr = poll.get("result") if isinstance(poll, dict) else {}
-            state = str((pr.get("status") or {}).get("state") or "").lower()
-            if state in ("completed", "failed", "canceled"):
-                return json.dumps(pr, ensure_ascii=False)[:1500]
+    if isinstance(result, dict):
+        state = str((result.get("status") or {}).get("state") or "").lower()
+        if result.get("ok") is False or state in ("failed", "rejected", "canceled"):
+            raise RuntimeError(f"A2A task {state or 'failed'}: {str(result.get('output') or result)[:240]}")
+        task_id = str(result.get("id") or "")
+        if task_id and state in ("submitted", "working"):
+            deadline = time.monotonic() + min(timeout_s, 90)
+            while time.monotonic() < deadline:
+                time.sleep(2.0)
+                poll = a2a_call(url, "tasks/get", {"id": task_id}, timeout=15.0)
+                pr = poll.get("result") if isinstance(poll, dict) else {}
+                pstate = str((pr.get("status") or {}).get("state") or "").lower()
+                if pstate in ("failed", "rejected", "canceled") or pr.get("ok") is False:
+                    raise RuntimeError(f"A2A task {pstate or 'failed'}: {str(pr.get('output') or pr)[:240]}")
+                if pstate == "completed":
+                    return json.dumps(pr, ensure_ascii=False)[:1500]
+            raise RuntimeError(f"A2A task {task_id} timed out.")
     return json.dumps(result or res, ensure_ascii=False)[:1500]
 
 
 def _exec_paseo(task: dict[str, Any], *, timeout_s: int) -> str:
-    spawned = paseo_spawn("", task["prompt"], mode="coding")
-    agent_id = str((spawned or {}).get("id") or (spawned or {}).get("agentId") or "")
+    spawned = paseo_spawn("", task["prompt"], mode="coding", title=task["title"])
+    status = str((spawned or {}).get("status") or "").lower()
+    if status in ("error", "failed", "stopped", "canceled"):
+        raise RuntimeError(f"Paseo spawn failed ({status}): {json.dumps(spawned, ensure_ascii=False)[:220]}")
+    agent_id = str((spawned or {}).get("agentId") or (spawned or {}).get("id") or "")
     if agent_id:
         deadline = time.monotonic() + min(timeout_s, 60)
         while time.monotonic() < deadline:
             time.sleep(2.0)
             st = paseo_status(agent_id)
-            if str((st or {}).get("status") or "").lower() in ("completed", "done", "failed", "stopped"):
+            pstate = str((st or {}).get("status") or "").lower()
+            if pstate in ("error", "failed", "stopped", "canceled"):
+                raise RuntimeError(f"Paseo agent {agent_id} {pstate}: {json.dumps(st, ensure_ascii=False)[:220]}")
+            if pstate in ("idle", "closed", "completed", "done"):
                 return json.dumps(st, ensure_ascii=False)[:1500]
     return json.dumps(spawned, ensure_ascii=False)[:1500]
 
 
 def _exec_hermes(task: dict[str, Any], *, timeout_s: int) -> str:
-    res = call_mcphub_tool("hermes_delegate", {"prompt": task["prompt"], "domain": task["domain"]}, timeout_s=min(timeout_s, 60))
+    specialist = _HERMES_SPECIALISTS.get(task["domain"], "code-architect")
+    res = call_mcphub_tool(
+        "hermes-agent-hub-hermes_delegate_specialist",
+        {"specialist": specialist, "prompt": task["prompt"], "async_mode": False, "mirror_to_telegram": False},
+        timeout_s=min(timeout_s, 60),
+    )
     if not res.get("ok"):
         raise RuntimeError(str(res.get("error") or "hermes MCPHub call failed"))
     return json.dumps(res.get("result"), ensure_ascii=False)[:1500]
 
 
-def _exec_backend(backend: str, task: dict[str, Any], *, auto_wake: bool, approved: bool, timeout_s: int) -> str:
+def _exec_backend(
+    backend: str,
+    task: dict[str, Any],
+    *,
+    auto_wake: bool,
+    approved: bool,
+    timeout_s: int,
+    fleet_map: dict[str, dict[str, Any]] | None = None,
+    max_load_ratio: float = 4.0,
+) -> str:
     if backend == "remote_a2a":
-        return _exec_remote_a2a(task, auto_wake=auto_wake, approved=approved, timeout_s=timeout_s)
+        return _exec_remote_a2a(
+            task,
+            auto_wake=auto_wake,
+            approved=approved,
+            timeout_s=timeout_s,
+            fleet_map=fleet_map,
+            max_load_ratio=max_load_ratio,
+        )
     if backend == "paseo":
         return _exec_paseo(task, timeout_s=timeout_s)
     if backend == "hermes":
@@ -304,15 +364,24 @@ def dispatch_fswarm(
     cfg: dict[str, Any] | None = None,
     local_quota_pct: float | None = None,
     force_mode: str = "",
+    persist: bool = True,
 ) -> dict[str, Any]:
-    """Execute external /fswarm subtasks in parallel with circuit breaker and fallbacks."""
+    """Execute external /fswarm subtasks in parallel with thread-safe circuit breaker."""
     active_cfg = cfg or load_config()
     plan = plan_fswarm(goal, subtasks=subtasks, cfg=active_cfg, local_quota_pct=local_quota_pct, force_mode=force_mode)
     if dry_run:
         return {**plan, "dry_run": True, "results": []}
 
-    auto_wake = bool(active_cfg.get("modules", {}).get("fswarm", {}).get("auto_wake_nodes", True))
-    max_workers = max(1, int(active_cfg.get("modules", {}).get("fswarm", {}).get("max_parallel_external", 6)))
+    fs_cfg = active_cfg.get("modules", {}).get("fswarm", {})
+    auto_wake = bool(fs_cfg.get("auto_wake_nodes", True))
+    max_load_ratio = float(fs_cfg.get("max_load_ratio", 4.0))
+    max_workers = max(1, int(fs_cfg.get("max_parallel_external", 6)))
+    ext = plan["external_tasks"]
+    fleet_map: dict[str, dict[str, Any]] = {}
+    if any("remote_a2a" in t["fallback_chain"] and not (t["requires_approval"] and not approved) for t in ext):
+        fleet_map = {str(n.get("name") or "").lower(): n for n in fleet_status(timeout=3.0)}
+
+    cb_lock = threading.Lock()
     failures: dict[str, int] = {}
     results: list[dict[str, Any]] = []
 
@@ -333,12 +402,22 @@ def dispatch_fswarm(
         for backend in task["fallback_chain"]:
             if backend == "native_swarm":
                 continue
-            if failures.get(backend, 0) >= 2:
-                attempts.append({"backend": backend, "skipped": "circuit_open"})
-                continue
+            with cb_lock:
+                if failures.get(backend, 0) >= 2:
+                    attempts.append({"backend": backend, "skipped": "circuit_open"})
+                    continue
             try:
-                out = _exec_backend(backend, task, auto_wake=auto_wake, approved=approved, timeout_s=timeout_s)
-                failures[backend] = 0
+                out = _exec_backend(
+                    backend,
+                    task,
+                    auto_wake=auto_wake,
+                    approved=approved,
+                    timeout_s=timeout_s,
+                    fleet_map=fleet_map,
+                    max_load_ratio=max_load_ratio,
+                )
+                with cb_lock:
+                    failures[backend] = 0
                 attempts.append({"backend": backend, "ok": True})
                 return {
                     "id": task["id"],
@@ -353,9 +432,11 @@ def dispatch_fswarm(
                 from suite_logger import log_event
 
                 log_event("warning", f"fswarm.{backend}", f"Subtask '{task['id']}' failed on {backend}: {exc}", error=exc, emit_stderr=False)
-                failures[backend] = failures.get(backend, 0) + 1
+                with cb_lock:
+                    failures[backend] = failures.get(backend, 0) + 1
+                    tripped = failures[backend] >= 2
                 attempts.append({"backend": backend, "ok": False, "error": str(exc)[:200]})
-                if failures[backend] >= 2:
+                if tripped:
                     log_event("warning", f"fswarm.{backend}", f"Circuit breaker opened for {backend} after 2 failures.", emit_stderr=False)
         return {
             "id": task["id"],
@@ -367,7 +448,6 @@ def dispatch_fswarm(
             "elapsed_ms": int((time.monotonic() - started) * 1000),
         }
 
-    ext = plan["external_tasks"]
     with ThreadPoolExecutor(max_workers=min(max_workers, max(1, len(ext)))) as pool:
         futs = [pool.submit(_run_one, t) for t in ext]
         for fut in as_completed(futs):
@@ -381,5 +461,13 @@ def dispatch_fswarm(
         "native_swarm_tasks": plan["native_swarm_tasks"],
         "results": results,
     }
-    _save_run(summary)
+    if persist:
+        _save_run(summary)
     return summary
+
+
+def selftest_fswarm(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Run non-destructive live verification across all /fswarm decisions and backends."""
+    from fswarm_selftest import run_fswarm_selftest
+
+    return run_fswarm_selftest(cfg=cfg)

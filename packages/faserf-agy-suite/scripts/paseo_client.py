@@ -1,4 +1,4 @@
-"""Zero-dependency HTTP client for Paseo and OpenCode async delegation."""
+"""MCPHub-first client for Paseo and OpenCode async delegation with direct REST fallback."""
 
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ from typing import Any
 
 from auth_manager import get_service_token
 from config_store import load_config
+from mcphub_proxy import call_mcphub_tool
+
+DEFAULT_PASEO_PROVIDER = "kilo/omniroute/coding-cascade"
 
 
 def _resolve_base(base_env: str) -> str:
@@ -62,13 +65,85 @@ def _request(
         raise RuntimeError(f"{base_env} unreachable: {exc.reason}") from exc
 
 
+def _extract_mcp_payload(res: dict[str, Any]) -> Any:
+    """Extract JSON payload from MCPHub tool result (strips text headers like 'agents_count=4')."""
+    result = res.get("result")
+    if isinstance(result, dict):
+        structured = result.get("structuredContent")
+        if structured is not None:
+            return structured
+        content = result.get("content")
+        if isinstance(content, list):
+            for item in content:
+                if not isinstance(item, dict):
+                    continue
+                text = str(item.get("text") or "").strip()
+                if not text:
+                    continue
+                for marker in ("{", "["):
+                    idx = text.find(marker)
+                    if idx >= 0:
+                        try:
+                            return json.loads(text[idx:])
+                        except json.JSONDecodeError:
+                            continue
+                return {"text": text}
+    return result if result is not None else {}
+
+
+def _mcphub_configured() -> bool:
+    return bool(str(load_config().get("services", {}).get("mcphub_url") or "").strip())
+
+
+def paseo_hosts() -> Any:
+    """List available Paseo worker hosts via MCPHub."""
+    res = call_mcphub_tool("paseo-list_hosts", {}, timeout_s=15)
+    if not res.get("ok"):
+        raise RuntimeError(str(res.get("error") or "paseo-list_hosts failed"))
+    return _extract_mcp_payload(res)
+
+
 def paseo_list() -> Any:
-    """List active Paseo coding agents."""
+    """List active Paseo coding agents (MCPHub-first with REST fallback)."""
+    if _mcphub_configured():
+        res = call_mcphub_tool("paseo-list_agents", {"limit": 20, "includeBackground": True}, timeout_s=15)
+        if res.get("ok"):
+            return _extract_mcp_payload(res)
     return _request("PASEO_URL", "/api/agents")
 
 
-def paseo_spawn(repo: str, prompt: str, *, mode: str = "coding") -> Any:
-    """Spawn a new Paseo coding agent."""
+def paseo_spawn(
+    repo: str,
+    prompt: str,
+    *,
+    mode: str = "coding",
+    title: str = "",
+    provider: str = "",
+) -> Any:
+    """Spawn a new Paseo coding agent (MCPHub-first with REST fallback)."""
+    resolved_provider = (
+        provider.strip()
+        or str(load_config().get("modules", {}).get("fswarm", {}).get("paseo_provider") or "").strip()
+        or DEFAULT_PASEO_PROVIDER
+    )
+    first_line = prompt.strip().splitlines()[0] if prompt.strip() else "fswarm coding task"
+    clean_title = (title.strip() or first_line)[:60].strip() or "fswarm coding task"
+    full_prompt = f"[Repo: {repo}]\n{prompt}" if repo else prompt
+
+    if _mcphub_configured():
+        res = call_mcphub_tool(
+            "paseo-create_agent",
+            {
+                "title": clean_title,
+                "provider": resolved_provider,
+                "initialPrompt": full_prompt,
+                "background": True,
+            },
+            timeout_s=30,
+        )
+        if res.get("ok"):
+            return _extract_mcp_payload(res)
+
     payload: dict[str, Any] = {"prompt": prompt, "mode": mode}
     if repo:
         payload["repo"] = repo
@@ -76,12 +151,20 @@ def paseo_spawn(repo: str, prompt: str, *, mode: str = "coding") -> Any:
 
 
 def paseo_status(agent_id: str) -> Any:
-    """Fetch status of a Paseo agent by ID."""
+    """Fetch status of a Paseo agent by ID (MCPHub-first with REST fallback)."""
+    if _mcphub_configured():
+        res = call_mcphub_tool("paseo-get_agent_status", {"agentId": agent_id}, timeout_s=15)
+        if res.get("ok"):
+            return _extract_mcp_payload(res)
     return _request("PASEO_URL", f"/api/agents/{agent_id}")
 
 
 def paseo_stop(agent_id: str) -> Any:
-    """Stop a running Paseo agent."""
+    """Stop a running Paseo agent (MCPHub-first with REST fallback)."""
+    if _mcphub_configured():
+        res = call_mcphub_tool("paseo-cancel_agent", {"agentId": agent_id}, timeout_s=15)
+        if res.get("ok"):
+            return _extract_mcp_payload(res)
     return _request("PASEO_URL", f"/api/agents/{agent_id}/stop", method="POST", payload={})
 
 

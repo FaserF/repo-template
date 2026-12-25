@@ -11,6 +11,8 @@ def get_tool_defs() -> list[dict[str, Any]]:
     """Return MCP tool definitions with SEP-1865 UI metadata and app-only visibility."""
     pane_meta = {
         "ui": {"resourceUri": APP_URI},
+        "openai/toolInvocation/invoking": "Loading FaserF AGY Suite…",
+        "openai/toolInvocation/invoked": "FaserF AGY Suite",
         "com.google.antigravity/ui": {
             "entrypoints": [
                 {"type": "aux_pane", "title": "FaserF AGY Suite", "hideFloatingComposer": True},
@@ -18,9 +20,15 @@ def get_tool_defs() -> list[dict[str, Any]]:
             ]
         },
     }
+    open_annotations = {
+        "title": "FaserF AGY Suite",
+        "readOnlyHint": True,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    }
     app_only = {"ui": {"visibility": ["app"]}}
     return [
-        {"name": "open_suite_settings", "title": "FaserF AGY Suite Settings", "description": "Open the interactive FaserF AGY Suite settings, auth, optimizer, skills, SSH & theme panel.", "inputSchema": {"type": "object", "properties": {}}, "_meta": pane_meta},
+        {"name": "open_suite_settings", "title": "FaserF AGY Suite", "description": "Open the interactive FaserF AGY Suite settings, auth, optimizer, skills, SSH & theme panel.", "inputSchema": {"type": "object", "properties": {}}, "annotations": open_annotations, "_meta": pane_meta},
         {"name": "suite_get_config", "description": "Return current suite config, skill toggle states, SSH hosts, fleet nodes, and redacted auth status.", "inputSchema": {"type": "object", "properties": {}}},
         {"name": "suite_update_config", "description": "Update a dotted config key and apply side effects.", "inputSchema": {"type": "object", "properties": {"key": {"type": "string"}, "value": {}}, "required": ["key", "value"]}, "_meta": app_only},
         {"name": "suite_toggle_skill", "description": "Enable or disable a single skill inside the suite.", "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "enabled": {"type": "boolean"}}, "required": ["name", "enabled"]}, "_meta": app_only},
@@ -44,6 +52,7 @@ def get_tool_defs() -> list[dict[str, Any]]:
         {"name": "suite_fswarm_plan", "description": "Plan a hybrid /fswarm run (native AGY swarm + OmniRoute, Paseo, Hermes, A2A).", "inputSchema": {"type": "object", "properties": {"goal": {"type": "string"}, "mode": {"type": "string", "enum": ["", "hybrid", "zero_host_dag"]}}, "required": ["goal"]}},
         {"name": "suite_fswarm_dispatch", "description": "Dispatch external /fswarm subtasks in parallel with guards and fallback cascade.", "inputSchema": {"type": "object", "properties": {"goal": {"type": "string"}, "dry_run": {"type": "boolean"}, "approved": {"type": "boolean"}, "mode": {"type": "string", "enum": ["", "hybrid", "zero_host_dag"]}}, "required": ["goal"]}},
         {"name": "suite_fswarm_status", "description": "Return /fswarm mode, config, and latest execution summary.", "inputSchema": {"type": "object", "properties": {}}},
+        {"name": "suite_fswarm_selftest", "title": "FaserF /fswarm Selftest", "description": "Run non-destructive live selftest across /fswarm backends, guards, and routing decisions.", "inputSchema": {"type": "object", "properties": {}}, "annotations": {"title": "FaserF /fswarm Selftest", "readOnlyHint": True, "openWorldHint": True}},
         {"name": "suite_refresh_theme_scene", "description": "Refresh the animated FaserF mascot wallpaper scene.", "inputSchema": {"type": "object", "properties": {}}, "_meta": app_only},
         {"name": "suite_logs_get", "description": "Return redacted structured logs (backend + frontend ring buffer).", "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer"}, "origin": {"type": "string", "enum": ["", "backend", "frontend"]}, "level": {"type": "string"}}}},
         {"name": "suite_logs_ingest", "description": "Ingest batched frontend warning/error events into backend unified logging.", "inputSchema": {"type": "object", "properties": {"events": {"type": "array", "items": {"type": "object"}}}, "required": ["events"]}, "_meta": app_only},

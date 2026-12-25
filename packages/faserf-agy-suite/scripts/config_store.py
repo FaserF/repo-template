@@ -76,7 +76,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
 def default_config() -> dict[str, Any]:
     """Return a clean default configuration dictionary."""
     return {
-        "version": "1.3.0",
+        "version": "1.3.1",
         "platform": "agy",
         "modules": {
             "memory": {"enabled": True, "sync_enabled": False, "learn_lessons": True},
@@ -85,6 +85,8 @@ def default_config() -> dict[str, Any]:
                 "enabled": True,
                 "mode": "hybrid",
                 "low_quota_threshold_pct": 15,
+                "max_load_ratio": 4.0,
+                "paseo_provider": "kilo/omniroute/coding-cascade",
                 "auto_wake_nodes": True,
                 "auto_idle_stop": True,
                 "max_parallel_external": 6,
