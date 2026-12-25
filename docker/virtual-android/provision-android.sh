@@ -12,6 +12,10 @@ PACKAGE_NAME="${PACKAGE_NAME:-}"
 HOME_ACTIVITY="${HOME_ACTIVITY:-}"
 SET_HOME_LAUNCHER="${SET_HOME_LAUNCHER:-false}"
 BOOT_TIMEOUT_SECONDS="${BOOT_TIMEOUT_SECONDS:-120}"
+PROVISION_PROFILE="${PROVISION_PROFILE:-ci}"
+PROVISION_WITH_STORES="${PROVISION_WITH_STORES:-false}"
+PROVISION_APPLY_DEFAULTS="${PROVISION_APPLY_DEFAULTS:-false}"
+PROVISION_LAUNCHER_REPO="${PROVISION_LAUNCHER_REPO:-}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -21,6 +25,10 @@ while [ "$#" -gt 0 ]; do
     --home-activity) HOME_ACTIVITY="$2"; SET_HOME_LAUNCHER="true"; shift 2 ;;
     --set-home) SET_HOME_LAUNCHER="true"; shift ;;
     --boot-timeout) BOOT_TIMEOUT_SECONDS="$2"; shift 2 ;;
+    --profile) PROVISION_PROFILE="$2"; shift 2 ;;
+    --with-stores) PROVISION_WITH_STORES="true"; shift ;;
+    --apply-defaults) PROVISION_APPLY_DEFAULTS="true"; shift ;;
+    --launcher-repo) PROVISION_LAUNCHER_REPO="$2"; shift 2 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -101,6 +109,21 @@ print(json.dumps(payload))
 ')"
     faserf-ctl --target adb --serial "$ADB_TARGET" --package "$PACKAGE_NAME" \
       action accounts.sync --args "$SYNC_ARGS" || true
+  fi
+fi
+
+# Install optional stores (F-Droid / Aurora), launcher release, defaults, and profile permissions.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$SCRIPT_DIR/provision-apps.sh" ]; then
+  if [ "$PROVISION_WITH_STORES" = "true" ] || [ "$PROVISION_PROFILE" = "testbed" ] || [ "$PROVISION_APPLY_DEFAULTS" = "true" ] || [ -n "$PROVISION_LAUNCHER_REPO" ] || [ -n "${PROVISION_EXTRA_APKS:-}" ] || [ -n "${PROVISION_EXTRA_APK_URLS:-}" ]; then
+    ADB_TARGET="$ADB_TARGET" \
+    PACKAGE_NAME="$PACKAGE_NAME" \
+    PROVISION_PROFILE="$PROVISION_PROFILE" \
+    PROVISION_INSTALL_FDROID="${PROVISION_INSTALL_FDROID:-$PROVISION_WITH_STORES}" \
+    PROVISION_INSTALL_AURORA="${PROVISION_INSTALL_AURORA:-$PROVISION_WITH_STORES}" \
+    PROVISION_APPLY_DEFAULTS="$PROVISION_APPLY_DEFAULTS" \
+    PROVISION_LAUNCHER_REPO="$PROVISION_LAUNCHER_REPO" \
+    bash "$SCRIPT_DIR/provision-apps.sh"
   fi
 fi
 

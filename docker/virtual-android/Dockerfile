@@ -12,6 +12,7 @@ LABEL org.opencontainers.image.title="FaserF Virtual Android" \
       org.opencontainers.image.licenses="MIT"
 
 COPY --chmod=0644 redroid-lxcfs.rc /vendor/etc/init/redroid-lxcfs.rc
-COPY provision-android.sh /opt/faserf/provision-android.sh
+COPY --chmod=0755 provision-android.sh /opt/faserf/provision-android.sh
+COPY --chmod=0755 provision-apps.sh /opt/faserf/provision-apps.sh
 
 CMD ["androidboot.redroid_gpu_mode=guest", "androidboot.use_memfd=1"]

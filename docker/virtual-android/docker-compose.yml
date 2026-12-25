@@ -1,7 +1,9 @@
-# Reusable Virtual Android 15 stack for Dell Precision, Oracle VM (Komodo), local dev, and CI.
+# Reusable Virtual Android stack for Dell Precision, Oracle VM (Komodo), local dev, and CI.
+# Default display matches Pixel 10 Pro aspect ratio (1080x2400 @ 420dpi) so the PWA fills the screen.
 # Usage:
 #   docker compose up -d
-#   docker compose --profile web up -d   # includes optional scrcpy-web viewer
+#   docker compose --profile web up -d        # includes low-latency installable PWA
+#   docker compose --profile web --profile provision up -d  # also runs idempotent testbed provisioning
 services:
   virtual-android:
     image: ${VIRTUAL_ANDROID_IMAGE:-ghcr.io/faserf/virtual-android:15}
@@ -15,9 +17,9 @@ services:
     command:
       - androidboot.redroid_gpu_mode=${REDROID_GPU_MODE:-guest}
       - androidboot.use_memfd=1
-      - androidboot.redroid_width=${REDROID_WIDTH:-1920}
-      - androidboot.redroid_height=${REDROID_HEIGHT:-1080}
-      - androidboot.redroid_dpi=${REDROID_DPI:-320}
+      - androidboot.redroid_width=${REDROID_WIDTH:-1080}
+      - androidboot.redroid_height=${REDROID_HEIGHT:-2400}
+      - androidboot.redroid_dpi=${REDROID_DPI:-420}
     healthcheck:
       test: ["CMD-SHELL", "getprop sys.boot_completed | grep -q 1"]
       interval: 10s
@@ -26,7 +28,8 @@ services:
       start_period: 25s
 
   scrcpy-web:
-    image: ${SCRCPY_WEB_IMAGE:-shmayro/scrcpy-web:latest}
+    image: ${SCRCPY_WEB_IMAGE:-ghcr.io/faserf/virtual-android-web:latest}
+    build: ./pwa
     container_name: ${SCRCPY_WEB_CONTAINER_NAME:-faserf-virtual-android-web}
     profiles: ["web"]
     restart: unless-stopped
@@ -35,8 +38,31 @@ services:
     ports:
       - "${SCRCPY_WEB_BIND:-127.0.0.1:8000}:8000"
     environment:
-      - ADB_HOST=virtual-android
-      - ADB_PORT=5555
+      - ADB_TARGET=${ADB_TARGET:-virtual-android:5555}
+
+  provisioner:
+    image: ${SCRCPY_WEB_IMAGE:-ghcr.io/faserf/virtual-android-web:latest}
+    container_name: ${PROVISIONER_CONTAINER_NAME:-faserf-virtual-android-provisioner}
+    profiles: ["provision"]
+    restart: "no"
+    depends_on:
+      virtual-android:
+        condition: service_healthy
+    volumes:
+      - ./provision-android.sh:/opt/provision/provision-android.sh:ro
+      - ./provision-apps.sh:/opt/provision/provision-apps.sh:ro
+    environment:
+      - ADB_TARGET=${ADB_TARGET:-virtual-android:5555}
+      - PROVISION_PROFILE=${PROVISION_PROFILE:-testbed}
+      - PROVISION_INSTALL_FDROID=${PROVISION_INSTALL_FDROID:-true}
+      - PROVISION_INSTALL_AURORA=${PROVISION_INSTALL_AURORA:-true}
+      - PROVISION_APPLY_DEFAULTS=${PROVISION_APPLY_DEFAULTS:-true}
+      - PROVISION_LAUNCHER_REPO=${PROVISION_LAUNCHER_REPO:-}
+      - PACKAGE_NAME=${PACKAGE_NAME:-}
+      - PROVISION_EXTRA_APKS=${PROVISION_EXTRA_APKS:-}
+      - PROVISION_EXTRA_APK_URLS=${PROVISION_EXTRA_APK_URLS:-}
+      - AURORA_APK_URL=${AURORA_APK_URL:-}
+    command: ["sh", "-c", "apk add --no-cache bash >/dev/null && bash /opt/provision/provision-android.sh --target \"$ADB_TARGET\" --profile \"$PROVISION_PROFILE\" --apply-defaults"]
 
 volumes:
   virtual_android_data:
