@@ -119,8 +119,8 @@ def write_swarm_pane_plan(
     tmp.replace(target)
     try:
         target.chmod(0o644)
-    except OSError:
-        pass
+    except OSError as exc:
+        _ = exc  # chmod is best-effort on filesystems without POSIX modes
     return target
 
 

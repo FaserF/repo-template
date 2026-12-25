@@ -1,19 +1,27 @@
 # SPDX-License-Identifier: MIT
-"""Unit tests for shared.api_client caching, rate-limit guards, retries, and gh wrapper."""
+"""Unit tests for faserf_update_core HTTP caching, rate-limit guards, retries, and gh wrapper."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import subprocess
+import sys
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from shared.api_client import (
+UPDATE_CORE_SRC = (
+    Path(__file__).resolve().parents[1] / "packages" / "faserf-update-core" / "src"
+)
+if str(UPDATE_CORE_SRC) not in sys.path:
+    sys.path.insert(0, str(UPDATE_CORE_SRC))
+
+from faserf_update_core import (  # noqa: E402
     CircuitOpenError,
     ConditionalHttpCache,
     RateLimitGuard,
@@ -21,7 +29,7 @@ from shared.api_client import (
     run_gh,
     run_gh_json,
 )
-from shared.api_client.rate_limit import parse_retry_after
+from faserf_update_core.rate_limit import parse_retry_after  # noqa: E402
 
 
 def test_parse_retry_after_seconds() -> None:

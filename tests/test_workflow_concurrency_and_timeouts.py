@@ -61,7 +61,7 @@ def test_verification_workflows_cancel_superseded_runs() -> None:
     must_cancel = {
         "ci.yml": "${{ !startsWith(github.ref, 'refs/tags/v') }}",
         "linter.yml": True,
-        "link-checker.yaml": True,
+        "link-checker.yml": True,
         "manual-bump-guard.yml": True,
         "issue-triage.yml": True,
         "hermes-bot.yml": True,

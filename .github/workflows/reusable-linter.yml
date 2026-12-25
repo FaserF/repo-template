@@ -126,10 +126,19 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           LIMIT_GUARD="scripts/check_file_line_limit.py"
           if [ ! -f "$LIMIT_GUARD" ]; then
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/repo_config.py" -o /tmp/repo_config.py || true
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
             LIMIT_GUARD="/tmp/check_file_line_limit.py"
           fi
-          python3 "$LIMIT_GUARD" --repo-root .
+          PYTHONPATH=/tmp python3 "$LIMIT_GUARD" --repo-root .
+
+      - name: Validate Rule Frontmatter (Antigravity Rules)
+        if: steps.detect.outputs.has_md == 'true'
+        run: |
+          VALIDATOR="scripts/validate_rules_frontmatter.py"
+          if [ -f "$VALIDATOR" ]; then
+            python3 "$VALIDATOR"
+          fi
 
       - name: Universal i18n & Translation Parity Guard
         run: |
@@ -155,6 +164,7 @@ jobs:
           if [ -f "$README_RENDER" ]; then
             python3 "$README_RENDER" --check
           else
+            curl -fsSL "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
             curl -fsSL "$BASE_RAW/readme_sections.py" -o /tmp/readme_sections.py || exit 0
             curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
             curl -fsSL "$BASE_RAW/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
@@ -165,6 +175,7 @@ jobs:
           if [ -f "$PARITY_CHECK" ]; then
             python3 "$PARITY_CHECK" --root .
           else
+            curl -fsSL "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
             curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
             curl -fsSL "$BASE_RAW/check_readme_parity.py" -o /tmp/check_readme_parity.py || exit 0
             PYTHONPATH=/tmp python3 /tmp/check_readme_parity.py --root . || echo "::warning::README parity check reported warnings."

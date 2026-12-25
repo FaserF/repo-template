@@ -24,7 +24,6 @@ SKIP_FILES = {
     "scripts/check_ecosystem_contracts.py",
     "scripts/check_private_data.py",
     "packages/faserf-ha-templates/src/faserf_ha_templates/config_flow_introspection.py",
-    "templates/ha-integration/config_flow_introspection.py",
 }
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "__pycache__", "dist", "build"}

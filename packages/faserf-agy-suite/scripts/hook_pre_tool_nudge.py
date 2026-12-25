@@ -38,8 +38,8 @@ def _save_state(path: Path | None, state: dict) -> None:
         return
     try:
         path.write_text(json.dumps(state, ensure_ascii=False), encoding="utf-8")
-    except OSError:
-        pass
+    except OSError as exc:
+        sys.stderr.write(f"hook_pre_tool_nudge: failed to persist state: {exc}\n")
 
 
 def main() -> int:

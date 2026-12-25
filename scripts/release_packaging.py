@@ -455,19 +455,20 @@ def cmd_resolve_plan() -> int:
 
 
 def cmd_sync_target() -> int:
+    try:
+        from scripts.repo_config import load_repo_config
+    except ImportError:
+        from repo_config import load_repo_config  # type: ignore[import-not-found,no-redef]
+
     owner = ""
     repo = ""
-    cfg_path = Path(".github/hermes-repo.yml")
-    if cfg_path.is_file():
-        import yaml  # type: ignore[import-untyped]
-
-        data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-        releases = data.get("releases") if isinstance(data, dict) else None
-        sync_cfg = releases.get("release_sync") if isinstance(releases, dict) else None
-        if isinstance(sync_cfg, dict) and sync_cfg.get("enabled"):
-            target = str(sync_cfg.get("counterpart_repo", "")).strip()
-            if "/" in target:
-                owner, repo = target.split("/", 1)
+    data = load_repo_config(Path("."))
+    releases = data.get("releases") if isinstance(data, dict) else None
+    sync_cfg = releases.get("release_sync") if isinstance(releases, dict) else None
+    if isinstance(sync_cfg, dict) and sync_cfg.get("enabled"):
+        target = str(sync_cfg.get("counterpart_repo", "")).strip()
+        if "/" in target:
+            owner, repo = target.split("/", 1)
     _write_gh_output("owner", owner)
     _write_gh_output("repo", repo)
     return 0

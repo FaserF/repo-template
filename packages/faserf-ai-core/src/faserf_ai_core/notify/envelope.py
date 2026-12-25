@@ -21,6 +21,58 @@ from .serializers import (
 )
 
 TRIAGE_TIERS: tuple[str, ...] = ("normal", "digest", "urgent")
+PARSE_MODES: tuple[str, ...] = ("HTML", "Markdown", "PlainText")
+TTS_POLICIES: tuple[str, ...] = ("never", "urgent_only", "attention_aware", "always")
+TARGET_SURFACES: tuple[str, ...] = (
+    "telegram",
+    "companion_push",
+    "launcher_hud",
+    "webpush",
+    "ntfy",
+    "tts",
+)
+FALLBACK_POLICIES: tuple[str, ...] = (
+    "none",
+    "companion_and_ntfy",
+    "emergency_telegram",
+    "all_available",
+)
+_ENVELOPE_ALLOWED_KEYS: frozenset[str] = frozenset(
+    {
+        "id",
+        "idempotency_key",
+        "topic",
+        "category",
+        "triage_tier",
+        "silent",
+        "live_card_scope",
+        "draft_stream_id",
+        "checklist_items",
+        "title",
+        "message",
+        "parse_mode",
+        "tag",
+        "replace_tag",
+        "occurrence_count",
+        "expandable_details",
+        "actions",
+        "copy_buttons",
+        "media_url",
+        "show_caption_above_media",
+        "effect",
+        "tts_policy",
+        "target_surfaces",
+        "escalate_after_s",
+        "fallback_policy",
+    }
+)
+_CHECKLIST_ALLOWED_KEYS: frozenset[str] = frozenset(
+    {"id", "text", "checked", "parse_mode"}
+)
+_ACTION_ALLOWED_KEYS: frozenset[str] = frozenset(
+    {"id", "label", "callback_data", "url", "web_app_url", "destructive"}
+)
+_COPY_BTN_ALLOWED_KEYS: frozenset[str] = frozenset({"label", "copy_text"})
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
 _FENCED_RE = re.compile(r"```[\s\S]*?```")
 _INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
@@ -154,6 +206,10 @@ class NotificationEnvelope:
             "fallback_policy": self.fallback_policy,
         }
 
+    def validate(self) -> list[str]:
+        """Validate this envelope against the canonical wire JSON schema contract."""
+        return validate_envelope_dict(self.to_dict())
+
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> NotificationEnvelope:
         return cls(
@@ -206,6 +262,80 @@ class NotificationEnvelope:
         )
 
 
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def validate_envelope_dict(data: Mapping[str, Any]) -> list[str]:
+    """Validate a serialized NotificationEnvelope against notification-envelope.schema.json."""
+    errors: list[str] = []
+    extra = sorted(k for k in data if k not in _ENVELOPE_ALLOWED_KEYS)
+    if extra:
+        errors.append(f"Unexpected properties: {', '.join(extra)}")
+    for req in ("id", "topic", "triage_tier", "message"):
+        val = data.get(req)
+        if not isinstance(val, str) or not val:
+            errors.append(f"Field '{req}' must be a non-empty string")
+    if isinstance(data.get("topic"), str) and data["topic"] not in TOPIC_SLUGS:
+        errors.append(f"Invalid topic: {data['topic']!r}")
+    if (
+        isinstance(data.get("triage_tier"), str)
+        and data["triage_tier"] not in TRIAGE_TIERS
+    ):
+        errors.append(f"Invalid triage_tier: {data['triage_tier']!r}")
+    if "category" in data and (
+        not isinstance(data["category"], str) or not data["category"]
+    ):
+        errors.append("Field 'category' must be a non-empty string")
+    if "parse_mode" in data and data["parse_mode"] not in PARSE_MODES:
+        errors.append(f"Invalid parse_mode: {data['parse_mode']!r}")
+    if "tts_policy" in data and data["tts_policy"] not in TTS_POLICIES:
+        errors.append(f"Invalid tts_policy: {data['tts_policy']!r}")
+    if "fallback_policy" in data and data["fallback_policy"] not in FALLBACK_POLICIES:
+        errors.append(f"Invalid fallback_policy: {data['fallback_policy']!r}")
+    if "occurrence_count" in data and (
+        not _is_int(data["occurrence_count"]) or data["occurrence_count"] < 1
+    ):
+        errors.append("Field 'occurrence_count' must be an integer >= 1")
+    esc = data.get("escalate_after_s")
+    if esc is not None and (not _is_int(esc) or esc < 0):
+        errors.append("Field 'escalate_after_s' must be null or an integer >= 0")
+    if "target_surfaces" in data:
+        surfaces = data["target_surfaces"]
+        if not isinstance(surfaces, (list, tuple)):
+            errors.append("Field 'target_surfaces' must be an array")
+        else:
+            for s in surfaces:
+                if s not in TARGET_SURFACES:
+                    errors.append(f"Invalid target_surface: {s!r}")
+    for field_name, allowed, req_fields in (
+        ("checklist_items", _CHECKLIST_ALLOWED_KEYS, ("id", "text")),
+        ("actions", _ACTION_ALLOWED_KEYS, ("id", "label")),
+        ("copy_buttons", _COPY_BTN_ALLOWED_KEYS, ("label", "copy_text")),
+    ):
+        items = data.get(field_name, ())
+        if not isinstance(items, (list, tuple)):
+            errors.append(f"Field '{field_name}' must be an array")
+            continue
+        for idx, item in enumerate(items):
+            if not isinstance(item, Mapping):
+                errors.append(f"{field_name}[{idx}] must be an object")
+                continue
+            bad = sorted(k for k in item if k not in allowed)
+            if bad:
+                errors.append(f"{field_name}[{idx}] unexpected: {', '.join(bad)}")
+            for rk in req_fields:
+                if not isinstance(item.get(rk), str) or not item[rk]:
+                    errors.append(
+                        f"{field_name}[{idx}].{rk} must be a non-empty string"
+                    )
+            if field_name == "copy_buttons":
+                ct = item.get("copy_text")
+                if isinstance(ct, str) and len(ct) > 256:
+                    errors.append(f"copy_buttons[{idx}].copy_text exceeds 256 chars")
+    return errors
+
+
 def strip_markdown_for_speech(text: str) -> str:
     """Convert Markdown/Telegram HTML text into clean spoken prose for TTS."""
     if not text:
@@ -217,7 +347,11 @@ def strip_markdown_for_speech(text: str) -> str:
 
 
 __all__ = [
+    "FALLBACK_POLICIES",
+    "PARSE_MODES",
+    "TARGET_SURFACES",
     "TRIAGE_TIERS",
+    "TTS_POLICIES",
     "ChecklistItemSpec",
     "LiveCardSpec",
     "NotificationEnvelope",
@@ -228,4 +362,5 @@ __all__ = [
     "serialize_for_telegram",
     "serialize_for_webpush",
     "strip_markdown_for_speech",
+    "validate_envelope_dict",
 ]

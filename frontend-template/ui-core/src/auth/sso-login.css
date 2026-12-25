@@ -1,19 +1,19 @@
 /* Centralized mobile-first SSO login styles backed by @faserf/tokens (zero-build HTML apps) */
 :root {
-  --sso-bg: var(--faserf-bg, #020617);
-  --sso-surface: var(--faserf-surface, #0f172a);
-  --sso-surface-2: var(--faserf-surface-2, #1e293b);
-  --sso-border: var(--faserf-border, rgba(148, 163, 184, 0.18));
-  --sso-border-strong: var(--faserf-border-strong, rgba(148, 163, 184, 0.3));
-  --sso-text: var(--faserf-text, #f8fafc);
-  --sso-text-muted: var(--faserf-text-muted, #94a3b8);
-  --sso-accent: var(--faserf-accent, #38bdf8);
-  --sso-accent-hover: var(--faserf-accent-hover, #0ea5e9);
-  --sso-on-accent: var(--faserf-on-accent, #020617);
-  --sso-err: var(--faserf-err, #fb7185);
-  --sso-radius-xl: var(--faserf-radius-xl, 24px);
-  --sso-radius-md: var(--faserf-radius-md, 14px);
-  --sso-tap-min: var(--faserf-tap-min, 44px);
+  --sso-bg: var(--faserf-bg);
+  --sso-surface: var(--faserf-surface);
+  --sso-surface-2: var(--faserf-surface-2);
+  --sso-border: var(--faserf-border);
+  --sso-border-strong: var(--faserf-border-strong);
+  --sso-text: var(--faserf-text);
+  --sso-text-muted: var(--faserf-text-muted);
+  --sso-accent: var(--faserf-accent);
+  --sso-accent-hover: var(--faserf-accent-hover);
+  --sso-on-accent: var(--faserf-on-accent);
+  --sso-err: var(--faserf-err);
+  --sso-radius-xl: var(--faserf-radius-xl);
+  --sso-radius-md: var(--faserf-radius-md);
+  --sso-tap-min: var(--faserf-tap-min);
 }
 
 *,
@@ -54,7 +54,7 @@ body {
   border: 1px solid var(--sso-border);
   border-radius: var(--sso-radius-xl);
   padding: 24px 20px;
-  box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--faserf-shadow-4);
 }
 
 @media (min-width: 640px) {
@@ -74,7 +74,7 @@ body {
   width: 44px;
   height: 44px;
   flex-shrink: 0;
-  border-radius: 14px;
+  border-radius: var(--sso-radius-md);
   border: 1px solid var(--sso-border);
   background: var(--sso-surface-2);
   display: grid;
@@ -110,7 +110,7 @@ body {
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
+  min-height: max(48px, var(--sso-tap-min));
   padding: 12px 16px;
   border-radius: var(--sso-radius-md);
   font-size: 14px;

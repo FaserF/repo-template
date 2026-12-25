@@ -8,7 +8,12 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from .mcp_core import McpServerConfig, McpServerCore, extract_token, verify_token
+from faserf_update_core.mcp_core import (
+    McpServerConfig,
+    McpServerCore,
+    extract_token,
+    verify_token,
+)
 
 _LOGGER = logging.getLogger(__name__)
 _TOKEN_FILENAME = ".mcp_api_token"

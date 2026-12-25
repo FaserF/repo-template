@@ -17,6 +17,14 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
 try:
+    from scripts.fleet_sync import (
+        TEMPLATE_REPO,
+        TEMPLATE_VERSION,
+        get_caller_workflow_ci,
+        get_caller_workflow_deploy_docs,
+        get_caller_workflow_linter,
+        get_caller_workflow_release,
+    )
     from scripts.render_readme import render_readme
     from scripts.scaffold_archetypes import (
         SLUG_RE,
@@ -24,7 +32,8 @@ try:
         scaffold_ha_panel,
         scaffold_hassio_addon,
     )
-    from scripts.template_sync_lib import (
+except ImportError:
+    from fleet_sync import (  # type: ignore[import-not-found,no-redef]
         TEMPLATE_REPO,
         TEMPLATE_VERSION,
         get_caller_workflow_ci,
@@ -32,21 +41,12 @@ try:
         get_caller_workflow_linter,
         get_caller_workflow_release,
     )
-except ImportError:
     from render_readme import render_readme  # type: ignore[import-not-found,no-redef]
     from scaffold_archetypes import (  # type: ignore[import-not-found,no-redef]
         SLUG_RE,
         _write_if_missing_or_forced,
         scaffold_ha_panel,
         scaffold_hassio_addon,
-    )
-    from template_sync_lib import (  # type: ignore[import-not-found,no-redef]
-        TEMPLATE_REPO,
-        TEMPLATE_VERSION,
-        get_caller_workflow_ci,
-        get_caller_workflow_deploy_docs,
-        get_caller_workflow_linter,
-        get_caller_workflow_release,
     )
 
 DOMAIN_RE = re.compile(r"^[a-z][a-z0-9_]{1,49}$")

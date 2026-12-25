@@ -34,6 +34,19 @@ except ImportError:
 
 __version__ = "10.2.0"
 
+__all__ = [
+    "ALL_TARGETS",
+    "ANDROID_MIPMAPS",
+    "ICNS_TYPES",
+    "ICO_SIZES",
+    "MSIX_TARGET_SIZES",
+    "PNG_SIZES",
+    "TRAY_ICO_SIZES",
+    "generate_app_icons",
+    "generate_desktop_icons",
+    "main",
+]
+
 ICO_SIZES: tuple[int, ...] = (16, 24, 32, 48, 64, 128, 256)
 PNG_SIZES: tuple[int, ...] = (16, 24, 32, 48, 64, 128, 256, 512)
 TRAY_ICO_SIZES: tuple[int, ...] = (16, 20, 24, 32, 40, 48, 64)
@@ -311,6 +324,33 @@ def generate_app_icons(
     return results
 
 
+def generate_desktop_icons(
+    source_path: Path,
+    out_dir: Path,
+    *,
+    app_name: str = "app",
+    colors_dirs: list[Path] | None = None,
+    color_overrides: dict[str, str] | None = None,
+    background_color: str = "#0B0E14",
+    include_msix: bool = True,
+    msix_dir: Path | None = None,
+) -> list[str]:
+    """Generate .ico, crisp .png set, tray.ico, and Windows MSIX logo assets flat in out_dir."""
+    result = generate_app_icons(
+        source_path,
+        out_dir,
+        app_name=app_name,
+        targets=("windows",),
+        colors_dirs=colors_dirs,
+        color_overrides=color_overrides,
+        background_color=background_color,
+        include_msix=include_msix,
+        msix_dir=msix_dir,
+        flat_windows=True,
+    )
+    return result["windows"]
+
+
 def _load_identity(identity_path: Path | None) -> dict[str, Any]:
     if identity_path is None:
         return {}
@@ -342,6 +382,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--bg-color", default=None)
     parser.add_argument("--msix-dir", default=None)
     parser.add_argument("--no-msix", action="store_true")
+    parser.add_argument("--flat-windows", action="store_true", help="Write Windows icons directly into --out-dir")
     args = parser.parse_args(argv)
 
     identity = _load_identity(Path(args.identity)) if args.identity else {}
@@ -368,6 +409,7 @@ def main(argv: list[str] | None = None) -> int:
         colors_dirs=cdirs, color_overrides=overrides,
         background_color=bg_color, include_msix=not args.no_msix,
         msix_dir=Path(args.msix_dir) if args.msix_dir else None,
+        flat_windows=args.flat_windows,
     )
     total = sum(len(v) for v in results.values())
     print(f"Generated {total} icons across {list(results.keys())} in {args.out_dir}")

@@ -10,9 +10,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PKG_SRC = REPO_ROOT / "packages" / "faserf-ha-templates" / "src"
-if str(PKG_SRC) not in sys.path:
-    sys.path.insert(0, str(PKG_SRC))
+for _pkg in ("faserf-update-core", "faserf-ha-templates"):
+    _src = str(REPO_ROOT / "packages" / _pkg / "src")
+    if _src not in sys.path:
+        sys.path.insert(0, _src)
 
 
 def test_all_modules_import_standalone() -> None:
@@ -121,8 +122,7 @@ def test_repairs_base_thread_safe_dispatch() -> None:
 def test_options_flow_runtime_tuning_schema() -> None:
     from faserf_ha_templates.config_flow_base import BaseOptionsFlow
 
-    flow = BaseOptionsFlow()
-    flow.config_entry = SimpleNamespace(data={}, options={"request_timeout": 22})
+    flow = BaseOptionsFlow(SimpleNamespace(data={}, options={"request_timeout": 22}))
     schema = flow.build_runtime_tuning_schema(default_scan_interval=120)
     keys = {str(k) for k in schema}
     assert {
@@ -150,8 +150,7 @@ def test_clean_attributes_and_hygiene_schema() -> None:
     assert clean_attributes(raw) == {"ok": "value", "zero": 0, "flag": False}
     assert clean_attributes(raw, keep_empty=True) == raw
 
-    flow = BaseOptionsFlow()
-    flow.config_entry = SimpleNamespace(data={}, options={})
+    flow = BaseOptionsFlow(SimpleNamespace(data={}, options={}))
     schema = flow.build_entity_hygiene_schema(include_pruning=True)
     keys = {str(k) for k in schema}
     assert {

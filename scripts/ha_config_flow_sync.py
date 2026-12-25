@@ -296,7 +296,9 @@ def sync_ha_config_flow_base(
     include_privacy = cf_cfg.get("privacy_step", True) is not False
     include_progress = cf_cfg.get("progress_step", True) is not False
     tpl_root = template_root or Path(__file__).resolve().parent.parent
-    tpl_ha = tpl_root / "templates" / "ha-integration"
+    tpl_ha = tpl_root / "packages" / "faserf-ha-templates" / "src" / "faserf_ha_templates"
+    if not tpl_ha.is_dir():
+        tpl_ha = tpl_root / "templates" / "ha-integration"
 
     loaded_sources: list[tuple[str, str, str]] = []
     for fname, note in _SYNC_FILES:

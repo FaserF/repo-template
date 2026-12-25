@@ -69,11 +69,14 @@ def normalize_postgres_urls(url: str) -> tuple[str, str]:
 
 def detect_pgvector_required(repo_root: Path | None = None) -> bool:
     """Detect pgvector usage from repo-config.yml or Python dependency manifests."""
+    try:
+        from scripts.repo_config import resolve_repo_config_path
+    except ImportError:
+        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
     root = repo_root or Path(".")
-    for rel in (".github/repo-config.yml", ".github/hermes-repo.yml"):
-        cfg_path = root / rel
-        if not cfg_path.is_file():
-            continue
+    cfg_path = resolve_repo_config_path(root)
+    if cfg_path is not None:
         raw = cfg_path.read_text(encoding="utf-8-sig", errors="ignore")
         if importlib.util.find_spec("yaml") is not None:
             import yaml  # type: ignore[import-untyped]

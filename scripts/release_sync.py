@@ -39,16 +39,13 @@ def _parse_ver_tuple(ver: str) -> tuple[int, int, int, int]:
 
 
 def load_sync_config(app_name: str = "") -> dict[str, Any]:
-    """Read release_sync or app_release_sync.<app_name> from .github/hermes-repo.yml."""
-    cfg_path = Path(".github/hermes-repo.yml")
-    if not cfg_path.is_file():
-        return {}
+    """Read release_sync or app_release_sync.<app_name> from .github/repo-config.yml (legacy fallback: hermes-repo.yml)."""
     try:
-        import yaml  # type: ignore[import-untyped]
+        from scripts.repo_config import load_repo_config
+    except ImportError:
+        from repo_config import load_repo_config  # type: ignore[import-not-found,no-redef]
 
-        data = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-    except (OSError, ValueError, ImportError):
-        return {}
+    data = load_repo_config(Path("."))
 
     releases = data.get("releases") if isinstance(data, dict) else None
     if not isinstance(releases, dict):
@@ -150,7 +147,7 @@ def dispatch_counterpart_sync(
 
     cfg = load_sync_config(app_name=app_name)
     if not cfg or not cfg.get("enabled"):
-        return False, "release_sync not enabled in .github/hermes-repo.yml"
+        return False, "release_sync not enabled in .github/repo-config.yml"
 
     counterpart_repo = str(cfg.get("counterpart_repo", "")).strip()
     counterpart_type = str(cfg.get("counterpart_type", "ha-integration")).strip()

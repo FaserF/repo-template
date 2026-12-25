@@ -1,4 +1,4 @@
-"""Unit tests for shared multi-provider OIDC client in repo-template."""
+"""Unit tests for faserf_addon_sdk multi-provider OIDC client in repo-template."""
 
 from __future__ import annotations
 
@@ -16,10 +16,13 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT / "shared" / "auth") not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT / "shared" / "auth"))
+UPDATE_CORE_SRC = str(REPO_ROOT / "packages" / "faserf-update-core" / "src")
+SDK_SRC = str(REPO_ROOT / "packages" / "faserf-addon-sdk" / "src")
+for _p in (UPDATE_CORE_SRC, SDK_SRC):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from oidc_multi_provider import (  # noqa: E402
+from faserf_addon_sdk.addon_oidc import (  # noqa: E402
     MultiProviderOidcClient,
     OidcProviderSpec,
     resolve_request_origin,
@@ -125,7 +128,7 @@ async def test_multi_provider_pkce_roundtrip() -> None:
                 json=lambda: {"id_token": id_token},
             )
         )
-        with patch("oidc_multi_provider.httpx.AsyncClient.post", mock_post):
+        with patch("httpx.AsyncClient.post", mock_post):
             provider_id, claims = await client.exchange_code(
                 "code-123", state, expected_provider="telegram"
             )

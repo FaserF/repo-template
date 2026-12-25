@@ -116,18 +116,12 @@ DOCS_ONLY_PREFIXES = (
 
 def load_repo_config(repo_root: Path) -> dict[str, Any]:
     """Load `.github/repo-config.yml` or legacy `.github/hermes-repo.yml`."""
-    for rel in (".github/repo-config.yml", ".github/hermes-repo.yml"):
-        cfg_path = repo_root / rel
-        if not cfg_path.is_file():
-            continue
-        if yaml is None:
-            return {}
-        try:
-            loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8-sig"))
-            return loaded if isinstance(loaded, dict) else {}
-        except (OSError, ValueError, yaml.YAMLError):
-            return {}
-    return {}
+    try:
+        from scripts.repo_config import load_repo_config as _load_cfg
+    except ImportError:
+        from repo_config import load_repo_config as _load_cfg  # type: ignore[import-not-found,no-redef]
+
+    return _load_cfg(repo_root)
 
 
 def detect_archetype(repo_root: Path, cfg: dict[str, Any], hint_type: str = "") -> str:

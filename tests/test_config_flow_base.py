@@ -1,4 +1,4 @@
-"""Unit tests for templates/ha-integration/config_flow_* and ha_config_flow_sync.py."""
+"""Unit tests for packages/faserf-ha-templates config_flow_* and ha_config_flow_sync.py."""
 
 from __future__ import annotations
 
@@ -12,13 +12,13 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from scripts.fleet_sync import ChangeEntry, SyncChangeSet
 from scripts.ha_config_flow_sync import sync_ha_config_flow_base
-from scripts.template_sync_lib import ChangeEntry, SyncChangeSet
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-TPL_DIR = REPO_ROOT / "templates" / "ha-integration"
 PKG_DIR = REPO_ROOT / "packages" / "faserf-ha-templates" / "src" / "faserf_ha_templates"
-CFG_BASE_PATH = TPL_DIR / "config_flow_base.py"
+TPL_DIR = PKG_DIR
+CFG_BASE_PATH = PKG_DIR / "config_flow_base.py"
 
 
 def _load_config_flow_base() -> types.ModuleType:

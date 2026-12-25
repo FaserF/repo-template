@@ -10,7 +10,7 @@ on:
       modules:
         required: false
         type: string
-        default: "compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps cast-core cinema-protocol-core plugin-core video-bridge-core"
+        default: "auto"
       publish:
         required: false
         type: boolean
@@ -19,6 +19,10 @@ on:
         required: false
         type: string
         default: "37.1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -49,21 +53,71 @@ jobs:
           BT_MAJOR="${SDK_VER%%.*}"
           sdkmanager "platforms;android-${SDK_VER}" "build-tools;${BT_MAJOR}.0.0"
 
-      - name: Test and assemble release AARs
+      - name: Test and assemble release AARs & JVM JARs
         working-directory: ${{ inputs.working_directory }}
+        env:
+          MODULES_INPUT: ${{ inputs.modules }}
         run: |
           set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease
+          mapfile -t DISCOVERED < <(python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          raw = os.environ.get("MODULES_INPUT", "").strip()
+          if raw and raw != "auto":
+              mods = raw.split()
+          else:
+              settings = Path("settings.gradle.kts").read_text(encoding="utf-8")
+              mods = re.findall(r'":([a-zA-Z0-9_-]+)"', settings)
+          for mod in mods:
+              bg = Path(mod) / "build.gradle.kts"
+              if not bg.is_file():
+                  continue
+              kind = "aar" if "com.android.library" in bg.read_text(encoding="utf-8") else "jvm"
+              print(f"{kind}:{mod}")
+          PY
+          )
+          AAR_TASKS=()
+          JVM_TASKS=()
+          for entry in "${DISCOVERED[@]}"; do
+            kind="${entry%%:*}"
+            mod="${entry#*:}"
+            if [ "$kind" = "aar" ]; then
+              AAR_TASKS+=(":${mod}:testDebugUnitTest" ":${mod}:assembleRelease")
+            else
+              JVM_TASKS+=(":${mod}:test" ":${mod}:jar")
+            fi
+          done
+          if [ "${#JVM_TASKS[@]}" -gt 0 ]; then
+            ./gradlew --no-daemon "${JVM_TASKS[@]}"
+          fi
+          if [ "${#AAR_TASKS[@]}" -gt 0 ]; then
+            ./gradlew --no-daemon "${AAR_TASKS[@]}"
+          fi
 
-      - name: Publish AARs to GitHub Packages
+      - name: Publish AARs & JVM JARs to GitHub Packages
         if: ${{ inputs.publish }}
         working-directory: ${{ inputs.working_directory }}
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODULES_INPUT: ${{ inputs.modules }}
         run: |
           set -euo pipefail
-          for mod in ${{ inputs.modules }}; do
+          mapfile -t MODULES < <(python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          raw = os.environ.get("MODULES_INPUT", "").strip()
+          if raw and raw != "auto":
+              mods = raw.split()
+          else:
+              settings = Path("settings.gradle.kts").read_text(encoding="utf-8")
+              mods = re.findall(r'":([a-zA-Z0-9_-]+)"', settings)
+          for mod in mods:
+              if (Path(mod) / "build.gradle.kts").is_file():
+                  print(mod)
+          PY
+          )
+          for mod in "${MODULES[@]}"; do
             ./gradlew --no-daemon ":${mod}:publishReleasePublicationToGitHubPackagesRepository"
           done

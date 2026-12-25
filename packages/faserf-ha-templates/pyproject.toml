@@ -9,7 +9,7 @@ description = "Reusable base classes for FaserF Home Assistant integrations (coo
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["faserf-update-core>=10.2.0"]
 
 [project.optional-dependencies]
 # Centralized fleet lint/type toolchain (no Home Assistant runtime pulled in).

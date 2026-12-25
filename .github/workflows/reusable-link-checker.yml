@@ -87,7 +87,7 @@ jobs:
             curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/workflow_run_gate.py" -o /tmp/workflow_run_gate.py || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
             GATE="/tmp/workflow_run_gate.py"
           fi
-          python3 "$GATE" --mode daily-if-changed --min-hours 24 --workflow link-checker.yaml
+          python3 "$GATE" --mode daily-if-changed --min-hours 24 --workflow link-checker.yml
 
       - name: Check Links
         if: (github.event.repository.private != true || vars.ENABLE_PRIVATE_LINK_CHECK == 'true') && steps.gate.outputs.should_run != 'false'

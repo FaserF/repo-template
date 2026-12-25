@@ -19,8 +19,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 __version__ = "10.2.0"
 
 DEFAULT_SKIP_HA_LIVE_PATHS = [
@@ -47,18 +45,14 @@ class CheckResult:
 
 def load_preflight_config(repo_root: Path) -> dict[str, Any]:
     """Load ``preflight:`` block from repo-config.yml or hermes-repo.yml."""
-    for rel in (".github/repo-config.yml", ".github/hermes-repo.yml"):
-        cfg_path = repo_root / rel
-        if cfg_path.is_file():
-            try:
-                raw = yaml.safe_load(cfg_path.read_text(encoding="utf-8")) or {}
-            except (OSError, yaml.YAMLError):
-                continue
-            if isinstance(raw, dict):
-                pf = raw.get("preflight")
-                if isinstance(pf, dict):
-                    return pf
-    return {}
+    try:
+        from scripts.repo_config import load_repo_config
+    except ImportError:
+        from repo_config import load_repo_config  # type: ignore[import-not-found,no-redef]
+
+    raw = load_repo_config(repo_root)
+    pf = raw.get("preflight")
+    return pf if isinstance(pf, dict) else {}
 
 
 def _detect_base_branch(repo_root: Path) -> str:

@@ -40,7 +40,7 @@ else:
         _dest = _HERE / "version_bumpers.py"
         if not _dest.is_file():
             urllib.request.urlretrieve(
-                f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v8'}/scripts/version_bumpers.py",
+                f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v11'}/scripts/version_bumpers.py",
                 _dest,
             )
         from version_bumpers import (  # type: ignore[import-not-found,no-redef]
@@ -77,12 +77,15 @@ VER_RE = re.compile(
 
 
 def _read_hermes_config() -> dict[str, object]:
-    cfg_path = Path(".github/repo-config.yml")
-    if not cfg_path.is_file():
-        cfg_path = Path(".github/hermes-repo.yml")
-    if not cfg_path.is_file():
+    try:
+        from scripts.repo_config import resolve_repo_config_path
+    except ImportError:
+        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
+    cfg_path = resolve_repo_config_path(Path("."))
+    if cfg_path is None:
         return {}
-    text = cfg_path.read_text(encoding="utf-8", errors="ignore")
+    text = cfg_path.read_text(encoding="utf-8-sig", errors="ignore")
     try:
         import yaml  # type: ignore[import-untyped]
 

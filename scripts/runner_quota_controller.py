@@ -244,7 +244,16 @@ def discover_private_repos(owner: str) -> list[str]:
 
 def is_repo_opted_out(repo_full_name: str) -> bool:
     """Return True if .github/repo-config.yml sets runners.auto_manage: false."""
-    data = _gh_api_json(f"repos/{repo_full_name}/contents/.github/repo-config.yml")
+    try:
+        from scripts.repo_config import REPO_CONFIG_REL_PATHS
+    except ImportError:
+        from repo_config import REPO_CONFIG_REL_PATHS  # type: ignore[import-not-found,no-redef]
+
+    data = None
+    for rel in REPO_CONFIG_REL_PATHS:
+        data = _gh_api_json(f"repos/{repo_full_name}/contents/{rel.as_posix()}")
+        if isinstance(data, dict) and data.get("content"):
+            break
     if not isinstance(data, dict) or not data.get("content"):
         return False
     try:

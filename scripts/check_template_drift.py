@@ -81,16 +81,12 @@ def is_exempt_context(repo_full_name: str, actor: str, branch: str) -> bool:
 
 
 def _load_repo_cfg(repo_root: Path) -> dict[str, Any]:
-    for rel in (".github/repo-config.yml", ".github/hermes-repo.yml"):
-        p = repo_root / rel
-        if p.is_file():
-            try:
-                data = yaml.safe_load(p.read_text(encoding="utf-8"))
-                if isinstance(data, dict):
-                    return data
-            except yaml.YAMLError:
-                return {}
-    return {}
+    try:
+        from scripts.repo_config import load_repo_config
+    except ImportError:
+        from repo_config import load_repo_config  # type: ignore[import-not-found,no-redef]
+
+    return load_repo_config(repo_root)
 
 
 def _extract_major(spec: str) -> int | None:

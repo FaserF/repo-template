@@ -9,8 +9,6 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import yaml
-
 _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
@@ -111,12 +109,12 @@ __all__ = [
 
 
 def _load_hermes_config(repo_root: Path) -> dict[str, Any]:
-    for name in ("repo-config.yml", "hermes-repo.yml"):
-        cfg_path = repo_root / ".github" / name
-        if cfg_path.is_file():
-            data = yaml.safe_load(cfg_path.read_text(encoding="utf-8-sig"))
-            return data if isinstance(data, dict) else {}
-    return {}
+    try:
+        from scripts.repo_config import load_repo_config
+    except ImportError:
+        from repo_config import load_repo_config  # type: ignore[import-not-found,no-redef]
+
+    return load_repo_config(repo_root)
 
 
 def _strip_bom(text: str) -> str:

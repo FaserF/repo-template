@@ -172,12 +172,17 @@ def render_bucket_items(
 
 
 def read_deprecation_caution() -> str:
-    """Return a [!CAUTION] block if .github/hermes-repo.yml marks this repo deprecated."""
-    meta_path = Path(".github/hermes-repo.yml")
-    if not meta_path.is_file():
+    """Return a [!CAUTION] block if .github/repo-config.yml (or legacy hermes-repo.yml) marks this repo deprecated."""
+    try:
+        from scripts.repo_config import resolve_repo_config_path
+    except ImportError:
+        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
+    meta_path = resolve_repo_config_path(Path("."))
+    if meta_path is None:
         return ""
     try:
-        text = meta_path.read_text(encoding="utf-8")
+        text = meta_path.read_text(encoding="utf-8-sig")
     except OSError:
         return ""
     if not re.search(

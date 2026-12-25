@@ -3,9 +3,7 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -13,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 import fswarm_backends as fb
-from config_store import load_config, suite_data_dir
+import fswarm_routing as fr
+from config_store import load_config
 from fleet_client import a2a_call, fleet_status, load_nodes
 from fswarm_features import (
     DEFAULT_MODEL_HINTS,
@@ -26,7 +25,6 @@ from fswarm_features import (
     reorder_chain_by_health,
     resolve_backend_timeout,
     resolve_readonly_audit_chain,
-    sanitize_backend_health,
 )
 from fswarm_features import FALLBACK_CHAINS as _FALLBACK_CHAINS
 from fswarm_selftest import probe_local_quota_pct as _probe_local_quota_pct
@@ -37,86 +35,21 @@ from swarm_pane import build_swarm_pane_plan, model_hotswap_spec
 
 logger = logging.getLogger("faserf_agy_suite.fswarm")
 
-_HA_RE = re.compile(
-    r"\b(?:ha-[a-z0-9_]+|hassio|home\s*assistant|homeassistant|manifest\.json|hacs|add-?ons?|supervisor)\b|/config\b",
-    re.IGNORECASE,
-)
-_HEAVY_RE = re.compile(r"\b(?:docker|gradle|compile|heavy|multi-repo|full\s+test|pytest)\b", re.IGNORECASE)
-_INFRA_RE = re.compile(r"\b(?:infra|wiki|hermes|deploy|containers?|secrets?|tailscale|wartung)\b", re.IGNORECASE)
-_SECURITY_RE = re.compile(r"\b(?:owasp|cve|secrets?|privacy|pii|security|sicherheits?|auth|oidc|csrf|xss)\b", re.IGNORECASE)
-_DOCS_RE = re.compile(r"\b(?:readme|docs?|documentation|changelog|agents\.md|wiki|dokumentation)\b", re.IGNORECASE)
-_RESEARCH_RE = re.compile(
-    r"\b(?:research|review|audit|logs?|triage|summarize|analy[sz]e|analysiere|zusammenfassung|prüfe|übersicht)\b",
-    re.IGNORECASE,
-)
-_CODING_RE = re.compile(r"\b(?:refactor|pr|repo|implement|migrate|feature|fix|bugfix|patch)\b", re.IGNORECASE)
-
 # Backwards-compatible aliases used by tests and fswarm_selftest.
 _find_node_url = fb.find_node_url
 _check_node_headroom = fb.check_node_headroom
+_state_path = fr.state_path
+_load_state = fr.load_state
+_save_run = fr.save_run
+_classify_domain = fr.classify_domain
+_split_goal = fr.split_goal
+_pick_target_node = fr.pick_target_node
 
 
 def get_fswarm_status() -> dict[str, Any]:
     """Return persisted /fswarm execution summary and active config."""
     cfg = load_config()
-    fs_cfg = cfg.get("modules", {}).get("fswarm", {})
-    state = _load_state()
-    return {
-        "enabled": bool(fs_cfg.get("enabled", True)),
-        "configured_mode": str(fs_cfg.get("mode", "hybrid")),
-        "effective_mode": resolve_execution_mode(cfg),
-        "low_quota_threshold_pct": int(fs_cfg.get("low_quota_threshold_pct", 15)),
-        "max_load_ratio": float(fs_cfg.get("max_load_ratio", 4.0)),
-        "max_output_chars": int(fs_cfg.get("max_output_chars", 6000)),
-        "paseo_provider": str(fs_cfg.get("paseo_provider") or ""),
-        "agx_tool": str(fs_cfg.get("agx_tool") or ""),
-        "agx_status_tool": str(fs_cfg.get("agx_status_tool") or ""),
-        "quality_guard": bool(fs_cfg.get("quality_guard", True)),
-        "strict_zero_host": bool(fs_cfg.get("strict_zero_host", False)),
-        "default_wake_tool": str(fs_cfg.get("default_wake_tool") or ""),
-        "fleet_status_tool": str(fs_cfg.get("fleet_status_tool") or ""),
-        "fleet_dispatch_tool": str(fs_cfg.get("fleet_dispatch_tool") or ""),
-        "hermes_tool": str(fs_cfg.get("hermes_tool") or ""),
-        "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
-        "backends": dict(fs_cfg.get("backends") or {}),
-        "backend_health": dict(state.get("backend_health") or {}),
-        "last_run": state.get("last_run"),
-        "history_count": len(state.get("runs") or []),
-    }
-
-
-def _state_path() -> Path:
-    return suite_data_dir() / "fswarm_state.json"
-
-
-def _load_state() -> dict[str, Any]:
-    p = _state_path()
-    if p.is_file():
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                return data
-        except (OSError, json.JSONDecodeError) as exc:
-            logger.debug("Ignoring unreadable fswarm_state.json: %s", exc)
-    return {"runs": []}
-
-
-_STATE_LOCK = threading.Lock()
-
-
-def _save_run(summary: dict[str, Any]) -> None:
-    with _STATE_LOCK:
-        state = _load_state()
-        runs = list(state.get("runs") or [])
-        runs.append(summary)
-        state["runs"] = runs[-10:]
-        state["last_run"] = summary
-        state["backend_health"] = sanitize_backend_health(state.get("backend_health"), summary.get("results") or [])
-        p = _state_path()
-        p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(p)
+    return fr.format_fswarm_status(cfg, resolve_execution_mode(cfg), _load_state())
 
 
 def resolve_execution_mode(
@@ -145,78 +78,6 @@ def resolve_execution_mode(
     return "hybrid_native_swarm"
 
 
-def _classify_domain(text: str) -> str:
-    if _HA_RE.search(text):
-        return "ha"
-    if _HEAVY_RE.search(text):
-        return "heavy"
-    if _INFRA_RE.search(text):
-        return "infra"
-    if _SECURITY_RE.search(text):
-        return "security"
-    if _DOCS_RE.search(text):
-        return "docs"
-    if _RESEARCH_RE.search(text):
-        return "research"
-    if _CODING_RE.search(text):
-        return "coding"
-    return "local"
-
-
-def _split_goal(goal: str) -> list[str]:
-    parts = [p.strip(" -\t") for p in re.split(r"[;\n]+", goal) if p.strip(" -\t")]
-    return parts or [goal.strip()]
-
-
-_APPROVAL_CONTEXT_CUT_RE = re.compile(r"\n\s*GROUNDED REPO EVIDENCE:.*$", re.S | re.I)
-
-
-def _pick_target_node(
-    domain: str,
-    text: str,
-    nodes: list[dict[str, Any]],
-    approval_keywords: list[str],
-    *,
-    is_readonly_audit: bool = False,
-) -> tuple[str, bool]:
-    # Never let inline repository excerpts/module names (e.g. "desktop/") trigger hardware approval gates.
-    instruction = _APPROVAL_CONTEXT_CUT_RE.sub("", text)
-    low = instruction.lower()
-    for node in nodes:
-        if not node.get("require_approval"):
-            continue
-        names = [str(node.get("name") or "").lower(), *(str(k).lower() for k in (node.get("keywords") or []))]
-        if any(tok and re.search(rf"\b{re.escape(tok)}\b", low) for tok in names):
-            if not is_readonly_audit:
-                return str(node.get("name") or "approval-gated-node"), True
-    if not is_readonly_audit:
-        for kw in approval_keywords:
-            tok = kw.strip().lower()
-            if tok and re.search(rf"\b{re.escape(tok)}\b", low):
-                gated = next((str(n["name"]) for n in nodes if n.get("require_approval")), "approval-gated-node")
-                return gated, True
-    if domain in ("coding", "research", "security", "docs", "local"):
-        return "", False
-    for node in nodes:
-        if node.get("require_approval"):
-            continue
-        if domain in [str(d).lower() for d in (node.get("domains") or [])]:
-            return str(node["name"]), False
-    role_hints = {
-        "ha": ("home-assistant", "addon", "ha"),
-        "heavy": ("worker", "heavy", "docker", "gradle"),
-        "infra": ("infra", "primary", "edge"),
-    }
-    hints = role_hints.get(domain, ())
-    for node in nodes:
-        if node.get("require_approval"):
-            continue
-        hay = " ".join([str(node.get("role") or ""), *(str(c) for c in (node.get("capabilities") or []))]).lower()
-        if hints and any(h in hay for h in hints):
-            return str(node["name"]), False
-    return "", False
-
-
 def plan_fswarm(
     goal: str, *, subtasks: list[dict[str, Any]] | None = None, cfg: dict[str, Any] | None = None,
     local_quota_pct: float | None = None, force_mode: str = "", repo: str = "", strict_zero_host: bool | None = None,
@@ -236,13 +97,17 @@ def plan_fswarm(
     health = _load_state().get("backend_health") or {}
     approval_kws = [str(k) for k in (fs_cfg.get("approval_keywords") or ["gpu", "cuda", "workstation", "desktop"])]
     default_wake = str(fs_cfg.get("default_wake_tool") or "").strip()
+    ro_suffixes = tuple(
+        f"-audit-{p}" for p in (
+            "ui-ux-motion", "security-guard", "docs-readme",
+            "feature-parity", "bugs-logic-flow", "ci-tests-coverage", "efficiency-power",
+        )
+    )
     for idx, item in enumerate(raw_tasks, start=1):
         title = str(item.get("title") or item.get("prompt") or f"task-{idx}").strip()
         prompt = str(item.get("prompt") or title).strip()
         domain = str(item.get("domain") or _classify_domain(f"{title} {prompt}")).lower()
-        is_ro_audit = bool(item.get("read_only")) or str(item.get("id") or "").endswith(
-            tuple(f"-audit-{p}" for p in ("ui-ux-motion", "security-guard", "docs-readme", "feature-parity", "bugs-logic-flow", "ci-tests-coverage", "efficiency-power"))
-        )
+        is_ro_audit = bool(item.get("read_only")) or str(item.get("id") or "").endswith(ro_suffixes)
         target_node, requires_approval = _pick_target_node(domain, f"{title}\n{prompt}", nodes, approval_kws, is_readonly_audit=is_ro_audit)
         if item.get("target_node"):
             target_node = str(item["target_node"]).strip()
@@ -304,10 +169,7 @@ def plan_fswarm(
         threads=pane_threads,
     )
     return {
-        "ok": True,
-        "goal": goal,
-        "repo": repo,
-        "mode": mode,
+        "ok": True, "goal": goal, "repo": repo, "mode": mode,
         "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
         "write_swarm_pane": bool(fs_cfg.get("write_swarm_pane", True)),
         "swarm_pane_plan": swarm_pane_plan,
@@ -326,25 +188,19 @@ def _exec_remote_a2a(task: dict[str, Any], **kw: Any) -> str:
         headroom_fn=_check_node_headroom if _check_node_headroom is not fb.check_node_headroom else None,
     )
 
+
 def _exec_paseo(task: dict[str, Any], **kw: Any) -> str:
     return fb.exec_paseo(task, **kw, spawn_fn=paseo_spawn if paseo_spawn is not fb.paseo_spawn else None, status_fn=paseo_status if paseo_status is not fb.paseo_status else None)
+
 
 def _exec_hermes(task: dict[str, Any], **kw: Any) -> str:
     return fb.exec_hermes(task, **kw, mcphub_fn=call_mcphub_tool if call_mcphub_tool is not fb.call_mcphub_tool else None)
 
 
 def _exec_backend(
-    backend: str,
-    task: dict[str, Any],
-    *,
-    auto_wake: bool,
-    approved: bool,
-    timeout_s: int,
-    cfg: dict[str, Any] | None = None,
-    repo: str = "",
-    fleet_map: dict[str, dict[str, Any]] | None = None,
-    max_load_ratio: float = 4.0,
-    max_output_chars: int = 6000,
+    backend: str, task: dict[str, Any], *, auto_wake: bool, approved: bool, timeout_s: int,
+    cfg: dict[str, Any] | None = None, repo: str = "", fleet_map: dict[str, dict[str, Any]] | None = None,
+    max_load_ratio: float = 4.0, max_output_chars: int = 6000,
 ) -> tuple[bool, str]:
     """Execute one backend. Returns (succeeded_externally, output)."""
     if backend == "remote_a2a":
@@ -464,15 +320,9 @@ def dispatch_fswarm(
     pane_path = maybe_sync_swarm_pane(conv_id, plan.get("swarm_pane_plan") or {}) if conv_id else None
     summary = {
         "ok": all(r["ok"] for r in results) if results else True,
-        "ts": int(time.time()),
-        "goal": goal[:200],
-        "repo": repo,
-        "mode": plan["mode"],
-        "native_swarm_tasks": plan["native_swarm_tasks"],
-        "fallback_tasks": fallback_tasks,
-        "routing_summary": routing_summary,
-        "swarm_pane_path": pane_path,
-        "results": results,
+        "ts": int(time.time()), "goal": goal[:200], "repo": repo, "mode": plan["mode"],
+        "native_swarm_tasks": plan["native_swarm_tasks"], "fallback_tasks": fallback_tasks,
+        "routing_summary": routing_summary, "swarm_pane_path": pane_path, "results": results,
     }
     if persist:
         _save_run(summary)

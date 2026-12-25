@@ -1,0 +1,158 @@
+"""Git release bump, floating major tag, and post-release dev bump helpers."""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import re
+import subprocess
+import sys
+from collections.abc import Callable
+
+__version__ = "10.2.0"
+
+RELEASE_STAMP_PATTERNS: tuple[str, ...] = (
+    "custom_components/*/manifest.json",
+    "pyproject.toml",
+    "package.json",
+    "frontend-template/**/package.json",
+    "packages/*/package.json",
+    "packages/*/pyproject.toml",
+    "config.yaml",
+    "VERSION",
+    "Cargo.toml",
+    "CHANGELOG.md",
+    "scripts/*.py",
+    ".github/template-sync.json",
+    ".github/ISSUE_TEMPLATE/*.yml",
+    ".github/ISSUE_TEMPLATE/*.yaml",
+)
+
+
+def _git_identity() -> None:
+    subprocess.run(
+        ["git", "config", "user.name", "faserf-hermes-agent[bot]"], check=True
+    )
+    subprocess.run(
+        [
+            "git",
+            "config",
+            "user.email",
+            "342667397+faserf-hermes-agent[bot]@users.noreply.github.com",
+        ],
+        check=True,
+    )
+
+
+def _stage_existing_paths(patterns: tuple[str, ...]) -> list[str]:
+    """Expand globs and stage only existing regular files so unmatched globs never abort `git add`."""
+    matched: set[str] = set()
+    root = pathlib.Path(".")
+    for pattern in patterns:
+        for path in root.glob(pattern):
+            if path.is_file():
+                matched.add(path.as_posix())
+    files = sorted(matched)
+    if files:
+        subprocess.run(["git", "add", "--", *files], check=True)
+    return files
+
+
+def cmd_git_bump_tag(write_gh_output: Callable[..., None]) -> int:
+    target_ver = os.environ["TARGET_VER"]
+    target_tag = os.environ["TARGET_TAG"]
+    ref_name = os.environ["REF_NAME"]
+    sys.path.insert(0, "/tmp/fleet-scripts")
+    import version_manager  # type: ignore[import-not-found]
+
+    version_manager.write_version(target_ver)
+    upd = pathlib.Path("/tmp/fleet-scripts/update_templates.py")
+    if upd.is_file():
+        subprocess.run([sys.executable, str(upd), target_ver], check=False)
+    _git_identity()
+    _stage_existing_paths(RELEASE_STAMP_PATTERNS)
+    if (
+        subprocess.run(["git", "diff", "--staged", "--quiet"], check=False).returncode
+        != 0
+    ):
+        subprocess.run(
+            ["git", "commit", "-m", f"chore(release): {target_tag} [skip ci]"],
+            check=True,
+        )
+    subprocess.run(["git", "tag", "-f", target_tag], check=True)
+    subprocess.run(["git", "push", "origin", f"HEAD:{ref_name}"], check=True)
+    subprocess.run(["git", "push", "origin", target_tag, "--force"], check=True)
+    write_gh_output("created_tag", target_tag)
+    return 0
+
+
+def cmd_floating_tag() -> int:
+    tag = os.environ.get("TAG", "")
+    m = re.match(r"^v([0-9]+)\.", tag)
+    if m:
+        major = f"v{m.group(1)}"
+        print(f"Updating floating major tag {major} -> {tag}")
+        _git_identity()
+        subprocess.run(
+            [
+                "git",
+                "tag",
+                "-fa",
+                major,
+                "-m",
+                f"Release {tag} (floating major tag {major})",
+            ],
+            check=True,
+        )
+        subprocess.run(["git", "push", "origin", major, "--force"], check=True)
+    return 0
+
+
+def cmd_post_dev_bump() -> int:
+    ref_name = os.environ["REF_NAME"]
+    flag = os.environ.get("POST_DEV_FLAG", "auto")
+    sys.path.insert(0, "/tmp/fleet-scripts")
+    import version_manager  # type: ignore[import-not-found]
+
+    if not version_manager.should_post_dev_bump(flag):
+        print("post_dev_bump skipped by repository configuration.")
+        return 0
+    from release_publish_nuget import remote_branch_moved_ahead
+
+    if ahead_sha := remote_branch_moved_ahead(ref_name):
+        print(
+            f"post_dev_bump skipped: origin/{ref_name} already moved ahead of {ahead_sha}."
+        )
+        return 0
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "/tmp/fleet-scripts/version_manager.py",
+            "bump",
+            "--type",
+            "dev",
+            "--level",
+            "patch",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    new_dev = proc.stdout.strip()
+    upd = pathlib.Path("/tmp/fleet-scripts/update_templates.py")
+    if upd.is_file():
+        subprocess.run([sys.executable, str(upd), new_dev], check=False)
+    _git_identity()
+    _stage_existing_paths(
+        tuple(p for p in RELEASE_STAMP_PATTERNS if p != "CHANGELOG.md")
+    )
+    if (
+        subprocess.run(["git", "diff", "--staged", "--quiet"], check=False).returncode
+        != 0
+    ):
+        subprocess.run(
+            ["git", "commit", "-m", f"chore(dev): bump to {new_dev} [skip ci]"],
+            check=True,
+        )
+        subprocess.run(["git", "push", "origin", f"HEAD:{ref_name}"], check=True)
+    return 0

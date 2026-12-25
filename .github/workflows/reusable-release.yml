@@ -32,6 +32,10 @@ on:
       tag: { description: "Resolved git tag", value: "${{ jobs.release.outputs.tag }}" }
       is_latest: { description: "Whether this is the latest stable release", value: "${{ jobs.release.outputs.is_latest }}" }
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   resolve-plan:
     name: Resolve Release Gate Plan
@@ -148,7 +152,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in github_api.py version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_nuget.py release_mcphub.py mcphub_plugins.py; do
+          for f in repo_config.py github_api.py version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_nuget.py release_mcphub.py mcphub_plugins.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             elif [ -f ".github/scripts/$f" ]; then
@@ -479,7 +483,7 @@ jobs:
           HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
           DEMO_URL: ${{ inputs.demo_url }}
           SKIP_GATES: ${{ inputs.skip_gates }}
-          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
           SCRIPT="scripts/post_release_verify.py"
           if [ ! -f "$SCRIPT" ]; then

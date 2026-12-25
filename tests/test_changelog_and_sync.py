@@ -9,11 +9,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from scripts import fleet_sync as tlib
 from scripts import fleet_template_sync as fts
 from scripts import generate_changelog as gc
 from scripts import release_sync as rs
 from scripts import smart_beta as sb
-from scripts import template_sync_lib as tlib
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -43,7 +43,6 @@ class ChangelogAndSyncTests(unittest.TestCase):
         for name, ver in versions.items():
             self.assertNotEqual(ver, "legacy", f"Missing __version__ in {name}")
         self.assertNotEqual(fts.__version__, "legacy")
-        self.assertNotEqual(tlib.__version__, "legacy")
 
     def test_changelog_categorize_and_formats(self) -> None:
         raw_lines = [

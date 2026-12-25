@@ -31,7 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: "10.0.x"
 
@@ -134,12 +134,35 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x ./gradlew
+          mapfile -t DISCOVERED < <(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          settings = Path("settings.gradle.kts").read_text(encoding="utf-8")
+          for mod in re.findall(r'":([a-zA-Z0-9_-]+)"', settings):
+              bg = Path(mod) / "build.gradle.kts"
+              if not bg.is_file():
+                  continue
+              kind = "aar" if "com.android.library" in bg.read_text(encoding="utf-8") else "jvm"
+              print(f"{kind}:{mod}")
+          PY
+          )
           AAR_TASKS=()
-          for mod in compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps video-bridge-core integration-core pixel-ai-core privatedns-core notify-android issue-reporter-core pwa-engine-core; do
-            AAR_TASKS+=(":${mod}:testDebugUnitTest" ":${mod}:assembleRelease")
+          JVM_TASKS=()
+          for entry in "${DISCOVERED[@]}"; do
+            kind="${entry%%:*}"
+            mod="${entry#*:}"
+            if [ "$kind" = "aar" ]; then
+              AAR_TASKS+=(":${mod}:testDebugUnitTest" ":${mod}:assembleRelease")
+            else
+              JVM_TASKS+=(":${mod}:test" ":${mod}:jar")
+            fi
           done
-          ./gradlew --no-daemon :cast-core:test :cinema-protocol-core:test :plugin-core:test :agy-core:test :notify-core:test :app-control-core:test :streaming-hub-core:test :messaging-hub-core:test :app-store-core:test :google-home-core:test :recommendation-core:test :wallpaper-style-core:test :cast-core:jar :cinema-protocol-core:jar :plugin-core:jar :agy-core:jar :notify-core:jar :app-control-core:jar :streaming-hub-core:jar :messaging-hub-core:jar :app-store-core:jar :google-home-core:jar :recommendation-core:jar :wallpaper-style-core:jar
-          ./gradlew --no-daemon "${AAR_TASKS[@]}"
+          if [ "${#JVM_TASKS[@]}" -gt 0 ]; then
+            ./gradlew --no-daemon "${JVM_TASKS[@]}"
+          fi
+          if [ "${#AAR_TASKS[@]}" -gt 0 ]; then
+            ./gradlew --no-daemon "${AAR_TASKS[@]}"
+          fi
 
       - name: Publish de.faserf Maven AARs & JVM JARs
         if: github.event_name != 'pull_request'
@@ -150,7 +173,16 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < ../VERSION)
-          for mod in compose-designsystem media-core ecosystem-core automation-core updater-core updater-ui updater-shizuku updater-root virtual-apps-core settings-ui tv-remote-core hermes-virtual-apps cast-core cinema-protocol-core plugin-core agy-core video-bridge-core integration-core pixel-ai-core privatedns-core notify-core notify-android app-control-core streaming-hub-core messaging-hub-core app-store-core google-home-core recommendation-core wallpaper-style-core issue-reporter-core pwa-engine-core; do
+          mapfile -t MODULES < <(python3 - <<'PY'
+          import re
+          from pathlib import Path
+          settings = Path("settings.gradle.kts").read_text(encoding="utf-8")
+          for mod in re.findall(r'":([a-zA-Z0-9_-]+)"', settings):
+              if (Path(mod) / "build.gradle.kts").is_file():
+                  print(mod)
+          PY
+          )
+          for mod in "${MODULES[@]}"; do
             URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/${mod}/${VER}/${mod}-${VER}.pom"
             HTTP_CODE=$(curl -sSL -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
             if [ "$HTTP_CODE" = "200" ]; then

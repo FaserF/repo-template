@@ -159,9 +159,12 @@ def process_repo(repo: str, *, mode: str, dry_run: bool) -> dict[str, Any]:
         rdir = tmp / "repo"
         gh_dir = rdir / ".github"
         gh_dir.mkdir(parents=True, exist_ok=True)
-        cfg_path = gh_dir / "repo-config.yml"
-        if not cfg_path.is_file() and (gh_dir / "hermes-repo.yml").is_file():
-            cfg_path = gh_dir / "hermes-repo.yml"
+        try:
+            from scripts.repo_config import resolve_repo_config_path
+        except ImportError:
+            from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
+        cfg_path = resolve_repo_config_path(rdir) or (gh_dir / "repo-config.yml")
 
         declared_type = ""
         if cfg_path.is_file():

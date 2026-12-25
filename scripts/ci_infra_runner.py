@@ -111,10 +111,13 @@ def cmd_validate_config() -> int:
                 continue
             yaml.safe_load(Path(f).read_text(encoding="utf-8-sig"))
 
-    cfg = Path(".github/repo-config.yml")
-    if not cfg.is_file():
-        cfg = Path(".github/hermes-repo.yml")
-    if Path("scripts/render_readme.py").is_file() and cfg.is_file():
+    try:
+        from scripts.repo_config import resolve_repo_config_path
+    except ImportError:
+        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
+    cfg = resolve_repo_config_path(Path("."))
+    if Path("scripts/render_readme.py").is_file() and cfg is not None:
         subprocess.run(
             [sys.executable, "scripts/render_readme.py", "--root", ".", "--check"],
             check=True,

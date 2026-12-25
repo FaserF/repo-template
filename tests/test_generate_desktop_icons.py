@@ -1,4 +1,4 @@
-"""Tests for scripts/generate_desktop_icons.py and vector drawable rasterizer."""
+"""Tests for desktop icon generation in scripts/generate_app_icons.py and vector rasterizer."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from scripts.generate_desktop_icons import (
+from scripts.generate_app_icons import (
     ICO_SIZES,
     MSIX_TARGET_SIZES,
     PNG_SIZES,
@@ -117,6 +117,9 @@ def test_generate_from_svg_and_png_with_cli(tmp_path: Path) -> None:
             str(svg_out),
             "--name",
             "demo",
+            "--targets",
+            "windows",
+            "--flat-windows",
             "--no-msix",
         ]
     )
@@ -147,6 +150,9 @@ def test_color_overrides_without_values_xml(tmp_path: Path) -> None:
             "flick_brand_surface=#111111",
             "--color",
             "flick_brand_blue=#FF0000",
+            "--targets",
+            "windows",
+            "--flat-windows",
             "--no-msix",
         ]
     )

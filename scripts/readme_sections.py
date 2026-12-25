@@ -2,168 +2,74 @@
 
 from __future__ import annotations
 
-import logging
-import os
-import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-import yaml
+try:
+    from scripts.readme_reconcile import _detect_repo_slug, reconcile_readme_config
+    from scripts.readme_sections_meta import (
+        BOGUS_DOCS_URL_SUBSTRINGS,
+        DOC_LABEL_MAP,
+        HA_OVERVIEW_URL,
+        PRIORITY_DOC_KEYS,
+        SPONSOR_PAGE_URL,
+        TYPE_ACCENTS,
+        _build_installation,
+        _detect_ci_workflow,
+        _detect_license_label,
+        _is_private_repo,
+        _is_website_demo_enabled,
+        _load_website_config,
+        sanitize_docs_url,
+    )
+except ImportError:
+    from readme_reconcile import (  # type: ignore[import-not-found,no-redef]
+        _detect_repo_slug,
+        reconcile_readme_config,
+    )
+    from readme_sections_meta import (  # type: ignore[import-not-found,no-redef]
+        BOGUS_DOCS_URL_SUBSTRINGS,
+        DOC_LABEL_MAP,
+        HA_OVERVIEW_URL,
+        PRIORITY_DOC_KEYS,
+        SPONSOR_PAGE_URL,
+        TYPE_ACCENTS,
+        _build_installation,
+        _detect_ci_workflow,
+        _detect_license_label,
+        _is_private_repo,
+        _is_website_demo_enabled,
+        _load_website_config,
+        sanitize_docs_url,
+    )
 
 __version__ = "10.2.0"
 
-_LOGGER = logging.getLogger(__name__)
-
-HA_OVERVIEW_URL = "https://fabiseitz.de/ha"
-SPONSOR_PAGE_URL = "https://github.com/sponsors/FaserF"
-BOGUS_DOCS_URL_SUBSTRINGS: tuple[str, ...] = ("github.com/apps/faserf-hermes-agent",)
-
-TYPE_ACCENTS: dict[str, str] = {
-    "ha-integration": "03a9f4",
-    "ha-addon": "41bdf5",
-    "python": "3b82f6",
-    "go": "00add8",
-    "flutter": "02569b",
-    "android": "3ddc84",
-    "jellyfin-plugin": "aa5cc3",
-    "web-extension": "f97316",
-    "astro": "ff5d01",
-    "docker-stack": "2496ed",
-    "generic": "03a9f4",
-}
-
-DOC_LABEL_MAP: dict[str, str] = {
-    "faq": "❓ FAQ",
-    "configuration": "⚙️ Configuration",
-    "config": "⚙️ Configuration",
-    "installation": "📦 Installation",
-    "install": "📦 Installation",
-    "getting-started": "🚀 Getting Started",
-    "quickstart": "🚀 Quick Start",
-    "troubleshooting": "🛠️ Troubleshooting",
-    "features": "✨ Features",
-    "usage": "💡 Usage",
-    "api": "🔌 API",
-    "development": "🧪 Development",
-    "architecture": "🏗️ Architecture",
-    "changelog": "📋 Changelog",
-    "security": "🛡️ Security",
-    "privacy": "🔒 Privacy",
-}
-
-PRIORITY_DOC_KEYS = (
-    "demo",
-    "getting-started",
-    "quickstart",
-    "installation",
-    "install",
-    "configuration",
-    "config",
-    "faq",
-    "troubleshooting",
-    "usage",
-    "features",
-    "api",
-    "architecture",
-    "development",
-    "changelog",
-    "security",
-)
-
-
-def _load_website_config(repo_root: Path | None) -> dict[str, Any]:
-    if repo_root is None:
-        return {}
-    cfg_path = repo_root / ".website.yml"
-    if not cfg_path.is_file():
-        return {}
-    try:
-        data = yaml.safe_load(cfg_path.read_text(encoding="utf-8-sig"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, yaml.YAMLError) as exc:
-        _LOGGER.warning("Failed to parse %s: %s", cfg_path, exc)
-        return {}
-
-
-def _is_website_demo_enabled(repo_root: Path | None) -> bool:
-    demo_cfg = _load_website_config(repo_root).get("demo")
-    return isinstance(demo_cfg, dict) and demo_cfg.get("enabled") is True
-
-
-def _detect_ci_workflow(repo_root: Path | None) -> str | None:
-    if repo_root is None:
-        return "ci.yml"
-    wf_dir = repo_root / ".github" / "workflows"
-    if not wf_dir.is_dir():
-        return None
-    for cand in (
-        "ci.yml",
-        "ci.yaml",
-        "ci_orchestrator.yml",
-        "test.yml",
-        "tests.yml",
-        "build.yml",
-        "linter.yml",
-    ):
-        if (wf_dir / cand).is_file():
-            return cand
-    return None
-
-
-def sanitize_docs_url(docs_url: str) -> str:
-    """Return empty string when docs_url points to a non-documentation app link."""
-    cleaned = str(docs_url or "").strip()
-    if not cleaned:
-        return ""
-    lower = cleaned.lower()
-    if any(sub in lower for sub in BOGUS_DOCS_URL_SUBSTRINGS):
-        return ""
-    return cleaned
-
-
-def _is_private_repo(cfg: dict[str, Any], readme_cfg: dict[str, Any]) -> bool:
-    """Return True when the repository is marked private via config or CI env."""
-    if cfg.get("private") is True or readme_cfg.get("private") is True:
-        return True
-    if cfg.get("private") is False or readme_cfg.get("private") is False:
-        return False
-    return (
-        os.environ.get("GITHUB_REPOSITORY_VISIBILITY", "").strip().lower() == "private"
-    )
-
-
-def _detect_license_label(repo_root: Path | None) -> str:
-    """Best-effort offline license label for static private-repo badges."""
-    if repo_root is None:
-        return ""
-    pkg_json = repo_root / "package.json"
-    if pkg_json.is_file():
-        m = re.search(
-            r'"license"\s*:\s*"([^"]+)"',
-            pkg_json.read_text(encoding="utf-8-sig", errors="ignore"),
-        )
-        if m:
-            return m.group(1).strip()
-    for name in ("LICENSE", "LICENSE.md", "LICENSE.txt"):
-        lic = repo_root / name
-        if not lic.is_file():
-            continue
-        head = lic.read_text(encoding="utf-8-sig", errors="ignore")[:800].lower()
-        if (
-            "mit license" in head
-            or "permission is hereby granted, free of charge" in head
-        ):
-            return "MIT"
-        if "apache license" in head and "version 2.0" in head:
-            return "Apache-2.0"
-        if "gnu general public license" in head:
-            return "GPL-3.0" if "version 3" in head else "GPL"
-        if "bsd 3-clause" in head:
-            return "BSD-3-Clause"
-        if "isc license" in head:
-            return "ISC"
-    return ""
+__all__ = [
+    "BOGUS_DOCS_URL_SUBSTRINGS",
+    "DOC_LABEL_MAP",
+    "HA_OVERVIEW_URL",
+    "PRIORITY_DOC_KEYS",
+    "SPONSOR_PAGE_URL",
+    "TYPE_ACCENTS",
+    "_build_badges",
+    "_build_banner",
+    "_build_docs_callout",
+    "_build_installation",
+    "_build_quick_links",
+    "_build_support_section",
+    "_detect_ci_workflow",
+    "_detect_docs_links",
+    "_detect_license_label",
+    "_detect_repo_slug",
+    "_is_private_repo",
+    "_is_website_demo_enabled",
+    "_load_website_config",
+    "_resolve_sponsors",
+    "reconcile_readme_config",
+    "sanitize_docs_url",
+]
 
 
 def _build_banner(
@@ -190,7 +96,6 @@ def _build_banner(
             if url
             else ""
         )
-    # Retired 'capsule' mode automatically upgrades to GitHub OpenGraph preview on public repos.
     if "/" not in repo_slug:
         return ""
     url = f"https://opengraph.githubassets.com/1/{repo_slug}"
@@ -251,9 +156,7 @@ def _build_badges(
             f"[![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain={domain})"
         )
     if docs_url:
-        has_website_yml = (
-            repo_root is not None and (repo_root / ".website.yml").is_file()
-        )
+        has_website_yml = repo_root is not None and (repo_root / ".website.yml").is_file()
         if docs_url.rstrip("/") == HA_OVERVIEW_URL:
             label = "All_HA_Projects"
         elif has_website_yml:
@@ -302,22 +205,14 @@ def _detect_docs_links(repo_root: Path, docs_url: str) -> list[tuple[str, str]]:
 
 
 def _build_quick_links(
-    repo_slug: str,
-    repo_type: str,
-    docs_url: str,
-    has_support: bool,
-    doc_links: list[tuple[str, str]],
+    repo_slug: str, repo_type: str, docs_url: str, has_support: bool, doc_links: list[tuple[str, str]],
 ) -> str:
     faq_url = next((u for lbl, u in doc_links if "FAQ" in lbl), "")
     links = [
-        f"[📖 Docs]({docs_url})"
-        if docs_url
-        else f"[📖 Repository](https://github.com/{repo_slug})",
+        f"[📖 Docs]({docs_url})" if docs_url else f"[📖 Repository](https://github.com/{repo_slug})",
         "[✨ Features](#-features)",
         "[📦 Installation](#-installation)",
-        f"[❓ FAQ]({faq_url})"
-        if faq_url
-        else f"[🐛 Issues](https://github.com/{repo_slug}/issues)",
+        f"[❓ FAQ]({faq_url})" if faq_url else f"[🐛 Issues](https://github.com/{repo_slug}/issues)",
         f"[🏠 All HA Projects]({HA_OVERVIEW_URL})"
         if repo_type in ("ha-integration", "ha-addon")
         else "[🛡️ Security](SECURITY.md)",
@@ -345,98 +240,18 @@ def _build_docs_callout(docs_url: str, doc_links: list[tuple[str, str]]) -> str:
     return "\n".join(lines)
 
 
-def _build_installation(
-    repo_slug: str,
-    repo_name: str,
-    repo_type: str,
-    domain: str,
-    readme_cfg: dict[str, Any],
-) -> str:
-    if readme_cfg.get("install_section") is False:
-        return ""
-    custom_install = str(readme_cfg.get("custom_install_markdown") or "").strip()
-    if custom_install:
-        return f"<!-- readme:install-start -->\n{custom_install}\n<!-- readme:install-end -->"
-    ha_note = (
-        f"\n> 💡 **Browse all FaserF Home Assistant integrations & add-ons:** [{HA_OVERVIEW_URL}]({HA_OVERVIEW_URL})\n"
-        if repo_type in ("ha-integration", "ha-addon")
-        else ""
-    )
-    if repo_type == "ha-integration":
-        body = (
-            "<!-- ha-marketplace:exclude-start -->\n## 📦 Installation\n\n"
-            "### Home Assistant Marketplace (fka HACS) (Recommended)\n\n"
-            "1. Open **Home Assistant Marketplace** (or **HACS**) in Home Assistant.\n"
-            f"2. Search for **{repo_name}** (or add `https://github.com/{repo_slug}` as a custom repository).\n"
-            "3. Download the integration and restart Home Assistant.\n"
-            f"4. Add the integration via **Settings → Devices & Services → Add Integration** (`{domain or repo_name}`).\n"
-            f"{ha_note}\n<!-- ha-marketplace:exclude-end -->"
-        )
-    elif repo_type == "ha-addon":
-        encoded = repo_slug.replace("/", "%2F")
-        body = (
-            "## 📦 Installation\n\n### Stable Channel (Recommended)\n\n"
-            f"[![Add Stable Repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2F{encoded})\n\n"
-            f"Or add `https://github.com/{repo_slug}` under **Settings → Apps → App Store → ⋮ → Repositories**.\n\n"
-            f"### Edge Channel (Beta / Dev)\n\nAdd `https://github.com/{repo_slug}#edge` for pre-release builds.\n{ha_note}"
-        )
-    elif repo_type == "jellyfin-plugin":
-        body = (
-            "## 📦 Installation\n\n1. Open your **Jellyfin Dashboard → Plugins → Repositories**.\n"
-            f"2. Add the plugin repository or download the latest release from [GitHub Releases](https://github.com/{repo_slug}/releases).\n"
-            "3. Install the plugin from the catalog and restart Jellyfin."
-        )
-    elif repo_type == "python":
-        body = f"## 📦 Installation\n\n```bash\ngit clone https://github.com/{repo_slug}.git\ncd {repo_name}\npip install -e .\n```"
-    elif repo_type == "go":
-        body = (
-            f"## 📦 Installation\n\nDownload a pre-built binary from [GitHub Releases](https://github.com/{repo_slug}/releases) or build from source:\n\n"
-            f"```bash\ngit clone https://github.com/{repo_slug}.git\ncd {repo_name}\ngo build ./...\n```"
-        )
-    elif repo_type in ("flutter", "android"):
-        body = f"## 📦 Installation\n\nDownload the latest release APK/build from [GitHub Releases](https://github.com/{repo_slug}/releases)."
-    elif repo_type == "web-extension":
-        body = (
-            f"## 📦 Installation\n\nDownload the latest extension archive from [GitHub Releases](https://github.com/{repo_slug}/releases) "
-            "and load it as an unpacked extension in your browser's extensions page."
-        )
-    elif repo_type == "docker-stack":
-        body = f"## 📦 Installation\n\n```bash\ngit clone https://github.com/{repo_slug}.git\ncd {repo_name}\ndocker compose up -d\n```"
-    elif repo_type == "astro":
-        body = f"## 📦 Installation\n\n```bash\ngit clone https://github.com/{repo_slug}.git\ncd {repo_name}\nnpm ci\nnpm run build\n```"
-    else:
-        body = f"## 📦 Installation\n\n```bash\ngit clone https://github.com/{repo_slug}.git\ncd {repo_name}\n```"
-    return f"<!-- readme:install-start -->\n{body}\n<!-- readme:install-end -->"
-
-
-def _resolve_sponsors(
-    cfg: dict[str, Any], readme_cfg: dict[str, Any], owner: str
-) -> dict[str, Any]:
+def _resolve_sponsors(cfg: dict[str, Any], readme_cfg: dict[str, Any], owner: str) -> dict[str, Any]:
     raw_sponsors = cfg.get("sponsors")
     raw: dict[str, Any] = raw_sponsors if isinstance(raw_sponsors, dict) else {}
     is_faserf = owner.lower() == "faserf"
     default_on = is_faserf and (
-        bool(readme_cfg.get("show_support", True))
-        if "show_support" in readme_cfg
-        else True
+        bool(readme_cfg.get("show_support", True)) if "show_support" in readme_cfg else True
     )
-    enabled = (
-        False
-        if readme_cfg.get("show_support") is False
-        else bool(raw.get("enabled", default_on))
-    )
+    enabled = False if readme_cfg.get("show_support") is False else bool(raw.get("enabled", default_on))
     return {
         "enabled": enabled,
-        "github": str(
-            raw.get("github")
-            or readme_cfg.get("sponsor_github")
-            or ("FaserF" if is_faserf else "")
-        ),
-        "paypal": str(
-            raw.get("paypal")
-            or readme_cfg.get("sponsor_paypal")
-            or ("FaserF" if is_faserf else "")
-        ),
+        "github": str(raw.get("github") or readme_cfg.get("sponsor_github") or ("FaserF" if is_faserf else "")),
+        "paypal": str(raw.get("paypal") or readme_cfg.get("sponsor_paypal") or ("FaserF" if is_faserf else "")),
         "kofi": str(raw.get("kofi") or readme_cfg.get("sponsor_kofi") or ""),
         "sponsor_url": str(raw.get("url") or (SPONSOR_PAGE_URL if is_faserf else "")),
         "custom_markdown": str(raw.get("custom_markdown") or ""),
@@ -476,17 +291,3 @@ def _build_support_section(sp: dict[str, Any]) -> str:
         + extra
         + "\n<!-- readme:support-end -->"
     )
-
-
-try:
-    from scripts.readme_reconcile import _detect_repo_slug, reconcile_readme_config
-except ImportError:
-    from readme_reconcile import (  # type: ignore[import-not-found,no-redef]
-        _detect_repo_slug,
-        reconcile_readme_config,
-    )
-
-__all__ = [
-    "_detect_repo_slug",
-    "reconcile_readme_config",
-]

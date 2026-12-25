@@ -75,7 +75,8 @@ def extract_backend_text(value: Any) -> str:
                                 chunks.append(extracted)
                                 continue
                         except json.JSONDecodeError:
-                            pass
+                            chunks.append(raw)
+                            continue
                     chunks.append(raw)
             if chunks:
                 return "\n".join(chunks).strip()
@@ -121,7 +122,7 @@ def validate_backend_output(
                     ):
                         raise RuntimeError(f"{backend} returned async dispatch receipt with no analysis content")
             except json.JSONDecodeError:
-                pass
+                return text[:max_chars]
     return text[:max_chars]
 
 

@@ -99,7 +99,7 @@ class ScaffoldTests(unittest.TestCase):
         self.assertIn("github.actor == 'FaserF'", addon_wf)
 
     def test_pages_caller_workflow_uses_reusable_pages(self) -> None:
-        from scripts.template_sync_lib import get_caller_workflow_deploy_docs
+        from scripts.fleet_sync import get_caller_workflow_deploy_docs
 
         wf = get_caller_workflow_deploy_docs()
         self.assertIn("reusable-pages.yml", wf)

@@ -19,16 +19,21 @@ def test_detect_changed_scopes_isolates_touched_packages() -> None:
     scopes = detect_changed_scopes(
         [
             "packages/faserf-agy-suite/scripts/swarm_pane.py",
-            "shared/faserf-ha-templates/src/foo.py",
+            "packages/faserf-ha-templates/src/foo.py",
             "docs/README.md",
         ]
     )
     assert scopes["agy_suite"] is True
     assert scopes["ha_templates"] is True
     assert scopes["addon_sdk"] is False
+    assert scopes["ai_core"] is False
+    assert scopes["update_core"] is False
+    assert scopes["ctl"] is False
     assert scopes["jellyfin_common"] is False
+    assert scopes["desktop_packages"] is False
     assert scopes["frontend_packages"] is False
     assert scopes["android_packages"] is False
+    assert scopes["go_packages"] is False
 
 
 def test_stamp_changed_scopes_updates_only_changed_and_preserves_unchanged(tmp_path: Path) -> None:
@@ -40,7 +45,7 @@ def test_stamp_changed_scopes_updates_only_changed_and_preserves_unchanged(tmp_p
     cfg_py.parent.mkdir(parents=True)
     cfg_py.write_text('DEFAULT = {"version": "1.4.2"}\n', encoding="utf-8")
 
-    ha_toml = tmp_path / "shared/faserf-ha-templates/pyproject.toml"
+    ha_toml = tmp_path / "packages/faserf-ha-templates/pyproject.toml"
     ha_toml.parent.mkdir(parents=True)
     ha_toml.write_text('[project]\nname = "faserf-ha-templates"\nversion = "9.2.1"\n', encoding="utf-8")
 

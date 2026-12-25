@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
-import stat
-import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -189,50 +186,27 @@ async def test_addon_github_get_sentinel_fallback(
     assert "supervisor/core/api/ha_sentinel/github_proxy" in session.get.call_args[0][0]
 
 
-def test_bash_github_api_precedence(tmp_path: Path) -> None:
-    script = ROOT / "shared" / "update" / "bash" / "faserf_github_api.sh"
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    log_file = tmp_path / "curl.log"
-    fake_curl = bin_dir / "curl"
-    fake_curl.write_text(
-        f"""#!/usr/bin/env bash
-echo "$@" >> "{log_file}"
-out=""
-hdr=""
-while [ $# -gt 0 ]; do
-  case "$1" in
-    -o) out="$2"; shift 2 ;;
-    -D) hdr="$2"; shift 2 ;;
-    *) shift ;;
-  esac
-done
-printf '[]' > "$out"
-printf 'HTTP/1.1 200 OK\\r\\nX-Sentinel-Auth: ha_sentinel\\r\\nETag: "b1"\\r\\n\\r\\n' > "$hdr"
-printf '200'
-""",
+def test_update_core_ownership_guard_and_etag_header(tmp_path: Path) -> None:
+    from faserf_update_core.install_fs import is_owned_integration
+
+    unowned = tmp_path / "other_comp"
+    unowned.mkdir()
+    (unowned / "manifest.json").write_text(
+        json.dumps({"codeowners": ["@someone_else"], "documentation": "https://example.org"}),
         encoding="utf-8",
     )
-    fake_curl.chmod(fake_curl.stat().st_mode | stat.S_IEXEC)
+    assert is_owned_integration(unowned) is False
 
-    env = dict(os.environ)
-    env["PATH"] = f"{bin_dir}:{env['PATH']}"
-    env.pop("GITHUB_TOKEN", None)
-    env["SUPERVISOR_TOKEN"] = "sup_test"
-    out_file = tmp_path / "out.json"
-    etag_file = tmp_path / "etag"
-
-    res = subprocess.run(
-        [
-            "bash",
-            "-c",
-            f'source "{script}" && faserf_github_api_get "/repos/FaserF/demo/releases?per_page=1" "{out_file}" "{etag_file}"',
-        ],
-        env=env,
-        capture_output=True,
-        text=True,
-        check=True,
+    owned = tmp_path / "faserf_comp"
+    owned.mkdir()
+    (owned / "manifest.json").write_text(
+        json.dumps({"codeowners": ["@FaserF"]}),
+        encoding="utf-8",
     )
-    assert res.stdout.strip() == "200"
-    assert "supervisor/core/api/ha_sentinel/github_proxy" in log_file.read_text()
-    assert etag_file.read_text().strip() == '"b1"'
+    assert is_owned_integration(owned) is True
+    assert is_owned_integration(tmp_path / "missing_comp") is True
+
+    client = GitHubApiClient(_FakeTransport())
+    hdrs = client._base_headers(etag='"e123"')
+    assert hdrs["If-None-Match"] == '"e123"'
+    assert hdrs["X-GitHub-Api-Version"] == "2022-11-28"

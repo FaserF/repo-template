@@ -13,8 +13,6 @@ from typing import Any
 
 __version__ = "10.2.0"
 
-__version__ = "10.1.1"
-
 
 @dataclass(frozen=True)
 class PackageScope:
@@ -36,18 +34,38 @@ MONOREPO_SCOPES: tuple[PackageScope, ...] = (
     ),
     PackageScope(
         name="ha_templates",
-        prefixes=("shared/faserf-ha-templates/",),
-        version_files=("shared/faserf-ha-templates/pyproject.toml",),
+        prefixes=("packages/faserf-ha-templates/",),
+        version_files=("packages/faserf-ha-templates/pyproject.toml",),
     ),
     PackageScope(
         name="addon_sdk",
-        prefixes=("shared/faserf-addon-sdk/",),
-        version_files=("shared/faserf-addon-sdk/pyproject.toml",),
+        prefixes=("packages/faserf-addon-sdk/",),
+        version_files=("packages/faserf-addon-sdk/pyproject.toml",),
+    ),
+    PackageScope(
+        name="ai_core",
+        prefixes=("packages/faserf-ai-core/",),
+        version_files=("packages/faserf-ai-core/pyproject.toml",),
+    ),
+    PackageScope(
+        name="update_core",
+        prefixes=("packages/faserf-update-core/",),
+        version_files=("packages/faserf-update-core/pyproject.toml",),
+    ),
+    PackageScope(
+        name="ctl",
+        prefixes=("packages/faserf-ctl/",),
+        version_files=("packages/faserf-ctl/pyproject.toml",),
     ),
     PackageScope(
         name="jellyfin_common",
         prefixes=("packages/FaserF.Jellyfin.Common/",),
         version_files=("packages/FaserF.Jellyfin.Common/FaserF.Jellyfin.Common.csproj",),
+    ),
+    PackageScope(
+        name="desktop_packages",
+        prefixes=("desktop-packages/",),
+        version_files=(),
     ),
     PackageScope(
         name="frontend_packages",
@@ -57,6 +75,11 @@ MONOREPO_SCOPES: tuple[PackageScope, ...] = (
     PackageScope(
         name="android_packages",
         prefixes=("android-packages/",),
+        version_files=(),
+    ),
+    PackageScope(
+        name="go_packages",
+        prefixes=("go/",),
         version_files=(),
     ),
 )

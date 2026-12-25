@@ -102,8 +102,13 @@ def check_readme_standards(repo_root: Path, text: str) -> list[str]:
         errors.append(
             "Invalid docs badge pointing to github.com/apps/faserf-hermes-agent in README.md."
         )
-    cfg_path = repo_root / ".github" / "repo-config.yml"
-    if cfg_path.is_file():
+    try:
+        from scripts.repo_config import resolve_repo_config_path
+    except ImportError:
+        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
+    cfg_path = resolve_repo_config_path(repo_root)
+    if cfg_path is not None:
         cfg_text = cfg_path.read_text(encoding="utf-8-sig", errors="ignore")
         if (
             re.search(r"(?m)^\s*private\s*:\s*true\s*$", cfg_text)

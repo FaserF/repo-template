@@ -73,6 +73,6 @@
   "auto_sso_skip_params": ["logout", "choose", "breakglass", "local", "oidc_code", "oidc_error"],
   "static_pages_guidance": {
     "secret_exposure_warning": "Never inject OIDC client_secret values into static GitHub Pages builds via repository secrets; built HTML/JS bundles are publicly readable.",
-    "recommended_pattern": "Use shared/auth/oidc-broker-client.js pointing at a server-side OIDC broker endpoint that holds the confidential client_secret."
+    "recommended_pattern": "Use frontend-template/ui-core/src/auth/oidc-broker-client.js pointing at a server-side OIDC broker endpoint that holds the confidential client_secret."
   }
 }

@@ -9,7 +9,7 @@ import subprocess
 from dataclasses import dataclass
 from typing import Any
 
-from .cache import ConditionalHttpCache
+from .http_cache import ConditionalHttpCache
 
 logger = logging.getLogger(__name__)
 

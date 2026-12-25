@@ -7,13 +7,12 @@ from pathlib import Path
 
 import pytest
 
-HAT_SRC = (
-    Path(__file__).resolve().parents[1] / "packages" / "faserf-ha-templates" / "src"
-)
-if str(HAT_SRC) not in sys.path:
-    sys.path.insert(0, str(HAT_SRC))
+ROOT = Path(__file__).resolve().parents[1]
+for _pkg in ("faserf-update-core", "faserf-ha-templates"):
+    _src = str(ROOT / "packages" / _pkg / "src")
+    if _src not in sys.path:
+        sys.path.insert(0, _src)
 
-from faserf_ha_templates.mcp_core import McpServerCore  # noqa: E402
 from faserf_ha_templates.mcp_server_base import (  # noqa: E402
     CONF_MCP_ALLOW_TRADING,
     CONF_MCP_API_TOKEN,
@@ -24,6 +23,7 @@ from faserf_ha_templates.mcp_server_base import (  # noqa: E402
     build_mcp_options_schema,
     ensure_ha_mcp_token,
 )
+from faserf_update_core.mcp_core import McpServerCore  # noqa: E402
 
 
 def test_ensure_ha_mcp_token_and_schema() -> None:

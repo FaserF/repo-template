@@ -9,7 +9,7 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
-from .mcp_core import redact_secrets
+from faserf_update_core.mcp_core import redact_secrets
 
 _LOGGER = logging.getLogger(__name__)
 

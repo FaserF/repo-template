@@ -62,9 +62,9 @@ jobs:
           from pathlib import Path
           import yaml
 
-          cfg_path = Path(".github/repo-config.yml")
+          cfg_path = next((Path(p) for p in (".github/repo-config.yml", ".github/hermes-repo.yml") if Path(p).is_file()), None)
           ha_cfg = {}
-          if cfg_path.is_file():
+          if cfg_path is not None:
               loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8-sig")) or {}
               if isinstance(loaded, dict) and isinstance(loaded.get("ha_config"), dict):
                   ha_cfg = loaded["ha_config"]

@@ -5,10 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from scripts.collect_stats import collect_stats
+from scripts.fleet_sync import get_caller_workflow_ci
 from scripts.fleet_template_sync import detect_repo_type
 from scripts.generate_manifest import build_manifest
 from scripts.preflight import build_preflight_plan
-from scripts.template_sync_lib import get_caller_workflow_ci
 
 
 def test_collect_stats_counts_multi_language(tmp_path: Path) -> None:

@@ -1,31 +1,21 @@
-"""Unit tests for templates/ha-integration/addon_client_base.py and templates/ha-addon/addon_auth.py."""
+"""Unit tests for faserf_ha_templates and faserf_addon_sdk auth/discovery helpers."""
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-
-
-def _load_module(rel_path: str, name: str):
-    path = ROOT / rel_path
-    parent = str(path.parent)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+for _pkg in ("faserf-update-core", "faserf-addon-sdk", "faserf-ha-templates"):
+    _src = str(ROOT / "packages" / _pkg / "src")
+    if _src not in sys.path:
+        sys.path.insert(0, _src)
 
 
 def test_addon_auth_session_and_ingress() -> None:
-    auth_mod = _load_module("templates/ha-addon/addon_auth.py", "addon_auth")
+    from faserf_addon_sdk import addon_auth as auth_mod
     cfg = auth_mod.AddonAuthConfig(
         oidc_enabled=True,
         oidc_force_sso=False,
@@ -48,7 +38,7 @@ def test_addon_auth_session_and_ingress() -> None:
 
 
 def test_addon_auth_pkce_and_allowlists() -> None:
-    auth_mod = _load_module("templates/ha-addon/addon_auth.py", "addon_auth")
+    from faserf_addon_sdk import addon_auth as auth_mod
     cfg = auth_mod.AddonAuthConfig(
         oidc_enabled=True,
         oidc_force_sso=True,
@@ -92,9 +82,7 @@ def test_addon_auth_pkce_and_allowlists() -> None:
 
 @pytest.mark.asyncio
 async def test_addon_client_base_headers_and_url() -> None:
-    client_mod = _load_module(
-        "templates/ha-integration/addon_client_base.py", "addon_client_base"
-    )
+    from faserf_ha_templates import addon_client_base as client_mod
     client = client_mod.AddonHttpClient("http://localhost:7681/", api_token="tok123")
     assert client.build_url("api/health") == "http://localhost:7681/api/health"
     headers = client._build_headers({"X-Custom": "1"})
@@ -105,13 +93,9 @@ async def test_addon_client_base_headers_and_url() -> None:
 
 
 def test_discovery_mcp_and_terminal_bridge() -> None:
-    disc_mod = _load_module(
-        "templates/ha-addon/ha_addon_discovery.py", "ha_addon_discovery"
-    )
-    term_mod = _load_module("templates/ha-addon/terminal_bridge.py", "terminal_bridge")
-    cf_mod = _load_module(
-        "templates/ha-integration/config_flow_base.py", "config_flow_base"
-    )
+    from faserf_addon_sdk import ha_addon_discovery as disc_mod
+    from faserf_addon_sdk import terminal_bridge as term_mod
+    from faserf_ha_templates import config_flow_base as cf_mod
 
     companions = {
         "mcphub": {"host": "mcphub", "port": 3000, "api_key": "k1"},
@@ -152,9 +136,7 @@ def test_discovery_mcp_and_terminal_bridge() -> None:
 
 
 def test_google_auth_base(tmp_path: Path) -> None:
-    gauth = _load_module(
-        "templates/ha-integration/google_auth_base.py", "google_auth_base"
-    )
+    from faserf_ha_templates import google_auth_base as gauth
     key = "0x" + ("AB" * 32)
     assert gauth.normalize_hex_key(key) == "ab" * 32
     assert gauth.normalize_hex_key("not-hex") is None

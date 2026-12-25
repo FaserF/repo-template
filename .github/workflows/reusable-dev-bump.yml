@@ -12,6 +12,10 @@ on:
         type: string
         default: "v8"
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   dev-bump:
     name: Increment Dev Version

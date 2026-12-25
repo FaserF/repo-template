@@ -33,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           GATE="/tmp/workflow_run_gate.py"
-          curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/v8/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/v11/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
           python3 "$GATE" --mode unchanged --workflow codeql.yml
 
       - name: Checkout Code

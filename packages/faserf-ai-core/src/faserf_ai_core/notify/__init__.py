@@ -7,7 +7,11 @@ from .emergency_telegram import (
     send_emergency_telegram_fallback,
 )
 from .envelope import (
+    FALLBACK_POLICIES,
+    PARSE_MODES,
+    TARGET_SURFACES,
     TRIAGE_TIERS,
+    TTS_POLICIES,
     ChecklistItemSpec,
     LiveCardSpec,
     NotificationEnvelope,
@@ -18,6 +22,7 @@ from .envelope import (
     serialize_for_telegram,
     serialize_for_webpush,
     strip_markdown_for_speech,
+    validate_envelope_dict,
 )
 from .routing import (
     DeliveryPlan,
@@ -30,7 +35,11 @@ from .routing import (
 )
 
 __all__ = [
+    "FALLBACK_POLICIES",
+    "PARSE_MODES",
+    "TARGET_SURFACES",
     "TRIAGE_TIERS",
+    "TTS_POLICIES",
     "ChecklistItemSpec",
     "DeliveryPlan",
     "EmergencyTelegramResult",
@@ -50,4 +59,5 @@ __all__ = [
     "serialize_for_webpush",
     "should_deliver_silently",
     "strip_markdown_for_speech",
+    "validate_envelope_dict",
 ]

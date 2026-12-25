@@ -175,11 +175,20 @@ def main() -> int:
         if can_autocommit and py_touched
         else []
     )
+    try:
+        from scripts.repo_config import resolve_repo_config_path
+    except ImportError:
+        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
+    cfg_path = resolve_repo_config_path(Path("."))
+    rule_files: list[tuple[Path, int]] = [(Path("AGENTS.md"), 2500)]
+    if cfg_path is not None:
+        rule_files.append((cfg_path, 1000))
     repo_rules = "".join(
-        f"\n--- {cfg_p} ---\n"
-        + Path(cfg_p).read_text(encoding="utf-8", errors="replace")[:limit]
-        for cfg_p, limit in (("AGENTS.md", 2500), (".github/hermes-repo.yml", 1000))
-        if Path(cfg_p).is_file()
+        f"\n--- {cfg_p.as_posix()} ---\n"
+        + cfg_p.read_text(encoding="utf-8-sig", errors="replace")[:limit]
+        for cfg_p, limit in rule_files
+        if cfg_p.is_file()
     )
     lint_diag = ""
     if py_touched and shutil.which("ruff"):

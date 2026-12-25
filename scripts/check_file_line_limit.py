@@ -250,7 +250,12 @@ def _parse_fallback_yaml(text: str) -> dict[str, object]:
 def load_line_limit_config(
     repo_root: Path, requested_max: int = DEFAULT_MAX_LINES
 ) -> tuple[int, set[str], list[str]]:
-    """Load and validate optional line_limit config from .github/hermes-repo.yml."""
+    """Load and validate optional line_limit config from .github/repo-config.yml (legacy fallback: hermes-repo.yml)."""
+    try:
+        from scripts.repo_config import resolve_repo_config_path
+    except ImportError:
+        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
     errors: list[str] = []
     if requested_max > HARD_MAX_LINES:
         errors.append(
@@ -259,11 +264,12 @@ def load_line_limit_config(
         return HARD_MAX_LINES, set(), errors
     limit = requested_max
     exempt: set[str] = set()
-    cfg_path = repo_root / ".github" / "hermes-repo.yml"
-    if not cfg_path.is_file():
+    cfg_path = resolve_repo_config_path(repo_root)
+    if cfg_path is None:
         return limit, exempt, errors
+    cfg_label = cfg_path.relative_to(repo_root).as_posix()
 
-    raw_text = cfg_path.read_text(encoding="utf-8", errors="replace")
+    raw_text = cfg_path.read_text(encoding="utf-8-sig", errors="replace")
     try:
         import yaml  # type: ignore[import-untyped]
 
@@ -271,55 +277,55 @@ def load_line_limit_config(
     except ImportError:
         data = _parse_fallback_yaml(raw_text)
     except Exception as exc:  # noqa: BLE001
-        errors.append(f"Failed parsing .github/hermes-repo.yml: {exc}")
+        errors.append(f"Failed parsing {cfg_label}: {exc}")
         return limit, exempt, errors
 
     block = data.get("line_limit") if isinstance(data, dict) else None
     if block is None:
         return limit, exempt, errors
     if not isinstance(block, dict):
-        errors.append(".github/hermes-repo.yml: 'line_limit' must be a mapping.")
+        errors.append(f"{cfg_label}: 'line_limit' must be a mapping.")
         return limit, exempt, errors
 
     if "max_lines" in block:
         cfg_max = block["max_lines"]
         if not isinstance(cfg_max, int) or isinstance(cfg_max, bool) or cfg_max <= 0:
             errors.append(
-                ".github/hermes-repo.yml: line_limit.max_lines must be a positive integer."
+                f"{cfg_label}: line_limit.max_lines must be a positive integer."
             )
         elif cfg_max > HARD_MAX_LINES:
             errors.append(
-                f".github/hermes-repo.yml: line_limit.max_lines={cfg_max} exceeds hard ceiling of {HARD_MAX_LINES}."
+                f"{cfg_label}: line_limit.max_lines={cfg_max} exceeds hard ceiling of {HARD_MAX_LINES}."
             )
         else:
             limit = min(limit, cfg_max)
 
     raw_exclude = block.get("exclude") or []
     if not isinstance(raw_exclude, list):
-        errors.append(".github/hermes-repo.yml: line_limit.exclude must be a list.")
+        errors.append(f"{cfg_label}: line_limit.exclude must be a list.")
         return limit, exempt, errors
 
     for idx, entry in enumerate(raw_exclude):
         if not isinstance(entry, dict):
             errors.append(
-                f".github/hermes-repo.yml: line_limit.exclude[{idx}] must be a mapping with 'path' and 'reason'."
+                f"{cfg_label}: line_limit.exclude[{idx}] must be a mapping with 'path' and 'reason'."
             )
             continue
         raw_path = str(entry.get("path") or "").strip()
         reason = str(entry.get("reason") or "").strip()
         if not raw_path:
             errors.append(
-                f".github/hermes-repo.yml: line_limit.exclude[{idx}] missing 'path'."
+                f"{cfg_label}: line_limit.exclude[{idx}] missing 'path'."
             )
             continue
         if any(ch in raw_path for ch in "*?[") or raw_path.endswith("/"):
             errors.append(
-                f".github/hermes-repo.yml: line_limit.exclude[{idx}] path '{raw_path}' must be an explicit file (wildcards/dirs forbidden)."
+                f"{cfg_label}: line_limit.exclude[{idx}] path '{raw_path}' must be an explicit file (wildcards/dirs forbidden)."
             )
             continue
         if len(reason) < MIN_REASON_LEN:
             errors.append(
-                f".github/hermes-repo.yml: line_limit.exclude[{idx}] path '{raw_path}' requires a reason (>= {MIN_REASON_LEN} chars)."
+                f"{cfg_label}: line_limit.exclude[{idx}] path '{raw_path}' requires a reason (>= {MIN_REASON_LEN} chars)."
             )
             continue
         exempt.add(_normalize_rel(raw_path))

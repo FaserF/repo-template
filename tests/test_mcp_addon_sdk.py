@@ -7,11 +7,17 @@ from pathlib import Path
 
 import pytest
 
-SDK_SRC = Path(__file__).resolve().parents[1] / "packages" / "faserf-addon-sdk" / "src"
-if str(SDK_SRC) not in sys.path:
-    sys.path.insert(0, str(SDK_SRC))
+ROOT = Path(__file__).resolve().parents[1]
+for _pkg in ("faserf-update-core", "faserf-addon-sdk"):
+    _src = str(ROOT / "packages" / _pkg / "src")
+    if _src not in sys.path:
+        sys.path.insert(0, _src)
 
-from faserf_addon_sdk.mcp_core import (  # noqa: E402
+from faserf_addon_sdk.mcp_server import (  # noqa: E402
+    build_fastapi_mcp_router,
+    ensure_mcp_token,
+)
+from faserf_update_core.mcp_core import (  # noqa: E402
     MCP_PROTOCOL_VERSION,
     McpServerConfig,
     McpServerCore,
@@ -19,7 +25,6 @@ from faserf_addon_sdk.mcp_core import (  # noqa: E402
     redact_secrets,
     verify_token,
 )
-from faserf_addon_sdk.mcp_server import build_fastapi_mcp_router, ensure_mcp_token  # noqa: E402
 
 
 def _make_core() -> McpServerCore:

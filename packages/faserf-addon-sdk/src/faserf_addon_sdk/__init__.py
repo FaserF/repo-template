@@ -1,5 +1,15 @@
 """FaserF Home Assistant Add-on SDK."""
 
+from faserf_update_core.mcp_core import (
+    MCP_PROTOCOL_VERSION,
+    McpServerConfig,
+    McpServerCore,
+    McpToolSpec,
+    extract_token,
+    redact_secrets,
+    verify_token,
+)
+
 from .a2a_core import (
     A2A_PROTOCOL_VERSION,
     SUPPORTED_A2A_METHODS,
@@ -12,6 +22,13 @@ from .addon_auth import (
     INGRESS_ALLOWED_PEERS,
     AddonAuthConfig,
     AddonAuthManager,
+)
+from .addon_oidc import (
+    MultiProviderOidcClient,
+    OidcProviderSpec,
+    SupervisorOidcAutoConfigurator,
+    resolve_request_origin,
+    validate_authorize_url,
 )
 from .backup_hooks import (
     BACKUP_FORMAT_VERSION,
@@ -52,16 +69,14 @@ from .logging_utils import (
     make_log_routes,
     setup_addon_logging,
 )
-from .mcp_core import (
-    MCP_PROTOCOL_VERSION,
-    McpServerConfig,
-    McpServerCore,
-    McpToolSpec,
-    extract_token,
-    redact_secrets,
-    verify_token,
-)
 from .mcp_server import build_fastapi_mcp_router, ensure_mcp_token
+from .mqtt_discovery import (
+    MqttBrokerConfig,
+    MutualServiceAnnouncement,
+    build_ha_discovery_topic,
+    build_ha_entity_payload,
+    discover_supervisor_mqtt,
+)
 from .push_routes import (
     NtfyWakePublisher,
     build_ntfy_wake_payload,
@@ -111,16 +126,23 @@ __all__ = [
     "McpServerConfig",
     "McpServerCore",
     "McpToolSpec",
+    "MqttBrokerConfig",
+    "MultiProviderOidcClient",
+    "MutualServiceAnnouncement",
     "NtfyWakePublisher",
+    "OidcProviderSpec",
     "QueuedServiceJob",
     "RingBufferHandler",
     "SecretRedactingFilter",
     "SupervisorDiscoveryClient",
+    "SupervisorOidcAutoConfigurator",
     "TerminalBridge",
     "TerminalTarget",
     "async_addon_github_get",
     "build_agent_card",
     "build_fastapi_mcp_router",
+    "build_ha_discovery_topic",
+    "build_ha_entity_payload",
     "build_health_payload",
     "build_mcp_config",
     "build_ntfy_wake_payload",
@@ -129,6 +151,7 @@ __all__ = [
     "compute_checksum",
     "create_aiohttp_log_middleware",
     "default_addon_hostname",
+    "discover_supervisor_mqtt",
     "ensure_mcp_token",
     "export_state",
     "extract_token",
@@ -143,9 +166,11 @@ __all__ = [
     "redact_secrets",
     "register_update_routes",
     "resolve_addon_github_token",
+    "resolve_request_origin",
     "restore_state",
     "setup_addon_logging",
     "sync_addon_github_get",
+    "validate_authorize_url",
     "verify_token",
     "write_backup_file",
 ]

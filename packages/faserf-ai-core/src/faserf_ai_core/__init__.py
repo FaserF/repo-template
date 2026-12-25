@@ -24,7 +24,11 @@ from .chat import (
     ThreadActionResponse,
 )
 from .notify import (
+    FALLBACK_POLICIES,
+    PARSE_MODES,
+    TARGET_SURFACES,
     TRIAGE_TIERS,
+    TTS_POLICIES,
     ChecklistItemSpec,
     DeliveryPlan,
     EmergencyTelegramResult,
@@ -44,6 +48,7 @@ from .notify import (
     serialize_for_webpush,
     should_deliver_silently,
     strip_markdown_for_speech,
+    validate_envelope_dict,
 )
 from .runtime_modes import (
     TELEGRAM_DESTRUCTIVE_METHODS,
@@ -102,11 +107,15 @@ __version__ = "8.9.0"
 
 __all__ = [
     "CANONICAL_TOPICS",
+    "FALLBACK_POLICIES",
     "MESSAGE_EFFECTS",
+    "PARSE_MODES",
     "STANDARD_FEEDBACK_ACTIONS",
+    "TARGET_SURFACES",
     "TELEGRAM_DESTRUCTIVE_METHODS",
     "TELEGRAM_READ_ONLY_METHODS",
     "TRIAGE_TIERS",
+    "TTS_POLICIES",
     "ActionButtonSpec",
     "ActionRegistry",
     "ActionSpec",
@@ -183,4 +192,5 @@ __all__ = [
     "should_deliver_silently",
     "should_update_pin",
     "strip_markdown_for_speech",
+    "validate_envelope_dict",
 ]

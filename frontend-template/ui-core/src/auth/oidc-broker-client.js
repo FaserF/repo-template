@@ -42,7 +42,7 @@
       return;
     }
 
-    gate.innerHTML = "";
+    gate.replaceChildren();
     for (const provider of providers) {
       const btn = document.createElement("a");
       btn.className = "oidc-provider-btn";

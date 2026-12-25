@@ -77,7 +77,7 @@ def test_readme_default_managed_and_safe_migration(tmp_path: Path) -> None:
 def test_renovate_template_rule_grouped_custom_manager(tmp_path: Path) -> None:
     import json
 
-    from scripts.template_sync_lib import (
+    from scripts.fleet_sync import (
         RENOVATE_PRESET,
         SyncChangeSet,
         ensure_renovate_template_rule,
@@ -308,8 +308,8 @@ def test_private_repo_and_no_releases_badges_and_reconcile(tmp_path: Path) -> No
 
 
 def test_migrates_legacy_hermes_repo_yml_to_repo_config_yml(tmp_path: Path) -> None:
+    from scripts.fleet_sync import SyncChangeSet
     from scripts.fleet_template_sync import _sync_hermes_repo_yml
-    from scripts.template_sync_lib import SyncChangeSet
 
     gh = tmp_path / ".github"
     gh.mkdir(parents=True)

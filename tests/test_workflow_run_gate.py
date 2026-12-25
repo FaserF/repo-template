@@ -76,7 +76,7 @@ def test_api_failure_fails_open(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("GITHUB_REPOSITORY", "FaserF/demo")
     monkeypatch.setenv("GITHUB_SHA", "abc1234")
     with patch("scripts.workflow_run_gate._fetch_runs", side_effect=OSError("boom")):
-        rc = main(["--mode", "daily-if-changed", "--workflow", "link-checker.yaml"])
+        rc = main(["--mode", "daily-if-changed", "--workflow", "link-checker.yml"])
     assert rc == 0
     text = out_file.read_text(encoding="utf-8")
     assert "should_run=true" in text

@@ -1,22 +1,19 @@
-"""Tests for cross-platform ecosystem JSON specs, MQTT helper, and desktop updater."""
+"""Tests for cross-platform ecosystem JSON specs, notification validation, MQTT helper, and updater."""
 
 from __future__ import annotations
 
-import importlib.util
+import hashlib
 import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
-
-
-def _load_module(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+for _pkg in ("faserf-update-core", "faserf-addon-sdk", "faserf-ai-core"):
+    _src = str(ROOT / "packages" / _pkg / "src")
+    if _src not in sys.path:
+        sys.path.insert(0, _src)
 
 
 def test_ecosystem_schemas_valid_json() -> None:
@@ -34,10 +31,52 @@ def test_ecosystem_schemas_valid_json() -> None:
         assert "fabiseitz" not in json.dumps(raw).lower()
 
 
-def test_mqtt_discovery_helper() -> None:
-    mod = _load_module(
-        "mqtt_discovery", ROOT / "templates" / "ha-addon" / "mqtt_discovery.py"
+def test_notification_schemas_and_envelope_validation() -> None:
+    notif_dir = ROOT / "shared" / "notifications"
+    env_schema = json.loads(
+        (notif_dir / "notification-envelope.schema.json").read_text(encoding="utf-8")
     )
+    pres_schema = json.loads(
+        (notif_dir / "presence-attention.schema.json").read_text(encoding="utf-8")
+    )
+    assert env_schema["version"] == "1.0.0"
+    assert pres_schema["version"] == "1.0.0"
+
+    from faserf_ai_core.notify.envelope import (
+        ChecklistItemSpec,
+        NotificationEnvelope,
+        NotifyActionSpec,
+        validate_envelope_dict,
+    )
+    from faserf_ai_core.telegram.bot_api9 import CopyButtonSpec
+
+    env = NotificationEnvelope(
+        id="n-1",
+        topic="infra",
+        triage_tier="urgent",
+        message="Gateway offline",
+        checklist_items=(ChecklistItemSpec(id="c1", text="Check logs"),),
+        actions=(NotifyActionSpec(id="a1", label="Retry"),),
+        copy_buttons=(CopyButtonSpec(label="Cmd", copy_text="docker ps"),),
+        target_surfaces=("telegram", "launcher_hud"),
+    )
+    payload = env.to_dict()
+    assert env.validate() == []
+    assert validate_envelope_dict(payload) == []
+
+    jsonschema = pytest.importorskip("jsonschema")
+    jsonschema.validate(instance=payload, schema=env_schema)
+
+    bad = dict(payload, unexpected_key="x", occurrence_count=0, topic="invalid")
+    errs = validate_envelope_dict(bad)
+    assert any("unexpected_key" in e for e in errs)
+    assert any("occurrence_count" in e for e in errs)
+    assert any("topic" in e for e in errs)
+
+
+def test_mqtt_discovery_helper() -> None:
+    from faserf_addon_sdk import mqtt_discovery as mod
+
     ann = mod.MutualServiceAnnouncement(
         service="media_hub",
         instance_id="hub-1",
@@ -56,9 +95,6 @@ def test_mqtt_discovery_helper() -> None:
 
 
 def test_desktop_updater_helpers(tmp_path: Path) -> None:
-    import sys
-
-    sys.path.insert(0, str(ROOT / "packages" / "faserf-update-core" / "src"))
     import faserf_update_core as mod
 
     assert mod.is_newer("v1.2.0", "1.0.0") is True
@@ -68,8 +104,6 @@ def test_desktop_updater_helpers(tmp_path: Path) -> None:
     assert "/VERYSILENT" in args
     sample = tmp_path / "bin.dat"
     sample.write_bytes(b"faserf")
-    import hashlib
-
     digest = hashlib.sha256(b"faserf").hexdigest()
     assert mod.verify_sha256(sample, digest) is True
     assert mod.parse_sha256sums(f"{digest} *app-setup.exe\n", "app-setup.exe") == digest

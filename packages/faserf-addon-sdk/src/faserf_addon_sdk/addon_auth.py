@@ -29,6 +29,7 @@ from .addon_auth_tokens import (
     verify_session_token,
 )
 from .addon_auth_tokens import _parse_str_tuple as _parse_str_tuple
+from .addon_auth_tokens import load_addon_options as load_addon_options
 from .addon_oidc import SupervisorOidcAutoConfigurator
 
 # Covers HA Core, Supervisor, and sibling Hassio containers on the internal add-on bridge subnet.

@@ -243,7 +243,7 @@ def test_workflow_throttle_and_path_filter_guards() -> None:
     assert linter_text.count("actions/setup-node@") == 1
 
     wf_dir = REPO_ROOT / ".github/workflows"
-    assert "schedule:" not in (wf_dir / "close-fixed-issues.yaml").read_text(
+    assert "schedule:" not in (wf_dir / "close-fixed-issues.yml").read_text(
         encoding="utf-8"
     )
     assert "schedule:" not in (wf_dir / "maintenance.yml").read_text(encoding="utf-8")

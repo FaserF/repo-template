@@ -12,6 +12,7 @@ import httpx
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "packages" / "faserf-update-core" / "src"))
 sys.path.insert(0, str(REPO_ROOT / "packages" / "faserf-addon-sdk" / "src"))
 sys.path.insert(0, str(REPO_ROOT / "packages" / "faserf-ha-templates" / "src"))
 

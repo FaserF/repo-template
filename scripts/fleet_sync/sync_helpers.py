@@ -16,15 +16,16 @@ log = logging.getLogger("fleet_template_sync")
 
 
 def _load_repo_cfg(github_dir: Path) -> dict[str, Any]:
-    cfg_path = (
-        github_dir / "repo-config.yml"
-        if (github_dir / "repo-config.yml").is_file()
-        else github_dir / "hermes-repo.yml"
-    )
-    if not cfg_path.is_file():
+    try:
+        from scripts.repo_config import resolve_repo_config_path
+    except ImportError:
+        from repo_config import resolve_repo_config_path  # type: ignore[import-not-found,no-redef]
+
+    cfg_path = resolve_repo_config_path(github_dir.parent)
+    if cfg_path is None:
         return {}
     try:
-        loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8-sig"))
         return loaded if isinstance(loaded, dict) else {}
     except yaml.YAMLError as err:
         log.warning("Could not parse %s: %s", cfg_path, err)

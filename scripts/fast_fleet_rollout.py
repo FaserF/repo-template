@@ -367,7 +367,11 @@ def main() -> int:
         "--addon-wheel-url", default=None, help="Explicit faserf_addon_sdk wheel URL"
     )
     parser.add_argument("--owner", default="FaserF")
-    parser.add_argument("--root", default="/root/GitHub")
+    parser.add_argument(
+        "--root",
+        default=os.environ.get("FLEET_ROOT") or str(Path.home() / "GitHub"),
+        help="Workspace root containing local repo checkouts",
+    )
     parser.add_argument(
         "--repos", nargs="+", required=True, help="Local repo directory names"
     )
