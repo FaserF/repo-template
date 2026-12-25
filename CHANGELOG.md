@@ -1,5 +1,63 @@
 # Changelog
 
+## 10.1.1 (2026-12-25)
+
+### ✨ New Features
+
+- **release,windows:** Add legacy app auto-uninstall, idempotent post-dev-bump & Renovate wheel fix ([e90baf2](https://github.com/FaserF/repo-template/commit/e90baf2))
+- **agy-suite:** Hybrid-first /swarm-review v1.4.1, SSH alias auto-match, and CLI mcphub parity ([b4e3910](https://github.com/FaserF/repo-template/commit/b4e3910))
+- **ui,docs:** Polish a11y/motion/UX, sync 7+2 docs, and fix Linux AGENTS.md rename ([fa0eb46](https://github.com/FaserF/repo-template/commit/fa0eb46))
+- **agy-suite:** Add modular /swarm-review, /fswarm fixes, and opt-out repo_scaffold (v1.4.0) ([36cbde5](https://github.com/FaserF/repo-template/commit/36cbde5))
+- **integration-core:** Add universal HA Ingress and entity-mapped app engine ([5cada22](https://github.com/FaserF/repo-template/commit/5cada22))
+- **integration-core:** Add modular 18-app companion registry ([339fa1d](https://github.com/FaserF/repo-template/commit/339fa1d))
+- **pwa-engine:** Add universal native Android PWA runtime package ([1485221](https://github.com/FaserF/repo-template/commit/1485221))
+- **agy-suite:** Harden SSH timeouts, fallback transports, and tar sync (v1.3.3) ([9497674](https://github.com/FaserF/repo-template/commit/9497674))
+- **desktop:** Track DesktopSecretStore.kt in desktop-windows-core ([c5c5001](https://github.com/FaserF/repo-template/commit/c5c5001))
+- **android-packages:** Add issue-reporter-core, Pixel 18 expressive settings-ui, Tellyscope tv-remote-core and icon sizing ([0356e9c](https://github.com/FaserF/repo-template/commit/0356e9c))
+- **desktop:** Add testTag support to FaserfNavItem and sidebar toggle ([0484769](https://github.com/FaserF/repo-template/commit/0484769))
+- **desktop:** Add desktop-shell-core (JDK 25/FFM) and desktop icon generator ([db59a84](https://github.com/FaserF/repo-template/commit/db59a84))
+- **agy-suite:** Integrate unified repo-template logging and opt-in GitHub issue reporter ([a264506](https://github.com/FaserF/repo-template/commit/a264506))
+- **issue-reporter:** Add centralized opt-in Python and TS reporter SDK ([1eec2ed](https://github.com/FaserF/repo-template/commit/1eec2ed))
+- **agy-suite:** Unify AGY plugins, @faserf/tokens UI, /fswarm, OIDC CIMD, and AGENTS.md sync ([74f06cf](https://github.com/FaserF/repo-template/commit/74f06cf))
+- **renovate,ci:** Track virtual-android/faserf-ctl in Renovate and publish all JVM android-packages ([0f31c0b](https://github.com/FaserF/repo-template/commit/0f31c0b))
+- **virtual-android,ci:** Add prebuilt virtual-android Docker stack, provisioning script, and GHCR build workflow ([b37e3e8](https://github.com/FaserF/repo-template/commit/b37e3e8))
+
+### 🐛 Bug Fixes
+
+- **docs,lint:** Fix markdownlint formatting and agy-suite Pages H1/logo ([54570a1](https://github.com/FaserF/repo-template/commit/54570a1))
+- **agy-suite:** Address final-reviewer blockers and harden MCPHub selftest ([9ce2a88](https://github.com/FaserF/repo-template/commit/9ce2a88))
+- **ci,sec:** Pin workflow actions, scrub disabled skills, and expand suite tests ([2bd448c](https://github.com/FaserF/repo-template/commit/2bd448c))
+- **agy-suite:** Harden concurrency, timeouts, caching, and CLI parity ([67853f5](https://github.com/FaserF/repo-template/commit/67853f5))
+- **faserf-ctl:** Transparently unwrap spilled JSON responses in ControlClient ([4154254](https://github.com/FaserF/repo-template/commit/4154254))
+- **desktop:** Stack header logo above toggle chevron when sidebar is collapsed ([978e791](https://github.com/FaserF/repo-template/commit/978e791))
+- **scripts:** Declare __version__ in vector_drawable_raster.py ([d4c8e36](https://github.com/FaserF/repo-template/commit/d4c8e36))
+- **updater-core:** Auto-detect form factor and primary ABI in UpdateWorker ([7c12706](https://github.com/FaserF/repo-template/commit/7c12706))
+- **updater-core:** Match ABI aliases, add SHA256SUMS fallback, and bypass manual cooldown ([90cb57d](https://github.com/FaserF/repo-template/commit/90cb57d))
+- **agy-suite:** Surface Paseo MCPHub isError instead of masking with REST 401 ([eece354](https://github.com/FaserF/repo-template/commit/eece354))
+- **agy-suite:** Repair /fswarm backends, MCP 64-char limit, and branded UI loader ([78494b6](https://github.com/FaserF/repo-template/commit/78494b6))
+- **ci,lint,media-core:** Repair agy-suite tests, LrcCodec gap detection, vendored line-limit exclusions, and workflow checks ([c375942](https://github.com/FaserF/repo-template/commit/c375942))
+- **agy-suite:** Use MCP initialize in doctor probe for Streamable HTTP MCPHub ([4e96748](https://github.com/FaserF/repo-template/commit/4e96748))
+- **faserf-ctl:** Match route coverage case-insensitively ([34696ae](https://github.com/FaserF/repo-template/commit/34696ae))
+- **e2e:** Ignore buttons inside horizontal overflow scrollers for clipping check ([2005d8a](https://github.com/FaserF/repo-template/commit/2005d8a))
+- **website:** Preserve WebSocket readyState constants on MockWebSocket ([74ea0b8](https://github.com/FaserF/repo-template/commit/74ea0b8))
+
+### 📚 Documentation
+
+- **docs:** Use markdown image syntax so Astro bundles agy-suite logo ([5f759f4](https://github.com/FaserF/repo-template/commit/5f759f4))
+- **docs:** Fix markdownlint spacing and inline code span ([cb43e83](https://github.com/FaserF/repo-template/commit/cb43e83))
+- **readme:** Sync managed docs index with repo-config ([c526366](https://github.com/FaserF/repo-template/commit/c526366))
+
+### ♻️ Code Improvements
+
+- **agy-suite:** Remove hardcoded hosts/profiles and make /fswarm fully configurable (v1.3.2) ([69172a2](https://github.com/FaserF/repo-template/commit/69172a2))
+
+### 🔧 Maintenance
+
+- Merge origin/main into v1.4.0 preserving SSH UI controls and SHA pins ([73e5984](https://github.com/FaserF/repo-template/commit/73e5984))
+- **agy-suite:** Remove consolidated legacy faserf-agy-memory and faserf-agy-offload files ([51f00a7](https://github.com/FaserF/repo-template/commit/51f00a7))
+- **e2e:** Include first failing DOM selector in Axe violation output ([dbfa7c7](https://github.com/FaserF/repo-template/commit/dbfa7c7))
+- **renovate:** Add missing comma in .github/renovate.json ([37f3749](https://github.com/FaserF/repo-template/commit/37f3749))
+
 ## 10.1.0 (2026-12-24)
 
 ### ✨ New Features

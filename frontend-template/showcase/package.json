@@ -1,6 +1,6 @@
 {
   "name": "faserf-ui-showcase",
-  "version": "10.1.0",
+  "version": "10.1.1",
   "private": true,
   "type": "module",
   "description": "Live Design-System v10.0.0 Showcase covering all 9 @faserf/* packages, 6 eco presets, 5 brand presets, density, OLED, charts, and 4-state async demos",
@@ -10,9 +10,9 @@
     "preview": "astro preview"
   },
   "dependencies": {
-    "@faserf/astro-ui": "file:../astro-ui",
-    "@faserf/tokens": "file:../shared-tokens",
-    "@faserf/ui-core": "file:../ui-core",
+    "@faserf/astro-ui": "^10.1.1",
+    "@faserf/tokens": "^10.1.1",
+    "@faserf/ui-core": "^10.1.1",
     "astro": "^7.5.2",
     "lit": "^3.3.3"
   }

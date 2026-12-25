@@ -32,7 +32,7 @@ except ImportError:
         rasterize_vector_file,
     )
 
-__version__ = "10.1.0"
+__version__ = "10.1.1"
 
 ICO_SIZES: tuple[int, ...] = (16, 24, 32, 48, 64, 128, 256)
 PNG_SIZES: tuple[int, ...] = (16, 24, 32, 48, 64, 128, 256, 512)

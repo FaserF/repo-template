@@ -7,7 +7,7 @@ import re
 import tempfile
 from pathlib import Path
 
-__version__ = "1.0.0"
+__version__ = "10.1.1"
 
 DEFAULT_MAX_LINES = 60
 DEFAULT_MAX_CHARS = 4000

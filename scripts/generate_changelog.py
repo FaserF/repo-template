@@ -112,7 +112,7 @@ else:
             resolve_github_login,
         )
 
-__version__ = "9.2.1"
+__version__ = "10.1.1"
 
 _is_ignored_author = is_ignored_author
 _render_bucket_items = render_bucket_items
