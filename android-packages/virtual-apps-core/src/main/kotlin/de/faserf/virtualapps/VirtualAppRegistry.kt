@@ -147,8 +147,9 @@ object VirtualAppRegistry {
             iconKey = "updates",
             aliasClassName = "de.faserf.virtualapps.alias.UpdatesAlias",
             supportsOffline = true,
-            defaultAliasOnPhone = true,
-            defaultAliasOnTv = true,
+            defaultAliasOnPhone = false,
+            defaultAliasOnTv = false,
+            defaultHiddenInLauncher = true,
             enabledByDefault = true,
         ),
         VirtualAppManifest(

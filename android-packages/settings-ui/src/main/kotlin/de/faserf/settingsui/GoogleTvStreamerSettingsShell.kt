@@ -65,6 +65,9 @@ import androidx.compose.ui.unit.sp
 import de.faserf.designsystem.tokens.FaserfEco
 import de.faserf.designsystem.tokens.FaserfTheme
 import de.faserf.ecosystem.logging.FaserfLogger
+import de.faserf.settingsui.sound.LauncherSoundSurface
+import de.faserf.settingsui.sound.LauncherSoundscapeEngine
+import de.faserf.settingsui.sound.SoundCue
 
 /**
  * Theme-token-backed color accessors for the TV Settings shell, detail pane, and setup wizard.
@@ -82,15 +85,14 @@ internal object TvSettingsColors {
 }
 
 /**
- * 1:1 Google TV Streamer Android TV 14 Settings shell.
- * - Top level: right-anchored 420.dp floating quick-settings overlay over dimmed theme scrim
- * - #1 Android OS Settings at top with default D-Pad focus + quick OS chips
- * - Exact order: 1. Android OS Settings, 2. Launcher, 3. Remote Control,
- *   4. Media Hub, 5. Hermes & Virtual Apps, 6. Updates & About
- * - Drill-down: 2-pane split view (300.dp left preview/breadcrumb pane + right inverse focus pills)
- * - Zero live RenderNode blur on TV; deterministic FocusRequester restoration on BACK / DPAD_LEFT.
- * - `Key.DirectionLeft` pop is scoped via bubbling `onKeyEvent` and skipped when a horizontal
- *   control (slider/toggle/input) holds focus.
+ * Google TV 16 Settings shell with 2-stage flow:
+ * - Stage 1: right-anchored 420.dp floating quick side-panel over dimmed theme scrim
+ *   showing the canonical 5 top-level pillars (`Android Settings`, `Launcher Settings`,
+ *   `In-App Settings`, `Updates`, `About`) + quick OS chips.
+ * - Stage 2: seamless 2-pane fullscreen split view (300.dp left preview/breadcrumb pane +
+ *   right inverse focus pills), or Focused App About view when [aboutInfo] is supplied.
+ * - Deterministic FocusRequester restoration on BACK / DPAD_LEFT and optional calming
+ *   [soundscapeEngine] hook strictly scoped to `LAUNCHER_SETTINGS`.
  */
 @Composable
 fun GoogleTvStreamerSettingsShell(
@@ -99,6 +101,8 @@ fun GoogleTvStreamerSettingsShell(
     title: String = "Settings",
     eco: FaserfEco = FaserfEco.APP,
     oled: Boolean = false,
+    aboutInfo: SettingsAboutInfo? = null,
+    soundscapeEngine: LauncherSoundscapeEngine? = null,
     onDismissOverlay: (() -> Unit)? = null,
 ) {
     FaserfTheme(eco = eco, darkTheme = true, oled = oled) {
@@ -108,12 +112,18 @@ fun GoogleTvStreamerSettingsShell(
         var detailControlsConsumeLeft by remember { mutableStateOf(false) }
         var backProgress by remember { mutableFloatStateOf(0f) }
         val rootRequesters = remember { mutableStateMapOf<String, FocusRequester>() }
+        var hasRootFocus by remember { mutableStateOf(false) }
+
+        fun emitCue(cue: SoundCue) {
+            soundscapeEngine?.play(cue, LauncherSoundSurface.LAUNCHER_SETTINGS)
+        }
 
         fun popFrame() {
             val (next, restoreId) = navStack.pop()
             pendingRestoreFocusId = restoreId
             detailControlsConsumeLeft = false
             navStack = next
+            emitCue(SoundCue.BACK_DISMISS)
         }
 
         PredictiveBackHandler(enabled = !navStack.isAtRoot) { events ->
@@ -175,11 +185,20 @@ fun GoogleTvStreamerSettingsShell(
                             rootRequesters = rootRequesters,
                             pendingRestoreFocusId = pendingRestoreFocusId,
                             onFocusRestored = { pendingRestoreFocusId = null },
+                            onSectionFocused = {
+                                if (hasRootFocus) emitCue(SoundCue.NAV_MOVE) else hasRootFocus = true
+                            },
                             onOpenSection = { section ->
+                                emitCue(SoundCue.CONFIRM_OPEN)
                                 navStack = navStack.pushSection(section, returnFocusId = section.id)
                             },
                         )
                     }
+                } else if (
+                    aboutInfo != null &&
+                    SettingsTopPillars.classifySectionId(activeFrame.id) == SettingsTopPillarId.ABOUT
+                ) {
+                    FaserfFocusedAboutView(info = aboutInfo, isTv = true, onBack = ::popFrame)
                 } else {
                     TvTwoPaneDetailView(
                         rootTitle = title,
@@ -192,6 +211,7 @@ fun GoogleTvStreamerSettingsShell(
                         onPushSubPage = { subPage ->
                             navStack = navStack.pushSubPage(subPage, returnFocusId = subPage.id)
                         },
+                        onSoundCue = ::emitCue,
                     )
                 }
             }
@@ -208,6 +228,7 @@ private fun TvQuickSettingsOverlay(
     rootRequesters: MutableMap<String, FocusRequester>,
     pendingRestoreFocusId: String?,
     onFocusRestored: () -> Unit,
+    onSectionFocused: () -> Unit = {},
     onOpenSection: (SettingsSection) -> Unit,
 ) {
     LaunchedEffect(sections, pendingRestoreFocusId) {
@@ -302,6 +323,7 @@ private fun TvQuickSettingsOverlay(
                         TvRootSectionPill(
                             section = section,
                             modifier = Modifier.focusRequester(requester),
+                            onFocused = onSectionFocused,
                             onClick = { onOpenSection(section) },
                         )
                         if (section.osQuickChips.isNotEmpty()) {
@@ -318,6 +340,7 @@ private fun TvQuickSettingsOverlay(
 private fun TvRootSectionPill(
     section: SettingsSection,
     modifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
     onClick: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -339,7 +362,13 @@ private fun TvRootSectionPill(
                 color = if (focused) TvSettingsColors.FocusBorder else TvSettingsColors.IdleBorder,
                 shape = RoundedCornerShape(24.dp),
             )
-            .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .onFocusChanged {
+                val now = it.isFocused || it.hasFocus
+                if (now != focused) {
+                    focused = now
+                    if (now) onFocused()
+                }
+            }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
@@ -393,6 +422,7 @@ private fun TvOsQuickChipsRow(chips: List<SettingsEntry.OsSystemEntry>) {
 private fun TvQuickOsChip(
     chip: SettingsEntry.OsSystemEntry,
     modifier: Modifier = Modifier,
+    onFocused: () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
     val bg = if (focused) TvSettingsColors.FocusPillBg else TvSettingsColors.IdlePillBg
@@ -408,7 +438,13 @@ private fun TvQuickOsChip(
                 color = if (focused) TvSettingsColors.FocusBorder else Color.Transparent,
                 shape = RoundedCornerShape(999.dp),
             )
-            .onFocusChanged { focused = it.isFocused || it.hasFocus }
+            .onFocusChanged {
+                val now = it.isFocused || it.hasFocus
+                if (now != focused) {
+                    focused = now
+                    if (now) onFocused()
+                }
+            }
             .clickable(onClick = chip.onOpen)
             .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {

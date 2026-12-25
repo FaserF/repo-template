@@ -9,6 +9,7 @@ export * from "./motion";
 export * from "./redactor";
 export * from "./media-connector";
 export * from "./form-validation";
+export * from "./settings-pillars";
 export { FaserfConnectorBadge, type ConnectorStatus } from "./components/connector-badge";
 export { FaserfPeerOnboarding, type DiscoveredPeer } from "./components/peer-onboarding";
 export { FaserfAppShell } from "./components/app-shell";

@@ -229,13 +229,20 @@ data class SettingsSchema(
     val deviceSwitcher: SettingsDeviceSwitcher? = null,
 ) {
     /**
-     * Orders sections using the canonical Google TV Streamer hierarchy, placing
+     * Orders sections using the canonical 5-pillar Google TV hierarchy
+     * (`os_settings -> launcher_settings -> in_app_settings -> updates -> about`),
+     * preserving [tvTopLevelOrder] ordering within the same pillar and placing
      * unavailable/not-installed sections at the very bottom.
      */
     fun orderedForTv(): List<SettingsSection> {
         val rank = tvTopLevelOrder.withIndex().associate { (index, id) -> id to index }
         return sections.sortedWith(
-            compareBy({ !it.available }, { rank[it.id] ?: Int.MAX_VALUE }, { it.order }),
+            compareBy(
+                { !it.available },
+                { SettingsTopPillars.classifySectionId(it.id)?.order ?: Int.MAX_VALUE },
+                { rank[it.id] ?: Int.MAX_VALUE },
+                { it.order },
+            ),
         )
     }
 
@@ -271,6 +278,13 @@ data class SettingsSchema(
             val (avail, unavail) = entries.partition { it.available }
             return avail + unavail
         }
+        const val SECTION_OS_SETTINGS = "os_settings"
+        const val SECTION_LAUNCHER_SETTINGS = "launcher_settings"
+        const val SECTION_IN_APP_SETTINGS = "in_app_settings"
+        const val SECTION_UPDATES = "updates"
+        const val SECTION_ABOUT = "about"
+
+        // Legacy section ID constants preserved for backwards compatibility
         const val SECTION_ANDROID_OS = "android_os_settings"
         const val SECTION_LAUNCHER = "launcher"
         const val SECTION_TV_REMOTE = "tv_remote"
@@ -278,13 +292,26 @@ data class SettingsSchema(
         const val SECTION_HERMES_VIRTUAL_APPS = "hermes_virtual_apps"
         const val SECTION_UPDATES_ABOUT = "updates_about"
 
+        val CanonicalFivePillarOrder: List<String> = listOf(
+            SECTION_OS_SETTINGS,
+            SECTION_LAUNCHER_SETTINGS,
+            SECTION_IN_APP_SETTINGS,
+            SECTION_UPDATES,
+            SECTION_ABOUT,
+        )
+
         val DefaultTvTopLevelOrder: List<String> = listOf(
+            SECTION_OS_SETTINGS,
             SECTION_ANDROID_OS,
+            SECTION_LAUNCHER_SETTINGS,
             SECTION_LAUNCHER,
+            SECTION_IN_APP_SETTINGS,
             SECTION_TV_REMOTE,
             SECTION_MEDIA_HUB,
             SECTION_HERMES_VIRTUAL_APPS,
+            SECTION_UPDATES,
             SECTION_UPDATES_ABOUT,
+            SECTION_ABOUT,
         )
     }
 }

@@ -20,7 +20,15 @@ class VirtualAppRegistryTest {
             "store", "messaging_hub", "google_home",
         )
         assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
-        assertTrue(VirtualAppRegistry.allApps.all { it.enabledByDefault && it.defaultAliasOnPhone })
+        assertTrue(VirtualAppRegistry.allApps.all { it.enabledByDefault })
+        val updates = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_UPDATES)!!
+        assertTrue(updates.defaultHiddenInLauncher)
+        assertTrue(!updates.defaultAliasOnPhone && !updates.defaultAliasOnTv)
+        assertTrue(
+            VirtualAppRegistry.allApps
+                .filterNot { it.id == VirtualAppRegistry.CORE_UPDATES }
+                .all { it.defaultAliasOnPhone && !it.defaultHiddenInLauncher },
+        )
 
         val expectedHermes = setOf(
             "chats", "monitor", "automations", "news", "coding_fleet",

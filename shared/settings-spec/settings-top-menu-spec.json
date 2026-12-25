@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "description": "Canonical 5-pillar top-level settings menu, in-app module list, default-hidden Updates launcher tile flag, and opt-in calming soundscape specification.",
+  "platforms": [
+    "android_tv",
+    "android_phone",
+    "windows_desktop",
+    "web_pwa"
+  ],
+  "pillars": [
+    {
+      "id": "os_settings",
+      "order": 0,
+      "iconKey": "android_settings",
+      "sectionId": "os_settings",
+      "legacySectionIds": [
+        "android_os_settings"
+      ],
+      "labels": {
+        "android_tv": "Android Settings",
+        "android_phone": "Android Settings",
+        "windows_desktop": "Windows Settings",
+        "web_pwa": null
+      },
+      "defaultHiddenInLauncher": false
+    },
+    {
+      "id": "launcher_settings",
+      "order": 1,
+      "iconKey": "launcher",
+      "sectionId": "launcher_settings",
+      "legacySectionIds": [
+        "launcher"
+      ],
+      "labels": {
+        "android_tv": "Launcher Settings",
+        "android_phone": "Launcher Settings",
+        "windows_desktop": "Launcher Settings",
+        "web_pwa": "Launcher Settings"
+      },
+      "defaultHiddenInLauncher": false
+    },
+    {
+      "id": "in_app_settings",
+      "order": 2,
+      "iconKey": "apps",
+      "sectionId": "in_app_settings",
+      "legacySectionIds": [
+        "tv_remote",
+        "media_hub",
+        "hermes_virtual_apps"
+      ],
+      "labels": {
+        "android_tv": "In-App Settings",
+        "android_phone": "In-App Settings",
+        "windows_desktop": "In-App Settings",
+        "web_pwa": "In-App Settings"
+      },
+      "defaultHiddenInLauncher": false,
+      "modules": [
+        "media_cinema",
+        "music_player",
+        "video_hub",
+        "streaming_hub",
+        "hermes_agents",
+        "remote_cast_handoff",
+        "automations_messaging",
+        "plugins_extensions"
+      ]
+    },
+    {
+      "id": "updates",
+      "order": 3,
+      "iconKey": "updates",
+      "sectionId": "updates",
+      "legacySectionIds": [
+        "updates_about"
+      ],
+      "labels": {
+        "android_tv": "Updates",
+        "android_phone": "Updates",
+        "windows_desktop": "Updates",
+        "web_pwa": "Updates"
+      },
+      "defaultHiddenInLauncher": true,
+      "virtualAppId": "updates"
+    },
+    {
+      "id": "about",
+      "order": 4,
+      "iconKey": "about",
+      "sectionId": "about",
+      "legacySectionIds": [],
+      "labels": {
+        "android_tv": "About",
+        "android_phone": "About",
+        "windows_desktop": "About",
+        "web_pwa": "About"
+      },
+      "defaultHiddenInLauncher": false
+    }
+  ],
+  "inAppModules": [
+    {
+      "id": "media_cinema",
+      "label": "Media & Cinema",
+      "iconKey": "media_hub"
+    },
+    {
+      "id": "music_player",
+      "label": "Music Player",
+      "iconKey": "music"
+    },
+    {
+      "id": "video_hub",
+      "label": "Video Hub",
+      "iconKey": "media"
+    },
+    {
+      "id": "streaming_hub",
+      "label": "Streaming Hub",
+      "iconKey": "media_hub"
+    },
+    {
+      "id": "hermes_agents",
+      "label": "Hermes & Agents",
+      "iconKey": "hermes"
+    },
+    {
+      "id": "remote_cast_handoff",
+      "label": "Remote, Cast & Handoff",
+      "iconKey": "tv_remote"
+    },
+    {
+      "id": "automations_messaging",
+      "label": "Automations & Messaging",
+      "iconKey": "notifications"
+    },
+    {
+      "id": "plugins_extensions",
+      "label": "Plugins & Extensions",
+      "iconKey": "apps"
+    }
+  ],
+  "soundscape": {
+    "enabled": false,
+    "volumePct": 65,
+    "defaultProfile": "warm_felt_marimba",
+    "allowedSurfaces": [
+      "launcher_home",
+      "launcher_settings"
+    ],
+    "synthesis": {
+      "sampleRateHz": 48000,
+      "bitDepth": 16,
+      "channels": 1,
+      "maxDurationMs": 180
+    },
+    "antiFatigue": {
+      "debounceMs": 45,
+      "duckThresholdMs": 130,
+      "duckGain": 0.25,
+      "duckDb": -12
+    },
+    "profiles": [
+      {
+        "id": "warm_felt_marimba",
+        "label": "Warm Felt Marimba",
+        "description": "Soft felt-hammer attack with warm rosewood fundamental and octave decay (D4/F#4/A4)."
+      },
+      {
+        "id": "pentatonic_raindrop_glass",
+        "label": "Pentatonic Raindrop Glass",
+        "description": "Delicate water-drop glass resonance cycling gently across C5-D5-E5-G5-A5."
+      },
+      {
+        "id": "velvet_air_zen_chime",
+        "label": "Velvet Air Zen Chime",
+        "description": "Ultra-soft filtered air puff on move with a warm bell harmonic on confirm."
+      }
+    ]
+  }
+}

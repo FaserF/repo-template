@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.ecosystem.logging.FaserfLogger
+import de.faserf.settingsui.sound.SoundCue
 
 /**
  * 2-pane Google TV Streamer drill-down view:
@@ -66,6 +67,7 @@ internal fun TvTwoPaneDetailView(
     onHorizontalControlFocused: (Boolean) -> Unit = {},
     onBack: () -> Unit,
     onPushSubPage: (SettingsEntry.SubPage) -> Unit,
+    onSoundCue: (SoundCue) -> Unit = {},
 ) {
     val entries = remember(frame) {
         SettingsSchema.orderEntriesByAvailability(
@@ -156,22 +158,24 @@ internal fun TvTwoPaneDetailView(
                     entry = entry,
                     modifier = Modifier.focusRequester(requester),
                     onFocused = {
+                        if (focusedEntry?.id != entry.id) onSoundCue(SoundCue.NAV_MOVE)
                         focusedEntry = entry
                         onHorizontalControlFocused(entry is SettingsEntry.SliderStep || entry is SettingsEntry.Toggle)
                     },
                     onClick = {
                         when (entry) {
-                            is SettingsEntry.OsSystemEntry -> entry.onOpen()
-                            is SettingsEntry.SubPage -> onPushSubPage(entry)
-                            is SettingsEntry.Toggle -> if (entry.enabled) entry.onCheckedChange(!entry.checked)
-                            is SettingsEntry.SingleChoice -> activeChoice = entry
-                            is SettingsEntry.Action -> entry.onClick()
+                            is SettingsEntry.OsSystemEntry -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onOpen() }
+                            is SettingsEntry.SubPage -> { onSoundCue(SoundCue.CONFIRM_OPEN); onPushSubPage(entry) }
+                            is SettingsEntry.Toggle -> if (entry.enabled) { onSoundCue(SoundCue.TOGGLE_CHIME); entry.onCheckedChange(!entry.checked) }
+                            is SettingsEntry.SingleChoice -> { onSoundCue(SoundCue.CONFIRM_OPEN); activeChoice = entry }
+                            is SettingsEntry.Action -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onClick() }
                             is SettingsEntry.SliderStep -> {
+                                onSoundCue(SoundCue.TOGGLE_CHIME)
                                 val next = (entry.value + (entry.valueRange.endInclusive - entry.valueRange.start) / 5f)
                                 val wrapped = if (next > entry.valueRange.endInclusive) entry.valueRange.start else next
                                 entry.onValueChange(wrapped)
                             }
-                            is SettingsEntry.StatusPill -> entry.onClick?.invoke()
+                            is SettingsEntry.StatusPill -> { onSoundCue(SoundCue.CONFIRM_OPEN); entry.onClick?.invoke() }
                         }
                     },
                 )

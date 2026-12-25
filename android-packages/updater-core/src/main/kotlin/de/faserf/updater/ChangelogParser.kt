@@ -39,7 +39,7 @@ data class ChangelogItem(
  */
 object ChangelogParser {
     private val VERSION_HEADING_RE = Regex(
-        """^#{1,3}\s+(?:\S+\s+)?(?:\[v?([^\]\s]+)]\([^)]*\)|v?([^\s\[(]+))\s*(?:\((\d{4}-\d{2}-\d{2})\)|[-–—]\s*(\d{4}-\d{2}-\d{2}))?""",
+        """^#{1,3}\s+(?:(?!\[?v?\d)\S+\s+)?(?:\[v?([^\]\s]+)](?:\([^)]*\))?|v?([^\s\[(]+))\s*(?:\((\d{4}-\d{2}-\d{2})\)|[-–—]\s*(\d{4}-\d{2}-\d{2}))?""",
         RegexOption.IGNORE_CASE,
     )
     private val SECTION_HEADING_RE = Regex("""^\s*#{1,6}\s+(.+?)\s*$""")
