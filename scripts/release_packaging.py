@@ -100,6 +100,9 @@ def cmd_hacs_zip() -> int:
                 expected_ver = os.environ.get("TARGET_VER", "").lstrip("vV")
                 actual_ver = str(manifest_data.get("version", "")).lstrip("vV")
                 if expected_ver and actual_ver != expected_ver:
+                    print(
+                        f"::warning::Manifest version mismatch in {manifests[0]}: expected {expected_ver!r}, found {actual_ver!r}; syncing manifest in zip."
+                    )
                     manifest_data["version"] = actual_ver = expected_ver
                     manifest_path.write_text(
                         json.dumps(manifest_data, indent=2) + "\n", encoding="utf-8"
