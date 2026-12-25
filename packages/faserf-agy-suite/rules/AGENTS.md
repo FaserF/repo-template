@@ -8,6 +8,7 @@ All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-se
 - **Concise / No Fluff:** Short, direct replies. Zero greetings, filler, apologies, pleasantries, or closing recaps.
 - **Walkthroughs:** Never create/write `walkthrough.md` (or walkthrough artifacts) unless explicitly requested. Default to a brief summary in chat.
 - **AI-Read-Optimized:** Format outputs for low-token continuation: dense bullets/KV, `path:line` refs, exact commands/exit codes, diff/status facts over prose.
+- **No Redundant Plan Gates:** Do not pause for a separate plan-approval round or ask follow-up questions as plain text after drafting a plan. Ask any remaining open questions once via `/grill-me` (`ask_question`), then execute immediately without extra approval.
 
 ## 1. Vector-First Memory & Prompt Optimization
 
@@ -21,7 +22,7 @@ All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-se
 - Offload bulk logs/summaries/triage to OmniRoute (`auto/fast`); multi-file async coding to Paseo/OpenCode; deep research to AGX via `flash_lite` subagents.
 - Read targeted line slices for files > 200 lines; batch independent calls in parallel.
 - When `tokrim` (`tkr`) compacts CLI output, inspect the referenced `.raw` file instead of re-running commands.
-- Never invoke native `swarm` unprompted; proactively use **`/swarm-review`** for comprehensive repo/feature/UI/CI/parity audits and fix passes, and **`/fswarm`** (`hybrid` mode; auto `zero_host_dag` below 15% quota) for non-trivial multi-module work, refactors > 2 files, or parallel audits/fixes.
+- Never invoke native `swarm` unprompted; always use **`/swarm-review`** (comprehensive repo/feature/UI/CI/parity audits and fix passes) and **`/fswarm`** (`hybrid` mode; auto `zero_host_dag` below 15% quota) whenever it meaningfully saves tokens on non-trivial multi-module work, refactors > 2 files, or parallel audits/fixes.
 - Hybrid `/fswarm` default policy: offload read-only audits/pre-scans/triage/docs/CI checks to external backends (`agx`, `omniroute`, `hermes`) to maximize AGY token savings; keep deep multi-file edits & builds on parallel subagents / native AGY while quota >= 15%, and auto-switch to `zero_host_dag` below 15% quota.
 
 ## 3. GitHub CLI, MCPHub & Direct SSH

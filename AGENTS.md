@@ -10,10 +10,11 @@
 - Keep responses **short, dense, and fluff-free** (no greetings, pleasantries, or recaps).
 - **No `walkthrough.md` / walkthrough artifacts** unless explicitly requested; keep completion summaries brief in chat.
 - **AI-read-optimized output:** Prefer compact bullets/KV, `path:line` refs, and exact commands/exit codes to save continuation tokens.
+- **No redundant plan gates:** Ask remaining open questions once via `/grill-me` (`ask_question`), then execute immediately without a separate plan-approval pause.
 
 ## 1. Use `faserf-agy-suite` Features
 
-- **Parallel / Hybrid Work & Audits:** Proactively use **`/swarm-review`** for comprehensive project/UI/CI/parity audits and fix passes, and **`/fswarm`** (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota) for non-trivial multi-module tasks.
+- **Parallel / Hybrid Work & Audits (Token-Saving):** Always use **`/swarm-review`** (audits, UI/CI/parity reviews, fix passes) and **`/fswarm`** (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota) whenever it meaningfully saves tokens or parallelizes non-trivial multi-module work.
 - **Offloading & Delegation:** `/fleet`, `/delegate`, `/omniroute` (`auto/fast` triage), `/paseo` (async repo edits), `/ssh-remote`.
 - **Knowledge & Preflight:** `/vector-memory`, `/prompt-playbooks`, `/repo-template-preflight`.
 - **UI & Context:** `/suite-settings`, `@suite`, `@fswarm`, `@fleet`, `@memory`, `@ssh`, `@omniroute`, `suite_cli.py statusline`.
