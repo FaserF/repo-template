@@ -1,7 +1,7 @@
 {
   "name": "__PKG_NAME__",
   "private": true,
-  "version": "10.1.1",
+  "version": "10.2.0",
   "type": "module",
   "scripts": {
     "lint": "eslint .",
@@ -12,10 +12,10 @@
     "size": "faserf-check-size"
   },
   "dependencies": {
-    "@faserf/ha-ui": "^10.1.1",
+    "@faserf/ha-ui": "^10.2.0",
     "lit": "^3.3.3"
   },
   "devDependencies": {
-    "@faserf/toolchain": "^10.1.1"
+    "@faserf/toolchain": "^10.2.0"
   }
 }

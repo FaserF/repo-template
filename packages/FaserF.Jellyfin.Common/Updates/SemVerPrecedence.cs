@@ -224,7 +224,7 @@ public static partial class SemVerPrecedence
                 return 1;
             }
 
-            return string.Compare(ia.ToString(), ib.ToString(), StringComparison.Ordinal);
+            return Math.Sign(string.Compare(ia.ToString(), ib.ToString(), StringComparison.Ordinal));
         }
 
         return preA.Count.CompareTo(preB.Count);

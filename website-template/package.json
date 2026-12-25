@@ -1,6 +1,6 @@
 {
   "name": "faserf-website-template",
-  "version": "10.1.1",
+  "version": "10.2.0",
   "private": true,
   "type": "module",
   "description": "Flagship Astro 7 + @faserf/astro-ui product website template with integrated /docs/, Pagefind UI, bilingual EN/DE, Light/Dark/OLED, and German \u00a7 5 DDG / TDDDG legal pages",

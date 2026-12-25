@@ -1,7 +1,7 @@
 {
   "name": "__PKG_NAME__",
   "private": true,
-  "version": "10.1.1",
+  "version": "10.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,14 +11,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@faserf/addon-ui": "^10.1.1",
-    "@faserf/tokens": "^10.1.1",
-    "@faserf/ui-core": "^10.1.1",
+    "@faserf/addon-ui": "^10.2.0",
+    "@faserf/tokens": "^10.2.0",
+    "@faserf/ui-core": "^10.2.0",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@faserf/toolchain": "^10.1.1"
+    "@faserf/toolchain": "^10.2.0"
   }
 }
