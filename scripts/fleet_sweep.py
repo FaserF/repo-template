@@ -18,7 +18,7 @@ try:
 except ImportError:
     from github_api import github_paginate, github_request  # type: ignore[no-redef]
 
-__version__ = "11.0.0"
+__version__ = "11.1.0"
 
 API_BASE = "https://api.github.com"
 THREE_WEEKS_DAYS = 21

@@ -1,5 +1,26 @@
 # Changelog
 
+## 11.1.0 (2026-12-25)
+
+### ✨ New Features
+
+- **android:** Unify 30-permission matrix, App Updated delta modal, and Morphe/Revera update modal ([b709afd](https://github.com/FaserF/repo-template/commit/b709afd))
+- **settings,github,sound:** Centralize GitHub gateway, calming soundscapes, 5-pillar settings, focused about, and default-hidden updates ([ded1137](https://github.com/FaserF/repo-template/commit/ded1137))
+- **agy-suite:** Delegate omniroute_client to faserf-ai-core with TTL cache ([de6410d](https://github.com/FaserF/repo-template/commit/de6410d))
+- **ai,recommendations:** Centralize OmniRoute spec v1.0, recommendation spec v2.0, and shared SDKs (11.1.0) ([53dfc1e](https://github.com/FaserF/repo-template/commit/53dfc1e))
+
+### 🐛 Bug Fixes
+
+- **faserf-ai-core:** Tolerate mock HTTP responses without status attribute ([5c879e3](https://github.com/FaserF/repo-template/commit/5c879e3))
+
+### 🎨 UI / Translations
+
+- **faserf-ai-core:** Sort imports in test_omniroute_and_recommendations.py ([f2dad9e](https://github.com/FaserF/repo-template/commit/f2dad9e))
+
+### 📚 Documentation
+
+- **docs:** Fix relative agy-suite link in PYTHON_AND_GO_SDKS.md and bump index.md to v11 ([4916745](https://github.com/FaserF/repo-template/commit/4916745))
+
 ## 11.0.0 (2026-12-25)
 
 ### ✨ New Features

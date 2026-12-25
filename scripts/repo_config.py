@@ -11,7 +11,7 @@ try:
 except ImportError:  # pragma: no cover - optional fallback for minimal runners
     yaml = None  # type: ignore[assignment]
 
-__version__ = "11.0.0"
+__version__ = "11.1.0"
 
 REPO_CONFIG_REL_PATHS: tuple[Path, ...] = (
     Path(".github/repo-config.yml"),

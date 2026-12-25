@@ -16,7 +16,7 @@ try:
 except ImportError:
     from github_api import github_request  # type: ignore[no-redef]
 
-__version__ = "11.0.0"
+__version__ = "11.1.0"
 
 LEASE_PREFIX = "<!-- hermes-ai-lease:"
 LEASE_RE = re.compile(r"<!--\s*hermes-ai-lease:\s*(\{.*?\})\s*-->", re.DOTALL)

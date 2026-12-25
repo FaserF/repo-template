@@ -21,7 +21,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "11.0.0"
+__version__ = "11.1.0"
 
 DEFAULT_PACKAGE_MAP: dict[str, str] = {
     "youtube": "app.morphe.android.youtube",
