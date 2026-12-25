@@ -106,8 +106,3 @@ def test_setup_integration_logging_idempotent_and_ring_buffer() -> None:
         l1, SimpleNamespace(options={"log_level": "error"}, data={})
     )
     assert l1.level == logging.ERROR
-
-
-def test_mirror_matches_package() -> None:
-    mirror = _ROOT / "templates" / "ha-integration" / "logging_base.py"
-    assert mirror.read_text(encoding="utf-8") == _MOD_PATH.read_text(encoding="utf-8")

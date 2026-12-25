@@ -22,6 +22,7 @@ def _load_mod(name: str):
     spec = importlib.util.spec_from_file_location(name, SCRIPTS_DIR / f"{name}.py")
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -63,6 +64,8 @@ def test_omniroute_missing_env_raises(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("AGY_GEMINI_DIR", raising=False)
+    monkeypatch.delenv("AGY_SUITE_DATA_DIR", raising=False)
     monkeypatch.delenv("OMNIROUTE_URL", raising=False)
     mod = _load_mod("omniroute_client")
     with pytest.raises(RuntimeError, match="OMNIROUTE_URL"):
@@ -87,7 +90,14 @@ def test_omniroute_chat_completion_mocked(monkeypatch: pytest.MonkeyPatch) -> No
         assert mod.triage_text("ERROR: boom") == "TRIAGE_OK"
 
 
-def test_paseo_missing_env_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_paseo_missing_env_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("AGY_GEMINI_DIR", raising=False)
+    monkeypatch.delenv("AGY_SUITE_DATA_DIR", raising=False)
+    monkeypatch.delenv("MCPHUB_URL", raising=False)
     monkeypatch.delenv("PASEO_URL", raising=False)
     mod = _load_mod("paseo_client")
     with pytest.raises(RuntimeError, match="PASEO_URL"):
@@ -99,6 +109,11 @@ def test_fleet_status_default_local_without_env(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("AGY_GEMINI_DIR", raising=False)
+    monkeypatch.delenv("AGY_SUITE_DATA_DIR", raising=False)
+    monkeypatch.delenv("MCPHUB_URL", raising=False)
+    monkeypatch.delenv("CLUSTER_PEERS", raising=False)
+    monkeypatch.delenv("HA_URL", raising=False)
     monkeypatch.delenv("FLEET_NODES_JSON", raising=False)
     mod = _load_mod("fleet_client")
     nodes = mod.fleet_status()

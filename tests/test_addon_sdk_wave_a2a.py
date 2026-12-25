@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -26,19 +25,6 @@ from faserf_addon_sdk import (  # noqa: E402
     collect_hardware_metrics,
 )
 from faserf_addon_sdk import hardware_probe as hp  # noqa: E402
-
-
-def _load_template_addon_auth():
-    path = REPO_ROOT / "templates" / "ha-addon" / "addon_auth.py"
-    parent = str(path.parent)
-    if parent not in sys.path:
-        sys.path.insert(0, parent)
-    spec = importlib.util.spec_from_file_location("tpl_addon_auth_cidr", path)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["tpl_addon_auth_cidr"] = mod
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _ip(*octets: int | str) -> str:
@@ -79,13 +65,6 @@ def test_addon_auth_cidr_and_ipv4_mapped_and_invalid() -> None:
         _ip(10, 0, 0, 1),
     ):
         assert mgr.is_ingress_peer(denied) is False, denied
-
-    # Verify template copy matches SDK behavior
-    tpl_mod = _load_template_addon_auth()
-    tpl_mgr = tpl_mod.AddonAuthManager(tpl_mod.AddonAuthConfig())
-    assert tpl_mgr.is_ingress_peer(f"::ffff:{_ip(172, 30, 33, 77)}") is True
-    assert tpl_mgr.is_ingress_peer("bad-ip") is False
-    assert tpl_mgr.is_ingress_peer("203.0.113.5") is False
 
 
 def test_hardware_probe_metrics_and_ttl_cache(

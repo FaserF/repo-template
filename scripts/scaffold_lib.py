@@ -314,7 +314,12 @@ def scaffold_repository(
         ):
             written.append(f"custom_components/{domain}/const.py")
         sentinel_src = (
-            tpl_root / "templates" / "ha-integration" / "ha_sentinel_discovery.py"
+            tpl_root
+            / "packages"
+            / "faserf-ha-templates"
+            / "src"
+            / "faserf_ha_templates"
+            / "ha_sentinel_discovery.py"
         )
         if sentinel_src.is_file() and _write_if_missing_or_forced(
             comp_dir / "ha_sentinel_discovery.py",

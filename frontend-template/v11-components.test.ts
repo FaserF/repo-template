@@ -54,12 +54,12 @@ describe("v11 unified redactor parity & rules", () => {
 
   it("redacts inline Bearer tokens and URL user:pass@host credentials across ui-core, ha-ui, and addon-ui", () => {
     const sample =
-      "Bearer ya29.superSecretInlineToken123 https://admin:s3cr3tP4ss@router.tailnet.example.ts.net/api /home/alice/cfg";
+      "Bearer ya29.superSecretInlineToken123 https://admin:s3cr3tP4ss@router.example.ts.net/api /home/alice/cfg";
     for (const fn of [redactSecrets, redactDiagnosticsText, redactReportText]) {
       const out = fn(sample);
       expect(out).not.toContain("ya29.superSecretInlineToken123");
       expect(out).not.toContain("admin:s3cr3tP4ss");
-      expect(out).not.toContain("router.tailnet.example.ts.net");
+      expect(out).not.toContain("router.example.ts.net");
       expect(out).not.toContain("/home/alice");
       expect(out).toContain("Bearer [REDACTED_TOKEN]");
       expect(out).toContain("https://[REDACTED_CRED]@");
