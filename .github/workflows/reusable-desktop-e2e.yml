@@ -35,6 +35,14 @@ on:
         description: "Gradle task for Linux headless Compose Desktop UI tests"
         type: string
         default: ":app-desktop:test"
+      desktop_dir:
+        description: "Optional subdirectory containing an isolated desktop Gradle build (e.g. desktop or desktop-packages)"
+        type: string
+        default: ""
+      java_version:
+        description: "Temurin JDK version for the Linux Compose Desktop build"
+        type: string
+        default: "25"
       docker_compose_file:
         description: "Optional docker-compose file for Linux E2E fixtures"
         type: string
@@ -203,11 +211,11 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Setup Java 21
+      - name: Setup Java ${{ inputs.java_version }}
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: ${{ inputs.java_version }}
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
@@ -229,7 +237,11 @@ jobs:
       - name: Run Headless Compose UI Tests
         env:
           GRADLE_TASK: ${{ inputs.gradle_test_task }}
+          DESKTOP_DIR: ${{ inputs.desktop_dir }}
         run: |
+          if [ -n "$DESKTOP_DIR" ]; then
+            cd "$DESKTOP_DIR"
+          fi
           chmod +x ./gradlew
           xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew --no-daemon $GRADLE_TASK
 

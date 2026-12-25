@@ -88,7 +88,7 @@
       "enabled": false
     },
     {
-      "description": "Group de.faserf Android & Desktop Maven packages (including app-control-core) into one atomic PR",
+      "description": "Group de.faserf Android & Desktop Maven packages (including app-control-core & desktop-shell-core) into one atomic PR",
       "matchManagers": [
         "gradle"
       ],
@@ -104,6 +104,28 @@
       "platformAutomerge": true,
       "addLabels": [
         "template-sync"
+      ]
+    },
+    {
+      "description": "Group compose-dcomp, Kotlin & Compose Multiplatform desktop runtime updates together (exact version parity required)",
+      "matchManagers": [
+        "gradle"
+      ],
+      "matchPackageNames": [
+        "/^dev\\.edde746:compose-dcomp-/",
+        "/^dev\\.edde746:desktop-platform$/",
+        "/^org\\.jetbrains\\.compose/",
+        "/^org\\.jetbrains\\.kotlin/"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "desktop-compose-dcomp",
+      "automerge": false,
+      "addLabels": [
+        "desktop",
+        "needs-review"
       ]
     },
     {
@@ -187,6 +209,7 @@
         "!/^FaserF\\/repo-template/",
         "!/^faserf-(ha-templates|addon-sdk|ctl)$/i",
         "!/^de\\.faserf:/",
+        "!/^dev\\.edde746:compose-dcomp-/",
         "!ghcr.io/faserf/virtual-android",
         "!redroid/redroid",
         "!shmayro/scrcpy-web"
