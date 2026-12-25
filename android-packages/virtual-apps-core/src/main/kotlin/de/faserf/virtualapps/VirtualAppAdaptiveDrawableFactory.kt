@@ -52,6 +52,7 @@ object VirtualAppAdaptiveDrawableFactory {
         obsidian("tv_remote", R.drawable.ic_vapp_fg_tv_remote, 0x4538BDF8, 0x220284C7),
         obsidian("media", R.drawable.ic_vapp_fg_media, 0x48818CF8, 0x246366F1),
         obsidian("music", R.drawable.ic_vapp_fg_music, 0x4534D399, 0x2210B981),
+        obsidian("shorts", R.drawable.ic_vapp_fg_shorts, 0x48F43F5E, 0x24E11D48),
         obsidian("hermes", R.drawable.ic_vapp_fg_hermes, 0x4860A5FA, 0x242563EB),
         obsidian("agents", R.drawable.ic_vapp_fg_agents, 0x52A78BFA, 0x287C3AED),
         obsidian("integrations", R.drawable.ic_vapp_fg_integrations, 0x442DD4BF, 0x200D9488),
@@ -92,6 +93,7 @@ object VirtualAppAdaptiveDrawableFactory {
             pkg.contains("tvremote") || pkg.endsWith(".remote") -> "tv_remote"
             pkg.contains("cinema") || pkg.contains("video") || pkg.contains("streaminghub") || pkg.contains("mediahub") || pkg.endsWith(".media") -> "media"
             pkg.endsWith(".music") -> "music"
+            pkg.endsWith(".shorts") -> "shorts"
             pkg.contains(".agy") || pkg.endsWith(".agents") -> "agents"
             pkg.endsWith(".chats") -> "chats"
             pkg.endsWith(".monitor") -> "monitor"

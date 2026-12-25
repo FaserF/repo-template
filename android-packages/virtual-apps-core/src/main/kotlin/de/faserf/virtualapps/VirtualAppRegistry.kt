@@ -12,6 +12,7 @@ object VirtualAppRegistry {
     /** Legacy standalone alias superseded by [CORE_MEDIA] (`tab=cinema`) in unified media mode. */
     const val CORE_CINEMA = "cinema"
     const val CORE_MUSIC = "music"
+    const val CORE_SHORTS = "shorts"
     /** Legacy standalone alias superseded by [CORE_MEDIA] (`tab=video`) in unified media mode. */
     const val CORE_VIDEO = "video"
     /** Canonical routines deep-link alias (`faserf-app://routines`) backed by [HERMES_AUTOMATIONS]. */
@@ -96,6 +97,22 @@ object VirtualAppRegistry {
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
             enabledByDefault = true,
+        ),
+        VirtualAppManifest(
+            id = CORE_SHORTS,
+            virtualPackage = "de.faserf.virtual.shorts",
+            title = "Shorts",
+            subtitle = "YouTube Shorts, Reels & TikTok with focus limits",
+            category = VirtualAppCategory.CORE,
+            iconKey = "shorts",
+            aliasClassName = "de.faserf.virtualapps.alias.ShortsAlias",
+            supportsOffline = false,
+            supportsPhone = true,
+            supportsTv = false,
+            defaultAliasOnPhone = true,
+            defaultAliasOnTv = false,
+            enabledByDefault = true,
+            legacyIds = listOf("shorts_hub", "reels", "short_video"),
         ),
         VirtualAppManifest(
             id = CORE_HERMES,

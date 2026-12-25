@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -42,6 +43,7 @@ object VirtualAppIcons {
         "tv_remote" -> Icons.Rounded.SettingsRemote
         "cinema", "media" -> Icons.Rounded.Movie
         "music" -> Icons.Rounded.MusicNote
+        "shorts" -> Icons.Rounded.SlowMotionVideo
         "video" -> Icons.Rounded.SmartDisplay
         "media_hub" -> Icons.Rounded.PlayCircle
         "hermes" -> Icons.Rounded.SmartToy
@@ -73,6 +75,7 @@ object VirtualAppIcons {
         VirtualAppRegistry.CORE_MEDIA,
         VirtualAppRegistry.CORE_CINEMA,
         VirtualAppRegistry.CORE_MUSIC -> FaserfEcoAccents.Jellyfin.accent
+        VirtualAppRegistry.CORE_SHORTS -> FaserfEcoAccents.Switchcraft.accent
         VirtualAppRegistry.CORE_VIDEO -> FaserfEcoAccents.Switchcraft.accent
         VirtualAppRegistry.CORE_HERMES,
         VirtualAppRegistry.CORE_AGENTS -> FaserfEcoAccents.App.accent

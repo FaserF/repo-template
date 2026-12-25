@@ -21,6 +21,7 @@ class VirtualAppAdaptiveDrawableFactoryTest {
         assertEquals("media", VirtualAppAdaptiveDrawableFactory.specForPackage("de.faserf.virtual.streaminghub").id)
         assertEquals("media", VirtualAppAdaptiveDrawableFactory.specForPackage("de.faserf.virtual.media").id)
         assertEquals("music", VirtualAppAdaptiveDrawableFactory.specForPackage("de.faserf.virtual.music").id)
+        assertEquals("shorts", VirtualAppAdaptiveDrawableFactory.specForPackage("de.faserf.virtual.shorts").id)
         assertEquals("chats", VirtualAppAdaptiveDrawableFactory.specForPackage("de.faserf.virtual.hermes.chats").id)
         assertEquals("finance", VirtualAppAdaptiveDrawableFactory.specForPackage("de.faserf.virtual.hermes.finance").id)
         assertEquals("system_launcher", VirtualAppAdaptiveDrawableFactory.specForPackage("de.faserf.virtual.system_launcher").id)

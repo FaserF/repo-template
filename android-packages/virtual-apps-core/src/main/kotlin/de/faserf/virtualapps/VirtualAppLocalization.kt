@@ -14,6 +14,7 @@ object VirtualAppLocalization {
             VirtualAppRegistry.CORE_TV_REMOTE -> R.string.vapp_core_remote_title
             VirtualAppRegistry.CORE_MEDIA -> R.string.vapp_core_media_title
             VirtualAppRegistry.CORE_MUSIC -> R.string.vapp_core_music_title
+            VirtualAppRegistry.CORE_SHORTS -> R.string.vapp_core_shorts_title
             VirtualAppRegistry.CORE_HERMES -> R.string.vapp_core_hermes_title
             VirtualAppRegistry.CORE_AGENTS -> R.string.vapp_core_agents_title
             VirtualAppRegistry.CORE_INTEGRATIONS -> R.string.vapp_core_integrations_title
@@ -44,6 +45,7 @@ object VirtualAppLocalization {
             VirtualAppRegistry.CORE_TV_REMOTE -> R.string.vapp_core_remote_sub
             VirtualAppRegistry.CORE_MEDIA -> R.string.vapp_core_media_sub
             VirtualAppRegistry.CORE_MUSIC -> R.string.vapp_core_music_sub
+            VirtualAppRegistry.CORE_SHORTS -> R.string.vapp_core_shorts_sub
             VirtualAppRegistry.CORE_HERMES -> R.string.vapp_core_hermes_sub
             VirtualAppRegistry.CORE_AGENTS -> R.string.vapp_core_agents_sub
             VirtualAppRegistry.CORE_INTEGRATIONS -> R.string.vapp_core_integrations_sub

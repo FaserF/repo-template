@@ -44,4 +44,6 @@ include(
     ":app-control-core",
     ":issue-reporter-core",
     ":pwa-engine-core",
+    ":wellbeing-core",
+    ":shorts-core",
 )

@@ -9,17 +9,22 @@ import org.junit.Test
 
 class VirtualAppRegistryTest {
     @Test
-    fun `registry exposes core 11 and 12 hermes domain virtual apps`() {
-        assertEquals(11, VirtualAppRegistry.coreApps.size)
+    fun `registry exposes core 12 and 12 hermes domain virtual apps`() {
+        assertEquals(12, VirtualAppRegistry.coreApps.size)
         assertEquals(12, VirtualAppRegistry.hermesDomainApps.size)
-        assertEquals(23, VirtualAppRegistry.allApps.size)
+        assertEquals(24, VirtualAppRegistry.allApps.size)
 
         val expectedCore = setOf(
-            "settings", "tv_remote", "media", "music", "hermes",
+            "settings", "tv_remote", "media", "music", "shorts", "hermes",
             "agents", "integrations", "updates",
             "store", "messaging_hub", "google_home",
         )
         assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
+        val shorts = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_SHORTS)!!
+        assertTrue(shorts.supportsPhone)
+        assertTrue(!shorts.supportsTv)
+        assertTrue(shorts.defaultAliasOnPhone)
+        assertTrue(!shorts.defaultAliasOnTv)
         assertTrue(VirtualAppRegistry.allApps.all { it.enabledByDefault })
         val updates = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_UPDATES)!!
         assertTrue(updates.defaultHiddenInLauncher)
@@ -55,7 +60,11 @@ class VirtualAppRegistryTest {
             assertEquals(expectedDeepLinks[app.id] ?: "faserf-app://${app.id}", app.deepLinkUri)
             assertTrue("Title too long for 4-col drawer: ${app.title}", app.title.length <= 12)
             assertTrue(app.supportsPhone)
-            assertTrue(app.supportsTv)
+            if (app.id == VirtualAppRegistry.CORE_SHORTS) {
+                assertTrue(!app.supportsTv)
+            } else {
+                assertTrue(app.supportsTv)
+            }
         }
     }
 

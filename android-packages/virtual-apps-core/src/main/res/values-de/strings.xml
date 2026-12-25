@@ -18,6 +18,8 @@
     <string name="vapp_core_cinema_sub">Filme, Serien, Live-TV &amp; Anfragen</string>
     <string name="vapp_core_music_title">Musik</string>
     <string name="vapp_core_music_sub">Musikbibliotheken, Radio, Warteschlange &amp; Songtexte</string>
+    <string name="vapp_core_shorts_title">Shorts</string>
+    <string name="vapp_core_shorts_sub">YouTube Shorts, Reels &amp; TikTok mit Zeitlimits</string>
     <string name="vapp_core_video_title">Media</string>
     <string name="vapp_core_video_sub">Abos, Empfehlungen, Verlauf &amp; Schnellsuche</string>
     <string name="vapp_core_hermes_title">Hermes</string>
