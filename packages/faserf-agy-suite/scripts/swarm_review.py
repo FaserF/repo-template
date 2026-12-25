@@ -9,6 +9,11 @@ from typing import Any
 
 from config_store import load_config
 from fswarm_orchestrator import dispatch_fswarm, resolve_execution_mode
+from swarm_pane import (
+    build_swarm_pane_plan,
+    model_hotswap_spec,
+    screenshot_brief_instruction,
+)
 from swarm_review_profiles import (
     ALL_PILLARS,
     HYBRID_OFFLOAD_PILLARS,
@@ -339,6 +344,12 @@ def plan_swarm_review(
     fixer_workspace = "inherit" if is_external else "share"
     offload_pillars = sorted(p for p in selected if p in HYBRID_OFFLOAD_PILLARS)
 
+    use_pane = bool(sr_cfg.get("write_swarm_pane", True))
+    use_shots = bool(sr_cfg.get("screenshot_timeline", True)) and profile["has_ui"]
+    allow_fork = bool(sr_cfg.get("allow_fork_workers", True))
+    hotswap = model_hotswap_spec() if sr_cfg.get("model_hotswap_on_quota", True) else None
+    shot_note = f" {screenshot_brief_instruction()}" if use_shots else ""
+
     audits: list[dict[str, Any]] = []
     fixers: list[dict[str, Any]] = []
     for pillar in selected:
@@ -346,19 +357,24 @@ def plan_swarm_review(
         sig = signals[pillar]
         hit_preview = "; ".join(sig["hits"][:6]) or "none detected in fast pre-scan"
         exec_target = "fswarm" if (fswarm_mode == "zero_host_dag" or pillar in HYBRID_OFFLOAD_PILLARS) else "native_swarm"
+        ui_extra = shot_note if pillar == "ui-ux-motion" else ""
         prompt = (
             f"[{pillar}] Audit repo '{profile['name']}' ({profile['repo_type']}, langs={profile['languages']}). "
-            f"Checklist: {spec['checklist']} Pre-scan signals ({len(sig['hits'])}): {hit_preview}. "
+            f"Checklist: {spec['checklist']} Pre-scan signals ({len(sig['hits'])}): {hit_preview}.{ui_extra} "
             "Return prioritized P0-P3 findings with exact file paths, line numbers, root cause, and concrete minimal fix."
         )
+        shard_tasks = [h.split(":")[0] for h in sig["hits"][:4]] if len(sig["hits"]) >= 8 else []
         audits.append({
             "id": f"{worker_prefix}-audit-{pillar}", "pillar": pillar, "title": f"Audit: {spec['title']}",
             "domain": spec["domain"], "repo": str(root), "workspace": "inherit", "execution": exec_target,
             "model_hint": "auto/smart", "signals_count": len(sig["hits"]), "signals": sig, "prompt": prompt,
+            "tasks": shard_tasks, "n": 1, "screenshot_timeline": bool(pillar == "ui-ux-motion" and use_shots),
         })
         fixers.append({
             "id": f"{worker_prefix}-fix-{pillar}", "pillar": pillar, "title": f"Fix: {spec['title']}",
             "workspace": fixer_workspace, "disjoint_ownership_required": is_external, "ownership": spec["ownership"],
+            "fork": "coordinator" if allow_fork else None,
+            "screenshot_timeline": bool(pillar == "ui-ux-motion" and use_shots),
         })
 
     task_map = {f"{worker_prefix}-{a['pillar']}": a["title"] for a in audits}
@@ -374,7 +390,12 @@ def plan_swarm_review(
         {"id": "t-quality", "title": "Security, Logic, Efficiency & CI", "goal": "Harden security, fix bugs, save power & expand CI/coverage.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("security-guard", "bugs-logic-flow", "efficiency-power", "ci-tests-coverage")]},
         {"id": "t-gate", "title": "Verify & Final Gate", "goal": "Verify checks green and pass independent diff review.", "tasks": [k for k in (ver_id, rev_id, mon_id) if k in task_map]},
     ]
-    threads = [t for t in threads if t["tasks"]]
+    pane_plan = build_swarm_pane_plan(
+        goal_title=f"Swarm Review: {profile['name']}",
+        goal_line=f"{len(selected)} pillars, verify, final gate, commit each.",
+        tasks=task_map,
+        threads=threads,
+    )
 
     return {
         "ok": True, "repo": str(root), "repo_profile": profile, "mode": mode, "fswarm_mode": fswarm_mode,
@@ -384,8 +405,9 @@ def plan_swarm_review(
         "enable_browser_checks": bool(sr_cfg.get("enable_browser_checks", True)) and profile["has_ui"],
         "enable_monitor": bool(sr_cfg.get("enable_monitor", True)),
         "enable_final_reviewer": bool(sr_cfg.get("enable_final_reviewer", True)),
-        "signals": signals,
-        "swarm_pane_plan": {"goal": {"title": f"Swarm Review: {profile['name']}"[:48], "line": f"{len(selected)} pillars, verify, final gate, commit each."}, "tasks": task_map, "threads": threads},
+        "write_swarm_pane": use_pane, "screenshot_timeline": use_shots,
+        "allow_fork_workers": allow_fork, "model_hotswap": hotswap,
+        "signals": signals, "swarm_pane_plan": pane_plan,
         "monitor_brief": "Load builtin swarm_monitor skill. Watch board with 3-min daemon cron; wake any stalled member. Go dormant on [done].",
         "phase1_audits": audits,
         "phase2_consolidation_rules": [
@@ -395,7 +417,7 @@ def plan_swarm_review(
         ],
         "phase3_fixers": fixers,
         "phase4_verifier": {"id": ver_id, "commands": profile["verify_commands"], "browser_check": bool(sr_cfg.get("enable_browser_checks", True)) and profile["has_ui"]},
-        "phase5_final_reviewer": {"id": rev_id, "rule": "Read-only independent gatekeeper. Never edited Phase 3 files. Reviews full git diff against active pillars, Dec 2026 standards, efficiency/power, coverage delta, and privacy rules. Must post APPROVE before [done]."},
+        "phase5_final_reviewer": {"id": rev_id, "fork": "coordinator" if allow_fork else None, "rule": "Read-only independent gatekeeper. Never edited Phase 3 files. Reviews full git diff against active pillars, Dec 2026 standards, efficiency/power, coverage delta, and privacy rules. Must post APPROVE before [done]."},
     }
 
 

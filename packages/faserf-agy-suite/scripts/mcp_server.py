@@ -64,6 +64,7 @@ from suite_logger import (  # noqa: E402
     log_event,
     register_error_callback,
 )
+from swarm_pane import build_swarm_pane_plan, write_swarm_pane_plan  # noqa: E402
 from swarm_review import plan_swarm_review, run_swarm_review  # noqa: E402
 
 install_global_excepthooks("mcp_server")
@@ -265,6 +266,17 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             force_fswarm_mode=str(args.get("fswarm_mode") or ""),
         )
         return {"content": [{"type": "text", "text": res["markdown"]}], "structuredContent": res}
+    if name == "suite_swarm_pane_write":
+        conv_id = str(args.get("conv_id") or "").strip()
+        raw_plan = args.get("plan")
+        if isinstance(raw_plan, dict) and raw_plan.get("tasks"):
+            goal = raw_plan.get("goal") or {}
+            pane_plan = build_swarm_pane_plan(str(args.get("goal_title") or goal.get("title") or "Swarm Review Overview"), str(args.get("goal_line") or goal.get("line") or "Coordinate parallel workers and verify."), dict(raw_plan.get("tasks") or {}), list(raw_plan.get("threads") or []))
+        else:
+            pane_plan = plan_swarm_review(str(args.get("repo_path") or "."), pillars="all")["swarm_pane_plan"]
+        out_path = write_swarm_pane_plan(conv_id, pane_plan)
+        payload = {"ok": True, "path": str(out_path), "plan": pane_plan}
+        return {"content": [{"type": "text", "text": json.dumps(payload, indent=2)}], "structuredContent": payload}
     if name == "suite_scaffold_repo":
         dry = bool(args.get("dry_run", True))
         kwargs = {

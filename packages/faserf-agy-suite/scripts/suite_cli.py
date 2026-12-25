@@ -66,20 +66,16 @@ from sync_platforms import sync_platform  # noqa: E402
 
 def _parse_scalar(raw: str) -> Any:
     low = raw.strip().lower()
-    if low == "true":
-        return True
-    if low == "false":
-        return False
+    if low in ("true", "false"):
+        return low == "true"
     if raw.strip().startswith(("[", "{")):
         return json.loads(raw)
-    try:
-        return int(raw)
-    except ValueError:
-        pass
-    try:
-        return float(raw)
-    except ValueError:
-        return raw
+    for conv in (int, float):
+        try:
+            return conv(raw)
+        except ValueError:
+            pass
+    return raw
 
 
 def _print_json(data: Any) -> None:
@@ -146,6 +142,10 @@ def _build_parser() -> argparse.ArgumentParser:
         rp.add_argument("--format", choices=("json", "markdown"), default="json")
         if act == "run":
             rp.add_argument("--dry-run", action="store_true")
+    rv_pane = rv_sub.add_parser("pane", help="Write Official Swarm UI plan.json for a conversation")
+    rv_pane.add_argument("--conv-id", required=True)
+    rv_pane.add_argument("--repo", default=".")
+    rv_pane.add_argument("--goal", default="")
 
     sc_p = sub.add_parser("scaffold", help="Opt-out repo-template scaffolding for new repositories")
     sc_sub = sc_p.add_subparsers(dest="action", required=True)
@@ -266,8 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     # Delegate heavy subcommands directly to existing stdlib CLIs
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv and raw_argv[0] in ("fleet", "offload", "memory"):
-        sub_cmd = raw_argv[0]
-        rest = raw_argv[1:]
+        sub_cmd, rest = raw_argv[0], raw_argv[1:]
         if sub_cmd == "fleet":
             script = SCRIPT_DIR / "fleet_cli.py"
         elif sub_cmd == "offload":
@@ -336,20 +335,24 @@ def main(argv: list[str] | None = None) -> int:
             _print_json(dispatch_fswarm(args.goal, subtasks=subtasks_parsed, dry_run=args.dry_run, approved=args.approved, force_mode=args.mode, repo=args.repo))
         return 0
     if args.cmd == "review":
+        if args.action == "pane":
+            from swarm_pane import build_swarm_pane_plan, write_swarm_pane_plan
+            plan = plan_swarm_review(args.repo, pillars="all")["swarm_pane_plan"]
+            if args.goal:
+                plan = build_swarm_pane_plan(args.goal, plan["goal"]["line"], plan["tasks"], plan["threads"])
+            out = write_swarm_pane_plan(args.conv_id, plan)
+            _print_json({"ok": True, "path": str(out), "plan": plan})
+            return 0
         if args.action == "plan":
             res = plan_swarm_review(args.path, pillars=args.pillars, mode=args.mode, force_fswarm_mode=args.fswarm_mode)
             if args.format == "markdown":
                 from swarm_review import format_review_markdown
-
                 print(format_review_markdown(res))
             else:
                 _print_json(res)
             return 0
         res = run_swarm_review(args.path, pillars=args.pillars, mode=args.mode, dry_run=args.dry_run, force_fswarm_mode=args.fswarm_mode)
-        if args.format == "markdown":
-            print(res["markdown"])
-        else:
-            _print_json(res)
+        print(res["markdown"]) if args.format == "markdown" else _print_json(res)
         return 0
     if args.cmd == "scaffold":
         if args.action == "plan":

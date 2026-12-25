@@ -104,6 +104,7 @@ def default_config() -> dict[str, Any]:
                 "approval_keywords": ["gpu", "cuda", "workstation", "desktop"],
                 "auto_wake_nodes": True,
                 "auto_idle_stop": True,
+                "write_swarm_pane": True,
                 "max_parallel_external": 6,
                 "backends": {
                     "omniroute": True,
@@ -128,6 +129,10 @@ def default_config() -> dict[str, Any]:
                 "enable_browser_checks": True,
                 "enable_monitor": True,
                 "enable_final_reviewer": True,
+                "write_swarm_pane": True,
+                "screenshot_timeline": True,
+                "allow_fork_workers": True,
+                "model_hotswap_on_quota": True,
                 "live_adapters": {
                     "ha": {"ssh_host": "", "backup_tool": "", "check_config_tool": "", "restart_tool": "", "allow_live_restart": False},
                     "jellyfin": {"ssh_host": "", "plugin_dir": "", "info_tool": "", "libraries_tool": "", "sessions_tool": "", "restart_tool": "", "allow_deploy_restart": False},

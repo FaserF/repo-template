@@ -19,6 +19,7 @@ from fswarm_selftest import probe_local_quota_pct as _probe_local_quota_pct
 from mcphub_proxy import call_mcphub_tool
 from omniroute_client import chat_completion
 from paseo_client import paseo_spawn, paseo_status
+from swarm_pane import build_swarm_pane_plan, model_hotswap_spec
 
 logger = logging.getLogger("faserf_agy_suite.fswarm")
 
@@ -249,14 +250,31 @@ def plan_fswarm(
             }
         )
 
+    native_tasks = [t for t in planned if t["primary_backend"] == "native_swarm"]
+    external_tasks = [t for t in planned if t["primary_backend"] != "native_swarm"]
+    pane_tasks = {t["id"]: t["title"] for t in planned}
+    pane_threads = []
+    if native_tasks:
+        pane_threads.append({"id": "t-native", "title": "Native AGY Swarm", "goal": "Execute local workspace subtasks in parallel.", "tasks": [t["id"] for t in native_tasks]})
+    if external_tasks:
+        pane_threads.append({"id": "t-fleet", "title": "External Fleet Offload", "goal": "Run offloaded subtasks on OmniRoute, Paseo, Hermes or A2A.", "tasks": [t["id"] for t in external_tasks]})
+    swarm_pane_plan = build_swarm_pane_plan(
+        goal_title=f"Hybrid Swarm: {goal[:36]}",
+        goal_line=f"{len(native_tasks)} native and {len(external_tasks)} fleet subtasks routed in parallel.",
+        tasks=pane_tasks,
+        threads=pane_threads,
+    )
     return {
         "ok": True,
         "goal": goal,
         "repo": repo,
         "mode": mode,
         "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
-        "native_swarm_tasks": [t for t in planned if t["primary_backend"] == "native_swarm"],
-        "external_tasks": [t for t in planned if t["primary_backend"] != "native_swarm"],
+        "write_swarm_pane": bool(fs_cfg.get("write_swarm_pane", True)),
+        "swarm_pane_plan": swarm_pane_plan,
+        "model_hotswap": model_hotswap_spec(),
+        "native_swarm_tasks": native_tasks,
+        "external_tasks": external_tasks,
         "tasks": planned,
     }
 

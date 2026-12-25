@@ -154,6 +154,10 @@ export function bootSuiteApp(createBridge) {
       <div class="row"><span>Browser / Motion Checks (Playwright)</span><input type="checkbox" id="sr-browser" aria-label="Enable browser checks" ${mods.swarm_review?.enable_browser_checks !== false ? "checked" : ""} /></div>
       <div class="row"><span>Stall Monitor (swarm_monitor cron)</span><input type="checkbox" id="sr-monitor" aria-label="Enable stall monitor" ${mods.swarm_review?.enable_monitor !== false ? "checked" : ""} /></div>
       <div class="row"><span>Independent Final Reviewer Gate</span><input type="checkbox" id="sr-final" aria-label="Enable independent final reviewer" ${mods.swarm_review?.enable_final_reviewer !== false ? "checked" : ""} /></div>
+      <div class="row"><span>Swarm UI Overview (auto plan.json)</span><input type="checkbox" id="sr-pane" aria-label="Auto write swarm plan.json" ${mods.swarm_review?.write_swarm_pane !== false ? "checked" : ""} /></div>
+      <div class="row"><span>Screenshot Timeline (UI workers)</span><input type="checkbox" id="sr-shots" aria-label="Enable screenshot timeline" ${mods.swarm_review?.screenshot_timeline !== false ? "checked" : ""} /></div>
+      <div class="row"><span>Allow Fork Workers (fixers/reviewer)</span><input type="checkbox" id="sr-fork" aria-label="Allow fork workers" ${mods.swarm_review?.allow_fork_workers !== false ? "checked" : ""} /></div>
+      <div class="row"><span>Model Hot-Swap on Quota</span><input type="checkbox" id="sr-hotswap" aria-label="Model hot-swap on quota" ${mods.swarm_review?.model_hotswap_on_quota !== false ? "checked" : ""} /></div>
       <div class="row"><span>Live Adapters (HA / Jellyfin / Seerr)</span><span class="muted">HA: ${esc(mods.swarm_review?.live_adapters?.ha?.ssh_host || "unset")} · JF: ${mods.swarm_review?.live_adapters?.jellyfin?.info_tool ? "on" : "unset"}</span></div>
       <div class="actions"><button type="button" class="ghost" id="btn-sr-plan">Preview Plan</button>${canMsg() ? '<button type="button" class="primary" id="btn-sr-run">Start /swarm-review</button>' : ""}</div>
     </div>
@@ -255,6 +259,10 @@ export function bootSuiteApp(createBridge) {
     on("sr-browser", "change", (e) => callTool("suite_update_config", { key: "modules.swarm_review.enable_browser_checks", value: e.target.checked }).then(() => toast("Browser checks updated")));
     on("sr-monitor", "change", (e) => callTool("suite_update_config", { key: "modules.swarm_review.enable_monitor", value: e.target.checked }).then(() => toast("Monitor setting updated")));
     on("sr-final", "change", (e) => callTool("suite_update_config", { key: "modules.swarm_review.enable_final_reviewer", value: e.target.checked }).then(() => toast("Final reviewer updated")));
+    on("sr-pane", "change", (e) => callTool("suite_update_config", { key: "modules.swarm_review.write_swarm_pane", value: e.target.checked }).then(() => toast("Swarm UI plan.json updated")));
+    on("sr-shots", "change", (e) => callTool("suite_update_config", { key: "modules.swarm_review.screenshot_timeline", value: e.target.checked }).then(() => toast("Screenshot timeline updated")));
+    on("sr-fork", "change", (e) => callTool("suite_update_config", { key: "modules.swarm_review.allow_fork_workers", value: e.target.checked }).then(() => toast("Fork workers updated")));
+    on("sr-hotswap", "change", (e) => callTool("suite_update_config", { key: "modules.swarm_review.model_hotswap_on_quota", value: e.target.checked }).then(() => toast("Model hot-swap updated")));
     on("btn-sr-plan", "click", (e) => withBusy(e.currentTarget, async () => { const r = await bridge.callServerTool("suite_swarm_review_plan", { repo_path: "." }); if (r?.structuredContent) { lastPlan = { mode: r.structuredContent.fswarm_mode, tasks: (r.structuredContent.phase1_audits || []).map((a) => ({ id: a.id, title: a.title, primary_backend: a.domain, requires_approval: false })) }; render(); toast("Swarm review planned"); } }));
     on("btn-sr-run", "click", () => bridge.sendMessage("/swarm-review").then(() => toast("Started /swarm-review")));
     on("rs-en", "change", (e) => callTool("suite_update_config", { key: "modules.repo_scaffold.enabled", value: e.target.checked }).then(() => toast("Auto-scaffold updated")));

@@ -20,7 +20,9 @@ Or call the MCP tool `suite_fswarm_plan(goal="<goal>")`.
 The planner selects one of two modes automatically:
 
 - **`hybrid_native_swarm`** (default when local quota >= 15% and Emergency Relay is `off`):
-  - Load the builtin `swarm_pane` skill first, call `swarm(action="title", title="...")`, and add native `swarm` workers (`workspace="share"` for parallel edits, `"inherit"` for readers/verifiers) for items in `native_swarm_tasks`.
+  - Load the builtin `swarm_pane` skill first, call `swarm(action="title", title="...")`, write `plan.json` (from `swarm_pane_plan` via `suite_swarm_pane_write` / `suite_cli.py review pane`), and add native `swarm` workers (`workspace="share"` for parallel edits in current repo, `"inherit"` for readers/verifiers/external repos) for items in `native_swarm_tasks`.
+  - On quota/capacity exhaustion, hot-swap with `swarm(action="model", ...)` using `model_hotswap.fallback_ladder` instead of killing and re-adding workers.
+  - Open the live Swarm UI board with `/swarm board` (default shortcut `alt+s`).
   - Simultaneously execute `external_tasks` via `suite_fswarm_dispatch` (or delegate to the `fswarm-bridge` `flash_lite` subagent) so external work costs near-zero host quota.
 - **`zero_host_dag`** (automatic when local quota `< 15%` or Emergency Relay is `omniroute`/`paseo`):
   - **Skip** native `swarm` completely to protect host quota.
