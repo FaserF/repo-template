@@ -110,4 +110,36 @@ class AssetSelectorTest {
         val got = AssetSelector.selectAsset(macOnlyRelease, patterns = listOf("*.zip"), os = "windows", arch = "x86_64")
         assertNull(got.asset)
     }
+
+    @Test
+    fun matchesShortAbiAliasesAndFormFactor() {
+        val fleetRelease = ReleaseInfo(
+            tagName = "v0.5.9",
+            assets = listOf(
+                ReleaseAsset("SmartHomeLauncher-0.5.7-arm64.apk", 10L, "sha256:${"a".repeat(64)}", "https://example.com/arm64.apk"),
+                ReleaseAsset("SmartHomeLauncher-0.5.7-arm64-fullfleet.apk", 10L, "sha256:${"b".repeat(64)}", "https://example.com/fullfleet.apk"),
+                ReleaseAsset("SmartHomeLauncher-0.5.7-tv-armv7.apk", 10L, "sha256:${"c".repeat(64)}", "https://example.com/tv.apk"),
+            ),
+        )
+        assertEquals(
+            "SmartHomeLauncher-0.5.7-arm64.apk",
+            AssetSelector.selectAsset(fleetRelease, patterns = listOf("*.apk"), abi = "arm64-v8a").asset?.name,
+        )
+        assertEquals(
+            "SmartHomeLauncher-0.5.7-arm64-fullfleet.apk",
+            AssetSelector.selectAsset(fleetRelease, patterns = listOf("*.apk"), abi = "arm64-v8a", flavor = "fullfleet").asset?.name,
+        )
+        assertEquals(
+            "SmartHomeLauncher-0.5.7-tv-armv7.apk",
+            AssetSelector.selectAsset(fleetRelease, patterns = listOf("*.apk"), abi = "armeabi-v7a").asset?.name,
+        )
+        assertEquals(
+            "SmartHomeLauncher-0.5.7-tv-armv7.apk",
+            AssetSelector.selectAssetForDevice(fleetRelease, isTv = true, supportedAbis = listOf("armeabi-v7a")).asset?.name,
+        )
+        assertEquals(
+            "SmartHomeLauncher-0.5.7-arm64-fullfleet.apk",
+            AssetSelector.selectAssetForDevice(fleetRelease, isTv = false, supportedAbis = listOf("arm64-v8a"), flavor = "fullfleet").asset?.name,
+        )
+    }
 }

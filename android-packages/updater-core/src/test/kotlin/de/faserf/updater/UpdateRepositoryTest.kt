@@ -112,4 +112,139 @@ class UpdateRepositoryTest {
         assertTrue("Expected Failed result on 429, got $result", result is AppUpdateCheck.Failed)
         assertEquals(2_120L, cache.get("FaserF/smarthome-launcher").nextAllowedAtSec)
     }
+
+    @Test
+    fun checkFetchesSha256SumsFallbackAndSelectsForDevice() = runTest {
+        val sha = "f".repeat(64)
+        val json = """
+            [{
+              "tag_name": "v0.5.9",
+              "name": "v0.5.9",
+              "prerelease": false,
+              "draft": false,
+              "published_at": "2026-12-24T12:00:00Z",
+              "html_url": "https://github.com/FaserF/smarthome-launcher/releases/tag/v0.5.9",
+              "body": "Release",
+              "assets": [
+                {
+                  "name": "SmartHomeLauncher-0.5.9-arm64-fullfleet.apk",
+                  "size": 12345,
+                  "digest": "",
+                  "browser_download_url": "https://example.org/arm64-fullfleet.apk"
+                },
+                {
+                  "name": "SHA256SUMS.txt",
+                  "size": 99,
+                  "digest": "",
+                  "browser_download_url": "https://example.org/SHA256SUMS.txt"
+                }
+              ]
+            }]
+        """.trimIndent()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                val body = if (url.endsWith("SHA256SUMS.txt")) {
+                    "$sha  SmartHomeLauncher-0.5.9-arm64-fullfleet.apk\n"
+                } else {
+                    json
+                }
+                val contentType = if (url.endsWith("SHA256SUMS.txt")) "text/plain" else "application/json"
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(body.toResponseBody(contentType.toMediaType()))
+                    .build()
+            }
+            .build()
+        val cache = UpdateCacheStore(tempDir.newFile("cacheSums.json"))
+        val repo = UpdateRepository(cache = cache, client = client, clockSec = { 5_000L })
+
+        val result = repo.check(
+            "FaserF/smarthome-launcher",
+            installedVersion = "0.5.7",
+            force = true,
+            bypassCooldown = true,
+            abi = "arm64-v8a",
+            isTv = false,
+            flavor = "fullfleet",
+        )
+        assertTrue("Expected Available, got $result", result is AppUpdateCheck.Available)
+        val avail = result as AppUpdateCheck.Available
+        assertEquals("SmartHomeLauncher-0.5.9-arm64-fullfleet.apk", avail.asset?.name)
+        assertEquals(sha, avail.sha256)
+    }
+
+    @Test
+    fun checkReturnsNoMatchingAssetFailureInsteadOfUpToDate() = runTest {
+        val json = """
+            [{
+              "tag_name": "v0.5.9",
+              "name": "v0.5.9",
+              "prerelease": false,
+              "draft": false,
+              "published_at": "2026-12-24T12:00:00Z",
+              "html_url": "https://github.com/FaserF/smarthome-launcher/releases/tag/v0.5.9",
+              "body": "Release",
+              "assets": [{
+                "name": "SmartHomeLauncher-0.5.9-x86_64.apk",
+                "size": 12345,
+                "digest": "sha256:${"a".repeat(64)}",
+                "browser_download_url": "https://example.org/x86_64.apk"
+              }]
+            }]
+        """.trimIndent()
+        val cache = UpdateCacheStore(tempDir.newFile("cacheNoAsset.json"))
+        val repo = UpdateRepository(cache = cache, client = jsonClient(200, json), clockSec = { 5_000L })
+
+        val result = repo.check("FaserF/smarthome-launcher", installedVersion = "0.5.7", abi = "arm64-v8a")
+        assertTrue("Expected Failed(no_matching_asset), got $result", result is AppUpdateCheck.Failed)
+        assertEquals("no_matching_asset", (result as AppUpdateCheck.Failed).reason)
+    }
+
+    @Test
+    fun checkBypassCooldownIgnoresManualCooldownButHonorsRateLimit() = runTest {
+        val cache = UpdateCacheStore(tempDir.newFile("cacheCooldown.json"))
+        cache.set(
+            "FaserF/smarthome-launcher",
+            RepoCacheEntry(
+                fetchedAtSec = 990L,
+                nextAllowedAtSec = 0L,
+                releases = listOf(ReleaseInfo("v0.5.7", assets = listOf(ReleaseAsset("app-arm64.apk", 1L, "sha256:${"a".repeat(64)}", "https://example.org/a.apk")))),
+            ),
+        )
+        val freshJson = """
+            [{
+              "tag_name": "v0.5.9",
+              "name": "v0.5.9",
+              "prerelease": false,
+              "draft": false,
+              "published_at": "2026-12-24T12:00:00Z",
+              "html_url": "https://github.com/FaserF/smarthome-launcher/releases/tag/v0.5.9",
+              "body": "Fresh",
+              "assets": [{
+                "name": "app-arm64.apk",
+                "size": 12345,
+                "digest": "sha256:${"b".repeat(64)}",
+                "browser_download_url": "https://example.org/b.apk"
+              }]
+            }]
+        """.trimIndent()
+        val repo = UpdateRepository(cache = cache, client = jsonClient(200, freshJson), clockSec = { 1_000L })
+
+        val blocked = repo.check("FaserF/smarthome-launcher", installedVersion = "0.5.7", force = true, abi = "arm64-v8a")
+        assertTrue("Expected cached UpToDate under cooldown, got $blocked", blocked is AppUpdateCheck.UpToDate)
+
+        val bypassed = repo.check(
+            "FaserF/smarthome-launcher",
+            installedVersion = "0.5.7",
+            force = true,
+            bypassCooldown = true,
+            abi = "arm64-v8a",
+        )
+        assertTrue("Expected fresh Available when bypassing cooldown, got $bypassed", bypassed is AppUpdateCheck.Available)
+        assertEquals("v0.5.9", (bypassed as AppUpdateCheck.Available).target.tagName)
+    }
 }

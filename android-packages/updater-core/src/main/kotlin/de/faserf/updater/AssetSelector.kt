@@ -91,7 +91,7 @@ object AssetSelector {
                 .filter { asset ->
                     val low = asset.name.lowercase()
                     regexes.any { it.matches(low) } &&
-                        (abiNorm == null || matchesToken(low, abiNorm)) &&
+                        (abiNorm == null || matchesAnyToken(low, archAliases(abiNorm))) &&
                         (flavorNorm == null || low.contains(flavorNorm)) &&
                         (osNorm == null || matchesAnyToken(low, osAliases(osNorm))) &&
                         (archNorm == null || matchesAnyToken(low, archAliases(archNorm)))
