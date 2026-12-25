@@ -3,9 +3,7 @@ title: "FaserF AGY Suite"
 description: "Unified Antigravity SSoT plugin: Vector Memory, Fleet/A2A, Hybrid /fswarm, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, 33 toggleable skills, @faserf/tokens v10 MCP App UI, and opt-out FaserF Themes."
 ---
 
-<p align="center">
-  <img src="../assets/agy-suite-logo.svg" width="96" height="96" alt="FaserF AGY Suite" />
-</p>
+![FaserF AGY Suite](../assets/agy-suite-logo.svg)
 
 One modular, single-source-of-truth plugin replacing all legacy FaserF Antigravity plugins (`faserf-agy-memory`, `agy-fleet`, `faserf-agy-offload`, `faserf-agy-theme`) plus standalone local rules and skills.
 
