@@ -387,10 +387,11 @@ def test_v11_migration_codemod_upgrades_workflows_and_wheels(tmp_path: Path) -> 
     assert "close-fixed-issues.yml link-checker.yml" in wf_txt
     assert "close-fixed-issues.yml" in cfg.read_text(encoding="utf-8")
     assert "link-checker.yml" in cfg.read_text(encoding="utf-8")
+    expected_ver = (Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="utf-8").strip()
     req_txt = reqs.read_text(encoding="utf-8")
-    assert "/v11.0.0/faserf_ha_templates-11.0.0-py3-none-any.whl" in req_txt
-    assert "/v11.0.0/faserf_ai_core-11.0.0-py3-none-any.whl" in req_txt
-    assert "/v11.0.0/faserf_update_core-11.0.0-py3-none-any.whl" in req_txt
+    assert f"/v{expected_ver}/faserf_ha_templates-{expected_ver}-py3-none-any.whl" in req_txt
+    assert f"/v{expected_ver}/faserf_ai_core-{expected_ver}-py3-none-any.whl" in req_txt
+    assert f"/v{expected_ver}/faserf_update_core-{expected_ver}-py3-none-any.whl" in req_txt
     assert apply_v11_migration_codemod(tmp_path, changes, target_major=11) == 0
 
 
