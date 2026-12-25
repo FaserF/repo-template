@@ -242,6 +242,30 @@ data class SettingsSchema(
     fun orderedForPhone(): List<SettingsSection> =
         sections.sortedWith(compareBy({ !it.available }, { it.order }))
 
+    /** Resolves a section or nested [SettingsEntry.SubPage] frame by [frameId] from the live schema. */
+    fun findFrameById(frameId: String, returnFocusEntryId: String? = null): SettingsNavFrame? {
+        sections.firstOrNull { it.id == frameId }?.let { section ->
+            return SettingsNavFrame(section.id, section.title, section.groups, returnFocusEntryId ?: section.id)
+        }
+        fun walkGroups(groups: List<SettingsCardGroup>): SettingsEntry.SubPage? {
+            for (group in groups) {
+                for (entry in group.entries) {
+                    if (entry is SettingsEntry.SubPage) {
+                        if (entry.id == frameId) return entry
+                        walkGroups(entry.groups)?.let { return it }
+                    }
+                }
+            }
+            return null
+        }
+        for (section in sections) {
+            walkGroups(section.groups)?.let { page ->
+                return SettingsNavFrame(page.id, page.title, page.groups, returnFocusEntryId ?: page.id)
+            }
+        }
+        return null
+    }
+
     companion object {
         fun orderEntriesByAvailability(entries: List<SettingsEntry>): List<SettingsEntry> {
             val (avail, unavail) = entries.partition { it.available }
@@ -329,4 +353,14 @@ data class SettingsNavigationStack(
     }
 
     fun popToRoot(): SettingsNavigationStack = copy(frames = emptyList())
+
+    /** Resolves the top frame against the latest [schema] so toggles/choices update live in place. */
+    fun resolveCurrent(schema: SettingsSchema): SettingsNavFrame? {
+        val top = frames.lastOrNull() ?: return null
+        return schema.findFrameById(top.id, top.returnFocusEntryId) ?: top
+    }
+
+    /** Resolves breadcrumb titles against the latest [schema]. */
+    fun resolveBreadcrumbs(schema: SettingsSchema): List<String> =
+        frames.map { frame -> schema.findFrameById(frame.id)?.title ?: frame.title }
 }

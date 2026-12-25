@@ -78,4 +78,41 @@ class SegmentedShapeAndNavigationTest {
         assertNull(restore3)
         assertTrue(stillRoot.isAtRoot)
     }
+
+    @Test
+    fun `resolveCurrent always returns live toggle state from updated schema`() {
+        fun buildSchema(checked: Boolean) = SettingsSchema(
+            sections = listOf(
+                SettingsSection(
+                    id = "launcher",
+                    title = "Launcher",
+                    groups = listOf(
+                        SettingsCardGroup(
+                            id = "g1",
+                            entries = listOf(
+                                SettingsEntry.SubPage(
+                                    id = "sub_grid",
+                                    title = "Grid",
+                                    groups = listOf(
+                                        SettingsCardGroup(
+                                            id = "g2",
+                                            entries = listOf(
+                                                SettingsEntry.Toggle(id = "t_themed", title = "Themed", checked = checked),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val initial = buildSchema(checked = false)
+        val sub = initial.sections.first().groups.first().entries.first() as SettingsEntry.SubPage
+        val stack = SettingsNavigationStack().pushSection(initial.sections.first()).pushSubPage(sub)
+        val updated = buildSchema(checked = true)
+        val liveToggle = stack.resolveCurrent(updated)!!.groups.first().entries.first() as SettingsEntry.Toggle
+        assertTrue(liveToggle.checked)
+    }
 }

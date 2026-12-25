@@ -134,8 +134,11 @@ fun GoogleTvStreamerSettingsShell(
                     }
                 },
         ) {
+            val resolvedFrame = remember(schema, navStack) { navStack.resolveCurrent(schema) }
+            val resolvedBreadcrumbs = remember(schema, navStack) { navStack.resolveBreadcrumbs(schema) }
             AnimatedContent(
-                targetState = navStack.current,
+                targetState = resolvedFrame,
+                contentKey = { frame -> frame?.id },
                 transitionSpec = {
                     (fadeIn() + slideInHorizontally { it / 5 }) togetherWith
                         (fadeOut() + slideOutHorizontally { -it / 6 })
@@ -161,7 +164,7 @@ fun GoogleTvStreamerSettingsShell(
                 } else {
                     TvTwoPaneDetailView(
                         rootTitle = title,
-                        breadcrumbs = navStack.breadcrumbs,
+                        breadcrumbs = resolvedBreadcrumbs,
                         frame = activeFrame,
                         restoreFocusEntryId = pendingRestoreFocusId,
                         onFocusRestored = { pendingRestoreFocusId = null },

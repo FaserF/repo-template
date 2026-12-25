@@ -133,6 +133,7 @@ private fun Pixel11ProSettingsContent(
     var backProgress by remember { mutableFloatStateOf(0f) }
 
     val orderedSections = remember(schema) { schema.orderedForPhone() }
+    val resolvedFrame = remember(schema, navStack) { navStack.resolveCurrent(schema) }
     val searchResults = remember(schema, searchQuery) {
         SettingsSearchEngine.search(schema, searchQuery, SettingsFormFactor.PHONE)
     }
@@ -192,7 +193,7 @@ private fun Pixel11ProSettingsContent(
                 TopAppBar(
                     title = {
                         Text(
-                            text = navStack.current?.title ?: rootTitle,
+                            text = resolvedFrame?.title ?: rootTitle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             fontWeight = FontWeight.Medium,
@@ -217,7 +218,8 @@ private fun Pixel11ProSettingsContent(
                 .padding(innerPadding),
         ) {
             AnimatedContent(
-                targetState = Pair(searchQuery.isNotBlank(), navStack.current),
+                targetState = Pair(searchQuery.isNotBlank(), resolvedFrame),
+                contentKey = { (searching, frame) -> "$searching:${frame?.id}" },
                 transitionSpec = {
                     (fadeIn() + slideInHorizontally { it / 6 }) togetherWith
                         (fadeOut() + slideOutHorizontally { -it / 6 })
@@ -295,8 +297,14 @@ private fun Pixel11ProSettingsContent(
     }
 
     activeChoice?.let { choice ->
+        val liveChoice = resolvedFrame?.groups
+            ?.asSequence()
+            ?.flatMap { it.entries.asSequence() }
+            ?.filterIsInstance<SettingsEntry.SingleChoice>()
+            ?.firstOrNull { it.id == choice.id }
+            ?: choice
         PixelSingleChoiceDialog(
-            entry = choice,
+            entry = liveChoice,
             onDismiss = { activeChoice = null },
         )
     }
