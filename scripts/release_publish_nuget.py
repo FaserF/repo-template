@@ -144,6 +144,31 @@ def cmd_combine_files() -> int:
     return 0
 
 
+def remote_branch_moved_ahead(ref_name: str) -> str | None:
+    """Return short local HEAD SHA if origin/<ref_name> already contains HEAD as a strict ancestor."""
+    subprocess.run(["git", "fetch", "origin", ref_name, "--quiet"], check=False)
+    r_head = subprocess.run(
+        ["git", "rev-parse", f"origin/{ref_name}"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    l_head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False
+    )
+    if (
+        r_head.returncode == l_head.returncode == 0
+        and r_head.stdout.strip() != l_head.stdout.strip()
+        and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", "HEAD", f"origin/{ref_name}"],
+            check=False,
+        ).returncode
+        == 0
+    ):
+        return l_head.stdout.strip()[:7]
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
