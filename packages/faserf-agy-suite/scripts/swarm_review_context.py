@@ -139,7 +139,10 @@ def detect_monorepo_details(root: Path, files: list[Path]) -> dict[str, Any]:
 
     if (root / "desktop" / "build.gradle.kts").is_file() or (root / "desktop" / "app" / "build.gradle.kts").is_file():
         subprojects["desktop"] = "kotlin/desktop"
-        verify_cmds.append("./gradlew :desktop:app:test")
+        if (root / "desktop" / "settings.gradle.kts").is_file():
+            verify_cmds.append("./desktop/gradlew -p desktop :app:test")
+        else:
+            verify_cmds.append("./gradlew :desktop:app:test")
 
     if (root / "scripts" / "check-privacy.py").is_file():
         verify_cmds.append("python3 scripts/check-privacy.py")
