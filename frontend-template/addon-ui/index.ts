@@ -65,6 +65,26 @@ export {
   type MediaVisualModeToggleProps,
 } from "./MediaVisualModeToggle";
 export {
+  WaveformSeekbar,
+  formatWaveformTime,
+  generateWaveformBars,
+  type WaveformSeekbarProps,
+  type WaveformSkipSegment,
+} from "./WaveformSeekbar";
+export {
+  MediaStageHero,
+  type MediaStageHeroBadge,
+  type MediaStageHeroProps,
+} from "./MediaStageHero";
+export {
+  ProOsdHeader,
+  ProSplitTrackPopover,
+  computeEndsAtLabel,
+  type ProOsdHeaderProps,
+  type ProOsdTrackOption,
+  type ProSplitTrackPopoverProps,
+} from "./ProVideoOsd";
+export {
   RoutineStepCard,
   type RoutineStepCardProps,
   type RoutineStepRole,

@@ -178,9 +178,13 @@ fun FaserfVirtualAppShell(
     statusChip: (@Composable () -> Unit)? = null,
     primaryAction: (@Composable () -> Unit)? = null,
     useTvTopPillBar: Boolean = false,
+    trailingActionOrb: FaserfPillActionOrb? = null,
+    chromeState: FaserfImmersiveChromeState? = null,
+    useLegacySidebar: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     FaserfVirtualTheme(accentColor = accentColor) {
+        val resolvedChrome = chromeState ?: rememberFaserfImmersiveChromeState()
         var backProgress by remember { mutableFloatStateOf(0f) }
         PredictiveBackHandler(enabled = true) { progressFlow ->
             try {
@@ -235,7 +239,7 @@ fun FaserfVirtualAppShell(
         val hasTabs = tabs.size >= 2 && onSelectTab != null
         val useTvTopBar = isTv && useTvTopPillBar && hasTabs && !preferScrollableTabs
         val useScrollablePills = hasTabs && preferScrollableTabs
-        val useSidebar = !useTvTopBar && !useScrollablePills && (isTv || config.screenWidthDp >= 720) && hasTabs
+        val useSidebar = useLegacySidebar && !useTvTopBar && !useScrollablePills && (isTv || config.screenWidthDp >= 720) && hasTabs
         val useScrollablePhoneBar = !isTv && !useSidebar && !useScrollablePills && hasTabs &&
             shouldUseScrollablePillTabs(config.screenWidthDp, tabs.size)
 
@@ -294,38 +298,46 @@ fun FaserfVirtualAppShell(
                 }
             } else if (hasTabs) {
                 val backdropHaze = rememberHazeState()
-                FloatingBarsLayout(
-                    modifier = rootMod,
-                    topBar = {},
-                    bottomBar = {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                CompositionLocalProvider(LocalFaserfImmersiveChrome provides resolvedChrome) {
+                    FloatingBarsLayout(
+                        modifier = rootMod,
+                        topBar = {},
+                        bottomBar = {
                             CompositionLocalProvider(LocalFaserfBackdropHaze provides backdropHaze) {
-                                if (aboveBottomBarSlot != null) {
-                                    Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
-                                        aboveBottomBarSlot()
-                                    }
-                                }
                                 if (useScrollablePhoneBar) {
-                                    FaserfScrollablePillTabBar(items = pillItems)
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        if (aboveBottomBarSlot != null) {
+                                            Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
+                                                aboveBottomBarSlot()
+                                            }
+                                        }
+                                        FaserfScrollablePillTabBar(items = pillItems)
+                                    }
                                 } else {
-                                    FloatingPillBar(items = pillItems)
+                                    FaserfFloatingGlassPillBar(
+                                        items = pillItems,
+                                        isTv = isTv,
+                                        trailingOrb = trailingActionOrb,
+                                        chromeState = resolvedChrome,
+                                        abovePillSlot = aboveBottomBarSlot,
+                                    )
                                 }
                             }
-                        }
-                    },
-                ) { _, bottomHeight ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .hazeSource(backdropHaze),
-                    ) {
-                        topBar()
-                        CompositionLocalProvider(LocalBottomBarInsetDp provides bottomHeight) {
-                            Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                        },
+                    ) { _, bottomHeight ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .hazeSource(backdropHaze),
+                        ) {
+                            topBar()
+                            CompositionLocalProvider(LocalBottomBarInsetDp provides bottomHeight) {
+                                Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                            }
                         }
                     }
                 }

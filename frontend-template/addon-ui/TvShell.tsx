@@ -16,13 +16,14 @@ interface TvShellProps {
   onMediaNext?: () => void;
   onMediaPrev?: () => void;
   title?: string;
+  layout?: "floating-dock" | "rail";
   children: ReactNode;
   bottomBar?: ReactNode;
 }
 
 function findNextFocusable(current: HTMLElement, dir: "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight"): HTMLElement | null {
   const candidates = Array.from(document.querySelectorAll<HTMLElement>('[data-tv-focusable="true"]')).filter(
-    (el) => el !== current && !el.hasAttribute("disabled") && el.offsetParent !== null
+    (el) => el !== current && !el.hasAttribute("disabled") && el.offsetParent !== null,
   );
   if (!candidates.length) return null;
   const r = current.getBoundingClientRect();
@@ -33,10 +34,8 @@ function findNextFocusable(current: HTMLElement, dir: "ArrowUp" | "ArrowDown" | 
   let bestScore = Infinity;
   for (const el of candidates) {
     const cr = el.getBoundingClientRect();
-    const tx = cr.left + cr.width / 2;
-    const ty = cr.top + cr.height / 2;
-    const dx = tx - cx;
-    const dy = ty - cy;
+    const dx = cr.left + cr.width / 2 - cx;
+    const dy = cr.top + cr.height / 2 - cy;
     const valid =
       (dir === "ArrowRight" && dx > 12) ||
       (dir === "ArrowLeft" && dx < -12) ||
@@ -63,6 +62,7 @@ export function TvShell({
   onMediaNext,
   onMediaPrev,
   title = "TV",
+  layout = "floating-dock",
   children,
   bottomBar,
 }: TvShellProps) {
@@ -110,14 +110,69 @@ export function TvShell({
           next.focus();
           next.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
         } else if (!active || active === document.body) {
-          const first = document.querySelector<HTMLElement>('[data-tv-focusable="true"]');
-          first?.focus();
+          document.querySelector<HTMLElement>('[data-tv-focusable="true"]')?.focus();
         }
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onBack, onMediaToggle, onMediaNext, onMediaPrev]);
+
+  const navButtons = items.map((item) => {
+    const active = item.id === activeId;
+    const isDock = layout === "floating-dock";
+    return (
+      <button
+        key={item.id}
+        type="button"
+        data-tv-focusable="true"
+        aria-current={active ? "page" : undefined}
+        onClick={() => onSelect(item.id)}
+        className={`tv-focus relative flex min-h-[var(--faserf-tap-min,44px)] items-center overflow-hidden text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] motion-reduce:transition-none ${
+          isDock ? "gap-2 rounded-full px-4 py-2.5" : "gap-3.5 rounded-2xl px-3.5 py-3"
+        } ${
+          active
+            ? "text-[var(--faserf-on-accent)]"
+            : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-surface-3)] hover:text-[var(--faserf-text)] focus:bg-[var(--faserf-surface-3)] focus:text-[var(--faserf-text)]"
+        }`}
+      >
+        {active && (
+          <motion.span
+            layoutId="tv-nav-pill"
+            transition={prefersReducedMotion ? { duration: 0 } : { type: "spring", stiffness: 380, damping: 32 }}
+            className={`absolute inset-0 -z-10 bg-[var(--faserf-accent)] ${isDock ? "rounded-full" : "rounded-2xl"}`}
+          />
+        )}
+        <span className="shrink-0">{item.icon}</span>
+        <span
+          className={
+            isDock
+              ? "truncate"
+              : "truncate opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none"
+          }
+        >
+          {item.label}
+        </span>
+      </button>
+    );
+  });
+
+  if (layout === "floating-dock") {
+    return (
+      <div className="relative z-10 flex min-h-dvh flex-col bg-transparent text-[var(--faserf-text)]">
+        <div className="flex-1 px-6 py-5 pb-32 sm:px-8">{children}</div>
+        <div className="fixed inset-x-0 bottom-3 z-30 flex flex-col items-center gap-2 px-4">
+          {bottomBar}
+          <nav
+            aria-label={title}
+            className="faserf-glass-refractive flex max-w-2xl items-center gap-1 rounded-full border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-elevated)] p-1.5 shadow-[0_16px_42px_rgba(0,0,0,0.42)] backdrop-blur-2xl"
+          >
+            {navButtons}
+          </nav>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative z-10 flex min-h-dvh bg-transparent text-[var(--faserf-text)]">
@@ -130,39 +185,7 @@ export function TvShell({
             {title}
           </span>
         </div>
-        {items.map((item) => {
-          const active = item.id === activeId;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-tv-focusable="true"
-              aria-current={active ? "page" : undefined}
-              onClick={() => onSelect(item.id)}
-              className={`tv-focus relative flex min-h-[var(--faserf-tap-min,44px)] items-center gap-3.5 overflow-hidden rounded-2xl px-3.5 py-3 text-sm font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] motion-reduce:transition-none ${
-                active
-                  ? "text-[var(--faserf-on-accent)]"
-                  : "text-[var(--faserf-text-muted)] hover:bg-[var(--faserf-surface-3)] hover:text-[var(--faserf-text)] focus:bg-[var(--faserf-surface-3)] focus:text-[var(--faserf-text)]"
-              }`}
-            >
-              {active && (
-                <motion.span
-                  layoutId="tv-nav-pill"
-                  transition={
-                    prefersReducedMotion
-                      ? { duration: 0 }
-                      : { type: "spring", stiffness: 380, damping: 32 }
-                  }
-                  className="absolute inset-0 -z-10 rounded-2xl bg-[var(--faserf-accent)]"
-                />
-              )}
-              <span className="shrink-0">{item.icon}</span>
-              <span className="truncate opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 motion-reduce:transition-none">
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
+        {navButtons}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex-1 px-8 py-6 pb-28">{children}</div>

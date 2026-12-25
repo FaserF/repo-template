@@ -88,6 +88,8 @@ fun FaserfMediaShell(
     miniPlayerSlot: (@Composable () -> Unit)? = null,
     statusChip: (@Composable () -> Unit)? = null,
     primaryAction: (@Composable () -> Unit)? = null,
+    trailingActionOrb: FaserfPillActionOrb? = null,
+    chromeState: FaserfImmersiveChromeState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var showSourceSheet by remember { mutableStateOf(false) }
@@ -145,6 +147,8 @@ fun FaserfMediaShell(
         },
         statusChip = statusChip,
         primaryAction = primaryAction,
+        trailingActionOrb = trailingActionOrb,
+        chromeState = chromeState,
         content = {
             if (isTv) {
                 ProvideFaserfTvPivotScroll { content() }
