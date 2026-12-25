@@ -21,6 +21,7 @@ from fswarm_features import (
     enrich_task_official_fields,
     expand_swarm_tasks,
     maybe_sync_swarm_pane,
+    update_backend_health,
 )
 from fswarm_features import FALLBACK_CHAINS as _FALLBACK_CHAINS
 from fswarm_selftest import probe_local_quota_pct as _probe_local_quota_pct
@@ -73,6 +74,7 @@ def get_fswarm_status() -> dict[str, Any]:
         "hermes_tool": str(fs_cfg.get("hermes_tool") or ""),
         "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
         "backends": dict(fs_cfg.get("backends") or {}),
+        "backend_health": dict(state.get("backend_health") or {}),
         "last_run": state.get("last_run"),
         "history_count": len(state.get("runs") or []),
     }
@@ -104,6 +106,7 @@ def _save_run(summary: dict[str, Any]) -> None:
         runs.append(summary)
         state["runs"] = runs[-10:]
         state["last_run"] = summary
+        state["backend_health"] = update_backend_health(state.get("backend_health"), summary.get("results") or [])
         p = _state_path()
         p.parent.mkdir(parents=True, exist_ok=True)
         tmp = p.with_suffix(".json.tmp")

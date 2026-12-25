@@ -165,3 +165,27 @@ def enrich_task_official_fields(item: dict[str, Any], *, is_external_repo: bool 
         "shard": str(item.get("shard") or "").strip() or None,
         "model_hotswap": model_hotswap_spec(),
     }
+
+
+def update_backend_health(existing: dict[str, Any] | None, results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Aggregate rolling per-backend success/failure/latency telemetry for status & routing."""
+    health: dict[str, dict[str, Any]] = {
+        k: dict(v) for k, v in (existing or {}).items() if isinstance(v, dict)
+    }
+    for res in results:
+        elapsed = int(res.get("elapsed_ms") or 0)
+        for att in res.get("attempts") or []:
+            backend = str(att.get("backend") or "").strip().lower()
+            if not backend or backend == "local_flash":
+                continue
+            entry = health.setdefault(backend, {"ok": 0, "fail": 0, "avg_ms": 0, "last_error": ""})
+            if att.get("ok"):
+                prev_ok = int(entry.get("ok") or 0)
+                prev_avg = int(entry.get("avg_ms") or 0)
+                entry["ok"] = prev_ok + 1
+                entry["avg_ms"] = int(((prev_avg * prev_ok) + elapsed) / (prev_ok + 1)) if elapsed > 0 else prev_avg
+                entry["last_error"] = ""
+            elif not att.get("skipped"):
+                entry["fail"] = int(entry.get("fail") or 0) + 1
+                entry["last_error"] = str(att.get("error") or att.get("fallback") or "")[:180]
+    return health

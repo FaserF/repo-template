@@ -437,3 +437,41 @@ def test_quality_guard_rejects_async_receipt_and_hermes_security_fallback() -> N
     except RuntimeError:
         pass
     assert rag_called == ["demo-hermes-delegate"]
+
+
+def test_agx_model_ladder_and_backend_health_telemetry() -> None:
+    import fswarm_backends
+    import fswarm_features
+
+    cfg = _sample_cfg()
+    cfg["modules"]["fswarm"].update({
+        "agx_tool": "agx-agx_relay_chat",
+        "agx_status_tool": "agx-agx_task_status",
+        "agx_cancel_tool": "agx-agx_task_cancel",
+        "agx_model": "neon",
+        "agx_feature_mode": "chat",
+        "agx_model_ladder": ["neon", "hydrogen"],
+    })
+    models_seen: list[str] = []
+
+    def _fake_agx_ladder(tool: str, args: dict, timeout_s: int = 30):
+        models_seen.append(str(args.get("model")))
+        if args.get("model") == "neon":
+            return {"ok": True, "result": {"structuredContent": {"status": "failed", "errors": ["code=1061"]}}}
+        return {"ok": True, "result": {"structuredContent": {"status": "completed", "display_text": "P2 a.py:1: ok"}}}
+
+    out = fswarm_backends.exec_agx({"id": "t1", "prompt": "review"}, timeout_s=30, cfg=cfg, mcphub_fn=_fake_agx_ladder)
+    assert "P2 a.py:1" in out
+    assert models_seen == ["neon", "hydrogen"]
+
+    health = fswarm_features.update_backend_health(
+        {},
+        [
+            {"elapsed_ms": 400, "attempts": [{"backend": "agx", "ok": False, "error": "1061"}, {"backend": "omniroute", "ok": True}]},
+            {"elapsed_ms": 600, "attempts": [{"backend": "omniroute", "ok": True}]},
+        ],
+    )
+    assert health["agx"]["fail"] == 1
+    assert health["agx"]["last_error"] == "1061"
+    assert health["omniroute"]["ok"] == 2
+    assert health["omniroute"]["avg_ms"] == 500

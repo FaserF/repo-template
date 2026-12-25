@@ -174,50 +174,70 @@ def exec_agx(
     quality_guard = bool(fs_cfg.get("quality_guard", True))
     agx_tool = str(fs_cfg.get("agx_tool") or "").strip()
     status_tool = str(fs_cfg.get("agx_status_tool") or "").strip()
-    model = str(task.get("agx_model") or fs_cfg.get("agx_model") or "").strip()
+    cancel_tool = str(fs_cfg.get("agx_cancel_tool") or "").strip()
+    feature_mode = str(task.get("agx_feature_mode") or fs_cfg.get("agx_feature_mode") or "chat").strip()
+    primary_model = str(task.get("agx_model") or fs_cfg.get("agx_model") or "neon").strip()
+    raw_ladder = fs_cfg.get("agx_model_ladder") or ["neon", "hydrogen", "auto"]
+    model_ladder = list(dict.fromkeys([primary_model, *(str(m).strip() for m in raw_ladder if str(m).strip())]))
     eff_timeout = max(15, min(timeout_s, 180))
 
     if agx_tool:
         call_hub = mcphub_fn or call_mcphub_tool
-        args: dict[str, Any] = {
-            "prompt": f"{DEFENSIVE_REVIEW_SYSTEM}\n\n{prompt}",
-            "session_key": f"fswarm-{task.get('id') or 'default'}",
-            "relay_enabled": True,
-            "wait_seconds": min(25, eff_timeout),
-        }
-        if model:
-            args["model"] = model
-        res = call_hub(agx_tool, args, timeout_s=min(45, eff_timeout))
-        if not res.get("ok"):
-            raise RuntimeError(f"AGX MCPHub call failed: {str(res.get('error'))[:220]}")
-        payload = res.get("result")
-        data = _unwrap_mcp_json(payload)
-        state = str(data.get("status") or "").lower()
-        task_id = str(data.get("task_id") or "").strip()
-        if state == "running" and task_id and status_tool:
-            deadline = time.monotonic() + eff_timeout
-            while time.monotonic() < deadline:
-                poll_wait = min(20, max(1, int(deadline - time.monotonic())))
-                st = call_hub(status_tool, {"task_id": task_id, "wait_seconds": poll_wait}, timeout_s=min(35, poll_wait + 15))
-                if not st.get("ok"):
-                    raise RuntimeError(f"AGX status poll failed: {str(st.get('error'))[:200]}")
-                data = _unwrap_mcp_json(st.get("result"))
-                state = str(data.get("status") or "").lower()
-                if state in ("completed", "done", "ok"):
-                    break
-                if state in ("failed", "cancelled", "canceled", "needs_approval", "needs_input"):
-                    errs = "; ".join(str(e) for e in (data.get("errors") or []))[:180]
-                    raise RuntimeError(f"AGX task {task_id} ended with status={state}" + (f": {errs}" if errs else ""))
-            if state == "running":
-                raise RuntimeError(f"AGX task {task_id} timed out after {eff_timeout}s")
-        elif state in ("failed", "cancelled", "canceled", "needs_approval", "needs_input"):
-            errs = "; ".join(str(e) for e in (data.get("errors") or []))[:180]
-            mcp_err = RuntimeError(f"AGX task ended with status={state}" + (f": {errs}" if errs else ""))
-            if os.environ.get("AGX_URL", "").strip() or str((active_cfg.get("services") or {}).get("agx_url") or "").strip():
-                raw_http = _agx_http_chat(prompt, cfg=active_cfg, model=model, timeout_s=eff_timeout, http_fn=http_fn)
-                return validate_backend_output("agx", raw_http, enabled=quality_guard, max_chars=max_output_chars)
-            raise mcp_err
-        return validate_backend_output("agx", data or payload, enabled=quality_guard, max_chars=max_output_chars)
+        last_err: Exception | None = None
+        for model in model_ladder:
+            args: dict[str, Any] = {
+                "prompt": f"{DEFENSIVE_REVIEW_SYSTEM}\n\n{prompt}",
+                "session_key": f"fswarm-{task.get('id') or 'default'}-{model}",
+                "relay_enabled": True,
+                "wait_seconds": min(25, eff_timeout),
+                "feature_mode": feature_mode,
+            }
+            if model:
+                args["model"] = model
+            res = call_hub(agx_tool, args, timeout_s=min(45, eff_timeout))
+            if not res.get("ok"):
+                last_err = RuntimeError(f"AGX MCPHub call failed ({model}): {str(res.get('error'))[:220]}")
+                continue
+            payload = res.get("result")
+            data = _unwrap_mcp_json(payload)
+            state = str(data.get("status") or "").lower()
+            task_id = str(data.get("task_id") or "").strip()
+            if state == "running" and task_id and status_tool:
+                deadline = time.monotonic() + min(eff_timeout, 75)
+                while time.monotonic() < deadline:
+                    poll_wait = min(20, max(1, int(deadline - time.monotonic())))
+                    st = call_hub(status_tool, {"task_id": task_id, "wait_seconds": poll_wait}, timeout_s=min(35, poll_wait + 15))
+                    if not st.get("ok"):
+                        last_err = RuntimeError(f"AGX status poll failed ({model}): {str(st.get('error'))[:200]}")
+                        state = "error"
+                        break
+                    data = _unwrap_mcp_json(st.get("result"))
+                    state = str(data.get("status") or "").lower()
+                    if state in ("completed", "done", "ok"):
+                        break
+                    if state in ("failed", "cancelled", "canceled", "needs_approval", "needs_input"):
+                        errs = "; ".join(str(e) for e in (data.get("errors") or []))[:180]
+                        last_err = RuntimeError(f"AGX task {task_id} ({model}) ended with status={state}" + (f": {errs}" if errs else ""))
+                        break
+                if state == "running":
+                    if cancel_tool:
+                        call_hub(cancel_tool, {"task_id": task_id}, timeout_s=10)
+                    last_err = RuntimeError(f"AGX task {task_id} ({model}) timed out and was cancelled")
+                    continue
+            elif state in ("failed", "cancelled", "canceled", "needs_approval", "needs_input"):
+                errs = "; ".join(str(e) for e in (data.get("errors") or []))[:180]
+                last_err = RuntimeError(f"AGX task ({model}) ended with status={state}" + (f": {errs}" if errs else ""))
+                continue
+            if state in ("completed", "done", "ok", ""):
+                try:
+                    return validate_backend_output("agx", data or payload, enabled=quality_guard, max_chars=max_output_chars)
+                except RuntimeError as exc:
+                    last_err = exc
+                    continue
+        if os.environ.get("AGX_URL", "").strip() or str((active_cfg.get("services") or {}).get("agx_url") or "").strip():
+            raw_http = _agx_http_chat(prompt, cfg=active_cfg, model=primary_model, timeout_s=eff_timeout, http_fn=http_fn)
+            return validate_backend_output("agx", raw_http, enabled=quality_guard, max_chars=max_output_chars)
+        raise last_err or RuntimeError("AGX ladder exhausted")
 
     raw_text = _agx_http_chat(prompt, cfg=active_cfg, model=model, timeout_s=eff_timeout, http_fn=http_fn)
     return validate_backend_output("agx", raw_text, enabled=quality_guard, max_chars=max_output_chars)

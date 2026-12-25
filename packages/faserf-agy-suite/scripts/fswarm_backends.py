@@ -170,7 +170,12 @@ def exec_remote_a2a(
     if a2a_fn is None and prefer == "mcphub-first" and dispatch_tool and target and info.get("online"):
         hub_res = dispatch_mcphub_fleet(target, prompt, cfg=active_cfg, approved=approved, timeout_s=eff_timeout)
         if hub_res.get("ok"):
-            return validate_backend_output("remote_a2a", hub_res.get("result"), enabled=_quality_guard_on(active_cfg), max_chars=max_output_chars)
+            return validate_backend_output(
+                "remote_a2a", hub_res.get("result"),
+                enabled=_quality_guard_on(active_cfg),
+                max_chars=max_output_chars,
+                reject_rag_dump=bool(task.get("read_only")),
+            )
         if info.get("transport") == "mcphub":
             raise RuntimeError(f"MCPHub fleet dispatch failed for {target}: {str(hub_res.get('error'))[:220]}")
 
