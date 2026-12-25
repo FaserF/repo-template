@@ -94,8 +94,9 @@ def run_fswarm_selftest(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         "detail": f"{m_hi}/{m_lo}/{m_rl}",
     }
 
+    fs_cfg = active_cfg.get("modules", {}).get("fswarm", {})
     p = fo.plan_fswarm(
-        "Update HA addon manifest.json; Refactor alpha schema and captcha form; Audit Komodo logs; Run GPU test on gaming-pc",
+        "Update HA addon manifest.json; Refactor alpha schema and captcha form; Audit infra container logs; Run GPU test on workstation",
         cfg=active_cfg,
         local_quota_pct=80,
     )
@@ -108,14 +109,19 @@ def run_fswarm_selftest(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     )
     checks["domain_routing"] = {"ok": route_ok, "detail": {k: v["domain"] for k, v in by_id.items()}}
 
-    gate = fo.dispatch_fswarm("Run CUDA test on fabian-pc", cfg=active_cfg, approved=False, persist=False)
+    gate = fo.dispatch_fswarm("Run CUDA test on workstation", cfg=active_cfg, approved=False, persist=False)
     checks["approval_gate"] = {"ok": gate["ok"] is False and gate["results"][0].get("blocked") == "approval_required"}
 
+    fleet_tool = str(fs_cfg.get("fleet_status_tool") or "").strip()
+    hermes_status_tool = str(fs_cfg.get("hermes_status_tool") or "").strip()
     for key, tool, args in (
-        ("mcphub_session", "agy-fleet-agy_fleet_status", {}),
+        ("mcphub_session", fleet_tool, {}),
         ("paseo_mcp", "paseo-list_hosts", {}),
-        ("hermes_mcp", "hermes-agent-hub-jarvis_get_status", {}),
+        ("hermes_mcp", hermes_status_tool, {}),
     ):
+        if not tool:
+            checks[key] = {"ok": True, "detail": "skipped (not configured)"}
+            continue
         res = call_mcphub_tool(tool, args, timeout_s=12)
         checks[key] = {"ok": bool(res.get("ok")), "detail": "OK" if res.get("ok") else str(res.get("error"))[:160]}
 

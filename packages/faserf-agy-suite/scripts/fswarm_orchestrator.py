@@ -21,27 +21,17 @@ from paseo_client import paseo_spawn, paseo_status
 
 logger = logging.getLogger("faserf_agy_suite.fswarm")
 
-_APPROVAL_RE = re.compile(r"\b(?:gaming(?:-pc)?|fabian-pc|gpu|cuda|workstation)\b", re.IGNORECASE)
 _HA_RE = re.compile(
     r"\b(?:ha-[a-z0-9_]+|hassio|home\s*assistant|homeassistant|manifest\.json|hacs|add-?ons?|supervisor)\b|/config\b",
     re.IGNORECASE,
 )
 _HEAVY_RE = re.compile(r"\b(?:docker|gradle|compile|heavy|multi-repo|full\s+test|pytest)\b", re.IGNORECASE)
-_INFRA_RE = re.compile(r"\b(?:komodo|wiki|hermes|deploy|containers?|infisical|tailscale|wartung)\b", re.IGNORECASE)
+_INFRA_RE = re.compile(r"\b(?:infra|wiki|hermes|deploy|containers?|secrets?|tailscale|wartung)\b", re.IGNORECASE)
 _RESEARCH_RE = re.compile(
     r"\b(?:research|review|audit|logs?|triage|docs?|summarize|analy[sz]e|analysiere|zusammenfassung|prüfe|übersicht)\b",
     re.IGNORECASE,
 )
 _CODING_RE = re.compile(r"\b(?:refactor|pr|repo|implement|migrate|feature|fix|bugfix|patch)\b", re.IGNORECASE)
-
-_HERMES_SPECIALISTS: dict[str, str] = {
-    "infra": "infra-ops",
-    "ha": "smarthome-media",
-    "coding": "code-architect",
-    "heavy": "code-architect",
-    "research": "qa-inspector",
-    "local": "code-architect",
-}
 
 _FALLBACK_CHAINS: dict[str, list[str]] = {
     "ha": ["remote_a2a", "paseo", "hermes", "omniroute", "local_flash"],
@@ -63,7 +53,9 @@ def get_fswarm_status() -> dict[str, Any]:
         "effective_mode": resolve_execution_mode(cfg),
         "low_quota_threshold_pct": int(fs_cfg.get("low_quota_threshold_pct", 15)),
         "max_load_ratio": float(fs_cfg.get("max_load_ratio", 4.0)),
-        "paseo_provider": str(fs_cfg.get("paseo_provider", "kilo/omniroute/coding-cascade")),
+        "paseo_provider": str(fs_cfg.get("paseo_provider") or ""),
+        "default_wake_tool": str(fs_cfg.get("default_wake_tool") or ""),
+        "hermes_tool": str(fs_cfg.get("hermes_tool") or ""),
         "auto_wake_nodes": bool(fs_cfg.get("auto_wake_nodes", True)),
         "backends": dict(fs_cfg.get("backends") or {}),
         "last_run": state.get("last_run"),
@@ -143,15 +135,43 @@ def _split_goal(goal: str) -> list[str]:
     return parts or [goal.strip()]
 
 
-def _pick_target_node(domain: str, text: str) -> tuple[str, bool]:
-    if _APPROVAL_RE.search(text):
-        return "fabian-pc", True
-    if domain == "ha":
-        return "ha", False
-    if domain == "heavy":
-        return "dell", False
-    if domain == "infra":
-        return "oracle", False
+def _pick_target_node(
+    domain: str,
+    text: str,
+    nodes: list[dict[str, Any]],
+    approval_keywords: list[str],
+) -> tuple[str, bool]:
+    low = text.lower()
+    for node in nodes:
+        if not node.get("require_approval"):
+            continue
+        names = [str(node.get("name") or "").lower(), *(str(k).lower() for k in (node.get("keywords") or []))]
+        if any(tok and re.search(rf"\b{re.escape(tok)}\b", low) for tok in names):
+            return str(node.get("name") or "approval-gated-node"), True
+    for kw in approval_keywords:
+        tok = kw.strip().lower()
+        if tok and re.search(rf"\b{re.escape(tok)}\b", low):
+            gated = next((str(n["name"]) for n in nodes if n.get("require_approval")), "approval-gated-node")
+            return gated, True
+    if domain in ("coding", "research", "local"):
+        return "", False
+    for node in nodes:
+        if node.get("require_approval"):
+            continue
+        if domain in [str(d).lower() for d in (node.get("domains") or [])]:
+            return str(node["name"]), False
+    role_hints = {
+        "ha": ("home-assistant", "addon", "ha"),
+        "heavy": ("worker", "heavy", "docker", "gradle"),
+        "infra": ("infra", "primary", "edge"),
+    }
+    hints = role_hints.get(domain, ())
+    for node in nodes:
+        if node.get("require_approval"):
+            continue
+        hay = " ".join([str(node.get("role") or ""), *(str(c) for c in (node.get("capabilities") or []))]).lower()
+        if hints and any(h in hay for h in hints):
+            return str(node["name"]), False
     return "", False
 
 
@@ -171,12 +191,15 @@ def plan_fswarm(
     raw_tasks = subtasks if subtasks else [{"title": s, "prompt": s} for s in _split_goal(goal)]
 
     planned: list[dict[str, Any]] = []
-    node_map = {str(n.get("name") or "").lower(): n for n in load_nodes()}
+    nodes = load_nodes()
+    node_map = {str(n.get("name") or "").lower(): n for n in nodes}
+    approval_kws = [str(k) for k in (fs_cfg.get("approval_keywords") or ["gpu", "cuda", "workstation", "desktop"])]
+    default_wake = str(fs_cfg.get("default_wake_tool") or "").strip()
     for idx, item in enumerate(raw_tasks, start=1):
         title = str(item.get("title") or item.get("prompt") or f"task-{idx}").strip()
         prompt = str(item.get("prompt") or title).strip()
         domain = str(item.get("domain") or _classify_domain(f"{title} {prompt}")).lower()
-        target_node, requires_approval = _pick_target_node(domain, f"{title} {prompt}")
+        target_node, requires_approval = _pick_target_node(domain, f"{title} {prompt}", nodes, approval_kws)
         if item.get("target_node"):
             target_node = str(item["target_node"]).strip()
         node_meta = node_map.get(target_node.lower()) or {}
@@ -200,7 +223,7 @@ def plan_fswarm(
                 "target_node": target_node,
                 "fallback_chain": chain,
                 "requires_approval": requires_approval,
-                "wake_needed": bool(target_node in ("ha", "dell") and not requires_approval),
+                "wake_needed": bool((node_meta.get("wake_tool") or default_wake) and target_node and not requires_approval),
                 "model_hint": "auto/fast" if domain == "research" else ("auto/smart" if domain == "infra" else "auto/coding"),
             }
         )
@@ -314,15 +337,26 @@ def _exec_paseo(task: dict[str, Any], *, timeout_s: int) -> str:
     return json.dumps(spawned, ensure_ascii=False)[:1500]
 
 
-def _exec_hermes(task: dict[str, Any], *, timeout_s: int) -> str:
-    specialist = _HERMES_SPECIALISTS.get(task["domain"], "code-architect")
+def _exec_hermes(task: dict[str, Any], *, timeout_s: int, cfg: dict[str, Any] | None = None) -> str:
+    fs_cfg = (cfg or load_config()).get("modules", {}).get("fswarm", {})
+    tool = str(fs_cfg.get("hermes_tool") or "").strip()
+    if not tool:
+        raise RuntimeError("Hermes MCPHub tool is not configured (set modules.fswarm.hermes_tool).")
+    profiles = dict(fs_cfg.get("hermes_profiles") or {})
+    specialist = str(profiles.get(task["domain"]) or profiles.get("default") or task["domain"])
     res = call_mcphub_tool(
-        "hermes-agent-hub-hermes_delegate_specialist",
+        tool,
         {"specialist": specialist, "prompt": task["prompt"], "async_mode": False, "mirror_to_telegram": False},
         timeout_s=min(timeout_s, 60),
     )
     if not res.get("ok"):
-        raise RuntimeError(str(res.get("error") or "hermes MCPHub call failed"))
+        err_text = str(res.get("error") or "hermes MCPHub call failed")
+        rag_tool = str(fs_cfg.get("hermes_rag_tool") or "").strip()
+        if "profile_unknown" in err_text and rag_tool and task["domain"] in ("research", "infra"):
+            rag_res = call_mcphub_tool(rag_tool, {"query": task["prompt"][:200]}, timeout_s=min(timeout_s, 20))
+            if rag_res.get("ok"):
+                return json.dumps(rag_res.get("result"), ensure_ascii=False)[:1500]
+        raise RuntimeError(err_text)
     return json.dumps(res.get("result"), ensure_ascii=False)[:1500]
 
 
@@ -337,14 +371,7 @@ def _exec_backend(
     max_load_ratio: float = 4.0,
 ) -> str:
     if backend == "remote_a2a":
-        return _exec_remote_a2a(
-            task,
-            auto_wake=auto_wake,
-            approved=approved,
-            timeout_s=timeout_s,
-            fleet_map=fleet_map,
-            max_load_ratio=max_load_ratio,
-        )
+        return _exec_remote_a2a(task, auto_wake=auto_wake, approved=approved, timeout_s=timeout_s, fleet_map=fleet_map, max_load_ratio=max_load_ratio)
     if backend == "paseo":
         return _exec_paseo(task, timeout_s=timeout_s)
     if backend == "hermes":
@@ -407,27 +434,11 @@ def dispatch_fswarm(
                     attempts.append({"backend": backend, "skipped": "circuit_open"})
                     continue
             try:
-                out = _exec_backend(
-                    backend,
-                    task,
-                    auto_wake=auto_wake,
-                    approved=approved,
-                    timeout_s=timeout_s,
-                    fleet_map=fleet_map,
-                    max_load_ratio=max_load_ratio,
-                )
+                out = _exec_backend(backend, task, auto_wake=auto_wake, approved=approved, timeout_s=timeout_s, fleet_map=fleet_map, max_load_ratio=max_load_ratio)
                 with cb_lock:
                     failures[backend] = 0
                 attempts.append({"backend": backend, "ok": True})
-                return {
-                    "id": task["id"],
-                    "title": task["title"],
-                    "ok": True,
-                    "backend_used": backend,
-                    "attempts": attempts,
-                    "output": out[:1500],
-                    "elapsed_ms": int((time.monotonic() - started) * 1000),
-                }
+                return {"id": task["id"], "title": task["title"], "ok": True, "backend_used": backend, "attempts": attempts, "output": out[:1500], "elapsed_ms": int((time.monotonic() - started) * 1000)}
             except Exception as exc:
                 from suite_logger import log_event
 

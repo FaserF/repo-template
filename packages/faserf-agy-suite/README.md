@@ -57,7 +57,7 @@ python3 scripts/suite_cli.py relay --target omniroute "Summarize the last test f
 
 # Direct SSH across nodes
 python3 scripts/suite_cli.py ssh hosts
-python3 scripts/suite_cli.py ssh exec oracle "uptime"
+python3 scripts/suite_cli.py ssh exec primary-vm "uptime"
 
 # Sync SSoT skills & rules to OpenCode / Paseo / Kilo
 python3 scripts/suite_cli.py sync-platforms --platform paseo --target ~/.config/paseo

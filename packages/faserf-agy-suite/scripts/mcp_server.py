@@ -189,6 +189,9 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
             "url": str(args["url"]).strip().rstrip("/"),
             "role": str(args.get("role") or "worker").strip(),
             "capabilities": list(args.get("capabilities") or []),
+            "domains": [str(d).strip().lower() for d in (args.get("domains") or []) if str(d).strip()],
+            "keywords": [str(k).strip().lower() for k in (args.get("keywords") or []) if str(k).strip()],
+            "wake_tool": str(args.get("wake_tool") or "").strip(),
             "require_approval": bool(args.get("require_approval", False)),
         })
         cfg["services"]["fleet_nodes"] = nodes
@@ -293,7 +296,7 @@ def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:
         return None
     try:
         if method == "initialize":
-            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": "1.3.1"}}}
+            return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": PROTOCOL_VERSION, "capabilities": {"tools": {}, "resources": {}}, "serverInfo": {"name": "suite", "version": "1.3.2"}}}
         if method == "ping":
             return {"jsonrpc": "2.0", "id": req_id, "result": {}}
         if method == "tools/list":

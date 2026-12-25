@@ -12,7 +12,7 @@ from auth_manager import get_service_token
 from config_store import load_config
 from mcphub_proxy import call_mcphub_tool
 
-DEFAULT_PASEO_PROVIDER = "kilo/omniroute/coding-cascade"
+DEFAULT_PASEO_PROVIDER = "opencode/auto"
 
 
 def _resolve_base(base_env: str) -> str:
@@ -123,6 +123,7 @@ def paseo_spawn(
     """Spawn a new Paseo coding agent (MCPHub-first with REST fallback)."""
     resolved_provider = (
         provider.strip()
+        or os.environ.get("PASEO_PROVIDER", "").strip()
         or str(load_config().get("modules", {}).get("fswarm", {}).get("paseo_provider") or "").strip()
         or DEFAULT_PASEO_PROVIDER
     )

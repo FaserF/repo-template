@@ -92,6 +92,10 @@ def load_nodes() -> list[dict[str, Any]]:
                 "role": str(item.get("role") or "worker"),
                 "require_approval": bool(item.get("require_approval", False)),
                 "capabilities": list(item.get("capabilities") or []),
+                "domains": [str(d).strip().lower() for d in (item.get("domains") or []) if str(d).strip()],
+                "keywords": [str(k).strip().lower() for k in (item.get("keywords") or []) if str(k).strip()],
+                "wake_tool": str(item.get("wake_tool") or "").strip(),
+                "wake_args": dict(item.get("wake_args") or {}) if isinstance(item.get("wake_args"), dict) else {},
             }
         )
 
@@ -131,6 +135,11 @@ def discover_peers() -> list[str]:
     return [n["url"] for n in load_nodes()]
 
 
+def _approval_keywords() -> tuple[str, ...]:
+    configured = load_config().get("modules", {}).get("fswarm", {}).get("approval_keywords") or []
+    return tuple(str(k).strip().lower() for k in configured if str(k).strip()) or ("gpu", "cuda", "workstation", "desktop")
+
+
 def score_candidate(node: CandidateNode, task: str = "") -> dict[str, Any]:
     """Compute deterministic routing score enforcing RAM, CPU, battery, and approval guards."""
     low = task.lower()
@@ -138,16 +147,18 @@ def score_candidate(node: CandidateNode, task: str = "") -> dict[str, Any]:
     reasons: list[str] = []
     eligible = True
 
-    if node.require_approval or any(k in low for k in ("gpu", "cuda", "workstation", "gaming", "fabian-pc")):
-        if node.require_approval or any(k in node.name.lower() for k in ("gaming", "fabian-pc")):
-            return {
-                "name": node.name,
-                "url": node.url,
-                "eligible": False,
-                "score": -10.0,
-                "reason": "approval_required",
-                "reasons": ["approval_required"],
-            }
+    approval_kws = _approval_keywords()
+    if node.require_approval and (
+        any(k in low for k in approval_kws) or node.name.lower() in low or node.require_approval
+    ):
+        return {
+            "name": node.name,
+            "url": node.url,
+            "eligible": False,
+            "score": -10.0,
+            "reason": "approval_required",
+            "reasons": ["approval_required"],
+        }
 
     if node.ram_free_mb is not None and node.ram_free_mb < 512:
         return {"name": node.name, "url": node.url, "eligible": False, "score": -100.0, "reason": "low_ram", "reasons": ["low_ram"]}
@@ -181,7 +192,7 @@ def score_candidate(node: CandidateNode, task: str = "") -> dict[str, Any]:
         if node.ram_free_mb is not None and node.ram_free_mb >= 4096:
             score += 30.0
             reasons.append("high_ram_for_heavy")
-        if "worker" in node.name.lower() or "dell" in node.name.lower():
+        if "worker" in node.role.lower() or "heavy" in node.capabilities or "worker" in node.name.lower():
             score += 40.0
             reasons.append("worker_domain_match")
 
@@ -318,20 +329,24 @@ def wake_sleeping_node(
     approved: bool = False,
     timeout_s: int = 45,
 ) -> dict[str, Any]:
-    """Wake a sleeping remote node (Dell worker / HA add-on) via MCPHub fleet tools."""
+    """Wake a sleeping remote node using its configured wake_tool or default_wake_tool."""
     low = node_name.strip().lower()
-    if any(k in low for k in ("gaming", "fabian-pc", "workstation")) and not approved:
+    nodes = load_nodes()
+    node_meta = next(
+        (n for n in nodes if low == n["name"].lower() or low in n["role"].lower() or low in n.get("keywords", [])),
+        {},
+    )
+    approval_kws = _approval_keywords()
+    needs_approval = bool(node_meta.get("require_approval")) or any(k in low for k in approval_kws)
+    if needs_approval and not approved:
         return {"ok": False, "error": f"Approval required before waking {node_name}."}
-    if "dell" in low:
-        res = call_mcphub_tool(
-            "compute-workers-worker_wake_dell",
-            {"wait_for_boot": True, "inhibit_minutes": 90},
-            timeout_s=timeout_s,
-        )
+    wake_tool = str(node_meta.get("wake_tool") or "").strip()
+    if wake_tool:
+        wake_args = dict(node_meta.get("wake_args") or {"node_id": node_name})
+        res = call_mcphub_tool(wake_tool, wake_args, timeout_s=timeout_s)
         if res.get("ok"):
             return res
-    return call_mcphub_tool(
-        "agy-fleet-agy_fleet_wake_node",
-        {"node_id": node_name},
-        timeout_s=timeout_s,
-    )
+    default_tool = str(load_config().get("modules", {}).get("fswarm", {}).get("default_wake_tool") or "").strip()
+    if default_tool:
+        return call_mcphub_tool(default_tool, {"node_id": node_name}, timeout_s=timeout_s)
+    return {"ok": False, "error": f"No wake_tool configured for node '{node_name}'."}

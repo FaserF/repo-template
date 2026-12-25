@@ -9,8 +9,8 @@ Works alongside MCPHub (`$smart`) so every node reaches every other node consist
 
 ```bash
 python3 scripts/suite_cli.py ssh hosts
-python3 scripts/suite_cli.py ssh exec oracle "uptime"
-python3 scripts/suite_cli.py ssh exec dell "df -h /"
+python3 scripts/suite_cli.py ssh exec primary-vm "uptime"
+python3 scripts/suite_cli.py ssh exec build-worker "df -h /"
 python3 scripts/suite_cli.py ssh exec ha "ha core info"
 ```
 

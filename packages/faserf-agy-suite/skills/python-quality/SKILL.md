@@ -6,11 +6,11 @@ disable-slash-command: true
 
 # Python Quality & Modern Standards
 
-Mandatory coding standards for Python codebases across Jarvis and Home Assistant components.
+Mandatory coding standards for Python codebases across backend services and Home Assistant components.
 
 ## 1. Modern Python & Typing Standards
 
-- Target Python >= 3.12 (Jarvis runs Python 3.14).
+- Target Python >= 3.12 (recommended: Python 3.14/3.15).
 - Use built-in generics (`list[str]`, `dict[str, Any]`, `tuple[int, ...]`) rather than `typing.List`, `typing.Dict`.
 - Use `|` union syntax (`str | None`) instead of `Optional[str]`.
 - Strive for complete type annotations on all public functions, classes, and methods.

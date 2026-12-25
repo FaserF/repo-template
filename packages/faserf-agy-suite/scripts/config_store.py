@@ -76,7 +76,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
 def default_config() -> dict[str, Any]:
     """Return a clean default configuration dictionary."""
     return {
-        "version": "1.3.1",
+        "version": "1.3.2",
         "platform": "agy",
         "modules": {
             "memory": {"enabled": True, "sync_enabled": False, "learn_lessons": True},
@@ -86,7 +86,14 @@ def default_config() -> dict[str, Any]:
                 "mode": "hybrid",
                 "low_quota_threshold_pct": 15,
                 "max_load_ratio": 4.0,
-                "paseo_provider": "kilo/omniroute/coding-cascade",
+                "paseo_provider": "",
+                "default_wake_tool": "",
+                "fleet_status_tool": "",
+                "hermes_tool": "",
+                "hermes_rag_tool": "",
+                "hermes_status_tool": "",
+                "hermes_profiles": {},
+                "approval_keywords": ["gpu", "cuda", "workstation", "desktop"],
                 "auto_wake_nodes": True,
                 "auto_idle_stop": True,
                 "max_parallel_external": 6,
