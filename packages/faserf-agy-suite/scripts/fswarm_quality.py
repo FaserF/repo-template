@@ -17,8 +17,10 @@ from mcphub_proxy import call_mcphub_tool
 DEFENSIVE_REVIEW_SYSTEM = (
     "You are a senior defensive software engineer performing an authorized static review of a "
     "first-party repository using the concrete excerpts and metadata provided inline. "
-    "Analyze only the provided evidence and respond concisely with prioritized P0-P3 findings "
-    "citing exact file paths, line numbers, root cause, and minimal concrete fixes."
+    "Analyze ONLY the provided evidence and respond concisely with prioritized P0-P3 findings "
+    "citing exact file paths, line numbers, root cause, and minimal concrete fixes. "
+    "Never invent defects: if the provided evidence is clean for a checklist item, reply "
+    "'No findings — checks clean' instead of fabricating issues."
 )
 
 OMNIROUTE_CASCADE: tuple[str, ...] = ("auto/smart", "auto/coding", "auto/fast")
@@ -98,9 +100,17 @@ def validate_backend_output(backend: str, output: Any, *, enabled: bool = True, 
         if text.startswith("{") and text.endswith("}"):
             try:
                 parsed = json.loads(text)
-                if isinstance(parsed, dict) and parsed.get("ok") is False:
-                    err = str(parsed.get("error") or parsed.get("message") or "backend error")
-                    raise RuntimeError(f"{backend} returned error payload: {err[:180]}")
+                if isinstance(parsed, dict):
+                    if parsed.get("ok") is False:
+                        err = str(parsed.get("error") or parsed.get("message") or "backend error")
+                        raise RuntimeError(f"{backend} returned error payload: {err[:180]}")
+                    # Reject async fire-and-forget dispatch receipts that carry no actual result text
+                    receipt_keys = {"ok", "entry_id", "task_id", "thread_id", "status", "queued"}
+                    has_receipt_marker = any(k in parsed for k in ("entry_id", "thread_id", "queued")) or str(parsed.get("status") or "").lower() in ("queued", "submitted", "dispatched")
+                    if has_receipt_marker and set(parsed.keys()) <= receipt_keys and not any(
+                        parsed.get(k) for k in ("display_text", "answer", "output", "response", "text", "summary")
+                    ):
+                        raise RuntimeError(f"{backend} returned async dispatch receipt with no analysis content")
             except json.JSONDecodeError:
                 pass
     return text[:max_chars]
@@ -187,11 +197,17 @@ def exec_agx(
                 if state in ("completed", "done", "ok"):
                     break
                 if state in ("failed", "cancelled", "canceled", "needs_approval", "needs_input"):
-                    raise RuntimeError(f"AGX task {task_id} ended with status={state}")
+                    errs = "; ".join(str(e) for e in (data.get("errors") or []))[:180]
+                    raise RuntimeError(f"AGX task {task_id} ended with status={state}" + (f": {errs}" if errs else ""))
             if state == "running":
                 raise RuntimeError(f"AGX task {task_id} timed out after {eff_timeout}s")
         elif state in ("failed", "cancelled", "canceled", "needs_approval", "needs_input"):
-            raise RuntimeError(f"AGX task ended with status={state}")
+            errs = "; ".join(str(e) for e in (data.get("errors") or []))[:180]
+            mcp_err = RuntimeError(f"AGX task ended with status={state}" + (f": {errs}" if errs else ""))
+            if os.environ.get("AGX_URL", "").strip() or str((active_cfg.get("services") or {}).get("agx_url") or "").strip():
+                raw_http = _agx_http_chat(prompt, cfg=active_cfg, model=model, timeout_s=eff_timeout, http_fn=http_fn)
+                return validate_backend_output("agx", raw_http, enabled=quality_guard, max_chars=max_output_chars)
+            raise mcp_err
         return validate_backend_output("agx", data or payload, enabled=quality_guard, max_chars=max_output_chars)
 
     raw_text = _agx_http_chat(prompt, cfg=active_cfg, model=model, timeout_s=eff_timeout, http_fn=http_fn)

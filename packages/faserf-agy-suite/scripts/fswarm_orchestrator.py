@@ -247,7 +247,16 @@ def plan_fswarm(
             requires_approval = True
 
         custom_chain = item.get("fallback_chain")
-        chain = list(custom_chain) if isinstance(custom_chain, list) and custom_chain else list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"]))
+        if isinstance(custom_chain, list) and custom_chain:
+            chain = list(custom_chain)
+        elif is_ro_audit:
+            chain = (
+                ["omniroute", "agx", "hermes", "local_flash"]
+                if domain == "docs"
+                else (["hermes", "agx", "omniroute", "local_flash"] if domain == "security" else ["agx", "omniroute", "hermes", "local_flash"])
+            )
+        else:
+            chain = list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"]))
         if requires_approval and chain[0] == "native_swarm":
             chain = ["remote_a2a", "agx", "omniroute", "local_flash"]
         if mode == "zero_host_dag":

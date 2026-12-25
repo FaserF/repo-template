@@ -386,3 +386,34 @@ def test_readonly_audit_with_desktop_module_not_blocked_by_approval_gate() -> No
     )
     assert plan["tasks"][0]["requires_approval"] is False
     assert plan["tasks"][0]["target_node"] == ""
+
+
+def test_quality_guard_rejects_async_receipt_and_hermes_security_fallback() -> None:
+    import fswarm_backends
+    import fswarm_quality
+
+    try:
+        fswarm_quality.validate_backend_output("remote_a2a", {"ok": True, "entry_id": "01ABC"})
+        raise AssertionError("Expected async dispatch receipt to be rejected")
+    except RuntimeError as exc:
+        assert "receipt" in str(exc)
+
+    cfg = _sample_cfg()
+    cfg["modules"]["fswarm"]["hermes_profiles"] = {"research": "qa-inspector", "infra": "infra-ops"}
+    seen: list[str] = []
+
+    def _fake_hub(tool: str, args: dict, timeout_s: int = 30):
+        seen.append(str(args.get("specialist")))
+        return {"ok": True, "result": {"answer": "No findings — checks clean"}}
+
+    out = fswarm_backends.exec_hermes({"domain": "security", "prompt": "audit"}, timeout_s=20, cfg=cfg, mcphub_fn=_fake_hub)
+    assert seen == ["qa-inspector"]
+    assert "No findings" in out
+
+    plan = fswarm_orchestrator.plan_fswarm(
+        "audit",
+        subtasks=[{"id": "sl-audit-bugs-logic-flow", "title": "Bugs", "prompt": "check", "domain": "coding", "read_only": True}],
+        cfg=cfg,
+        force_mode="zero_host_dag",
+    )
+    assert plan["tasks"][0]["fallback_chain"] == ["agx", "omniroute", "hermes", "local_flash"]

@@ -259,7 +259,9 @@ def exec_hermes(
     if not tool:
         raise RuntimeError("Hermes MCPHub tool is not configured (set modules.fswarm.hermes_tool).")
     profiles = dict(fs_cfg.get("hermes_profiles") or {})
-    specialist = str(profiles.get(task["domain"]) or profiles.get("default") or task["domain"])
+    domain = str(task.get("domain") or "research").lower()
+    fallback_keys = ("research", "infra", "default") if domain in ("security", "docs") else ("default", "research")
+    specialist = str(profiles.get(domain) or next((profiles[k] for k in fallback_keys if profiles.get(k)), "") or domain)
     call_hub = mcphub_fn or call_mcphub_tool
     eff_timeout = max(10, min(timeout_s, 180))
     res = call_hub(
@@ -269,8 +271,9 @@ def exec_hermes(
     )
     if not res.get("ok"):
         err_text = str(res.get("error") or "hermes MCPHub call failed")
+        err_low = err_text.lower()
         rag_tool = str(fs_cfg.get("hermes_rag_tool") or "").strip()
-        if "profile_unknown" in err_text and rag_tool and task["domain"] in ("research", "infra"):
+        if ("profile_unknown" in err_low or "unknown specialist" in err_low) and rag_tool and domain in ("research", "infra", "security", "docs"):
             rag_res = call_hub(rag_tool, {"query": task["prompt"][:200]}, timeout_s=min(eff_timeout, 25))
             if rag_res.get("ok"):
                 return _format_output(rag_res.get("result"), max_output_chars)

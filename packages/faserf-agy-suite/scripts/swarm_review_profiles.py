@@ -53,7 +53,7 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
         "title": "README, Docs & Metadata Sync",
         "domain": "docs",
         "ownership": "README.md, docs/, AGENTS.md, changelog/metadata references",
-        "checklist": "Broken relative markdown links, stale versions/counts/CLI flags/env vars, AGENTS.md alignment, HA Marketplace exclude markers (<!-- ha-marketplace:exclude-start/end -->) on HA repos, clear quickstart & troubleshooting.",
+        "checklist": "Broken relative markdown links, stale versions/counts/CLI flags/env vars, AGENTS.md alignment, HA Marketplace exclude markers (ONLY on ha-integration repos), clear quickstart & troubleshooting. Report only verifiable issues in provided evidence.",
     },
     "feature-parity": {
         "title": "Feature Parity, TODO/TBD & Promises",
