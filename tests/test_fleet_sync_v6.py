@@ -317,3 +317,112 @@ def test_apply_sync_generates_website_caller_for_website_yml(tmp_path: Path) -> 
     assert 'project_name: "web-demo"' in deploy_wf
     assert 'config_path: ".website.yml"' in deploy_wf
     assert "secrets: inherit" in deploy_wf
+
+
+def test_renovate_v11_tracks_all_five_sdks_and_sha_pins_actions() -> None:
+    preset = json.loads((ROOT / "renovate" / "default.json").read_text(encoding="utf-8"))
+    assert "v11" in preset["description"]
+    serialized = json.dumps(preset)
+    assert "faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)" in serialized
+    assert "faserf-(?:ha-templates|addon-sdk|ai-core|update-core|ctl)" in serialized
+    assert "faserf_(?:ha_templates|addon_sdk|ai_core|update_core|ctl)" in serialized
+    assert "faserf-(ha-templates|addon-sdk|ctl)" not in serialized
+
+    repo_ren = json.loads(
+        (ROOT / ".github" / "renovate.json").read_text(encoding="utf-8")
+    )
+    rules = repo_ren["packageRules"]
+    ga_group = next(
+        r for r in rules if r.get("groupName") == "github-actions dependencies"
+    )
+    assert ga_group["pinDigests"] is True
+    assert not any(
+        r.get("matchManagers") == ["github-actions"]
+        and r.get("enabled") is False
+        and "matchPackageNames" not in r
+        and "pin" in (r.get("matchUpdateTypes") or [])
+        for r in rules
+    )
+
+
+def test_v11_migration_codemod_upgrades_workflows_and_wheels(tmp_path: Path) -> None:
+    from scripts.fleet_sync.codemod import apply_v11_migration_codemod
+
+    wf = tmp_path / ".github" / "workflows"
+    wf.mkdir(parents=True)
+    caller = wf / "ci.yml"
+    caller.write_text(
+        "jobs:\n"
+        "  ci:\n"
+        "    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v10\n"
+        "  old:\n"
+        "    uses: FaserF/repo-template/.github/workflows/reusable-openhands-resolver.yml@v9\n"
+        "  links:\n"
+        "    run: echo close-fixed-issues.yaml link-checker.yaml\n",
+        encoding="utf-8",
+    )
+    cfg = tmp_path / ".github" / "repo-config.yml"
+    cfg.write_text(
+        "keep_local_workflows:\n  - close-fixed-issues.yaml\n  - link-checker.yaml\n",
+        encoding="utf-8",
+    )
+    reqs = tmp_path / "requirements.txt"
+    reqs.write_text(
+        "faserf-ha-templates[test] @ https://github.com/FaserF/repo-template/releases/download/v10.2.0/faserf_ha_templates-10.2.0-py3-none-any.whl\n"
+        "faserf-ai-core @ https://github.com/FaserF/repo-template/releases/download/v9.1.0/faserf_ai_core-9.1.0-py3-none-any.whl\n"
+        "faserf-update-core @ https://github.com/FaserF/repo-template/releases/download/v8.5.0/faserf_update_core-8.5.0-py3-none-any.whl\n",
+        encoding="utf-8",
+    )
+    changes = SyncChangeSet(repo_full_name="FaserF/demo", repo_type="python")
+    # Default call before TEMPLATE_MAJOR >= 11 is a safe no-op.
+    assert apply_v11_migration_codemod(tmp_path, changes) == 0
+    assert "@v10" in caller.read_text(encoding="utf-8")
+
+    # Parameterized target_major=11 performs full migration idempotently.
+    assert apply_v11_migration_codemod(tmp_path, changes, target_major=11) == 3
+    wf_txt = caller.read_text(encoding="utf-8")
+    assert "reusable-ci.yml@v11" in wf_txt
+    assert "reusable-ai-solver.yml@v11" in wf_txt
+    assert "reusable-openhands-resolver" not in wf_txt
+    assert "close-fixed-issues.yml link-checker.yml" in wf_txt
+    assert "close-fixed-issues.yml" in cfg.read_text(encoding="utf-8")
+    assert "link-checker.yml" in cfg.read_text(encoding="utf-8")
+    req_txt = reqs.read_text(encoding="utf-8")
+    assert "/v11.0.0/faserf_ha_templates-11.0.0-py3-none-any.whl" in req_txt
+    assert "/v11.0.0/faserf_ai_core-11.0.0-py3-none-any.whl" in req_txt
+    assert "/v11.0.0/faserf_update_core-11.0.0-py3-none-any.whl" in req_txt
+    assert apply_v11_migration_codemod(tmp_path, changes, target_major=11) == 0
+
+
+def test_fast_fleet_rollout_verify_remote_template_tag(monkeypatch) -> None:
+    import subprocess
+
+    from scripts import fast_fleet_rollout
+
+    def fake_ok(cmd, timeout=30):
+        assert cmd == [
+            "git",
+            "ls-remote",
+            "--tags",
+            "https://github.com/FaserF/repo-template.git",
+            "refs/tags/v11",
+        ]
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout="deadbeef1234\trefs/tags/v11\n", stderr=""
+        )
+
+    monkeypatch.setattr(fast_fleet_rollout, "_run", fake_ok)
+    ok, sha = fast_fleet_rollout.verify_remote_template_tag("v11")
+    assert ok is True
+    assert sha == "deadbeef1234"
+
+    def fake_miss(cmd, timeout=30):
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout="deadbeef1234\trefs/tags/v11.0.0-alpha\n", stderr=""
+        )
+
+    monkeypatch.setattr(fast_fleet_rollout, "_run", fake_miss)
+    ok, msg = fast_fleet_rollout.verify_remote_template_tag("v11")
+    assert ok is False
+    assert "not found" in msg
+

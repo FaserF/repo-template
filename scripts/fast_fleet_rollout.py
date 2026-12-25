@@ -324,6 +324,28 @@ def process_repo(
     }
 
 
+def verify_remote_template_tag(
+    tag: str,
+    *,
+    repo_url: str = "https://github.com/FaserF/repo-template.git",
+    timeout: int = 30,
+) -> tuple[bool, str]:
+    """Verify ``refs/tags/<tag>`` exists on the remote template repository."""
+    ref = f"refs/tags/{tag}"
+    try:
+        res = _run(["git", "ls-remote", "--tags", repo_url, ref], timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return False, f"git ls-remote failed: {exc}"
+    if res.returncode != 0:
+        detail = res.stderr.strip() or f"exit code {res.returncode}"
+        return False, f"git ls-remote failed: {detail[:200]}"
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[1] == ref:
+            return True, parts[0]
+    return False, f"{ref} not found on {repo_url}"
+
+
 def _resolve_release_wheels(tag: str) -> tuple[str | None, str | None]:
     res = _run(
         [
@@ -382,8 +404,25 @@ def main() -> int:
     parser.add_argument("--workers", type=int, default=10)
     parser.add_argument("--bump-manifest", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--skip-tag-check",
+        action="store_true",
+        help="Skip verifying refs/tags/<tag> exists on FaserF/repo-template before rollout",
+    )
     parser.add_argument("--close-old", default="8.10.0")
     args = parser.parse_args()
+
+    if not args.skip_tag_check:
+        tag_ok, tag_info = verify_remote_template_tag(args.tag)
+        if not tag_ok:
+            print(
+                json.dumps(
+                    {
+                        "error": f"Remote template tag {args.tag!r} is not published: {tag_info}"
+                    }
+                )
+            )
+            return 2
 
     ha_url, addon_url = args.ha_wheel_url, args.addon_wheel_url
     if not ha_url or not addon_url:

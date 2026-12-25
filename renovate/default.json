@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shared FaserF v10 release-train Renovate preset for downstream fleet repositories",
+  "description": "Shared FaserF v11 release-train Renovate preset for downstream fleet repositories",
   "extends": [
     "config:recommended",
     ":dependencyDashboard",
@@ -35,7 +35,7 @@
       "enabled": false
     },
     {
-      "description": "Disable test/dev Python requirement updates except faserf-ha-templates / faserf-addon-sdk / faserf-ctl",
+      "description": "Disable test/dev Python requirement updates except faserf-ha-templates / faserf-addon-sdk / faserf-ai-core / faserf-update-core / faserf-ctl",
       "matchFileNames": [
         "requirements_test.txt",
         "requirements-dev.txt",
@@ -43,7 +43,7 @@
         "**/requirements-dev.txt"
       ],
       "matchPackageNames": [
-        "!/^faserf-(ha-templates|addon-sdk|ctl)$/i",
+        "!/^faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)$/i",
         "!/^FaserF\\/repo-template$/"
       ],
       "enabled": false
@@ -179,7 +179,7 @@
       "matchPackageNames": [
         "/^@faserf\\//",
         "/^FaserF\\/repo-template/",
-        "/^faserf-(ha-templates|addon-sdk|ctl)$/i"
+        "/^faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)$/i"
       ],
       "matchUpdateTypes": [
         "minor",
@@ -204,7 +204,7 @@
       "matchPackageNames": [
         "/^@faserf\\//",
         "/^FaserF\\/repo-template/",
-        "/^faserf-(ha-templates|addon-sdk|ctl)$/i"
+        "/^faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)$/i"
       ],
       "matchUpdateTypes": [
         "major"
@@ -230,7 +230,7 @@
       "matchPackageNames": [
         "!/^@faserf\\//",
         "!/^FaserF\\/repo-template/",
-        "!/^faserf-(ha-templates|addon-sdk|ctl)$/i",
+        "!/^faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)$/i",
         "!/^de\\.faserf:/",
         "!/^dev\\.edde746:compose-dcomp-/",
         "!ghcr.io/faserf/virtual-android",
@@ -276,13 +276,13 @@
     },
     {
       "customType": "regex",
-      "description": "Track faserf-ha-templates, faserf-addon-sdk, and faserf-ctl wheel URLs in requirements*.txt and manifest.json",
+      "description": "Track faserf-ha-templates, faserf-addon-sdk, faserf-ai-core, faserf-update-core, and faserf-ctl wheel URLs in requirements*.txt and manifest.json",
       "managerFilePatterns": [
         "/^requirements.*\\.txt$/",
         "/^custom_components/[^/]+/manifest\\.json$/"
       ],
       "matchStrings": [
-        "(?<depName>faserf-(?:ha-templates|addon-sdk|ctl))(?<extras>\\[[^\\]]+\\])?\\s*@\\s*https://github\\.com/FaserF/repo-template/releases/download/v(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+[^/]*)/(?<wheelPkg>faserf_(?:ha_templates|addon_sdk|ctl))-[0-9]+\\.[0-9]+\\.[0-9]+[^-]*-py3-none-any\\.whl"
+        "(?<depName>faserf-(?:ha-templates|addon-sdk|ai-core|update-core|ctl))(?<extras>\\[[^\\]]+\\])?\\s*@\\s*https://github\\.com/FaserF/repo-template/releases/download/v(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+[^/]*)/(?<wheelPkg>faserf_(?:ha_templates|addon_sdk|ai_core|update_core|ctl))-[0-9]+\\.[0-9]+\\.[0-9]+[^-]*-py3-none-any\\.whl"
       ],
       "autoReplaceStringTemplate": "{{{depName}}}{{{extras}}} @ https://github.com/FaserF/repo-template/releases/download/v{{{newValue}}}/{{{wheelPkg}}}-{{{newValue}}}-py3-none-any.whl",
       "packageNameTemplate": "FaserF/repo-template",

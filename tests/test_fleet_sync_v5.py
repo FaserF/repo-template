@@ -327,3 +327,34 @@ def test_version_stamp_website_scaffold_and_constants(tmp_path: Path) -> None:
     assert 'TEMPLATE_VERSION = "v10"' in const_text
     assert "TEMPLATE_MAJOR = 10" in const_text
     assert 'TEMPLATE_RELEASE_FALLBACK = "10.0.0"' in const_text
+
+
+def test_agents_md_v11_ssot_and_no_legacy_appends(tmp_path: Path) -> None:
+    from scripts.fleet_sync.agents_md import render_agents_md
+    from scripts.fleet_sync.codemod import (
+        apply_v6_codemod,
+        ensure_agent_tooling_and_template_rules,
+        ensure_agx_offload_rule,
+    )
+
+    rendered = render_agents_md("FaserF/demo-web", "web")
+    assert "@faserf/tokens@11" in rendered
+    assert "@v11" in rendered
+    assert "faserf-agy-suite" in rendered
+
+    agents = tmp_path / "AGENTS.md"
+    agents.write_text(rendered, encoding="utf-8")
+    changes = SyncChangeSet(repo_full_name="FaserF/demo-web", repo_type="web")
+
+    assert ensure_agx_offload_rule(tmp_path, changes) == 0
+    apply_v6_codemod(tmp_path, "web", {}, changes)
+    content = agents.read_text(encoding="utf-8")
+    assert "faserf-agx-offload-v1" not in content
+    assert "faserf-agy-memory" not in content
+    assert "agy-vector-query" not in content
+
+    ensure_agent_tooling_and_template_rules(tmp_path, changes)
+    updated = agents.read_text(encoding="utf-8")
+    assert "faserf-agy-memory" not in updated
+    assert "agy-vector-query" not in updated
+

@@ -107,14 +107,14 @@ def _repo_section(repo_full_name: str, repo_type: str) -> tuple[str, list[str]]:
         return (
             "Web / Frontend Repository",
             [
-                "Use `@faserf/tokens@10` and `@faserf/ui-core` from `FaserF/repo-template`.",
+                "Use `@faserf/tokens@11` and `@faserf/ui-core` from `FaserF/repo-template`.",
                 "Verify with `npm run build`, `eslint`, `npm test`, and Playwright visual checks for UI changes.",
             ],
         )
     return (
         "Python / Repository Verification",
         [
-            "Target Python 3.14/3.15, Node.js 24/26, and `faserf-ha-templates` / `faserf-addon-sdk` when applicable.",
+            "Target Python 3.14/3.15, Node.js 24/26, `@v11` reusable workflows, and `faserf-ha-templates` / `faserf-addon-sdk` / `faserf-ai-core` / `faserf-update-core` / `faserf-ctl` when applicable.",
             "Verify with `ruff check`, `mypy`/`pyright`, and `pytest` before pushing.",
         ],
     )
@@ -142,6 +142,7 @@ def render_agents_md(repo_full_name: str, repo_type: str, repo_cfg: dict[str, An
         "- **Knowledge & Preflight:** `/vector-memory` (recall prior solutions), `/prompt-playbooks` (interactive `/grill-me` flows), `/repo-template-preflight` (pre-push checks).\n"
         "- **Context Providers:** `@suite`, `@fswarm`, `@fleet`, `@memory`, `@ssh`, `@omniroute` · **Settings UI:** `/suite-settings` · **Quota Fallback:** `/relay`.\n"
         "- **MCPHub & `gh` CLI:** Route external MCP tools via MCPHub (`$smart`); use high-level `gh` subcommands (`gh pr`, `gh run`, `gh issue`).\n"
+        "- **Template SSoT (`v11`):** Reusable workflows `reusable-*.yml@v11`, design tokens `@faserf/tokens@11`, and `faserf-agy-suite` plugin.\n"
         f"{privacy_line}\n\n"
         f"## 2. {title}\n\n"
         f"{bullet_text}\n\n"

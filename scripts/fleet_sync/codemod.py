@@ -27,29 +27,9 @@ from .constants import (
 )
 from .models import ChangeEntry, SyncChangeSet
 
-IGNORED_DIRS = frozenset(
-    {
-        ".git",
-        "node_modules",
-        "dist",
-        "build",
-        ".venv",
-        ".venv314",
-        "__pycache__",
-        ".astro",
-        "shared",
-        ".shared",
-    }
-)
-CODE_SUFFIXES = frozenset(
-    {".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", ".astro", ".html"}
-)
-DEP_SECTIONS = (
-    "dependencies",
-    "devDependencies",
-    "peerDependencies",
-    "optionalDependencies",
-)
+IGNORED_DIRS = frozenset({".git", "node_modules", "dist", "build", ".venv", ".venv314", "__pycache__", ".astro", "shared", ".shared"})
+CODE_SUFFIXES = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".css", ".astro", ".html"})
+DEP_SECTIONS = ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies")
 
 _DATA_THEME_RE = re.compile(r"\bdata-theme\b")
 _THEME_GLASS_ATTR_RE = re.compile(r'(data-faserf-theme\s*=\s*["\'])glass(["\'])')
@@ -66,79 +46,53 @@ _TARGET_FASERF_RANGE = f"^{TEMPLATE_MAJOR}.0.0"
 
 
 def _iter_source_files(root: Path) -> list[Path]:
-    found: list[Path] = []
-    for path in root.rglob("*"):
-        if not path.is_file() or path.suffix not in CODE_SUFFIXES:
-            continue
-        if any(part in IGNORED_DIRS for part in path.relative_to(root).parts):
-            continue
-        found.append(path)
-    return found
+    return [
+        p for p in root.rglob("*")
+        if p.is_file() and p.suffix in CODE_SUFFIXES
+        and not any(part in IGNORED_DIRS for part in p.relative_to(root).parts)
+    ]
 
 
-def _codemod_package_json(
-    pkg_path: Path, clone_path: Path, changes: SyncChangeSet
-) -> None:
+def _codemod_package_json(pkg_path: Path, clone_path: Path, changes: SyncChangeSet) -> None:
     try:
         data = json.loads(pkg_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return
     if not isinstance(data, dict):
         return
-
     rel = pkg_path.relative_to(clone_path).as_posix()
-    is_frontend_pkg = rel == "frontend/package.json"
     notes: list[str] = []
-
-    if is_frontend_pkg:
+    if rel == "frontend/package.json":
         dropped: list[str] = []
         for section in ("dependencies", "devDependencies"):
             deps = data.get(section)
-            if not isinstance(deps, dict):
-                continue
-            for dep_name in list(deps):
-                if dep_name in TOOLCHAIN_PROVIDED_NPM_DEPS:
+            if isinstance(deps, dict):
+                for dep_name in [k for k in deps if k in TOOLCHAIN_PROVIDED_NPM_DEPS]:
                     del deps[dep_name]
                     dropped.append(dep_name)
         if dropped:
             notes.append("dropped toolchain deps: " + ", ".join(sorted(dropped)))
-
-        dev_deps = data.get("devDependencies")
+        dev_deps = data.setdefault("devDependencies", {})
         if not isinstance(dev_deps, dict):
-            dev_deps = {}
-            data["devDependencies"] = dev_deps
+            dev_deps = data["devDependencies"] = {}
         current_tc = dev_deps.get("@faserf/toolchain")
-        if not isinstance(current_tc, str) or _FASERF_OLD_RANGE_RE.match(
-            current_tc.strip()
-        ):
+        if not isinstance(current_tc, str) or _FASERF_OLD_RANGE_RE.match(current_tc.strip()):
             dev_deps["@faserf/toolchain"] = _TARGET_FASERF_RANGE
             notes.append(f"set @faserf/toolchain: {_TARGET_FASERF_RANGE}")
-
     bumped: list[str] = []
     for section in DEP_SECTIONS:
         deps = data.get(section)
-        if not isinstance(deps, dict):
-            continue
-        for dep_name, spec in list(deps.items()):
-            if not dep_name.startswith("@faserf/") or not isinstance(spec, str):
-                continue
-            if _FASERF_OLD_RANGE_RE.match(spec.strip()):
-                deps[dep_name] = _TARGET_FASERF_RANGE
-                bumped.append(f"{dep_name}: {spec} -> {_TARGET_FASERF_RANGE}")
-
+        if isinstance(deps, dict):
+            for dep_name, spec in list(deps.items()):
+                if dep_name.startswith("@faserf/") and isinstance(spec, str) and _FASERF_OLD_RANGE_RE.match(spec.strip()):
+                    deps[dep_name] = _TARGET_FASERF_RANGE
+                    bumped.append(f"{dep_name}: {spec} -> {_TARGET_FASERF_RANGE}")
     if bumped:
         notes.append("bumped " + ", ".join(bumped))
-
     if not notes:
         return
     pkg_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    changes.configs.append(
-        ChangeEntry(
-            name=rel,
-            action="updated",
-            note="v6 codemod: " + "; ".join(notes),
-        )
-    )
+    changes.configs.append(ChangeEntry(name=rel, action="updated", note="v6 codemod: " + "; ".join(notes)))
 
 
 def _rewrite_source_text(text: str, package_mode: bool) -> tuple[str, list[str]]:
@@ -287,13 +241,10 @@ def codemod_requirements_test(
 
 
 def update_agent_file_line_limit(clone_path: Path, changes: SyncChangeSet) -> int:
-    """Non-destructively update 600-line rules to 500-line universal rules in AGENTS.md/CLAUDE.md."""
+    """Non-destructively update 600-line rules to 500-line rules in agent docs."""
     updated = 0
-    replacements = (
-        (
-            r"$\le 600$ lines (ideal target: $< 300$ lines)",
-            r"$\le 500$ lines (ideal target: $< 250$ lines)",
-        ),
+    repls = (
+        (r"$\le 600$ lines (ideal target: $< 300$ lines)", r"$\le 500$ lines (ideal target: $< 250$ lines)"),
         ("<= 600 lines", "<= 500 lines"),
         ("≤ 600 lines", "≤ 500 lines"),
         ("600-line limit", "500-line limit"),
@@ -304,18 +255,12 @@ def update_agent_file_line_limit(clone_path: Path, changes: SyncChangeSet) -> in
             continue
         original = doc.read_text(encoding="utf-8", errors="ignore")
         patched = original
-        for old, new in replacements:
+        for old, new in repls:
             patched = patched.replace(old, new)
         if patched != original:
             doc.write_text(patched, encoding="utf-8", newline="\n")
             updated += 1
-            changes.configs.append(
-                ChangeEntry(
-                    name=name,
-                    action="updated",
-                    note="v7 codemod: updated line-limit guideline from 600 to 500 lines",
-                )
-            )
+            changes.configs.append(ChangeEntry(name=name, action="updated", note="v7 codemod: 600 -> 500 lines"))
     return updated
 
 
@@ -325,31 +270,38 @@ AGENT_TOOLING_SECTION = f"""
 
 {AGENT_TOOLING_MARKER}
 
-## Tooling, MCPHub & Template-First Centralization (`v10`)
+## Tooling, MCPHub & Template-First Centralization (`v11`)
 
 * **Local `gh` CLI First:** Always use local `gh` CLI subcommands (`gh pr`, `gh issue`, `gh run`, `gh workflow`, `gh release`, `gh repo`) with `--json` / `--jq` for GitHub operations (`gh api` only when no subcommand exists).
 * **MCPHub-First Strategy (Infisical + SSH Fallback):** Prefer MCPHub (`$MCPHUB_URL`, `Authorization: Bearer $MCPHUB_TOKEN`, optional `MCPHUB_USE_INFISICAL=true`) for external services and remote host execution via `scripts/mcphub_remote.py` (smart compaction with `.raw` recovery) whenever it saves tokens or centralizes auth. Keep native SSH (`ssh <alias>`) as fallback if MCPHub is unreachable. Never spawn duplicate local MCP servers or hardcode credentials.
-* **Template-First (`FaserF/repo-template` SSoT):** Centralize reusable CI workflows (`reusable-*.yml@v10`), design tokens (`@faserf/tokens@10`), UI kits (`@faserf/*`), SDKs (`faserf-*`), and resilient HTTP clients in [`FaserF/repo-template`](https://github.com/FaserF/repo-template). If a shared capability is missing there, implement it in `FaserF/repo-template` first — **push directly to `main` when acting as repository owner (`FaserF`), or open a focused Pull Request for everyone else** — and run guided `/grill-me` playbooks via `prompts/` (`python3 scripts/run_prompt.py`).
+* **Template-First (`FaserF/repo-template` SSoT):** Centralize reusable CI workflows (`reusable-*.yml@v11`), design tokens (`@faserf/tokens@11`), UI kits (`@faserf/*`), SDKs (`faserf-*`), and resilient HTTP clients in [`FaserF/repo-template`](https://github.com/FaserF/repo-template). If a shared capability is missing there, implement it in `FaserF/repo-template` first — **push directly to `main` when acting as repository owner (`FaserF`), or open a focused Pull Request for everyone else** — and run guided `/grill-me` playbooks via `prompts/` (`python3 scripts/run_prompt.py`).
 """
 
-VECTOR_MEMORY_MARKER = "<!-- faserf-vector-memory-v10 -->"
-VECTOR_MEMORY_SECTION = f"""
----
-
-{VECTOR_MEMORY_MARKER}
-
-## Vector-First Knowledge Lookup (`faserf-agy-memory`)
-
-* **Use Injected Context First:** When `<VECTOR_MEMORY_CONTEXT>` is injected at Turn 0, reuse its prior solutions, file paths, and lessons learned before broad file scanning.
-* **Query Before Blind Exploration:** When starting an unfamiliar or multi-file topic without a high-confidence match, run `agy-vector-query "<topic>"` (see `.agents/skills/vector-memory/SKILL.md`) before reading more than 3 files.
-* **Opt-In Learning Only:** Continuous chat upload to pgvector stays strictly opt-in (`AGY_VECTOR_SYNC_ENABLED=true`). Never commit private endpoints or credentials.
-"""
+_V11_REUSABLE_OH_RE = re.compile(
+    r"(FaserF/repo-template/\.github/workflows/)reusable-openhands-resolver\.yml@[^\s\"']+"
+)
+_V11_WF_REF_RE = re.compile(
+    r"(FaserF/repo-template/\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml)@v(?:8|9|10)(?![0-9])"
+)
+_V11_YAML_RENAMES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\bclose-fixed-issues\.yaml\b"), "close-fixed-issues.yml"),
+    (re.compile(r"\blink-checker\.yaml\b"), "link-checker.yml"),
+)
+_V11_WHEEL_URL_RE = re.compile(
+    r"(faserf-(?:ha-templates|addon-sdk|ai-core|update-core|ctl)(?:\[[^\]]+\])?\s*@\s*"
+    r"https://github\.com/FaserF/repo-template/releases/download/)"
+    r"v(?:8|9|10)\.\d+\.\d+[^/]*(/faserf_(?:ha_templates|addon_sdk|ai_core|update_core|ctl))-v?(?:8|9|10)\.\d+\.\d+[^-]*(-py3-none-any\.whl)"
+)
 
 
 def ensure_agent_tooling_and_template_rules(
     clone_path: Path, changes: SyncChangeSet
 ) -> int:
-    """Idempotently ensure AGENTS.md enforces local gh CLI, MCPHub MCP, template-first & vector-first rules."""
+    """Idempotently ensure AGENTS.md enforces local gh CLI, MCPHub MCP, and template-first rules.
+
+    Legacy ``faserf-agy-memory`` (``agy-vector-query``) sections are no longer appended;
+    vector memory guidance lives centrally in ``faserf-agy-suite``.
+    """
     doc = clone_path / "AGENTS.md"
     if not doc.is_file():
         return 0
@@ -369,10 +321,6 @@ def ensure_agent_tooling_and_template_rules(
         notes.append(
             "upgraded MCPHub rule to MCPHub-first SSH + Infisical + native SSH fallback"
         )
-    if VECTOR_MEMORY_MARKER not in patched:
-        if len(patched.splitlines()) + len(VECTOR_MEMORY_SECTION.splitlines()) <= 500:
-            patched = patched.rstrip() + "\n" + VECTOR_MEMORY_SECTION.lstrip("\n")
-            notes.append("added vector-first lookup rule")
     if patched == original:
         return 0
     doc.write_text(patched, encoding="utf-8", newline="\n")
@@ -380,31 +328,117 @@ def ensure_agent_tooling_and_template_rules(
         ChangeEntry(
             name="AGENTS.md",
             action="updated",
-            note="v10 codemod: " + "; ".join(notes),
+            note="v11 codemod: " + "; ".join(notes),
         )
     )
     return 1
 
 
 def ensure_agx_offload_rule(clone_path: Path, changes: SyncChangeSet) -> int:
-    """Idempotently append the optional AGX Offload & Routing Policy section to AGENTS.md."""
-    marker = "<!-- faserf-agx-offload-v1 -->"
-    doc = clone_path / "AGENTS.md"
-    if not doc.is_file():
-        return 0
-    original = doc.read_text(encoding="utf-8", errors="ignore")
-    if marker in original:
-        return 0
-    section = '\n---\n\n<!-- faserf-agx-offload-v1 -->\n\n## AGX Offload & Routing Policy (Optional Gemini Web Pool)\n\nWhen an `agx` MCP server is available (separate Gemini Web Agent quota), offload only when reasoning or research effort clearly exceeds handoff overhead:\n\n* **Delegate to `agx` (via a lightweight `flash_lite`/`flash` subagent calling `agx_task_start` + `agx_task_status`):**\n  * Deep web/documentation research, API comparisons, and best-practice lookups.\n  * Architecture design, data models, refactoring strategies, trade-off analyses, and multi-step plans before editing.\n  * Second-opinion reviews for complex bugs, security concerns, or performance bottlenecks (compact text context only).\n* **Execute directly locally (never offload to `agx`):**\n  * File/code edits, multi-file refactors, shell commands, builds, tests, linters, and tight edit-test loops.\n  * Short or trivial questions (~150 words or fewer) and simple syntax/logic fixes.\n* **Efficiency & Approval Gate:**\n  * Pass only minimal relevant snippets or errors — never dump a full repository.\n  * Never poll `agx_task_status` in the main conversation context; consume condensed results instead of echoing them verbatim.\n  * If `agx_task_status` returns `needs_approval` or `needs_input`, pause, summarize the question/risk, and obtain explicit user approval before calling `agx_task_reply(user_confirmed=True)`.\n'
-    doc.write_text(original.rstrip() + "\n" + section, encoding="utf-8", newline="\n")
-    changes.configs.append(
-        ChangeEntry(
-            name="AGENTS.md",
-            action="updated",
-            note="v10 codemod: added AGX Offload & Routing Policy section",
-        )
+    """Deprecated no-op: AGX offload policy now lives centrally in ``faserf-agy-suite``."""
+    _ = (clone_path, changes)
+    return 0
+
+
+def _rewrite_text_safe(path: Path, fn) -> tuple[bool, list[str]]:
+    if not path.is_file():
+        return False, []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False, []
+    new_text, notes = fn(text)
+    if new_text == text:
+        return False, []
+    path.write_text(new_text, encoding="utf-8", newline="\n")
+    return True, notes
+
+
+def _iter_v11_wheel_files(clone_path: Path) -> list[Path]:
+    pats = (
+        "requirements*.txt",
+        "pyproject.toml",
+        "constraints.txt",
+        "*/requirements*.txt",
+        "custom_components/*/manifest.json",
     )
-    return 1
+    return sorted({p for pat in pats for p in clone_path.glob(pat) if p.is_file()})
+
+
+def apply_v11_migration_codemod(
+    clone_path: Path,
+    changes: SyncChangeSet,
+    *,
+    target_major: int | None = None,
+    target_release: str | None = None,
+    template_dir: Path | None = None,
+) -> int:
+    """Migrate downstream workflows and SDK wheel URLs from v8/v9/v10 to v11.
+
+    When ``target_major`` is omitted, runs only once ``TEMPLATE_MAJOR >= 11``.
+    """
+    major = TEMPLATE_MAJOR if target_major is None else target_major
+    if major < 11:
+        return 0
+    if target_release is not None:
+        release = target_release.lstrip("v")
+    else:
+        resolved = resolve_template_release(template_dir)
+        release = resolved if (resolved and int(resolved.split(".", 1)[0]) >= major) else f"{major}.0.0"
+
+    def _migrate_wf(text: str) -> tuple[str, list[str]]:
+        notes: list[str] = []
+        out = _V11_REUSABLE_OH_RE.sub(rf"\1reusable-ai-solver.yml@v{major}", text)
+        if out != text:
+            notes.append(f"reusable-openhands-resolver -> reusable-ai-solver@v{major}")
+        after_ref = _V11_WF_REF_RE.sub(rf"\1@v{major}", out)
+        if after_ref != out:
+            out = after_ref
+            notes.append(f"workflow refs -> @v{major}")
+        for pat, repl in _V11_YAML_RENAMES:
+            after = pat.sub(repl, out)
+            if after != out:
+                out = after
+                notes.append(f"renamed ref -> {repl}")
+        return out, notes
+
+    def _migrate_yaml_refs(text: str) -> tuple[str, list[str]]:
+        out = text
+        for pat, repl in _V11_YAML_RENAMES:
+            out = pat.sub(repl, out)
+        return out, (["renamed .yaml workflow references to .yml"] if out != text else [])
+
+    def _migrate_wheels(text: str) -> tuple[str, list[str]]:
+        out = _V11_WHEEL_URL_RE.sub(rf"\1v{release}\2-{release}\3", text)
+        return out, ([f"bumped SDK wheel URLs to v{release}"] if out != text else [])
+
+    modified = 0
+    wf_dir = clone_path / ".github" / "workflows"
+    if wf_dir.is_dir():
+        for wf in sorted(wf_dir.glob("*.y*ml")):
+            ok, notes = _rewrite_text_safe(wf, _migrate_wf)
+            if ok:
+                modified += 1
+                changes.workflows.append(
+                    ChangeEntry(name=wf.name, action="updated", new_ver=f"v{major}", note="v11 migration: " + "; ".join(notes))
+                )
+    gh_dir = clone_path / ".github"
+    if gh_dir.is_dir():
+        for cfg in sorted([*gh_dir.glob("*.y*ml"), *gh_dir.glob("*.json")]):
+            ok, notes = _rewrite_text_safe(cfg, _migrate_yaml_refs)
+            if ok:
+                modified += 1
+                changes.configs.append(
+                    ChangeEntry(name=cfg.relative_to(clone_path).as_posix(), action="updated", note="v11 migration: " + "; ".join(notes))
+                )
+    for req in _iter_v11_wheel_files(clone_path):
+        ok, notes = _rewrite_text_safe(req, _migrate_wheels)
+        if ok:
+            modified += 1
+            changes.configs.append(
+                ChangeEntry(name=req.relative_to(clone_path).as_posix(), action="updated", note="v11 migration: " + "; ".join(notes))
+            )
+    return modified
 
 
 def apply_v6_codemod(
@@ -429,46 +463,19 @@ def apply_v6_codemod(
             modified += 1
 
     for src in _iter_source_files(clone_path):
-        try:
-            text = src.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        new_text, notes = _rewrite_source_text(text, package_mode=package_mode)
-        if new_text == text:
-            continue
-        src.write_text(new_text, encoding="utf-8")
-        modified += 1
-        rel = src.relative_to(clone_path).as_posix()
-        changes.configs.append(
-            ChangeEntry(
-                name=rel,
-                action="updated",
-                note="v6 codemod: " + ", ".join(notes),
+        ok, notes = _rewrite_text_safe(src, lambda t: _rewrite_source_text(t, package_mode=package_mode))
+        if ok:
+            modified += 1
+            changes.configs.append(
+                ChangeEntry(name=src.relative_to(clone_path).as_posix(), action="updated", note="v6 codemod: " + ", ".join(notes))
             )
-        )
-
     if sync_vite_panel_config(clone_path, repo_cfg, changes):
         modified += 1
-    if codemod_requirements_test(
-        clone_path, repo_type, changes, template_dir=template_dir
-    ):
+    if codemod_requirements_test(clone_path, repo_type, changes, template_dir=template_dir):
         modified += 1
-    modified += update_agent_file_line_limit(clone_path, changes)
-    modified += ensure_agx_offload_rule(clone_path, changes)
-    modified += ensure_agent_tooling_and_template_rules(clone_path, changes)
-
-    return modified
+    return modified + update_agent_file_line_limit(clone_path, changes)
 
 
-def apply_v5_frontend_codemod(
-    clone_path: Path,
-    repo_cfg: dict[str, Any],
-    changes: SyncChangeSet,
-) -> int:
+def apply_v5_frontend_codemod(clone_path: Path, repo_cfg: dict[str, Any], changes: SyncChangeSet) -> int:
     """Backward-compatible wrapper invoking the v6 frontend codemod."""
-    return apply_v6_codemod(
-        clone_path,
-        repo_type=changes.repo_type,
-        repo_cfg=repo_cfg,
-        changes=changes,
-    )
+    return apply_v6_codemod(clone_path, repo_type=changes.repo_type, repo_cfg=repo_cfg, changes=changes)

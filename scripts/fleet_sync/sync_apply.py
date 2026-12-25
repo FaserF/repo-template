@@ -32,7 +32,7 @@ from .callers_ci import (
     get_caller_workflow_scheduled_beta,
     get_caller_workflow_template_sync_pr,
 )
-from .codemod import apply_v6_codemod
+from .codemod import apply_v6_codemod, apply_v11_migration_codemod
 from .constants import TEMPLATE_LOCAL_DIR, TEMPLATE_REPO, TEMPLATE_VERSION
 from .kits import (
     sync_addon_ui_kit,
@@ -425,6 +425,7 @@ def apply_sync_to_clone(
         ),
     }
     apply_v6_codemod(clone_path, repo_type, repo_cfg, changes, template_dir=tpl_dir)
+    apply_v11_migration_codemod(clone_path, changes, template_dir=tpl_dir)
     try:
         from scripts.ha_config_flow_sync import sync_ha_config_flow_base
     except ImportError:

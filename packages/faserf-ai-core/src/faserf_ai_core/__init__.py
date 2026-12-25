@@ -9,6 +9,17 @@ from .autopilot import (
     AutopilotMode,
     evaluate_autopilot_guardrails,
 )
+from .capabilities import (
+    CAPABILITY_PLATFORMS,
+    MCP_PROTOCOL_VERSION,
+    RISK_LEVELS,
+    CapabilitySpec,
+    load_capability_manifest,
+    to_android_app_function_spec,
+    to_ha_service_schema,
+    to_mcp_tool,
+    validate_capability_manifest,
+)
 from .chat import (
     ActionRegistry,
     ActionSpec,
@@ -107,9 +118,12 @@ __version__ = "8.9.0"
 
 __all__ = [
     "CANONICAL_TOPICS",
+    "CAPABILITY_PLATFORMS",
     "FALLBACK_POLICIES",
+    "MCP_PROTOCOL_VERSION",
     "MESSAGE_EFFECTS",
     "PARSE_MODES",
+    "RISK_LEVELS",
     "STANDARD_FEEDBACK_ACTIONS",
     "TARGET_SURFACES",
     "TELEGRAM_DESTRUCTIVE_METHODS",
@@ -123,6 +137,7 @@ __all__ = [
     "AutopilotDecision",
     "AutopilotDomain",
     "AutopilotMode",
+    "CapabilitySpec",
     "ChatActionDTO",
     "ChatMessageDTO",
     "ChatSseEvent",
@@ -174,6 +189,7 @@ __all__ = [
     "get_topic_spec",
     "is_destructive_method",
     "is_read_only_method",
+    "load_capability_manifest",
     "load_topic_thread_map",
     "markdown_to_telegram_html",
     "plan_unacknowledged_escalation",
@@ -192,5 +208,9 @@ __all__ = [
     "should_deliver_silently",
     "should_update_pin",
     "strip_markdown_for_speech",
+    "to_android_app_function_spec",
+    "to_ha_service_schema",
+    "to_mcp_tool",
+    "validate_capability_manifest",
     "validate_envelope_dict",
 ]
