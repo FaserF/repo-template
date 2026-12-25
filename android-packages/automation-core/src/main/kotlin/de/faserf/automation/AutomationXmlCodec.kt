@@ -20,6 +20,17 @@ object AutomationXmlCodec {
     const val CODE_SEND_INTENT = 877
     const val CODE_FLASH_NOTICE = 548
     const val CODE_VARIABLE_SET = 547
+    const val CODE_VARIABLE_CLEAR = 549
+    const val CODE_HTTP_REQUEST = 339
+    const val CODE_SAY_TTS = 559
+    const val CODE_TORCH = 511
+    const val CODE_SET_CLIPBOARD = 105
+    const val CODE_LAUNCH_APP = 20
+    const val CODE_NOTIFY = 523
+    const val CODE_RUN_SHELL = 123
+    const val CODE_STOP = 137
+    const val CODE_PERFORM_TASK = 130
+    const val CODE_BRIGHTNESS = 810
 
     fun importXml(xml: String): Result<List<AutomationRule>> = runCatching {
         val doc = DocumentBuilderFactory.newInstance().apply {
@@ -124,6 +135,47 @@ object AutomationXmlCodec {
                         val text = argStr(actEl, "arg0")
                         if (text.isNotBlank()) actions.add(ActionSpec.LocalOrTvNotice(text))
                     }
+                    CODE_VARIABLE_SET -> {
+                        val name = argStr(actEl, "arg0")
+                        val value = argStr(actEl, "arg1")
+                        val isMath = argInt(actEl, "arg3") == 1
+                        if (name.isNotBlank()) actions.add(ActionSpec.SetVariable(name, value, isMath))
+                    }
+                    CODE_VARIABLE_CLEAR -> {
+                        val name = argStr(actEl, "arg0")
+                        if (name.isNotBlank()) actions.add(ActionSpec.ClearVariable(name))
+                    }
+                    CODE_HTTP_REQUEST -> {
+                        val method = argStr(actEl, "arg0").ifBlank { "GET" }
+                        val url = argStr(actEl, "arg1")
+                        val body = argStr(actEl, "arg4").ifBlank { "{}" }
+                        if (url.isNotBlank()) actions.add(ActionSpec.HttpWebhookAction(url, method, body))
+                    }
+                    CODE_SAY_TTS -> {
+                        val text = argStr(actEl, "arg0")
+                        val lang = argStr(actEl, "arg2").ifBlank { "de-DE" }
+                        if (text.isNotBlank()) actions.add(ActionSpec.TextToSpeechSpeak(text, lang))
+                    }
+                    CODE_TORCH -> actions.add(ActionSpec.TorchToggle(argInt(actEl, "arg0") != 0))
+                    CODE_SET_CLIPBOARD -> actions.add(ActionSpec.ClipboardWrite(argStr(actEl, "arg0")))
+                    CODE_LAUNCH_APP -> {
+                        val pkg = argStr(actEl, "arg0")
+                        if (pkg.isNotBlank()) actions.add(ActionSpec.AppLaunchOrStop(pkg))
+                    }
+                    CODE_NOTIFY -> {
+                        actions.add(ActionSpec.NotificationAction(NotificationOpKind.CREATE, title = argStr(actEl, "arg0"), text = argStr(actEl, "arg1")))
+                    }
+                    CODE_RUN_SHELL -> {
+                        val cmd = argStr(actEl, "arg0")
+                        val priv = if (argInt(actEl, "arg2") == 1) ShellPrivilegeLevel.ROOT else ShellPrivilegeLevel.AUTO
+                        if (cmd.isNotBlank()) actions.add(ActionSpec.ShellOrShizukuCommand(cmd, priv, argStr(actEl, "arg3")))
+                    }
+                    CODE_STOP -> actions.add(ActionSpec.StopTask(argStr(actEl, "arg0")))
+                    CODE_PERFORM_TASK -> {
+                        val subId = argStr(actEl, "arg0")
+                        if (subId.isNotBlank()) actions.add(ActionSpec.PerformSubTask(subId))
+                    }
+                    CODE_BRIGHTNESS -> actions.add(ActionSpec.DeviceControlAction(DeviceControlKind.BRIGHTNESS, argInt(actEl, "arg0").toString()))
                 }
             }
             id to ParsedTask(id, name, actions, waitSec)
@@ -213,6 +265,86 @@ object AutomationXmlCodec {
                     sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
                     sb.appendLine("""			<code>$CODE_FLASH_NOTICE</code>""")
                     sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.message)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.SetVariable -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_VARIABLE_SET</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.name)}</Str>""")
+                    sb.appendLine("""			<Str sr="arg1" ve="3">${escapeXml(action.valueExpr)}</Str>""")
+                    sb.appendLine("""			<Int sr="arg3" val="${if (action.isMath) 1 else 0}"/>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.ClearVariable -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_VARIABLE_CLEAR</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.name)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.HttpWebhookAction -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_HTTP_REQUEST</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.method)}</Str>""")
+                    sb.appendLine("""			<Str sr="arg1" ve="3">${escapeXml(action.url)}</Str>""")
+                    sb.appendLine("""			<Str sr="arg4" ve="3">${escapeXml(action.bodyJson)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.TextToSpeechSpeak -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_SAY_TTS</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.textExpr)}</Str>""")
+                    sb.appendLine("""			<Str sr="arg2" ve="3">${escapeXml(action.languageTag)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.TorchToggle -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_TORCH</code>""")
+                    sb.appendLine("""			<Int sr="arg0" val="${if (action.enabled) 1 else 0}"/>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.ClipboardWrite -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_SET_CLIPBOARD</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.textExpr)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.AppLaunchOrStop -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_LAUNCH_APP</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.packageName)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.NotificationAction -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_NOTIFY</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.title)}</Str>""")
+                    sb.appendLine("""			<Str sr="arg1" ve="3">${escapeXml(action.text)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.ShellOrShizukuCommand -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_RUN_SHELL</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.command)}</Str>""")
+                    sb.appendLine("""			<Int sr="arg2" val="${if (action.privilege == ShellPrivilegeLevel.ROOT) 1 else 0}"/>""")
+                    sb.appendLine("""			<Str sr="arg3" ve="3">${escapeXml(action.outputVar)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.StopTask -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_STOP</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.reason)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.PerformSubTask -> {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_PERFORM_TASK</code>""")
+                    sb.appendLine("""			<Str sr="arg0" ve="3">${escapeXml(action.ruleId)}</Str>""")
+                    sb.appendLine("""		</Action>""")
+                }
+                is ActionSpec.DeviceControlAction -> if (action.kind == DeviceControlKind.BRIGHTNESS) {
+                    sb.appendLine("""		<Action sr="act${actIdx++}" ve="7">""")
+                    sb.appendLine("""			<code>$CODE_BRIGHTNESS</code>""")
+                    sb.appendLine("""			<Int sr="arg0" val="${action.value.toIntOrNull() ?: 128}"/>""")
                     sb.appendLine("""		</Action>""")
                 }
                 else -> Unit

@@ -79,4 +79,35 @@ class AutomationXmlCodecTest {
         assertEquals(preset.cooldownSeconds, reimported.cooldownSeconds)
         assertEquals(IntentTargetKind.BROADCAST_RECEIVER, reimported.actions.filterIsInstance<ActionSpec.ExplicitBroadcastIntent>().single().target)
     }
+
+    @Test
+    fun roundTripsExtendedTaskerActionCodes() {
+        val rule = AutomationRule(
+            id = "tasker_full",
+            name = "TaskerFull",
+            triggers = listOf(TriggerSpec.WifiSsidState("Home*")),
+            actions = listOf(
+                ActionSpec.SetVariable("TMP", "1+2", isMath = true),
+                ActionSpec.ClearVariable("OLD"),
+                ActionSpec.HttpWebhookAction("https://example.com/hook", "POST", """{"a":1}"""),
+                ActionSpec.TextToSpeechSpeak("Hallo %TMP", "de-DE"),
+                ActionSpec.TorchToggle(true),
+                ActionSpec.ClipboardWrite("copied"),
+                ActionSpec.AppLaunchOrStop("com.example.app"),
+                ActionSpec.NotificationAction(NotificationOpKind.CREATE, title = "Alert", text = "Body"),
+                ActionSpec.ShellOrShizukuCommand("echo ok", ShellPrivilegeLevel.ROOT, "OUT"),
+                ActionSpec.PerformSubTask("sub_1"),
+                ActionSpec.DeviceControlAction(DeviceControlKind.BRIGHTNESS, "180"),
+                ActionSpec.StopTask("end"),
+            ),
+        )
+        val xml = AutomationXmlCodec.exportXml(listOf(rule))
+        val parsed = AutomationXmlCodec.importXml(xml).getOrThrow().single()
+        assertEquals(rule.actions.size, parsed.actions.size)
+        assertTrue(parsed.actions[0] is ActionSpec.SetVariable)
+        assertTrue(parsed.actions[2] is ActionSpec.HttpWebhookAction)
+        assertTrue(parsed.actions[8] is ActionSpec.ShellOrShizukuCommand)
+        assertEquals(ShellPrivilegeLevel.ROOT, (parsed.actions[8] as ActionSpec.ShellOrShizukuCommand).privilege)
+        assertTrue(parsed.actions[11] is ActionSpec.StopTask)
+    }
 }

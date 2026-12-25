@@ -9,8 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** Minimal key-value store abstraction for pure-JVM unit testing. */
 interface AutomationKeyValueStore {
@@ -25,14 +23,15 @@ class InMemoryAutomationStore : AutomationKeyValueStore {
 }
 
 /**
- * Event-driven Automation Engine with zero idle CPU polling, coroutine exit-cooldown
- * cancellation (re-entering a target app cancels pending disconnect timers), and a
- * 50-entry run history ring buffer.
+ * Event-driven Automation Engine with zero idle CPU polling, Tasker variables & control flow
+ * (`If/Else`, `Wait`, `ForLoop`, `StopTask`, `PerformSubTask`), coroutine exit-cooldown
+ * cancellation, and a 50-entry run history ring buffer.
  */
 class AutomationEngine(
     private val scope: CoroutineScope,
     private val executor: AutomationActionExecutor,
     private val ruleStore: AutomationRuleStore? = null,
+    val variables: AutomationVariableStore = AutomationVariableStore(),
 ) {
     private val _rules = MutableStateFlow<List<AutomationRule>>(ruleStore?.load() ?: emptyList())
     val rules: StateFlow<List<AutomationRule>> = _rules.asStateFlow()
@@ -55,6 +54,12 @@ class AutomationEngine(
         setRules(current)
     }
 
+    fun deleteRule(ruleId: String) {
+        pendingExitJobs.remove(ruleId)?.cancel()
+        activeRules.remove(ruleId)
+        setRules(_rules.value.filterNot { it.id == ruleId })
+    }
+
     fun setRuleEnabled(ruleId: String, enabled: Boolean) {
         val updated = _rules.value.map { if (it.id == ruleId) it.copy(enabled = enabled) else it }
         if (!enabled) {
@@ -65,16 +70,13 @@ class AutomationEngine(
     }
 
     suspend fun evaluate(event: AutomationEvent): List<AutomationRunRecord> {
+        variables.updateFromEvent(event)
         val executed = mutableListOf<AutomationRunRecord>()
         for (rule in _rules.value) {
             if (!rule.enabled) continue
             val matched = matchesAllTriggers(rule, event) && matchesAllConditions(rule, event)
             if (matched) {
-                val cancelledJob = pendingExitJobs.remove(rule.id)
-                if (cancelledJob != null) {
-                    cancelledJob.cancel()
-                    FaserfLogger.d(TAG, "Cancelled pending exit timer for rule ${rule.id}")
-                }
+                pendingExitJobs.remove(rule.id)?.cancel()
                 if (activeRules.add(rule.id)) {
                     executed.add(runActions(rule, rule.actions, phase = "enter", timestampMs = event.timestampMs))
                 }
@@ -118,22 +120,11 @@ class AutomationEngine(
         actions: List<ActionSpec>,
         phase: String,
         timestampMs: Long,
+        localVars: Map<String, String> = emptyMap(),
+        depth: Int = 0,
     ): AutomationRunRecord {
-        val steps = actions.map { action ->
-            if (action is ActionSpec.HaServiceCall && action.telegramApprovalRequired) {
-                ActionStepResult(
-                    actionSummary = "${action.domain}.${action.service}(${action.targetDevice})",
-                    succeeded = false,
-                    detail = "Telegram approval required for ${action.targetDevice}.",
-                    gatedByTelegram = true,
-                )
-            } else {
-                runCatching { executor.execute(rule, action) }.getOrElse { err ->
-                    FaserfLogger.w(TAG, "Action failed in rule ${rule.id}: ${err.message}", err)
-                    ActionStepResult(action::class.java.simpleName, false, err.message.orEmpty())
-                }
-            }
-        }
+        val steps = mutableListOf<ActionStepResult>()
+        executeBlock(rule, actions, localVars, steps, depth)
         val record = AutomationRunRecord(
             id = "${rule.id}_${phase}_$timestampMs",
             ruleId = rule.id,
@@ -144,6 +135,107 @@ class AutomationEngine(
         )
         _history.value = (_history.value + record).takeLast(MAX_HISTORY)
         return record
+    }
+
+    /** Executes an action list with control flow; returns `false` if [ActionSpec.StopTask] fired. */
+    private suspend fun executeBlock(
+        rule: AutomationRule,
+        actions: List<ActionSpec>,
+        localVars: Map<String, String>,
+        steps: MutableList<ActionStepResult>,
+        depth: Int,
+    ): Boolean {
+        if (depth > MAX_SUBTASK_DEPTH) {
+            steps.add(ActionStepResult("subtask_depth_limit", false, "Max depth $MAX_SUBTASK_DEPTH exceeded"))
+            return false
+        }
+        for (action in actions) {
+            when (action) {
+                is ActionSpec.SetVariable -> {
+                    val value = if (action.isMath) variables.evalMath(action.valueExpr) else variables.interpolate(action.valueExpr, localVars)
+                    variables.set(action.name, value)
+                    steps.add(ActionStepResult("var:${action.name}", true, value))
+                }
+                is ActionSpec.ClearVariable -> {
+                    variables.clear(action.name)
+                    steps.add(ActionStepResult("clear_var:${action.name}", true))
+                }
+                is ActionSpec.WaitDelay -> {
+                    val ms = action.millis.coerceIn(0L, 600_000L)
+                    delay(ms)
+                    steps.add(ActionStepResult("wait:${ms}ms", true))
+                }
+                is ActionSpec.IfBranch -> {
+                    val left = variables.interpolate(action.leftExpr, localVars)
+                    val right = variables.interpolate(action.rightExpr, localVars)
+                    val branch = if (compare(left, action.operator, right)) action.thenActions else action.elseActions
+                    if (!executeBlock(rule, branch, localVars, steps, depth + 1)) return false
+                }
+                is ActionSpec.ForLoop -> {
+                    val items = variables.interpolate(action.itemsExpr, localVars)
+                        .split(",")
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .take(action.maxIterations.coerceIn(1, 100))
+                    val varKey = AutomationVariableStore.normalizeName(action.itemVar)
+                    for (item in items) {
+                        val nextLocals = localVars + (varKey to item)
+                        if (!executeBlock(rule, action.bodyActions, nextLocals, steps, depth + 1)) return false
+                    }
+                }
+                is ActionSpec.StopTask -> {
+                    steps.add(ActionStepResult("stop", true, action.reason.ifBlank { "stopped" }))
+                    return false
+                }
+                is ActionSpec.PerformSubTask -> {
+                    val sub = _rules.value.firstOrNull { it.id == action.ruleId }
+                    if (sub == null) {
+                        steps.add(ActionStepResult("subtask:${action.ruleId}", false, "Not found"))
+                    } else {
+                        val subLocals = localVars + action.passParams.map { (k, v) ->
+                            AutomationVariableStore.normalizeName(k) to variables.interpolate(v, localVars)
+                        }.toMap()
+                        if (!executeBlock(sub, sub.actions, subLocals, steps, depth + 1)) return false
+                    }
+                }
+                is ActionSpec.HaServiceCall -> {
+                    if (action.telegramApprovalRequired) {
+                        steps.add(
+                            ActionStepResult(
+                                actionSummary = "${action.domain}.${action.service}(${action.targetDevice})",
+                                succeeded = false,
+                                detail = "Telegram approval required for ${action.targetDevice}.",
+                                gatedByTelegram = true,
+                            ),
+                        )
+                    } else {
+                        val res = runCatching { executor.execute(rule, action) }.getOrElse { err ->
+                            FaserfLogger.w(TAG, "Action failed in rule ${rule.id}: ${err.message}", err)
+                            ActionStepResult(action::class.java.simpleName, false, err.message.orEmpty())
+                        }
+                        steps.add(res)
+                    }
+                }
+                else -> {
+                    val res = runCatching { executor.execute(rule, action) }.getOrElse { err ->
+                        FaserfLogger.w(TAG, "Action failed in rule ${rule.id}: ${err.message}", err)
+                        ActionStepResult(action::class.java.simpleName, false, err.message.orEmpty())
+                    }
+                    steps.add(res)
+                }
+            }
+        }
+        return true
+    }
+
+    private fun compare(left: String, op: CompareOperator, right: String): Boolean = when (op) {
+        CompareOperator.EQUALS -> left.equals(right, ignoreCase = true)
+        CompareOperator.NOT_EQUALS -> !left.equals(right, ignoreCase = true)
+        CompareOperator.CONTAINS -> left.contains(right, ignoreCase = true)
+        CompareOperator.REGEX -> runCatching { Regex(right, RegexOption.IGNORE_CASE).containsMatchIn(left) }.getOrDefault(false)
+        CompareOperator.GREATER_THAN -> (left.toDoubleOrNull() ?: 0.0) > (right.toDoubleOrNull() ?: 0.0)
+        CompareOperator.LESS_THAN -> (left.toDoubleOrNull() ?: 0.0) < (right.toDoubleOrNull() ?: 0.0)
+        CompareOperator.IS_SET -> left.isNotBlank() && !left.startsWith("%")
     }
 
     private fun matchesAllTriggers(rule: AutomationRule, ev: AutomationEvent): Boolean =
@@ -168,7 +260,8 @@ class AutomationEngine(
             ev.bluetoothDevice.contains(trigger.deviceNameOrAddress, ignoreCase = true)
         is TriggerSpec.ScreenLifecycle -> ev.screenOn == trigger.screenOn
         TriggerSpec.BootCompleted -> ev.isBoot
-        is TriggerSpec.TimeScheduleCron -> false
+        is TriggerSpec.TimeScheduleCron ->
+            ev.cronFiredExpression.isNotBlank() && ev.cronFiredExpression == trigger.expression
         is TriggerSpec.ShortcutOrNfcTrigger -> ev.shortcutOrNfcId == trigger.triggerId
         is TriggerSpec.HaEntityStateTrigger ->
             ev.haEntityId == trigger.entityId && ev.haEntityState.equals(trigger.equalsState, ignoreCase = true)
@@ -179,6 +272,22 @@ class AutomationEngine(
         is TriggerSpec.DbfDepartureAlert ->
             (trigger.stationName.isBlank() || ev.dbfStationName.contains(trigger.stationName, ignoreCase = true)) &&
                 ev.dbfDelayMinutes >= trigger.minDelayMinutes
+        is TriggerSpec.GeofenceRegion -> ev.geofenceId == trigger.id && ev.geofenceEntered == trigger.onEnter
+        is TriggerSpec.SensorGesture -> ev.sensorGesture == trigger.kind && (ev.sensorValue == null || ev.sensorValue >= trigger.threshold)
+        is TriggerSpec.ActivityTransition -> ev.activityName.equals(trigger.activity, ignoreCase = true)
+        is TriggerSpec.CalendarEventActive ->
+            ev.calendarEventTitle.isNotBlank() && ev.calendarEventTitle.contains(trigger.titlePattern, ignoreCase = true)
+        is TriggerSpec.HardwareState -> ev.hardwareState == trigger.kind && ev.hardwareActive == trigger.active
+        is TriggerSpec.ClipboardChanged ->
+            ev.clipboardText.isNotBlank() && (trigger.containsPattern.isBlank() || ev.clipboardText.contains(trigger.containsPattern, ignoreCase = true))
+        is TriggerSpec.CustomBroadcastReceived ->
+            ev.broadcastAction == trigger.action && (trigger.extraContains.isBlank() || ev.notificationText.contains(trigger.extraContains, ignoreCase = true))
+        is TriggerSpec.AppLifecycle ->
+            ev.appLifecycleEvent.equals(trigger.event, ignoreCase = true) &&
+                (trigger.packagePattern.isBlank() || matchesGlob(ev.foregroundPackage, trigger.packagePattern))
+        is TriggerSpec.QuickTileTapped -> ev.quickTileSlot == trigger.tileSlot
+        is TriggerSpec.VoiceCommandTrigger ->
+            ev.voiceCommand.isNotBlank() && ev.voiceCommand.contains(trigger.phrase, ignoreCase = true)
     }
 
     private fun matchesAllConditions(rule: AutomationRule, ev: AutomationEvent): Boolean =
@@ -196,6 +305,7 @@ class AutomationEngine(
     companion object {
         private const val TAG = "AutomationEngine"
         const val MAX_HISTORY = 50
+        private const val MAX_SUBTASK_DEPTH = 8
 
         fun matchesGlob(value: String, patternSpec: String): Boolean {
             if (patternSpec.isBlank()) return false
@@ -210,51 +320,20 @@ class AutomationEngine(
     }
 }
 
-/** Lightweight JSON persistence store for rule metadata & enabled flags. */
+/** Schema-versioned full JSON persistence store for [AutomationRule] definitions. */
 class AutomationRuleStore(private val store: AutomationKeyValueStore) {
     fun save(rules: List<AutomationRule>) {
-        val arr = JSONArray()
-        rules.forEach { r ->
-            arr.put(
-                JSONObject()
-                    .put("id", r.id)
-                    .put("name", r.name)
-                    .put("description", r.description)
-                    .put("domain", r.domain.name)
-                    .put("enabled", r.enabled)
-                    .put("is_preset", r.isPreset)
-                    .put("cooldown_s", r.cooldownSeconds),
-            )
-        }
-        store.putString(KEY_RULES, arr.toString())
+        store.putString(KEY_RULES, AutomationRuleCodec.encodeRules(rules))
     }
 
-    fun load(): List<AutomationRule> {
-        val raw = store.getString(KEY_RULES, "")
-        if (raw.isBlank()) return emptyList()
-        return runCatching {
-            val arr = JSONArray(raw)
-            (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                val id = o.optString("id").trim()
-                if (id.isEmpty()) return@mapNotNull null
-                AutomationRule(
-                    id = id,
-                    name = o.optString("name", id),
-                    description = o.optString("description"),
-                    domain = runCatching { AutomationDomain.valueOf(o.optString("domain")) }
-                        .getOrDefault(AutomationDomain.DEVICE),
-                    enabled = o.optBoolean("enabled", false),
-                    isPreset = o.optBoolean("is_preset", false),
-                    cooldownSeconds = o.optInt("cooldown_s", 0),
-                )
-            }
-        }.onFailure { err ->
-            FaserfLogger.w("AutomationRuleStore", "Failed loading rules: ${err.message}", err)
-        }.getOrDefault(emptyList())
+    fun load(): List<AutomationRule> = runCatching {
+        AutomationRuleCodec.decodeRules(store.getString(KEY_RULES, ""))
+    }.getOrElse { err ->
+        FaserfLogger.w("AutomationRuleStore", "Failed to decode rules: ${err.message}", err)
+        emptyList()
     }
 
     companion object {
-        private const val KEY_RULES = "faserf_automation_rules_v1"
+        private const val KEY_RULES = "automation_rules_v1"
     }
 }

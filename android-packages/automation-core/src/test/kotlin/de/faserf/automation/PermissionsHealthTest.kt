@@ -46,6 +46,20 @@ class PermissionsHealthTest {
     @Test
     fun fullFleetTelephonyPermissionIsFlaggedCorrectly() {
         assertTrue(AutomationPermissionId.TELEPHONY_CALL_SMS.requiredForFullFleetOnly)
+        assertTrue(AutomationPermissionId.SMS_RECEIVE_SEND.requiredForFullFleetOnly)
+        assertTrue(AutomationPermissionId.ALL_FILES_STORAGE.requiredForFullFleetOnly)
         assertFalse(AutomationPermissionId.ACCESSIBILITY.requiredForFullFleetOnly)
+    }
+
+    @Test
+    fun buildsFullAutoGrantCommandsForFullFleet() {
+        val cmds = PermissionsHealthInspector.buildAutoGrantCommands(
+            packageName = "de.fabiseitz.launcher",
+            isFullFleet = true,
+        )
+        assertTrue(cmds.any { it.contains("WRITE_SECURE_SETTINGS") })
+        assertTrue(cmds.any { it.contains("ACCESS_BACKGROUND_LOCATION") })
+        assertTrue(cmds.any { it.contains("RECEIVE_SMS") })
+        assertTrue(cmds.any { it.contains("MANAGE_EXTERNAL_STORAGE allow") })
     }
 }

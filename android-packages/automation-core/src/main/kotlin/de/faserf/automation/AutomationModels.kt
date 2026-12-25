@@ -31,6 +31,85 @@ enum class MediaActionKind {
     PREVIOUS,
 }
 
+enum class CompareOperator {
+    EQUALS,
+    NOT_EQUALS,
+    CONTAINS,
+    REGEX,
+    GREATER_THAN,
+    LESS_THAN,
+    IS_SET,
+}
+
+enum class SensorGestureKind {
+    SHAKE,
+    FACE_DOWN,
+    PROXIMITY_NEAR,
+    LIGHT_LUX_BELOW,
+}
+
+enum class HardwareStateKind {
+    HEADSET_PLUGGED,
+    USB_CONNECTED,
+    DOCKED,
+    POWER_AC,
+    AIRPLANE_MODE,
+}
+
+enum class AutoInputKind {
+    CLICK_TEXT,
+    CLICK_ID,
+    SWIPE,
+    TYPE_TEXT,
+    GLOBAL_ACTION,
+}
+
+enum class DeviceSettingNamespace {
+    SYSTEM,
+    SECURE,
+    GLOBAL,
+}
+
+enum class DeviceControlKind {
+    BRIGHTNESS,
+    SCREEN_TIMEOUT,
+    AUTO_ROTATE,
+    LOCK_SCREEN,
+    VIBRATE,
+    RING_MODE,
+    WIFI_TOGGLE,
+    BLUETOOTH_TOGGLE,
+    AIRPLANE_MODE,
+}
+
+enum class FileOperationKind {
+    READ,
+    WRITE,
+    APPEND,
+    DELETE,
+    LIST,
+}
+
+enum class NotificationOpKind {
+    CREATE,
+    CANCEL,
+    REPLY,
+    CLICK_BUTTON,
+}
+
+enum class CallControlKind {
+    ANSWER,
+    END,
+    SILENCE,
+}
+
+enum class ShellPrivilegeLevel {
+    AUTO,
+    SHIZUKU,
+    ADB,
+    ROOT,
+}
+
 sealed interface TriggerSpec {
     data class WifiSsidState(val ssidPattern: String, val inverted: Boolean = false) : TriggerSpec
     data class NetworkTransport(val transport: String, val connected: Boolean = true) : TriggerSpec
@@ -47,6 +126,16 @@ sealed interface TriggerSpec {
     data class TelephonyCallSmsTrigger(val incomingCall: Boolean = true, val smsContains: String = "") : TriggerSpec
     data class TailscaleVpnState(val connected: Boolean) : TriggerSpec
     data class DbfDepartureAlert(val stationName: String = "", val minDelayMinutes: Int = 5) : TriggerSpec
+    data class GeofenceRegion(val id: String, val lat: Double, val lon: Double, val radiusMeters: Float = 150f, val onEnter: Boolean = true) : TriggerSpec
+    data class SensorGesture(val kind: SensorGestureKind, val threshold: Float = 12f) : TriggerSpec
+    data class ActivityTransition(val activity: String) : TriggerSpec
+    data class CalendarEventActive(val titlePattern: String, val calendarName: String = "") : TriggerSpec
+    data class HardwareState(val kind: HardwareStateKind, val active: Boolean = true) : TriggerSpec
+    data class ClipboardChanged(val containsPattern: String = "") : TriggerSpec
+    data class CustomBroadcastReceived(val action: String, val extraContains: String = "") : TriggerSpec
+    data class AppLifecycle(val event: String, val packagePattern: String = "") : TriggerSpec
+    data class QuickTileTapped(val tileSlot: Int) : TriggerSpec
+    data class VoiceCommandTrigger(val phrase: String) : TriggerSpec
 }
 
 sealed interface ConditionSpec {
@@ -89,6 +178,53 @@ sealed interface ActionSpec {
     data class ShieldDnsPause(val durationMinutes: Int = 15) : ActionSpec
     data class OpenWrtAction(val action: String, val target: String = "") : ActionSpec
     data class PaperlessUpload(val tag: String = "") : ActionSpec
+    // Tasker 1:1 Control Flow & Variables
+    data class SetVariable(val name: String, val valueExpr: String, val isMath: Boolean = false) : ActionSpec
+    data class ClearVariable(val name: String) : ActionSpec
+    data class IfBranch(
+        val leftExpr: String,
+        val operator: CompareOperator,
+        val rightExpr: String = "",
+        val thenActions: List<ActionSpec> = emptyList(),
+        val elseActions: List<ActionSpec> = emptyList(),
+    ) : ActionSpec
+    data class WaitDelay(val millis: Long) : ActionSpec
+    data class ForLoop(
+        val itemsExpr: String,
+        val itemVar: String = "ITEM",
+        val bodyActions: List<ActionSpec> = emptyList(),
+        val maxIterations: Int = 100,
+    ) : ActionSpec
+    data class StopTask(val reason: String = "") : ActionSpec
+    data class PerformSubTask(val ruleId: String, val passParams: Map<String, String> = emptyMap()) : ActionSpec
+    // Tasker 1:1 Device, AutoInput, File, Notification, Comms & Shell Actions
+    data class UiAutoInput(val kind: AutoInputKind, val target: String, val text: String = "") : ActionSpec
+    data class SystemSettingWrite(val namespace: DeviceSettingNamespace, val key: String, val valueExpr: String) : ActionSpec
+    data class DeviceControlAction(val kind: DeviceControlKind, val value: String = "") : ActionSpec
+    data class TextToSpeechSpeak(val textExpr: String, val languageTag: String = "de-DE", val stream: String = "music") : ActionSpec
+    data class ClipboardWrite(val textExpr: String) : ActionSpec
+    data class FileOperation(val kind: FileOperationKind, val pathOrUri: String, val contentOrTargetVar: String = "") : ActionSpec
+    data class NotificationAction(
+        val kind: NotificationOpKind,
+        val channel: String = "automation",
+        val title: String = "",
+        val text: String = "",
+        val ongoing: Boolean = false,
+        val notificationId: Int = 4200,
+    ) : ActionSpec
+    data class AppLaunchOrStop(val packageName: String, val stop: Boolean = false, val launchInFreeform: Boolean = false) : ActionSpec
+    data class SendSmsAction(val phoneNumber: String, val messageExpr: String) : ActionSpec
+    data class CallControlAction(val kind: CallControlKind) : ActionSpec
+    data class ShellOrShizukuCommand(
+        val command: String,
+        val privilege: ShellPrivilegeLevel = ShellPrivilegeLevel.AUTO,
+        val outputVar: String = "",
+    ) : ActionSpec
+    data class FloatingOverlayScene(
+        val title: String,
+        val body: String,
+        val timeoutSec: Int = 8,
+    ) : ActionSpec
 
     companion object {
         private val SENSITIVE_HOSTS = listOf("gaming_pc", "fabian_pc", "fabian-pc")
@@ -142,6 +278,20 @@ data class AutomationEvent(
     val tailscaleConnected: Boolean = false,
     val dbfStationName: String = "",
     val dbfDelayMinutes: Int = 0,
+    val geofenceId: String = "",
+    val geofenceEntered: Boolean? = null,
+    val sensorGesture: SensorGestureKind? = null,
+    val sensorValue: Float? = null,
+    val activityName: String = "",
+    val calendarEventTitle: String = "",
+    val hardwareState: HardwareStateKind? = null,
+    val hardwareActive: Boolean? = null,
+    val clipboardText: String = "",
+    val broadcastAction: String = "",
+    val appLifecycleEvent: String = "",
+    val quickTileSlot: Int? = null,
+    val voiceCommand: String = "",
+    val cronFiredExpression: String = "",
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
