@@ -104,4 +104,15 @@ class AdaptiveViewportMetricsTest {
         assertTrue(bubble.isFloatingBubbleViewport)
         assertFalse(bubble.supportsTwoPaneDetail)
     }
+
+    @Test
+    fun iconScaleStrictlyIncreasesAcrossPresetsOnStandardPhone() {
+        val phone = AdaptiveViewportCalculator.compute(widthDp = 412, heightDp = 915, densityDpi = 420)
+        listOf(4 to 5, 5 to 6).forEach { (cols, rows) ->
+            val small = phone.computeCellMetrics(availableWidthDp = 384f, availableHeightDp = 640f, overrideColumns = cols, overrideRows = rows, iconScale = 0.8f).iconSizeDp
+            val normal = phone.computeCellMetrics(availableWidthDp = 384f, availableHeightDp = 640f, overrideColumns = cols, overrideRows = rows, iconScale = 1.0f).iconSizeDp
+            val large = phone.computeCellMetrics(availableWidthDp = 384f, availableHeightDp = 640f, overrideColumns = cols, overrideRows = rows, iconScale = 1.2f).iconSizeDp
+            assertTrue("Expected $small < $normal < $large for ${cols}x$rows", small < normal && normal < large)
+        }
+    }
 }

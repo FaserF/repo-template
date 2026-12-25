@@ -239,13 +239,15 @@ object AdaptiveViewportCalculator {
         val verticalBudgetForIcon = (cellH - (if (showLabelFits) labelAllowanceDp + 3f else 4f)).coerceAtLeast(24f)
         val horizontalBudgetForIcon = (cellW - 4f).coerceAtLeast(24f)
 
-        val rawIcon = min(horizontalBudgetForIcon, verticalBudgetForIcon) * 0.90f * iconScale.coerceIn(0.75f, 1.25f)
-        val maxReasonableIcon = when {
-            cols >= 7 -> 54f
-            metrics.smallestWidthDp >= 520 -> 64f
-            else -> 66f
+        val baseCap = when {
+            cols >= 7 -> 46f
+            cols >= 6 -> 50f
+            cols >= 5 -> 54f
+            else -> 58f
         }
-        val iconDp = rawIcon.coerceIn(28f, maxReasonableIcon)
+        val baseIcon = min(horizontalBudgetForIcon, verticalBudgetForIcon * 0.80f).coerceIn(28f, baseCap)
+        val maxCellFit = min(horizontalBudgetForIcon, verticalBudgetForIcon).coerceAtLeast(32f)
+        val iconDp = (baseIcon * iconScale.coerceIn(0.75f, 1.25f)).coerceIn(24f, maxCellFit)
         val tileW = (cellW - 2f).coerceAtLeast(iconDp + 4f)
         val badgeDp = (iconDp * 0.34f).coerceIn(12f, 20f)
         val labelSp = (floor(11.5f * (cellW / 80f).coerceIn(0.84f, 1.08f) * 2f) / 2f).coerceIn(9.5f, 12.5f)
