@@ -249,6 +249,7 @@ def _compute_efficiency(
     cur_chain = list(((fs_cfg.get("readonly_audit_chains") or {}).get("default")) or ["omniroute", "agx", "hermes", "local_flash"])
     cur_timeouts = dict(fs_cfg.get("backend_timeouts_s") or {})
     healthy_ext = [b["backend"] for b in backends if b["backend"] in _EXTERNAL_BACKENDS and b["health"] == "healthy" and b["calls"] >= 2]
+    failing_set = {b["backend"] for b in backends if b["backend"] in _EXTERNAL_BACKENDS and b["calls"] >= 3 and b["success_pct"] <= 20.0}
     for b in backends:
         be = b["backend"]
         if be in _EXTERNAL_BACKENDS and b["calls"] >= 3 and b["success_pct"] <= 20.0:
@@ -259,19 +260,24 @@ def _compute_efficiency(
                 "detail": f"{b['fail']}/{b['calls']} failed ({b['timeouts']} timeouts, {b['wasted_ms']}ms wasted).",
                 "metric": f"{b['success_pct']}% ok",
             })
-            if healthy_ext and be in cur_chain and cur_chain.index(be) < len(cur_chain) - 1:
-                reordered = [x for x in cur_chain if x != be and x != "local_flash"] + [be]
-                if "local_flash" in cur_chain:
-                    reordered.append("local_flash")
-                tuning.append({
-                    "id": f"demote_{be}",
-                    "title": f"Move {be} to end of readonly audit chain",
-                    "reason": f"{be} had only {b['success_pct']}% success across {b['calls']} calls.",
-                    "config_key": "modules.fswarm.readonly_audit_chains.default",
-                    "current_value": cur_chain,
-                    "suggested_value": reordered,
-                    "safe_auto": True,
-                })
+            # Only demote `be` when a non-failing backend sits behind it in the chain.
+            if healthy_ext and be in cur_chain:
+                be_idx = cur_chain.index(be)
+                non_fail_after = [x for x in cur_chain[be_idx + 1:] if x != "local_flash" and x not in failing_set]
+                if non_fail_after:
+                    reordered = [x for x in cur_chain if x != be and x != "local_flash"] + [be]
+                    if "local_flash" in cur_chain:
+                        reordered.append("local_flash")
+                    if reordered != cur_chain:
+                        tuning.append({
+                            "id": f"demote_{be}",
+                            "title": f"Move {be} to end of readonly audit chain",
+                            "reason": f"{be} had only {b['success_pct']}% success across {b['calls']} calls.",
+                            "config_key": "modules.fswarm.readonly_audit_chains.default",
+                            "current_value": cur_chain,
+                            "suggested_value": reordered,
+                            "safe_auto": True,
+                        })
         if be in _EXTERNAL_BACKENDS and b["timeouts"] >= 2 and b["timeouts"] / max(1, b["calls"]) >= 0.4:
             cur_to = int(cur_timeouts.get(be, 40))
             if cur_to > 20:

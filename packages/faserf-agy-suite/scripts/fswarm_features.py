@@ -40,15 +40,15 @@ DEFAULT_MODEL_HINTS: dict[str, str] = {
 }
 
 DEFAULT_READONLY_AUDIT_CHAINS: dict[str, list[str]] = {
-    "docs": ["omniroute", "agx", "hermes", "local_flash"],
-    "security": ["omniroute", "agx", "hermes", "local_flash"],
-    "default": ["omniroute", "agx", "hermes", "local_flash"],
+    "docs": ["omniroute", "hermes", "agx", "local_flash"],
+    "security": ["omniroute", "hermes", "agx", "local_flash"],
+    "default": ["omniroute", "hermes", "agx", "local_flash"],
 }
 
 DEFAULT_BACKEND_TIMEOUTS_S: dict[str, int] = {
-    "agx": 40,
-    "hermes": 25,
-    "omniroute": 60,
+    "agx": 30,
+    "hermes": 55,
+    "omniroute": 50,
     "paseo": 90,
     "remote_a2a": 60,
 }
@@ -95,6 +95,8 @@ _FAST_FAIL_MARKERS: tuple[str, ...] = (
     "status=failed",
     "timed out and was cancelled",
     "timed out after",
+    "worker stalled",
+    "elapsed=0.0",
     "mcp error: terminated",
     ": terminated",
 )

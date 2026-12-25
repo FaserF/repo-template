@@ -269,7 +269,7 @@ def exec_hermes(
     fallback_keys = ("code-architect", "research", "infra", "default") if domain in ("security", "docs", "coding") else ("default", "research")
     specialist = str(profiles.get(domain) or next((profiles[k] for k in fallback_keys if profiles.get(k)), "") or domain)
     call_hub = mcphub_fn or call_mcphub_tool
-    eff_timeout = max(8, min(timeout_s, 35 if task.get("read_only") else 120))
+    eff_timeout = max(8, min(timeout_s, 55 if task.get("read_only") else 120))
     res = call_hub(
         tool,
         {"specialist": specialist, "prompt": _prompt_with_repo(task, repo), "async_mode": False, "mirror_to_telegram": False},

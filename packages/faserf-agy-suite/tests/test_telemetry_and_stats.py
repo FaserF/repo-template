@@ -175,7 +175,7 @@ def test_tuning_suggestion_and_apply(monkeypatch) -> None:
     res = stats_engine.apply_tuning_suggestion("timeout_agx", time_range="24h")
     assert res["ok"] is True
     updated_cfg = config_store.load_config(include_env=False)
-    assert updated_cfg["modules"]["fswarm"]["backend_timeouts_s"]["agx"] == 21
+    assert updated_cfg["modules"]["fswarm"]["backend_timeouts_s"]["agx"] == 15
 
 
 def test_cli_mcp_statusline_and_pg_sync_redaction(monkeypatch, capsys) -> None:
@@ -257,4 +257,15 @@ def test_optimizations_quoted_args_mcp_32602_and_fast_fail(monkeypatch, tmp_path
     assert fswarm_features.is_deterministic_infra_error("AGX task ended with status=failed")
     assert fswarm_features.is_deterministic_infra_error("Jarvis MCP Error: HTTP 400: bad request")
     assert fswarm_features.is_deterministic_infra_error("Jarvis MCP Error: terminated")
+    assert fswarm_features.is_deterministic_infra_error("AGX worker stalled (elapsed=0.0)")
+
+    # 4. No-op tuning suggestion (current == suggested) must never be emitted
+    now_ts = int(time.time())
+    for i in range(4):
+        telemetry_store.record_event(category="fswarm", action="dispatch", backend="hermes", status="failed", ok=False, elapsed_ms=30000, wasted_ms=30000, ts=now_ts - i * 5)
+    for i in range(3):
+        telemetry_store.record_event(category="fswarm", action="dispatch", backend="omniroute", status="ok", ok=True, elapsed_ms=2000, saved_tokens=2000, ts=now_ts - i * 5)
+    st_tune = stats_engine.compute_stats(time_range="24h", include_external=False)
+    for sug in st_tune["efficiency"]["tuning_suggestions"]:
+        assert sug["current_value"] != sug["suggested_value"]
 

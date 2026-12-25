@@ -418,7 +418,7 @@ def test_quality_guard_rejects_async_receipt_and_hermes_security_fallback(monkey
         cfg=cfg,
         force_mode="zero_host_dag",
     )
-    assert plan["tasks"][0]["fallback_chain"] == ["omniroute", "agx", "hermes", "local_flash"]
+    assert plan["tasks"][0]["fallback_chain"] == ["omniroute", "hermes", "agx", "local_flash"]
     assert plan["tasks"][0]["model_hint"] == "auto/coding"
 
     # Reject raw RAG dump on code reviews & never call hermes_rag_tool fallback for security audits
@@ -482,6 +482,6 @@ def test_readonly_audit_chains_configurable(tmp_path: Path, monkeypatch) -> None
     monkeypatch.setenv("AGY_SUITE_DATA_DIR", str(tmp_path))
     cfg = _sample_cfg()
     s = [{"id": "a-audit-security-guard", "title": "Sec", "prompt": "check", "domain": "security", "read_only": True}]
-    assert fswarm_orchestrator.plan_fswarm("audit", subtasks=s, cfg=cfg, force_mode="zero_host_dag")["tasks"][0]["fallback_chain"] == ["omniroute", "agx", "hermes", "local_flash"]
+    assert fswarm_orchestrator.plan_fswarm("audit", subtasks=s, cfg=cfg, force_mode="zero_host_dag")["tasks"][0]["fallback_chain"] == ["omniroute", "hermes", "agx", "local_flash"]
     cfg["modules"]["fswarm"]["readonly_audit_chains"] = {"security": ["agx", "omniroute"]}
     assert fswarm_orchestrator.plan_fswarm("audit", subtasks=s, cfg=cfg, force_mode="zero_host_dag", strict_zero_host=True)["tasks"][0]["fallback_chain"] == ["agx", "omniroute"]

@@ -228,6 +228,11 @@ def exec_agx(
                         errs = "; ".join(str(e) for e in (data.get("errors") or []))[:180]
                         last_err = RuntimeError(f"AGX task {task_id} ({model}) ended with status={state}" + (f": {errs}" if errs else ""))
                         break
+                    if state == "running":
+                        if "elapsed" in data and float(data.get("elapsed") or 0.0) == 0.0 and int(data.get("round_count") or 0) == 0 and not str(data.get("conversation_id") or "").strip():
+                            if cancel_tool:
+                                call_hub(cancel_tool, {"task_id": task_id}, timeout_s=5)
+                            raise RuntimeError(f"AGX worker stalled (task {task_id} on {model} stayed at elapsed=0.0); cancelled")
                     preview = str(data.get("live_text_preview") or "").lower()
                     if "seem to be encountering an error" in preview:
                         if cancel_tool:
