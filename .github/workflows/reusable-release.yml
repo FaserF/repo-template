@@ -60,11 +60,16 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v10' }}
         run: |
           SCRIPT="scripts/release_packaging.py"
           if [ ! -f "$SCRIPT" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/release_packaging.py" -o /tmp/release_packaging.py
+            if ! curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 \
+              "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/release_packaging.py" \
+              -o /tmp/release_packaging.py; then
+              gh api "repos/FaserF/repo-template/contents/scripts/release_packaging.py?ref=${TPL_REF}" \
+                -H "Accept: application/vnd.github.raw+json" > /tmp/release_packaging.py
+            fi
             SCRIPT="/tmp/release_packaging.py"
           fi
           python3 "$SCRIPT" resolve-plan
@@ -79,7 +84,7 @@ jobs:
     with:
       tier: ${{ needs.resolve-plan.outputs.ci_tier }}
       run_live_e2e: ${{ needs.resolve-plan.outputs.run_live_e2e }}
-      template_ref: ${{ inputs.template_ref || 'v8' }}
+      template_ref: ${{ inputs.template_ref || 'v10' }}
       min_coverage: ${{ inputs.min_coverage }}
       runner: ${{ inputs.runner }}
     secrets: inherit
@@ -93,7 +98,7 @@ jobs:
     uses: ./.github/workflows/reusable-ai-verify.yml
     with:
       target_version: ${{ inputs.version_override || inputs.tag_name }}
-      template_ref: ${{ inputs.template_ref || 'v8' }}
+      template_ref: ${{ inputs.template_ref || 'v10' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
@@ -149,9 +154,12 @@ jobs:
             elif [ -f ".github/scripts/$f" ]; then
               cp ".github/scripts/$f" "/tmp/fleet-scripts/$f"
             else
-              curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 \
+              if ! curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 \
                 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v10' }}/scripts/$f" \
-                -o "/tmp/fleet-scripts/$f" || { echo "::error::Failed to download release helper $f"; exit 1; }
+                -o "/tmp/fleet-scripts/$f"; then
+                gh api "repos/FaserF/repo-template/contents/scripts/$f?ref=${{ inputs.template_ref || 'v10' }}" \
+                  -H "Accept: application/vnd.github.raw+json" > "/tmp/fleet-scripts/$f" || { echo "::error::Failed to download release helper $f"; exit 1; }
+              fi
             fi
           done
           cp /tmp/fleet-scripts/github_api.py /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
