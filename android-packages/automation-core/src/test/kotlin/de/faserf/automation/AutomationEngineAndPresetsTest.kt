@@ -3,6 +3,7 @@ package de.faserf.automation
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,7 +15,7 @@ class AutomationEngineAndPresetsTest {
     @Test
     fun allPresetsAreDisabledByDefaultAndHaveZeroHardcodedSsids() {
         val presets = SmartAutomationPresets.all()
-        assertEquals(19, presets.size)
+        assertEquals(27, presets.size)
         assertTrue(presets.all { !it.enabled && it.isPreset })
         assertTrue(SmartAutomationPresets.defaultTailscalePackages.size >= 34)
 
@@ -160,5 +161,58 @@ class AutomationEngineAndPresetsTest {
         store.save(expected)
         val loaded = store.load()
         assertEquals(expected, loaded)
+    }
+
+    @Test
+    fun daysOfWeekUrlDomainBedtimeHaNumericAndConfirmationGateWork() = runTest {
+        val executed = mutableListOf<String>()
+        var pendingConfirm: (() -> Unit)? = null
+        val engine = AutomationEngine(
+            scope = this,
+            executor = { rule, _ ->
+                executed.add(rule.id)
+                ActionStepResult(rule.id, true)
+            },
+            confirmationRequester = { _, approve ->
+                pendingConfirm = approve
+                true
+            },
+        )
+        val confirmRule = SmartAutomationPresets.all("MyHome")
+            .first { it.id == SmartAutomationPresetsPower.PRESET_BEDTIME_WEEKDAYS }
+            .copy(enabled = true, confirmBeforeRun = true)
+        val urlRule = SmartAutomationPresets.all("MyHome")
+            .first { it.id == SmartAutomationPresetsPower.PRESET_TAILSCALE_ONDEMAND_PWA }
+            .copy(enabled = true, triggers = listOf(TriggerSpec.UrlDomainMatch(listOf("*.internal.example"), 120)))
+        val simRule = SmartAutomationPresets.all("MyHome")
+            .first { it.id == SmartAutomationPresetsPower.PRESET_DUAL_SIM_DATA_FAILOVER }
+            .copy(enabled = true, triggers = listOf(TriggerSpec.HaNumericThreshold("sensor.data_remaining", CompareOperator.LESS_THAN, 1.0)))
+        engine.setRules(listOf(confirmRule, urlRule, simRule))
+
+        // Fri should NOT trigger Sun-Thu bedtime rule
+        engine.evaluate(AutomationEvent(cronFiredExpression = "23:59|FRI", dayOfWeek = "FRI", isAtHomeWifi = true))
+        assertTrue(executed.isEmpty())
+
+        // Tue SHOULD queue confirmation instead of executing immediately
+        engine.evaluate(AutomationEvent(cronFiredExpression = "23:59|TUE", dayOfWeek = "TUE", isAtHomeWifi = true))
+        assertTrue("Expected empty before confirm, got $executed", executed.isEmpty())
+        assertTrue("Expected pendingConfirm to be queued", pendingConfirm != null)
+        pendingConfirm?.invoke()
+        advanceTimeBy(10L)
+        advanceUntilIdle()
+        assertTrue("Expected ${confirmRule.id} in $executed", executed.contains(confirmRule.id))
+
+        // Away URL match triggers On-Demand VPN
+        engine.evaluate(AutomationEvent(activeUrlOrDomain = "app.internal.example", isAtHomeWifi = false))
+        assertTrue(executed.contains(urlRule.id))
+
+        // HA numeric data cap <= 0 triggers Dual-SIM failover
+        engine.evaluate(AutomationEvent(haEntityId = "sensor.data_remaining", haNumericValue = 0.0))
+        assertTrue(executed.contains(simRule.id))
+
+        // Codec round-trip preserves confirmation & new types
+        val store = AutomationRuleStore(InMemoryAutomationStore())
+        store.save(listOf(confirmRule, urlRule, simRule))
+        assertEquals(listOf(confirmRule, urlRule, simRule), store.load())
     }
 }

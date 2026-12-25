@@ -79,6 +79,8 @@ object SmartAutomationPresetsExtra {
             ),
             actions = listOf(
                 ActionSpec.DeviceControlAction(DeviceControlKind.AIRPLANE_MODE, "off"),
+                ActionSpec.AudioVolumeDnd(AudioControlKind.DISABLE_DND),
+                ActionSpec.DeviceControlAction(DeviceControlKind.BATTERY_SAVER, "off"),
                 ActionSpec.WaitForNetwork(timeoutSeconds = 20, requireWifi = false),
                 ActionSpec.HaServiceCall("cover", "set_cover_position", targetDevice = "", data = mapOf("position" to "30")),
                 ActionSpec.HaServiceCall("light", "turn_on", targetDevice = "", data = mapOf("brightness_pct" to "35")),

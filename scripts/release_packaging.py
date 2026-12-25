@@ -475,26 +475,9 @@ def cmd_sync_target() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "command",
-        choices=(
-            "deprecation-notice",
-            "hacs-zip",
-            "jellyfin-zip",
-            "sha256sums",
-            "sync-target",
-            "resolve-plan",
-        ),
-    )
+    parser.add_argument("command", choices=("deprecation-notice", "hacs-zip", "jellyfin-zip", "sha256sums", "sync-target", "resolve-plan"))
     args = parser.parse_args(argv)
-    dispatch = {
-        "deprecation-notice": cmd_deprecation_notice,
-        "hacs-zip": cmd_hacs_zip,
-        "jellyfin-zip": cmd_jellyfin_zip,
-        "sha256sums": cmd_sha256sums,
-        "sync-target": cmd_sync_target,
-        "resolve-plan": cmd_resolve_plan,
-    }
+    dispatch = {"deprecation-notice": cmd_deprecation_notice, "hacs-zip": cmd_hacs_zip, "jellyfin-zip": cmd_jellyfin_zip, "sha256sums": cmd_sha256sums, "sync-target": cmd_sync_target, "resolve-plan": cmd_resolve_plan}
     return dispatch[args.command]()
 
 

@@ -32,6 +32,7 @@ class AutomationEngine(
     private val executor: AutomationActionExecutor,
     private val ruleStore: AutomationRuleStore? = null,
     val variables: AutomationVariableStore = AutomationVariableStore(),
+    private val confirmationRequester: ((AutomationRule, () -> Unit) -> Boolean)? = null,
 ) {
     private val _rules = MutableStateFlow<List<AutomationRule>>(ruleStore?.load() ?: emptyList())
     val rules: StateFlow<List<AutomationRule>> = _rules.asStateFlow()
@@ -78,10 +79,16 @@ class AutomationEngine(
             if (matched) {
                 pendingExitJobs.remove(rule.id)?.cancel()
                 val oneShot = rule.exitActions.isEmpty() && rule.triggers.any(::isOneShotTrigger)
-                if (oneShot) {
-                    executed.add(runActions(rule, rule.actions, phase = "enter", timestampMs = event.timestampMs))
-                } else if (activeRules.add(rule.id)) {
-                    executed.add(runActions(rule, rule.actions, phase = "enter", timestampMs = event.timestampMs))
+                val shouldRun = oneShot || activeRules.add(rule.id)
+                if (shouldRun) {
+                    val requester = confirmationRequester
+                    if (rule.confirmBeforeRun && requester != null) {
+                        requester(rule) {
+                            scope.launch { runActions(rule, rule.actions, phase = "confirmed", timestampMs = System.currentTimeMillis()) }
+                        }
+                    } else {
+                        executed.add(runActions(rule, rule.actions, phase = "enter", timestampMs = event.timestampMs))
+                    }
                 }
             } else if (activeRules.contains(rule.id) && rule.exitActions.isNotEmpty()) {
                 scheduleExit(rule, event.timestampMs)
@@ -97,12 +104,18 @@ class AutomationEngine(
         return runActions(rule, rule.actions, phase = "test", timestampMs = System.currentTimeMillis())
     }
 
+    suspend fun executeApprovedRule(ruleId: String): AutomationRunRecord? {
+        val rule = _rules.value.firstOrNull { it.id == ruleId } ?: return null
+        return runActions(rule, rule.actions, phase = "confirmed", timestampMs = System.currentTimeMillis())
+    }
+
     fun hasPendingExitTimer(ruleId: String): Boolean = pendingExitJobs[ruleId]?.isActive == true
 
     private fun scheduleExit(rule: AutomationRule, timestampMs: Long) {
         if (pendingExitJobs[rule.id]?.isActive == true) return
         val cooldownSec = rule.cooldownSeconds.takeIf { it > 0 }
             ?: rule.triggers.filterIsInstance<TriggerSpec.ForegroundApp>().maxOfOrNull { it.exitCooldownSeconds }
+            ?: rule.triggers.filterIsInstance<TriggerSpec.UrlDomainMatch>().maxOfOrNull { it.exitCooldownSeconds }
             ?: 0
         if (cooldownSec <= 0) {
             activeRules.remove(rule.id)
@@ -296,6 +309,23 @@ class AutomationEngine(
             ev.alarmEvent == trigger.event &&
                 (trigger.packagePattern.isBlank() || ev.alarmPackage.isBlank() || matchesGlob(ev.alarmPackage, trigger.packagePattern)) &&
                 (trigger.labelContains.isBlank() || ev.alarmLabel.contains(trigger.labelContains, ignoreCase = true))
+        is TriggerSpec.UrlDomainMatch ->
+            ev.activeUrlOrDomain.isNotBlank() && trigger.domainPatterns.any { pat ->
+                pat.isNotBlank() && (matchesGlob(ev.activeUrlOrDomain, pat) || ev.activeUrlOrDomain.contains(pat.trim('*'), ignoreCase = true))
+            }
+        is TriggerSpec.BedtimeModeState -> ev.bedtimeModeActive == trigger.active
+        is TriggerSpec.HaNumericThreshold ->
+            ev.haEntityId == trigger.entityId && ev.haNumericValue != null && compareNumeric(ev.haNumericValue, trigger.operator, trigger.threshold)
+        is TriggerSpec.NotificationActionButton ->
+            ev.notificationActionId.isNotBlank() && ev.notificationActionId.equals(trigger.actionId, ignoreCase = true)
+    }
+
+    private fun compareNumeric(left: Double, op: CompareOperator, right: Double): Boolean = when (op) {
+        CompareOperator.EQUALS -> left == right
+        CompareOperator.NOT_EQUALS -> left != right
+        CompareOperator.GREATER_THAN -> left > right
+        CompareOperator.LESS_THAN -> left < right
+        else -> false
     }
 
     private fun isOneShotTrigger(trigger: TriggerSpec): Boolean = when (trigger) {
@@ -305,6 +335,7 @@ class AutomationEngine(
         is TriggerSpec.ShortcutOrNfcTrigger,
         is TriggerSpec.VoiceCommandTrigger,
         is TriggerSpec.CustomBroadcastReceived,
+        is TriggerSpec.NotificationActionButton,
         -> true
         else -> false
     }
@@ -329,6 +360,7 @@ class AutomationEngine(
                 is ConditionSpec.ExcludeSensitiveForeground ->
                     cond.blockedPackages.none { it.equals(ev.foregroundPackage, ignoreCase = true) }
                 is ConditionSpec.ManualOverrideRespect -> !cond.respectUserToggle || !ev.manualOverrideActive
+                is ConditionSpec.DaysOfWeek -> cond.days.isEmpty() || ev.dayOfWeek.isBlank() || cond.days.any { it.equals(ev.dayOfWeek.trim().take(3), ignoreCase = true) }
             }
         }
 

@@ -40,6 +40,9 @@ internal object AutomationRuleCodec {
         .put("conditions", JSONArray().apply { r.conditions.forEach { put(encodeCondition(it)) } })
         .put("actions", JSONArray().apply { r.actions.forEach { put(encodeAction(it)) } })
         .put("exit_actions", JSONArray().apply { r.exitActions.forEach { put(encodeAction(it)) } })
+        .put("confirm", r.confirmBeforeRun)
+        .put("confirm_prompt", r.confirmPrompt)
+        .put("confirm_to", r.confirmTimeoutSeconds)
 
     private fun decodeRule(o: JSONObject): AutomationRule? {
         val id = o.optString("id").trim()
@@ -62,6 +65,9 @@ internal object AutomationRuleCodec {
             conditions = conds,
             actions = acts,
             exitActions = exits,
+            confirmBeforeRun = o.optBoolean("confirm", false),
+            confirmPrompt = o.optString("confirm_prompt"),
+            confirmTimeoutSeconds = o.optInt("confirm_to", 45),
         )
     }
 
@@ -96,6 +102,10 @@ internal object AutomationRuleCodec {
         is TriggerSpec.QuickTileTapped -> JSONObject().put("t", "tile").put("slot", t.tileSlot)
         is TriggerSpec.VoiceCommandTrigger -> JSONObject().put("t", "voice").put("ph", t.phrase)
         is TriggerSpec.AlarmClockEvent -> JSONObject().put("t", "alarm").put("ev", t.event.name).put("pkg", t.packagePattern).put("lbl", t.labelContains)
+        is TriggerSpec.UrlDomainMatch -> JSONObject().put("t", "url").put("pats", JSONArray(t.domainPatterns)).put("cd", t.exitCooldownSeconds)
+        is TriggerSpec.BedtimeModeState -> JSONObject().put("t", "bedtime").put("on", t.active)
+        is TriggerSpec.HaNumericThreshold -> JSONObject().put("t", "ha_num").put("eid", t.entityId).put("op", t.operator.name).put("th", t.threshold)
+        is TriggerSpec.NotificationActionButton -> JSONObject().put("t", "notif_btn").put("id", t.actionId)
     }
 
     private fun decodeTrigger(o: JSONObject): TriggerSpec? = runCatching {
@@ -134,6 +144,14 @@ internal object AutomationRuleCodec {
                 packagePattern = o.optString("pkg", "com.google.android.deskclock*"),
                 labelContains = o.optString("lbl"),
             )
+            "url" -> TriggerSpec.UrlDomainMatch(strList(o, "pats"), o.optInt("cd", 120))
+            "bedtime" -> TriggerSpec.BedtimeModeState(o.optBoolean("on", true))
+            "ha_num" -> TriggerSpec.HaNumericThreshold(
+                entityId = o.optString("eid"),
+                operator = runCatching { CompareOperator.valueOf(o.optString("op", "LESS_THAN")) }.getOrDefault(CompareOperator.LESS_THAN),
+                threshold = o.optDouble("th", 0.0),
+            )
+            "notif_btn" -> TriggerSpec.NotificationActionButton(o.optString("id"))
             else -> null
         }
     }.getOrNull()
@@ -144,6 +162,7 @@ internal object AutomationRuleCodec {
         is ConditionSpec.BatteryThreshold -> JSONObject().put("t", "batt").put("min", c.minPercent).put("max", c.maxPercent)
         is ConditionSpec.ExcludeSensitiveForeground -> JSONObject().put("t", "excl").put("pkgs", JSONArray(c.blockedPackages))
         is ConditionSpec.ManualOverrideRespect -> JSONObject().put("t", "override").put("v", c.respectUserToggle)
+        is ConditionSpec.DaysOfWeek -> JSONObject().put("t", "days").put("d", JSONArray(c.days.toList()))
     }
 
     private fun decodeCondition(o: JSONObject): ConditionSpec? = when (o.optString("t")) {
@@ -152,6 +171,7 @@ internal object AutomationRuleCodec {
         "batt" -> ConditionSpec.BatteryThreshold(o.optInt("min", 0), o.optInt("max", 100))
         "excl" -> ConditionSpec.ExcludeSensitiveForeground(strList(o, "pkgs"))
         "override" -> ConditionSpec.ManualOverrideRespect(o.optBoolean("v", true))
+        "days" -> ConditionSpec.DaysOfWeek(strList(o, "d").toSet())
         else -> null
     }
 
@@ -202,6 +222,10 @@ internal object AutomationRuleCodec {
             .put("bypass", a.bypassSilent)
             .put("vol", a.volumePercent)
             .put("rep", a.repeatCount)
+        is ActionSpec.SimDataSwitch -> JSONObject().put("t", "sim")
+            .put("act", a.action.name)
+            .put("target", a.targetSubId)
+            .put("fallback", a.fallbackSubId)
     }
 
     private fun decodeAction(o: JSONObject): ActionSpec? = runCatching {
@@ -249,6 +273,11 @@ internal object AutomationRuleCodec {
                 bypassSilent = o.optBoolean("bypass", true),
                 volumePercent = o.optInt("vol", 85),
                 repeatCount = o.optInt("rep", 2),
+            )
+            "sim" -> ActionSpec.SimDataSwitch(
+                action = runCatching { SimSwitchKind.valueOf(o.optString("act", "ENABLE_AND_SET_DATA")) }.getOrDefault(SimSwitchKind.ENABLE_AND_SET_DATA),
+                targetSubId = o.optInt("target", -1),
+                fallbackSubId = o.optInt("fallback", -1),
             )
             else -> null
         }

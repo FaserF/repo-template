@@ -255,5 +255,5 @@ object SmartAutomationPresets {
             actions = listOf(ActionSpec.LocalOrTvNotice("Train delay detected on favorite DBF station")),
             tags = listOf("dbf", "commute", "transit"),
         ),
-    ) + SmartAutomationPresetsExtra.all(homeWifiSsidPattern)
+    ) + SmartAutomationPresetsExtra.all(homeWifiSsidPattern) + SmartAutomationPresetsPower.all(homeWifiSsidPattern)
 }

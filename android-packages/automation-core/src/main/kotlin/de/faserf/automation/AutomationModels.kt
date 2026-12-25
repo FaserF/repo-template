@@ -80,6 +80,15 @@ enum class DeviceControlKind {
     WIFI_TOGGLE,
     BLUETOOTH_TOGGLE,
     AIRPLANE_MODE,
+    BATTERY_SAVER,
+    SUPPRESS_AOD,
+    REFRESH_RATE,
+    AUTO_SYNC,
+}
+
+enum class SimSwitchKind {
+    ENABLE_AND_SET_DATA,
+    RESTORE_AND_DISABLE,
 }
 
 enum class FileOperationKind {
@@ -147,6 +156,14 @@ sealed interface TriggerSpec {
         val packagePattern: String = "com.google.android.deskclock*",
         val labelContains: String = "",
     ) : TriggerSpec
+    data class UrlDomainMatch(val domainPatterns: List<String>, val exitCooldownSeconds: Int = 120) : TriggerSpec
+    data class BedtimeModeState(val active: Boolean = true) : TriggerSpec
+    data class HaNumericThreshold(
+        val entityId: String,
+        val operator: CompareOperator = CompareOperator.LESS_THAN,
+        val threshold: Double = 0.0,
+    ) : TriggerSpec
+    data class NotificationActionButton(val actionId: String) : TriggerSpec
 }
 
 sealed interface ConditionSpec {
@@ -155,6 +172,7 @@ sealed interface ConditionSpec {
     data class BatteryThreshold(val minPercent: Int = 0, val maxPercent: Int = 100) : ConditionSpec
     data class ExcludeSensitiveForeground(val blockedPackages: List<String>) : ConditionSpec
     data class ManualOverrideRespect(val respectUserToggle: Boolean = true) : ConditionSpec
+    data class DaysOfWeek(val days: Set<String>) : ConditionSpec
 }
 
 sealed interface ActionSpec {
@@ -251,6 +269,11 @@ sealed interface ActionSpec {
         val volumePercent: Int = 85,
         val repeatCount: Int = 2,
     ) : ActionSpec
+    data class SimDataSwitch(
+        val action: SimSwitchKind,
+        val targetSubId: Int = -1,
+        val fallbackSubId: Int = -1,
+    ) : ActionSpec
 
     companion object {
         private val SENSITIVE_HOSTS = listOf("gaming_pc", "fabian_pc", "fabian-pc")
@@ -279,6 +302,9 @@ data class AutomationRule(
     val exitActions: List<ActionSpec> = emptyList(),
     val cooldownSeconds: Int = 0,
     val tags: List<String> = emptyList(),
+    val confirmBeforeRun: Boolean = false,
+    val confirmPrompt: String = "",
+    val confirmTimeoutSeconds: Int = 45,
 )
 
 data class AutomationEvent(
@@ -321,6 +347,11 @@ data class AutomationEvent(
     val alarmEvent: AlarmEventKind? = null,
     val alarmPackage: String = "",
     val alarmLabel: String = "",
+    val dayOfWeek: String = "",
+    val activeUrlOrDomain: String = "",
+    val bedtimeModeActive: Boolean? = null,
+    val haNumericValue: Double? = null,
+    val notificationActionId: String = "",
     val timestampMs: Long = System.currentTimeMillis(),
 )
 
