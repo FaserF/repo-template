@@ -37,6 +37,9 @@ public static partial class SemVerPrecedence
     [GeneratedRegex(@"^dev-[0-9a-f]{4,}$", RegexOptions.IgnoreCase)]
     private static partial Regex DevShaRegex();
 
+    [GeneratedRegex(@"(?:_[a-zA-Z0-9-]+|-latest)$", RegexOptions.IgnoreCase)]
+    private static partial Regex IncomparableSuffixRegex();
+
     [GeneratedRegex(@"^(\d+(?:\.\d+)*)(.*)$")]
     private static partial Regex CoreSplitRegex();
 
@@ -127,6 +130,10 @@ public static partial class SemVerPrecedence
 
         var core = m.Groups[1].Value.Split('.').Select(long.Parse).ToArray();
         var preRaw = m.Groups[2].Value.Trim();
+        if (IncomparableSuffixRegex().IsMatch(preRaw))
+        {
+            return null;
+        }
         if (preRaw.Length == 0 || preRaw.StartsWith('+'))
         {
             return (core, []);

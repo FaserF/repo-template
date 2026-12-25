@@ -88,13 +88,28 @@ def chat_completion(
         raise RuntimeError("OmniRoute returned no choices.")
     raw_content = (choices[0].get("message") or {}).get("content")
     if isinstance(raw_content, list):
-        content = "\n".join(
-            str(part.get("text") or "").strip()
+        content = "".join(
+            str(part.get("text") or "")
             for part in raw_content
             if isinstance(part, dict) and part.get("text")
         ).strip()
     else:
-        content = str(raw_content or "").strip()
+        raw_str = str(raw_content or "").strip()
+        if raw_str.startswith("[{") and "'type': 'text'" in raw_str:
+            import ast
+
+            try:
+                parsed = ast.literal_eval(raw_str)
+                if isinstance(parsed, list):
+                    content = "".join(
+                        str(p.get("text") or "") for p in parsed if isinstance(p, dict) and p.get("text")
+                    ).strip()
+                else:
+                    content = raw_str
+            except (ValueError, SyntaxError):
+                content = raw_str
+        else:
+            content = raw_str
     if not content:
         raise RuntimeError("OmniRoute returned empty content (reasoning token budget exhausted).")
     return content
