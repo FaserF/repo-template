@@ -57,6 +57,7 @@ import de.faserf.automation.PermissionDeltaReport
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.settingsui.FaserfPermissionGuideCard
 import de.faserf.updater.ChangelogEntry
+import de.faserf.updater.VersionPrecedence
 
 /**
  * Adaptive "App Updated / What's New" modal displaying version jump, localized release date,
@@ -261,12 +262,15 @@ private fun UpdatedModalHeader(
                 color = if (isTv) Color.White else MaterialTheme.colorScheme.onSurface,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "v${previousVersion.removePrefix("v")}",
-                    fontSize = 12.sp,
-                    color = if (isTv) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(13.dp))
+                val showUpgradeJump = VersionPrecedence.isNewer(currentVersion, previousVersion)
+                if (showUpgradeJump) {
+                    Text(
+                        "v${previousVersion.removePrefix("v")}",
+                        fontSize = 12.sp,
+                        color = if (isTv) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = Color(0xFF34D399), modifier = Modifier.size(13.dp))
+                }
                 Text(
                     "v${currentVersion.removePrefix("v")}",
                     fontSize = 12.5.sp,
@@ -298,13 +302,19 @@ private fun ChangelogSectionBody(
     isTv: Boolean,
 ) {
     if (entries.isNotEmpty()) {
-        ChangelogUpdateSummaryCard(fromVersion = previousVersion, toVersion = currentVersion, entries = entries)
+        val currentNorm = VersionPrecedence.normalize(currentVersion)
+        val showJump = VersionPrecedence.isNewer(currentVersion, previousVersion)
+        if (showJump) {
+            ChangelogUpdateSummaryCard(fromVersion = previousVersion, toVersion = currentVersion, entries = entries)
+        }
         val shown = entries.take(3)
         shown.forEachIndexed { idx, entry ->
             val isExpanded = expanded[entry.version] ?: (idx == 0)
+            val isInstalledEntry = currentNorm.isNotEmpty() &&
+                VersionPrecedence.normalize(entry.version).equals(currentNorm, ignoreCase = true)
             ChangelogReleaseRow(
                 entry = entry,
-                badge = ChangelogBadge.INSTALLED,
+                badge = if (isInstalledEntry) ChangelogBadge.INSTALLED else null,
                 isFirst = idx == 0,
                 isLast = idx == shown.lastIndex,
                 expanded = isExpanded,

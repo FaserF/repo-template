@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import de.faserf.designsystem.tokens.FaserfMonoFontFamily
+import de.faserf.designsystem.tokens.FaserfSansFontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -323,7 +325,7 @@ private fun MetaChip(icon: ImageVector?, text: String, color: Color, mono: Boole
             color = color,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
-            fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
+            fontFamily = if (mono) FaserfMonoFontFamily else FaserfSansFontFamily,
         )
     }
 }

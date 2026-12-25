@@ -6,14 +6,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.glass.FaserfGlass
 import de.faserf.designsystem.glass.FaserfGlassTier
@@ -41,30 +39,6 @@ enum class FaserfEco {
 val LocalFaserfIsDark = compositionLocalOf { true }
 val LocalFaserfIsOled = compositionLocalOf { false }
 val LocalFaserfEco = compositionLocalOf { FaserfEco.APP }
-
-private fun TextStyle.withTabularNumerals(): TextStyle =
-    copy(fontFeatureSettings = "tnum")
-
-/** M3 typography with tabular numerals (`tnum`) enabled for aligned numeric readouts. */
-val FaserfTypography: Typography = Typography().let { base ->
-    Typography(
-        displayLarge = base.displayLarge.withTabularNumerals(),
-        displayMedium = base.displayMedium.withTabularNumerals(),
-        displaySmall = base.displaySmall.withTabularNumerals(),
-        headlineLarge = base.headlineLarge.withTabularNumerals(),
-        headlineMedium = base.headlineMedium.withTabularNumerals(),
-        headlineSmall = base.headlineSmall.withTabularNumerals(),
-        titleLarge = base.titleLarge.withTabularNumerals(),
-        titleMedium = base.titleMedium.withTabularNumerals(),
-        titleSmall = base.titleSmall.withTabularNumerals(),
-        bodyLarge = base.bodyLarge.withTabularNumerals(),
-        bodyMedium = base.bodyMedium.withTabularNumerals(),
-        bodySmall = base.bodySmall.withTabularNumerals(),
-        labelLarge = base.labelLarge.withTabularNumerals(),
-        labelMedium = base.labelMedium.withTabularNumerals(),
-        labelSmall = base.labelSmall.withTabularNumerals(),
-    )
-}
 
 /** M3 shape scale aligned with [FaserfGlass] corner radii. */
 val FaserfShapes: Shapes = Shapes(

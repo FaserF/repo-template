@@ -28,7 +28,7 @@ object AppUpdateLifecycleTracker {
                 AppLaunchEvent.FirstInstall
             }
         }
-        if (curNorm != null && prevNorm != curNorm) {
+        if (curNorm != null && VersionPrecedence.isNewer(curNorm, prevNorm)) {
             return AppLaunchEvent.AppUpdated(
                 previousVersion = lastSeenVersion!!.trim().removePrefix("v"),
                 currentVersion = currentVersion.trim().removePrefix("v"),

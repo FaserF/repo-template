@@ -41,6 +41,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontFamily
+import de.faserf.designsystem.tokens.FaserfMonoFontFamily
+import de.faserf.designsystem.tokens.FaserfSansFontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -195,7 +197,7 @@ private fun AboutMetaCard(
                 text = value,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
+                fontFamily = if (mono) FaserfMonoFontFamily else FaserfSansFontFamily,
                 color = textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

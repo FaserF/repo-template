@@ -41,4 +41,20 @@ class AppUpdateLifecycleTrackerTest {
             AppUpdateLifecycleTracker.evaluate("v0.6.0", "0.6.0", setupCompleted = true, hasExistingUserConfig = true),
         )
     }
+
+    @Test
+    fun ignoresDowngradesAndSamePrecedenceRollbacks() {
+        assertEquals(
+            AppLaunchEvent.NormalLaunch,
+            AppUpdateLifecycleTracker.evaluate("v0.5.12-perf", "0.5.11", setupCompleted = true, hasExistingUserConfig = true),
+        )
+        assertEquals(
+            AppLaunchEvent.NormalLaunch,
+            AppUpdateLifecycleTracker.evaluate("v0.5.12", "0.5.11", setupCompleted = true, hasExistingUserConfig = true),
+        )
+        val perfToStable = AppUpdateLifecycleTracker.evaluate("v0.5.12-perf", "0.5.12", setupCompleted = true, hasExistingUserConfig = true)
+        assertTrue(perfToStable is AppLaunchEvent.AppUpdated)
+        assertEquals("0.5.12-perf", (perfToStable as AppLaunchEvent.AppUpdated).previousVersion)
+        assertEquals("0.5.12", perfToStable.currentVersion)
+    }
 }
