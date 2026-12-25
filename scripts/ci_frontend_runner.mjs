@@ -15,6 +15,54 @@ const tokensScript = process.env.TOKENS_SCRIPT || "scripts/check_css_tokens.mjs"
 const e2eScript = process.env.E2E_SCRIPT || "scripts/test_ui_e2e.mjs";
 const runE2e = process.env.RUN_UI_E2E === "true";
 
+function discoverLocalFaserfWorkspaces(repoRoot = process.cwd()) {
+  const ftDir = path.join(repoRoot, "frontend-template");
+  const map = new Map();
+  if (!fs.existsSync(ftDir)) return map;
+  for (const name of fs.readdirSync(ftDir)) {
+    const pkgFile = path.join(ftDir, name, "package.json");
+    if (!fs.existsSync(pkgFile)) continue;
+    try {
+      const meta = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
+      if (meta?.name?.startsWith("@faserf/")) {
+        map.set(meta.name, path.join(ftDir, name));
+      }
+    } catch {
+      // Ignore unreadable workspace metadata
+    }
+  }
+  return map;
+}
+
+function tryInstallWithLocalFaserfWorkspaces(entryDir, opts) {
+  const localMap = discoverLocalFaserfWorkspaces();
+  if (localMap.size === 0) return false;
+  const pkgPath = path.join(entryDir, "package.json");
+  if (!fs.existsSync(pkgPath)) return false;
+  const raw = fs.readFileSync(pkgPath, "utf8");
+  const pkg = JSON.parse(raw);
+  let replaced = 0;
+  for (const section of ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]) {
+    const deps = pkg[section];
+    if (!deps || typeof deps !== "object") continue;
+    for (const [depName, depVer] of Object.entries(deps)) {
+      const localDir = localMap.get(depName);
+      if (!localDir || typeof depVer !== "string" || depVer.startsWith("file:")) continue;
+      deps[depName] = `file:${path.relative(entryDir, localDir).replaceAll("\\", "/")}`;
+      replaced += 1;
+    }
+  }
+  if (replaced === 0) return false;
+  console.log(`::notice::Retrying ${entryDir} with ${replaced} local @faserf/* workspace link(s)`);
+  fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n", "utf8");
+  try {
+    execSync("npm install --no-package-lock --legacy-peer-deps", opts);
+    return true;
+  } finally {
+    fs.writeFileSync(pkgPath, raw, "utf8");
+  }
+}
+
 for (const entry of dirs) {
   console.log(`\n=== Frontend: ${entry.dir} (mode=${entry.mode}, tier=${tier}) ===`);
   const env = {
@@ -28,12 +76,16 @@ for (const entry of dirs) {
       .join(path.delimiter),
   };
   const opts = { cwd: entry.dir, stdio: "inherit", env };
-  execSync(
-    fs.existsSync(path.join(entry.dir, "package-lock.json"))
-      ? "npm ci || npm ci --legacy-peer-deps || npm install --legacy-peer-deps"
-      : "npm install --legacy-peer-deps",
-    opts,
-  );
+  const installCmd = fs.existsSync(path.join(entry.dir, "package-lock.json"))
+    ? "npm ci || npm ci --legacy-peer-deps || npm install --legacy-peer-deps"
+    : "npm install --legacy-peer-deps";
+  try {
+    execSync(installCmd, opts);
+  } catch (err) {
+    if (!tryInstallWithLocalFaserfWorkspaces(entry.dir, opts)) {
+      throw err;
+    }
+  }
   if (entry.has_typecheck) {
     execSync("npm run typecheck --if-present && npm run type-check --if-present", opts);
   }

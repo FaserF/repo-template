@@ -7,7 +7,15 @@ dependencies = [
 ]
 
 [tool.pytest.ini_options]
-pythonpath = [".", "scripts"]
+pythonpath = [
+    ".",
+    "scripts",
+    "packages/faserf-update-core/src",
+    "packages/faserf-addon-sdk/src",
+    "packages/faserf-ha-templates/src",
+    "packages/faserf-ai-core/src",
+    "packages/faserf-ctl/src",
+]
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 

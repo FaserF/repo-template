@@ -3,7 +3,7 @@
   "version": "11.0.0",
   "private": true,
   "type": "module",
-  "description": "Live Design-System v10.0.0 Showcase covering all 9 @faserf/* packages, 6 eco presets, 5 brand presets, density, OLED, charts, and 4-state async demos",
+  "description": "Live Design-System v11.0.0 Showcase covering all 9 @faserf/* packages, 6 eco presets, 6 brand presets, density, OLED, charts, and 4-state async demos",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",

@@ -316,6 +316,11 @@ def _load_ci_test_db(tpl_ref: str) -> object:
 
 def _build_pythonpath() -> str:
     parts = [".", "backend", "scripts"]
+    pkgs_root = pathlib.Path("packages")
+    if pkgs_root.is_dir():
+        for src_dir in sorted(pkgs_root.glob("faserf-*/src")):
+            if src_dir.is_dir():
+                parts.append(str(src_dir))
     existing = os.environ.get("PYTHONPATH", "").strip()
     if existing:
         parts.extend(p for p in existing.split(os.pathsep) if p and p not in parts)

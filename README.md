@@ -15,7 +15,7 @@
 [![Live Demo](https://img.shields.io/badge/demo-Live_Playground-10b981.svg?style=flat-square)](https://faserf.github.io/repo-template/demo/)
 <!-- ha-marketplace:exclude-end -->
 
-v10 Fleet Standard: Reusable GitHub Actions, @faserf/* v10 UI Kits, Astro 7 Flagship Website Engine, Live Playground, and Multi-Language SDKs.
+v11 Fleet Standard: Reusable GitHub Actions, @faserf/* v11 UI Kits, Astro 7 Flagship Website Engine, Live Playground, and Multi-Language SDKs.
 
 ## 🧭 Quick Links
 
