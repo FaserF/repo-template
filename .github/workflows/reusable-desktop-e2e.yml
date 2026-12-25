@@ -66,6 +66,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: desktop-e2e-${{ github.workflow }}-${{ github.ref }}
@@ -238,6 +239,8 @@ jobs:
         env:
           GRADLE_TASK: ${{ inputs.gradle_test_task }}
           DESKTOP_DIR: ${{ inputs.desktop_dir }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -n "$DESKTOP_DIR" ]; then
             cd "$DESKTOP_DIR"
