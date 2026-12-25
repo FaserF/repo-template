@@ -46,7 +46,7 @@ DEFAULT_READONLY_AUDIT_CHAINS: dict[str, list[str]] = {
 }
 
 DEFAULT_BACKEND_TIMEOUTS_S: dict[str, int] = {
-    "agx": 55,
+    "agx": 42,
     "hermes": 35,
     "omniroute": 35,
     "paseo": 90,
@@ -116,8 +116,8 @@ def resolve_backend_timeout(
     caps = cfg_caps if isinstance(cfg_caps, dict) else {}
     raw_cap = caps.get(backend, DEFAULT_BACKEND_TIMEOUTS_S.get(backend, 45))
     cap = float(raw_cap) if isinstance(raw_cap, (int, float)) else 45.0
-    if has_fallback and remaining_s > 25.0:
-        budget = min(cap, max(10.0, remaining_s - 18.0))
+    if has_fallback and remaining_s > 28.0:
+        budget = min(cap, max(10.0, remaining_s - 22.0))
     else:
         budget = min(cap, max(5.0, remaining_s))
     return max(5, int(budget))

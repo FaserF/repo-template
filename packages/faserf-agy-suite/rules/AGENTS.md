@@ -14,8 +14,8 @@ All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-se
 - Offload bulk logs/summaries/triage to OmniRoute (`auto/fast`); multi-file async coding to Paseo/OpenCode; deep research to AGX via `flash_lite` subagents.
 - Read targeted line slices for files > 200 lines; batch independent calls in parallel.
 - When `tokrim` (`tkr`) compacts CLI output, inspect the referenced `.raw` file instead of re-running commands.
-- Never invoke native `swarm` unprompted; default to `/fswarm` (`hybrid` mode) for any non-trivial task (audits, multi-module features, refactors > 2 files) and `/swarm-review` for 7+2 pillar project audits, fixes, coverage & final review.
-- Hybrid `/fswarm` default policy: offload read-only audits/pre-scans/triage/docs/CI checks to external backends (`agx`, `omniroute`, `hermes`) to maximize AGY token savings; keep deep multi-file edits & builds on parallel subagents / native AGY while quota >= 15% (until `paseo` OpenCode binary and `agx` MCPHub auth are healthy), and auto-switch to `zero_host_dag` below 15% quota.
+- Never invoke native `swarm` unprompted; proactively use **`/swarm-review`** for comprehensive repo/feature/UI/CI/parity audits and fix passes, and **`/fswarm`** (`hybrid` mode; auto `zero_host_dag` below 15% quota) for non-trivial multi-module work, refactors > 2 files, or parallel audits/fixes.
+- Hybrid `/fswarm` default policy: offload read-only audits/pre-scans/triage/docs/CI checks to external backends (`agx`, `omniroute`, `hermes`) to maximize AGY token savings; keep deep multi-file edits & builds on parallel subagents / native AGY while quota >= 15%, and auto-switch to `zero_host_dag` below 15% quota.
 
 ## 3. GitHub CLI, MCPHub & Direct SSH
 

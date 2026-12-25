@@ -95,7 +95,7 @@ def default_config() -> dict[str, Any]:
                 "max_output_chars": 6000,
                 "task_timeout_s": 115,
                 "backend_timeouts_s": {
-                    "agx": 55,
+                    "agx": 42,
                     "hermes": 35,
                     "omniroute": 35,
                     "paseo": 90,

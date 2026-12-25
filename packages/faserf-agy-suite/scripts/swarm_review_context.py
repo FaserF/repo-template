@@ -229,10 +229,18 @@ def _pillar_extra_evidence(root: Path, profile: dict[str, Any], pillar: str, sig
         extra.append(f"Docs present: {', '.join(docs)}")
         readme = root / "README.md"
         if readme.is_file():
-            excerpt = "\n".join(
+            excerpt_lines = [
                 f"{i}: {ln}" for i, ln in enumerate(readme.read_text(encoding="utf-8", errors="replace").splitlines()[:35], start=1)
-            )
-            extra.append("README.md (lines 1-35):\n" + excerpt[:1050])
+            ]
+            clipped: list[str] = []
+            total = 0
+            for ln in excerpt_lines:
+                if total + len(ln) + 1 > 2800:
+                    clipped.append("... (truncated cleanly at line boundary)")
+                    break
+                clipped.append(ln)
+                total += len(ln) + 1
+            extra.append("README.md (lines 1-35):\n" + "\n".join(clipped))
     elif pillar == "ci-tests-coverage":
         wfs = profile.get("workflows") or []
         extra.append(
@@ -244,6 +252,21 @@ def _pillar_extra_evidence(root: Path, profile: dict[str, Any], pillar: str, sig
             f"UI files={sig.get('ui_files', 0)} has_motion={sig.get('has_motion')} "
             f"has_reduced_motion={sig.get('has_reduced_motion')}"
         )
+        panel_src = root / "frontend" / "panel" / "src"
+        if panel_src.is_dir():
+            ts_files = sorted(p.name for p in panel_src.glob("*.ts") if not p.name.endswith(".test.ts"))
+            if ts_files:
+                extra.append(f"frontend/panel/src ({len(ts_files)} TS modules): {', '.join(ts_files[:24])}")
+            util_hits = 0
+            for tf in panel_src.glob("*.ts"):
+                if tf.name.endswith(".test.ts"):
+                    continue
+                try:
+                    util_hits += len(re.findall(r"\b[a-z]+-u-[a-f0-9]{6}\b", tf.read_text(encoding="utf-8", errors="replace")))
+                except OSError:
+                    continue
+            if util_hits:
+                extra.append(f"Notice: {util_hits} generated hashed utility class references (*-u-xxxxxx) in frontend/panel/src")
         fe_pkg = root / "frontend" / "package.json"
         if fe_pkg.is_file():
             pkg = _read_json_safe(fe_pkg)

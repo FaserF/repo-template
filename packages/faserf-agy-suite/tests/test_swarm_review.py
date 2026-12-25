@@ -303,8 +303,6 @@ def test_verify_review_outputs_flags_hallucinated_paths_and_comments(tmp_path: P
     assert "missing_path" in kinds
 
 
-
-
 def test_v141_cli_mcphub_call(monkeypatch, capsys) -> None:
     import suite_cli
 
@@ -322,14 +320,7 @@ def test_wall_clock_budget_and_agx_ladder_shared_deadline(monkeypatch) -> None:
     import fswarm_quality
 
     cfg = config_store.default_config()
-    cfg["modules"]["fswarm"].update({
-        "agx_tool": "agx-relay",
-        "agx_status_tool": "agx-status",
-        "agx_cancel_tool": "agx-cancel",
-        "agx_model": "neon",
-        "agx_model_ladder": ["neon", "helium", "auto"],
-        "task_timeout_s": 15,
-    })
+    cfg["modules"]["fswarm"].update({"agx_tool": "agx-relay", "agx_status_tool": "agx-status", "agx_cancel_tool": "agx-cancel", "agx_model": "neon", "agx_model_ladder": ["neon", "helium", "auto"], "task_timeout_s": 15})
     clock = [100.0]
     monkeypatch.setattr(fswarm_quality.time, "monotonic", lambda: clock[0])
     seen_timeouts: list[int] = []
@@ -413,6 +404,19 @@ def test_mcp_server_concurrent_ping_not_blocked_by_slow_tool(monkeypatch) -> Non
     assert [r["id"] for r in replies] == [2, 1]
 
 
+def test_lit_panel_ui_context_detects_ts_modules_and_hashed_utils(tmp_path: Path) -> None:
+    import swarm_review_context
+
+    panel_dir = tmp_path / "frontend" / "panel" / "src"
+    panel_dir.mkdir(parents=True)
+    (panel_dir / "index.ts").write_text('export const x = "agy-u-deadbe";\n', encoding="utf-8")
+    (tmp_path / "frontend" / "package.json").write_text('{"name":"fe","dependencies":{"@faserf/ha-ui":"^10.1.1"}}', encoding="utf-8")
+    prof = {"name": "demo", "repo_type": "ha-integration", "languages": ["python", "javascript/typescript"], "docs": []}
+    bundle = swarm_review_context.build_pillar_context_bundle(tmp_path, prof, "ui-ux-motion", {"hits": [], "ui_files": 1})
+    assert "frontend/panel/src (1 TS modules): index.ts" in bundle
+    assert "hashed utility class references" in bundle
+
+
 def test_regex_exec_ignored_and_lit_ts_ui_scanned_and_context_enriched(tmp_path: Path) -> None:
     repo = _make_sample_repo(tmp_path)
     (repo / "frontend" / "panel.ts").write_text(
@@ -487,8 +491,6 @@ def test_health_aware_ranking_and_fast_fail_circuit_breaker(monkeypatch) -> None
         cfg=cfg, force_mode="zero_host_dag", persist=False,
     )
     assert res["ok"] is True
-    assert calls.count("agx:t1") == 1
-    assert calls.count("agx:t2") == 0
-    assert calls.count("omniroute:t1") == 1
-    assert calls.count("omniroute:t2") == 1
+    assert calls.count("agx:t1") == 1 and calls.count("agx:t2") == 0
+    assert calls.count("omniroute:t1") == 1 and calls.count("omniroute:t2") == 1
 
