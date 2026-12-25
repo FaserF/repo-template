@@ -56,9 +56,15 @@ class VirtualAppRegistryTest {
         assertEquals("monitor", VirtualAppRegistry.findById("control_center")?.id)
         assertEquals("gameseerr", VirtualAppRegistry.findById("game_seerr")?.id)
         assertEquals("media", VirtualAppRegistry.findById("media_hub")?.id)
+        assertEquals("media", VirtualAppRegistry.findById("mediahub")?.id)
         assertEquals("media", VirtualAppRegistry.findById("cinema")?.id)
         assertEquals("media", VirtualAppRegistry.findById("video")?.id)
         assertEquals("media", VirtualAppRegistry.findById("streaming_hub")?.id)
+        assertEquals("media", VirtualAppRegistry.findById("streaming-hub")?.id)
+        assertEquals("automations", VirtualAppRegistry.findById("routines")?.id)
+        assertEquals("automations", VirtualAppRegistry.findById("routine_studio")?.id)
+        assertEquals("automations", VirtualAppRegistry.findById("routine-studio")?.id)
+        assertEquals("automations", VirtualAppRegistry.findByDeepLink("faserf-app://routine_studio")?.id)
         assertEquals("agents", VirtualAppRegistry.findById("agy")?.id)
         assertEquals("de.faserf.virtual.hermes.agy", VirtualAppRegistry.findById("agents")?.virtualPackage)
         assertEquals("music", VirtualAppRegistry.findById("music")?.id)
@@ -97,5 +103,46 @@ class VirtualAppRegistryTest {
 
         val lifestyle = VirtualAppRegistry.search("", isTv = false, category = VirtualAppCategory.HERMES_LIFESTYLE)
         assertEquals(setOf("finance", "gameseerr", "shop_studio"), lifestyle.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `primary media apps and unified media routing resolve legacy aliases and routines`() {
+        val mediaApps = VirtualAppRegistry.primaryMediaApps()
+        assertEquals(listOf(VirtualAppRegistry.CORE_MEDIA, VirtualAppRegistry.CORE_MUSIC), mediaApps.map { it.id })
+        assertEquals("automations", VirtualAppRegistry.routinesApp()?.id)
+        assertEquals("automations", VirtualAppRegistry.findByDeepLink("faserf-app://routines")?.id)
+
+        assertTrue(VirtualAppRegistry.isSupersededLegacyMediaId(VirtualAppRegistry.CORE_CINEMA))
+        assertTrue(VirtualAppRegistry.isSupersededLegacyMediaId(VirtualAppRegistry.CORE_VIDEO))
+        assertTrue(VirtualAppRegistry.isSupersededLegacyMediaId(VirtualAppRegistry.CORE_STREAMING_HUB))
+        assertTrue(VirtualAppRegistry.isSupersededLegacyMediaId("media_hub"))
+        assertTrue(!VirtualAppRegistry.isSupersededLegacyMediaId(VirtualAppRegistry.CORE_MEDIA))
+        assertTrue(!VirtualAppRegistry.isSupersededLegacyMediaId(VirtualAppRegistry.CORE_CINEMA, unifiedModeActive = false))
+
+        val cinemaRoute = VirtualAppRegistry.resolveUnifiedMediaRoute("faserf-app://cinema")!!
+        assertEquals(VirtualAppRegistry.CORE_MEDIA, cinemaRoute.targetAppId)
+        assertEquals(VirtualAppMediaRouting.SUBTAB_CINEMA, cinemaRoute.initialSubTab)
+        assertTrue(cinemaRoute.isLegacyAlias)
+        assertEquals("cinema", cinemaRoute.supersededId)
+
+        val videoRoute = VirtualAppRegistry.resolveUnifiedMediaRoute("video")!!
+        assertEquals(VirtualAppRegistry.CORE_MEDIA, videoRoute.targetAppId)
+        assertEquals(VirtualAppMediaRouting.SUBTAB_VIDEO, videoRoute.initialSubTab)
+
+        val liveTvRoute = VirtualAppRegistry.resolveUnifiedMediaRoute("streaming_hub")!!
+        assertEquals(VirtualAppRegistry.CORE_MEDIA, liveTvRoute.targetAppId)
+        assertEquals(VirtualAppMediaRouting.SUBTAB_LIVE_TV, liveTvRoute.initialSubTab)
+
+        val explicitTab = VirtualAppRegistry.resolveUnifiedMediaRoute("faserf-app://media?tab=offline")!!
+        assertEquals(VirtualAppRegistry.CORE_MEDIA, explicitTab.targetAppId)
+        assertEquals("offline", explicitTab.initialSubTab)
+        assertTrue(!explicitTab.isLegacyAlias)
+
+        val musicRoute = VirtualAppRegistry.resolveUnifiedMediaRoute("faserf-app://music")!!
+        assertEquals(VirtualAppRegistry.CORE_MUSIC, musicRoute.targetAppId)
+
+        val routinesRoute = VirtualAppRegistry.resolveUnifiedMediaRoute("faserf-app://routines")!!
+        assertEquals(VirtualAppRegistry.HERMES_AUTOMATIONS, routinesRoute.targetAppId)
+        assertEquals("faserf-app://routines", routinesRoute.deepLinkUri)
     }
 }

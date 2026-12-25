@@ -255,5 +255,8 @@ object SmartAutomationPresets {
             actions = listOf(ActionSpec.LocalOrTvNotice("Train delay detected on favorite DBF station")),
             tags = listOf("dbf", "commute", "transit"),
         ),
-    ) + SmartAutomationPresetsExtra.all(homeWifiSsidPattern) + SmartAutomationPresetsPower.all(homeWifiSsidPattern)
+    ) + SmartAutomationPresetsExtra.all(homeWifiSsidPattern) + SmartAutomationPresetsPower.all(homeWifiSsidPattern) + SmartAutomationPresetsMedia.all()
+
+    /** Returns the built-in Media, Music, Ambilight, SponsorBlock, Sleep Timer & Cast presets. */
+    fun mediaPresets(): List<AutomationRule> = SmartAutomationPresetsMedia.all()
 }

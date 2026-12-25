@@ -85,3 +85,11 @@ export {
   type LiveSyncStoreOptions,
   type VapidSubscribeOptions,
 } from "./push-client";
+export {
+  resolveUnifiedMediaRoute,
+  syncMediaSessionMetadata,
+  type MediaSessionHandlers,
+  type MediaSessionMetadataSpec,
+  type UnifiedMediaAppId,
+  type UnifiedMediaRouteResolution,
+} from "./media-session-bridge";

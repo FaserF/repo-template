@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.shell
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,11 +18,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +37,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.darkColorScheme
@@ -60,6 +66,7 @@ import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.LocalFaserfBackdropHaze
 import de.faserf.designsystem.glass.SkeletonSyncBadge
+import de.faserf.designsystem.tokens.FaserfTvTokens
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 
@@ -149,9 +156,14 @@ fun FaserfVirtualAppShell(
     isSyncing: Boolean = false,
     applySafeInsets: Boolean = false,
     headerPill: (@Composable () -> Unit)? = null,
+    headerBadgeSlot: (@Composable () -> Unit)? = null,
+    preferScrollableTabs: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     overflowMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     aboveBottomBarSlot: (@Composable () -> Unit)? = null,
+    statusChip: (@Composable () -> Unit)? = null,
+    primaryAction: (@Composable () -> Unit)? = null,
+    useTvTopPillBar: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     FaserfVirtualTheme(accentColor = accentColor) {
@@ -168,8 +180,11 @@ fun FaserfVirtualAppShell(
                 isTv = isTv,
                 onBack = onBack,
                 headerPill = headerPill,
+                headerBadgeSlot = headerBadgeSlot,
                 actions = actions,
                 overflowMenuContent = overflowMenuContent,
+                statusChip = statusChip,
+                primaryAction = primaryAction,
             )
         }
 
@@ -186,9 +201,49 @@ fun FaserfVirtualAppShell(
             }
         }
         val config = LocalConfiguration.current
-        val useSidebar = (isTv || config.screenWidthDp >= 720) && tabs.size >= 2 && onSelectTab != null
+        val hasTabs = tabs.size >= 2 && onSelectTab != null
+        val useTvTopBar = isTv && useTvTopPillBar && hasTabs && !preferScrollableTabs
+        val useScrollablePills = hasTabs && preferScrollableTabs
+        val useSidebar = !useTvTopBar && !useScrollablePills && (isTv || config.screenWidthDp >= 720) && hasTabs
+        val useScrollablePhoneBar = !isTv && !useSidebar && !useScrollablePills && hasTabs &&
+            shouldUseScrollablePillTabs(config.screenWidthDp, tabs.size)
 
-        if (useSidebar) {
+        if (useTvTopBar) {
+            Column(modifier = rootMod) {
+                topBar()
+                FaserfTvTopPillBar(items = pillItems)
+                CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
+                    Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                }
+                if (aboveBottomBarSlot != null) {
+                    Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
+                        aboveBottomBarSlot()
+                    }
+                }
+            }
+        } else if (useScrollablePills) {
+            Column(modifier = rootMod) {
+                topBar()
+                FaserfScrollableTabPills(
+                    tabs = tabs,
+                    selectedTabId = selectedTabId,
+                    onSelectTab = onSelectTab,
+                    isTv = isTv,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = if (isTv) FaserfTvTokens.ShelfStartDp.dp else 12.dp,
+                            vertical = if (isTv) 8.dp else 6.dp,
+                        ),
+                )
+                CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
+                    Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                }
+                if (aboveBottomBarSlot != null) {
+                    DockedAboveBottomBar(isTv = isTv, slot = aboveBottomBarSlot)
+                }
+            }
+        } else if (useSidebar) {
             Row(modifier = rootMod) {
                 FaserfGlassSidebar(items = pillItems)
                 VerticalDivider(
@@ -200,10 +255,12 @@ fun FaserfVirtualAppShell(
                     CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
                         Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
                     }
-                    aboveBottomBarSlot?.invoke()
+                    if (aboveBottomBarSlot != null) {
+                        DockedAboveBottomBar(isTv = isTv, slot = aboveBottomBarSlot)
+                    }
                 }
             }
-        } else if (tabs.size >= 2 && onSelectTab != null) {
+        } else if (hasTabs) {
             val backdropHaze = rememberHazeState()
             FloatingBarsLayout(
                 modifier = rootMod,
@@ -212,10 +269,19 @@ fun FaserfVirtualAppShell(
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        aboveBottomBarSlot?.invoke()
                         CompositionLocalProvider(LocalFaserfBackdropHaze provides backdropHaze) {
-                            FloatingPillBar(items = pillItems)
+                            if (aboveBottomBarSlot != null) {
+                                Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
+                                    aboveBottomBarSlot()
+                                }
+                            }
+                            if (useScrollablePhoneBar) {
+                                FaserfScrollablePillTabBar(items = pillItems)
+                            } else {
+                                FloatingPillBar(items = pillItems)
+                            }
                         }
                     }
                 },
@@ -237,9 +303,23 @@ fun FaserfVirtualAppShell(
                 CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
                     Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
                 }
-                aboveBottomBarSlot?.invoke()
+                if (aboveBottomBarSlot != null) {
+                    DockedAboveBottomBar(isTv = isTv, slot = aboveBottomBarSlot)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DockedAboveBottomBar(isTv: Boolean, slot: @Composable () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .focusGroup()
+            .padding(horizontal = if (isTv) 20.dp else 0.dp, vertical = if (isTv) 8.dp else 0.dp),
+    ) {
+        slot()
     }
 }
 
@@ -252,80 +332,110 @@ fun FaserfVirtualTopBar(
     isSyncing: Boolean = false,
     isTv: Boolean = false,
     headerPill: (@Composable () -> Unit)? = null,
+    headerBadgeSlot: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     overflowMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
+    statusChip: (@Composable () -> Unit)? = null,
+    primaryAction: (@Composable () -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val hPad = if (isTv) 28.dp else 8.dp
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = hPad, vertical = if (isTv) 12.dp else 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        IconButton(
-            onClick = onBack,
+    val config = LocalConfiguration.current
+    val compactWidth = !isTv && config.screenWidthDp < 420
+    val resolvedStatusChip = statusChip ?: headerBadgeSlot
+    val hPad = if (isTv) FaserfTvTokens.ShelfStartDp.dp else 8.dp
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .let { if (isTv) it.faserfFocus(CircleShape) else it },
+                .fillMaxWidth()
+                .padding(horizontal = hPad, vertical = if (isTv) 12.dp else 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "Back",
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .let { if (isTv) it.faserfFocus(CircleShape) else it },
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Back",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = title,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = if (isTv) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (!compactWidth) {
+                        headerBadgeSlot?.invoke()
+                        if (statusChip != null) statusChip()
+                        headerPill?.invoke()
+                    } else if (resolvedStatusChip == null) {
+                        headerPill?.invoke()
+                    }
+                }
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            SkeletonSyncBadge(syncing = isSyncing)
+            primaryAction?.invoke()
+            actions()
+            if (overflowMenuContent != null) {
+                Box {
+                    IconButton(
+                        onClick = { menuExpanded = true },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .let { if (isTv) it.faserfFocus(CircleShape) else it },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreVert,
+                            contentDescription = "More options",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        overflowMenuContent { menuExpanded = false }
+                    }
+                }
+            }
         }
-        Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+        if (compactWidth && resolvedStatusChip != null) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 56.dp, end = 12.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = title,
-                    style = if (isTv) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                headerBadgeSlot?.invoke()
+                if (statusChip != null) statusChip()
                 headerPill?.invoke()
-            }
-            if (subtitle.isNotBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        SkeletonSyncBadge(syncing = isSyncing)
-        actions()
-        if (overflowMenuContent != null) {
-            Box {
-                IconButton(
-                    onClick = { menuExpanded = true },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .let { if (isTv) it.faserfFocus(CircleShape) else it },
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "More options",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    overflowMenuContent { menuExpanded = false }
-                }
             }
         }
     }

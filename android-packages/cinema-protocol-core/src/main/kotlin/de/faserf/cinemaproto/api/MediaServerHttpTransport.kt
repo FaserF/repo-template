@@ -79,8 +79,21 @@ class MediaServerHttpTransport(
     suspend fun getString(path: String, query: Map<String, String?> = emptyMap()): String =
         executeWithFailover("GET", path, query, null)
 
+    suspend fun getBytes(path: String, query: Map<String, String?> = emptyMap()): ByteArray =
+        executeBytesWithFailover("GET", path, query, null, null)
+
     suspend fun postJson(path: String, body: JSONObject? = null, query: Map<String, String?> = emptyMap()): String =
         executeWithFailover("POST", path, query, body?.toString() ?: "")
+
+    suspend fun postRaw(
+        path: String,
+        body: ByteArray,
+        contentType: String,
+        query: Map<String, String?> = emptyMap(),
+    ): String = String(
+        executeBytesWithFailover("POST", path, query, body, contentType),
+        Charsets.UTF_8,
+    )
 
     suspend fun delete(path: String, query: Map<String, String?> = emptyMap()): String =
         executeWithFailover("DELETE", path, query, null)
@@ -90,7 +103,19 @@ class MediaServerHttpTransport(
         path: String,
         query: Map<String, String?>,
         jsonBody: String?,
-    ): String = withContext(Dispatchers.IO) {
+    ): String {
+        val raw = jsonBody?.toByteArray(Charsets.UTF_8)
+        val contentType = if (method == "POST") jsonMediaType.toString() else null
+        return String(executeBytesWithFailover(method, path, query, raw, contentType), Charsets.UTF_8)
+    }
+
+    private suspend fun executeBytesWithFailover(
+        method: String,
+        path: String,
+        query: Map<String, String?>,
+        bodyBytes: ByteArray?,
+        contentType: String?,
+    ): ByteArray = withContext(Dispatchers.IO) {
         val candidates = buildList {
             if (activeBaseUrl.isNotBlank()) add(activeBaseUrl)
             for (u in config.normalizedBaseUrls) {
@@ -113,22 +138,25 @@ class MediaServerHttpTransport(
             }
             when (method) {
                 "GET" -> builder.get()
-                "POST" -> builder.post((jsonBody ?: "").toRequestBody(jsonMediaType))
+                "POST" -> {
+                    val mediaType = (contentType ?: jsonMediaType.toString()).toMediaType()
+                    builder.post((bodyBytes ?: ByteArray(0)).toRequestBody(mediaType))
+                }
                 "DELETE" -> builder.delete()
                 else -> error("Unsupported HTTP method: $method")
             }
             try {
                 httpClient.newCall(builder.build()).execute().use { resp ->
-                    val text = resp.body?.string().orEmpty()
+                    val bytes = resp.body?.bytes() ?: ByteArray(0)
                     if (!resp.isSuccessful) {
                         throw CinemaHttpException(
                             statusCode = resp.code,
                             url = url,
-                            responseBody = text,
+                            responseBody = String(bytes, Charsets.UTF_8),
                         )
                     }
                     activeBaseUrl = base
-                    return@withContext text
+                    return@withContext bytes
                 }
             } catch (ex: CinemaHttpException) {
                 // Do not retry client errors (4xx) across failover URLs.

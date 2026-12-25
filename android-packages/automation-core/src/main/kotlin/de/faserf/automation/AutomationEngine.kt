@@ -318,6 +318,16 @@ class AutomationEngine(
             ev.haEntityId == trigger.entityId && ev.haNumericValue != null && compareNumeric(ev.haNumericValue, trigger.operator, trigger.threshold)
         is TriggerSpec.NotificationActionButton ->
             ev.notificationActionId.isNotBlank() && ev.notificationActionId.equals(trigger.actionId, ignoreCase = true)
+        is TriggerSpec.MediaPlaybackLifecycle ->
+            ev.mediaLifecycle == trigger.kind &&
+                (trigger.sourceFilter.isBlank() || ev.mediaSource.contains(trigger.sourceFilter, ignoreCase = true))
+        is TriggerSpec.SponsorBlockTriggered ->
+            ev.sponsorBlockCategory.isNotBlank() &&
+                (trigger.category.isBlank() || ev.sponsorBlockCategory.equals(trigger.category, ignoreCase = true))
+        TriggerSpec.SleepTimerFinished -> ev.sleepTimerFinished
+        is TriggerSpec.CastSessionChanged ->
+            ev.castConnected == trigger.connected &&
+                (trigger.targetName.isBlank() || ev.castTargetName.contains(trigger.targetName, ignoreCase = true))
     }
 
     private fun compareNumeric(left: Double, op: CompareOperator, right: Double): Boolean = when (op) {
@@ -336,6 +346,9 @@ class AutomationEngine(
         is TriggerSpec.VoiceCommandTrigger,
         is TriggerSpec.CustomBroadcastReceived,
         is TriggerSpec.NotificationActionButton,
+        is TriggerSpec.MediaPlaybackLifecycle,
+        is TriggerSpec.SponsorBlockTriggered,
+        TriggerSpec.SleepTimerFinished,
         -> true
         else -> false
     }

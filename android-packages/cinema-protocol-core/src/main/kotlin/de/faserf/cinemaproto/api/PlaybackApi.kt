@@ -9,7 +9,7 @@ import de.faserf.cinemaproto.common.optIntOrNull
 import de.faserf.cinemaproto.common.optLongOrNull
 import de.faserf.cinemaproto.common.optNonBlankString
 import de.faserf.cinemaproto.common.toObjectList
-import org.json.JSONArray
+import de.faserf.cinemaproto.vault.MediaServerKind
 import org.json.JSONObject
 
 /**
@@ -144,6 +144,9 @@ class PlaybackApi(
         audioStreamIndex: Int? = null,
         subtitleStreamIndex: Int? = null,
         startPositionMs: Long = 0L,
+        codecCaps: VideoCodecCapabilities = VideoCodecCapabilities.DEFAULT,
+        isLiveTv: Boolean = false,
+        preferFmp4Hls: Boolean = true,
     ): PlaybackResolution {
         val query = buildMap<String, String?> {
             put("UserId", transport.userId)
@@ -157,7 +160,15 @@ class PlaybackApi(
         val body = JSONObject().apply {
             put("UserId", transport.userId)
             quality.maxBitrateBps?.let { put("MaxStreamingBitrate", it) }
-            put("DeviceProfile", buildDeviceProfile(quality))
+            put(
+                "DeviceProfile",
+                buildDeviceProfile(
+                    quality = quality,
+                    codecCaps = codecCaps,
+                    isLiveTv = isLiveTv,
+                    preferFmp4Hls = preferFmp4Hls,
+                ),
+            )
         }
         val json = transport.getJsonObjectOrPost("/Items/$itemId/PlaybackInfo", body, query)
         val playSessionId = json.optNonBlankString("PlaySessionId")
@@ -348,10 +359,39 @@ class PlaybackApi(
         put("CanSeek", true)
     }
 
-    private fun buildDeviceProfile(quality: StreamQualityPreset): JSONObject = JSONObject().apply {
-        quality.maxBitrateBps?.let { put("MaxStreamingBitrate", it) }
-        put("DirectPlayProfiles", JSONArray().put(JSONObject().put("Type", "Video")))
-    }
+    fun buildDeviceProfile(
+        quality: StreamQualityPreset = StreamQualityPreset.ORIGINAL,
+        codecCaps: VideoCodecCapabilities = VideoCodecCapabilities.DEFAULT,
+        isLiveTv: Boolean = false,
+        preferFmp4Hls: Boolean = true,
+        isEmby: Boolean = transport.config.kind == MediaServerKind.EMBY,
+    ): JSONObject = JellyfinDeviceProfile.build(
+        quality = quality,
+        codecCaps = codecCaps,
+        isLiveTv = isLiveTv,
+        isEmby = isEmby,
+        preferFmp4Hls = preferFmp4Hls,
+    )
+
+    fun buildDownloadDeviceProfile(
+        quality: StreamQualityPreset = StreamQualityPreset.Q_1080P_10M,
+        codecCaps: VideoCodecCapabilities = VideoCodecCapabilities.DEFAULT,
+        isEmby: Boolean = transport.config.kind == MediaServerKind.EMBY,
+    ): JSONObject = buildDownloadTranscodeProfile(
+        quality = quality,
+        codecCaps = codecCaps,
+        isEmby = isEmby,
+    )
+
+    fun buildDownloadTranscodeProfile(
+        quality: StreamQualityPreset = StreamQualityPreset.Q_1080P_10M,
+        codecCaps: VideoCodecCapabilities = VideoCodecCapabilities.DEFAULT,
+        isEmby: Boolean = transport.config.kind == MediaServerKind.EMBY,
+    ): JSONObject = JellyfinDeviceProfile.buildDownloadTranscodeProfile(
+        quality = quality,
+        codecCaps = codecCaps,
+        isEmby = isEmby,
+    )
 
     private fun inferSegmentsFromChapters(itemId: String, chapters: List<MediaChapter>): List<MediaSegment> {
         if (chapters.size < 2) return emptyList()

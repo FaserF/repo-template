@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -29,8 +30,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -288,6 +291,7 @@ fun FaserfGlassButton(
     enabled: Boolean = true,
     showProgress: Boolean = false,
     badgeCount: Int = 0,
+    nonTruncating: Boolean = false,
 ) {
     val isDark = LocalFaserfIsDark.current
     val isOled = LocalFaserfIsOled.current
@@ -312,14 +316,14 @@ fun FaserfGlassButton(
 
     Row(
         modifier = modifier
-            .height(50.dp)
+            .let { if (nonTruncating) it.heightIn(min = 50.dp) else it.height(50.dp) }
             .pressScale(interaction, enabled = enabled)
             .clip(shape)
             .background(bg.copy(alpha = bg.alpha * alphaFactor), shape)
             .border(1.dp, border, shape)
             .faserfFocus(shape = shape, accent = accent)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = hapticClick)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = 14.dp, vertical = if (nonTruncating) 10.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -335,8 +339,9 @@ fun FaserfGlassButton(
             color = fg.copy(alpha = alphaFactor),
             fontSize = 14.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            maxLines = if (nonTruncating) 2 else 1,
+            softWrap = nonTruncating,
+            overflow = if (nonTruncating) TextOverflow.Clip else TextOverflow.Ellipsis,
         )
     }
 }
@@ -349,8 +354,10 @@ fun FaserfGlassSidebar(
 ) {
     Column(
         modifier = modifier
-            .width(216.dp)
+            .widthIn(min = 216.dp, max = 272.dp)
             .fillMaxHeight()
+            .focusGroup()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
     ) {
@@ -361,6 +368,7 @@ fun FaserfGlassSidebar(
                 selected = item.selected,
                 badgeCount = item.badgeCount,
                 onClick = item.onClick,
+                nonTruncating = true,
                 modifier = Modifier.fillMaxWidth(),
             )
         }

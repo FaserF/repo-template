@@ -286,7 +286,7 @@ object PermissionsHealthInspector {
         }
     }
 
-    /** Generates full Shizuku / ADB / Root auto-grant command list for Tasker 1:1 capabilities. */
+    /** Generates full Shizuku / ADB / Root auto-grant command list for full automation capabilities. */
     fun buildAutoGrantCommands(
         packageName: String,
         accessibilityServiceComponent: String = "",

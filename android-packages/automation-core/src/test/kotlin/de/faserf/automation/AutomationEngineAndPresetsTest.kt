@@ -15,7 +15,7 @@ class AutomationEngineAndPresetsTest {
     @Test
     fun allPresetsAreDisabledByDefaultAndHaveZeroHardcodedSsids() {
         val presets = SmartAutomationPresets.all()
-        assertEquals(27, presets.size)
+        assertEquals(32, presets.size)
         assertTrue(presets.all { !it.enabled && it.isPreset })
         assertTrue(SmartAutomationPresets.defaultTailscalePackages.size >= 34)
 

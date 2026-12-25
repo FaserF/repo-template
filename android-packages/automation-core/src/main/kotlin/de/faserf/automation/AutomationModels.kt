@@ -164,6 +164,16 @@ sealed interface TriggerSpec {
         val threshold: Double = 0.0,
     ) : TriggerSpec
     data class NotificationActionButton(val actionId: String) : TriggerSpec
+    data class MediaPlaybackLifecycle(
+        val kind: MediaLifecycleKind,
+        val sourceFilter: String = "",
+    ) : TriggerSpec
+    data class SponsorBlockTriggered(val category: String = "") : TriggerSpec
+    data object SleepTimerFinished : TriggerSpec
+    data class CastSessionChanged(
+        val connected: Boolean = true,
+        val targetName: String = "",
+    ) : TriggerSpec
 }
 
 sealed interface ConditionSpec {
@@ -274,6 +284,15 @@ sealed interface ActionSpec {
         val targetSubId: Int = -1,
         val fallbackSubId: Int = -1,
     ) : ActionSpec
+    data class PlayMediaTarget(
+        val targetUri: String,
+        val mode: String = "video",
+        val deviceTarget: String = "",
+    ) : ActionSpec
+    data class SwitchAudioVideoMode(val targetMode: String) : ActionSpec
+    data class SetAudioEqProfile(val profileName: String) : ActionSpec
+    data class SwitchAmbilightPreset(val preset: String) : ActionSpec
+    data class TransferCastPlayback(val targetDevice: String) : ActionSpec
 
     companion object {
         private val SENSITIVE_HOSTS = listOf("gaming_pc", "fabian_pc", "fabian-pc")
@@ -352,6 +371,12 @@ data class AutomationEvent(
     val bedtimeModeActive: Boolean? = null,
     val haNumericValue: Double? = null,
     val notificationActionId: String = "",
+    val mediaLifecycle: MediaLifecycleKind? = null,
+    val mediaSource: String = "",
+    val sponsorBlockCategory: String = "",
+    val sleepTimerFinished: Boolean = false,
+    val castConnected: Boolean? = null,
+    val castTargetName: String = "",
     val timestampMs: Long = System.currentTimeMillis(),
 )
 

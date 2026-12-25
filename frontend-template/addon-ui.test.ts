@@ -92,4 +92,20 @@ describe("@faserf/tokens & @faserf/addon-ui", () => {
     expect(miniSrc).toContain("EqualizerBars");
     expect(miniSrc).toContain("--faserf-glass-pill-bg");
   });
+
+  it("exports RoutineStepCard and MediaVisualModeToggle with semantic tokens and 44px+ targets", () => {
+    const indexSrc = readFileSync(resolve(__dirname, "addon-ui/index.ts"), "utf-8");
+    expect(indexSrc).toContain("RoutineStepCard");
+    expect(indexSrc).toContain("MediaVisualModeToggle");
+
+    const stepSrc = readFileSync(resolve(__dirname, "addon-ui/RoutineStepCard.tsx"), "utf-8");
+    expect(stepSrc).toContain("min-h-[44px]");
+    expect(stepSrc).toContain("--faserf-text");
+    expect(/#[0-9a-fA-F]{3,8}/.test(stepSrc)).toBe(false);
+
+    const modeSrc = readFileSync(resolve(__dirname, "addon-ui/MediaVisualModeToggle.tsx"), "utf-8");
+    expect(modeSrc).toContain('role="radiogroup"');
+    expect(modeSrc).toContain('role="radio"');
+    expect(modeSrc).toContain("min-h-[44px]");
+  });
 });

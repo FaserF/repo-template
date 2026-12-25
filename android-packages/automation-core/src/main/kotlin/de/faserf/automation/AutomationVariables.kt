@@ -53,6 +53,10 @@ class AutomationVariableStore(
         vars["AT_HOME"] = if (ev.isAtHomeWifi) "true" else "false"
         ev.alarmEvent?.let { vars["ALARM_EVENT"] = it.name }
         if (ev.alarmLabel.isNotBlank()) vars["ALARM_LABEL"] = ev.alarmLabel
+        ev.mediaLifecycle?.let { vars["MEDIA_STATE"] = it.name }
+        if (ev.mediaSource.isNotBlank()) vars["MEDIA_SOURCE"] = ev.mediaSource
+        if (ev.sponsorBlockCategory.isNotBlank()) vars["SPONSORBLOCK_CATEGORY"] = ev.sponsorBlockCategory
+        if (ev.castTargetName.isNotBlank()) vars["CAST_TARGET"] = ev.castTargetName
     }
 
     /** Interpolates `%VAR_NAME` placeholders inside expressions. */

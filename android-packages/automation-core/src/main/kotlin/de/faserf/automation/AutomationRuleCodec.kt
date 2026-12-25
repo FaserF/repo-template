@@ -106,6 +106,10 @@ internal object AutomationRuleCodec {
         is TriggerSpec.BedtimeModeState -> JSONObject().put("t", "bedtime").put("on", t.active)
         is TriggerSpec.HaNumericThreshold -> JSONObject().put("t", "ha_num").put("eid", t.entityId).put("op", t.operator.name).put("th", t.threshold)
         is TriggerSpec.NotificationActionButton -> JSONObject().put("t", "notif_btn").put("id", t.actionId)
+        is TriggerSpec.MediaPlaybackLifecycle -> JSONObject().put("t", "media_life").put("k", t.kind.name).put("src", t.sourceFilter)
+        is TriggerSpec.SponsorBlockTriggered -> JSONObject().put("t", "sponsorblock").put("cat", t.category)
+        TriggerSpec.SleepTimerFinished -> JSONObject().put("t", "sleep_timer")
+        is TriggerSpec.CastSessionChanged -> JSONObject().put("t", "cast_session").put("c", t.connected).put("tg", t.targetName)
     }
 
     private fun decodeTrigger(o: JSONObject): TriggerSpec? = runCatching {
@@ -152,6 +156,13 @@ internal object AutomationRuleCodec {
                 threshold = o.optDouble("th", 0.0),
             )
             "notif_btn" -> TriggerSpec.NotificationActionButton(o.optString("id"))
+            "media_life" -> TriggerSpec.MediaPlaybackLifecycle(
+                kind = MediaLifecycleKind.valueOf(o.optString("k", "STARTED")),
+                sourceFilter = o.optString("src"),
+            )
+            "sponsorblock" -> TriggerSpec.SponsorBlockTriggered(o.optString("cat"))
+            "sleep_timer" -> TriggerSpec.SleepTimerFinished
+            "cast_session" -> TriggerSpec.CastSessionChanged(o.optBoolean("c", true), o.optString("tg"))
             else -> null
         }
     }.getOrNull()
@@ -226,6 +237,14 @@ internal object AutomationRuleCodec {
             .put("act", a.action.name)
             .put("target", a.targetSubId)
             .put("fallback", a.fallbackSubId)
+        is ActionSpec.PlayMediaTarget -> JSONObject().put("t", "play_media")
+            .put("uri", a.targetUri)
+            .put("mode", a.mode)
+            .put("dev", a.deviceTarget)
+        is ActionSpec.SwitchAudioVideoMode -> JSONObject().put("t", "switch_av_mode").put("mode", a.targetMode)
+        is ActionSpec.SetAudioEqProfile -> JSONObject().put("t", "set_eq").put("profile", a.profileName)
+        is ActionSpec.SwitchAmbilightPreset -> JSONObject().put("t", "ambilight_preset").put("preset", a.preset)
+        is ActionSpec.TransferCastPlayback -> JSONObject().put("t", "transfer_cast").put("dev", a.targetDevice)
     }
 
     private fun decodeAction(o: JSONObject): ActionSpec? = runCatching {
@@ -279,6 +298,15 @@ internal object AutomationRuleCodec {
                 targetSubId = o.optInt("target", -1),
                 fallbackSubId = o.optInt("fallback", -1),
             )
+            "play_media" -> ActionSpec.PlayMediaTarget(
+                targetUri = o.optString("uri"),
+                mode = o.optString("mode", "video"),
+                deviceTarget = o.optString("dev"),
+            )
+            "switch_av_mode" -> ActionSpec.SwitchAudioVideoMode(o.optString("mode"))
+            "set_eq" -> ActionSpec.SetAudioEqProfile(o.optString("profile"))
+            "ambilight_preset" -> ActionSpec.SwitchAmbilightPreset(o.optString("preset"))
+            "transfer_cast" -> ActionSpec.TransferCastPlayback(o.optString("dev"))
             else -> null
         }
     }.getOrNull()

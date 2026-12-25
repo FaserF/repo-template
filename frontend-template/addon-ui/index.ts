@@ -59,6 +59,17 @@ export { FloatingMiniPlayer, type FloatingMiniPlayerProps } from "./FloatingMini
 export { ImmersivePlayerSheet, type ImmersivePlayerSheetProps } from "./ImmersivePlayerSheet";
 export { LiquidMeshBackdrop, type LiquidMeshBackdropProps } from "./LiquidMeshBackdrop";
 export {
+  MediaVisualModeToggle,
+  type MediaVisualMode,
+  type MediaVisualModeOption,
+  type MediaVisualModeToggleProps,
+} from "./MediaVisualModeToggle";
+export {
+  RoutineStepCard,
+  type RoutineStepCardProps,
+  type RoutineStepRole,
+} from "./RoutineStepCard";
+export {
   ResponsiveAppShell,
   type ResponsiveAppShellProps,
   type SidebarNavGroup,

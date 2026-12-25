@@ -71,6 +71,10 @@
       "types": "./dist/push-client.d.ts",
       "import": "./dist/push-client.js"
     },
+    "./media-session-bridge": {
+      "types": "./dist/media-session-bridge.d.ts",
+      "import": "./dist/media-session-bridge.js"
+    },
     "./sw-custom.js": "./src/sw-custom.js",
     "./offline.html": "./src/offline.html"
   },

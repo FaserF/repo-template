@@ -9,9 +9,13 @@ object VirtualAppRegistry {
     const val CORE_SETTINGS = "settings"
     const val CORE_TV_REMOTE = "tv_remote"
     const val CORE_MEDIA = "media"
+    /** Legacy standalone alias superseded by [CORE_MEDIA] (`tab=cinema`) in unified media mode. */
     const val CORE_CINEMA = "cinema"
     const val CORE_MUSIC = "music"
+    /** Legacy standalone alias superseded by [CORE_MEDIA] (`tab=video`) in unified media mode. */
     const val CORE_VIDEO = "video"
+    /** Canonical routines deep-link alias (`faserf-app://routines`) backed by [HERMES_AUTOMATIONS]. */
+    const val CORE_ROUTINES = "routines"
     const val CORE_HERMES = "hermes"
     const val CORE_AGENTS = "agents"
     const val CORE_INTEGRATIONS = "integrations"
@@ -219,6 +223,9 @@ object VirtualAppRegistry {
             enabledByDefault = true,
             legacyIds = listOf("control_center"),
         ),
+        // Routines studio is canonically hosted under HERMES_AUTOMATIONS (`automations`, title "Routines")
+        // to keep the Core 11 + Hermes 12 = 23 registry contract intact while resolving `routines` and
+        // `routine_studio` aliases seamlessly.
         VirtualAppManifest(
             id = HERMES_AUTOMATIONS,
             virtualPackage = "de.faserf.virtual.hermes.automations",
@@ -231,7 +238,7 @@ object VirtualAppRegistry {
             supportsOffline = true,
             defaultAliasOnPhone = true,
             enabledByDefault = true,
-            legacyIds = listOf("routines", "automation"),
+            legacyIds = listOf("routines", "routine_studio", "routine-studio", "automation"),
         ),
         VirtualAppManifest(
             id = HERMES_NEWS,
@@ -364,6 +371,23 @@ object VirtualAppRegistry {
             VirtualAppManifest.parseDeepLinkId(it.deepLinkUri).equals(parsed, ignoreCase = true)
         } ?: findById(parsed)
     }
+
+    /** Returns the 2 primary media virtual apps: unified [CORE_MEDIA] and audio-first [CORE_MUSIC]. */
+    fun primaryMediaApps(): List<VirtualAppManifest> =
+        listOfNotNull(findById(CORE_MEDIA), findById(CORE_MUSIC))
+
+    /** Returns the canonical Routines app manifest resolved via [CORE_ROUTINES] / [HERMES_AUTOMATIONS]. */
+    fun routinesApp(): VirtualAppManifest? = findById(CORE_ROUTINES)
+
+    /** Returns `true` when [id] is a legacy standalone media alias superseded by [CORE_MEDIA]. */
+    fun isSupersededLegacyMediaId(id: String, unifiedModeActive: Boolean = true): Boolean =
+        VirtualAppMediaRouting.isSupersededLegacyMediaId(id, unifiedModeActive)
+
+    /** Resolves a media/music/routines ID or `faserf-app://` URI with unified sub-tab metadata. */
+    fun resolveUnifiedMediaRoute(
+        idOrUri: String,
+        unifiedModeActive: Boolean = true,
+    ): UnifiedMediaRoute? = VirtualAppMediaRouting.resolveUnifiedMediaRoute(idOrUri, unifiedModeActive)
 
     fun appsForFormFactor(
         isTv: Boolean,

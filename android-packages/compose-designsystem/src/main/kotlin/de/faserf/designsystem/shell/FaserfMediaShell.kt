@@ -4,6 +4,7 @@ package de.faserf.designsystem.shell
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.dpad.faserfFocus
 import kotlin.math.abs
 
 @Immutable
@@ -75,9 +77,13 @@ fun FaserfMediaShell(
     sourceSheetTitle: String = "Source",
     isSyncing: Boolean = false,
     applySafeInsets: Boolean = false,
+    headerBadgeSlot: (@Composable () -> Unit)? = null,
+    preferScrollableTabs: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
     overflowMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     miniPlayerSlot: (@Composable () -> Unit)? = null,
+    statusChip: (@Composable () -> Unit)? = null,
+    primaryAction: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var showSourceSheet by remember { mutableStateOf(false) }
@@ -100,12 +106,32 @@ fun FaserfMediaShell(
                     label = activeSource.label,
                     accentColor = activeSource.accentColor,
                     onClick = { showSourceSheet = true },
+                    isTv = isTv,
                 )
             }
         } else null,
+        headerBadgeSlot = headerBadgeSlot,
+        preferScrollableTabs = preferScrollableTabs,
         actions = actions,
         overflowMenuContent = overflowMenuContent,
-        aboveBottomBarSlot = miniPlayerSlot,
+        aboveBottomBarSlot = miniPlayerSlot?.let { slot ->
+            {
+                if (isTv) {
+                    FaserfTvDockedMiniPlayerBar(accentColor = accentColor, content = slot)
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusGroup()
+                            .padding(horizontal = 12.dp, vertical = 2.dp),
+                    ) {
+                        slot()
+                    }
+                }
+            }
+        },
+        statusChip = statusChip,
+        primaryAction = primaryAction,
         content = content,
     )
 
@@ -200,9 +226,13 @@ fun MediaSourceSelectorChip(
     accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isTv: Boolean = false,
 ) {
     Surface(
-        modifier = modifier.clip(CircleShape).clickable(onClick = onClick),
+        modifier = modifier
+            .clip(CircleShape)
+            .let { if (isTv) it.faserfFocus(CircleShape, accent = accentColor) else it }
+            .clickable(onClick = onClick),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(0.75.dp, accentColor.copy(alpha = 0.35f)),

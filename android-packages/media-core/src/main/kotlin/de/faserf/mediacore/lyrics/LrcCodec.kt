@@ -5,6 +5,20 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
+enum class LyricVoiceLane {
+    CENTER,
+    LEFT,
+    RIGHT,
+    BACKGROUND,
+}
+
+data class RubyToken(
+    val base: String,
+    val reading: String,
+    val startIndex: Int,
+    val endIndex: Int,
+)
+
 data class TimedWord(
     val text: String,
     val startMs: Long,
@@ -18,11 +32,15 @@ data class SyncedLyricLine(
     val words: List<TimedWord> = emptyList(),
     val romanization: String = "",
     val isGap: Boolean = false,
+    val voiceLane: LyricVoiceLane = LyricVoiceLane.CENTER,
+    val agentId: String = "",
+    val rubyTokens: List<RubyToken> = emptyList(),
 )
 
 /**
- * Clean-room parser/serializer for standard LRC, enhanced word-level LRC, and YRC formats,
- * with word timing interpolation, interlude gap detection, and offset clamping.
+ * Clean-room parser/serializer for standard LRC, enhanced word-level LRC, duet-lane markers,
+ * CJK ruby tokens, and YRC formats, with word timing interpolation, interlude gap detection,
+ * and offset clamping.
  */
 object LrcCodec {
     private const val MIN_GAP_MS = 5_000L
@@ -33,6 +51,7 @@ object LrcCodec {
     private val WORD_TAG_RE = Regex("""<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>([^<]*)""")
     private val YRC_LINE_RE = Regex("""^\[(\d+),(\d+)](.+)$""")
     private val YRC_WORD_RE = Regex("""\((\d+),(\d+),\d+\)([^(]*)""")
+    private val VOICE_PREFIX_RE = Regex("""^(?:(v1|v2|v3|bg|vbg|l|r)\s*:\s*|\[(v1|v2|bg)]\s*)""", RegexOption.IGNORE_CASE)
 
     fun clampOffsetMs(offsetMs: Long): Long = offsetMs.coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS)
 
@@ -48,15 +67,43 @@ object LrcCodec {
         return (m * 60_000L) + (s * 1_000L) + ms
     }
 
+    internal fun extractVoicePrefix(rawBody: String): Triple<LyricVoiceLane, String, String> {
+        val m = VOICE_PREFIX_RE.find(rawBody.trimStart()) ?: return Triple(LyricVoiceLane.CENTER, "", rawBody.trim())
+        val token = (m.groupValues[1].ifEmpty { m.groupValues[2] }).lowercase(Locale.ROOT)
+        val lane = when (token) {
+            "v1", "l" -> LyricVoiceLane.LEFT
+            "v2", "r" -> LyricVoiceLane.RIGHT
+            "bg", "vbg" -> LyricVoiceLane.BACKGROUND
+            else -> LyricVoiceLane.CENTER
+        }
+        val agentId = when (token) {
+            "l" -> "v1"
+            "r" -> "v2"
+            "vbg" -> "bg"
+            else -> token
+        }
+        return Triple(lane, agentId, rawBody.trimStart().substring(m.range.last + 1).trim())
+    }
+
+    private data class RawLrcEntry(
+        val startMs: Long,
+        val text: String,
+        val words: List<TimedWord>,
+        val lane: LyricVoiceLane,
+        val agentId: String,
+        val rubyTokens: List<RubyToken>,
+    )
+
     fun parseLrc(raw: String, offsetMs: Long = 0L): List<SyncedLyricLine> {
         val shift = clampOffsetMs(offsetMs)
-        val entries = mutableListOf<Triple<Long, String, List<TimedWord>>>()
+        val entries = mutableListOf<RawLrcEntry>()
         for (rawLine in raw.lineSequence()) {
             val line = rawLine.trim()
             if (line.isEmpty()) continue
             val tags = LINE_TAG_RE.findAll(line).toList()
             if (tags.isEmpty()) continue
-            val body = LINE_TAG_RE.replace(line, "").trim()
+            val rawBody = LINE_TAG_RE.replace(line, "").trim()
+            val (lane, agentId, body) = extractVoicePrefix(rawBody)
             val wordMatches = WORD_TAG_RE.findAll(body).toList()
             val words = if (wordMatches.isNotEmpty()) {
                 wordMatches.mapIndexed { idx, wm ->
@@ -64,31 +111,46 @@ object LrcCodec {
                     val nextStart = wordMatches.getOrNull(idx + 1)?.let {
                         max(wStart + 80L, toMs(it.groupValues[1], it.groupValues[2], it.groupValues[3]) + shift)
                     } ?: (wStart + 350L)
-                    TimedWord(wm.groupValues[4].trim(), wStart, nextStart)
+                    val (cleanWord, _) = AdvancedLyricsCodec.extractRubyTokens(wm.groupValues[4].trim())
+                    TimedWord(cleanWord, wStart, nextStart)
                 }.filter { it.text.isNotEmpty() }
             } else {
                 emptyList()
             }
-            val cleanText = if (words.isNotEmpty()) words.joinToString(" ") { it.text } else body
+            val rawJoined = if (wordMatches.isNotEmpty()) {
+                wordMatches.joinToString(" ") { it.groupValues[4].trim() }.trim()
+            } else {
+                body
+            }
+            val (cleanText, rubyTokens) = AdvancedLyricsCodec.extractRubyTokens(rawJoined)
             if (cleanText.isEmpty()) continue
             for (tag in tags) {
                 val ts = max(0L, toMs(tag.groupValues[1], tag.groupValues[2], tag.groupValues[3]) + shift)
-                entries += Triple(ts, cleanText, words)
+                entries += RawLrcEntry(ts, cleanText, words, lane, agentId, rubyTokens)
             }
         }
-        val sorted = entries.sortedBy { it.first }
-        val lines = sorted.mapIndexed { idx, (start, text, words) ->
-            val nextStart = sorted.getOrNull(idx + 1)?.first
+        val sorted = entries.sortedBy { it.startMs }
+        val lines = sorted.mapIndexed { idx, entry ->
+            val start = entry.startMs
+            val nextStart = sorted.getOrNull(idx + 1)?.startMs
             val maxDefaultEnd = start + DEFAULT_LINE_DURATION_MS
-            val end = if (words.isNotEmpty()) {
-                words.last().endMs.coerceIn(start + 400L, max(start + 400L, nextStart ?: Long.MAX_VALUE))
+            val end = if (entry.words.isNotEmpty()) {
+                entry.words.last().endMs.coerceIn(start + 400L, max(start + 400L, nextStart ?: Long.MAX_VALUE))
             } else if (nextStart != null) {
                 min(nextStart, maxDefaultEnd).coerceAtLeast(start + 400L)
             } else {
                 maxDefaultEnd
             }
-            val finalWords = if (words.isNotEmpty()) words else interpolateWords(text, start, end)
-            SyncedLyricLine(startMs = start, endMs = end, text = text, words = finalWords)
+            val finalWords = if (entry.words.isNotEmpty()) entry.words else interpolateWords(entry.text, start, end)
+            SyncedLyricLine(
+                startMs = start,
+                endMs = end,
+                text = entry.text,
+                words = finalWords,
+                voiceLane = entry.lane,
+                agentId = entry.agentId,
+                rubyTokens = entry.rubyTokens,
+            )
         }
         return insertInterludeGaps(lines)
     }
@@ -105,9 +167,16 @@ object LrcCodec {
                 val wd = max(40L, wm.groupValues[2].toLong())
                 TimedWord(wm.groupValues[3], ws, ws + wd)
             }.filter { it.text.isNotBlank() }.toList()
-            val text = words.joinToString("") { it.text }.trim()
+            val rawText = words.joinToString("") { it.text }.trim()
+            val (text, rubyTokens) = AdvancedLyricsCodec.extractRubyTokens(rawText)
             if (text.isNotEmpty()) {
-                lines += SyncedLyricLine(startMs = start, endMs = start + dur, text = text, words = words)
+                lines += SyncedLyricLine(
+                    startMs = start,
+                    endMs = start + dur,
+                    text = text,
+                    words = words,
+                    rubyTokens = rubyTokens,
+                )
             }
         }
         return insertInterludeGaps(lines.sortedBy { it.startMs })
@@ -152,6 +221,7 @@ object LrcCodec {
         title: String = "",
         artist: String = "",
         offsetMs: Long = 0L,
+        includeVoicePrefix: Boolean = true,
     ): String {
         val sb = StringBuilder()
         if (title.isNotBlank()) sb.appendLine("[ti:$title]")
@@ -162,7 +232,17 @@ object LrcCodec {
             val m = (line.startMs / 60_000L).toInt()
             val s = ((line.startMs % 60_000L) / 1_000L).toInt()
             val cs = ((line.startMs % 1_000L) / 10L).toInt()
-            sb.appendLine(String.format(Locale.ROOT, "[%02d:%02d.%02d]%s", m, s, cs, line.text))
+            val prefix = if (!includeVoicePrefix) {
+                ""
+            } else {
+                when (line.voiceLane) {
+                    LyricVoiceLane.LEFT -> "v1: "
+                    LyricVoiceLane.RIGHT -> "v2: "
+                    LyricVoiceLane.BACKGROUND -> "bg: "
+                    LyricVoiceLane.CENTER -> ""
+                }
+            }
+            sb.appendLine(String.format(Locale.ROOT, "[%02d:%02d.%02d]%s%s", m, s, cs, prefix, line.text))
         }
         return sb.toString()
     }
