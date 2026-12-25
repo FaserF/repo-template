@@ -202,8 +202,8 @@ object RichNotificationDispatcher {
                 }
                 val nativeBuilder = builder.javaClass
                     .getDeclaredField("mBuilder")
-                    .takeIf { it.trySetAccessible() }
-                    ?.get(builder) as? Notification.Builder
+                    .apply { isAccessible = true }
+                    .get(builder) as? Notification.Builder
                 nativeBuilder?.setStyle(style)
                 nativeBuilder?.setShortCriticalText(shortText.take(12))
             }
