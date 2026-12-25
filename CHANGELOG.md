@@ -1,5 +1,36 @@
 # Changelog
 
+## 11.0.0 (2026-12-25)
+
+### ✨ New Features
+
+- **android,tv,pixel:** Add Pixel 10 Pro Tensor G5, Android 18->17 QPR3 backports and Google TV 11-16 engine ([9c1da3e](https://github.com/FaserF/repo-template/commit/9c1da3e))
+- **v11:** Add capability bridge schema/compiler, fleet_sync v11 codemods and Renovate rules ([92c11fa](https://github.com/FaserF/repo-template/commit/92c11fa))
+- **web-ui:** Add v11 view transitions, spring drag sheets, scroll timelines and TokenMotionStudio ([bdc0828](https://github.com/FaserF/repo-template/commit/bdc0828))
+- **automation-core:** Add BootOrWakeIdle trigger and TV idle music preset ([e4c8ab7](https://github.com/FaserF/repo-template/commit/e4c8ab7))
+- **tokens:** Unify v11.0.0 SSoT, physical springs, OLED zero-blur and :design-tokens ([5ced07b](https://github.com/FaserF/repo-template/commit/5ced07b))
+- **agy-suite:** Add telemetry ledger, stats engine, CLI, MCP and UI analytics ([72413d5](https://github.com/FaserF/repo-template/commit/72413d5))
+- **android-packages,frontend:** Add clean-room cinema, video, media-core, v10 shell and routine primitives ([b34cd6f](https://github.com/FaserF/repo-template/commit/b34cd6f))
+
+### 🐛 Bug Fixes
+
+- **ci,release:** Sync README v11, add packages/*/src to pythonpath, and link local @faserf/* workspaces in CI ([9f73755](https://github.com/FaserF/repo-template/commit/9f73755))
+- **tests,scaffold:** Clear v11 verification regressions in scaffold_lib and tests ([8e633f9](https://github.com/FaserF/repo-template/commit/8e633f9))
+- **agy-suite:** Add AGX stall guard, tune Hermes timeout, prevent bogus chain tuning ([b1a2422](https://github.com/FaserF/repo-template/commit/b1a2422))
+- **agy-suite:** Harden log locking, MCP arg validation, fast-fail & transcript stats ([a9239a3](https://github.com/FaserF/repo-template/commit/a9239a3))
+- **update-core:** Default cache to lazy loading and offload download file I/O from event loop ([307312e](https://github.com/FaserF/repo-template/commit/307312e))
+- **ui-contract:** Avoid false-positive literal undefined match on prose changelog pages ([068275f](https://github.com/FaserF/repo-template/commit/068275f))
+- **ha-ui:** Prevent mobile .ha-nav-strip dock overflow with min-width: 0 ([5491a26](https://github.com/FaserF/repo-template/commit/5491a26))
+
+### ♻️ Code Improvements
+
+- **android-packages:** Complete v11 modularization, LoadAck & internal PhonePrimaryTabs ([2e5a130](https://github.com/FaserF/repo-template/commit/2e5a130))
+- **v11:** Unify repo-config, SDK supersets, scripts and CI workflows ([da89bc9](https://github.com/FaserF/repo-template/commit/da89bc9))
+
+### 🔧 Maintenance
+
+- **version:** Downgrade manual bump before automated release ([69e1586](https://github.com/FaserF/repo-template/commit/69e1586))
+
 ## 10.2.0 (2026-12-25)
 
 ### ✨ New Features
