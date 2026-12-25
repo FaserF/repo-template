@@ -4,10 +4,8 @@ description: "Unified Antigravity SSoT plugin: Vector Memory, Fleet/A2A, Hybrid 
 ---
 
 <p align="center">
-  <img src="../../packages/faserf-agy-suite/assets/logo.svg" width="96" height="96" alt="FaserF AGY Suite" />
+  <img src="../assets/agy-suite-logo.svg" width="96" height="96" alt="FaserF AGY Suite" />
 </p>
-
-# FaserF AGY Suite (`faserf-agy-suite`)
 
 One modular, single-source-of-truth plugin replacing all legacy FaserF Antigravity plugins (`faserf-agy-memory`, `agy-fleet`, `faserf-agy-offload`, `faserf-agy-theme`) plus standalone local rules and skills.
 

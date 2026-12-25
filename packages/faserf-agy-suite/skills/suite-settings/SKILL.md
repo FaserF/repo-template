@@ -6,9 +6,11 @@ description: Open the interactive FaserF AGY Suite Settings UI (MCP App) or conf
 # FaserF AGY Suite Settings (`/suite-settings`)
 
 ## 1. Interactive UI (Desktop)
+
 Call the `open_suite_settings` MCP tool (server `faserf-agy-suite-mcp`) or open **FaserF AGY Suite** from the side pane (`+`) or sidebar.
 
 ## 2. CLI (Headless / Docker / Terminal)
+
 ```bash
 python3 scripts/suite_cli.py status
 python3 scripts/suite_cli.py config set modules.prompt_optimizer.enabled true

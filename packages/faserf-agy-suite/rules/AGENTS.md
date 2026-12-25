@@ -3,23 +3,27 @@
 All rules apply while `faserf-agy-suite` is enabled (configurable via `/suite-settings`, MCP App UI, or `~/.gemini/config/faserf-agy-suite/config.json`).
 
 ## 1. Vector-First Memory & Prompt Optimization
+
 - Consume `<VECTOR_MEMORY_CONTEXT>` blocks first before broad file discovery or re-reading unchanged files.
 - When `<OPTIMIZED_PROMPT>` is injected by the lossless OmniRoute hook, honor every preserved path, identifier, flag, and constraint verbatim.
 - When `[FASERF_RELAY_ACTIVE:<target>]` appears, forward immediately via the matching `*-relay` subagent or `suite_cli.py relay` to conserve host quota.
 - Never store secrets, tokens, API keys, or private hostnames in `vector-memory` lessons.
 
 ## 2. Token-Preservation & Offload Routing
+
 - Offload bulk logs/summaries/triage to OmniRoute (`auto/fast`); multi-file async coding to Paseo/OpenCode; deep research to AGX via `flash_lite` subagents.
 - Read targeted line slices for files > 200 lines; batch independent calls in parallel.
 - When `tokrim` (`tkr`) compacts CLI output, inspect the referenced `.raw` file instead of re-running commands.
 - Never invoke native `swarm` unprompted; use `/fswarm` for hybrid AGY + Fleet swarms and `/swarm-review` for 6-pillar project audits, fixes, coverage & final review.
 
 ## 3. GitHub CLI, MCPHub & Direct SSH
+
 - Prefer high-level `gh` CLI subcommands (`gh pr`, `gh run`, `gh issue`, `gh release`, `gh repo`) with `--json`/`--jq` over raw API calls. No tight polling loops.
 - Route external integrations through MCPHub (`$smart`) configured in `faserf-agy-suite` (zero hardcoded tokens in global `mcp_config.json`).
 - Use `suite_cli.py ssh` (or `suite_ssh_exec` MCP / `@ssh`) for fast unified SSH access; respect `require_approval` gates on personal workstations.
 
 ## 4. Engineering, Privacy & Toolchain Standards (Late 2026)
+
 - Keep code, tests, docs, rules, skills, and workflows `<= 500` lines (target `< 250` lines).
 - Exception hygiene: NEVER use `raise e` (use `raise ... from e` or bare `raise`) and NEVER use silent `except: pass`.
 - Read/write all text explicitly as UTF-8. Never commit personal domains, Tailscale/RFC1918 IPs, local paths, or secrets into public repos.

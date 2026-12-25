@@ -18,6 +18,7 @@ python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" fswarm plan "<goal>"
 Or call the MCP tool `suite_fswarm_plan(goal="<goal>")`.
 
 The planner selects one of two modes automatically:
+
 - **`hybrid_native_swarm`** (default when local quota >= 15% and Emergency Relay is `off`):
   - Load the builtin `swarm_pane` skill first, call `swarm(action="title", title="...")`, and add native `swarm` workers (`workspace="share"` for parallel edits, `"inherit"` for readers/verifiers) for items in `native_swarm_tasks`.
   - Simultaneously execute `external_tasks` via `suite_fswarm_dispatch` (or delegate to the `fswarm-bridge` `flash_lite` subagent) so external work costs near-zero host quota.

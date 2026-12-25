@@ -25,6 +25,7 @@ python scripts/generate_app_icons.py \
 ```
 
 Generates:
+
 - **Windows:** multi-res `<name>.ico` (16..256), `tray.ico`, `icon-{16..512}.png`, full MSIX logo/tile suite.
 - **Android:** adaptive `ic_launcher_foreground`/`background`/`monochrome`, `mipmap-{mdpi..xxxhdpi}`, `tv_banner.png` (`320x180`).
 - **Web/PWA:** `favicon.ico`, `favicon-32x32.png`, `apple-touch-icon.png` (`180x180`), `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`.

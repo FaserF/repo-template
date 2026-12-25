@@ -27,6 +27,7 @@
     "venv/**",
     "**/venv/**",
     "site/**",
-    ".git/**"
+    ".git/**",
+    "packages/faserf-agy-suite/skills.disabled/**"
   ]
 }
