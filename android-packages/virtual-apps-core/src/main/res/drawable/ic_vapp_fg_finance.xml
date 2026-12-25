@@ -4,8 +4,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.26" android:pathData="M32,38h44a7,7 0 0,1 7,7v22a7,7 0 0,1 -7,7h-44a7,7 0 0,1 -7,-7v-22a7,7 0 0,1 7,-7z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M33,66l11,-12l8,7l15,-17l6,5l-21,23l-8,-7l-6,6z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M61,40h15v15h-5.5v-9.5h-9.5z"/>
+    <!-- Clean upward trend bars & arc (Finance) -->
+    <path android:fillColor="#FF34D399" android:fillAlpha="0.24"
+        android:pathData="M35,60 L43,60 L43,72 L35,72 Z M50,51 L58,51 L58,72 L50,72 Z M65,42 L73,42 L73,72 L65,72 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M35,54 L49,44 L58,49 L73,35 M65,35 L73,35 L73,43" />
 </vector>

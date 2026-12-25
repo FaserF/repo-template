@@ -4,7 +4,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.32" android:pathData="M34,32h40a6,6 0 0,1 6,6v32a6,6 0 0,1 -6,6h-40a6,6 0 0,1 -6,-6v-32a6,6 0 0,1 6,-6z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M35,39h38v11h-38zM35,55h19v13h-19zM58,55h15v5h-15zM58,63h15v5h-15z"/>
+    <!-- Minimal editorial page (News) -->
+    <path android:fillColor="#FFFB7185" android:fillAlpha="0.24"
+        android:pathData="M37,33 L71,33 A5,5 0 0,1 76,38 L76,70 A5,5 0 0,1 71,75 L37,75 A5,5 0 0,1 32,70 L32,38 A5,5 0 0,1 37,33 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8"
+        android:pathData="M37,34 L71,34 A4,4 0 0,1 75,38 L75,70 A4,4 0 0,1 71,74 L37,74 A4,4 0 0,1 33,70 L33,38 A4,4 0 0,1 37,34 Z" />
+    <path android:fillColor="#FFFDA4AF" android:pathData="M40,42 L54,42 L54,53 L40,53 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M59,44 L68,44 M59,51 L68,51 M40,60 L68,60 M40,66 L61,66" />
 </vector>

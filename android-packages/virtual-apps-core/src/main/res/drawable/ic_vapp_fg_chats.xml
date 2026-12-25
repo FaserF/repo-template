@@ -4,7 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:pathData="M34,34h40a7,7 0 0,1 7,7v21a7,7 0 0,1 -7,7h-24l-13,9v-9a7,7 0 0,1 -7,-7v-21a7,7 0 0,1 4,-7z"/>
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.35" android:pathData="M41,47h26a2.5,2.5 0 0,1 0,5h-26a2.5,2.5 0 0,1 0,-5zM41,56h17a2.5,2.5 0 0,1 0,5h-17a2.5,2.5 0 0,1 0,-5z"/>
+    <!-- Layered speech threads (Chats) -->
+    <path android:fillColor="#FF60A5FA" android:fillAlpha="0.24"
+        android:pathData="M43,35 L69,35 A6,6 0 0,1 75,41 L75,55 A6,6 0 0,1 69,61 L55,61 L48,68 L48,61 L43,61 A6,6 0 0,1 37,55 L37,41 A6,6 0 0,1 43,35 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8" android:strokeLineJoin="round"
+        android:pathData="M37,43 L62,43 A6,6 0 0,1 68,49 L68,61 A6,6 0 0,1 62,67 L45,67 L37,74 L37,67 A6,6 0 0,1 31,61 L31,49 A6,6 0 0,1 37,43 Z" />
+    <path android:fillColor="#FF93C5FD"
+        android:pathData="M42,53 A2,2 0 1,0 42,57 A2,2 0 1,0 42,53 Z M49.5,53 A2,2 0 1,0 49.5,57 A2,2 0 1,0 49.5,53 Z M57,53 A2,2 0 1,0 57,57 A2,2 0 1,0 57,53 Z" />
 </vector>

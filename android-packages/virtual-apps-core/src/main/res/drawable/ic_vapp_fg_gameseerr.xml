@@ -4,7 +4,13 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.28" android:pathData="M37,40h34c7,0 12,5.5 12,12.5l-1.5,12c-0.6,5 -4.8,8.5 -9.5,8.5c-3.5,0 -6.7,-1.9 -8.3,-5l-2.2,-4h-15l-2.2,4c-1.6,3.1 -4.8,5 -8.3,5c-4.7,0 -8.9,-3.5 -9.5,-8.5l-1.5,-12c0,-7 5,-12.5 12,-12.5z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M40,46h5v6h6v5h-6v6h-5v-6h-6v-5h6zM66,47a3,3 0 1,0 0,6a3,3 0 1,0 0,-6zM73,53a3,3 0 1,0 0,6a3,3 0 1,0 0,-6z"/>
+    <!-- Minimalist geometric controller silhouette (GameSeerr) -->
+    <path android:fillColor="#FFFB923C" android:fillAlpha="0.24"
+        android:pathData="M39,42 L69,42 A9,9 0 0,1 78,51 L78,61 A7,7 0 0,1 66,66 L61,61 L47,61 L42,66 A7,7 0 0,1 30,61 L30,51 A9,9 0 0,1 39,42 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8" android:strokeLineJoin="round"
+        android:pathData="M39,42 L69,42 A9,9 0 0,1 78,51 L78,61 A7,7 0 0,1 66,66 L61,61 L47,61 L42,66 A7,7 0 0,1 30,61 L30,51 A9,9 0 0,1 39,42 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M43,48 L43,56 M39,52 L47,52" />
+    <path android:fillColor="#FFFDBA74"
+        android:pathData="M62,49.5 A2.2,2.2 0 1,0 62,53.9 A2.2,2.2 0 1,0 62,49.5 Z M67.5,52 A2.2,2.2 0 1,0 67.5,56.4 A2.2,2.2 0 1,0 67.5,52 Z" />
 </vector>

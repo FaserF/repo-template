@@ -2,18 +2,28 @@
 package de.faserf.hermes.apps
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 
 /**
  * Single universal entrypoint routing any virtual app ID to its native adaptive Compose screen
  * on both Smartphone (M3 Expressive touch) and Android TV (10-ft D-Pad focus).
+ *
+ * When [onOpenAntigravity] is supplied, `agy_headless`, `coding_fleet`, `agents`, `agy`, and
+ * `antigravity` redirect straight to the unified Antigravity virtual app.
  */
 @Composable
 fun HermesVirtualAppRouter(
     appId: String,
     env: HermesVirtualAppEnv,
     modifier: Modifier = Modifier,
+    onOpenAntigravity: (() -> Unit)? = null,
 ) {
+    val clean = appId.trim().lowercase()
+    if (onOpenAntigravity != null && clean in UNIFIED_ANTIGRAVITY_IDS) {
+        LaunchedEffect(clean) { onOpenAntigravity() }
+        return
+    }
     val resolved = HermesVirtualAppId.fromId(appId)
     if (resolved == null) {
         VirtualAppScaffold(
@@ -29,7 +39,12 @@ fun HermesVirtualAppRouter(
         }
         return
     }
-    HermesVirtualAppRouter(app = resolved, env = env, modifier = modifier)
+    HermesVirtualAppRouter(
+        app = resolved,
+        env = env,
+        modifier = modifier,
+        onOpenAntigravity = onOpenAntigravity,
+    )
 }
 
 @Composable
@@ -37,7 +52,12 @@ fun HermesVirtualAppRouter(
     app: HermesVirtualAppId,
     env: HermesVirtualAppEnv,
     modifier: Modifier = Modifier,
+    onOpenAntigravity: (() -> Unit)? = null,
 ) {
+    if (onOpenAntigravity != null && (app == HermesVirtualAppId.AGY || app == HermesVirtualAppId.CODING_FLEET)) {
+        LaunchedEffect(app) { onOpenAntigravity() }
+        return
+    }
     when (app) {
         HermesVirtualAppId.CHATS -> HermesChatsApp(env = env, modifier = modifier)
         HermesVirtualAppId.MONITOR -> FleetMonitorApp(env = env, modifier = modifier)
@@ -54,3 +74,5 @@ fun HermesVirtualAppRouter(
         HermesVirtualAppId.PWA_HOST -> PwaHostApp(env = env, modifier = modifier)
     }
 }
+
+private val UNIFIED_ANTIGRAVITY_IDS = setOf("agy_headless", "coding_fleet", "agents", "agy", "antigravity")

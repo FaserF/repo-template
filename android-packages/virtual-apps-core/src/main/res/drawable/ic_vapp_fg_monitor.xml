@@ -4,7 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.24" android:pathData="M32,33h44a6,6 0 0,1 6,6v30a6,6 0 0,1 -6,6h-44a6,6 0 0,1 -6,-6v-30a6,6 0 0,1 6,-6z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M32,53h11l5,-11l7,22l6,-14l4,3h11v5h-9l-6, -4l-6,14l-7,-22l-3,7h-13z"/>
+    <!-- Precision pulse frame (Monitor) -->
+    <path android:fillColor="#FF2DD4BF" android:fillAlpha="0.22"
+        android:pathData="M35,38 L73,38 A6,6 0 0,1 79,44 L79,64 A6,6 0 0,1 73,70 L35,70 A6,6 0 0,1 29,64 L29,44 A6,6 0 0,1 35,38 Z" />
+    <path android:strokeColor="#FF5EEAD4" android:strokeWidth="2.4" android:strokeAlpha="0.65"
+        android:pathData="M36,38 L72,38 A6,6 0 0,1 78,44 L78,64 A6,6 0 0,1 72,70 L36,70 A6,6 0 0,1 30,64 L30,44 A6,6 0 0,1 36,38 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M34,55 L44,55 L49,44 L56,64 L61,51 L65,55 L74,55" />
 </vector>

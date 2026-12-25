@@ -2,6 +2,7 @@
 package de.faserf.agy
 
 import de.faserf.agy.android.AgyAndroidBootstrapPlanner
+import de.faserf.agy.client.AgyHubBridgeClient
 import de.faserf.agy.client.HaAgyServiceClient
 import de.faserf.agy.client.HaAgyWsClient
 import de.faserf.agy.mascot.AgyOnboardingState
@@ -197,5 +198,37 @@ class AgyCoreTest {
         assertEquals(AgySmartAction.Kind.WAKE_NODE, AgySmartSuggestions.buildSmartActions(sleeping, accounts, null, null).first().kind)
         assertEquals(AgySmartAction.Kind.COMPACT_AND_RESUME, AgySmartSuggestions.buildSmartActions(running, accounts, null, "s2").last().kind)
         assertEquals(AgySmartAction.Kind.QUICK_PROMPT, AgySmartSuggestions.buildSmartActions(idle, accounts, null, null).first().kind)
+    }
+
+    @Test
+    fun hubBridgeClientParsesQuotasAndPaseoWorkers() {
+        val quotasJson = """
+            {
+              "active_account": "pro@example.com",
+              "nodes": {
+                "oracle": {"online": true, "agents_running": 1, "gemini_5h_pct": 64.5, "cli_version": "1.2.3"},
+                "dell": {"online": false, "state": "offline", "gemini_5h_pct": 90.0}
+              },
+              "accounts": [
+                {"email": "pro@example.com", "plan_tier": "pro", "gemini_5h_pct": 64.5, "status": "ok"},
+                {"email": "ultra@example.com", "plan_tier": "ultra", "gemini_5h_pct": 88.0, "status": "ok"}
+              ]
+            }
+        """.trimIndent()
+        val snap = AgyHubBridgeClient.parseHubQuotasToSnapshot(quotasJson, nowMs = 1234L)
+        assertEquals(2, snap.instances.size)
+        assertEquals(1, snap.runningCount)
+        assertEquals(1, snap.attentionCount)
+        assertEquals("ultra@example.com", snap.accounts.first().email)
+        assertTrue(snap.accounts.first { it.email == "pro@example.com" }.isActive)
+
+        val workersJson = """
+            {"agents":[{"id":"p1","title":"Refactor UI","status":"running","node":"dell","repo":"smarthome-launcher"}]}
+        """.trimIndent()
+        val workers = AgyHubBridgeClient.parsePaseoWorkers(workersJson)
+        assertEquals(1, workers.size)
+        assertEquals("p1", workers.first().id)
+        assertEquals("Refactor UI", workers.first().title)
+        assertEquals("dell", workers.first().node)
     }
 }

@@ -4,8 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.28" android:pathData="M34,36h40a7,7 0 0,1 7,7v22a7,7 0 0,1 -7,7h-40a7,7 0 0,1 -7,-7v-22a7,7 0 0,1 7,-7z"/>
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M39,30h30a5,5 0 0,1 5,5v2h-40v-2a5,5 0 0,1 5,-5z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M48,44.5c0,-1.6 1.7,-2.6 3.1,-1.8l14,8.2c1.4,0.8 1.4,2.8 0,3.6l-14,8.2c-1.4,0.8 -3.1,-0.2 -3.1,-1.8z"/>
+    <!-- Minimal layered cinema play prism (Media) -->
+    <path android:fillColor="#FF818CF8" android:fillAlpha="0.28"
+        android:pathData="M37,39 L65,39 A6,6 0 0,1 71,45 L71,69 A6,6 0 0,1 65,75 L37,75 A6,6 0 0,1 31,69 L31,45 A6,6 0 0,1 37,39 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8" android:fillColor="#18818CF8"
+        android:pathData="M41,34 L69,34 A6,6 0 0,1 75,40 L75,64 A6,6 0 0,1 69,70 L41,70 A6,6 0 0,1 35,64 L35,40 A6,6 0 0,1 41,34 Z" />
+    <path android:fillColor="#FFF8FAFC"
+        android:pathData="M50,44.5 L64,52 L50,59.5 Z" />
 </vector>

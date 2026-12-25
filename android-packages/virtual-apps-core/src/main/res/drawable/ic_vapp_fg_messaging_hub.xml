@@ -4,7 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.34" android:pathData="M44,34h28a7,7 0 0,1 7,7v15a7,7 0 0,1 -7,7h-22l-6,6z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M34,42h28a7,7 0 0,1 7,7v14a7,7 0 0,1 -7,7h-18l-10,8v-8a6,6 0 0,1 -6,-6v-15a7,7 0 0,1 6,-7z"/>
+    <!-- Clean dual chat bubble (Messages) -->
+    <path android:fillColor="#FF7DD3FC" android:fillAlpha="0.25"
+        android:pathData="M44,35 L70,35 A7,7 0 0,1 77,42 L77,58 A7,7 0 0,1 70,65 L56,65 L48,73 L48,65 L44,65 A7,7 0 0,1 37,58 L37,42 A7,7 0 0,1 44,35 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.0" android:strokeLineJoin="round"
+        android:pathData="M39,38 L67,38 A7,7 0 0,1 74,45 L74,59 A7,7 0 0,1 67,66 L48,66 L38,75 L38,66 A7,7 0 0,1 32,59 L32,45 A7,7 0 0,1 39,38 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8" android:strokeLineCap="round"
+        android:pathData="M43,49 L63,49 M43,56 L56,56" />
 </vector>

@@ -4,8 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.30" android:pathData="M30,43h48l-3,28a5,5 0 0,1 -5,4.5h-34a5,5 0 0,1 -5,-4.5z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M33,31h42l5,13h-52z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M47,55h14v20h-14z"/>
+    <!-- Precision geometric diamond tag (Shop Studio) -->
+    <path android:fillColor="#FFF472B6" android:fillAlpha="0.25"
+        android:pathData="M36,36 L55,36 L74,55 L55,74 L36,55 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8" android:strokeLineJoin="round"
+        android:pathData="M36,36 L55,36 L74,55 L55,74 L36,55 Z" />
+    <path android:fillColor="#FFF9A8D4"
+        android:pathData="M45,42.5 A3,3 0 1,0 45,48.5 A3,3 0 1,0 45,42.5 Z" />
 </vector>

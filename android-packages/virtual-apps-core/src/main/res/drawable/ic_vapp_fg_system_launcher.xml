@@ -4,7 +4,9 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.30" android:pathData="M35,35h16a4,4 0 0,1 4,4v16a4,4 0 0,1 -4,4h-16a4,4 0 0,1 -4,-4v-16a4,4 0 0,1 4,-4zM57,57h16a4,4 0 0,1 4,4v16a4,4 0 0,1 -4,4h-16a4,4 0 0,1 -4,-4v-16a4,4 0 0,1 4,-4z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M57,35h16a4,4 0 0,1 4,4v16a4,4 0 0,1 -4,4h-16a4,4 0 0,1 -4,-4v-16a4,4 0 0,1 4,-4zM35,57h16a4,4 0 0,1 4,4v16a4,4 0 0,1 -4,4h-16a4,4 0 0,1 -4,-4v-16a4,4 0 0,1 4,-4z"/>
+    <!-- Minimal 4-tile system grid (System Launcher) -->
+    <path android:fillColor="#FFCBD5E1" android:fillAlpha="0.28"
+        android:pathData="M35,35 L49,35 A3,3 0 0,1 52,38 L52,52 L35,52 A3,3 0 0,1 32,49 L32,38 A3,3 0 0,1 35,35 Z M59,56 L73,56 A3,3 0 0,1 76,59 L76,73 L59,73 A3,3 0 0,1 56,70 L56,59 A3,3 0 0,1 59,56 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8"
+        android:pathData="M59,35 L73,35 A3,3 0 0,1 76,38 L76,49 A3,3 0 0,1 73,52 L59,52 A3,3 0 0,1 56,49 L56,38 A3,3 0 0,1 59,35 Z M35,56 L49,56 A3,3 0 0,1 52,59 L52,70 A3,3 0 0,1 49,73 L35,73 A3,3 0 0,1 32,70 L32,59 A3,3 0 0,1 35,56 Z" />
 </vector>

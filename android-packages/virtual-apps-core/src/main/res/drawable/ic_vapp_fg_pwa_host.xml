@@ -4,7 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.22" android:pathData="M54,30a24,24 0 1,1 0,48a24,24 0 1,1 0,-48z"/>
-        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.2" android:fillColor="#00000000" android:pathData="M54,32a22,22 0 1,0 0,44a22,22 0 1,0 0,-44zM32,54h44M54,32c7,6 10,14 10,22s-3,16 -10,22c-7,-6 -10,-14 -10,-22s3,-16 10,-22z"/>
+    <!-- Minimal wireframe globe (Web Apps / PWA Host) -->
+    <path android:fillColor="#FF67E8F9" android:fillAlpha="0.18"
+        android:pathData="M54,33 A21,21 0 1,0 54,75 A21,21 0 1,0 54,33 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8"
+        android:pathData="M54,33 A21,21 0 1,0 54,75 A21,21 0 1,0 54,33 Z" />
+    <path android:strokeColor="#FF67E8F9" android:strokeWidth="2.2"
+        android:pathData="M54,33 A10,21 0 1,0 54,75 A10,21 0 1,0 54,33 Z M34,54 L74,54" />
 </vector>

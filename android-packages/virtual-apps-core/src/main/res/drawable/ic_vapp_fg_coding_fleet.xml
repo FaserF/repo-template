@@ -4,7 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.24" android:pathData="M31,34h46a6,6 0 0,1 6,6v28a6,6 0 0,1 -6,6h-46a6,6 0 0,1 -6,-6v-28a6,6 0 0,1 6,-6z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M45,42l-12,12l12,12l4.2,-4.2l-7.8,-7.8l7.8,-7.8zM63,42l12,12l-12,12l-4.2,-4.2l7.8,-7.8l-7.8,-7.8zM56,39l-7,30h5l7,-30z"/>
+    <!-- Precision terminal / code brackets (Coding Fleet) -->
+    <path android:fillColor="#FF38BDF8" android:fillAlpha="0.22"
+        android:pathData="M35,36 L73,36 A6,6 0 0,1 79,42 L79,66 A6,6 0 0,1 73,72 L35,72 A6,6 0 0,1 29,66 L29,42 A6,6 0 0,1 35,36 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M44,46 L36,54 L44,62 M64,46 L72,54 L64,62" />
+    <path android:strokeColor="#FF7DD3FC" android:strokeWidth="3.0" android:strokeLineCap="round"
+        android:pathData="M57,43 L51,65" />
 </vector>

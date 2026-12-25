@@ -4,7 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.24" android:pathData="M54,30a24,24 0 1,1 0,48a24,24 0 1,1 0,-48z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M51,38h6v18l7,-7l4.2,4.2l-14.2,14.2l-14.2,-14.2l4.2,-4.2l7,7z"/>
+    <!-- Minimalist circular update arrow (Updates) -->
+    <path android:strokeColor="#FF4ADE80" android:strokeWidth="2.8" android:strokeAlpha="0.35"
+        android:pathData="M54,33 A21,21 0 1,0 54,75 A21,21 0 1,0 54,33 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54,38 L54,60 M45,52 L54,61 L63,52" />
+    <path android:strokeColor="#FF4ADE80" android:strokeWidth="3.6" android:strokeLineCap="round"
+        android:pathData="M43,69 L65,69" />
 </vector>

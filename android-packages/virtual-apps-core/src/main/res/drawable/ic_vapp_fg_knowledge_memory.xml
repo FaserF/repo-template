@@ -4,7 +4,13 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.28" android:pathData="M33,40c0,-5.5 4.5,-10 10,-10h22c5.5,0 10,4.5 10,10v28c0,5.5 -4.5,10 -10,10h-22c-5.5,0 -10,-4.5 -10,-10z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M43,39h22a2.5,2.5 0 0,1 0,5h-22a2.5,2.5 0 0,1 0,-5zM43,49h16a2.5,2.5 0 0,1 0,5h-16a2.5,2.5 0 0,1 0,-5zM43,59h20a2.5,2.5 0 0,1 0,5h-20a2.5,2.5 0 0,1 0,-5z"/>
+    <!-- Stacked isometric memory layers (Knowledge / Memory) -->
+    <path android:fillColor="#FF818CF8" android:fillAlpha="0.28"
+        android:pathData="M54,53 L75,62 L54,72 L33,62 Z" />
+    <path android:strokeColor="#FFA5B4FC" android:strokeWidth="2.8" android:strokeLineJoin="round"
+        android:pathData="M33,54 L54,64 L75,54" />
+    <path android:fillColor="#FFF8FAFC" android:fillAlpha="0.22"
+        android:pathData="M54,35 L75,45 L54,55 L33,45 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="2.8" android:strokeLineJoin="round"
+        android:pathData="M54,35 L75,45 L54,55 L33,45 Z" />
 </vector>

@@ -12,7 +12,9 @@ import androidx.core.content.ContextCompat
 
 /**
  * Palette & vector specification for one virtual app adaptive icon.
- * Every app owns a unique foreground vector inside the Android 66dp keyline safe zone.
+ * Uses the unified Obsidian-Glass & Precision Duotone design language:
+ * deep graphite canvas + restrained category rim glow + precision geometric vector
+ * centered inside the Android 66dp keyline safe zone.
  */
 data class VirtualAppIconSpec(
     val id: String,
@@ -21,39 +23,55 @@ data class VirtualAppIconSpec(
     val midColor: Int,
     val endColor: Int,
     val glowColor: Int,
+    val accentGlowColor: Int = 0x1E000000,
 )
 
 /**
- * Single centralized factory producing crisp, modern, multi-layered Adaptive Icons
- * (diagonal 3-stop gradient + radial specular glow + duo-tone vector + API 33+ monochrome layer)
- * for all 23 virtual apps and the System Launcher bridge.
+ * Single centralized factory producing cohesive Obsidian-Glass Adaptive Icons
+ * (dark graphite 3-stop canvas + dual radial category rim glow + precision duotone vector
+ * + API 33+ Material You monochrome layer) for all 23 virtual apps and the System Launcher bridge.
  */
 object VirtualAppAdaptiveDrawableFactory {
+    private const val OBSIDIAN_START = 0xFF151924.toInt()
+    private const val OBSIDIAN_MID = 0xFF10131C.toInt()
+    private const val OBSIDIAN_END = 0xFF0A0C12.toInt()
+
+    private fun obsidian(id: String, fgResId: Int, primaryGlow: Int, secondaryGlow: Int): VirtualAppIconSpec =
+        VirtualAppIconSpec(
+            id = id,
+            fgResId = fgResId,
+            startColor = OBSIDIAN_START,
+            midColor = OBSIDIAN_MID,
+            endColor = OBSIDIAN_END,
+            glowColor = primaryGlow,
+            accentGlowColor = secondaryGlow,
+        )
+
     private val specsById: Map<String, VirtualAppIconSpec> = listOf(
-        VirtualAppIconSpec("settings", R.drawable.ic_vapp_fg_settings, 0xFF334155.toInt(), 0xFF475569.toInt(), 0xFF1E293B.toInt(), 0x40CBD5E1),
-        VirtualAppIconSpec("tv_remote", R.drawable.ic_vapp_fg_tv_remote, 0xFF0E7490.toInt(), 0xFF0284C7.toInt(), 0xFF164E63.toInt(), 0x4438BDF8),
-        VirtualAppIconSpec("media", R.drawable.ic_vapp_fg_media, 0xFF4338CA.toInt(), 0xFF6D28D9.toInt(), 0xFF1E1B4B.toInt(), 0x48A78BFA),
-        VirtualAppIconSpec("music", R.drawable.ic_vapp_fg_music, 0xFF059669.toInt(), 0xFF0D9488.toInt(), 0xFF064E3B.toInt(), 0x4834D399),
-        VirtualAppIconSpec("hermes", R.drawable.ic_vapp_fg_hermes, 0xFF1D4ED8.toInt(), 0xFF2563EB.toInt(), 0xFF1E3A8A.toInt(), 0x4C60A5FA),
-        VirtualAppIconSpec("agents", R.drawable.ic_vapp_fg_agents, 0xFF6D28D9.toInt(), 0xFF7C3AED.toInt(), 0xFF3B0764.toInt(), 0x4CC084FC),
-        VirtualAppIconSpec("integrations", R.drawable.ic_vapp_fg_integrations, 0xFF0F766E.toInt(), 0xFF0284C7.toInt(), 0xFF115E59.toInt(), 0x445EEAD4),
-        VirtualAppIconSpec("updates", R.drawable.ic_vapp_fg_updates, 0xFF15803D.toInt(), 0xFF16A34A.toInt(), 0xFF14532D.toInt(), 0x484ADE80),
-        VirtualAppIconSpec("store", R.drawable.ic_vapp_fg_store, 0xFF0369A1.toInt(), 0xFF2563EB.toInt(), 0xFF172554.toInt(), 0x447DD3FC),
-        VirtualAppIconSpec("messaging_hub", R.drawable.ic_vapp_fg_messaging_hub, 0xFF0284C7.toInt(), 0xFF0EA5E9.toInt(), 0xFF0C4A6E.toInt(), 0x44BAE6FD),
-        VirtualAppIconSpec("google_home", R.drawable.ic_vapp_fg_google_home, 0xFF2563EB.toInt(), 0xFF0D9488.toInt(), 0xFF1E3A8A.toInt(), 0x486EE7B7),
-        VirtualAppIconSpec("chats", R.drawable.ic_vapp_fg_chats, 0xFF0284C7.toInt(), 0xFF4F46E5.toInt(), 0xFF1E293B.toInt(), 0x4838BDF8),
-        VirtualAppIconSpec("monitor", R.drawable.ic_vapp_fg_monitor, 0xFF0F766E.toInt(), 0xFF0E7490.toInt(), 0xFF042F2E.toInt(), 0x482DD4BF),
-        VirtualAppIconSpec("automations", R.drawable.ic_vapp_fg_automations, 0xFFD97706.toInt(), 0xFFEA580C.toInt(), 0xFF78350F.toInt(), 0x4CFCD34D),
-        VirtualAppIconSpec("news", R.drawable.ic_vapp_fg_news, 0xFFBE123C.toInt(), 0xFFE11D48.toInt(), 0xFF4C0519.toInt(), 0x48FB7185),
-        VirtualAppIconSpec("coding_fleet", R.drawable.ic_vapp_fg_coding_fleet, 0xFF1E293B.toInt(), 0xFF334155.toInt(), 0xFF0F172A.toInt(), 0x4838BDF8),
-        VirtualAppIconSpec("team_agora", R.drawable.ic_vapp_fg_team_agora, 0xFF7E22CE.toInt(), 0xFF9333EA.toInt(), 0xFF3B0764.toInt(), 0x48E879F9),
-        VirtualAppIconSpec("knowledge_memory", R.drawable.ic_vapp_fg_knowledge_memory, 0xFF4338CA.toInt(), 0xFF3B82F6.toInt(), 0xFF1E1B4B.toInt(), 0x4893C5FD),
-        VirtualAppIconSpec("finance", R.drawable.ic_vapp_fg_finance, 0xFF047857.toInt(), 0xFF10B981.toInt(), 0xFF064E3B.toInt(), 0x486EE7B7),
-        VirtualAppIconSpec("gameseerr", R.drawable.ic_vapp_fg_gameseerr, 0xFFC2410C.toInt(), 0xFFE11D48.toInt(), 0xFF431407.toInt(), 0x48FDBA74),
-        VirtualAppIconSpec("shop_studio", R.drawable.ic_vapp_fg_shop_studio, 0xFF9333EA.toInt(), 0xFFEC4899.toInt(), 0xFF500724.toInt(), 0x48F9A8D4),
-        VirtualAppIconSpec("omnidesk", R.drawable.ic_vapp_fg_omnidesk, 0xFF0F172A.toInt(), 0xFF0284C7.toInt(), 0xFF1E293B.toInt(), 0x4C38BDF8),
-        VirtualAppIconSpec("pwa_host", R.drawable.ic_vapp_fg_pwa_host, 0xFF1E40AF.toInt(), 0xFF0891B2.toInt(), 0xFF0F172A.toInt(), 0x4867E8F9),
-        VirtualAppIconSpec("system_launcher", R.drawable.ic_vapp_fg_system_launcher, 0xFF374151.toInt(), 0xFF4B5563.toInt(), 0xFF111827.toInt(), 0x3CE5E7EB),
+        obsidian("settings", R.drawable.ic_vapp_fg_settings, 0x3D94A3B8, 0x1F475569),
+        obsidian("tv_remote", R.drawable.ic_vapp_fg_tv_remote, 0x4538BDF8, 0x220284C7),
+        obsidian("media", R.drawable.ic_vapp_fg_media, 0x48818CF8, 0x246366F1),
+        obsidian("music", R.drawable.ic_vapp_fg_music, 0x4534D399, 0x2210B981),
+        obsidian("hermes", R.drawable.ic_vapp_fg_hermes, 0x4860A5FA, 0x242563EB),
+        obsidian("agents", R.drawable.ic_vapp_fg_agents, 0x52A78BFA, 0x287C3AED),
+        obsidian("integrations", R.drawable.ic_vapp_fg_integrations, 0x442DD4BF, 0x200D9488),
+        obsidian("updates", R.drawable.ic_vapp_fg_updates, 0x454ADE80, 0x2016A34A),
+        obsidian("store", R.drawable.ic_vapp_fg_store, 0x4538BDF8, 0x222563EB),
+        obsidian("messaging_hub", R.drawable.ic_vapp_fg_messaging_hub, 0x467DD3FC, 0x220284C7),
+        obsidian("google_home", R.drawable.ic_vapp_fg_google_home, 0x4560A5FA, 0x2434D399),
+        obsidian("chats", R.drawable.ic_vapp_fg_chats, 0x4560A5FA, 0x226366F1),
+        obsidian("monitor", R.drawable.ic_vapp_fg_monitor, 0x442DD4BF, 0x200E7490),
+        obsidian("automations", R.drawable.ic_vapp_fg_automations, 0x48FBBF24, 0x22D97706),
+        obsidian("news", R.drawable.ic_vapp_fg_news, 0x45FB7185, 0x22E11D48),
+        obsidian("coding_fleet", R.drawable.ic_vapp_fg_coding_fleet, 0x4438BDF8, 0x20475569),
+        obsidian("team_agora", R.drawable.ic_vapp_fg_team_agora, 0x46C084FC, 0x229333EA),
+        obsidian("knowledge_memory", R.drawable.ic_vapp_fg_knowledge_memory, 0x45818CF8, 0x223B82F6),
+        obsidian("finance", R.drawable.ic_vapp_fg_finance, 0x4534D399, 0x20059669),
+        obsidian("gameseerr", R.drawable.ic_vapp_fg_gameseerr, 0x46FB923C, 0x22E11D48),
+        obsidian("shop_studio", R.drawable.ic_vapp_fg_shop_studio, 0x46F472B6, 0x229333EA),
+        obsidian("omnidesk", R.drawable.ic_vapp_fg_omnidesk, 0x4638BDF8, 0x226366F1),
+        obsidian("pwa_host", R.drawable.ic_vapp_fg_pwa_host, 0x4567E8F9, 0x200891B2),
+        obsidian("system_launcher", R.drawable.ic_vapp_fg_system_launcher, 0x3ACBD5E1, 0x1E64748B),
     ).associateBy { it.id }
 
     fun allSpecIds(): Set<String> = specsById.keys
@@ -105,17 +123,23 @@ object VirtualAppAdaptiveDrawableFactory {
 
     fun createFromSpec(context: Context, spec: VirtualAppIconSpec): Drawable? {
         val fg = ContextCompat.getDrawable(context, spec.fgResId)?.mutate() ?: return null
-        val gradient = GradientDrawable(
+        val canvas = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
             intArrayOf(spec.startColor, spec.midColor, spec.endColor),
         )
-        val glow = GradientDrawable().apply {
+        val topLeftGlow = GradientDrawable().apply {
             gradientType = GradientDrawable.RADIAL_GRADIENT
-            setGradientCenter(0.28f, 0.24f)
-            gradientRadius = 110f
+            setGradientCenter(0.28f, 0.22f)
+            gradientRadius = 115f
             colors = intArrayOf(spec.glowColor, Color.TRANSPARENT)
         }
-        val bg = LayerDrawable(arrayOf(gradient, glow))
+        val bottomRightGlow = GradientDrawable().apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            setGradientCenter(0.76f, 0.78f)
+            gradientRadius = 105f
+            colors = intArrayOf(spec.accentGlowColor, Color.TRANSPARENT)
+        }
+        val bg = LayerDrawable(arrayOf(canvas, topLeftGlow, bottomRightGlow))
         return if (Build.VERSION.SDK_INT >= 33) {
             val mono = ContextCompat.getDrawable(context, spec.fgResId)?.mutate()
             AdaptiveIconDrawable(bg, fg, mono)

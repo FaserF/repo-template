@@ -4,8 +4,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.30" android:pathData="M54,30l24,20v24a5,5 0 0,1 -5,5h-38a5,5 0 0,1 -5,-5v-24z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M54,31l25,21l-3.8,4.6l-21.2,-17.8l-21.2,17.8l-3.8,-4.6z"/>
-        <path android:fillColor="#FFFFFFFF" android:pathData="M47,57a7,7 0 0,1 14,0v16h-14z"/>
+    <!-- Minimal architectural house outline (Google Home) -->
+    <path android:fillColor="#FF60A5FA" android:fillAlpha="0.24"
+        android:pathData="M54,34 L75,51 L75,71 A4,4 0 0,1 71,75 L37,75 A4,4 0 0,1 33,71 L33,51 Z" />
+    <path android:strokeColor="#FFF8FAFC" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M33,52 L54,35 L75,52 M39,50 L39,71 A3,3 0 0,0 42,74 L66,74 A3,3 0 0,0 69,71 L69,50" />
+    <path android:strokeColor="#FF34D399" android:strokeWidth="3.0" android:strokeLineCap="round"
+        android:pathData="M49,74 L49,62 A5,5 0 0,1 59,62 L59,74" />
 </vector>
