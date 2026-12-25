@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.min
@@ -151,6 +152,31 @@ class UpdateRepository(
         }
     }
 
+    /**
+     * Fetches release metadata (`publishedAt`, `body`, `htmlUrl`) for an installed [versionName].
+     * Checks local cache first for zero-latency hits right after an OTA update, then falls back
+     * to GitHub's `/releases/tags/v<version>` endpoint. Returns `null` on network failure.
+     */
+    suspend fun fetchReleaseForVersion(ownerRepo: String, versionName: String): ReleaseInfo? =
+        withContext(Dispatchers.IO) {
+            val normalized = versionName.trim().removePrefix("v").removePrefix("V")
+            if (normalized.isEmpty()) return@withContext null
+            val cached = cache.get(ownerRepo).releases.firstOrNull { rel ->
+                rel.tagName.trim().removePrefix("v").removePrefix("V").equals(normalized, ignoreCase = true)
+            }
+            if (cached != null && (cached.body.isNotBlank() || cached.publishedAt.isNotBlank())) {
+                return@withContext cached
+            }
+            val tagsToTry = listOf("v$normalized", normalized)
+            for (tag in tagsToTry) {
+                val url = "https://api.github.com/repos/$ownerRepo/releases/tags/$tag"
+                val raw = fetchText(url) ?: continue
+                val parsed = runCatching { parseSingleReleaseJson(JSONObject(raw)) }.getOrNull()
+                if (parsed != null) return@withContext parsed
+            }
+            cached
+        }
+
     private fun tryFallbacks(ownerRepo: String): Pair<List<ReleaseInfo>, UpdateSource>? {
         val atomXml = fetchText("https://github.com/$ownerRepo/releases.atom")
         val atomReleases = atomXml?.let(::parseAtomReleases).orEmpty()
@@ -204,19 +230,32 @@ class UpdateRepository(
     companion object {
         fun defaultClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 10_000L, readTimeoutMs = 10_000L)
 
+        internal fun parseSingleReleaseJson(o: JSONObject): ReleaseInfo {
+            val aa = o.optJSONArray("assets") ?: JSONArray()
+            val assets = buildList {
+                for (j in 0 until aa.length()) {
+                    val a = aa.optJSONObject(j) ?: continue
+                    add(ReleaseAsset(a.optString("name"), a.optLong("size"), a.optString("digest").ifEmpty { null }, a.optString("browser_download_url")))
+                }
+            }
+            return ReleaseInfo(
+                tagName = o.optString("tag_name"),
+                name = o.optString("name"),
+                prerelease = o.optBoolean("prerelease"),
+                draft = o.optBoolean("draft"),
+                publishedAt = o.optString("published_at"),
+                htmlUrl = o.optString("html_url"),
+                body = o.optString("body"),
+                assets = assets,
+            )
+        }
+
         internal fun parseReleasesJson(raw: String): List<ReleaseInfo> {
             val arr = JSONArray(raw)
             return buildList {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
-                    val aa = o.optJSONArray("assets") ?: JSONArray()
-                    val assets = buildList {
-                        for (j in 0 until aa.length()) {
-                            val a = aa.optJSONObject(j) ?: continue
-                            add(ReleaseAsset(a.optString("name"), a.optLong("size"), a.optString("digest").ifEmpty { null }, a.optString("browser_download_url")))
-                        }
-                    }
-                    add(ReleaseInfo(o.optString("tag_name"), o.optString("name"), o.optBoolean("prerelease"), o.optBoolean("draft"), o.optString("published_at"), o.optString("html_url"), o.optString("body"), assets))
+                    add(parseSingleReleaseJson(o))
                 }
             }
         }

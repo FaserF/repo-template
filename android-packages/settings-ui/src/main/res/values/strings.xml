@@ -5,4 +5,19 @@
     <string name="settings_search_hint">Search Settings</string>
     <string name="settings_device_switcher">Device layout</string>
     <string name="settings_setup_title">Setup</string>
+    <string name="perm_matrix_status_fmt">%1$d of %2$d permissions active</string>
+    <string name="perm_matrix_all_ready">All applicable permissions are granted.</string>
+    <string name="perm_matrix_missing_hint">Expand any card to see why it is needed and how to grant it.</string>
+    <string name="perm_matrix_refresh">Refresh</string>
+    <string name="perm_matrix_auto_grant">Auto-Grant via Shizuku / ADB / Root</string>
+    <string name="perm_matrix_auto_granting">Granting permissions…</string>
+    <string name="perm_matrix_filter_all">All</string>
+    <string name="perm_matrix_grant_now">Grant now</string>
+    <string name="perm_matrix_how_to">How to grant?</string>
+    <string name="perm_matrix_badge_active">Active</string>
+    <string name="perm_matrix_badge_new">New</string>
+    <string name="perm_matrix_badge_essential">Essential</string>
+    <string name="perm_matrix_restricted_tip">Android 13–18: If this toggle is grayed out, open App Info → ⋮ menu → Allow restricted settings first.</string>
+    <string name="perm_matrix_adb_copy">Copy</string>
+    <string name="perm_matrix_adb_copied">Copied</string>
 </resources>

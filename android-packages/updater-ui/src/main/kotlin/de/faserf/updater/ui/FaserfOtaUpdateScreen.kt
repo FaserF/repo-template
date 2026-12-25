@@ -98,6 +98,10 @@ data class OtaUpdateUiModel(
     val abiWarningMessage: String? = null,
     val ignoredVersion: String? = null,
     val fleetPendingCount: Int = 0,
+    val availableReleaseDate: String? = null,
+    val availableSha256Short: String? = null,
+    val silentInstallEngine: String? = null,
+    val channelLabel: String? = null,
 )
 
 /**

@@ -5,4 +5,19 @@
     <string name="settings_search_hint">Einstellungen suchen</string>
     <string name="settings_device_switcher">Gerätelayout</string>
     <string name="settings_setup_title">Einrichtung</string>
+    <string name="perm_matrix_status_fmt">%1$d von %2$d Rechten aktiv</string>
+    <string name="perm_matrix_all_ready">Alle relevanten Berechtigungen sind vergeben.</string>
+    <string name="perm_matrix_missing_hint">Klappe eine Karte auf, um Grund &amp; Anleitung zur Vergabe zu sehen.</string>
+    <string name="perm_matrix_refresh">Aktualisieren</string>
+    <string name="perm_matrix_auto_grant">Auto-Grant via Shizuku / ADB / Root</string>
+    <string name="perm_matrix_auto_granting">Vergebe Berechtigungen…</string>
+    <string name="perm_matrix_filter_all">Alle</string>
+    <string name="perm_matrix_grant_now">Jetzt vergeben</string>
+    <string name="perm_matrix_how_to">Wie vergeben?</string>
+    <string name="perm_matrix_badge_active">Aktiv</string>
+    <string name="perm_matrix_badge_new">Neu</string>
+    <string name="perm_matrix_badge_essential">Wichtig</string>
+    <string name="perm_matrix_restricted_tip">Android 13–18: Falls ausgegraut, zuerst App-Info → ⋮ Menü → „Eingeschränkte Einstellungen zulassen“ aktivieren.</string>
+    <string name="perm_matrix_adb_copy">Kopieren</string>
+    <string name="perm_matrix_adb_copied">Kopiert</string>
 </resources>

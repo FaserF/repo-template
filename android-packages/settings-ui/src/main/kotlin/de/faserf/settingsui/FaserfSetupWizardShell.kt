@@ -92,6 +92,7 @@ fun FaserfSetupWizardShell(
     skipLabel: String? = null,
     onSkip: (() -> Unit)? = null,
     isTv: Boolean = detectIsTelevision(LocalContext.current),
+    scrollableBody: Boolean = true,
     content: @Composable (step: SetupWizardStepSpec) -> Unit,
 ) {
     if (steps.isEmpty()) return
@@ -109,6 +110,7 @@ fun FaserfSetupWizardShell(
             onBack = onBack,
             skipLabel = skipLabel,
             onSkip = onSkip,
+            scrollableBody = scrollableBody,
             modifier = modifier,
             content = content,
         )
@@ -136,6 +138,7 @@ fun FaserfSetupWizardShell(
                 onBack = onBack,
                 skipLabel = skipLabel,
                 onSkip = onSkip,
+                scrollableBody = scrollableBody,
                 modifier = modifier,
                 content = content,
             )
@@ -155,6 +158,7 @@ private fun PhoneSetupWizardLayout(
     onBack: (() -> Unit)?,
     skipLabel: String?,
     onSkip: (() -> Unit)?,
+    scrollableBody: Boolean = true,
     modifier: Modifier = Modifier,
     content: @Composable (step: SetupWizardStepSpec) -> Unit,
 ) {
@@ -235,45 +239,65 @@ private fun PhoneSetupWizardLayout(
                 label = "phone_oobe_step",
                 modifier = Modifier.weight(1f),
             ) { step ->
+                val stepColModifier = if (scrollableBody) {
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                } else {
+                    Modifier.fillMaxSize()
+                }
                 Column(
-                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = stepColModifier,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier.size(56.dp).clip(CircleShape).background(iconBg),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(
-                            imageVector = SettingsIconsAndPalette.iconFor(step.iconKey),
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-                    Text(
-                        text = step.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = step.subtitle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(if (scrollableBody) 56.dp else 44.dp).clip(CircleShape).background(iconBg),
                         ) {
+                            Icon(
+                                imageVector = SettingsIconsAndPalette.iconFor(step.iconKey),
+                                contentDescription = null,
+                                tint = iconTint,
+                                modifier = Modifier.size(if (scrollableBody) 28.dp else 22.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = step.title,
+                                style = if (scrollableBody) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = step.subtitle,
+                                style = if (scrollableBody) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (scrollableBody) {
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                content(step)
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                    } else {
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                             content(step)
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
@@ -291,6 +315,7 @@ private fun TvSetupWizardLayout(
     onBack: (() -> Unit)?,
     skipLabel: String?,
     onSkip: (() -> Unit)?,
+    scrollableBody: Boolean = true,
     modifier: Modifier = Modifier,
     content: @Composable (step: SetupWizardStepSpec) -> Unit,
 ) {
@@ -344,18 +369,29 @@ private fun TvSetupWizardLayout(
                     label = "tv_oobe_step",
                     modifier = Modifier.weight(1f),
                 ) { step ->
+                    val stepColModifier = if (scrollableBody) {
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = stepColModifier,
                     ) {
-                        Text(step.title, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, color = TvSettingsColors.IdleText)
-                        Text(step.subtitle, fontSize = 16.sp, color = TvSettingsColors.MutedText)
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = TvSettingsColors.OverlaySurface,
-                            modifier = Modifier.fillMaxWidth().border(1.dp, TvSettingsColors.IdleBorder, RoundedCornerShape(24.dp)),
-                        ) {
-                            Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(step.title, fontSize = if (scrollableBody) 30.sp else 24.sp, fontWeight = FontWeight.SemiBold, color = TvSettingsColors.IdleText)
+                        Text(step.subtitle, fontSize = if (scrollableBody) 16.sp else 14.sp, color = TvSettingsColors.MutedText)
+                        if (scrollableBody) {
+                            Surface(
+                                shape = RoundedCornerShape(24.dp),
+                                color = TvSettingsColors.OverlaySurface,
+                                modifier = Modifier.fillMaxWidth().border(1.dp, TvSettingsColors.IdleBorder, RoundedCornerShape(24.dp)),
+                            ) {
+                                Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    content(step)
+                                }
+                            }
+                        } else {
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                                 content(step)
                             }
                         }

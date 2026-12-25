@@ -93,4 +93,17 @@
     <string name="update_settings_local_net_cta">Lokales Netzwerk erlauben</string>
     <string name="update_settings_ignored_title">Übersprungene Version</string>
     <string name="update_settings_ignored_reset">Zurücksetzen</string>
+    <string name="update_modal_available_title">Update verfügbar</string>
+    <string name="update_modal_updated_title">App aktualisiert</string>
+    <string name="update_modal_update_now">Jetzt aktualisieren</string>
+    <string name="update_modal_more_details">Mehr Details</string>
+    <string name="update_modal_continue">Weiter</string>
+    <string name="update_modal_silent_install_fmt">Silent-Install · %1$s</string>
+    <string name="update_modal_fleet_pill_fmt">+%1$d weitere Fleet-App-Updates verfügbar</string>
+    <string name="update_modal_perms_heading">Rechte-Prüfung</string>
+    <string name="update_modal_perms_all_ok">Alle relevanten Berechtigungen sind aktiv.</string>
+    <string name="update_modal_perms_new_fmt">Neu in dieser Version (%1$d)</string>
+    <string name="update_modal_perms_missing_fmt">Noch fehlend (%1$d)</string>
+    <string name="update_modal_auto_grant">Auto-Grant via Shizuku / ADB / Root</string>
+    <string name="update_modal_auto_granting">Vergebe Berechtigungen…</string>
 </resources>

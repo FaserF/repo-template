@@ -6,6 +6,7 @@ import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.app.admin.DevicePolicyManager
+import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -18,170 +19,6 @@ import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import de.faserf.ecosystem.logging.FaserfLogger
-
-enum class PermissionCategory(val label: String) {
-    CORE("Core"),
-    TASKER_PRO("Tasker Pro"),
-    OEM("OEM & Android 17/18"),
-    PRIVILEGED("Privileged"),
-}
-
-enum class AutoGrantStrategy {
-    OS_DIALOG,
-    OS_SETTINGS,
-    SHIZUKU_OR_ADB,
-    ROOT,
-}
-
-enum class AutomationPermissionId(
-    val title: String,
-    val requiredForFullFleetOnly: Boolean = false,
-    val category: PermissionCategory = PermissionCategory.CORE,
-    val whyNeeded: String = "",
-    val strategy: AutoGrantStrategy = AutoGrantStrategy.OS_SETTINGS,
-) {
-    ACCESSIBILITY(
-        "Accessibility Service",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Tracks foreground apps, AutoInput clicks, swipes, and global gestures.",
-        strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
-    ),
-    NOTIFICATION_LISTENER(
-        "Notification Listener",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Reads notifications, media metadata, Live Updates, and unread badge counts.",
-        strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
-    ),
-    UNRESTRICTED_BATTERY(
-        "Unrestricted Battery",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Keeps MQTT bridge and event-driven automations alive in Doze mode.",
-        strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
-    ),
-    OVERLAY(
-        "Display Over Other Apps",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Shows floating scenes, TV notifications, and quick overlay tools.",
-        strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
-    ),
-    DND_POLICY(
-        "Do Not Disturb Access",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Toggles silent/priority DND modes from routines.",
-        strategy = AutoGrantStrategy.OS_SETTINGS,
-    ),
-    USAGE_STATS(
-        "Usage Stats Access",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Powers contextual app predictions and foreground app triggers.",
-        strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
-    ),
-    LOCATION_WIFI_SSID(
-        "Location (Wi-Fi SSID)",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Reads connected Wi-Fi SSID for home/away triggers.",
-        strategy = AutoGrantStrategy.OS_DIALOG,
-    ),
-    BACKGROUND_LOCATION(
-        "Background Location & Geofences",
-        category = PermissionCategory.TASKER_PRO,
-        whyNeeded = "Triggers geofence enter/exit routines while the screen is off.",
-        strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
-    ),
-    ACTIVITY_RECOGNITION(
-        "Activity Recognition",
-        category = PermissionCategory.TASKER_PRO,
-        whyNeeded = "Detects driving, walking, cycling, or stationary states.",
-        strategy = AutoGrantStrategy.OS_DIALOG,
-    ),
-    BLUETOOTH_CONNECT(
-        "Bluetooth Connect",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Detects connected headsets, car audio, and BT speakers.",
-        strategy = AutoGrantStrategy.OS_DIALOG,
-    ),
-    BLUETOOTH_SCAN(
-        "Bluetooth Scan",
-        category = PermissionCategory.TASKER_PRO,
-        whyNeeded = "Scans nearby BLE beacons and smart home accessories.",
-        strategy = AutoGrantStrategy.OS_DIALOG,
-    ),
-    CAMERA_TORCH(
-        "Camera & Flashlight",
-        category = PermissionCategory.TASKER_PRO,
-        whyNeeded = "Controls device torch and scans QR pairing codes.",
-        strategy = AutoGrantStrategy.OS_DIALOG,
-    ),
-    WRITE_SETTINGS(
-        "Modify System Settings",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Adjusts brightness, screen timeout, and auto-rotate.",
-        strategy = AutoGrantStrategy.OS_SETTINGS,
-    ),
-    EXACT_ALARMS(
-        "Exact Alarms",
-        category = PermissionCategory.CORE,
-        whyNeeded = "Fires scheduled time/cron routines on the exact minute.",
-        strategy = AutoGrantStrategy.OS_SETTINGS,
-    ),
-    BIOMETRIC(
-        "Biometric Lock",
-        category = PermissionCategory.OEM,
-        whyNeeded = "Protects Private Space, sensitive routines, and backups.",
-        strategy = AutoGrantStrategy.OS_DIALOG,
-    ),
-    DEVICE_ADMIN(
-        "Device Admin (Lock / Policies)",
-        category = PermissionCategory.TASKER_PRO,
-        whyNeeded = "Allows instant screen lock and failed-unlock security triggers.",
-        strategy = AutoGrantStrategy.OS_SETTINGS,
-    ),
-    PROMOTED_LIVE_UPDATES(
-        "Promoted Live Updates",
-        category = PermissionCategory.OEM,
-        whyNeeded = "Displays native Android 16–18 status bar pills and lockscreen live cards.",
-        strategy = AutoGrantStrategy.OS_SETTINGS,
-    ),
-    WRITE_SECURE_SETTINGS(
-        "Write Secure Settings",
-        category = PermissionCategory.PRIVILEGED,
-        whyNeeded = "Toggles Private DNS, Night Light, Animation Scales, and Secure keys.",
-        strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
-    ),
-    SHIZUKU_BRIDGE(
-        "Shizuku Bridge",
-        category = PermissionCategory.PRIVILEGED,
-        whyNeeded = "Runs elevated Tasker actions without root on Android 11–18.",
-        strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
-    ),
-    ROOT_SHELL(
-        "Root Shell (su)",
-        category = PermissionCategory.PRIVILEGED,
-        whyNeeded = "Optional fallback for system-level commands on rooted devices.",
-        strategy = AutoGrantStrategy.ROOT,
-    ),
-    TELEPHONY_CALL_SMS(
-        "Telephony (Calls / Call Log)",
-        requiredForFullFleetOnly = true,
-        category = PermissionCategory.TASKER_PRO,
-        whyNeeded = "Triggers routines on incoming calls and controls call answer/end.",
-        strategy = AutoGrantStrategy.OS_DIALOG,
-    ),
-    SMS_RECEIVE_SEND(
-        "SMS (Receive / Send)",
-        requiredForFullFleetOnly = true,
-        category = PermissionCategory.TASKER_PRO,
-        whyNeeded = "Automates SMS-based triggers and sends alert replies.",
-        strategy = AutoGrantStrategy.OS_DIALOG,
-    ),
-    ALL_FILES_STORAGE(
-        "All Files Storage",
-        requiredForFullFleetOnly = true,
-        category = PermissionCategory.TASKER_PRO,
-        whyNeeded = "Reads/writes arbitrary paths for Tasker file & backup actions.",
-        strategy = AutoGrantStrategy.OS_SETTINGS,
-    ),
-}
 
 data class PermissionHealthItem(
     val id: AutomationPermissionId,
@@ -200,11 +37,12 @@ data class PermissionsHealthSnapshot(
 }
 
 /**
- * Inspects live Phone & Android TV permission health, builds 1-tap OS Settings Intents,
+ * Inspects live Phone & Android TV permission health, builds 1-tap OS Role/Settings Intents,
  * and generates Shizuku / Loopback ADB / Root auto-grant command lists.
  */
 object PermissionsHealthInspector {
     private const val TAG = "PermissionsHealth"
+    const val PERMISSION_ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
 
     fun inspect(
         context: Context,
@@ -214,41 +52,102 @@ object PermissionsHealthInspector {
         deviceAdminComponentName: String = "",
         shizukuAvailable: Boolean = false,
         rootAvailable: Boolean = false,
+        isTv: Boolean = false,
+        apiLevel: Int = Build.VERSION.SDK_INT,
     ): PermissionsHealthSnapshot {
         val pkg = context.packageName
-        val items = buildList {
-            add(checkAccessibility(context, pkg, accessibilityComponentName))
-            add(checkNotificationListener(context, pkg, notificationListenerComponentName))
-            add(checkBatteryUnrestricted(context, pkg))
-            add(PermissionHealthItem(AutomationPermissionId.OVERLAY, Settings.canDrawOverlays(context), supportsTvAutoGrant = true))
-            add(checkDndAccess(context))
-            add(checkUsageStats(context, pkg))
-            add(checkLocationForSsid(context))
-            add(checkBackgroundLocation(context))
-            add(checkActivityRecognition(context))
-            add(checkBluetoothConnect(context))
-            add(checkBluetoothScan(context))
-            add(checkRuntimePerm(context, AutomationPermissionId.CAMERA_TORCH, Manifest.permission.CAMERA))
-            add(PermissionHealthItem(AutomationPermissionId.WRITE_SETTINGS, Settings.System.canWrite(context)))
-            add(checkExactAlarms(context))
-            add(PermissionHealthItem(AutomationPermissionId.BIOMETRIC, checkBiometricHardware(context)))
-            add(checkDeviceAdmin(context, deviceAdminComponentName))
-            add(checkPromotedLiveUpdates(context))
-            add(checkWriteSecureSettings(context))
-            add(PermissionHealthItem(AutomationPermissionId.SHIZUKU_BRIDGE, shizukuAvailable, if (shizukuAvailable) "Ready" else "Install or start Shizuku"))
-            add(PermissionHealthItem(AutomationPermissionId.ROOT_SHELL, rootAvailable, if (rootAvailable) "su available" else "Optional"))
-            if (isFullFleet) {
-                add(checkTelephony(context))
-                add(checkSms(context))
-                add(checkAllFilesStorage(context))
+        val items = AutomationPermissionId.entries
+            .filter { it.isApplicable(isTv = isTv, apiLevel = apiLevel, isFullFleet = isFullFleet) }
+            .map { id ->
+                inspectSingle(
+                    context = context,
+                    pkg = pkg,
+                    id = id,
+                    apiLevel = apiLevel,
+                    accessibilityComponentName = accessibilityComponentName,
+                    notificationListenerComponentName = notificationListenerComponentName,
+                    deviceAdminComponentName = deviceAdminComponentName,
+                    shizukuAvailable = shizukuAvailable,
+                    rootAvailable = rootAvailable,
+                )
             }
-        }
         return PermissionsHealthSnapshot(items = items, isFullFleet = isFullFleet)
+    }
+
+    private fun inspectSingle(
+        context: Context,
+        pkg: String,
+        id: AutomationPermissionId,
+        apiLevel: Int,
+        accessibilityComponentName: String,
+        notificationListenerComponentName: String,
+        deviceAdminComponentName: String,
+        shizukuAvailable: Boolean,
+        rootAvailable: Boolean,
+    ): PermissionHealthItem = when (id) {
+        AutomationPermissionId.DEFAULT_HOME -> PermissionHealthItem(id, isDefaultLauncher(context, pkg))
+        AutomationPermissionId.DEFAULT_ASSISTANT -> PermissionHealthItem(id, isRoleHeld(context, RoleManager.ROLE_ASSISTANT))
+        AutomationPermissionId.POST_NOTIFICATIONS -> {
+            val ok = apiLevel < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            PermissionHealthItem(id, ok)
+        }
+        AutomationPermissionId.INSTALL_UNKNOWN_APPS -> {
+            val ok = apiLevel < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+            PermissionHealthItem(id, ok)
+        }
+        AutomationPermissionId.ACCESSIBILITY -> checkAccessibility(context, pkg, accessibilityComponentName)
+        AutomationPermissionId.NOTIFICATION_LISTENER -> checkNotificationListener(context, pkg, notificationListenerComponentName)
+        AutomationPermissionId.UNRESTRICTED_BATTERY -> checkBatteryUnrestricted(context, pkg)
+        AutomationPermissionId.OVERLAY -> PermissionHealthItem(id, Settings.canDrawOverlays(context), supportsTvAutoGrant = true)
+        AutomationPermissionId.DND_POLICY -> checkDndAccess(context)
+        AutomationPermissionId.USAGE_STATS -> checkUsageStats(context, pkg)
+        AutomationPermissionId.LOCATION_WIFI_SSID -> checkLocationForSsid(context)
+        AutomationPermissionId.BACKGROUND_LOCATION -> checkBackgroundLocation(context, apiLevel)
+        AutomationPermissionId.ACTIVITY_RECOGNITION -> checkActivityRecognition(context, apiLevel)
+        AutomationPermissionId.BLUETOOTH_CONNECT -> checkBluetoothConnect(context, apiLevel)
+        AutomationPermissionId.BLUETOOTH_SCAN -> checkBluetoothScan(context, apiLevel)
+        AutomationPermissionId.CAMERA_TORCH -> checkRuntimePerm(context, id, Manifest.permission.CAMERA)
+        AutomationPermissionId.WRITE_SETTINGS -> PermissionHealthItem(id, Settings.System.canWrite(context))
+        AutomationPermissionId.EXACT_ALARMS -> checkExactAlarms(context, apiLevel)
+        AutomationPermissionId.CALENDAR -> checkRuntimePerm(context, id, Manifest.permission.READ_CALENDAR)
+        AutomationPermissionId.CONTACTS -> checkRuntimePerm(context, id, Manifest.permission.READ_CONTACTS)
+        AutomationPermissionId.BIOMETRIC -> PermissionHealthItem(id, checkBiometricHardware(context))
+        AutomationPermissionId.DEVICE_ADMIN -> checkDeviceAdmin(context, deviceAdminComponentName)
+        AutomationPermissionId.PROMOTED_LIVE_UPDATES -> checkPromotedLiveUpdates(context, apiLevel)
+        AutomationPermissionId.LOCAL_NETWORK -> checkLocalNetwork(context, apiLevel)
+        AutomationPermissionId.WRITE_SECURE_SETTINGS -> checkWriteSecureSettings(context)
+        AutomationPermissionId.SHIZUKU_BRIDGE -> PermissionHealthItem(id, shizukuAvailable, if (shizukuAvailable) "Ready" else "Install or start Shizuku")
+        AutomationPermissionId.ROOT_SHELL -> PermissionHealthItem(id, rootAvailable, if (rootAvailable) "su available" else "Optional")
+        AutomationPermissionId.TELEPHONY_CALL_SMS -> checkTelephony(context)
+        AutomationPermissionId.SMS_RECEIVE_SEND -> checkSms(context)
+        AutomationPermissionId.ALL_FILES_STORAGE -> checkAllFilesStorage(context, apiLevel)
+    }
+
+    /** Returns a RoleManager request Intent for `DEFAULT_HOME` / `DEFAULT_ASSISTANT` if supported and unheld. */
+    fun buildRoleRequestIntent(context: Context, id: AutomationPermissionId): Intent? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val roleName = when (id) {
+            AutomationPermissionId.DEFAULT_HOME -> RoleManager.ROLE_HOME
+            AutomationPermissionId.DEFAULT_ASSISTANT -> RoleManager.ROLE_ASSISTANT
+            else -> return null
+        }
+        val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager ?: return null
+        if (!roleManager.isRoleAvailable(roleName) || roleManager.isRoleHeld(roleName)) return null
+        return runCatching { roleManager.createRequestRoleIntent(roleName) }.getOrNull()
     }
 
     fun buildSettingsIntent(id: AutomationPermissionId, packageName: String): Intent {
         val pkgUri = Uri.parse("package:$packageName")
         return when (id) {
+            AutomationPermissionId.DEFAULT_HOME -> Intent(Settings.ACTION_HOME_SETTINGS)
+            AutomationPermissionId.DEFAULT_ASSISTANT -> Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
+            AutomationPermissionId.POST_NOTIFICATIONS,
+            AutomationPermissionId.PROMOTED_LIVE_UPDATES,
+            -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            AutomationPermissionId.INSTALL_UNKNOWN_APPS ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkgUri)
+                else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
             AutomationPermissionId.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             AutomationPermissionId.NOTIFICATION_LISTENER -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
             AutomationPermissionId.UNRESTRICTED_BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri)
@@ -262,13 +161,27 @@ object PermissionsHealthInspector {
             AutomationPermissionId.ALL_FILES_STORAGE ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkgUri)
                 else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
-            AutomationPermissionId.PROMOTED_LIVE_UPDATES ->
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
-    /** Generates loopback ADB shell commands used to auto-grant core TV permissions. */
+    /** Formats a copyable single-permission `adb shell` command for guides, if supported. */
+    fun buildSingleAdbCommand(
+        id: AutomationPermissionId,
+        packageName: String,
+        accessibilityServiceComponent: String = "",
+        notificationListenerComponent: String = "",
+    ): String? {
+        val tmpl = id.adbCommandTemplate ?: return null
+        val a11y = accessibilityServiceComponent.ifBlank { "$packageName/de.faserf.hamqtt.LauncherAccessibilityService" }
+        val notif = notificationListenerComponent.ifBlank { "$packageName/de.faserf.hamqtt.LauncherNotificationListenerService" }
+        return "adb shell " + tmpl
+            .replace("{pkg}", packageName)
+            .replace("{a11y}", a11y)
+            .replace("{notif}", notif)
+    }
+
+    /** Generates loopback ADB shell commands used to auto-grant core TV permissions (exactly 6 commands). */
     fun buildTvAutoGrantCommands(
         packageName: String,
         accessibilityServiceComponent: String = "",
@@ -294,16 +207,23 @@ object PermissionsHealthInspector {
         isFullFleet: Boolean = false,
     ): List<String> = buildList {
         addAll(buildTvAutoGrantCommands(packageName, accessibilityServiceComponent, notificationListenerComponent))
+        add("appops set $packageName REQUEST_INSTALL_PACKAGES allow")
+        add("appops set $packageName WRITE_SETTINGS allow")
+        add("appops set $packageName SCHEDULE_EXACT_ALARM allow")
+        add("appops set $packageName PROJECT_MEDIA allow")
         add("pm grant $packageName android.permission.WRITE_SECURE_SETTINGS")
         add("pm grant $packageName android.permission.DUMP")
         add("pm grant $packageName android.permission.READ_LOGS")
         add("pm grant $packageName android.permission.POST_NOTIFICATIONS")
+        add("pm grant $packageName $PERMISSION_ACCESS_LOCAL_NETWORK")
         add("pm grant $packageName android.permission.ACCESS_FINE_LOCATION")
         add("pm grant $packageName android.permission.ACCESS_BACKGROUND_LOCATION")
         add("pm grant $packageName android.permission.ACTIVITY_RECOGNITION")
         add("pm grant $packageName android.permission.BLUETOOTH_CONNECT")
         add("pm grant $packageName android.permission.BLUETOOTH_SCAN")
         add("pm grant $packageName android.permission.CAMERA")
+        add("pm grant $packageName android.permission.READ_CALENDAR")
+        add("pm grant $packageName android.permission.READ_CONTACTS")
         if (isFullFleet) {
             add("pm grant $packageName android.permission.READ_PHONE_STATE")
             add("pm grant $packageName android.permission.ANSWER_PHONE_CALLS")
@@ -330,6 +250,24 @@ object PermissionsHealthInspector {
             results[cmd] = ok
         }
         return results
+    }
+
+    private fun isDefaultLauncher(context: Context, pkg: String): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager
+            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                return roleManager.isRoleHeld(RoleManager.ROLE_HOME)
+            }
+        }
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = context.packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        return resolved?.activityInfo?.packageName == pkg
+    }
+
+    private fun isRoleHeld(context: Context, roleName: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        val roleManager = context.getSystemService(Context.ROLE_SERVICE) as? RoleManager ?: return false
+        return runCatching { roleManager.isRoleAvailable(roleName) && roleManager.isRoleHeld(roleName) }.getOrDefault(false)
     }
 
     private fun checkAccessibility(context: Context, pkg: String, component: String): PermissionHealthItem {
@@ -391,39 +329,35 @@ object PermissionsHealthInspector {
         return PermissionHealthItem(AutomationPermissionId.LOCATION_WIFI_SSID, fine || coarse)
     }
 
-    private fun checkBackgroundLocation(context: Context): PermissionHealthItem {
-        val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    private fun checkBackgroundLocation(context: Context, apiLevel: Int): PermissionHealthItem {
+        val ok = apiLevel < Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
-        } else true
         return PermissionHealthItem(AutomationPermissionId.BACKGROUND_LOCATION, ok, supportsTvAutoGrant = true)
     }
 
-    private fun checkActivityRecognition(context: Context): PermissionHealthItem {
-        val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    private fun checkActivityRecognition(context: Context, apiLevel: Int): PermissionHealthItem {
+        val ok = apiLevel < Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
-        } else true
         return PermissionHealthItem(AutomationPermissionId.ACTIVITY_RECOGNITION, ok, supportsTvAutoGrant = true)
     }
 
-    private fun checkBluetoothConnect(context: Context): PermissionHealthItem {
-        val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    private fun checkBluetoothConnect(context: Context, apiLevel: Int): PermissionHealthItem {
+        val ok = apiLevel < Build.VERSION_CODES.S ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-        } else true
         return PermissionHealthItem(AutomationPermissionId.BLUETOOTH_CONNECT, ok)
     }
 
-    private fun checkBluetoothScan(context: Context): PermissionHealthItem {
-        val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    private fun checkBluetoothScan(context: Context, apiLevel: Int): PermissionHealthItem {
+        val ok = apiLevel < Build.VERSION_CODES.S ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
-        } else true
         return PermissionHealthItem(AutomationPermissionId.BLUETOOTH_SCAN, ok)
     }
 
     private fun checkRuntimePerm(context: Context, id: AutomationPermissionId, perm: String): PermissionHealthItem =
         PermissionHealthItem(id, ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED)
 
-    private fun checkExactAlarms(context: Context): PermissionHealthItem {
-        val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    private fun checkExactAlarms(context: Context, apiLevel: Int): PermissionHealthItem {
+        val ok = if (apiLevel >= Build.VERSION_CODES.S) {
             val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             am?.canScheduleExactAlarms() == true
         } else true
@@ -449,15 +383,22 @@ object PermissionsHealthInspector {
         return PermissionHealthItem(AutomationPermissionId.DEVICE_ADMIN, active)
     }
 
-    private fun checkPromotedLiveUpdates(context: Context): PermissionHealthItem {
+    private fun checkPromotedLiveUpdates(context: Context, apiLevel: Int): PermissionHealthItem {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         val enabled = nm?.areNotificationsEnabled() == true
-        val promoted = if (Build.VERSION.SDK_INT >= 36 && nm != null) {
+        val promoted = if (apiLevel >= 36 && nm != null) {
             runCatching {
                 nm.javaClass.getMethod("canPostPromotedNotifications").invoke(nm) as? Boolean ?: enabled
             }.getOrDefault(enabled)
         } else enabled
         return PermissionHealthItem(AutomationPermissionId.PROMOTED_LIVE_UPDATES, promoted)
+    }
+
+    private fun checkLocalNetwork(context: Context, apiLevel: Int): PermissionHealthItem {
+        val ok = if (apiLevel >= 36) {
+            ContextCompat.checkSelfPermission(context, PERMISSION_ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+        } else true
+        return PermissionHealthItem(AutomationPermissionId.LOCAL_NETWORK, ok, supportsTvAutoGrant = true)
     }
 
     private fun checkWriteSecureSettings(context: Context): PermissionHealthItem =
@@ -478,8 +419,8 @@ object PermissionsHealthInspector {
         return PermissionHealthItem(AutomationPermissionId.SMS_RECEIVE_SEND, rx && tx, supportsTvAutoGrant = true)
     }
 
-    private fun checkAllFilesStorage(context: Context): PermissionHealthItem {
-        val ok = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+    private fun checkAllFilesStorage(context: Context, apiLevel: Int): PermissionHealthItem {
+        val ok = if (apiLevel >= Build.VERSION_CODES.R) {
             Environment.isExternalStorageManager()
         } else {
             ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
