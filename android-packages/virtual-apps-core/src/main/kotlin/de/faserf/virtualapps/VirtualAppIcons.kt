@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Newspaper
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Settings
@@ -56,6 +57,7 @@ object VirtualAppIcons {
         "streaming_hub" -> Icons.Rounded.LiveTv
         "messaging_hub" -> Icons.Rounded.Forum
         "google_home" -> Icons.Rounded.Home
+        "virtual_android" -> Icons.Rounded.PhoneAndroid
         "automations" -> Icons.Rounded.Bolt
         "news" -> Icons.Rounded.Newspaper
         "coding_fleet" -> Icons.Rounded.Code
@@ -85,6 +87,7 @@ object VirtualAppIcons {
         VirtualAppRegistry.CORE_STREAMING_HUB -> FaserfEcoAccents.Jellyfin.accent
         VirtualAppRegistry.CORE_MESSAGING_HUB -> FaserfEcoAccents.App.accent
         VirtualAppRegistry.CORE_GOOGLE_HOME -> FaserfEcoAccents.Ha.accent
+        VirtualAppRegistry.CORE_VIRTUAL_ANDROID -> FaserfEcoAccents.Infra.accent
         VirtualAppRegistry.HERMES_FINANCE -> FaserfEcoAccents.Nexscore.accent
         VirtualAppRegistry.HERMES_GAMESEERR -> FaserfEcoAccents.Switchcraft.accent
         VirtualAppRegistry.HERMES_MONITOR,

@@ -38,6 +38,8 @@
     <string name="vapp_core_messaging_hub_sub">Unified inbox across WhatsApp, Telegram &amp; Signal</string>
     <string name="vapp_core_google_home_title">Google Home</string>
     <string name="vapp_core_google_home_sub">Smart home rooms, devices &amp; Gemini assistant</string>
+    <string name="vapp_core_virtual_android_title">Cloud Phone</string>
+    <string name="vapp_core_virtual_android_sub">Remote cloud Android screen, apps &amp; notifications</string>
     <string name="vapp_hermes_chats_title">Chats</string>
     <string name="vapp_hermes_monitor_title">Monitor</string>
     <string name="vapp_hermes_automations_title">Routines</string>

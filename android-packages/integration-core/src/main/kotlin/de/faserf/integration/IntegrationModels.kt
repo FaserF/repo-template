@@ -14,6 +14,8 @@ enum class IntegrationId(val slug: String, val supportsStandalone: Boolean, val 
     DBF("dbf", supportsStandalone = true, supportsHaPanel = false),
     PRIVATE_DNS("private_dns", supportsStandalone = true, supportsHaPanel = false),
     GEMINI("gemini", supportsStandalone = true, supportsHaPanel = false),
+    VIRTUAL_ANDROID("virtual_android", supportsStandalone = true, supportsHaPanel = false),
+    MAIL_HUB("mail_hub", supportsStandalone = false, supportsHaPanel = true),
 }
 
 enum class ConnectionMode {

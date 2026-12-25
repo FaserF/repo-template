@@ -9,15 +9,15 @@ import org.junit.Test
 
 class VirtualAppRegistryTest {
     @Test
-    fun `registry exposes core 12 and 12 hermes domain virtual apps`() {
-        assertEquals(12, VirtualAppRegistry.coreApps.size)
+    fun `registry exposes core 13 and 12 hermes domain virtual apps`() {
+        assertEquals(13, VirtualAppRegistry.coreApps.size)
         assertEquals(12, VirtualAppRegistry.hermesDomainApps.size)
-        assertEquals(24, VirtualAppRegistry.allApps.size)
+        assertEquals(25, VirtualAppRegistry.allApps.size)
 
         val expectedCore = setOf(
             "settings", "tv_remote", "media", "music", "shorts", "hermes",
             "agents", "integrations", "updates",
-            "store", "messaging_hub", "google_home",
+            "store", "messaging_hub", "google_home", "virtual_android",
         )
         assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
         val shorts = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_SHORTS)!!
@@ -25,13 +25,23 @@ class VirtualAppRegistryTest {
         assertTrue(!shorts.supportsTv)
         assertTrue(shorts.defaultAliasOnPhone)
         assertTrue(!shorts.defaultAliasOnTv)
-        assertTrue(VirtualAppRegistry.allApps.all { it.enabledByDefault })
+        val virtualAndroid = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_VIRTUAL_ANDROID)!!
+        assertTrue(virtualAndroid.supportsPhone)
+        assertTrue(!virtualAndroid.supportsTv)
+        assertTrue(!virtualAndroid.enabledByDefault)
+        assertTrue(!virtualAndroid.defaultAliasOnPhone && !virtualAndroid.defaultAliasOnTv)
+        assertTrue(virtualAndroid.defaultHiddenInLauncher)
+        assertTrue(
+            VirtualAppRegistry.allApps
+                .filterNot { it.id == VirtualAppRegistry.CORE_VIRTUAL_ANDROID }
+                .all { it.enabledByDefault },
+        )
         val updates = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_UPDATES)!!
         assertTrue(updates.defaultHiddenInLauncher)
         assertTrue(!updates.defaultAliasOnPhone && !updates.defaultAliasOnTv)
         assertTrue(
             VirtualAppRegistry.allApps
-                .filterNot { it.id == VirtualAppRegistry.CORE_UPDATES }
+                .filterNot { it.id == VirtualAppRegistry.CORE_UPDATES || it.id == VirtualAppRegistry.CORE_VIRTUAL_ANDROID }
                 .all { it.defaultAliasOnPhone && !it.defaultHiddenInLauncher },
         )
 
@@ -54,13 +64,14 @@ class VirtualAppRegistryTest {
         val expectedDeepLinks = mapOf(
             "messaging_hub" to "faserf-app://messaging-hub",
             "google_home" to "faserf-app://google-home",
+            "virtual_android" to "faserf-app://virtual-android",
         )
         all.forEach { app ->
             assertTrue("Manifest ${app.id} errors: ${app.validate()}", app.validate().isEmpty())
             assertEquals(expectedDeepLinks[app.id] ?: "faserf-app://${app.id}", app.deepLinkUri)
             assertTrue("Title too long for 4-col drawer: ${app.title}", app.title.length <= 12)
             assertTrue(app.supportsPhone)
-            if (app.id == VirtualAppRegistry.CORE_SHORTS) {
+            if (app.id == VirtualAppRegistry.CORE_SHORTS || app.id == VirtualAppRegistry.CORE_VIRTUAL_ANDROID) {
                 assertTrue(!app.supportsTv)
             } else {
                 assertTrue(app.supportsTv)

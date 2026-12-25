@@ -38,6 +38,8 @@
     <string name="vapp_core_messaging_hub_sub">Dein einheitlicher Posteingang für WhatsApp, Telegram &amp; Signal</string>
     <string name="vapp_core_google_home_title">Google Home</string>
     <string name="vapp_core_google_home_sub">Deine Smart-Home-Räume, Geräte &amp; Gemini-Assistent</string>
+    <string name="vapp_core_virtual_android_title">Cloud-Handy</string>
+    <string name="vapp_core_virtual_android_sub">Virtuelles Android, Apps &amp; Benachrichtigungen</string>
     <string name="vapp_hermes_chats_title">Chats</string>
     <string name="vapp_hermes_monitor_title">Monitor</string>
     <string name="vapp_hermes_automations_title">Routinen</string>

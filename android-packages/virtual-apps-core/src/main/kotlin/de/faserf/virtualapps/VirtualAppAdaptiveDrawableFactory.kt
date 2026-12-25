@@ -60,6 +60,7 @@ object VirtualAppAdaptiveDrawableFactory {
         obsidian("store", R.drawable.ic_vapp_fg_store, 0x4538BDF8, 0x222563EB),
         obsidian("messaging_hub", R.drawable.ic_vapp_fg_messaging_hub, 0x467DD3FC, 0x220284C7),
         obsidian("google_home", R.drawable.ic_vapp_fg_google_home, 0x4560A5FA, 0x2434D399),
+        obsidian("virtual_android", R.drawable.ic_vapp_fg_virtual_android, 0x463B82F6, 0x2234D399),
         obsidian("chats", R.drawable.ic_vapp_fg_chats, 0x4560A5FA, 0x226366F1),
         obsidian("monitor", R.drawable.ic_vapp_fg_monitor, 0x442DD4BF, 0x200E7490),
         obsidian("automations", R.drawable.ic_vapp_fg_automations, 0x48FBBF24, 0x22D97706),
@@ -112,6 +113,7 @@ object VirtualAppAdaptiveDrawableFactory {
             pkg.contains("playstore") || pkg.endsWith(".store") -> "store"
             pkg.contains("messaging") -> "messaging_hub"
             pkg.contains("googlehome") -> "google_home"
+            pkg.contains("virtual.android") -> "virtual_android"
             else -> "hermes"
         }
         return specForId(id)

@@ -22,6 +22,7 @@ object VirtualAppLocalization {
             VirtualAppRegistry.CORE_STORE -> R.string.vapp_core_store_title
             VirtualAppRegistry.CORE_MESSAGING_HUB -> R.string.vapp_core_messaging_hub_title
             VirtualAppRegistry.CORE_GOOGLE_HOME -> R.string.vapp_core_google_home_title
+            VirtualAppRegistry.CORE_VIRTUAL_ANDROID -> R.string.vapp_core_virtual_android_title
             VirtualAppRegistry.HERMES_CHATS -> R.string.vapp_hermes_chats_title
             VirtualAppRegistry.HERMES_MONITOR -> R.string.vapp_hermes_monitor_title
             VirtualAppRegistry.HERMES_AUTOMATIONS -> R.string.vapp_hermes_automations_title
@@ -53,6 +54,7 @@ object VirtualAppLocalization {
             VirtualAppRegistry.CORE_STORE -> R.string.vapp_core_store_sub
             VirtualAppRegistry.CORE_MESSAGING_HUB -> R.string.vapp_core_messaging_hub_sub
             VirtualAppRegistry.CORE_GOOGLE_HOME -> R.string.vapp_core_google_home_sub
+            VirtualAppRegistry.CORE_VIRTUAL_ANDROID -> R.string.vapp_core_virtual_android_sub
             else -> return app.subtitle
         }
         return context.getString(resId)

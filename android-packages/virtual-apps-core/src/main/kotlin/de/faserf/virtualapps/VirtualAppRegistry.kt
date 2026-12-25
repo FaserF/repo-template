@@ -25,6 +25,7 @@ object VirtualAppRegistry {
     const val CORE_STREAMING_HUB = "streaming_hub"
     const val CORE_MESSAGING_HUB = "messaging_hub"
     const val CORE_GOOGLE_HOME = "google_home"
+    const val CORE_VIRTUAL_ANDROID = "virtual_android"
 
     const val HERMES_CHATS = "chats"
     const val HERMES_MONITOR = "monitor"
@@ -212,6 +213,24 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             legacyIds = listOf("google-home", "googlehome"),
+        ),
+        VirtualAppManifest(
+            id = CORE_VIRTUAL_ANDROID,
+            virtualPackage = "de.faserf.virtual.android",
+            title = "Cloud Phone",
+            subtitle = "Remote cloud Android screen, apps & notifications",
+            category = VirtualAppCategory.CORE,
+            iconKey = "virtual_android",
+            deepLinkUri = "faserf-app://virtual-android",
+            aliasClassName = "de.faserf.virtualapps.alias.VirtualAndroidAlias",
+            supportsOffline = false,
+            supportsPhone = true,
+            supportsTv = false,
+            defaultAliasOnPhone = false,
+            defaultAliasOnTv = false,
+            defaultHiddenInLauncher = true,
+            enabledByDefault = false,
+            legacyIds = listOf("virtual-android", "cloud_android", "cloud-android"),
         ),
     )
 
