@@ -113,7 +113,7 @@ def run_fswarm_selftest(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     checks["approval_gate"] = {"ok": gate["ok"] is False and gate["results"][0].get("blocked") == "approval_required"}
 
     no_ext_cfg = json.loads(json.dumps(active_cfg))
-    no_ext_cfg["modules"]["fswarm"]["backends"] = {"omniroute": False, "paseo": False, "hermes": False, "remote_a2a": False}
+    no_ext_cfg["modules"]["fswarm"]["backends"] = {"agx": False, "omniroute": False, "paseo": False, "hermes": False, "remote_a2a": False}
     fb_res = fo.dispatch_fswarm("Check fallback honesty", cfg=no_ext_cfg, force_mode="zero_host_dag", persist=False)
     fb_item = fb_res["results"][0] if fb_res.get("results") else {}
     checks["local_flash_honesty"] = {
@@ -169,6 +169,7 @@ def run_fswarm_selftest(*, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
             ("mcphub_session", fleet_tool, {}),
             ("paseo_mcp", "paseo-list_hosts", {}),
             ("hermes_mcp", hermes_status_tool, {}),
+            ("agx_mcp", str(fs_cfg.get("agx_status_tool") or "").strip(), {}),
         ):
             k, v = _check_mcp(key, tool, args)
             checks[k] = v

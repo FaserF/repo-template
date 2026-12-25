@@ -45,13 +45,13 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
     },
     "security-guard": {
         "title": "Security, Privacy & OWASP 2025/2026",
-        "domain": "research",
+        "domain": "security",
         "ownership": "Auth/RBAC/OIDC, diagnostics redaction, input validation, secret/privacy guards, workflow permissions",
-        "checklist": "Zero hardcoded secrets/tokens/personal domains/RFC1918/Tailscale IPs/user-home paths, safe subprocess/eval/innerHTML usage, auth/CSRF/WebSocket permission checks, redaction (e.g. ISSUE_KEYS_TO_REDACT), least-privilege CI permissions, SHA-pinned Actions.",
+        "checklist": "Defensive first-party code quality review: verify zero hardcoded secrets/tokens/personal domains/RFC1918/Tailscale IPs/user-home paths, safe subprocess/eval/innerHTML usage, auth/CSRF/WebSocket permission checks, redaction (e.g. ISSUE_KEYS_TO_REDACT), least-privilege CI permissions, and SHA-pinned Actions.",
     },
     "docs-readme": {
         "title": "README, Docs & Metadata Sync",
-        "domain": "research",
+        "domain": "docs",
         "ownership": "README.md, docs/, AGENTS.md, changelog/metadata references",
         "checklist": "Broken relative markdown links, stale versions/counts/CLI flags/env vars, AGENTS.md alignment, HA Marketplace exclude markers (<!-- ha-marketplace:exclude-start/end -->) on HA repos, clear quickstart & troubleshooting.",
     },
@@ -63,13 +63,13 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
     },
     "bugs-logic-flow": {
         "title": "Bugs, Logic, Flow & Code Hygiene",
-        "domain": "research",
+        "domain": "coding",
         "ownership": "Runtime logic modules, coordinators, clients, error handling, dependency manifests",
         "checklist": "State-machine/race/timeout/retry bugs, exception hygiene (no `raise e`, no silent `except: pass`), HA 2026.12+ UpdateFailedUnreachable vs UpdateFailed semantics, UTF-8 explicit I/O, files <= 500 lines, no test deps in runtime [project].dependencies.",
     },
     "ci-tests-coverage": {
         "title": "CI Workflows, Tests & Coverage",
-        "domain": "research",
+        "domain": "docs",
         "ownership": ".github/workflows/*.yml, test suites, coverage configs, verification scripts",
         "checklist": "Dec 2026 CI invariants (checkout@v7, setup-python@v7, setup-node@v7, github-script@v9, SHA-pinning, finite timeout-minutes on non-caller jobs, cancel-in-progress rules), measure coverage (pytest --cov / vitest --coverage / dotnet test), add missing unit/regression tests for untested critical paths.",
     },

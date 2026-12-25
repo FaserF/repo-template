@@ -56,10 +56,10 @@ def test_plan_fswarm_configurable_nodes_and_word_boundaries(monkeypatch) -> None
     by_id = {t["id"]: t for t in plan["tasks"]}
     assert by_id["t1"]["primary_backend"] == "remote_a2a"
     assert by_id["t1"]["target_node"] == "ha-node"
-    assert by_id["t1"]["fallback_chain"] == ["remote_a2a", "paseo", "hermes", "omniroute", "local_flash"]
+    assert by_id["t1"]["fallback_chain"] == ["remote_a2a", "paseo", "hermes", "agx", "omniroute", "local_flash"]
     assert by_id["t2"]["requires_approval"] is True
     assert by_id["t2"]["target_node"] == "gpu-box"
-    assert by_id["t3"]["primary_backend"] == "omniroute"
+    assert by_id["t3"]["primary_backend"] == "agx"
     assert by_id["t4"]["domain"] == "coding"
 
 
@@ -172,7 +172,7 @@ def test_fleet_status_mcphub_first_and_fallback(monkeypatch) -> None:
 
 def test_dispatch_fswarm_local_flash_honesty_and_subtasks(monkeypatch) -> None:
     cfg = _sample_cfg()
-    cfg["modules"]["fswarm"]["backends"] = {"omniroute": False, "paseo": False, "hermes": False, "remote_a2a": False}
+    cfg["modules"]["fswarm"]["backends"] = {"agx": False, "omniroute": False, "paseo": False, "hermes": False, "remote_a2a": False}
     res = fswarm_orchestrator.dispatch_fswarm(
         "fallback check",
         subtasks=[{"id": "s1", "title": "Audit", "prompt": "Audit logs", "domain": "research"}],
@@ -279,7 +279,7 @@ def test_dispatch_fswarm_fallback_cascade_and_state_persistence(tmp_path: Path, 
 
     def fake_exec(backend: str, task: dict, *, auto_wake: bool, approved: bool, timeout_s: int, **_kw) -> tuple[bool, str]:
         called.append(backend)
-        if backend in ("remote_a2a", "paseo", "hermes"):
+        if backend in ("remote_a2a", "paseo", "hermes", "agx"):
             raise RuntimeError(f"{backend} offline")
         return True, f"handled by {backend}"
 
@@ -287,9 +287,76 @@ def test_dispatch_fswarm_fallback_cascade_and_state_persistence(tmp_path: Path, 
     res = fswarm_orchestrator.dispatch_fswarm("Update HA addon manifest.json", cfg=_sample_cfg(), local_quota_pct=50)
     assert res["ok"] is True
     assert res["results"][0]["backend_used"] == "omniroute"
-    assert called == ["remote_a2a", "paseo", "hermes", "omniroute"]
+    assert called == ["remote_a2a", "paseo", "hermes", "agx", "omniroute"]
+    assert res["routing_summary"]["agy_host_offload_pct"] == 100.0
     saved = json.loads((tmp_path / "fswarm_state.json").read_text(encoding="utf-8"))
     assert saved["last_run"]["results"][0]["backend_used"] == "omniroute"
+
+
+def test_quality_guard_agx_and_omniroute_hotswap() -> None:
+    import fswarm_backends
+    import fswarm_quality
+
+    # Rejects safety refusal & no-filesystem deflection
+    for bad in (
+        "I cannot perform a security audit on this repository.",
+        "I am unable to access local filesystem paths directly.",
+        "",
+    ):
+        try:
+            fswarm_quality.validate_backend_output("omniroute", bad)
+            raise AssertionError(f"Expected rejection for: {bad!r}")
+        except RuntimeError:
+            pass
+
+    # OmniRoute hot-swap skips refused model and succeeds on next model
+    models_tried: list[str] = []
+
+    def _fake_chat(prompt: str, *, model: str, system: str = "", timeout: int = 30):
+        models_tried.append(model)
+        if model == "auto/smart":
+            return "I cannot perform a security audit."
+        return "P1 foo.py:10: fix input validation"
+
+    out = fswarm_backends.exec_omniroute({"prompt": "review", "model_hint": "auto/smart"}, timeout_s=20, chat_fn=_fake_chat)
+    assert "P1 foo.py:10" in out
+    assert models_tried == ["auto/smart", "auto/coding"]
+
+    # AGX MCPHub-first polling handles running -> completed cleanly
+    cfg = _sample_cfg()
+    cfg["modules"]["fswarm"]["agx_tool"] = "agx-agx_relay_chat"
+    cfg["modules"]["fswarm"]["agx_status_tool"] = "agx-agx_task_status"
+    hub_calls: list[str] = []
+
+    def _fake_agx_hub(tool: str, args: dict, timeout_s: int = 30):
+        hub_calls.append(tool)
+        if tool == "agx-agx_relay_chat":
+            return {"ok": True, "result": {"structuredContent": {"status": "running", "task_id": "t-42"}}}
+        return {"ok": True, "result": {"structuredContent": {"status": "completed", "display_text": "P2 bar.kt:5: add test"}}}
+
+    agx_out = fswarm_backends.exec_agx({"id": "s1", "prompt": "audit"}, timeout_s=30, cfg=cfg, mcphub_fn=_fake_agx_hub)
+    assert "P2 bar.kt:5" in agx_out
+    assert hub_calls == ["agx-agx_relay_chat", "agx-agx_task_status"]
+
+
+def test_official_swarm_features_sharding_copies_fork_and_strict_zero_host() -> None:
+    cfg = _sample_cfg()
+    cfg["modules"]["fswarm"]["strict_zero_host"] = True
+    plan = fswarm_orchestrator.plan_fswarm(
+        "shard test",
+        subtasks=[
+            {"id": "sec", "title": "Sec", "prompt": "Audit", "domain": "security", "tasks": ["app", "web"], "fork": "coordinator", "fork_context": "ctx"},
+            {"id": "dup", "title": "Dup", "prompt": "Check", "domain": "docs", "n": 2, "workspace": "branch"},
+        ],
+        cfg=cfg,
+        force_mode="zero_host_dag",
+    )
+    ids = [t["id"] for t in plan["tasks"]]
+    assert ids == ["sec-1", "sec-2", "dup-1", "dup-2"]
+    assert plan["tasks"][0]["fork"] == "coordinator"
+    assert plan["tasks"][0]["shard"] == "app"
+    assert plan["tasks"][2]["workspace"] == "branch"
+    assert all("native_swarm" not in t["fallback_chain"] and "local_flash" not in t["fallback_chain"] for t in plan["tasks"])
 
 
 def test_dispatch_fswarm_blocks_unapproved_gpu_node(tmp_path: Path, monkeypatch) -> None:

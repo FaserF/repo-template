@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
 from typing import Any
@@ -13,6 +12,13 @@ from swarm_pane import (
     build_swarm_pane_plan,
     model_hotswap_spec,
     screenshot_brief_instruction,
+)
+from swarm_review_context import (
+    build_pillar_context_bundle,
+    detect_compose_motion,
+    detect_monorepo_details,
+    is_compose_ui_file,
+    iter_balanced_repo_files,
 )
 from swarm_review_profiles import (
     ALL_PILLARS,
@@ -46,10 +52,10 @@ __all__ = [
 _IGNORE_DIRS = IGNORE_DIRS
 _UI_EXTS = frozenset({".css", ".scss", ".html", ".tsx", ".jsx", ".vue", ".svelte"})
 _CODE_EXTS = frozenset({".py", ".ts", ".tsx", ".js", ".mjs", ".jsx", ".go", ".dart", ".kt", ".java", ".cs"})
-_MAX_SCAN_FILES = 650
+_MAX_SCAN_FILES = 2500
 _MAX_HITS = 20
 
-_TODO_RE = re.compile(r"\b(?:TODO|FIXME|TBD|XXX|HACK)\b|NotImplementedError")
+_TODO_RE = re.compile(r"\b(?:TODO|FIXME|TBD|XXX|HACK)\b|\bTODO\s*\(|NotImplementedError|UnsupportedOperationException")
 _RAISE_E_RE = re.compile(r"^\s*raise\s+e\b")
 _EXCEPT_PASS_RE = re.compile(r"except[^:\n]*:\s*pass\b")
 _PRIVATE_IP_RE = re.compile(r"\b(?:100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|192\.168\.\d+\.\d+)\b")
@@ -69,14 +75,7 @@ def parse_pillars(raw: str | list[str] | None, *, cfg: dict[str, Any] | None = N
 
 
 def _iter_repo_files(repo_path: Path, limit: int = _MAX_SCAN_FILES) -> list[Path]:
-    found: list[Path] = []
-    for root, dirs, files in os.walk(repo_path):
-        dirs[:] = sorted(d for d in dirs if d not in _IGNORE_DIRS and d != ".git")
-        for fname in sorted(files):
-            found.append(Path(root) / fname)
-            if len(found) >= limit:
-                return found
-    return found
+    return iter_balanced_repo_files(repo_path, limit=limit)
 
 
 def _safe_read(path: Path) -> str:
@@ -179,21 +178,20 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
     if (root / "docs").is_dir():
         docs.append("docs/")
 
+    mono = detect_monorepo_details(root, _iter_repo_files(root))
+    all_langs = list(dict.fromkeys([*languages, *mono["languages"]]))
+    all_cmds = list(dict.fromkeys([*cmds, *mono["verify_commands"]]))
+    eff_has_ui = has_ui or any(k in mono["subprojects"] for k in ("web", "frontend", "ui", "demo-site"))
+
     return {
-        "name": root.name,
-        "path": str(root),
-        "repo_type": repo_type,
-        "languages": languages,
-        "has_ui": has_ui,
+        "name": root.name, "path": str(root), "repo_type": repo_type, "languages": all_langs,
+        "subprojects": mono["subprojects"], "module_counts": mono["module_counts"], "has_ui": eff_has_ui,
         "has_tests": (
-            (root / "tests").is_dir()
-            or (root / "frontend" / "package.json").is_file()
+            (root / "tests").is_dir() or (root / "frontend" / "package.json").is_file()
             or bool(list(root.glob("*Tests*")))
             or any(is_test_file(p.relative_to(root).as_posix(), p.name) for p in _iter_repo_files(root))
         ),
-        "workflows": workflows,
-        "docs": docs,
-        "verify_commands": cmds,
+        "workflows": workflows, "docs": docs, "verify_commands": all_cmds,
     }
 
 
@@ -271,6 +269,11 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
                 hex_matches = _HEX_COLOR_RE.findall(text)
                 if len(hex_matches) >= 6:
                     _add_hit(buckets["ui-ux-motion"], rel, 0, f"{len(hex_matches)} raw hex colors (check token usage)")
+        elif ext == ".kt" and not is_test and is_compose_ui_file(rel, text):
+            ui_files += 1
+            cm, crm = detect_compose_motion(text)
+            has_motion = has_motion or cm
+            has_reduced_motion = has_reduced_motion or crm
 
         for idx, line in enumerate(lines, 1):
             if _TODO_RE.search(line) and not is_test:
@@ -355,20 +358,25 @@ def plan_swarm_review(
     for pillar in selected:
         spec = PILLAR_SPECS[pillar]
         sig = signals[pillar]
-        hit_preview = "; ".join(sig["hits"][:6]) or "none detected in fast pre-scan"
         exec_target = "fswarm" if (fswarm_mode == "zero_host_dag" or pillar in HYBRID_OFFLOAD_PILLARS) else "native_swarm"
         ui_extra = shot_note if pillar == "ui-ux-motion" else ""
+        context_bundle = build_pillar_context_bundle(root, profile, pillar, sig)
         prompt = (
-            f"[{pillar}] Audit repo '{profile['name']}' ({profile['repo_type']}, langs={profile['languages']}). "
-            f"Checklist: {spec['checklist']} Pre-scan signals ({len(sig['hits'])}): {hit_preview}.{ui_extra} "
-            "Return prioritized P0-P3 findings with exact file paths, line numbers, root cause, and concrete minimal fix."
+            f"[{pillar}] Authorized defensive static review of '{profile['name']}' "
+            f"({profile['repo_type']}, langs={profile['languages']}).\n"
+            f"Checklist: {spec['checklist']}{ui_extra}\n\n"
+            f"GROUNDED REPO EVIDENCE:\n{context_bundle}\n\n"
+            "Return prioritized P0-P3 findings strictly grounded in the evidence above with exact "
+            "file paths, line numbers, root cause, and concrete minimal fix."
         )
         shard_tasks = [h.split(":")[0] for h in sig["hits"][:4]] if len(sig["hits"]) >= 8 else []
         audits.append({
             "id": f"{worker_prefix}-audit-{pillar}", "pillar": pillar, "title": f"Audit: {spec['title']}",
             "domain": spec["domain"], "repo": str(root), "workspace": "inherit", "execution": exec_target,
-            "model_hint": "auto/smart", "signals_count": len(sig["hits"]), "signals": sig, "prompt": prompt,
+            "model_hint": "auto/smart" if pillar != "docs-readme" else "auto/fast",
+            "signals_count": len(sig["hits"]), "signals": sig, "prompt": prompt,
             "tasks": shard_tasks, "n": 1, "screenshot_timeline": bool(pillar == "ui-ux-motion" and use_shots),
+            "fork": "coordinator" if allow_fork else None,
         })
         fixers.append({
             "id": f"{worker_prefix}-fix-{pillar}", "pillar": pillar, "title": f"Fix: {spec['title']}",
@@ -441,7 +449,12 @@ def format_review_markdown(result: dict[str, Any]) -> str:
         hits = (signals.get(pillar) or {}).get("hits") or []
         top = hits[0].replace("|", "\\|") if hits else "clean"
         lines.append(f"| `{pillar}` | {len(hits)} | {top[:90]} |")
-    dispatch_res = (result.get("dispatch") or {}).get("results") or []
+    dispatch_obj = result.get("dispatch") or {}
+    routing = dispatch_obj.get("routing_summary") or {}
+    if routing:
+        by_b = ", ".join(f"`{k}`={v}" for k, v in (routing.get("by_backend") or {}).items())
+        lines.append(f"- **Routing:** {by_b} · **AGY Offload:** `{routing.get('agy_host_offload_pct', 0)}%`")
+    dispatch_res = dispatch_obj.get("results") or []
     if dispatch_res:
         lines.extend(["", "### External `/fswarm` Audit Results", ""])
         for item in dispatch_res:
@@ -465,7 +478,8 @@ def run_swarm_review(
     fswarm_audits = [a for a in plan["phase1_audits"] if a.get("execution") == "fswarm"]
     native_audits = [a for a in plan["phase1_audits"] if a.get("execution") != "fswarm"]
     subtasks = [
-        {"id": a["id"], "title": a["title"], "prompt": a["prompt"], "domain": a["domain"], "repo": a["repo"], "model_hint": "auto/smart"}
+        {"id": a["id"], "title": a["title"], "prompt": a["prompt"], "domain": a["domain"], "repo": a["repo"],
+         "model_hint": a.get("model_hint") or "auto/smart", "workspace": a.get("workspace") or "inherit", "fork": a.get("fork")}
         for a in fswarm_audits
     ]
     if dry_run or not subtasks:

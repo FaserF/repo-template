@@ -14,6 +14,13 @@ from fleet_client import (
     load_nodes,
     wake_sleeping_node,
 )
+from fswarm_features import apply_fork_context
+from fswarm_quality import (
+    DEFENSIVE_REVIEW_SYSTEM,
+    OMNIROUTE_CASCADE,
+    validate_backend_output,
+)
+from fswarm_quality import exec_agx as _exec_agx_impl
 from mcphub_proxy import call_mcphub_tool
 from omniroute_client import chat_completion
 from paseo_client import paseo_spawn, paseo_status
@@ -93,11 +100,18 @@ def _format_output(value: Any, max_chars: int) -> str:
     return json.dumps(value, ensure_ascii=False)[:max_chars]
 
 
+def _quality_guard_on(cfg: dict[str, Any] | None) -> bool:
+    if not isinstance(cfg, dict):
+        return True
+    return bool(((cfg.get("modules") or {}).get("fswarm") or {}).get("quality_guard", True))
+
+
 def _prompt_with_repo(task: dict[str, Any], repo: str = "") -> str:
     target_repo = str(task.get("repo") or repo or "").strip()
-    if target_repo and "[Repo:" not in task["prompt"]:
-        return f"[Repo: {target_repo}]\n{task['prompt']}"
-    return task["prompt"]
+    prompt = apply_fork_context(str(task["prompt"]), task.get("fork"), str(task.get("fork_context") or ""))
+    if target_repo and "[Repo:" not in prompt:
+        return f"[Repo: {target_repo}]\n{prompt}"
+    return prompt
 
 
 def exec_remote_a2a(
@@ -156,7 +170,7 @@ def exec_remote_a2a(
     if a2a_fn is None and prefer == "mcphub-first" and dispatch_tool and target and info.get("online"):
         hub_res = dispatch_mcphub_fleet(target, prompt, cfg=active_cfg, approved=approved, timeout_s=eff_timeout)
         if hub_res.get("ok"):
-            return _format_output(hub_res.get("result"), max_output_chars)
+            return validate_backend_output("remote_a2a", hub_res.get("result"), enabled=_quality_guard_on(active_cfg), max_chars=max_output_chars)
         if info.get("transport") == "mcphub":
             raise RuntimeError(f"MCPHub fleet dispatch failed for {target}: {str(hub_res.get('error'))[:220]}")
 
@@ -184,9 +198,9 @@ def exec_remote_a2a(
                 if pstate in ("failed", "rejected", "canceled") or pr.get("ok") is False:
                     raise RuntimeError(f"A2A task {pstate or 'failed'}: {str(pr.get('output') or pr)[:240]}")
                 if pstate == "completed":
-                    return _format_output(pr, max_output_chars)
+                    return validate_backend_output("remote_a2a", pr, enabled=_quality_guard_on(active_cfg), max_chars=max_output_chars)
             raise RuntimeError(f"A2A task {task_id} timed out after {eff_timeout}s.")
-    return _format_output(result or res, max_output_chars)
+    return validate_backend_output("remote_a2a", result or res, enabled=_quality_guard_on(active_cfg), max_chars=max_output_chars)
 
 
 def exec_paseo(
@@ -225,9 +239,9 @@ def exec_paseo(
             if pstate in ("error", "failed", "stopped", "canceled"):
                 raise RuntimeError(f"Paseo agent {agent_id} {pstate}: {json.dumps(st, ensure_ascii=False)[:220]}")
             if pstate in ("idle", "closed", "completed", "done"):
-                return _format_output(st, max_output_chars)
+                return validate_backend_output("paseo", st, enabled=_quality_guard_on(cfg), max_chars=max_output_chars)
         raise RuntimeError(f"Paseo agent {agent_id} timed out after {eff_timeout}s.")
-    return _format_output(spawned, max_output_chars)
+    return validate_backend_output("paseo", spawned, enabled=_quality_guard_on(cfg), max_chars=max_output_chars)
 
 
 def exec_hermes(
@@ -261,18 +275,55 @@ def exec_hermes(
             if rag_res.get("ok"):
                 return _format_output(rag_res.get("result"), max_output_chars)
         raise RuntimeError(err_text)
-    return _format_output(res.get("result"), max_output_chars)
+    return validate_backend_output("hermes", res.get("result"), enabled=_quality_guard_on(cfg), max_chars=max_output_chars)
+
+
+def exec_agx(
+    task: dict[str, Any],
+    *,
+    timeout_s: int,
+    cfg: dict[str, Any] | None = None,
+    repo: str = "",
+    max_output_chars: int = 6000,
+    mcphub_fn: Any = None,
+    http_fn: Any = None,
+) -> str:
+    """Invoke AGX (Gemini Web pool) MCPHub-first with optional HTTP fallback and quality guard."""
+    return _exec_agx_impl(
+        task,
+        _prompt_with_repo(task, repo),
+        timeout_s=timeout_s,
+        cfg=cfg,
+        max_output_chars=max_output_chars,
+        mcphub_fn=mcphub_fn,
+        http_fn=http_fn,
+    )
 
 
 def exec_omniroute(
     task: dict[str, Any],
     *,
     timeout_s: int,
+    cfg: dict[str, Any] | None = None,
     repo: str = "",
     max_output_chars: int = 6000,
     chat_fn: Any = None,
 ) -> str:
-    """Invoke OmniRoute chat completion for research/triage/review/fallback subtasks."""
+    """Invoke OmniRoute with defensive reviewer prompt, model hot-swap cascade & quality guard."""
     fn = chat_fn or chat_completion
-    out = fn(_prompt_with_repo(task, repo), model=task["model_hint"], timeout=max(10, min(timeout_s, 120)))
-    return str(out)[:max_output_chars]
+    prompt = _prompt_with_repo(task, repo)
+    guard_on = _quality_guard_on(cfg)
+    primary = str(task.get("model_hint") or "auto/smart").strip()
+    ladder = list(dict.fromkeys([primary, *OMNIROUTE_CASCADE]))
+    last_err: Exception | None = None
+    eff_timeout = max(10, min(timeout_s, 120))
+    for model in ladder:
+        try:
+            try:
+                raw = fn(prompt, model=model, system=DEFENSIVE_REVIEW_SYSTEM, timeout=eff_timeout)
+            except TypeError:
+                raw = fn(prompt, model=model, timeout=eff_timeout)
+            return validate_backend_output("omniroute", raw, enabled=guard_on, max_chars=max_output_chars)
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"OmniRoute cascade exhausted ({','.join(ladder)}): {last_err}") from last_err

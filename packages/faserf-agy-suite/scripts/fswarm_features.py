@@ -1,0 +1,167 @@
+"""Official Google Antigravity swarm parity helpers for hybrid /fswarm.
+
+Covers:
+- 5-backend intelligent domain routing (agx, agy/native_swarm/remote_a2a, omniroute, paseo, hermes)
+- `tasks` sharded fan-out (`<id>-1..k`)
+- `n` homogeneous parallel copies (`<id>-1..n`)
+- `fork` context propagation (`fork="coordinator"` or member name)
+- `workspace` semantics (`inherit`, `share`, `branch`)
+- Live `swarm_pane` plan.json synchronization
+- Token-saving routing telemetry (`routing_summary`)
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from swarm_pane import model_hotswap_spec, write_swarm_pane_plan
+
+FALLBACK_CHAINS: dict[str, list[str]] = {
+    "ha": ["remote_a2a", "paseo", "hermes", "agx", "omniroute", "local_flash"],
+    "heavy": ["remote_a2a", "paseo", "hermes", "agx", "omniroute", "local_flash"],
+    "coding": ["paseo", "remote_a2a", "agx", "omniroute", "hermes", "local_flash"],
+    "security": ["hermes", "agx", "omniroute", "paseo", "local_flash"],
+    "docs": ["omniroute", "agx", "hermes", "paseo", "local_flash"],
+    "infra": ["hermes", "remote_a2a", "agx", "omniroute", "local_flash"],
+    "research": ["agx", "omniroute", "hermes", "paseo", "local_flash"],
+    "local": ["native_swarm", "paseo", "agx", "omniroute", "hermes", "local_flash"],
+}
+
+DEFAULT_MODEL_HINTS: dict[str, str] = {
+    "docs": "auto/fast",
+    "research": "auto/smart",
+    "security": "auto/smart",
+    "infra": "auto/smart",
+    "coding": "auto/coding",
+    "ha": "auto/coding",
+    "heavy": "auto/coding",
+    "local": "auto/coding",
+}
+
+EXTERNAL_BACKENDS: frozenset[str] = frozenset({"agx", "omniroute", "paseo", "hermes", "remote_a2a"})
+
+
+def expand_swarm_tasks(raw_tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Expand `tasks` shards and `n` homogeneous copies using official swarm naming (`<id>-k`)."""
+    expanded: list[dict[str, Any]] = []
+    for idx, item in enumerate(raw_tasks, start=1):
+        base_id = str(item.get("id") or f"t{idx}").strip()
+        base_title = str(item.get("title") or item.get("prompt") or base_id).strip()
+        base_prompt = str(item.get("prompt") or base_title).strip()
+        slices = [str(s).strip() for s in (item.get("tasks") or []) if str(s).strip()]
+        copies = max(1, int(item.get("n") or 1))
+
+        if len(slices) > 1:
+            for k, sl in enumerate(slices, start=1):
+                clone = dict(item)
+                clone["id"] = f"{base_id}-{k}"
+                clone["title"] = f"{base_title} [{sl[:28]}]"
+                clone["prompt"] = f"[Shard {k}/{len(slices)}: {sl}]\n{base_prompt}"
+                clone["shard"] = sl
+                clone["tasks"] = []
+                clone["n"] = 1
+                expanded.append(clone)
+        elif copies > 1:
+            for k in range(1, copies + 1):
+                clone = dict(item)
+                clone["id"] = f"{base_id}-{k}"
+                clone["title"] = f"{base_title} (#{k})"
+                clone["prompt"] = f"[Worker copy {k}/{copies}]\n{base_prompt}"
+                clone["n"] = 1
+                expanded.append(clone)
+        else:
+            clone = dict(item)
+            clone["id"] = base_id
+            clone["title"] = base_title
+            clone["prompt"] = base_prompt
+            expanded.append(clone)
+    return expanded
+
+
+def apply_fork_context(prompt: str, fork: str | None, fork_context: str = "") -> str:
+    """Propagate coordinator/member context into forked external workers."""
+    if not fork and not fork_context:
+        return prompt
+    header_parts: list[str] = []
+    if fork:
+        header_parts.append(f"fork={fork}")
+    header = f"[Inherited Context ({', '.join(header_parts)})]" if header_parts else "[Inherited Context]"
+    if fork_context.strip():
+        return f"{header}\n{fork_context.strip()[:1600]}\n\n{prompt}"
+    return f"{header}\n{prompt}"
+
+
+def normalize_workspace(raw: str | None, *, is_external_repo: bool = False, is_readonly: bool = False) -> str:
+    """Validate official swarm workspace modes (`inherit`, `share`, `branch`)."""
+    ws = str(raw or "").strip().lower()
+    if ws in ("inherit", "share", "branch"):
+        return ws
+    if is_external_repo or is_readonly:
+        return "inherit"
+    return "share"
+
+
+def build_routing_summary(results: list[dict[str, Any]], native_tasks: list[dict[str, Any]]) -> dict[str, Any]:
+    """Compute per-backend counts and estimated AGY host-token offload ratio."""
+    counts: dict[str, int] = {
+        "agx": 0,
+        "omniroute": 0,
+        "paseo": 0,
+        "hermes": 0,
+        "remote_a2a": 0,
+        "native_swarm": len(native_tasks),
+        "local_flash": 0,
+        "failed": 0,
+    }
+    for r in results:
+        backend = str(r.get("backend_used") or "").strip().lower()
+        if not r.get("ok"):
+            if backend == "local_flash":
+                counts["local_flash"] += 1
+            else:
+                counts["failed"] += 1
+        elif backend in counts:
+            counts[backend] += 1
+        else:
+            counts["failed"] += 1
+
+    external_ok = sum(counts[b] for b in EXTERNAL_BACKENDS)
+    total = external_ok + counts["native_swarm"] + counts["local_flash"] + counts["failed"]
+    offload_pct = round((external_ok / total) * 100.0, 1) if total > 0 else 0.0
+    return {
+        "total_tasks": total,
+        "external_succeeded": external_ok,
+        "agy_host_offload_pct": offload_pct,
+        "by_backend": {k: v for k, v in counts.items() if v > 0},
+    }
+
+
+def maybe_sync_swarm_pane(
+    conv_id: str,
+    pane_plan: dict[str, Any],
+    *,
+    app_data_dir: Path | None = None,
+) -> str | None:
+    """Best-effort write of official Swarm UI `plan.json` when a conversation id is supplied."""
+    cid = str(conv_id or "").strip()
+    if not cid or not pane_plan:
+        return None
+    try:
+        path = write_swarm_pane_plan(cid, pane_plan, app_data_dir=app_data_dir)
+        return str(path)
+    except (OSError, ValueError):
+        return None
+
+
+def enrich_task_official_fields(item: dict[str, Any], *, is_external_repo: bool = False) -> dict[str, Any]:
+    """Attach official swarm metadata (`workspace`, `fork`, `model_hotswap`, `shard`)."""
+    domain = str(item.get("domain") or "local").lower()
+    is_ro = domain in ("research", "docs", "security")
+    fork = str(item.get("fork") or "").strip() or None
+    return {
+        "workspace": normalize_workspace(item.get("workspace"), is_external_repo=is_external_repo, is_readonly=is_ro),
+        "fork": fork,
+        "shard": str(item.get("shard") or "").strip() or None,
+        "model_hotswap": model_hotswap_spec(),
+    }

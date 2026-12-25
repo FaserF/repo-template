@@ -1,0 +1,270 @@
+"""Monorepo-aware balanced file scanning, Compose UI detection & grounded context bundling."""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+from collections import deque
+from pathlib import Path
+from typing import Any
+
+from swarm_review_profiles import IGNORE_DIRS
+
+_COMPOSE_UI_RE = re.compile(r"@Composable\b|\b(?:Scaffold|LazyColumn|LazyRow|Box|Column|Row|Surface)\s*\(")
+_COMPOSE_MOTION_RE = re.compile(
+    r"\b(?:animate(?:Float|Dp|Color|Int|Offset)?AsState|AnimatedVisibility|AnimatedContent|updateTransition|Crossfade)\b"
+)
+_REDUCED_MOTION_RE = re.compile(
+    r"prefers-reduced-motion|ANIMATOR_DURATION_SCALE|LocalReducedMotion|reducedMotion|isReduceMotionEnabled",
+    re.I,
+)
+_SUBPROJECT_WEB_DIRS: tuple[str, ...] = ("frontend", "web", "ui", "demo-site", "e2e")
+_SUBPROJECT_PY_DIRS: tuple[str, ...] = ("server", "backend", "api")
+_MAX_SNIPPET_LINES = 3
+_MAX_SNIPPET_HITS = 8
+
+
+def iter_balanced_repo_files(repo_path: Path, limit: int = 2500) -> list[Path]:
+    """Traverse top-level directories round-robin so large monorepos sample every module fairly."""
+    root = Path(repo_path).resolve()
+    root_files: list[Path] = []
+    buckets: dict[str, deque[Path]] = {}
+
+    try:
+        entries = sorted(root.iterdir(), key=lambda p: p.name)
+    except OSError:
+        return []
+
+    for entry in entries:
+        if entry.is_file():
+            root_files.append(entry)
+            continue
+        if not entry.is_dir() or entry.name in IGNORE_DIRS or entry.name == ".git":
+            continue
+        q: deque[Path] = deque()
+        for cur, dirs, files in os.walk(entry):
+            dirs[:] = sorted(d for d in dirs if d not in IGNORE_DIRS and d != ".git")
+            for fname in sorted(files):
+                q.append(Path(cur) / fname)
+                if len(q) >= limit:
+                    break
+            if len(q) >= limit:
+                break
+        if q:
+            buckets[entry.name] = q
+
+    found: list[Path] = list(root_files[:limit])
+    if len(found) >= limit:
+        return found[:limit]
+
+    # Always include .github/workflows first for CI/security coverage
+    for priority_key in (".github", "docs", "scripts"):
+        q = buckets.pop(priority_key, None)
+        if q:
+            while q and len(found) < limit:
+                found.append(q.popleft())
+
+    active = list(buckets.keys())
+    while active and len(found) < limit:
+        next_active: list[str] = []
+        for key in active:
+            q = buckets[key]
+            if q:
+                found.append(q.popleft())
+                if len(found) >= limit:
+                    break
+            if q:
+                next_active.append(key)
+        active = next_active
+    return found
+
+
+def is_compose_ui_file(rel: str, text: str) -> bool:
+    """Detect Jetpack Compose / Android UI source files."""
+    if not rel.endswith(".kt"):
+        return False
+    low = rel.lower()
+    if any(tok in low for tok in ("screen.kt", "overlay", "shell.kt", "dialog.kt", "sheet.kt", "/ui/", "/compose/")):
+        return True
+    return bool(_COMPOSE_UI_RE.search(text))
+
+
+def detect_compose_motion(text: str) -> tuple[bool, bool]:
+    """Return (has_motion, has_reduced_motion) for Compose/Kotlin or CSS/TSX text."""
+    return bool(_COMPOSE_MOTION_RE.search(text)), bool(_REDUCED_MOTION_RE.search(text))
+
+
+def detect_monorepo_details(root: Path, files: list[Path]) -> dict[str, Any]:
+    """Detect multi-language subprojects, module file counts, and verify commands."""
+    languages: set[str] = set()
+    subprojects: dict[str, str] = {}
+    verify_cmds: list[str] = []
+    module_counts: dict[str, int] = {}
+
+    for f in files:
+        try:
+            parts = f.relative_to(root).parts
+        except ValueError:
+            continue
+        top = parts[0] if len(parts) > 1 else "(root)"
+        module_counts[top] = module_counts.get(top, 0) + 1
+        ext = f.suffix.lower()
+        if ext in (".kt", ".java"):
+            languages.add("kotlin/android")
+        elif ext in (".ts", ".tsx", ".js", ".jsx", ".mjs"):
+            languages.add("javascript/typescript")
+        elif ext == ".py":
+            languages.add("python")
+        elif ext == ".go":
+            languages.add("go")
+        elif ext == ".cs":
+            languages.add("csharp/dotnet")
+        elif ext == ".dart":
+            languages.add("dart")
+
+    for d in _SUBPROJECT_WEB_DIRS:
+        pkg = root / d / "package.json"
+        if pkg.is_file():
+            subprojects[d] = "node/web"
+            verify_cmds.extend(_read_npm_verify_cmds(d, pkg))
+
+    for d in _SUBPROJECT_PY_DIRS:
+        sub = root / d
+        if sub.is_dir() and ((sub / "pyproject.toml").is_file() or any(sub.rglob("*.py"))):
+            subprojects[d] = "python"
+            verify_cmds.append(f"ruff check {d}")
+            if (sub / "tests").is_dir() or any(sub.rglob("test_*.py")):
+                verify_cmds.append(f"pytest {d}")
+
+    if (root / "desktop" / "build.gradle.kts").is_file() or (root / "desktop" / "app" / "build.gradle.kts").is_file():
+        subprojects["desktop"] = "kotlin/desktop"
+        verify_cmds.append("./gradlew :desktop:app:test")
+
+    if (root / "scripts" / "check-privacy.py").is_file():
+        verify_cmds.append("python3 scripts/check-privacy.py")
+
+    if (root / "plugins").is_dir():
+        subprojects["plugins"] = "plugins"
+
+    return {
+        "languages": sorted(languages),
+        "subprojects": subprojects,
+        "module_counts": dict(sorted(module_counts.items(), key=lambda kv: -kv[1])[:12]),
+        "verify_commands": list(dict.fromkeys(verify_cmds)),
+    }
+
+
+def _read_npm_verify_cmds(subdir: str, pkg_path: Path) -> list[str]:
+    import json
+
+    try:
+        data = json.loads(pkg_path.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    scripts = data.get("scripts") if isinstance(data, dict) else {}
+    if not isinstance(scripts, dict):
+        return []
+    out: list[str] = []
+    for name in ("typecheck", "lint", "test", "build"):
+        if name in scripts:
+            out.append(f"npm --prefix {subdir} run {name}")
+    return out
+
+
+def _git_status_summary(root: Path, max_lines: int = 25) -> list[str]:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "status", "--short"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return []
+        return [line.rstrip() for line in proc.stdout.splitlines()[:max_lines]]
+    except (OSError, subprocess.SubprocessError):
+        return []
+
+
+def _snippet_for_hit(root: Path, hit: str) -> str:
+    m = re.match(r"^([^:]+):(\d+):", hit)
+    if not m:
+        return ""
+    rel, line_s = m.group(1), m.group(2)
+    target = (root / rel).resolve()
+    if root not in target.parents or not target.is_file():
+        return ""
+    try:
+        line_no = int(line_s)
+        lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+    except (OSError, ValueError):
+        return ""
+    lo = max(1, line_no - 1)
+    hi = min(len(lines), line_no + (_MAX_SNIPPET_LINES - 2))
+    if lo > len(lines):
+        return ""
+    body = " | ".join(f"{n}:{lines[n - 1].strip()[:90]}" for n in range(lo, hi + 1))
+    return f"  ctx> {body}"
+
+
+def build_pillar_context_bundle(
+    root: Path,
+    profile: dict[str, Any],
+    pillar: str,
+    sig: dict[str, Any],
+    *,
+    max_chars: int = 4200,
+) -> str:
+    """Build compact, file-grounded inline evidence so stateless backends analyze real repo code."""
+    parts: list[str] = []
+    mod_counts = profile.get("module_counts") or {}
+    if mod_counts:
+        mod_str = ", ".join(f"{k}={v}" for k, v in list(mod_counts.items())[:10])
+        parts.append(f"Modules: {mod_str}")
+
+    subp = profile.get("subprojects") or {}
+    if subp:
+        parts.append("Subprojects: " + ", ".join(f"{k}({v})" for k, v in subp.items()))
+
+    dirty = _git_status_summary(root)
+    if dirty:
+        parts.append("Uncommitted files:\n" + "\n".join(dirty[:20]))
+
+    hits = list(sig.get("hits") or [])
+    if hits:
+        hit_lines: list[str] = []
+        for idx, h in enumerate(hits[:20]):
+            hit_lines.append(f"- {h}")
+            if idx < _MAX_SNIPPET_HITS:
+                snip = _snippet_for_hit(root, h)
+                if snip:
+                    hit_lines.append(snip)
+        parts.append(f"Pre-scan findings ({len(hits)}):\n" + "\n".join(hit_lines))
+    else:
+        parts.append("Pre-scan findings: 0 automated hits (inspect module/docs metadata below).")
+
+    if pillar == "docs-readme":
+        docs = profile.get("docs") or []
+        parts.append(f"Docs present: {', '.join(docs)}")
+        readme = root / "README.md"
+        if readme.is_file():
+            excerpt = "\n".join(readme.read_text(encoding="utf-8", errors="replace").splitlines()[:35])
+            parts.append("README.md (top 35 lines):\n" + excerpt[:900])
+    elif pillar == "ci-tests-coverage":
+        wfs = profile.get("workflows") or []
+        parts.append(
+            f"Workflows ({len(wfs)}): {', '.join(wfs[:24])} | "
+            f"src={sig.get('src_files', 0)} tests={sig.get('test_files', 0)} ratio={sig.get('test_ratio', 0)}"
+        )
+    elif pillar == "ui-ux-motion":
+        parts.append(
+            f"UI files={sig.get('ui_files', 0)} has_motion={sig.get('has_motion')} "
+            f"has_reduced_motion={sig.get('has_reduced_motion')}"
+        )
+
+    bundle = "\n\n".join(parts)
+    if len(bundle) > max_chars:
+        return bundle[: max_chars - 24] + "\n... [context truncated]"
+    return bundle

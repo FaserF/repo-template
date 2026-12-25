@@ -15,6 +15,14 @@ from typing import Any
 import fswarm_backends as fb
 from config_store import load_config, suite_data_dir
 from fleet_client import a2a_call, fleet_status, load_nodes
+from fswarm_features import (
+    DEFAULT_MODEL_HINTS,
+    build_routing_summary,
+    enrich_task_official_fields,
+    expand_swarm_tasks,
+    maybe_sync_swarm_pane,
+)
+from fswarm_features import FALLBACK_CHAINS as _FALLBACK_CHAINS
 from fswarm_selftest import probe_local_quota_pct as _probe_local_quota_pct
 from mcphub_proxy import call_mcphub_tool
 from omniroute_client import chat_completion
@@ -29,20 +37,13 @@ _HA_RE = re.compile(
 )
 _HEAVY_RE = re.compile(r"\b(?:docker|gradle|compile|heavy|multi-repo|full\s+test|pytest)\b", re.IGNORECASE)
 _INFRA_RE = re.compile(r"\b(?:infra|wiki|hermes|deploy|containers?|secrets?|tailscale|wartung)\b", re.IGNORECASE)
+_SECURITY_RE = re.compile(r"\b(?:owasp|cve|secrets?|privacy|pii|security|sicherheits?|auth|oidc|csrf|xss)\b", re.IGNORECASE)
+_DOCS_RE = re.compile(r"\b(?:readme|docs?|documentation|changelog|agents\.md|wiki|dokumentation)\b", re.IGNORECASE)
 _RESEARCH_RE = re.compile(
-    r"\b(?:research|review|audit|logs?|triage|docs?|summarize|analy[sz]e|analysiere|zusammenfassung|prüfe|übersicht)\b",
+    r"\b(?:research|review|audit|logs?|triage|summarize|analy[sz]e|analysiere|zusammenfassung|prüfe|übersicht)\b",
     re.IGNORECASE,
 )
 _CODING_RE = re.compile(r"\b(?:refactor|pr|repo|implement|migrate|feature|fix|bugfix|patch)\b", re.IGNORECASE)
-
-_FALLBACK_CHAINS: dict[str, list[str]] = {
-    "ha": ["remote_a2a", "paseo", "hermes", "omniroute", "local_flash"],
-    "heavy": ["remote_a2a", "paseo", "hermes", "omniroute", "local_flash"],
-    "coding": ["paseo", "remote_a2a", "omniroute", "local_flash"],
-    "infra": ["hermes", "remote_a2a", "omniroute", "local_flash"],
-    "research": ["omniroute", "hermes", "local_flash"],
-    "local": ["native_swarm", "omniroute", "paseo", "local_flash"],
-}
 
 # Backwards-compatible aliases used by tests and fswarm_selftest.
 _find_node_url = fb.find_node_url
@@ -62,6 +63,10 @@ def get_fswarm_status() -> dict[str, Any]:
         "max_load_ratio": float(fs_cfg.get("max_load_ratio", 4.0)),
         "max_output_chars": int(fs_cfg.get("max_output_chars", 6000)),
         "paseo_provider": str(fs_cfg.get("paseo_provider") or ""),
+        "agx_tool": str(fs_cfg.get("agx_tool") or ""),
+        "agx_status_tool": str(fs_cfg.get("agx_status_tool") or ""),
+        "quality_guard": bool(fs_cfg.get("quality_guard", True)),
+        "strict_zero_host": bool(fs_cfg.get("strict_zero_host", False)),
         "default_wake_tool": str(fs_cfg.get("default_wake_tool") or ""),
         "fleet_status_tool": str(fs_cfg.get("fleet_status_tool") or ""),
         "fleet_dispatch_tool": str(fs_cfg.get("fleet_dispatch_tool") or ""),
@@ -139,6 +144,10 @@ def _classify_domain(text: str) -> str:
         return "heavy"
     if _INFRA_RE.search(text):
         return "infra"
+    if _SECURITY_RE.search(text):
+        return "security"
+    if _DOCS_RE.search(text):
+        return "docs"
     if _RESEARCH_RE.search(text):
         return "research"
     if _CODING_RE.search(text):
@@ -169,7 +178,7 @@ def _pick_target_node(
         if tok and re.search(rf"\b{re.escape(tok)}\b", low):
             gated = next((str(n["name"]) for n in nodes if n.get("require_approval")), "approval-gated-node")
             return gated, True
-    if domain in ("coding", "research", "local"):
+    if domain in ("coding", "research", "security", "docs", "local"):
         return "", False
     for node in nodes:
         if node.get("require_approval"):
@@ -205,7 +214,9 @@ def plan_fswarm(
     mode = resolve_execution_mode(active_cfg, local_quota_pct=local_quota_pct, force_mode=force_mode)
     fs_cfg = active_cfg.get("modules", {}).get("fswarm", {})
     backends_on = dict(fs_cfg.get("backends") or {})
-    raw_tasks = subtasks if subtasks else [{"title": s, "prompt": s} for s in _split_goal(goal)]
+    raw_tasks = expand_swarm_tasks(subtasks if subtasks else [{"title": s, "prompt": s} for s in _split_goal(goal)])
+    strict_zero_host = bool(fs_cfg.get("strict_zero_host", False))
+    is_external_repo = bool(repo and Path(repo).resolve() != Path.cwd().resolve())
 
     planned: list[dict[str, Any]] = []
     nodes = load_nodes()
@@ -226,14 +237,19 @@ def plan_fswarm(
         custom_chain = item.get("fallback_chain")
         chain = list(custom_chain) if isinstance(custom_chain, list) and custom_chain else list(_FALLBACK_CHAINS.get(domain, _FALLBACK_CHAINS["local"]))
         if requires_approval and chain[0] == "native_swarm":
-            chain = ["remote_a2a", "omniroute", "local_flash"]
+            chain = ["remote_a2a", "agx", "omniroute", "local_flash"]
         if mode == "zero_host_dag":
-            chain = [b for b in chain if b != "native_swarm"] or ["omniroute", "paseo", "local_flash"]
-        chain = [b for b in chain if b in ("native_swarm", "local_flash") or backends_on.get(b, True)] or ["local_flash"]
-        if "local_flash" not in chain and mode == "zero_host_dag":
+            chain = [b for b in chain if b != "native_swarm"] or ["agx", "omniroute", "paseo", "local_flash"]
+        chain = [b for b in chain if b in ("native_swarm", "local_flash") or backends_on.get(b, True)] or (
+            [] if strict_zero_host else ["local_flash"]
+        )
+        if mode == "zero_host_dag" and strict_zero_host:
+            chain = [b for b in chain if b != "local_flash"]
+        elif "local_flash" not in chain and mode == "zero_host_dag":
             chain.append("local_flash")
 
         task_repo = str(item.get("repo") or item.get("cwd") or repo or "").strip()
+        official = enrich_task_official_fields(item, is_external_repo=is_external_repo)
         planned.append(
             {
                 "id": str(item.get("id") or f"t{idx}"),
@@ -241,12 +257,14 @@ def plan_fswarm(
                 "prompt": prompt,
                 "domain": domain,
                 "repo": task_repo,
-                "primary_backend": chain[0],
+                "primary_backend": chain[0] if chain else "none",
                 "target_node": target_node,
                 "fallback_chain": chain,
                 "requires_approval": requires_approval,
                 "wake_needed": bool((node_meta.get("wake_tool") or default_wake) and target_node and not requires_approval),
-                "model_hint": str(item.get("model_hint") or ("auto/fast" if domain == "research" else ("auto/smart" if domain == "infra" else "auto/coding"))),
+                "model_hint": str(item.get("model_hint") or DEFAULT_MODEL_HINTS.get(domain, "auto/smart")),
+                "fork_context": str(item.get("fork_context") or "").strip(),
+                **official,
             }
         )
 
@@ -279,53 +297,26 @@ def plan_fswarm(
     }
 
 
-def _exec_remote_a2a(
-    task: dict[str, Any],
-    *,
-    auto_wake: bool,
-    approved: bool,
-    timeout_s: int,
-    cfg: dict[str, Any] | None = None,
-    repo: str = "",
-    fleet_map: dict[str, dict[str, Any]] | None = None,
-    max_load_ratio: float = 4.0,
-    max_output_chars: int = 6000,
-) -> str:
+def _exec_remote_a2a(task: dict[str, Any], **kw: Any) -> str:
     return fb.exec_remote_a2a(
-        task,
-        auto_wake=auto_wake,
-        approved=approved,
-        timeout_s=timeout_s,
-        cfg=cfg,
-        repo=repo,
-        fleet_map=fleet_map,
-        max_load_ratio=max_load_ratio,
-        max_output_chars=max_output_chars,
+        task, **kw,
         a2a_fn=a2a_call if a2a_call is not fb.a2a_call else None,
         url_fn=_find_node_url if _find_node_url is not fb.find_node_url else None,
         headroom_fn=_check_node_headroom if _check_node_headroom is not fb.check_node_headroom else None,
     )
 
 
-def _exec_paseo(task: dict[str, Any], *, timeout_s: int, cfg: dict[str, Any] | None = None, repo: str = "", max_output_chars: int = 6000) -> str:
+def _exec_paseo(task: dict[str, Any], **kw: Any) -> str:
     return fb.exec_paseo(
-        task,
-        timeout_s=timeout_s,
-        cfg=cfg,
-        repo=repo,
-        max_output_chars=max_output_chars,
+        task, **kw,
         spawn_fn=paseo_spawn if paseo_spawn is not fb.paseo_spawn else None,
         status_fn=paseo_status if paseo_status is not fb.paseo_status else None,
     )
 
 
-def _exec_hermes(task: dict[str, Any], *, timeout_s: int, cfg: dict[str, Any] | None = None, repo: str = "", max_output_chars: int = 6000) -> str:
+def _exec_hermes(task: dict[str, Any], **kw: Any) -> str:
     return fb.exec_hermes(
-        task,
-        timeout_s=timeout_s,
-        cfg=cfg,
-        repo=repo,
-        max_output_chars=max_output_chars,
+        task, **kw,
         mcphub_fn=call_mcphub_tool if call_mcphub_tool is not fb.call_mcphub_tool else None,
     )
 
@@ -350,8 +341,10 @@ def _exec_backend(
         return True, _exec_paseo(task, timeout_s=timeout_s, cfg=cfg, repo=repo, max_output_chars=max_output_chars)
     if backend == "hermes":
         return True, _exec_hermes(task, timeout_s=timeout_s, cfg=cfg, repo=repo, max_output_chars=max_output_chars)
+    if backend == "agx":
+        return True, fb.exec_agx(task, timeout_s=timeout_s, cfg=cfg, repo=repo, max_output_chars=max_output_chars, mcphub_fn=call_mcphub_tool if call_mcphub_tool is not fb.call_mcphub_tool else None)
     if backend == "omniroute":
-        return True, fb.exec_omniroute(task, timeout_s=timeout_s, repo=repo, max_output_chars=max_output_chars, chat_fn=chat_completion if chat_completion is not fb.chat_completion else None)
+        return True, fb.exec_omniroute(task, timeout_s=timeout_s, cfg=cfg, repo=repo, max_output_chars=max_output_chars, chat_fn=chat_completion if chat_completion is not fb.chat_completion else None)
     return False, f"[LOCAL_FLASH_FALLBACK] Execute subtask locally with native swarm/subagent: {task['prompt']}"
 
 
@@ -367,6 +360,7 @@ def dispatch_fswarm(
     force_mode: str = "",
     repo: str = "",
     persist: bool = True,
+    conv_id: str = "",
 ) -> dict[str, Any]:
     """Execute external /fswarm subtasks in parallel with thread-safe circuit breaker."""
     active_cfg = cfg or load_config()
@@ -456,6 +450,8 @@ def dispatch_fswarm(
             results.append(fut.result())
 
     fallback_tasks = [r for r in results if r.get("needs_local_fallback")]
+    routing_summary = build_routing_summary(results, plan["native_swarm_tasks"])
+    pane_path = maybe_sync_swarm_pane(conv_id, plan.get("swarm_pane_plan") or {}) if conv_id else None
     summary = {
         "ok": all(r["ok"] for r in results) if results else True,
         "ts": int(time.time()),
@@ -464,6 +460,8 @@ def dispatch_fswarm(
         "mode": plan["mode"],
         "native_swarm_tasks": plan["native_swarm_tasks"],
         "fallback_tasks": fallback_tasks,
+        "routing_summary": routing_summary,
+        "swarm_pane_path": pane_path,
         "results": results,
     }
     if persist:

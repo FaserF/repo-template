@@ -19,7 +19,7 @@ Run `/swarm-review` to analyze, plan, fix, harden CI/test coverage, verify, and 
   python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" mcphub call <tool_name> '{}'
   ```
 
-- **Hybrid-First Routing (v1.4.1):** Above 15% quota, `docs-readme`, `ci-tests-coverage`, `security-guard`, and `feature-parity` read-only audits offload automatically to `/fswarm` (`execution: "fswarm"`), while deep code/UI/live-ops audits, disjoint fixes, and `final-reviewer` run on native `/swarm` (`<prefix>-*` worker IDs; `workspace="inherit"` for external repos). Below 15% quota or during Emergency Relay, all pillars switch automatically to `zero_host_dag`.
+- **Hybrid-First & 5-Backend Routing (v1.5):** Combines **AGX**, **AGY** (native `/swarm` & remote A2A), **OmniRoute**, **Paseo**, and **Hermes** based on pillar domain and quota. In `hybrid_native_swarm`, read-only audits (`docs-readme`, `ci-tests-coverage`, `security-guard`, `feature-parity`) offload automatically to `/fswarm`, while deep code/UI/live-ops work and `final-reviewer` run on native `/swarm`. In `zero_host_dag` mode, ALL pillars run 100% externally with grounded inline repository context bundles (`swarm_review_context.py`) — balanced monorepo round-robin scanning (2,500-file cap), Compose UI & motion detection, uncommitted `git status` awareness, and defensive static-review framing with `quality_guard` refusal/no-FS rejection.
 
 - **Official Swarm UI & Features (v1.4.2):**
   - Open the live Overview/Board anytime with **`/swarm board`** (default shortcut **`alt+s`**).

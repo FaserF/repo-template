@@ -248,6 +248,44 @@ def test_v141_hybrid_first_prefix_and_test_vendor_detection(tmp_path: Path, monk
     assert any(a["pillar"] == "bugs-logic-flow" for a in res["native_swarm_audits"])
 
 
+def test_monorepo_balanced_scan_compose_ui_and_grounded_context(tmp_path: Path) -> None:
+    repo = tmp_path / "big-mono"
+    (repo / "app" / "src" / "main").mkdir(parents=True)
+    (repo / "web").mkdir(parents=True)
+    (repo / "server").mkdir(parents=True)
+    (repo / "core").mkdir(parents=True)
+    (repo / "settings.gradle.kts").write_text('rootProject.name = "big"\n', encoding="utf-8")
+    (repo / "app" / "src" / "main" / "HomeScreen.kt").write_text(
+        "@Composable\nfun HomeScreen() { val a by animateFloatAsState(1f) }\n// TODO: wire settings\n",
+        encoding="utf-8",
+    )
+    (repo / "web" / "package.json").write_text('{"scripts":{"typecheck":"tsc","build":"vite build"}}', encoding="utf-8")
+    (repo / "web" / "index.ts").write_text("export const x = 1;\n", encoding="utf-8")
+    (repo / "server" / "app.py").write_text("def run():\n    raise NotImplementedError()\n", encoding="utf-8")
+    # Create 700 files in core/ to verify round-robin traversal still catches web/ and server/
+    for i in range(700):
+        (repo / "core" / f"f{i:04d}.kt").write_text("val v = 1\n", encoding="utf-8")
+
+    profile = swarm_review.detect_repo_profile(repo)
+    assert profile["repo_type"] == "android-app"
+    assert {"kotlin/android", "javascript/typescript", "python"}.issubset(set(profile["languages"]))
+    assert "npm --prefix web run typecheck" in profile["verify_commands"]
+
+    sigs = swarm_review.scan_repo_signals(repo, profile)
+    assert sigs["ui-ux-motion"]["ui_files"] >= 1
+    assert sigs["ui-ux-motion"]["has_motion"] is True
+    assert any("HomeScreen.kt" in h for h in sigs["feature-parity"]["hits"])
+    assert any("server/app.py" in h for h in sigs["feature-parity"]["hits"])
+
+    plan = swarm_review.plan_swarm_review(repo, pillars="feature-parity,security-guard", force_fswarm_mode="zero_host_dag")
+    assert all("GROUNDED REPO EVIDENCE:" in a["prompt"] for a in plan["phase1_audits"])
+    assert all(a["execution"] == "fswarm" for a in plan["phase1_audits"])
+    sec = next(a for a in plan["phase1_audits"] if a["pillar"] == "security-guard")
+    assert sec["domain"] == "security"
+    assert "defensive" in sec["prompt"].lower()
+
+
+
 def test_v141_cli_mcphub_call(monkeypatch, capsys) -> None:
     import suite_cli
 
