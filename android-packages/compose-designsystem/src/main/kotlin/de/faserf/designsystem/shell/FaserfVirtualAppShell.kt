@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -31,16 +32,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,9 +52,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.components.FaserfGlassSidebar
+import de.faserf.designsystem.components.FloatingBarsLayout
+import de.faserf.designsystem.components.FloatingPillBar
+import de.faserf.designsystem.components.FloatingPillItem
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.glass.LocalFaserfBackdropHaze
 import de.faserf.designsystem.glass.SkeletonSyncBadge
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 @Immutable
 data class FaserfVirtualTab(
@@ -170,92 +173,73 @@ fun FaserfVirtualAppShell(
             )
         }
 
-        if (isTv && tabs.size >= 2 && onSelectTab != null) {
+        val pillItems = remember(tabs, selectedTabId, onSelectTab) {
+            tabs.map { tab ->
+                FloatingPillItem(
+                    id = tab.id,
+                    icon = tab.icon,
+                    label = tab.label,
+                    selected = tab.id == selectedTabId,
+                    badgeCount = tab.badgeCount,
+                    onClick = { onSelectTab?.invoke(tab.id) },
+                )
+            }
+        }
+        val config = LocalConfiguration.current
+        val useSidebar = (isTv || config.screenWidthDp >= 720) && tabs.size >= 2 && onSelectTab != null
+
+        if (useSidebar) {
             Row(modifier = rootMod) {
-                NavigationRail(
-                    modifier = Modifier.fillMaxHeight(),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                ) {
-                    Spacer(Modifier.height(14.dp))
-                    tabs.forEach { tab ->
-                        val selected = tab.id == selectedTabId
-                        NavigationRailItem(
-                            selected = selected,
-                            onClick = { onSelectTab(tab.id) },
-                            modifier = Modifier.faserfFocus(RoundedCornerShape(14.dp)),
-                            icon = { VirtualTabIcon(tab) },
-                            label = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
+                FaserfGlassSidebar(items = pillItems)
+                VerticalDivider(
+                    modifier = Modifier.padding(vertical = 20.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
                 Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     topBar()
-                    Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                    CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
+                        Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                    }
                     aboveBottomBarSlot?.invoke()
+                }
+            }
+        } else if (tabs.size >= 2 && onSelectTab != null) {
+            val backdropHaze = rememberHazeState()
+            FloatingBarsLayout(
+                modifier = rootMod,
+                topBar = {},
+                bottomBar = {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        aboveBottomBarSlot?.invoke()
+                        CompositionLocalProvider(LocalFaserfBackdropHaze provides backdropHaze) {
+                            FloatingPillBar(items = pillItems)
+                        }
+                    }
+                },
+            ) { _, bottomHeight ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .hazeSource(backdropHaze),
+                ) {
+                    topBar()
+                    CompositionLocalProvider(LocalBottomBarInsetDp provides bottomHeight) {
+                        Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
+                    }
                 }
             }
         } else {
             Column(modifier = rootMod) {
                 topBar()
-                Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
-                aboveBottomBarSlot?.invoke()
-                if (tabs.size >= 2 && onSelectTab != null) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        tonalElevation = 2.dp,
-                    ) {
-                        NavigationBar(
-                            containerColor = Color.Transparent,
-                            windowInsets = WindowInsets(0, 0, 0, 0),
-                        ) {
-                            tabs.forEach { tab ->
-                                val selected = tab.id == selectedTabId
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { onSelectTab(tab.id) },
-                                    icon = { VirtualTabIcon(tab) },
-                                    label = {
-                                        Text(
-                                            text = tab.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    ),
-                                )
-                            }
-                        }
-                    }
+                CompositionLocalProvider(LocalBottomBarInsetDp provides 0.dp) {
+                    Column(modifier = Modifier.weight(1f).fillMaxWidth(), content = content)
                 }
+                aboveBottomBarSlot?.invoke()
             }
         }
-    }
-}
-
-@Composable
-private fun VirtualTabIcon(tab: FaserfVirtualTab) {
-    if (tab.badgeCount > 0) {
-        BadgedBox(badge = { Badge { Text(if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString()) } }) {
-            Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(22.dp))
-        }
-    } else {
-        Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(22.dp))
     }
 }
 
