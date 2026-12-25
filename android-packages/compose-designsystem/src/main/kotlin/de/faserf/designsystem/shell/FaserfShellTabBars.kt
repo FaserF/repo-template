@@ -390,15 +390,9 @@ fun FaserfScrollableTabPills(
                     Row(
                         modifier = Modifier.padding(horizontal = if (isTv) 18.dp else 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (tab.badgeCount > 0) {
-                            BadgedBox(badge = { Badge { Text(if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString()) } }) {
-                                Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
-                            }
-                        } else {
-                            Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
-                        }
+                        Icon(tab.icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(18.dp))
                         Text(
                             text = tab.label,
                             style = if (isTv) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
@@ -408,6 +402,14 @@ fun FaserfScrollableTabPills(
                             softWrap = false,
                             overflow = TextOverflow.Visible,
                         )
+                        if (tab.badgeCount > 0) {
+                            Badge(
+                                containerColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            ) {
+                                Text(if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString())
+                            }
+                        }
                     }
                 }
             }
