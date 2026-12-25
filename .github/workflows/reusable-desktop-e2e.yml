@@ -140,6 +140,7 @@ jobs:
 
           $mockProc = $null
           $appProc = $null
+          $flowsFailed = $false
           try {
             if ($env:MOCK_SERVER_CMD) {
               Write-Host "Starting mock server: $env:MOCK_SERVER_CMD"
@@ -160,6 +161,7 @@ jobs:
               Start-Sleep -Seconds 1
             }
             if (-not $ready) {
+              $flowsFailed = $true
               throw "Desktop control API did not become ready within 45s"
             }
 
@@ -169,12 +171,28 @@ jobs:
             if ($flowArgs.Count -gt 0) {
               faserf-ctl --target desktop --control-file $controlJson run @flowArgs --out ".e2e-out/flows" --junit ".e2e-out/desktop-junit.xml"
               if ($LASTEXITCODE -ne 0) {
+                $flowsFailed = $true
                 throw "faserf-ctl desktop flows failed with exit code $LASTEXITCODE"
               }
             } else {
               Write-Host "::warning::No flow directories found; ran control ping smoke only."
             }
           } finally {
+            if ($flowsFailed -or ($appProc -and $appProc.HasExited)) {
+              Write-Host "::group::Desktop App Diagnostics (ExitCode=$($appProc.ExitCode), HasExited=$($appProc.HasExited))"
+              foreach ($logFile in @(".e2e-out/app-stderr.log", ".e2e-out/app-stdout.log")) {
+                if (Test-Path $logFile) {
+                  Write-Host "--- $logFile (tail 120) ---"
+                  Get-Content -Path $logFile -Tail 120 -ErrorAction SilentlyContinue | Write-Host
+                }
+              }
+              Get-ChildItem -Path @(".", $installDir, $dataDir) -Filter "hs_err_pid*.log" -File -ErrorAction SilentlyContinue | ForEach-Object {
+                Write-Host "--- $($_.FullName) (head 80) ---"
+                Get-Content -Path $_.FullName -TotalCount 80 -ErrorAction SilentlyContinue | Write-Host
+              }
+              Write-Host "--- control.json exists: $(Test-Path (Join-Path $dataDir 'control.json')) ---"
+              Write-Host "::endgroup::"
+            }
             if ($appProc -and -not $appProc.HasExited) { Stop-Process -Id $appProc.Id -Force -ErrorAction SilentlyContinue }
             if ($mockProc -and -not $mockProc.HasExited) { Stop-Process -Id $mockProc.Id -Force -ErrorAction SilentlyContinue }
           }
@@ -195,12 +213,14 @@ jobs:
           }
 
       - name: Upload Windows E2E Artifacts
-        if: always() && hashFiles('.e2e-out/**') != ''
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         continue-on-error: true
         with:
           name: desktop-windows-e2e-artifacts
           path: .e2e-out/
+          include-hidden-files: true
+          if-no-files-found: warn
           retention-days: 5
 
   linux-compose-e2e:
