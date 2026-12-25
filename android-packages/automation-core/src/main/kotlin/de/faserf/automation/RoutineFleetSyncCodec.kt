@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.automation
 
+import de.faserf.network.AeadEnvelope
+import de.faserf.network.AeadEnvelopeCrypto
 import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
@@ -154,4 +156,45 @@ object RoutineFleetSyncCodec {
         val decodedRules = AutomationRuleCodec.decodeRules(plainJson)
         envelope.copy(rules = decodedRules)
     }
+
+    /** Convenience AES-256-GCM envelope encoder backed by [AeadEnvelopeCrypto]. */
+    fun encodeAeadEnvelope(
+        revision: Long,
+        originDevice: String,
+        timestampMs: Long,
+        rules: List<AutomationRule>,
+        keyBytes: ByteArray,
+        keyId: String = "",
+    ): String = encodeEncryptedEnvelope(
+        revision = revision,
+        originDevice = originDevice,
+        timestampMs = timestampMs,
+        rules = rules,
+        keyId = keyId,
+    ) { plaintext ->
+        val aad = "${originDevice.trim()}:$revision:$keyId".toByteArray(StandardCharsets.UTF_8)
+        val env = AeadEnvelopeCrypto.encrypt(keyBytes = keyBytes, plaintext = plaintext, aad = aad)
+        EncryptedRoutinePayload(
+            ciphertextBase64 = env.ciphertextBase64,
+            nonceBase64 = env.ivBase64,
+            algorithm = env.algorithm,
+        )
+    }
+
+    /** Convenience AES-256-GCM envelope decoder backed by [AeadEnvelopeCrypto]. */
+    fun decodeAeadEnvelope(
+        rawJson: String,
+        keyBytes: ByteArray,
+    ): Result<RoutineFleetSyncEnvelope> = decodeEnvelope(rawJson).mapCatching { envelope ->
+        val enc = envelope.encryptedPayload ?: return@mapCatching envelope
+        val aad = "${envelope.originDevice}:${revisionOrZero(envelope.revision)}:${envelope.keyId}".toByteArray(StandardCharsets.UTF_8)
+        val plainBytes = AeadEnvelopeCrypto.decrypt(
+            keyBytes = keyBytes,
+            envelope = AeadEnvelope(ivBase64 = enc.nonceBase64, ciphertextBase64 = enc.ciphertextBase64, algorithm = enc.algorithm),
+            aad = aad,
+        )
+        envelope.copy(rules = AutomationRuleCodec.decodeRules(String(plainBytes, StandardCharsets.UTF_8)))
+    }
+
+    private fun revisionOrZero(value: Long): Long = value.coerceAtLeast(0L)
 }

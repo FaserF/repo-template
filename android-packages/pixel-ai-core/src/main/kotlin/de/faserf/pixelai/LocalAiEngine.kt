@@ -3,15 +3,12 @@ package de.faserf.pixelai
 
 import android.content.Context
 import android.content.pm.PackageManager
+import de.faserf.aitransport.OpenAiChatClient
+import de.faserf.aitransport.OpenAiChatConfig
 import de.faserf.ecosystem.http.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 enum class AiExecutionTier {
@@ -67,51 +64,26 @@ class HttpOmniRouteFallback(
 
     override suspend fun generate(request: AiSummaryRequest): Result<String> = withContext(Dispatchers.IO) {
         if (!isConfigured()) return@withContext Result.failure(IllegalStateException("OmniRoute not configured"))
-        runCatching {
-            val base = baseUrlProvider().trim().trimEnd('/')
-            val messages = JSONArray()
-                .put(JSONObject().put("role", "system").put("content", "Return a concise one-sentence SmartSpace summary."))
-                .put(
-                    JSONObject().put("role", "user").put(
-                        "content",
-                        buildString {
-                            append(request.prompt)
-                            if (request.contextLines.isNotEmpty()) {
-                                append("\nContext:\n")
-                                request.contextLines.forEach { append("- ").append(it).append('\n') }
-                            }
-                        },
-                    ),
-                )
-            val body = JSONObject()
-                .put("model", modelProvider().ifBlank { "auto/fast" })
-                .put("messages", messages)
-                .put("max_tokens", 120)
-                .toString()
-                .toRequestBody(JSON_MEDIA_TYPE)
-            val req = Request.Builder()
-                .url("$base/chat/completions")
-                .header("Authorization", "Bearer ${apiKeyProvider().trim()}")
-                .header("Content-Type", "application/json")
-                .post(body)
-                .build()
-            client.newCall(req).execute().use { resp ->
-                check(resp.isSuccessful) { "OmniRoute HTTP ${resp.code}" }
-                val root = JSONObject(resp.body?.string().orEmpty())
-                val content = root.optJSONArray("choices")
-                    ?.optJSONObject(0)
-                    ?.optJSONObject("message")
-                    ?.optString("content")
-                    .orEmpty()
-                    .trim()
-                check(content.isNotEmpty()) { "Empty OmniRoute response" }
-                content
+        val userPrompt = buildString {
+            append(request.prompt)
+            if (request.contextLines.isNotEmpty()) {
+                append("\nContext:\n")
+                request.contextLines.forEach { append("- ").append(it).append('\n') }
             }
         }
+        OpenAiChatClient(httpClient = client).complete(
+            config = OpenAiChatConfig(
+                endpointUrl = baseUrlProvider(),
+                apiKey = apiKeyProvider(),
+                model = modelProvider().ifBlank { "auto/fast" },
+                maxTokens = 120,
+            ),
+            systemPrompt = "Return a concise one-sentence SmartSpace summary.",
+            userPrompt = userPrompt,
+        )
     }
 
     companion object {
-        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val defaultClient: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 5_000, readTimeoutMs = 12_000)
     }
 }

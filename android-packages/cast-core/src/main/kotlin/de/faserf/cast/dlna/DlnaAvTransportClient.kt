@@ -1,5 +1,7 @@
 package de.faserf.cast.dlna
 
+import de.faserf.network.FaserfHttpPool
+
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -193,9 +195,6 @@ class DlnaAvTransportClient(
             return regex.find(xml)?.groupValues?.getOrNull(1)?.trim()
         }
 
-        private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
-            .build()
+        private fun defaultHttpClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 4_000L, readTimeoutMs = 6_000L)
     }
 }

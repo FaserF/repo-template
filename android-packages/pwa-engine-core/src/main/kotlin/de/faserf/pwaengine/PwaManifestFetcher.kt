@@ -5,15 +5,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
+import de.faserf.ecosystem.http.FaserfHttpPool
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.Request
 
 object PwaManifestFetcher {
     private const val TAG = "PwaManifestFetcher"
@@ -155,19 +155,23 @@ object PwaManifestFetcher {
         }.getOrNull()
     }
 
-    private fun httpGetBytes(urlString: String, maxBytes: Int): ByteArray? {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = (URL(urlString).openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = true
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                requestMethod = "GET"
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty("Accept", "text/html,application/manifest+json,application/json,image/*;q=0.9,*/*;q=0.5")
-            }
-            if (connection.responseCode !in 200..299) return null
-            connection.inputStream.use { input ->
+    private val httpClient = FaserfHttpPool.client(
+        connectTimeoutMs = CONNECT_TIMEOUT_MS.toLong(),
+        readTimeoutMs = READ_TIMEOUT_MS.toLong(),
+        followRedirects = true,
+    )
+
+    private fun httpGetBytes(urlString: String, maxBytes: Int): ByteArray? = try {
+        val req = Request.Builder()
+            .url(urlString)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "text/html,application/manifest+json,application/json,image/*;q=0.9,*/*;q=0.5")
+            .get()
+            .build()
+        httpClient.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return null
+            val body = resp.body ?: return null
+            body.byteStream().use { input ->
                 val buffer = ByteArray(8192)
                 val out = ByteArrayOutputStream()
                 var total = 0
@@ -179,11 +183,9 @@ object PwaManifestFetcher {
                 }
                 out.toByteArray()
             }
-        } catch (ex: Exception) {
-            Log.w(TAG, "HTTP GET failed for $urlString: ${ex.message}")
-            null
-        } finally {
-            connection?.disconnect()
         }
+    } catch (ex: Exception) {
+        Log.w(TAG, "HTTP GET failed for $urlString: ${ex.message}")
+        null
     }
 }

@@ -1,4 +1,6 @@
+// SPDX-License-Identifier: MIT
 pluginManagement {
+    includeBuild("build-logic")
     repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
@@ -7,6 +9,9 @@ dependencyResolutionManagement {
 }
 rootProject.name = "faserf-android-packages"
 include(
+    ":design-tokens",
+    ":network-core",
+    ":ai-transport-core",
     ":compose-designsystem",
     ":media-core",
     ":ecosystem-core",

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.videobridge.enhancements
 
+import de.faserf.network.FaserfHttpPool
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
@@ -94,28 +96,26 @@ class DefaultSponsorBlockHttpTransport(
     private val connectTimeoutMs: Int = 8_000,
     private val readTimeoutMs: Int = 10_000,
 ) : SponsorBlockHttpTransport {
+    private val httpClient = FaserfHttpPool.client(
+        connectTimeoutMs = connectTimeoutMs.toLong(),
+        readTimeoutMs = readTimeoutMs.toLong(),
+    )
+
     override fun execute(request: SponsorBlockHttpRequest): SponsorBlockHttpResponse {
-        val conn = (URL(request.url).openConnection() as HttpURLConnection).apply {
-            requestMethod = request.method
-            connectTimeout = connectTimeoutMs
-            readTimeout = readTimeoutMs
-            doInput = true
-            for ((k, v) in request.headers) {
-                setRequestProperty(k, v)
+        val contentType = request.headers.entries
+            .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
+            ?: "application/json; charset=utf-8"
+        val reqBody = request.body?.toRequestBody(contentType.toMediaType())
+        val req = Request.Builder().url(request.url).apply {
+            for ((k, v) in request.headers) header(k, v)
+            when (request.method.uppercase()) {
+                "GET" -> get()
+                "HEAD" -> head()
+                else -> method(request.method.uppercase(), reqBody ?: ByteArray(0).toRequestBody(null))
             }
-        }
-        try {
-            if (request.body != null) {
-                conn.doOutput = true
-                val bytes = request.body.toByteArray(StandardCharsets.UTF_8)
-                conn.outputStream.use { it.write(bytes) }
-            }
-            val code = conn.responseCode
-            val stream = if (code in 200..399) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
-            return SponsorBlockHttpResponse(statusCode = code, body = text)
-        } finally {
-            conn.disconnect()
+        }.build()
+        return httpClient.newCall(req).execute().use { resp ->
+            SponsorBlockHttpResponse(statusCode = resp.code, body = resp.body?.string().orEmpty())
         }
     }
 }

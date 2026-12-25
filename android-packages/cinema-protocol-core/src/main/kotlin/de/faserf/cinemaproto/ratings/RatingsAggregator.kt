@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cinemaproto.ratings
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.cinemaproto.common.encodeQueryParam
 import de.faserf.cinemaproto.common.optDoubleOrNull
 import de.faserf.cinemaproto.common.optIntOrNull
@@ -76,7 +78,7 @@ data class RatingsConfig(
  */
 class RatingsAggregator(
     private val config: RatingsConfig = RatingsConfig(),
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.baseClient,
 ) {
     suspend fun fetchRatings(
         mediaType: String,

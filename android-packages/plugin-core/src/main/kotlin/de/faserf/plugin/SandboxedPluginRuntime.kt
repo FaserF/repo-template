@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.plugin
 
+import de.faserf.network.FaserfHttpPool
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -65,7 +67,7 @@ interface PluginHttpClient {
  * Default OkHttp-backed [PluginHttpClient] enforcing bounded response payload size.
  */
 class OkHttpPluginHttpClient(
-    private val baseClient: OkHttpClient = OkHttpClient(),
+    private val baseClient: OkHttpClient = FaserfHttpPool.baseClient,
     private val maxPayloadBytes: Int = 256 * 1024,
 ) : PluginHttpClient {
     override suspend fun fetch(

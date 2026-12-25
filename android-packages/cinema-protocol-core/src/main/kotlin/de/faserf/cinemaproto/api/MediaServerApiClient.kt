@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cinemaproto.api
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.cinemaproto.common.CinemaHttpException
 import de.faserf.cinemaproto.common.optBoolOrNull
 import de.faserf.cinemaproto.common.optNonBlankString
@@ -17,7 +19,7 @@ import okhttp3.OkHttpClient
  */
 class MediaServerApiClient(
     val config: MediaServerConfig,
-    httpClient: OkHttpClient = OkHttpClient(),
+    httpClient: OkHttpClient = FaserfHttpPool.baseClient,
     clientName: String = "FaserF Cinema",
     deviceName: String = "Client",
     clientVersion: String = "8.6.0",

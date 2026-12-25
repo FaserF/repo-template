@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.plugin
 
+import de.faserf.network.FaserfHttpPool
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -66,7 +68,7 @@ data class ZipExtractResult(
  * packages, verifying release ZIPs with zip-slip protection, and diffing permissions.
  */
 class GitHubPluginRepositoryClient(
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.baseClient,
     private val maxZipBytes: Long = 32L * 1024L * 1024L,
     private val maxZipEntries: Int = 512,
 ) {

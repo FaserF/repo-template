@@ -15,7 +15,8 @@ class AutomationEngineAndPresetsTest {
     @Test
     fun allPresetsAreDisabledByDefaultAndHaveZeroHardcodedSsids() {
         val presets = SmartAutomationPresets.all()
-        assertEquals(32, presets.size)
+        assertEquals(33, presets.size)
+        assertTrue(presets.any { it.id == SmartAutomationPresetsMedia.PRESET_TV_BOOT_IDLE_MUSIC })
         assertTrue(presets.all { !it.enabled && it.isPreset })
         assertTrue(SmartAutomationPresets.defaultTailscalePackages.size >= 34)
 

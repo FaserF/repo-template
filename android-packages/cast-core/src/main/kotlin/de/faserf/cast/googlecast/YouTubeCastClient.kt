@@ -1,5 +1,7 @@
 package de.faserf.cast.googlecast
 
+import de.faserf.network.FaserfHttpPool
+
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -201,9 +203,6 @@ class YouTubeCastClient(
             return if (seconds == seconds.toLong().toDouble()) seconds.toLong().toString() else seconds.toString()
         }
 
-        private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
+        private fun defaultHttpClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 5_000L, readTimeoutMs = 8_000L)
     }
 }

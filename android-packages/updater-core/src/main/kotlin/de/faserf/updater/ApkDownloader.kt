@@ -1,5 +1,7 @@
 package de.faserf.updater
 
+import de.faserf.network.FaserfHttpPool
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -11,12 +13,12 @@ import java.util.concurrent.TimeUnit
 
 /** Hardened APK downloader with redirect allowlist, Range resume, and streaming SHA-256. */
 class ApkDownloader(
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(180, TimeUnit.SECONDS)
-        .build(),
+    private val client: OkHttpClient = FaserfHttpPool.client(
+        connectTimeoutMs = 15_000L,
+        readTimeoutMs = 180_000L,
+        followRedirects = false,
+        followSslRedirects = false,
+    ),
     private val maxBytes: Long = 200L * 1024L * 1024L,
     private val allowedHosts: Set<String> = setOf("github.com", "api.github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"),
 ) {

@@ -12,6 +12,8 @@ import android.os.Bundle
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
+import de.faserf.notify.NotificationEnvelope
+import de.faserf.notify.TriageTier
 
 data class RichNotificationAction(
     val id: String,
@@ -62,6 +64,66 @@ data class RichNotificationRequest(
 object RichNotificationDispatcher {
     private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
     private const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
+
+    /** Maps a pure-JVM [NotificationEnvelope] into a [RichNotificationRequest]. */
+    fun toRequest(
+        envelope: NotificationEnvelope,
+        notificationId: Int = envelope.effectiveId.hashCode(),
+        contentIntent: PendingIntent? = null,
+        actionBroadcastAction: String = RichNotificationRequest.ACTION_NOTIFY_BUTTON,
+        actionReceiverPackage: String? = null,
+    ): RichNotificationRequest {
+        val isCritical = envelope.triageTier == TriageTier.CRITICAL
+        val isAmbient = envelope.isSilentHud || envelope.triageTier == TriageTier.AMBIENT
+        val liveCard = envelope.liveCard
+        val mappedActions = envelope.actions.take(3).map { act ->
+            RichNotificationAction(
+                id = act.id,
+                label = act.label,
+                payload = act.callbackUrl.ifBlank { act.url },
+            )
+        }
+        return RichNotificationRequest(
+            channelId = if (isCritical) FaserfNotificationChannelRegistry.CH_HA_CRITICAL else envelope.channel.ifBlank { FaserfNotificationChannelRegistry.CH_AUTO_ALERTS },
+            notificationId = notificationId,
+            tag = envelope.replaceTag.ifBlank { null },
+            groupKey = envelope.threadId.ifBlank { envelope.topic.ifBlank { null } },
+            title = envelope.title.ifBlank { envelope.badge.ifBlank { "Notification" } },
+            body = envelope.message,
+            bigText = envelope.expandableDetails,
+            ongoing = liveCard != null && (liveCard.progress ?: 0) in 0..99,
+            silent = isAmbient,
+            timeoutMs = if (liveCard == null && envelope.durationSeconds > 0 && !isCritical) envelope.durationSeconds * 1_000L else 0L,
+            bypassDnd = isCritical,
+            actions = mappedActions,
+            progress = liveCard?.progress,
+            progressMax = 100,
+            promotedShortText = liveCard?.statusText?.take(12).orEmpty(),
+            contentIntent = contentIntent,
+            actionBroadcastAction = actionBroadcastAction,
+            actionReceiverPackage = actionReceiverPackage,
+        )
+    }
+
+    /** Maps and publishes a pure-JVM [NotificationEnvelope] via [publish]. */
+    fun dispatch(
+        context: Context,
+        envelope: NotificationEnvelope,
+        contentIntent: PendingIntent? = null,
+        actionBroadcastAction: String = RichNotificationRequest.ACTION_NOTIFY_BUTTON,
+        actionReceiverPackage: String? = null,
+    ) {
+        if (!envelope.postSystemNotification) return
+        publish(
+            context = context,
+            req = toRequest(
+                envelope = envelope,
+                contentIntent = contentIntent,
+                actionBroadcastAction = actionBroadcastAction,
+                actionReceiverPackage = actionReceiverPackage,
+            ),
+        )
+    }
 
     fun publish(context: Context, req: RichNotificationRequest) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return

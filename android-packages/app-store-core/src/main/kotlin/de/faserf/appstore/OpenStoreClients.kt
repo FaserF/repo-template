@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.appstore
 
+import de.faserf.network.FaserfHttpPool
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -280,7 +282,4 @@ class GitHubReleasesClient(
     }
 }
 
-private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
-    .connectTimeout(10, TimeUnit.SECONDS)
-    .readTimeout(20, TimeUnit.SECONDS)
-    .build()
+private fun defaultHttpClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 10_000L, readTimeoutMs = 20_000L)

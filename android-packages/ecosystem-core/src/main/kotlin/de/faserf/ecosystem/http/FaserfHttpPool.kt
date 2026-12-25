@@ -1,42 +1,17 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.ecosystem.http
 
-import okhttp3.ConnectionPool
-import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
-import java.util.concurrent.TimeUnit
 
 /**
- * Process-wide shared OkHttp pool eliminating duplicate thread pools and TLS handshakes
- * across Smart Home Launcher, Media Hub, Home Assistant, and Hermes Virtual Apps.
- *
- * OkHttp automatically negotiates `Accept-Encoding: gzip` and transparently decompresses
- * responses unless callers explicitly set the header.
+ * Compatibility facade delegating to [de.faserf.network.FaserfHttpPool] so existing callers
+ * (including Smart Home Launcher) keep compiling without source changes while sharing a single
+ * process-wide OkHttp connection pool and dispatcher.
  */
 object FaserfHttpPool {
-    private val sharedConnectionPool = ConnectionPool(
-        maxIdleConnections = 12,
-        keepAliveDuration = 2,
-        timeUnit = TimeUnit.MINUTES,
-    )
+    val baseClient: OkHttpClient
+        get() = de.faserf.network.FaserfHttpPool.baseClient
 
-    private val sharedDispatcher = Dispatcher().apply {
-        maxRequests = 32
-        maxRequestsPerHost = 6
-    }
-
-    val baseClient: OkHttpClient = OkHttpClient.Builder()
-        .connectionPool(sharedConnectionPool)
-        .dispatcher(sharedDispatcher)
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .writeTimeout(8, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
-
-    /**
-     * Derives a lightweight [OkHttpClient] sharing [sharedConnectionPool] and [sharedDispatcher].
-     */
     fun client(
         connectTimeoutMs: Long = 5_000L,
         readTimeoutMs: Long = 8_000L,
@@ -46,23 +21,21 @@ object FaserfHttpPool {
         followRedirects: Boolean = true,
         followSslRedirects: Boolean = true,
         retryOnConnectionFailure: Boolean = true,
-    ): OkHttpClient = baseClient.newBuilder()
-        .connectTimeout(connectTimeoutMs, TimeUnit.MILLISECONDS)
-        .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
-        .writeTimeout(writeTimeoutMs, TimeUnit.MILLISECONDS)
-        .callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS)
-        .pingInterval(pingIntervalMs, TimeUnit.MILLISECONDS)
-        .followRedirects(followRedirects)
-        .followSslRedirects(followSslRedirects)
-        .retryOnConnectionFailure(retryOnConnectionFailure)
-        .build()
-
-    /** WebSocket-configured client sharing the process pool with keep-alive pings. */
-    fun websocketClient(pingIntervalMs: Long = 20_000L): OkHttpClient = client(
-        connectTimeoutMs = 5_000L,
-        readTimeoutMs = 0L,
-        writeTimeoutMs = 8_000L,
-        callTimeoutMs = 0L,
+    ): OkHttpClient = de.faserf.network.FaserfHttpPool.client(
+        connectTimeoutMs = connectTimeoutMs,
+        readTimeoutMs = readTimeoutMs,
+        writeTimeoutMs = writeTimeoutMs,
+        callTimeoutMs = callTimeoutMs,
         pingIntervalMs = pingIntervalMs,
+        followRedirects = followRedirects,
+        followSslRedirects = followSslRedirects,
+        retryOnConnectionFailure = retryOnConnectionFailure,
     )
+
+    fun websocketClient(pingIntervalMs: Long = 20_000L): OkHttpClient =
+        de.faserf.network.FaserfHttpPool.websocketClient(pingIntervalMs = pingIntervalMs)
+
+    fun evictAll() {
+        de.faserf.network.FaserfHttpPool.evictAll()
+    }
 }

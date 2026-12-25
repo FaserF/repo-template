@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.streaming
 
+import de.faserf.network.FaserfHttpPool
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -416,9 +418,6 @@ class TmdbWatchProviderClient(
         const val DEFAULT_MAX_ENRICH_RESULTS = 10
         const val DEFAULT_PROVIDER_CACHE_SIZE = 256
 
-        fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .build()
+        fun defaultHttpClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 10_000L, readTimeoutMs = 15_000L)
     }
 }

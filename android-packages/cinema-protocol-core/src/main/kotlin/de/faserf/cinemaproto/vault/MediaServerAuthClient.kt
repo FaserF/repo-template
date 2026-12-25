@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cinemaproto.vault
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.cinemaproto.common.CinemaHttpException
 import de.faserf.cinemaproto.common.buildMediaBrowserAuthHeader
 import de.faserf.cinemaproto.common.normalizeBaseUrl
@@ -91,7 +93,7 @@ object PinHasher {
  * Jellyfin Quick Connect, and `/Users/Public` listing.
  */
 class MediaServerAuthClient(
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.baseClient,
     private val clientName: String = "FaserF Cinema",
     private val deviceName: String = "Client",
     private val clientVersion: String = "8.6.0",

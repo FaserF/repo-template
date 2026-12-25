@@ -26,7 +26,6 @@ export const DESIGN_TOKENS_KT_DIR = path.join(
   "kotlin",
   "de",
   "faserf",
-  "designsystem",
   "tokens",
 );
 export const SOURCE_PATH = path.join(TOKENS_DIR, "faserf-tokens.json");

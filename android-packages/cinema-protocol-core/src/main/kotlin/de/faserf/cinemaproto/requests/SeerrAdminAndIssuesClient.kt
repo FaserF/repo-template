@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cinemaproto.requests
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.cinemaproto.api.MediaItem
 import de.faserf.cinemaproto.api.PagedResult
 import de.faserf.cinemaproto.common.CinemaHttpException
@@ -202,7 +204,7 @@ class SeerrAdminAndIssuesClient(
     baseUrl: String,
     private val apiKey: String? = null,
     private val sessionCookie: String? = null,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.baseClient,
     val duplicateGuard: SeerrDuplicateGuard? = null,
 ) {
     private val cleanBase = normalizeBaseUrl(baseUrl)

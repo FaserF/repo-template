@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.agy.android
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.agy.model.AgyLocalAndroidStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -80,10 +82,7 @@ class AgyAndroidLocalClient(
         const val GUEST_RUN_COMMAND = "bash /mnt/shared/Download/.agy-bootstrap/run-guest.sh"
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(2, TimeUnit.SECONDS)
-            .readTimeout(10, TimeUnit.SECONDS)
-            .build()
+        fun defaultClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 2_000L, readTimeoutMs = 10_000L)
     }
 }
 

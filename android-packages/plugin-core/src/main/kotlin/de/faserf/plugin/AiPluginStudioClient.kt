@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.plugin
 
+import de.faserf.aitransport.OpenAiChatClient
+import de.faserf.aitransport.OpenAiChatConfig
+import de.faserf.network.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -46,14 +44,14 @@ data class GeneratedPluginBundle(
  */
 class AiPluginStudioClient(
     private val config: AiStudioConfig,
-    httpClient: OkHttpClient = OkHttpClient(),
+    httpClient: OkHttpClient = FaserfHttpPool.baseClient,
 ) {
     private val client: OkHttpClient = httpClient.newBuilder()
         .callTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
         .readTimeout(config.timeoutSeconds, TimeUnit.SECONDS)
         .build()
 
-    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private val chatClient = OpenAiChatClient(httpClient = client)
 
     suspend fun personalizePlugin(
         manifest: PluginManifest,
@@ -146,48 +144,17 @@ class AiPluginStudioClient(
         return targetZipFile
     }
 
-    private fun callChatCompletion(systemPrompt: String, userPrompt: String): String {
-        val payload = JSONObject().apply {
-            put("model", config.model)
-            put("temperature", 0.2)
-            put(
-                "messages",
-                JSONArray()
-                    .put(JSONObject().put("role", "system").put("content", systemPrompt))
-                    .put(JSONObject().put("role", "user").put("content", userPrompt)),
-            )
-        }
-        val reqBuilder = Request.Builder()
-            .url(config.endpointUrl)
-            .header("Content-Type", "application/json")
-            .post(payload.toString().toRequestBody(jsonMediaType))
-        if (!config.apiKey.isNullOrBlank()) {
-            reqBuilder.header("Authorization", "Bearer ${config.apiKey}")
-        }
-        client.newCall(reqBuilder.build()).execute().use { resp ->
-            val body = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                throw IOException("AI Studio HTTP ${resp.code}: $body")
-            }
-            val root = JSONObject(body)
-            val choices = root.optJSONArray("choices")
-                ?: throw IOException("AI Studio response missing 'choices'")
-            if (choices.length() == 0) throw IOException("AI Studio returned empty 'choices'")
-            val content = choices.getJSONObject(0)
-                .optJSONObject("message")
-                ?.optString("content", "")
-                .orEmpty()
-            if (content.isBlank()) throw IOException("AI Studio returned empty message content")
-            return content
-        }
-    }
+    private fun callChatCompletion(systemPrompt: String, userPrompt: String): String =
+        chatClient.completeBlocking(
+            config = OpenAiChatConfig(
+                endpointUrl = config.endpointUrl,
+                apiKey = config.apiKey,
+                model = config.model,
+                temperature = 0.2,
+            ),
+            systemPrompt = systemPrompt,
+            userPrompt = userPrompt,
+        )
 
-    internal fun stripCodeFences(raw: String): String {
-        val trimmed = raw.trim()
-        if (!trimmed.startsWith("```")) return trimmed
-        val firstNewline = trimmed.indexOf('\n')
-        val withoutOpen = if (firstNewline >= 0) trimmed.substring(firstNewline + 1) else trimmed.removePrefix("```")
-        val closeIdx = withoutOpen.lastIndexOf("```")
-        return (if (closeIdx >= 0) withoutOpen.substring(0, closeIdx) else withoutOpen).trim()
-    }
+    internal fun stripCodeFences(raw: String): String = OpenAiChatClient.stripCodeFences(raw)
 }

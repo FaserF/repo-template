@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.agy.client
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.agy.model.AgyAccountQuota
 import de.faserf.agy.model.AgyNodeInstance
 import de.faserf.agy.model.AgyPaseoWorker
@@ -137,10 +139,7 @@ class AgyHubBridgeClient(
     companion object {
         private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
 
-        private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .build()
+        private fun defaultClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 8_000L, readTimeoutMs = 15_000L)
 
         fun parseHubQuotasToSnapshot(rawJson: String, nowMs: Long = System.currentTimeMillis()): AgySnapshot {
             if (rawJson.isBlank()) return AgySnapshot(fetchedAtMs = nowMs)

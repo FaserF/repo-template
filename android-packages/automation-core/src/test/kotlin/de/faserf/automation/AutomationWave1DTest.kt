@@ -22,9 +22,15 @@ class AutomationWave1DTest {
             },
         )
         val mediaRules = SmartAutomationPresets.mediaPresets().map { it.copy(enabled = true) }
-        assertEquals(5, mediaRules.size)
+        assertEquals(6, mediaRules.size)
         assertTrue(SmartAutomationPresetsMedia.all().all { !it.enabled && it.isPreset })
         assertTrue(SmartAutomationPresets.all().any { it.id == SmartAutomationPresetsMedia.PRESET_CINEMA_MOVIE_START })
+        assertTrue(SmartAutomationPresets.all().any { it.id == SmartAutomationPresetsMedia.PRESET_TV_BOOT_IDLE_MUSIC })
+        val bootIdleTrigger = TriggerSpec.BootOrWakeIdle(idleSeconds = 120, onBoot = true, onScreenWake = true)
+        val bootIdleStep = AutomationStepDescriptors.describe(bootIdleTrigger, localeTag = "en")
+        assertEquals(AutomationStepKind.TRIGGER, bootIdleStep.kind)
+        assertFalse(bootIdleStep.subtitle.contains("TriggerSpec"))
+        assertTrue(AutomationHumanFormatter.formatTrigger(bootIdleTrigger, locale = AutomationLocale.EN).isNotBlank())
 
         engine.setRules(mediaRules)
 

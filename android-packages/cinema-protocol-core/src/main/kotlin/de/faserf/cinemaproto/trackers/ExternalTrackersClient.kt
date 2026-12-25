@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cinemaproto.trackers
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.cinemaproto.common.CinemaHttpException
 import de.faserf.cinemaproto.common.normalizeBaseUrl
 import de.faserf.cinemaproto.common.optDoubleOrNull
@@ -25,7 +27,7 @@ import java.io.IOException
 class ExternalTrackersClient(
     val config: TrackerAuthConfig,
     val idMapper: ExternalIdMapper = ExternalIdMapper(),
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.baseClient,
     private val maxRetries: Int = 5,
 ) {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()

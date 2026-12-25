@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.agy.client
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.agy.model.AgyAlertEvent
 import de.faserf.agy.model.AgyChatMessage
 import de.faserf.agy.model.AgyChatSession
@@ -272,10 +274,6 @@ class HaAgyWsClient(
             return "$wsBase/api/websocket"
         }
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.SECONDS)
-            .pingInterval(25, TimeUnit.SECONDS)
-            .build()
+        fun defaultClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 8_000L, readTimeoutMs = 0L, pingIntervalMs = 25_000L)
     }
 }

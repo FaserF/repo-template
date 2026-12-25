@@ -21,6 +21,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.tokens.FaserfDarkColors
+import de.faserf.tokens.FaserfEcoAccents
+import de.faserf.tokens.FaserfLightColors
+import de.faserf.tokens.FaserfOledColors
 
 /**
  * Immutable desktop color palette with guaranteed foreground/background contrast.
@@ -48,41 +52,41 @@ data class FaserfDesktopPalette(
     companion object {
         /** High-contrast Midnight Glass dark palette (default for Windows 11 Mica/OLED). */
         val MidnightDark = FaserfDesktopPalette(
-            background = Color(0xFF0B0E14),
-            surface = Color(0xFF121722),
-            surfaceElevated = Color(0xFF1A2232),
+            background = Color(FaserfDarkColors.Bg),
+            surface = Color(FaserfDarkColors.Surface),
+            surfaceElevated = Color(FaserfDarkColors.Surface2),
             glassSurface = Color(0xCC161D2B),
-            hairline = Color(0x24FFFFFF),
-            text = Color(0xFFF4F7FB),
-            textMuted = Color(0xB3D0D9E8),
-            accent = Color(0xFF38BDF8),
-            onAccent = Color(0xFF04131E),
-            error = Color(0xFFFF5C5C),
-            success = Color(0xFF34D399),
+            hairline = Color(FaserfDarkColors.Border),
+            text = Color(FaserfDarkColors.Text),
+            textMuted = Color(FaserfDarkColors.TextMuted),
+            accent = Color(FaserfEcoAccents.Ha.accentTextDark),
+            onAccent = Color(FaserfEcoAccents.Ha.onAccent),
+            error = Color(FaserfDarkColors.Err),
+            success = Color(FaserfDarkColors.Ok),
             isDark = true,
         )
 
         /** Pure OLED black palette for media & TV-mode sessions. */
         val OledDark = MidnightDark.copy(
-            background = Color(0xFF000000),
-            surface = Color(0xFF0E1117),
-            surfaceElevated = Color(0xFF171C26),
+            background = Color(FaserfOledColors.Bg),
+            surface = Color(FaserfOledColors.Surface),
+            surfaceElevated = Color(FaserfOledColors.Surface2),
             glassSurface = Color(0xCC10141C),
         )
 
         /** Crisp light desktop palette with high-contrast dark foregrounds. */
         val Daylight = FaserfDesktopPalette(
-            background = Color(0xFFF6F8FB),
-            surface = Color(0xFFFFFFFF),
-            surfaceElevated = Color(0xFFEFF3F9),
+            background = Color(FaserfLightColors.Bg),
+            surface = Color(FaserfLightColors.Surface),
+            surfaceElevated = Color(FaserfLightColors.Surface2),
             glassSurface = Color(0xE6FFFFFF),
-            hairline = Color(0x1F0F172A),
-            text = Color(0xFF0F172A),
-            textMuted = Color(0xB3334155),
-            accent = Color(0xFF0284C7),
+            hairline = Color(FaserfLightColors.Border),
+            text = Color(FaserfLightColors.Text),
+            textMuted = Color(FaserfLightColors.TextMuted),
+            accent = Color(FaserfEcoAccents.Ha.accentTextLight),
             onAccent = Color(0xFFFFFFFF),
-            error = Color(0xFFDC2626),
-            success = Color(0xFF059669),
+            error = Color(FaserfLightColors.Err),
+            success = Color(FaserfLightColors.Ok),
             isDark = false,
         )
     }

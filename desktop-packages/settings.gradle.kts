@@ -9,7 +9,6 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        mavenLocal()
         google()
         mavenCentral()
     }
@@ -17,3 +16,10 @@ dependencyResolutionManagement {
 
 rootProject.name = "faserf-desktop-packages"
 include(":desktop-shell-core", ":desktop-windows-core")
+
+includeBuild("../android-packages") {
+    dependencySubstitution {
+        substitute(module("de.faserf:app-control-core")).using(project(":app-control-core"))
+        substitute(module("de.faserf:design-tokens")).using(project(":design-tokens"))
+    }
+}

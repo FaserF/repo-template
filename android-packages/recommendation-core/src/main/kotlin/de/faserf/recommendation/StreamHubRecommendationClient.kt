@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.recommendation
 
+import de.faserf.network.FaserfHttpPool
+
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,7 +16,7 @@ import org.json.JSONObject
  * OkHttp client calling Jellyfin StreamHub's `/StreamHub/Recommendations/Generate` endpoint.
  */
 class StreamHubRecommendationClient(
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.baseClient,
 ) {
     suspend fun generate(
         baseUrl: String,

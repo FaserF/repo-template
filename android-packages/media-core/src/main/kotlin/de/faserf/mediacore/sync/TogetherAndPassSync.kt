@@ -1,9 +1,10 @@
 package de.faserf.mediacore.sync
 
+import de.faserf.network.PlaybackDriftAction
+import de.faserf.network.PlaybackDriftCorrector
 import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
-import kotlin.math.abs
 
 sealed interface DriftCorrection {
     data object InSync : DriftCorrection
@@ -22,22 +23,15 @@ data class OrpheonPassInvite(
  * `>400ms` hard seek) and `orpheon://pass` QR invite URI codec.
  */
 object TogetherAndPassSync {
-    const val DEADBAND_MS = 25L
-    const val HARD_SEEK_MS = 400L
+    const val DEADBAND_MS = PlaybackDriftCorrector.DEFAULT_DEADBAND_MS
+    const val HARD_SEEK_MS = PlaybackDriftCorrector.DEFAULT_HARD_SEEK_MS
 
-    fun correctDrift(localPositionMs: Long, roomTargetPositionMs: Long): DriftCorrection {
-        val driftMs = roomTargetPositionMs - localPositionMs
-        val absDrift = abs(driftMs)
-        return when {
-            absDrift < DEADBAND_MS -> DriftCorrection.InSync
-            absDrift > HARD_SEEK_MS -> DriftCorrection.HardSeek(roomTargetPositionMs.coerceAtLeast(0L))
-            else -> {
-                val frac = (driftMs.toFloat() / HARD_SEEK_MS.toFloat()).coerceIn(-1f, 1f)
-                val speed = (1.0f + frac * 0.01f).coerceIn(0.99f, 1.01f)
-                DriftCorrection.RateNudge(speed)
-            }
+    fun correctDrift(localPositionMs: Long, roomTargetPositionMs: Long): DriftCorrection =
+        when (val action = PlaybackDriftCorrector.correctDrift(localPositionMs, roomTargetPositionMs, DEADBAND_MS, HARD_SEEK_MS)) {
+            is PlaybackDriftAction.InSync -> DriftCorrection.InSync
+            is PlaybackDriftAction.RateNudge -> DriftCorrection.RateNudge(action.playbackSpeed)
+            is PlaybackDriftAction.HardSeek -> DriftCorrection.HardSeek(action.targetPositionMs)
         }
-    }
 
     fun buildPassUri(invite: OrpheonPassInvite): String =
         "orpheon://pass?host=${URLEncoder.encode(invite.host, "UTF-8")}&port=${invite.port}&key=${URLEncoder.encode(invite.key, "UTF-8")}"

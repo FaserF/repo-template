@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.notify.android
 
+import de.faserf.network.FaserfHttpPool
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -150,10 +152,10 @@ class NtfyWakeClient(
     }.build()
 
     companion object {
-        fun defaultClient(readTimeoutSeconds: Int = 45): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(readTimeoutSeconds.coerceAtLeast(5).toLong(), TimeUnit.SECONDS)
-            .build()
+        fun defaultClient(readTimeoutSeconds: Int = 45): OkHttpClient = FaserfHttpPool.client(
+            connectTimeoutMs = 10_000L,
+            readTimeoutMs = readTimeoutSeconds.coerceAtLeast(5).toLong() * 1_000L,
+        )
     }
 }
 

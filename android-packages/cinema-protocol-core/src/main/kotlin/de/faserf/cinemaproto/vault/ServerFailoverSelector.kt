@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cinemaproto.vault
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.cinemaproto.common.normalizeBaseUrl
 import de.faserf.cinemaproto.common.optNonBlankString
 import kotlinx.coroutines.CancellationException
@@ -120,10 +122,10 @@ class ServerFailoverSelector(
     }
 
     companion object {
-        fun defaultProbeClient(timeoutMs: Long = 2_500L): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .readTimeout(timeoutMs, TimeUnit.MILLISECONDS)
-            .callTimeout(timeoutMs + 500L, TimeUnit.MILLISECONDS)
-            .build()
+        fun defaultProbeClient(timeoutMs: Long = 2_500L): OkHttpClient = FaserfHttpPool.client(
+            connectTimeoutMs = timeoutMs,
+            readTimeoutMs = timeoutMs,
+            callTimeoutMs = timeoutMs + 500L,
+        )
     }
 }

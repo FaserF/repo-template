@@ -6,6 +6,8 @@ import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.ecosystem.hermes.HermesCapabilities
 import de.faserf.ecosystem.hermes.HermesDomainClient
 import de.faserf.ecosystem.hermes.HermesEnergyPolicy
+import de.faserf.virtualapps.VirtualAppManifest
+import de.faserf.virtualapps.VirtualAppRegistry
 
 /** Canonical identifiers for all 13 native adaptive Hermes Virtual Apps. */
 enum class HermesVirtualAppId(
@@ -30,10 +32,16 @@ enum class HermesVirtualAppId(
     PWA_HOST("pwa_host", "Web & PWA", "Self-hosted panels & Home Assistant views", aliases = listOf("pwa")),
     ;
 
+    /** Resolves this enum entry to its canonical [VirtualAppManifest] in [VirtualAppRegistry]. */
+    fun toManifest(): VirtualAppManifest? = VirtualAppRegistry.findById(id)
+
     companion object {
         fun fromId(rawId: String): HermesVirtualAppId? {
             val normalized = rawId.trim().lowercase()
-            return entries.firstOrNull { it.id == normalized || normalized in it.aliases }
+            val manifestId = VirtualAppRegistry.findById(normalized)?.id
+            return entries.firstOrNull {
+                it.id == normalized || normalized in it.aliases || (manifestId != null && it.id == manifestId)
+            }
         }
     }
 }

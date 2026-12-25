@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.issuereporter
 
+import de.faserf.ecosystem.http.FaserfHttpPool
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 
 data class HttpResponse(val code: Int, val body: String)
@@ -28,13 +30,18 @@ interface IssueReporterTransport {
 }
 
 /**
- * `HttpURLConnection`-based transport supporting Hermes Relay, GitHub App, and GitHub PAT/Device Flow.
+ * Shared `FaserfHttpPool`-backed OkHttp transport supporting Hermes Relay, GitHub App, and GitHub PAT/Device Flow.
  */
 class HttpIssueReporterTransport(
     private val githubApiBase: String = "https://api.github.com",
     private val githubBase: String = "https://github.com",
     private val timeoutMs: Int = 15_000,
 ) : IssueReporterTransport {
+    private val httpClient = FaserfHttpPool.client(
+        connectTimeoutMs = timeoutMs.toLong(),
+        readTimeoutMs = timeoutMs.toLong(),
+        writeTimeoutMs = timeoutMs.toLong(),
+    )
 
     override fun submit(config: IssueReporterConfig, draft: IssueDraft): IssueSubmitResult {
         return try {
@@ -174,23 +181,19 @@ class HttpIssueReporterTransport(
     )
 
     private fun request(method: String, url: String, headers: Map<String, String>, body: String?): HttpResponse {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = timeoutMs
-            readTimeout = timeoutMs
-            headers.forEach { (k, v) -> setRequestProperty(k, v) }
-            if (body != null) {
-                doOutput = true
-                outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        val contentType = headers.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
+            ?: "application/json; charset=utf-8"
+        val reqBody = body?.toRequestBody(contentType.toMediaType())
+        val req = Request.Builder().url(url).apply {
+            headers.forEach { (k, v) -> header(k, v) }
+            when (method.uppercase()) {
+                "GET" -> get()
+                "HEAD" -> head()
+                else -> method(method.uppercase(), reqBody ?: ByteArray(0).toRequestBody(null))
             }
-        }
-        return try {
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            HttpResponse(code, text)
-        } finally {
-            conn.disconnect()
+        }.build()
+        return httpClient.newCall(req).execute().use { resp ->
+            HttpResponse(resp.code, resp.body?.string().orEmpty())
         }
     }
 

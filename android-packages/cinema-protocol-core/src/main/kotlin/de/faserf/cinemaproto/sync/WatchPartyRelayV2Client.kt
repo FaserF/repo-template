@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.cinemaproto.sync
 
+import de.faserf.network.FaserfHttpPool
+import de.faserf.network.PlaybackDriftAction
+import de.faserf.network.PlaybackDriftCorrector
+
 import de.faserf.cinemaproto.common.encodeQueryParam
 import de.faserf.cinemaproto.common.normalizeBaseUrl
 import de.faserf.cinemaproto.common.optBoolOrNull
@@ -119,7 +123,7 @@ sealed class WatchPartyEvent {
  */
 class WatchPartyRelayV2Client(
     val config: WatchPartyRelayConfig,
-    private val httpClient: OkHttpClient = OkHttpClient(),
+    private val httpClient: OkHttpClient = FaserfHttpPool.baseClient,
 ) {
     private val _events = MutableSharedFlow<WatchPartyEvent>(extraBufferCapacity = 64)
     val events: SharedFlow<WatchPartyEvent> = _events.asSharedFlow()
@@ -431,6 +435,21 @@ class WatchPartyRelayV2Client(
                 hostEpoch = obj.optLongOrNull("hostEpoch") ?: 1L,
             )
         }
+
+        /**
+         * Computes Watch Party playback drift correction using the shared pure-JVM [PlaybackDriftCorrector].
+         */
+        fun correctDrift(
+            localPositionMs: Long,
+            hostTargetPositionMs: Long,
+            deadbandMs: Long = PlaybackDriftCorrector.DEFAULT_DEADBAND_MS,
+            hardSeekMs: Long = PlaybackDriftCorrector.DEFAULT_HARD_SEEK_MS,
+        ): PlaybackDriftAction = PlaybackDriftCorrector.correctDrift(
+            localPositionMs = localPositionMs,
+            targetPositionMs = hostTargetPositionMs,
+            deadbandMs = deadbandMs,
+            hardSeekMs = hardSeekMs,
+        )
 
         private fun parsePeer(obj: JSONObject?): WatchPartyPeer? {
             if (obj == null) return null

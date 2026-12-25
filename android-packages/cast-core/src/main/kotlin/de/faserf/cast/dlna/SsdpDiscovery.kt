@@ -1,5 +1,7 @@
 package de.faserf.cast.dlna
 
+import de.faserf.network.FaserfHttpPool
+
 import de.faserf.cast.handoff.HandoffDeviceCategory
 import de.faserf.cast.handoff.HandoffProtocol
 import de.faserf.cast.handoff.HandoffTarget
@@ -198,8 +200,5 @@ object SsdpDiscovery {
         }
     }
 
-    private fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(4, TimeUnit.SECONDS)
-        .build()
+    private fun defaultHttpClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 3_000L, readTimeoutMs = 4_000L)
 }

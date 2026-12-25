@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.agy.client
 
+import de.faserf.network.FaserfHttpPool
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -211,9 +213,6 @@ class HaAgyServiceClient(
 
         private fun enc(value: String): String = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(6, TimeUnit.SECONDS)
-            .build()
+        fun defaultClient(): OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 4_000L, readTimeoutMs = 6_000L)
     }
 }

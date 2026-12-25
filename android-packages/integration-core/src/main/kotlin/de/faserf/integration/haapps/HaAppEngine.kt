@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.integration.haapps
 
+import de.faserf.network.FaserfHttpPool
+
 import android.content.Context
 import de.faserf.integration.HaPanelAuthBridge
 import de.faserf.integration.IntegrationMetric
@@ -134,9 +136,6 @@ class HaAppEngine(
     companion object {
         private val CONTROLLABLE_DOMAINS = setOf("switch", "button", "script", "input_boolean")
         private val SKIP_STATES = setOf("unknown", "unavailable", "")
-        private val defaultClient: OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(6, TimeUnit.SECONDS)
-            .readTimeout(8, TimeUnit.SECONDS)
-            .build()
+        private val defaultClient: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 6_000L, readTimeoutMs = 8_000L)
     }
 }
