@@ -75,6 +75,7 @@ function parseParts(version: string): { core: number[]; pre: Array<number | stri
   const core = m[1].split(".").map((n) => Number(n));
   const preRaw = m[2].trim();
   if (!preRaw || preRaw.startsWith("+")) return { core, pre: [] };
+  if (preRaw.startsWith("_") || /(?:^|[-_.])latest$/i.test(preRaw)) return null;
   return { core, pre: tokenizePre(preRaw) };
 }
 
