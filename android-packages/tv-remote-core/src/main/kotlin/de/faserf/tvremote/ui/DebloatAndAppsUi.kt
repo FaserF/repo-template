@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
@@ -63,64 +65,12 @@ import de.faserf.tvremote.apps.TvAppInfo
 import de.faserf.tvremote.debloat.DebloatAppEntry
 
 @Composable
-internal fun AppsUnifiedTabUi(
+internal fun AppsInstalledTabUi(
     state: TvRemoteUiState,
     callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
-    selectedSegment: Int,
-    onSegmentChange: (Int) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(FaserfDarkColors.Surface, RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            listOf(
-                0 to Pair(stringResource(R.string.tvr_apps_segment_installed), Icons.Rounded.Apps),
-                1 to Pair(stringResource(R.string.tvr_apps_segment_debloat), Icons.Rounded.CleaningServices),
-            ).forEach { (idx, pair) ->
-                val active = selectedSegment == idx
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
-                        .background(if (active) FaserfEcoAccents.App.accent else Color.Transparent)
-                        .faserfFocus(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
-                        .clickable { onSegmentChange(idx) }
-                        .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = pair.second,
-                        contentDescription = null,
-                        tint = if (active) FaserfDarkColors.Text else FaserfDarkColors.TextMuted,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = pair.first,
-                        color = if (active) FaserfDarkColors.Text else FaserfDarkColors.TextMuted,
-                        fontSize = 13.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
-        }
-
-        Box(modifier = Modifier.weight(1f)) {
-            if (selectedSegment == 0) {
-                AppsInstalledListUi(state, callbacks, tier)
-            } else {
-                DebloatTabUi(state, callbacks, tier)
-            }
-        }
-    }
+    AppsInstalledListUi(state, callbacks, tier)
 }
 
 @Composable
@@ -139,6 +89,11 @@ private fun AppsInstalledListUi(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        if (state.launcherPresets.isNotEmpty()) {
+            item {
+                HomeLauncherSwitcherCard(state = state, callbacks = callbacks, tier = tier)
+            }
+        }
         item {
             OutlinedTextField(
                 value = query,
@@ -220,7 +175,7 @@ private fun AppsInstalledListUi(
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(LocalBottomBarInsetDp.current + 12.dp)) }
     }
 
     pendingUninstall?.let { app ->
@@ -408,7 +363,7 @@ internal fun DebloatTabUi(
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(LocalBottomBarInsetDp.current + 12.dp)) }
     }
 
     previewDisable?.let { app ->

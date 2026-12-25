@@ -181,6 +181,7 @@ fun FaserfVirtualAppShell(
     trailingActionOrb: FaserfPillActionOrb? = null,
     chromeState: FaserfImmersiveChromeState? = null,
     useLegacySidebar: Boolean = false,
+    transparentBackground: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     FaserfVirtualTheme(accentColor = accentColor) {
@@ -204,7 +205,7 @@ fun FaserfVirtualAppShell(
                 scaleX = scale
                 scaleY = scale
             }
-            .background(MaterialTheme.colorScheme.background)
+            .background(if (transparentBackground) Color.Transparent else MaterialTheme.colorScheme.background)
             .let { if (applySafeInsets) it.windowInsetsPadding(WindowInsets.safeDrawing) else it }
 
         val topBar: @Composable () -> Unit = {

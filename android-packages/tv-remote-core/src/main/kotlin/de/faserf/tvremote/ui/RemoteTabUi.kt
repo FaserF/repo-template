@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
@@ -140,6 +142,11 @@ internal fun RemoteTabUi(
                     onClick = { sendWithHaptic(RemoteKey.MENU) },
                 )
                 ControlIconButton(
+                    icon = Icons.Rounded.NightlightRound,
+                    label = stringResource(R.string.tvr_screen_off),
+                    onClick = callbacks.onScreenOffAudio,
+                )
+                ControlIconButton(
                     icon = Icons.Rounded.Keyboard,
                     label = stringResource(R.string.tvr_action_keyboard),
                     onClick = { showKeyboard = true },
@@ -169,7 +176,7 @@ internal fun RemoteTabUi(
             onSearchYouTube = callbacks.onSearchYouTube,
             onOpenInMediaHub = callbacks.onOpenInMediaHub,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(LocalBottomBarInsetDp.current + 12.dp))
     }
 
     if (showKeyboard) {

@@ -1,32 +1,27 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.tvremote.ui
 
-import androidx.activity.compose.PredictiveBackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.displayCutoutPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import de.faserf.designsystem.dpad.ProvideFaserfTvPivotScroll
 import de.faserf.designsystem.glass.FaserfGlassTier
-import de.faserf.designsystem.tokens.FaserfDarkColors
-import kotlinx.coroutines.CancellationException
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.shell.FaserfVirtualTab
+import de.faserf.designsystem.stage.FaserfGlassAmbientStage
 import de.faserf.tvremote.apps.TvAppInfo
 import de.faserf.tvremote.apps.TvLauncherPreset
 import de.faserf.tvremote.cast.CastSessionState
@@ -35,6 +30,7 @@ import de.faserf.tvremote.debloat.DebloatAppEntry
 import de.faserf.tvremote.debloat.HistoryEntry
 import de.faserf.tvremote.devices.SavedTvDevice
 import de.faserf.tvremote.input.InputPadMode
+import de.faserf.tvremote.input.RemoteNowPlayingBar
 import de.faserf.tvremote.input.StreamingPreset
 import de.faserf.tvremote.monitor.NetworkSample
 import de.faserf.tvremote.monitor.TvHardwareFacts
@@ -49,12 +45,12 @@ import de.faserf.tvremote.transport.TvVitals
 
 enum class TvRemoteTab(val label: String) {
     HUB("TV Hub"),
-    REMOTE("Remote"),
+    REMOTE("Control"),
     DEBLOAT("Debloat"),
     APPS("Apps"),
-    FILES("Files"),
+    FILES("Cast"),
     MONITOR("Monitor"),
-    TWEAKS("Tweaks"),
+    TWEAKS("Care"),
     DEVICES("Devices"),
 }
 
@@ -125,7 +121,6 @@ data class TvRemoteCallbacks(
 )
 
 internal val PhonePrimaryTabs = listOf(
-    TvRemoteTab.HUB,
     TvRemoteTab.REMOTE,
     TvRemoteTab.APPS,
     TvRemoteTab.FILES,
@@ -133,9 +128,9 @@ internal val PhonePrimaryTabs = listOf(
 )
 
 /**
- * Universal adaptive TV Remote virtual app screen with Tellyscope 1:1 parity:
- * - Phone: 5-tab Material 3 Expressive NavigationBar + Top Device Switcher Pill opening Devices/Pairing sheet
- * - TV: 10-ft D-Pad side rail with `TV_TONAL_GLASS` zero live blur
+ * Unified adaptive TV Companion & Remote virtual app screen powered by `FaserfVirtualAppShell`
+ * Floating Liquid-Glass Pill navigation (4 tabs: Control, Apps, Cast & Files, Toolkit & Care)
+ * over `FaserfGlassAmbientStage`.
  */
 @Composable
 fun TvRemoteVirtualAppScreen(
@@ -144,91 +139,84 @@ fun TvRemoteVirtualAppScreen(
     isTv: Boolean,
     modifier: Modifier = Modifier,
     glassTier: FaserfGlassTier = if (isTv) FaserfGlassTier.TV_TONAL_GLASS else FaserfGlassTier.FROST_BLUR,
+    onBack: () -> Unit = {},
 ) {
     val effectiveTier = if (isTv) FaserfGlassTier.TV_TONAL_GLASS else glassTier
-    var activeTab by remember { mutableStateOf(TvRemoteTab.HUB) }
+    var activeTab by remember { mutableStateOf(TvRemoteTab.REMOTE) }
     var appsSegmentIndex by remember { mutableIntStateOf(0) }
     var showDevicesSheet by remember { mutableStateOf(false) }
-    var backProgress by remember { mutableFloatStateOf(0f) }
 
-    PredictiveBackHandler(enabled = showDevicesSheet || activeTab != TvRemoteTab.HUB) { progressFlow ->
-        try {
-            progressFlow.collect { event -> backProgress = event.progress }
-            if (showDevicesSheet) {
-                showDevicesSheet = false
-            } else {
-                activeTab = TvRemoteTab.HUB
-            }
-        } catch (cancel: CancellationException) {
-            backProgress = 0f
-            throw cancel
-        } finally {
-            backProgress = 0f
-        }
+    val shellTabs = remember {
+        listOf(
+            FaserfVirtualTab(TvRemoteTab.REMOTE.name, "Control", Icons.Rounded.SettingsRemote),
+            FaserfVirtualTab(TvRemoteTab.APPS.name, "Apps", Icons.Rounded.Apps),
+            FaserfVirtualTab(TvRemoteTab.FILES.name, "Cast", Icons.Rounded.Cast),
+            FaserfVirtualTab(TvRemoteTab.TWEAKS.name, "Care", Icons.Rounded.Build),
+        )
+    }
+    val selectedShellId = when (activeTab) {
+        TvRemoteTab.HUB, TvRemoteTab.REMOTE -> TvRemoteTab.REMOTE.name
+        TvRemoteTab.APPS -> TvRemoteTab.APPS.name
+        TvRemoteTab.FILES, TvRemoteTab.DEVICES -> TvRemoteTab.FILES.name
+        TvRemoteTab.TWEAKS, TvRemoteTab.MONITOR, TvRemoteTab.DEBLOAT -> TvRemoteTab.TWEAKS.name
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val scale = 1f - (backProgress * 0.04f)
-                scaleX = scale
-                scaleY = scale
-            }
-            .background(FaserfDarkColors.Bg),
+    FaserfGlassAmbientStage(
+        modifier = modifier.fillMaxSize(),
+        accentPrimary = Color(0xFF38BDF8),
+        accentSecondary = Color(0xFF6366F1),
     ) {
-        if (isTv) {
-            ProvideFaserfTvPivotScroll {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    TvNavRail(activeTab = activeTab, onSelect = { activeTab = it }, state = state, tier = effectiveTier)
-                    Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DeviceSwitcherPill(state = state, tier = effectiveTier, onClick = { showDevicesSheet = true })
-                        Box(modifier = Modifier.weight(1f)) {
-                            ActiveTabContent(
-                                tab = activeTab,
-                                state = state,
-                                callbacks = callbacks,
-                                tier = effectiveTier,
-                                isTv = true,
-                                appsSegmentIndex = appsSegmentIndex,
-                                onAppsSegmentChange = { appsSegmentIndex = it },
-                                onSelectTab = { activeTab = it },
-                                onOpenDevicesSheet = { showDevicesSheet = true },
-                            )
-                        }
-                    }
+        FaserfVirtualAppShell(
+            title = "TV Remote",
+            accentColor = Color(0xFF38BDF8),
+            isTv = isTv,
+            onBack = {
+                when {
+                    showDevicesSheet -> showDevicesSheet = false
+                    activeTab != TvRemoteTab.REMOTE -> activeTab = TvRemoteTab.REMOTE
+                    else -> onBack()
                 }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .displayCutoutPadding()
-                    .navigationBarsPadding(),
-            ) {
-                Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    DeviceSwitcherPill(state = state, tier = effectiveTier, onClick = { showDevicesSheet = true })
-                }
-                Box(modifier = Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                    ActiveTabContent(
-                        tab = activeTab,
-                        state = state,
-                        callbacks = callbacks,
-                        tier = effectiveTier,
-                        isTv = false,
-                        appsSegmentIndex = appsSegmentIndex,
-                        onAppsSegmentChange = { appsSegmentIndex = it },
-                        onSelectTab = { activeTab = it },
-                        onOpenDevicesSheet = { showDevicesSheet = true },
+            },
+            tabs = shellTabs,
+            selectedTabId = selectedShellId,
+            onSelectTab = { id ->
+                activeTab = TvRemoteTab.entries.firstOrNull { it.name == id } ?: TvRemoteTab.REMOTE
+            },
+            headerPill = {
+                DeviceSwitcherPill(
+                    state = state,
+                    tier = effectiveTier,
+                    onClick = { showDevicesSheet = true },
+                )
+            },
+            transparentBackground = true,
+            aboveBottomBarSlot = if (state.nowPlaying.title.isNotBlank() && activeTab != TvRemoteTab.REMOTE) {
+                {
+                    RemoteNowPlayingBar(
+                        state = state.nowPlaying,
+                        glassTier = effectiveTier,
+                        onSendKey = callbacks.onSendKey,
+                        onSearchYouTube = callbacks.onSearchYouTube,
+                        onOpenInMediaHub = callbacks.onOpenInMediaHub,
                     )
                 }
-                PhoneNavigationBar(
-                    activeTab = if (activeTab in PhonePrimaryTabs) activeTab else TvRemoteTab.APPS,
-                    onSelect = { activeTab = it },
+            } else null,
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = if (isTv) 36.dp else 14.dp, vertical = 6.dp),
+            ) {
+                ActiveTabContent(
+                    tab = activeTab,
+                    state = state,
+                    callbacks = callbacks,
+                    tier = effectiveTier,
+                    isTv = isTv,
+                    appsSegmentIndex = appsSegmentIndex,
+                    onAppsSegmentChange = { appsSegmentIndex = it },
+                    onSelectTab = { activeTab = it },
+                    onOpenDevicesSheet = { showDevicesSheet = true },
                 )
             }
         }
@@ -268,23 +256,26 @@ private fun ActiveTabContent(
             },
             onNavigateToDebloat = {
                 onAppsSegmentChange(1)
-                onSelectTab(if (isTv) TvRemoteTab.DEBLOAT else TvRemoteTab.APPS)
+                onSelectTab(TvRemoteTab.TWEAKS)
             },
             onOpenCastSheet = onOpenDevicesSheet,
-            onNavigateToTweaks = { onSelectTab(TvRemoteTab.TWEAKS) },
+            onNavigateToTweaks = {
+                onAppsSegmentChange(0)
+                onSelectTab(TvRemoteTab.TWEAKS)
+            },
         )
         TvRemoteTab.REMOTE -> RemoteTabUi(state, callbacks, tier)
         TvRemoteTab.DEBLOAT -> DebloatTabUi(state, callbacks, tier)
-        TvRemoteTab.APPS -> AppsUnifiedTabUi(
+        TvRemoteTab.APPS -> AppsInstalledTabUi(state, callbacks, tier)
+        TvRemoteTab.FILES -> FilesTabUi(state, callbacks, tier)
+        TvRemoteTab.MONITOR -> MonitorTabUi(state, tier)
+        TvRemoteTab.TWEAKS -> TweaksAndShellTabUi(
             state = state,
             callbacks = callbacks,
             tier = tier,
             selectedSegment = appsSegmentIndex,
             onSegmentChange = onAppsSegmentChange,
         )
-        TvRemoteTab.FILES -> FilesTabUi(state, callbacks, tier)
-        TvRemoteTab.MONITOR -> MonitorTabUi(state, tier)
-        TvRemoteTab.TWEAKS -> TweaksAndShellTabUi(state, callbacks, tier)
         TvRemoteTab.DEVICES -> DevicesAndCastTabUi(state, callbacks, tier, isTv)
     }
 }

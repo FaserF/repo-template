@@ -25,8 +25,10 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenshotMonitor
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
+import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
 import de.faserf.designsystem.tokens.FaserfDarkColors
@@ -58,7 +62,110 @@ import de.faserf.tvremote.tweaks.PrivateDnsPreset
 import de.faserf.tvremote.tweaks.TvTweaksAndShell
 
 @Composable
+internal fun HomeLauncherSwitcherCard(
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
+    tier: FaserfGlassTier,
+) {
+    GlassSurface(tier = tier, shape = RoundedCornerShape(TvRemoteDesignTokens.CardRadius), fill = FaserfDarkColors.Surface) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Home, contentDescription = null, tint = FaserfEcoAccents.App.accentTextDark, modifier = Modifier.size(20.dp))
+                Text(stringResource(R.string.tvr_home_launcher_switcher), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+            state.launcherPresets.forEachIndexed { idx, preset ->
+                GlassSurface(tier = tier, shape = RoundedCornerShape(TvRemoteDesignTokens.GroupRadius), fill = FaserfDarkColors.Surface2) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(preset.name, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (idx == 0 && !preset.isBuiltInRestore) {
+                                    Box(modifier = Modifier.background(FaserfDarkColors.OkSoft, RoundedCornerShape(TvRemoteDesignTokens.PillRadius)).padding(horizontal = 7.dp, vertical = 2.dp)) {
+                                        Text(stringResource(R.string.tvr_current_launcher), color = FaserfDarkColors.Ok, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            Text(preset.description, color = FaserfDarkColors.TextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = { callbacks.onSwitchLauncher(preset) },
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                        ) {
+                            Text(stringResource(if (preset.isBuiltInRestore) R.string.tvr_action_restore else R.string.tvr_action_swap), fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun TweaksAndShellTabUi(
+    state: TvRemoteUiState,
+    callbacks: TvRemoteCallbacks,
+    tier: FaserfGlassTier,
+    selectedSegment: Int = 0,
+    onSegmentChange: (Int) -> Unit = {},
+) {
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(FaserfDarkColors.Surface, RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(
+                0 to Pair("System & Vitals", Icons.Rounded.Tune),
+                1 to Pair("Debloat & Restore", Icons.Rounded.Shield),
+            ).forEach { (idx, pair) ->
+                val active = selectedSegment == idx
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+                        .background(if (active) FaserfEcoAccents.App.accent else Color.Transparent)
+                        .faserfFocus(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+                        .clickable { onSegmentChange(idx) }
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = pair.second,
+                        contentDescription = null,
+                        tint = if (active) FaserfDarkColors.Text else FaserfDarkColors.TextMuted,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = pair.first,
+                        color = if (active) FaserfDarkColors.Text else FaserfDarkColors.TextMuted,
+                        fontSize = 12.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            if (selectedSegment == 1) {
+                DebloatTabUi(state, callbacks, tier)
+            } else {
+                SystemAndVitalsContent(state, callbacks, tier)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemAndVitalsContent(
     state: TvRemoteUiState,
     callbacks: TvRemoteCallbacks,
     tier: FaserfGlassTier,
@@ -73,43 +180,7 @@ internal fun TweaksAndShellTabUi(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (state.launcherPresets.isNotEmpty()) {
-            GlassSurface(tier = tier, shape = RoundedCornerShape(TvRemoteDesignTokens.CardRadius), fill = FaserfDarkColors.Surface) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.Home, contentDescription = null, tint = FaserfEcoAccents.App.accentTextDark, modifier = Modifier.size(20.dp))
-                        Text(stringResource(R.string.tvr_home_launcher_switcher), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
-                    state.launcherPresets.forEachIndexed { idx, preset ->
-                        GlassSurface(tier = tier, shape = RoundedCornerShape(TvRemoteDesignTokens.GroupRadius), fill = FaserfDarkColors.Surface2) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(preset.name, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        if (idx == 0 && !preset.isBuiltInRestore) {
-                                            Box(modifier = Modifier.background(FaserfDarkColors.OkSoft, RoundedCornerShape(TvRemoteDesignTokens.PillRadius)).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                                                Text(stringResource(R.string.tvr_current_launcher), color = FaserfDarkColors.Ok, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                            }
-                                        }
-                                    }
-                                    Text(preset.description, color = FaserfDarkColors.TextMuted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                }
-                                OutlinedButton(
-                                    onClick = { callbacks.onSwitchLauncher(preset) },
-                                    shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
-                                ) {
-                                    Text(stringResource(if (preset.isBuiltInRestore) R.string.tvr_action_restore else R.string.tvr_action_swap), fontSize = 12.sp, maxLines = 1, softWrap = false)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        TvVitalsExpressiveCard(state = state, tier = tier)
 
         GlassSurface(tier = tier, shape = RoundedCornerShape(TvRemoteDesignTokens.CardRadius), fill = FaserfDarkColors.Surface) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -235,7 +306,7 @@ internal fun TweaksAndShellTabUi(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(LocalBottomBarInsetDp.current + 12.dp))
     }
 
     if (confirmRestart) {

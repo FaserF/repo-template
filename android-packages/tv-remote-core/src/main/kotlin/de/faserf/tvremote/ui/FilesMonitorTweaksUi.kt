@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.ScreenshotMonitor
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
@@ -78,6 +81,50 @@ internal fun FilesTabUi(
     val segments = state.currentDir.split("/").filter { it.isNotBlank() }
 
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            GlassSurface(
+                tier = tier,
+                shape = RoundedCornerShape(TvRemoteDesignTokens.CardRadius),
+                fill = FaserfDarkColors.Surface,
+            ) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.Cast, contentDescription = null, tint = FaserfEcoAccents.Jellyfin.accent, modifier = Modifier.size(18.dp))
+                        Text(stringResource(R.string.tvr_screen_audio_cast), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    }
+                    val casting = state.castState.isCasting
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = { callbacks.onToggleCast(!casting, true) },
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            colors = if (casting) {
+                                ButtonDefaults.buttonColors(containerColor = FaserfDarkColors.ErrSoft, contentColor = FaserfDarkColors.Err)
+                            } else {
+                                ButtonDefaults.buttonColors()
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.Cast, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(if (casting) R.string.tvr_cast_stop else R.string.tvr_cast_start),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = callbacks.onScreenshot,
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.ScreenshotMonitor, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.tvr_screenshot), fontSize = 12.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 listOf("Download", "Movies", "Pictures", "Music").forEach { name ->
@@ -201,7 +248,7 @@ internal fun FilesTabUi(
                 }
             }
         }
-        item { Spacer(Modifier.height(8.dp)) }
+        item { Spacer(Modifier.height(LocalBottomBarInsetDp.current + 12.dp)) }
     }
 
     selectedFile?.let { file ->
@@ -293,7 +340,7 @@ internal fun MonitorTabUi(state: TvRemoteUiState, tier: FaserfGlassTier) {
 
 private fun isApkPackageFile(name: String): Boolean {
     val lower = name.lowercase()
-    return lower.endsWith(".apk") || lower.endsWith(".apkm") || lower.endsWith(".xapk")
+    return lower.endsWith(".apk") || lower.endsWith(".apks") || lower.endsWith(".apkm") || lower.endsWith(".xapk")
 }
 
 private fun fileIcon(entry: TvFileEntry): ImageVector {

@@ -90,6 +90,7 @@ fun FaserfMediaShell(
     primaryAction: (@Composable () -> Unit)? = null,
     trailingActionOrb: FaserfPillActionOrb? = null,
     chromeState: FaserfImmersiveChromeState? = null,
+    transparentBackground: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var showSourceSheet by remember { mutableStateOf(false) }
@@ -149,6 +150,7 @@ fun FaserfMediaShell(
         primaryAction = primaryAction,
         trailingActionOrb = trailingActionOrb,
         chromeState = chromeState,
+        transparentBackground = transparentBackground,
         content = {
             if (isTv) {
                 ProvideFaserfTvPivotScroll { content() }
