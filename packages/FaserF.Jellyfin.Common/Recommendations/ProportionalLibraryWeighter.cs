@@ -28,6 +28,12 @@ public static class ProportionalLibraryWeighter
         "z-misc",
         "youtube",
         "podcasts",
+        "playlist",
+        "sammlung",
+        "collection",
+        "bücher",
+        "books",
+        "manga",
     ];
 
     public static readonly IReadOnlyList<string> MirrorSuffixPatterns =

@@ -30,6 +30,12 @@ object ProportionalLibraryWeighter {
         "z-misc",
         "youtube",
         "podcasts",
+        "playlist",
+        "sammlung",
+        "collection",
+        "bücher",
+        "books",
+        "manga",
     )
 
     val MIRROR_SUFFIX_PATTERNS: List<String> = listOf(

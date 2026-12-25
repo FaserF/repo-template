@@ -25,11 +25,18 @@ public static class ContinuingSeriesDetector
             return new ContinuingSeriesMatch(input.Title, false, 0, RecentWindowDays, "Excluded by tag.");
         }
 
-        var completionRatio = input.TotalRegularEpisodes > 0
-            ? (double)input.PlayedRegularEpisodes / input.TotalRegularEpisodes
+        // Evaluate prior completion over episodes that existed BEFORE the newly added/aired window,
+        // so finishing Season 1 (12/12 = 100%) and receiving a full Season 2 (12 new eps) stays eligible.
+        var recentWithinMax = input.NewRegularEpisodes.Count(ep =>
+            ep.Season > 0
+            && ep.Episode > 0
+            && IsWithinWindow(ep, ExtendedFavoriteWindowDays));
+        var priorTotal = Math.Max(input.PlayedRegularEpisodes, input.TotalRegularEpisodes - recentWithinMax);
+        var priorCompletionRatio = priorTotal > 0
+            ? (double)input.PlayedRegularEpisodes / priorTotal
             : 0.0;
 
-        if (input.PlayedRegularEpisodes < MinPlayedRegularEpisodes || completionRatio < MinPriorCompletionRatio)
+        if (input.PlayedRegularEpisodes < MinPlayedRegularEpisodes || priorCompletionRatio < MinPriorCompletionRatio)
         {
             return new ContinuingSeriesMatch(
                 input.Title,
@@ -40,7 +47,7 @@ public static class ContinuingSeriesDetector
         }
 
         var qualifiesForExtended = input.IsFavorite
-                                   || completionRatio >= ExtendedCompletionThreshold
+                                   || priorCompletionRatio >= ExtendedCompletionThreshold
                                    || input.MaxEpisodePlayCount >= 2;
         var windowDays = qualifiesForExtended ? ExtendedFavoriteWindowDays : RecentWindowDays;
 
