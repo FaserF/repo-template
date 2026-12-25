@@ -129,6 +129,29 @@
       ]
     },
     {
+      "description": "Track redroid/redroid base image digests and Android major versions (15 -> 16/17/18)",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "redroid/redroid"
+      ],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)_64only-latest$",
+      "pinDigests": true,
+      "groupName": "redroid virtual-android base image"
+    },
+    {
+      "description": "Track ghcr.io/faserf/virtual-android major versions (15 -> 16/17/18)",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/faserf/virtual-android"
+      ],
+      "versioning": "regex:^(?<major>\\d+)$",
+      "groupName": "faserf virtual-android image"
+    },
+    {
       "description": "Group Virtual Android & E2E container images (redroid, ghcr.io/faserf/virtual-android, scrcpy-web)",
       "matchDatasources": [
         "docker"
@@ -271,7 +294,8 @@
       "description": "Track Virtual Android and scrcpy-web Docker image refs in workflows and compose defaults",
       "managerFilePatterns": [
         "/^\\.github/workflows/.*\\.ya?ml$/",
-        "/(^|/)docker-compose\\.ya?ml$/"
+        "/(^|/)docker-compose\\.ya?ml$/",
+        "/(^|/)compose\\.ya?ml$/"
       ],
       "matchStrings": [
         "(?<depName>ghcr\\.io/faserf/virtual-android|redroid/redroid|shmayro/scrcpy-web):(?<currentValue>[A-Za-z0-9_.-]+)"
