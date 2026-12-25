@@ -155,6 +155,10 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
+  - name: ha-mail-hub
+    type: ha-integration
+    eco: ha
+    language: Python
   - name: ha-mcphub
     type: ha-integration
     eco: ha
