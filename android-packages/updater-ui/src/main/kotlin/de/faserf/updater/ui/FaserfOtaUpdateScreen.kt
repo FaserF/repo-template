@@ -4,69 +4,67 @@ package de.faserf.updater.ui
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
-import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.m3.Markdown
-import de.faserf.updater.ui.R
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
+import de.faserf.designsystem.dpad.faserfFocus
+import de.faserf.designsystem.glass.GlassSurface
+import de.faserf.designsystem.motion.FaserfTransitions
+import de.faserf.designsystem.shell.FaserfVirtualAppShell
+import de.faserf.designsystem.shell.FaserfVirtualTab
+import de.faserf.updater.ChangelogEntry
+import de.faserf.updater.ChangelogParser
+import de.faserf.updater.UpdateScheduleInterval
+import kotlinx.coroutines.launch
 
 enum class OtaUiPhase {
     Idle,
@@ -89,14 +87,28 @@ data class OtaUpdateUiModel(
     val statusMessage: String? = null,
     val changelogMarkdown: String? = null,
     val permissionNeeded: Boolean = false,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSec: Long = 0L,
+    val etaSeconds: Long? = null,
+    val waitingForNetwork: Boolean = false,
+    val includePrerelease: Boolean = false,
+    val isDevBuild: Boolean = false,
+    val changelogEntries: List<ChangelogEntry> = emptyList(),
+    val abiWarningMessage: String? = null,
+    val ignoredVersion: String? = null,
+    val fleetPendingCount: Int = 0,
 )
 
 /**
- * Centralized standalone native In-App OTA Updater screen (zero MQTT requirement).
- * - Phone: Dynamic Monet M3 Expressive layout with optional "This Device | Fleet & HA" tab.
- * - TV: Google TV Streamer 2-column D-Pad layout with focusable inverse pills.
+ * Unified 3-tab Glass Updater Hub built on [FaserfVirtualAppShell]:
+ * - Phone Portrait: Floating Glass Pill (Haze 2.3.0 backdrop blur) + swipeable HorizontalPager
+ * - Android TV & Landscape: Vertical Glass Sidebar with D-Pad focus + edge-to-edge content
+ * Tabs:
+ *   0 — This Device (OTA hero, wavy download ring, pulsing installer, structured changelog timeline)
+ *   1 — Fleet & Apps (Morphe, catalog, plugins & HA fleet — available on both Phone and TV)
+ *   2 — Sources & Settings (Schedule interval, notifications, channel, metered guard, Local Network)
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FaserfOtaUpdateScreen(
     model: OtaUpdateUiModel,
@@ -108,6 +120,17 @@ fun FaserfOtaUpdateScreen(
     onRequestPermission: () -> Unit,
     onOpenReleasePage: (() -> Unit)? = null,
     fleetTabContent: (@Composable () -> Unit)? = null,
+    onIgnoreVersion: (() -> Unit)? = null,
+    onTogglePrerelease: ((Boolean) -> Unit)? = null,
+    settingsModel: UpdateSettingsUiModel? = null,
+    onSelectInterval: ((UpdateScheduleInterval) -> Unit)? = null,
+    onToggleBackgroundNotifications: ((Boolean) -> Unit)? = null,
+    onRequestNotificationPermission: (() -> Unit)? = null,
+    onToggleMeteredGuard: ((Boolean) -> Unit)? = null,
+    onRequestLocalNetworkPermission: (() -> Unit)? = null,
+    onResetIgnoredVersion: (() -> Unit)? = null,
+    initialTabIndex: Int = 0,
+    focusChangelog: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -115,290 +138,198 @@ fun FaserfOtaUpdateScreen(
         (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType ==
             Configuration.UI_MODE_TYPE_TELEVISION
     }
-    var selectedTab by remember { mutableIntStateOf(0) }
-
-    if (isTv) {
-        TvOtaUpdateLayout(
-            model = model,
-            onBack = onBack,
-            onCheck = onCheck,
-            onDownload = onDownload,
-            onInstall = onInstall,
-            onCancel = onCancel,
-            onRequestPermission = onRequestPermission,
-            modifier = modifier,
-        )
-        return
-    }
-
-    val isDark = isSystemInDarkTheme()
-    val scheme = remember(isDark, context) {
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-            isDark -> darkColorScheme()
-            else -> lightColorScheme()
+    val scope = rememberCoroutineScope()
+    val hasFleet = fleetTabContent != null
+    val hasSettings = settingsModel != null
+    val tabIds = remember(hasFleet, hasSettings) {
+        buildList {
+            add("device")
+            if (hasFleet) add("fleet")
+            if (hasSettings) add("sources")
         }
     }
-    MaterialTheme(colorScheme = scheme) {
-        Scaffold(
-            modifier = modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            topBar = {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.update_system_and_updates), fontWeight = FontWeight.Medium) },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                    ),
-                )
-            },
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .navigationBarsPadding(),
-            ) {
-                if (fleetTabContent != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    ) {
-                        listOf("This Device", "Fleet & HA").forEachIndexed { idx, label ->
-                            val selected = selectedTab == idx
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { selectedTab = idx },
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-                if (selectedTab == 1 && fleetTabContent != null) {
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) { fleetTabContent() }
-                } else {
-                    PhoneOtaContent(
-                        model = model,
-                        onCheck = onCheck,
-                        onDownload = onDownload,
-                        onInstall = onInstall,
-                        onCancel = onCancel,
-                        onRequestPermission = onRequestPermission,
-                        onOpenReleasePage = onOpenReleasePage,
-                        modifier = Modifier.weight(1f),
+    val devicePending = if (model.phase == OtaUiPhase.Available || model.phase == OtaUiPhase.Ready) 1 else 0
+    val tabs = listOfNotNull(
+        FaserfVirtualTab("device", stringResource(R.string.update_tab_device), Icons.Rounded.SystemUpdate, badgeCount = devicePending),
+        if (hasFleet) FaserfVirtualTab("fleet", stringResource(R.string.update_tab_fleet), Icons.Rounded.Apps, badgeCount = model.fleetPendingCount) else null,
+        if (hasSettings) FaserfVirtualTab("sources", stringResource(R.string.update_tab_sources), Icons.Rounded.Tune) else null,
+    )
+    val safeInitial = initialTabIndex.coerceIn(0, (tabIds.size - 1).coerceAtLeast(0))
+    val pagerState = rememberPagerState(initialPage = safeInitial) { tabIds.size }
+    val selectedTabId = tabIds.getOrElse(pagerState.currentPage) { "device" }
+
+    FaserfVirtualAppShell(
+        title = stringResource(R.string.update_system_and_updates),
+        subtitle = "v${model.currentVersion}${model.buildLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}",
+        accentColor = MaterialTheme.colorScheme.primary,
+        isTv = isTv,
+        onBack = onBack,
+        modifier = modifier,
+        tabs = tabs,
+        selectedTabId = selectedTabId,
+        onSelectTab = { id ->
+            val idx = tabIds.indexOf(id)
+            if (idx >= 0) scope.launch { pagerState.animateScrollToPage(idx) }
+        },
+        isSyncing = model.phase == OtaUiPhase.Checking || model.phase == OtaUiPhase.Downloading,
+        applySafeInsets = true,
+    ) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxSize(),
+            userScrollEnabled = !isTv && tabIds.size > 1,
+            key = { idx -> tabIds[idx] },
+        ) { pageIdx ->
+            when (tabIds[pageIdx]) {
+                "fleet" -> Box(Modifier.fillMaxSize()) { fleetTabContent?.invoke() }
+                "sources" -> if (settingsModel != null) {
+                    UpdateSourcesSettingsTab(
+                        settings = settingsModel,
+                        onSelectInterval = { onSelectInterval?.invoke(it) },
+                        onToggleBackgroundNotifications = { onToggleBackgroundNotifications?.invoke(it) },
+                        onRequestNotificationPermission = { onRequestNotificationPermission?.invoke() },
+                        onToggleMeteredGuard = { onToggleMeteredGuard?.invoke(it) },
+                        onTogglePrerelease = { onTogglePrerelease?.invoke(it) },
+                        onRequestLocalNetworkPermission = { onRequestLocalNetworkPermission?.invoke() },
+                        onResetIgnoredVersion = onResetIgnoredVersion,
+                        ignoredVersion = model.ignoredVersion,
+                        isTv = isTv,
                     )
                 }
+                else -> DeviceUpdateTabContent(
+                    model = model,
+                    isTv = isTv,
+                    focusChangelog = focusChangelog,
+                    onCheck = onCheck,
+                    onDownload = onDownload,
+                    onInstall = onInstall,
+                    onCancel = onCancel,
+                    onRequestPermission = onRequestPermission,
+                    onIgnoreVersion = onIgnoreVersion,
+                    onOpenReleasePage = onOpenReleasePage,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun PhoneOtaContent(
+private fun DeviceUpdateTabContent(
     model: OtaUpdateUiModel,
+    isTv: Boolean,
+    focusChangelog: Boolean,
     onCheck: () -> Unit,
     onDownload: () -> Unit,
     onInstall: () -> Unit,
     onCancel: () -> Unit,
     onRequestPermission: () -> Unit,
+    onIgnoreVersion: (() -> Unit)?,
     onOpenReleasePage: (() -> Unit)?,
-    modifier: Modifier = Modifier,
 ) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+    val bottomInset = LocalBottomBarInsetDp.current
+    val hPad = if (isTv) 32.dp else 16.dp
+    val listState = rememberLazyListState()
+    val parsedEntries = remember(model.changelogEntries, model.changelogMarkdown, model.availableVersion) {
+        when {
+            model.changelogEntries.isNotEmpty() -> model.changelogEntries
+            !model.changelogMarkdown.isNullOrBlank() -> ChangelogParser.parseMarkdown(model.changelogMarkdown)
+            else -> emptyList()
+        }
+    }
+    val expandedMap = remember { mutableStateMapOf<String, Boolean>() }
+
+    LaunchedEffect(focusChangelog, parsedEntries.size) {
+        if (focusChangelog && parsedEntries.isNotEmpty()) {
+            listState.animateScrollToItem(index = 1)
+        }
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = hPad, end = hPad, top = 12.dp, bottom = bottomInset + 28.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+        if (!model.abiWarningMessage.isNullOrBlank()) {
+            item(key = "abi_warn") {
+                GlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    fill = Color(0xFF451A1A),
+                    borderColor = Color(0xFFF87171).copy(alpha = 0.5f),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = when {
-                                model.permissionNeeded -> Icons.Filled.Warning
-                                model.phase == OtaUiPhase.Current -> Icons.Filled.CheckCircle
-                                else -> Icons.Filled.Refresh
-                            },
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
+                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = Color(0xFFF87171))
+                        Text(model.abiWarningMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFEE2E2))
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = when (model.phase) {
-                                OtaUiPhase.Current -> "Up to date"
-                                OtaUiPhase.Available -> "Update v${model.availableVersion.orEmpty()} available"
-                                OtaUiPhase.Downloading -> "Downloading… ${model.progressPercent}%"
-                                OtaUiPhase.Verifying -> "Verifying SHA-256 & signature…"
-                                OtaUiPhase.Ready -> "Ready to install v${model.availableVersion.orEmpty()}"
-                                OtaUiPhase.Installing -> "Confirm in Android installer"
-                                OtaUiPhase.Checking -> "Checking for updates…"
-                                OtaUiPhase.Idle -> "Installed v${model.currentVersion}"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        val meta = listOfNotNull(
-                            "v${model.currentVersion}",
-                            model.buildLabel.takeIf { it.isNotBlank() },
-                            model.downloadSizeLabel?.takeIf { model.phase == OtaUiPhase.Available || model.phase == OtaUiPhase.Ready },
-                        ).joinToString(" · ")
-                        Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                if (model.phase == OtaUiPhase.Downloading) {
-                    LinearProgressIndicator(
-                        progress = { (model.progressPercent.coerceIn(0, 100)) / 100f },
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)),
-                    )
-                } else if (model.phase == OtaUiPhase.Checking || model.phase == OtaUiPhase.Verifying) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(999.dp)))
-                }
-                if (!model.statusMessage.isNullOrBlank()) {
-                    Text(
-                        text = model.statusMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (model.permissionNeeded) {
-                    OutlinedButton(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.update_allow_app_installs))
-                    }
-                }
-                when (model.phase) {
-                    OtaUiPhase.Idle, OtaUiPhase.Current -> Button(onClick = onCheck, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.update_check_for_updates))
-                    }
-                    OtaUiPhase.Available -> Button(onClick = onDownload, modifier = Modifier.fillMaxWidth()) {
-                        Text("Download update${model.downloadSizeLabel?.let { " ($it)" }.orEmpty()}")
-                    }
-                    OtaUiPhase.Ready -> Button(onClick = onInstall, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.update_install_now))
-                    }
-                    OtaUiPhase.Checking, OtaUiPhase.Downloading, OtaUiPhase.Verifying, OtaUiPhase.Installing ->
-                        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.update_action_cancel)) }
                 }
             }
         }
 
-        if (!model.changelogMarkdown.isNullOrBlank()) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.update_whats_new_heading), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    Markdown(content = model.changelogMarkdown)
+        item(key = "hero") {
+            DeviceOtaHeroCard(
+                model = model,
+                isTv = isTv,
+                onCheck = onCheck,
+                onDownload = onDownload,
+                onInstall = onInstall,
+                onCancel = onCancel,
+                onRequestPermission = onRequestPermission,
+                onIgnoreVersion = onIgnoreVersion,
+            )
+        }
+
+        if (model.phase == OtaUiPhase.Checking && parsedEntries.isEmpty()) {
+            item(key = "skeleton") { ChangelogTimelineSkeleton() }
+        } else if (parsedEntries.isNotEmpty()) {
+            val targetVer = model.availableVersion?.removePrefix("v")
+            if (model.phase == OtaUiPhase.Available && targetVer != null) {
+                item(key = "summary") {
+                    ChangelogUpdateSummaryCard(
+                        fromVersion = model.currentVersion,
+                        toVersion = targetVer,
+                        entries = parsedEntries,
+                    )
+                }
+            }
+            itemsIndexed(parsedEntries, key = { idx, e -> "${e.version}_$idx" }) { idx, entry ->
+                val badge = when {
+                    entry.version.removePrefix("v") == model.currentVersion.removePrefix("v") -> ChangelogBadge.INSTALLED
+                    entry.isPrerelease -> ChangelogBadge.PRERELEASE
+                    idx == 0 && model.phase == OtaUiPhase.Available -> ChangelogBadge.LATEST
+                    else -> null
+                }
+                val isExpanded = expandedMap[entry.version] ?: (idx == 0)
+                ChangelogReleaseRow(
+                    entry = entry,
+                    badge = badge,
+                    isFirst = idx == 0,
+                    isLast = idx == parsedEntries.lastIndex,
+                    expanded = isExpanded,
+                    onToggle = { expandedMap[entry.version] = !isExpanded },
+                )
+            }
+        } else if (!model.changelogMarkdown.isNullOrBlank()) {
+            item(key = "fallback_md") {
+                GlassSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.update_whats_new_heading), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Markdown(content = model.changelogMarkdown)
+                    }
                 }
             }
         }
 
         if (onOpenReleasePage != null) {
-            TextButton(onClick = onOpenReleasePage, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text(stringResource(R.string.update_view_on_github))
-            }
-        }
-    }
-}
-
-@Composable
-private fun TvOtaUpdateLayout(
-    model: OtaUpdateUiModel,
-    onBack: () -> Unit,
-    onCheck: () -> Unit,
-    onDownload: () -> Unit,
-    onInstall: () -> Unit,
-    onCancel: () -> Unit,
-    onRequestPermission: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFF0B0E14))
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .padding(horizontal = 48.dp, vertical = 36.dp),
-    ) {
-        Column(modifier = Modifier.width(340.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(stringResource(R.string.update_system_updates_title), fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFE8EAED))
-            Text(
-                "Installed v${model.currentVersion}${model.buildLabel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()}",
-                fontSize = 14.sp,
-                color = Color(0xFFAEB4BE),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                model.statusMessage ?: when (model.phase) {
-                    OtaUiPhase.Current -> "Up to date"
-                    OtaUiPhase.Available -> "Update v${model.availableVersion.orEmpty()} ready to download"
-                    OtaUiPhase.Downloading -> "Downloading… ${model.progressPercent}%"
-                    OtaUiPhase.Verifying -> "Verifying SHA-256 & signature…"
-                    OtaUiPhase.Ready -> "Ready to install"
-                    OtaUiPhase.Installing -> "Confirm in Android installer"
-                    OtaUiPhase.Checking -> "Checking for updates…"
-                    OtaUiPhase.Idle -> "Check directly for signed OTA releases."
-                },
-                fontSize = 15.sp,
-                color = Color(0xFFE8EAED),
-            )
-            if (model.phase == OtaUiPhase.Downloading) {
-                LinearProgressIndicator(progress = { model.progressPercent.coerceIn(0, 100) / 100f }, modifier = Modifier.fillMaxWidth())
-            } else if (model.phase == OtaUiPhase.Checking || model.phase == OtaUiPhase.Verifying) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            if (model.permissionNeeded) {
-                TvOtaPill("Allow app installs", onRequestPermission)
-            }
-            when (model.phase) {
-                OtaUiPhase.Idle, OtaUiPhase.Current -> TvOtaPill("Check for updates", onCheck)
-                OtaUiPhase.Available -> TvOtaPill("Download update", onDownload)
-                OtaUiPhase.Ready -> TvOtaPill("Install now", onInstall)
-                else -> TvOtaPill("Cancel", onCancel)
-            }
-            TvOtaPill("Back", onBack)
-        }
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = Color(0xFF141820),
-            modifier = Modifier.weight(1f).fillMaxSize().border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(24.dp)),
-        ) {
-            Column(modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.update_release_notes_title), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF7DD3FC))
-                Spacer(Modifier.height(10.dp))
-                if (!model.changelogMarkdown.isNullOrBlank()) {
-                    Markdown(content = model.changelogMarkdown)
-                } else {
-                    Text(stringResource(R.string.update_no_release_notes), color = Color(0xFFAEB4BE), fontSize = 14.sp)
+            item(key = "github_link") {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TextButton(onClick = onOpenReleasePage, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) {
+                        Text(stringResource(R.string.update_view_on_github))
+                    }
                 }
             }
         }
@@ -406,24 +337,117 @@ private fun TvOtaUpdateLayout(
 }
 
 @Composable
-private fun TvOtaPill(label: String, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (focused) Color(0xFFE8EAED) else Color(0x20FFFFFF))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White else Color(0x18FFFFFF), RoundedCornerShape(999.dp))
-            .onFocusChanged { focused = it.isFocused || it.hasFocus }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-    ) {
-        Text(
-            label,
-            color = if (focused) Color(0xFF141820) else Color(0xFFE8EAED),
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-        )
+private fun DeviceOtaHeroCard(
+    model: OtaUpdateUiModel,
+    isTv: Boolean,
+    onCheck: () -> Unit,
+    onDownload: () -> Unit,
+    onInstall: () -> Unit,
+    onCancel: () -> Unit,
+    onRequestPermission: () -> Unit,
+    onIgnoreVersion: (() -> Unit)?,
+) {
+    GlassSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp)) {
+        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            AnimatedContent(
+                targetState = model.phase,
+                transitionSpec = FaserfTransitions.fadeCrossfade(),
+                label = "ota_hero_stage",
+            ) { phase ->
+                when (phase) {
+                    OtaUiPhase.Downloading -> OtaDownloadingStage(
+                        progressPercent = model.progressPercent,
+                        downloadedBytes = model.downloadedBytes,
+                        totalBytes = model.totalBytes,
+                        speedBytesPerSec = model.speedBytesPerSec,
+                        etaSeconds = model.etaSeconds,
+                        waitingForNetwork = model.waitingForNetwork,
+                    )
+                    OtaUiPhase.Verifying -> OtaInstallingStage(
+                        caption = stringResource(R.string.update_verifying_title),
+                        subtitle = stringResource(R.string.update_verifying_subtitle),
+                    )
+                    OtaUiPhase.Installing -> OtaInstallingStage(
+                        caption = stringResource(R.string.update_installing_title),
+                        subtitle = model.availableVersion?.let { "v${it.removePrefix("v")}" },
+                    )
+                    OtaUiPhase.Checking -> OtaInstallingStage(
+                        caption = stringResource(R.string.update_checking_title),
+                    )
+                    OtaUiPhase.Current -> OtaSuccessStage(version = model.currentVersion)
+                    OtaUiPhase.Idle, OtaUiPhase.Available, OtaUiPhase.Ready -> {
+                        val headerText = when (phase) {
+                            OtaUiPhase.Available -> stringResource(R.string.update_available_title, "v${model.availableVersion.orEmpty().removePrefix("v")}")
+                            OtaUiPhase.Ready -> stringResource(R.string.update_ready_title, "v${model.availableVersion.orEmpty().removePrefix("v")}")
+                            else -> stringResource(R.string.update_installed_title, model.currentVersion)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(50.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = when {
+                                            model.permissionNeeded -> Icons.Rounded.Warning
+                                            phase == OtaUiPhase.Ready -> Icons.Rounded.CheckCircle
+                                            phase == OtaUiPhase.Available -> Icons.Rounded.Download
+                                            else -> Icons.Rounded.Refresh
+                                        },
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(headerText, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                val meta = listOfNotNull("v${model.currentVersion}", model.buildLabel.takeIf { it.isNotBlank() }, model.downloadSizeLabel).joinToString(" · ")
+                                Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!model.statusMessage.isNullOrBlank()) {
+                Text(model.statusMessage.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (model.permissionNeeded) {
+                OutlinedButton(
+                    onClick = onRequestPermission,
+                    modifier = Modifier.fillMaxWidth().let { if (isTv) it.faserfFocus(CircleShape) else it },
+                ) { Text(stringResource(R.string.update_allow_app_installs)) }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (model.phase) {
+                    OtaUiPhase.Idle, OtaUiPhase.Current -> Button(
+                        onClick = onCheck,
+                        modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(CircleShape) else it },
+                    ) { Text(stringResource(R.string.update_check_for_updates)) }
+                    OtaUiPhase.Available -> {
+                        Button(
+                            onClick = onDownload,
+                            modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(CircleShape) else it },
+                        ) { Text(stringResource(R.string.update_download_cta, model.downloadSizeLabel?.let { " ($it)" }.orEmpty())) }
+                        if (onIgnoreVersion != null) {
+                            OutlinedButton(
+                                onClick = onIgnoreVersion,
+                                modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                            ) { Icon(Icons.Rounded.NotificationsOff, contentDescription = stringResource(R.string.update_action_skip_version), modifier = Modifier.size(18.dp)) }
+                        }
+                    }
+                    OtaUiPhase.Ready -> Button(
+                        onClick = onInstall,
+                        modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(CircleShape) else it },
+                    ) { Text(stringResource(R.string.update_install_now)) }
+                    OtaUiPhase.Checking, OtaUiPhase.Downloading, OtaUiPhase.Verifying, OtaUiPhase.Installing -> OutlinedButton(
+                        onClick = onCancel,
+                        modifier = Modifier.weight(1f).let { if (isTv) it.faserfFocus(CircleShape) else it },
+                    ) { Text(stringResource(R.string.update_action_cancel)) }
+                }
+            }
+        }
     }
 }
