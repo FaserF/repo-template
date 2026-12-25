@@ -56,7 +56,7 @@ object LocalNetworkGuard {
             is Inet4Address -> {
                 val b0 = bytes[0].toInt() and 0xFF
                 val b1 = bytes[1].toInt() and 0xFF
-                val isCgnat = b0 == 100 && (b1 and 0xC0) == 64 // RFC 6598 (100.64.0.0/10)
+                val isCgnat = b0 == 100 && (b1 and 0xC0) == 64 // RFC 6598 shared-address / CGNAT /10
                 val isBroadcast = bytes.all { (it.toInt() and 0xFF) == 0xFF }
                 isCgnat || isBroadcast
             }

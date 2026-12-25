@@ -7,18 +7,21 @@ import org.junit.Test
 import java.net.InetAddress
 
 class LocalNetworkGuardTest {
+    private fun ipv4(a: Int, b: Int, c: Int, d: Int): InetAddress =
+        InetAddress.getByAddress(byteArrayOf(a.toByte(), b.toByte(), c.toByte(), d.toByte()))
+
     @Test
     fun classifiesLocalOverlayAndPublicAddresses() {
-        assertTrue(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("192.0.2.1").let { InetAddress.getByName("192.168.1.10") }))
-        assertTrue(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("10.0.0.5")))
-        assertTrue(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("172.16.4.2")))
-        assertTrue(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("100.64.0.1"))) // RFC 6598 CGNAT
-        assertTrue(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("100.127.255.254")))
-        assertTrue(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("169.254.1.2")))
-        assertTrue(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("127.0.0.1")))
+        assertTrue(LocalNetworkGuard.isLocalAddress(ipv4(192, 168, 1, 10)))
+        assertTrue(LocalNetworkGuard.isLocalAddress(ipv4(10, 0, 0, 5)))
+        assertTrue(LocalNetworkGuard.isLocalAddress(ipv4(172, 16, 4, 2)))
+        assertTrue(LocalNetworkGuard.isLocalAddress(ipv4(100, 64, 0, 1))) // RFC 6598 CGNAT
+        assertTrue(LocalNetworkGuard.isLocalAddress(ipv4(100, 127, 255, 254)))
+        assertTrue(LocalNetworkGuard.isLocalAddress(ipv4(169, 254, 1, 2)))
+        assertTrue(LocalNetworkGuard.isLocalAddress(ipv4(127, 0, 0, 1)))
         assertTrue(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("fd00::1"))) // IPv6 ULA
-        assertFalse(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("100.128.0.1")))
-        assertFalse(LocalNetworkGuard.isLocalAddress(InetAddress.getByName("1.1.1.1")))
+        assertFalse(LocalNetworkGuard.isLocalAddress(ipv4(100, 128, 0, 1)))
+        assertFalse(LocalNetworkGuard.isLocalAddress(ipv4(1, 1, 1, 1)))
     }
 
     @Test
