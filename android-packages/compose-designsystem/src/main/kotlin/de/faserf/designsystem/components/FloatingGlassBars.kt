@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -84,7 +85,7 @@ import kotlin.math.roundToInt
 val LocalBottomBarInsetDp = compositionLocalOf { 0.dp }
 
 private val PillBarHeight = 64.dp
-private val PillActionHeight = 52.dp
+private val PillActionHeight = 56.dp
 private val PillHorizontalInset = 6.dp
 private val PillMaxSlotWidth = 128.dp
 
@@ -276,7 +277,7 @@ fun FloatingPillBar(
 @Composable
 private fun PillBadgedIcon(icon: ImageVector, badgeCount: Int, tint: Color, contentDescription: String) {
     if (badgeCount > 0) {
-        BadgedBox(badge = { Badge { Text(if (badgeCount > 99) "99+" else badgeCount.toString()) } }) {
+        BadgedBox(badge = { Badge(modifier = Modifier.offset(x = (-2).dp, y = 3.dp)) { Text(if (badgeCount > 99) "99+" else badgeCount.toString()) } }) {
             Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(20.dp))
         }
     } else {

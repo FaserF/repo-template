@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
@@ -181,8 +182,35 @@ fun Modifier.faserfBackdropBlur(
 }
 
 /**
+ * Applies a memoized AGSL refractive lens `RenderEffect` (API 33+).
+ * Apply STRICTLY to empty background/wallpaper layers, never to foreground text or image cards.
+ */
+fun Modifier.faserfBackdropLens(
+    depthDp: Float = 96f,
+    pressProgress: Float = 0f,
+    shape: Shape = RoundedCornerShape(FaserfGlass.RadiusLg),
+): Modifier = composed {
+    val params = remember(depthDp, pressProgress) { UltraLensDepthRamp.resolve(depthDp, pressProgress) }
+    val lensHandle = remember {
+        if (Build.VERSION.SDK_INT >= 33) Api33AgslLensOps.createHandle() else null
+    }
+    this
+        .clip(shape)
+        .graphicsLayer {
+            if (Build.VERSION.SDK_INT >= 33 && lensHandle != null && size.width > 1f && size.height > 1f) {
+                renderEffect = Api33AgslLensOps.resolveEffect(
+                    handle = lensHandle,
+                    params = params,
+                    width = size.width * params.scale,
+                    height = size.height * params.scale,
+                )
+            }
+        }
+}
+
+/**
  * Hardware-adaptive Liquid Glass modifier implementing all 4 tiers with API-erased safety.
- * Memoizes `RuntimeShader` and `RenderEffect` via `remember(...)` and never blurs foreground content.
+ * Never applies refractive shaders or blurs to foreground content containers.
  */
 fun Modifier.faserfLiquidGlass(
     tier: FaserfGlassTier,
@@ -192,13 +220,6 @@ fun Modifier.faserfLiquidGlass(
     baseFill: Color = Color(0xFF1C1C22),
 ): Modifier = composed {
     val params = remember(depthDp, pressProgress) { UltraLensDepthRamp.resolve(depthDp, pressProgress) }
-    val lensHandle = remember(tier) {
-        if (tier == FaserfGlassTier.ULTRA_LENS && Build.VERSION.SDK_INT >= 33) {
-            Api33AgslLensOps.createHandle()
-        } else {
-            null
-        }
-    }
     when (tier) {
         FaserfGlassTier.OLED_ZERO_BLUR -> this
             .clip(shape)
@@ -218,22 +239,23 @@ fun Modifier.faserfLiquidGlass(
             .border(params.rimDp.dp, Color.White.copy(alpha = params.rimAlpha * 0.42f), shape)
 
         FaserfGlassTier.ULTRA_LENS -> this
+            // Crisp elevated gradient glass for foreground cards (never warps photos or text).
             .shadow(elevation = 18.dp, shape = shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.22f))
             .clip(shape)
             .graphicsLayer {
-                if (Build.VERSION.SDK_INT >= 33 && lensHandle != null && size.width > 1f && size.height > 1f) {
-                    val effect = Api33AgslLensOps.resolveEffect(
-                        handle = lensHandle,
-                        params = params,
-                        width = size.width * params.scale,
-                        height = size.height * params.scale,
-                    )
-                    renderEffect = effect
-                }
-                scaleX = 1f + params.pressBulge * 0.04f
-                scaleY = 1f + params.pressBulge * 0.04f
+                val s = 1f + params.pressBulge * 0.02f
+                scaleX = s
+                scaleY = s
             }
-            .background(baseFill.copy(alpha = params.tintAlpha), shape)
-            .border(params.rimDp.dp, Color.White.copy(alpha = params.rimAlpha * 0.45f), shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        baseFill.copy(alpha = (params.tintAlpha + 0.14f).coerceAtMost(0.92f)),
+                        baseFill.copy(alpha = params.tintAlpha.coerceAtLeast(0.58f)),
+                    ),
+                ),
+                shape,
+            )
+            .border(params.rimDp.dp, Color.White.copy(alpha = (params.rimAlpha * 0.52f).coerceIn(0.10f, 0.45f)), shape)
     }
 }
