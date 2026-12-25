@@ -10,6 +10,7 @@ object VersionPrecedence {
     private val VARIANT_SUFFIX = Regex("""-(alpine|slim|bookworm|bullseye|jammy|noble)$""", RegexOption.IGNORE_CASE)
     private val PREFIX_BEFORE_VER = Regex("""^[a-zA-Z][a-zA-Z0-9._-]*?-v?(?=\d+\.)""")
     private val DEV_SHA = Regex("""^dev-[0-9a-f]{4,}$""", RegexOption.IGNORE_CASE)
+    private val INCOMPARABLE_SUFFIX = Regex("""(?:_[a-zA-Z0-9-]+|-latest)$""", RegexOption.IGNORE_CASE)
     private val CORE_SPLIT = Regex("""^(\d+(?:\.\d+)*)(.*)$""")
     private val TOKEN = Regex("""[0-9]+|[a-zA-Z]+""")
 
@@ -60,6 +61,7 @@ object VersionPrecedence {
         val m = CORE_SPLIT.matchEntire(norm) ?: return null
         val core = m.groupValues[1].split(".").map { it.toLong() }
         val preRaw = m.groupValues[2].trim()
+        if (INCOMPARABLE_SUFFIX.containsMatchIn(preRaw)) return null
         if (preRaw.isEmpty() || preRaw.startsWith("+")) return core to emptyList()
         return core to tokenizePre(preRaw)
     }
