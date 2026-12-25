@@ -243,7 +243,8 @@ jobs:
             cd "$DESKTOP_DIR"
           fi
           chmod +x ./gradlew
-          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew --no-daemon $GRADLE_TASK
+          read -r -a GRADLE_ARGS <<< "$GRADLE_TASK"
+          xvfb-run --auto-servernum --server-args="-screen 0 1920x1080x24" ./gradlew --no-daemon "${GRADLE_ARGS[@]}"
 
       - name: Stop Docker Fixtures
         if: always() && inputs.docker_compose_file != ''
