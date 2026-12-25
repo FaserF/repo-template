@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.notify.android
+
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Bundle
+import androidx.core.app.NotificationCompat
+import androidx.core.app.RemoteInput
+
+data class RichNotificationAction(
+    val id: String,
+    val label: String,
+    val payload: String = "",
+    val isInlineReply: Boolean = false,
+    val replyHint: String = "Reply…",
+)
+
+data class RichNotificationRequest(
+    val channelId: String = FaserfNotificationChannelRegistry.CH_AUTO_ALERTS,
+    val notificationId: Int,
+    val tag: String? = null,
+    val groupKey: String? = null,
+    val title: String,
+    val body: String,
+    val bigText: String = "",
+    val imageBitmap: Bitmap? = null,
+    val ongoing: Boolean = false,
+    val silent: Boolean = false,
+    val timeoutMs: Long = 0L,
+    val bypassDnd: Boolean = false,
+    val vibrationPattern: LongArray? = null,
+    val actions: List<RichNotificationAction> = emptyList(),
+    val progress: Int? = null,
+    val progressMax: Int = 100,
+    val promotedShortText: String = "",
+    val contentIntent: PendingIntent? = null,
+    val actionBroadcastAction: String = ACTION_NOTIFY_BUTTON,
+    val actionReceiverPackage: String? = null,
+) {
+    companion object {
+        const val ACTION_NOTIFY_BUTTON = "de.faserf.notify.ACTION_BUTTON"
+        const val EXTRA_ACTION_ID = "faserf_action_id"
+        const val EXTRA_ACTION_PAYLOAD = "faserf_action_payload"
+        const val EXTRA_NOTIFICATION_ID = "faserf_notification_id"
+        const val EXTRA_NOTIFICATION_TAG = "faserf_notification_tag"
+        const val EXTRA_REPLY_KEY = "faserf_inline_reply"
+    }
+}
+
+/**
+ * Publishes rich Tasker + Home Assistant parity notifications across Android 8–18:
+ * BigPicture / BigText, up to 3 action buttons, inline RemoteInput reply, group summaries,
+ * tags, auto-timeout, vibration patterns, DND-bypass channel routing, and Android 16–18
+ * Promoted Live Updates extras.
+ */
+object RichNotificationDispatcher {
+    private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
+    private const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
+
+    fun publish(context: Context, req: RichNotificationRequest) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val channelId = if (req.bypassDnd) {
+            FaserfNotificationChannelRegistry.CH_HA_CRITICAL
+        } else {
+            FaserfNotificationChannelRegistry.ensureCustomChannel(context, req.channelId, req.channelId)
+        }
+
+        val extras = Bundle().apply {
+            if (req.promotedShortText.isNotBlank() && Build.VERSION.SDK_INT >= 36) {
+                putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
+                putString(EXTRA_SHORT_CRITICAL_TEXT, req.promotedShortText.take(12))
+            }
+        }
+
+        val builder = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(req.title)
+            .setContentText(req.body)
+            .setOngoing(req.ongoing)
+            .setAutoCancel(!req.ongoing)
+            .setSilent(req.silent)
+            .setOnlyAlertOnce(req.ongoing)
+            .addExtras(extras)
+
+        if (req.contentIntent != null) builder.setContentIntent(req.contentIntent)
+        if (!req.groupKey.isNullOrBlank()) builder.setGroup(req.groupKey)
+        if (req.timeoutMs > 0L) builder.setTimeoutAfter(req.timeoutMs)
+        if (req.vibrationPattern != null && req.vibrationPattern.isNotEmpty()) builder.setVibrate(req.vibrationPattern)
+        if (req.bypassDnd) {
+            builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+            builder.setCategory(NotificationCompat.CATEGORY_ALARM)
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        }
+
+        when {
+            req.imageBitmap != null -> builder.setStyle(
+                NotificationCompat.BigPictureStyle()
+                    .bigPicture(req.imageBitmap)
+                    .setSummaryText(req.body),
+            )
+            req.bigText.isNotBlank() -> builder.setStyle(
+                NotificationCompat.BigTextStyle().bigText(req.bigText),
+            )
+        }
+
+        if (req.progress != null) {
+            val max = req.progressMax.coerceAtLeast(1)
+            builder.setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            builder.setProgress(max, req.progress.coerceIn(0, max), false)
+        }
+
+        req.actions.take(3).forEachIndexed { idx, act ->
+            val intent = Intent(req.actionBroadcastAction).apply {
+                req.actionReceiverPackage?.let { setPackage(it) }
+                putExtra(RichNotificationRequest.EXTRA_ACTION_ID, act.id)
+                putExtra(RichNotificationRequest.EXTRA_ACTION_PAYLOAD, act.payload)
+                putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_ID, req.notificationId)
+                req.tag?.let { putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_TAG, it) }
+            }
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                if (act.isInlineReply && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_MUTABLE
+                } else {
+                    PendingIntent.FLAG_IMMUTABLE
+                }
+            val pi = PendingIntent.getBroadcast(context, req.notificationId * 10 + idx, intent, flags)
+            val actBuilder = NotificationCompat.Action.Builder(0, act.label, pi)
+            if (act.isInlineReply) {
+                val remoteInput = RemoteInput.Builder(RichNotificationRequest.EXTRA_REPLY_KEY)
+                    .setLabel(act.replyHint)
+                    .build()
+                actBuilder.addRemoteInput(remoteInput)
+            }
+            builder.addAction(actBuilder.build())
+        }
+
+        if (!req.tag.isNullOrBlank()) {
+            nm.notify(req.tag, req.notificationId, builder.build())
+        } else {
+            nm.notify(req.notificationId, builder.build())
+        }
+    }
+
+    fun cancel(context: Context, notificationId: Int, tag: String? = null) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        if (!tag.isNullOrBlank()) nm.cancel(tag, notificationId) else nm.cancel(notificationId)
+    }
+}
