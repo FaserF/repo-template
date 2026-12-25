@@ -199,16 +199,7 @@ private fun SidebarHeaderRow(
     onToggleExpanded: (() -> Unit)?,
 ) {
     val palette = LocalFaserfPalette.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (expanded) Arrangement.SpaceBetween else Arrangement.Center,
-    ) {
-        if (header != null) {
-            Box(modifier = Modifier.weight(1f, fill = false)) { header(expanded) }
-        }
+    val toggleButton: @Composable () -> Unit = {
         if (onToggleExpanded != null) {
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
@@ -238,6 +229,32 @@ private fun SidebarHeaderRow(
                     modifier = Modifier.size(18.dp),
                 )
             }
+        }
+    }
+
+    if (expanded) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            if (header != null) {
+                Box(modifier = Modifier.weight(1f, fill = false)) { header(true) }
+            }
+            toggleButton()
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (header != null) {
+                header(false)
+            }
+            toggleButton()
         }
     }
 }
