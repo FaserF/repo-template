@@ -152,7 +152,7 @@ jobs:
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           mkdir -p /tmp/fleet-scripts
-          for f in repo_config.py github_api.py version_manager.py version_bumpers.py release_details.py generate_changelog.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_nuget.py release_mcphub.py mcphub_plugins.py; do
+          for f in repo_config.py github_api.py version_manager.py version_bumpers.py version_stamp.py release_details.py generate_changelog.py changelog_categorize.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_git.py release_publish_npm.py release_publish_nuget.py release_mcphub.py mcphub_plugins.py; do
             if [ -f "scripts/$f" ]; then
               cp "scripts/$f" "/tmp/fleet-scripts/$f"
             elif [ -f ".github/scripts/$f" ]; then
@@ -166,7 +166,7 @@ jobs:
               fi
             fi
           done
-          cp /tmp/fleet-scripts/github_api.py /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
+          cp /tmp/fleet-scripts/github_api.py /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_categorize.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
 
       - name: Resolve Version, Channel & Changelog Details
         id: meta

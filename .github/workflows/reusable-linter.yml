@@ -165,6 +165,7 @@ jobs:
             python3 "$README_RENDER" --check
           else
             curl -fsSL "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
+            curl -fsSL "$BASE_RAW/readme_sections_meta.py" -o /tmp/readme_sections_meta.py || exit 0
             curl -fsSL "$BASE_RAW/readme_sections.py" -o /tmp/readme_sections.py || exit 0
             curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
             curl -fsSL "$BASE_RAW/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
