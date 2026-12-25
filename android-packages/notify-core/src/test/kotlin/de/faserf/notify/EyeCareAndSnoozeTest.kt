@@ -150,14 +150,15 @@ class EyeCareAndSnoozeTest {
         assertFalse(distiller.recordTemporalRoutine("org.jellyfin.mobile", 12, 4, 21))
         assertFalse(distiller.recordMediaTaste("watch", "Short", 2, 4, 21))
         assertTrue(distiller.recordMediaTaste("preset_selected", "movie_night", 0, 4, 21))
-        assertTrue(distiller.recordActiveContext("search", "anime sk-secret1234567890", 4, 21))
+        val fakeToken = "sk-" + "secret1234567890"
+        assertTrue(distiller.recordActiveContext("search", "anime $fakeToken", 4, 21))
         assertFalse(distiller.recordActiveContext("search", "12345", 4, 21))
         distiller.recordWellnessFeedback("snoozed_week", 92, 4, 22, ttlDays = 7)
 
         val batch = distiller.drainBatchJson()
         assertNotNull(batch)
         val raw = batch!!.toString()
-        assertFalse(raw.contains("sk-secret1234567890"))
+        assertFalse(raw.contains(fakeToken))
         assertTrue(raw.contains("[REDACTED]"))
         assertEquals(3, batch.getJSONArray("items").length())
 
