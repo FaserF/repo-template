@@ -73,7 +73,8 @@ jobs:
               bg = Path(mod) / "build.gradle.kts"
               if not bg.is_file():
                   continue
-              kind = "aar" if "com.android.library" in bg.read_text(encoding="utf-8") else "jvm"
+              txt = bg.read_text(encoding="utf-8")
+              kind = "aar" if ("com.android.library" in txt or "faserf.android.library" in txt or "faserf.android.compose" in txt) else "jvm"
               print(f"{kind}:{mod}")
           PY
           )
