@@ -14,6 +14,8 @@ EXTRA_APKS="${PROVISION_EXTRA_APKS:-}"
 EXTRA_APK_URLS="${PROVISION_EXTRA_APK_URLS:-}"
 FDROID_APK_URL="${FDROID_APK_URL:-https://f-droid.org/F-Droid.apk}"
 AURORA_APK_URL="${AURORA_APK_URL:-}"
+HTTP_PROXY_VALUE="${ANDROID_HTTP_PROXY:-}"
+HTTP_PROXY_EXCLUSION="${ANDROID_HTTP_PROXY_EXCLUSION:-localhost,127.0.0.1}"
 
 mkdir -p "$CACHE_DIR"
 
@@ -127,6 +129,12 @@ if [ "$APPLY_DEFAULTS" = "true" ]; then
   adb_cmd shell settings put global transition_animation_scale 0.5 >/dev/null 2>&1 || true
   adb_cmd shell settings put global animator_duration_scale 0.5 >/dev/null 2>&1 || true
   adb_cmd shell settings put secure show_ime_with_hard_keyboard 0 >/dev/null 2>&1 || true
+fi
+
+if [ -n "$HTTP_PROXY_VALUE" ]; then
+  log "Configuring Android global HTTP proxy..."
+  adb_cmd shell settings put global http_proxy "$HTTP_PROXY_VALUE" >/dev/null 2>&1 || true
+  adb_cmd shell settings put global global_http_proxy_exclusion_list "$HTTP_PROXY_EXCLUSION" >/dev/null 2>&1 || true
 fi
 
 if [ "$INSTALL_FDROID" = "true" ]; then
