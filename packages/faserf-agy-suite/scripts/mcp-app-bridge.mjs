@@ -2,7 +2,7 @@
  * Minimal SEP-1865 MCP Apps host bridge for FaserF AGY Suite.
  * Mirrors @modelcontextprotocol/ext-apps protocol cleanly in zero-external-dep ESM.
  */
-export function createMcpAppBridge(appInfo = { name: "FaserF AGY Suite", version: "1.1.0" }) {
+export function createMcpAppBridge(appInfo = { name: "FaserF AGY Suite", version: "1.4.0" }) {
   let nextId = 1;
   const pending = new Map();
   let hostCapabilities = {};
@@ -18,10 +18,15 @@ export function createMcpAppBridge(appInfo = { name: "FaserF AGY Suite", version
   const notify = (method, params = {}) => post({ jsonrpc: "2.0", method, params });
 
   function applyDocumentTheme(theme) {
-    const mode = theme === "light" ? "light" : "dark";
+    const t = String(theme || "").toLowerCase();
+    const isLight = t === "light" || t === "faserf-light";
+    const isOled = t === "oled" || t === "faserf-oled";
+    const mode = isLight ? "light" : (isOled ? "oled" : "dark");
     document.documentElement.dataset.faserfTheme = mode;
     document.documentElement.dataset.theme = mode;
-    document.documentElement.style.colorScheme = mode;
+    if (isOled) document.documentElement.dataset.faserfOled = "";
+    else delete document.documentElement.dataset.faserfOled;
+    document.documentElement.style.colorScheme = isLight ? "light" : "dark";
   }
 
   function applyHostStyleVariables(vars) {

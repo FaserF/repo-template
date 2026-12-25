@@ -21,7 +21,7 @@ Every playbook in [`prompts/`](../prompts/README.md) replaces legacy *"NO INTERA
 
 ### 1. In-Chat via Antigravity Workspace Skill (Fastest Inside Agent Sessions)
 
-When your workspace includes `FaserF/repo-template`, Antigravity automatically discovers [`.agents/skills/prompt-playbooks/SKILL.md`](../.agents/skills/prompt-playbooks/SKILL.md).
+When your workspace includes `FaserF/repo-template`, Antigravity automatically discovers [`packages/faserf-agy-suite/skills/prompt-playbooks/SKILL.md`](../packages/faserf-agy-suite/skills/prompt-playbooks/SKILL.md).
 
 Simply ask in chat:
 

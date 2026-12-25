@@ -137,7 +137,7 @@ def render_agents_md(repo_full_name: str, repo_type: str, repo_cfg: dict[str, An
         "> and bot identity (`faserf-hermes-agent[bot]`) live centrally in **[`faserf-agy-suite`](https://faserf.github.io/repo-template/docs/agy-suite/)**\n"
         "> (installed from `FaserF/repo-template/packages/faserf-agy-suite`). Do not duplicate them here.\n\n"
         "## 1. Use `faserf-agy-suite` Features\n\n"
-        "- **Parallel / Hybrid Work:** Use `/fswarm` (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota) and `/swarm-review` (6-pillar audit, fix, CI/coverage & final-reviewer swarm).\n"
+        "- **Parallel / Hybrid Work:** Use `/fswarm` (native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A; auto Zero-Host-Token DAG below 15% quota) and `/swarm-review` (7+2 pillar audit, fix, CI/coverage & final-reviewer swarm).\n"
         "- **Offloading & Delegation:** `/fleet` & `/delegate` (node routing), `/omniroute` (`auto/fast` log/doc triage), `/paseo` (async repo edits), `/ssh-remote` (unified SSH).\n"
         "- **Knowledge & Preflight:** `/vector-memory` (recall prior solutions), `/prompt-playbooks` (interactive `/grill-me` flows), `/repo-template-preflight` (pre-push checks).\n"
         "- **Context Providers:** `@suite`, `@fswarm`, `@fleet`, `@memory`, `@ssh`, `@omniroute` · **Settings UI:** `/suite-settings` · **Quota Fallback:** `/relay`.\n"
@@ -154,16 +154,24 @@ def render_agents_md(repo_full_name: str, repo_type: str, repo_cfg: dict[str, An
 
 
 def _rename_uppercase_agents_md(clone_path: Path, changes: SyncChangeSet) -> None:
-    """Case-exact rename AGENTS.MD -> AGENTS.md (safe on case-insensitive Windows NTFS)."""
+    """Case-exact rename AGENTS.MD -> AGENTS.md without overwriting an existing AGENTS.md."""
     exact = [p for p in clone_path.iterdir() if p.is_file() and p.name.lower() == "agents.md"]
+    has_canonical = any(p.name == "AGENTS.md" for p in exact)
     for p in exact:
         if p.name != "AGENTS.md":
-            tmp = clone_path / ".AGENTS.case-tmp.md"
-            p.rename(tmp)
-            tmp.rename(clone_path / "AGENTS.md")
-            changes.configs.append(
-                ChangeEntry(name=f"{p.name} -> AGENTS.md", action="updated", note="Normalized filename case")
-            )
+            if has_canonical:
+                p.unlink()
+                changes.configs.append(
+                    ChangeEntry(name=p.name, action="removed", note="Removed duplicate case variant alongside AGENTS.md")
+                )
+            else:
+                tmp = clone_path / ".AGENTS.case-tmp.md"
+                p.rename(tmp)
+                tmp.rename(clone_path / "AGENTS.md")
+                has_canonical = True
+                changes.configs.append(
+                    ChangeEntry(name=f"{p.name} -> AGENTS.md", action="updated", note="Normalized filename case")
+                )
 
 
 def sync_agents_md(

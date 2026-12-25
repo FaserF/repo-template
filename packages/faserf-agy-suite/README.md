@@ -4,7 +4,7 @@
 
 # FaserF AGY Suite (`faserf-agy-suite`)
 
-One unified, modular, SSoT Antigravity plugin consolidating **Vector Memory**, **Fleet/A2A Orchestration**, **Hybrid `/fswarm`**, **OmniRoute Offload + Prompt Optimizer + Dual-Mode Emergency Relay**, **Paseo/OpenCode**, **MCPHub (`$smart`) Proxy**, **Direct SSH**, **HA OIDC SSO (PKCE)**, **32 toggleable skills**, **unified rules**, **`@` Context Providers**, a **centralized `@faserf/tokens` v10 MCP App Settings UI**, and **opt-out FaserF Dark/Light/OLED Themes**.
+One unified, modular, SSoT Antigravity plugin consolidating **Vector Memory**, **Fleet/A2A Orchestration**, **Hybrid `/fswarm`**, **OmniRoute Offload + Prompt Optimizer + Dual-Mode Emergency Relay**, **Paseo/OpenCode**, **MCPHub (`$smart`) Proxy**, **Direct SSH**, **HA OIDC SSO (PKCE)**, **33 toggleable skills**, **unified rules**, **`@` Context Providers**, a **centralized `@faserf/tokens` v10 MCP App Settings UI**, and **opt-out FaserF Dark/Light/OLED Themes**.
 
 Full documentation: **[https://faserf.github.io/repo-template/docs/agy-suite/](https://faserf.github.io/repo-template/docs/agy-suite/)**
 
@@ -38,7 +38,7 @@ python3 scripts/suite_cli.py statusline
 python3 scripts/suite_cli.py fswarm plan "Update HA integration diagnostics; Triage OmniRoute logs"
 python3 scripts/suite_cli.py fswarm run "Refactor helper; Audit CI workflow" --dry-run
 
-# Run universal 6-pillar /swarm-review planner or static + external audit
+# Run universal 7+2 pillar /swarm-review planner or static + external audit
 python3 scripts/suite_cli.py review plan . --pillars all --mode autopilot
 python3 scripts/suite_cli.py review run . --pillars all --mode audit-only --format markdown --dry-run
 
@@ -77,6 +77,6 @@ python3 scripts/suite_cli.py sync-platforms --platform paseo --target ~/.config/
 - [Overview & Install](https://faserf.github.io/repo-template/docs/agy-suite/)
 - [Configuration, Settings UI & Auth](https://faserf.github.io/repo-template/docs/agy-suite/configuration/)
 - [Examples & Workflows](https://faserf.github.io/repo-template/docs/agy-suite/examples/)
-- [Skills Catalog (32 Toggleable)](https://faserf.github.io/repo-template/docs/agy-suite/skills/)
+- [Skills Catalog (33 Toggleable)](https://faserf.github.io/repo-template/docs/agy-suite/skills/)
 - [Architecture & Security](https://faserf.github.io/repo-template/docs/agy-suite/architecture/)
 - [Migration from Legacy Plugins](https://faserf.github.io/repo-template/docs/agy-suite/migration/)

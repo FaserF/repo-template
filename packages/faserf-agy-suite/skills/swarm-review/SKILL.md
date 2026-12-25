@@ -3,9 +3,9 @@ name: swarm-review
 description: Universal modular 7+2 pillar project review, efficiency/power, CI/coverage, live HA/Jellyfin ops, fix & final-reviewer swarm.
 ---
 
-# `/swarm-review` — Official-Pattern 6-Pillar Audit, Fix & Verification Swarm
+# `/swarm-review` — Official-Pattern 7+2 Pillar Audit, Fix & Verification Swarm
 
-Run `/swarm-review` to analyze, plan, fix, harden CI/test coverage, verify, and independently gate **any** repository using `faserf-agy-suite`'s hybrid `/fswarm` + official Antigravity `swarm` architecture (`swarm_pane`, `monitor`, 6 stack-aware specialists, `verifier`, `final-reviewer`).
+Run `/swarm-review` to analyze, plan, fix, harden CI/test coverage, verify, and independently gate **any** repository using `faserf-agy-suite`'s hybrid `/fswarm` + official Antigravity `swarm` architecture (`swarm_pane`, `monitor`, 7+2 stack-aware specialists, `verifier`, `final-reviewer`).
 
 ## Quick Invocation
 
@@ -45,12 +45,12 @@ Run `suite_swarm_review_plan` (or `suite_cli.py review plan <repo>`). It auto-de
 3. Write `<appData>/brain/<conv-id>/.system_generated/swarm/plan.json` using `swarm_pane_plan`.
 4. Spawn `monitor` (`model="flash_lite"`): brief it to load builtin **`swarm_monitor`**, schedule its 3-minute daemon stall-check cron, and go dormant on `[done]`.
 
-### Phase 1 — 6 Parallel Specialist Audits
-- Dispatch read-only pillar audits via hybrid `/fswarm` (`suite_swarm_review_run`) where healthy, **and/or** spawn native `swarm` workers (`workspace="inherit"`) for all 6 pillars (automatic fallback whenever external backends return `needs_local_fallback: true` or fail).
+### Phase 1 — Parallel Specialist Audits
+- Dispatch read-only pillar audits via hybrid `/fswarm` (`suite_swarm_review_run`) where healthy, **and/or** spawn native `swarm` workers (`workspace="inherit"`) for all selected pillars (automatic fallback whenever external backends return `needs_local_fallback: true` or fail).
 - In `zero_host_dag` mode, skip native `swarm` and execute 100% via `suite_swarm_review_run`.
 
 ### Phase 2 — Consolidated P0–P3 Fix Plan
-- Deduplicate findings across all 6 pillars, rank `P0` (critical/security/breakage) → `P3` (polish).
+- Deduplicate findings across all selected pillars, rank `P0` (critical/security/breakage) → `P3` (polish).
 - Assign **strictly disjoint file ownership** to each Phase 3 fixer.
 - Stop here only if `--audit-only` or `--confirm-plan` was requested.
 
@@ -65,5 +65,5 @@ Run `suite_swarm_review_plan` (or `suite_cli.py review plan <repo>`). It auto-de
 - Spawn `verifier` (`workspace="inherit"`) to run the full `verify_commands` suite (lint, typecheck, builds, unit tests, coverage, headless/Playwright UI checks).
 
 ### Phase 5 — Independent `final-reviewer` Gate
-- Spawn an independent `final-reviewer` (must **never** have edited Phase 3 files) to inspect the full `git diff` against all 6 pillars, Dec 2026 standards, coverage delta, and public-repo privacy rules.
+- Spawn an independent `final-reviewer` (must **never** have edited Phase 3 files) to inspect the full `git diff` against all selected pillars, Dec 2026 standards, coverage delta, and public-repo privacy rules.
 - Coordinator posts `[done]` and cleans up workers only after `final-reviewer` posts `APPROVE`.

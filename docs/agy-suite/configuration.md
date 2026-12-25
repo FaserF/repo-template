@@ -13,16 +13,27 @@ All runtime configuration lives in a single private file outside version control
 ## 1. Interactive MCP App Settings UI
 
 Open **FaserF AGY Suite** from Antigravity's side pane (`+`) or sidebar, or run `/suite-settings`.
-The panel provides 6 live tabs:
+The panel provides 8 live tabs:
 
-1. **Overview** — platform, active relay banner, enabled skills count, memory/optimizer/theme status, OIDC state.
-2. **Services & Auth** — MCPHub, OmniRoute, Paseo, OpenCode URLs/tokens (never echoed back) + **Sign in with HA OIDC SSO** (PKCE browser login).
-3. **Relay & Optimizer** — toggle Emergency Relay (`off` / `omniroute` / `paseo`), OmniRoute Prompt Optimizer, and lossless caveman compression.
-4. **Skills** — live ON/OFF checkbox for every single one of the 33 bundled skills + *Reset to Recommended*.
-5. **SSH & Fleet** — switch `mcphub-first` vs `ssh-first` transport and view discovered hosts & approval gates.
-6. **Theme (Opt-Out)** — toggle `themes/*.json` ↔ `themes.disabled/` and pick `faserf-dark`, `faserf-light`, or `faserf-oled`.
+1. **Overview** — platform, skills count, `/fswarm` mode, fleet nodes, issue reporter state, live **Doctor**, and `statusLine` snippet.
+2. **Swarm & Fleet** — `fswarm` execution mode (`hybrid` / `zero_host_dag`), low-quota threshold, auto-wake, `/swarm-review` (`7+2` pillars incl. `efficiency-power`, archetype auto-select, browser checks, stall monitor, final reviewer), live fleet node probe (`suite_fleet_status`), and node CRUD.
+3. **Services & Auth** — MCPHub, OmniRoute, Paseo, OpenCode, Vector Memory URLs/tokens (never echoed back) + **Sign in with HA OIDC SSO** (PKCE browser login).
+4. **Optimizer & Fallback** — toggle Emergency Relay (`off` / `omniroute` / `paseo`), OmniRoute Prompt Optimizer, and lossless caveman compression.
+5. **Logs & Issues** — unified BE/FE log ring buffer viewer + opt-in GitHub Issue Reporter (`preview` / `comment_on_duplicate` / `auto_submit`, Device Flow / PAT, outbox flush).
+6. **Skills** — live ON/OFF checkbox for every single one of the 33 bundled skills + *Reset to Recommended*.
+7. **SSH & Transport** — switch `mcphub-first` vs `ssh-first` transport and view/manage discovered hosts & approval gates.
+8. **Theme** — opt-out `repo_scaffold` defaults (`FaserF/repo-template`, visibility), toggle `themes/*.json` ↔ `themes.disabled/`, and pick `faserf-dark`, `faserf-light`, or `faserf-oled`.
 
-## 2. HA OIDC SSO (PKCE Web Login & Headless CLI)
+## 2. Key Module Config Paths (`modules.*`)
+
+| Section | Keys & Purpose |
+|---|---|
+| `modules.fswarm` | `mode` (`hybrid` \| `zero_host_dag`), `low_quota_threshold_pct` (`15`), `auto_wake_nodes` (`true`), `paseo_provider`, `default_wake_tool`, `fleet_dispatch_tool`, `hermes_tool`, `max_load_ratio` (`4`). |
+| `modules.swarm_review` | `default_mode` (`autopilot` \| `confirm-plan` \| `audit-only`), `auto_select_by_archetype` (`true`), `enable_browser_checks` (`true`), `enable_monitor` (`true`), `enable_final_reviewer` (`true`), `live_adapters` (`ha`/`jellyfin`). Includes all 7 core pillars (`ui-ux-motion`, `security-guard`, `docs-readme`, `feature-parity`, `bugs-logic-flow`, `ci-tests-coverage`, `efficiency-power`) plus `ha-live-ops` & `jellyfin-live-ops`. |
+| `modules.repo_scaffold` | `enabled` (`true`, opt-out), `template_repo` (`FaserF/repo-template`), `default_visibility` (`private` \| `public`). Drives `suite_cli.py scaffold` and `suite_scaffold_repo`. |
+| `modules.issue_reporter` | `enabled` (`false`, opt-in), `mode` (`preview` \| `comment_on_duplicate` \| `auto_submit`), `repo`, `github_device_client_id`. |
+
+## 3. HA OIDC SSO (PKCE Web Login & Headless CLI)
 
 Public-repo safe: zero `clientSecret` required. Uses Authorization Code + PKCE (`S256`) with a loopback callback.
 
@@ -42,7 +53,7 @@ python3 scripts/suite_cli.py auth status
 
 An `auth.json.example` template is also bundled so deployments can register a native Antigravity Plugins Manager OAuth2 entry locally without committing secrets.
 
-## 3. Environment Variables (Docker / HA Add-on Overrides)
+## 4. Environment Variables (Docker / HA Add-on Overrides)
 
 | Variable | Config Path | Default |
 |---|---|---|
