@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.ecosystem.ha
+
+import de.faserf.ecosystem.logging.FaserfLogger
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+/**
+ * Shared Home Assistant service dispatch & optimistic entity state helpers
+ * for [HaLiveStateRepository] (lights, climate, covers, media players, locks, vacuums).
+ */
+internal object HaLiveServiceActions {
+    private val jsonMedia = "application/json".toMediaType()
+
+    /** Interactive physical device domains (explicitly excludes automations, scenes, scripts). */
+    val INTERACTIVE_DEVICE_DOMAINS: Set<String> = setOf(
+        "light", "switch", "fan", "cover", "climate", "media_player", "lock", "vacuum",
+    )
+
+    val SUPPORTED_DOMAINS: Set<String> = INTERACTIVE_DEVICE_DOMAINS + setOf("scene", "script")
+
+    fun resolveToggleService(entity: HaLiveEntity): Pair<String, Boolean> = when (entity.domain) {
+        "scene", "script" -> "turn_on" to false
+        "lock" -> (if (entity.state == "locked") "unlock" else "lock") to true
+        "cover" -> (if (entity.state == "open" || entity.state == "opening") "close_cover" else "open_cover") to true
+        "media_player" -> "media_play_pause" to true
+        "vacuum" -> (if (entity.state == "cleaning") "return_to_base" else "start") to true
+        else -> "toggle" to true
+    }
+
+    fun optimisticToggle(entity: HaLiveEntity): HaLiveEntity = when (entity.domain) {
+        "lock" -> {
+            val next = if (entity.state == "locked") "unlocked" else "locked"
+            entity.copy(state = next, detail = next.uppercase())
+        }
+        "cover" -> {
+            val next = if (entity.state == "open" || entity.state == "opening") "closed" else "open"
+            entity.copy(state = next, detail = next.uppercase())
+        }
+        "media_player" -> {
+            val next = if (entity.state == "playing") "paused" else "playing"
+            entity.copy(state = next, detail = next.uppercase())
+        }
+        "vacuum" -> {
+            val next = if (entity.state == "cleaning") "returning" else "cleaning"
+            entity.copy(state = next, detail = next.uppercase())
+        }
+        else -> {
+            val next = if (entity.state == "on") "off" else "on"
+            val detail = if (entity.domain == "light" && next == "on" && entity.brightness >= 0) {
+                "${(entity.brightness * 100 / 255).coerceIn(1, 100)}%"
+            } else {
+                next.uppercase()
+            }
+            entity.copy(state = next, detail = detail)
+        }
+    }
+
+    fun formatDetail(
+        domain: String,
+        state: String,
+        brightness: Int,
+        currentTemp: String,
+        coverPosition: Int,
+        mediaTitle: String,
+    ): String = when (domain) {
+        "light" -> if (state == "on" && brightness >= 0) "${(brightness * 100 / 255).coerceIn(0, 100)}%" else state.uppercase()
+        "climate" -> if (currentTemp.isNotBlank()) "${currentTemp}°C · ${state.uppercase()}" else state.uppercase()
+        "cover" -> if (coverPosition >= 0) "${coverPosition.coerceIn(0, 100)}% · ${state.uppercase()}" else state.uppercase()
+        "media_player" -> mediaTitle.ifBlank { state.uppercase() }
+        else -> state.uppercase()
+    }
+
+    fun parseEntity(obj: JSONObject): HaLiveEntity? {
+        val eid = obj.optString("entity_id")
+        val domain = eid.substringBefore('.')
+        if (domain !in SUPPORTED_DOMAINS) return null
+        val state = obj.optString("state")
+        if (state == "unavailable" || state == "unknown" || state.isBlank()) return null
+        val attrs = obj.optJSONObject("attributes") ?: JSONObject()
+        val name = attrs.optString("friendly_name", eid).ifBlank { eid }
+        val brightness = if (domain == "light") attrs.optInt("brightness", -1) else -1
+        val currentTemp = if (domain == "climate") attrs.optString("current_temperature") else ""
+        val targetTemp = if (domain == "climate" && attrs.has("temperature")) {
+            attrs.optDouble("temperature").takeIf { !it.isNaN() }
+        } else null
+        val coverPos = if (domain == "cover") attrs.optInt("current_position", -1) else -1
+        val mediaTitle = if (domain == "media_player") attrs.optString("media_title") else ""
+        val isMuted = if (domain == "media_player") attrs.optBoolean("is_volume_muted", false) else false
+        val areaName = attrs.optString("area_name").ifBlank { attrs.optString("room") }
+        val detail = formatDetail(domain, state, brightness, currentTemp, coverPos, mediaTitle)
+        return HaLiveEntity(eid, domain, name, state, detail, brightness, currentTemp, areaName, targetTemp, coverPos, mediaTitle, isMuted)
+    }
+
+    fun postService(
+        http: OkHttpClient,
+        baseUrl: String,
+        token: String,
+        domain: String,
+        service: String,
+        entityId: String,
+        extra: Map<String, Any> = emptyMap(),
+    ): Boolean {
+        val body = JSONObject().put("entity_id", entityId)
+        for ((k, v) in extra) {
+            body.put(k, v)
+        }
+        val req = Request.Builder()
+            .url("$baseUrl/api/services/$domain/$service")
+            .header("Authorization", "Bearer $token")
+            .post(body.toString().toRequestBody(jsonMedia))
+            .build()
+        return runCatching {
+            http.newCall(req).execute().use { it.isSuccessful }
+        }.onFailure { err ->
+            FaserfLogger.w("HaLiveRepo", "Service $domain.$service failed for $entityId: ${err.message}", err)
+        }.getOrDefault(false)
+    }
+}

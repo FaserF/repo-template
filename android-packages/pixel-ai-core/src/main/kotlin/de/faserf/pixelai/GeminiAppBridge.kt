@@ -2,6 +2,8 @@
 package de.faserf.pixelai
 
 import android.app.role.RoleManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,6 +17,13 @@ enum class GeminiLaunchAction {
     CAMERA_LENS,
     TEXT_PROMPT,
     LAUNCH_SYSTEM_ASSIST,
+}
+
+enum class GeminiDispatchResult {
+    SENT_TO_APP,
+    OPENED_APP_WITH_CLIPBOARD,
+    OPENED_WEB,
+    FAILED,
 }
 
 /** Distinct device assistant status separating role ownership from Gemini app installation. */
@@ -83,6 +92,67 @@ object GeminiAppBridge {
             context.startActivity(intent)
             true
         }.getOrDefault(false)
+    }
+
+    /**
+     * Best-effort deep integration for asking Gemini a prompt:
+     * 1. When installed and accepting `ACTION_SEND`, forwards the prompt directly to Gemini.
+     * 2. Otherwise copies the prompt to the clipboard (when enabled) and opens Gemini's main screen.
+     * 3. When Gemini is not installed, copies the prompt (optional) and opens `gemini.google.com/app`
+     *    in a real browser / Custom Tab.
+     */
+    fun askGemini(
+        context: Context,
+        prompt: String,
+        copyFallbackToClipboard: Boolean = true,
+    ): GeminiDispatchResult {
+        val trimmed = prompt.trim()
+        val installed = isGeminiInstalled(context)
+        if (installed) {
+            if (trimmed.isNotEmpty()) {
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, trimmed)
+                    setPackage(GEMINI_PACKAGE)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                if (isResolvable(context, sendIntent)) {
+                    val sent = runCatching {
+                        context.startActivity(sendIntent)
+                        true
+                    }.getOrDefault(false)
+                    if (sent) return GeminiDispatchResult.SENT_TO_APP
+                }
+                if (copyFallbackToClipboard) copyToClipboard(context, trimmed)
+            }
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(GEMINI_PACKAGE)
+            if (launchIntent != null) {
+                launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val opened = runCatching {
+                    context.startActivity(launchIntent)
+                    true
+                }.getOrDefault(false)
+                if (opened) {
+                    return if (trimmed.isNotEmpty() && copyFallbackToClipboard) {
+                        GeminiDispatchResult.OPENED_APP_WITH_CLIPBOARD
+                    } else {
+                        GeminiDispatchResult.SENT_TO_APP
+                    }
+                }
+            }
+        }
+        if (trimmed.isNotEmpty() && copyFallbackToClipboard) {
+            copyToClipboard(context, trimmed)
+        }
+        val openedWeb = GoogleAiSearchLauncher.openUrlInBrowser(context, "https://gemini.google.com/app")
+        return if (openedWeb) GeminiDispatchResult.OPENED_WEB else GeminiDispatchResult.FAILED
+    }
+
+    private fun copyToClipboard(context: Context, text: String) {
+        runCatching {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return@runCatching
+            cm.setPrimaryClip(ClipData.newPlainText("Gemini Prompt", text))
+        }
     }
 
     fun buildIntent(context: Context, action: GeminiLaunchAction, prompt: String = ""): Intent {

@@ -32,6 +32,7 @@ include(
     ":integration-core",
     ":privatedns-core",
     ":pixel-ai-core",
+    ":universal-search-core",
     ":streaming-hub-core",
     ":messaging-hub-core",
     ":app-store-core",

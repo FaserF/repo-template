@@ -11,6 +11,7 @@ dependencies {
     api(project(":ecosystem-core"))
     api(project(":ai-transport-core"))
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.browser)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.org.json)

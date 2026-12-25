@@ -66,6 +66,75 @@ object SettingsSearchEngine {
             .take(maxResults.coerceAtLeast(1))
     }
 
+    /** Returns every visible entry across all sections and nested sub-pages for external indexing. */
+    fun flattenAll(
+        schema: SettingsSchema,
+        formFactor: SettingsFormFactor,
+    ): List<SettingsSearchResult> {
+        val orderedSections = when (formFactor) {
+            SettingsFormFactor.TV -> schema.orderedForTv()
+            SettingsFormFactor.PHONE -> schema.orderedForPhone()
+        }
+        val results = mutableListOf<SettingsSearchResult>()
+        for (section in orderedSections) {
+            val rootBreadcrumb = listOf(section.title)
+            for (group in section.groups) {
+                flattenEntries(group.entries, formFactor, section.id, section.title, rootBreadcrumb, group.entries, section.groups, results)
+            }
+        }
+        return results.distinctBy { "${it.sectionId}:${it.entry.id}" }
+    }
+
+    /** Resolves the exact navigation stack leading to [entryId] inside [section] (including nested SubPages). */
+    fun resolveNavigationStackForEntry(
+        section: SettingsSection,
+        entryId: String,
+    ): SettingsNavigationStack? {
+        val root = SettingsNavigationStack().pushSection(section)
+        fun walk(groups: List<SettingsCardGroup>, stack: SettingsNavigationStack): SettingsNavigationStack? {
+            for (group in groups) {
+                for (entry in group.entries) {
+                    if (entry.id == entryId) return stack
+                    if (entry is SettingsEntry.SubPage) {
+                        val found = walk(entry.groups, stack.pushSubPage(entry))
+                        if (found != null) return found
+                    }
+                }
+            }
+            return null
+        }
+        return walk(section.groups, root)
+    }
+
+    private fun flattenEntries(
+        entries: List<SettingsEntry>,
+        formFactor: SettingsFormFactor,
+        sectionId: String,
+        sectionTitle: String,
+        breadcrumb: List<String>,
+        siblingEntries: List<SettingsEntry>,
+        parentGroups: List<SettingsCardGroup>,
+        sink: MutableList<SettingsSearchResult>,
+    ) {
+        for (entry in entries) {
+            if (!entry.isVisibleOn(formFactor)) continue
+            sink += SettingsSearchResult(
+                entry = entry,
+                sectionId = sectionId,
+                sectionTitle = sectionTitle,
+                breadcrumb = breadcrumb,
+                parentGroups = parentGroups,
+                score = 100,
+            )
+            if (entry is SettingsEntry.SubPage) {
+                val nextBreadcrumb = breadcrumb + entry.title
+                for (childGroup in entry.groups) {
+                    flattenEntries(childGroup.entries, formFactor, sectionId, sectionTitle, nextBreadcrumb, childGroup.entries, entry.groups, sink)
+                }
+            }
+        }
+    }
+
     private fun collectMatches(
         entries: List<SettingsEntry>,
         query: String,

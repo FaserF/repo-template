@@ -67,6 +67,8 @@ fun AdaptiveFaserfSettingsHost(
     isDark: Boolean = true,
     followSystemTheme: Boolean = false,
     isTv: Boolean = detectIsTelevision(LocalContext.current),
+    initialSectionId: String? = null,
+    initialEntryId: String? = null,
     onExit: (() -> Unit)? = null,
 ) {
     if (isTv) {
@@ -93,6 +95,8 @@ fun AdaptiveFaserfSettingsHost(
                     viewport = viewport,
                     title = title,
                     isDark = resolvedDark,
+                    initialSectionId = initialSectionId,
+                    initialEntryId = initialEntryId,
                     modifier = modifier,
                     onExit = onExit,
                 )
@@ -104,6 +108,8 @@ fun AdaptiveFaserfSettingsHost(
                     viewport = viewport,
                     title = title,
                     isDark = resolvedDark,
+                    initialSectionId = initialSectionId,
+                    initialEntryId = initialEntryId,
                     modifier = modifier,
                     onExit = onExit,
                 )
@@ -116,6 +122,8 @@ fun AdaptiveFaserfSettingsHost(
             rootTitle = title,
             isDark = resolvedDark,
             useDynamicColor = followSystemTheme,
+            initialSectionId = initialSectionId,
+            initialEntryId = initialEntryId,
             onExitRoot = onExit,
         )
     }
@@ -127,6 +135,8 @@ private fun AdaptiveTwoPaneSettingsContent(
     viewport: AdaptiveViewportMetrics,
     title: String,
     isDark: Boolean,
+    initialSectionId: String? = null,
+    initialEntryId: String? = null,
     modifier: Modifier = Modifier,
     onExit: (() -> Unit)? = null,
 ) {
@@ -138,12 +148,21 @@ private fun AdaptiveTwoPaneSettingsContent(
             }
         }
     }
-    var selectedSectionId by remember(visibleCategories) {
-        mutableStateOf(visibleCategories.firstOrNull()?.id)
+    var selectedSectionId by remember(visibleCategories, initialSectionId) {
+        mutableStateOf(
+            visibleCategories.firstOrNull { it.id == initialSectionId }?.id
+                ?: visibleCategories.firstOrNull()?.id,
+        )
     }
-    var detailStack by remember(selectedSectionId) {
+    var detailStack by remember(selectedSectionId, initialEntryId) {
         val section = visibleCategories.firstOrNull { it.id == selectedSectionId }
-        val initial = if (section != null) SettingsNavigationStack().pushSection(section) else SettingsNavigationStack()
+        val initial = when {
+            section == null -> SettingsNavigationStack()
+            !initialEntryId.isNullOrBlank() ->
+                SettingsSearchEngine.resolveNavigationStackForEntry(section, initialEntryId)
+                    ?: SettingsNavigationStack().pushSection(section)
+            else -> SettingsNavigationStack().pushSection(section)
+        }
         mutableStateOf(initial)
     }
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }

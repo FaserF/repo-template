@@ -44,6 +44,11 @@ data class HaLiveEntity(
     val detail: String,
     val brightness: Int = -1,
     val currentTemp: String = "",
+    val areaName: String = "",
+    val targetTemp: Double? = null,
+    val coverPosition: Int = -1,
+    val mediaTitle: String = "",
+    val isMuted: Boolean = false,
 )
 
 data class HaLiveSnapshot(
@@ -182,34 +187,113 @@ class HaLiveStateRepository(
         val tok = token
         if (url.isBlank() || tok.isBlank()) return@withContext false
         val previous = entitiesById[entityId] ?: return@withContext false
-        val isAction = previous.domain == "scene" || previous.domain == "script"
-        val service = if (isAction) "turn_on" else "toggle"
-
-        // Optimistic UI flip for toggleable domains
-        if (!isAction) {
-            val optimisticState = if (previous.state == "on" || previous.state == "open") "off" else "on"
-            val optimistic = previous.copy(state = optimisticState, detail = optimisticState.uppercase())
-            entitiesById[entityId] = optimistic
+        val (service, optimisticFlip) = HaLiveServiceActions.resolveToggleService(previous)
+        if (optimisticFlip) {
+            entitiesById[entityId] = HaLiveServiceActions.optimisticToggle(previous)
             publishSnapshot(fromCache = false)
         }
-
-        val payload = JSONObject().put("entity_id", entityId).toString().toRequestBody(jsonMedia)
-        val ok = runCatching {
-            val req = Request.Builder()
-                .url("$url/api/services/${previous.domain}/$service")
-                .header("Authorization", "Bearer $tok")
-                .post(payload)
-                .build()
-            http.newCall(req).execute().use { it.isSuccessful }
-        }.onFailure {
-            FaserfLogger.w("HaLiveRepo", "Toggle failed for $entityId: ${it.message}", it)
-        }.getOrDefault(false)
-
-        if (!ok && !isAction) {
-            // Rollback optimistic update on failure
+        val ok = HaLiveServiceActions.postService(http, url, tok, previous.domain, service, entityId)
+        if (!ok && optimisticFlip) {
             entitiesById[entityId] = previous
             publishSnapshot(fromCache = false, error = "Toggle failed for ${previous.name}")
-        } else if (ok && !isAction) {
+        } else if (ok && optimisticFlip) {
+            schedulePersist()
+        }
+        ok
+    }
+
+    suspend fun callService(
+        domain: String,
+        service: String,
+        entityId: String,
+        extra: Map<String, Any> = emptyMap(),
+    ): Boolean = withContext(Dispatchers.IO) {
+        val url = baseUrl
+        val tok = token
+        if (url.isBlank() || tok.isBlank()) return@withContext false
+        HaLiveServiceActions.postService(http, url, tok, domain, service, entityId, extra)
+    }
+
+    suspend fun setLightBrightness(entityId: String, percent: Int): Boolean = withContext(Dispatchers.IO) {
+        val pct = percent.coerceIn(0, 100)
+        val url = baseUrl
+        val tok = token
+        if (url.isBlank() || tok.isBlank()) return@withContext false
+        val previous = entitiesById[entityId] ?: return@withContext false
+        val optimistic = if (pct <= 0) {
+            previous.copy(state = "off", brightness = 0, detail = "OFF")
+        } else {
+            val raw = (pct * 255 / 100).coerceIn(1, 255)
+            previous.copy(state = "on", brightness = raw, detail = "$pct%")
+        }
+        entitiesById[entityId] = optimistic
+        publishSnapshot(fromCache = false)
+        val ok = if (pct <= 0) {
+            HaLiveServiceActions.postService(http, url, tok, "light", "turn_off", entityId)
+        } else {
+            HaLiveServiceActions.postService(http, url, tok, "light", "turn_on", entityId, mapOf("brightness_pct" to pct))
+        }
+        if (!ok) {
+            entitiesById[entityId] = previous
+            publishSnapshot(fromCache = false, error = "Brightness update failed for ${previous.name}")
+        } else {
+            schedulePersist()
+        }
+        ok
+    }
+
+    suspend fun setClimateTemperature(entityId: String, tempC: Double): Boolean = withContext(Dispatchers.IO) {
+        val url = baseUrl
+        val tok = token
+        if (url.isBlank() || tok.isBlank()) return@withContext false
+        val previous = entitiesById[entityId] ?: return@withContext false
+        val clamped = tempC.coerceIn(5.0, 35.0)
+        entitiesById[entityId] = previous.copy(targetTemp = clamped)
+        publishSnapshot(fromCache = false)
+        val ok = HaLiveServiceActions.postService(http, url, tok, "climate", "set_temperature", entityId, mapOf("temperature" to clamped))
+        if (!ok) {
+            entitiesById[entityId] = previous
+            publishSnapshot(fromCache = false, error = "Temperature update failed for ${previous.name}")
+        } else {
+            schedulePersist()
+        }
+        ok
+    }
+
+    suspend fun setCoverAction(entityId: String, open: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val url = baseUrl
+        val tok = token
+        if (url.isBlank() || tok.isBlank()) return@withContext false
+        val previous = entitiesById[entityId] ?: return@withContext false
+        val nextState = if (open) "open" else "closed"
+        entitiesById[entityId] = previous.copy(state = nextState, detail = nextState.uppercase())
+        publishSnapshot(fromCache = false)
+        val service = if (open) "open_cover" else "close_cover"
+        val ok = HaLiveServiceActions.postService(http, url, tok, "cover", service, entityId)
+        if (!ok) {
+            entitiesById[entityId] = previous
+            publishSnapshot(fromCache = false, error = "Cover update failed for ${previous.name}")
+        } else {
+            schedulePersist()
+        }
+        ok
+    }
+
+    suspend fun mediaPlayPause(entityId: String): Boolean = toggle(entityId)
+
+    suspend fun setLockState(entityId: String, lock: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val url = baseUrl
+        val tok = token
+        if (url.isBlank() || tok.isBlank()) return@withContext false
+        val previous = entitiesById[entityId] ?: return@withContext false
+        val nextState = if (lock) "locked" else "unlocked"
+        entitiesById[entityId] = previous.copy(state = nextState, detail = nextState.uppercase())
+        publishSnapshot(fromCache = false)
+        val ok = HaLiveServiceActions.postService(http, url, tok, "lock", if (lock) "lock" else "unlock", entityId)
+        if (!ok) {
+            entitiesById[entityId] = previous
+            publishSnapshot(fromCache = false, error = "Lock update failed for ${previous.name}")
+        } else {
             schedulePersist()
         }
         ok
@@ -389,75 +473,24 @@ class HaLiveStateRepository(
         persistJob?.cancel()
         persistJob = scope.launch {
             delay(500L)
-            runCatching {
-                val arr = JSONArray()
-                entitiesById.values.forEach { e ->
-                    arr.put(
-                        JSONObject()
-                            .put("id", e.entityId)
-                            .put("d", e.domain)
-                            .put("n", e.name)
-                            .put("s", e.state)
-                            .put("dt", e.detail)
-                            .put("b", e.brightness)
-                            .put("t", e.currentTemp),
-                    )
-                }
-                file.parentFile?.mkdirs()
-                val tmp = File(file.parentFile, "${file.name}.tmp")
-                tmp.writeText(arr.toString(), Charsets.UTF_8)
-                if (!tmp.renameTo(file)) {
-                    file.writeText(arr.toString(), Charsets.UTF_8)
-                    tmp.delete()
-                }
-            }.onFailure { FaserfLogger.w("HaLiveRepo", "Failed saving HA snapshot", it) }
+            HaLiveSnapshotStore.save(file, entitiesById.values)
         }
     }
 
     private fun loadDiskSnapshot() {
         val file = cacheFile ?: return
-        if (!file.exists()) return
-        runCatching {
-            val arr = JSONArray(file.readText(Charsets.UTF_8))
-            var added = 0
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val id = o.optString("id")
-                if (id.isBlank()) continue
-                val entity = HaLiveEntity(
-                    entityId = id,
-                    domain = o.optString("d"),
-                    name = o.optString("n"),
-                    state = o.optString("s"),
-                    detail = o.optString("dt"),
-                    brightness = o.optInt("b", -1),
-                    currentTemp = o.optString("t"),
-                )
-                if (entitiesById.putIfAbsent(id, entity) == null) added++
-            }
-            if (added > 0) publishSnapshot(fromCache = true)
-        }.onFailure { FaserfLogger.w("HaLiveRepo", "Failed loading HA snapshot", it) }
+        val loaded = HaLiveSnapshotStore.load(file)
+        var added = 0
+        loaded.forEach { entity ->
+            if (entitiesById.putIfAbsent(entity.entityId, entity) == null) added++
+        }
+        if (added > 0) publishSnapshot(fromCache = true)
     }
 
     companion object {
-        val SUPPORTED_DOMAINS: Set<String> = setOf("light", "switch", "scene", "script", "cover", "climate", "media_player")
+        val INTERACTIVE_DEVICE_DOMAINS: Set<String> = HaLiveServiceActions.INTERACTIVE_DEVICE_DOMAINS
+        val SUPPORTED_DOMAINS: Set<String> = HaLiveServiceActions.SUPPORTED_DOMAINS
 
-        fun parseEntity(obj: JSONObject): HaLiveEntity? {
-            val eid = obj.optString("entity_id")
-            val domain = eid.substringBefore('.')
-            if (domain !in SUPPORTED_DOMAINS) return null
-            val state = obj.optString("state")
-            if (state == "unavailable" || state == "unknown" || state.isBlank()) return null
-            val attrs = obj.optJSONObject("attributes") ?: JSONObject()
-            val name = attrs.optString("friendly_name", eid).ifBlank { eid }
-            val brightness = if (domain == "light") attrs.optInt("brightness", -1) else -1
-            val currentTemp = if (domain == "climate") attrs.optString("current_temperature") else ""
-            val detail = when (domain) {
-                "light" -> if (state == "on" && brightness >= 0) "${brightness * 100 / 255}%" else state.uppercase()
-                "climate" -> if (currentTemp.isNotBlank()) "${currentTemp}°C · ${state.uppercase()}" else state.uppercase()
-                else -> state.uppercase()
-            }
-            return HaLiveEntity(eid, domain, name, state, detail, brightness, currentTemp)
-        }
+        fun parseEntity(obj: JSONObject): HaLiveEntity? = HaLiveServiceActions.parseEntity(obj)
     }
 }

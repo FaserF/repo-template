@@ -84,6 +84,8 @@ fun Pixel11ProSettingsShell(
     oled: Boolean = false,
     eco: FaserfEco = FaserfEco.APP,
     useDynamicColor: Boolean = false,
+    initialSectionId: String? = null,
+    initialEntryId: String? = null,
     onExitRoot: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -102,6 +104,8 @@ fun Pixel11ProSettingsShell(
                 modifier = modifier,
                 rootTitle = rootTitle,
                 isDark = isDark,
+                initialSectionId = initialSectionId,
+                initialEntryId = initialEntryId,
                 onExitRoot = onExitRoot,
             )
         }
@@ -112,6 +116,8 @@ fun Pixel11ProSettingsShell(
                 modifier = modifier,
                 rootTitle = rootTitle,
                 isDark = isDark,
+                initialSectionId = initialSectionId,
+                initialEntryId = initialEntryId,
                 onExitRoot = onExitRoot,
             )
         }
@@ -125,9 +131,31 @@ private fun Pixel11ProSettingsContent(
     modifier: Modifier = Modifier,
     rootTitle: String = "Settings",
     isDark: Boolean = true,
+    initialSectionId: String? = null,
+    initialEntryId: String? = null,
     onExitRoot: (() -> Unit)? = null,
 ) {
-    var navStack by remember { mutableStateOf(SettingsNavigationStack()) }
+    var navStack by remember(initialSectionId, initialEntryId) {
+        val initial = when {
+            !initialSectionId.isNullOrBlank() -> {
+                val section = schema.sections.firstOrNull { it.id == initialSectionId }
+                when {
+                    section == null -> SettingsNavigationStack()
+                    !initialEntryId.isNullOrBlank() ->
+                        SettingsSearchEngine.resolveNavigationStackForEntry(section, initialEntryId)
+                            ?: SettingsNavigationStack().pushSection(section)
+                    else -> SettingsNavigationStack().pushSection(section)
+                }
+            }
+            !initialEntryId.isNullOrBlank() -> {
+                schema.sections.firstNotNullOfOrNull { sec ->
+                    SettingsSearchEngine.resolveNavigationStackForEntry(sec, initialEntryId)
+                } ?: SettingsNavigationStack()
+            }
+            else -> SettingsNavigationStack()
+        }
+        mutableStateOf(initial)
+    }
     var searchQuery by remember { mutableStateOf("") }
     var activeChoice by remember { mutableStateOf<SettingsEntry.SingleChoice?>(null) }
     var backProgress by remember { mutableFloatStateOf(0f) }
