@@ -2,18 +2,20 @@
 package de.faserf.recommendation
 
 import de.faserf.network.FaserfHttpPool
-
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * OkHttp client calling Jellyfin StreamHub's `/StreamHub/Recommendations/Generate` endpoint.
+ * OkHttp client calling Jellyfin StreamHub recommendation endpoints:
+ * Generate, Evening feed, Weekly digest, Dismiss (POST/DELETE), and Request (POST).
  */
 class StreamHubRecommendationClient(
     private val httpClient: OkHttpClient = FaserfHttpPool.baseClient,
@@ -26,11 +28,8 @@ class StreamHubRecommendationClient(
         apiToken: String? = null,
     ): Result<List<RecommendationCandidate>> = withContext(Dispatchers.IO) {
         runCatching {
-            val normalizedBase = baseUrl.trim().trimEnd('/')
-            val endpoint = "$normalizedBase/StreamHub/Recommendations/Generate".toHttpUrlOrNull()
-                ?: throw IllegalArgumentException("Invalid StreamHub base URL")
-
-            val urlBuilder = endpoint.newBuilder()
+            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/Generate")
+            val url = endpoint.newBuilder()
                 .addQueryParameter("userId", userId.trim())
                 .addQueryParameter("count", count.coerceIn(1, 50).toString())
                 .addQueryParameter("seriesRatioPct", config.seriesRatioPct.toString())
@@ -44,28 +43,156 @@ class StreamHubRecommendationClient(
                 .addQueryParameter("excludedGenres", config.excludedGenres.joinToString(","))
                 .addQueryParameter("excludedLanguages", config.excludedLanguages.joinToString(","))
                 .addQueryParameter("source", config.sourceMode.wireValue)
+                .build()
 
-            val requestBuilder = Request.Builder()
-                .url(urlBuilder.build())
-                .get()
-            if (!apiToken.isNullOrBlank()) {
-                requestBuilder.header("X-Emby-Token", apiToken.trim())
-            }
+            val body = executeForBody(applyToken(Request.Builder().url(url).get(), apiToken).build(), "recommendation")
+            parseResponse(body)
+        }
+    }
 
-            httpClient.newCall(requestBuilder.build()).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) {
-                    throw IOException("StreamHub recommendation request failed with HTTP ${response.code}")
+    suspend fun fetchEveningFeed(
+        baseUrl: String,
+        userId: String,
+        presetId: String = "all",
+        count: Int = 20,
+        apiToken: String? = null,
+    ): Result<EveningFeedPayload> = withContext(Dispatchers.IO) {
+        runCatching {
+            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/Evening")
+            val url = endpoint.newBuilder()
+                .addQueryParameter("userId", userId.trim())
+                .addQueryParameter("preset", presetId.trim().ifEmpty { "all" })
+                .addQueryParameter("count", count.coerceIn(1, 50).toString())
+                .build()
+
+            val body = executeForBody(applyToken(Request.Builder().url(url).get(), apiToken).build(), "evening feed")
+            parseEveningFeed(body, fallbackPresetId = presetId)
+        }
+    }
+
+    suspend fun fetchWeeklyDigest(
+        baseUrl: String,
+        userId: String,
+        apiToken: String? = null,
+    ): Result<WeeklyDigestPayload> = withContext(Dispatchers.IO) {
+        runCatching {
+            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/Digest")
+            val url = endpoint.newBuilder()
+                .addQueryParameter("userId", userId.trim())
+                .build()
+
+            val body = executeForBody(applyToken(Request.Builder().url(url).get(), apiToken).build(), "weekly digest")
+            parseWeeklyDigest(body)
+        }
+    }
+
+    suspend fun submitDismiss(
+        baseUrl: String,
+        userId: String,
+        itemKey: String,
+        reason: String? = null,
+        apiToken: String? = null,
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/Dismiss")
+            val payload = JSONObject()
+                .put("userId", userId.trim())
+                .put("itemKey", itemKey.trim())
+                .apply {
+                    if (!reason.isNullOrBlank()) put("reason", reason.trim())
                 }
-                parseResponse(body)
-            }
+            val request = applyToken(
+                Request.Builder()
+                    .url(endpoint)
+                    .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE)),
+                apiToken,
+            ).build()
+            executeSuccess(request, "dismiss")
+        }
+    }
+
+    suspend fun removeDismiss(
+        baseUrl: String,
+        userId: String,
+        itemKey: String,
+        apiToken: String? = null,
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/Dismiss")
+            val url = endpoint.newBuilder()
+                .addQueryParameter("userId", userId.trim())
+                .addQueryParameter("itemKey", itemKey.trim())
+                .build()
+            val request = applyToken(Request.Builder().url(url).delete(), apiToken).build()
+            executeSuccess(request, "remove dismiss")
+        }
+    }
+
+    suspend fun submitRequest(
+        baseUrl: String,
+        userId: String,
+        tmdbId: Int,
+        mediaType: String,
+        title: String? = null,
+        apiToken: String? = null,
+    ): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/Request")
+            val payload = JSONObject()
+                .put("userId", userId.trim())
+                .put("tmdbId", tmdbId)
+                .put("mediaType", mediaType.trim())
+                .apply {
+                    if (!title.isNullOrBlank()) put("title", title.trim())
+                }
+            val request = applyToken(
+                Request.Builder()
+                    .url(endpoint)
+                    .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE)),
+                apiToken,
+            ).build()
+            executeSuccess(request, "request")
         }
     }
 
     internal fun parseResponse(jsonBody: String): List<RecommendationCandidate> {
         if (jsonBody.isBlank()) return emptyList()
         val root = JSONObject(jsonBody)
-        val items = root.optJSONArray("items") ?: JSONArray()
+        return parseCandidateArray(root.optJSONArray("items"))
+    }
+
+    internal fun parseEveningFeed(jsonBody: String, fallbackPresetId: String = "all"): EveningFeedPayload {
+        if (jsonBody.isBlank()) {
+            return EveningFeedPayload(presetId = fallbackPresetId, items = emptyList())
+        }
+        val root = JSONObject(jsonBody)
+        return EveningFeedPayload(
+            presetId = root.optString("presetId", fallbackPresetId).ifBlank { fallbackPresetId },
+            items = parseCandidateArray(root.optJSONArray("items")),
+            continuingItems = parseCandidateArray(root.optJSONArray("continuingItems")),
+            signature = root.optString("signature", ""),
+            generatedAtIso = root.optString("generatedAtIso").takeIf { it.isNotBlank() },
+            stale = root.optBoolean("stale", false),
+        )
+    }
+
+    internal fun parseWeeklyDigest(jsonBody: String): WeeklyDigestPayload {
+        if (jsonBody.isBlank()) {
+            return WeeklyDigestPayload(title = "", summary = "")
+        }
+        val root = JSONObject(jsonBody)
+        return WeeklyDigestPayload(
+            title = root.optString("title", ""),
+            summary = root.optString("summary", ""),
+            items = parseCandidateArray(root.optJSONArray("items")),
+            generatedAtIso = root.optString("generatedAtIso").takeIf { it.isNotBlank() },
+            periodStartIso = root.optString("periodStartIso").takeIf { it.isNotBlank() },
+            periodEndIso = root.optString("periodEndIso").takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun parseCandidateArray(items: JSONArray?): List<RecommendationCandidate> {
+        if (items == null) return emptyList()
         val result = mutableListOf<RecommendationCandidate>()
         for (i in 0 until items.length()) {
             val obj = items.optJSONObject(i) ?: continue
@@ -94,11 +221,49 @@ class StreamHubRecommendationClient(
                     reason = obj.optString("reason"),
                     metadataSource = obj.optString("metadataSource", "streamhub").ifBlank { "streamhub" },
                     slug = slug,
+                    libraryId = obj.optString("libraryId").takeIf { it.isNotBlank() },
+                    libraryName = obj.optString("libraryName").takeIf { it.isNotBlank() },
+                    libraryCollectionType = obj.optString("libraryCollectionType").takeIf { it.isNotBlank() },
+                    episodeRuntimeMin = if (obj.has("episodeRuntimeMin") && !obj.isNull("episodeRuntimeMin")) {
+                        obj.optInt("episodeRuntimeMin")
+                    } else {
+                        null
+                    },
+                    newRegularEpisodeCount = obj.optInt("newRegularEpisodeCount", 0),
+                    hasNewEpisodesWithin30d = obj.optBoolean("hasNewEpisodesWithin30d", false),
                 ),
             )
         }
         return result
     }
+
+    private fun buildEndpoint(baseUrl: String, path: String) =
+        "${baseUrl.trim().trimEnd('/')}$path".toHttpUrlOrNull()
+            ?: throw IllegalArgumentException("Invalid StreamHub base URL")
+
+    private fun applyToken(builder: Request.Builder, apiToken: String?): Request.Builder {
+        if (!apiToken.isNullOrBlank()) {
+            builder.header("X-Emby-Token", apiToken.trim())
+        }
+        return builder
+    }
+
+    private fun executeForBody(request: Request, label: String): String =
+        httpClient.newCall(request).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException("StreamHub $label request failed with HTTP ${response.code}")
+            }
+            body
+        }
+
+    private fun executeSuccess(request: Request, label: String): Boolean =
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("StreamHub $label request failed with HTTP ${response.code}")
+            }
+            true
+        }
 
     private fun parseStringList(array: JSONArray?): List<String> {
         if (array == null) return emptyList()
@@ -108,5 +273,9 @@ class StreamHubRecommendationClient(
             if (value.isNotEmpty()) list.add(value)
         }
         return list
+    }
+
+    companion object {
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }

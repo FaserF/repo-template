@@ -96,11 +96,10 @@ class OpenAiChatClient(
             if (choices.length() == 0) {
                 throw IOException("Chat completions returned empty 'choices'")
             }
-            val content = choices.getJSONObject(0)
-                .optJSONObject("message")
-                ?.optString("content", "")
-                .orEmpty()
-                .trim()
+            val content = LlmJsonExtractor.extractContentFromChoiceJson(
+                choice = choices.getJSONObject(0),
+                stripThinking = true,
+            )
             if (content.isEmpty()) {
                 throw IOException("Chat completions returned empty message content")
             }
@@ -112,13 +111,6 @@ class OpenAiChatClient(
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
         /** Strips optional Markdown triple-backtick fences around structured JSON responses. */
-        fun stripCodeFences(raw: String): String {
-            val trimmed = raw.trim()
-            if (!trimmed.startsWith("```")) return trimmed
-            val firstNewline = trimmed.indexOf('\n')
-            val withoutOpen = if (firstNewline >= 0) trimmed.substring(firstNewline + 1) else trimmed.removePrefix("```")
-            val closeIdx = withoutOpen.lastIndexOf("```")
-            return (if (closeIdx >= 0) withoutOpen.substring(0, closeIdx) else withoutOpen).trim()
-        }
+        fun stripCodeFences(raw: String): String = LlmJsonExtractor.stripCodeFences(raw)
     }
 }

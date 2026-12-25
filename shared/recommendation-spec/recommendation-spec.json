@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "1.0.0",
-  "description": "Canonical cross-language recommendation contract shared by Kotlin (smarthome-launcher / recommendation-core) and C# (jellyfin-streamhub).",
+  "schemaVersion": "2.0.0",
+  "description": "Canonical cross-language recommendation contract v2 shared by Kotlin (smarthome-launcher / recommendation-core), C# (jellyfin-streamhub / FaserF.Jellyfin.Common), Python (faserf-ai-core), and TypeScript (@faserf/ai-core).",
   "defaults": {
     "seriesRatioPct": -1,
     "animeRatioPct": -1,
@@ -83,6 +83,12 @@
       "seriesPlayedBonus": 35.0,
       "primaryLibraryBonus": 5.0
     },
+    "rewatchDepth": {
+      "seriesMaxPlayCountBonusPerExtra": 10.0,
+      "seriesMaxPlayCountExtraCap": 4,
+      "rewatchEpisodeBonus": 0.75,
+      "rewatchEpisodeCap": 20
+    },
     "recencyTiers": [
       { "maxDays": 14, "boost": 20.0 },
       { "maxDays": 45, "boost": 12.0 },
@@ -113,6 +119,16 @@
       "yearMidMin": 2010,
       "yearMidBonus": 1.0
     },
+    "eraAndLengthAffinity": {
+      "minSamplesForCurve": 3,
+      "yearMaxBonus": 3.0,
+      "yearMinPenalty": -2.0,
+      "yearMinIqr": 4.0,
+      "yearIqrMultiplier": 1.5,
+      "episodeMaxBonus": 3.0,
+      "episodeMinPenalty": -3.0,
+      "episodeLogSpread": 2.5
+    },
     "earlyDropRule": {
       "minPlayedEpisodes": 1,
       "maxPlayedEpisodes": 2,
@@ -125,6 +141,33 @@
       "franchisePenalty": 30.0
     }
   },
+  "libraryProportionality": {
+    "movieEngagementUnits": 4.0,
+    "observedShareWeight": 0.85,
+    "uniformShareWeight": 0.15,
+    "dedupOnlyMaxShare": 0.15,
+    "dedupOnlyFloorShare": 0.02,
+    "maxLibraryBoost": 8.0,
+    "excludedCollectionTypes": ["books", "playlists", "music", "photos", "boxsets"],
+    "excludedNamePatterns": ["misc", "z-misc", "youtube", "podcasts"],
+    "mirrorSuffixPatterns": ["(emby)", "(silo)", "(mirror)", "(archive)"]
+  },
+  "continuingNewEpisodes": {
+    "ignoreSpecialsSeasonZero": true,
+    "minPlayedRegularEpisodes": 3,
+    "minPriorCompletionRatio": 0.7,
+    "recentWindowDays": 30,
+    "extendedFavoriteWindowDays": 60,
+    "extendedCompletionThreshold": 0.9
+  },
+  "eveningQuickPresets": [
+    { "id": "all", "label": "All Picks", "mediaTypes": ["movie", "series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": null },
+    { "id": "catch_up_new", "label": "New Episodes (30d)", "mediaTypes": ["series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": null },
+    { "id": "quick_anime", "label": "20m Anime", "mediaTypes": ["series"], "animeOnly": true, "maxEpisodeRuntimeMin": 30, "minEpisodeCount": null, "minBayesianRating": null },
+    { "id": "binge_series", "label": "Binge Series", "mediaTypes": ["series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": 8, "minBayesianRating": null },
+    { "id": "movie_night", "label": "Movie Night", "mediaTypes": ["movie"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": 7.0 },
+    { "id": "hidden_gems", "label": "Hidden Gems", "mediaTypes": ["movie", "series"], "animeOnly": false, "maxEpisodeRuntimeMin": null, "minEpisodeCount": null, "minBayesianRating": 7.2 }
+  ],
   "quotas": {
     "autoSentinel": -1,
     "autoSeriesFallbackPct": 50,
@@ -254,6 +297,102 @@
         "excludedFromTasteProfile": true,
         "excludedFromCandidates": true
       }
+    },
+    {
+      "id": "continuing_anime_new_episodes_after_90d_hiatus_ignoring_s00_specials",
+      "description": "Previously completed series with new regular episodes in last 30/60d qualify even after >45d hiatus, while S00 specials and early drops do not.",
+      "series": [
+        {
+          "title": "Long-Arc Anime",
+          "isAnime": true,
+          "isFavorite": false,
+          "lastPlayedDaysAgo": 95,
+          "playedRegularEpisodes": 24,
+          "totalRegularEpisodes": 26,
+          "maxEpisodePlayCount": 1,
+          "newRegularEpisodes": [
+            { "season": 2, "episode": 1, "addedDaysAgo": 4, "premiereDaysAgo": 5 },
+            { "season": 2, "episode": 2, "addedDaysAgo": 1, "premiereDaysAgo": 1 }
+          ],
+          "newSpecialEpisodes": [],
+          "expectedEligible": true,
+          "expectedNewCount": 2,
+          "expectedWindowDays": 60
+        },
+        {
+          "title": "Dropped Thriller",
+          "isAnime": false,
+          "isFavorite": false,
+          "lastPlayedDaysAgo": 95,
+          "playedRegularEpisodes": 1,
+          "totalRegularEpisodes": 12,
+          "maxEpisodePlayCount": 1,
+          "newRegularEpisodes": [
+            { "season": 1, "episode": 12, "addedDaysAgo": 3, "premiereDaysAgo": 4 }
+          ],
+          "newSpecialEpisodes": [],
+          "expectedEligible": false,
+          "expectedNewCount": 0
+        },
+        {
+          "title": "Specials Only Update",
+          "isAnime": true,
+          "isFavorite": true,
+          "lastPlayedDaysAgo": 20,
+          "playedRegularEpisodes": 12,
+          "totalRegularEpisodes": 12,
+          "maxEpisodePlayCount": 2,
+          "newRegularEpisodes": [],
+          "newSpecialEpisodes": [
+            { "season": 0, "episode": 1, "addedDaysAgo": 2, "premiereDaysAgo": 2 }
+          ],
+          "expectedEligible": false,
+          "expectedNewCount": 0
+        }
+      ]
+    },
+    {
+      "id": "proportional_library_weighting_and_silo_emby_dedup",
+      "description": "Soft-proportional library weighting excludes non-video libraries and marks mirror libraries dedup_only while keeping unique secondary gems eligible.",
+      "libraries": [
+        { "name": "Movies", "collectionType": "movies", "watchedEpisodes": 0, "watchedMovies": 20, "expectedMode": "primary", "expectedEffectiveShare": 0.1917 },
+        { "name": "Series", "collectionType": "tvshows", "watchedEpisodes": 120, "watchedMovies": 0, "expectedMode": "primary", "expectedEffectiveShare": 0.2625 },
+        { "name": "Anime", "collectionType": "tvshows", "watchedEpisodes": 280, "watchedMovies": 0, "expectedMode": "primary", "expectedEffectiveShare": 0.5458 },
+        { "name": "Movies (Silo)", "collectionType": "movies", "watchedEpisodes": 0, "watchedMovies": 2, "expectedMode": "dedup_only", "expectedEffectiveShare": 0.02 },
+        { "name": "Movies (Emby)", "collectionType": "movies", "watchedEpisodes": 0, "watchedMovies": 0, "expectedMode": "dedup_only", "expectedEffectiveShare": 0.02 },
+        { "name": "Books and Mangas", "collectionType": "books", "watchedEpisodes": 0, "watchedMovies": 0, "expectedMode": "excluded", "expectedEffectiveShare": 0.0 },
+        { "name": "Playlists", "collectionType": "playlists", "watchedEpisodes": 0, "watchedMovies": 0, "expectedMode": "excluded", "expectedEffectiveShare": 0.0 }
+      ]
+    },
+    {
+      "id": "rewatch_depth_and_era_length_affinity_curve",
+      "description": "Series rewatch depth rewards multi-play series; era and episode-count curves smoothly reward titles aligned with user quantiles.",
+      "rewatchInput": {
+        "maxPlayCount": 3,
+        "rewatchEpisodeCount": 24,
+        "expectedRewatchBonus": 35.0
+      },
+      "eraCurve": {
+        "p25Year": 2016,
+        "medianYear": 2021,
+        "p75Year": 2024,
+        "candidateExactMedianYear": 2021,
+        "expectedExactMedianBonus": 3.0,
+        "candidateFarOldYear": 1995,
+        "expectedFarOldBonus": -2.0
+      },
+      "lengthCurve": {
+        "medianEpisodes": 24,
+        "candidateAtMedianEpisodes": 24,
+        "expectedAtMedianBonus": 3.0,
+        "candidateTinyEpisodes": 2,
+        "expectedTinyBonus": -1.3
+      }
+    },
+    {
+      "id": "activity_adaptive_refresh_decay_and_dormant_pause",
+      "description": "Cross-reference shared/ai-spec/omniroute-spec.json adaptiveRefreshPolicy testVectors for refresh gating.",
+      "specRef": "../ai-spec/omniroute-spec.json#/testVectors/0"
     }
   ]
 }

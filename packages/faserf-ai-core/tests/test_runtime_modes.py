@@ -19,7 +19,7 @@ from faserf_ai_core import (
 
 
 def test_package_version_and_exports() -> None:
-    assert faserf_ai_core.__version__ == "8.9.0"
+    assert faserf_ai_core.__version__ == "11.1.0"
     for name in (
         "SystemMode",
         "OperationMode",

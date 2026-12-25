@@ -1,0 +1,75 @@
+"""Cross-language recommendation engine v2.0 aligned with ``recommendation-spec.json``."""
+
+from __future__ import annotations
+
+from .analyzer import (
+    ContinuingSeriesDetector,
+    ProportionalLibraryWeighter,
+    WatchDepthAnalyzer,
+)
+from .helpers import (
+    clean_display_title,
+    expand_canonical_genres,
+    has_excluded_tag,
+    has_noise_genre,
+    is_likely_anime,
+    is_noise_genre,
+    is_series_media_type,
+    map_tmdb_genre_ids,
+    normalize_franchise_key,
+    normalize_title_key,
+)
+from .models import (
+    DEFAULT_EVENING_PRESETS,
+    DEFAULT_NOISE_GENRES,
+    GENRE_NORMALIZATION,
+    TMDB_GENRE_MAP,
+    ContinuingSeriesInput,
+    ContinuingSeriesMatch,
+    EpisodeRelease,
+    EveningPreset,
+    LibraryEngagementInput,
+    LibraryWeightResult,
+    RankedRecommendation,
+    RecommendationCandidate,
+    RecommendationProfileConfig,
+    ResolvedQuotaTargets,
+    UserTasteSummary,
+    WatchHistoryEntry,
+)
+from .scorer import EveningPresetSelector, RatioQuotaSelector, TasteScorer
+
+__all__ = [
+    "DEFAULT_EVENING_PRESETS",
+    "DEFAULT_NOISE_GENRES",
+    "GENRE_NORMALIZATION",
+    "TMDB_GENRE_MAP",
+    "ContinuingSeriesDetector",
+    "ContinuingSeriesInput",
+    "ContinuingSeriesMatch",
+    "EpisodeRelease",
+    "EveningPreset",
+    "EveningPresetSelector",
+    "LibraryEngagementInput",
+    "LibraryWeightResult",
+    "ProportionalLibraryWeighter",
+    "RankedRecommendation",
+    "RatioQuotaSelector",
+    "RecommendationCandidate",
+    "RecommendationProfileConfig",
+    "ResolvedQuotaTargets",
+    "TasteScorer",
+    "UserTasteSummary",
+    "WatchDepthAnalyzer",
+    "WatchHistoryEntry",
+    "clean_display_title",
+    "expand_canonical_genres",
+    "has_excluded_tag",
+    "has_noise_genre",
+    "is_likely_anime",
+    "is_noise_genre",
+    "is_series_media_type",
+    "map_tmdb_genre_ids",
+    "normalize_franchise_key",
+    "normalize_title_key",
+]

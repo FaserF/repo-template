@@ -1,0 +1,181 @@
+{
+  "schemaVersion": "1.0.0",
+  "description": "Canonical cross-language OmniRoute transport, resilience, caching, and activity-adaptive AI refresh contract for the FaserF fleet.",
+  "defaultBaseUrl": "http://omniroute:20128/v1",
+  "cascadeRoles": {
+    "fast": ["auto/fast", "auto/system1-router"],
+    "smart": ["auto/smart", "chat-cascade", "auto/fast"],
+    "reasoning": ["auto/reasoning", "auto/smart", "chat-cascade"],
+    "coding": ["auto/coding", "auto/smart", "auto/fast"],
+    "security": ["auto/smart", "auto/coding", "auto/fast"],
+    "vision": ["auto/vision", "auto/smart"],
+    "embed": ["auto/embed", "text-embedding-3-small"]
+  },
+  "resilience": {
+    "connectTimeoutMs": 8000,
+    "readTimeoutMs": 45000,
+    "retryStatusCodes": [429, 502, 503, 504],
+    "maxRetriesPerModel": 2,
+    "baseBackoffMs": 400,
+    "maxBackoffMs": 8000,
+    "jitterRatio": 0.25,
+    "circuitBreakerFailureThreshold": 5,
+    "circuitBreakerCooldownSeconds": 1800,
+    "negotiateMaxCompletionTokens": true,
+    "dropTemperatureOnReasoningReject": true,
+    "stripThinkTags": true,
+    "stripMarkdownFences": true,
+    "headers": {
+      "sessionSource": "X-Session-Source",
+      "cacheStrategy": "X-Cache-Strategy",
+      "failoverZeroDelay": "X-Failover-Zero-Delay"
+    }
+  },
+  "caching": {
+    "defaultTtlSeconds": 86400,
+    "moodPromptTtlSeconds": 86400,
+    "embeddingsTtlSeconds": 604800,
+    "maxEntries": 512,
+    "coalesceInFlight": true
+  },
+  "adaptiveRefreshPolicy": {
+    "activeConsumerWindowDays": 45,
+    "consumerSurfaces": [
+      "launcher_home",
+      "launcher_quick_picker",
+      "streamhub_ui",
+      "newsletter",
+      "aisearch"
+    ],
+    "excludedAccountNameSubstrings": ["e2e-test", "smoke-test", "bot-test"],
+    "skipHiddenAccounts": true,
+    "skipDisabledAccounts": true,
+    "activityDecayTiers": [
+      {
+        "tier": "active",
+        "maxInactiveDays": 3,
+        "minRefreshHours": 24,
+        "unchangedDeltaMaxHours": 72,
+        "backgroundAllowed": true
+      },
+      {
+        "tier": "moderate",
+        "maxInactiveDays": 14,
+        "minRefreshHours": 72,
+        "unchangedDeltaMaxHours": 168,
+        "backgroundAllowed": true
+      },
+      {
+        "tier": "low",
+        "maxInactiveDays": 30,
+        "minRefreshHours": 168,
+        "unchangedDeltaMaxHours": 336,
+        "backgroundAllowed": true
+      },
+      {
+        "tier": "dormant",
+        "maxInactiveDays": null,
+        "minRefreshHours": null,
+        "unchangedDeltaMaxHours": null,
+        "backgroundAllowed": false
+      }
+    ]
+  },
+  "testVectors": [
+    {
+      "id": "adaptive_refresh_decisions",
+      "cases": [
+        {
+          "name": "hidden_or_test_account",
+          "isHidden": false,
+          "isDisabled": false,
+          "username": "e2e-test",
+          "lastActivityDaysAgo": 0.5,
+          "lastFeatureAccessDaysAgo": 1.0,
+          "hasCache": true,
+          "cacheAgeHours": 100.0,
+          "watchedItemsDelta": 5,
+          "dismissalsDelta": 0,
+          "profileHashChanged": true,
+          "expectedDecision": "skip_excluded_account",
+          "expectedTier": "excluded"
+        },
+        {
+          "name": "non_consumer_skipped",
+          "isHidden": false,
+          "isDisabled": false,
+          "username": "guest",
+          "lastActivityDaysAgo": 1.0,
+          "lastFeatureAccessDaysAgo": 60.0,
+          "hasCache": false,
+          "cacheAgeHours": null,
+          "watchedItemsDelta": 0,
+          "dismissalsDelta": 0,
+          "profileHashChanged": true,
+          "expectedDecision": "skip_unused_feature",
+          "expectedTier": "active"
+        },
+        {
+          "name": "active_unchanged_delta_reuses_cache",
+          "isHidden": false,
+          "isDisabled": false,
+          "username": "alice",
+          "lastActivityDaysAgo": 1.0,
+          "lastFeatureAccessDaysAgo": 1.0,
+          "hasCache": true,
+          "cacheAgeHours": 36.0,
+          "watchedItemsDelta": 0,
+          "dismissalsDelta": 0,
+          "profileHashChanged": false,
+          "expectedDecision": "skip_unchanged_delta",
+          "expectedTier": "active"
+        },
+        {
+          "name": "active_with_delta_refreshes",
+          "isHidden": false,
+          "isDisabled": false,
+          "username": "alice",
+          "lastActivityDaysAgo": 1.0,
+          "lastFeatureAccessDaysAgo": 1.0,
+          "hasCache": true,
+          "cacheAgeHours": 26.0,
+          "watchedItemsDelta": 2,
+          "dismissalsDelta": 0,
+          "profileHashChanged": true,
+          "expectedDecision": "refresh",
+          "expectedTier": "active"
+        },
+        {
+          "name": "moderate_cooldown_blocks_early_refresh",
+          "isHidden": false,
+          "isDisabled": false,
+          "username": "bob",
+          "lastActivityDaysAgo": 8.0,
+          "lastFeatureAccessDaysAgo": 4.0,
+          "hasCache": true,
+          "cacheAgeHours": 48.0,
+          "watchedItemsDelta": 1,
+          "dismissalsDelta": 0,
+          "profileHashChanged": true,
+          "expectedDecision": "skip_decay_cooldown",
+          "expectedTier": "moderate"
+        },
+        {
+          "name": "dormant_user_paused",
+          "isHidden": false,
+          "isDisabled": false,
+          "username": "carol",
+          "lastActivityDaysAgo": 40.0,
+          "lastFeatureAccessDaysAgo": 5.0,
+          "hasCache": true,
+          "cacheAgeHours": 900.0,
+          "watchedItemsDelta": 0,
+          "dismissalsDelta": 0,
+          "profileHashChanged": false,
+          "expectedDecision": "skip_dormant_paused",
+          "expectedTier": "dormant"
+        }
+      ]
+    }
+  ]
+}
