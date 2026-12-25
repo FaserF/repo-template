@@ -21,6 +21,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -309,10 +311,13 @@ class CastLoopbackTransportTest {
             assertEquals(CastItem.TYPE_VIDEO, ack.itemType)
 
             val transferCmd = CastCommand.RequestTransferOut("phone-hub", "Hub Phone")
-            assertTrue(client.sendCommand(transferCmd).isSuccess)
-            val transferEvt = withTimeout(15_000L) {
-                client.events.first { it is CastEvent.TransferState } as CastEvent.TransferState
+            val transferDeferred = async(start = CoroutineStart.UNDISPATCHED) {
+                withTimeout(15_000L) {
+                    client.events.first { it is CastEvent.TransferState } as CastEvent.TransferState
+                }
             }
+            assertTrue(client.sendCommand(transferCmd).isSuccess)
+            val transferEvt = transferDeferred.await()
             assertEquals(transferCmd, transferOutReceived.get())
             assertTrue(transferEvt.payloadJson.contains("phone-hub"))
         } finally {
