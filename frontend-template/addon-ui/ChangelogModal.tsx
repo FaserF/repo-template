@@ -58,7 +58,7 @@ export function ChangelogModal({
                   <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-100">
                     <Sparkles
                       className="h-3.5 w-3.5"
-                      style={{ color: "var(--faserf-accent, #03a9f4)" }}
+                      style={{ color: "var(--faserf-accent)" }}
                     />
                     {entry.version}
                     {entry.prerelease && (
@@ -89,7 +89,7 @@ export function ChangelogModal({
                         href={entry.htmlUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-block text-xs text-[var(--faserf-accent,#38bdf8)] hover:underline"
+                        className="inline-block text-xs text-[var(--faserf-accent)] hover:underline"
                       >
                         View on GitHub ↗
                       </a>

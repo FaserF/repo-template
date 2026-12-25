@@ -7,11 +7,29 @@
   <meta name="color-scheme" content="dark light" />
   <link rel="manifest" href="/pages-template/manifest.webmanifest" />
   <style>
-    :root { color-scheme: dark light; font-family: system-ui, -apple-system, sans-serif; --faserf-tap-min: 44px; }
-    body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: max(1.5rem, env(safe-area-inset-top, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)) max(1.5rem, env(safe-area-inset-bottom, 0px)) max(1.5rem, env(safe-area-inset-left, 0px)); background: #0b0e14; color: #f3f6fb; }
-    @media (prefers-color-scheme: light) { body { background: #f5f8fc; color: #0f172a; } }
-    main { max-width: 32rem; padding: 2rem; border-radius: 18px; border: 1px solid rgba(148,163,184,0.28); text-align: center; }
-    a.retry { display: inline-flex; align-items: center; justify-content: center; min-height: var(--faserf-tap-min, 44px); padding: 0 1.25rem; border-radius: 999px; background: #03a9f4; color: #0b0e14; text-decoration: none; font-weight: 700; margin-top: 1rem; }
+    :root {
+      color-scheme: dark light;
+      font-family: system-ui, -apple-system, sans-serif;
+      --faserf-tap-min: 44px;
+      --_bg: var(--faserf-bg, #09090b);
+      --_surface: var(--faserf-surface, #111113);
+      --_text: var(--faserf-text, #fafafa);
+      --_border: var(--faserf-border, rgba(255, 255, 255, 0.12));
+      --_accent: var(--faserf-accent, oklch(0.58 0.17 265));
+      --_on-accent: var(--faserf-on-accent, #09090b);
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --_bg: var(--faserf-bg, #fafafa);
+        --_surface: var(--faserf-surface, #ffffff);
+        --_text: var(--faserf-text, #09090b);
+        --_border: var(--faserf-border, rgba(9, 9, 11, 0.12));
+        --_on-accent: var(--faserf-on-accent, #09090b);
+      }
+    }
+    body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: max(1.5rem, env(safe-area-inset-top, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)) max(1.5rem, env(safe-area-inset-bottom, 0px)) max(1.5rem, env(safe-area-inset-left, 0px)); background: var(--_bg); color: var(--_text); }
+    main { max-width: 32rem; padding: 2rem; border-radius: 18px; background: var(--_surface); border: 1px solid var(--_border); text-align: center; }
+    a.retry { display: inline-flex; align-items: center; justify-content: center; min-height: var(--faserf-tap-min, 44px); padding: 0 1.25rem; border-radius: 999px; background: var(--_accent); color: var(--_on-accent); text-decoration: none; font-weight: 700; margin-top: 1rem; }
     a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
     footer { max-width: 36rem; text-align: center; font-size: 0.8rem; opacity: 0.8; line-height: 1.5; }
     footer a { color: inherit; }

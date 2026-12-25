@@ -16,7 +16,7 @@
     display: block;
     box-sizing: border-box;
     font-family: var(--faserf-font-sans, "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif);
-    color: var(--faserf-text, #f3f6fb);
+    color: var(--faserf-text, #fafafa);
   }
 
   faserf-skeleton {
@@ -39,8 +39,8 @@
     padding: 0;
     border: 1px solid var(--faserf-border, rgba(127, 127, 127, 0.25));
     border-radius: var(--faserf-radius-xl, 24px);
-    background: var(--faserf-surface, #141923);
-    color: var(--faserf-text, #f3f6fb);
+    background: var(--faserf-surface, #111113);
+    color: var(--faserf-text, #fafafa);
     box-shadow: var(--faserf-shadow-4, 0 24px 64px rgba(0, 0, 0, 0.45));
     max-width: min(36rem, calc(100vw - 2rem));
     width: 100%;
@@ -80,7 +80,7 @@
   }
 
   :is(:user-invalid, .user-invalid-fallback) {
-    border-color: var(--faserf-err, #ef4444);
+    border-color: var(--faserf-err);
   }
 
   dialog.faserf-dialog:focus-visible {
@@ -93,8 +93,8 @@
     padding: var(--faserf-space-2xs, 0.25rem);
     border-radius: var(--faserf-radius-md, 14px);
     border: 1px solid var(--faserf-border, rgba(127, 127, 127, 0.25));
-    background: var(--faserf-surface-2, #18202c);
-    color: var(--faserf-text, #f3f6fb);
+    background: var(--faserf-surface-2, #18181b);
+    color: var(--faserf-text, #fafafa);
     box-shadow: var(--faserf-shadow-3, 0 18px 44px rgba(0, 0, 0, 0.35));
     min-width: 10rem;
   }

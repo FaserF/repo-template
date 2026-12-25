@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const tokensPath = path.join(__dirname, "faserf-tokens.json");
 const tokens = JSON.parse(fs.readFileSync(tokensPath, "utf-8"));
-const ANDROID_DS_TOKENS_DIR = path.resolve(
+const ANDROID_DESIGN_TOKENS_DIR = path.resolve(
   __dirname,
-  "../../android-packages/compose-designsystem/src/main/kotlin/de/faserf/designsystem/tokens"
+  "../../android-packages/design-tokens/src/main/kotlin/de/faserf/designsystem/tokens"
 );
 
 interface OklchColor {
@@ -83,7 +83,7 @@ function contrastRatio(fgColor: string, bgColor: string): number {
 
 const THEMES = ["light", "dark", "oled"] as const;
 const ECOS = ["ha", "jellyfin", "infra", "app", "nexscore", "switchcraft"] as const;
-const BRANDS = ["indigo-emerald", "navy-cyan", "fintech", "media", "infra"] as const;
+const BRANDS = ["indigo-emerald", "navy-cyan", "fintech", "media", "infra", "coral"] as const;
 
 for (const themeName of THEMES) {
   const baseTheme = themeName === "oled" ? tokens.color.theme.dark : tokens.color.theme[themeName];
@@ -181,38 +181,65 @@ test("Fluid type scale uses clamp() and density tokens are defined", () => {
   assert.match(baseCss, /font-variant-numeric:\s*tabular-nums/);
 });
 
-test("v10.0.0 generated files preserve 3-tier surfaces, drop legacy selectors, and emit Compose tokens", () => {
-  assert.equal(tokens.meta.version, "10.0.0");
+test("v11.0.0 generated files preserve 3-tier surfaces, emit springs, OLED_ZERO_BLUR, and pure-JVM design-tokens", () => {
+  assert.equal(tokens.meta.version, "11.0.0");
   const tokensCss = fs.readFileSync(path.join(__dirname, "faserf-tokens.css"), "utf-8");
   const themesCss = fs.readFileSync(path.join(__dirname, "faserf-themes.css"), "utf-8");
+  const tailwindCss = fs.readFileSync(path.join(__dirname, "faserf-tailwind.css"), "utf-8");
   const baseCss = fs.readFileSync(path.join(__dirname, "faserf-base.css"), "utf-8");
   const haTokensTs = fs.readFileSync(path.resolve(__dirname, "../ha-ui/tokens.css.ts"), "utf-8");
+  const uiCoreTokensTs = fs.readFileSync(path.resolve(__dirname, "../ui-core/src/tokens.generated.ts"), "utf-8");
   const dart = fs.readFileSync(path.join(__dirname, "faserf_tokens.dart"), "utf-8");
-  const colorKt = fs.readFileSync(path.join(ANDROID_DS_TOKENS_DIR, "FaserfColorTokens.kt"), "utf-8");
-  const motionKt = fs.readFileSync(path.join(ANDROID_DS_TOKENS_DIR, "FaserfMotionTokens.kt"), "utf-8");
-  const glassKt = fs.readFileSync(path.join(ANDROID_DS_TOKENS_DIR, "FaserfGlassTokens.kt"), "utf-8");
-  const tvKt = fs.readFileSync(path.join(ANDROID_DS_TOKENS_DIR, "FaserfTvTokens.kt"), "utf-8");
+  const colorKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfColorTokens.kt"), "utf-8");
+  const brandKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfBrandTokens.kt"), "utf-8");
+  const spaceKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfSpaceTokens.kt"), "utf-8");
+  const radiusKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfRadiusTokens.kt"), "utf-8");
+  const typoKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfTypographyTokens.kt"), "utf-8");
+  const motionKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfMotionTokens.kt"), "utf-8");
+  const glassKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfGlassTokens.kt"), "utf-8");
+  const tvKt = fs.readFileSync(path.join(ANDROID_DESIGN_TOKENS_DIR, "FaserfTvTokens.kt"), "utf-8");
 
   assert.match(tokensCss, /@layer faserf\.tokens, faserf\.base, faserf\.components, faserf\.utilities;/);
   assert.doesNotMatch(tokensCss, /--faserf-surface-2:\s*var\(--faserf-surface\)/);
   assert.doesNotMatch(tokensCss, /\[data-amoled="true"\]/);
   assert.doesNotMatch(tokensCss, /"Inter"/);
   assert.match(tokensCss, /IBM Plex Sans Variable/);
+  assert.match(tokensCss, /--faserf-spring-player-sheet:\s*linear\(/);
+  assert.match(tokensCss, /--faserf-mesh-1:/);
+  assert.match(tokensCss, /--faserf-ease-nonlinear:/);
+  assert.match(tokensCss, /--faserf-ease-menu:/);
+  assert.match(tokensCss, /--faserf-success:/);
+  assert.match(tokensCss, /--faserf-warning:/);
+  assert.match(tokensCss, /--faserf-danger:/);
   assert.match(themesCss, /\[data-faserf-eco="nexscore"\]/);
   assert.match(themesCss, /\[data-faserf-eco="switchcraft"\]/);
   for (const brand of BRANDS) {
     assert.match(themesCss, new RegExp(`\\[data-faserf-brand="${brand}"\\]`));
   }
+  assert.match(themesCss, /--faserf-spring-player-sheet:\s*linear\(/);
+  assert.match(themesCss, /\[data-faserf-oled\][\s\S]*--faserf-glass-blur:\s*0px/);
+  assert.match(themesCss, /backdrop-filter:\s*none !important/);
   assert.match(themesCss, /@media \(forced-colors: active\)/);
   assert.match(themesCss, /@media \(prefers-contrast: more\)/);
+  assert.match(tailwindCss, /@theme inline/);
+  assert.match(tailwindCss, /--color-accent:\s*var\(--faserf-accent\)/);
   assert.match(baseCss, /@layer faserf\.base/);
   assert.match(baseCss, /:focus-visible/);
   assert.doesNotMatch(baseCss, /outline:\s*none/i);
   assert.doesNotMatch(haTokensTs, /#[0-9a-fA-F]{3,8}/);
   assert.match(haTokensTs, /:host\(:not\(\[data-faserf-eco\]\)\)/);
-  assert.match(dart, /FaserF Design Tokens v10\.0\.0/);
-  assert.match(colorKt, /FaserF Design Tokens v10\.0\.0/);
+  assert.match(uiCoreTokensTs, /FASERF_PHYSICS_SPRINGS/);
+  assert.match(uiCoreTokensTs, /tier3Agsl/);
+  assert.match(uiCoreTokensTs, /tier0OledPure/);
+  assert.match(dart, /FaserF Design Tokens v11\.0\.0/);
+  assert.match(colorKt, /FaserF Design Tokens v11\.0\.0/);
+  assert.doesNotMatch(colorKt, /androidx\.compose/);
+  assert.match(brandKt, /object FaserfBrandPresets/);
+  assert.match(spaceKt, /object FaserfSpaceTokens/);
+  assert.match(radiusKt, /object FaserfRadiusTokens/);
+  assert.match(typoKt, /object FaserfTypographyTokens/);
   assert.match(motionKt, /object FaserfMotionTokens/);
-  assert.match(glassKt, /object FaserfGlassTokens/);
+  assert.match(glassKt, /Tier3AgslBlurDp/);
+  assert.match(glassKt, /Tier0OledPureSurfaceArgb/);
   assert.match(tvKt, /object FaserfTvTokens/);
 });

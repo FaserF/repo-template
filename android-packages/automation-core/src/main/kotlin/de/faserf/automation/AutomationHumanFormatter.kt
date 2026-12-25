@@ -72,6 +72,17 @@ object AutomationHumanFormatter {
                     if (de) "Bildschirm aus" else "Screen turned off"
                 }
             TriggerSpec.BootCompleted -> if (de) "Gerät gestartet" else "Device started"
+            is TriggerSpec.BootOrWakeIdle -> {
+                val modes = listOfNotNull(
+                    (if (de) "Start" else "boot").takeIf { trigger.onBoot },
+                    (if (de) "Aufwachen" else "wake").takeIf { trigger.onScreenWake },
+                ).joinToString(" / ").ifBlank { if (de) "Start" else "boot" }
+                if (de) {
+                    "Nach $modes ${trigger.idleSeconds} Sek. ohne Interaktion"
+                } else {
+                    "Idle ${trigger.idleSeconds}s after $modes"
+                }
+            }
             is TriggerSpec.TimeScheduleCron ->
                 if (de) "Zeitplan: ${trigger.expression}" else "Schedule: ${trigger.expression}"
             is TriggerSpec.ShortcutOrNfcTrigger ->

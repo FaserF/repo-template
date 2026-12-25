@@ -1,9 +1,18 @@
 /**
  * Generates frontend-template/shared-tokens/faserf-themes.css (incl. HA theme bridge vars).
  */
+import { formatSpringCssVars } from "./springs.mjs";
 
-export function generateThemesCss(palette) {
+export function generateThemesCss(palette, tokens = null) {
   const { version, light, dark, oled, ecos, brands = {} } = palette;
+  const springLines = tokens ? formatSpringCssVars(tokens, "    ") : [];
+  const compactSpringBlock =
+    springLines.length > 0
+      ? `  :root {\n    /* Physical spring linear() curves */\n${Array.from(
+          { length: Math.ceil(springLines.length / 2) },
+          (_, i) => `    ${springLines[i * 2].trim()} ${springLines[i * 2 + 1]?.trim() ?? ""}`.trimEnd(),
+        ).join("\n")}\n  }\n\n`
+      : "";
   const ecoBlocks = Object.entries(ecos).map(([name, e]) => `  [data-faserf-eco="${name}"] {
     --faserf-accent-l: ${e.l};
     --faserf-accent-c: ${e.c};
@@ -85,7 +94,7 @@ export function generateThemesCss(palette) {
 }
 
 @layer faserf.tokens {
-  html[data-faserf-theme="auto"],
+${compactSpringBlock}  html[data-faserf-theme="auto"],
   [data-faserf-theme="auto"] {
     color-scheme: light dark;
     --faserf-theme-name: "FaserF Auto";
@@ -186,6 +195,30 @@ ${oledVars}
     }
   }
 
+  /* OLED_ZERO_BLUR enforcement (no GPU blur passes on true-black OLED surfaces) */
+  [data-faserf-oled],
+  [data-faserf-theme="oled"],
+  [data-theme="oled"] {
+    --faserf-glass-blur: 0px;
+    --faserf-glass-blur-heavy: 0px;
+    --faserf-nav-blur: none;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  [data-faserf-oled] .faserf-glass,
+  [data-faserf-oled] .faserf-glass-elevated,
+  [data-faserf-oled] .faserf-glass-refractive,
+  [data-faserf-theme="oled"] .faserf-glass,
+  [data-faserf-theme="oled"] .faserf-glass-elevated,
+  [data-faserf-theme="oled"] .faserf-glass-refractive,
+  [data-theme="oled"] .faserf-glass,
+  [data-theme="oled"] .faserf-glass-elevated,
+  [data-theme="oled"] .faserf-glass-refractive {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
   /* Ecosystem Accents */
 ${ecoBlocks.join("\n\n")}
 
@@ -214,8 +247,8 @@ ${brandBlocks.join("\n\n")}
     --faserf-on-accent: ${ecos.switchcraft["on-accent"].$value};
   }
   [data-faserf-accent="coral"] {
-    --faserf-accent: oklch(0.60 0.21 15);
-    --faserf-on-accent: oklch(0.99 0 0);
+    --faserf-accent: ${(brands.coral?.accent ?? ecos.switchcraft.accent).$value};
+    --faserf-on-accent: ${(brands.coral?.["on-accent"] ?? ecos.switchcraft["on-accent"]).$value};
   }
 
   /* High-Contrast Preference */

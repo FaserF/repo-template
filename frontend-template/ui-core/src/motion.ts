@@ -1,7 +1,8 @@
 /**
- * Shared FaserF v8.1 motion & focus presets derived from faserf-tokens.json.
+ * Shared FaserF v11.0 motion & focus presets derived from faserf-tokens.json.
  * Framework-agnostic; compatible directly with framer-motion / motion transitions.
  */
+export * from "./tokens.generated";
 
 export interface FaserfSpringSpec {
   type: "spring";
@@ -30,6 +31,8 @@ export const FASERF_EASINGS = {
   standard: [0.2, 0.0, 0.0, 1.0] as const,
   emphasized: [0.22, 1.0, 0.36, 1.0] as const,
   spring: [0.34, 1.56, 0.64, 1.0] as const,
+  nonlinear: [0.8, 0.0, 0.2, 1.0] as const,
+  menu: [0.2, 0.8, 0.2, 1.0] as const,
 } as const;
 
 /**

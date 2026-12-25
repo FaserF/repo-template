@@ -1,6 +1,7 @@
 /**
  * Generates frontend-template/shared-tokens/faserf-tokens.css
  */
+import { formatSpringCssVars } from "./springs.mjs";
 
 export function generateTokensCss(tokens, palette) {
   const { version, light, dark, defaultEco } = palette;
@@ -30,6 +31,14 @@ export function generateTokensCss(tokens, palette) {
   const easeLines = Object.entries(tokens.motion.ease).map(
     ([k, v]) => `    --faserf-ease-${k}: ${v.$value};`
   );
+  const springLines = formatSpringCssVars(tokens, "    ");
+  const meshLines = tokens.mesh
+    ? [
+        `    --faserf-mesh-1: ${tokens.mesh.mesh1.$value};`,
+        `    --faserf-mesh-2: ${tokens.mesh.mesh2.$value};`,
+        `    --faserf-mesh-3: ${tokens.mesh.mesh3.$value};`,
+      ]
+    : [];
   const focusLines = tokens.focus
     ? [
         `    --faserf-focus-scale: ${tokens.focus.scale.$value};`,
@@ -156,6 +165,7 @@ ${shadowLines.join("\n")}
     /* Motion */
 ${durationLines.join("\n")}
 ${easeLines.join("\n")}
+${springLines.join("\n")}
 
     /* Focus & Artwork Tokens */
 ${focusLines.join("\n")}
@@ -177,9 +187,7 @@ ${layoutLines.join("\n")}
     --faserf-glass-pill-bg: color-mix(in oklch, var(--faserf-glass-surface-3) 82%, transparent);
     --faserf-glass-pill-border: var(--faserf-glass-border-strong);
     --faserf-glass-pill-shadow: inset 0 1px 0 var(--faserf-glass-highlight), 0 16px 40px oklch(0 0 0 / 0.28);
-    --faserf-mesh-1: oklch(0.62 0.22 18 / 0.30);
-    --faserf-mesh-2: oklch(0.55 0.20 310 / 0.24);
-    --faserf-mesh-3: oklch(0.60 0.16 245 / 0.20);
+${meshLines.join("\n")}
     --faserf-density-pad: 1rem;
     --faserf-density-row: 3.25rem;
 
@@ -209,8 +217,6 @@ ${layoutLines.join("\n")}
     --faserf-spring-fast: var(--faserf-duration-fast) var(--faserf-ease-emphasized);
     --faserf-spring-slow: var(--faserf-duration-slow) var(--faserf-ease-emphasized);
     --faserf-spring-bounce: var(--faserf-ease-spring);
-    --faserf-ease-nonlinear: cubic-bezier(0.8, 0, 0.2, 1);
-    --faserf-ease-menu: cubic-bezier(0.2, 0.8, 0.2, 1);
     --faserf-sheet-bg: var(--faserf-glass-elevated);
     --faserf-sheet-shadow: 0 -10px 40px oklch(0 0 0 / 0.36);
     --faserf-fab-shadow: 0 10px 28px color-mix(in oklch, var(--faserf-accent) 36%, oklch(0 0 0 / 0.45));
@@ -219,7 +225,7 @@ ${layoutLines.join("\n")}
     --faserf-loss: var(--faserf-err);
     --faserf-loss-bg: var(--faserf-err-soft);
     --faserf-neutral-pill: color-mix(in oklch, var(--faserf-text-muted) 14%, transparent);
-    --faserf-theme-name: "FaserF v10 Auto";
+    --faserf-theme-name: "FaserF v11 Auto";
   }
 }
 

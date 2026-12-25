@@ -62,7 +62,7 @@ export function FloatingMiniPlayer({
             {artwork ? (
               <img src={artwork} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div className="grid h-full w-full place-items-center text-[var(--faserf-accent,#fa233b)]">
+              <div className="grid h-full w-full place-items-center text-[var(--faserf-accent,var(--faserf-media-accent-fallback))]">
                 <Disc3 className="h-5 w-5" />
               </div>
             )}
@@ -77,7 +77,7 @@ export function FloatingMiniPlayer({
             {subtitle && (
               <div className="flex items-center gap-1.5 truncate text-xs text-[var(--faserf-text-muted)]">
                 {isLive && (
-                  <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--faserf-accent,#fa233b)]" />
+                  <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--faserf-accent,var(--faserf-media-accent-fallback))]" />
                 )}
                 <span className="truncate">{subtitle}</span>
               </div>
@@ -100,7 +100,7 @@ export function FloatingMiniPlayer({
             type="button"
             aria-label={isPlaying ? "Pause" : "Play"}
             onClick={onTogglePlayPause}
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[var(--faserf-accent,#fa233b)] text-[var(--faserf-on-accent,#ffffff)] shadow-[0_6px_18px_color-mix(in_oklch,var(--faserf-accent,#fa233b)_40%,transparent)] transition hover:brightness-110 active:scale-95"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-[var(--faserf-accent,var(--faserf-media-accent-fallback))] text-[var(--faserf-on-accent,#fafafa)] shadow-[0_6px_18px_color-mix(in_oklch,var(--faserf-accent,var(--faserf-media-accent-fallback))_40%,transparent)] transition hover:brightness-110 active:scale-95"
           >
             {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-[1px]" />}
           </button>
@@ -124,7 +124,7 @@ export function FloatingMiniPlayer({
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-[var(--faserf-glass-border)]"
         >
           <div
-            className="h-full origin-left bg-[var(--faserf-accent,#fa233b)] transition-[transform] duration-200 ease-linear"
+            className="h-full origin-left bg-[var(--faserf-accent,var(--faserf-media-accent-fallback))] transition-[transform] duration-200 ease-linear"
             style={{ transform: `scaleX(${clamped})` }}
           />
         </div>

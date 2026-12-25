@@ -84,7 +84,7 @@ export function SchemaSettingsForm({
                 aria-label={label}
                 onClick={() => onChange(k, !checked)}
                 className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${
-                  checked ? "bg-[var(--faserf-accent,#1ed760)]" : "bg-white/20"
+                  checked ? "bg-[var(--faserf-accent)]" : "bg-white/20"
                 }`}
               >
                 <span
@@ -112,10 +112,10 @@ export function SchemaSettingsForm({
               <select
                 value={String(curVal ?? "")}
                 onChange={(e) => onChange(k, e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-[var(--faserf-accent,#1ed760)]"
+                className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-[var(--faserf-accent)]"
               >
                 {choices.map((c) => (
-                  <option key={c.value} value={c.value} className="bg-[#111] text-white">
+                  <option key={c.value} value={c.value} className="bg-[var(--faserf-surface,#111113)] text-white">
                     {c.label}
                   </option>
                 ))}
@@ -139,7 +139,7 @@ export function SchemaSettingsForm({
                   value={String(curVal ?? "")}
                   placeholder={field.placeholder || "Paste value…"}
                   onChange={(e) => onChange(k, e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none focus:border-[var(--faserf-accent,#1ed760)]"
+                  className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 font-mono text-xs text-white outline-none focus:border-[var(--faserf-accent)]"
                 />
                 <button
                   type="button"
@@ -160,7 +160,7 @@ export function SchemaSettingsForm({
             <div key={k} className="space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-white">{label}</label>
-                <span className="font-mono text-xs text-[var(--faserf-accent,#1ed760)]">{numVal}</span>
+                <span className="font-mono text-xs text-[var(--faserf-accent)]">{numVal}</span>
               </div>
               {desc && <p className="text-[11px] leading-relaxed text-white/60">{desc}</p>}
               {field.min !== undefined && field.max !== undefined ? (
@@ -171,7 +171,7 @@ export function SchemaSettingsForm({
                   step={field.step ?? 1}
                   value={numVal}
                   onChange={(e) => onChange(k, Number(e.target.value))}
-                  className="w-full accent-[var(--faserf-accent,#1ed760)]"
+                  className="w-full accent-[var(--faserf-accent)]"
                 />
               ) : (
                 <input
@@ -181,7 +181,7 @@ export function SchemaSettingsForm({
                   step={field.step}
                   value={String(curVal ?? "")}
                   onChange={(e) => onChange(k, e.target.value === "" ? "" : Number(e.target.value))}
-                  className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-[var(--faserf-accent,#1ed760)]"
+                  className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-[var(--faserf-accent)]"
                 />
               )}
             </div>
@@ -204,7 +204,7 @@ export function SchemaSettingsForm({
               value={String(curVal ?? "")}
               placeholder={field.placeholder || ""}
               onChange={(e) => onChange(k, e.target.value)}
-              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-[var(--faserf-accent,#1ed760)]"
+              className="w-full rounded-xl border border-white/15 bg-black/60 px-3 py-2 text-xs text-white outline-none focus:border-[var(--faserf-accent)]"
             />
           </div>
         );

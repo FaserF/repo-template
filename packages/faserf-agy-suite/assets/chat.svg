@@ -1,26 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
   <defs>
     <radialGradient id="topAura" cx="14%" cy="6%" r="50%">
-      <stop offset="0%" stop-color="#3b5bdb" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#070b14" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#4873de" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
     </radialGradient>
     <radialGradient id="botAura" cx="90%" cy="94%" r="48%">
-      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.12"/>
-      <stop offset="100%" stop-color="#070b14" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#59bbfb" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="cShell" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0.26"/>
-      <stop offset="50%" stop-color="#3b5bdb" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#0e1422" stop-opacity="0.92"/>
+      <stop offset="50%" stop-color="#4873de" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#111114" stop-opacity="0.92"/>
     </linearGradient>
     <linearGradient id="cEdge" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58"/>
-      <stop offset="55%" stop-color="#6d8dff" stop-opacity="0.46"/>
-      <stop offset="100%" stop-color="#56b6c2" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#88afff" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#51cec7" stop-opacity="0.34"/>
     </linearGradient>
     <linearGradient id="cBeam" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#56b6c2" stop-opacity="0.26"/>
-      <stop offset="100%" stop-color="#3b5bdb" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#51cec7" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#4873de" stop-opacity="0"/>
     </linearGradient>
     <pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse">
       <circle cx="1.2" cy="1.2" r="0.8" fill="#ffffff" fill-opacity="0.030"/>
@@ -47,38 +47,37 @@
       }
     </style>
   </defs>
-  <rect width="1600" height="900" fill="#070b14"/>
+  <rect width="1600" height="900" fill="#09090b"/>
   <rect width="1600" height="900" fill="url(#topAura)"/>
   <rect width="1600" height="900" fill="url(#botAura)"/>
   <rect width="1600" height="900" fill="url(#dots)"/>
 
-  <!-- Visible Zero-G sidekick gliding along right chat margin (clear of reading column) -->
   <g transform="translate(1365 610)" opacity="0.68">
     <g class="cBot">
       <polygon points="-22,26 22,26 38,68 -38,68" fill="url(#cBeam)"/>
-      <g transform="translate(-14 42)"><rect class="cCube1" x="-3.5" y="-3.5" width="7" height="7" rx="1.5" fill="#7dd3fc"/></g>
-      <g transform="translate(14 46)"><rect class="cCube2" x="-3" y="-3" width="6" height="6" rx="1.5" fill="#56b6c2"/></g>
-      <ellipse cx="0" cy="30" rx="40" ry="9" fill="none" stroke="#56b6c2" stroke-opacity="0.52" stroke-width="1.6" stroke-dasharray="18 8"/>
+      <g transform="translate(-14 42)"><rect class="cCube1" x="-3.5" y="-3.5" width="7" height="7" rx="1.5" fill="#59bbfb"/></g>
+      <g transform="translate(14 46)"><rect class="cCube2" x="-3" y="-3" width="6" height="6" rx="1.5" fill="#51cec7"/></g>
+      <ellipse cx="0" cy="30" rx="40" ry="9" fill="none" stroke="#51cec7" stroke-opacity="0.52" stroke-width="1.6" stroke-dasharray="18 8"/>
       <g transform="translate(-38 2)"><rect class="cFinL" x="-10" y="-4.5" width="13" height="9" rx="4.5" fill="url(#cShell)" stroke="url(#cEdge)" stroke-width="1.2"/></g>
       <g transform="translate(38 2)"><rect class="cFinR" x="-3" y="-4.5" width="13" height="9" rx="4.5" fill="url(#cShell)" stroke="url(#cEdge)" stroke-width="1.2"/></g>
       <g transform="scale(0.74)">
         <path d="M -46 6 C -46 -34 -26 -48 0 -48 C 26 -48 46 -34 46 6 C 46 28 28 38 0 38 C -28 38 -46 28 -46 6 Z" fill="url(#cShell)" stroke="url(#cEdge)" stroke-width="2.2"/>
-        <rect x="-34" y="-22" width="68" height="30" rx="15" fill="#040812" fill-opacity="0.94" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
-        <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.48"/>
-        <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.48"/>
+        <rect x="-34" y="-22" width="68" height="30" rx="15" fill="#010203" fill-opacity="0.94" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
+        <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="#f171b4" fill-opacity="0.48"/>
+        <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="#f171b4" fill-opacity="0.48"/>
         <g class="cEyes">
-          <ellipse cx="-14" cy="-9" rx="5.2" ry="6.5" fill="#56b6c2"/>
+          <ellipse cx="-14" cy="-9" rx="5.2" ry="6.5" fill="#51cec7"/>
           <circle cx="-12.5" cy="-11.5" r="2" fill="#ffffff"/>
-          <ellipse cx="14" cy="-9" rx="5.2" ry="6.5" fill="#56b6c2"/>
+          <ellipse cx="14" cy="-9" rx="5.2" ry="6.5" fill="#51cec7"/>
           <circle cx="15.5" cy="-11.5" r="2" fill="#ffffff"/>
-          <path d="M -5 -1 Q 0 4 5 -1" fill="none" stroke="#56b6c2" stroke-width="1.8" stroke-linecap="round"/>
+          <path d="M -5 -1 Q 0 4 5 -1" fill="none" stroke="#51cec7" stroke-width="1.8" stroke-linecap="round"/>
         </g>
-        <path d="M -10 20 L 0 12 L 10 20" fill="none" stroke="#eef2f9" stroke-opacity="0.86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M -10 20 L 0 12 L 10 20" fill="none" stroke="#fafafa" stroke-opacity="0.86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
         <g>
-      <path d="M -42 -28 Q 0 -68 42 -28 Z" fill="#3b5bdb" stroke="#93c5fd" stroke-width="1.5"/>
-      <rect x="-46" y="-34" width="92" height="11" rx="5.5" fill="#e2e8f0" fill-opacity="0.94"/>
-      <circle cx="0" cy="-60" r="7.5" fill="#f8fafc"/>
-      <path d="M -38 26 Q 0 42 38 26" fill="none" stroke="#7dd3fc" stroke-width="7.5" stroke-linecap="round"/>
+      <path d="M -42 -28 Q 0 -68 42 -28 Z" fill="#4873de" stroke="#a4e7ff" stroke-width="1.5"/>
+      <rect x="-46" y="-34" width="92" height="11" rx="5.5" fill="#e6e6e6" fill-opacity="0.94"/>
+      <circle cx="0" cy="-60" r="7.5" fill="#fafafa"/>
+      <path d="M -38 26 Q 0 42 38 26" fill="none" stroke="#59bbfb" stroke-width="7.5" stroke-linecap="round"/>
     </g>
       </g>
     </g>

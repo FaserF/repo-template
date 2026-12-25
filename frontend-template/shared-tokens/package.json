@@ -17,7 +17,9 @@
     "./tokens.css": "./faserf-tokens.css",
     "./faserf-tokens.css": "./faserf-tokens.css",
     "./themes.css": "./faserf-themes.css",
+    "./tailwind.css": "./faserf-tailwind.css",
     "./base.css": "./faserf-base.css",
+    "./oklch": "./oklch.ts",
     "./meta": "./faserf-meta.json",
     "./fonts/*": "./fonts/*",
     "./dart": "./faserf_tokens.dart"
@@ -26,8 +28,10 @@
     "faserf-tokens.json",
     "faserf-tokens.css",
     "faserf-themes.css",
+    "faserf-tailwind.css",
     "faserf-base.css",
     "faserf-meta.json",
+    "oklch.ts",
     "faserf_tokens.dart",
     "README.md",
     "fonts/"

@@ -10,14 +10,14 @@ export const HA_PANEL_SHELL_CSS = `
     background: var(--primary-background-color, Canvas);
     color: var(--primary-text-color, CanvasText);
     font-family: var(--paper-font-body1_-_font-family, Roboto, system-ui, -apple-system, sans-serif);
-    --accent: var(--primary-color, #03a9f4);
+    --accent: var(--primary-color, var(--faserf-accent, oklch(0.60 0.15 240)));
     --surface: var(--ha-card-background, var(--card-background-color, Canvas));
     --surface-2: var(--secondary-background-color, rgba(127, 127, 127, 0.08));
     --border: var(--divider-color, rgba(127, 127, 127, 0.22));
     --muted: var(--secondary-text-color, color-mix(in srgb, CanvasText 62%, transparent));
-    --pos: var(--success-color, #10b981);
-    --neg: var(--error-color, #ef4444);
-    --warn: var(--warning-color, #f59e0b);
+    --pos: var(--success-color, var(--faserf-ok, oklch(0.72 0.16 150)));
+    --neg: var(--error-color, var(--faserf-err, oklch(0.68 0.19 25)));
+    --warn: var(--warning-color, var(--faserf-warn, oklch(0.79 0.16 75)));
     --card-radius: var(--ha-card-border-radius, 12px);
   }
   * { box-sizing: border-box; }

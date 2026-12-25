@@ -1,32 +1,11 @@
-/* Ecosystem accent hues (Token Contract v10) */
-:root,
-:root[data-faserf-eco="app"] {
-  --eco-accent: oklch(0.58 0.17 265);
-}
-:root[data-faserf-eco="ha"] {
-  --eco-accent: oklch(0.60 0.15 240);
-}
-:root[data-faserf-eco="jellyfin"] {
-  --eco-accent: oklch(0.55 0.20 300);
-}
-:root[data-faserf-eco="infra"] {
-  --eco-accent: oklch(0.60 0.11 190);
-}
-:root[data-faserf-eco="nexscore"] {
-  --eco-accent: oklch(0.58 0.18 295);
-}
-:root[data-faserf-eco="switchcraft"] {
-  --eco-accent: oklch(0.62 0.15 160);
-}
-
 :root {
   --sl-font: var(--faserf-font-sans, "IBM Plex Sans Variable", "IBM Plex Sans", system-ui, sans-serif);
   --sl-font-mono: var(--faserf-font-mono, "IBM Plex Mono", ui-monospace, monospace);
   --faserf-tap-min: 44px;
 
-  --sl-color-accent: var(--eco-accent, var(--faserf-accent, oklch(0.60 0.15 240)));
-  --sl-color-accent-low: color-mix(in oklch, var(--sl-color-accent) 18%, #070a0f);
-  --sl-color-accent-high: color-mix(in oklch, var(--sl-color-accent) 42%, #ffffff);
+  --sl-color-accent: var(--faserf-accent, oklch(0.58 0.17 265));
+  --sl-color-accent-low: color-mix(in oklch, var(--sl-color-accent) 18%, var(--faserf-bg, #09090b));
+  --sl-color-accent-high: color-mix(in oklch, var(--sl-color-accent) 42%, var(--faserf-text, #fafafa));
   --sl-color-text-accent: var(--sl-color-accent-high);
 
   --sl-color-bg: var(--faserf-bg);
@@ -46,7 +25,7 @@
 
 :root[data-theme="light"],
 :root[data-faserf-theme="light"] {
-  --sl-color-accent: color-mix(in oklch, var(--eco-accent) 88%, #000000);
+  --sl-color-accent: color-mix(in oklch, var(--faserf-accent) 88%, var(--faserf-text, #09090b));
   --sl-color-accent-low: var(--faserf-accent-soft);
   --sl-color-accent-high: var(--faserf-accent-text);
   --sl-color-text-accent: var(--faserf-accent-text);
@@ -114,7 +93,7 @@ header.header {
 }
 
 :root[data-theme="light"] .hero h1 {
-  background: linear-gradient(135deg, #0f172a 55%, var(--sl-color-accent));
+  background: linear-gradient(135deg, var(--faserf-text, #09090b) 55%, var(--sl-color-accent));
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -168,14 +147,14 @@ header.header {
 .faserf-md-button--primary {
   background: var(--sl-color-accent);
   border-color: var(--sl-color-accent);
-  color: var(--faserf-on-accent, #0b0e14);
+  color: var(--faserf-on-accent, #09090b);
 }
 
 :root[data-theme="light"] .faserf-md-button--primary,
 :root[data-faserf-theme="light"] .faserf-md-button--primary {
-  background: color-mix(in oklch, var(--eco-accent) 76%, #000000);
-  border-color: color-mix(in oklch, var(--eco-accent) 76%, #000000);
-  color: #ffffff;
+  background: color-mix(in oklch, var(--faserf-accent) 76%, var(--faserf-text, #09090b));
+  border-color: color-mix(in oklch, var(--faserf-accent) 76%, var(--faserf-text, #09090b));
+  color: var(--faserf-surface, #fafafa);
 }
 
 .hero .actions a:hover,
@@ -203,13 +182,13 @@ details.faserf-collapsible {
   box-shadow: var(--faserf-inner-highlight);
 }
 details.faserf-collapsible--tip {
-  border-left-color: #22c55e;
+  border-left-color: var(--faserf-ok, oklch(0.72 0.16 150));
 }
 details.faserf-collapsible--caution {
-  border-left-color: #f59e0b;
+  border-left-color: var(--faserf-warn, oklch(0.79 0.16 75));
 }
 details.faserf-collapsible--danger {
-  border-left-color: #ef4444;
+  border-left-color: var(--faserf-err, oklch(0.68 0.19 25));
 }
 details.faserf-collapsible > summary {
   cursor: pointer;

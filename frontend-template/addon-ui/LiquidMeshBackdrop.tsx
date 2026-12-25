@@ -9,9 +9,9 @@ export interface LiquidMeshBackdropProps {
   className?: string;
 }
 
-const FALLBACK_DOMINANT = "#fa233b";
-const FALLBACK_VIBRANT = "#ff375f";
-const FALLBACK_MUTED = "#5e2ca5";
+const FALLBACK_DOMINANT = "var(--faserf-media-accent-fallback)";
+const FALLBACK_VIBRANT = "var(--faserf-accent)";
+const FALLBACK_MUTED = "var(--faserf-info)";
 
 /**
  * GPU-friendly 3-orb Liquid Glass ambient mesh backdrop driven by artwork palette colors.
@@ -35,7 +35,7 @@ export function LiquidMeshBackdrop({
         aria-hidden="true"
         data-testid="liquid-mesh-backdrop"
         data-intensity="oled"
-        className={`pointer-events-none ${posClass} z-0 bg-[#000000] transition-opacity duration-500 ease-out ${className}`}
+        className={`pointer-events-none ${posClass} z-0 bg-black transition-opacity duration-500 ease-out ${className}`}
       />
     );
   }

@@ -277,6 +277,11 @@ class AutomationEngine(
             ev.bluetoothDevice.contains(trigger.deviceNameOrAddress, ignoreCase = true)
         is TriggerSpec.ScreenLifecycle -> ev.screenOn == trigger.screenOn
         TriggerSpec.BootCompleted -> ev.isBoot
+        is TriggerSpec.BootOrWakeIdle -> {
+            val kindOk = (ev.bootOrWakeKind == "boot" && trigger.onBoot) ||
+                (ev.bootOrWakeKind == "wake" && trigger.onScreenWake)
+            kindOk && ev.bootOrWakeIdleSeconds != null && ev.bootOrWakeIdleSeconds >= trigger.idleSeconds
+        }
         is TriggerSpec.TimeScheduleCron ->
             ev.cronFiredExpression.isNotBlank() && matchesScheduleExpression(trigger.expression, ev.cronFiredExpression)
         is TriggerSpec.ShortcutOrNfcTrigger -> ev.shortcutOrNfcId == trigger.triggerId

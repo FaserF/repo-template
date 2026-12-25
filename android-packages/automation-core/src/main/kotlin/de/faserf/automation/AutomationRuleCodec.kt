@@ -85,6 +85,11 @@ internal object AutomationRuleCodec {
         is TriggerSpec.BluetoothDeviceConnected -> JSONObject().put("t", "bt").put("dev", t.deviceNameOrAddress)
         is TriggerSpec.ScreenLifecycle -> JSONObject().put("t", "screen").put("on", t.screenOn)
         TriggerSpec.BootCompleted -> JSONObject().put("t", "boot")
+        is TriggerSpec.BootOrWakeIdle -> JSONObject()
+            .put("t", "boot_idle")
+            .put("idle_s", t.idleSeconds)
+            .put("boot", t.onBoot)
+            .put("wake", t.onScreenWake)
         is TriggerSpec.TimeScheduleCron -> JSONObject().put("t", "cron").put("expr", t.expression)
         is TriggerSpec.ShortcutOrNfcTrigger -> JSONObject().put("t", "nfc").put("id", t.triggerId)
         is TriggerSpec.HaEntityStateTrigger -> JSONObject().put("t", "ha").put("eid", t.entityId).put("st", t.equalsState)
@@ -127,6 +132,11 @@ internal object AutomationRuleCodec {
             "bt" -> TriggerSpec.BluetoothDeviceConnected(o.optString("dev"))
             "screen" -> TriggerSpec.ScreenLifecycle(o.optBoolean("on", true))
             "boot" -> TriggerSpec.BootCompleted
+            "boot_idle" -> TriggerSpec.BootOrWakeIdle(
+                idleSeconds = o.optInt("idle_s", 120).coerceAtLeast(1),
+                onBoot = o.optBoolean("boot", true),
+                onScreenWake = o.optBoolean("wake", true),
+            )
             "cron" -> TriggerSpec.TimeScheduleCron(o.optString("expr"))
             "nfc" -> TriggerSpec.ShortcutOrNfcTrigger(o.optString("id"))
             "ha" -> TriggerSpec.HaEntityStateTrigger(o.optString("eid"), o.optString("st"))

@@ -2,19 +2,19 @@
 :root {
   color-scheme: dark;
   --faserf-tap-min: 44px;
-  --bg: var(--faserf-bg, #0b0e14);
-  --surface: var(--faserf-surface, #121722);
-  --surface-elev: var(--faserf-surface-2, #1a2130);
-  --border: var(--faserf-border, #252e42);
-  --border-strong: var(--faserf-border-strong, #3b4760);
-  --text: var(--faserf-text, #f3f6fc);
-  --muted: var(--faserf-text-muted, #98a6c0);
-  --accent: var(--faserf-accent, #6366f1);
-  --accent-text: var(--faserf-accent-text, #818cf8);
-  --on-accent: var(--faserf-on-accent, #ffffff);
-  --success: var(--faserf-ok, #22c55e);
-  --warning: var(--faserf-warn, #f59e0b);
-  --danger: var(--faserf-err, #ef4444);
+  --bg: var(--faserf-bg, #09090b);
+  --surface: var(--faserf-surface, #111113);
+  --surface-elev: var(--faserf-surface-2, #18181b);
+  --border: var(--faserf-border, rgba(255, 255, 255, 0.08));
+  --border-strong: var(--faserf-border-strong, rgba(255, 255, 255, 0.38));
+  --text: var(--faserf-text, #fafafa);
+  --muted: var(--faserf-text-muted, #a1a1aa);
+  --accent: var(--faserf-accent, oklch(0.58 0.17 265));
+  --accent-text: var(--faserf-accent-text, oklch(0.76 0.13 265));
+  --on-accent: var(--faserf-on-accent, #09090b);
+  --success: var(--faserf-ok, oklch(0.72 0.16 150));
+  --warning: var(--faserf-warn, oklch(0.79 0.16 75));
+  --danger: var(--faserf-err, oklch(0.68 0.19 25));
   --radius: var(--faserf-radius-md, 12px);
   --font: var(--faserf-font-sans, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
   --mono: var(--faserf-font-mono, ui-monospace, "Cascadia Code", "JetBrains Mono", monospace);
@@ -23,23 +23,23 @@
 :root[data-theme="light"],
 :root[data-faserf-theme="light"] {
   color-scheme: light;
-  --bg: var(--faserf-bg, #f5f7fb);
+  --bg: var(--faserf-bg, #fafafa);
   --surface: var(--faserf-surface, #ffffff);
-  --surface-elev: var(--faserf-surface-2, #eef2f8);
-  --border: var(--faserf-border, #d8e0ed);
-  --border-strong: var(--faserf-border-strong, #94a3b8);
-  --text: var(--faserf-text, #0f172a);
-  --muted: var(--faserf-text-muted, #475569);
-  --accent: var(--faserf-accent, #4f46e5);
-  --accent-text: var(--faserf-accent-text, #3730a3);
-  --on-accent: var(--faserf-on-accent, #ffffff);
+  --surface-elev: var(--faserf-surface-2, #f4f4f5);
+  --border: var(--faserf-border, rgba(9, 9, 11, 0.08));
+  --border-strong: var(--faserf-border-strong, rgba(9, 9, 11, 0.46));
+  --text: var(--faserf-text, #09090b);
+  --muted: var(--faserf-text-muted, #52525b);
+  --accent: var(--faserf-accent, oklch(0.58 0.17 265));
+  --accent-text: var(--faserf-accent-text, oklch(0.42 0.17 265));
+  --on-accent: var(--faserf-on-accent, #09090b);
 }
 
 :root[data-theme="dark"][data-faserf-oled] {
   color-scheme: dark;
-  --bg: #000000;
-  --surface: #0a0a0c;
-  --surface-elev: #141418;
+  --bg: var(--faserf-bg, #000000);
+  --surface: var(--faserf-surface, #111113);
+  --surface-elev: var(--faserf-surface-2, #18181b);
 }
 
 * { box-sizing: border-box; }
@@ -280,8 +280,8 @@ a:hover { text-decoration: underline; }
 .badge-warning { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 45%, transparent); }
 :root[data-theme="light"] .badge-warning,
 :root[data-faserf-theme="light"] .badge-warning {
-  color: var(--faserf-warn-text, #92400e);
-  border-color: color-mix(in srgb, #b45309 45%, transparent);
+  color: var(--faserf-warn, oklch(0.52 0.15 70));
+  border-color: color-mix(in oklch, var(--faserf-warn, oklch(0.52 0.15 70)) 45%, transparent);
 }
 .badge-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
 

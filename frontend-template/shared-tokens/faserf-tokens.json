@@ -2,8 +2,8 @@
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "meta": {
     "name": "@faserf/tokens",
-    "version": "10.0.0",
-    "description": "Single source of truth for FaserF v10.0 design tokens (W3C DTCG format)"
+    "version": "11.0.0",
+    "description": "Single source of truth for FaserF v11.0 design tokens (W3C DTCG format)"
   },
   "color": {
     "theme": {
@@ -30,6 +30,9 @@
         "info": { "$type": "color", "$value": "oklch(0.48 0.15 245)", "$description": "Info semantic color" },
         "info-soft": { "$type": "color", "$value": "oklch(0.48 0.15 245 / 0.12)", "$description": "Soft info background" },
         "on-info": { "$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on info fill" },
+        "success": { "$type": "color", "$value": "oklch(0.46 0.14 150)", "$description": "Canonical success semantic status alias" },
+        "warning": { "$type": "color", "$value": "oklch(0.52 0.15 70)", "$description": "Canonical warning semantic status alias" },
+        "danger": { "$type": "color", "$value": "oklch(0.50 0.19 25)", "$description": "Canonical danger semantic status alias" },
         "glass-bg": { "$type": "color", "$value": "oklch(1 0 0 / 0.80)", "$description": "Translucent glass surface" },
         "glass-elevated": { "$type": "color", "$value": "oklch(1 0 0 / 0.94)", "$description": "Elevated glass surface" },
         "glass-surface-1": { "$type": "color", "$value": "oklch(0.99 0.004 250 / 0.62)", "$description": "Glass tier 1 subtle surface" },
@@ -63,6 +66,9 @@
         "info": { "$type": "color", "$value": "oklch(0.72 0.14 240)", "$description": "Info semantic color" },
         "info-soft": { "$type": "color", "$value": "oklch(0.72 0.14 240 / 0.16)", "$description": "Soft info background" },
         "on-info": { "$type": "color", "$value": "oklch(0.12 0.02 240)", "$description": "Text on info fill" },
+        "success": { "$type": "color", "$value": "oklch(0.72 0.16 150)", "$description": "Canonical success semantic status alias" },
+        "warning": { "$type": "color", "$value": "oklch(0.79 0.16 75)", "$description": "Canonical warning semantic status alias" },
+        "danger": { "$type": "color", "$value": "oklch(0.68 0.19 25)", "$description": "Canonical danger semantic status alias" },
         "glass-bg": { "$type": "color", "$value": "oklch(0.19 0.018 255 / 0.74)", "$description": "Translucent glass surface" },
         "glass-elevated": { "$type": "color", "$value": "oklch(0.22 0.020 255 / 0.88)", "$description": "Elevated glass surface" },
         "glass-surface-1": { "$type": "color", "$value": "oklch(1 0 0 / 0.045)", "$description": "Glass tier 1 subtle surface" },
@@ -242,8 +248,26 @@
         "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.11 190)" },
         "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.11 190)" },
         "secondary": { "$type": "color", "$value": "oklch(0.62 0.17 150)" }
+      },
+      "coral": {
+        "$description": "Vibrant coral accent preset with WCAG AA contrast",
+        "l": 0.60,
+        "c": 0.21,
+        "h": 15,
+        "accent": { "$type": "color", "$value": "oklch(0.60 0.21 15)" },
+        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 15)" },
+        "accent-text-light": { "$type": "color", "$value": "oklch(0.45 0.19 15)" },
+        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.15 15)" },
+        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.19 15)" },
+        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.16 15)" },
+        "secondary": { "$type": "color", "$value": "oklch(0.62 0.15 245)" }
       }
     }
+  },
+  "mesh": {
+    "mesh1": { "$type": "color", "$value": "oklch(0.62 0.22 18 / 0.30)", "$description": "Ambient mesh backdrop radial stop 1" },
+    "mesh2": { "$type": "color", "$value": "oklch(0.55 0.20 310 / 0.24)", "$description": "Ambient mesh backdrop radial stop 2" },
+    "mesh3": { "$type": "color", "$value": "oklch(0.60 0.16 245 / 0.20)", "$description": "Ambient mesh backdrop radial stop 3" }
   },
   "space": {
     "3xs": { "$type": "dimension", "$value": "0.125rem" },
@@ -317,7 +341,9 @@
       "spring": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" },
       "spring-snappy": { "$type": "cubicBezier", "$value": "cubic-bezier(0.2, 1.15, 0.3, 1)" },
       "spring-fluid": { "$type": "cubicBezier", "$value": "cubic-bezier(0.22, 1, 0.36, 1)" },
-      "spring-bouncy": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" }
+      "spring-bouncy": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" },
+      "nonlinear": { "$type": "cubicBezier", "$value": "cubic-bezier(0.8, 0, 0.2, 1)" },
+      "menu": { "$type": "cubicBezier", "$value": "cubic-bezier(0.2, 0.8, 0.2, 1)" }
     }
   },
   "focus": {
@@ -358,7 +384,11 @@
     "ULTRA_LENS": { "scale": 0.33, "thinDp": 56, "largeDp": 200, "blurMin": 3.5, "blurMax": 14, "tintAlphaMin": 0.42, "tintAlphaMax": 0.6, "rimDp": 0.75, "rimAlpha": 0.9, "pressBulge": 0.35 },
     "FROST_BLUR": { "downscaleLarge": 4, "downscaleMedium": 2, "downscaleLow": 2 },
     "TV_TONAL_GLASS": { "washPx": 128, "washAlpha": 0.32, "scrimAlpha": 0.6 },
-    "OLED_ZERO_BLUR": { "surface": "#000000", "governorMs": 18 }
+    "OLED_ZERO_BLUR": { "surface": "#000000", "governorMs": 18 },
+    "tier3Agsl": { "alias": "ULTRA_LENS", "blur": "14px", "saturate": "180%", "alphaMin": 0.42, "alphaMax": 0.6, "resolutionScale": 0.33, "rimDp": 0.75, "rimAlpha": 0.9, "pressBulge": 0.35 },
+    "tier2Blur": { "alias": "FROST_BLUR", "blur": "28px", "saturate": "170%", "downscaleLarge": 4, "downscaleMedium": 2, "downscaleLow": 2 },
+    "tier1TranslucentGradient": { "alias": "TV_TONAL_GLASS", "blur": "0px", "washPx": 128, "washAlpha": 0.32, "scrimAlpha": 0.6 },
+    "tier0OledPure": { "alias": "OLED_ZERO_BLUR", "blur": "0px", "surface": "#000000", "governorMs": 18 }
   },
   "lyricsTokens": {
     "anchorRatio": 0.37,

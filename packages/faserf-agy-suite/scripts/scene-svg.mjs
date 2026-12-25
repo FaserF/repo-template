@@ -1,25 +1,86 @@
 /**
- * Pure CSS-animated SVG scene renderer for FaserF Dark v5 — Seamless Full-Canvas Zero-G.
- * No bounding boxes, full-width patrol choreography, generic i18n (EN default), proper XML escaping.
+ * Pure CSS-animated SVG scene renderer for FaserF Dark v11 — Seamless Full-Canvas Zero-G.
+ * All palette colors derived from @faserf/tokens (faserf-tokens.json + oklch.ts) — zero legacy hexes.
  */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { formatOklch, oklchToOpaqueHex, parseOklch } from "../../../frontend-template/shared-tokens/oklch.ts";
 import { buildGreetings } from "./greetings.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const tokensPath = path.resolve(__dirname, "../../../frontend-template/shared-tokens/faserf-tokens.json");
+const tokens = JSON.parse(fs.readFileSync(tokensPath, "utf8"));
+
+const dark = tokens.color.theme.dark;
+const oled = { ...dark, ...tokens.color.theme.oled };
+const light = tokens.color.theme.light;
+const eco = tokens.color.eco;
+const brand = tokens.color.brand;
+const mesh = tokens.mesh;
+
+function shiftTone(oklchStr, lDelta, cScale = 1, hDelta = 0) {
+  const c = parseOklch(oklchStr);
+  return oklchToOpaqueHex(
+    formatOklch({
+      L: Math.max(0, Math.min(1, c.L + lDelta)),
+      C: Math.max(0, c.C * cScale),
+      H: c.H + hDelta,
+      alpha: 1,
+    }),
+  );
+}
+
+const C = {
+  bgDark: oklchToOpaqueHex(dark.bg.$value),
+  bgOled: oklchToOpaqueHex(oled.bg.$value),
+  surface: oklchToOpaqueHex(dark.surface.$value),
+  surface2: oklchToOpaqueHex(dark["surface-2"].$value),
+  surfaceNavy: oklchToOpaqueHex(brand["navy-cyan"]["dark-surfaces"].bg.$value),
+  fg: oklchToOpaqueHex(dark.text.$value),
+  fgPure: oklchToOpaqueHex(light.surface.$value),
+  muted: oklchToOpaqueHex(dark["text-muted"].$value),
+  subtle: oklchToOpaqueHex(dark["text-subtle"].$value),
+  primary: oklchToOpaqueHex(eco.app.accent.$value),
+  link: oklchToOpaqueHex(eco.app["accent-text-dark"].$value),
+  sky: oklchToOpaqueHex(eco.ha["accent-text-dark"].$value),
+  skySoft: shiftTone(eco.ha["accent-text-dark"].$value, 0.14, 0.72),
+  codeFg: oklchToOpaqueHex(eco.infra["accent-text-dark"].$value),
+  violet: oklchToOpaqueHex(eco.jellyfin["accent-text-dark"].$value),
+  violetDeep: oklchToOpaqueHex(eco.jellyfin.accent.$value),
+  green: oklchToOpaqueHex(eco.nexscore.accent.$value),
+  greenSoft: oklchToOpaqueHex(eco.nexscore["accent-text-dark"].$value),
+  orange: oklchToOpaqueHex(eco.switchcraft.accent.$value),
+  orangeSoft: oklchToOpaqueHex(eco.switchcraft["accent-text-dark"].$value),
+  coral: oklchToOpaqueHex(brand.coral.accent.$value),
+  coralSoft: oklchToOpaqueHex(brand.coral["accent-text-dark"].$value),
+  warn: oklchToOpaqueHex(dark.warn.$value),
+  warnSoft: shiftTone(dark.warn.$value, 0.1, 0.9),
+  mesh1: oklchToOpaqueHex(mesh.mesh1.$value),
+  mesh2: oklchToOpaqueHex(mesh.mesh2.$value),
+  mesh3: oklchToOpaqueHex(mesh.mesh3.$value),
+  visor: shiftTone(dark.bg.$value, -0.06, 1.2, -30),
+  cloudLight: shiftTone(dark.text.$value, -0.06, 0.6),
+  cloudMid: shiftTone(dark.text.$value, -0.14, 0.8),
+  blush: shiftTone(eco.jellyfin["accent-text-dark"].$value, -0.04, 1.15, 50),
+};
 
 export const SEASONS = ["winter", "spring", "summer", "autumn"];
 export const TIMES = ["dawn", "day", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "rain", "snow", "storm", "fog"];
 
 const TIME_PALETTE = {
-  dawn:  { bg: "#080c18", meshA: "#3b5bdb", meshB: "#c084fc", meshC: "#f59e8b", moon: false, stars: false },
-  day:   { bg: "#070b14", meshA: "#3b5bdb", meshB: "#56b6c2", meshC: "#7c5cff", moon: false, stars: false },
-  dusk:  { bg: "#090a16", meshA: "#3b5bdb", meshB: "#f59e6b", meshC: "#a855f7", moon: true,  stars: true  },
-  night: { bg: "#040710", meshA: "#2541b2", meshB: "#38bdf8", meshC: "#6d28d9", moon: true,  stars: true  },
+  dawn:  { bg: C.surfaceNavy, meshA: C.primary, meshB: C.violet, meshC: C.coralSoft, moon: false, stars: false },
+  day:   { bg: C.bgDark,      meshA: C.primary, meshB: C.codeFg, meshC: C.mesh2,     moon: false, stars: false },
+  dusk:  { bg: C.surface,     meshA: C.primary, meshB: C.orangeSoft, meshC: C.violetDeep, moon: true, stars: true },
+  night: { bg: C.bgOled,      meshA: C.mesh3,   meshB: C.sky,    meshC: C.violetDeep, moon: true, stars: true },
 };
 
 const SEASON_ACCENT = {
-  winter: { accent: "#7dd3fc", secondary: "#3b5bdb", prop: "#60a5fa" },
-  spring: { accent: "#f9a8d4", secondary: "#86efac", prop: "#f472b6" },
-  summer: { accent: "#fcd34d", secondary: "#38bdf8", prop: "#f59e0b" },
-  autumn: { accent: "#fb923c", secondary: "#d97706", prop: "#ea580c" },
+  winter: { accent: C.sky,        secondary: C.primary,   prop: C.link },
+  spring: { accent: C.blush,      secondary: C.greenSoft, prop: C.coralSoft },
+  summer: { accent: C.warnSoft,   secondary: C.sky,       prop: C.warn },
+  autumn: { accent: C.orangeSoft, secondary: C.warn,      prop: C.orange },
 };
 
 const escXml = (v) =>
@@ -36,17 +97,17 @@ function renderStars(tp) {
     [990, 68, 1.7, 0.4], [1170, 118, 1.2, 1.7], [1340, 78, 1.9, 1.0], [1490, 148, 1.3, 2.4],
     [200, 260, 1.1, 1.8], [1420, 268, 1.4, 0.6],
   ];
-  const stars = pts.map(([x, y, r, d]) => `<circle class="twinkle" cx="${x}" cy="${y}" r="${r}" fill="#e2e8f0" style="animation-delay:${d}s"/>`).join("");
-  const moon = tp.moon ? `<g opacity="0.65"><circle cx="1410" cy="126" r="24" fill="#cbd5e1"/><circle cx="1420" cy="118" r="22" fill="${tp.bg}"/></g>` : "";
+  const stars = pts.map(([x, y, r, d]) => `<circle class="twinkle" cx="${x}" cy="${y}" r="${r}" fill="${C.cloudLight}" style="animation-delay:${d}s"/>`).join("");
+  const moon = tp.moon ? `<g opacity="0.65"><circle cx="1410" cy="126" r="24" fill="${C.cloudMid}"/><circle cx="1420" cy="118" r="22" fill="${tp.bg}"/></g>` : "";
   return `${stars}${moon}`;
 }
 
 function renderSoftCloud(cx, cy, s = 1, op = 0.11) {
   return `<g transform="translate(${cx} ${cy}) scale(${s})" opacity="${op}">
-    <ellipse cx="0" cy="0" rx="88" ry="24" fill="#cbd5e1"/>
-    <ellipse cx="-42" cy="-12" rx="44" ry="22" fill="#e2e8f0"/>
-    <ellipse cx="26" cy="-16" rx="52" ry="26" fill="#e2e8f0"/>
-    <ellipse cx="64" cy="-2" rx="36" ry="18" fill="#cbd5e1"/>
+    <ellipse cx="0" cy="0" rx="88" ry="24" fill="${C.cloudMid}"/>
+    <ellipse cx="-42" cy="-12" rx="44" ry="22" fill="${C.cloudLight}"/>
+    <ellipse cx="26" cy="-16" rx="52" ry="26" fill="${C.cloudLight}"/>
+    <ellipse cx="64" cy="-2" rx="36" ry="18" fill="${C.cloudMid}"/>
   </g>`;
 }
 
@@ -57,9 +118,9 @@ function renderWeather(weather, accent) {
       const y = -40 - ((i * 39) % 240);
       const dur = (1.35 + (i % 4) * 0.22).toFixed(2);
       const del = ((i % 7) * 0.19).toFixed(2);
-      return `<line class="rain" x1="${x}" y1="${y}" x2="${x - 18}" y2="${y + 42}" stroke="#7dd3fc" stroke-opacity="0.32" stroke-width="1.4" stroke-linecap="round" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
+      return `<line class="rain" x1="${x}" y1="${y}" x2="${x - 18}" y2="${y + 42}" stroke="${C.sky}" stroke-opacity="0.32" stroke-width="1.4" stroke-linecap="round" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
     }).join("");
-    const flash = weather === "storm" ? `<rect class="flash" width="1600" height="900" fill="#93c5fd" opacity="0"/>` : "";
+    const flash = weather === "storm" ? `<rect class="flash" width="1600" height="900" fill="${C.skySoft}" opacity="0"/>` : "";
     return `<g class="cloud">${renderSoftCloud(220, 118, 1.05, 0.10)}${renderSoftCloud(1360, 108, 1.15, 0.10)}</g>${drops}${flash}`;
   }
   if (weather === "snow") {
@@ -68,16 +129,16 @@ function renderWeather(weather, accent) {
       const r = (1.6 + (i % 3) * 1.1).toFixed(1);
       const dur = (6 + (i % 5) * 1.4).toFixed(1);
       const del = ((i % 8) * 0.6).toFixed(1);
-      return `<circle class="snow" cx="${x}" cy="-20" r="${r}" fill="#e2f1ff" fill-opacity="0.62" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
+      return `<circle class="snow" cx="${x}" cy="-20" r="${r}" fill="${C.cloudLight}" fill-opacity="0.62" style="animation-duration:${dur}s;animation-delay:${del}s"/>`;
     }).join("");
   }
   if (weather === "cloudy") {
     return `<g class="cloud">${renderSoftCloud(260, 130, 1.1, 0.12)}${renderSoftCloud(1320, 116, 1.2, 0.12)}</g>`;
   }
   if (weather === "fog") {
-    return `<g class="fog" opacity="0.12"><rect x="-160" y="310" width="1920" height="46" rx="23" fill="#cbd5e1"/><rect x="-200" y="400" width="2000" height="54" rx="27" fill="#94a3b8"/></g>`;
+    return `<g class="fog" opacity="0.12"><rect x="-160" y="310" width="1920" height="46" rx="23" fill="${C.cloudMid}"/><rect x="-200" y="400" width="2000" height="54" rx="27" fill="${C.subtle}"/></g>`;
   }
-  return `<g opacity="0.45"><circle class="twinkle" cx="560" cy="146" r="2.2" fill="${accent}"/><circle class="twinkle" cx="1040" cy="160" r="2.0" fill="#56b6c2" style="animation-delay:1.1s"/></g>`;
+  return `<g opacity="0.45"><circle class="twinkle" cx="560" cy="146" r="2.2" fill="${accent}"/><circle class="twinkle" cx="1040" cy="160" r="2.0" fill="${C.codeFg}" style="animation-delay:1.1s"/></g>`;
 }
 
 function renderSeasonParticles(season, sa) {
@@ -103,31 +164,31 @@ function renderSeasonParticles(season, sa) {
 function renderAccessory(season, weather, sa) {
   if (weather === "rain" || weather === "storm") {
     return `<g transform="translate(0 -72)">
-      <path d="M -52 14 Q 0 -30 52 14 Z" fill="#3b5bdb" fill-opacity="0.92" stroke="#93c5fd" stroke-width="1.6"/>
-      <line x1="0" y1="14" x2="0" y2="30" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/>
-      <circle cx="0" cy="-9" r="3.2" fill="#7dd3fc"/>
+      <path d="M -52 14 Q 0 -30 52 14 Z" fill="${C.primary}" fill-opacity="0.92" stroke="${C.skySoft}" stroke-width="1.6"/>
+      <line x1="0" y1="14" x2="0" y2="30" stroke="${C.cloudMid}" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="0" cy="-9" r="3.2" fill="${C.sky}"/>
     </g>`;
   }
   if (season === "winter") {
     return `<g>
-      <path d="M -42 -28 Q 0 -68 42 -28 Z" fill="${sa.secondary}" stroke="#93c5fd" stroke-width="1.5"/>
-      <rect x="-46" y="-34" width="92" height="11" rx="5.5" fill="#e2e8f0" fill-opacity="0.94"/>
-      <circle cx="0" cy="-60" r="7.5" fill="#f8fafc"/>
+      <path d="M -42 -28 Q 0 -68 42 -28 Z" fill="${sa.secondary}" stroke="${C.skySoft}" stroke-width="1.5"/>
+      <rect x="-46" y="-34" width="92" height="11" rx="5.5" fill="${C.cloudLight}" fill-opacity="0.94"/>
+      <circle cx="0" cy="-60" r="7.5" fill="${C.fg}"/>
       <path d="M -38 26 Q 0 42 38 26" fill="none" stroke="${sa.accent}" stroke-width="7.5" stroke-linecap="round"/>
     </g>`;
   }
   if (season === "spring") {
-    return `<g><path d="M 0 -46 Q -2 -62 -16 -68" fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round"/>
-      <ellipse cx="-20" cy="-70" rx="8" ry="4" fill="#4ade80" transform="rotate(-24 -20 -70)"/>
-      <ellipse cx="10" cy="-67" rx="7" ry="3.8" fill="#86efac" transform="rotate(22 10 -67)"/></g>`;
+    return `<g><path d="M 0 -46 Q -2 -62 -16 -68" fill="none" stroke="${C.green}" stroke-width="2.6" stroke-linecap="round"/>
+      <ellipse cx="-20" cy="-70" rx="8" ry="4" fill="${C.green}" transform="rotate(-24 -20 -70)"/>
+      <ellipse cx="10" cy="-67" rx="7" ry="3.8" fill="${C.greenSoft}" transform="rotate(22 10 -67)"/></g>`;
   }
   if (season === "summer") {
-    return `<g><rect x="-31" y="-17" width="25" height="14" rx="5" fill="#0f172a" stroke="${sa.accent}" stroke-width="1.8"/>
-      <rect x="6" y="-17" width="25" height="14" rx="5" fill="#0f172a" stroke="${sa.accent}" stroke-width="1.8"/>
+    return `<g><rect x="-31" y="-17" width="25" height="14" rx="5" fill="${C.surface2}" stroke="${sa.accent}" stroke-width="1.8"/>
+      <rect x="6" y="-17" width="25" height="14" rx="5" fill="${C.surface2}" stroke="${sa.accent}" stroke-width="1.8"/>
       <line x1="-6" y1="-10" x2="6" y2="-10" stroke="${sa.accent}" stroke-width="2"/></g>`;
   }
   if (season === "autumn") {
-    return `<g><ellipse cx="0" cy="-42" rx="38" ry="12" fill="${sa.prop}" stroke="#fdba74" stroke-width="1.2" transform="rotate(-7)"/>
+    return `<g><ellipse cx="0" cy="-42" rx="38" ry="12" fill="${sa.prop}" stroke="${C.orangeSoft}" stroke-width="1.2" transform="rotate(-7)"/>
       <path d="M -36 26 Q 0 42 36 26" fill="none" stroke="${sa.accent}" stroke-width="7" stroke-linecap="round"/></g>`;
   }
   return "";
@@ -140,14 +201,10 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
   const tp = TIME_PALETTE[t];
   const sa = SEASON_ACCENT[s];
   const [g1, g2, g3] = buildGreetings({ name, lang, season: s, time: t, weather: w });
-  const primary = "#3b5bdb";
-  const link = "#6d8dff";
-  const codeFg = "#56b6c2";
-  const card = "#0e1422";
-  const fg = "#eef2f9";
+  const { primary, link, codeFg, surface: card, fg, fgPure, visor, blush } = C;
 
   const homeSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-  <title>FaserF Dark v5 — ${escXml(s)} ${escXml(t)} ${escXml(w)}</title>
+  <title>FaserF Dark v11 — ${escXml(s)} ${escXml(t)} ${escXml(w)}</title>
   <defs>
     <radialGradient id="meshA" cx="50%" cy="22%" r="62%">
       <stop offset="0%" stop-color="${tp.meshA}" stop-opacity="0.46"/>
@@ -172,12 +229,12 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
       <stop offset="100%" stop-color="${primary}" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="shell" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28"/>
+      <stop offset="0%" stop-color="${fgPure}" stop-opacity="0.28"/>
       <stop offset="46%" stop-color="${primary}" stop-opacity="0.26"/>
       <stop offset="100%" stop-color="${card}" stop-opacity="0.92"/>
     </linearGradient>
     <linearGradient id="edge" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="0%" stop-color="${fgPure}" stop-opacity="0.62"/>
       <stop offset="50%" stop-color="${link}" stop-opacity="0.48"/>
       <stop offset="100%" stop-color="${codeFg}" stop-opacity="0.34"/>
     </linearGradient>
@@ -188,7 +245,7 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
       <stop offset="100%" stop-color="${codeFg}" stop-opacity="0"/>
     </linearGradient>
     <pattern id="microGrid" width="60" height="60" patternUnits="userSpaceOnUse">
-      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="#ffffff" stroke-opacity="0.028" stroke-width="1"/>
+      <path d="M 60 0 L 0 0 0 60" fill="none" stroke="${fgPure}" stroke-opacity="0.028" stroke-width="1"/>
     </pattern>
     <style>
       @keyframes patrolWide {
@@ -265,11 +322,9 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
   ${renderWeather(w, sa.accent)}
   ${renderSeasonParticles(s, sa)}
 
-  <!-- Open full-width atmospheric glass horizon arcs (no box!) -->
   <path d="M -80 420 Q 800 180 1680 410" fill="none" stroke="url(#horizonArc)" stroke-width="1.4"/>
   <path d="M -80 510 Q 800 280 1680 500" fill="none" stroke="url(#horizonArc)" stroke-width="0.9" stroke-opacity="0.6"/>
 
-  <!-- Clean top status pill (never collides with mascot/umbrella) -->
   <g transform="translate(800 54)">
     <rect x="-220" y="-17" width="440" height="32" rx="16" fill="${card}" fill-opacity="0.64" stroke="url(#edge)" stroke-opacity="0.34" stroke-width="1"/>
     <text class="g1" x="0" y="3.5" text-anchor="middle" font-size="13" font-weight="600" fill="${fg}" font-family="system-ui,Segoe UI,sans-serif">${escXml(g1)}</text>
@@ -277,7 +332,6 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
     <text class="g3" x="0" y="3.5" text-anchor="middle" font-size="13" font-weight="500" fill="${link}" font-family="system-ui,Segoe UI,sans-serif">${escXml(g3)}</text>
   </g>
 
-  <!-- Full-canvas roaming Zero-G Levitation Pod Mascot -->
   <g transform="translate(800 242)">
     <g class="patrol">
       <g class="bob">
@@ -286,29 +340,26 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
         <g transform="translate(-26 62)"><rect class="cube1" x="-5" y="-5" width="10" height="10" rx="2" fill="${sa.accent}" fill-opacity="0.85"/></g>
         <g transform="translate(4 72)"><rect class="cube2" x="-4" y="-4" width="8" height="8" rx="2" fill="${codeFg}" fill-opacity="0.9"/></g>
         <g transform="translate(26 60)"><rect class="cube3" x="-4.5" y="-4.5" width="9" height="9" rx="2" fill="${link}" fill-opacity="0.85"/></g>
-
         <g class="ringSpin">
           <ellipse cx="0" cy="40" rx="56" ry="12" fill="none" stroke="${codeFg}" stroke-opacity="0.58" stroke-width="2" stroke-dasharray="28 10"/>
           <circle cx="56" cy="40" r="3.6" fill="${sa.accent}"/>
         </g>
-
         <g transform="translate(-52 2)"><rect class="finL" x="-14" y="-6" width="18" height="12" rx="6" fill="url(#shell)" stroke="url(#edge)" stroke-width="1.4"/></g>
         <g transform="translate(52 2)"><rect class="finR" x="-4" y="-6" width="18" height="12" rx="6" fill="url(#shell)" stroke="url(#edge)" stroke-width="1.4"/></g>
-
         <path d="M -46 6 C -46 -34 -26 -48 0 -48 C 26 -48 46 -34 46 6 C 46 28 28 38 0 38 C -28 38 -46 28 -46 6 Z" fill="url(#shell)" stroke="url(#edge)" stroke-width="2.2"/>
-        <rect x="-34" y="-22" width="68" height="30" rx="15" fill="#040812" fill-opacity="0.94" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
-        <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.5"/>
-        <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.5"/>
+        <rect x="-34" y="-22" width="68" height="30" rx="15" fill="${visor}" fill-opacity="0.94" stroke="${fgPure}" stroke-opacity="0.18" stroke-width="1"/>
+        <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="${blush}" fill-opacity="0.5"/>
+        <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="${blush}" fill-opacity="0.5"/>
         <g class="eyes">
           <ellipse cx="-14" cy="-9" rx="5.2" ry="6.5" fill="${codeFg}"/>
-          <circle cx="-12.5" cy="-11.5" r="2" fill="#ffffff"/>
+          <circle cx="-12.5" cy="-11.5" r="2" fill="${fgPure}"/>
           <ellipse cx="14" cy="-9" rx="5.2" ry="6.5" fill="${codeFg}"/>
-          <circle cx="15.5" cy="-11.5" r="2" fill="#ffffff"/>
+          <circle cx="15.5" cy="-11.5" r="2" fill="${fgPure}"/>
           <path d="M -5 -1 Q 0 4 5 -1" fill="none" stroke="${codeFg}" stroke-width="1.8" stroke-linecap="round"/>
         </g>
         <path d="M -10 20 L 0 12 L 10 20" fill="none" stroke="${fg}" stroke-opacity="0.86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="0" cy="24" r="2.2" fill="${sa.accent}"/>
-        <path d="M -30 -32 A 34 28 0 0 1 28 -36" fill="none" stroke="#ffffff" stroke-opacity="0.48" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M -30 -32 A 34 28 0 0 1 28 -36" fill="none" stroke="${fgPure}" stroke-opacity="0.48" stroke-width="2.2" stroke-linecap="round"/>
         ${renderAccessory(s, w, sa)}
       </g>
     </g>
@@ -327,12 +378,12 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
       <stop offset="100%" stop-color="${tp.bg}" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="cShell" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.26"/>
+      <stop offset="0%" stop-color="${fgPure}" stop-opacity="0.26"/>
       <stop offset="50%" stop-color="${primary}" stop-opacity="0.24"/>
       <stop offset="100%" stop-color="${card}" stop-opacity="0.92"/>
     </linearGradient>
     <linearGradient id="cEdge" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.58"/>
+      <stop offset="0%" stop-color="${fgPure}" stop-opacity="0.58"/>
       <stop offset="55%" stop-color="${link}" stop-opacity="0.46"/>
       <stop offset="100%" stop-color="${codeFg}" stop-opacity="0.34"/>
     </linearGradient>
@@ -341,7 +392,7 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
       <stop offset="100%" stop-color="${primary}" stop-opacity="0"/>
     </linearGradient>
     <pattern id="dots" width="42" height="42" patternUnits="userSpaceOnUse">
-      <circle cx="1.2" cy="1.2" r="0.8" fill="#ffffff" fill-opacity="0.030"/>
+      <circle cx="1.2" cy="1.2" r="0.8" fill="${fgPure}" fill-opacity="0.030"/>
     </pattern>
     <style>
       @keyframes chatPatrol {
@@ -370,7 +421,6 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
   <rect width="1600" height="900" fill="url(#botAura)"/>
   <rect width="1600" height="900" fill="url(#dots)"/>
 
-  <!-- Visible Zero-G sidekick gliding along right chat margin (clear of reading column) -->
   <g transform="translate(1365 610)" opacity="0.68">
     <g class="cBot">
       <polygon points="-22,26 22,26 38,68 -38,68" fill="url(#cBeam)"/>
@@ -381,14 +431,14 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
       <g transform="translate(38 2)"><rect class="cFinR" x="-3" y="-4.5" width="13" height="9" rx="4.5" fill="url(#cShell)" stroke="url(#cEdge)" stroke-width="1.2"/></g>
       <g transform="scale(0.74)">
         <path d="M -46 6 C -46 -34 -26 -48 0 -48 C 26 -48 46 -34 46 6 C 46 28 28 38 0 38 C -28 38 -46 28 -46 6 Z" fill="url(#cShell)" stroke="url(#cEdge)" stroke-width="2.2"/>
-        <rect x="-34" y="-22" width="68" height="30" rx="15" fill="#040812" fill-opacity="0.94" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
-        <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.48"/>
-        <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="#f472b6" fill-opacity="0.48"/>
+        <rect x="-34" y="-22" width="68" height="30" rx="15" fill="${visor}" fill-opacity="0.94" stroke="${fgPure}" stroke-opacity="0.18" stroke-width="1"/>
+        <ellipse cx="-24" cy="-1" rx="5" ry="2.4" fill="${blush}" fill-opacity="0.48"/>
+        <ellipse cx="24" cy="-1" rx="5" ry="2.4" fill="${blush}" fill-opacity="0.48"/>
         <g class="cEyes">
           <ellipse cx="-14" cy="-9" rx="5.2" ry="6.5" fill="${codeFg}"/>
-          <circle cx="-12.5" cy="-11.5" r="2" fill="#ffffff"/>
+          <circle cx="-12.5" cy="-11.5" r="2" fill="${fgPure}"/>
           <ellipse cx="14" cy="-9" rx="5.2" ry="6.5" fill="${codeFg}"/>
-          <circle cx="15.5" cy="-11.5" r="2" fill="#ffffff"/>
+          <circle cx="15.5" cy="-11.5" r="2" fill="${fgPure}"/>
           <path d="M -5 -1 Q 0 4 5 -1" fill="none" stroke="${codeFg}" stroke-width="1.8" stroke-linecap="round"/>
         </g>
         <path d="M -10 20 L 0 12 L 10 20" fill="none" stroke="${fg}" stroke-opacity="0.86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -408,7 +458,7 @@ export function renderSceneSvgs({ season = "winter", time = "day", weather = "cl
     </linearGradient>
     <linearGradient id="railGlow" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="${link}" stop-opacity="0.34"/>
-      <stop offset="45%" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="45%" stop-color="${fgPure}" stop-opacity="0.10"/>
       <stop offset="100%" stop-color="${sa.accent}" stop-opacity="0.26"/>
     </linearGradient>
     <linearGradient id="pulse" x1="0%" y1="0%" x2="0%" y2="100%">

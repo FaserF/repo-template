@@ -203,7 +203,7 @@ export function FloatingDock<T extends string>({
             aria-label={actionButton.ariaLabel}
             className={`faserf-glass-refractive grid h-[58px] w-[58px] shrink-0 place-items-center rounded-full shadow-[inset_1px_1px_0_var(--faserf-glass-highlight),0_16px_40px_rgba(0,0,0,0.28)] transition-colors ${
               actionButton.active
-                ? "text-[var(--faserf-accent,#03a9f4)]"
+                ? "text-[var(--faserf-accent)]"
                 : "text-[var(--primary-text-color)] opacity-85 hover:opacity-100"
             }`}
           >

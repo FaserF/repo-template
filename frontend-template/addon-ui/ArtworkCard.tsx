@@ -50,7 +50,7 @@ export function ArtworkCard({
               className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
             />
           ) : (
-            <div className="grid h-full w-full place-items-center bg-gradient-to-br from-[color-mix(in_oklch,var(--faserf-accent,#fa233b)_24%,var(--faserf-surface-2))] to-[var(--faserf-surface)] text-[var(--faserf-text-muted)]">
+            <div className="grid h-full w-full place-items-center bg-gradient-to-br from-[color-mix(in_oklch,var(--faserf-accent,var(--faserf-media-accent-fallback))_24%,var(--faserf-surface-2))] to-[var(--faserf-surface)] text-[var(--faserf-text-muted)]">
               {fallbackIcon ?? <Disc3 className="h-10 w-10 opacity-75" />}
             </div>
           )}
@@ -70,7 +70,7 @@ export function ArtworkCard({
               e.stopPropagation();
               onPlay();
             }}
-            className="absolute bottom-2.5 right-2.5 grid h-11 w-11 translate-y-1 place-items-center rounded-full border border-white/20 bg-[var(--faserf-accent,#fa233b)] text-white opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.42)] transition-all duration-200 hover:scale-105 hover:brightness-110 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100"
+            className="absolute bottom-2.5 right-2.5 grid h-11 w-11 translate-y-1 place-items-center rounded-full border border-white/20 bg-[var(--faserf-accent,var(--faserf-media-accent-fallback))] text-white opacity-0 shadow-[0_8px_24px_rgba(0,0,0,0.42)] transition-all duration-200 hover:scale-105 hover:brightness-110 focus-visible:translate-y-0 focus-visible:opacity-100 group-hover:translate-y-0 group-hover:opacity-100"
           >
             <Play className="h-4 w-4 translate-x-[1px]" fill="currentColor" />
           </button>

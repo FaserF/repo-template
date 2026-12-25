@@ -110,6 +110,15 @@ object AutomationStepDescriptors {
                 AutomationStepKind.TRIGGER, l(de, "Device Boot", "Gerätestart"), subtitle,
                 l(de, "Device", "Gerät"), "power_settings",
             )
+            is TriggerSpec.BootOrWakeIdle -> step(
+                AutomationStepKind.TRIGGER, l(de, "Idle After Boot/Wake", "Inaktivität nach Start/Aufwachen"), subtitle,
+                l(de, "Device", "Gerät"), "schedule",
+                listOf(
+                    field("idleSeconds", l(de, "Idle Seconds", "Wartezeit (Sek.)"), trigger.idleSeconds.toString(), EditableFieldKind.NUMBER),
+                    field("onBoot", l(de, "On Boot", "Bei Gerätestart"), trigger.onBoot.toString(), EditableFieldKind.BOOLEAN),
+                    field("onScreenWake", l(de, "On Screen Wake", "Bei Aufwachen"), trigger.onScreenWake.toString(), EditableFieldKind.BOOLEAN),
+                ),
+            )
             is TriggerSpec.TimeScheduleCron -> step(
                 AutomationStepKind.TRIGGER, l(de, "Time Schedule", "Zeitplan"), subtitle,
                 l(de, "Schedule", "Zeitplan"), "schedule",

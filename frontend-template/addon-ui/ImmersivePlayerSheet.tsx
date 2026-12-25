@@ -108,8 +108,8 @@ export function ImmersivePlayerSheet({
                 {artwork ? (
                   <img src={artwork} alt={title} className="h-full w-full object-cover" />
                 ) : (
-                  <div className="grid h-full w-full place-items-center bg-gradient-to-br from-[color-mix(in_oklch,var(--faserf-accent,#fa233b)_30%,var(--faserf-surface-2))] to-[var(--faserf-bg)]">
-                    <Disc3 className="h-24 w-24 text-[var(--faserf-accent,#fa233b)]/80" />
+                  <div className="grid h-full w-full place-items-center bg-gradient-to-br from-[color-mix(in_oklch,var(--faserf-accent,var(--faserf-media-accent-fallback))_30%,var(--faserf-surface-2))] to-[var(--faserf-bg)]">
+                    <Disc3 className="h-24 w-24 text-[var(--faserf-accent,var(--faserf-media-accent-fallback))]/80" />
                   </div>
                 )}
               </motion.div>
@@ -134,7 +134,7 @@ export function ImmersivePlayerSheet({
                     step={0.5}
                     value={safePos}
                     onChange={(e) => onSeek?.(Number(e.target.value))}
-                    className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--faserf-glass-surface-2)] accent-[var(--faserf-accent,#fa233b)]"
+                    className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--faserf-glass-surface-2)] accent-[var(--faserf-accent,var(--faserf-media-accent-fallback))]"
                   />
                   <div className="faserf-num flex justify-between text-xs font-medium text-[var(--faserf-text-muted)]">
                     <span>{fmtTime(safePos)}</span>
@@ -158,7 +158,7 @@ export function ImmersivePlayerSheet({
                   type="button"
                   onClick={onTogglePlayPause}
                   aria-label={isPlaying ? "Pause" : "Play"}
-                  className="grid h-[72px] w-[72px] place-items-center rounded-full bg-[var(--faserf-accent,#fa233b)] text-white shadow-[0_14px_38px_color-mix(in_oklch,var(--faserf-accent,#fa233b)_48%,transparent)] transition hover:brightness-110 active:scale-92"
+                  className="grid h-[72px] w-[72px] place-items-center rounded-full bg-[var(--faserf-accent,var(--faserf-media-accent-fallback))] text-white shadow-[0_14px_38px_color-mix(in_oklch,var(--faserf-accent,var(--faserf-media-accent-fallback))_48%,transparent)] transition hover:brightness-110 active:scale-92"
                 >
                   {isPlaying ? <Pause className="h-8 w-8" fill="currentColor" /> : <Play className="h-8 w-8 translate-x-[2px]" fill="currentColor" />}
                 </button>

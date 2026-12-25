@@ -135,6 +135,11 @@ sealed interface TriggerSpec {
     data class BluetoothDeviceConnected(val deviceNameOrAddress: String) : TriggerSpec
     data class ScreenLifecycle(val screenOn: Boolean) : TriggerSpec
     data object BootCompleted : TriggerSpec
+    data class BootOrWakeIdle(
+        val idleSeconds: Int = 120,
+        val onBoot: Boolean = true,
+        val onScreenWake: Boolean = true,
+    ) : TriggerSpec
     data class TimeScheduleCron(val expression: String) : TriggerSpec
     data class ShortcutOrNfcTrigger(val triggerId: String) : TriggerSpec
     data class HaEntityStateTrigger(val entityId: String, val equalsState: String) : TriggerSpec
@@ -377,6 +382,8 @@ data class AutomationEvent(
     val sleepTimerFinished: Boolean = false,
     val castConnected: Boolean? = null,
     val castTargetName: String = "",
+    val bootOrWakeIdleSeconds: Int? = null,
+    val bootOrWakeKind: String = "",
     val timestampMs: Long = System.currentTimeMillis(),
 )
 

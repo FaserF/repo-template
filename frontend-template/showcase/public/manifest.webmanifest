@@ -8,8 +8,8 @@
   "scope": "./",
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
-  "background_color": "#0d1117",
-  "theme_color": "#0d1117",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
   "shortcuts": [
     {
       "name": "Components",

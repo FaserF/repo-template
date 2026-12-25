@@ -15,7 +15,7 @@ export interface MeshBackdropProps {
  * Automatically solid #000000 in OLED mode and static under reduced motion.
  */
 export function MeshBackdrop({
-  colors = ["#3b82f6", "#8b5cf6", "#06b6d4"],
+  colors = ["#4873de", "#864ad2", "#00958f"],
   toColors,
   crossfadeProgress = 0,
   oled = false,
@@ -66,7 +66,7 @@ export function MeshBackdrop({
   if (oled) {
     return (
       <div
-        className="pointer-events-none fixed inset-0 z-0 bg-[#000000]"
+        className="pointer-events-none fixed inset-0 z-0 bg-black"
         aria-hidden="true"
       />
     );

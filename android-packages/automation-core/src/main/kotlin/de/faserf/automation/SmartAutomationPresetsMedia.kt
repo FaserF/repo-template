@@ -11,6 +11,7 @@ object SmartAutomationPresetsMedia {
     const val PRESET_SLEEP_TIMER_SHUTDOWN = "preset_sleep_timer_shutdown"
     const val PRESET_CAST_HANDOFF_CINEMA = "preset_cast_handoff_cinema"
     const val PRESET_SPONSORBLOCK_NOTIFY = "preset_sponsorblock_notify"
+    const val PRESET_TV_BOOT_IDLE_MUSIC = "preset_tv_boot_idle_music"
 
     fun all(): List<AutomationRule> = listOf(
         AutomationRule(
@@ -101,6 +102,23 @@ object SmartAutomationPresetsMedia {
                 ActionSpec.LocalOrTvNotice("Skipped sponsored segment", targetTv = false),
             ),
             tags = listOf("media", "sponsorblock"),
+        ),
+        AutomationRule(
+            id = PRESET_TV_BOOT_IDLE_MUSIC,
+            name = "TV Boot/Wake Idle → Resume Music Hub (18%)",
+            description = "After boot or screen wake with 2 minutes of no interaction, sets media volume to 18% and resumes native Music Hub playback.",
+            domain = AutomationDomain.LAUNCHER,
+            enabled = false,
+            isPreset = true,
+            triggers = listOf(
+                TriggerSpec.BootOrWakeIdle(idleSeconds = 120, onBoot = true, onScreenWake = true),
+            ),
+            actions = listOf(
+                ActionSpec.AudioVolumeDnd(AudioControlKind.SET_MEDIA_VOLUME, volumePercent = 18),
+                ActionSpec.MediaTransportAction(MediaActionKind.RESUME),
+            ),
+            cooldownSeconds = 60,
+            tags = listOf("tv", "boot", "idle", "music", "music-hub"),
         ),
     )
 }
