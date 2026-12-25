@@ -23,7 +23,7 @@ class InMemoryAutomationStore : AutomationKeyValueStore {
 }
 
 /**
- * Event-driven Automation Engine with zero idle CPU polling, Tasker variables & control flow
+ * Event-driven Automation Engine with zero idle CPU polling, Pro Automation variables & control flow
  * (`If/Else`, `Wait`, `ForLoop`, `StopTask`, `PerformSubTask`), coroutine exit-cooldown
  * cancellation, and a 50-entry run history ring buffer.
  */
@@ -77,7 +77,10 @@ class AutomationEngine(
             val matched = matchesAllTriggers(rule, event) && matchesAllConditions(rule, event)
             if (matched) {
                 pendingExitJobs.remove(rule.id)?.cancel()
-                if (activeRules.add(rule.id)) {
+                val oneShot = rule.exitActions.isEmpty() && rule.triggers.any(::isOneShotTrigger)
+                if (oneShot) {
+                    executed.add(runActions(rule, rule.actions, phase = "enter", timestampMs = event.timestampMs))
+                } else if (activeRules.add(rule.id)) {
                     executed.add(runActions(rule, rule.actions, phase = "enter", timestampMs = event.timestampMs))
                 }
             } else if (activeRules.contains(rule.id) && rule.exitActions.isNotEmpty()) {
@@ -255,13 +258,14 @@ class AutomationEngine(
                 ev.notificationText.contains(trigger.titleOrTextContains, ignoreCase = true)
         is TriggerSpec.BatteryChargingState ->
             (trigger.charging == null || ev.isCharging == trigger.charging) &&
-                (trigger.belowPercent == null || ev.batteryPercent < trigger.belowPercent)
+                (trigger.belowPercent == null || ev.batteryPercent < trigger.belowPercent) &&
+                (trigger.abovePercent == null || ev.batteryPercent >= trigger.abovePercent)
         is TriggerSpec.BluetoothDeviceConnected ->
             ev.bluetoothDevice.contains(trigger.deviceNameOrAddress, ignoreCase = true)
         is TriggerSpec.ScreenLifecycle -> ev.screenOn == trigger.screenOn
         TriggerSpec.BootCompleted -> ev.isBoot
         is TriggerSpec.TimeScheduleCron ->
-            ev.cronFiredExpression.isNotBlank() && ev.cronFiredExpression == trigger.expression
+            ev.cronFiredExpression.isNotBlank() && matchesScheduleExpression(trigger.expression, ev.cronFiredExpression)
         is TriggerSpec.ShortcutOrNfcTrigger -> ev.shortcutOrNfcId == trigger.triggerId
         is TriggerSpec.HaEntityStateTrigger ->
             ev.haEntityId == trigger.entityId && ev.haEntityState.equals(trigger.equalsState, ignoreCase = true)
@@ -288,6 +292,32 @@ class AutomationEngine(
         is TriggerSpec.QuickTileTapped -> ev.quickTileSlot == trigger.tileSlot
         is TriggerSpec.VoiceCommandTrigger ->
             ev.voiceCommand.isNotBlank() && ev.voiceCommand.contains(trigger.phrase, ignoreCase = true)
+        is TriggerSpec.AlarmClockEvent ->
+            ev.alarmEvent == trigger.event &&
+                (trigger.packagePattern.isBlank() || ev.alarmPackage.isBlank() || matchesGlob(ev.alarmPackage, trigger.packagePattern)) &&
+                (trigger.labelContains.isBlank() || ev.alarmLabel.contains(trigger.labelContains, ignoreCase = true))
+    }
+
+    private fun isOneShotTrigger(trigger: TriggerSpec): Boolean = when (trigger) {
+        is TriggerSpec.AlarmClockEvent,
+        is TriggerSpec.QuickTileTapped,
+        is TriggerSpec.TimeScheduleCron,
+        is TriggerSpec.ShortcutOrNfcTrigger,
+        is TriggerSpec.VoiceCommandTrigger,
+        is TriggerSpec.CustomBroadcastReceived,
+        -> true
+        else -> false
+    }
+
+    private fun matchesScheduleExpression(ruleExpr: String, firedExpr: String): Boolean {
+        if (ruleExpr == firedExpr) return true
+        val ruleTime = ruleExpr.substringBefore("|").trim()
+        val firedTime = firedExpr.substringBefore("|").trim()
+        if (ruleTime != firedTime) return false
+        val ruleDays = ruleExpr.substringAfter("|", "").trim()
+        val firedDay = firedExpr.substringAfter("|", "").trim()
+        if (ruleDays.isEmpty() || firedDay.isEmpty()) return true
+        return ruleDays.split(",").any { it.trim().equals(firedDay, ignoreCase = true) }
     }
 
     private fun matchesAllConditions(rule: AutomationRule, ev: AutomationEvent): Boolean =

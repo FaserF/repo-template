@@ -103,6 +103,12 @@ enum class CallControlKind {
     SILENCE,
 }
 
+enum class AlarmEventKind {
+    RINGING,
+    DISMISSED,
+    SNOOZED,
+}
+
 enum class ShellPrivilegeLevel {
     AUTO,
     SHIZUKU,
@@ -116,7 +122,7 @@ sealed interface TriggerSpec {
     data class ForegroundApp(val packages: List<String>, val exitCooldownSeconds: Int = 0) : TriggerSpec
     data class MediaAdKeyword(val keywords: List<String>) : TriggerSpec
     data class NotificationMatch(val packageName: String = "", val titleOrTextContains: String) : TriggerSpec
-    data class BatteryChargingState(val charging: Boolean? = null, val belowPercent: Int? = null) : TriggerSpec
+    data class BatteryChargingState(val charging: Boolean? = null, val belowPercent: Int? = null, val abovePercent: Int? = null) : TriggerSpec
     data class BluetoothDeviceConnected(val deviceNameOrAddress: String) : TriggerSpec
     data class ScreenLifecycle(val screenOn: Boolean) : TriggerSpec
     data object BootCompleted : TriggerSpec
@@ -136,6 +142,11 @@ sealed interface TriggerSpec {
     data class AppLifecycle(val event: String, val packagePattern: String = "") : TriggerSpec
     data class QuickTileTapped(val tileSlot: Int) : TriggerSpec
     data class VoiceCommandTrigger(val phrase: String) : TriggerSpec
+    data class AlarmClockEvent(
+        val event: AlarmEventKind = AlarmEventKind.RINGING,
+        val packagePattern: String = "com.google.android.deskclock*",
+        val labelContains: String = "",
+    ) : TriggerSpec
 }
 
 sealed interface ConditionSpec {
@@ -178,7 +189,7 @@ sealed interface ActionSpec {
     data class ShieldDnsPause(val durationMinutes: Int = 15) : ActionSpec
     data class OpenWrtAction(val action: String, val target: String = "") : ActionSpec
     data class PaperlessUpload(val tag: String = "") : ActionSpec
-    // Tasker 1:1 Control Flow & Variables
+    // Pro Automation Control Flow & Variables
     data class SetVariable(val name: String, val valueExpr: String, val isMath: Boolean = false) : ActionSpec
     data class ClearVariable(val name: String) : ActionSpec
     data class IfBranch(
@@ -197,7 +208,7 @@ sealed interface ActionSpec {
     ) : ActionSpec
     data class StopTask(val reason: String = "") : ActionSpec
     data class PerformSubTask(val ruleId: String, val passParams: Map<String, String> = emptyMap()) : ActionSpec
-    // Tasker 1:1 Device, AutoInput, File, Notification, Comms & Shell Actions
+    // Pro Automation Device, AutoInput, File, Notification, Comms & Shell Actions
     data class UiAutoInput(val kind: AutoInputKind, val target: String, val text: String = "") : ActionSpec
     data class SystemSettingWrite(val namespace: DeviceSettingNamespace, val key: String, val valueExpr: String) : ActionSpec
     data class DeviceControlAction(val kind: DeviceControlKind, val value: String = "") : ActionSpec
@@ -224,6 +235,21 @@ sealed interface ActionSpec {
         val title: String,
         val body: String,
         val timeoutSec: Int = 8,
+    ) : ActionSpec
+    data class WaitForNetwork(
+        val timeoutSeconds: Int = 20,
+        val requireWifi: Boolean = false,
+    ) : ActionSpec
+    data class HaEventFire(
+        val eventType: String,
+        val data: Map<String, String> = emptyMap(),
+    ) : ActionSpec
+    data class PlayCustomSound(
+        val soundPreset: String = "doorbell_chime",
+        val customUri: String = "",
+        val bypassSilent: Boolean = true,
+        val volumePercent: Int = 85,
+        val repeatCount: Int = 2,
     ) : ActionSpec
 
     companion object {
@@ -292,6 +318,9 @@ data class AutomationEvent(
     val quickTileSlot: Int? = null,
     val voiceCommand: String = "",
     val cronFiredExpression: String = "",
+    val alarmEvent: AlarmEventKind? = null,
+    val alarmPackage: String = "",
+    val alarmLabel: String = "",
     val timestampMs: Long = System.currentTimeMillis(),
 )
 

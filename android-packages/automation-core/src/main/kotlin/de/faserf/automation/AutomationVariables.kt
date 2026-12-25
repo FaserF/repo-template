@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Thread-safe Tasker-compatible variable store supporting built-in dynamic variables
+ * Thread-safe Pro Automation variable store supporting built-in dynamic variables
  * (`%BATT`, `%WIFI_SSID`, `%FG_APP`, `%NTITLE`, `%NTEXT`, `%CLIP`, `%TIME`, `%DATE`, `%DAYW`,
  * `%LAST_HTTP_CODE`, `%LAST_HTTP_BODY`), persistent custom variables, template interpolation,
  * regex extraction, and lightweight JSONPath (`$.a.b[0]`) extraction.
@@ -50,6 +50,9 @@ class AutomationVariableStore(
         if (timeFormatted.isNotBlank()) vars["TIME"] = timeFormatted
         if (dateFormatted.isNotBlank()) vars["DATE"] = dateFormatted
         if (dayOfWeek.isNotBlank()) vars["DAYW"] = dayOfWeek
+        vars["AT_HOME"] = if (ev.isAtHomeWifi) "true" else "false"
+        ev.alarmEvent?.let { vars["ALARM_EVENT"] = it.name }
+        if (ev.alarmLabel.isNotBlank()) vars["ALARM_LABEL"] = ev.alarmLabel
     }
 
     /** Interpolates `%VAR_NAME` placeholders inside expressions. */
@@ -61,7 +64,7 @@ class AutomationVariableStore(
         }
     }
 
-    /** Evaluates simple Tasker-style numeric expressions (`+`, `-`, `*`, `/`) when `isMath = true`. */
+    /** Evaluates simple numeric expressions (`+`, `-`, `*`, `/`) when `isMath = true`. */
     fun evalMath(expr: String): String {
         val clean = interpolate(expr).replace(" ", "")
         val opMatch = MATH_REGEX.matchEntire(clean) ?: return clean

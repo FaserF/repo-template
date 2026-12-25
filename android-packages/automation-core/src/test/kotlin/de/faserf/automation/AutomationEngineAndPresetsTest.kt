@@ -12,9 +12,9 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutomationEngineAndPresetsTest {
     @Test
-    fun allElevenPresetsAreDisabledByDefaultAndHaveZeroHardcodedSsids() {
+    fun allPresetsAreDisabledByDefaultAndHaveZeroHardcodedSsids() {
         val presets = SmartAutomationPresets.all()
-        assertEquals(11, presets.size)
+        assertEquals(19, presets.size)
         assertTrue(presets.all { !it.enabled && it.isPreset })
         assertTrue(SmartAutomationPresets.defaultTailscalePackages.size >= 34)
 
@@ -112,5 +112,53 @@ class AutomationEngineAndPresetsTest {
         engine.evaluate(AutomationEvent(tailscaleConnected = false, dbfStationName = "Munich", dbfDelayMinutes = 8))
         assertTrue(fired.contains(SmartAutomationPresets.PRESET_SHIELD_DOT_AWAY))
         assertTrue(fired.contains(SmartAutomationPresets.PRESET_DBF_COMMUTE_DELAY))
+    }
+
+    @Test
+    fun alarmClockOneShotTriggerReFiresAndBatteryAbovePercentWorks() = runTest {
+        val events = mutableListOf<String>()
+        val engine = AutomationEngine(
+            scope = backgroundScope,
+            executor = { rule, action ->
+                events.add("${rule.id}:${action::class.java.simpleName}")
+                ActionStepResult(rule.id, true)
+            },
+        )
+        val alarmRule = SmartAutomationPresets.all()
+            .first { it.id == SmartAutomationPresetsExtra.PRESET_MORNING_ALARM_WAKEUP }
+            .copy(enabled = true)
+        val battRule = SmartAutomationPresets.all()
+            .first { it.id == SmartAutomationPresetsExtra.PRESET_BATTERY_GUARD }
+            .copy(enabled = true)
+        engine.setRules(listOf(alarmRule, battRule))
+
+        engine.evaluate(AutomationEvent(alarmEvent = AlarmEventKind.RINGING, alarmPackage = "com.google.android.deskclock"))
+        assertTrue(events.any { it.startsWith(SmartAutomationPresetsExtra.PRESET_MORNING_ALARM_WAKEUP) })
+        events.clear()
+
+        // Second morning alarm must re-fire cleanly (stateless one-shot trigger)
+        engine.evaluate(AutomationEvent(alarmEvent = AlarmEventKind.RINGING, alarmPackage = "com.google.android.deskclock"))
+        assertTrue(events.any { it.startsWith(SmartAutomationPresetsExtra.PRESET_MORNING_ALARM_WAKEUP) })
+
+        // Battery above 85% while charging triggers Battery Guard
+        events.clear()
+        engine.evaluate(AutomationEvent(batteryPercent = 80, isCharging = true))
+        assertTrue(events.none { it.startsWith(SmartAutomationPresetsExtra.PRESET_BATTERY_GUARD) })
+        engine.evaluate(AutomationEvent(batteryPercent = 88, isCharging = true))
+        assertTrue(events.any { it.startsWith(SmartAutomationPresetsExtra.PRESET_BATTERY_GUARD) })
+    }
+
+    @Test
+    fun newTriggersAndActionsRoundTripThroughRuleCodec() {
+        val store = AutomationRuleStore(InMemoryAutomationStore())
+        val expected = listOf(
+            SmartAutomationPresetsExtra.PRESET_HOME_AWAY_RINGER_HA,
+            SmartAutomationPresetsExtra.PRESET_DOORBELL_DISTINCT_CHIME,
+            SmartAutomationPresetsExtra.PRESET_MORNING_ALARM_WAKEUP,
+            SmartAutomationPresetsExtra.PRESET_BATTERY_GUARD,
+        ).map { id -> SmartAutomationPresets.all("MyNet").first { it.id == id } }
+        store.save(expected)
+        val loaded = store.load()
+        assertEquals(expected, loaded)
     }
 }

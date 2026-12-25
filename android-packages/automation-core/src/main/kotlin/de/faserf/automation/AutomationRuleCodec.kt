@@ -74,6 +74,7 @@ internal object AutomationRuleCodec {
         is TriggerSpec.BatteryChargingState -> JSONObject().put("t", "batt").apply {
             t.charging?.let { put("ch", it) }
             t.belowPercent?.let { put("below", it) }
+            t.abovePercent?.let { put("above", it) }
         }
         is TriggerSpec.BluetoothDeviceConnected -> JSONObject().put("t", "bt").put("dev", t.deviceNameOrAddress)
         is TriggerSpec.ScreenLifecycle -> JSONObject().put("t", "screen").put("on", t.screenOn)
@@ -94,6 +95,7 @@ internal object AutomationRuleCodec {
         is TriggerSpec.AppLifecycle -> JSONObject().put("t", "applife").put("ev", t.event).put("pat", t.packagePattern)
         is TriggerSpec.QuickTileTapped -> JSONObject().put("t", "tile").put("slot", t.tileSlot)
         is TriggerSpec.VoiceCommandTrigger -> JSONObject().put("t", "voice").put("ph", t.phrase)
+        is TriggerSpec.AlarmClockEvent -> JSONObject().put("t", "alarm").put("ev", t.event.name).put("pkg", t.packagePattern).put("lbl", t.labelContains)
     }
 
     private fun decodeTrigger(o: JSONObject): TriggerSpec? = runCatching {
@@ -106,6 +108,7 @@ internal object AutomationRuleCodec {
             "batt" -> TriggerSpec.BatteryChargingState(
                 charging = if (o.has("ch")) o.optBoolean("ch") else null,
                 belowPercent = if (o.has("below")) o.optInt("below") else null,
+                abovePercent = if (o.has("above")) o.optInt("above") else null,
             )
             "bt" -> TriggerSpec.BluetoothDeviceConnected(o.optString("dev"))
             "screen" -> TriggerSpec.ScreenLifecycle(o.optBoolean("on", true))
@@ -126,6 +129,11 @@ internal object AutomationRuleCodec {
             "applife" -> TriggerSpec.AppLifecycle(o.optString("ev"), o.optString("pat"))
             "tile" -> TriggerSpec.QuickTileTapped(o.optInt("slot", 0))
             "voice" -> TriggerSpec.VoiceCommandTrigger(o.optString("ph"))
+            "alarm" -> TriggerSpec.AlarmClockEvent(
+                event = runCatching { AlarmEventKind.valueOf(o.optString("ev", "RINGING")) }.getOrDefault(AlarmEventKind.RINGING),
+                packagePattern = o.optString("pkg", "com.google.android.deskclock*"),
+                labelContains = o.optString("lbl"),
+            )
             else -> null
         }
     }.getOrNull()
@@ -186,6 +194,14 @@ internal object AutomationRuleCodec {
         is ActionSpec.CallControlAction -> JSONObject().put("t", "call").put("k", a.kind.name)
         is ActionSpec.ShellOrShizukuCommand -> JSONObject().put("t", "sh").put("cmd", a.command).put("priv", a.privilege.name).put("out", a.outputVar)
         is ActionSpec.FloatingOverlayScene -> JSONObject().put("t", "ovl").put("ti", a.title).put("b", a.body).put("to", a.timeoutSec)
+        is ActionSpec.WaitForNetwork -> JSONObject().put("t", "wait_net").put("to", a.timeoutSeconds).put("wifi", a.requireWifi)
+        is ActionSpec.HaEventFire -> JSONObject().put("t", "ha_event").put("ev", a.eventType).put("data", mapToJson(a.data))
+        is ActionSpec.PlayCustomSound -> JSONObject().put("t", "sound")
+            .put("preset", a.soundPreset)
+            .put("uri", a.customUri)
+            .put("bypass", a.bypassSilent)
+            .put("vol", a.volumePercent)
+            .put("rep", a.repeatCount)
     }
 
     private fun decodeAction(o: JSONObject): ActionSpec? = runCatching {
@@ -225,6 +241,15 @@ internal object AutomationRuleCodec {
             "call" -> ActionSpec.CallControlAction(CallControlKind.valueOf(o.optString("k")))
             "sh" -> ActionSpec.ShellOrShizukuCommand(o.optString("cmd"), ShellPrivilegeLevel.valueOf(o.optString("priv", "AUTO")), o.optString("out"))
             "ovl" -> ActionSpec.FloatingOverlayScene(o.optString("ti"), o.optString("b"), o.optInt("to", 8))
+            "wait_net" -> ActionSpec.WaitForNetwork(o.optInt("to", 20), o.optBoolean("wifi", false))
+            "ha_event" -> ActionSpec.HaEventFire(o.optString("ev"), jsonToMap(o.optJSONObject("data")))
+            "sound" -> ActionSpec.PlayCustomSound(
+                soundPreset = o.optString("preset", "doorbell_chime"),
+                customUri = o.optString("uri"),
+                bypassSilent = o.optBoolean("bypass", true),
+                volumePercent = o.optInt("vol", 85),
+                repeatCount = o.optInt("rep", 2),
+            )
             else -> null
         }
     }.getOrNull()
