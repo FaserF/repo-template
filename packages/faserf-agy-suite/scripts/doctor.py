@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from typing import Any
 
 from auth_manager import get_service_token, redacted_status
-from config_store import load_config
+from config_store import LEGACY_PLUGINS, load_config
 from fleet_client import fleet_status
 from issue_reporter_service import get_issue_reporter_status
 from ssh_client import discover_ssh_hosts, get_ssh_settings
@@ -159,6 +161,23 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
         checks["host_topology"] = detect_local_topology()
     except OSError:
         checks["host_topology"] = {"ok": False}
+
+    gemini_dir = Path(os.environ.get("AGY_GEMINI_DIR", "") or (Path.home() / ".gemini"))
+    legacy_found: list[str] = []
+    for base in (gemini_dir / "config" / "plugins", gemini_dir / "antigravity-cli" / "plugin_data"):
+        for name in LEGACY_PLUGINS:
+            target = base / name
+            if target.exists():
+                legacy_found.append(str(target))
+    checks["legacy_plugins"] = {
+        "ok": not legacy_found,
+        "found": legacy_found,
+        "warning": (
+            f"Legacy plugin paths found: {', '.join(legacy_found)}. Remove them after migrating to faserf-agy-suite."
+            if legacy_found
+            else ""
+        ),
+    }
 
     return {
         "ok": all(v.get("ok") for k, v in checks.items() if k in ("mcphub", "omniroute", "oidc")),

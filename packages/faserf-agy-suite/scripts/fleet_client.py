@@ -73,6 +73,8 @@ class CandidateNode:
     on_battery: bool = False
     require_approval: bool = False
     capabilities: tuple[str, ...] = field(default_factory=tuple)
+    domains: tuple[str, ...] = field(default_factory=tuple)
+    keywords: tuple[str, ...] = field(default_factory=tuple)
 
 
 def load_nodes() -> list[dict[str, Any]]:
@@ -147,7 +149,7 @@ def score_candidate(node: CandidateNode, task: str = "") -> dict[str, Any]:
     reasons: list[str] = []
     eligible = True
 
-    if node.require_approval:
+    if node.require_approval or (low and any(k in low for k in _approval_keywords())):
         return {
             "name": node.name,
             "url": node.url,
@@ -192,6 +194,10 @@ def score_candidate(node: CandidateNode, task: str = "") -> dict[str, Any]:
         if "worker" in node.role.lower() or "heavy" in node.capabilities or "worker" in node.name.lower():
             score += 40.0
             reasons.append("worker_domain_match")
+
+    if low and any(tok in low for tok in (*node.domains, *node.keywords)):
+        score += 25.0
+        reasons.append("domain_match")
 
     if node.cpu_load_pct is not None and node.cpu_load_pct >= 90.0:
         score -= 25.0
@@ -362,6 +368,22 @@ def a2a_card(url: str, *, token: str = "", timeout: float = 10.0) -> tuple[int, 
     return http_json(f"{url.rstrip('/')}/.well-known/agent.json", token=token or env_token(), timeout=timeout)
 
 
+def a2a_rpc(
+    url: str,
+    method: str,
+    params: dict[str, Any] | None = None,
+    *,
+    token: str = "",
+    timeout: float = 120.0,
+) -> tuple[int, dict[str, Any]]:
+    """Invoke a JSON-RPC 2.0 method on an A2A endpoint and return (status, payload)."""
+    endpoint = url.rstrip("/")
+    if not endpoint.endswith("/a2a"):
+        endpoint = f"{endpoint}/a2a"
+    payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    return http_json(endpoint, method="POST", payload=payload, token=token or env_token(), timeout=timeout)
+
+
 def a2a_call(
     url: str,
     method: str,
@@ -371,11 +393,7 @@ def a2a_call(
     timeout: float = 20.0,
 ) -> Any:
     """Invoke a JSON-RPC 2.0 method on an A2A-compatible endpoint."""
-    endpoint = url.rstrip("/")
-    if not endpoint.endswith("/a2a"):
-        endpoint = f"{endpoint}/a2a"
-    payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
-    code, data = http_json(endpoint, method="POST", payload=payload, token=token or env_token(), timeout=timeout)
+    code, data = a2a_rpc(url, method, params, token=token, timeout=timeout)
     if code == 0 or code >= 400:
         raise RuntimeError(f"A2A HTTP {code}: {str(data.get('error') or data)[:240]}")
     return data

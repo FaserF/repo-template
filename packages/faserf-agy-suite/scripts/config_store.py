@@ -17,6 +17,12 @@ _CONFIG_CACHE_LOCK = threading.Lock()
 _CONFIG_CACHE: tuple[tuple[str, int, int], dict[str, Any]] | None = None
 
 PLUGIN_NAME = "faserf-agy-suite"
+LEGACY_PLUGINS: tuple[str, ...] = (
+    "agy-fleet",
+    "faserf-agy-memory",
+    "faserf-agy-offload",
+    "faserf-agy-theme",
+)
 DEFAULT_OIDC_CLIENT_ID = "https://raw.githubusercontent.com/FaserF/repo-template/main/packages/faserf-agy-suite/oauth-client.json"
 
 RECOMMENDED_SKILLS: frozenset[str] = frozenset(
