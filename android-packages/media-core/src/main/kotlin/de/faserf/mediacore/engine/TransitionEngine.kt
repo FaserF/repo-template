@@ -28,16 +28,68 @@ data class TransitionFrame(
     val playbackSpeedOut: Float,
     val playbackSpeedIn: Float,
     val echoSendOut: Float,
+    val midOutGain: Float = gainOut,
+    val midInGain: Float = gainIn,
+    val highOutGain: Float = gainOut,
+    val highInGain: Float = gainIn,
+)
+
+/** Phase-aligned beat-grid transition schedule computed from outgoing/incoming BPMs. */
+data class BeatSyncTransitionPlan(
+    val style: TransitionStyle,
+    val durationMs: Long,
+    val startDelayMs: Long,
+    val playbackSpeedIn: Float,
+    val phaseOffsetMs: Long,
+    val beatsCount: Int,
 )
 
 /**
- * Pure DJ transition envelope evaluator supporting all 7 Wave 6A styles + 40ms `CUT`
- * and album-aware gapless bypass.
+ * Pure DJ transition envelope evaluator supporting all 7 Wave 6A styles + 40ms `CUT`,
+ * album-aware gapless bypass, phase-aligned beat sync, and 3-band bass-swap EQ curves.
  */
 object TransitionEngine {
     const val BRAKE_DURATION_MS: Long = 1_700L
     const val CUT_RAMP_MS: Long = 40L
     const val MAX_TEMPO_MATCH_DELTA: Float = 0.08f
+
+    /** Compute a phase-aligned transition plan from real outgoing/incoming beat grids. */
+    fun planBeatSync(
+        style: TransitionStyle,
+        outgoingGrid: BeatGridEstimate?,
+        incomingGrid: BeatGridEstimate?,
+        bars: Int = 4,
+        defaultDurationMs: Long = 6_000L,
+    ): BeatSyncTransitionPlan {
+        val bpmOut = outgoingGrid?.bpm
+        val bpmIn = incomingGrid?.bpm
+        val effective = if (style == TransitionStyle.SMART) resolveSmartStyle(bpmOut, bpmIn) else style
+        val speedIn = tempoMatchRatio(bpmOut, bpmIn)
+        if (outgoingGrid == null || bpmOut == null || bpmOut <= 0f) {
+            return BeatSyncTransitionPlan(effective, defaultDurationMs, 0L, speedIn, 0L, 0)
+        }
+        val beatsCount = (bars.coerceIn(1, 16)) * 4
+        val durationMs = (outgoingGrid.beatIntervalMs * beatsCount).coerceIn(1_500L, 24_000L)
+        val outPhase = outgoingGrid.downbeatOffsetMs % outgoingGrid.beatIntervalMs.coerceAtLeast(1L)
+        val inPhase = (incomingGrid?.downbeatOffsetMs ?: 0L) % (incomingGrid?.beatIntervalMs ?: 1L).coerceAtLeast(1L)
+        val phaseDelta = ((outPhase - inPhase) + outgoingGrid.beatIntervalMs) % outgoingGrid.beatIntervalMs.coerceAtLeast(1L)
+        return BeatSyncTransitionPlan(
+            style = effective,
+            durationMs = durationMs,
+            startDelayMs = phaseDelta,
+            playbackSpeedIn = speedIn,
+            phaseOffsetMs = inPhase,
+            beatsCount = beatsCount,
+        )
+    }
+
+    /** Evaluate a transition frame with real beat-grid BPMs and explicit 3-band EQ curves. */
+    fun evaluateWithBeatGrid(
+        style: TransitionStyle,
+        progress01: Float,
+        outgoingGrid: BeatGridEstimate?,
+        incomingGrid: BeatGridEstimate?,
+    ): TransitionFrame = evaluate(style, progress01, outgoingGrid?.bpm, incomingGrid?.bpm)
 
     fun shouldUseGaplessBypass(
         gaplessEnabled: Boolean,
@@ -109,8 +161,12 @@ object TransitionEngine {
                 gainIn = p.pow(0.75f),
                 lowPassOutHz = 20_000f - 12_000f * p,
                 highPassInHz = 900f * (1f - p) + 20f,
-                bassSwapOutGain = 1f - p,
-                bassSwapInGain = p,
+                bassSwapOutGain = (1f - p * 1.25f).coerceIn(0f, 1f),
+                bassSwapInGain = ((p - 0.15f) / 0.85f).coerceIn(0f, 1f),
+                midOutGain = (1f - p).pow(1.1f),
+                midInGain = p.pow(0.8f),
+                highOutGain = (1f - p).pow(1.3f),
+                highInGain = p.pow(0.65f),
                 playbackSpeedOut = 1f,
                 playbackSpeedIn = matchedSpeedIn,
                 echoSendOut = 0.15f * p,
@@ -154,6 +210,10 @@ object TransitionEngine {
                     highPassInHz = hpIn.coerceIn(20f, 2_000f),
                     bassSwapOutGain = 1f - sig,
                     bassSwapInGain = sig,
+                    midOutGain = equalPowerOut,
+                    midInGain = equalPowerIn,
+                    highOutGain = (1f - sig * 0.85f).coerceIn(0f, 1f),
+                    highInGain = (0.25f + 0.75f * sig).coerceIn(0f, 1f),
                     playbackSpeedOut = 1f,
                     playbackSpeedIn = matchedSpeedIn,
                     echoSendOut = 0f,
@@ -162,13 +222,19 @@ object TransitionEngine {
 
             TransitionStyle.SWAP -> {
                 val swapT = ((p - 0.40f) / 0.20f).coerceIn(0f, 1f)
+                val gOut = (1f - p * 0.4f).coerceIn(0f, 1f) * (1f - ((p - 0.6f) / 0.4f).coerceIn(0f, 1f))
+                val gIn = (0.4f + 0.6f * p).coerceIn(0f, 1f)
                 TransitionFrame(
-                    gainOut = (1f - p * 0.4f).coerceIn(0f, 1f) * (1f - ((p - 0.6f) / 0.4f).coerceIn(0f, 1f)),
-                    gainIn = (0.4f + 0.6f * p).coerceIn(0f, 1f),
+                    gainOut = gOut,
+                    gainIn = gIn,
                     lowPassOutHz = 20_000f,
                     highPassInHz = 20f,
                     bassSwapOutGain = 1f - swapT,
                     bassSwapInGain = swapT,
+                    midOutGain = (1f - p * 0.55f).coerceIn(0f, 1f),
+                    midInGain = (0.55f + 0.45f * p).coerceIn(0f, 1f),
+                    highOutGain = equalPowerOut,
+                    highInGain = equalPowerIn,
                     playbackSpeedOut = 1f,
                     playbackSpeedIn = matchedSpeedIn,
                     echoSendOut = 0f,

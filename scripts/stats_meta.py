@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 _DEP_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Testing", ("test", "vitest", "playwright", "coverage", "mock", "junit", "assert")),

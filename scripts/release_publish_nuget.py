@@ -10,7 +10,7 @@ import pathlib
 import re
 import subprocess
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 
 def _write_gh_output(key: str, value: str, multiline: bool = False) -> None:

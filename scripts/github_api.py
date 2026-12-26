@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 import datetime as dt
 import hashlib
