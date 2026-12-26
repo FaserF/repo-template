@@ -118,7 +118,7 @@ async def _run_adb(*args: str, timeout: float = 10.0) -> tuple[int, bytes, bytes
     try:
         out, err = await asyncio.wait_for(proc.communicate(), timeout=timeout)
         return proc.returncode or 0, out, err
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         await proc.wait()
         return 124, b"", b"timeout"

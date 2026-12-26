@@ -75,7 +75,7 @@
 - **updater-ui:** Add showTopBar and otaHeaderContent slot for Settings embedding ([8daec38](https://github.com/FaserF/repo-template/commit/8daec38))
 - **notify,ecosystem:** Centralize 5-group NotificationRegistry, RichNotificationDispatcher & Android18PlatformCompat ([4839002](https://github.com/FaserF/repo-template/commit/4839002))
 - **automation-core:** Expand Tasker 1:1 variables, control flow, XML codec, full persistence & permissions ([a9e1c28](https://github.com/FaserF/repo-template/commit/a9e1c28))
-- **virtual-android:** Add lxcfs resource reporting ([#943](https://github.com/FaserF/repo-template/issues/943)) and Android 16 on amd64 ([f332ea8](https://github.com/FaserF/repo-template/commit/f332ea8))
+- **virtual-android:** Add lxcfs resource reporting (#943) and Android 16 on amd64 ([f332ea8](https://github.com/FaserF/repo-template/commit/f332ea8))
 - **agy-suite:** Add Official Swarm UI plan.json writer, screenshot timeline, and v1.4.2 primitives ([4e590fe](https://github.com/FaserF/repo-template/commit/4e590fe))
 
 ### 🐛 Bug Fixes

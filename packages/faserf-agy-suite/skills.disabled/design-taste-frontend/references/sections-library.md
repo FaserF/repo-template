@@ -592,7 +592,7 @@ cut, oiled and tested in our workshop before it ships."
 
 ## photo-pair
 
-[Photo-led journal example](../assets/own/bean-journal.html)
+`assets/own/bean-journal.html` (Photo-led journal example)
 
 **Job and use.** Two photographs side by side: inside and out, a detail and the whole, two cases of
 work. A light section between heavier ones.
@@ -1142,7 +1142,7 @@ Keep a project caption inside its own figure. Use a column sized for both menu n
 | [Items for sale](../assets/own/coffee-service.html)        | Product shelf            | Picture, name and price             | Content |
 | [A house position](../assets/own/roast-notes.html)         | Editorial statement      | A specific reason and consequence   | Reading |
 | [Upcoming events](../assets/own/counter-calendar.html)     | Event list               | Date, time and subject              | Content |
-| [Related articles](../assets/own/bean-journal.html)        | Article list             | Distinct subjects and thumbnails    | Content |
+| `assets/own/bean-journal.html` (Related articles)        | Article list             | Distinct subjects and thumbnails    | Content |
 | [One service](../assets/own/brew-counter.html)             | Service split            | A useful picture and serving time   | Content |
 
 [Reference pages and width changes](layouts.md)
