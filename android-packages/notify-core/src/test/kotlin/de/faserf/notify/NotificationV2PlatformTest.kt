@@ -47,8 +47,16 @@ class NotificationV2PlatformTest {
         assertEquals(1, acked.consecutiveDoneCount)
         assertEquals(0L, acked.cooldownUntilMs)
 
-        // Second & third Done within 3h trigger progressive anti-nag cooldown
-        val acked2 = WellbeingReminderEngine.acknowledgeBreak(acked, nowMs = 60_000L)
+        // Hold-to-Dismiss minCooldownMinutes enforces cooldown even on first dismiss
+        val holdAcked = WellbeingReminderEngine.acknowledgeBreak(due.state, nowMs = 3_000L, minCooldownMinutes = 30)
+        assertEquals(0, holdAcked.elapsedMinutes)
+        assertEquals(3_000L + 30 * 60_000L, holdAcked.cooldownUntilMs)
+        val holdSuppressed = WellbeingReminderEngine.evaluateTick(holdAcked, 60, nowMs = 10 * 60_000L)
+        assertNull(holdSuppressed.triggeredEnvelope)
+        assertEquals("cooldown", holdSuppressed.suppressedReason)
+
+        // Second & third Done within 3h trigger progressive anti-nag cooldown (maxOf with minCooldownMinutes)
+        val acked2 = WellbeingReminderEngine.acknowledgeBreak(acked, nowMs = 60_000L, minCooldownMinutes = 30)
         assertEquals(2, acked2.consecutiveDoneCount)
         assertTrue(acked2.cooldownUntilMs >= 60_000L + 75 * 60_000L)
         val suppressedCd = WellbeingReminderEngine.evaluateTick(acked2, 60, nowMs = 120_000L)

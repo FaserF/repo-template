@@ -119,17 +119,22 @@ object WellbeingReminderEngine {
         )
     }
 
-    fun acknowledgeBreak(state: WellbeingReminderState, nowMs: Long): WellbeingReminderState {
+    fun acknowledgeBreak(
+        state: WellbeingReminderState,
+        nowMs: Long,
+        minCooldownMinutes: Int = 0,
+    ): WellbeingReminderState {
         val streak = if (state.lastBreakMs > 0L && (nowMs - state.lastBreakMs) <= DONE_STREAK_WINDOW_MS) {
             state.consecutiveDoneCount + 1
         } else {
             1
         }
-        val cooldownMs = when {
+        val baseCooldownMs = when {
             streak >= 3 -> maxOf(120L, state.intervalMinutes.toLong() * 2L) * MINUTE_MS
             streak == 2 -> (state.intervalMinutes.toLong() * 3L / 2L).coerceAtLeast(30L) * MINUTE_MS
             else -> 0L
         }
+        val cooldownMs = maxOf(baseCooldownMs, minCooldownMinutes.coerceAtLeast(0).toLong() * MINUTE_MS)
         return state.copy(
             elapsedMinutes = 0,
             lastBreakMs = nowMs,
