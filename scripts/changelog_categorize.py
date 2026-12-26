@@ -32,7 +32,7 @@ else:
         resolve_github_login,
     )
 
-__version__ = "11.4.0"
+__version__ = "12.0.1"
 
 
 def categorize_commits(

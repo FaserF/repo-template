@@ -26,7 +26,7 @@ except ImportError:
     from validate_prompts import parse_frontmatter  # type: ignore[import-not-found,no-redef]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-__version__ = "11.4.0"
+__version__ = "12.0.1"
 
 
 @dataclass(frozen=True)

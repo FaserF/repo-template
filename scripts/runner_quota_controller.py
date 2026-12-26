@@ -26,7 +26,7 @@ try:
 except ImportError:  # pragma: no cover - optional fallback for minimal runners
     yaml = None  # type: ignore[assignment]
 
-__version__ = "11.4.0"
+__version__ = "12.0.1"
 
 log = logging.getLogger("runner_quota_controller")
 logging.basicConfig(
