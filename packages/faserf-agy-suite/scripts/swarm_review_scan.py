@@ -12,6 +12,7 @@ from swarm_review_context import (
     is_compose_ui_file,
     iter_balanced_repo_files,
 )
+from swarm_review_deep_checks import run_deep_checks
 from swarm_review_profiles import (
     ALL_PILLARS,
     IGNORE_DIRS,
@@ -287,6 +288,8 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
         _add_hit(buckets["ci-tests-coverage"], "tests/", 0, f"no test files detected for {src_count} source files")
     elif src_count >= 10 and ratio < 0.25:
         _add_hit(buckets["ci-tests-coverage"], "tests/", 0, f"low test-to-source ratio ({test_count}/{src_count} = {ratio})")
+
+    run_deep_checks(root, buckets)
 
     out: dict[str, dict[str, Any]] = {p: {"hits": buckets[p]} for p in ALL_PILLARS}
     out["ui-ux-motion"].update({"ui_files": ui_files, "has_motion": has_motion, "has_reduced_motion": has_reduced_motion})
