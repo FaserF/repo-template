@@ -43,8 +43,16 @@ class TvTweaksAndShell {
     suspend fun trimCaches(transport: TvTransport): Result<ShellResult> =
         transport.shell("pm trim-caches 999999999999")
 
-    suspend fun screenOffKeepAudio(transport: TvTransport): Result<Unit> =
-        transport.shell("settings put system screen_brightness 0 && input keyevent 223").map { Unit }
+    suspend fun screenOffKeepAudio(
+        transport: TvTransport,
+        tclController: TclTvController = TclTvController(),
+    ): Result<Unit> {
+        val isTcl = tclController.detectTclTv(transport)
+        if (isTcl) {
+            return tclController.setAudioOnly(transport, enabled = true).map { Unit }
+        }
+        return transport.shell("cmd display set-brightness 0 && settings put system screen_brightness 0").map { Unit }
+    }
 
     suspend fun restartTv(transport: TvTransport, confirmedByUser: Boolean): Result<Unit> {
         if (!confirmedByUser) return Result.failure(IllegalStateException("Confirmation required to restart TV."))
