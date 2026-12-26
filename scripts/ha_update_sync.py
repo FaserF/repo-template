@@ -88,9 +88,14 @@ def _merge_restart_translations(file_path: Path, lang: str) -> bool:
 
 
 def _with_header(text: str) -> str:
+    head = "\n".join(text.splitlines()[:3])
+    mypy_line = "" if "mypy: ignore-errors" in head else "# mypy: ignore-errors\n"
     if text.startswith("# AUTO-GENERATED"):
+        if mypy_line:
+            first_nl = text.find("\n")
+            return text[: first_nl + 1] + mypy_line + text[first_nl + 1 :]
         return text
-    return _GENERATED_HEADER + text
+    return _GENERATED_HEADER + mypy_line + text
 
 
 def sync_ha_update_base(

@@ -281,7 +281,7 @@ class HomeAssistantUpdateProvider:
         ws_url = _to_ws_url(cfg.ha_url)
         session = self._session_factory()
         try:
-            async with session.ws_connect(ws_url, timeout=10) as ws:
+            async with session.ws_connect(ws_url, receive_timeout=10.0) as ws:
                 first = await ws.receive_json(timeout=5)
                 if first.get("type") != "auth_required":
                     return None
