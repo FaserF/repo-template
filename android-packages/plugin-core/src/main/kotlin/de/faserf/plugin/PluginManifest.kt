@@ -39,6 +39,35 @@ enum class PluginPlatform(val wireName: String) {
 }
 
 /**
+ * Default rollout availability introduced by Plugin Standard v2.
+ */
+enum class PluginAvailability(val wireName: String) {
+    DEFAULT_ON("default_on"),
+    OPT_IN("opt_in"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): PluginAvailability? =
+            entries.firstOrNull { it.wireName.equals(value?.trim(), ignoreCase = true) }
+    }
+}
+
+/**
+ * Execution mode for a plugin on a given target platform.
+ */
+enum class PluginPlatformMode(val wireName: String) {
+    NATIVE("native"),
+    REMOTE_RELAY("remote_relay"),
+    UNSUPPORTED("unsupported"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): PluginPlatformMode? =
+            entries.firstOrNull { it.wireName.equals(value?.trim(), ignoreCase = true) }
+    }
+}
+
+/**
  * Standardized launcher capabilities exposed by a plugin manifest.
  */
 enum class PluginCapability(val wireName: String) {
@@ -155,6 +184,10 @@ data class PluginManifest(
     val facets: List<String> = emptyList(),
     val virtualAppId: String? = null,
     val category: String = "general",
+    val availability: PluginAvailability = if (defaultEnabled) PluginAvailability.DEFAULT_ON else PluginAvailability.OPT_IN,
+    val presetDefaults: Map<String, Boolean> = emptyMap(),
+    val platformCapabilities: Map<PluginPlatform, PluginPlatformMode> = emptyMap(),
+    val companionRequirements: List<String> = emptyList(),
 ) {
     /**
      * Returns true when this plugin is locked by the OS kernel and cannot be uninstalled.
@@ -168,6 +201,21 @@ data class PluginManifest(
      * Returns true when this plugin declares support for [platform].
      */
     fun supportsPlatform(platform: PluginPlatform): Boolean = platform in platforms
+
+    /**
+     * Returns the declared execution mode on [platform], falling back to NATIVE when supported
+     * and UNSUPPORTED otherwise.
+     */
+    fun platformModeFor(platform: PluginPlatform): PluginPlatformMode =
+        platformCapabilities[platform]
+            ?: if (supportsPlatform(platform)) PluginPlatformMode.NATIVE else PluginPlatformMode.UNSUPPORTED
+
+    /**
+     * Returns whether this plugin defaults to enabled for [presetId] (e.g. `minimal_standalone`,
+     * `default`, `faserf_default`), falling back to [defaultEnabled].
+     */
+    fun isEnabledForPreset(presetId: String): Boolean =
+        presetDefaults[presetId] ?: defaultEnabled
 
     fun allSecretKeys(): Set<String> = buildSet {
         addAll(secrets)
@@ -198,6 +246,12 @@ data class PluginManifest(
         put("facets", JSONArray(facets))
         put("virtual_app_id", virtualAppId ?: JSONObject.NULL)
         put("category", category)
+        put("availability", availability.wireName)
+        put("preset_defaults", JSONObject().apply { presetDefaults.forEach { (k, v) -> put(k, v) } })
+        put("platform_capabilities", JSONObject().apply {
+            platformCapabilities.forEach { (k, v) -> put(k.wireName, v.wireName) }
+        })
+        put("companion_requirements", JSONArray(companionRequirements))
     }
 
     companion object {
@@ -216,6 +270,26 @@ data class PluginManifest(
             val platforms = obj.optJSONArray("platforms").toStringList()
                 .mapNotNull(PluginPlatform::fromWire)
                 .ifEmpty { PluginPlatform.entries }
+            val defaultEnabled = obj.optBoolean("default_enabled", true)
+            val availability = PluginAvailability.fromWire(obj.optCleanString("availability"))
+                ?: if (defaultEnabled) PluginAvailability.DEFAULT_ON else PluginAvailability.OPT_IN
+            val presetDefaults = buildMap<String, Boolean> {
+                obj.optJSONObject("preset_defaults")?.let { pd ->
+                    for (k in pd.keys()) {
+                        val v = pd.opt(k)
+                        if (v is Boolean) put(k.trim(), v)
+                    }
+                }
+            }
+            val platformCapabilities = buildMap<PluginPlatform, PluginPlatformMode> {
+                obj.optJSONObject("platform_capabilities")?.let { pc ->
+                    for (k in pc.keys()) {
+                        val platform = PluginPlatform.fromWire(k) ?: continue
+                        val mode = PluginPlatformMode.fromWire(pc.optCleanString(k)) ?: continue
+                        put(platform, mode)
+                    }
+                }
+            }
             return PluginManifest(
                 slug = obj.getString("slug"),
                 name = obj.optCleanString("name") ?: obj.getString("slug"),
@@ -237,11 +311,15 @@ data class PluginManifest(
                 requiresPlugins = obj.optJSONArray("requires_plugins").toStringList(),
                 kind = PluginKind.fromWire(obj.optCleanString("kind")) ?: PluginKind.HYBRID,
                 platforms = platforms,
-                defaultEnabled = obj.optBoolean("default_enabled", true),
+                defaultEnabled = defaultEnabled,
                 coreProtected = obj.optBoolean("core_protected", false),
                 facets = obj.optJSONArray("facets").toStringList(),
                 virtualAppId = obj.optCleanString("virtual_app_id"),
                 category = obj.optCleanString("category") ?: "general",
+                availability = availability,
+                presetDefaults = presetDefaults,
+                platformCapabilities = platformCapabilities,
+                companionRequirements = obj.optJSONArray("companion_requirements").toStringList(),
             )
         }
     }

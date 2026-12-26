@@ -88,6 +88,27 @@ class MiniOsKernel(
         return Result.success(stored)
     }
 
+    /**
+     * Applies [presetId] default enablement across registered plugins.
+     * Skips plugins with an existing persisted config file unless [overwriteExisting] is true,
+     * and never disables `coreProtected` plugins.
+     *
+     * @return number of plugins whose configuration was updated.
+     */
+    fun applyPresetDefaults(presetId: String, overwriteExisting: Boolean = false): Int {
+        var updated = 0
+        for (plugin in registry.list()) {
+            val manifest = plugin.manifest
+            if (!overwriteExisting && configStore.configFile(manifest.slug).isFile) continue
+            val targetEnabled = manifest.isEnabledForPreset(presetId)
+            if (!targetEnabled && manifest.coreProtected) continue
+            configStore.setEnabled(manifest, targetEnabled)
+            updated++
+        }
+        if (updated > 0) refreshState()
+        return updated
+    }
+
     fun refreshState(
         booted: Boolean = _state.value.booted,
         lastReport: MiniOsBootReport? = _state.value.lastBootReport,

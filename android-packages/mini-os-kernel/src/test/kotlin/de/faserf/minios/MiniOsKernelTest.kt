@@ -6,6 +6,7 @@ import de.faserf.plugin.ConnectorInterfaceProvider
 import de.faserf.plugin.LauncherPlugin
 import de.faserf.plugin.MediaCatalogProvider
 import de.faserf.plugin.PluginAudioTrack
+import de.faserf.plugin.PluginAvailability
 import de.faserf.plugin.PluginCapability
 import de.faserf.plugin.PluginConfigStore
 import de.faserf.plugin.PluginHealthReport
@@ -14,6 +15,7 @@ import de.faserf.plugin.PluginKind
 import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginMediaItem
 import de.faserf.plugin.PluginPlatform
+import de.faserf.plugin.PluginPlatformMode
 import de.faserf.plugin.PluginSearchHit
 import de.faserf.plugin.VirtualAppContribution
 import kotlinx.coroutines.test.runTest
@@ -163,6 +165,77 @@ class MiniOsKernelTest {
             assertEquals("Track matrix", result.audioHits.single().title)
             assertTrue(result.errors.containsKey("broken-connector"))
             assertTrue(result.errors.containsKey("broken-connector:connector"))
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `surfaces expose v2 rollout metadata and applyPresetDefaults respects overrides and protection`() {
+        val tmpDir = Files.createTempDirectory("minios-preset-test").toFile()
+        try {
+            val core = object : LauncherPlugin {
+                override val manifest = PluginManifest(
+                    slug = "core-shell",
+                    name = "Core Shell",
+                    version = "2.0.0",
+                    schemaVersion = "2.0",
+                    builtin = true,
+                    removable = false,
+                    coreProtected = true,
+                    kind = PluginKind.SYSTEM_FEATURE,
+                    availability = PluginAvailability.DEFAULT_ON,
+                    presetDefaults = mapOf("minimal_standalone" to false, "faserf_default" to true),
+                    platforms = PluginPlatform.entries,
+                )
+                override suspend fun checkHealth() = PluginHealthReport(manifest.slug, PluginHealthStatus.HEALTHY)
+            }
+            val relay = object : LauncherPlugin {
+                override val manifest = PluginManifest(
+                    slug = "remote-bridge",
+                    name = "Remote Bridge",
+                    version = "2.0.0",
+                    schemaVersion = "2.0",
+                    builtin = true,
+                    removable = true,
+                    defaultEnabled = false,
+                    availability = PluginAvailability.OPT_IN,
+                    kind = PluginKind.INTERFACE,
+                    platforms = listOf(PluginPlatform.ANDROID_TV, PluginPlatform.WEB),
+                    platformCapabilities = mapOf(
+                        PluginPlatform.ANDROID_TV to PluginPlatformMode.NATIVE,
+                        PluginPlatform.WEB to PluginPlatformMode.REMOTE_RELAY,
+                    ),
+                    presetDefaults = mapOf("minimal_standalone" to false, "default" to false, "faserf_default" to true),
+                    companionRequirements = listOf("homeassistant"),
+                )
+                override suspend fun checkHealth() = PluginHealthReport(manifest.slug, PluginHealthStatus.HEALTHY)
+            }
+            val store = PluginConfigStore(tmpDir)
+            val kernel = MiniOsKernel(platform = MiniOsPlatform.WEB, configStore = store)
+            kernel.boot(listOf(core, relay))
+
+            val relaySurface = kernel.state.value.surfaces.first { it.slug == "remote-bridge" }
+            assertEquals(PluginPlatformMode.REMOTE_RELAY, relaySurface.platformMode)
+            assertEquals(PluginAvailability.OPT_IN, relaySurface.availability)
+            assertEquals(listOf("homeassistant"), relaySurface.companionRequirements)
+
+            // Persist an explicit override for remote-bridge = false before applying faserf_default without overwrite.
+            assertTrue(kernel.setEnabled("remote-bridge", false).isSuccess)
+            val firstCount = kernel.applyPresetDefaults("faserf_default", overwriteExisting = false)
+            assertEquals(1, firstCount) // core-shell updated; remote-bridge skipped due to persisted override
+            assertFalse("remote-bridge" in kernel.state.value.activePluginSlugs)
+
+            // Overwrite applies faserf_default to both.
+            val secondCount = kernel.applyPresetDefaults("faserf_default", overwriteExisting = true)
+            assertEquals(2, secondCount)
+            assertTrue("remote-bridge" in kernel.state.value.activePluginSlugs)
+
+            // minimal_standalone cannot disable coreProtected core-shell.
+            val thirdCount = kernel.applyPresetDefaults("minimal_standalone", overwriteExisting = true)
+            assertEquals(1, thirdCount)
+            assertTrue("core-shell" in kernel.state.value.activePluginSlugs)
+            assertFalse("remote-bridge" in kernel.state.value.activePluginSlugs)
         } finally {
             tmpDir.deleteRecursively()
         }

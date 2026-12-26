@@ -73,6 +73,9 @@ class MiniOsPluginSurfaceResolver(
                 virtualAppId = manifest.virtualAppId ?: vApp?.appId,
                 declaredFacets = manifest.facets,
                 deepLink = vApp?.deepLink ?: manifest.virtualAppId?.let { "faserf-app://$it" },
+                platformMode = manifest.platformModeFor(platform),
+                availability = manifest.availability,
+                companionRequirements = manifest.companionRequirements,
             )
         }
 

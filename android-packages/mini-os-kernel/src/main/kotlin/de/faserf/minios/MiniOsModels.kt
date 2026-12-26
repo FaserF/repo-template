@@ -2,9 +2,11 @@
 package de.faserf.minios
 
 import de.faserf.plugin.PluginAudioTrack
+import de.faserf.plugin.PluginAvailability
 import de.faserf.plugin.PluginKind
 import de.faserf.plugin.PluginMediaItem
 import de.faserf.plugin.PluginPlatform
+import de.faserf.plugin.PluginPlatformMode
 import de.faserf.plugin.PluginSearchHit
 import de.faserf.plugin.VirtualAppContribution
 
@@ -44,6 +46,9 @@ data class MiniOsPluginSurface(
     val virtualAppId: String?,
     val declaredFacets: List<String>,
     val deepLink: String?,
+    val platformMode: PluginPlatformMode = PluginPlatformMode.NATIVE,
+    val availability: PluginAvailability = PluginAvailability.DEFAULT_ON,
+    val companionRequirements: List<String> = emptyList(),
 )
 
 /**

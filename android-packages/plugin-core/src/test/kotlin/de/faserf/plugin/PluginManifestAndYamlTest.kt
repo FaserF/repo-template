@@ -110,4 +110,89 @@ class PluginManifestAndYamlTest {
     fun `rejects tab indentation in yaml`() {
         PluginYamlParser.parseManifest("slug: bad\n\tversion: 1.0.0")
     }
+
+    @Test
+    fun `parses and round-trips v2 availability presets platform capabilities and companion requirements`() {
+        val yaml = """
+            slug: ambilight-spatial
+            name: "Ambilight Spatial"
+            version: "2.0.0"
+            schema_version: "2.0"
+            default_enabled: false
+            availability: opt_in
+            platforms:
+              - android_tv
+              - windows
+              - web
+            preset_defaults:
+              minimal_standalone: false
+              default: false
+              faserf_default: true
+            platform_capabilities:
+              android_tv: native
+              windows: native
+              web: remote_relay
+            companion_requirements:
+              - homeassistant
+              - desktop_agent
+        """.trimIndent()
+
+        val manifest = PluginYamlParser.parseManifest(yaml)
+        assertEquals(PluginAvailability.OPT_IN, manifest.availability)
+        assertEquals(
+            mapOf("minimal_standalone" to false, "default" to false, "faserf_default" to true),
+            manifest.presetDefaults,
+        )
+        assertEquals(
+            mapOf(
+                PluginPlatform.ANDROID_TV to PluginPlatformMode.NATIVE,
+                PluginPlatform.WINDOWS to PluginPlatformMode.NATIVE,
+                PluginPlatform.WEB to PluginPlatformMode.REMOTE_RELAY,
+            ),
+            manifest.platformCapabilities,
+        )
+        assertEquals(listOf("homeassistant", "desktop_agent"), manifest.companionRequirements)
+
+        assertEquals(PluginPlatformMode.NATIVE, manifest.platformModeFor(PluginPlatform.ANDROID_TV))
+        assertEquals(PluginPlatformMode.REMOTE_RELAY, manifest.platformModeFor(PluginPlatform.WEB))
+        assertEquals(PluginPlatformMode.UNSUPPORTED, manifest.platformModeFor(PluginPlatform.ANDROID_PHONE))
+
+        assertFalse(manifest.isEnabledForPreset("minimal_standalone"))
+        assertFalse(manifest.isEnabledForPreset("default"))
+        assertTrue(manifest.isEnabledForPreset("faserf_default"))
+        assertFalse(manifest.isEnabledForPreset("unknown_preset"))
+
+        val roundTripped = PluginManifest.fromJson(manifest.toJson())
+        assertEquals(manifest.availability, roundTripped.availability)
+        assertEquals(manifest.presetDefaults, roundTripped.presetDefaults)
+        assertEquals(manifest.platformCapabilities, roundTripped.platformCapabilities)
+        assertEquals(manifest.companionRequirements, roundTripped.companionRequirements)
+    }
+
+    @Test
+    fun `keeps backward-compatible defaults when v2 rollout fields are omitted`() {
+        val manifest = PluginYamlParser.parseManifest(
+            """
+            slug: legacy-plugin
+            version: "1.0.0"
+            default_enabled: false
+            platforms:
+              - android_tv
+            """.trimIndent(),
+        )
+        assertEquals(PluginAvailability.OPT_IN, manifest.availability)
+        assertTrue(manifest.presetDefaults.isEmpty())
+        assertTrue(manifest.platformCapabilities.isEmpty())
+        assertTrue(manifest.companionRequirements.isEmpty())
+        assertEquals(PluginPlatformMode.NATIVE, manifest.platformModeFor(PluginPlatform.ANDROID_TV))
+        assertEquals(PluginPlatformMode.UNSUPPORTED, manifest.platformModeFor(PluginPlatform.WEB))
+        assertFalse(manifest.isEnabledForPreset("default"))
+
+        val json = org.json.JSONObject("""{"slug":"legacy-json","version":"1.0.0","default_enabled":true,"platforms":["web"]}""")
+        val fromJson = PluginManifest.fromJson(json)
+        assertEquals(PluginAvailability.DEFAULT_ON, fromJson.availability)
+        assertEquals(PluginPlatformMode.NATIVE, fromJson.platformModeFor(PluginPlatform.WEB))
+        assertEquals(PluginPlatformMode.UNSUPPORTED, fromJson.platformModeFor(PluginPlatform.WINDOWS))
+        assertTrue(fromJson.isEnabledForPreset("minimal_standalone"))
+    }
 }

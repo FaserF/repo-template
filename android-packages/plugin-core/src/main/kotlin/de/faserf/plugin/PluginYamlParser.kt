@@ -61,6 +61,26 @@ object PluginYamlParser {
         val facets = root.stringList("facets")
         val virtualAppId = root.string("virtual_app_id")
         val category = root.string("category") ?: "general"
+        val availability = PluginAvailability.fromWire(root.string("availability"))
+            ?: if (defaultEnabled) PluginAvailability.DEFAULT_ON else PluginAvailability.OPT_IN
+        val presetDefaults = buildMap<String, Boolean> {
+            for ((k, v) in root.map("preset_defaults")) {
+                val boolVal = when (v) {
+                    is Boolean -> v
+                    is String -> v.trim().toBooleanStrictOrNull()
+                    else -> null
+                } ?: continue
+                put(k.trim(), boolVal)
+            }
+        }
+        val platformCapabilities = buildMap<PluginPlatform, PluginPlatformMode> {
+            for ((k, v) in root.map("platform_capabilities")) {
+                val platform = PluginPlatform.fromWire(k) ?: continue
+                val mode = PluginPlatformMode.fromWire(v?.toString()) ?: continue
+                put(platform, mode)
+            }
+        }
+        val companionRequirements = root.stringList("companion_requirements")
 
         return PluginManifest(
             slug = slug,
@@ -87,6 +107,10 @@ object PluginYamlParser {
             facets = facets,
             virtualAppId = virtualAppId,
             category = category,
+            availability = availability,
+            presetDefaults = presetDefaults,
+            platformCapabilities = platformCapabilities,
+            companionRequirements = companionRequirements,
         )
     }
 

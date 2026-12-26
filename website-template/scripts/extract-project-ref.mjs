@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
+import { extractLauncherPlugins } from "./extract-launcher-plugins.mjs";
 
 function readJson(p) {
   try { return JSON.parse(fs.readFileSync(p, "utf-8").replace(/^\uFEFF/, "")); }
@@ -130,31 +131,51 @@ function extractHaAddons(sourceDir, docsDest, publicDest) {
 }
 
 function extractApiRoutes(sourceDir, docsDest) {
-  const apiDir = path.join(sourceDir, "backend", "app", "api");
-  if (!fs.existsSync(apiDir)) return [];
+  const candidates = [
+    path.join(sourceDir, "backend", "app", "api"),
+    path.join(sourceDir, "server"),
+  ].filter((d) => fs.existsSync(d));
+  if (!candidates.length) return [];
+  const seen = new Set();
   const rows = [];
+  const routePatterns = [
+    /@(?:router|app|[a-z0-9_]*routes?)\.(get|post|put|patch|delete)\(\s*r?["']([^"']+)["']/gi,
+    /\bweb\.(get|post|put|patch|delete)\(\s*r?["']([^"']+)["']/gi,
+    /\.router\.add_(get|post|put|patch|delete)\(\s*r?["']([^"']+)["']/gi,
+  ];
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (e.name === "__pycache__" || e.name === "tests" || e.name.startsWith(".")) continue;
       const full = path.join(dir, e.name);
       if (e.isDirectory()) walk(full);
       else if (e.isFile() && e.name.endsWith(".py")) {
         const txt = fs.readFileSync(full, "utf-8");
-        const re = /@(?:router|app)\.(get|post|put|patch|delete)\(\s*["']([^"']+)["']/gi;
-        let m;
-        while ((m = re.exec(txt)) !== null) {
-          rows.push(`| \`${m[1].toUpperCase()}\` | \`${m[2]}\` | \`${path.relative(sourceDir, full)}\` |`);
+        const rel = path.relative(sourceDir, full).replace(/\\/g, "/");
+        for (const re of routePatterns) {
+          re.lastIndex = 0;
+          let m;
+          while ((m = re.exec(txt)) !== null) {
+            const method = m[1].toUpperCase();
+            const routePath = m[2];
+            const key = `${method} ${routePath} ${rel}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            rows.push(`| \`${method}\` | \`${routePath}\` | \`${rel}\` |`);
+          }
         }
       }
     }
   };
-  walk(apiDir);
+  for (const dir of candidates) walk(dir);
   if (!rows.length) return [];
-  const body = ["Auto-extracted FastAPI endpoints from `backend/app/api/`.", "", "| Method | Path | Source |", "| :--- | :--- | :--- |", ...rows].join("\n");
+  const scanned = candidates.map((d) => `\`${path.relative(sourceDir, d).replace(/\\/g, "/")}/\``).join(", ");
+  const body = [`Auto-extracted FastAPI and aiohttp endpoints from ${scanned}.`, "", "| Method | Path | Source |", "| :--- | :--- | :--- |", ...rows].join("\n");
   return [writeRefPage(docsDest, "reference/api-endpoints", "API Endpoints Reference", body, "Reference", 75)];
 }
 
-export function extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix }) {
+export function extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix = "" }) {
   const extracted = [
+    ...extractLauncherPlugins(sourceDir, docsDest, publicDest, basePrefix),
     ...extractHaIntegration(sourceDir, docsDest),
     ...extractHaAddons(sourceDir, docsDest, publicDest),
     ...extractApiRoutes(sourceDir, docsDest),
