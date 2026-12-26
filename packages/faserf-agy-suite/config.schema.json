@@ -3,7 +3,7 @@
   "title": "FaserF AGY Suite Configuration",
   "type": "object",
   "properties": {
-    "version": { "type": "string", "default": "1.4.0" },
+    "version": { "type": "string", "default": "1.5.0" },
     "platform": { "type": "string", "enum": ["agy", "opencode", "paseo", "kilo"], "default": "agy" },
     "modules": {
       "type": "object",
@@ -28,7 +28,7 @@
           "type": "object",
           "properties": {
             "enabled": { "type": "boolean", "default": true },
-            "mode": { "type": "string", "enum": ["hybrid", "zero_host_dag"], "default": "hybrid" },
+            "mode": { "type": "string", "enum": ["hybrid", "subagent_hybrid", "zero_host_dag"], "default": "hybrid" },
             "low_quota_threshold_pct": { "type": "integer", "minimum": 0, "maximum": 100, "default": 15 },
             "max_load_ratio": { "type": "number", "minimum": 1, "maximum": 32, "default": 4.0 },
             "max_output_chars": { "type": "integer", "minimum": 500, "maximum": 32000, "default": 6000 },
@@ -72,13 +72,61 @@
           "type": "object",
           "properties": {
             "enabled": { "type": "boolean", "default": true },
-            "default_mode": { "type": "string", "enum": ["autopilot", "audit-only", "confirm-plan"], "default": "autopilot" },
+            "default_mode": { "type": "string", "enum": ["autopilot", "deep-sharded", "audit-only", "confirm-plan"], "default": "autopilot" },
             "auto_select_by_archetype": { "type": "boolean", "default": true },
+            "auto_deep_sharded_surfaces": { "type": "integer", "minimum": 2, "maximum": 12, "default": 3 },
+            "archetype_override": { "type": "string", "default": "auto" },
             "default_pillars": { "type": "array", "items": { "type": "string" } },
             "enable_browser_checks": { "type": "boolean", "default": true },
             "enable_monitor": { "type": "boolean", "default": true },
             "enable_final_reviewer": { "type": "boolean", "default": true },
-            "live_adapters": { "type": "object" }
+            "write_swarm_pane": { "type": "boolean", "default": true },
+            "screenshot_timeline": { "type": "boolean", "default": true },
+            "allow_fork_workers": { "type": "boolean", "default": true },
+            "model_hotswap_on_quota": { "type": "boolean", "default": true },
+            "live_adapters": {
+              "type": "object",
+              "properties": {
+                "ha": {
+                  "type": "object",
+                  "properties": {
+                    "ssh_host": { "type": "string", "default": "" },
+                    "backup_tool": { "type": "string", "default": "" },
+                    "check_config_tool": { "type": "string", "default": "" },
+                    "restart_tool": { "type": "string", "default": "" },
+                    "allow_live_restart": { "type": "boolean", "default": false }
+                  }
+                },
+                "jellyfin": {
+                  "type": "object",
+                  "properties": {
+                    "ssh_host": { "type": "string", "default": "" },
+                    "plugin_dir": { "type": "string", "default": "" },
+                    "info_tool": { "type": "string", "default": "" },
+                    "libraries_tool": { "type": "string", "default": "" },
+                    "sessions_tool": { "type": "string", "default": "" },
+                    "restart_tool": { "type": "string", "default": "" },
+                    "allow_deploy_restart": { "type": "boolean", "default": false }
+                  }
+                },
+                "seerr": {
+                  "type": "object",
+                  "properties": {
+                    "status_tool": { "type": "string", "default": "" }
+                  }
+                },
+                "android": {
+                  "type": "object",
+                  "properties": {
+                    "adb_host": { "type": "string", "default": "" },
+                    "adb_tool": { "type": "string", "default": "" },
+                    "package_id": { "type": "string", "default": "" },
+                    "apk_build_cmd": { "type": "string", "default": "" },
+                    "allow_install_smoke": { "type": "boolean", "default": false }
+                  }
+                }
+              }
+            }
           }
         },
         "repo_scaffold": {
@@ -114,7 +162,7 @@
         "relay": {
           "type": "object",
           "properties": {
-            "mode": { "type": "string", "enum": ["off", "omniroute", "paseo"], "default": "off" },
+            "mode": { "type": "string", "enum": ["off", "omniroute", "paseo", "agx"], "default": "off" },
             "omniroute_model": { "type": "string", "default": "auto/smart" },
             "paseo_repo": { "type": "string", "default": "" }
           }
@@ -174,7 +222,7 @@
         "agx_url": { "type": "string", "default": "" },
         "embed_url": { "type": "string", "default": "" },
         "oidc_issuer_url": { "type": "string", "default": "" },
-        "oidc_client_id": { "type": "string", "default": "" },
+        "oidc_client_id": { "type": "string", "default": "https://raw.githubusercontent.com/FaserF/repo-template/main/packages/faserf-agy-suite/oauth-client.json" },
         "fleet_nodes": {
           "type": "array",
           "items": {

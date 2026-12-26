@@ -4,13 +4,13 @@
 
 # FaserF AGY Suite (`faserf-agy-suite`)
 
-One unified, modular, SSoT Antigravity plugin consolidating **Vector Memory**, **Fleet/A2A Orchestration**, **Hybrid `/fswarm`**, **OmniRoute Offload + Prompt Optimizer + Dual-Mode Emergency Relay**, **Paseo/OpenCode**, **MCPHub (`$smart`) Proxy**, **Direct SSH**, **HA OIDC SSO (PKCE)**, **33 toggleable skills**, **unified rules**, **`@` Context Providers**, a **centralized `@faserf/tokens` v10 MCP App Settings UI**, and **opt-out FaserF Dark/Light/OLED Themes**.
+One unified, modular, SSoT Antigravity plugin consolidating **Vector Memory**, **Fleet/A2A Orchestration**, **Hybrid `/fswarm`**, **OmniRoute Offload + Prompt Optimizer + Dual-Mode Emergency Relay**, **Paseo/OpenCode**, **MCPHub (`$smart`) Proxy**, **Direct SSH**, **HA OIDC SSO (PKCE)**, **33 toggleable skills**, **unified rules**, **`@` Context Providers**, a **centralized `@faserf/tokens` v11 MCP App Settings UI**, and **opt-out FaserF Dark/Light/OLED Themes**.
 
 Full documentation: **[https://faserf.github.io/repo-template/docs/agy-suite/](https://faserf.github.io/repo-template/docs/agy-suite/)**
 
 ## Highlights
 
-- **MCP App Settings UI (`ui://faserf-agy-suite/settings.html`)** — 8-tab SEP-1865 UI built directly from `@faserf/tokens` v10 (`build-suite-ui.mjs`), including **Logs & Issues**, `aux_pane` (`hideFloatingComposer: true`), `global` sidebar view, live **Doctor**, SSH/Fleet CRUD, and HA OIDC SSO (CIMD + PKCE).
+- **MCP App Settings UI (`ui://faserf-agy-suite/settings.html`)** — 8-tab SEP-1865 UI built directly from `@faserf/tokens` v11 (`build-suite-ui.mjs`), including **Logs & Issues**, `aux_pane` (`hideFloatingComposer: true`), `global` sidebar view, live **Doctor**, SSH/Fleet CRUD, and HA OIDC SSO (CIMD + PKCE).
 - **Unified Logging & Opt-In GitHub Issue Reporter** — mirrors `repo-template/shared/{logging,issue-reporter}` via `sync-shared-specs.mjs --check` (`suite_logger.py` ring buffer `250`, FE→BE bridge, secret/domain/IP redaction, `gh` CLI login + Device Flow / PAT, `ha-sentinel`-grade leak-guard, noise filtering, dedup, rate limiting & persistent retry outbox).
 - **Hybrid `/fswarm` Orchestrator** — combines 1:1 native Antigravity `swarm` with parallel OmniRoute, Paseo, Hermes (MCPHub), and MCPHub-first remote A2A nodes; automatically switches to Zero-Host-Token DAG when local quota `< 15%` or Emergency Relay is active. Honest `local_flash` fallback reporting prevents silent fake-successes.
 - **Universal `/swarm-review` (Official Swarm Pattern)** — modular archetype-aware 7+2 pillar review, efficiency/power, CI/coverage, live HA/Jellyfin ops, fix & verification orchestrator (`ui-ux-motion`, `security-guard`, `docs-readme`, `feature-parity`, `bugs-logic-flow`, `ci-tests-coverage`, `efficiency-power`, plus `ha-live-ops` & `jellyfin-live-ops`) with `swarm_pane`, `monitor` (stall cron), `verifier`, independent `final-reviewer`, CLI (`suite_cli.py review`), MCP tools, and GitHub Bot trigger (`reusable-swarm-review.yml`).
@@ -45,7 +45,7 @@ python3 scripts/suite_cli.py review run . --pillars all --mode audit-only --form
 # Plan opt-out repo-template scaffolding for a new repository
 python3 scripts/suite_cli.py scaffold plan my-new-app --type python
 
-# Verify synced SharedSpecs, generated theme, and @faserf/tokens v10 UI
+# Verify synced SharedSpecs, generated theme, and @faserf/tokens v11 UI
 node scripts/sync-shared-specs.mjs --check
 node scripts/generate-agy-theme.mjs --check
 node scripts/build-suite-ui.mjs --check

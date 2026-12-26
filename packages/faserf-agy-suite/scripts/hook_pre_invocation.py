@@ -68,6 +68,10 @@ def _handle_relay_slash(prompt: str, cfg: dict[str, Any]) -> str | None:
         cfg["modules"]["relay"]["mode"] = "paseo"
         save_config(cfg)
         return "[faserf-agy-suite] Emergency Relay enabled -> Paseo (all prompts forwarded via paseo-relay)."
+    if low.startswith("/relay-agx"):
+        cfg["modules"]["relay"]["mode"] = "agx"
+        save_config(cfg)
+        return "[faserf-agy-suite] Emergency Relay enabled -> AGX (all prompts forwarded via gemini-web relay)."
     if low.startswith("/relay-off"):
         cfg["modules"]["relay"]["mode"] = "off"
         save_config(cfg)
@@ -149,14 +153,14 @@ def main() -> int:
     # 2. Active Emergency Relay Mode (skip self-routing when running on target runtime)
     relay_mode = str(cfg.get("modules", {}).get("relay", {}).get("mode") or "off")
     platform = str(cfg.get("platform") or "agy")
-    if relay_mode in ("omniroute", "paseo") and relay_mode != platform and prompt and not prompt.startswith("/"):
+    if relay_mode in ("omniroute", "paseo", "agx") and relay_mode != platform and prompt and not prompt.startswith("/"):
         from telemetry_store import record_event
 
         record_event(
             category="relay", action="hook_forward", backend=relay_mode, status="ok", ok=True,
             saved_tokens=max(200, len(prompt) // 4), is_estimated=True,
         )
-        agent = "omniroute-relay" if relay_mode == "omniroute" else "paseo-relay"
+        agent = {"omniroute": "omniroute-relay", "paseo": "paseo-relay", "agx": "gemini-web"}[relay_mode]
         messages.append(
             f"[FASERF_RELAY_ACTIVE:{relay_mode}] Forward this request immediately with minimal host tokens "
             f"using the `{agent}` subagent or `python3 scripts/suite_cli.py relay --target {relay_mode}`."

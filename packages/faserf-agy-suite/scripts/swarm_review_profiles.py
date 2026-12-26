@@ -20,6 +20,7 @@ CORE_PILLARS: tuple[str, ...] = (
 LIVE_PILLARS: tuple[str, ...] = (
     "ha-live-ops",
     "jellyfin-live-ops",
+    "android-live-ops",
 )
 
 ALL_PILLARS: tuple[str, ...] = (*CORE_PILLARS, *LIVE_PILLARS)
@@ -34,6 +35,7 @@ PILLAR_ALIASES: dict[str, str] = {
     "eff": "efficiency-power", "efficiency": "efficiency-power", "perf": "efficiency-power", "power": "efficiency-power", "energy": "efficiency-power", "battery": "efficiency-power", "strom": "efficiency-power", "efficiency-power": "efficiency-power",
     "ha": "ha-live-ops", "ha-ops": "ha-live-ops", "ha-config": "ha-live-ops", "homeassistant": "ha-live-ops", "ha-live-ops": "ha-live-ops",
     "jf": "jellyfin-live-ops", "jellyfin": "jellyfin-live-ops", "seerr": "jellyfin-live-ops", "jellyfin-live-ops": "jellyfin-live-ops",
+    "android": "android-live-ops", "adb": "android-live-ops", "apk": "android-live-ops", "android-live-ops": "android-live-ops",
 }
 
 PILLAR_SPECS: dict[str, dict[str, str]] = {
@@ -41,7 +43,7 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
         "title": "UI, UX, Accessibility & Motion",
         "domain": "research",
         "ownership": "UI templates, CSS/tokens, frontend/Compose components, SVG/animations, UI tests",
-        "checklist": "WCAG 2.2 AA contrast & focus rings, @faserf/tokens@10 oklch() usage (or Compose TV D-pad focus), smooth transitions/animations, prefers-reduced-motion guard, CLS/layout-shift stability, empty/loading/error states, responsive viewports, and headless/Playwright checks where runnable.",
+        "checklist": "WCAG 2.2 AA contrast & focus rings, @faserf/tokens@11 oklch() usage (or Compose TV D-pad focus), smooth transitions/animations, prefers-reduced-motion guard, CLS/layout-shift stability, empty/loading/error states, responsive viewports, and headless/Playwright checks where runnable.",
     },
     "security-guard": {
         "title": "Security, Privacy & OWASP 2025/2026",
@@ -71,7 +73,7 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
         "title": "CI Workflows, Tests & Coverage",
         "domain": "docs",
         "ownership": ".github/workflows/*.yml, test suites, coverage configs, verification scripts",
-        "checklist": "Dec 2026 CI invariants (checkout@v7, setup-python@v7, setup-node@v7, github-script@v9, SHA-pinning, finite timeout-minutes on non-caller jobs, cancel-in-progress rules), measure coverage (pytest --cov / vitest --coverage / dotnet test), add missing unit/regression tests for untested critical paths.",
+        "checklist": "Late-2026 CI invariants (checkout@v7, setup-python@v7, setup-node@v7, github-script@v9, SHA-pinning, finite timeout-minutes on non-caller jobs, cancel-in-progress rules), measure coverage (pytest --cov / vitest --coverage / dotnet test), add missing unit/regression tests for untested critical paths.",
     },
     "efficiency-power": {
         "title": "Efficiency, Optimization & Power Saving",
@@ -90,6 +92,12 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
         "domain": "heavy",
         "ownership": "*.csproj, *.cs, build.yaml, meta.json, plugin config UI, Jellyfin/Seerr integration",
         "checklist": "Inspect live Jellyfin (version/ABI, installed plugins, libraries, active sessions, logs via configured MCPHub tools/SSH) and Seerr request/sync health. Audit C#/.NET 9/10 ABI compatibility, async I/O (no .Result/.Wait() deadlocks), caching/HTTP resilience, unit tests, dotnet build/test. When allow_deploy_restart=true, deploy built plugin DLL, restart Jellyfin via configured restart_tool, and verify post-restart logs show clean load with zero errors.",
+    },
+    "android-live-ops": {
+        "title": "Android Live ADB, APK Install & Logcat Smoke",
+        "domain": "heavy",
+        "ownership": "app/, AndroidManifest.xml, debug APK build & ADB smoke testbed verification",
+        "checklist": "Build debug APK, install onto configured Android testbed (adb_host / adb_tool), clear logcat, launch package_id, exercise core screens/navigation/new UI controls, verify zero Fatal Exception/ANR/crash entries in logcat -d *:E, and capture UI dump/screenshot.",
     },
 }
 
@@ -118,6 +126,7 @@ def default_live_adapters(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     ha_raw = raw.get("ha") if isinstance(raw.get("ha"), dict) else {}
     jf_raw = raw.get("jellyfin") if isinstance(raw.get("jellyfin"), dict) else {}
     se_raw = raw.get("seerr") if isinstance(raw.get("seerr"), dict) else {}
+    an_raw = raw.get("android") if isinstance(raw.get("android"), dict) else {}
     return {
         "ha": {
             "ssh_host": str(ha_raw.get("ssh_host") or "").strip(),
@@ -136,6 +145,13 @@ def default_live_adapters(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
             "allow_deploy_restart": bool(jf_raw.get("allow_deploy_restart", False)),
         },
         "seerr": {"status_tool": str(se_raw.get("status_tool") or "").strip()},
+        "android": {
+            "adb_host": str(an_raw.get("adb_host") or "").strip(),
+            "adb_tool": str(an_raw.get("adb_tool") or "").strip(),
+            "package_id": str(an_raw.get("package_id") or "").strip(),
+            "apk_build_cmd": str(an_raw.get("apk_build_cmd") or "").strip(),
+            "allow_install_smoke": bool(an_raw.get("allow_install_smoke", False)),
+        },
     }
 
 
@@ -185,11 +201,16 @@ def select_pillars_for_profile(
         return unique, skipped
 
     repo_type = str(profile.get("repo_type") or "generic")
+    archetypes = [str(a) for a in (profile.get("archetypes") or ([repo_type] if repo_type else []))]
     has_ui = bool(profile.get("has_ui", False))
+    android_adapter = ((sr_cfg.get("live_adapters") or {}).get("android") or {})
+    android_live_on = bool(str(android_adapter.get("adb_host") or android_adapter.get("adb_tool") or "").strip())
     if auto_select and repo_type in _ARCHETYPE_PILLARS:
         base = list(_ARCHETYPE_PILLARS[repo_type])
         if repo_type == "jellyfin-plugin" and has_ui and "ui-ux-motion" not in base:
             base.insert(1, "ui-ux-motion")
+        if "android-app" in archetypes and android_live_on and "android-live-ops" not in base:
+            base.append("android-live-ops")
         skipped = [p for p in ALL_PILLARS if p not in base]
         return base, skipped
 
@@ -200,6 +221,12 @@ def select_pillars_for_profile(
         base = list(CORE_PILLARS)
     if auto_select and not has_ui and "ui-ux-motion" in base:
         base = [p for p in base if p != "ui-ux-motion"]
+    if auto_select and "ha-config" in archetypes and "ha-live-ops" not in base:
+        base.append("ha-live-ops")
+    if auto_select and "jellyfin-plugin" in archetypes and "jellyfin-live-ops" not in base:
+        base.append("jellyfin-live-ops")
+    if auto_select and "android-app" in archetypes and android_live_on and "android-live-ops" not in base:
+        base.append("android-live-ops")
     skipped = [p for p in ALL_PILLARS if p not in base]
     return base, skipped
 
@@ -278,19 +305,27 @@ def slugify_repo_prefix(name: str, max_len: int = 10) -> str:
 
 
 def build_live_prechecks(profile: dict[str, Any], live_adapters: dict[str, Any]) -> list[dict[str, str]]:
-    """Build mandatory live pre-checks for ha-config and jellyfin-plugin archetypes."""
+    """Build mandatory live pre-checks for ha-config, jellyfin-plugin & android-app archetypes."""
     rtype = str(profile.get("repo_type") or "")
+    archetypes = set(str(a) for a in (profile.get("archetypes") or [rtype]))
     out: list[dict[str, str]] = []
-    if rtype == "ha-config":
+    if "ha-config" in archetypes:
         ha = live_adapters.get("ha") or {}
         host = str(ha.get("ssh_host") or "ha")
         btool = str(ha.get("backup_tool") or "home-assistant-ha_manage_backup")
         out.append({"id": "ha-backup-first", "required": "true", "command": f"mcphub:{btool} (fallback: ssh {host} \"ha backups new --name pre-swarm-review\")"})
         out.append({"id": "ha-core-check", "required": "true", "command": f"ssh {host} \"ha core check\""})
-    elif rtype == "jellyfin-plugin":
+    if "jellyfin-plugin" in archetypes:
         jf = live_adapters.get("jellyfin") or {}
         host = str(jf.get("ssh_host") or "oracle")
         out.append({"id": "jf-system-info", "required": "true", "command": f"mcphub:{jf.get('info_tool') or 'jellyfin-jellyfin_get_system_info'}"})
         if not str(jf.get("plugin_dir") or "").strip():
             out.append({"id": "jf-discover-plugin-dir", "required": "true", "command": f"ssh {host} \"docker inspect jellyfin --format '{{{{range .Mounts}}}}{{{{.Source}}}} -> {{{{.Destination}}}}{{{{println}}}}{{{{end}}}}'\""})
+    if "android-app" in archetypes:
+        an = live_adapters.get("android") or {}
+        adb_host = str(an.get("adb_host") or "").strip()
+        adb_tool = str(an.get("adb_tool") or "").strip()
+        if adb_host or adb_tool:
+            target = adb_tool or f"adb connect {adb_host} && adb -s {adb_host} get-state"
+            out.append({"id": "android-adb-check", "required": "true", "command": target})
     return out

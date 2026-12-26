@@ -70,6 +70,7 @@ def get_service_token(service: str) -> str:
         "omniroute": ("OMNIROUTE_API_KEY", "OMNIROUTE_TOKEN"),
         "paseo": ("PASEO_TOKEN", "PASEO_API_KEY"),
         "opencode": ("OPENCODE_TOKEN", "PASEO_TOKEN"),
+        "agx": ("AGX_API_KEY", "AGX_TOKEN"),
         "vector": ("AGY_VECTOR_DB_DSN", "PG_DSN"),
     }
     for env_key in env_map.get(service, ()):
@@ -83,7 +84,7 @@ def get_service_token(service: str) -> str:
 
 def set_service_credentials(service: str, *, url: str = "", token: str = "") -> dict[str, Any]:
     """Store service endpoint and optional token in auth.local.json."""
-    if service not in {"mcphub", "omniroute", "paseo", "opencode", "vector"}:
+    if service not in {"mcphub", "omniroute", "paseo", "opencode", "agx", "vector"}:
         raise ValueError(f"Unsupported service: {service}")
     data = load_auth()
     entry = dict(data["services"].get(service) or {})
@@ -104,7 +105,7 @@ def redacted_status() -> dict[str, Any]:
     oidc = data.get("oidc") or {}
     exp = int(oidc.get("expires_at") or 0)
     oidc_valid = bool(oidc.get("access_token")) and (exp == 0 or exp > int(time.time()))
-    url_keys = {"mcphub": "mcphub_url", "omniroute": "omniroute_url", "paseo": "paseo_url", "opencode": "opencode_url", "vector": "embed_url"}
+    url_keys = {"mcphub": "mcphub_url", "omniroute": "omniroute_url", "paseo": "paseo_url", "opencode": "opencode_url", "agx": "agx_url", "vector": "embed_url"}
     services: dict[str, dict[str, Any]] = {}
     for name, cfg_key in url_keys.items():
         entry = data.get("services", {}).get(name) or {}
@@ -135,7 +136,7 @@ def _b64url(raw: bytes) -> str:
 def discover_oidc(issuer_url: str) -> dict[str, Any]:
     """Fetch OpenID Connect discovery metadata."""
     url = f"{issuer_url.rstrip('/')}/.well-known/openid-configuration"
-    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "faserf-agy-suite/1.2"})
+    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "faserf-agy-suite/1.5"})
     with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_S) as resp:
         return json.loads(resp.read().decode("utf-8"))
 

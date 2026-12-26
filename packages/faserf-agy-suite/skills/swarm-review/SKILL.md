@@ -21,7 +21,7 @@ Run `/swarm-review` to analyze, plan, fix, harden CI/test coverage, verify, and 
 
 - **Hybrid-First & 5-Backend Routing (v1.5):** Combines **AGX**, **AGY** (native `/swarm` & remote A2A), **OmniRoute**, **Paseo**, and **Hermes** based on pillar domain and quota. In `hybrid_native_swarm`, read-only audits (`docs-readme`, `ci-tests-coverage`, `security-guard`, `feature-parity`) offload automatically to `/fswarm`, while deep code/UI/live-ops work and `final-reviewer` run on native `/swarm`. In `zero_host_dag` mode, ALL pillars run 100% externally with grounded inline repository context bundles (`swarm_review_context.py`) — balanced monorepo round-robin scanning (2,500-file cap), Compose UI & motion detection, uncommitted `git status` awareness, and defensive static-review framing with `quality_guard` refusal/no-FS rejection.
 
-- **Official Swarm UI & Features (v1.4.2):**
+- **Official Swarm UI & Features (v1.5.0):**
   - Open the live Overview/Board anytime with **`/swarm board`** (default shortcut **`alt+s`**).
   - Auto-generate `<appData>/brain/<conv-id>/.system_generated/swarm/plan.json` via `suite_cli.py review pane` or MCP `suite_swarm_pane_write` (toggles: `write_swarm_pane`, `screenshot_timeline`, `allow_fork_workers`, `model_hotswap_on_quota`).
   - Use `swarm(action="model", ...)` to hot-swap a worker on quota/capacity exhaustion instead of `kill` + `add`.
@@ -35,7 +35,7 @@ Run `/swarm-review` to analyze, plan, fix, harden CI/test coverage, verify, and 
 
 Auto-selected by repository archetype (`modules.swarm_review.auto_select_by_archetype: true`), skipping irrelevant pillars (e.g., SPA `ui-ux-motion` on headless/HA-config repos):
 
-1. **`ui-ux-motion`** — WCAG 2.2 AA contrast & focus rings, `@faserf/tokens@10` (`oklch()`) / Compose TV D-pad focus, animations/transitions, `prefers-reduced-motion`, layout-shift stability, Vite/TS builds, and headless/Playwright checks where UI exists.
+1. **`ui-ux-motion`** — WCAG 2.2 AA contrast & focus rings, `@faserf/tokens@11` (`oklch()`) / Compose TV D-pad focus, animations/transitions, `prefers-reduced-motion`, layout-shift stability, Vite/TS builds, and headless/Playwright checks where UI exists.
 2. **`security-guard`** — Secrets/privacy/PII leak scan, OWASP 2025/2026 & LLM AppSec, auth/RBAC/OIDC/WebSocket safety, redaction (`ISSUE_KEYS_TO_REDACT`), least-privilege CI permissions, SHA-pinned Actions.
 3. **`docs-readme`** — README accuracy, broken relative links, `docs/` & `AGENTS.md` sync, HA Marketplace exclude markers (`<!-- ha-marketplace:exclude-start/end -->`), stale version/CLI/skill/plugin counts (`plugins/repository.json`), Astro slug collisions, hardcoded `/root/` paths in scripts/tests.
 4. **`feature-parity`** — `TODO`/`FIXME`/`TBD`/`NotImplementedError` (outside ABCs/tests), gateway/route & `web/src` `/api/v1/*` parity, `*_ENABLED` feature-flag parity (`config.py`/`entrypoint.py`), UI stub labels (`"Log Round"`/`"Step Bot Turn"`) & `Math.sin` fake engines.

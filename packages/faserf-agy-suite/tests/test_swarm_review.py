@@ -267,7 +267,8 @@ def test_monorepo_balanced_scan_compose_ui_and_grounded_context(tmp_path: Path) 
         (repo / "core" / f"f{i:04d}.kt").write_text("val v = 1\n", encoding="utf-8")
 
     profile = swarm_review.detect_repo_profile(repo)
-    assert profile["repo_type"] == "android-app"
+    assert profile["repo_type"] == "polyglot-monorepo"
+    assert "android-app" in profile["archetypes"]
     assert {"kotlin/android", "javascript/typescript", "python"}.issubset(set(profile["languages"]))
     assert "npm --prefix web run typecheck" in profile["verify_commands"]
 

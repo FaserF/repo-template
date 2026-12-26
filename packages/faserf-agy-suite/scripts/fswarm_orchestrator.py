@@ -65,8 +65,10 @@ def resolve_execution_mode(
         return "zero_host_dag"
     if fm in ("hybrid", "hybrid_native_swarm"):
         return "hybrid_native_swarm"
+    if fm in ("subagent", "subagent_hybrid"):
+        return "subagent_hybrid"
     relay_mode = str(active_cfg.get("modules", {}).get("relay", {}).get("mode") or "off").lower()
-    if relay_mode in ("omniroute", "paseo"):
+    if relay_mode in ("omniroute", "paseo", "agx"):
         return "zero_host_dag"
     threshold = float(active_cfg.get("modules", {}).get("fswarm", {}).get("low_quota_threshold_pct", 15))
     quota = local_quota_pct if local_quota_pct is not None else _probe_local_quota_pct()
@@ -75,6 +77,8 @@ def resolve_execution_mode(
     cfg_mode = str(active_cfg.get("modules", {}).get("fswarm", {}).get("mode") or "hybrid").lower()
     if cfg_mode in ("dag", "zero_host_dag"):
         return "zero_host_dag"
+    if cfg_mode in ("subagent", "subagent_hybrid"):
+        return "subagent_hybrid"
     return "hybrid_native_swarm"
 
 
@@ -156,15 +160,28 @@ def plan_fswarm(
 
     native_tasks = [t for t in planned if t["primary_backend"] == "native_swarm"]
     external_tasks = [t for t in planned if t["primary_backend"] != "native_swarm"]
+    subagent_tasks: list[dict[str, Any]] = []
+    if mode == "subagent_hybrid":
+        subagent_tasks = [
+            {
+                **t,
+                "execution": "subagent",
+                "disjoint_ownership": True,
+                "role": f"{t['domain'].title()} Surface Worker",
+            }
+            for t in native_tasks
+        ]
     pane_tasks = {t["id"]: t["title"] for t in planned}
     pane_threads = []
-    if native_tasks:
+    if subagent_tasks:
+        pane_threads.append({"id": "t-subagent", "title": "Disjoint Subagent Workers", "goal": "Execute surface-partitioned edits/audits in parallel subagents.", "tasks": [t["id"] for t in subagent_tasks]})
+    elif native_tasks:
         pane_threads.append({"id": "t-native", "title": "Native AGY Swarm", "goal": "Execute local workspace subtasks in parallel.", "tasks": [t["id"] for t in native_tasks]})
     if external_tasks:
-        pane_threads.append({"id": "t-fleet", "title": "External Fleet Offload", "goal": "Run offloaded subtasks on OmniRoute, Paseo, Hermes or A2A.", "tasks": [t["id"] for t in external_tasks]})
+        pane_threads.append({"id": "t-fleet", "title": "External Fleet Offload", "goal": "Run offloaded subtasks on OmniRoute, Paseo, Hermes, AGX or A2A.", "tasks": [t["id"] for t in external_tasks]})
     swarm_pane_plan = build_swarm_pane_plan(
         goal_title=f"Hybrid Swarm: {goal[:36]}",
-        goal_line=f"{len(native_tasks)} native and {len(external_tasks)} fleet subtasks routed in parallel.",
+        goal_line=f"{len(subagent_tasks or native_tasks)} local and {len(external_tasks)} fleet subtasks routed in parallel.",
         tasks=pane_tasks,
         threads=pane_threads,
     )
@@ -175,6 +192,7 @@ def plan_fswarm(
         "swarm_pane_plan": swarm_pane_plan,
         "model_hotswap": model_hotswap_spec(),
         "native_swarm_tasks": native_tasks,
+        "subagent_tasks": subagent_tasks,
         "external_tasks": external_tasks,
         "tasks": planned,
     }

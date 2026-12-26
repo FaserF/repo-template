@@ -47,6 +47,29 @@ def parse_pillars(raw: str | list[str] | None, *, cfg: dict[str, Any] | None = N
     return chosen
 
 
+def _build_surface_shards(profile: dict[str, Any], worker_prefix: str) -> list[dict[str, Any]]:
+    """Build strictly disjoint surface shards for deep-sharded polyglot monorepo reviews."""
+    subp = profile.get("subprojects") or {}
+    mc = profile.get("module_counts") or {}
+    shards: list[dict[str, Any]] = []
+    if "app" in mc or "core" in mc:
+        shards.append({"id": f"{worker_prefix}-shard-app-core", "surface": "android-app-core", "paths": [p for p in ("app/", "core/", "settings.gradle.kts", "build.gradle.kts") if p.rstrip("/") in mc or p.endswith(".kts")], "ownership": "app/, core/, root Gradle files"})
+    if "feature" in mc:
+        shards.append({"id": f"{worker_prefix}-shard-features", "surface": "android-features", "paths": ["feature/", *(["plugins/"] if "plugins" in subp or "plugins" in mc else [])], "ownership": "feature/, plugins/"})
+    if "server" in subp or "backend" in subp or "api" in subp:
+        srv = next(k for k in ("server", "backend", "api") if k in subp)
+        shards.append({"id": f"{worker_prefix}-shard-server", "surface": "server", "paths": [f"{srv}/"], "ownership": f"{srv}/"})
+    if any(k in subp for k in ("web", "frontend", "ui", "demo-site", "e2e")):
+        web_paths = [f"{k}/" for k in ("web", "frontend", "ui", "demo-site", "e2e") if k in subp or k in mc]
+        shards.append({"id": f"{worker_prefix}-shard-web", "surface": "web-e2e", "paths": web_paths, "ownership": ", ".join(web_paths)})
+    if "desktop" in subp or any(v == "rust" for v in subp.values()):
+        d_paths = ["desktop/"] if "desktop" in subp else [f"{k}/" for k, v in subp.items() if v == "rust"]
+        shards.append({"id": f"{worker_prefix}-shard-desktop", "surface": "desktop-native", "paths": d_paths, "ownership": ", ".join(d_paths)})
+    if profile.get("workflows") or profile.get("docs"):
+        shards.append({"id": f"{worker_prefix}-shard-ci-docs", "surface": "ci-docs", "paths": [".github/workflows/", "docs/", "scripts/", "README.md", "ARCHITECTURE.md"], "ownership": ".github/workflows/, docs/, scripts/, root docs"})
+    return shards
+
+
 def plan_swarm_review(
     repo_path: str | Path = ".",
     *,
@@ -68,6 +91,13 @@ def plan_swarm_review(
     is_external = root != Path.cwd().resolve()
     fixer_workspace = "inherit" if is_external else "share"
     offload_pillars = sorted(p for p in selected if p in HYBRID_OFFLOAD_PILLARS)
+
+    auto_threshold = int(sr_cfg.get("auto_deep_sharded_surfaces", 3) or 3)
+    detected_surfaces = max(len(profile.get("subprojects") or {}), len(profile.get("archetypes") or []))
+    eff_mode = mode
+    if mode == "autopilot" and detected_surfaces >= auto_threshold:
+        eff_mode = "deep-sharded"
+    surface_shards = _build_surface_shards(profile, worker_prefix) if eff_mode == "deep-sharded" else []
 
     use_pane = bool(sr_cfg.get("write_swarm_pane", True))
     use_shots = bool(sr_cfg.get("screenshot_timeline", True)) and profile["has_ui"]
@@ -116,19 +146,20 @@ def plan_swarm_review(
         task_map[rev_id] = "Independent adversarial diff gate"
 
     threads = [
-        {"id": "t-product", "title": "UI/UX, Docs & Live Ops", "goal": "Polish UI/motion, docs, parity, and live system ops.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("ui-ux-motion", "docs-readme", "feature-parity", "ha-live-ops", "jellyfin-live-ops")]},
+        {"id": "t-product", "title": "UI/UX, Docs & Live Ops", "goal": "Polish UI/motion, docs, parity, and live system ops.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("ui-ux-motion", "docs-readme", "feature-parity", "ha-live-ops", "jellyfin-live-ops", "android-live-ops")]},
         {"id": "t-quality", "title": "Security, Logic, Efficiency & CI", "goal": "Harden security, fix bugs, save power & expand CI/coverage.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("security-guard", "bugs-logic-flow", "efficiency-power", "ci-tests-coverage")]},
         {"id": "t-gate", "title": "Verify & Final Gate", "goal": "Verify checks green and pass independent diff review.", "tasks": [k for k in (ver_id, rev_id, mon_id) if k in task_map]},
     ]
     pane_plan = build_swarm_pane_plan(
         goal_title=f"Swarm Review: {profile['name']}",
-        goal_line=f"{len(selected)} pillars, verify, final gate, commit each.",
+        goal_line=f"{len(selected)} pillars, {len(surface_shards)} shards, verify, final gate, commit each." if surface_shards else f"{len(selected)} pillars, verify, final gate, commit each.",
         tasks=task_map,
         threads=threads,
     )
 
     return {
-        "ok": True, "repo": str(root), "repo_profile": profile, "mode": mode, "fswarm_mode": fswarm_mode,
+        "ok": True, "repo": str(root), "repo_profile": profile, "mode": eff_mode, "requested_mode": mode, "fswarm_mode": fswarm_mode,
+        "surface_shards": surface_shards,
         "worker_prefix": worker_prefix, "is_external_repo": is_external, "hybrid_offload_pillars": offload_pillars,
         "pillars": selected, "skipped_pillars": skipped, "live_adapters": live_adapters,
         "live_prechecks": build_live_prechecks(profile, live_adapters),
@@ -147,7 +178,7 @@ def plan_swarm_review(
         ],
         "phase3_fixers": fixers,
         "phase4_verifier": {"id": ver_id, "commands": profile["verify_commands"], "browser_check": bool(sr_cfg.get("enable_browser_checks", True)) and profile["has_ui"]},
-        "phase5_final_reviewer": {"id": rev_id, "fork": "coordinator" if allow_fork else None, "rule": "Read-only independent gatekeeper. Never edited Phase 3 files. Reviews full git diff against active pillars, Dec 2026 standards, efficiency/power, coverage delta, and privacy rules. Must post APPROVE before [done]."},
+        "phase5_final_reviewer": {"id": rev_id, "fork": "coordinator" if allow_fork else None, "rule": "Read-only independent gatekeeper. Never edited Phase 3 files. Reviews full git diff against active pillars, Late-2026 standards, efficiency/power, coverage delta, and privacy rules. Must post APPROVE before [done]."},
     }
 
 
@@ -156,11 +187,15 @@ def format_review_markdown(result: dict[str, Any]) -> str:
     prof = result.get("repo_profile") or {}
     signals = result.get("signals") or {}
     skipped = result.get("skipped_pillars") or []
+    shards = result.get("surface_shards") or []
     lines = [
         f"## Swarm Review — `{prof.get('name', 'repo')}` (`{prof.get('repo_type', 'generic')}`)", "",
         f"- **Mode:** `{result.get('mode', 'audit-only')}` · **Orchestrator:** `{result.get('fswarm_mode', 'hybrid_native_swarm')}`",
         f"- **Active Pillars ({len(result.get('pillars', []))}):** {', '.join(f'`{p}`' for p in result.get('pillars', []))}",
     ]
+    if shards:
+        shard_labels = ", ".join(f"`{s.get('surface')}`" for s in shards)
+        lines.append(f"- **Surface Shards ({len(shards)}):** {shard_labels}")
     if skipped:
         lines.append(f"- **Auto-Skipped ({len(skipped)}):** {', '.join(f'`{p}`' for p in skipped)}")
     lines.extend([

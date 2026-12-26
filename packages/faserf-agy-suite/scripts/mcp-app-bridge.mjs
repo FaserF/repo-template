@@ -2,7 +2,7 @@
  * Minimal SEP-1865 MCP Apps host bridge for FaserF AGY Suite.
  * Mirrors @modelcontextprotocol/ext-apps protocol cleanly in zero-external-dep ESM.
  */
-export function createMcpAppBridge(appInfo = { name: "FaserF AGY Suite", version: "1.4.0" }) {
+export function createMcpAppBridge(appInfo = { name: "FaserF AGY Suite", version: "1.5.0" }) {
   let nextId = 1;
   const pending = new Map();
   let hostCapabilities = {};

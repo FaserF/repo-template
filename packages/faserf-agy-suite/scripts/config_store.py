@@ -38,6 +38,7 @@ RECOMMENDED_SKILLS: frozenset[str] = frozenset(
         "relay",
         "fswarm",
         "swarm-review",
+        "deep-review",
         "ssh-remote",
         "prompt-playbooks",
         "repo-template-preflight",
@@ -60,6 +61,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
     "relay",
     "fswarm",
     "swarm-review",
+    "deep-review",
     "ssh-remote",
     "prompt-playbooks",
     "repo-template-preflight",
@@ -88,7 +90,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
 def default_config() -> dict[str, Any]:
     """Return a clean default configuration dictionary."""
     return {
-        "version": "1.4.0",
+        "version": "1.5.0",
         "platform": "agy",
         "modules": {
             "memory": {"enabled": True, "sync_enabled": False, "learn_lessons": True},
@@ -145,6 +147,8 @@ def default_config() -> dict[str, Any]:
                 "enabled": True,
                 "default_mode": "autopilot",
                 "auto_select_by_archetype": True,
+                "auto_deep_sharded_surfaces": 3,
+                "archetype_override": "auto",
                 "default_pillars": [
                     "ui-ux-motion",
                     "security-guard",
@@ -165,6 +169,7 @@ def default_config() -> dict[str, Any]:
                     "ha": {"ssh_host": "", "backup_tool": "", "check_config_tool": "", "restart_tool": "", "allow_live_restart": False},
                     "jellyfin": {"ssh_host": "", "plugin_dir": "", "info_tool": "", "libraries_tool": "", "sessions_tool": "", "restart_tool": "", "allow_deploy_restart": False},
                     "seerr": {"status_tool": ""},
+                    "android": {"adb_host": "", "adb_tool": "", "package_id": "", "apk_build_cmd": "", "allow_install_smoke": False},
                 },
             },
             "repo_scaffold": {

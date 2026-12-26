@@ -1,7 +1,7 @@
 /**
  * Shared statistics, savings, error-grouping & efficiency UI module for FaserF AGY Suite.
  * Integrated into Overview, Swarm & Fleet, and Logs & Issues tabs (no extra tab).
- * Strictly uses @faserf/tokens v10 CSS variables — zero hardcoded colors or external URLs.
+ * Strictly uses @faserf/tokens v11 CSS variables — zero hardcoded colors or external URLs.
  */
 export function createStatsHelpers(esc) {
   const RANGES = [["1h", "1h"], ["24h", "24h"], ["7d", "7d"], ["30d", "30d"], ["all", "All"]];

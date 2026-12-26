@@ -19,6 +19,8 @@ SUPPORTED_ARCHETYPES: tuple[str, ...] = (
     "go",
     "flutter",
     "android-app",
+    "kotlin-desktop",
+    "polyglot-monorepo",
     "jellyfin-plugin",
     "generic",
 )

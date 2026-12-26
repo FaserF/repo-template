@@ -138,7 +138,7 @@ def validate_and_save_github_pat(token: str, *, method: str = "pat") -> dict[str
         headers={
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {clean}",
-            "User-Agent": "faserf-agy-suite/1.3",
+            "User-Agent": "faserf-agy-suite/1.5",
         },
         method="GET",
     )
@@ -224,7 +224,7 @@ def _build_reporter(cfg: dict[str, Any] | None = None, *, dry_run: bool = False)
         repo=str(ir.get("repo") or DEFAULT_REPO).strip(),
         token=tok,
         app_name="faserf-agy-suite",
-        app_version=str(conf.get("version") or "1.3.0"),
+        app_version=str(conf.get("version") or "1.5.0"),
         max_per_hour=int(ir.get("max_per_hour") or 5),
         dedup_window_seconds=float(ir.get("dedup_window_seconds") or 3600),
         dry_run=dry_run,
@@ -351,7 +351,7 @@ def submit_draft(fingerprint: str) -> dict[str, Any]:
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {tok}",
             "Content-Type": "application/json",
-            "User-Agent": "faserf-agy-suite/1.3",
+            "User-Agent": "faserf-agy-suite/1.5",
         },
         method="POST",
     )

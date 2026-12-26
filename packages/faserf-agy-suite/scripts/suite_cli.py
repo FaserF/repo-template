@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -87,9 +88,17 @@ def _relay_call(target: str, prompt: str, *, dry_run: bool = False) -> dict[str,
     if target == "auto":
         target = str(cfg["modules"]["relay"]["mode"])
     if target == "off":
-        return {"ok": False, "error": "Relay mode is off. Pass --target omniroute|paseo."}
+        return {"ok": False, "error": "Relay mode is off. Pass --target omniroute|paseo|agx."}
     if dry_run:
         return {"ok": True, "dry_run": True, "target": target, "prompt_chars": len(prompt)}
+    if target == "agx":
+        from fswarm_backends import exec_agx
+
+        try:
+            out = exec_agx({"id": "relay", "title": "AGX Relay", "prompt": prompt, "domain": "research"}, timeout_s=90, cfg=cfg)
+            return {"ok": True, "target": "agx", "output": out}
+        except Exception as exc:
+            return {"ok": False, "target": "agx", "output": str(exc)}
     if target == "omniroute":
         model = str(cfg["modules"]["relay"].get("omniroute_model") or "auto/smart")
         try:
@@ -156,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         fs = get_fswarm_status()
         opt = "OPT" if mods["prompt_optimizer"]["enabled"] else "off"
         skills = list_skill_states()
-        mode_tag = "DAG" if fs["effective_mode"] == "zero_host_dag" else "HYB"
+        mode_tag = {"zero_host_dag": "DAG", "subagent_hybrid": "SUB"}.get(fs["effective_mode"], "HYB")
         from stats_engine import get_statusline_snippet
 
         sn = get_statusline_snippet()
@@ -326,4 +335,11 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except BrokenPipeError:
+        from contextlib import suppress
+
+        with suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        raise SystemExit(0) from None

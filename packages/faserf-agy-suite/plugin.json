@@ -1,8 +1,8 @@
 {
   "name": "faserf-agy-suite",
   "displayName": "FaserF AGY Suite",
-  "version": "1.4.2",
-  "description": "Unified Antigravity SSoT plugin: Vector Memory, Fleet/A2A, Hybrid /fswarm, 7+2 pillar /swarm-review, opt-out repo-template scaffolding, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, toggleable skills, MCP App Settings UI, and opt-out FaserF Themes.",
+  "version": "1.5.0",
+  "description": "Unified Antigravity SSoT plugin: Vector Memory, Fleet/A2A, Hybrid /fswarm (hybrid/subagent_hybrid/zero_host_dag), 7+3 pillar /swarm-review (deep-sharded polyglot monorepos), /deep-review universal skill, opt-out repo-template scaffolding, OmniRoute Prompt Optimizer & 4-Mode Emergency Relay (omniroute/paseo/agx), Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, toggleable skills, MCP App Settings UI, and opt-out FaserF Themes.",
   "logo": "assets/logo.svg",
   "author": {
     "name": "FaserF",

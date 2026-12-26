@@ -73,6 +73,8 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
     has_pyproject = (root / "pyproject.toml").is_file()
     has_go = (root / "go.mod").is_file()
     has_flutter = (root / "pubspec.yaml").is_file()
+    balanced_files = _iter_repo_files(root)
+    mono = detect_monorepo_details(root, balanced_files)
     has_ui = (
         any((root / d).is_dir() for d in ("frontend", "web", "ui"))
         or (root / "packages" / "faserf-agy-suite" / "ui").is_dir()
@@ -80,28 +82,49 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
         or any(
             (p.parent.name == "Configuration" and p.suffix.lower() == ".html")
             or ("compose" in p.relative_to(root).parts and p.suffix.lower() == ".kt")
-            for p in _iter_repo_files(root)
+            for p in balanced_files
         )
     )
 
+    archetypes: list[str] = []
+    if ext_type:
+        archetypes.append(ext_type)
+    if "desktop" in mono["subprojects"] and "kotlin-desktop" not in archetypes:
+        archetypes.append("kotlin-desktop")
+    if "rust" in mono["languages"] and "rust" not in archetypes:
+        archetypes.append("rust")
+    if any(k in mono["subprojects"] for k in ("web", "frontend", "ui")) and "web-pwa" not in archetypes:
+        archetypes.append("web-pwa")
+    if any(k in mono["subprojects"] for k in ("server", "backend", "api")) and "python-backend" not in archetypes:
+        archetypes.append("python-backend")
+    if "docker" in mono["subprojects"] and "docker-hub" not in archetypes:
+        archetypes.append("docker-hub")
+    if "plugins" in mono["subprojects"] and "plugin-platform" not in archetypes:
+        archetypes.append("plugin-platform")
+    if has_ha and "ha-integration" not in archetypes:
+        archetypes.append("ha-integration")
+    if has_addon and "ha-addon" not in archetypes:
+        archetypes.append("ha-addon")
+    if has_plugin and "agy-plugin" not in archetypes:
+        archetypes.append("agy-plugin")
+    if has_flutter and "flutter" not in archetypes:
+        archetypes.append("flutter")
+    if has_go and "go" not in archetypes:
+        archetypes.append("go")
+    if has_pkg_json and not has_pyproject and "web" not in archetypes and "web-pwa" not in archetypes:
+        archetypes.append("web")
+    if has_pyproject and "python" not in archetypes and "python-backend" not in archetypes:
+        archetypes.append("python")
+
+    is_ha_with_panel = has_ha and set(archetypes) <= {"ha-integration", "web-pwa", "python", "python-backend"}
     if has_plugin and (root / "scripts" / "fleet_sync").is_dir():
         repo_type = "monorepo-template"
-    elif ext_type:
-        repo_type = ext_type
-    elif has_ha:
+    elif is_ha_with_panel:
         repo_type = "ha-integration"
-    elif has_addon:
-        repo_type = "ha-addon"
-    elif has_plugin:
-        repo_type = "agy-plugin"
-    elif has_flutter:
-        repo_type = "flutter"
-    elif has_go:
-        repo_type = "go"
-    elif has_pkg_json and not has_pyproject:
-        repo_type = "web"
-    elif has_pyproject:
-        repo_type = "python"
+    elif len(archetypes) >= 2 or len(mono["subprojects"]) >= 2:
+        repo_type = "polyglot-monorepo"
+    elif archetypes:
+        repo_type = archetypes[0]
     else:
         repo_type = "generic"
 
@@ -131,8 +154,13 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
         ])
     elif repo_type == "jellyfin-plugin":
         cmds.extend(["dotnet build -c Release", "dotnet test"])
-    elif repo_type == "android-app":
-        cmds.extend(["./gradlew testDebugUnitTest", "./gradlew lintDebug"])
+    elif repo_type == "android-app" or "android-app" in archetypes:
+        app_gradle = root / "app" / "build.gradle.kts"
+        has_flavor = app_gradle.is_file() and "productFlavors" in app_gradle.read_text(encoding="utf-8", errors="replace")
+        if has_flavor:
+            cmds.extend(["./gradlew testStandardDebugUnitTest", "./gradlew lintStandardDebug"])
+        else:
+            cmds.extend(["./gradlew testDebugUnitTest", "./gradlew lintDebug"])
     elif repo_type == "ha-config":
         cmds.extend(["ha core check (via ssh ha or MCPHub)"])
     elif has_pyproject:
@@ -144,22 +172,21 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
 
     wf_dir = root / ".github" / "workflows"
     workflows = sorted(p.name for p in wf_dir.glob("*.y*ml")) if wf_dir.is_dir() else []
-    docs = [name for name in ("README.md", "AGENTS.md", "SECURITY.md", "CHANGELOG.md") if (root / name).is_file()]
+    docs = [name for name in ("README.md", "ARCHITECTURE.md", "SETUP.md", "CONTRIBUTING.md", "AGENTS.md", "SECURITY.md", "CHANGELOG.md") if (root / name).is_file()]
     if (root / "docs").is_dir():
         docs.append("docs/")
 
-    mono = detect_monorepo_details(root, _iter_repo_files(root))
     all_langs = list(dict.fromkeys([*languages, *mono["languages"]]))
     all_cmds = list(dict.fromkeys([*cmds, *mono["verify_commands"]]))
     eff_has_ui = has_ui or any(k in mono["subprojects"] for k in ("web", "frontend", "ui", "demo-site"))
 
     return {
-        "name": root.name, "path": str(root), "repo_type": repo_type, "languages": all_langs,
+        "name": root.name, "path": str(root), "repo_type": repo_type, "archetypes": archetypes, "languages": all_langs,
         "subprojects": mono["subprojects"], "module_counts": mono["module_counts"], "has_ui": eff_has_ui,
         "has_tests": (
             (root / "tests").is_dir() or (root / "frontend" / "package.json").is_file()
             or bool(list(root.glob("*Tests*")))
-            or any(is_test_file(p.relative_to(root).as_posix(), p.name) for p in _iter_repo_files(root))
+            or any(is_test_file(p.relative_to(root).as_posix(), p.name) for p in balanced_files)
         ),
         "workflows": workflows, "docs": docs, "verify_commands": all_cmds,
     }

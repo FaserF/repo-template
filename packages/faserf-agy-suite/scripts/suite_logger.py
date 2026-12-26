@@ -144,7 +144,7 @@ def log_event(
     stack: str = "",
     trace_id: str = "",
     component: str = "faserf-agy-suite",
-    version: str = "1.3.0",
+    version: str = "1.5.0",
     context: dict[str, Any] | None = None,
     emit_stderr: bool = True,
 ) -> dict[str, Any]:
@@ -293,7 +293,7 @@ def install_global_excepthooks(source: str = "suite") -> None:
     orig_thr = threading.excepthook
 
     def _sys_hook(exc_type: type[BaseException], exc: BaseException, exc_tb: Any) -> None:
-        if issubclass(exc_type, KeyboardInterrupt):
+        if issubclass(exc_type, (KeyboardInterrupt, BrokenPipeError)):
             orig_sys(exc_type, exc, exc_tb)
             return
         log_event("critical", source, str(exc) or exc_type.__name__, error=exc)

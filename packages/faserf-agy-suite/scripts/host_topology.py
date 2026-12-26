@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import socket
 import time
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger("faserf_agy_suite.host_topology")
 
 CACHE_PATH = Path("/tmp/agy_host_topology.json")
 CACHE_TTL_S = 600
@@ -96,8 +99,8 @@ def detect_local_topology(*, force_refresh: bool = False) -> dict[str, Any]:
                 and cached.get("hostname") == (os.getenv("HOSTNAME") or socket.gethostname()).strip().lower()
             ):
                 return cached
-        except (OSError, ValueError, TypeError):
-            pass
+        except (OSError, ValueError, TypeError) as exc:
+            logger.debug("Topology cache read skipped: %s", exc)
 
     in_docker = os.getenv("IN_DOCKER", "").strip().lower() in ("1", "true", "yes") or Path("/.dockerenv").exists()
     hostname = (os.getenv("HOSTNAME") or socket.gethostname()).strip().lower()
@@ -135,8 +138,8 @@ def detect_local_topology(*, force_refresh: bool = False) -> dict[str, Any]:
     }
     try:
         CACHE_PATH.write_text(json.dumps(topo, ensure_ascii=False), encoding="utf-8")
-    except OSError:
-        pass
+    except OSError as exc:
+        logger.debug("Topology cache write skipped: %s", exc)
     return topo
 
 

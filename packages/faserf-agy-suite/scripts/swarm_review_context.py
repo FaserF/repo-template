@@ -26,24 +26,20 @@ _MAX_SNIPPET_HITS = 8
 
 
 def iter_balanced_repo_files(repo_path: Path, limit: int = 2500) -> list[Path]:
-    """Traverse top-level directories round-robin so large monorepos sample every module fairly."""
+    """Traverse top-level & depth-2 multi-module directories round-robin so large monorepos sample every module fairly."""
     root = Path(repo_path).resolve()
     root_files: list[Path] = []
     buckets: dict[str, deque[Path]] = {}
+    depth2_parents = frozenset({"feature", "core", "packages", "crates", "services", "apps"})
 
     try:
         entries = sorted(root.iterdir(), key=lambda p: p.name)
     except OSError:
         return []
 
-    for entry in entries:
-        if entry.is_file():
-            root_files.append(entry)
-            continue
-        if not entry.is_dir() or entry.name in IGNORE_DIRS or entry.name == ".git":
-            continue
+    def _enqueue_dir(bucket_key: str, target_dir: Path) -> None:
         q: deque[Path] = deque()
-        for cur, dirs, files in os.walk(entry):
+        for cur, dirs, files in os.walk(target_dir):
             dirs[:] = sorted(d for d in dirs if d not in IGNORE_DIRS and d != ".git")
             for fname in sorted(files):
                 q.append(Path(cur) / fname)
@@ -52,7 +48,29 @@ def iter_balanced_repo_files(repo_path: Path, limit: int = 2500) -> list[Path]:
             if len(q) >= limit:
                 break
         if q:
-            buckets[entry.name] = q
+            buckets[bucket_key] = q
+
+    for entry in entries:
+        if entry.is_file():
+            root_files.append(entry)
+            continue
+        if not entry.is_dir() or entry.name in IGNORE_DIRS or entry.name == ".git":
+            continue
+        if entry.name in depth2_parents:
+            try:
+                children = sorted(entry.iterdir(), key=lambda p: p.name)
+            except OSError:
+                continue
+            direct_q: deque[Path] = deque()
+            for child in children:
+                if child.is_file():
+                    direct_q.append(child)
+                elif child.is_dir() and child.name not in IGNORE_DIRS and child.name != ".git":
+                    _enqueue_dir(f"{entry.name}/{child.name}", child)
+            if direct_q:
+                buckets[entry.name] = direct_q
+        else:
+            _enqueue_dir(entry.name, entry)
 
     found: list[Path] = list(root_files[:limit])
     if len(found) >= limit:
@@ -122,6 +140,8 @@ def detect_monorepo_details(root: Path, files: list[Path]) -> dict[str, Any]:
             languages.add("csharp/dotnet")
         elif ext == ".dart":
             languages.add("dart")
+        elif ext == ".rs":
+            languages.add("rust")
 
     for d in _SUBPROJECT_WEB_DIRS:
         pkg = root / d / "package.json"
@@ -139,10 +159,26 @@ def detect_monorepo_details(root: Path, files: list[Path]) -> dict[str, Any]:
 
     if (root / "desktop" / "build.gradle.kts").is_file() or (root / "desktop" / "app" / "build.gradle.kts").is_file():
         subprojects["desktop"] = "kotlin/desktop"
-        if (root / "desktop" / "settings.gradle.kts").is_file():
+        root_settings = root / "settings.gradle.kts"
+        has_root_desktop = root_settings.is_file() and ":app-desktop" in root_settings.read_text(encoding="utf-8", errors="replace")
+        if has_root_desktop:
+            verify_cmds.append("./gradlew :app-desktop:test")
+        elif (root / "desktop" / "settings.gradle.kts").is_file():
             verify_cmds.append("./desktop/gradlew -p desktop :app:test")
         else:
             verify_cmds.append("./gradlew :desktop:app:test")
+
+    for cargo in sorted(root.glob("**/Cargo.toml")):
+        rel_parts = cargo.relative_to(root).parts
+        if any(p in IGNORE_DIRS for p in rel_parts) or len(rel_parts) > 3:
+            continue
+        subprojects[cargo.parent.relative_to(root).as_posix()] = "rust"
+        languages.add("rust")
+        verify_cmds.append(f"cargo test --manifest-path {cargo.relative_to(root).as_posix()}")
+        break
+
+    if (root / "Dockerfile").is_file():
+        subprojects["docker"] = "docker"
 
     if (root / "scripts" / "check-privacy.py").is_file():
         verify_cmds.append("python3 scripts/check-privacy.py")
@@ -272,10 +308,22 @@ def _pillar_extra_evidence(root: Path, profile: dict[str, Any], pillar: str, sig
             pkg = _read_json_safe(fe_pkg)
             deps = {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})}
             extra.append(f"frontend/package.json: name={pkg.get('name')} deps={sorted(deps.keys())}")
+        web_pkg = root / "web" / "package.json"
+        if web_pkg.is_file():
+            pkg = _read_json_safe(web_pkg)
+            deps = {**(pkg.get("dependencies") or {}), **(pkg.get("devDependencies") or {})}
+            extra.append(f"web/package.json: name={pkg.get('name')} tokens={deps.get('@faserf/tokens', 'none')} deps={len(deps)}")
         if (root / "frontend" / "shared").is_dir():
             cnt = sum(1 for p in (root / "frontend" / "shared").rglob("*") if p.is_file())
             extra.append(f"Notice: frontend/shared/ contains {cnt} files (verify if vendored/dead)")
     elif pillar == "feature-parity":
+        pj = root / "plugins" / "repository.json"
+        if pj.is_file():
+            pdata = _read_json_safe(pj)
+            plist = pdata.get("plugins") if isinstance(pdata, dict) else []
+            extra.append(f"plugins/repository.json: entries={len(plist) if isinstance(plist, list) else 0}")
+        if (root / "Dockerfile").is_file():
+            extra.append("Dockerfile present (verify runtime deps, healthcheck, .dockerignore)")
         for meta in ("hacs.json", "custom_components"):
             p = root / meta
             if meta == "hacs.json" and p.is_file():

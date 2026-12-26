@@ -238,8 +238,54 @@ def _check_playwright_e2e_readiness(root: Path, bucket: list[str]) -> None:
     _add(bucket, "web/", 0, "Playwright E2E gap: web/ or demo-site/ exists with zero *.spec.* / E2E test files", [0])
 
 
+_COMPOSE_LOCALE_RE = re.compile(r"\bLocale\.getDefault\s*\(")
+_UNBOUNDED_LOCK_RE = re.compile(r"(?:MulticastLock|WakeLock)\b[^\n]*|\.acquire\s*\(\s*\)")
+_PROXY_HDR_RE = re.compile(r"""["'](?:X-Ingress-Path|X-Forwarded-For|X-Forwarded-Host|X-Forwarded-Prefix)["']""", re.I)
+_VM_CTX_RE = re.compile(r"\bvm\.createContext\s*\(")
+_ASYNC_DEF_RE = re.compile(r"^\s*async\s+def\s+\w+")
+_SYNC_OPEN_RE = re.compile(r"\bwith\s+open\s*\(|\b\.read_text\s*\(|\b\.write_text\s*\(")
+
+
+def _check_extended_security_and_runtime_smells(root: Path, signals: dict[str, list[str]]) -> None:
+    bugs = signals.setdefault("bugs-logic-flow", [])
+    sec = signals.setdefault("security-guard", [])
+    eff = signals.setdefault("efficiency-power", [])
+    added_loc, added_lock, added_hdr, added_vm, added_async = [0], [0], [0], [0], [0]
+    for fpath in _iter_dir(root):
+        rel, ext = fpath.relative_to(root).as_posix(), fpath.suffix.lower()
+        if is_test_file(rel, fpath.name) or fpath.name.startswith("swarm_review"):
+            continue
+        if ext not in (".kt", ".py", ".js", ".mjs", ".ts"):
+            continue
+        text = _safe_read(fpath)
+        if not text:
+            continue
+        lines = text.splitlines()
+        is_compose = ext == ".kt" and "@Composable" in text
+        in_async = False
+        async_indent = -1
+        for idx, line in enumerate(lines, 1):
+            if is_compose and _COMPOSE_LOCALE_RE.search(line):
+                _add(bugs, rel, idx, "NonObservableLocale risk: Locale.getDefault() in @Composable file", added_loc)
+            if ext == ".kt" and _UNBOUNDED_LOCK_RE.search(line) and ".acquire()" in line:
+                _add(eff, rel, idx, "unbounded lock.acquire() without timeout (verify auto-stop/finally)", added_lock)
+            if ext == ".py":
+                stripped = line.lstrip()
+                indent = len(line) - len(stripped)
+                if _ASYNC_DEF_RE.match(line):
+                    in_async, async_indent = True, indent
+                elif in_async and stripped and not stripped.startswith("#") and indent <= async_indent:
+                    in_async = False
+                if in_async and _SYNC_OPEN_RE.search(line) and "to_thread" not in line:
+                    _add(bugs, rel, idx, "blocking sync file I/O inside async def (use asyncio.to_thread)", added_async)
+                if _PROXY_HDR_RE.search(line) and ("127.0.0.1" in text or "localhost" in text):
+                    _add(sec, rel, idx, "proxy header trust check (strip untrusted inbound headers on gateway)", added_hdr)
+            if ext in (".js", ".mjs", ".ts") and _VM_CTX_RE.search(line):
+                _add(sec, rel, idx, "node:vm createContext detected (verify zero host-object constructor escape)", added_vm)
+
+
 def run_deep_checks(repo_path: Path, signals: dict[str, list[str]]) -> None:
-    """Populate deep parity, stub, docs freshness, and E2E readiness signals."""
+    """Populate deep parity, stub, docs freshness, security/runtime smells & E2E readiness signals."""
     root = Path(repo_path).resolve()
     parity = signals.setdefault("feature-parity", [])
     docs = signals.setdefault("docs-readme", [])
@@ -250,3 +296,4 @@ def run_deep_checks(repo_path: Path, signals: dict[str, list[str]]) -> None:
     _check_ui_stubs_and_fake_engines(root, parity)
     _check_docs_and_plugin_freshness(root, docs)
     _check_playwright_e2e_readiness(root, ci)
+    _check_extended_security_and_runtime_smells(root, signals)

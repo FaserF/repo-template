@@ -97,14 +97,14 @@ def build_parser() -> argparse.ArgumentParser:
     au_login.add_argument("--client-id", default="")
     au_login.add_argument("--no-browser", action="store_true")
     au_set = au_sub.add_parser("set-service")
-    au_set.add_argument("service", choices=("mcphub", "omniroute", "paseo", "opencode", "vector"))
+    au_set.add_argument("service", choices=("mcphub", "omniroute", "paseo", "opencode", "agx", "vector"))
     au_set.add_argument("--url", default="")
     au_set.add_argument("--token-stdin", action="store_true")
 
-    rl_p = sub.add_parser("relay", help="Zero-quota OmniRoute/Paseo relay")
+    rl_p = sub.add_parser("relay", help="Zero-quota OmniRoute/Paseo/AGX relay")
     rl_p.add_argument("prompt", nargs="?", default="")
-    rl_p.add_argument("--target", choices=("auto", "omniroute", "paseo", "off"), default="auto")
-    rl_p.add_argument("--set-mode", choices=("off", "omniroute", "paseo"), default="")
+    rl_p.add_argument("--target", choices=("auto", "omniroute", "paseo", "agx", "off"), default="auto")
+    rl_p.add_argument("--set-mode", choices=("off", "omniroute", "paseo", "agx"), default="")
     rl_p.add_argument("--dry-run", action="store_true")
 
     opt_p = sub.add_parser("optimize", help="Optimize a prompt via OmniRoute auto/smart cascade")
