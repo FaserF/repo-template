@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 import yaml from "js-yaml";
 
 const PLATFORMS = [
@@ -10,6 +11,8 @@ const PLATFORMS = [
 ];
 const PRESETS = ["minimal_standalone", "default", "faserf_default"];
 const MODE_LABELS = { native: "Native", remote_relay: "Remote Relay", unsupported: "Unsupported" };
+const CONV_RE = /^(feat|fix|refactor|docs|chore|perf|test|style|build|ci)(?:\([^)]*\))?!?:\s*/i;
+const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function readJson(p) {
   try { return JSON.parse(fs.readFileSync(p, "utf-8").replace(/^\uFEFF/, "")); } catch { return null; }
@@ -34,11 +37,52 @@ function formatDefault(value) {
   return `\`${escapeCell(typeof value === "object" ? JSON.stringify(value) : value)}\``;
 }
 
+function parseCommitType(subject) {
+  const m = String(subject || "").trim().match(CONV_RE);
+  if (!m) return "change";
+  const raw = m[1].toLowerCase();
+  return ["feat", "fix", "refactor", "docs", "chore", "perf", "test"].includes(raw) ? raw : "change";
+}
+
+function collectGitFallback(sourceDir, relTarget, repoUrl, maxCommits = 12) {
+  const run = (args) => {
+    try {
+      return execFileSync("git", args, {
+        cwd: sourceDir,
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    } catch { return []; }
+  };
+  const cleanRepo = repoUrl.replace(/\/+$/, "");
+  const changelog = run([
+    "log", "--follow", `--max-count=${maxCommits}`, "--format=%H%x1f%h%x1f%cs%x1f%s", "--", relTarget,
+  ]).map((line) => {
+    const [sha, short_sha, date, subject] = line.split("\x1f");
+    if (!sha || !ISO_RE.test(date || "")) return null;
+    return { date, sha, short_sha, subject: subject || "", type: parseCommitType(subject), commit_url: cleanRepo ? `${cleanRepo}/commit/${sha}` : "" };
+  }).filter(Boolean);
+  const added = run(["log", "--diff-filter=A", "--follow", "--format=%cs", "--", relTarget]).filter((d) => ISO_RE.test(d));
+  const countRaw = run(["rev-list", "--count", "HEAD", "--", relTarget])[0] || "";
+  const commit_count = /^\d+$/.test(countRaw) ? Math.max(Number(countRaw), changelog.length) : changelog.length;
+  return {
+    updated_at: changelog[0]?.date || "",
+    created_at: added[added.length - 1] || changelog[changelog.length - 1]?.date || "",
+    commit_count,
+    changelog,
+  };
+}
+
 function availabilityInfo(cfg) {
   if (cfg.core_protected === true || cfg.removable === false) return { id: "core_os", label: "Core OS" };
   const raw = typeof cfg.availability === "string" ? cfg.availability.trim().toLowerCase() : "";
   const isOptIn = raw === "opt_in" || (raw !== "default_on" && cfg.default_enabled === false);
   return isOptIn ? { id: "opt_in", label: "Opt-in" } : { id: "default_on", label: "Built-in (default on)" };
+}
+
+function qualityTier(availId, builtin) {
+  if (availId === "core_os") return "core";
+  return builtin ? "official" : "community";
 }
 
 function resolvePlatformMode(cfg, platformId) {
@@ -55,6 +99,36 @@ function resolvePresetEnabled(cfg, presetId) {
     ? cfg.preset_defaults[presetId] : cfg.default_enabled !== false;
 }
 
+function buildConfigRows(cfg, trEn) {
+  const options = cfg.options && typeof cfg.options === "object" ? cfg.options : {};
+  const schema = cfg.schema && typeof cfg.schema === "object" ? cfg.schema : {};
+  const keys = Array.from(new Set([...Object.keys(schema), ...Object.keys(options)]));
+  const trConfig = trEn?.configuration && typeof trEn.configuration === "object" ? trEn.configuration : {};
+  return keys.map((key) => {
+    const entry = trConfig[key] && typeof trConfig[key] === "object" ? trConfig[key] : {};
+    return {
+      key,
+      label: String(entry.name || key),
+      type: schema[key] !== undefined ? String(schema[key]) : "",
+      default_value: options[key] === undefined ? null : options[key],
+      description: String(entry.description || ""),
+    };
+  });
+}
+
+function buildSecretRows(cfg, trEn) {
+  const secrets = Array.isArray(cfg.secrets) ? cfg.secrets.filter(Boolean).map(String) : [];
+  const trSecrets = trEn?.secrets && typeof trEn.secrets === "object" ? trEn.secrets : {};
+  return secrets.map((key) => {
+    const e = trSecrets[key] && typeof trSecrets[key] === "object" ? trSecrets[key] : {};
+    return {
+      key,
+      label: String(e.name || key),
+      description: String(e.description || "Stored encrypted in the platform secret vault."),
+    };
+  });
+}
+
 function writePage(docsDest, relSlug, title, body, group = "Plugins", order = 40) {
   const fm = yaml.dump({ title, group, order }).trim();
   const out = path.join(docsDest, `${relSlug}.md`);
@@ -63,38 +137,25 @@ function writePage(docsDest, relSlug, title, body, group = "Plugins", order = 40
   return { slug: relSlug.toLowerCase(), title, group, order, body };
 }
 
-function buildConfigSection(cfg, trEn, hasDe) {
-  const options = cfg.options && typeof cfg.options === "object" ? cfg.options : {};
-  const schema = cfg.schema && typeof cfg.schema === "object" ? cfg.schema : {};
-  const keys = Array.from(new Set([...Object.keys(schema), ...Object.keys(options)]));
-  if (!keys.length) return [];
-  const trConfig = trEn?.configuration && typeof trEn.configuration === "object" ? trEn.configuration : {};
+function buildConfigSection(rows, hasDe) {
+  if (!rows.length) return [];
   const lines = [
     "## Configuration Options", "",
     "| Option | Label | Type | Default | Description |",
     "| :--- | :--- | :--- | :--- | :--- |",
+    ...rows.map((r) => `| \`${escapeCell(r.key)}\` | ${escapeCell(r.label)} | ${r.type ? `\`${escapeCell(r.type)}\`` : "—"} | ${formatDefault(r.default_value)} | ${escapeCell(r.description || "—")} |`),
   ];
-  for (const key of keys) {
-    const entry = trConfig[key] && typeof trConfig[key] === "object" ? trConfig[key] : {};
-    const type = schema[key] !== undefined ? `\`${escapeCell(schema[key])}\`` : "—";
-    lines.push(`| \`${escapeCell(key)}\` | ${escapeCell(entry.name || key)} | ${type} | ${formatDefault(options[key])} | ${escapeCell(entry.description || "—")} |`);
-  }
   if (hasDe) lines.push("", "_German (`de`) translations are available for this plugin._");
   return lines;
 }
 
-function buildSecretsSection(cfg, trEn) {
-  const secrets = Array.isArray(cfg.secrets) ? cfg.secrets.filter(Boolean) : [];
-  if (!secrets.length) return [];
-  const trSecrets = trEn?.secrets && typeof trEn.secrets === "object" ? trEn.secrets : {};
+function buildSecretsSection(rows) {
+  if (!rows.length) return [];
   return [
     "## Secrets", "",
     "| Key | Label | Description |",
     "| :--- | :--- | :--- |",
-    ...secrets.map((key) => {
-      const e = trSecrets[key] && typeof trSecrets[key] === "object" ? trSecrets[key] : {};
-      return `| \`${escapeCell(key)}\` | ${escapeCell(e.name || key)} | ${escapeCell(e.description || "Stored encrypted in the platform secret vault.")} |`;
-    }),
+    ...rows.map((r) => `| \`${escapeCell(r.key)}\` | ${escapeCell(r.label)} | ${escapeCell(r.description)} |`),
   ];
 }
 
@@ -103,30 +164,54 @@ function buildListSection(heading, items) {
   return clean.length ? [`## ${heading}`, "", ...clean.map((i) => `- \`${escapeCell(i)}\``)] : [];
 }
 
-function buildPluginPage({ slug, cfg, entry, relPath, repoUrl, trEn, hasDe, hasIcon, docsMd, basePrefix }) {
+function buildChangelogSection(changelog, sourceUrl) {
+  if (!Array.isArray(changelog) || !changelog.length) return [];
+  const lines = [
+    "## Recent Changelog", "",
+    "| Date | Type | Summary | Commit |",
+    "| :--- | :--- | :--- | :--- |",
+    ...changelog.slice(0, 10).map((c) => {
+      const sha = c.commit_url ? `[\`${escapeCell(c.short_sha)}\`](${c.commit_url})` : `\`${escapeCell(c.short_sha)}\``;
+      return `| ${escapeCell(c.date)} | \`${escapeCell(c.type)}\` | ${escapeCell(c.subject)} | ${sha} |`;
+    }),
+  ];
+  if (sourceUrl) lines.push("", `[View full commit history on GitHub](${sourceUrl})`);
+  return lines;
+}
+
+function buildPluginPage({ slug, cfg, entry, relPath, repoUrl, trEn, hasDe, hasIcon, docsMd, basePrefix, history, urls }) {
   const name = String(cfg.name || entry.name || slug);
   const version = String(cfg.version || entry.version || "0.0.0");
+  const author = String(cfg.author || entry.author || "");
   const description = String(cfg.description || entry.description || name);
   const kind = String(cfg.kind || entry.kind || "hybrid");
   const category = String(cfg.category || entry.category || "general");
   const engine = String(cfg.engine || entry.engine || "sandboxed:js");
-  const removable = cfg.removable !== undefined ? Boolean(cfg.removable) : !Boolean(cfg.builtin);
+  const builtin = cfg.builtin !== undefined ? Boolean(cfg.builtin) : Boolean(entry.builtin);
+  const coreProtected = Boolean(cfg.core_protected ?? entry.core_protected);
+  const removable = cfg.removable !== undefined ? Boolean(cfg.removable) : !builtin;
   const avail = availabilityInfo(cfg);
   const companionReqs = Array.isArray(cfg.companion_requirements)
     ? cfg.companion_requirements.map((r) => String(r).trim()).filter(Boolean) : [];
-
   const platformModes = Object.fromEntries(PLATFORMS.map((p) => [p.id, resolvePlatformMode(cfg, p.id)]));
   const presetDefaults = Object.fromEntries(PRESETS.map((id) => [id, resolvePresetEnabled(cfg, id)]));
+  const configRows = buildConfigRows(cfg, trEn);
+  const secretRows = buildSecretRows(cfg, trEn);
+  const strippedDocs = docsMd ? docsMd.replace(/^\uFEFF/, "").replace(/^#\s+.+\r?\n+/, "").trim().slice(0, 12000) : "";
 
+  const storeHref = `${basePrefix}/store/${slug}/`.replace(/\/+/g, "/");
+  const myHref = `${basePrefix}/my/?redirect=plugin&slug=${encodeURIComponent(slug)}`.replace(/\/+/g, "/");
   const lines = [];
   if (hasIcon) {
     lines.push(`![${escapeCell(name)} icon](${`${basePrefix}/docs-assets/plugins/${slug}.svg`.replace(/\/+/g, "/")})`, "");
   }
   lines.push(
     `> ${description}`, "",
+    `[Open in Marketplace](${storeHref}) · [Open in App (/my/)](${myHref}) · [Source Code](${urls.source_url}) · [Report Issue](${urls.issues_url})`, "",
     "| Field | Value |", "| :--- | :--- |",
     `| Slug | \`${escapeCell(slug)}\` |`,
     `| Version | \`${escapeCell(version)}\` |`,
+    ...(history.updated_at ? [`| Updated | \`${escapeCell(history.updated_at)}\` |`] : []),
     `| Kind | \`${escapeCell(kind)}\` |`,
     `| Category | \`${escapeCell(category)}\` |`,
     `| Availability | **${avail.label}** |`,
@@ -145,8 +230,8 @@ function buildPluginPage({ slug, cfg, entry, relPath, repoUrl, trEn, hasDe, hasI
     ...PRESETS.map((id) => `| \`${id}\` | ${presetDefaults[id] ? "Enabled" : "Disabled"} |`),
   );
   for (const sec of [
-    buildConfigSection(cfg, trEn, hasDe),
-    buildSecretsSection(cfg, trEn),
+    buildConfigSection(configRows, hasDe),
+    buildSecretsSection(secretRows),
     buildListSection("Permissions", cfg.permissions),
     buildListSection("Allowed Domains", cfg.allowed_domains),
     buildListSection("Facets", cfg.facets),
@@ -154,18 +239,21 @@ function buildPluginPage({ slug, cfg, entry, relPath, repoUrl, trEn, hasDe, hasI
   ]) {
     if (sec.length) lines.push("", ...sec);
   }
-  if (docsMd) {
-    const stripped = docsMd.replace(/^\uFEFF/, "").replace(/^#\s+.+\r?\n+/, "").trim();
-    if (stripped) lines.push("", "## Usage & Guides", "", stripped.slice(0, 12000));
-  }
+  if (strippedDocs) lines.push("", "## Usage & Guides", "", strippedDocs);
+  const changelogSec = buildChangelogSection(history.changelog, urls.source_url);
+  if (changelogSec.length) lines.push("", ...changelogSec);
   const configRel = `plugins/${relPath}/config.yaml`.replace(/\\/g, "/");
   const sourceLink = repoUrl ? `[${configRel}](${repoUrl.replace(/\/+$/, "")}/blob/main/${configRel})` : `\`${configRel}\``;
-  lines.push("", "## Source", "", `- Manifest: ${sourceLink}`);
+  lines.push("", "## Source", "", `- Manifest: ${sourceLink}`, `- Directory: [${escapeCell(urls.source_url)}](${urls.source_url})`);
 
   return {
-    name, version, description, kind, category, engine, removable,
+    name, version, author, description, kind, category, engine, builtin, coreProtected, removable,
+    virtualAppId: cfg.virtual_app_id ? String(cfg.virtual_app_id) : "",
+    schemaVersion: String(cfg.schema_version || entry.schema_version || "2.0"),
     availability: avail.label, availabilityId: avail.id,
+    qualityTier: qualityTier(avail.id, builtin),
     platformModes, presetDefaults, companionRequirements: companionReqs,
+    configRows, secretRows, docsMarkdown: strippedDocs,
     hasDe, hasIcon, body: lines.join("\n"),
   };
 }
@@ -177,8 +265,9 @@ function buildDirectoryIndex(catalog, basePrefix) {
     byKind.get(item.kind).push(item);
   }
   const count = (id) => catalog.filter((c) => c.availability_id === id).length;
+  const storeUrl = `${basePrefix}/store/`.replace(/\/+/g, "/");
   const lines = [
-    `SmartHome Launcher ships **${catalog.length}** plugins across **${byKind.size}** kinds.`, "",
+    `SmartHome Launcher ships **${catalog.length}** plugins across **${byKind.size}** kinds. [Browse the interactive Marketplace →](${storeUrl})`, "",
     "| Metric | Count |", "| :--- | :--- |",
     `| Total Plugins | ${catalog.length} |`,
     `| Core OS | ${count("core_os")} |`,
@@ -188,31 +277,110 @@ function buildDirectoryIndex(catalog, basePrefix) {
   for (const [kind, items] of [...byKind.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     lines.push(
       "", `## \`${escapeCell(kind)}\` (${items.length})`, "",
-      "| Plugin | Availability | Platforms | Description |",
-      "| :--- | :--- | :--- | :--- |",
+      "| Plugin | Version | Updated | Availability | Description |",
+      "| :--- | :--- | :--- | :--- | :--- |",
     );
     for (const item of items) {
       const pageUrl = `${basePrefix}/docs/plugins/${item.slug}/`.replace(/\/+/g, "/");
-      const badges = PLATFORMS
-        .filter((p) => item.platform_modes[p.id] !== "unsupported")
-        .map((p) => `${p.label}${item.platform_modes[p.id] === "remote_relay" ? " (Relay)" : ""}`)
-        .join(", ");
-      lines.push(`| [${escapeCell(item.name)}](${pageUrl}) | ${item.availability} | ${badges || "None"} | ${escapeCell(item.description)} |`);
+      lines.push(`| [${escapeCell(item.name)}](${pageUrl}) | \`v${escapeCell(item.version)}\` | ${escapeCell(item.updated_at || "—")} | ${item.availability} | ${escapeCell(item.description)} |`);
     }
   }
   return lines.join("\n");
 }
 
+function extractAudioExtensions(pluginsDir, repo, sourceDir, repoUrl, siteUrl, appScheme, cacheAudio) {
+  const relIdx = String(repo.audio_extensions_index || "audio-extensions/index.json").replace(/^\/+/, "");
+  const audioData = readJson(path.join(pluginsDir, relIdx));
+  if (!audioData || !Array.isArray(audioData.extensions)) return [];
+  const cleanRepo = repoUrl.replace(/\/+$/, "");
+  const cleanSite = siteUrl.replace(/\/+$/, "");
+  return audioData.extensions.filter((e) => e && e.id).map((ext) => {
+    const id = String(ext.id).trim();
+    const scriptPath = String(ext.script_path || ext.script || "").replace(/^\/+/, "");
+    const relTarget = scriptPath ? `plugins/audio-extensions/${scriptPath}` : `plugins/${relIdx}`;
+    const cached = cacheAudio[id];
+    const hist = cached || collectGitFallback(sourceDir, relTarget, cleanRepo);
+    const enc = encodeURIComponent(id);
+    return {
+      id,
+      name: String(ext.name || id),
+      version: String(ext.version || "1.0.0"),
+      category: String(ext.category || "audio"),
+      provider: String(ext.provider || ""),
+      runtime: String(ext.runtime || "quickjs"),
+      maintainer: String(ext.maintainer || ext.author || ""),
+      description: String(ext.description || ""),
+      capabilities: Array.isArray(ext.capabilities) ? ext.capabilities : [],
+      script_path: scriptPath,
+      updated_at: hist.updated_at || "",
+      created_at: hist.created_at || "",
+      commit_count: hist.commit_count || 0,
+      changelog: Array.isArray(hist.changelog) ? hist.changelog : [],
+      source_url: cached?.source_url || (cleanRepo ? `${cleanRepo}/blob/main/${relTarget}` : ""),
+      issues_url: cached?.issues_url || (cleanRepo ? `${cleanRepo}/issues/new?title=${encodeURIComponent(`[Audio Extension: ${id}] `)}&labels=plugin` : ""),
+      my_url: cleanSite ? `${cleanSite}/my/?redirect=audio&id=${enc}` : `/my/?redirect=audio&id=${enc}`,
+      app_link: `${appScheme}://store/audio/${enc}`,
+    };
+  });
+}
+
+function extractExamples(pluginsDir, sourceDir, repoUrl, siteUrl, appScheme, cacheExamples) {
+  const examplesDir = path.join(pluginsDir, "examples");
+  if (!fs.existsSync(examplesDir)) return [];
+  const cleanRepo = repoUrl.replace(/\/+$/, "");
+  const cleanSite = siteUrl.replace(/\/+$/, "");
+  const out = [];
+  for (const entry of fs.readdirSync(examplesDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory()) continue;
+    const cfg = readYaml(path.join(examplesDir, entry.name, "config.yaml"));
+    if (!cfg) continue;
+    const slug = entry.name;
+    const relTarget = `plugins/examples/${slug}`;
+    const cached = cacheExamples[slug];
+    const hist = cached || collectGitFallback(sourceDir, relTarget, cleanRepo);
+    const docsPath = path.join(examplesDir, slug, "DOCS.md");
+    const docsMd = fs.existsSync(docsPath) ? fs.readFileSync(docsPath, "utf-8").slice(0, 4000) : "";
+    out.push({
+      slug,
+      name: String(cfg.name || slug),
+      version: String(cfg.version || "1.0.0"),
+      kind: String(cfg.kind || "example"),
+      category: String(cfg.category || "example"),
+      engine: String(cfg.engine || "sandboxed:js"),
+      description: String(cfg.description || ""),
+      capabilities: Array.isArray(cfg.capabilities) ? cfg.capabilities : [],
+      facets: Array.isArray(cfg.facets) ? cfg.facets : [],
+      updated_at: hist.updated_at || "",
+      created_at: hist.created_at || "",
+      commit_count: hist.commit_count || 0,
+      changelog: Array.isArray(hist.changelog) ? hist.changelog : [],
+      docs_preview: docsMd.replace(/^\uFEFF/, "").replace(/^#\s+.+\r?\n+/, "").trim().slice(0, 600),
+      source_url: cached?.source_url || (cleanRepo ? `${cleanRepo}/tree/main/${relTarget}` : ""),
+      my_url: cleanSite ? `${cleanSite}/my/?redirect=store&tab=examples` : `/my/?redirect=store&tab=examples`,
+      app_link: `${appScheme}://store?tab=official`,
+    });
+  }
+  return out;
+}
+
 /**
- * Extracts Home-Assistant-style plugin documentation pages, icon assets,
- * directory overview, and client-side catalog JSON from `plugins/repository.json`.
+ * Extracts Home-Assistant-style plugin docs, Marketplace catalog JSON, audio extensions,
+ * examples, and icon assets from `plugins/repository.json` + optional `plugins/changelog-cache.json`.
  */
-export function extractLauncherPlugins(sourceDir, docsDest, publicDest, basePrefix = "") {
+export function extractLauncherPlugins(sourceDir, docsDest, publicDest, basePrefix = "", opts = {}) {
   const pluginsDir = path.join(sourceDir, "plugins");
   const repo = readJson(path.join(pluginsDir, "repository.json"));
-  if (!repo || !Array.isArray(repo.plugins) || !repo.plugins.length) return [];
+  if (!repo || !Array.isArray(repo.plugins) || !repo.plugins.length) return { pages: [], storeMeta: null };
 
-  const repoUrl = typeof repo.url === "string" && repo.url.startsWith("https://github.com/") ? repo.url : "";
+  const storeCfg = opts.storeCfg || null;
+  const repoUrl = typeof repo.url === "string" && repo.url.startsWith("https://github.com/") ? repo.url.replace(/\/+$/, "") : "";
+  const siteUrl = String(opts.siteUrl || "").replace(/\/+$/, "");
+  const appScheme = String(storeCfg?.app_scheme || "faserf-app");
+  const cache = readJson(path.join(pluginsDir, "changelog-cache.json")) || {};
+  const cachePlugins = cache.plugins && typeof cache.plugins === "object" ? cache.plugins : {};
+  const cacheAudio = cache.audio_extensions && typeof cache.audio_extensions === "object" ? cache.audio_extensions : {};
+  const cacheExamples = cache.examples && typeof cache.examples === "object" ? cache.examples : {};
+
   const results = [];
   const catalog = [];
 
@@ -240,31 +408,106 @@ export function extractLauncherPlugins(sourceDir, docsDest, publicDest, basePref
       fs.copyFileSync(iconSrc, iconDest);
     }
 
-    const built = buildPluginPage({ slug, cfg, entry, relPath, repoUrl, trEn, hasDe, hasIcon, docsMd, basePrefix });
+    const cached = cachePlugins[slug];
+    const history = cached || collectGitFallback(sourceDir, `plugins/${relPath}`, repoUrl);
+    const enc = encodeURIComponent(slug);
+    const urls = {
+      store_url: cached?.store_url || (siteUrl ? `${siteUrl}/store/${enc}/` : `${basePrefix}/store/${enc}/`.replace(/\/+/g, "/")),
+      docs_url: cached?.docs_url || (siteUrl ? `${siteUrl}/docs/plugins/${enc}/` : `${basePrefix}/docs/plugins/${enc}/`.replace(/\/+/g, "/")),
+      source_url: cached?.source_url || (repoUrl ? `${repoUrl}/tree/main/plugins/${relPath}` : ""),
+      edit_docs_url: repoUrl ? `${repoUrl}/edit/main/plugins/${relPath}/DOCS.md` : "",
+      issues_url: cached?.issues_url || (repoUrl ? `${repoUrl}/issues/new?title=${encodeURIComponent(`[Plugin: ${slug}] `)}&labels=plugin` : ""),
+      my_url: cached?.my_url || (siteUrl ? `${siteUrl}/my/?redirect=plugin&slug=${enc}` : `${basePrefix}/my/?redirect=plugin&slug=${enc}`.replace(/\/+/g, "/")),
+      app_link: cached?.app_link || `${appScheme}://store/plugin/${enc}`,
+    };
+
+    const built = buildPluginPage({ slug, cfg, entry, relPath, repoUrl, trEn, hasDe, hasIcon, docsMd, basePrefix, history, urls });
     results.push(writePage(docsDest, `plugins/${slug}`, built.name, built.body, "Plugins", 40));
     catalog.push({
-      slug, name: built.name, version: built.version, description: built.description,
-      kind: built.kind, category: built.category, engine: built.engine, removable: built.removable,
-      availability: built.availability, availability_id: built.availabilityId,
-      platform_modes: built.platformModes, preset_defaults: built.presetDefaults,
+      slug, name: built.name, version: built.version, author: built.author, description: built.description,
+      kind: built.kind, category: built.category, engine: built.engine, schema_version: built.schemaVersion,
+      virtual_app_id: built.virtualAppId, builtin: built.builtin, core_protected: built.coreProtected,
+      removable: built.removable, availability: built.availability, availability_id: built.availabilityId,
+      quality_tier: built.qualityTier, platform_modes: built.platformModes, preset_defaults: built.presetDefaults,
       companion_requirements: built.companionRequirements,
       facets: Array.isArray(cfg.facets) ? cfg.facets : [],
       capabilities: Array.isArray(cfg.capabilities) ? cfg.capabilities : [],
       permissions: Array.isArray(cfg.permissions) ? cfg.permissions : [],
+      allowed_domains: Array.isArray(cfg.allowed_domains) ? cfg.allowed_domains : [],
+      config_options: built.configRows,
+      secrets: built.secretRows,
+      docs_markdown: built.docsMarkdown,
       has_de: hasDe,
+      updated_at: history.updated_at || "",
+      created_at: history.created_at || "",
+      commit_count: history.commit_count || 0,
+      changelog: Array.isArray(history.changelog) ? history.changelog : [],
+      ...urls,
       icon: hasIcon ? `${basePrefix}/docs-assets/plugins/${slug}.svg`.replace(/\/+/g, "/") : null,
+      store_href: `${basePrefix}/store/${slug}/`.replace(/\/+/g, "/"),
+      docs_href: `${basePrefix}/docs/plugins/${slug}/`.replace(/\/+/g, "/"),
+      my_href: `${basePrefix}/my/?redirect=plugin&slug=${enc}`.replace(/\/+/g, "/"),
       url: `${basePrefix}/docs/plugins/${slug}/`.replace(/\/+/g, "/"),
     });
   }
 
-  if (!results.length) return [];
+  if (!results.length) return { pages: [], storeMeta: null };
+  const audioExtensions = extractAudioExtensions(pluginsDir, repo, sourceDir, repoUrl, siteUrl, appScheme, cacheAudio);
+  const examples = extractExamples(pluginsDir, sourceDir, repoUrl, siteUrl, appScheme, cacheExamples);
+
   const dirEntry = writePage(docsDest, "plugins/index", "Plugins Directory", buildDirectoryIndex(catalog, basePrefix), "Plugins", 39);
   dirEntry.slug = "plugins";
   results.unshift(dirEntry);
+
+  const counts = {
+    plugins: catalog.length,
+    coreOs: catalog.filter((c) => c.availability_id === "core_os").length,
+    defaultOn: catalog.filter((c) => c.availability_id === "default_on").length,
+    optIn: catalog.filter((c) => c.availability_id === "opt_in").length,
+    audioExtensions: audioExtensions.length,
+    examples: examples.length,
+  };
+
   if (publicDest) {
-    const catalogOut = path.join(publicDest, "demo", "plugins-catalog.json");
-    fs.mkdirSync(path.dirname(catalogOut), { recursive: true });
-    fs.writeFileSync(catalogOut, `${JSON.stringify(catalog, null, 2)}\n`, "utf-8");
+    const legacyOut = path.join(publicDest, "demo", "plugins-catalog.json");
+    fs.mkdirSync(path.dirname(legacyOut), { recursive: true });
+    fs.writeFileSync(legacyOut, `${JSON.stringify(catalog, null, 2)}\n`, "utf-8");
+
+    const storeOut = path.join(publicDest, "store", "catalog.json");
+    fs.mkdirSync(path.dirname(storeOut), { recursive: true });
+    fs.writeFileSync(
+      storeOut,
+      `${JSON.stringify({
+        schema_version: "2.0",
+        repo_url: repoUrl,
+        site_url: siteUrl,
+        app_scheme: appScheme,
+        alt_schemes: Array.isArray(storeCfg?.alt_schemes) ? storeCfg.alt_schemes : ["smarthome-launcher"],
+        android_package: String(storeCfg?.android_package || "de.fabiseitz.launcher"),
+        pwa_protocol: String(storeCfg?.pwa_protocol || "web+smarthome"),
+        releases_url: String(storeCfg?.releases_url || (repoUrl ? `${repoUrl}/releases` : "")),
+        counts,
+        plugins: catalog,
+        audio_extensions: audioExtensions,
+        examples,
+      }, null, 2)}\n`,
+      "utf-8",
+    );
   }
-  return results;
+
+  return {
+    pages: results,
+    storeMeta: {
+      enabled: storeCfg?.enabled !== false,
+      title: String(storeCfg?.title || "Plugin Store"),
+      subtitle: String(storeCfg?.subtitle || ""),
+      appScheme,
+      altSchemes: Array.isArray(storeCfg?.alt_schemes) ? storeCfg.alt_schemes : ["smarthome-launcher"],
+      androidPackage: String(storeCfg?.android_package || "de.fabiseitz.launcher"),
+      pwaProtocol: String(storeCfg?.pwa_protocol || "web+smarthome"),
+      releasesUrl: String(storeCfg?.releases_url || (repoUrl ? `${repoUrl}/releases` : "")),
+      myEnabled: storeCfg?.my_enabled !== false,
+      counts,
+    },
+  };
 }

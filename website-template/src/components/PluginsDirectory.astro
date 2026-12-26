@@ -11,7 +11,9 @@ export interface PluginCatalogItem {
   platform_modes: Record<string, "native" | "remote_relay" | "unsupported" | string>;
   facets?: string[];
   capabilities?: string[];
+  updated_at?: string;
   icon?: string | null;
+  store_href?: string;
   url: string;
 }
 
@@ -37,6 +39,9 @@ const KINDS = [
   { id: "hybrid", label: "Hybrid" },
   { id: "interface", label: "Interface" },
   { id: "system_feature", label: "System Feature" },
+  { id: "autonomous_assistant", label: "Assistant" },
+  { id: "notification_source", label: "Notification Source" },
+  { id: "update_source", label: "Update Source" },
 ];
 
 const AVAILABILITIES = [
@@ -51,6 +56,9 @@ const KIND_LABELS: Record<string, string> = {
   hybrid: "Hybrid",
   interface: "Interface",
   system_feature: "System Feature",
+  autonomous_assistant: "Assistant",
+  notification_source: "Notification Source",
+  update_source: "Update Source",
 };
 
 const AVAIL_LABELS: Record<string, string> = {
@@ -178,7 +186,7 @@ const countAvail = (id: string) => catalog.filter((p) => p.availability_id === i
           return (
             <a
               class="wt-plugin-card"
-              href={plugin.url}
+              href={plugin.store_href || plugin.url}
               data-plugin-card
               data-search={searchHaystack}
               data-kind={plugin.kind}
@@ -195,7 +203,7 @@ const countAvail = (id: string) => catalog.filter((p) => p.availability_id === i
                 </span>
                 <div class="wt-plugin-card__title-wrap">
                   <strong class="wt-plugin-card__name">{plugin.name}</strong>
-                  <span class="wt-plugin-card__version">v{plugin.version}</span>
+                  <span class="wt-plugin-card__version">v{plugin.version}{plugin.updated_at ? ` · ${plugin.updated_at}` : ""}</span>
                 </div>
               </div>
               <p class="wt-plugin-card__desc">{plugin.description}</p>

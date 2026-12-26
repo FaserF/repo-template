@@ -1,0 +1,345 @@
+---
+import WebsiteLayout from "../../layouts/WebsiteLayout.astro";
+import { loadWebsiteConfig } from "../../lib/config";
+import "../../styles/my-redirector.css";
+
+const cfg = loadWebsiteConfig();
+const base = cfg.site.basePrefix || "";
+const siteUrl = `${cfg.site.url.replace(/\/+$/, "")}${base}`;
+const appScheme = cfg.store?.appScheme || "faserf-app";
+const androidPkg = cfg.store?.androidPackage || "de.fabiseitz.launcher";
+const pwaProtocol = cfg.store?.pwaProtocol || "web+smarthome";
+const releasesUrl = cfg.store?.releasesUrl || (cfg.site.repo_url ? `${cfg.site.repo_url}/releases` : "");
+const catalogUrl = `${base}/store/catalog.json`.replace(/\/+/g, "/");
+const storeHref = `${base}/store/`.replace(/\/+/g, "/");
+---
+
+<WebsiteLayout
+  title={`My ${cfg.site.title} · Universal App Link`}
+  description={`Open plugins, stores, docs, and virtual apps in your Android App, Windows Desktop App, or self-hosted ${cfg.site.title} PWA.`}
+>
+  <section
+    class="wt-my-shell"
+    data-my-root
+    data-base-prefix={base}
+    data-site-url={siteUrl}
+    data-site-title={cfg.site.title}
+    data-app-scheme={appScheme}
+    data-android-pkg={androidPkg}
+    data-pwa-protocol={pwaProtocol}
+    data-catalog-url={catalogUrl}
+    data-store-href={storeHref}
+  >
+    <div class="wt-my-card">
+      <div class="wt-my-head">
+        <div class="wt-my-icon" data-my-icon aria-hidden="true">SL</div>
+        <div>
+          <h1 data-my-title>Open in {cfg.site.title}</h1>
+          <p data-my-desc>Universal App Link redirector for Android, Windows Desktop, and self-hosted Web PWA instances.</p>
+        </div>
+      </div>
+
+      <div class="wt-my-banner" data-my-connect-banner hidden>
+        <div>
+          <strong style="display:block;">Connect this Web PWA?</strong>
+          <span style="font-size:0.86rem;" data-my-connect-url></span>
+        </div>
+        <button type="button" class="wt-store-btn wt-store-btn--primary" data-my-confirm-connect>Save as My Instance</button>
+      </div>
+
+      <div class="wt-my-primary-actions" data-my-targets>
+        <a class="wt-my-target-btn is-primary" href={storeHref} data-my-primary>
+          <span data-my-primary-label>Open Store</span>
+          <small data-my-primary-sub>Detecting best client…</small>
+        </a>
+        <a class="wt-my-target-btn" href="#" data-my-btn-native>
+          <span>Android / Windows App</span>
+          <small data-my-native-url>{appScheme}://store</small>
+        </a>
+        <a class="wt-my-target-btn" href="#" data-my-btn-pwa>
+          <span>My Web PWA Instance</span>
+          <small data-my-pwa-sub>Configure URL below</small>
+        </a>
+        <a class="wt-my-target-btn" href="#" data-my-btn-proto>
+          <span>Installed PWA Protocol</span>
+          <small data-my-proto-sub>{pwaProtocol}://store</small>
+        </a>
+        <a class="wt-my-target-btn" href={storeHref} data-my-btn-web>
+          <span>View in Web Store</span>
+          <small>Stay on GitHub Pages</small>
+        </a>
+        {releasesUrl && (
+          <a class="wt-my-target-btn" href={releasesUrl} target="_blank" rel="noopener">
+            <span>Download App</span>
+            <small>Android APK · Windows .exe · Docker</small>
+          </a>
+        )}
+      </div>
+
+      <p class="wt-my-status" data-my-status role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="wt-my-card">
+      <h2 style="margin:0;font-size:1.2rem;">My Instance &amp; Client Settings</h2>
+      <p style="margin:0;font-size:0.88rem;color:var(--faserf-text-muted);">
+        Stored locally in your browser (never sent to any external server) — works just like <code>my.home-assistant.io</code>.
+      </p>
+      <div class="wt-my-field">
+        <label for="wt-my-instance">Self-Hosted Web Hub / PWA URL</label>
+        <input id="wt-my-instance" class="wt-my-input" type="url" placeholder="https://hub.example.com" data-my-instance-input />
+      </div>
+      <div class="wt-my-field">
+        <label for="wt-my-client">Preferred Client</label>
+        <select id="wt-my-client" class="wt-my-select" data-my-client-select>
+          <option value="auto">Auto-detect (Recommended)</option>
+          <option value="android">Android App (TV / Phone)</option>
+          <option value="windows">Windows Desktop App</option>
+          <option value="pwa">Self-Hosted Web PWA</option>
+        </select>
+      </div>
+      <div class="wt-my-row">
+        <label class="wt-my-check">
+          <input type="checkbox" data-my-auto-check />
+          Automatically trigger preferred client on future /my/ visits
+        </label>
+      </div>
+      <div class="wt-my-row">
+        <button type="button" class="wt-store-btn wt-store-btn--primary" data-my-save>Save Preferences</button>
+        <button type="button" class="wt-store-btn" data-my-clear>Clear</button>
+      </div>
+    </div>
+
+    <div class="wt-my-card">
+      <h2 style="margin:0;font-size:1.2rem;">Link &amp; Markdown Badge Generator</h2>
+      <div class="wt-my-field">
+        <label for="wt-my-gen-type">Target Type</label>
+        <select id="wt-my-gen-type" class="wt-my-select" data-my-gen-type>
+          <option value="plugin">Plugin Detail</option>
+          <option value="store">Store Hub</option>
+          <option value="audio">Audio Extension</option>
+          <option value="app">Virtual App / Surface</option>
+          <option value="docs">Documentation Page</option>
+        </select>
+      </div>
+      <div class="wt-my-field">
+        <label for="wt-my-gen-value">Slug / ID / Surface</label>
+        <input id="wt-my-gen-value" class="wt-my-input" type="text" value="homeassistant" placeholder="e.g. homeassistant, media, smarthome" data-my-gen-value />
+      </div>
+      <div class="wt-my-row">
+        <a class="wt-my-badge-preview" href="#" data-my-gen-preview>Open in {cfg.site.title}</a>
+        <button type="button" class="wt-store-btn" data-my-copy-link>Copy /my/ Link</button>
+        <button type="button" class="wt-store-btn" data-my-copy-md>Copy Markdown Badge</button>
+      </div>
+      <textarea class="wt-store-code-box" readonly aria-label="Generated Markdown badge" data-my-gen-out></textarea>
+    </div>
+  </section>
+</WebsiteLayout>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-my-root]");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    const { basePrefix, siteUrl, siteTitle, appScheme, androidPkg, pwaProtocol, catalogUrl, storeHref } = root.dataset;
+    const K_URL = "faserf_my_instance_url";
+    const K_CLIENT = "faserf_my_preferred_client";
+    const K_AUTO = "faserf_my_auto_redirect";
+
+    const cleanUrl = (raw) => {
+      try {
+        const u = new URL(String(raw || "").trim());
+        if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+        return u.toString().replace(/\/+$/, "");
+      } catch { return ""; }
+    };
+
+    const parseParams = () => {
+      const q = new URLSearchParams(window.location.search);
+      if (q.size > 0) return q;
+      const h = window.location.hash.replace(/^#/, "");
+      return new URLSearchParams(h.includes("=") ? h : "");
+    };
+
+    const params = parseParams();
+    const redirect = (params.get("redirect") || "store").toLowerCase();
+    const slug = params.get("slug") || "";
+    const audioId = params.get("id") || "";
+    const tab = params.get("tab") || "plugins";
+    const target = params.get("target") || "home";
+    const pendingInstance = cleanUrl(params.get("set_instance"));
+
+    const buildTargets = (instanceUrl) => {
+      let nativePath = "store";
+      let webStoreFallback = storeHref || `${basePrefix}/store/`.replace(/\/+/g, "/");
+      let pwaHash = "#plugins";
+      let label = "Open Store";
+      if (redirect === "plugin" && slug) {
+        const e = encodeURIComponent(slug);
+        nativePath = `store/plugin/${e}`;
+        webStoreFallback = `${basePrefix}/store/${e}/`.replace(/\/+/g, "/");
+        pwaHash = `#plugins?plugin=${e}`;
+        label = `Open ${slug}`;
+      } else if (redirect === "audio" && audioId) {
+        const e = encodeURIComponent(audioId);
+        nativePath = `store/audio/${e}`;
+        webStoreFallback = `${basePrefix}/store/?tab=audio&q=${e}`.replace(/\/+/g, "/");
+        pwaHash = `#plugins?tab=audio&id=${e}`;
+        label = `Open ${audioId}`;
+      } else if (redirect === "app" && target) {
+        const e = encodeURIComponent(target);
+        nativePath = e;
+        webStoreFallback = `${basePrefix}/docs/`.replace(/\/+/g, "/");
+        pwaHash = `#${e}`;
+        label = `Open ${target}`;
+      } else if (redirect === "docs" && slug) {
+        const e = encodeURIComponent(slug);
+        nativePath = `store/plugin/${e}`;
+        webStoreFallback = `${basePrefix}/docs/plugins/${e}/`.replace(/\/+/g, "/");
+        pwaHash = `#plugins?plugin=${e}`;
+        label = `Open ${slug} Docs`;
+      } else if (tab && tab !== "plugins") {
+        nativePath = `store?tab=${encodeURIComponent(tab)}`;
+        webStoreFallback = `${basePrefix}/store/?tab=${encodeURIComponent(tab)}`.replace(/\/+/g, "/");
+      }
+      const nativeUrl = `${appScheme}://${nativePath}`;
+      const absFallback = `${siteUrl.replace(/\/+$/, "")}${webStoreFallback.startsWith(basePrefix) ? webStoreFallback.slice(basePrefix.length) : webStoreFallback}`;
+      const intentUrl = `intent://${nativePath}#Intent;scheme=${appScheme};package=${androidPkg};S.browser_fallback_url=${encodeURIComponent(absFallback)};end`;
+      const pwaUrl = instanceUrl ? `${instanceUrl}/${pwaHash}` : "";
+      const protoUrl = `${pwaProtocol}://${nativePath}`;
+      return { nativeUrl, intentUrl, pwaUrl, protoUrl, webStoreFallback, label };
+    };
+
+    const detectClient = () => {
+      const pref = localStorage.getItem(K_CLIENT) || "auto";
+      if (pref !== "auto") return pref;
+      const ua = navigator.userAgent || "";
+      if (/Android/i.test(ua)) return "android";
+      if (/Windows/i.test(ua)) return "windows";
+      return localStorage.getItem(K_URL) ? "pwa" : "web";
+    };
+
+    const statusEl = root.querySelector("[data-my-status]");
+    const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg; };
+
+    const instInput = root.querySelector("[data-my-instance-input]");
+    const clientSel = root.querySelector("[data-my-client-select]");
+    const autoCheck = root.querySelector("[data-my-auto-check]");
+
+    const render = () => {
+      const inst = cleanUrl(localStorage.getItem(K_URL));
+      const client = detectClient();
+      const t = buildTargets(inst);
+      if (instInput) instInput.value = inst;
+      if (clientSel) clientSel.value = localStorage.getItem(K_CLIENT) || "auto";
+      if (autoCheck) autoCheck.checked = localStorage.getItem(K_AUTO) === "true";
+
+      const primary = root.querySelector("[data-my-primary]");
+      const pLabel = root.querySelector("[data-my-primary-label]");
+      const pSub = root.querySelector("[data-my-primary-sub]");
+      if (pLabel) pLabel.textContent = t.label;
+      if (primary) {
+        if (client === "android") { primary.href = t.intentUrl; if (pSub) pSub.textContent = `Android App · ${appScheme}://`; }
+        else if (client === "windows") { primary.href = t.nativeUrl; if (pSub) pSub.textContent = `Windows App · ${appScheme}://`; }
+        else if (client === "pwa" && t.pwaUrl) { primary.href = t.pwaUrl; if (pSub) pSub.textContent = `Web PWA · ${inst}`; }
+        else { primary.href = t.webStoreFallback; if (pSub) pSub.textContent = "Web Store (configure PWA below)"; }
+      }
+      const btnNative = root.querySelector("[data-my-btn-native]");
+      const btnPwa = root.querySelector("[data-my-btn-pwa]");
+      const btnProto = root.querySelector("[data-my-btn-proto]");
+      const btnWeb = root.querySelector("[data-my-btn-web]");
+      if (btnNative) btnNative.href = client === "android" ? t.intentUrl : t.nativeUrl;
+      const nativeSub = root.querySelector("[data-my-native-url]");
+      if (nativeSub) nativeSub.textContent = t.nativeUrl;
+      if (btnPwa) { btnPwa.href = t.pwaUrl || "#wt-my-instance"; btnPwa.style.opacity = t.pwaUrl ? "1" : "0.65"; }
+      const pwaSub = root.querySelector("[data-my-pwa-sub]");
+      if (pwaSub) pwaSub.textContent = t.pwaUrl || "Set URL below first";
+      if (btnProto) btnProto.href = t.protoUrl;
+      const protoSub = root.querySelector("[data-my-proto-sub]");
+      if (protoSub) protoSub.textContent = t.protoUrl;
+      if (btnWeb) btnWeb.href = t.webStoreFallback;
+      return t;
+    };
+
+    if (pendingInstance) {
+      const banner = root.querySelector("[data-my-connect-banner]");
+      const bannerUrl = root.querySelector("[data-my-connect-url]");
+      if (banner && bannerUrl) {
+        bannerUrl.textContent = pendingInstance;
+        banner.hidden = false;
+        root.querySelector("[data-my-confirm-connect]")?.addEventListener("click", () => {
+          localStorage.setItem(K_URL, pendingInstance);
+          localStorage.setItem(K_CLIENT, "pwa");
+          banner.hidden = true;
+          setStatus(`Connected PWA instance: ${pendingInstance}`);
+          render();
+        });
+      }
+    }
+
+    root.querySelector("[data-my-save]")?.addEventListener("click", () => {
+      const cleaned = cleanUrl(instInput?.value);
+      if (instInput?.value && !cleaned) { setStatus("Please enter a valid http:// or https:// URL."); return; }
+      if (cleaned) localStorage.setItem(K_URL, cleaned); else localStorage.removeItem(K_URL);
+      localStorage.setItem(K_CLIENT, clientSel?.value || "auto");
+      localStorage.setItem(K_AUTO, String(Boolean(autoCheck?.checked)));
+      setStatus("Saved preferences locally.");
+      render();
+    });
+    root.querySelector("[data-my-clear]")?.addEventListener("click", () => {
+      localStorage.removeItem(K_URL); localStorage.removeItem(K_CLIENT); localStorage.removeItem(K_AUTO);
+      setStatus("Cleared saved instance settings.");
+      render();
+    });
+
+    const genType = root.querySelector("[data-my-gen-type]");
+    const genVal = root.querySelector("[data-my-gen-value]");
+    const genOut = root.querySelector("[data-my-gen-out]");
+    const genPreview = root.querySelector("[data-my-gen-preview]");
+    const updateGen = () => {
+      const type = genType?.value || "plugin";
+      const val = (genVal?.value || "").trim();
+      const paramKey = type === "audio" ? "id" : type === "app" ? "target" : type === "store" ? "tab" : "slug";
+      const url = `${siteUrl.replace(/\/+$/, "")}/my/?redirect=${encodeURIComponent(type)}${val ? `&${paramKey}=${encodeURIComponent(val)}` : ""}`;
+      const badge = `[![Open in ${siteTitle}](https://img.shields.io/badge/Open%20in-${encodeURIComponent(siteTitle.replace(/\s+/g, "%20"))}-0284c7?style=for-the-badge)](${url})`;
+      if (genOut) genOut.value = badge;
+      if (genPreview) genPreview.href = url;
+      return { url, badge };
+    };
+    genType?.addEventListener("change", updateGen);
+    genVal?.addEventListener("input", updateGen);
+    root.querySelector("[data-my-copy-link]")?.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(updateGen().url); setStatus("Copied /my/ link!"); } catch {}
+    });
+    root.querySelector("[data-my-copy-md]")?.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(updateGen().badge); setStatus("Copied Markdown badge!"); } catch {}
+    });
+
+    // Enrich metadata from live catalog.json
+    if (catalogUrl && (redirect === "plugin" || redirect === "audio" || redirect === "docs")) {
+      fetch(catalogUrl).then((r) => (r.ok ? r.json() : null)).then((cat) => {
+        if (!cat) return;
+        const item = redirect === "audio"
+          ? (cat.audio_extensions || []).find((a) => a.id === audioId)
+          : (cat.plugins || []).find((p) => p.slug === slug);
+        if (!item) return;
+        const titleEl = root.querySelector("[data-my-title]");
+        const descEl = root.querySelector("[data-my-desc]");
+        const iconEl = root.querySelector("[data-my-icon]");
+        if (titleEl) titleEl.textContent = `${item.name} (v${item.version})`;
+        if (descEl) descEl.textContent = item.description || "";
+        if (iconEl && item.icon) iconEl.innerHTML = `<img src="${item.icon}" alt="" width="40" height="40" />`;
+      }).catch(() => {});
+    }
+
+    const targets = render();
+    updateGen();
+    if (!pendingInstance && localStorage.getItem(K_AUTO) === "true" && params.has("redirect")) {
+      const client = detectClient();
+      const dest = client === "android" ? targets.intentUrl : client === "windows" ? targets.nativeUrl : (client === "pwa" && targets.pwaUrl ? targets.pwaUrl : "");
+      if (dest) {
+        setStatus(`Redirecting to ${client}…`);
+        setTimeout(() => { window.location.href = dest; }, 350);
+      }
+    }
+  })();
+</script>

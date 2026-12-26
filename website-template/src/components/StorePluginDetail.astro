@@ -1,0 +1,257 @@
+---
+import type { StorePluginItem } from "./StoreMarketplace.astro";
+
+export interface Props {
+  basePrefix?: string;
+  siteUrl?: string;
+  siteTitle?: string;
+  plugin: StorePluginItem;
+}
+
+const { basePrefix = "", siteUrl = "", siteTitle = "Smart Home Launcher", plugin } = Astro.props;
+const storeIndexHref = `${basePrefix}/store/`.replace(/\/+/g, "/");
+const categoryHref = `${basePrefix}/store/?category=${encodeURIComponent(plugin.category || "general")}`.replace(/\/+/g, "/");
+const myHref = plugin.my_href || `${basePrefix}/my/?redirect=plugin&slug=${encodeURIComponent(plugin.slug)}`.replace(/\/+/g, "/");
+const fullMyUrl = plugin.my_url || `${siteUrl.replace(/\/+$/, "")}/my/?redirect=plugin&slug=${encodeURIComponent(plugin.slug)}`;
+const badgeMd = `[![Open in ${siteTitle}](https://img.shields.io/badge/Open%20in-${encodeURIComponent(siteTitle.replace(/\s+/g, "%20"))}-0284c7?style=for-the-badge)](${fullMyUrl})`;
+
+const PLATFORM_LABELS: Record<string, string> = {
+  android_tv: "Android TV",
+  android_phone: "Android Phone",
+  windows: "Windows Desktop",
+  web: "Web PWA",
+};
+const MODE_LABELS: Record<string, string> = {
+  native: "Native",
+  remote_relay: "Remote Relay",
+  unsupported: "Unsupported",
+};
+const PRESETS = ["minimal_standalone", "default", "faserf_default"];
+const changelog = plugin.changelog || [];
+const configRows = plugin.config_options || [];
+const secretRows = plugin.secrets || [];
+---
+
+<section class="wt-store-shell" data-wt-plugin-detail>
+  <nav class="wt-store-breadcrumb" aria-label="Breadcrumb">
+    <a href={storeIndexHref}>Store</a>
+    <span aria-hidden="true">/</span>
+    <a href={categoryHref}>{(plugin.category || "general").replace(/_/g, " ")}</a>
+    <span aria-hidden="true">/</span>
+    <span>{plugin.name}</span>
+  </nav>
+
+  <div class="wt-store-detail-layout">
+    <main class="wt-store-detail-main">
+      <div class="wt-store-card__head" style="margin-bottom:1rem;">
+        <div class="wt-store-card__icon" style="width:60px;height:60px;border-radius:16px;" aria-hidden="true">
+          {plugin.icon ? <img src={plugin.icon} alt="" width="40" height="40" /> : <span>{plugin.name.slice(0, 2).toUpperCase()}</span>}
+        </div>
+        <div>
+          <h1 style="margin:0;font-size:clamp(1.5rem,2.8vw,2.1rem);color:var(--faserf-text);">{plugin.name}</h1>
+          <div class="wt-store-card__badges" style="margin-top:0.35rem;">
+            <span class="wt-store-badge">v{plugin.version}</span>
+            {plugin.updated_at && <span class="wt-store-badge">Updated {plugin.updated_at}</span>}
+            <span class={`wt-store-badge wt-store-badge--${plugin.availability_id}`}>{plugin.availability}</span>
+            <span class="wt-store-badge">{plugin.kind}</span>
+          </div>
+        </div>
+      </div>
+      <p style="color:var(--faserf-text-muted);font-size:0.98rem;margin-top:0;">{plugin.description}</p>
+
+      <div class="wt-store-tabs" role="tablist" aria-label="Plugin details" style="margin-top:1.25rem;">
+        <button type="button" role="tab" class="wt-store-tab is-active" aria-selected="true" data-detail-tab="overview">Overview &amp; Docs</button>
+        <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-detail-tab="changelog">
+          Changelog <span class="wt-store-tab__count">{changelog.length}</span>
+        </button>
+        <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-detail-tab="config">
+          Configuration <span class="wt-store-tab__count">{configRows.length + secretRows.length}</span>
+        </button>
+        <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-detail-tab="compat">Compatibility &amp; Permissions</button>
+      </div>
+
+      <div class="wt-store-panel" data-detail-panel="overview" style="padding-top:1.1rem;">
+        {plugin.docs_markdown ? (
+          <div class="wt-store-docs-pre">
+            <pre style="white-space:pre-wrap;font-family:inherit;font-size:0.92rem;line-height:1.55;margin:0;color:var(--faserf-text);">{plugin.docs_markdown}</pre>
+          </div>
+        ) : (
+          <p style="color:var(--faserf-text-muted);">No additional guide provided yet.</p>
+        )}
+        <p style="margin-top:1rem;">
+          <a class="wt-store-btn" href={plugin.docs_href}>Open Formatted Documentation →</a>
+        </p>
+        {(plugin.capabilities?.length || plugin.facets?.length) ? (
+          <div style="margin-top:1.2rem;display:flex;flex-direction:column;gap:0.65rem;">
+            {plugin.facets?.length ? (
+              <div><strong class="wt-store-filter-title">Facets</strong><div class="wt-store-card__platforms" style="margin-top:0.35rem;">{plugin.facets.map((f) => <span class="wt-store-pill">{f}</span>)}</div></div>
+            ) : null}
+            {plugin.capabilities?.length ? (
+              <div><strong class="wt-store-filter-title">Capabilities</strong><div class="wt-store-card__platforms" style="margin-top:0.35rem;">{plugin.capabilities.map((c) => <span class="wt-store-pill">{c}</span>)}</div></div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div class="wt-store-panel" data-detail-panel="changelog" hidden style="padding-top:1.1rem;">
+        {changelog.length > 0 ? (
+          <ul class="wt-store-timeline">
+            {changelog.map((c) => (
+              <li>
+                <span class="wt-store-card__meta">{c.date}</span>
+                <span class={`wt-store-badge ${c.type === "feat" ? "wt-store-badge--ok" : c.type === "fix" ? "wt-store-badge--opt_in" : ""}`}>{c.type}</span>
+                <span class="wt-store-timeline__subject">{c.subject}</span>
+                {c.commit_url ? (
+                  <a class="wt-store-timeline__sha" href={c.commit_url} target="_blank" rel="noopener">{c.short_sha}</a>
+                ) : (
+                  <span class="wt-store-timeline__sha">{c.short_sha}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="wt-store-empty">No git changelog entries recorded yet.</p>
+        )}
+        {plugin.source_url && (
+          <p style="margin-top:1rem;"><a class="wt-store-btn" href={plugin.source_url} target="_blank" rel="noopener">View full history on GitHub →</a></p>
+        )}
+      </div>
+
+      <div class="wt-store-panel" data-detail-panel="config" hidden style="padding-top:1.1rem;">
+        {configRows.length > 0 ? (
+          <div class="wt-store-table-wrap">
+            <table class="wt-store-table">
+              <thead><tr><th>Option</th><th>Label</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+              <tbody>
+                {configRows.map((r) => (
+                  <tr>
+                    <td><code>{r.key}</code></td>
+                    <td>{r.label}</td>
+                    <td><code>{r.type || "—"}</code></td>
+                    <td><code>{r.default_value === null ? "null" : JSON.stringify(r.default_value)}</code></td>
+                    <td>{r.description || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p style="color:var(--faserf-text-muted);">No configurable options.</p>
+        )}
+        {secretRows.length > 0 && (
+          <div style="margin-top:1.25rem;">
+            <h3 style="margin:0 0 0.5rem;">Encrypted Secrets</h3>
+            <div class="wt-store-table-wrap">
+              <table class="wt-store-table">
+                <thead><tr><th>Key</th><th>Label</th><th>Description</th></tr></thead>
+                <tbody>
+                  {secretRows.map((s) => (
+                    <tr><td><code>{s.key}</code></td><td>{s.label}</td><td>{s.description}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div class="wt-store-panel" data-detail-panel="compat" hidden style="padding-top:1.1rem;">
+        <h3 style="margin-top:0;">Platform Support Matrix</h3>
+        <div class="wt-store-table-wrap">
+          <table class="wt-store-table">
+            <thead><tr><th>Platform</th><th>Mode</th></tr></thead>
+            <tbody>
+              {Object.entries(PLATFORM_LABELS).map(([id, label]) => (
+                <tr><td>{label}</td><td>{MODE_LABELS[plugin.platform_modes?.[id] || "unsupported"]}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <h3 style="margin-top:1.25rem;">Preset Defaults</h3>
+        <div class="wt-store-table-wrap">
+          <table class="wt-store-table">
+            <thead><tr><th>Preset</th><th>Default</th></tr></thead>
+            <tbody>
+              {PRESETS.map((id) => (
+                <tr><td><code>{id}</code></td><td>{plugin.preset_defaults?.[id] ? "Enabled" : "Disabled"}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {plugin.permissions?.length ? (
+          <div style="margin-top:1.25rem;">
+            <h3>Permissions</h3>
+            <div class="wt-store-card__platforms">{plugin.permissions.map((perm) => <span class="wt-store-pill">{perm}</span>)}</div>
+          </div>
+        ) : null}
+        {plugin.allowed_domains?.length ? (
+          <div style="margin-top:1.25rem;">
+            <h3>Allowed Domains</h3>
+            <div class="wt-store-card__platforms">{plugin.allowed_domains.map((d) => <span class="wt-store-pill">{d}</span>)}</div>
+          </div>
+        ) : null}
+      </div>
+    </main>
+
+    <aside class="wt-store-detail-sidebar" aria-label="Plugin metadata and actions">
+      <a class="wt-store-btn wt-store-btn--primary wt-store-btn--block" href={myHref}>Open in {siteTitle}</a>
+      {plugin.app_link && (
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.app_link}>Direct App Link (Android / Windows)</a>
+      )}
+      <dl class="wt-store-kv">
+        <dt>Slug</dt><dd>{plugin.slug}</dd>
+        <dt>Version</dt><dd>v{plugin.version}</dd>
+        {plugin.updated_at && (<><dt>Updated</dt><dd>{plugin.updated_at}</dd></>)}
+        {plugin.created_at && (<><dt>Created</dt><dd>{plugin.created_at}</dd></>)}
+        <dt>Commits</dt><dd>{plugin.commit_count || changelog.length}</dd>
+        {plugin.author && (<><dt>Author</dt><dd>{plugin.author}</dd></>)}
+        <dt>Engine</dt><dd>{plugin.engine || "—"}</dd>
+        <dt>Category</dt><dd>{plugin.category || "general"}</dd>
+        <dt>Removable</dt><dd>{plugin.removable === false ? "No (Core OS)" : "Yes"}</dd>
+        {plugin.virtual_app_id && (<><dt>Virtual App</dt><dd>{plugin.virtual_app_id}</dd></>)}
+        <dt>Translations</dt><dd>{plugin.has_de ? "EN, DE" : "EN"}</dd>
+      </dl>
+      <div style="display:flex;flex-direction:column;gap:0.45rem;border-top:1px solid var(--faserf-border);padding-top:0.85rem;">
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.docs_href}>Documentation</a>
+        {plugin.source_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.source_url} target="_blank" rel="noopener">Source Code</a>}
+        {plugin.edit_docs_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.edit_docs_url} target="_blank" rel="noopener">Edit Docs on GitHub</a>}
+        {plugin.issues_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.issues_url} target="_blank" rel="noopener">Report Issue</a>}
+      </div>
+      <details style="border-top:1px solid var(--faserf-border);padding-top:0.85rem;">
+        <summary style="cursor:pointer;font-size:0.85rem;font-weight:700;color:var(--faserf-text);">Share &amp; Markdown Badge</summary>
+        <div style="margin-top:0.65rem;display:flex;flex-direction:column;gap:0.5rem;">
+          <button type="button" class="wt-store-btn wt-store-btn--block" data-copy-text={fullMyUrl}>Copy /my/ Universal Link</button>
+          <textarea class="wt-store-code-box" readonly aria-label="Markdown badge snippet">{badgeMd}</textarea>
+          <button type="button" class="wt-store-btn wt-store-btn--block" data-copy-text={badgeMd}>Copy Markdown Badge</button>
+        </div>
+      </details>
+    </aside>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-wt-plugin-detail]");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    const setTab = (id) => {
+      root.querySelectorAll("[data-detail-tab]").forEach((b) => {
+        const active = b.dataset.detailTab === id;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      root.querySelectorAll("[data-detail-panel]").forEach((p) => { p.hidden = p.dataset.detailPanel !== id; });
+    };
+    root.querySelectorAll("[data-detail-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.detailTab)));
+    root.querySelectorAll("[data-copy-text]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copyText || "");
+          const old = btn.textContent;
+          btn.textContent = "Copied!";
+          setTimeout(() => { btn.textContent = old; }, 1400);
+        } catch {}
+      });
+    });
+  })();
+</script>

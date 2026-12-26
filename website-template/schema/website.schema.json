@@ -389,6 +389,21 @@
         }
       }
     },
+    "store": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "app_scheme": { "type": "string" },
+        "alt_schemes": { "type": "array", "items": { "type": "string" } },
+        "android_package": { "type": "string" },
+        "pwa_protocol": { "type": "string" },
+        "releases_url": { "type": "string" },
+        "my_enabled": { "type": "boolean", "default": true }
+      }
+    },
     "i18n": {
       "type": "object",
       "additionalProperties": false,

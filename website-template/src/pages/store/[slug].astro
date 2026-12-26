@@ -1,0 +1,36 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import WebsiteLayout from "../../layouts/WebsiteLayout.astro";
+import StorePluginDetail from "../../components/StorePluginDetail.astro";
+import type { StoreCatalogPayload, StorePluginItem } from "../../components/StoreMarketplace.astro";
+import { loadWebsiteConfig } from "../../lib/config";
+import "../../styles/store.css";
+
+export function getStaticPaths() {
+  const catalogPath = path.resolve(process.cwd(), "public", "store", "catalog.json");
+  if (!fs.existsSync(catalogPath)) return [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(catalogPath, "utf-8").replace(/^\uFEFF/, "")) as StoreCatalogPayload;
+    const plugins = Array.isArray(parsed.plugins) ? parsed.plugins : [];
+    return plugins.map((plugin) => ({
+      params: { slug: plugin.slug },
+      props: { plugin },
+    }));
+  } catch {
+    return [];
+  }
+}
+
+const { plugin } = Astro.props as { plugin: StorePluginItem };
+const cfg = loadWebsiteConfig();
+const base = cfg.site.basePrefix || "";
+const siteUrl = `${cfg.site.url.replace(/\/+$/, "")}${base}`;
+---
+
+<WebsiteLayout
+  title={`${plugin.name} · ${cfg.site.title} Store`}
+  description={plugin.description}
+>
+  <StorePluginDetail basePrefix={base} siteUrl={siteUrl} siteTitle={cfg.site.title} plugin={plugin} />
+</WebsiteLayout>

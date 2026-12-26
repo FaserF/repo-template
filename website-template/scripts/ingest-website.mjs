@@ -173,6 +173,8 @@ function main() {
     docsDest,
     publicDest,
     basePrefix,
+    siteUrl: `${siteUrl.replace(/\/+$/, "")}${basePrefix}`,
+    storeCfg: rawCfg.store || null,
     repoUrl: rawCfg.site.repo_url || "",
     branch: rawCfg.site.branch || "main",
   });
@@ -253,6 +255,17 @@ function main() {
     customSections,
     contactModal: rawCfg.contact_modal || { enabled: false },
     demo: demoMeta,
+    store: docsRes.storeMeta || (rawCfg.store?.enabled ? {
+      enabled: true,
+      title: rawCfg.store.title || `${rawCfg.site.title} Store`,
+      subtitle: rawCfg.store.subtitle || "",
+      appScheme: rawCfg.store.app_scheme || "faserf-app",
+      altSchemes: Array.isArray(rawCfg.store.alt_schemes) ? rawCfg.store.alt_schemes : [],
+      androidPackage: rawCfg.store.android_package || "",
+      pwaProtocol: rawCfg.store.pwa_protocol || "",
+      releasesUrl: rawCfg.store.releases_url || "",
+      myEnabled: rawCfg.store.my_enabled !== false,
+    } : null),
     docs: {
       enabled: rawCfg.docs?.enabled !== false,
       title: rawCfg.docs?.title || "Documentation",
