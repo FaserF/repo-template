@@ -102,7 +102,7 @@ on:
         type: string
 
 concurrency:
-  group: ${{{{ github.workflow }}}}-${{{{ github.event.pull_request.number || github.event.issue.number || github.ref }}}}
+  group: ${{{{ github.workflow }}}}-${{{{ github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.head_sha || github.ref }}}}
   cancel-in-progress: true
 
 permissions:
@@ -116,7 +116,7 @@ jobs:
   resolve:
     if: |
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.head_branch == github.event.repository.default_branch) && !startsWith(github.event.workflow_run.head_branch, 'ai/') && !startsWith(github.event.workflow_run.head_branch, 'openhands/')) ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.actor != 'faserf-hermes-agent[bot]' && !endsWith(github.actor, '[bot]') && !startsWith(github.actor, 'app/') && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.head_branch == github.event.repository.default_branch) && !startsWith(github.event.workflow_run.head_branch, 'ai/') && !startsWith(github.event.workflow_run.head_branch, 'openhands/')) ||
       ((github.event.label.name == 'ai:ready' || github.event.label.name == 'openhands:ready') && (github.event.issue == null || (!contains(github.event.issue.title, 'Dependency Dashboard') && !contains(github.event.issue.title, 'Renovate') && !contains(github.event.issue.title, 'Dependabot'))))
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-ai-solver.yml@{TEMPLATE_VERSION}
     with:

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-__version__ = "11.4.0"
+__version__ = "11.5.0"
 
 DEFAULT_SKIP_HA_LIVE_PATHS = [
     "*.md",
@@ -69,15 +69,21 @@ def _detect_base_branch(repo_root: Path) -> str:
     return "HEAD~1"
 
 
-def get_changed_files(repo_root: Path, base: str | None = None) -> list[str]:
+def get_changed_files(
+    repo_root: Path, base: str | None = None, *, staged_only: bool = False
+) -> list[str]:
     """Return changed relative paths vs base ref plus staged/unstaged files."""
     files: set[str] = set()
-    ref = base or _detect_base_branch(repo_root)
-    for cmd in (
-        ["git", "diff", "--name-only", "--diff-filter=ACMR", f"{ref}...HEAD"],
-        ["git", "diff", "--name-only", "--diff-filter=ACMR", "HEAD"],
-        ["git", "ls-files", "--others", "--exclude-standard"],
-    ):
+    if staged_only:
+        cmds = [["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"]]
+    else:
+        ref = base or _detect_base_branch(repo_root)
+        cmds = [
+            ["git", "diff", "--name-only", "--diff-filter=ACMR", f"{ref}...HEAD"],
+            ["git", "diff", "--name-only", "--diff-filter=ACMR", "HEAD"],
+            ["git", "ls-files", "--others", "--exclude-standard"],
+        ]
+    for cmd in cmds:
         res = subprocess.run(
             cmd, cwd=repo_root, capture_output=True, text=True, check=False
         )
@@ -152,8 +158,14 @@ def build_checks(
     tasks: list[tuple[str, list[str]]] = []
 
     py_files = [f for f in changed if f.endswith(".py")]
+    kt_files = [f for f in changed if f.endswith(".kt")]
+    sh_files = [f for f in changed if f.endswith(".sh")]
     md_files = [f for f in changed if f.endswith(".md")]
     yml_files = [f for f in changed if f.endswith((".yml", ".yaml"))]
+    wf_files = [f for f in yml_files if f.startswith(".github/workflows/")]
+    docker_files = [
+        f for f in changed if Path(f).name == "Dockerfile" or Path(f).name.startswith("Dockerfile.")
+    ]
     fe_files = [
         f
         for f in changed
@@ -273,6 +285,57 @@ def build_checks(
     ):
         tasks.append(("mypy", ["mypy", "--ignore-missing-imports"] + py_files))
 
+    # 9. UTF-8 encoding guard
+    enc_script = _resolve_script(repo_root, "check_encoding.py")
+    if _check_enabled(checks_cfg, "encoding", True) and enc_script and (changed or run_all):
+        tasks.append(("encoding", [sys.executable, str(enc_script), "--self-test"]))
+
+    # 10. Kotlin safety & KDoc nested block-comment guard
+    kt_script = _resolve_script(repo_root, "check_kotlin_safety.py")
+    if _check_enabled(checks_cfg, "kotlin_safety", bool(kt_files)) and kt_files and kt_script:
+        tasks.append(("kotlin-safety", [sys.executable, str(kt_script)] + kt_files))
+
+    # 11. Compose UI & design hygiene guard
+    compose_script = _resolve_script(repo_root, "check_compose_ui_hygiene.py")
+    if _check_enabled(checks_cfg, "compose_hygiene", bool(kt_files)) and kt_files and compose_script:
+        tasks.append(("compose-hygiene", [sys.executable, str(compose_script)] + kt_files))
+
+    # 12. Dockerfile hygiene guard
+    df_script = _resolve_script(repo_root, "check_dockerfile_hygiene.py")
+    if (
+        _check_enabled(checks_cfg, "dockerfile_hygiene", bool(docker_files or run_all))
+        and (docker_files or run_all)
+        and df_script
+    ):
+        df_cmd = [sys.executable, str(df_script), "--repo-root", str(repo_root)]
+        if not run_all:
+            df_cmd.extend(docker_files)
+        tasks.append(("dockerfile", df_cmd))
+
+    # 13. Actionlint on changed workflow files (when binary available)
+    al_bin = shutil.which("actionlint")
+    if not al_bin:
+        cached_al = Path.home() / ".cache" / "actionlint" / "actionlint"
+        if cached_al.is_file():
+            al_bin = str(cached_al)
+    if _check_enabled(checks_cfg, "actionlint", bool(wf_files)) and wf_files and al_bin:
+        tasks.append(("actionlint", [al_bin, "-pyflakes=", "-ignore", "create-github-app-token"] + wf_files))
+
+    # 14. ShellCheck on changed shell scripts (when installed)
+    if _check_enabled(checks_cfg, "shellcheck", bool(sh_files)) and sh_files and shutil.which("shellcheck"):
+        tasks.append(("shellcheck", ["shellcheck", "--severity=warning", "--shell=bash"] + sh_files))
+
+    # 15. Repo-local invariant / privacy / plugin schema gates
+    if _check_enabled(checks_cfg, "ci_invariants", True):
+        for label, sname in (
+            ("ci-invariants", "check-ci-invariants.py"),
+            ("repo-privacy", "check-privacy.py"),
+            ("plugin-schema", "validate-plugins.py"),
+        ):
+            local_s = repo_root / "scripts" / sname
+            if local_s.is_file():
+                tasks.append((label, [sys.executable, str(local_s)]))
+
     return tasks
 
 
@@ -280,6 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Fast parallel local pre-push gate.")
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--base", default=None, help="Base git ref for changed files.")
+    parser.add_argument("--staged", action="store_true", help="Inspect only staged index files.")
     parser.add_argument("--all", action="store_true", help="Check entire repository.")
     parser.add_argument(
         "--fix", action="store_true", help="Auto-fix safe lint/format issues."
@@ -300,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
         print("preflight_gate: disabled via repo config.")
         return 0
 
-    changed = [] if args.all else get_changed_files(root, args.base)
+    changed = [] if args.all else get_changed_files(root, args.base, staged_only=args.staged)
     if args.check_skip_ha_live:
         pats = cfg.get("skip_ha_live_paths")
         skip = should_skip_ha_live(changed, pats if isinstance(pats, list) else None)
