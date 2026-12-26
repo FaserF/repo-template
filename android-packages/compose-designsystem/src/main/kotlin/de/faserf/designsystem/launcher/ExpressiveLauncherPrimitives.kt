@@ -224,16 +224,16 @@ fun ExpressiveFolderTile(
             modifier = Modifier.size(iconSize),
             tier = tier,
             shape = shape,
-            fill = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) Color(0xFF0A0D12) else Color(0x521E293B),
-            borderColor = Color(0x44FFFFFF),
+            fill = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) Color(0xFF0A0D12) else Color(0x40263142),
+            borderColor = Color(0x38FFFFFF),
         ) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding((iconSize * 0.12f).coerceAtLeast(4.dp)),
+                    .padding((iconSize * 0.08f).coerceAtLeast(3.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                previewContent(iconSize * 0.76f)
+                previewContent(iconSize * 0.84f)
             }
         }
     }

@@ -225,8 +225,8 @@ object AdaptiveViewportCalculator {
         val dock = (overrideDockSlots ?: metrics.recommendedDockSlots).coerceIn(MIN_DOCK_SLOTS, MAX_DOCK_SLOTS)
         val edgePad = when {
             compactMargins -> 4f
-            metrics.smallestWidthDp >= 520 -> 10f
-            else -> 12f
+            metrics.smallestWidthDp >= 520 -> 8f
+            else -> 8f
         }
         val innerW = (availableWidthDp - edgePad * 2f).coerceAtLeast(160f)
         val innerH = availableHeightDp.coerceAtLeast(160f)
@@ -240,15 +240,15 @@ object AdaptiveViewportCalculator {
         val horizontalBudgetForIcon = (cellW - 4f).coerceAtLeast(24f)
 
         val baseCap = when {
-            cols >= 7 -> 46f
-            cols >= 6 -> 50f
-            cols >= 5 -> 54f
-            else -> 58f
+            cols >= 7 -> 50f
+            cols >= 6 -> 56f
+            cols >= 5 -> 62f
+            else -> 66f
         }
-        val baseIcon = min(horizontalBudgetForIcon, verticalBudgetForIcon * 0.80f).coerceIn(28f, baseCap)
-        val maxCellFit = min(horizontalBudgetForIcon, verticalBudgetForIcon).coerceAtLeast(32f)
-        val iconDp = (baseIcon * iconScale.coerceIn(0.75f, 1.25f)).coerceIn(24f, maxCellFit)
-        val tileW = (cellW - 2f).coerceAtLeast(iconDp + 4f)
+        val baseIcon = min(horizontalBudgetForIcon, verticalBudgetForIcon * 0.88f).coerceIn(32f, baseCap)
+        val maxCellFit = min(horizontalBudgetForIcon, verticalBudgetForIcon).coerceAtLeast(36f)
+        val iconDp = (baseIcon * iconScale.coerceIn(0.75f, 1.25f)).coerceIn(28f, maxCellFit)
+        val tileW = cellW.coerceAtLeast(iconDp + 2f)
         val badgeDp = (iconDp * 0.34f).coerceIn(12f, 20f)
         val labelSp = (floor(11.5f * (cellW / 80f).coerceIn(0.84f, 1.08f) * 2f) / 2f).coerceIn(9.5f, 12.5f)
         val targetPx = (iconDp * (metrics.densityDpi / 160f) * 1.1f).roundToInt().coerceIn(112, 288)

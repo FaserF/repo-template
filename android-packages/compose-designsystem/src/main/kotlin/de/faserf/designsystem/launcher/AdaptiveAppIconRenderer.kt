@@ -139,7 +139,7 @@ private object Api26AdaptiveIconOps {
 
     fun drawAdaptive(canvas: Canvas, drawable: Drawable, sizePx: Int, themed: Boolean, fgTint: Int, bgTint: Int) {
         val adaptive = drawable as AdaptiveIconDrawable
-        val pad = (sizePx * 0.25f).roundToInt()
+        val pad = (sizePx * 0.29f).roundToInt()
         val boundsLeft = -pad
         val boundsTop = -pad
         val boundsRight = sizePx + pad
