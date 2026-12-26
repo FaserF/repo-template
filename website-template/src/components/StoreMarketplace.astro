@@ -420,14 +420,10 @@ const myHref = `${basePrefix}/my/`.replace(/\/+/g, "/");
     const exampleCards = [...root.querySelectorAll('[data-store-card="examples"]')];
 
     const state = {
-      tab: params.get("tab") || "plugins",
-      q: params.get("q") || "",
-      platform: params.get("platform") || "all",
-      availability: params.get("availability") || "all",
-      runtime: params.get("runtime") || "all",
-      category: params.get("category") || "all",
-      kind: params.get("kind") || "all",
-      sort: params.get("sort") || "updated",
+      tab: params.get("tab") || "plugins", q: params.get("q") || "",
+      platform: params.get("platform") || "all", availability: params.get("availability") || "all",
+      runtime: params.get("runtime") || "all", category: params.get("category") || "all",
+      kind: params.get("kind") || "all", sort: params.get("sort") || "updated",
     };
 
     const syncUrl = () => {
@@ -436,20 +432,13 @@ const myHref = `${basePrefix}/my/`.replace(/\/+/g, "/");
       for (const [k, def] of [["q", ""], ["platform", "all"], ["availability", "all"], ["runtime", "all"], ["category", "all"], ["kind", "all"], ["sort", "updated"]]) {
         if (state[k] && state[k] !== def) next.set(k, state[k]);
       }
-      const qs = next.toString();
-      window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+      window.history.replaceState(null, "", next.toString() ? `?${next}` : window.location.pathname);
     };
 
     const setTab = (tab) => {
       state.tab = ["plugins", "audio", "examples"].includes(tab) ? tab : "plugins";
-      root.querySelectorAll("[data-store-tab]").forEach((btn) => {
-        const active = btn.dataset.storeTab === state.tab;
-        btn.classList.toggle("is-active", active);
-        btn.setAttribute("aria-selected", String(active));
-      });
-      root.querySelectorAll("[data-store-panel]").forEach((panel) => {
-        panel.hidden = panel.dataset.storePanel !== state.tab;
-      });
+      root.querySelectorAll("[data-store-tab]").forEach((btn) => { const a = btn.dataset.storeTab === state.tab; btn.classList.toggle("is-active", a); btn.setAttribute("aria-selected", String(a)); });
+      root.querySelectorAll("[data-store-panel]").forEach((p) => { p.hidden = p.dataset.storePanel !== state.tab; });
       applyFilters();
     };
 
@@ -463,7 +452,6 @@ const myHref = `${basePrefix}/my/`.replace(/\/+/g, "/");
     const applyFilters = () => {
       const tokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const matchTokens = (hay) => tokens.every((t) => hay.includes(t));
-
       let visible = 0;
       const sorted = [...pluginCards].sort((a, b) => {
         if (state.sort === "name") return (a.dataset.name || "").localeCompare(b.dataset.name || "");
@@ -482,16 +470,11 @@ const myHref = `${basePrefix}/my/`.replace(/\/+/g, "/");
         card.hidden = !ok;
         if (ok) visible += 1;
       }
-      for (const card of audioCards) card.hidden = !matchTokens(card.dataset.search || "");
-      for (const card of exampleCards) card.hidden = !matchTokens(card.dataset.search || "");
-
+      for (const card of [...audioCards, ...exampleCards]) card.hidden = !matchTokens(card.dataset.search || "");
       if (countEl) countEl.textContent = `Showing ${visible} of ${pluginCards.length} plugins`;
       if (emptyEl) emptyEl.hidden = visible > 0;
-      const dirty = Boolean(state.q || state.platform !== "all" || state.availability !== "all" || state.runtime !== "all" || state.category !== "all" || state.kind !== "all");
-      if (resetBtn) resetBtn.hidden = !dirty;
-      root.querySelectorAll("[data-store-filter]").forEach((btn) => {
-        btn.classList.toggle("is-active", state[btn.dataset.storeFilter] === btn.dataset.value);
-      });
+      if (resetBtn) resetBtn.hidden = !(state.q || state.platform !== "all" || state.availability !== "all" || state.runtime !== "all" || state.category !== "all" || state.kind !== "all");
+      root.querySelectorAll("[data-store-filter]").forEach((btn) => btn.classList.toggle("is-active", state[btn.dataset.storeFilter] === btn.dataset.value));
       syncUrl();
     };
 
@@ -507,10 +490,7 @@ const myHref = `${basePrefix}/my/`.replace(/\/+/g, "/");
       applyFilters();
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {
-        e.preventDefault();
-        searchInput?.focus();
-      }
+      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); searchInput?.focus(); }
     });
     setTab(state.tab);
   })();

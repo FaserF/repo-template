@@ -468,6 +468,11 @@ export function extractLauncherPlugins(sourceDir, docsDest, publicDest, basePref
     examples: examples.length,
   };
 
+  const altSchemes = Array.isArray(storeCfg?.alt_schemes) ? storeCfg.alt_schemes : ["smarthome-launcher"];
+  const androidPackage = String(storeCfg?.android_package || "de.fabiseitz.launcher");
+  const pwaProtocol = String(storeCfg?.pwa_protocol || "web+smarthome");
+  const releasesUrl = String(storeCfg?.releases_url || (repoUrl ? `${repoUrl}/releases` : ""));
+
   if (publicDest) {
     const legacyOut = path.join(publicDest, "demo", "plugins-catalog.json");
     fs.mkdirSync(path.dirname(legacyOut), { recursive: true });
@@ -477,20 +482,7 @@ export function extractLauncherPlugins(sourceDir, docsDest, publicDest, basePref
     fs.mkdirSync(path.dirname(storeOut), { recursive: true });
     fs.writeFileSync(
       storeOut,
-      `${JSON.stringify({
-        schema_version: "2.0",
-        repo_url: repoUrl,
-        site_url: siteUrl,
-        app_scheme: appScheme,
-        alt_schemes: Array.isArray(storeCfg?.alt_schemes) ? storeCfg.alt_schemes : ["smarthome-launcher"],
-        android_package: String(storeCfg?.android_package || "de.fabiseitz.launcher"),
-        pwa_protocol: String(storeCfg?.pwa_protocol || "web+smarthome"),
-        releases_url: String(storeCfg?.releases_url || (repoUrl ? `${repoUrl}/releases` : "")),
-        counts,
-        plugins: catalog,
-        audio_extensions: audioExtensions,
-        examples,
-      }, null, 2)}\n`,
+      `${JSON.stringify({ schema_version: "2.0", repo_url: repoUrl, site_url: siteUrl, app_scheme: appScheme, alt_schemes: altSchemes, android_package: androidPackage, pwa_protocol: pwaProtocol, releases_url: releasesUrl, counts, plugins: catalog, audio_extensions: audioExtensions, examples }, null, 2)}\n`,
       "utf-8",
     );
   }
@@ -498,16 +490,9 @@ export function extractLauncherPlugins(sourceDir, docsDest, publicDest, basePref
   return {
     pages: results,
     storeMeta: {
-      enabled: storeCfg?.enabled !== false,
-      title: String(storeCfg?.title || "Plugin Store"),
-      subtitle: String(storeCfg?.subtitle || ""),
-      appScheme,
-      altSchemes: Array.isArray(storeCfg?.alt_schemes) ? storeCfg.alt_schemes : ["smarthome-launcher"],
-      androidPackage: String(storeCfg?.android_package || "de.fabiseitz.launcher"),
-      pwaProtocol: String(storeCfg?.pwa_protocol || "web+smarthome"),
-      releasesUrl: String(storeCfg?.releases_url || (repoUrl ? `${repoUrl}/releases` : "")),
-      myEnabled: storeCfg?.my_enabled !== false,
-      counts,
+      enabled: storeCfg?.enabled !== false, title: String(storeCfg?.title || "Plugin Store"),
+      subtitle: String(storeCfg?.subtitle || ""), appScheme, altSchemes, androidPackage, pwaProtocol,
+      releasesUrl, myEnabled: storeCfg?.my_enabled !== false, counts,
     },
   };
 }

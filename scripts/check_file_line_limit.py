@@ -47,6 +47,7 @@ AUTO_EXCLUDE_BASENAMES = frozenset(
         "strings.xml",
         "demo-data.json",
         "project_manifest.json",
+        "changelog-cache.json",
     }
 )
 AUTO_EXCLUDE_PREFIXES = ("license", "notice", "third_party", "copying")
