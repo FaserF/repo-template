@@ -194,7 +194,7 @@ data class SipDeckFilter(
     val intensity: DrinkIntensity = DrinkIntensity.NORMAL,
     val customIntensityMultiplier: Double = 1.0,
     val twoPlayerSafeOnly: Boolean = false,
-    val adultModeEnabled: Boolean = true,
+    val adultModeEnabled: Boolean = false,
     val enableHydrationCards: Boolean = true,
 )
 
@@ -214,7 +214,7 @@ data class BuzzTapState(
     val intensity: DrinkIntensity = DrinkIntensity.NORMAL,
     val customIntensityMultiplier: Double = 1.0,
     val twoPlayerSafeOnly: Boolean = false,
-    val adultModeEnabled: Boolean = true,
+    val adultModeEnabled: Boolean = false,
     val playedCards: List<BuzzTapCard> = emptyList(),
     val seenCardIds: Set<String> = emptySet(),
     val playerSips: Map<String, Int> = emptyMap(),

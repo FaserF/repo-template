@@ -28,6 +28,38 @@ class PartyDeckEngineTest {
         assertEquals(50, wayQuest.size)
         assertEquals(360, factQuest.size)
 
+        val deckResources = listOf(
+            "/nexscore/decks/buzztap.json",
+            "/nexscore/decks/factquest_part1.json",
+            "/nexscore/decks/factquest_part2.json",
+            "/nexscore/decks/factquest_part3.json",
+            "/nexscore/decks/sipdeck_part1.json",
+            "/nexscore/decks/sipdeck_part2.json",
+            "/nexscore/decks/wayquest.json",
+        )
+        deckResources.forEach { path ->
+            val raw = requireNotNull(PartyDeckRepository::class.java.getResourceAsStream(path)) {
+                "Missing deck resource: $path"
+            }.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            assertFalse("Literal u0027 found in $path", raw.contains("u0027"))
+        }
+
+        val fqById = factQuest.associateBy { it.id }
+        val rf020 = requireNotNull(fqById["rf020"])
+        assertTrue(rf020.en.contains("1.3 million Earths"))
+        assertTrue(rf020.de.contains("1,3 Millionen Erden"))
+        assertTrue(rf020.explanationDe.contains("Sonne"))
+
+        val rf022 = requireNotNull(fqById["rf022"])
+        assertTrue(rf022.en.contains("Colosseum"))
+        assertTrue(rf022.de.contains("Kolosseum"))
+        assertTrue(rf022.explanationDe.contains("Naumachien"))
+
+        val rf024 = requireNotNull(fqById["rf024"])
+        assertTrue(rf024.en.contains("Crows"))
+        assertTrue(rf024.de.contains("Krähen"))
+        assertTrue(rf024.explanationDe.contains("University of Washington"))
+
         sipDeck.forEach {
             assertTrue("SipDeck ${it.id} EN blank", it.en.isNotBlank())
             assertTrue("SipDeck ${it.id} DE blank", it.de.isNotBlank())
@@ -54,12 +86,18 @@ class PartyDeckEngineTest {
 
     @Test
     fun sipDeckRespectsAdultGateCategoriesTagsAndTwoPlayerSafe() {
+        assertFalse(SipDeckFilter().adultModeEnabled)
+        assertFalse(BuzzTapState().adultModeEnabled)
+
         val engine = SipDeckEngine(seed = 123L, hydrationProbabilityOverride = 0.0)
 
-        // 18+ gate disabled blocks draws
-        engine.updateFilter(SipDeckFilter(adultModeEnabled = false))
+        // 18+ gate disabled by default blocks draws
         assertTrue(engine.availableCards().isEmpty())
         assertNull(engine.drawNext(players))
+
+        val btDefaultEngine = BuzzTapEngine(seed = 123L)
+        assertTrue(btDefaultEngine.availableCards().isEmpty())
+        assertNull(btDefaultEngine.drawNext(players))
 
         // Filter to FLIRTY + two-player-safe + disable MESSAGING tag
         engine.updateFilter(
@@ -100,6 +138,7 @@ class PartyDeckEngineTest {
 
         // Step 1: virus is added, hydration disabled
         val engine = SipDeckEngine(listOf(virusCard), hydration, seed = 7L, hydrationProbabilityOverride = 0.0)
+        engine.updateFilter(SipDeckFilter(adultModeEnabled = true))
         val drawn = engine.drawNext(players.take(2))
         assertNotNull(drawn)
         assertEquals(1, engine.state.activeViruses.size)
@@ -109,6 +148,7 @@ class PartyDeckEngineTest {
 
         // Step 2: virus cure card clears activeViruses regardless of draw order
         val cureEngine = SipDeckEngine(listOf(virusCard, cureCard), hydration, seed = 1L, hydrationProbabilityOverride = 0.0)
+        cureEngine.updateFilter(SipDeckFilter(adultModeEnabled = true))
         val firstDraw = cureEngine.drawNext(players.take(2))!!
         if (firstDraw.id == virusCard.id) {
             assertEquals(1, cureEngine.state.activeViruses.size)
@@ -122,6 +162,7 @@ class PartyDeckEngineTest {
 
         // Step 3: hydration card inserts after non-hydration card and never back-to-back
         val hydroEngine = SipDeckEngine(listOf(virusCard), hydration, seed = 9L, hydrationProbabilityOverride = 1.0)
+        hydroEngine.updateFilter(SipDeckFilter(adultModeEnabled = true))
         val first = hydroEngine.drawNext(players.take(2))!!
         val second = hydroEngine.drawNext(players.take(2))!!
         val third = hydroEngine.drawNext(players.take(2))!!
@@ -142,8 +183,12 @@ class PartyDeckEngineTest {
 
     @Test
     fun deterministicDrawAndUndoWorkAcrossAllEngines() {
-        val sipA = SipDeckEngine(seed = 999L, hydrationProbabilityOverride = 0.0)
-        val sipB = SipDeckEngine(seed = 999L, hydrationProbabilityOverride = 0.0)
+        val sipA = SipDeckEngine(seed = 999L, hydrationProbabilityOverride = 0.0).apply {
+            updateFilter(SipDeckFilter(adultModeEnabled = true))
+        }
+        val sipB = SipDeckEngine(seed = 999L, hydrationProbabilityOverride = 0.0).apply {
+            updateFilter(SipDeckFilter(adultModeEnabled = true))
+        }
         val seqA = List(5) { sipA.drawNext(players)!!.id }
         val seqB = List(5) { sipB.drawNext(players)!!.id }
         assertEquals(seqA, seqB)
@@ -152,8 +197,8 @@ class PartyDeckEngineTest {
         assertEquals(4, sipA.state.playedCards.size)
         assertEquals(seqA[3], sipA.state.currentCard?.id)
 
-        val btA = BuzzTapEngine(seed = 42L)
-        val btB = BuzzTapEngine(seed = 42L)
+        val btA = BuzzTapEngine(seed = 42L).apply { configure(adultModeEnabled = true) }
+        val btB = BuzzTapEngine(seed = 42L).apply { configure(adultModeEnabled = true) }
         assertEquals(btA.drawNext(players)?.id, btB.drawNext(players)?.id)
         assertTrue(btA.undo())
         assertNull(btA.state.currentCard)
