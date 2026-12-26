@@ -146,7 +146,7 @@ def plan_swarm_review(
         task_map[rev_id] = "Independent adversarial diff gate"
 
     threads = [
-        {"id": "t-product", "title": "UI/UX, Docs & Live Ops", "goal": "Polish UI/motion, docs, parity, and live system ops.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("ui-ux-motion", "docs-readme", "feature-parity", "ha-live-ops", "jellyfin-live-ops", "android-live-ops")]},
+        {"id": "t-product", "title": "UI/UX, Docs & Live Ops", "goal": "Polish UI/motion, docs, parity, and live system ops.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("ui-ux-motion", "docs-readme", "feature-parity", "ha-live-ops", "ha-integration-live-ops", "jellyfin-live-ops", "android-live-ops")]},
         {"id": "t-quality", "title": "Security, Logic, Efficiency & CI", "goal": "Harden security, fix bugs, save power & expand CI/coverage.", "tasks": [f"{worker_prefix}-{p}" for p in selected if p in ("security-guard", "bugs-logic-flow", "efficiency-power", "ci-tests-coverage")]},
         {"id": "t-gate", "title": "Verify & Final Gate", "goal": "Verify checks green and pass independent diff review.", "tasks": [k for k in (ver_id, rev_id, mon_id) if k in task_map]},
     ]

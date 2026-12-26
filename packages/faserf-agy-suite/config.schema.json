@@ -40,6 +40,7 @@
             "agx_status_tool": { "type": "string", "default": "" },
             "agx_cancel_tool": { "type": "string", "default": "" },
             "agx_model": { "type": "string", "default": "neon" },
+            "agx_effort": { "type": "string", "enum": ["", "auto", "low", "medium", "high", "max"], "default": "high" },
             "agx_feature_mode": { "type": "string", "enum": ["auto", "chat", "remy", "janus", "vesper"], "default": "chat" },
             "agx_model_ladder": { "type": "array", "items": { "type": "string" }, "default": ["neon", "helium", "auto"] },
             "quality_guard": { "type": "boolean", "default": true },
@@ -95,6 +96,19 @@
                     "check_config_tool": { "type": "string", "default": "" },
                     "restart_tool": { "type": "string", "default": "" },
                     "allow_live_restart": { "type": "boolean", "default": false }
+                  }
+                },
+                "ha_dev": {
+                  "type": "object",
+                  "properties": {
+                    "ssh_host": { "type": "string", "default": "" },
+                    "config_dir": { "type": "string", "default": "" },
+                    "container_name": { "type": "string", "default": "" },
+                    "url": { "type": "string", "default": "" },
+                    "check_config_tool": { "type": "string", "default": "" },
+                    "logs_tool": { "type": "string", "default": "" },
+                    "prod_ssh_host": { "type": "string", "default": "" },
+                    "allow_deploy_reload": { "type": "boolean", "default": false }
                   }
                 },
                 "jellyfin": {

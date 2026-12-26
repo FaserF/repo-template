@@ -178,6 +178,7 @@ def exec_agx(
     cancel_tool = str(fs_cfg.get("agx_cancel_tool") or "").strip()
     feature_mode = str(task.get("agx_feature_mode") or fs_cfg.get("agx_feature_mode") or "chat").strip()
     primary_model = str(task.get("agx_model") or fs_cfg.get("agx_model") or "neon").strip()
+    agx_effort = str(task.get("agx_effort") or fs_cfg.get("agx_effort") or "").strip()
     raw_ladder = fs_cfg.get("agx_model_ladder") or ["neon", "helium", "auto"]
     model_ladder = list(dict.fromkeys([primary_model, *(str(m).strip() for m in raw_ladder if str(m).strip())]))
     eff_timeout = max(10, min(timeout_s, 180))
@@ -203,6 +204,8 @@ def exec_agx(
             }
             if model:
                 args["model"] = model
+            if agx_effort:
+                args["effort"] = agx_effort
             res = call_hub(agx_tool, args, timeout_s=max(5, min(int(model_budget) + 5, int(rem_total) + 2)))
             if not res.get("ok"):
                 last_err = RuntimeError(f"AGX MCPHub call failed ({model}): {str(res.get('error'))[:220]}")

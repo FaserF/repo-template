@@ -7,6 +7,7 @@ import os
 import re
 from pathlib import Path
 
+from swarm_review_ha_checks import run_ha_integration_checks
 from swarm_review_profiles import IGNORE_DIRS, is_test_file
 
 _MAX_DETECTOR_HITS, _MAX_FILE_BYTES = 8, 250_000
@@ -297,3 +298,4 @@ def run_deep_checks(repo_path: Path, signals: dict[str, list[str]]) -> None:
     _check_docs_and_plugin_freshness(root, docs)
     _check_playwright_e2e_readiness(root, ci)
     _check_extended_security_and_runtime_smells(root, signals)
+    run_ha_integration_checks(root, signals)

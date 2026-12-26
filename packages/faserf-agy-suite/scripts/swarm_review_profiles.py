@@ -19,6 +19,7 @@ CORE_PILLARS: tuple[str, ...] = (
 
 LIVE_PILLARS: tuple[str, ...] = (
     "ha-live-ops",
+    "ha-integration-live-ops",
     "jellyfin-live-ops",
     "android-live-ops",
 )
@@ -34,6 +35,7 @@ PILLAR_ALIASES: dict[str, str] = {
     "ci": "ci-tests-coverage", "test": "ci-tests-coverage", "tests": "ci-tests-coverage", "coverage": "ci-tests-coverage", "ci-tests-coverage": "ci-tests-coverage",
     "eff": "efficiency-power", "efficiency": "efficiency-power", "perf": "efficiency-power", "power": "efficiency-power", "energy": "efficiency-power", "battery": "efficiency-power", "strom": "efficiency-power", "efficiency-power": "efficiency-power",
     "ha": "ha-live-ops", "ha-ops": "ha-live-ops", "ha-config": "ha-live-ops", "homeassistant": "ha-live-ops", "ha-live-ops": "ha-live-ops",
+    "ha-int": "ha-integration-live-ops", "ha-integration": "ha-integration-live-ops", "ha-dev": "ha-integration-live-ops", "hacs": "ha-integration-live-ops", "ha-integration-live-ops": "ha-integration-live-ops",
     "jf": "jellyfin-live-ops", "jellyfin": "jellyfin-live-ops", "seerr": "jellyfin-live-ops", "jellyfin-live-ops": "jellyfin-live-ops",
     "android": "android-live-ops", "adb": "android-live-ops", "apk": "android-live-ops", "android-live-ops": "android-live-ops",
 }
@@ -87,6 +89,12 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
         "ownership": "configuration.yaml, automations.yaml, scripts.yaml, dashboards/, blueprints/, packages/",
         "checklist": "BACKUP-FIRST via configured backup_tool before any live change. Inspect live HA via SSH/MCPHub: system health (CPU/RAM/disk), Core & Supervisor logs/errors, Repairs, Add-ons (updates/idle waste), Automations/Blueprints (loops, /1m polling, redundancy), Notifications, Lovelace Dashboards, and Energy/Standby savings. Apply safe YAML fixes in Git + validate with ha core check; ask before destructive live actions (removing add-ons, core restart, breaking entity renames).",
     },
+    "ha-integration-live-ops": {
+        "title": "HA Integration Quality, Translations & Dev Smoke",
+        "domain": "ha",
+        "ownership": "manifest.json, hacs.json, strings.json, translations/*.json, diagnostics.py, config_flow.py, custom_components/*",
+        "checklist": "Correlate read-only HA Prod logs/repairs with code; verify HACS/manifest quality_scale, EN+DE translation parity & clear data_description tooltips, HA 2026.12+ UpdateFailedUnreachable/runtime_data/async_step_reconfigure/diagnostics redaction, zero event-loop blocking I/O, and active HA Dev deploy/check_config/restart/log smoke verification.",
+    },
     "jellyfin-live-ops": {
         "title": "Jellyfin & Seerr Live Ops, ABI & Plugin Deploy",
         "domain": "heavy",
@@ -103,6 +111,7 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
 
 _ARCHETYPE_PILLARS: dict[str, tuple[str, ...]] = {
     "ha-config": ("ha-live-ops", "security-guard", "bugs-logic-flow", "efficiency-power", "docs-readme", "ci-tests-coverage"),
+    "ha-integration": ("ha-integration-live-ops", "ui-ux-motion", "security-guard", "bugs-logic-flow", "efficiency-power", "feature-parity", "docs-readme", "ci-tests-coverage"),
     "jellyfin-plugin": ("jellyfin-live-ops", "security-guard", "bugs-logic-flow", "efficiency-power", "feature-parity", "docs-readme", "ci-tests-coverage"),
     "android-app": CORE_PILLARS,
 }
@@ -124,6 +133,7 @@ def default_live_adapters(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     """Return normalized live adapter configuration (zero hardcoded private values)."""
     raw = ((cfg or {}).get("modules") or {}).get("swarm_review", {}).get("live_adapters") or {}
     ha_raw = raw.get("ha") if isinstance(raw.get("ha"), dict) else {}
+    ha_dev_raw = raw.get("ha_dev") if isinstance(raw.get("ha_dev"), dict) else {}
     jf_raw = raw.get("jellyfin") if isinstance(raw.get("jellyfin"), dict) else {}
     se_raw = raw.get("seerr") if isinstance(raw.get("seerr"), dict) else {}
     an_raw = raw.get("android") if isinstance(raw.get("android"), dict) else {}
@@ -134,6 +144,16 @@ def default_live_adapters(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
             "check_config_tool": str(ha_raw.get("check_config_tool") or "").strip(),
             "restart_tool": str(ha_raw.get("restart_tool") or "").strip(),
             "allow_live_restart": bool(ha_raw.get("allow_live_restart", False)),
+        },
+        "ha_dev": {
+            "ssh_host": str(ha_dev_raw.get("ssh_host") or "").strip(),
+            "config_dir": str(ha_dev_raw.get("config_dir") or "").strip(),
+            "container_name": str(ha_dev_raw.get("container_name") or "").strip(),
+            "url": str(ha_dev_raw.get("url") or "").strip(),
+            "check_config_tool": str(ha_dev_raw.get("check_config_tool") or "").strip(),
+            "logs_tool": str(ha_dev_raw.get("logs_tool") or "").strip(),
+            "prod_ssh_host": str(ha_dev_raw.get("prod_ssh_host") or "").strip(),
+            "allow_deploy_reload": bool(ha_dev_raw.get("allow_deploy_reload", False)),
         },
         "jellyfin": {
             "ssh_host": str(jf_raw.get("ssh_host") or "").strip(),
@@ -207,6 +227,8 @@ def select_pillars_for_profile(
     android_live_on = bool(str(android_adapter.get("adb_host") or android_adapter.get("adb_tool") or "").strip())
     if auto_select and repo_type in _ARCHETYPE_PILLARS:
         base = list(_ARCHETYPE_PILLARS[repo_type])
+        if repo_type == "ha-integration" and not has_ui and "ui-ux-motion" in base:
+            base = [p for p in base if p != "ui-ux-motion"]
         if repo_type == "jellyfin-plugin" and has_ui and "ui-ux-motion" not in base:
             base.insert(1, "ui-ux-motion")
         if "android-app" in archetypes and android_live_on and "android-live-ops" not in base:
@@ -315,6 +337,18 @@ def build_live_prechecks(profile: dict[str, Any], live_adapters: dict[str, Any])
         btool = str(ha.get("backup_tool") or "home-assistant-ha_manage_backup")
         out.append({"id": "ha-backup-first", "required": "true", "command": f"mcphub:{btool} (fallback: ssh {host} \"ha backups new --name pre-swarm-review\")"})
         out.append({"id": "ha-core-check", "required": "true", "command": f"ssh {host} \"ha core check\""})
+    if "ha-integration" in archetypes:
+        hd = live_adapters.get("ha_dev") or {}
+        check_tool = str(hd.get("check_config_tool") or "").strip()
+        ssh_host = str(hd.get("ssh_host") or "").strip()
+        container = str(hd.get("container_name") or "").strip()
+        if check_tool:
+            out.append({"id": "ha-dev-check-config", "required": "true", "command": f"mcphub:{check_tool}"})
+        elif ssh_host and container:
+            out.append({"id": "ha-dev-check-config", "required": "true", "command": f"ssh {ssh_host} \"docker exec {container} python -m homeassistant --script check_config -c /config\""})
+        prod_host = str(hd.get("prod_ssh_host") or "").strip()
+        if prod_host:
+            out.append({"id": "ha-prod-logs-readonly", "required": "false", "command": f"ssh {prod_host} \"ha core logs -n 500\""})
     if "jellyfin-plugin" in archetypes:
         jf = live_adapters.get("jellyfin") or {}
         host = str(jf.get("ssh_host") or "oracle")
