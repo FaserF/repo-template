@@ -12,7 +12,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
-__version__ = "12.0.2"
+__version__ = "12.0.3"
 
 DEFAULT_OMNIROUTE_MODELS = "auto/coding,auto/smart,auto"
 OMNIROUTE_USER_AGENT = (

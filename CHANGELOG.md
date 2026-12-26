@@ -1,5 +1,12 @@
 # Changelog
 
+## 12.0.3 (2026-12-26)
+
+### 🔄 CI / CD
+
+- **ci:** Retry curl 503s with --retry-all-errors and run container E2E Playwright in --mode spa ([fb683011](https://github.com/FaserF/repo-template/commit/fb683011))
+- **ci:** Add centralized ci_affected_gradle.py and reusable-change-filter.yml ([78524edf](https://github.com/FaserF/repo-template/commit/78524edf))
+
 ## 12.0.2 (2026-12-26)
 
 ### ✨ New Features

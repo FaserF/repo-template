@@ -44,7 +44,7 @@ except ImportError:
         sanitize_docs_url,
     )
 
-__version__ = "12.0.2"
+__version__ = "12.0.3"
 
 __all__ = [
     "BOGUS_DOCS_URL_SUBSTRINGS",
