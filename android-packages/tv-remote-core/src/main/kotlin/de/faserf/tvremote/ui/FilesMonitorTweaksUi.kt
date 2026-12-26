@@ -117,7 +117,7 @@ internal fun FilesTabUi(
                             shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Upload", fontSize = 12.sp, maxLines = 1)
+                            Text(stringResource(R.string.tvr_upload), fontSize = 12.sp, maxLines = 1)
                         }
                         OutlinedButton(
                             onClick = callbacks.onScreenshot,
@@ -302,7 +302,7 @@ internal fun FilesTabUi(
                     ) {
                         Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Play on TV (Media Hub)", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.tvr_play_media_hub), fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = {
@@ -312,7 +312,7 @@ internal fun FilesTabUi(
                         shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                         modifier = Modifier.fillMaxWidth().height(44.dp),
                     ) {
-                        Text("Open with VLC", fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.tvr_open_vlc), fontWeight = FontWeight.SemiBold)
                     }
                 }
                 OutlinedButton(

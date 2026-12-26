@@ -109,7 +109,7 @@ internal fun HomeLauncherSwitcherCard(
                 shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Install & Set SmartHome Launcher Default", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tvr_install_set_default_home), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -425,9 +425,9 @@ private fun SystemAndVitalsContent(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedButton(onClick = callbacks.onStopShell, modifier = Modifier.weight(1f)) { Text("Stop", fontSize = 11.sp) }
-                    OutlinedButton(onClick = { callbacks.onCopyShell(state.shellOutput) }, modifier = Modifier.weight(1f)) { Text("Copy", fontSize = 11.sp) }
-                    OutlinedButton(onClick = callbacks.onReportIssue, modifier = Modifier.weight(1f)) { Text("Report Issue", fontSize = 11.sp) }
+                    OutlinedButton(onClick = callbacks.onStopShell, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tvr_stop), fontSize = 11.sp) }
+                    OutlinedButton(onClick = { callbacks.onCopyShell(state.shellOutput) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tvr_copy), fontSize = 11.sp) }
+                    OutlinedButton(onClick = callbacks.onReportIssue, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.tvr_report_issue), fontSize = 11.sp) }
                 }
             }
         }

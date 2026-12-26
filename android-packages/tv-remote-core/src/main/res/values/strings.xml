@@ -146,4 +146,17 @@
     <string name="tvr_use_list">Use list</string>
     <string name="tvr_who_has_access">Who Has Access (adb_keys)</string>
     <string name="tvr_wireless_pairing">Wireless Debugging Pairing (6-Digit PIN)</string>
+    <string name="tvr_edit">Edit</string>
+    <string name="tvr_wol">WoL</string>
+    <string name="tvr_forget">Forget</string>
+    <string name="tvr_connect_ip_port">Connect IP:Port</string>
+    <string name="tvr_pair_companion_pin">Pair :8765 PIN</string>
+    <string name="tvr_upload">Upload</string>
+    <string name="tvr_play_media_hub">Play on TV (Media Hub)</string>
+    <string name="tvr_open_vlc">Open with VLC</string>
+    <string name="tvr_top_apps_header">Top Apps (CPU / RAM / Net)</string>
+    <string name="tvr_install_set_default_home">Install &amp; Set SmartHome Launcher Default</string>
+    <string name="tvr_stop">Stop</string>
+    <string name="tvr_copy">Copy</string>
+    <string name="tvr_report_issue">Report Issue</string>
 </resources>

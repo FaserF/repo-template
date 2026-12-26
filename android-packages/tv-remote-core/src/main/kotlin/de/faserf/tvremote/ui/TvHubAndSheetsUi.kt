@@ -265,7 +265,7 @@ internal fun TvVitalsExpressiveCard(state: TvRemoteUiState, tier: FaserfGlassTie
                 )
             }
             if (state.appStats.isNotEmpty()) {
-                Text("Top Apps (CPU / RAM / Net)", color = FaserfDarkColors.TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.tvr_top_apps_header), color = FaserfDarkColors.TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 state.appStats.take(8).forEach { app ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),

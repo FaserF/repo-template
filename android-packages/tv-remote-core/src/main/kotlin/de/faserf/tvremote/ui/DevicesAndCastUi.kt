@@ -133,11 +133,11 @@ internal fun DevicesAndCastTabUi(
                         }
                         if (saved.macAddress.isNotBlank()) {
                             TextButton(onClick = { callbacks.onWakeDevice(saved) }) {
-                                Text("WoL", fontSize = 11.sp, color = FaserfEcoAccents.App.accentTextDark)
+                                Text(stringResource(R.string.tvr_wol), fontSize = 11.sp, color = FaserfEcoAccents.App.accentTextDark)
                             }
                         }
                         TextButton(onClick = { callbacks.onForgetDevice(saved) }) {
-                            Text("Forget", fontSize = 11.sp, color = FaserfDarkColors.Err)
+                            Text(stringResource(R.string.tvr_forget), fontSize = 11.sp, color = FaserfDarkColors.Err)
                         }
                         TextButton(onClick = { callbacks.onConnectSaved(saved) }) {
                             Text(stringResource(if (isActive) R.string.tvr_conn_connected else R.string.tvr_action_connect), color = if (isActive) FaserfDarkColors.Ok else FaserfEcoAccents.App.accentTextDark)
@@ -225,7 +225,7 @@ internal fun DevicesAndCastTabUi(
                             },
                             shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                             modifier = Modifier.weight(1f),
-                        ) { Text("Connect IP:Port", fontSize = 11.sp) }
+                        ) { Text(stringResource(R.string.tvr_connect_ip_port), fontSize = 11.sp) }
                         OutlinedButton(
                             onClick = {
                                 val h = pairHost.trim()
@@ -234,7 +234,7 @@ internal fun DevicesAndCastTabUi(
                             },
                             shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                             modifier = Modifier.weight(1f),
-                        ) { Text("Pair :8765 PIN", fontSize = 11.sp) }
+                        ) { Text(stringResource(R.string.tvr_pair_companion_pin), fontSize = 11.sp) }
                     }
                 }
             }

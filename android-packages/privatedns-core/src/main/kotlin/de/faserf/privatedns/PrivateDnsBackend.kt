@@ -78,12 +78,12 @@ class AndroidPrivateDnsBackend(private val context: Context) : PrivateDnsBackend
 
     private fun runShizukuShell(cmd: Array<String>): Result<Unit> = runCatching {
         val clazz = Class.forName("rikka.shizuku.Shizuku")
-        val newProc = clazz.getMethod(
+        val newProc = clazz.getDeclaredMethod(
             "newProcess",
             Array<String>::class.java,
             Array<String>::class.java,
             String::class.java,
-        )
+        ).apply { isAccessible = true }
         val proc = newProc.invoke(null, cmd, null, null) as Process
         val exit = proc.waitFor()
         check(exit == 0) { "Shizuku command exited with $exit" }
