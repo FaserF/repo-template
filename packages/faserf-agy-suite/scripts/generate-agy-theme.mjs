@@ -44,8 +44,11 @@ function buildThemeBundle(variant, tokens) {
   const fg = oklchToOpaqueHex(t.text.$value);
   const muted = oklchToOpaqueHex(t["text-muted"].$value);
   const commentHex = oklchToOpaqueHex(t["text-subtle"].$value);
-  const primary = oklchToOpaqueHex(ecoApp.accent.$value);
+  let primary = oklchToOpaqueHex(ecoApp.accent.$value);
   const primaryFg = oklchToOpaqueHex(ecoApp["on-accent"].$value);
+  if (contrastRatioHex(primaryFg, primary) < 4.5) {
+    primary = oklchToOpaqueHex(ecoApp["focus-ring-light"].$value);
+  }
   const link = oklchToOpaqueHex(isLight ? ecoApp["accent-text-light"].$value : ecoApp["accent-text-dark"].$value);
   const codeFg = oklchToOpaqueHex(isLight ? ecoInfra["accent-text-light"].$value : ecoInfra["accent-text-dark"].$value);
   const violet = oklchToOpaqueHex(isLight ? ecoJellyfin["accent-text-light"].$value : ecoJellyfin["accent-text-dark"].$value);
