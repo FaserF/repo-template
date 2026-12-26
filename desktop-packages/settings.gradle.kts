@@ -23,5 +23,6 @@ includeBuild("../android-packages") {
         substitute(module("de.faserf:design-tokens")).using(project(":design-tokens"))
         substitute(module("de.faserf:notify-core")).using(project(":notify-core"))
         substitute(module("de.faserf:remote-settings-core")).using(project(":remote-settings-core"))
+        substitute(module("de.faserf:device-mesh-core")).using(project(":device-mesh-core"))
     }
 }

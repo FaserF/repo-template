@@ -29,6 +29,7 @@ java {
 dependencies {
     api("de.faserf:design-tokens:$repoVersion")
     api("de.faserf:remote-settings-core:$repoVersion")
+    api("de.faserf:device-mesh-core:$repoVersion")
     api("org.jetbrains.compose.runtime:runtime:1.13.0")
     api("org.jetbrains.compose.foundation:foundation:1.13.0")
     api("org.jetbrains.compose.ui:ui:1.13.0")

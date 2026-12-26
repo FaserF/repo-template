@@ -50,4 +50,5 @@ include(
     ":nexscore-core",
     ":remote-control-core",
     ":remote-settings-core",
+    ":device-mesh-core",
 )
