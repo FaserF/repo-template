@@ -31,6 +31,10 @@ on:
         description: "Ref of FaserF/repo-template containing centralized plugin scripts"
         type: string
         default: "v12.0.0"
+      runner:
+        description: "Runner routing (auto, ubuntu-latest, self-hosted)"
+        type: string
+        default: "auto"
 
 permissions:
   contents: read
@@ -42,7 +46,7 @@ concurrency:
 jobs:
   validate-plugins:
     name: Validate Plugin Standard v2.0
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     timeout-minutes: 15
     steps:
       - name: Checkout Target Repo

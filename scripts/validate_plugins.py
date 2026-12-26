@@ -16,6 +16,7 @@ REQUIRED_PLUGIN_FILES = (
     "translations/en.yaml", "translations/de.yaml",
 )
 SUPPORTED_SCHEMA_VERSION = "2.0"
+__version__ = "11.4.0"
 VALID_KINDS = frozenset({
     "virtual_app", "audio_provider", "media_provider",
     "interface", "system_feature", "hybrid", "autonomous_assistant",
