@@ -34,15 +34,20 @@ internal object LegacyIconNormalizer {
             return
         }
 
-        val backingColor = if (themed && bgTint != 0) bgTint else dominantTonalPlateColor(sampleBmp)
+        val useDarkPlate = if (bgTint != 0) Color.luminance(bgTint) < 0.45f else true
+        val backingColor = if (themed && bgTint != 0) {
+            bgTint
+        } else {
+            unifiedPlateColor(sampleBmp, preferDark = useDarkPlate)
+        }
         val visibleRatio = computeVisibleBoundsRatio(sampleBmp)
         sampleBmp.recycle()
         canvas.drawColor(backingColor)
-        // Compact/padded transparent symbols get less inset so their visual footprint matches adaptive icons.
+        // Scale padded / pre-rounded icons smoothly so they fill the launcher mask uniformly.
         val insetFraction = when {
-            visibleRatio <= 0.72f -> 0.04f
-            visibleRatio <= 0.86f -> 0.08f
-            else -> 0.11f
+            visibleRatio <= 0.68f -> 0.02f
+            visibleRatio <= 0.84f -> 0.06f
+            else -> 0.09f
         }
         val inset = (sizePx * insetFraction).roundToInt()
         drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
@@ -101,32 +106,38 @@ internal object LegacyIconNormalizer {
         return total > 0 && opaque.toFloat() / total.toFloat() >= 0.78f
     }
 
-    /** Computes a clean high-contrast plate color for transparent-background legacy symbols. */
-    fun dominantTonalPlateColor(bitmap: Bitmap): Int {
-        var rSum = 0L
-        var gSum = 0L
-        var bSum = 0L
+    /**
+     * Picks one consistent plate polarity (matching the launcher theme) so icons never form
+     * a random dark/white checkerboard. Only flips if average glyph luminance would vanish on it.
+     */
+    fun unifiedPlateColor(bitmap: Bitmap, preferDark: Boolean): Int {
+        val avgLum = sampleAverageLuminance(bitmap)
+        val darkPlate = Color.rgb(0x1E, 0x29, 0x3B)
+        val lightPlate = Color.rgb(0xF1, 0xF5, 0xF9)
+        return if (preferDark) {
+            // Very dark glyphs (< 45 lum) need a light plate to stay legible; everything else gets dark plate.
+            if (avgLum != null && avgLum < 45.0) lightPlate else darkPlate
+        } else {
+            // Very bright glyphs (> 220 lum) need a dark plate to stay legible; everything else gets light plate.
+            if (avgLum != null && avgLum > 220.0) darkPlate else lightPlate
+        }
+    }
+
+    /** Legacy helper retained for API compatibility; delegates to [unifiedPlateColor]. */
+    fun dominantTonalPlateColor(bitmap: Bitmap): Int = unifiedPlateColor(bitmap, preferDark = true)
+
+    private fun sampleAverageLuminance(bitmap: Bitmap): Double? {
+        var lumSum = 0.0
         var count = 0
         val step = (bitmap.width / 8).coerceAtLeast(2)
         for (y in step until bitmap.height step step) {
             for (x in step until bitmap.width step step) {
                 val px = bitmap.getPixel(x, y)
                 if (Color.alpha(px) < 120) continue
-                rSum += Color.red(px)
-                gSum += Color.green(px)
-                bSum += Color.blue(px)
+                lumSum += 0.299 * Color.red(px) + 0.587 * Color.green(px) + 0.114 * Color.blue(px)
                 count++
             }
         }
-        if (count == 0) return Color.rgb(0xF1, 0xF5, 0xF9)
-        val avgLum = 0.299 * (rSum / count) + 0.587 * (gSum / count) + 0.114 * (bSum / count)
-        return if (avgLum > 185.0) {
-            Color.rgb(0x1E, 0x29, 0x3B)
-        } else {
-            val tintR = ((rSum / count) * 0.12 + 246 * 0.88).roundToInt().coerceIn(0, 255)
-            val tintG = ((gSum / count) * 0.12 + 248 * 0.88).roundToInt().coerceIn(0, 255)
-            val tintB = ((bSum / count) * 0.12 + 252 * 0.88).roundToInt().coerceIn(0, 255)
-            Color.rgb(tintR, tintG, tintB)
-        }
+        return if (count == 0) null else lumSum / count
     }
 }
