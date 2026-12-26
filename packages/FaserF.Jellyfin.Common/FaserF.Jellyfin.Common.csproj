@@ -5,7 +5,7 @@
     <RootNamespace>FaserF.Jellyfin.Common</RootNamespace>
     <AssemblyName>FaserF.Jellyfin.Common</AssemblyName>
     <PackageId>FaserF.Jellyfin.Common</PackageId>
-    <Version>11.3.0</Version>
+    <Version>11.1.0</Version>
     <Authors>FaserF</Authors>
     <Description>Shared IO, path sanitization, bounded parallelism, debounced library refresh coordination, and web injection helpers for FaserF Jellyfin plugins.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
