@@ -174,6 +174,16 @@ describe("extract-launcher-plugins (synthetic fixture)", () => {
       const catalog = JSON.parse(fs.readFileSync(catalogPath, "utf-8"));
       assert.equal(catalog.length, expectedPlugins.length);
 
+      const storeCatalogPath = path.join(publicDest, "store", "catalog.json");
+      assert.ok(fs.existsSync(storeCatalogPath), "Missing public/store/catalog.json");
+      const storeCatalog = JSON.parse(fs.readFileSync(storeCatalogPath, "utf-8"));
+      assert.equal(storeCatalog.plugins.length, expectedPlugins.length);
+      assert.equal(storeCatalog.counts.plugins, expectedPlugins.length);
+      assert.ok(Array.isArray(storeCatalog.audio_extensions));
+      assert.ok(Array.isArray(storeCatalog.examples));
+      assert.ok(storeCatalog.plugins[0].store_href.startsWith("/example-launcher/store/"));
+      assert.ok(storeCatalog.plugins[0].my_href.startsWith("/example-launcher/my/?redirect=plugin&slug="));
+
       for (const entry of expectedPlugins) {
         const pagePath = path.join(docsDest, "plugins", `${entry.slug}.md`);
         assert.ok(fs.existsSync(pagePath), `Missing docs/plugins/${entry.slug}.md`);
@@ -192,6 +202,8 @@ describe("extract-launcher-plugins (synthetic fixture)", () => {
       assert.ok(mediaHubMd.includes("Enable Media Hub"));
       assert.ok(mediaHubMd.includes("## Secrets"));
       assert.ok(mediaHubMd.includes("## Usage & Guides"));
+      assert.ok(mediaHubMd.includes("Open in Marketplace"));
+      assert.ok(mediaHubMd.includes("Open in App (/my/)"));
 
       const apiMd = fs.readFileSync(path.join(docsDest, "reference", "api-endpoints.md"), "utf-8");
       assert.ok(apiMd.includes("server/"));

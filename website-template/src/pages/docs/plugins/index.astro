@@ -51,6 +51,12 @@ const pageDesc = fallbackEntry?.data.description || `Browse available plugins fo
 
     <article class="wt-docs-article" data-pagefind-body>
       <h1>{pageTitle}</h1>
+      {catalog.length > 0 && (
+        <p style="margin:0 0 1.25rem;padding:0.85rem 1rem;border-radius:14px;border:1px solid var(--faserf-accent);background:var(--faserf-accent-soft);">
+          Looking for the full Home Assistant-style Marketplace with changelogs, filters, and universal App Links?
+          <a href={`${base}/store/`.replace(/\/+/g, "/")} style="font-weight:700;margin-left:0.35rem;">Open Live Plugin Store →</a>
+        </p>
+      )}
       {catalog.length > 0 ? (
         <PluginsDirectory basePrefix={base} catalog={catalog} />
       ) : FallbackContent ? (

@@ -1,0 +1,87 @@
+@layer faserf.components {
+  .wt-my-shell {
+    width: min(100% - 2rem, 860px);
+    margin: 0 auto;
+    padding: 2.5rem 0 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .wt-my-card {
+    padding: 1.75rem;
+    border-radius: var(--faserf-radius-xl, 22px);
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+  }
+  .wt-my-head { display: flex; align-items: center; gap: 1rem; }
+  .wt-my-icon {
+    width: 60px; height: 60px; flex-shrink: 0;
+    border-radius: 16px;
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface-2);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.25rem; font-weight: 800; color: var(--faserf-accent-text);
+  }
+  .wt-my-icon img { width: 40px; height: 40px; object-fit: contain; }
+  .wt-my-head h1 { margin: 0; font-size: clamp(1.35rem, 2.5vw, 1.9rem); color: var(--faserf-text); }
+  .wt-my-head p { margin: 0.25rem 0 0; color: var(--faserf-text-muted); font-size: 0.92rem; }
+  .wt-my-banner {
+    padding: 0.95rem 1.1rem;
+    border-radius: var(--faserf-radius-md, 14px);
+    border: 1px solid var(--faserf-accent);
+    background: var(--faserf-accent-soft);
+    color: var(--faserf-text);
+    display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;
+  }
+  .wt-my-primary-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 0.7rem;
+  }
+  .wt-my-target-btn {
+    min-height: 52px;
+    padding: 0.7rem 1rem;
+    border-radius: var(--faserf-radius-md, 14px);
+    border: 1px solid var(--faserf-border);
+    background: var(--faserf-surface-2);
+    color: var(--faserf-text);
+    font: inherit; font-weight: 600; font-size: 0.9rem;
+    text-decoration: none;
+    display: flex; flex-direction: column; gap: 0.15rem;
+    cursor: pointer;
+    text-align: left;
+  }
+  .wt-my-target-btn small { font-weight: 400; font-size: 0.73rem; color: var(--faserf-text-subtle); font-family: var(--faserf-font-mono); }
+  .wt-my-target-btn:hover { border-color: var(--faserf-accent); }
+  .wt-my-target-btn.is-primary {
+    background: var(--faserf-accent);
+    border-color: var(--faserf-accent);
+    color: #fff;
+  }
+  .wt-my-target-btn.is-primary small { color: rgba(255, 255, 255, 0.85); }
+  .wt-my-field { display: flex; flex-direction: column; gap: 0.35rem; }
+  .wt-my-field label { font-size: var(--faserf-text-sm); font-weight: 600; color: var(--faserf-text); }
+  .wt-my-input, .wt-my-select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.8rem;
+    border-radius: var(--faserf-radius-sm, 10px);
+    border: 1px solid var(--faserf-border-strong, var(--faserf-border));
+    background: var(--faserf-bg);
+    color: var(--faserf-text);
+    font: inherit;
+    font-size: 0.9rem;
+  }
+  .wt-my-row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+  .wt-my-status { font-size: 0.82rem; color: var(--faserf-accent-text); font-weight: 600; margin: 0; }
+  .wt-my-check { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.86rem; color: var(--faserf-text-muted); cursor: pointer; }
+  .wt-my-badge-preview {
+    display: inline-flex; align-items: center; gap: 0.45rem;
+    padding: 0.4rem 0.8rem; border-radius: 8px;
+    background: var(--faserf-accent); color: #fff; font-size: 0.82rem; font-weight: 700;
+    text-decoration: none;
+  }
+}

@@ -41,6 +41,25 @@ export interface WebsiteConfig {
   customSections?: Array<{ id: string; slot: string; heading?: string; lead?: string; html: string }>;
   contactModal?: any;
   demo?: { enabled: boolean; mode: string; href: string; label: string } | null;
+  store?: {
+    enabled: boolean;
+    title?: string;
+    subtitle?: string;
+    appScheme?: string;
+    altSchemes?: string[];
+    androidPackage?: string;
+    pwaProtocol?: string;
+    releasesUrl?: string;
+    myEnabled?: boolean;
+    counts?: {
+      plugins: number;
+      coreOs: number;
+      defaultOn: number;
+      optIn: number;
+      audioExtensions: number;
+      examples: number;
+    };
+  } | null;
   docs: {
     enabled: boolean;
     title: string;

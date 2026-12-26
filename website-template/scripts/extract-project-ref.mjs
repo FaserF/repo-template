@@ -173,9 +173,12 @@ function extractApiRoutes(sourceDir, docsDest) {
   return [writeRefPage(docsDest, "reference/api-endpoints", "API Endpoints Reference", body, "Reference", 75)];
 }
 
-export function extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix = "" }) {
+export function extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix = "", siteUrl = "", storeCfg = null }) {
+  const pluginStoreRes = extractLauncherPlugins(sourceDir, docsDest, publicDest, basePrefix, { siteUrl, storeCfg });
+  const pluginPages = Array.isArray(pluginStoreRes) ? pluginStoreRes : pluginStoreRes.pages;
+  const storeMeta = Array.isArray(pluginStoreRes) ? null : pluginStoreRes.storeMeta;
   const extracted = [
-    ...extractLauncherPlugins(sourceDir, docsDest, publicDest, basePrefix),
+    ...pluginPages,
     ...extractHaIntegration(sourceDir, docsDest),
     ...extractHaAddons(sourceDir, docsDest, publicDest),
     ...extractApiRoutes(sourceDir, docsDest),
@@ -192,5 +195,5 @@ export function extractProjectReference({ sourceDir, docsDest, publicDest, baseP
       excerpt: r.body.replace(/```[\s\S]*?```/g, " ").replace(/[#*_>`[\]|()]/g, " ").replace(/\s+/g, " ").trim().slice(0, 220),
     });
   }
-  return { pages, searchIndex };
+  return { pages, searchIndex, storeMeta };
 }

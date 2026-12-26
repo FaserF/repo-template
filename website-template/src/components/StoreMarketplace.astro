@@ -1,0 +1,517 @@
+---
+export interface StoreChangelogEntry {
+  date: string;
+  sha: string;
+  short_sha: string;
+  subject: string;
+  type: string;
+  commit_url?: string;
+}
+
+export interface StorePluginItem {
+  slug: string;
+  name: string;
+  version: string;
+  author?: string;
+  description: string;
+  kind: string;
+  category?: string;
+  engine?: string;
+  availability: string;
+  availability_id: string;
+  quality_tier?: string;
+  platform_modes: Record<string, string>;
+  preset_defaults?: Record<string, boolean>;
+  companion_requirements?: string[];
+  facets?: string[];
+  capabilities?: string[];
+  permissions?: string[];
+  allowed_domains?: string[];
+  config_options?: Array<{ key: string; label: string; type: string; default_value: unknown; description: string }>;
+  secrets?: Array<{ key: string; label: string; description: string }>;
+  docs_markdown?: string;
+  has_de?: boolean;
+  updated_at?: string;
+  created_at?: string;
+  commit_count?: number;
+  changelog?: StoreChangelogEntry[];
+  store_url?: string;
+  docs_url?: string;
+  source_url?: string;
+  edit_docs_url?: string;
+  issues_url?: string;
+  my_url?: string;
+  app_link?: string;
+  icon?: string | null;
+  store_href: string;
+  docs_href: string;
+  my_href: string;
+}
+
+export interface StoreAudioItem {
+  id: string;
+  name: string;
+  version: string;
+  category?: string;
+  provider?: string;
+  runtime?: string;
+  maintainer?: string;
+  description: string;
+  capabilities?: string[];
+  updated_at?: string;
+  commit_count?: number;
+  source_url?: string;
+  issues_url?: string;
+  my_url?: string;
+  app_link?: string;
+}
+
+export interface StoreExampleItem {
+  slug: string;
+  name: string;
+  version: string;
+  kind?: string;
+  category?: string;
+  engine?: string;
+  description: string;
+  capabilities?: string[];
+  updated_at?: string;
+  commit_count?: number;
+  source_url?: string;
+  my_url?: string;
+}
+
+export interface StoreCatalogPayload {
+  schema_version?: string;
+  repo_url?: string;
+  site_url?: string;
+  app_scheme?: string;
+  android_package?: string;
+  pwa_protocol?: string;
+  releases_url?: string;
+  counts: {
+    plugins: number;
+    coreOs: number;
+    defaultOn: number;
+    optIn: number;
+    audioExtensions: number;
+    examples: number;
+  };
+  plugins: StorePluginItem[];
+  audio_extensions: StoreAudioItem[];
+  examples: StoreExampleItem[];
+}
+
+export interface Props {
+  basePrefix?: string;
+  siteTitle?: string;
+  catalog: StoreCatalogPayload;
+}
+
+const { basePrefix = "", siteTitle = "Smart Home Launcher", catalog } = Astro.props;
+const plugins = catalog.plugins || [];
+const audio = catalog.audio_extensions || [];
+const examples = catalog.examples || [];
+const counts = catalog.counts || { plugins: plugins.length, coreOs: 0, defaultOn: 0, optIn: 0, audioExtensions: audio.length, examples: examples.length };
+
+const PLATFORMS = [
+  { id: "all", label: "All" },
+  { id: "android_tv", label: "Android TV" },
+  { id: "android_phone", label: "Phone" },
+  { id: "windows", label: "Windows" },
+  { id: "web", label: "Web" },
+];
+const PLATFORM_SHORT: Record<string, string> = {
+  android_tv: "TV",
+  android_phone: "Phone",
+  windows: "Win",
+  web: "Web",
+};
+const KIND_LABELS: Record<string, string> = {
+  virtual_app: "Virtual App",
+  hybrid: "Hybrid",
+  interface: "Interface",
+  system_feature: "System Feature",
+  autonomous_assistant: "Assistant",
+  notification_source: "Notification Source",
+  update_source: "Update Source",
+};
+const AVAIL_LABELS: Record<string, string> = {
+  core_os: "Core OS",
+  default_on: "Default ON",
+  opt_in: "Opt-in",
+};
+
+const uniqueKinds = [...new Set(plugins.map((p) => p.kind).filter(Boolean))].sort();
+const categoryCounts = new Map<string, number>();
+for (const p of plugins) {
+  const c = p.category || "general";
+  categoryCounts.set(c, (categoryCounts.get(c) || 0) + 1);
+}
+const sortedCategories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+
+const storeMyHref = `${basePrefix}/my/?redirect=store`.replace(/\/+/g, "/");
+const docsPluginsHref = `${basePrefix}/docs/plugins/`.replace(/\/+/g, "/");
+const myHref = `${basePrefix}/my/`.replace(/\/+/g, "/");
+---
+
+<section class="wt-store-shell" data-wt-store-root>
+  <header class="wt-store-hero">
+    <div>
+      <div class="wt-store-hero__eyebrow">{siteTitle} Marketplace</div>
+      <h1>Plugin & Extension Store</h1>
+      <p>
+        Browse every official built-in plugin, audio extension, and SDK example — with 1:1 version parity,
+        git-derived changelogs, configuration schemas, docs, source links, and universal App Links for Android, Windows &amp; Web PWA.
+      </p>
+    </div>
+    <div class="wt-store-hero__actions">
+      <a class="wt-store-btn wt-store-btn--primary" href={storeMyHref}>Open Store in App</a>
+      <a class="wt-store-btn" href={myHref}>Configure /my/ PWA</a>
+      <a class="wt-store-btn" href={docsPluginsHref}>Docs Index</a>
+    </div>
+    <div class="wt-store-hero__search-row">
+      <div class="wt-store-search-wrap">
+        <label class="sr-only" for="wt-store-search">Search marketplace</label>
+        <input
+          type="search"
+          id="wt-store-search"
+          class="wt-store-search"
+          placeholder="Search plugins, extensions, categories, capabilities…"
+          autocomplete="off"
+          data-store-search
+        />
+        <span class="wt-store-kbd" aria-hidden="true">/</span>
+      </div>
+      <div class="wt-store-stats" aria-label="Marketplace statistics">
+        <span class="wt-store-stat-pill"><strong>{counts.plugins}</strong> Plugins</span>
+        <span class="wt-store-stat-pill"><strong>{counts.coreOs}</strong> Core OS</span>
+        <span class="wt-store-stat-pill"><strong>{counts.defaultOn}</strong> Default ON</span>
+        <span class="wt-store-stat-pill"><strong>{counts.optIn}</strong> Opt-in</span>
+        <span class="wt-store-stat-pill"><strong>{counts.audioExtensions}</strong> Audio</span>
+        <span class="wt-store-stat-pill"><strong>{counts.examples}</strong> Examples</span>
+      </div>
+    </div>
+  </header>
+
+  <nav class="wt-store-tabs" role="tablist" aria-label="Store collections">
+    <button type="button" role="tab" class="wt-store-tab is-active" aria-selected="true" data-store-tab="plugins">
+      Official Plugins <span class="wt-store-tab__count">{plugins.length}</span>
+    </button>
+    <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-store-tab="audio">
+      Audio Extensions <span class="wt-store-tab__count">{audio.length}</span>
+    </button>
+    <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-store-tab="examples">
+      SDK Examples <span class="wt-store-tab__count">{examples.length}</span>
+    </button>
+  </nav>
+
+  <!-- Official Plugins Panel -->
+  <div class="wt-store-panel" data-store-panel="plugins">
+    <div class="wt-store-layout">
+      <aside class="wt-store-sidebar" aria-label="Filter plugins">
+        <div class="wt-store-filter-group">
+          <label class="wt-store-filter-title" for="wt-store-sort">Sort by</label>
+          <select id="wt-store-sort" class="wt-store-select" data-store-sort>
+            <option value="updated">Recently Updated</option>
+            <option value="name">Name (A–Z)</option>
+            <option value="commits">Most Active</option>
+            <option value="version">Version</option>
+          </select>
+        </div>
+
+        <div class="wt-store-filter-group">
+          <span class="wt-store-filter-title">Platform</span>
+          <div class="wt-store-chip-list">
+            {PLATFORMS.map((p) => (
+              <button type="button" class={`wt-store-chip ${p.id === "all" ? "is-active" : ""}`} data-store-filter="platform" data-value={p.id}>
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="wt-store-filter-group">
+          <span class="wt-store-filter-title">Availability</span>
+          <div class="wt-store-chip-list">
+            {[["all", "All"], ["core_os", "Core OS"], ["default_on", "Default ON"], ["opt_in", "Opt-in"]].map(([id, label]) => (
+              <button type="button" class={`wt-store-chip ${id === "all" ? "is-active" : ""}`} data-store-filter="availability" data-value={id}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="wt-store-filter-group">
+          <span class="wt-store-filter-title">Runtime</span>
+          <div class="wt-store-chip-list">
+            {[["all", "All"], ["native", "Native"], ["js", "Sandboxed JS"]].map(([id, label]) => (
+              <button type="button" class={`wt-store-chip ${id === "all" ? "is-active" : ""}`} data-store-filter="runtime" data-value={id}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="wt-store-filter-group">
+          <label class="wt-store-filter-title" for="wt-store-kind">Kind</label>
+          <select id="wt-store-kind" class="wt-store-select" data-store-kind>
+            <option value="all">All kinds</option>
+            {uniqueKinds.map((k) => <option value={k}>{KIND_LABELS[k] || k}</option>)}
+          </select>
+        </div>
+
+        <div class="wt-store-filter-group">
+          <span class="wt-store-filter-title">Category</span>
+          <div class="wt-store-cat-list">
+            <button type="button" class="wt-store-cat-btn is-active" data-store-filter="category" data-value="all">
+              <span>All categories</span><span>{plugins.length}</span>
+            </button>
+            {sortedCategories.map(([cat, count]) => (
+              <button type="button" class="wt-store-cat-btn" data-store-filter="category" data-value={cat}>
+                <span>{cat.replace(/_/g, " ")}</span><span>{count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button type="button" class="wt-store-btn wt-store-btn--block" data-store-reset hidden>Reset filters</button>
+      </aside>
+
+      <div>
+        <div class="wt-store-toolbar">
+          <p class="wt-store-count" role="status" aria-live="polite" data-store-count>
+            Showing {plugins.length} of {plugins.length} plugins
+          </p>
+        </div>
+        <div class="wt-store-grid" data-store-grid>
+          {plugins.map((p) => {
+            const supported = Object.entries(p.platform_modes || {}).filter(([k, m]) => k in PLATFORM_SHORT && m !== "unsupported");
+            const runtime = String(p.engine || "").startsWith("js:") ? "js" : "native";
+            const hay = [p.name, p.slug, p.description, p.category, p.kind, p.engine, ...(p.facets || []), ...(p.capabilities || [])].join(" ").toLowerCase();
+            return (
+              <article
+                class="wt-store-card"
+                data-store-card="plugins"
+                data-name={p.name.toLowerCase()}
+                data-version={p.version}
+                data-updated={p.updated_at || ""}
+                data-commits={String(p.commit_count || 0)}
+                data-category={p.category || "general"}
+                data-kind={p.kind}
+                data-availability={p.availability_id}
+                data-runtime={runtime}
+                data-platforms={supported.map(([k]) => k).join(",")}
+                data-search={hay}
+              >
+                <div class="wt-store-card__head">
+                  <a class="wt-store-card__icon" href={p.store_href} aria-hidden="true">
+                    {p.icon ? <img src={p.icon} alt="" width="32" height="32" loading="lazy" /> : <span>{p.name.slice(0, 2).toUpperCase()}</span>}
+                  </a>
+                  <div style="min-width:0;flex:1;">
+                    <a class="wt-store-card__title" href={p.store_href}>{p.name}</a>
+                    <div class="wt-store-card__meta">v{p.version}{p.updated_at ? ` · ${p.updated_at}` : ""}</div>
+                  </div>
+                </div>
+                <p class="wt-store-card__desc">{p.description}</p>
+                <div class="wt-store-card__badges">
+                  <span class={`wt-store-badge wt-store-badge--${p.availability_id}`}>{AVAIL_LABELS[p.availability_id] || p.availability}</span>
+                  <span class="wt-store-badge">{KIND_LABELS[p.kind] || p.kind}</span>
+                  {p.category && <span class="wt-store-badge">{p.category.replace(/_/g, " ")}</span>}
+                </div>
+                <div class="wt-store-card__platforms">
+                  {supported.map(([key, mode]) => (
+                    <span class={`wt-store-pill ${mode === "remote_relay" ? "is-relay" : ""}`}>
+                      {PLATFORM_SHORT[key]}{mode === "remote_relay" ? " (Relay)" : ""}
+                    </span>
+                  ))}
+                </div>
+                <div class="wt-store-card__footer">
+                  <a class="wt-store-btn wt-store-btn--primary" href={p.store_href}>Details</a>
+                  <a class="wt-store-btn" href={p.my_href}>Open in App</a>
+                  <a class="wt-store-btn" href={p.docs_href}>Docs</a>
+                  {p.source_url && <a class="wt-store-btn" href={p.source_url} target="_blank" rel="noopener">Source</a>}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        <div class="wt-store-empty" data-store-empty hidden>No plugins match your current search and filters.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audio Extensions Panel -->
+  <div class="wt-store-panel" data-store-panel="audio" hidden>
+    <div class="wt-store-grid">
+      {audio.map((ext) => {
+        const hay = [ext.id, ext.name, ext.description, ext.provider, ext.category, ...(ext.capabilities || [])].join(" ").toLowerCase();
+        const myHrefExt = `${basePrefix}/my/?redirect=audio&id=${encodeURIComponent(ext.id)}`.replace(/\/+/g, "/");
+        return (
+          <article class="wt-store-card" data-store-card="audio" data-search={hay}>
+            <div class="wt-store-card__head">
+              <div class="wt-store-card__icon" aria-hidden="true">{ext.name.slice(0, 2).toUpperCase()}</div>
+              <div>
+                <div class="wt-store-card__title">{ext.name}</div>
+                <div class="wt-store-card__meta">v{ext.version}{ext.updated_at ? ` · ${ext.updated_at}` : ""}</div>
+              </div>
+            </div>
+            <p class="wt-store-card__desc">{ext.description}</p>
+            <div class="wt-store-card__badges">
+              <span class="wt-store-badge wt-store-badge--ok">{ext.runtime || "quickjs"}</span>
+              {ext.provider && <span class="wt-store-badge">{ext.provider}</span>}
+              {ext.category && <span class="wt-store-badge">{ext.category}</span>}
+            </div>
+            <div class="wt-store-card__footer">
+              <a class="wt-store-btn wt-store-btn--primary" href={myHrefExt}>Open in App</a>
+              {ext.source_url && <a class="wt-store-btn" href={ext.source_url} target="_blank" rel="noopener">Script Source</a>}
+              {ext.issues_url && <a class="wt-store-btn" href={ext.issues_url} target="_blank" rel="noopener">Issue</a>}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+
+  <!-- Examples Panel -->
+  <div class="wt-store-panel" data-store-panel="examples" hidden>
+    <div class="wt-store-grid">
+      {examples.map((ex) => {
+        const hay = [ex.slug, ex.name, ex.description, ex.kind, ex.engine, ...(ex.capabilities || [])].join(" ").toLowerCase();
+        return (
+          <article class="wt-store-card" data-store-card="examples" data-search={hay}>
+            <div class="wt-store-card__head">
+              <div class="wt-store-card__icon" aria-hidden="true">EX</div>
+              <div>
+                <div class="wt-store-card__title">{ex.name}</div>
+                <div class="wt-store-card__meta">v{ex.version}{ex.updated_at ? ` · ${ex.updated_at}` : ""}</div>
+              </div>
+            </div>
+            <p class="wt-store-card__desc">{ex.description}</p>
+            <div class="wt-store-card__badges">
+              <span class="wt-store-badge">{ex.engine || "sandboxed:js"}</span>
+              <span class="wt-store-badge">{ex.kind || "example"}</span>
+            </div>
+            <div class="wt-store-card__footer">
+              {ex.source_url && <a class="wt-store-btn wt-store-btn--primary" href={ex.source_url} target="_blank" rel="noopener">View Example Code</a>}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</section>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-wt-store-root]");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    const params = new URLSearchParams(window.location.search);
+    const searchInput = root.querySelector("[data-store-search]");
+    const sortSel = root.querySelector("[data-store-sort]");
+    const kindSel = root.querySelector("[data-store-kind]");
+    const countEl = root.querySelector("[data-store-count]");
+    const emptyEl = root.querySelector("[data-store-empty]");
+    const resetBtn = root.querySelector("[data-store-reset]");
+    const grid = root.querySelector("[data-store-grid]");
+    const pluginCards = [...root.querySelectorAll('[data-store-card="plugins"]')];
+    const audioCards = [...root.querySelectorAll('[data-store-card="audio"]')];
+    const exampleCards = [...root.querySelectorAll('[data-store-card="examples"]')];
+
+    const state = {
+      tab: params.get("tab") || "plugins",
+      q: params.get("q") || "",
+      platform: params.get("platform") || "all",
+      availability: params.get("availability") || "all",
+      runtime: params.get("runtime") || "all",
+      category: params.get("category") || "all",
+      kind: params.get("kind") || "all",
+      sort: params.get("sort") || "updated",
+    };
+
+    const syncUrl = () => {
+      const next = new URLSearchParams();
+      if (state.tab !== "plugins") next.set("tab", state.tab);
+      for (const [k, def] of [["q", ""], ["platform", "all"], ["availability", "all"], ["runtime", "all"], ["category", "all"], ["kind", "all"], ["sort", "updated"]]) {
+        if (state[k] && state[k] !== def) next.set(k, state[k]);
+      }
+      const qs = next.toString();
+      window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+    };
+
+    const setTab = (tab) => {
+      state.tab = ["plugins", "audio", "examples"].includes(tab) ? tab : "plugins";
+      root.querySelectorAll("[data-store-tab]").forEach((btn) => {
+        const active = btn.dataset.storeTab === state.tab;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+      root.querySelectorAll("[data-store-panel]").forEach((panel) => {
+        panel.hidden = panel.dataset.storePanel !== state.tab;
+      });
+      applyFilters();
+    };
+
+    const cmpVer = (a, b) => {
+      const pa = (a || "0").split(".").map((n) => parseInt(n, 10) || 0);
+      const pb = (b || "0").split(".").map((n) => parseInt(n, 10) || 0);
+      for (let i = 0; i < 3; i += 1) { if ((pb[i] || 0) !== (pa[i] || 0)) return (pb[i] || 0) - (pa[i] || 0); }
+      return 0;
+    };
+
+    const applyFilters = () => {
+      const tokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const matchTokens = (hay) => tokens.every((t) => hay.includes(t));
+
+      let visible = 0;
+      const sorted = [...pluginCards].sort((a, b) => {
+        if (state.sort === "name") return (a.dataset.name || "").localeCompare(b.dataset.name || "");
+        if (state.sort === "commits") return (Number(b.dataset.commits) || 0) - (Number(a.dataset.commits) || 0);
+        if (state.sort === "version") return cmpVer(a.dataset.version, b.dataset.version);
+        return (b.dataset.updated || "").localeCompare(a.dataset.updated || "") || (a.dataset.name || "").localeCompare(b.dataset.name || "");
+      });
+      for (const card of sorted) {
+        if (grid) grid.appendChild(card);
+        const ok = matchTokens(card.dataset.search || "")
+          && (state.platform === "all" || (card.dataset.platforms || "").split(",").includes(state.platform))
+          && (state.availability === "all" || card.dataset.availability === state.availability)
+          && (state.runtime === "all" || card.dataset.runtime === state.runtime)
+          && (state.category === "all" || card.dataset.category === state.category)
+          && (state.kind === "all" || card.dataset.kind === state.kind);
+        card.hidden = !ok;
+        if (ok) visible += 1;
+      }
+      for (const card of audioCards) card.hidden = !matchTokens(card.dataset.search || "");
+      for (const card of exampleCards) card.hidden = !matchTokens(card.dataset.search || "");
+
+      if (countEl) countEl.textContent = `Showing ${visible} of ${pluginCards.length} plugins`;
+      if (emptyEl) emptyEl.hidden = visible > 0;
+      const dirty = Boolean(state.q || state.platform !== "all" || state.availability !== "all" || state.runtime !== "all" || state.category !== "all" || state.kind !== "all");
+      if (resetBtn) resetBtn.hidden = !dirty;
+      root.querySelectorAll("[data-store-filter]").forEach((btn) => {
+        btn.classList.toggle("is-active", state[btn.dataset.storeFilter] === btn.dataset.value);
+      });
+      syncUrl();
+    };
+
+    if (searchInput) { searchInput.value = state.q; searchInput.addEventListener("input", () => { state.q = searchInput.value; applyFilters(); }); }
+    if (sortSel) { sortSel.value = state.sort; sortSel.addEventListener("change", () => { state.sort = sortSel.value; applyFilters(); }); }
+    if (kindSel) { kindSel.value = state.kind; kindSel.addEventListener("change", () => { state.kind = kindSel.value; applyFilters(); }); }
+    root.querySelectorAll("[data-store-tab]").forEach((btn) => btn.addEventListener("click", () => setTab(btn.dataset.storeTab)));
+    root.querySelectorAll("[data-store-filter]").forEach((btn) => btn.addEventListener("click", () => { state[btn.dataset.storeFilter] = btn.dataset.value; applyFilters(); }));
+    if (resetBtn) resetBtn.addEventListener("click", () => {
+      Object.assign(state, { q: "", platform: "all", availability: "all", runtime: "all", category: "all", kind: "all" });
+      if (searchInput) searchInput.value = "";
+      if (kindSel) kindSel.value = "all";
+      applyFilters();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {
+        e.preventDefault();
+        searchInput?.focus();
+      }
+    });
+    setTab(state.tab);
+  })();
+</script>

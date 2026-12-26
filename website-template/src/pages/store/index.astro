@@ -1,0 +1,41 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import WebsiteLayout from "../../layouts/WebsiteLayout.astro";
+import StoreMarketplace, { type StoreCatalogPayload } from "../../components/StoreMarketplace.astro";
+import { loadWebsiteConfig } from "../../lib/config";
+import "../../styles/store.css";
+
+const cfg = loadWebsiteConfig();
+const base = cfg.site.basePrefix || "";
+const catalogPath = path.resolve(process.cwd(), "public", "store", "catalog.json");
+
+let catalog: StoreCatalogPayload = {
+  counts: { plugins: 0, coreOs: 0, defaultOn: 0, optIn: 0, audioExtensions: 0, examples: 0 },
+  plugins: [],
+  audio_extensions: [],
+  examples: [],
+};
+if (fs.existsSync(catalogPath)) {
+  try {
+    catalog = JSON.parse(fs.readFileSync(catalogPath, "utf-8").replace(/^\uFEFF/, ""));
+  } catch {
+    // Keep empty fallback
+  }
+}
+const pageTitle = cfg.store?.title || `${cfg.site.title} Store`;
+const pageDesc = cfg.store?.subtitle || `Browse ${catalog.plugins.length} plugins, audio extensions, and SDK examples for ${cfg.site.title}.`;
+---
+
+<WebsiteLayout title={`${pageTitle} · ${cfg.site.title}`} description={pageDesc}>
+  {catalog.plugins.length > 0 ? (
+    <StoreMarketplace basePrefix={base} siteTitle={cfg.site.title} catalog={catalog} />
+  ) : (
+    <section class="wt-store-shell">
+      <div class="wt-store-empty">
+        <h1>Plugin Store</h1>
+        <p>No <code>plugins/repository.json</code> catalog was detected in this repository.</p>
+      </div>
+    </section>
+  )}
+</WebsiteLayout>

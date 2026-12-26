@@ -50,6 +50,8 @@ export function ingestWebsiteDocs({
   docsDest,
   publicDest,
   basePrefix,
+  siteUrl = "",
+  storeCfg = null,
   repoUrl,
   branch,
 }) {
@@ -228,12 +230,12 @@ export function ingestWebsiteDocs({
     });
   }
 
-  const refRes = extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix });
+  const refRes = extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix, siteUrl, storeCfg });
   for (const p of refRes.pages) {
     if (!pages.some((x) => x.slug === p.slug)) pages.push(p);
   }
   searchIndex.push(...refRes.searchIndex);
 
   pages.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
-  return { pages, searchIndex };
+  return { pages, searchIndex, storeMeta: refRes.storeMeta || null };
 }
