@@ -29,8 +29,30 @@ object WindowsToastBridge {
 
     @Volatile var focusAssistOverrideForTest: Boolean? = null
     @Volatile var winRtSenderOverrideForTest: ((String) -> Boolean)? = null
+    @Volatile private var nativeTransport: WinRtToastTransport? = null
     private val registeredAumids = ConcurrentHashMap.newKeySet<String>()
     private val actionCallbacks = ConcurrentHashMap<String, () -> Unit>()
+    private val replyCallbacks = ConcurrentHashMap<String, (String, String) -> Unit>()
+
+    /** Pluggable low-latency WinRT/COM Toast transport (e.g. Rust `omnidesk` sidecar). */
+    interface WinRtToastTransport {
+        fun sendToastXml(
+            toastXml: String,
+            appUserModelId: String,
+            tag: String,
+            group: String,
+            suppressPopup: Boolean,
+            expirationSeconds: Int?,
+        ): Boolean
+
+        fun updateProgress(tag: String, group: String, progress: Double, statusText: String, valueText: String): Boolean
+        fun removeToast(tag: String, group: String, appUserModelId: String): Boolean
+    }
+
+    /** Registers or clears a native WinRT Toast transport replacing PowerShell spawn overhead. */
+    fun setTransport(transport: WinRtToastTransport?) {
+        nativeTransport = transport
+    }
 
     private val shell32 by lazy { WindowsFfm.loadLibraryOrNull("shell32") }
     private val shQueryUserNotificationState by lazy {
@@ -97,6 +119,59 @@ object WindowsToastBridge {
         callback()
         return true
     }
+
+    /** Registers a callback invoked when a WinRT Toast delivers an action ID and optional inline reply text. */
+    fun registerReplyCallback(notificationKey: String, callback: (actionId: String, replyText: String) -> Unit) {
+        if (notificationKey.isNotBlank()) replyCallbacks[notificationKey] = callback
+    }
+
+    /** Dispatches an Action Center button or inline-reply activation to its registered handler. */
+    fun dispatchActionWithReply(notificationKey: String, actionId: String, replyText: String = ""): Boolean {
+        val cb = replyCallbacks[notificationKey]
+        if (cb != null) {
+            cb(actionId, replyText)
+            return true
+        }
+        return dispatchAction(notificationKey)
+    }
+
+    /** Builds a WinRT data-bound progress toast XML payload suitable for live updates. */
+    fun buildProgressToastXml(title: String, statusText: String, progress: Double, urlScheme: String = "faserf-app"): String {
+        val pct = progress.coerceIn(0.0, 1.0)
+        val pctStr = "${(pct * 100).toInt()}%"
+        return """<toast launch="${escapeXml(urlScheme)}://downloads"><visual><binding template="ToastGeneric"><text>${escapeXml(title.take(120))}</text><progress value="$pct" valueStringOverride="${escapeXml(pctStr)}" status="${escapeXml(statusText.take(80))}"/></binding></visual></toast>"""
+    }
+
+    /** Shows or updates a live progress toast (uses [nativeTransport] when present). */
+    fun showProgressToast(
+        tag: String,
+        group: String,
+        title: String,
+        statusText: String,
+        progress: Double,
+        appUserModelId: String = "FaserF.DesktopApp",
+        appLabel: String = "FaserF Desktop",
+    ): Boolean {
+        val xml = buildProgressToastXml(title, statusText, progress)
+        if (!WindowsFfm.isWindowsOs()) {
+            return winRtSenderOverrideForTest?.invoke(xml) ?: (nativeTransport?.sendToastXml(xml, appUserModelId, tag, group, true, null) ?: true)
+        }
+        return winRtSenderOverrideForTest?.invoke(xml)
+            ?: nativeTransport?.sendToastXml(xml, appUserModelId, tag, group, true, null)
+            ?: run {
+                ensureAppUserModelIdRegistered(appUserModelId, appLabel)
+                sendWinRtToast(xml, appUserModelId, tag, group, suppressPopup = true)
+            }
+    }
+
+    /** Pushes an in-place progress update to an active toast via [nativeTransport]. */
+    fun updateProgressToast(
+        tag: String,
+        group: String,
+        progress: Double,
+        statusText: String,
+        valueText: String = "${(progress.coerceIn(0.0, 1.0) * 100).toInt()}%",
+    ): Boolean = nativeTransport?.updateProgress(tag, group, progress.coerceIn(0.0, 1.0), statusText, valueText) ?: false
 
     fun queryFocusAssistBusy(): Boolean {
         focusAssistOverrideForTest?.let { return it }
@@ -245,17 +320,26 @@ object WindowsToastBridge {
         val tag = envelope.replaceTag.ifBlank { envelope.effectiveId }.take(64)
         val group = envelope.threadId.ifBlank { envelope.topic }.take(64)
         val sent = runCatching {
-            winRtSenderOverrideForTest?.invoke(xml) ?: run {
-                ensureAppUserModelIdRegistered(appUserModelId, appLabel)
-                sendWinRtToast(
-                    toastXml = xml,
-                    appUserModelId = appUserModelId,
-                    tag = tag,
-                    group = group,
-                    suppressPopup = envelope.windowsExtras?.suppressPopup == true || envelope.isSilentHud,
-                    expirationSeconds = envelope.durationSeconds.takeIf { it > 0 && envelope.androidExtras?.sticky != true },
+            winRtSenderOverrideForTest?.invoke(xml)
+                ?: nativeTransport?.sendToastXml(
+                    xml,
+                    appUserModelId,
+                    tag,
+                    group,
+                    envelope.windowsExtras?.suppressPopup == true || envelope.isSilentHud,
+                    envelope.durationSeconds.takeIf { it > 0 && envelope.androidExtras?.sticky != true },
                 )
-            }
+                ?: run {
+                    ensureAppUserModelIdRegistered(appUserModelId, appLabel)
+                    sendWinRtToast(
+                        toastXml = xml,
+                        appUserModelId = appUserModelId,
+                        tag = tag,
+                        group = group,
+                        suppressPopup = envelope.windowsExtras?.suppressPopup == true || envelope.isSilentHud,
+                        expirationSeconds = envelope.durationSeconds.takeIf { it > 0 && envelope.androidExtras?.sticky != true },
+                    )
+                }
         }.getOrDefault(false)
         if (!sent) fallbackTrayNotify(envelope.title, envelope.message)
         return true
@@ -296,7 +380,8 @@ object WindowsToastBridge {
     }
 
     fun removeToast(tag: String, group: String, appUserModelId: String = "FaserF.DesktopApp"): Boolean {
-        if (!WindowsFfm.isWindowsOs()) return true
+        if (!WindowsFfm.isWindowsOs()) return nativeTransport?.removeToast(tag, group, appUserModelId) ?: true
+        nativeTransport?.let { return it.removeToast(tag, group, appUserModelId) }
         val safeTag = tag.replace("'", "''").take(64)
         val safeGroup = group.replace("'", "''").take(64)
         val safeAumid = appUserModelId.replace("'", "''")
