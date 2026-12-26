@@ -371,6 +371,15 @@ def main(argv: list[str] | None = None) -> int:
         touched = sanitize_dir(args.directory, fix=not args.check)
         _print_json({"touched": touched, "check": args.check})
         return 1 if (args.check and touched) else 0
+    if args.cmd == "hooks":
+        from git_hooks_manager import hooks_status, install_repo_hooks
+
+        if args.action == "status":
+            _print_json(hooks_status(Path(args.repo)))
+            return 0
+        res = install_repo_hooks(Path(args.repo), force=args.force)
+        _print_json(res)
+        return 0 if res.get("ok") else 1
     return 1
 
 

@@ -2,7 +2,7 @@
  * FaserF AGY Suite v1.5 MCP App UI controller (8 tabs, FE->BE log bridge, opt-in GitHub Issue Reporter, @faserf/tokens v11).
  */
 export function bootSuiteApp(createBridge) {
-  const bridge = createBridge({ name: "FaserF AGY Suite", version: "1.6.0" });
+  const bridge = createBridge({ name: "FaserF AGY Suite", version: "1.7.0" });
   let state = null;
   let activeTab = "overview";
   let swarmSubTab = "control";

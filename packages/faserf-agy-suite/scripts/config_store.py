@@ -52,7 +52,7 @@ ALL_KNOWN_SKILLS: tuple[str, ...] = (
 def default_config() -> dict[str, Any]:
     """Return a clean default configuration dictionary."""
     return {
-        "version": "1.6.0",
+        "version": "1.7.0",
         "platform": "agy",
         "modules": {
             "memory": {"enabled": True, "sync_enabled": False, "learn_lessons": True},
@@ -180,6 +180,10 @@ def default_config() -> dict[str, Any]:
                 "compaction_threshold_kb": 550,
                 "compaction_cooldown_kb": 150,
                 "post_tool_audit_enabled": True,
+                "post_edit_guard_enabled": True,
+                "pre_commit_gate_enabled": True,
+                "protocol_413_guard_enabled": True,
+                "pull_rebase_nudge_enabled": True,
             },
             "workspace": {
                 "enabled": True,

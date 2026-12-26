@@ -277,4 +277,12 @@ def build_parser() -> argparse.ArgumentParser:
     up_sk = up_sub.add_parser("skip")
     up_sk.add_argument("version")
 
+    hk_p = sub.add_parser("hooks", help="Install or inspect managed git pre-commit/pre-push hooks")
+    hk_sub = hk_p.add_subparsers(dest="action", required=True)
+    hk_in = hk_sub.add_parser("install")
+    hk_in.add_argument("--repo", default=".")
+    hk_in.add_argument("--force", action="store_true")
+    hk_st = hk_sub.add_parser("status")
+    hk_st.add_argument("--repo", default=".")
+
     return p

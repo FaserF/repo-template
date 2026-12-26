@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import shlex
+from pathlib import Path
 from typing import Any
 
 from review_state import has_valid_swarm_handoff
@@ -21,7 +22,8 @@ _ROOT_OR_HOME_RE = re.compile(
     re.IGNORECASE,
 )
 _SHELL_SPLIT_RE = re.compile(r"\s*(?:&&|\|\||;|\||\n)\s*")
-_RANK = {"deny": 2, "force_ask": 1}
+_RANK = {"deny": 2, "force_ask": 1, "allow": 0}
+_READONLY_STASH_SUBS = frozenset({"list", "show"})
 
 
 def _pick_higher(cur: dict[str, str] | None, cand: dict[str, str] | None) -> dict[str, str] | None:
@@ -51,7 +53,12 @@ def _strip_wrappers(tokens: list[str]) -> list[str]:
     return tokens[idx:]
 
 
-def _eval_git_segment(tokens: list[str]) -> dict[str, str] | None:
+def _eval_git_segment(
+    tokens: list[str],
+    *,
+    protocol_413_guard_enabled: bool = True,
+    pull_rebase_nudge_enabled: bool = True,
+) -> dict[str, str] | None:
     i = 1
     while i < len(tokens) and tokens[i].startswith("-"):
         opt = tokens[i]
@@ -71,6 +78,30 @@ def _eval_git_segment(tokens: list[str]) -> dict[str, str] | None:
     sub = tokens[i].lower()
     rest = tokens[i + 1 :]
     flags = {t.lower() for t in rest if t.startswith("-")}
+
+    if protocol_413_guard_enabled:
+        if sub == "add":
+            has_all = "-a" in flags or "--all" in flags
+            has_dot = any(t in (".", "./") for t in rest if not t.startswith("-"))
+            if has_all or has_dot:
+                return {
+                    "decision": "deny",
+                    "reason": "Blocked by faserf-agy-suite (Protocol 413): stage only explicitly modified files instead of `git add -A`/`.`.",
+                }
+        if sub == "stash":
+            stash_pos = [t.lower() for t in rest if not t.startswith("-")]
+            if not stash_pos or stash_pos[0] not in _READONLY_STASH_SUBS:
+                return {
+                    "decision": "deny",
+                    "reason": "Blocked by faserf-agy-suite (Protocol 413): `git stash` is forbidden; keep work in explicit commits or worktrees.",
+                }
+    if pull_rebase_nudge_enabled and sub == "pull":
+        has_rebase = "--rebase" in flags or "-r" in flags or "--ff-only" in flags or any(f.startswith("--rebase=") for f in flags)
+        if not has_rebase:
+            return {
+                "decision": "allow",
+                "reason": "[faserf-agy-suite] Prefer `git pull --rebase` to keep linear history and avoid merge-commit noise.",
+            }
 
     if sub in _HOOKED_GIT_SUBS and ("--no-verify" in flags or any(re.match(r"^-[a-z]*n[a-z]*$", t) for t in rest if sub == "commit")):
         return {"decision": "deny", "reason": "Blocked by faserf-agy-suite: `--no-verify` bypasses deterministic git hooks."}
@@ -112,8 +143,13 @@ def _eval_rm_segment(tokens: list[str]) -> dict[str, str] | None:
     return None
 
 
-def evaluate_command(command_line: str) -> dict[str, str] | None:
-    """Evaluate a shell command string and return deny/force_ask or None if allowed."""
+def evaluate_command(
+    command_line: str,
+    *,
+    protocol_413_guard_enabled: bool = True,
+    pull_rebase_nudge_enabled: bool = True,
+) -> dict[str, str] | None:
+    """Evaluate a shell command string and return deny/force_ask/allow-hint or None."""
     cmd = str(command_line or "").strip()
     if not cmd:
         return None
@@ -134,14 +170,68 @@ def evaluate_command(command_line: str) -> dict[str, str] | None:
             continue
         exe = tokens[0].rsplit("/", 1)[-1].lower()
         if exe in ("git", "git.exe"):
-            worst = _pick_higher(worst, _eval_git_segment(tokens))
+            worst = _pick_higher(
+                worst,
+                _eval_git_segment(
+                    tokens,
+                    protocol_413_guard_enabled=protocol_413_guard_enabled,
+                    pull_rebase_nudge_enabled=pull_rebase_nudge_enabled,
+                ),
+            )
         elif exe in ("rm", "rmdir", "remove-item"):
             worst = _pick_higher(worst, _eval_rm_segment(tokens))
         elif exe in ("bash", "sh", "zsh", "dash") and "-c" in tokens:
             c_idx = tokens.index("-c")
             if c_idx + 1 < len(tokens):
-                worst = _pick_higher(worst, evaluate_command(tokens[c_idx + 1]))
+                worst = _pick_higher(
+                    worst,
+                    evaluate_command(
+                        tokens[c_idx + 1],
+                        protocol_413_guard_enabled=protocol_413_guard_enabled,
+                        pull_rebase_nudge_enabled=pull_rebase_nudge_enabled,
+                    ),
+                )
     return worst
+
+
+def extract_git_commit_cwd(command_line: str, default_cwd: str = "") -> Path | None:
+    """Return target repo path when command runs a real ``git commit``, else None."""
+    cur_cwd = Path(default_cwd) if default_cwd else Path.cwd()
+    for seg in _SHELL_SPLIT_RE.split(str(command_line or "")):
+        seg = seg.strip()
+        if not seg:
+            continue
+        try:
+            tokens = shlex.split(seg, posix=True)
+        except ValueError:
+            tokens = seg.split()
+        tokens = _strip_wrappers(tokens)
+        if not tokens:
+            continue
+        exe = tokens[0].rsplit("/", 1)[-1].lower()
+        if exe == "cd" and len(tokens) >= 2:
+            target = Path(tokens[1]).expanduser()
+            cur_cwd = target if target.is_absolute() else (cur_cwd / target)
+            continue
+        if exe in ("git", "git.exe"):
+            git_cwd = cur_cwd
+            i = 1
+            while i < len(tokens) and tokens[i].startswith("-"):
+                opt = tokens[i]
+                if opt == "-C" and i + 1 < len(tokens):
+                    t = Path(tokens[i + 1]).expanduser()
+                    git_cwd = t if t.is_absolute() else (git_cwd / t)
+                    i += 2
+                    continue
+                if opt in ("-c", "--git-dir", "--work-tree", "--namespace") and i + 1 < len(tokens):
+                    i += 2
+                    continue
+                i += 1
+            if i < len(tokens) and tokens[i].lower() == "commit":
+                rest = {t.lower() for t in tokens[i + 1 :]}
+                if "--dry-run" not in rest:
+                    return git_cwd
+    return None
 
 
 def evaluate_reviewer_or_swarm_call(

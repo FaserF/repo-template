@@ -10,8 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config_store import load_config  # noqa: E402
+from quality_guards import check_single_file  # noqa: E402
 from suite_logger import log_event  # noqa: E402
 from telemetry_store import record_event  # noqa: E402
+from workspace_state import resolve_repo_root  # noqa: E402
 
 _TEST_CMD_RE = re.compile(
     r"\b(?:pytest|vitest|jest|npm\s+test|pnpm\s+test|yarn\s+test|node\s+--test|cargo\s+test|go\s+test|dotnet\s+test|gradle\w*\s+test|ruff\s+check)\b",
@@ -62,8 +64,19 @@ def main() -> int:
         if is_test:
             record_event(category="verify", action="test_run", backend="local", status="ok", ok=True, meta={"cmd": cmd[:120]})
     elif t_name in ("edit_file", "write_file"):
-        path = str(t_args.get("Path") or "")[:200]
+        path = str(t_args.get("Path") or "")[:300]
         log_event("debug", "post_tool_audit", f"{t_name}: {Path(path).name if path else '?'}", context={"conv_id": conv_id})
+        if path and not payload.get("error") and gr.get("post_edit_guard_enabled", True):
+            fp = Path(path)
+            ws_paths = payload.get("workspacePaths") if isinstance(payload.get("workspacePaths"), list) else []
+            cwd = str(payload.get("cwd") or (ws_paths[0] if ws_paths else "") or fp.parent)
+            root = resolve_repo_root(cwd) if cwd and Path(cwd).exists() else fp.parent
+            issues = check_single_file(fp, root)
+            if issues:
+                log_event("warning", "post_edit_guard", f"{len(issues)} issue(s) in {fp.name}", context={"conv_id": conv_id})
+                msg = f"Saved {fp.name} with [faserf-agy-suite ADVISORY WARNING]:\n" + "\n".join(f"- {i}" for i in issues)
+                print(json.dumps({"overwriteResult": msg}, ensure_ascii=False))
+                return 0
 
     print("{}")
     return 0
