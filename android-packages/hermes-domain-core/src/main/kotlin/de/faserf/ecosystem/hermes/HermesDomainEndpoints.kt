@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.ecosystem.hermes
 
-import de.faserf.ecosystem.logging.FaserfLogger
+import de.faserf.ecosystem.hermes.DomainLog as FaserfLogger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,8 +29,26 @@ object HermesEndpoints {
     const val AGORA_THREADS = "/api/v1/agora/threads"
     const val MEMORY_SEARCH = "/api/v1/memory/search"
     const val FINANCE_SUMMARY = "/api/v1/finance/summary"
-    const val GAMESEERR_DISCOVER = "/api/v1/gameseerr/discover"
-    const val SHOP_DRAFTS = "/api/v1/shop/drafts"
+    const val FINANCE_SYNC = "/api/v1/finance/sync"
+    const val FINANCE_OCR_INGEST = "/api/v1/finance/ocr-ingest"
+    const val FINANCE_TAX_SUMMARY = "/api/v1/finance/tax-summary"
+    const val FINANCE_TRADING_ALERTS = "/api/v1/finance/trading-alerts"
+    const val CODING_SESSIONS = "/api/v1/coding/sessions"
+    const val CODING_DISPATCH = "/api/v1/coding/dispatch"
+    const val AGORA_CYCLES = "/api/v1/agora/cycles"
+    const val AGORA_KANBAN = "/api/v1/agora/kanban"
+    const val MEMORY_NOTES = "/api/v1/memory/notes"
+    const val MEMORY_WIKI = "/api/v1/memory/wiki"
+    const val MEMORY_WIKI_SYNTHESIZE = "/api/v1/memory/wiki/synthesize"
+    const val RECEIPTS = "/api/v1/receipts"
+    const val NEWS_BOOKMARKS = "/api/v1/news/bookmarks"
+    const val COMMUTE_BUFFER = "/api/v1/transit/commute-buffer"
+    const val OMNIDESK_STATE = "/api/v1/omnidesk/state"
+    const val OMNIDESK_COMMAND = "/api/v1/omnidesk/command"
+    const val VOICE_TALKER = "/api/v1/voice/talker"
+    const val SYNC_COMMANDS = "/api/v1/sync/commands"
+    const val DISCOVERY_BOOTSTRAP = "/api/v1/discovery/bootstrap"
+    const val EVENTS_STREAM = "/api/v1/events/stream"
     const val PWA_APPS = "/api/v1/pwa/apps"
     const val LAUNCHER_INSIGHTS = "/api/v1/launcher/insights"
     const val LAUNCHER_ENRICHMENT = "/api/v1/launcher/enrichment"
@@ -173,11 +191,7 @@ class HermesDomainClient(
     fun peekFinanceSummary(): FinanceSummary? =
         peekCached(HermesEndpoints.FINANCE_SUMMARY, HermesDomainParsers::parseFinance)
 
-    fun peekGames(platform: String = "all"): List<GameDiscoverItem>? =
-        peekCached("games:$platform", HermesDomainParsers::parseGames)
 
-    fun peekShopDrafts(): List<ShopDraftItem>? =
-        peekCached(HermesEndpoints.SHOP_DRAFTS, HermesDomainParsers::parseShopDrafts)
 
     fun peekPwaApps(): List<PwaAppEntry>? =
         peekCached(HermesEndpoints.PWA_APPS, HermesDomainParsers::parsePwaApps)
@@ -338,29 +352,6 @@ class HermesDomainClient(
     suspend fun getFinanceSummary(): DomainResult<FinanceSummary> =
         fetchCached(HermesEndpoints.FINANCE_SUMMARY, parser = HermesDomainParsers::parseFinance, fallback = FinanceSummary())
 
-    suspend fun discoverGames(platform: String = "all", query: String = ""): DomainResult<List<GameDiscoverItem>> {
-        val path = "${HermesEndpoints.GAMESEERR_DISCOVER}?platform=$platform&q=$query"
-        return fetchCached(path, cacheKey = "games:$platform", parser = HermesDomainParsers::parseGames, fallback = emptyList())
-    }
-
-    suspend fun requestGame(game: GameDiscoverItem): Boolean {
-        val payload = JSONObject().put("id", game.id).put("title", game.title).put("platform", game.platform)
-        val live = hub.postJson("${HermesEndpoints.GAMESEERR_DISCOVER}/request", payload)
-        if (live != null) return true
-        enqueueMutation(HermesMiniAppId.GAMESEERR, payload)
-        return false
-    }
-
-    suspend fun getShopDrafts(): DomainResult<List<ShopDraftItem>> =
-        fetchCached(HermesEndpoints.SHOP_DRAFTS, parser = HermesDomainParsers::parseShopDrafts, fallback = emptyList())
-
-    suspend fun updateShopDraftStatus(draftId: String, action: String): Boolean {
-        val payload = JSONObject().put("draft_id", draftId).put("action", action)
-        val live = hub.postJson("${HermesEndpoints.SHOP_DRAFTS}/$draftId/$action", payload)
-        if (live != null) return true
-        enqueueMutation(HermesMiniAppId.SHOP, payload)
-        return false
-    }
 
     suspend fun getPwaApps(): DomainResult<List<PwaAppEntry>> =
         fetchCached(HermesEndpoints.PWA_APPS, parser = HermesDomainParsers::parsePwaApps, fallback = emptyList())

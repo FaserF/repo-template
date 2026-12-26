@@ -188,25 +188,6 @@ data class FinanceSummary(
     val accounts: List<FinanceAccount> = emptyList(),
 )
 
-data class GameDiscoverItem(
-    val id: String,
-    val title: String,
-    val platform: String,
-    val genre: String = "",
-    val releaseYear: Int = 0,
-    val rating: Double = 0.0,
-    val status: String = "available",
-)
-
-data class ShopDraftItem(
-    val id: String,
-    val title: String,
-    val language: String = "EN",
-    val priceEur: Double = 0.0,
-    val status: String = "draft",
-    val qaScore: Int = 0,
-)
-
 data class OmniDeskState(
     val keyboardProfile: String = "Gaming",
     val pollingRateHz: Int = 8000,

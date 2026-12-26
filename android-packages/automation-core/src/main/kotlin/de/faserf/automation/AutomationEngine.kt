@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.automation
 
-import de.faserf.ecosystem.logging.FaserfLogger
+import de.faserf.ecosystem.hermes.DomainLog as FaserfLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

@@ -36,8 +36,6 @@ object VirtualAppRegistry {
     const val HERMES_TEAM_AGORA = "team_agora"
     const val HERMES_KNOWLEDGE_MEMORY = "knowledge_memory"
     const val HERMES_FINANCE = "finance"
-    const val HERMES_GAMESEERR = "gameseerr"
-    const val HERMES_SHOP_STUDIO = "shop_studio"
     const val HERMES_OMNIDESK = "omnidesk"
     const val HERMES_PWA_HOST = "pwa_host"
     const val PLUGIN_NEXSCORE = "nexscore"

@@ -80,6 +80,7 @@ interface PluginHttpClient {
         headers: Map<String, String> = emptyMap(),
         body: String? = null,
         timeoutMs: Long = 2_000L,
+        allowPrivateNetwork: Boolean = false,
     ): PluginHttpResponse
 }
 
@@ -97,8 +98,9 @@ class OkHttpPluginHttpClient(
         headers: Map<String, String>,
         body: String?,
         timeoutMs: Long,
+        allowPrivateNetwork: Boolean,
     ): PluginHttpResponse = withContext(Dispatchers.IO) {
-        PluginHttpSecurity.assertResolvedHostSafe(url)
+        PluginHttpSecurity.assertResolvedHostSafe(url, allowPrivateNetwork = allowPrivateNetwork)
         val client = baseClient.newBuilder()
             .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
             .followRedirects(false)
@@ -169,6 +171,7 @@ class InMemoryPluginScopedStorage(
 class SandboxedPluginRuntime(
     private val httpClient: PluginHttpClient = OkHttpPluginHttpClient(),
     private val limits: PluginExecutionLimits = PluginExecutionLimits(),
+    private val privateNetworkApprovedProvider: (String) -> Boolean = { false },
 ) {
     private val storages = ConcurrentHashMap<String, PluginScopedStorage>()
     private val rhinoSandbox = RhinoPluginSandbox(
@@ -178,6 +181,7 @@ class SandboxedPluginRuntime(
             maxHttpRequests = limits.maxHttpRequests,
             maxPayloadBytes = limits.maxPayloadBytes,
         ),
+        privateNetworkApprovedProvider = privateNetworkApprovedProvider,
     )
 
     fun storageFor(slug: String): PluginScopedStorage =
@@ -199,8 +203,9 @@ class SandboxedPluginRuntime(
         if (body != null && body.toByteArray(Charsets.UTF_8).size > limits.maxPayloadBytes) {
             throw PluginSecurityException("Request payload exceeds limit (${limits.maxPayloadBytes} bytes)")
         }
+        val allowPrivate = manifest.allowsPrivateNetworkAccess(privateNetworkApprovedProvider(manifest.slug))
         return withTimeout(limits.timeoutMs) {
-            httpClient.fetch(url, method, headers, body, limits.timeoutMs)
+            httpClient.fetch(url, method, headers, body, limits.timeoutMs, allowPrivateNetwork = allowPrivate)
         }
     }
 

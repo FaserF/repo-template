@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.ecosystem.ha
 
-import de.faserf.ecosystem.logging.FaserfLogger
+import de.faserf.ecosystem.hermes.DomainLog as FaserfLogger
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File

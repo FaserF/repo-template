@@ -49,6 +49,7 @@ data class StoredPluginConfig(
     val personalization: PluginPersonalizationOverride? = null,
     val schemaVersion: String = "2.0",
     val legacyMigrated: Boolean = false,
+    val privateNetworkApproved: Boolean = false,
     val updatedAtEpochMs: Long = 0L,
 )
 
@@ -130,6 +131,7 @@ class PluginConfigStore(
             personalization = personalization,
             schemaVersion = obj.optCleanString("schema_version") ?: defaultSchemaVersion,
             legacyMigrated = obj.optBoolean("legacy_migrated", false),
+            privateNetworkApproved = obj.optBoolean("private_network_approved", false),
             updatedAtEpochMs = obj.optLong("updated_at_epoch_ms", 0L),
         )
     }
@@ -142,6 +144,7 @@ class PluginConfigStore(
         legacyMigrated: Boolean = load(manifest).legacyMigrated,
         installed: Boolean = load(manifest).installed,
         platformOverrides: Map<String, Boolean> = load(manifest).platformOverrides,
+        privateNetworkApproved: Boolean = load(manifest).privateNetworkApproved,
     ): StoredPluginConfig {
         val secretKeys = manifest.allSecretKeys()
         val nonSecretOptions = LinkedHashMap<String, Any?>()
@@ -162,6 +165,7 @@ class PluginConfigStore(
             personalization = personalization,
             schemaVersion = manifest.schemaVersion,
             legacyMigrated = legacyMigrated,
+            privateNetworkApproved = privateNetworkApproved,
             updatedAtEpochMs = clockMs(),
         )
         writeAtomic(configFile(manifest.slug), storedToJson(stored, includeSecrets = false, secretKeys = secretKeys))
@@ -388,6 +392,14 @@ class PluginConfigStore(
         return true
     }
 
+    fun isPrivateNetworkApproved(manifest: PluginManifest): Boolean =
+        manifest.builtin || load(manifest).privateNetworkApproved
+
+    fun setPrivateNetworkApproved(manifest: PluginManifest, approved: Boolean): StoredPluginConfig {
+        val current = load(manifest)
+        return save(manifest, current.enabled, current.options, privateNetworkApproved = approved)
+    }
+
     private fun storedToJson(
         stored: StoredPluginConfig,
         includeSecrets: Boolean,
@@ -401,6 +413,7 @@ class PluginConfigStore(
             stored.platformOverrides.forEach { (k, v) -> put(k, v) }
         })
         put("legacy_migrated", stored.legacyMigrated)
+        put("private_network_approved", stored.privateNetworkApproved)
         put("updated_at_epoch_ms", stored.updatedAtEpochMs)
         put(
             "options",

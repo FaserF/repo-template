@@ -31,8 +31,6 @@ object VirtualAppLocalization {
             VirtualAppRegistry.HERMES_TEAM_AGORA -> R.string.vapp_hermes_agora_title
             VirtualAppRegistry.HERMES_KNOWLEDGE_MEMORY -> R.string.vapp_hermes_memory_title
             VirtualAppRegistry.HERMES_FINANCE -> R.string.vapp_hermes_finance_title
-            VirtualAppRegistry.HERMES_GAMESEERR -> R.string.vapp_hermes_gameseerr_title
-            VirtualAppRegistry.HERMES_SHOP_STUDIO -> R.string.vapp_hermes_shop_title
             VirtualAppRegistry.HERMES_OMNIDESK -> R.string.vapp_hermes_omnidesk_title
             VirtualAppRegistry.HERMES_PWA_HOST -> R.string.vapp_hermes_pwa_title
             else -> return app.title

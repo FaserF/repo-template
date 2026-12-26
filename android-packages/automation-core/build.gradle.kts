@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: MIT
 plugins {
-    id("faserf.android.library")
-}
-
-android {
-    namespace = "de.faserf.automation"
+    id("faserf.jvm.library")
 }
 
 dependencies {
-    api(project(":ecosystem-core"))
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.kotlinx.coroutines.android)
+    api(project(":hermes-domain-core"))
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.org.json)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

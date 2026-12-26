@@ -1,6 +1,6 @@
 package de.faserf.ecosystem.hermes
 
-import de.faserf.ecosystem.http.FaserfHttpPool
+import de.faserf.network.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -24,9 +24,7 @@ enum class HermesMiniAppId(val title: String, val group: String) {
     AGORA("Agora", "suite"),
     MEMORY("Memory", "suite"),
     NEWS("News", "suite"),
-    SHOP("Shop", "suite"),
     FINANCE("Finance", "suite"),
-    GAMESEERR("GameSeerr", "suite"),
     OMNIDESK("OmniDesk", "suite"),
     SETTINGS("Settings", "primary"),
 }
@@ -48,24 +46,21 @@ class HermesHubClient(
     private val baseUrlProvider: () -> String,
     private val tokenProvider: () -> String,
     private val http: OkHttpClient = FaserfHttpPool.client(connectTimeoutMs = 6_000, readTimeoutMs = 15_000),
+    val persistentOutbox: HermesPersistentOutbox = HermesPersistentOutbox(),
 ) {
-    private val outbox = ArrayDeque<HermesCommandItem>()
     private val jsonMedia = "application/json".toMediaType()
 
     @Synchronized
     fun enqueueOffline(item: HermesCommandItem) {
-        if (outbox.size >= 200) outbox.removeFirst()
-        outbox.addLast(item)
+        persistentOutbox.enqueue(item)
     }
 
     @Synchronized
-    fun pendingOfflineCount(): Int = outbox.size
+    fun pendingOfflineCount(): Int = persistentOutbox.size()
 
     @Synchronized
     fun drainOffline(): List<HermesCommandItem> {
-        val copy = outbox.toList()
-        outbox.clear()
-        return copy
+        return persistentOutbox.drainAll()
     }
 
     private fun req(path: String): Request.Builder? {

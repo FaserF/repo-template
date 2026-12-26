@@ -98,6 +98,7 @@ private class SandboxedContextFactory(
 class RhinoPluginSandbox(
     private val httpClient: PluginHttpClient = OkHttpPluginHttpClient(),
     private val limits: RhinoSandboxLimits = RhinoSandboxLimits(),
+    private val privateNetworkApprovedProvider: (String) -> Boolean = { false },
 ) {
     /** Invokes `homeShelves(ctx)` in the sandboxed JS plugin. */
     fun homeShelves(
@@ -202,6 +203,7 @@ class RhinoPluginSandbox(
                     throw PluginSecurityException("Exceeded max HTTP requests (${limits.maxHttpRequests})")
                 }
                 val opts = parseFetchOptions(callCx, callScope, fnArgs.getOrNull(1))
+                val allowPrivate = manifest.allowsPrivateNetworkAccess(privateNetworkApprovedProvider(manifest.slug))
                 val resp = runBlocking {
                     httpClient.fetch(
                         url = url,
@@ -209,6 +211,7 @@ class RhinoPluginSandbox(
                         headers = opts.headers,
                         body = opts.body,
                         timeoutMs = limits.timeoutMs,
+                        allowPrivateNetwork = allowPrivate,
                     )
                 }
                 if (resp.body.toByteArray(Charsets.UTF_8).size > limits.maxPayloadBytes) {
