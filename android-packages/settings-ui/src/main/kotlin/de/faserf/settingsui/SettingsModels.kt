@@ -213,6 +213,7 @@ data class SettingsSection(
     val keywords: List<String> = emptyList(),
     val available: Boolean = true,
     val unavailableReason: String? = null,
+    val categoryGroup: String? = null,
 )
 
 data class SettingsAccountHeader(
@@ -320,7 +321,7 @@ data class SettingsSchema(
 
 /**
  * Pure-JVM corner spec for Pixel Android 17 M3 Expressive segmented card groups
- * (28.dp outer corners, 6.dp inner corners, 2.dp item gap, 16.dp group gap).
+ * (24.dp outer corners, 4.dp inner corners, 2.dp item gap, 16.dp group gap).
  */
 data class SegmentedCornerRadiiDp(
     val topStart: Float,
@@ -330,8 +331,8 @@ data class SegmentedCornerRadiiDp(
 )
 
 object SettingsSegmentedShapeSpec {
-    const val OUTER_RADIUS_DP = 28f
-    const val INNER_RADIUS_DP = 6f
+    const val OUTER_RADIUS_DP = 24f
+    const val INNER_RADIUS_DP = 4f
     const val ITEM_GAP_DP = 2f
     const val GROUP_GAP_DP = 16f
 

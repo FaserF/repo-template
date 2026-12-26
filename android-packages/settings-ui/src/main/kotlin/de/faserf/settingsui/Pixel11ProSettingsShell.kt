@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,14 +36,16 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,9 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.faserf.designsystem.tokens.FaserfEco
 import de.faserf.designsystem.tokens.FaserfShapes
-import de.faserf.designsystem.tokens.FaserfTheme
 import de.faserf.designsystem.tokens.FaserfTypography
 import kotlinx.coroutines.CancellationException
 
@@ -82,45 +81,42 @@ fun Pixel11ProSettingsShell(
     rootTitle: String = "Settings",
     isDark: Boolean = true,
     oled: Boolean = false,
-    eco: FaserfEco = FaserfEco.APP,
-    useDynamicColor: Boolean = false,
+    useDynamicColor: Boolean = true,
     initialSectionId: String? = null,
     initialEntryId: String? = null,
     onExitRoot: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val useSystemDynamic = useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    if (useSystemDynamic) {
-        val dynamicScheme = remember(isDark, context) {
-            if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        MaterialTheme(
-            colorScheme = dynamicScheme,
-            typography = FaserfTypography,
-            shapes = FaserfShapes,
-        ) {
-            Pixel11ProSettingsContent(
-                schema = schema,
-                modifier = modifier,
-                rootTitle = rootTitle,
-                isDark = isDark,
-                initialSectionId = initialSectionId,
-                initialEntryId = initialEntryId,
-                onExitRoot = onExitRoot,
+    val colorScheme = remember(useSystemDynamic, isDark, oled, context) {
+        when {
+            useSystemDynamic && isDark -> dynamicDarkColorScheme(context).let {
+                if (oled) it.copy(background = androidx.compose.ui.graphics.Color.Black, surface = androidx.compose.ui.graphics.Color.Black, surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black) else it
+            }
+            useSystemDynamic -> dynamicLightColorScheme(context)
+            isDark && oled -> SettingsIconsAndPalette.PixelNeutralDarkScheme.copy(
+                background = androidx.compose.ui.graphics.Color.Black,
+                surface = androidx.compose.ui.graphics.Color.Black,
+                surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black,
             )
+            isDark -> SettingsIconsAndPalette.PixelNeutralDarkScheme
+            else -> SettingsIconsAndPalette.PixelNeutralLightScheme
         }
-    } else {
-        FaserfTheme(eco = eco, darkTheme = isDark, oled = oled) {
-            Pixel11ProSettingsContent(
-                schema = schema,
-                modifier = modifier,
-                rootTitle = rootTitle,
-                isDark = isDark,
-                initialSectionId = initialSectionId,
-                initialEntryId = initialEntryId,
-                onExitRoot = onExitRoot,
-            )
-        }
+    }
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = FaserfTypography,
+        shapes = FaserfShapes,
+    ) {
+        Pixel11ProSettingsContent(
+            schema = schema,
+            modifier = modifier,
+            rootTitle = rootTitle,
+            isDark = isDark,
+            initialSectionId = initialSectionId,
+            initialEntryId = initialEntryId,
+            onExitRoot = onExitRoot,
+        )
     }
 }
 
@@ -179,52 +175,68 @@ private fun Pixel11ProSettingsContent(
     }
     BackHandler(enabled = navStack.isAtRoot && onExitRoot != null) { onExitRoot?.invoke() }
 
+    val subBarBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+
     Scaffold(
         modifier = modifier
             .fillMaxSize()
+            .then(if (!navStack.isAtRoot) Modifier.nestedScroll(subBarBehavior.nestedScrollConnection) else Modifier)
             .graphicsLayer {
-                val scale = 1f - (backProgress * 0.05f)
+                val scale = 1f - (backProgress * 0.04f)
                 scaleX = scale
                 scaleY = scale
             },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
             if (navStack.isAtRoot) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(
-                            start = if (onExitRoot != null) 8.dp else 16.dp,
-                            end = 16.dp,
-                            top = 10.dp,
-                            bottom = 8.dp,
-                        ),
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
                 ) {
-                    if (onExitRoot != null) {
-                        IconButton(onClick = onExitRoot) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                tint = MaterialTheme.colorScheme.onSurface,
+                    if (searchQuery.isEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        ) {
+                            if (onExitRoot != null) {
+                                IconButton(onClick = onExitRoot, modifier = Modifier.size(36.dp)) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                Spacer(Modifier.width(4.dp))
+                            }
+                            Text(
+                                text = rootTitle,
+                                fontSize = 32.sp,
+                                lineHeight = 38.sp,
+                                fontWeight = FontWeight.Normal,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                     PixelSearchPill(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
-                        modifier = Modifier.weight(1f),
+                        accountHeader = schema.accountHeader,
+                        isDark = isDark,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             } else {
-                TopAppBar(
+                LargeTopAppBar(
                     title = {
                         Text(
                             text = resolvedFrame?.title ?: rootTitle,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Normal,
                         )
                     },
                     navigationIcon = {
@@ -232,6 +244,7 @@ private fun Pixel11ProSettingsContent(
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
                         }
                     },
+                    scrollBehavior = subBarBehavior,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -266,40 +279,35 @@ private fun Pixel11ProSettingsContent(
                         onOpenChoice = { activeChoice = it },
                     )
                 } else if (activeFrame == null) {
+                    val visibleCategories = remember(orderedSections) {
+                        orderedSections.filter { section ->
+                            section.groups.any { group ->
+                                group.entries.any { it.isVisibleOn(SettingsFormFactor.PHONE) }
+                            }
+                        }
+                    }
+                    val grouped = remember(visibleCategories) {
+                        visibleCategories.groupBy { SettingsIconsAndPalette.inferCategoryGroup(it) }
+                    }
                     LazyColumn(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
                         verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.GROUP_GAP_DP.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        val header = schema.accountHeader
-                        if (header != null) {
-                            item(key = "account_header") {
-                                PixelAccountHeaderChip(header = header, isDark = isDark)
-                            }
-                        }
-                        val switcher = schema.deviceSwitcher
-                        if (switcher != null && switcher.devices.size > 1) {
-                            item(key = "device_switcher") {
-                                SettingsDeviceSwitcherBar(deviceSwitcher = switcher, isTv = false)
-                            }
-                        }
-                        val visibleCategories = orderedSections.filter { section ->
-                            section.groups.any { group ->
-                                group.entries.any { it.isVisibleOn(SettingsFormFactor.PHONE) }
-                            }
-                        }
-                        item(key = "categories_group") {
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                visibleCategories.forEachIndexed { index, section ->
-                                    PixelCategoryCard(
-                                        section = section,
-                                        shape = SettingsIconsAndPalette.segmentedShape(index, visibleCategories.size),
-                                        isDark = isDark,
-                                        onClick = { navStack = navStack.pushSection(section) },
-                                    )
+                        grouped.forEach { (groupKey, sectionsInGroup) ->
+                            item(key = "cat_group_$groupKey") {
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    sectionsInGroup.forEachIndexed { index, section ->
+                                        PixelCategoryCard(
+                                            section = section,
+                                            shape = SettingsIconsAndPalette.segmentedShape(index, sectionsInGroup.size),
+                                            isDark = isDark,
+                                            onClick = { navStack = navStack.pushSection(section) },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -348,22 +356,24 @@ private fun Pixel11ProSettingsContent(
 private fun PixelSearchPill(
     query: String,
     onQueryChange: (String) -> Unit,
+    accountHeader: SettingsAccountHeader?,
+    isDark: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-        modifier = modifier.fillMaxWidth().height(54.dp),
+        modifier = modifier.fillMaxWidth().height(52.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 18.dp),
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp),
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(12.dp))
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -371,7 +381,7 @@ private fun PixelSearchPill(
                     Text(
                         text = stringResource(R.string.settings_search_hint),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 16.sp,
+                        fontSize = 15.5.sp,
                     )
                 }
                 BasicTextField(
@@ -380,77 +390,29 @@ private fun PixelSearchPill(
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 16.sp,
+                        fontSize = 15.5.sp,
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PixelAccountHeaderChip(
-    header: SettingsAccountHeader,
-    isDark: Boolean,
-) {
-    val (bg, tint) = SettingsIconsAndPalette.tintPair(SettingsTone.PRIMARY, isDark)
-    val resolvedName = header.displayName.takeIf {
-        it.isNotBlank() && !it.equals("Android TV", ignoreCase = true)
-    } ?: Build.MODEL?.takeIf { it.isNotBlank() } ?: "Phone"
-    val resolvedInitials = if (
-        header.displayName.equals("Android TV", ignoreCase = true) || header.initials.isBlank()
-    ) {
-        resolvedName.take(2).uppercase()
-    } else {
-        header.initials.take(2).uppercase()
-    }
-    Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .then(if (header.onClick != null) Modifier.clickable(onClick = header.onClick) else Modifier),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(40.dp).clip(CircleShape).background(bg),
-            ) {
-                Text(resolvedInitials, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(resolvedName, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                Text(
-                    text = "${header.subtitle} · ${header.deviceLabel}",
-                    fontSize = 13.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            header.badge?.let { badge ->
-                Spacer(Modifier.width(10.dp))
-                val (badgeBg, badgeTint) = SettingsIconsAndPalette.tintPair(badge.tone, isDark)
-                Surface(shape = RoundedCornerShape(999.dp), color = badgeBg) {
-                    Text(
-                        text = badge.label,
-                        color = badgeTint,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
+            } else if (accountHeader != null) {
+                val (bg, tint) = SettingsIconsAndPalette.tintPair(SettingsTone.PRIMARY, isDark)
+                val initials = accountHeader.initials.takeIf { it.isNotBlank() }?.take(2)?.uppercase()
+                    ?: accountHeader.displayName.take(2).uppercase().ifBlank { "FX" }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(bg)
+                        .then(if (accountHeader.onClick != null) Modifier.clickable(onClick = accountHeader.onClick) else Modifier),
+                ) {
+                    Text(initials, color = tint, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                 }
             }
         }

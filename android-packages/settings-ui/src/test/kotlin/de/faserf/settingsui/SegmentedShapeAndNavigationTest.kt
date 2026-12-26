@@ -8,25 +8,25 @@ import org.junit.Test
 
 class SegmentedShapeAndNavigationTest {
     @Test
-    fun `segmented card corners match 28dp outer and 6dp inner spec`() {
+    fun `segmented card corners match 24dp outer and 4dp inner spec`() {
         val single = SettingsSegmentedShapeSpec.cornersFor(index = 0, count = 1)
-        assertEquals(28f, single.topStart, 0.001f)
-        assertEquals(28f, single.bottomEnd, 0.001f)
+        assertEquals(24f, single.topStart, 0.001f)
+        assertEquals(24f, single.bottomEnd, 0.001f)
 
         val first = SettingsSegmentedShapeSpec.cornersFor(index = 0, count = 3)
-        assertEquals(28f, first.topStart, 0.001f)
-        assertEquals(28f, first.topEnd, 0.001f)
-        assertEquals(6f, first.bottomStart, 0.001f)
-        assertEquals(6f, first.bottomEnd, 0.001f)
+        assertEquals(24f, first.topStart, 0.001f)
+        assertEquals(24f, first.topEnd, 0.001f)
+        assertEquals(4f, first.bottomStart, 0.001f)
+        assertEquals(4f, first.bottomEnd, 0.001f)
 
         val middle = SettingsSegmentedShapeSpec.cornersFor(index = 1, count = 3)
-        assertEquals(6f, middle.topStart, 0.001f)
-        assertEquals(6f, middle.bottomEnd, 0.001f)
+        assertEquals(4f, middle.topStart, 0.001f)
+        assertEquals(4f, middle.bottomEnd, 0.001f)
 
         val last = SettingsSegmentedShapeSpec.cornersFor(index = 2, count = 3)
-        assertEquals(6f, last.topStart, 0.001f)
-        assertEquals(28f, last.bottomStart, 0.001f)
-        assertEquals(28f, last.bottomEnd, 0.001f)
+        assertEquals(4f, last.topStart, 0.001f)
+        assertEquals(24f, last.bottomStart, 0.001f)
+        assertEquals(24f, last.bottomEnd, 0.001f)
     }
 
     @Test

@@ -9,15 +9,15 @@ export interface SettingsSectionProps {
 
 export function SettingsSection({ title, description, icon, children }: SettingsSectionProps) {
   return (
-    <section className="space-y-2.5">
-      <div className="px-1">
-        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--secondary-text-color)]">
+    <section className="space-y-2">
+      <div className="px-4">
+        <h3 className="flex items-center gap-2 text-[0.8125rem] font-medium tracking-wide text-[var(--faserf-accent-text,var(--secondary-text-color))]">
           {icon}
           <span>{title}</span>
         </h3>
-        {description && <p className="mt-0.5 text-[11px] text-[var(--secondary-text-color)] opacity-80">{description}</p>}
+        {description && <p className="mt-0.5 text-xs text-[var(--secondary-text-color)] opacity-80">{description}</p>}
       </div>
-      <div className="divide-y divide-[var(--faserf-glass-border)] overflow-hidden rounded-2xl border border-[var(--faserf-glass-border)] bg-[var(--faserf-glass-bg)] backdrop-blur-xl">
+      <div className="flex flex-col gap-[2px] overflow-hidden rounded-[24px] [&>*]:bg-[var(--faserf-settings-card,var(--faserf-surface,#1d2025))] [&>*:first-child]:rounded-t-[24px] [&>*:last-child]:rounded-b-[24px] [&>*]:rounded-[4px]">
         {children}
       </div>
     </section>
@@ -32,10 +32,10 @@ export interface SettingRowProps {
 
 export function SettingRow({ title, subtitle, right }: SettingRowProps) {
   return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3">
+    <div className="flex items-center justify-between gap-4 px-4 py-3 transition-colors hover:brightness-105">
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold text-[var(--primary-text-color)]">{title}</div>
-        {subtitle && <div className="text-xs text-[var(--secondary-text-color)]">{subtitle}</div>}
+        <div className="truncate text-[1rem] leading-5 font-normal text-[var(--primary-text-color,#e6e8ee)]">{title}</div>
+        {subtitle && <div className="mt-0.5 line-clamp-2 text-[0.8125rem] leading-[1.0625rem] text-[var(--secondary-text-color,#a7aebc)]">{subtitle}</div>}
       </div>
       <div className="shrink-0">{right}</div>
     </div>

@@ -47,9 +47,7 @@ import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.adaptive.AdaptiveViewportMetrics
 import de.faserf.designsystem.adaptive.FoldableHingePosture
 import de.faserf.designsystem.adaptive.rememberAdaptiveViewportMetrics
-import de.faserf.designsystem.tokens.FaserfEco
 import de.faserf.designsystem.tokens.FaserfShapes
-import de.faserf.designsystem.tokens.FaserfTheme
 import de.faserf.designsystem.tokens.FaserfTypography
 import kotlinx.coroutines.CancellationException
 
@@ -65,7 +63,7 @@ fun AdaptiveFaserfSettingsHost(
     modifier: Modifier = Modifier,
     title: String = "Settings",
     isDark: Boolean = true,
-    followSystemTheme: Boolean = false,
+    followSystemTheme: Boolean = true,
     isTv: Boolean = detectIsTelevision(LocalContext.current),
     initialSectionId: String? = null,
     initialEntryId: String? = null,
@@ -85,35 +83,25 @@ fun AdaptiveFaserfSettingsHost(
     if (viewport.supportsTwoPaneDetail) {
         val context = LocalContext.current
         val useDynamic = followSystemTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        if (useDynamic) {
-            val scheme = remember(resolvedDark, context) {
-                if (resolvedDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        val scheme = remember(useDynamic, resolvedDark, context) {
+            when {
+                useDynamic && resolvedDark -> dynamicDarkColorScheme(context)
+                useDynamic -> dynamicLightColorScheme(context)
+                resolvedDark -> SettingsIconsAndPalette.PixelNeutralDarkScheme
+                else -> SettingsIconsAndPalette.PixelNeutralLightScheme
             }
-            MaterialTheme(colorScheme = scheme, typography = FaserfTypography, shapes = FaserfShapes) {
-                AdaptiveTwoPaneSettingsContent(
-                    schema = schema,
-                    viewport = viewport,
-                    title = title,
-                    isDark = resolvedDark,
-                    initialSectionId = initialSectionId,
-                    initialEntryId = initialEntryId,
-                    modifier = modifier,
-                    onExit = onExit,
-                )
-            }
-        } else {
-            FaserfTheme(eco = FaserfEco.APP, darkTheme = resolvedDark, oled = false) {
-                AdaptiveTwoPaneSettingsContent(
-                    schema = schema,
-                    viewport = viewport,
-                    title = title,
-                    isDark = resolvedDark,
-                    initialSectionId = initialSectionId,
-                    initialEntryId = initialEntryId,
-                    modifier = modifier,
-                    onExit = onExit,
-                )
-            }
+        }
+        MaterialTheme(colorScheme = scheme, typography = FaserfTypography, shapes = FaserfShapes) {
+            AdaptiveTwoPaneSettingsContent(
+                schema = schema,
+                viewport = viewport,
+                title = title,
+                isDark = resolvedDark,
+                initialSectionId = initialSectionId,
+                initialEntryId = initialEntryId,
+                modifier = modifier,
+                onExit = onExit,
+            )
         }
     } else {
         Pixel11ProSettingsShell(

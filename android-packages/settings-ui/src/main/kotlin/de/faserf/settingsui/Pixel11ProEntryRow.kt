@@ -70,7 +70,7 @@ internal fun PixelCategoryCard(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -80,7 +80,7 @@ internal fun PixelCategoryCard(
                     imageVector = SettingsIconsAndPalette.iconFor(section.iconKey),
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
             Spacer(Modifier.width(14.dp))
@@ -88,7 +88,8 @@ internal fun PixelCategoryCard(
                 Text(
                     text = section.title,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -96,10 +97,10 @@ internal fun PixelCategoryCard(
                 if (!section.subtitle.isNullOrBlank()) {
                     Text(
                         text = section.subtitle,
-                        fontSize = 13.5.sp,
-                        lineHeight = 18.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 17.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -229,7 +230,7 @@ private fun PixelEntryCard(
                 },
             ),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -239,7 +240,7 @@ private fun PixelEntryCard(
                         imageVector = SettingsIconsAndPalette.iconFor(entry.iconKey),
                         contentDescription = null,
                         tint = iconTint,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Spacer(Modifier.width(14.dp))
@@ -247,7 +248,8 @@ private fun PixelEntryCard(
                     Text(
                         text = entry.title,
                         fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Normal,
                         color = if (entry is SettingsEntry.Action && entry.destructive) {
                             MaterialTheme.colorScheme.error
                         } else {
@@ -260,8 +262,8 @@ private fun PixelEntryCard(
                     if (subtitle.isNotBlank()) {
                         Text(
                             text = subtitle,
-                            fontSize = 13.5.sp,
-                            lineHeight = 18.sp,
+                            fontSize = 13.sp,
+                            lineHeight = 17.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
