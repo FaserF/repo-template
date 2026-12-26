@@ -110,7 +110,7 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
 }
 
 _ARCHETYPE_PILLARS: dict[str, tuple[str, ...]] = {
-    "ha-config": ("ha-live-ops", "security-guard", "bugs-logic-flow", "efficiency-power", "docs-readme", "ci-tests-coverage"),
+    "ha-config": ("ha-live-ops", "security-guard", "bugs-logic-flow", "efficiency-power", "feature-parity", "docs-readme", "ci-tests-coverage"),
     "ha-integration": ("ha-integration-live-ops", "ui-ux-motion", "security-guard", "bugs-logic-flow", "efficiency-power", "feature-parity", "docs-readme", "ci-tests-coverage"),
     "jellyfin-plugin": ("jellyfin-live-ops", "security-guard", "bugs-logic-flow", "efficiency-power", "feature-parity", "docs-readme", "ci-tests-coverage"),
     "android-app": CORE_PILLARS,
@@ -236,7 +236,7 @@ def select_pillars_for_profile(
         base = list(_ARCHETYPE_PILLARS[repo_type])
         if repo_type == "ha-integration" and not has_ui and "ui-ux-motion" in base:
             base = [p for p in base if p != "ui-ux-motion"]
-        if repo_type == "jellyfin-plugin" and has_ui and "ui-ux-motion" not in base:
+        if repo_type in ("jellyfin-plugin", "ha-config") and has_ui and "ui-ux-motion" not in base:
             base.insert(1, "ui-ux-motion")
         if "android-app" in archetypes and android_live_on and "android-live-ops" not in base:
             base.append("android-live-ops")

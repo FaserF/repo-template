@@ -77,7 +77,8 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
     balanced_files = _iter_repo_files(root)
     mono = detect_monorepo_details(root, balanced_files)
     has_ui = (
-        any((root / d).is_dir() for d in ("frontend", "web", "ui"))
+        any((root / d).is_dir() for d in ("frontend", "web", "ui", "dashboards", "themes"))
+        or (root / "ui-lovelace.yaml").is_file()
         or (root / "packages" / "faserf-agy-suite" / "ui").is_dir()
         or ext_type == "android-app"
         or (has_ha and has_ha_custom_ui(root))
@@ -164,6 +165,8 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
         else:
             cmds.extend(["./gradlew testDebugUnitTest", "./gradlew lintDebug"])
     elif repo_type == "ha-config":
+        if (root / "scripts" / "validate_automations.py").is_file():
+            cmds.append("python3 scripts/validate_automations.py")
         cmds.extend(["ha core check (via ssh ha or MCPHub)"])
     elif has_pyproject:
         cmds.extend(["ruff check .", "pytest --cov --cov-report=term-missing"])
@@ -322,6 +325,11 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
         if dep_block:
             for match in _RUNTIME_TEST_DEP_RE.finditer(dep_block.group(1)):
                 _add_hit(buckets["bugs-logic-flow"], "pyproject.toml", 0, f"test/lint package in runtime dependencies: {match.group(1)}")
+
+    if prof.get("repo_type") == "ha-config" or "ha-config" in (prof.get("archetypes") or []):
+        from swarm_review_ha import scan_ha_config_repo
+
+        scan_ha_config_repo(root, buckets)
 
     ratio = round(test_count / max(1, src_count), 2)
     if src_count >= 5 and test_count == 0:

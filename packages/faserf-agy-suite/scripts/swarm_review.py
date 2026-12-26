@@ -16,6 +16,8 @@ from swarm_review_context import (
     build_pillar_context_bundle,
     verify_review_outputs,
 )
+from swarm_review_gates import build_decision_gate
+from swarm_review_ha import run_ha_live_sync_audit
 from swarm_review_profiles import (
     ALL_PILLARS,
     HYBRID_OFFLOAD_PILLARS,
@@ -103,7 +105,7 @@ def plan_swarm_review(
     repo_path: str | Path = ".",
     *,
     pillars: str | list[str] | None = "all",
-    mode: str = "autopilot",
+    mode: str = "",
     force_fswarm_mode: str = "",
     cfg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -111,7 +113,13 @@ def plan_swarm_review(
     active_cfg = cfg or load_config()
     root = Path(repo_path).resolve()
     sr_cfg = active_cfg.get("modules", {}).get("swarm_review", {})
+    req_mode = (mode or str(sr_cfg.get("default_mode") or "autopilot")).strip() or "autopilot"
     profile = detect_repo_profile(root)
+    arch_override = str(sr_cfg.get("archetype_override") or "").strip()
+    if arch_override and arch_override != "auto":
+        profile["repo_type"] = arch_override
+        if arch_override not in (profile.get("archetypes") or []):
+            profile["archetypes"] = [arch_override, *(profile.get("archetypes") or [])]
     selected, skipped = select_pillars_for_profile(profile, pillars, cfg=active_cfg)
     signals = scan_repo_signals(root, profile)
     fswarm_mode = resolve_execution_mode(active_cfg, force_mode=force_fswarm_mode)
@@ -126,13 +134,20 @@ def plan_swarm_review(
     detected_surfaces = max(len(profile.get("subprojects") or {}), len(profile.get("archetypes") or []))
     ci_sig = signals.get("ci-tests-coverage") or {}
     total_code_files = int(ci_sig.get("src_files") or 0) + int(ci_sig.get("test_files") or 0)
-    eff_mode = mode
+    eff_mode = req_mode
     candidate_shards = _build_surface_shards(profile, worker_prefix)
-    if mode == "autopilot" and (
+    if req_mode == "autopilot" and (
         detected_surfaces >= auto_threshold
         or (total_code_files >= auto_file_threshold and len(candidate_shards) >= 2)
     ):
         eff_mode = "deep-sharded"
+    decision_gate = build_decision_gate(signals, eff_mode)
+    live_sync_report: dict[str, Any] | None = None
+    if eff_mode == "live-sync-audit" and profile.get("repo_type") == "ha-config":
+        live_sync_report = run_ha_live_sync_audit(root, live_adapters.get("ha") or {})
+        if live_sync_report.get("warnings"):
+            for warn in live_sync_report["warnings"]:
+                signals.setdefault("ha-live-ops", {"hits": []})["hits"].append(f"live-config: {warn}")
     surface_shards = candidate_shards if eff_mode == "deep-sharded" else []
 
     use_pane = bool(sr_cfg.get("write_swarm_pane", True))
@@ -197,8 +212,10 @@ def plan_swarm_review(
     rl_chain = [s for s in (rl_cfg.get("fallback_chain") or []) if isinstance(s, dict) and s.get("backend")]
 
     return {
-        "ok": True, "repo": str(root), "repo_profile": profile, "mode": eff_mode, "requested_mode": mode, "fswarm_mode": fswarm_mode,
+        "ok": True, "repo": str(root), "repo_profile": profile, "mode": eff_mode, "requested_mode": req_mode, "fswarm_mode": fswarm_mode,
         "surface_shards": surface_shards,
+        "decision_gate": decision_gate,
+        "live_sync_report": live_sync_report,
         "worker_prefix": worker_prefix, "is_external_repo": is_external, "hybrid_offload_pillars": offload_pillars,
         "pillars": selected, "skipped_pillars": skipped, "live_adapters": live_adapters,
         "live_prechecks": build_live_prechecks(profile, live_adapters),

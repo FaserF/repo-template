@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import os
 import re
 import socket
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("faserf_agy_suite.host_topology")
 
 CACHE_PATH = Path("/tmp/agy_host_topology.json")
+CACHE_SCHEMA_VERSION = 2
 CACHE_TTL_S = 600
 _KEY_DESTINATIONS = (
     "/root/GitHub",
@@ -39,6 +42,24 @@ def _strip_user(target: str) -> str:
     if ":" in raw and raw.count(":") == 1:
         raw = raw.split(":", 1)[0]
     return raw.strip("[] ")
+
+
+def _is_ip_literal(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+        return True
+    except ValueError:
+        return False
+
+
+def _sanitize_aliases(raw_aliases: Iterable[Any]) -> set[str]:
+    clean: set[str] = set()
+    for item in raw_aliases:
+        tok = str(item or "").strip().lower()
+        if not tok or tok.isdigit():
+            continue
+        clean.add(tok)
+    return clean
 
 
 def _parse_mountinfo() -> list[dict[str, Any]]:
@@ -94,10 +115,12 @@ def detect_local_topology(*, force_refresh: bool = False) -> dict[str, Any]:
             cached = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
             if (
                 isinstance(cached, dict)
+                and cached.get("schema_version") == CACHE_SCHEMA_VERSION
                 and time.time() - float(cached.get("checked_at", 0)) < CACHE_TTL_S
                 and cached.get("agy_node") == os.getenv("AGY_NODE", "").strip().lower()
                 and cached.get("hostname") == (os.getenv("HOSTNAME") or socket.gethostname()).strip().lower()
             ):
+                cached["self_aliases"] = sorted(_sanitize_aliases(cached.get("self_aliases") or ()))
                 return cached
         except (OSError, ValueError, TypeError) as exc:
             logger.debug("Topology cache read skipped: %s", exc)
@@ -116,14 +139,17 @@ def detect_local_topology(*, force_refresh: bool = False) -> dict[str, Any]:
     for cand in (hostname, agy_node, host_ssh_target):
         if cand:
             aliases.add(cand)
-            if "." in cand:
-                aliases.add(cand.split(".", 1)[0])
+            if "." in cand and not _is_ip_literal(cand):
+                short = cand.split(".", 1)[0]
+                if short and not short.isdigit():
+                    aliases.add(short)
     if agy_node:
         aliases.add(f"{agy_node}-worker")
     if hostname.endswith("-worker"):
         aliases.add(hostname[: -len("-worker")])
 
     topo: dict[str, Any] = {
+        "schema_version": CACHE_SCHEMA_VERSION,
         "in_docker": in_docker,
         "hostname": hostname,
         "agy_node": agy_node,
@@ -149,11 +175,12 @@ def _matches_self_alias(candidate: str, aliases: set[str], agy_node: str) -> boo
         return False
     if norm in aliases:
         return True
-    short = norm.split(".", 1)[0]
-    if short in aliases:
-        return True
-    if agy_node and (short == agy_node or short == f"{agy_node}-worker"):
-        return True
+    if not _is_ip_literal(norm):
+        short = norm.split(".", 1)[0]
+        if short and not short.isdigit() and short in aliases:
+            return True
+        if agy_node and (short == agy_node or short == f"{agy_node}-worker"):
+            return True
     return False
 
 
@@ -162,13 +189,15 @@ def is_self_target(
     cfg: dict[str, Any] | None = None,
     *,
     topo: dict[str, Any] | None = None,
+    extra_targets: Iterable[str] = (),
 ) -> bool:
     """Return True if an SSH host alias, hostname, or IP refers to the current host."""
     data = topo if topo is not None else detect_local_topology()
-    aliases = {str(a).strip().lower() for a in data.get("self_aliases") or () if str(a).strip()}
+    aliases = _sanitize_aliases(data.get("self_aliases") or ())
     agy_node = str(data.get("agy_node") or "").strip().lower()
-    if _matches_self_alias(target, aliases, agy_node):
-        return True
+    for cand in (target, *extra_targets):
+        if _matches_self_alias(cand, aliases, agy_node):
+            return True
     if not cfg:
         return False
     target_norm = _strip_user(target)
