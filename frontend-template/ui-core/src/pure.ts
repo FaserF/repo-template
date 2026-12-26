@@ -9,6 +9,7 @@ export * from "./charts-core";
 export * from "./logger";
 export * from "./palette-extractor";
 export * from "./ambient-ribbon";
+export * from "./ambient-feed";
 export * from "./spoiler-veil";
 export * from "./motion";
 export * from "./redactor";

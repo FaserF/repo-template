@@ -33,9 +33,15 @@ from .routing import (
     select_delivery_plan,
     should_deliver_silently,
 )
+from .surface_feed import (
+    MAX_STATUS_PILLS,
+    project_ambient_surface_feed,
+    redact_notice_for_shared_screen,
+)
 
 __all__ = [
     "FALLBACK_POLICIES",
+    "MAX_STATUS_PILLS",
     "PARSE_MODES",
     "TARGET_SURFACES",
     "TRIAGE_TIERS",
@@ -50,6 +56,8 @@ __all__ = [
     "PresenceAttentionState",
     "SurfaceTarget",
     "plan_unacknowledged_escalation",
+    "project_ambient_surface_feed",
+    "redact_notice_for_shared_screen",
     "select_delivery_plan",
     "send_emergency_telegram_fallback",
     "serialize_for_companion",

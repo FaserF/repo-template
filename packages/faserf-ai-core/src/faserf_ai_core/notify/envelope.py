@@ -20,7 +20,7 @@ from .serializers import (
     serialize_for_webpush,
 )
 
-TRIAGE_TIERS: tuple[str, ...] = ("normal", "digest", "urgent")
+TRIAGE_TIERS: tuple[str, ...] = ("silent", "ambient", "normal", "digest", "urgent", "critical")
 PARSE_MODES: tuple[str, ...] = ("HTML", "Markdown", "PlainText")
 TTS_POLICIES: tuple[str, ...] = ("never", "urgent_only", "attention_aware", "always")
 TARGET_SURFACES: tuple[str, ...] = (
@@ -58,6 +58,11 @@ _ENVELOPE_ALLOWED_KEYS: frozenset[str] = frozenset(
         "actions",
         "copy_buttons",
         "media_url",
+        "camera_entity_id",
+        "snapshot_url",
+        "privacy_redacted_summary",
+        "source_surface",
+        "expires_at_ms",
         "show_caption_above_media",
         "effect",
         "tts_policy",
@@ -157,6 +162,11 @@ class NotificationEnvelope:
     actions: tuple[NotifyActionSpec, ...] = ()
     copy_buttons: tuple[CopyButtonSpec, ...] = ()
     media_url: str | None = None
+    camera_entity_id: str | None = None
+    snapshot_url: str | None = None
+    privacy_redacted_summary: str | None = None
+    source_surface: str | None = None
+    expires_at_ms: int | None = None
     show_caption_above_media: bool = False
     effect: str | None = None
     tts_policy: str = "never"
@@ -198,6 +208,11 @@ class NotificationEnvelope:
                 {"label": c.label, "copy_text": c.copy_text} for c in self.copy_buttons
             ],
             "media_url": self.media_url,
+            "camera_entity_id": self.camera_entity_id,
+            "snapshot_url": self.snapshot_url,
+            "privacy_redacted_summary": self.privacy_redacted_summary,
+            "source_surface": self.source_surface,
+            "expires_at_ms": self.expires_at_ms,
             "show_caption_above_media": self.show_caption_above_media,
             "effect": self.effect,
             "tts_policy": self.tts_policy,
@@ -253,6 +268,11 @@ class NotificationEnvelope:
                 for c in (data.get("copy_buttons") or ())
             ),
             media_url=data.get("media_url"),
+            camera_entity_id=data.get("camera_entity_id"),
+            snapshot_url=data.get("snapshot_url"),
+            privacy_redacted_summary=data.get("privacy_redacted_summary"),
+            source_surface=data.get("source_surface"),
+            expires_at_ms=int(data["expires_at_ms"]) if data.get("expires_at_ms") is not None else None,
             show_caption_above_media=bool(data.get("show_caption_above_media", False)),
             effect=data.get("effect"),
             tts_policy=str(data.get("tts_policy") or "never"),

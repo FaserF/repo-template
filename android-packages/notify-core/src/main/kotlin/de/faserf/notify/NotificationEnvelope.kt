@@ -97,6 +97,11 @@ data class NotificationEnvelope(
     val expandableDetails: String = "",
     val accentHex: String = "",
     val mediaUrl: String = "",
+    val cameraEntityId: String = "",
+    val snapshotUrl: String = "",
+    val privacyRedactedSummary: String = "",
+    val sourceSurface: String = "",
+    val expiresAtMs: Long = 0L,
     val url: String = "",
     val callbackUrl: String = "",
     val channel: String = "alerts",
@@ -124,7 +129,23 @@ data class NotificationEnvelope(
     val effectiveId: String get() = replaceTag.ifBlank { id }
     val effectiveSnoozeTopic: String get() = snoozeTopic.trim().ifBlank { topic.trim().ifBlank { "general" } }
     val isSilentHud: Boolean get() = silent || triageTier == TriageTier.SILENT
+    val isUrgentOrCritical: Boolean get() = triageTier == TriageTier.URGENT || triageTier == TriageTier.CRITICAL
+    val isMessagingTopic: Boolean
+        get() = topic.equals("comms", true) || topic.equals("messaging", true) || topic.equals("chat", true) ||
+            channel.contains("chat", true) || channel.contains("message", true)
     val allowSnooze: Boolean get() = !isSilentHud && (triageTier == TriageTier.AMBIENT || triageTier == TriageTier.NORMAL || triageTier == TriageTier.DIGEST)
+
+    fun isExpired(nowMs: Long): Boolean = expiresAtMs > 0L && expiresAtMs <= nowMs
+
+    fun redactedForSharedScreen(livingRoomPrivacy: Boolean): NotificationEnvelope {
+        if (!livingRoomPrivacy || !isMessagingTopic) return this
+        val count = maxOf(occurrenceCount, badgeCount ?: 1).coerceAtLeast(1)
+        val safeSummary = privacyRedactedSummary.trim().ifBlank {
+            if (count == 1) "1 new message" else "$count new messages"
+        }
+        val safeTitle = badge.trim().ifBlank { title.trim() }.ifBlank { "Messages" }
+        return copy(title = safeTitle, message = safeSummary, expandableDetails = "")
+    }
     val resolvedAccentHex: String
         get() = accentHex.ifBlank {
             when (triageTier) {
@@ -142,7 +163,10 @@ data class NotificationEnvelope(
         put("topic", topic).put("snooze_topic", snoozeTopic).put("title", title).put("message", message).put("badge", badge)
         put("occurrence_count", occurrenceCount.coerceAtLeast(1)).put("triage_tier", triageTier.wireName)
         put("silent", isSilentHud).put("expandable_details", expandableDetails).put("accent_hex", accentHex)
-        put("media_url", mediaUrl).put("url", url).put("callback_url", callbackUrl).put("channel", channel)
+        put("media_url", mediaUrl).put("camera_entity_id", cameraEntityId).put("snapshot_url", snapshotUrl)
+        put("privacy_redacted_summary", privacyRedactedSummary).put("source_surface", sourceSurface)
+        if (expiresAtMs > 0L) put("expires_at_ms", expiresAtMs)
+        put("url", url).put("callback_url", callbackUrl).put("channel", channel)
         put("position", position).put("duration_s", durationSeconds).put("timestamp_ms", timestampMs)
         put("post_system_notification", postSystemNotification)
         put("source", source.wireName).put("source_device_id", sourceDeviceId).put("source_package", sourcePackage)
@@ -196,6 +220,11 @@ data class NotificationEnvelope(
                 expandableDetails = obj.str("expandable_details", "expandableDetails", "details"),
                 accentHex = obj.str("accent_hex", "accentHex"),
                 mediaUrl = obj.str("media_url", "mediaUrl"),
+                cameraEntityId = obj.str("camera_entity_id", "cameraEntityId"),
+                snapshotUrl = obj.str("snapshot_url", "snapshotUrl"),
+                privacyRedactedSummary = obj.str("privacy_redacted_summary", "privacyRedactedSummary"),
+                sourceSurface = obj.str("source_surface", "sourceSurface"),
+                expiresAtMs = obj.optLong("expires_at_ms", obj.optLong("expiresAtMs", 0L)).coerceAtLeast(0L),
                 url = obj.optString("url").trim(),
                 callbackUrl = obj.str("callback_url", "callbackUrl"),
                 channel = obj.optString("channel").trim().ifBlank { "alerts" },

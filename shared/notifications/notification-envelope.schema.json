@@ -95,6 +95,11 @@
       "items": { "$ref": "#/$defs/copy_button_spec" }
     },
     "media_url": { "type": ["string", "null"] },
+    "camera_entity_id": { "type": ["string", "null"] },
+    "snapshot_url": { "type": ["string", "null"] },
+    "privacy_redacted_summary": { "type": ["string", "null"] },
+    "source_surface": { "type": ["string", "null"] },
+    "expires_at_ms": { "type": ["integer", "null"], "minimum": 0 },
     "show_caption_above_media": { "type": "boolean", "default": false },
     "effect": { "type": ["string", "null"] },
     "tts_policy": {
