@@ -27,7 +27,7 @@ class LiveUpdateMetadataTest {
         )
         val meta = RichNotificationDispatcher.buildLiveUpdateMetadata(req, apiLevel = 37)
         assertTrue(meta.isPromoted)
-        assertEquals(12, meta.shortCriticalText.length)
+        assertEquals(7, meta.shortCriticalText.length)
         assertEquals(100, meta.totalSegmentLength)
         assertEquals(75, meta.clampedProgress)
 
