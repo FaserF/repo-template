@@ -11,7 +11,6 @@ enum class RelayAction(val wireName: String) {
     BRUTE_FORCE_HELP("brute_force_help"),
     LAUNCH_SANDBOX("launch_sandbox"),
     SAP_ADMIN("sap_admin"),
-    GPO_POLICIES("policies"),
     ;
 
     companion object {
@@ -102,20 +101,6 @@ sealed interface RelaySapSpec {
         val executablePath: String? = null,
     ) : RelaySapSpec
 }
-
-data class WindowsGpoPolicyEntry(
-    val scope: String,
-    val keyPath: String,
-    val name: String,
-    val valueType: String,
-    val value: String,
-)
-
-data class WindowsGpoPolicySnapshot(
-    val hklmPolicies: List<WindowsGpoPolicyEntry> = emptyList(),
-    val hkcuPolicies: List<WindowsGpoPolicyEntry> = emptyList(),
-    val enforcedKeys: Set<String> = emptySet(),
-)
 
 data class BinaryHeaderInspection(
     val filePath: String,

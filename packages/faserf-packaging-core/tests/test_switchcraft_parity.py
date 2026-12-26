@@ -24,7 +24,6 @@ from faserf_packaging.clients.gist_sync import (
     build_issueops_switch_contribution,
     redact_secrets,
 )
-from faserf_packaging.clients.graph_exchange import GraphExchangeClient
 from faserf_packaging.clients.graph_intune import GraphIntuneClient
 from faserf_packaging.clients.winget_client import (
     WingetClient,
@@ -181,10 +180,10 @@ def test_osv_non_pypi_ecosystem_and_jwt_permissions() -> None:
     perms = GraphIntuneClient.verify_token_permissions(f"hdr.{payload_b64}.sig")
     assert perms["valid_jwt"] is True
     assert "DeviceManagementApps.ReadWrite.All" in perms["roles"]
-    assert "Mail.Send" in perms["missing_recommended"]
+    assert "DeviceManagementConfiguration.ReadWrite.All" in perms["missing_recommended"]
 
 
-def test_winget_offline_fallback_and_export_and_exchange_graph() -> None:
+def test_winget_offline_fallback_and_export() -> None:
     def fail_handler(_m: str, _u: str, _kw: dict[str, Any]) -> _FakeResp:
         raise ConnectionError("offline")
 
@@ -193,23 +192,6 @@ def test_winget_offline_fallback_and_export_and_exchange_graph() -> None:
     assert any(h.package_identifier == "7zip.7zip" and h.source == "offline_catalog" for h in hits)
     exported = build_winget_export_json(["7zip.7zip", "Git.Git", "7zip.7zip"])
     assert len(exported["Sources"][0]["Packages"]) == 2
-
-    def ex_handler(method: str, url: str, _kw: dict[str, Any]) -> _FakeResp:
-        if method == "GET" and url.endswith("/users"):
-            return _FakeResp({"value": [{"id": "u1", "mail": "a@example.org"}]})
-        if method == "GET" and url.endswith("/mailboxSettings"):
-            return _FakeResp({"userPurpose": "shared"})
-        if method == "GET" and url.endswith("/mailFolders"):
-            return _FakeResp({"value": [{"displayName": "Inbox", "totalItemCount": 12}]})
-        if method == "POST" and url.endswith("/groups"):
-            return _FakeResp({"id": "g1", "displayName": "Helpdesk"})
-        return _FakeResp({"id": "u1", "mail": "a@example.org"})
-
-    ex = GraphExchangeClient(http_session=_FakeSession(ex_handler))
-    assert len(ex.list_mailboxes("tok")) == 1
-    details = ex.get_mailbox_details("tok", "a@example.org")
-    assert details["settings"]["userPurpose"] == "shared"
-    assert ex.create_group_mailbox("tok", display_name="Helpdesk", mail_nickname="helpdesk")["id"] == "g1"
 
 
 def test_gist_sync_redaction_issueops_ai_and_cli(capsys: pytest.CaptureFixture[str]) -> None:

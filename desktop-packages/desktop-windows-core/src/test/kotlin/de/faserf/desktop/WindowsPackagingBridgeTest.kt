@@ -311,20 +311,19 @@ class WindowsPackagingBridgeTest {
         )
         assertEquals(
             listOf(
-                "NwSapSetupAdmin.exe", "/create",
-                "/source=C:\\SAP\\Server", "/target=C:\\SAP\\Out\\client.exe",
-                "/package=SAPGUI,BI_AddOn", "/silent",
+                "NwSapSetupAdmin.exe", "/CreateSFU:C:\\SAP\\Out\\client.exe",
+                "/Package:SAPGUI,BI_AddOn", "/Source=C:\\SAP\\Server", "/Silent",
             ),
             singleArgs,
         )
         assertEquals(
-            listOf("NwSapSetupAdmin.exe", "/merge", "/source=C:\\SAP\\Patch", "/target=C:\\SAP\\Server"),
+            listOf("NwSapSetupAdmin.exe", "/UpdateServer", "/dest=C:\\SAP\\Server", "/source=C:\\SAP\\Patch", "/Silent"),
             WindowsPackagingBridge.buildNwSapSetupAdminArgs(
                 command = SapPackageCommand.MergeUpdates("C:\\SAP\\Patch", "C:\\SAP\\Server"),
             ),
         )
         assertEquals(
-            listOf("NwSapSetupAdmin.exe", "/listpackages", "/server=C:\\SAP\\Server"),
+            listOf("NwSapSetupAdmin.exe", "/checkserver", "/server=C:\\SAP\\Server"),
             WindowsPackagingBridge.buildNwSapSetupAdminArgs(
                 command = SapPackageCommand.ListPackages("C:\\SAP\\Server"),
             ),
@@ -341,7 +340,7 @@ class WindowsPackagingBridgeTest {
         val runner = FakeCommandRunner()
         val bridge = WindowsPackagingBridge(commandRunner = runner, isWindows = true)
         assertTrue(bridge.runNwSapSetupAdmin(SapPackageCommand.ListPackages("C:\\SAP\\Server")) is PackagingResult.Ok)
-        assertEquals(listOf("NwSapSetupAdmin.exe", "/listpackages", "/server=C:\\SAP\\Server"), runner.calls.single().first)
+        assertEquals(listOf("NwSapSetupAdmin.exe", "/checkserver", "/server=C:\\SAP\\Server"), runner.calls.single().first)
     }
 
     private fun assertThrowsIllegalArgument(block: () -> Unit) {
