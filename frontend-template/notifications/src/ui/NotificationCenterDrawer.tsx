@@ -78,7 +78,7 @@ export function NotificationCenterDrawer({
           ) : visible.map((env) => (
             <div key={env.mesh_dedup_key ?? env.id} style={{ padding: 14, borderRadius: 16, background: 'rgba(22, 31, 48, 0.85)', border: '1px solid rgba(255,255,255,0.1)' }}>
               <div style={{ fontSize: 10.5, fontWeight: 700, color: '#38BDF8', letterSpacing: 0.5, marginBottom: 4 }}>
-                {(env.source ?? 'native').toUpperCase()}{env.badge ? ` · ${env.badge}` : ''}{env.sync_state === 'dismissed_ai' ? ' · AI SOFT-DISMISSED' : ''}
+                {(env.source ?? 'native').toUpperCase()}{env.badge ? ` · ${env.badge}` : ''}{env.source_capabilities?.access_mode === 'read_only' ? ' · READ-ONLY' : ''}{env.sync_state === 'dismissed_ai' ? ' · AI SOFT-DISMISSED' : ''}
               </div>
               {env.title ? <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{env.title}</div> : null}
               <div style={{ fontSize: 13, color: '#CBD5E1' }}>{env.message}</div>
@@ -103,10 +103,10 @@ export function NotificationCenterDrawer({
                   <button type="button" onClick={() => onRestore?.(env)} style={{ padding: '5px 10px', borderRadius: 8, background: '#38BDF8', color: '#0B1220', fontWeight: 700, border: 'none', cursor: 'pointer', fontSize: 12 }}>Restore</button>
                 ) : (
                   <>
-                    {(env.actions ?? []).slice(0, 2).map((act) => (
+                    {env.source_capabilities?.access_mode !== 'read_only' ? (env.actions ?? []).slice(0, 2).map((act) => (
                       <button key={act.id} type="button" onClick={() => onAction?.(env, act)} style={{ padding: '5px 10px', borderRadius: 8, background: 'rgba(56,189,248,0.2)', color: '#F1F5F9', border: '1px solid #38BDF8', cursor: 'pointer', fontSize: 12 }}>{act.label}</button>
-                    ))}
-                    <button type="button" onClick={() => onDismiss?.(env)} style={{ padding: '5px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.08)', color: '#CBD5E1', border: 'none', cursor: 'pointer', fontSize: 12 }}>Dismiss</button>
+                    )) : null}
+                    <button type="button" onClick={() => onDismiss?.(env)} style={{ padding: '5px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.08)', color: '#CBD5E1', border: 'none', cursor: 'pointer', fontSize: 12 }}>{env.source_capabilities?.access_mode === 'read_only' ? 'Archive' : 'Dismiss'}</button>
                   </>
                 )}
               </div>

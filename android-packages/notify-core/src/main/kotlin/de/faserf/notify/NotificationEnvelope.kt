@@ -114,6 +114,8 @@ data class NotificationEnvelope(
     val source: NotificationSource = NotificationSource.NATIVE,
     val sourceDeviceId: String = "",
     val sourcePackage: String = "",
+    val sourcePluginId: String = "",
+    val sourceCapabilities: NotificationSourceCapabilities? = null,
     val meshDedupKey: String = "",
     val originOsKeys: Map<String, String> = emptyMap(),
     val syncState: SyncState = SyncState.ACTIVE,
@@ -170,6 +172,8 @@ data class NotificationEnvelope(
         put("position", position).put("duration_s", durationSeconds).put("timestamp_ms", timestampMs)
         put("post_system_notification", postSystemNotification)
         put("source", source.wireName).put("source_device_id", sourceDeviceId).put("source_package", sourcePackage)
+        put("source_plugin_id", sourcePluginId)
+        if (sourceCapabilities != null) put("source_capabilities", sourceCapabilities.toJson())
         put("mesh_dedup_key", meshDedupKey).put("sync_state", syncState.wireName)
         put("dismissed_at_ms", dismissedAtMs).put("dismissed_expires_at_ms", dismissedExpiresAtMs)
         put("origin_os_keys", JSONObject(originOsKeys))
@@ -237,6 +241,8 @@ data class NotificationEnvelope(
                 source = NotificationSource.fromWire(obj.optString("source")),
                 sourceDeviceId = obj.str("source_device_id", "sourceDeviceId"),
                 sourcePackage = obj.str("source_package", "sourcePackage"),
+                sourcePluginId = obj.str("source_plugin_id", "sourcePluginId"),
+                sourceCapabilities = (obj.optJSONObject("source_capabilities") ?: obj.optJSONObject("sourceCapabilities"))?.let(NotificationSourceCapabilities::fromJson),
                 meshDedupKey = obj.str("mesh_dedup_key", "meshDedupKey"),
                 originOsKeys = originMap,
                 syncState = SyncState.fromWire(obj.str("sync_state", "syncState")),

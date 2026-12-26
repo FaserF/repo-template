@@ -91,6 +91,7 @@ interface LauncherPlugin {
     fun connectorFacet(): ConnectorInterfaceProvider? = null
     fun automationFacet(): AutomationProvider? = null
     fun notificationAssistantFacet(): NotificationAssistantProvider? = null
+    fun notificationSourceFacet(): NotificationSourceProvider? = null
 }
 
 /**

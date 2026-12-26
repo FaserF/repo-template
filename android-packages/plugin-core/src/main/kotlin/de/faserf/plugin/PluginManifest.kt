@@ -15,6 +15,7 @@ enum class PluginKind(val wireName: String) {
     SYSTEM_FEATURE("system_feature"),
     HYBRID("hybrid"),
     AUTONOMOUS_ASSISTANT("autonomous_assistant"),
+    NOTIFICATION_SOURCE("notification_source"),
     ;
 
     companion object {

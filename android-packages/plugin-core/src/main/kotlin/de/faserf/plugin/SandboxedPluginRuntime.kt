@@ -35,6 +35,9 @@ enum class PluginHook(val wireName: String) {
     ON_NOTIFICATION_TRIAGE("onNotificationTriage"),
     ON_ASSISTANT_JOB("onAssistantJob"),
     ON_REFLEX_FEEDBACK("onReflexFeedback"),
+    ON_NOTIFICATION_SOURCE_POLL("onNotificationSourcePoll"),
+    ON_NOTIFICATION_SOURCE_ACT("onNotificationSourceAct"),
+    ON_NOTIFICATION_SOURCE_DISMISS("onNotificationSourceDismiss"),
 }
 
 /**
@@ -341,6 +344,24 @@ class SandboxedPluginRuntime(
                 listOf(context),
                 storage,
                 listOf("onConnectorCards"),
+            )
+            PluginHook.ON_NOTIFICATION_TRIAGE -> rhinoSandbox.invokeFunction(
+                manifest, source, "onNotificationTriage", listOf(context), storage, listOf("triageNotification"),
+            )
+            PluginHook.ON_ASSISTANT_JOB -> rhinoSandbox.invokeFunction(
+                manifest, source, "onAssistantJob", listOf(context), storage, listOf("runAssistantJob"),
+            )
+            PluginHook.ON_REFLEX_FEEDBACK -> rhinoSandbox.invokeFunction(
+                manifest, source, "onReflexFeedback", listOf(context), storage, listOf("reflexFeedback"),
+            )
+            PluginHook.ON_NOTIFICATION_SOURCE_POLL -> rhinoSandbox.invokeFunction(
+                manifest, source, "onNotificationSourcePoll", listOf(context), storage, listOf("pollNotifications"),
+            )
+            PluginHook.ON_NOTIFICATION_SOURCE_ACT -> rhinoSandbox.invokeFunction(
+                manifest, source, "onNotificationSourceAct", listOf(context), storage, listOf("executeRemoteAction"),
+            )
+            PluginHook.ON_NOTIFICATION_SOURCE_DISMISS -> rhinoSandbox.invokeFunction(
+                manifest, source, "onNotificationSourceDismiss", listOf(context), storage, listOf("dismissRemote"),
             )
         }
         return result.getOrThrow()

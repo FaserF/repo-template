@@ -24,6 +24,19 @@
     },
     "source_device_id": { "type": ["string", "null"] },
     "source_package": { "type": ["string", "null"] },
+    "source_plugin_id": { "type": ["string", "null"] },
+    "source_capabilities": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "access_mode": { "type": "string", "enum": ["read_only", "full_access"], "default": "full_access" },
+        "can_dismiss_remote": { "type": "boolean", "default": true },
+        "can_inline_reply": { "type": "boolean", "default": false },
+        "can_execute_actions": { "type": "boolean", "default": true },
+        "can_mark_read": { "type": "boolean", "default": true },
+        "can_configure": { "type": "boolean", "default": true }
+      }
+    },
     "sync_state": {
       "type": "string",
       "enum": ["active", "ai_digest", "snoozed", "dismissed_ai", "dismissed_user"],

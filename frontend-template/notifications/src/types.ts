@@ -1,4 +1,14 @@
 export type NotificationSource = 'native' | 'ha' | 'redroid' | 'windows' | 'hub' | 'wellbeing' | 'system';
+export type NotificationAccessMode = 'read_only' | 'full_access';
+
+export interface NotificationSourceCapabilities {
+  access_mode: NotificationAccessMode;
+  can_dismiss_remote: boolean;
+  can_inline_reply: boolean;
+  can_execute_actions: boolean;
+  can_mark_read: boolean;
+  can_configure?: boolean;
+}
 export type TriageTier = 'silent' | 'ambient' | 'normal' | 'digest' | 'urgent' | 'critical';
 export type SyncState = 'active' | 'ai_digest' | 'snoozed' | 'dismissed_ai' | 'dismissed_user';
 export type EscalationTier = 'ambient' | 'standard' | 'nagging' | 'critical_overlay';
@@ -78,6 +88,8 @@ export interface NotificationEnvelope {
   source?: NotificationSource;
   source_device_id?: string;
   source_package?: string;
+  source_plugin_id?: string;
+  source_capabilities?: NotificationSourceCapabilities | null;
   mesh_dedup_key?: string;
   origin_os_keys?: Record<string, string>;
   sync_state?: SyncState;

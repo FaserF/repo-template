@@ -14,6 +14,7 @@ object PluginFacetNames {
     const val CONNECTOR = "connector"
     const val AUTOMATION = "automation"
     const val NOTIFICATION_ASSISTANT = "notification_assistant"
+    const val NOTIFICATION_SOURCE = "notification_source"
 }
 
 /**
