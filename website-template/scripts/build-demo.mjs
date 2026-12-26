@@ -121,7 +121,10 @@ export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
       if (!relSub || relSub.includes("..") || relSub.endsWith(".html")) continue;
       const routeDir = path.join(demoOut, relSub);
       fs.mkdirSync(routeDir, { recursive: true });
-      fs.copyFileSync(demoIndex, path.join(routeDir, "index.html"));
+      const targetIndex = path.join(routeDir, "index.html");
+      if (!fs.existsSync(targetIndex)) {
+        fs.copyFileSync(demoIndex, targetIndex);
+      }
     }
   }
   const routes = normalizedRoutes.length ? normalizedRoutes : ["/demo/"];
