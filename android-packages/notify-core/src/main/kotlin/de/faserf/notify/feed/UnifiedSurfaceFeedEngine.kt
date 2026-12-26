@@ -202,7 +202,7 @@ object UnifiedSurfaceFeedEngine {
         } else {
             null
         }
-        val finalPills = buildList {
+        val finalPills = buildList<AmbientStatusPill> {
             statusPills.forEach { if (it.label.isNotBlank() && none { existing -> existing.label == it.label }) add(it) }
             val fp = fleetPillLabel.trim()
             if (toggles.showFleetPill && fp.isNotBlank() && none { it.label == fp }) {
