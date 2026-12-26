@@ -60,6 +60,15 @@ def build_preflight_plan(
                 repo_root,
             )
         )
+    hygiene = repo_root / "scripts" / "check_python_hygiene.py"
+    if matrix["is_python"] and hygiene.is_file():
+        steps.append(
+            (
+                "Python Hygiene Guard",
+                [sys.executable, str(hygiene), "--repo-root", str(repo_root)],
+                repo_root,
+            )
+        )
     if matrix["is_python"] and (repo_root / "tests").is_dir():
         pytest_cmd = [sys.executable, "-m", "pytest", "tests/"]
         if tier == "short":

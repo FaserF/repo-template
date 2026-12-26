@@ -283,14 +283,22 @@ def detect_matrix(
                     "requirements_test.txt",
                     "app",
                     "backend",
+                    "server",
                 )
             )
         )
         or _has_glob(repo_root, "*.py")
         or any(
             (repo_root / p).is_file()
-            for p in ("pyproject.toml", "requirements_test.txt", "requirements.txt")
+            for p in (
+                "pyproject.toml",
+                "requirements_test.txt",
+                "requirements.txt",
+                "backend/requirements.txt",
+                "server/requirements.txt",
+            )
         )
+        or any((repo_root / p).is_dir() for p in ("backend/tests", "server/tests"))
     )
     is_go = (repo_root / "go.mod").is_file() or archetype == "go"
     is_dotnet = (
@@ -370,8 +378,10 @@ def detect_matrix(
         "changed_frontend": changed["frontend"],
         "changed_infra": changed["infra"],
         "changed_shell": changed["shell"],
-        "has_alembic": (repo_root / "alembic.ini").is_file()
-        or (repo_root / "backend" / "alembic.ini").is_file(),
+        "has_alembic": any(
+            (repo_root / p).is_file()
+            for p in ("alembic.ini", "backend/alembic.ini", "server/alembic.ini")
+        ),
         "testing": {
             "short_cmd": str(testing.get("short_cmd") or ""),
             "normal_cmd": str(testing.get("normal_cmd") or ""),

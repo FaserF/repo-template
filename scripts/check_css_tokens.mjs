@@ -114,6 +114,19 @@ function checkKotlinDrift() {
   });
 }
 
+function findTokensDir(startDir) {
+  let cur = path.resolve(startDir);
+  if (fs.existsSync(cur) && fs.statSync(cur).isFile()) cur = path.dirname(cur);
+  while (true) {
+    const candidate = path.join(cur, "node_modules/@faserf/tokens");
+    if (fs.existsSync(path.join(candidate, "faserf-tokens.css"))) return candidate;
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return DEFAULT_TOKENS_DIRS.find((d) => fs.existsSync(path.join(d, "faserf-tokens.css"))) || null;
+}
+
 async function main() {
   const rawArgs = process.argv.slice(2);
   const withKotlin = rawArgs.includes("--with-kotlin");
@@ -131,20 +144,30 @@ async function main() {
     }
   }
   const targets = args.length > 0 ? args : ["src/styles", "src/pages", "src/layouts"];
-  const tokensDir = DEFAULT_TOKENS_DIRS.find((d) => fs.existsSync(path.join(d, "faserf-tokens.css")));
-  if (!tokensDir) {
-    console.error("Could not locate @faserf/tokens directory.");
-    process.exit(1);
-  }
-  const defined = loadDefinedTokens(tokensDir);
-  if (defined.size === 0) {
-    console.error(`No --faserf-* tokens loaded from ${tokensDir}`);
-    process.exit(1);
-  }
+  const tokenCache = new Map();
+  const resolveDefined = (startDir) => {
+    const tokensDir = findTokensDir(startDir);
+    if (!tokensDir) {
+      console.error("Could not locate @faserf/tokens directory.");
+      process.exit(1);
+    }
+    if (!tokenCache.has(tokensDir)) {
+      const defs = loadDefinedTokens(tokensDir);
+      if (defs.size === 0) {
+        console.error(`No --faserf-* tokens loaded from ${tokensDir}`);
+        process.exit(1);
+      }
+      tokenCache.set(tokensDir, defs);
+    }
+    return tokenCache.get(tokensDir);
+  };
 
   const allIssues = [];
+  let maxTokens = 0;
   for (const t of targets) {
     const full = path.resolve(process.cwd(), t);
+    const defined = resolveDefined(full);
+    maxTokens = Math.max(maxTokens, defined.size);
     const files = fs.existsSync(full) && fs.statSync(full).isFile()
       ? [full]
       : collectFiles(full, [".css", ".astro"]);
@@ -159,7 +182,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`CSS token validation passed (${defined.size} canonical tokens checked).`);
+  console.log(`CSS token validation passed (${maxTokens} canonical tokens checked).`);
 }
 
 main();

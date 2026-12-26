@@ -59,6 +59,18 @@ on:
         description: "Emit alert and rollback guidance if post-deploy health fails"
         type: boolean
         default: true
+      generate_sbom:
+        description: "Generate CycloneDX sbom.json via Trivy and upload artifact"
+        type: boolean
+        default: false
+      generate_stats:
+        description: "Run collect_stats.py before Docker build ('auto', 'true', 'false')"
+        type: string
+        default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v11"
       ref:
         description: "Git ref to checkout"
         type: string
@@ -143,6 +155,18 @@ jobs:
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
           echo "Building and pushing tags: ${TAGS}"
 
+      - name: Collect Build Statistics (opt-in / auto)
+        if: inputs.generate_stats == 'true' || (inputs.generate_stats == 'auto' && hashFiles('.github/stats-config.json') != '')
+        env:
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+        run: |
+          STATS_SCRIPT="scripts/collect_stats.py"
+          if [ ! -f "$STATS_SCRIPT" ]; then
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            STATS_SCRIPT="/tmp/collect_stats.py"
+          fi
+          python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
+
       - name: Build and Push Docker Image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
@@ -155,6 +179,31 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ inputs.cache_scope }}
           secrets: |
             NODE_AUTH_TOKEN=${{ secrets.NODE_AUTH_TOKEN || secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Setup Trivy (SBOM)
+        if: inputs.generate_sbom == true
+        uses: aquasecurity/setup-trivy@v0.3.1
+        with:
+          version: "v0.72.0"
+
+      - name: Generate CycloneDX SBOM (Trivy)
+        if: inputs.generate_sbom == true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "${{ inputs.context }}"
+          format: "cyclonedx"
+          output: "sbom.json"
+          exit-code: "0"
+          skip-setup-trivy: true
+
+      - name: Upload SBOM Artifact
+        if: inputs.generate_sbom == true && hashFiles('sbom.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: docker-sbom-${{ inputs.version }}
+          path: sbom.json
+          retention-days: 30
 
       - name: Auto-Deploy Stack via Komodo Core & Verify Health
         if: ${{ success() && inputs.komodo_stack_id != '' }}

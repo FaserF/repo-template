@@ -28,9 +28,13 @@ on:
         type: string
         default: ""
       themes:
-        description: "Comma-separated color schemes to test ('light,dark')"
+        description: "Comma-separated color schemes to test ('light,dark,oled')"
         type: string
-        default: "light,dark"
+        default: "light,dark,oled"
+      crawl:
+        description: "Enable autonomous SPA route/sidebar crawler (--crawl)"
+        type: boolean
+        default: false
       check_offline:
         description: "Verify offline resilience (no blank screen on network drop)"
         type: boolean
@@ -54,7 +58,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for E2E script"
         type: string
-        default: "v8"
+        default: "v11"
 
 permissions:
   contents: read
@@ -74,10 +78,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: ${{ inputs.template_ref || 'v8' }}
+          ref: ${{ inputs.template_ref || 'v11' }}
           path: .faserf-template
           sparse-checkout: |
             scripts/test_ui_e2e.mjs
+            scripts/ui_e2e_crawler.mjs
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -116,6 +121,7 @@ jobs:
           EXTRA_ARGS=(--themes "${{ inputs.themes }}")
           if [ -n "${{ inputs.base_path }}" ]; then EXTRA_ARGS+=(--base "${{ inputs.base_path }}"); fi
           if [ "${{ inputs.check_offline }}" = "true" ]; then EXTRA_ARGS+=(--check-offline); fi
+          if [ "${{ inputs.crawl }}" = "true" ]; then EXTRA_ARGS+=(--crawl); fi
           if [ "${{ inputs.check_pwa }}" = "true" ] && [ "${{ inputs.mode }}" != "ha-panel" ]; then EXTRA_ARGS+=(--check-pwa); fi
           node "$E2E_SCRIPT" "${TARGET_ARGS[@]}" --mode "${{ inputs.mode }}" --routes "${{ inputs.routes }}" "${EXTRA_ARGS[@]}" --screenshots .tmp-ui-e2e-shots
 

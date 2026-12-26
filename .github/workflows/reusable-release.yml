@@ -25,7 +25,7 @@ on:
         default: 70
       skip_gates: { description: "Emergency hotfix bypass for pre-release gates", type: boolean, default: false }
       demo_url: { description: "Optional live demo URL to smoke-check post-release", type: string, default: "" }
-      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v10" }
+      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v11" }
       runner: { description: "Runner (ubuntu-latest, self-hosted, auto)", type: string, default: "auto" }
     outputs:
       version: { description: "Resolved release version", value: "${{ jobs.release.outputs.version }}" }
@@ -64,7 +64,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v10' }}
+          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v11' }}
         run: |
           SCRIPT="scripts/release_packaging.py"
           if [ ! -f "$SCRIPT" ]; then
@@ -88,7 +88,7 @@ jobs:
     with:
       tier: ${{ needs.resolve-plan.outputs.ci_tier }}
       run_live_e2e: ${{ needs.resolve-plan.outputs.run_live_e2e }}
-      template_ref: ${{ inputs.template_ref || 'v10' }}
+      template_ref: ${{ inputs.template_ref || 'v11' }}
       min_coverage: ${{ inputs.min_coverage }}
       runner: ${{ inputs.runner }}
     secrets: inherit
@@ -102,7 +102,7 @@ jobs:
     uses: ./.github/workflows/reusable-ai-verify.yml
     with:
       target_version: ${{ inputs.version_override || inputs.tag_name }}
-      template_ref: ${{ inputs.template_ref || 'v10' }}
+      template_ref: ${{ inputs.template_ref || 'v11' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
@@ -146,13 +146,11 @@ jobs:
         id: py315
         continue-on-error: true
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.15"
+        with: { python-version: "3.15" }
       - name: Set up Python 3.14 (fallback)
         if: steps.py315.outcome != 'success'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.14"
+        with: { python-version: "3.14" }
 
       - name: Load Central Release Helpers
         shell: bash
@@ -166,9 +164,9 @@ jobs:
               cp ".github/scripts/$f" "/tmp/fleet-scripts/$f"
             else
               if ! curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 \
-                "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v10' }}/scripts/$f" \
+                "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/$f" \
                 -o "/tmp/fleet-scripts/$f"; then
-                gh api "repos/FaserF/repo-template/contents/scripts/$f?ref=${{ inputs.template_ref || 'v10' }}" \
+                gh api "repos/FaserF/repo-template/contents/scripts/$f?ref=${{ inputs.template_ref || 'v11' }}" \
                   -H "Accept: application/vnd.github.raw+json" > "/tmp/fleet-scripts/$f" || { echo "::error::Failed to download release helper $f"; exit 1; }
               fi
             fi
@@ -278,20 +276,16 @@ jobs:
         env: { RELEASE_TAG: "${{ steps.meta.outputs.tag }}" }
         shell: bash
         run: python3 /tmp/fleet-scripts/release_publish_nuget.py nuget-packages
-
       - name: Build & Test Universal Python Packages
         id: py-packages
         if: steps.meta.outputs.skip_release != 'true'
-        env:
-          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        env: { RELEASE_TAG: "${{ steps.meta.outputs.tag }}" }
         shell: bash
         run: python3 /tmp/fleet-scripts/release_publish_pkgs.py py-packages
-
       - name: Validate & Pack MCPHub Custom Plugins
         id: mcphub-plugins
         if: steps.meta.outputs.skip_release != 'true'
-        env:
-          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        env: { RELEASE_TAG: "${{ steps.meta.outputs.tag }}" }
         shell: bash
         run: python3 /tmp/fleet-scripts/release_publish_pkgs.py mcphub-plugins
 
@@ -353,6 +347,13 @@ jobs:
           fi
           echo "files=${OUT}" >> "$GITHUB_OUTPUT"
 
+      - name: Collect Release Statistics (optional)
+        if: steps.meta.outputs.skip_release != 'true' && hashFiles('.github/stats-config.json') != ''
+        env: { TPL_REF: "${{ inputs.template_ref || 'v11' }}" }
+        shell: bash
+        run: |
+          STATS_SCRIPT="scripts/collect_stats.py"; [ -f "$STATS_SCRIPT" ] || { curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py; STATS_SCRIPT="/tmp/collect_stats.py"; }
+          python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
       - name: Combine All Release Artifacts
         id: all-assets
         if: steps.meta.outputs.skip_release != 'true'
@@ -474,27 +475,12 @@ jobs:
     timeout-minutes: 10
     if: always() && needs.release.result == 'success' && inputs.draft != true && needs.release.outputs.is_latest == 'true'
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
-    permissions:
-      contents: read
+    permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ needs.release.outputs.tag }}
-
+        with: { ref: "${{ needs.release.outputs.tag }}" }
       - name: Verify Published Release Artifacts & Notify Hermes
-        env:
-          RELEASE_TAG: ${{ needs.release.outputs.tag }}
-          RELEASE_VERSION: ${{ needs.release.outputs.version }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HERMES_WEBHOOK_URL: ${{ secrets.HERMES_WEBHOOK_URL }}
-          HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
-          DEMO_URL: ${{ inputs.demo_url }}
-          SKIP_GATES: ${{ inputs.skip_gates }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+        env: { RELEASE_TAG: "${{ needs.release.outputs.tag }}", RELEASE_VERSION: "${{ needs.release.outputs.version }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", HERMES_WEBHOOK_URL: "${{ secrets.HERMES_WEBHOOK_URL }}", HERMES_WEBHOOK_SECRET: "${{ secrets.HERMES_WEBHOOK_SECRET }}", DEMO_URL: "${{ inputs.demo_url }}", SKIP_GATES: "${{ inputs.skip_gates }}", TPL_REF: "${{ inputs.template_ref || 'v11' }}" }
         run: |
-          SCRIPT="scripts/post_release_verify.py"
-          if [ ! -f "$SCRIPT" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/post_release_verify.py" -o /tmp/post_release_verify.py
-            SCRIPT="/tmp/post_release_verify.py"
-          fi
+          SCRIPT="scripts/post_release_verify.py"; [ -f "$SCRIPT" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/post_release_verify.py" -o /tmp/post_release_verify.py; SCRIPT="/tmp/post_release_verify.py"; }
           python3 "$SCRIPT"

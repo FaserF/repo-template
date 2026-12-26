@@ -1,19 +1,18 @@
 #!/usr/bin/env node
 /**
- * Centralized FaserF Interactive Playwright E2E Suite v10.0.0
+ * Centralized FaserF Interactive Playwright E2E Suite v11.0.0
  *   - Viewports: 1440x900, 820x1180, 390x844, 1024x600 | Themes: --themes light,dark,oled
  *   - Zero local HTTP 4xx/5xx, pageerrors, console errors, broken images, horizontal overflow
- *   - @axe-core/playwright WCAG 2.2 AA, PWA manifest/SW, .faserf-low-perf, --check-offline, --screenshots <dir>
+ *   - @axe-core/playwright WCAG 2.2 AA, PWA manifest/SW, .faserf-low-perf, --check-offline, --crawl
  */
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { runSpaCrawl } from "./ui_e2e_crawler.mjs";
 
 const require = createRequire(import.meta.url);
-const playwrightPath = process.env.PLAYWRIGHT_PATH || "playwright";
-const { chromium } = require(playwrightPath);
-
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || "playwright");
 let AxeBuilder = null;
 try { ({ AxeBuilder } = require("@axe-core/playwright")); } catch {}
 
@@ -26,6 +25,9 @@ const healthUrl = getArg("--health-url", "");
 const mode = getArg("--mode", "astro");
 const routesArg = getArg("--routes", "/");
 const autoRoutes = args.includes("--auto-routes");
+const crawlMode = args.includes("--crawl");
+const crawlMax = Number(getArg("--crawl-max", "25"));
+const crawlWaitMs = Number(getArg("--crawl-wait-ms", "3500"));
 const basePrefix = getArg("--base", "").replace(/\/$/, "");
 const screenshotDir = getArg("--screenshots", "");
 const checkOffline = args.includes("--check-offline");
@@ -36,15 +38,11 @@ const smokeMode = args.includes("--smoke");
 const haMock = args.includes("--ha-mock");
 const maxCls = Number(getArg("--max-cls", "0.15"));
 const themesArg = args.includes("--themes") ? getArg("--themes", "light,dark,oled") : smokeMode ? "dark" : "light,dark,oled";
-const themes = themesArg
-  .split(",")
-  .map((t) => t.trim().toLowerCase())
-  .filter((t) => t === "light" || t === "dark" || t === "oled");
+const themes = themesArg.split(",").map((t) => t.trim().toLowerCase()).filter((t) => ["light", "dark", "oled"].includes(t));
 if (themes.length === 0) themes.push("dark");
-const checkPwa =
-  mode !== "ha-panel" && (args.includes("--check-pwa") || mode === "astro" || mode === "pages");
+const checkPwa = mode !== "ha-panel" && (args.includes("--check-pwa") || mode === "astro" || mode === "pages");
 
-function buildRoutes() {
+const routes = (() => {
   const set = new Set(routesArg.split(",").map((r) => r.trim()).filter(Boolean));
   if (autoRoutes && !liveUrl && fs.existsSync(distDir)) {
     for (const entry of fs.readdirSync(distDir, { withFileTypes: true })) {
@@ -55,26 +53,16 @@ function buildRoutes() {
   }
   if (set.size === 0) set.add("/");
   return [...set];
-}
-
-const routes = buildRoutes();
+})();
 
 if (screenshotDir) fs.mkdirSync(path.resolve(screenshotDir), { recursive: true });
 
-const mime = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".mjs": "application/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".svg": "image/svg+xml",
-  ".webp": "image/webp",
-  ".ico": "image/x-icon",
-  ".woff2": "font/woff2",
-  ".webmanifest": "application/manifest+json",
+const MIME = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8", ".mjs": "application/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp", ".ico": "image/x-icon",
+  ".woff2": "font/woff2", ".webmanifest": "application/manifest+json",
 };
 
 const serverLogs = [];
@@ -102,40 +90,27 @@ if (!liveUrl) {
       }
     }
     serverLogs.push({ status: 200, url: urlPath });
-    res.writeHead(200, { "Content-Type": mime[path.extname(file)] || "application/octet-stream" });
+    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
     fs.createReadStream(file).pipe(res);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
-  base = `http://127.0.0.1:${port}`;
+  base = `http://127.0.0.1:${server.address().port}`;
 }
 
 if (healthUrl) {
   let healthy = false;
   for (let i = 0; i < 20; i++) {
-    try {
-      const resp = await fetch(healthUrl);
-      if (resp.ok) { healthy = true; break; }
-    } catch { /* retrying */ }
+    try { const resp = await fetch(healthUrl); if (resp.ok) { healthy = true; break; } } catch {}
     await new Promise((r) => setTimeout(r, 1000));
   }
-  if (!healthy) {
-    console.error(`❌ E2E warmup failed: ${healthUrl} did not respond OK within 20s`);
-    process.exit(1);
-  }
+  if (!healthy) { console.error(`❌ E2E warmup failed: ${healthUrl} did not respond OK within 20s`); process.exit(1); }
 }
 
 async function runAxeAudit(page, label, errs) {
   if (skipAxe) return;
-  if (!AxeBuilder) {
-    errs.push(`[${label}] @axe-core/playwright is not installed (pass --skip-axe to bypass locally)`);
-    return;
-  }
-  const results = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  const blocking = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-  for (const v of blocking) {
+  if (!AxeBuilder) { errs.push(`[${label}] @axe-core/playwright is not installed (pass --skip-axe to bypass locally)`); return; }
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  for (const v of results.violations.filter((x) => x.impact === "serious" || x.impact === "critical")) {
     const sample = v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join("; ");
     errs.push(`[${label} axe ${v.impact}] ${v.id}: ${v.help} (${sample})`);
   }
@@ -143,147 +118,84 @@ async function runAxeAudit(page, label, errs) {
 
 async function runPwaCheck(page, label, errs) {
   if (!checkPwa) return;
-  const manifestHref = await page.evaluate(() => {
-    const link = document.querySelector('link[rel="manifest"]');
-    return link ? link.href : "";
-  });
-  if (!manifestHref) {
-    errs.push(`[${label} pwa] missing <link rel="manifest">`);
-    return;
-  }
+  const manifestHref = await page.evaluate(() => document.querySelector('link[rel="manifest"]')?.href || "");
+  if (!manifestHref) { errs.push(`[${label} pwa] missing <link rel="manifest">`); return; }
   const manifestRes = await page.evaluate(async (href) => {
-    try {
-      const res = await fetch(href);
-      if (!res.ok) return { ok: false, status: res.status };
-      return { ok: true, data: await res.json() };
-    } catch (e) {
-      return { ok: false, error: String(e) };
-    }
+    try { const r = await fetch(href); return r.ok ? { ok: true, data: await r.json() } : { ok: false }; } catch (e) { return { ok: false, error: String(e) }; }
   }, manifestHref);
-  if (!manifestRes.ok || !manifestRes.data) {
-    errs.push(`[${label} pwa] failed to fetch/parse manifest at ${manifestHref}`);
-    return;
-  }
+  if (!manifestRes.ok || !manifestRes.data) { errs.push(`[${label} pwa] failed to fetch/parse manifest at ${manifestHref}`); return; }
   const m = manifestRes.data;
-  for (const key of ["name", "id", "start_url", "scope"]) {
-    if (!m[key]) errs.push(`[${label} pwa] manifest missing required field "${key}"`);
-  }
+  for (const key of ["name", "id", "start_url", "scope"]) if (!m[key]) errs.push(`[${label} pwa] manifest missing required field "${key}"`);
   const icons = Array.isArray(m.icons) ? m.icons : [];
-  const has192 = icons.some((ic) => String(ic.sizes || "").includes("192x192"));
-  const has512 = icons.some((ic) => String(ic.sizes || "").includes("512x512"));
-  const hasMaskable = icons.some((ic) => String(ic.purpose || "").toLowerCase().includes("maskable"));
-  if (!has192) errs.push(`[${label} pwa] manifest missing 192x192 icon`);
-  if (!has512) errs.push(`[${label} pwa] manifest missing 512x512 icon`);
-  if (!hasMaskable) errs.push(`[${label} pwa] manifest missing maskable icon`);
-
+  if (!icons.some((ic) => String(ic.sizes || "").includes("192x192"))) errs.push(`[${label} pwa] manifest missing 192x192 icon`);
+  if (!icons.some((ic) => String(ic.sizes || "").includes("512x512"))) errs.push(`[${label} pwa] manifest missing 512x512 icon`);
+  if (!icons.some((ic) => String(ic.purpose || "").toLowerCase().includes("maskable"))) errs.push(`[${label} pwa] manifest missing maskable icon`);
   const swCount = await page.evaluate(async () => {
     if (!("serviceWorker" in navigator)) return -1;
-    try {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      return regs.length;
-    } catch {
-      return -1;
-    }
+    try { return (await navigator.serviceWorker.getRegistrations()).length; } catch { return -1; }
   });
-  if (swCount === 0) {
-    errs.push(`[${label} pwa] no Service Worker registered`);
-  }
+  if (swCount === 0) errs.push(`[${label} pwa] no Service Worker registered`);
 }
 
+const haMockScriptPath = path.resolve(
+  path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")),
+  "../pages-template/src/preview/ha-mock-runtime.js",
+);
 const browser = await chromium.launch();
 const errs = [];
 
 try {
   const viewports = smokeMode
-    ? [
-        { name: "desktop", width: 1440, height: 900 },
-        { name: "mobile", width: 390, height: 844 },
-      ]
-    : [
-        { name: "desktop", width: 1440, height: 900 },
-        { name: "tablet", width: 820, height: 1180 },
-        { name: "mobile", width: 390, height: 844 },
-      ];
-
-  const haMockScriptPath = path.resolve(
-    path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")),
-    "../pages-template/src/preview/ha-mock-runtime.js",
-  );
+    ? [{ name: "desktop", width: 1440, height: 900 }, { name: "mobile", width: 390, height: 844 }]
+    : [{ name: "desktop", width: 1440, height: 900 }, { name: "tablet", width: 820, height: 1180 }, { name: "mobile", width: 390, height: 844 }];
 
   for (const theme of themes) {
     for (const vp of viewports) {
       const tag = `${vp.name}-${vp.width}x${vp.height}-${theme}`;
-      const ctx = await browser.newContext({
-        viewport: { width: vp.width, height: vp.height },
-        colorScheme: theme === "light" ? "light" : "dark",
-      });
+      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: theme === "light" ? "light" : "dark" });
       await ctx.addInitScript((t) => {
         const apply = () => {
-          const r = document.documentElement;
-          if (!r) return;
+          const r = document.documentElement; if (!r) return;
           const eff = t === "light" ? "light" : "dark";
-          r.setAttribute("data-faserf-theme", eff);
-          r.setAttribute("data-theme", eff);
+          r.setAttribute("data-faserf-theme", eff); r.setAttribute("data-theme", eff);
           t === "oled" ? r.setAttribute("data-faserf-oled", "") : r.removeAttribute("data-faserf-oled");
         };
         try { localStorage.setItem("faserf-theme", t === "light" ? "light" : "dark"); localStorage.setItem("faserf-oled", t === "oled" ? "1" : "0"); } catch {}
         apply(); document.addEventListener("DOMContentLoaded", apply);
       }, theme);
       await ctx.addInitScript(() => {
-        window.__faserfCls = 0;
-        window.__faserfClsSources = [];
+        window.__faserfCls = 0; window.__faserfClsSources = [];
         if (typeof PerformanceObserver !== "undefined") {
           try {
             new PerformanceObserver((list) => {
-              for (const entry of list.getEntries()) {
-                if (!entry.hadRecentInput) {
-                  window.__faserfCls += entry.value || 0;
-                  for (const s of entry.sources || []) {
-                    const n = s.node;
-                    if (!n) continue;
-                    const cls = String(n.className?.baseVal ?? n.className ?? "").trim().replace(/\s+/g, ".");
-                    window.__faserfClsSources.push(`${n.tagName}${n.id ? "#" + n.id : ""}${cls ? "." + cls : ""}(${(entry.value || 0).toFixed(3)})`);
-                  }
+              for (const entry of list.getEntries()) if (!entry.hadRecentInput) {
+                window.__faserfCls += entry.value || 0;
+                for (const s of entry.sources || []) {
+                  const n = s.node; if (!n) continue;
+                  const cls = String(n.className?.baseVal ?? n.className ?? "").trim().replace(/\s+/g, ".");
+                  window.__faserfClsSources.push(`${n.tagName}${n.id ? "#" + n.id : ""}${cls ? "." + cls : ""}(${(entry.value || 0).toFixed(3)})`);
                 }
               }
             }).observe({ type: "layout-shift", buffered: true });
-          } catch {
-            // layout-shift unsupported
-          }
+          } catch {}
         }
       });
-      if (haMock && fs.existsSync(haMockScriptPath)) {
-        await ctx.addInitScript({ path: haMockScriptPath });
-      }
+      if (haMock && fs.existsSync(haMockScriptPath)) await ctx.addInitScript({ path: haMockScriptPath });
       const page = await ctx.newPage();
       page.on("pageerror", (e) => errs.push(`[${tag} pageerror] ${e.message}`));
       page.on("response", (res) => {
         try {
-          const resUrl = new URL(res.url());
-          const baseOrigin = new URL(base).origin;
-          if (resUrl.origin === baseOrigin && res.status() >= 400 && !/\/favicon\.ico$/i.test(resUrl.pathname)) {
-            errs.push(`[${tag} HTTP ${res.status()}] ${resUrl.pathname}`);
+          const u = new URL(res.url());
+          if (u.origin === new URL(base).origin && res.status() >= 400 && !/\/favicon\.ico$/i.test(u.pathname)) {
+            errs.push(`[${tag} HTTP ${res.status()}] ${u.pathname}`);
           }
-        } catch {
-          // Ignore non-HTTP URLs.
-        }
+        } catch {}
       });
       page.on("console", (msg) => {
-        if (msg.type() === "error") {
-          const text = msg.text();
-          if (
-            /favicon\.ico/i.test(text) ||
-            /ERR_NAME_NOT_RESOLVED/i.test(text) ||
-            /ERR_BLOCKED_BY_RESPONSE/i.test(text) ||
-            /blocked by CORS policy/i.test(text) ||
-            /VHS Calendar: All proxies failed/i.test(text) ||
-            /Rate limit exceeded|rateLimitLow/i.test(text) ||
-            (/Failed to load resource/i.test(text) && /status of 403|ERR_FAILED/i.test(text))
-          ) {
-            return;
-          }
-          errs.push(`[${tag} console.error] ${text}`);
-        }
+        if (msg.type() !== "error") return;
+        const t = msg.text();
+        if (/favicon\.ico|ERR_NAME_NOT_RESOLVED|ERR_BLOCKED_BY_RESPONSE|blocked by CORS policy|VHS Calendar: All proxies failed|Rate limit exceeded|rateLimitLow/i.test(t) || (/Failed to load resource/i.test(t) && /status of 403|ERR_FAILED/i.test(t))) return;
+        errs.push(`[${tag} console.error] ${t}`);
       });
 
       for (let i = 0; i < routes.length; i++) {
@@ -291,32 +203,20 @@ try {
         await page.goto(`${base}${route}`, { waitUntil: "domcontentloaded", timeout: 25000 });
         await page.waitForTimeout(450);
 
-        if (mode === "astro" || mode === "pages") {
-          const sheetCount = await page.evaluate(() => document.styleSheets.length);
-          if (sheetCount === 0) {
-            errs.push(`[${tag} ${route}] no stylesheets loaded (document.styleSheets.length === 0)`);
-          }
+        if ((mode === "astro" || mode === "pages") && (await page.evaluate(() => document.styleSheets.length)) === 0) {
+          errs.push(`[${tag} ${route}] no stylesheets loaded (document.styleSheets.length === 0)`);
         }
-
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
-        if (overflow) errs.push(`[${tag} ${route}] horizontal overflow detected`);
-
+        if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2)) {
+          errs.push(`[${tag} ${route}] horizontal overflow detected`);
+        }
         const clipIssues = await page.evaluate(() => {
-          const vw = window.innerWidth;
-          const issues = [];
-          const targets = document.querySelectorAll('dialog[open], .faserf-bento-card, .faserf-showcase__panel-inner, #faserf-demo-bar, .faserf-bottom-dock__pill, header, nav');
-          for (const el of targets) {
-            const st = getComputedStyle(el);
-            if (st.display === 'none' || st.visibility === 'hidden') continue;
-            const r = el.getBoundingClientRect();
-            if (r.width === 0 || r.height === 0) continue;
-            if (r.right > vw + 2) issues.push(`${el.tagName}${el.id ? '#' + el.id : ''} right=${Math.round(r.right)}>${vw}`);
-            if (el.id === 'faserf-demo-bar' && vw <= 640 && (r.left < 7 || vw - r.right < 7)) {
-              issues.push(`#faserf-demo-bar mobile inset < 8px (left=${Math.round(r.left)}, rightGap=${Math.round(vw - r.right)})`);
-            }
-            if (el.tagName === 'DIALOG' && el.scrollWidth > el.clientWidth + 2) {
-              issues.push(`dialog#${el.id || ''} inner overflow ${el.scrollWidth}>${el.clientWidth}`);
-            }
+          const vw = window.innerWidth; const issues = [];
+          for (const el of document.querySelectorAll("dialog[open], .faserf-bento-card, .faserf-showcase__panel-inner, #faserf-demo-bar, .faserf-bottom-dock__pill, header, nav")) {
+            const st = getComputedStyle(el); if (st.display === "none" || st.visibility === "hidden") continue;
+            const r = el.getBoundingClientRect(); if (r.width === 0 || r.height === 0) continue;
+            if (r.right > vw + 2) issues.push(`${el.tagName}${el.id ? "#" + el.id : ""} right=${Math.round(r.right)}>${vw}`);
+            if (el.id === "faserf-demo-bar" && vw <= 640 && (r.left < 7 || vw - r.right < 7)) issues.push(`#faserf-demo-bar mobile inset < 8px (left=${Math.round(r.left)}, rightGap=${Math.round(vw - r.right)})`);
+            if (el.tagName === "DIALOG" && el.scrollWidth > el.clientWidth + 2) issues.push(`dialog#${el.id || ""} inner overflow ${el.scrollWidth}>${el.clientWidth}`);
           }
           return issues.slice(0, 6);
         });
@@ -327,133 +227,75 @@ try {
           const srcs = await page.evaluate(() => (window.__faserfClsSources || []).slice(0, 5).join(", "));
           errs.push(`[${tag} ${route}] CLS too high: ${clsVal.toFixed(3)} > ${maxCls}${srcs ? ` [sources: ${srcs}]` : ""}`);
         }
-
         if (i === 0 && vp.name === "desktop" && theme === themes[0]) {
           const deadLinks = await page.evaluate(() =>
             [...document.querySelectorAll('a[href="#"], a[href=""], a[href^="javascript:void"]')]
               .filter((el) => el.getAttribute("role") !== "button")
               .map((el) => (el.textContent || "").trim().slice(0, 40) || el.getAttribute("href")),
           );
-          if (deadLinks.length > 0) {
-            errs.push(`[${tag} ${route}] dead/placeholder link(s): ${deadLinks.slice(0, 5).join(", ")}`);
-          }
+          if (deadLinks.length > 0) errs.push(`[${tag} ${route}] dead/placeholder link(s): ${deadLinks.slice(0, 5).join(", ")}`);
           const primaryBtn = page.locator("button:not([disabled]):not([type='submit'])").first();
           if ((await primaryBtn.count()) > 0 && (await primaryBtn.isVisible().catch(() => false))) {
-            await primaryBtn.click({ timeout: 3000 }).catch(() => {});
-            await primaryBtn.click({ timeout: 3000 }).catch(() => {});
-            await primaryBtn.click({ timeout: 3000 }).catch(() => {});
+            for (let k = 0; k < 3; k++) await primaryBtn.click({ timeout: 3000 }).catch(() => {});
             await page.waitForTimeout(150);
           }
         }
-
         const brokenImgs = await page.evaluate(() =>
           [...document.querySelectorAll("img")]
-            .filter(
-              (img) =>
-                img.complete &&
-                img.naturalWidth === 0 &&
-                !img.src.startsWith("https://media.licdn.com") &&
-                !img.src.startsWith("https://raw.githubusercontent.com/")
-            )
-            .map((img) => img.src)
+            .filter((img) => img.complete && img.naturalWidth === 0 && !img.src.startsWith("https://media.licdn.com") && !img.src.startsWith("https://raw.githubusercontent.com/"))
+            .map((img) => img.src),
         );
         if (brokenImgs.length > 0) errs.push(`[${tag} ${route}] broken images: ${brokenImgs.join(", ")}`);
 
-        const routeIsLogin = /^\/login(?:\?|$|\/)/i.test(route);
-        if ((checkSsoUx || routeIsLogin) && vp.width <= 480) {
+        if ((checkSsoUx || /^\/login(?:\?|$|\/)/i.test(route)) && vp.width <= 480) {
           const ssoAudit = await page.evaluate(() => {
             const buttons = [...document.querySelectorAll("button, a")]
-              .map((el) => {
-                const r = el.getBoundingClientRect();
-                const text = (el.textContent || "").trim().replace(/\s+/g, " ");
-                return { text, top: r.top, bottom: r.bottom, height: r.height, width: r.width };
-              })
+              .map((el) => { const r = el.getBoundingClientRect(); return { text: (el.textContent || "").trim().replace(/\s+/g, " "), bottom: r.bottom, height: r.height, width: r.width }; })
               .filter((b) => b.width > 0 && b.height > 0 && /telegram sso|home assistant sso|continue with/i.test(b.text));
-            const bodyText = (document.body.innerText || "").toLowerCase();
-            return {
-              vh: window.innerHeight,
-              buttons,
-              hasResetText: bodyText.includes("reset token"),
-              hasLocalAccess: bodyText.includes("local access"),
-            };
+            const bt = (document.body.innerText || "").toLowerCase();
+            return { vh: window.innerHeight, buttons, hasResetText: bt.includes("reset token"), hasLocalAccess: bt.includes("local access") };
           });
           for (const btn of ssoAudit.buttons) {
-            if (btn.height < 44) {
-              errs.push(`[${tag} ${route}] SSO button "${btn.text}" height ${Math.round(btn.height)}px < 44px minimum tap target`);
-            }
-            if (btn.bottom > ssoAudit.vh) {
-              errs.push(`[${tag} ${route}] SSO button "${btn.text}" extends below mobile fold (bottom=${Math.round(btn.bottom)}px > vh=${ssoAudit.vh}px)`);
-            }
+            if (btn.height < 44) errs.push(`[${tag} ${route}] SSO button "${btn.text}" height ${Math.round(btn.height)}px < 44px minimum tap target`);
+            if (btn.bottom > ssoAudit.vh) errs.push(`[${tag} ${route}] SSO button "${btn.text}" extends below mobile fold (bottom=${Math.round(btn.bottom)}px > vh=${ssoAudit.vh}px)`);
           }
-          if (expectSsoOnly && (ssoAudit.hasResetText || ssoAudit.hasLocalAccess)) {
-            errs.push(`[${tag} ${route}] SSO-only mode leaked local login/reset controls (reset=${ssoAudit.hasResetText}, local=${ssoAudit.hasLocalAccess})`);
-          }
+          if (expectSsoOnly && (ssoAudit.hasResetText || ssoAudit.hasLocalAccess)) errs.push(`[${tag} ${route}] SSO-only mode leaked local login/reset controls`);
         }
 
         if (mode === "astro" || mode === "pages") {
-          for (const sel of [
-            "[data-faserf-footer-repo]",
-            "[data-faserf-footer-profile]",
-            "[data-faserf-footer-sponsor]",
-            "[data-faserf-footer-attribution]",
-            "[data-faserf-ai-notice]",
-          ]) {
-            if ((await page.locator(sel).count()) < 1) {
-              errs.push(`[${tag} ${route}] missing mandatory footer selector: ${sel}`);
-            }
+          for (const sel of ["[data-faserf-footer-repo]", "[data-faserf-footer-profile]", "[data-faserf-footer-sponsor]", "[data-faserf-footer-attribution]", "[data-faserf-ai-notice]"]) {
+            if ((await page.locator(sel).count()) < 1) errs.push(`[${tag} ${route}] missing mandatory footer selector: ${sel}`);
           }
         }
-
         if (i === 0) {
           await runAxeAudit(page, `${tag} ${route}`, errs);
-          if (theme === themes[0] && vp.name === "desktop") {
-            await runPwaCheck(page, `${tag} ${route}`, errs);
-          }
+          if (theme === themes[0] && vp.name === "desktop") await runPwaCheck(page, `${tag} ${route}`, errs);
         }
-
         if (screenshotDir && i < 2) {
-          const slug = route === "/" ? "home" : route.replace(/[^a-z0-9]/gi, "_");
-          await page.screenshot({ path: path.join(screenshotDir, `${tag}-${slug}.png`), fullPage: false });
+          await page.screenshot({ path: path.join(screenshotDir, `${tag}-${route === "/" ? "home" : route.replace(/[^a-z0-9]/gi, "_")}.png`), fullPage: false });
         }
-
         if (i === 0 && mode === "astro") {
-          const desktopNavVisible = await page.locator(".faserf-desktop-nav").isVisible();
-          const bottomDockVisible = await page.locator(".faserf-bottom-dock").isVisible();
-          if (vp.width >= 1024 && (!desktopNavVisible || bottomDockVisible)) {
-            errs.push(`[${tag}] expected desktop top pill nav visible (${desktopNavVisible}) and bottom dock hidden (${bottomDockVisible})`);
-          }
-          if (vp.width <= 640 && (desktopNavVisible || !bottomDockVisible)) {
-            errs.push(`[${tag}] expected desktop nav hidden (${desktopNavVisible}) and bottom dock visible (${bottomDockVisible})`);
-          }
+          const desktopNav = await page.locator(".faserf-desktop-nav").isVisible();
+          const bottomDock = await page.locator(".faserf-bottom-dock").isVisible();
+          if (vp.width >= 1024 && (!desktopNav || bottomDock)) errs.push(`[${tag}] expected desktop top pill nav visible (${desktopNav}) and bottom dock hidden (${bottomDock})`);
+          if (vp.width <= 640 && (desktopNav || !bottomDock)) errs.push(`[${tag}] expected desktop nav hidden (${desktopNav}) and bottom dock visible (${bottomDock})`);
           const initialTheme = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme"));
-          if (!["auto", "light", "dark"].includes(initialTheme || "")) {
-            errs.push(`[${tag}] expected data-faserf-theme in auto|light|dark, got "${initialTheme}"`);
-          }
+          if (!["auto", "light", "dark"].includes(initialTheme || "")) errs.push(`[${tag}] expected data-faserf-theme in auto|light|dark, got "${initialTheme}"`);
           if (theme === themes[0]) {
             const themeToggle = page.locator("#faserf-theme-toggle, [data-faserf-theme-switch] button").first();
             if ((await themeToggle.count()) > 0 && await themeToggle.isVisible().catch(() => false)) {
               await themeToggle.click();
               const afterClick = await page.evaluate(() => document.documentElement.getAttribute("data-faserf-theme"));
-              if (!["auto", "light", "dark"].includes(afterClick || "")) {
-                errs.push(`[${tag}] invalid data-faserf-theme after toggle: "${afterClick}"`);
-              }
+              if (!["auto", "light", "dark"].includes(afterClick || "")) errs.push(`[${tag}] invalid data-faserf-theme after toggle: "${afterClick}"`);
             }
             const langTrigger = page.locator("#faserf-lang-trigger");
             if ((await langTrigger.count()) > 0) {
               await langTrigger.click();
-              if (!(await page.locator("#faserf-lang-menu").isVisible())) {
-                errs.push(`[${tag}] language dropdown menu did not open`);
-              } else {
-                const langOpts = page.locator("[data-set-lang]");
-                if ((await langOpts.count()) > 1) {
-                  await langOpts.nth(1).click();
-                }
-              }
+              if (!(await page.locator("#faserf-lang-menu").isVisible())) errs.push(`[${tag}] language dropdown menu did not open`);
+              else { const langOpts = page.locator("[data-set-lang]"); if ((await langOpts.count()) > 1) await langOpts.nth(1).click(); }
             }
             const okBtn = page.locator("#faserf-nocookie-ok");
-            if (await okBtn.isVisible().catch(() => false)) {
-              await okBtn.click();
-            }
+            if (await okBtn.isVisible().catch(() => false)) await okBtn.click();
           }
         }
       }
@@ -468,17 +310,20 @@ try {
         await page.waitForTimeout(150);
         if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2)) errs.push("[1024x600] horizontal overflow detected");
         if (checkOffline) {
-          await ctx.setOffline(true);
-          await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-          await page.waitForTimeout(200);
+          await ctx.setOffline(true); await page.evaluate(() => window.dispatchEvent(new Event("offline"))); await page.waitForTimeout(200);
           if (await page.evaluate(() => (document.body.textContent || "").trim().length) === 0) errs.push("[offline] page rendered blank while offline");
-          await ctx.setOffline(false);
-          await page.evaluate(() => window.dispatchEvent(new Event("online")));
+          await ctx.setOffline(false); await page.evaluate(() => window.dispatchEvent(new Event("online")));
         }
       }
-
       await ctx.close();
     }
+  }
+
+  if (crawlMode) {
+    await runSpaCrawl({
+      browser, base, seedRoutes: routes, maxRoutes: crawlMax, waitMs: crawlWaitMs,
+      haMockScriptPath: fs.existsSync(haMockScriptPath) ? haMockScriptPath : "", haMock, errs,
+    });
   }
 } finally {
   await browser.close();
@@ -488,10 +333,9 @@ try {
 const failedReqs = serverErrors.length;
 console.log(`📡 HTTP Server Logs: ${serverLogs.length} requests served, ${failedReqs} errors`);
 if (failedReqs > 0) for (const se of serverErrors) console.error(`   - ${se}`);
-
 if (errs.length > 0 || failedReqs > 0) {
   console.error(`❌ Playwright E2E FAIL (${errs.length} UI issue(s), ${failedReqs} HTTP error(s)):`);
   for (const e of errs) console.error(`   - ${e}`);
   process.exit(1);
 }
-console.log(`✅ Playwright E2E PASS (mode=${mode}, smoke=${smokeMode}, routes=${routes.join(",")}, offline=${checkOffline}, axe=${!skipAxe}, pwa=${checkPwa})`);
+console.log(`✅ Playwright E2E PASS (mode=${mode}, smoke=${smokeMode}, crawl=${crawlMode}, themes=${themes.join(",")}, routes=${routes.join(",")}, offline=${checkOffline}, axe=${!skipAxe}, pwa=${checkPwa})`);

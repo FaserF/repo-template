@@ -55,6 +55,10 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v11"
       run_virtual_e2e:
         description: "Run optional Virtual Android E2E job after APK build"
         type: boolean
@@ -177,6 +181,18 @@ jobs:
           if [ "${{ inputs.check_16kb_alignment }}" = "true" ] && [ -n "$BT_DIR" ] && [ -x "$BT_DIR/zipalign" ]; then
             "$BT_DIR/zipalign" -c -P 16 -v 4 "${{ inputs.apk_filename }}" | tail -n 20 || echo "::warning::16 KB zipalign reported non-aligned entries."
           fi
+
+      - name: Collect Project Statistics (optional)
+        if: hashFiles('.github/stats-config.json') != ''
+        env:
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+        run: |
+          STATS_SCRIPT="scripts/collect_stats.py"
+          if [ ! -f "$STATS_SCRIPT" ]; then
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            STATS_SCRIPT="/tmp/collect_stats.py"
+          fi
+          python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

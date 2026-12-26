@@ -3,12 +3,29 @@
  * Universal FaserF Frontend UX, Performance & PWA Compliance Scanner.
  * Ported & generalized from CUSM CI guards:
  *   1. Low-Performance Mode CSS guard (.faserf-low-perf / .low-perf)
- *   2. Non-Linear Motion guard (flags raw animate-spin / Loader2 unless whitelisted)
- *   3. Responsive Split-Layout Audit (grid-cols-12 / fixed-sidebar flex without mobile adaptation)
- *   4. Optional PWA Manifest / SW Asset Audit (--check-pwa)
+ *   2. Non-Linear Motion guard (flags raw animate-spin unless whitelisted)
+ *   3. Responsive Split-Layout Audit (grid-cols-10/12 / w-60/64/72/80 fixed sidebar)
+ *   4. React modal createPortal check (@allow-inline-overlay)
+ *   5. Hardcoded dark Tailwind class guard (@allow-hardcoded-dark)
+ *   6. Raw <select> dark-mode legibility check (@allow-raw-select)
+ *   7. Native alert/confirm/prompt & window.location.href guard
+ *   8. Dropzone border-dashed + type="file" drag-handler check
+ *   9. Optional PWA Manifest / SW Asset Audit (--check-pwa)
+ *  10. Auto-SSO logout safety guard
  */
 import fs from "node:fs";
 import path from "node:path";
+import {
+  checkFileDropzoneHandlers,
+  checkHardcodedDarkClasses,
+  checkLowPerfCss,
+  checkModalPortal,
+  checkNativeDialogsAndLocation,
+  checkNonLinearMotion,
+  checkRawSelectLegibility,
+  checkResponsiveSplitLayout,
+  hasSelectDarkSchemeCss,
+} from "./ux_compliance_checks.mjs";
 
 const args = process.argv.slice(2);
 const getArg = (flag, def) => {
@@ -41,8 +58,9 @@ function walk(dir, out = []) {
       const norm = full.replace(/\\/g, "/");
       if (norm.endsWith("/static/assets") || norm.endsWith("/app/static")) continue;
       walk(full, out);
+    } else {
+      out.push(full);
     }
-    else out.push(full);
   }
   return out;
 }
@@ -54,64 +72,35 @@ const uiFiles = files.filter(
     /\.(tsx|jsx|ts|js|astro)$/.test(f) &&
     !f.includes(".test.") &&
     !f.includes(".spec.") &&
-    !f.endsWith("test_ux_compliance.mjs")
+    !f.endsWith("test_ux_compliance.mjs") &&
+    !f.endsWith("ux_compliance_checks.mjs"),
 );
+
+const cssTexts = cssFiles.map((f) => fs.readFileSync(f, "utf-8"));
+const uiEntries = uiFiles.map((f) => ({
+  rel: path.relative(rootDir, f).replace(/\\/g, "/"),
+  txt: fs.readFileSync(f, "utf-8"),
+}));
+const cssHasSelectDark = hasSelectDarkSchemeCss(cssTexts);
 
 const errors = [];
 const warnings = [];
 
-// 1. Low-Performance Mode CSS guard
-const hasLowPerfCss = cssFiles.some((f) => {
-  const txt = fs.readFileSync(f, "utf-8");
-  return txt.includes(".faserf-low-perf") || txt.includes(".low-perf") || txt.includes("@faserf/tokens");
-});
-const usesHeavyMotion = uiFiles.some((f) => {
-  const txt = fs.readFileSync(f, "utf-8");
-  return txt.includes("backdrop-blur") || txt.includes("animate-");
-});
-if (usesHeavyMotion && !hasLowPerfCss) {
-  warnings.push("UI uses backdrop-blur/animate-* but no CSS imports @faserf/tokens or defines .faserf-low-perf/.low-perf.");
+warnings.push(...checkLowPerfCss(cssTexts, uiEntries.map((e) => e.txt)));
+
+for (const { rel, txt } of uiEntries) {
+  warnings.push(
+    ...checkNonLinearMotion(rel, txt),
+    ...checkResponsiveSplitLayout(rel, txt),
+    ...checkModalPortal(rel, txt),
+    ...checkHardcodedDarkClasses(rel, txt),
+    ...checkRawSelectLegibility(rel, txt, cssHasSelectDark),
+    ...checkNativeDialogsAndLocation(rel, txt),
+    ...checkFileDropzoneHandlers(rel, txt),
+  );
 }
 
-// 2. Non-Linear Motion guard (raw linear spinner warning)
-for (const f of uiFiles) {
-  const txt = fs.readFileSync(f, "utf-8");
-  if (txt.includes("@allow-linear-spin")) continue;
-  const rel = path.relative(rootDir, f).replace(/\\/g, "/");
-  if (/\banimate-spin(?![a-zA-Z0-9_-])/.test(txt)) {
-    warnings.push(`[non-linear-motion] ${rel}: uses raw animate-spin (prefer NonLinearLoader / faserf-nonlinear-spin or // @allow-linear-spin).`);
-  }
-}
-
-// 3. Responsive Split-Layout audit
-const mobileHints = [
-  "mobileView",
-  "showDetail",
-  "detailView",
-  "hidden md:",
-  "md:hidden",
-  "hidden lg:",
-  "lg:hidden",
-  "hidden xl:",
-  "xl:hidden",
-  "@allow-responsive-stacking",
-];
-for (const f of uiFiles) {
-  if (!/\.(tsx|jsx)$/.test(f)) continue;
-  const txt = fs.readFileSync(f, "utf-8");
-  const hasSplit =
-    txt.includes("grid-cols-12") ||
-    (txt.includes("flex-col") &&
-      (txt.includes("lg:flex-row") || txt.includes("md:flex-row")) &&
-      (txt.includes("w-64") || txt.includes("w-72") || txt.includes("w-80")) &&
-      txt.includes("flex-1"));
-  if (hasSplit && !mobileHints.some((h) => txt.includes(h))) {
-    const rel = path.relative(rootDir, f).replace(/\\/g, "/");
-    warnings.push(`[responsive-layout] ${rel}: split layout without mobile adaptation indicator (or // @allow-responsive-stacking).`);
-  }
-}
-
-// 4. Optional PWA Manifest & SW check
+// Optional PWA Manifest & SW check
 if (checkPwa) {
   const manifestCandidates = files.filter((f) => f.endsWith(".webmanifest") || f.endsWith("manifest.json"));
   const validManifest = manifestCandidates.find((f) => {
@@ -127,19 +116,16 @@ if (checkPwa) {
   if (!hasSw) warnings.push("[pwa] No sw-custom.js or sw.js found in repository.");
 }
 
-// 5. Auto-SSO logout safety guard (avoid redirect loops back into Auto-SSO)
-const usesAutoSso = uiFiles.some((f) => {
-  const txt = fs.readFileSync(f, "utf-8");
-  return txt.includes("faserf_auto_sso_attempted_") || txt.includes("telegram_auto_sso");
-});
+// Auto-SSO logout safety guard
+const usesAutoSso = uiEntries.some(
+  ({ txt }) => txt.includes("faserf_auto_sso_attempted_") || txt.includes("telegram_auto_sso"),
+);
 if (usesAutoSso) {
-  for (const f of uiFiles) {
-    const txt = fs.readFileSync(f, "utf-8");
+  for (const { rel, txt } of uiEntries) {
     if (!/handleLogout|onLogout/i.test(txt)) continue;
-    const rel = path.relative(rootDir, f).replace(/\\/g, "/");
     if (/(?:location\.href\s*=\s*['"]\/login['"]|navigate\(\s*['"]\/login['"]\s*\))/.test(txt)) {
       warnings.push(
-        `[auto-sso-logout] ${rel}: logout redirects to bare '/login' while Auto-SSO is active; use '/login?logout=1' to prevent instant re-login loops.`
+        `[auto-sso-logout] ${rel}: logout redirects to bare '/login' while Auto-SSO is active; use '/login?logout=1' to prevent instant re-login loops.`,
       );
     }
   }
@@ -156,4 +142,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`✅ UX Compliance PASS (${uiFiles.length} UI file(s), ${warnings.length} warning(s)) in ${rootDir}`);
+console.log(`✅ UX Compliance PASS (${uiEntries.length} UI file(s), ${warnings.length} warning(s)) in ${rootDir}`);

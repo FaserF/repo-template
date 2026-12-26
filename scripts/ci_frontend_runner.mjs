@@ -117,41 +117,54 @@ if (tier !== "short" && fs.existsSync(contractScript)) {
   }
 }
 
-if (tier !== "short" && fs.existsSync(tokensScript) && fs.existsSync("src/styles")) {
-  execFileSync("node", [tokensScript, "src/styles"], { stdio: "inherit" });
+if (tier !== "short" && fs.existsSync(tokensScript)) {
+  const absTokensScript = path.resolve(tokensScript);
+  for (const entry of dirs) {
+    const srcDir = path.join(entry.dir, "src");
+    if (!fs.existsSync(srcDir)) continue;
+    execFileSync("node", [absTokensScript, "src"], { cwd: entry.dir, stdio: "inherit" });
+  }
 }
 
 if (tier !== "short" && uxCheck && fs.existsSync(uxScript)) {
   const args = [uxScript, "--dir", ".", "--strict"];
-  if (tier === "full" && pwaCheck) args.push("--check-pwa");
+  const hasNonPanel = dirs.some((e) => e.mode !== "ha-panel");
+  if (pwaCheck && hasNonPanel) args.push("--check-pwa");
   execFileSync("node", args, { stdio: "inherit" });
 }
 
+const skipStaticE2e =
+  process.env.CONTAINER_E2E === "true" || process.env.STATIC_E2E === "false";
 if (runE2e && tier !== "short" && fs.existsSync(e2eScript)) {
-  const e2eEnv = { ...process.env };
-  let hasPw = false;
-  try {
-    execFileSync("node", ["-e", "require.resolve('playwright')"], { stdio: "ignore" });
-    hasPw = true;
-  } catch {
-    hasPw = false;
-  }
-  if (!hasPw) {
-    const pwDir = "/tmp/faserf-pw-e2e";
-    fs.mkdirSync(pwDir, { recursive: true });
-    execSync("npm init -y && npm install --no-save playwright @axe-core/playwright", { cwd: pwDir, stdio: "inherit" });
-    execSync("npx playwright install chromium", { cwd: pwDir, stdio: "inherit" });
-    e2eEnv.NODE_PATH = [path.join(pwDir, "node_modules"), process.env.NODE_PATH].filter(Boolean).join(path.delimiter);
-  }
-  for (const entry of dirs) {
-    const dist = path.join(entry.dir, "dist");
-    if (!fs.existsSync(path.join(dist, "index.html"))) continue;
-    const args = [e2eScript, "--dist", dist, "--mode", entry.mode || "web-spa"];
-    const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
-    const baseMatch = html.match(/(?:href|src)="(\/[^"']+)\/_astro\//);
-    if (baseMatch) args.push("--base", baseMatch[1]);
-    if (tier !== "full") args.push("--smoke", "--skip-axe");
-    if (entry.mode === "ha-panel") args.push("--ha-mock");
-    execFileSync("node", args, { stdio: "inherit", env: e2eEnv });
+  if (skipStaticE2e) {
+    console.log("::notice::Skipping static test_ui_e2e.mjs --dist (CONTAINER_E2E=true or STATIC_E2E=false).");
+  } else {
+    const e2eEnv = { ...process.env };
+    let hasPw = false;
+    try {
+      execFileSync("node", ["-e", "require.resolve('playwright')"], { stdio: "ignore" });
+      hasPw = true;
+    } catch {
+      hasPw = false;
+    }
+    if (!hasPw) {
+      const pwDir = "/tmp/faserf-pw-e2e";
+      fs.mkdirSync(pwDir, { recursive: true });
+      execSync("npm init -y && npm install --no-save playwright @axe-core/playwright", { cwd: pwDir, stdio: "inherit" });
+      execSync("npx playwright install chromium", { cwd: pwDir, stdio: "inherit" });
+      e2eEnv.NODE_PATH = [path.join(pwDir, "node_modules"), process.env.NODE_PATH].filter(Boolean).join(path.delimiter);
+    }
+    for (const entry of dirs) {
+      const dist = path.join(entry.dir, "dist");
+      if (!fs.existsSync(path.join(dist, "index.html"))) continue;
+      const args = [e2eScript, "--dist", dist, "--mode", entry.mode || "web-spa"];
+      const html = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+      const baseMatch = html.match(/(?:href|src)="(\/[^"']+)\/_astro\//);
+      if (baseMatch) args.push("--base", baseMatch[1]);
+      if (tier !== "full") args.push("--smoke", "--skip-axe");
+      if (entry.mode === "ha-panel") args.push("--ha-mock");
+      else if (pwaCheck) args.push("--check-pwa");
+      execFileSync("node", args, { stdio: "inherit", env: e2eEnv });
+    }
   }
 }

@@ -75,12 +75,14 @@ def _classify_ui_mode(pkg_dir: Path, pkg_data: dict[str, Any], cfg_mode: str) ->
         return "pages"
     if "astro" in deps:
         return "astro"
-    if "@faserf/ha-ui" in deps or "lit" in deps:
+    if "@faserf/ha-ui" in deps:
         return "ha-panel"
     if "@faserf/addon-ui" in deps:
         return "addon-ui"
     if "react" in deps or "vue" in deps or "vite" in deps:
         return "web-spa"
+    if "lit" in deps:
+        return "ha-panel"
     if (pkg_dir / "vite.config.ts").is_file() or (pkg_dir / "vite.config.js").is_file():
         return "web-spa"
     return "node-lib"
@@ -199,7 +201,15 @@ def _compute_changed_domains(
         )
         or (Path(f).name.startswith("requirements") and f.endswith(".txt"))
         or f.startswith(
-            ("app/", "backend/", "custom_components/", "src/", "lib/", "tests/")
+            (
+                "app/",
+                "backend/",
+                "server/",
+                "custom_components/",
+                "src/",
+                "lib/",
+                "tests/",
+            )
         )
         for f in changed_files
     )

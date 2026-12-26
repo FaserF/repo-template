@@ -208,6 +208,18 @@ def build_checks(
     if _check_enabled(checks_cfg, "private_data", True) and priv_script:
         tasks.append(("private-data", [sys.executable, str(priv_script)]))
 
+    # 4b. Python hygiene guard (no raise e, except: pass, NotImplementedError)
+    hygiene_script = _resolve_script(repo_root, "check_python_hygiene.py")
+    if (
+        _check_enabled(checks_cfg, "python_hygiene", bool(py_files or run_all))
+        and (py_files or run_all)
+        and hygiene_script
+    ):
+        h_args = [sys.executable, str(hygiene_script), "--repo-root", str(repo_root)]
+        if not run_all:
+            h_args.extend(py_files)
+        tasks.append(("python-hygiene", h_args))
+
     # 5. i18n parity
     i18n_script = _resolve_script(repo_root, "check_i18n.py")
     if _check_enabled(checks_cfg, "i18n", i18n_hit) and i18n_hit and i18n_script:

@@ -35,6 +35,10 @@ on:
         description: "Verify offline resilience (no crash on network drop)"
         type: boolean
         default: false
+      check_pwa:
+        description: "Enable PWA manifest/SW check for web-spa/addon-ui (auto for pages/astro)"
+        type: boolean
+        default: false
       base_path:
         description: "Optional URL base path prefix to strip when serving dist_dir (e.g. /repo-template)"
         type: string
@@ -54,7 +58,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for validator scripts"
         type: string
-        default: "v8"
+        default: "v11"
 
 permissions:
   contents: read
@@ -74,12 +78,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: ${{ inputs.template_ref || 'v8' }}
+          ref: ${{ inputs.template_ref || 'v11' }}
           path: .faserf-template
           sparse-checkout: |
             scripts/validate_ui_contract.mjs
             scripts/test_ui_e2e.mjs
+            scripts/ui_e2e_crawler.mjs
             scripts/test_ux_compliance.mjs
+            scripts/ux_compliance_checks.mjs
             scripts/check_css_tokens.mjs
             scripts/check_frontend_peer_deps.mjs
 
@@ -126,7 +132,9 @@ jobs:
           UX_SCRIPT="scripts/test_ux_compliance.mjs"
           if [ ! -f "$UX_SCRIPT" ]; then UX_SCRIPT=".faserf-template/scripts/test_ux_compliance.mjs"; fi
           PWA_FLAG=""
-          if [ "${{ inputs.mode }}" = "pages" ] || [ "${{ inputs.mode }}" = "astro" ]; then PWA_FLAG="--check-pwa"; fi
+          if [ "${{ inputs.mode }}" = "pages" ] || [ "${{ inputs.mode }}" = "astro" ] || { [ "${{ inputs.check_pwa }}" = "true" ] && [ "${{ inputs.mode }}" != "ha-panel" ]; }; then
+            PWA_FLAG="--check-pwa"
+          fi
           node "$UX_SCRIPT" --dir "${{ inputs.working_dir }}" $PWA_FLAG
 
       - name: Cache Playwright Browsers
@@ -159,9 +167,11 @@ jobs:
           if [ -n "${{ inputs.health_url }}" ]; then TARGET_ARGS+=(--health-url "${{ inputs.health_url }}"); fi
           OFFLINE_ARGS=()
           if [ "${{ inputs.check_offline }}" = "true" ]; then OFFLINE_ARGS=(--check-offline); fi
+          PWA_ARGS=()
+          if [ "${{ inputs.check_pwa }}" = "true" ] && [ "${{ inputs.mode }}" != "ha-panel" ]; then PWA_ARGS=(--check-pwa); fi
           BASE_ARGS=()
           if [ -n "${{ inputs.base_path }}" ]; then BASE_ARGS=(--base "${{ inputs.base_path }}"); fi
-          node "$E2E_SCRIPT" "${TARGET_ARGS[@]}" --mode "${{ inputs.mode }}" --routes "${{ inputs.routes }}" "${BASE_ARGS[@]}" "${OFFLINE_ARGS[@]}" --screenshots .tmp-ui-shots
+          node "$E2E_SCRIPT" "${TARGET_ARGS[@]}" --mode "${{ inputs.mode }}" --routes "${{ inputs.routes }}" "${BASE_ARGS[@]}" "${OFFLINE_ARGS[@]}" "${PWA_ARGS[@]}" --screenshots .tmp-ui-shots
 
       - name: Upload Playwright Screenshots
         if: always() && hashFiles('.tmp-ui-shots/**') != ''

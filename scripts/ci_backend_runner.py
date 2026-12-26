@@ -49,13 +49,14 @@ def _install_deps(inst: list[str], is_ha: bool) -> None:
         _run([*inst, "-r", str(req_test)])
     elif req.is_file():
         _run([*inst, "-r", str(req)])
-    backend_req = pathlib.Path("backend/requirements.txt")
-    if backend_req.is_file():
-        _run([*inst, "-r", str(backend_req)])
-    backend_pyproject = pathlib.Path("backend/pyproject.toml")
-    if backend_pyproject.is_file():
-        if _run([*inst, "-e", "./backend[dev]"], check=False) != 0:
-            _run([*inst, "-e", "./backend"])
+    for sub in ("backend", "server"):
+        sub_req = pathlib.Path(sub) / "requirements.txt"
+        if sub_req.is_file():
+            _run([*inst, "-r", str(sub_req)])
+        sub_pyproject = pathlib.Path(sub) / "pyproject.toml"
+        if sub_pyproject.is_file():
+            if _run([*inst, "-e", f"./{sub}[dev]"], check=False) != 0:
+                _run([*inst, "-e", f"./{sub}"])
 
     central = req_test.is_file() and bool(
         re.search(
@@ -246,14 +247,14 @@ def _detect_cov_targets(is_ha: bool) -> list[str]:
         return ["custom_components"]
     candidates = [
         d
-        for d in ("app", "src", "backend/app", "packages", "scripts")
+        for d in ("app", "src", "backend/app", "server/app", "packages", "scripts")
         if pathlib.Path(d).is_dir() and any(pathlib.Path(d).rglob("*.py"))
     ]
     return candidates
 
 
 def _detect_tests_dir() -> pathlib.Path | None:
-    for d in ("tests", "backend/tests"):
+    for d in ("tests", "backend/tests", "server/tests"):
         p = pathlib.Path(d)
         if p.is_dir() and any(p.rglob("test_*.py")):
             return p
@@ -315,7 +316,7 @@ def _load_ci_test_db(tpl_ref: str) -> object:
 
 
 def _build_pythonpath() -> str:
-    parts = [".", "backend", "scripts"]
+    parts = [".", "backend", "server", "scripts"]
     pkgs_root = pathlib.Path("packages")
     if pkgs_root.is_dir():
         for src_dir in sorted(pkgs_root.glob("faserf-*/src")):
@@ -327,11 +328,21 @@ def _build_pythonpath() -> str:
     return os.pathsep.join(parts)
 
 
+def _detect_alembic_cwd() -> tuple[bool, pathlib.Path | None]:
+    if pathlib.Path("alembic.ini").is_file():
+        return True, None
+    for sub in ("backend", "server"):
+        if (pathlib.Path(sub) / "alembic.ini").is_file():
+            return True, pathlib.Path(sub)
+    return False, None
+
+
 def main() -> int:
     tier = os.environ.get("TIER", "normal")
     is_ha = os.environ.get("IS_HA", "false") == "true"
-    has_alembic = os.environ.get("HAS_ALEMBIC", "false") == "true"
-    tpl_ref = os.environ.get("TPL_REF", "v8")
+    detected_alembic, alembic_cwd = _detect_alembic_cwd()
+    has_alembic = os.environ.get("HAS_ALEMBIC", "false") == "true" or detected_alembic
+    tpl_ref = os.environ.get("TPL_REF", "v11")
     min_cov = os.environ.get("MIN_COVERAGE", "70")
     inst = _installer()
     _install_deps(inst, is_ha)
@@ -361,22 +372,27 @@ def main() -> int:
             )
 
         if tier != "short" and has_alembic:
+            import tempfile
+
             alembic_env = dict(run_env)
+            tmp_db: pathlib.Path | None = None
             if not use_pgvector:
-                alembic_env.setdefault("DATABASE_URL", "sqlite:///./.tmp-ci-alembic.db")
-            alembic_cwd = (
-                pathlib.Path("backend")
-                if pathlib.Path("backend/alembic.ini").is_file()
-                else None
-            )
-            rc = subprocess.run(
-                ["alembic", "upgrade", "head"],
-                cwd=str(alembic_cwd) if alembic_cwd else None,
-                env=alembic_env,
-                check=False,
-            ).returncode
-            if rc != 0:
-                return rc
+                fd, tmp_name = tempfile.mkstemp(prefix="faserf-alembic-", suffix=".db")
+                os.close(fd)
+                tmp_db = pathlib.Path(tmp_name)
+                alembic_env.setdefault("DATABASE_URL", f"sqlite:///{tmp_db.as_posix()}")
+            try:
+                rc = subprocess.run(
+                    ["alembic", "upgrade", "head"],
+                    cwd=str(alembic_cwd) if alembic_cwd else None,
+                    env=alembic_env,
+                    check=False,
+                ).returncode
+                if rc != 0:
+                    return rc
+            finally:
+                if tmp_db is not None and tmp_db.exists():
+                    tmp_db.unlink(missing_ok=True)
 
         if _detect_tests_dir() is not None:
             cmd = _build_pytest_cmd(tier, is_ha, min_cov)

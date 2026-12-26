@@ -7,6 +7,22 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      enable_ghcr_cleanup:
+        description: "Run GHCR image cleanup using cleanup_ghcr.js"
+        type: boolean
+        default: false
+      ghcr_package_name:
+        description: "Optional GHCR package name override"
+        type: string
+        default: ""
+      refresh_stats:
+        description: "Refresh repository stats artifact using collect_stats.py"
+        type: boolean
+        default: false
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v11"
 
 permissions:
   contents: read
@@ -79,10 +95,38 @@ jobs:
           skip-recent: 5
 
       - name: Clean up old GHCR images
-        if: hashFiles('.github/scripts/cleanup_ghcr.js') != '' || hashFiles('scripts/cleanup_ghcr.js') != ''
+        if: inputs.enable_ghcr_cleanup == true || hashFiles('.github/scripts/cleanup_ghcr.js') != '' || hashFiles('scripts/cleanup_ghcr.js') != ''
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GHCR_PACKAGE_NAME: ${{ inputs.ghcr_package_name }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
-          if [ -f .github/scripts/cleanup_ghcr.js ]; then node .github/scripts/cleanup_ghcr.js; else node scripts/cleanup_ghcr.js; fi
+          SCRIPT=".github/scripts/cleanup_ghcr.js"
+          if [ ! -f "$SCRIPT" ] && [ -f "scripts/cleanup_ghcr.js" ]; then SCRIPT="scripts/cleanup_ghcr.js"; fi
+          if [ ! -f "$SCRIPT" ]; then
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/cleanup_ghcr.js" -o /tmp/cleanup_ghcr.js
+            SCRIPT="/tmp/cleanup_ghcr.js"
+          fi
+          node "$SCRIPT"
+
+      - name: Refresh Project Statistics Artifact
+        if: inputs.refresh_stats == true
+        env:
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+        run: |
+          STATS_SCRIPT="scripts/collect_stats.py"
+          if [ ! -f "$STATS_SCRIPT" ]; then
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            STATS_SCRIPT="/tmp/collect_stats.py"
+          fi
+          python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
+
+      - name: Upload Project Statistics Artifact
+        if: inputs.refresh_stats == true && hashFiles('stats.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: project-stats
+          path: stats.json
+          retention-days: 14
