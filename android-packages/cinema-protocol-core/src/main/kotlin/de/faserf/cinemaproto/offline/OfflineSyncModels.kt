@@ -15,6 +15,32 @@ enum class OfflineDownloadState(val wireName: String) {
 }
 
 /**
+ * Automatic offline sync rule scope (Plezy V3 parity: Show, Season, Collection, Playlist).
+ */
+enum class SyncRuleScope(val wireName: String) {
+    SHOW("show"),
+    SEASON("season"),
+    COLLECTION("collection"),
+    PLAYLIST("playlist"),
+}
+
+/**
+ * General automated offline sync rule supporting SHOW, SEASON, COLLECTION, and PLAYLIST scopes.
+ */
+data class OfflineSyncRule(
+    val scope: SyncRuleScope,
+    val targetId: String,
+    val serverId: String,
+    val targetUnwatchedCount: Int = 3,
+    val includeSpecials: Boolean = false,
+    val qualityPreset: StreamQualityPreset = StreamQualityPreset.Q_1080P_10M,
+    val wifiOnly: Boolean = true,
+    val autoDeleteWatched: Boolean = true,
+    val enabled: Boolean = true,
+    val seasonNumber: Int? = null,
+)
+
+/**
  * Per-series automated offline sync rule evaluated identically on Android & Desktop.
  */
 data class ShowSyncRule(
@@ -26,10 +52,22 @@ data class ShowSyncRule(
     val wifiOnly: Boolean = true,
     val autoDeleteWatched: Boolean = true,
     val enabled: Boolean = true,
-)
+) {
+    fun toScopedRule(): OfflineSyncRule = OfflineSyncRule(
+        scope = SyncRuleScope.SHOW,
+        targetId = seriesId,
+        serverId = serverId,
+        targetUnwatchedCount = targetUnwatchedCount,
+        includeSpecials = includeSpecials,
+        qualityPreset = qualityPreset,
+        wifiOnly = wifiOnly,
+        autoDeleteWatched = autoDeleteWatched,
+        enabled = enabled,
+    )
+}
 
 /**
- * Snapshot of an episode candidate supplied to [SyncRuleEvaluator].
+ * Snapshot of an episode or container item candidate supplied to [SyncRuleEvaluator].
  */
 data class EpisodeSyncCandidate(
     val itemId: String,
@@ -39,6 +77,9 @@ data class EpisodeSyncCandidate(
     val episodeNumber: Int,
     val played: Boolean,
     val airDateIso: String? = null,
+    val collectionIds: Set<String> = emptySet(),
+    val playlistIds: Set<String> = emptySet(),
+    val sortOrder: Int? = null,
 )
 
 /**
@@ -76,4 +117,5 @@ data class SyncPlanDecision(
     val rule: ShowSyncRule,
     val toDownload: List<EpisodeSyncCandidate>,
     val toRemoveItemIds: List<String>,
+    val scopedRule: OfflineSyncRule = rule.toScopedRule(),
 )

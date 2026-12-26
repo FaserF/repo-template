@@ -12,6 +12,8 @@ enum class HistoryActionType {
     ENABLE,
     UNINSTALL_USER_APP,
     RESTORE,
+    TWEAK_DNS,
+    TWEAK_ANIMATION,
 }
 
 data class HistoryEntry(
@@ -22,6 +24,7 @@ data class HistoryEntry(
     val label: String,
     val timestampMs: Long,
     val undone: Boolean = false,
+    val previousValue: String = "",
 )
 
 /**
@@ -75,6 +78,7 @@ class TvHistoryAndRestore(private val store: TvKeyValueStore) {
                     label = o.optString("label"),
                     timestampMs = o.optLong("ts"),
                     undone = o.optBoolean("undone", false),
+                    previousValue = o.optString("prev_value"),
                 )
             }
         }.onFailure { err ->
@@ -88,6 +92,7 @@ class TvHistoryAndRestore(private val store: TvKeyValueStore) {
         packageName: String,
         label: String = packageName,
         timestampMs: Long = System.currentTimeMillis(),
+        previousValue: String = "",
     ): HistoryEntry {
         val entry = HistoryEntry(
             id = "${tvId}_${timestampMs}_$packageName",
@@ -96,6 +101,7 @@ class TvHistoryAndRestore(private val store: TvKeyValueStore) {
             packageName = packageName,
             label = label,
             timestampMs = timestampMs,
+            previousValue = previousValue,
         )
         val updated = getHistory(tvId) + entry
         saveHistory(tvId, updated)
@@ -110,8 +116,9 @@ class TvHistoryAndRestore(private val store: TvKeyValueStore) {
         val cmd = when (target.action) {
             HistoryActionType.DISABLE -> "pm enable --user 0 ${target.packageName}"
             HistoryActionType.ENABLE, HistoryActionType.RESTORE -> "pm disable-user --user 0 ${target.packageName}"
-            HistoryActionType.UNINSTALL_USER_APP ->
-                return Result.failure(UnsupportedOperationException("Reinstall user app ${target.packageName} from store."))
+            HistoryActionType.UNINSTALL_USER_APP -> "pm install-existing --user 0 ${target.packageName}"
+            HistoryActionType.TWEAK_DNS -> buildDnsUndoCommand(target.previousValue)
+            HistoryActionType.TWEAK_ANIMATION -> buildAnimationUndoCommand(target.previousValue)
         }
         return transport.shell(cmd).map {
             entries[idx] = target.copy(undone = true)
@@ -174,7 +181,8 @@ class TvHistoryAndRestore(private val store: TvKeyValueStore) {
                     .put("package", e.packageName)
                     .put("label", e.label)
                     .put("ts", e.timestampMs)
-                    .put("undone", e.undone),
+                    .put("undone", e.undone)
+                    .put("prev_value", e.previousValue),
             )
         }
         store.putString("$HISTORY_PREFIX$tvId", arr.toString())
@@ -184,5 +192,25 @@ class TvHistoryAndRestore(private val store: TvKeyValueStore) {
         private const val TAG = "TvHistoryAndRestore"
         private const val SNAPSHOT_PREFIX = "debloat_shipped_snapshot_v1_"
         private const val HISTORY_PREFIX = "debloat_history_v1_"
+
+        fun buildDnsUndoCommand(previousValue: String): String {
+            val parts = previousValue.split("|", limit = 2)
+            val mode = parts.getOrNull(0).orEmpty().trim()
+            val host = parts.getOrNull(1).orEmpty().trim()
+            val modeCmd = if (mode.isBlank() || mode == "null") "settings delete global private_dns_mode"
+            else "settings put global private_dns_mode '$mode'"
+            val hostCmd = if (host.isBlank() || host == "null") "settings delete global private_dns_specifier"
+            else "settings put global private_dns_specifier '$host'"
+            return "$hostCmd && $modeCmd"
+        }
+
+        fun buildAnimationUndoCommand(previousValue: String): String {
+            val parts = previousValue.split("|")
+            val keys = listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
+            return keys.mapIndexed { idx, key ->
+                val v = parts.getOrNull(idx).orEmpty().trim()
+                if (v.isBlank() || v == "null") "settings delete global $key" else "settings put global $key '$v'"
+            }.joinToString(" && ")
+        }
     }
 }

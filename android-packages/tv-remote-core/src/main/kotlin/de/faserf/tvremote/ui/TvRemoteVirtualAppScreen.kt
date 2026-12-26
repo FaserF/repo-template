@@ -35,9 +35,12 @@ import de.faserf.tvremote.input.StreamingPreset
 import de.faserf.tvremote.monitor.NetworkSample
 import de.faserf.tvremote.monitor.TvHardwareFacts
 import de.faserf.tvremote.transport.AdbAuthorizedKey
+import de.faserf.tvremote.transport.AppProcessStat
 import de.faserf.tvremote.transport.ConnectionState
 import de.faserf.tvremote.transport.DiscoveredTvEndpoint
+import de.faserf.tvremote.transport.GamepadEvent
 import de.faserf.tvremote.transport.NowPlayingState
+import de.faserf.tvremote.transport.PointerEvent
 import de.faserf.tvremote.transport.RemoteKey
 import de.faserf.tvremote.transport.TransferProgress
 import de.faserf.tvremote.transport.TvFileEntry
@@ -76,13 +79,17 @@ data class TvRemoteUiState(
     val history: List<HistoryEntry> = emptyList(),
     val installedApps: List<TvAppInfo> = emptyList(),
     val launcherPresets: List<TvLauncherPreset> = emptyList(),
+    val currentHomePackage: String = "",
     val currentDir: String = "/sdcard/Download",
     val files: List<TvFileEntry> = emptyList(),
     val transferProgress: TransferProgress? = null,
     val vitals: TvVitals = TvVitals(),
+    val appStats: List<AppProcessStat> = emptyList(),
     val sparkline: List<NetworkSample> = emptyList(),
     val hardwareFacts: TvHardwareFacts = TvHardwareFacts(),
     val shellOutput: String = "",
+    val debloatProgress: Int = 0,
+    val debloatTotal: Int = 0,
     val tclState: TclTvState = TclTvState(supported = false),
     val tclAuditItems: List<TclAuditItem> = emptyList(),
     val tclAuditLoading: Boolean = false,
@@ -91,11 +98,17 @@ data class TvRemoteUiState(
 data class TvRemoteCallbacks(
     val onSendKey: (RemoteKey) -> Unit = {},
     val onSendText: (String) -> Unit = {},
+    val onBackspace: () -> Unit = {},
+    val onClearText: () -> Unit = {},
+    val onPointerEvent: (PointerEvent) -> Unit = {},
+    val onGamepadEvent: (GamepadEvent) -> Unit = {},
     val onModeChange: (InputPadMode) -> Unit = {},
     val onLaunchStreaming: (StreamingPreset) -> Unit = {},
+    val onToggleStreamingPin: (String) -> Unit = {},
     val onSearchYouTube: (String) -> Unit = {},
     val onOpenInMediaHub: (NowPlayingState) -> Unit = {},
     val onDisableDebloatApp: (DebloatAppEntry) -> Unit = {},
+    val onCancelDebloat: () -> Unit = {},
     val onToggleGroupHidden: (String, Boolean) -> Unit = { _, _ -> },
     val onUndoHistory: (HistoryEntry) -> Unit = {},
     val onRestoreEverything: () -> Unit = {},
@@ -105,8 +118,12 @@ data class TvRemoteCallbacks(
     val onForceStopApp: (TvAppInfo) -> Unit = {},
     val onUninstallUserApp: (TvAppInfo) -> Unit = {},
     val onSwitchLauncher: (TvLauncherPreset) -> Unit = {},
+    val onInstallSmartHomeDefault: () -> Unit = {},
     val onBrowseDir: (String) -> Unit = {},
     val onFileClick: (TvFileEntry) -> Unit = {},
+    val onSaveFileToPhone: (TvFileEntry) -> Unit = {},
+    val onUploadFileToTv: () -> Unit = {},
+    val onOpenMediaOnTv: (TvFileEntry, Boolean) -> Unit = { _, _ -> },
     val onCancelTransfer: () -> Unit = {},
     val onUndoTransfer: () -> Unit = {},
     val onApplyDns: (String) -> Unit = {},
@@ -116,10 +133,18 @@ data class TvRemoteCallbacks(
     val onRestartTv: () -> Unit = {},
     val onScreenshot: () -> Unit = {},
     val onRunShell: (String, Boolean) -> Unit = { _, _ -> },
+    val onStopShell: () -> Unit = {},
+    val onCopyShell: (String) -> Unit = {},
+    val onReportIssue: () -> Unit = {},
     val onRescan: () -> Unit = {},
     val onConnectEndpoint: (DiscoveredTvEndpoint) -> Unit = {},
     val onConnectSaved: (SavedTvDevice) -> Unit = {},
+    val onManualConnect: (String, Int) -> Unit = { _, _ -> },
+    val onRenameDevice: (SavedTvDevice, String) -> Unit = { _, _ -> },
+    val onForgetDevice: (SavedTvDevice) -> Unit = {},
+    val onWakeDevice: (SavedTvDevice) -> Unit = {},
     val onPairCode: (String, Int, String) -> Unit = { _, _, _ -> },
+    val onPairCompanionPin: (String, Int, String) -> Unit = { _, _, _ -> },
     val onToggleCast: (Boolean, Boolean) -> Unit = { _, _ -> },
     val onMarkKeyMine: (AdbAuthorizedKey) -> Unit = {},
     val onRevokeOthers: () -> Unit = {},

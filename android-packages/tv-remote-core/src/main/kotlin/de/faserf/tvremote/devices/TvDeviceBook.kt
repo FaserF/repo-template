@@ -28,6 +28,7 @@ data class SavedTvDevice(
     val deviceCode: String = "",
     val sdkInt: Int = 0,
     val isLoopback: Boolean = false,
+    val macAddress: String = "",
     val lastConnectedMs: Long = 0L,
 )
 
@@ -100,6 +101,7 @@ class TvDeviceBook(private val store: TvKeyValueStore) {
                     deviceCode = o.optString("device_code"),
                     sdkInt = o.optInt("sdk_int", 0),
                     isLoopback = o.optBoolean("is_loopback", false),
+                    macAddress = o.optString("mac_address"),
                     lastConnectedMs = o.optLong("last_connected_ms", 0L),
                 )
             }
@@ -123,6 +125,7 @@ class TvDeviceBook(private val store: TvKeyValueStore) {
                     .put("device_code", d.deviceCode)
                     .put("sdk_int", d.sdkInt)
                     .put("is_loopback", d.isLoopback)
+                    .put("mac_address", d.macAddress)
                     .put("last_connected_ms", d.lastConnectedMs),
             )
         }

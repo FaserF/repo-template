@@ -131,6 +131,14 @@ internal fun DevicesAndCastTabUi(
                             Text(saved.name, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${saved.host}:${saved.adbPort}", color = FaserfDarkColors.TextMuted, fontSize = 11.sp)
                         }
+                        if (saved.macAddress.isNotBlank()) {
+                            TextButton(onClick = { callbacks.onWakeDevice(saved) }) {
+                                Text("WoL", fontSize = 11.sp, color = FaserfEcoAccents.App.accentTextDark)
+                            }
+                        }
+                        TextButton(onClick = { callbacks.onForgetDevice(saved) }) {
+                            Text("Forget", fontSize = 11.sp, color = FaserfDarkColors.Err)
+                        }
                         TextButton(onClick = { callbacks.onConnectSaved(saved) }) {
                             Text(stringResource(if (isActive) R.string.tvr_conn_connected else R.string.tvr_action_connect), color = if (isActive) FaserfDarkColors.Ok else FaserfEcoAccents.App.accentTextDark)
                         }
@@ -207,6 +215,26 @@ internal fun DevicesAndCastTabUi(
                             shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                             modifier = Modifier.height(50.dp),
                         ) { Text(stringResource(R.string.tvr_action_pair), fontWeight = FontWeight.SemiBold) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                val h = pairHost.trim()
+                                val p = pairPort.toIntOrNull() ?: 5555
+                                if (h.isNotBlank()) callbacks.onManualConnect(h, p)
+                            },
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Connect IP:Port", fontSize = 11.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                val h = pairHost.trim()
+                                val c = pairCode.trim()
+                                if (h.isNotBlank() && c.isNotBlank()) callbacks.onPairCompanionPin(h, 8765, c)
+                            },
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            modifier = Modifier.weight(1f),
+                        ) { Text("Pair :8765 PIN", fontSize = 11.sp) }
                     }
                 }
             }

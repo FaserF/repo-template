@@ -35,6 +35,28 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
             dirty = true
         }
     @Volatile var linearGain: Double = 1.0
+    @Volatile var dspScenePreset: DspScenePreset? = null
+        set(value) {
+            field = value
+            value?.let { sceneProcessor.setPreset(it) }
+        }
+    @Volatile var vocalSuppressAmount: Float = 0f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            sceneProcessor.setVocalSuppress(field)
+        }
+    @Volatile var lufsTarget: LufsTarget = LufsTarget.OFF
+        set(value) {
+            field = value
+            sceneProcessor.setLufsTarget(value)
+        }
+    @Volatile var onFftSpectrumSnapshot: ((FftSpectralSnapshot) -> Unit)? = null
+    @Volatile var onPcmWindow: ((FloatArray, Int) -> Unit)? = null
+
+    private val sceneProcessor = FullDspSceneProcessor(48_000)
+    private val fftMonoRing = FloatArray(2048)
+    private var fftWritePos = 0
+    private var stereoScratch = FloatArray(2048)
 
     private var dirty = true
     private var coeffs: List<BiquadCoefficients> = emptyList()
@@ -45,6 +67,10 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
         if (shouldBypassProcessor(enabled, inputAudioFormat.encoding)) {
             return AudioFormat.NOT_SET
         }
+        sceneProcessor.configureSampleRate(inputAudioFormat.sampleRate)
+        dspScenePreset?.let { sceneProcessor.setPreset(it) }
+        sceneProcessor.setVocalSuppress(vocalSuppressAmount)
+        sceneProcessor.setLufsTarget(lufsTarget)
         resetStates(inputAudioFormat.channelCount)
         rebuildCoefficients(inputAudioFormat.sampleRate.toDouble())
         return inputAudioFormat
@@ -88,8 +114,13 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
         inputBuffer.order(ByteOrder.LITTLE_ENDIAN)
 
         val channels = inputAudioFormat.channelCount.coerceAtLeast(1)
+        val totalSamples = remaining / 2
+        if (stereoScratch.size < totalSamples) {
+            stereoScratch = FloatArray(totalSamples)
+        }
         val totalGain = linearGain * 10.0.pow(eqPreset.preampDb / 20.0)
         var ch = 0
+        var writeIdx = 0
         while (inputBuffer.remaining() >= 2) {
             var s = inputBuffer.short.toDouble() / 32768.0
             for (i in coeffs.indices) {
@@ -99,20 +130,57 @@ class CrossfadeFilterAudioProcessor : BaseAudioProcessor() {
                 stateZ2[i][ch] = c.b2 * s - c.a2 * y
                 s = y
             }
-            val limited = BiquadFilterMath.softLimit(s * totalGain)
-            val pcm = (limited * 32767.0).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-            out.putShort(pcm)
+            val scaled = (s * totalGain).toFloat()
+            stereoScratch[writeIdx++] = scaled
             ch = (ch + 1) % channels
+        }
+
+        // Execute FullDspSceneProcessor (reverb, compressor, width, crossfeed, 8D, LUFS, limiter) on stereo frames
+        val hasSceneWork = dspScenePreset != null || vocalSuppressAmount > 0.001f || lufsTarget != LufsTarget.OFF
+        if (channels == 2 && hasSceneWork && writeIdx >= 2) {
+            val view = if (stereoScratch.size == writeIdx) stereoScratch else stereoScratch.copyOf(writeIdx)
+            sceneProcessor.processInterleavedStereo(view)
+            for (k in 0 until writeIdx) stereoScratch[k] = view[k]
+        }
+
+        // Feed mono 2048-sample ring buffer for live FFT spectrum & beat analysis
+        val wantFft = onFftSpectrumSnapshot != null || onPcmWindow != null
+        val frameCount = writeIdx / channels
+        for (f in 0 until frameCount) {
+            val base = f * channels
+            if (wantFft) {
+                var mono = 0f
+                for (c in 0 until channels) mono += stereoScratch[base + c]
+                mono /= channels.toFloat()
+                fftMonoRing[fftWritePos++] = mono
+                if (fftWritePos >= fftMonoRing.size) {
+                    fftWritePos = 0
+                    val sr = inputAudioFormat.sampleRate
+                    onPcmWindow?.invoke(fftMonoRing.copyOf(), sr)
+                    onFftSpectrumSnapshot?.let { cb ->
+                        cb(BeatGridAnalyzer.inspectSpectrum(fftMonoRing, sr, 2048))
+                    }
+                }
+            }
+            for (c in 0 until channels) {
+                val limited = BiquadFilterMath.softLimit(stereoScratch[base + c].toDouble())
+                val pcm = (limited * 32767.0).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                out.putShort(pcm)
+            }
         }
         inputBuffer.position(inputBuffer.limit())
         out.flip()
     }
 
     override fun onFlush() {
+        sceneProcessor.reset()
+        fftWritePos = 0
         resetStates(inputAudioFormat.channelCount)
     }
 
     override fun onReset() {
+        sceneProcessor.reset()
+        fftWritePos = 0
         coeffs = emptyList()
         stateZ1 = emptyArray()
         stateZ2 = emptyArray()

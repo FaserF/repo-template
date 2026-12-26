@@ -12,7 +12,8 @@ import de.faserf.cinemaproto.requests.SeerrIssueType
 import de.faserf.cinemaproto.requests.SeerrMediaType
 import de.faserf.cinemaproto.requests.SeerrRequestPayload
 import de.faserf.cinemaproto.requests.SeerrUserQuotaUpdate
-import de.faserf.cinemaproto.sync.WatchPartyEvent
+import de.faserf.cinemaproto.sync.RelayProtocolV2
+import de.faserf.cinemaproto.sync.RelayServerFrame
 import de.faserf.cinemaproto.sync.WatchPartyRelayConfig
 import de.faserf.cinemaproto.sync.WatchPartyRelayV2Client
 import de.faserf.cinemaproto.trackers.ExternalIdMapper
@@ -200,18 +201,19 @@ class SeerrAdminTrackersWatchPartyTest {
 
         val client = WatchPartyRelayV2Client(config, OkHttpClient())
         val wsUrl = client.buildRelayWebSocketUrl()
-        assertTrue(wsUrl.startsWith("wss://relay.example.org/v2/relay?"))
-        assertTrue(wsUrl.contains("peerId=peer-1"))
+        assertEquals("wss://relay.example.org/v2/relay", wsUrl)
 
-        val transferred = WatchPartyRelayV2Client.parseMessage(
-            """{"type":"host.transferred","previousHostId":"peer-1","newHostId":"peer-2","hostEpoch":4}""",
-        ) as WatchPartyEvent.HostTransferred
-        assertEquals("peer-2", transferred.newHostId)
-        assertEquals(4L, transferred.hostEpoch)
+        val changed = WatchPartyRelayV2Client.decodeServerFrame(
+            """{"type":"hostChanged","sessionId":"ABC234","previousHostPeerId":"peer-1","hostPeerId":"peer-2","epoch":4}""",
+        ) as RelayServerFrame.HostChanged
+        assertEquals("peer-2", changed.hostPeerId)
+        assertEquals(4L, changed.epoch)
 
-        val locked = WatchPartyRelayV2Client.parseMessage(
-            """{"type":"room.locked","isLocked":true,"changedByPeerId":"peer-2"}""",
-        ) as WatchPartyEvent.RoomLockChanged
-        assertTrue(locked.isLocked)
+        val eligible = WatchPartyRelayV2Client.decodeServerFrame(
+            """{"type":"hostTransferEligibility","sessionId":"ABC234","eligible":true,"candidatePeerIds":["peer-2"]}""",
+        ) as RelayServerFrame.HostTransferEligibility
+        assertTrue(eligible.eligible)
+        assertEquals(listOf("peer-2"), eligible.candidatePeerIds)
+        assertEquals(2, RelayProtocolV2.PROTOCOL_VERSION)
     }
 }

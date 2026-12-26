@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "name": "Core System",
+      "packages": {
+        "android": "system",
+        "com.android.systemui": "system",
+        "com.android.shell": "system",
+        "com.android.settings": "settings",
+        "com.android.tv.settings": "settings",
+        "com.android.webview": "system",
+        "com.google.android.webview": "system",
+        "com.android.vending": "play_services",
+        "com.google.android.gms": "play_services",
+        "com.google.android.gsf": "play_services",
+        "com.amazon.firehomestarter": "system",
+        "com.amazon.tv.settings.v2": "settings"
+      }
+    },
+    {
+      "name": "SmartHome & FaserF",
+      "packages": {
+        "de.fabiseitz.launcher": "faserf_core",
+        "de.faserf.tvremote": "faserf_core",
+        "de.faserf.mediahub": "faserf_core"
+      }
+    }
+  ]
+}

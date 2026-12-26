@@ -187,9 +187,26 @@ class AdbDirectTransport(
         shell("input keyevent ${key.androidKeyCode}").map { Unit }
 
     override suspend fun sendText(text: String): Result<Unit> {
-        val encoded = text.replace("%", "%25").replace(" ", "%s")
-        return shell("input text ${shellEscape(encoded)}").map { Unit }
+        if (text.isEmpty()) return Result.success(Unit)
+        val isAscii = text.all { it.code in 32..126 }
+        if (isAscii) {
+            val encoded = text.replace("%", "%25").replace(" ", "%s")
+            return shell("input text ${shellEscape(encoded)}").map { Unit }
+        }
+        val b64 = java.util.Base64.getEncoder().encodeToString(text.toByteArray(Charsets.UTF_8))
+        val cmd = "am broadcast -a ADB_INPUT_B64 --es msg '$b64' 2>/dev/null | grep -q 'result=0' || " +
+            "(cmd clipboard set-text \"\$(echo '$b64' | base64 -d)\" 2>/dev/null && input keyevent 279)"
+        return shell(cmd).map { Unit }
     }
+
+    suspend fun sendBackspace(count: Int = 1): Result<Unit> {
+        val safe = count.coerceIn(1, 100)
+        return if (safe == 1) shell("input keyevent 67").map { Unit }
+        else shell("for i in \$(seq 1 $safe); do input keyevent 67; done").map { Unit }
+    }
+
+    suspend fun sendClearField(): Result<Unit> =
+        shell("input keycombination 113 29 && input keyevent 67").map { Unit }
 
     override suspend fun sendPointer(event: PointerEvent): Result<Unit> = when (event) {
         is PointerEvent.Move -> shell("input swipe 500 500 ${(500 + event.dx).toInt()} ${(500 + event.dy).toInt()} 60").map { Unit }
@@ -220,21 +237,27 @@ class AdbDirectTransport(
         }
 
     override suspend fun readNowPlaying(): Result<NowPlayingState> =
-        shell("dumpsys media_session | head -n 80").map { res -> parseNowPlaying(res.stdout) }
+        shell(
+            "dumpsys media_session 2>/dev/null | head -n 160; " +
+                "echo '---AUDIO---'; " +
+                "dumpsys audio 2>/dev/null | grep -E 'AudioPlaybackConfiguration|mFixedVolumeDevices|STREAM_MUSIC' | head -n 40",
+        ).map { res -> parseNowPlaying(res.stdout) }
 
     override suspend fun captureScreenshotPng(): Result<ByteArray> = withContext(Dispatchers.IO) {
+        val remoteTmp = "/data/local/tmp/faserf_shot_${UUID.randomUUID().toString().take(8)}.png"
+        val localTmp = File(keyDir, "shot_${UUID.randomUUID().toString().take(8)}.png")
         runCatching {
-            val stream = requireClient().open("shell:screencap -p")
-            stream.use { s ->
-                val out = ByteArrayOutputStream()
-                val buf = s.source.buffer()
-                while (!buf.exhausted()) {
-                    out.write(buf.readByteArray())
-                }
-                out.toByteArray()
-            }
+            val res = requireClient().shell("screencap -p $remoteTmp")
+            if (res.exitCode != 0) error("screencap failed: ${res.allOutput}")
+            requireClient().pull(localTmp.sink(append = false), remoteTmp)
+            val bytes = localTmp.readBytes()
+            if (bytes.size < 8) error("Captured screenshot was empty")
+            bytes
         }.onFailure { err ->
             FaserfLogger.w(TAG, "Screenshot capture failed: ${err.message}", err)
+        }.also {
+            runCatching { dadb?.shell("rm -f $remoteTmp") }
+            if (localTmp.exists()) localTmp.delete()
         }
     }
 
@@ -301,11 +324,43 @@ class AdbDirectTransport(
             }.sortedByDescending { it.ramMb }.take(40).toList()
 
         internal fun parseNowPlaying(raw: String): NowPlayingState {
-            val playing = raw.contains("state=3") || raw.contains("PLAYING")
-            val desc = Regex("""description=([^,\n]+)""").find(raw)?.groupValues?.get(1).orEmpty().trim()
-            val pkg = Regex("""package=([A-Za-z0-9._]+)""").find(raw)?.groupValues?.get(1).orEmpty()
-            val fixed = raw.contains("fixedVolume=true", ignoreCase = true)
-            return NowPlayingState(title = desc, appPackage = pkg, appLabel = pkg.substringAfterLast("."), isPlaying = playing, fixedHdmiVolume = fixed)
+            val mediaPart = raw.substringBefore("---AUDIO---")
+            val audioPart = raw.substringAfter("---AUDIO---", "")
+            val sessions = Regex("""(?m)^\s*ownerPid=""").split(mediaPart).drop(1)
+            val parsedSession = sessions.mapNotNull { block ->
+                val pkg = Regex("""package=([A-Za-z0-9._]+)""").find(block)?.groupValues?.get(1) ?: return@mapNotNull null
+                val stateCode = Regex("""state=(\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+                val playing = stateCode == 3 || stateCode == 6
+                val paused = stateCode == 2
+                if (!playing && !paused) return@mapNotNull null
+                val descMatch = Regex("""description=([^,\n]+(?:,[^,\n]*){0,2})""").find(block)?.groupValues?.get(1).orEmpty().trim()
+                val parts = descMatch.split(",").map { it.trim() }.filter { it.isNotEmpty() && it != "null" }
+                val title = parts.firstOrNull().orEmpty()
+                val artist = if (parts.size >= 2) parts[1] else ""
+                NowPlayingState(title = title, artist = artist, appPackage = pkg, appLabel = pkg.substringAfterLast("."), isPlaying = playing)
+            }
+            val chosen = parsedSession.firstOrNull { it.isPlaying } ?: parsedSession.firstOrNull()
+            val audioPlaying = audioPart.contains("state:started", ignoreCase = true)
+            val fixedHdmi = isFixedHdmiVolume(audioPart) || mediaPart.contains("fixedVolume=true", ignoreCase = true)
+            val volumePct = parseVolumePercent(audioPart)
+            return (chosen ?: NowPlayingState(isPlaying = audioPlaying)).copy(
+                volumePercent = volumePct,
+                fixedHdmiVolume = fixedHdmi,
+            )
+        }
+
+        fun isFixedHdmiVolume(audioDump: String): Boolean {
+            val line = audioDump.lineSequence().firstOrNull { it.contains("mFixedVolumeDevices") } ?: return false
+            val value = line.substringAfter("=", "").trim()
+            return value.isNotEmpty() && value != "0x0" && value != "0" && !value.equals("none", ignoreCase = true) && !value.equals("[]")
+        }
+
+        fun parseVolumePercent(audioDump: String): Int? {
+            val match = Regex("""Current:\s*\d+\s*\([^)]*\):\s*(\d+)""").find(audioDump)
+                ?: Regex("""index=(\d+)""").find(audioDump)
+                ?: return null
+            val step = match.groupValues[1].toIntOrNull() ?: return null
+            return ((step.coerceIn(0, 15) * 100) / 15)
         }
     }
 }

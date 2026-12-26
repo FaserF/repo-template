@@ -61,7 +61,9 @@ class TvFileManager {
         remoteDir: String,
     ): Result<String> {
         activeJob = currentCoroutineContext()[Job]
-        val remotePath = "${remoteDir.trimEnd('/')}/${localFile.name}"
+        val existing = runCatching { browse(transport, remoteDir).getOrDefault(emptyList()).map { it.name }.toSet() }.getOrDefault(emptySet())
+        val finalName = resolveCollisionFreeName(localFile.name, existing)
+        val remotePath = "${remoteDir.trimEnd('/')}/$finalName"
         return try {
             localFile.inputStream().use { input ->
                 transport.pushFile(remotePath, input, localFile.length()) { p ->
@@ -165,5 +167,19 @@ class TvFileManager {
         const val MEDIA_HUB_PACKAGE = "de.faserf.mediahub"
         const val VLC_PACKAGE = "org.videolan.vlc"
         private val AUDIO_EXTS = setOf("mp3", "flac", "wav", "m4a", "aac", "ogg")
+
+        /** Returns collision-safe filename such as `name (1).ext` if [desiredName] exists. */
+        fun resolveCollisionFreeName(desiredName: String, existingNames: Set<String>): String {
+            if (desiredName !in existingNames) return desiredName
+            val dot = desiredName.lastIndexOf('.')
+            val base = if (dot > 0) desiredName.substring(0, dot) else desiredName
+            val ext = if (dot > 0) desiredName.substring(dot) else ""
+            var idx = 1
+            while (true) {
+                val candidate = "$base ($idx)$ext"
+                if (candidate !in existingNames) return candidate
+                idx++
+            }
+        }
     }
 }

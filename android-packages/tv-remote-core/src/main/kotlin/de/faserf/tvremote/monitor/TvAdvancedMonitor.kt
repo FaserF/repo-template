@@ -42,11 +42,21 @@ class TvAdvancedMonitor {
     private var lastRxBytes: Long? = null
     private var lastTxBytes: Long? = null
     private var lastSampleMs: Long = 0L
+    private var lastCpuBusy: Double? = null
+    private var lastCpuTotal: Double? = null
 
     suspend fun poll(transport: TvTransport): Result<TvVitals> {
         val base = transport.readVitals().getOrElse { return Result.failure(it) }
-        val cpuPct = transport.shell("grep '^cpu ' /proc/stat").getOrNull()?.stdout
-            ?.let(::estimateCpuPercent) ?: base.cpuPercent
+        val statLine = transport.shell("grep '^cpu ' /proc/stat").getOrNull()?.stdout.orEmpty()
+        val sample = parseCpuCounters(statLine)
+        val cpuPct = if (sample != null) {
+            val pct = computeCpuDeltaPercent(lastCpuBusy, lastCpuTotal, sample.first, sample.second)
+            lastCpuBusy = sample.first
+            lastCpuTotal = sample.second
+            pct
+        } else {
+            base.cpuPercent
+        }
         val netRaw = transport.shell("cat /proc/net/dev").getOrNull()?.stdout.orEmpty()
         val (rxTotal, txTotal) = parseNetDevTotals(netRaw)
         val now = System.currentTimeMillis()
@@ -75,7 +85,11 @@ class TvAdvancedMonitor {
                 "echo REL=$(getprop ro.build.version.release); " +
                 "echo SDK=$(getprop ro.build.version.sdk); " +
                 "echo ABI=$(getprop ro.product.cpu.abi); " +
-                "echo USB=$(lsusb 2>/dev/null | head -n 5 | tr '\\n' ';')",
+                "echo USB=$(lsusb 2>/dev/null | head -n 5 | tr '\\n' ';'); " +
+                "echo '---BT---'; dumpsys bluetooth_manager 2>/dev/null | sed -n '/Bonded devices:/,/^\\s*\$/p' | head -n 12; " +
+                "echo '---VOL---'; sm list-volumes public 2>/dev/null | head -n 8; " +
+                "echo '---HDMI---'; dumpsys hdmi_control 2>/dev/null | grep -E 'mActiveSource|osd_name|device_type' | head -n 6; " +
+                "echo '---AUDIO---'; dumpsys audio 2>/dev/null | grep -E 'Devices:|mFixedVolumeDevices' | head -n 6",
         ).map { res -> parseHardwareFacts(res.stdout) }
 
     companion object {
@@ -93,19 +107,44 @@ class TvAdvancedMonitor {
             return rx to tx
         }
 
-        private fun estimateCpuPercent(procStatLine: String): Float {
+        fun parseCpuCounters(procStatLine: String): Pair<Double, Double>? {
             val vals = procStatLine.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toDoubleOrNull() }
-            if (vals.size < 4) return 0f
-            val idle = vals[3]
-            val total = vals.sum().coerceAtLeast(1.0)
-            return (((total - idle) / total) * 100.0).toFloat().coerceIn(0f, 100f)
+            if (vals.size < 4) return null
+            val idle = vals[3] + (vals.getOrNull(4) ?: 0.0)
+            val total = vals.sum()
+            return (total - idle) to total
+        }
+
+        /** True 2-sample `/proc/stat` delta CPU percentage (returns 0f on first sample). */
+        fun computeCpuDeltaPercent(
+            prevBusy: Double?,
+            prevTotal: Double?,
+            curBusy: Double,
+            curTotal: Double,
+        ): Float {
+            if (prevBusy == null || prevTotal == null) return 0f
+            val dTotal = curTotal - prevTotal
+            val dBusy = curBusy - prevBusy
+            if (dTotal <= 0.0) return 0f
+            return ((dBusy / dTotal) * 100.0).toFloat().coerceIn(0f, 100f)
         }
 
         fun parseHardwareFacts(raw: String): TvHardwareFacts {
-            val map = raw.lineSequence()
+            val headerPart = raw.substringBefore("---BT---")
+            val btPart = raw.substringAfter("---BT---", "").substringBefore("---VOL---")
+            val volPart = raw.substringAfter("---VOL---", "").substringBefore("---HDMI---")
+            val hdmiPart = raw.substringAfter("---HDMI---", "").substringBefore("---AUDIO---")
+            val map = headerPart.lineSequence()
                 .filter { it.contains("=") }
                 .associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
-            val usb = map["USB"].orEmpty().split(";").map { it.trim() }.filter { it.isNotEmpty() }
+            val peripherals = mutableListOf<String>()
+            peripherals.addAll(map["USB"].orEmpty().split(";").map { it.trim() }.filter { it.isNotEmpty() })
+            Regex("""^\s*[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\s+\[[^\]]*]\s+(.+)$""", RegexOption.MULTILINE)
+                .findAll(btPart).forEach { peripherals.add("BT: ${it.groupValues[1].trim()}") }
+            volPart.lineSequence().map { it.trim() }.filter { it.startsWith("public") }.forEach {
+                peripherals.add("USB Storage: ${it.substringAfterLast(" ")}")
+            }
+            if (hdmiPart.contains("mActiveSource", ignoreCase = true)) peripherals.add("HDMI-CEC Active")
             return TvHardwareFacts(
                 manufacturer = map["MFR"].orEmpty(),
                 model = map["MDL"].orEmpty(),
@@ -113,7 +152,7 @@ class TvAdvancedMonitor {
                 androidVersion = map["REL"].orEmpty(),
                 sdkInt = map["SDK"]?.toIntOrNull() ?: 0,
                 abi = map["ABI"].orEmpty(),
-                connectedPeripherals = usb,
+                connectedPeripherals = peripherals.distinct(),
             )
         }
     }

@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "version": 20261226,
+  "devices": [
+    {
+      "id": "google-tv-streamer",
+      "name": "Google TV Streamer (4K)",
+      "file": "devices/google/google-tv-streamer.json",
+      "sha256": "",
+      "match": {
+        "manufacturer": ["Google"],
+        "model": ["Google TV Streamer"],
+        "device": ["kirkwood"]
+      }
+    },
+    {
+      "id": "chromecast-gtv-4k",
+      "name": "Chromecast with Google TV (4K)",
+      "file": "devices/google/chromecast-gtv-4k.json",
+      "sha256": "",
+      "match": {
+        "manufacturer": ["Google"],
+        "model": ["Chromecast"],
+        "device": ["sabrina"]
+      }
+    },
+    {
+      "id": "nvidia-shield-tv",
+      "name": "NVIDIA Shield TV",
+      "file": "devices/nvidia/shield-tv.json",
+      "sha256": "",
+      "match": {
+        "manufacturer": ["NVIDIA"],
+        "model": ["SHIELD Android TV"],
+        "device": ["mdarcy", "darcy", "foster"]
+      }
+    },
+    {
+      "id": "fire-tv-stick-4k-max",
+      "name": "Amazon Fire TV Stick 4K Max",
+      "file": "devices/amazon/fire-tv-stick-4k-max.json",
+      "sha256": "",
+      "match": {
+        "manufacturer": ["Amazon"],
+        "model": ["AFTKA", "AFTKRT"],
+        "device": ["kara", "karat"]
+      }
+    }
+  ]
+}

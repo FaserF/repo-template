@@ -5,6 +5,7 @@ import de.faserf.cinemaproto.common.optBoolOrNull
 import de.faserf.cinemaproto.common.optIntOrNull
 import de.faserf.cinemaproto.common.optNonBlankString
 import de.faserf.cinemaproto.common.toObjectList
+import org.json.JSONObject
 
 /**
  * Live TV channel descriptor from `/LiveTv/Channels`.
@@ -49,7 +50,19 @@ data class EpgGridWindow(
 )
 
 /**
- * Live TV channel listing, paginated EPG grid windowing, favorites, and tune URL builder.
+ * Opened Live TV tuner stream session returned by [LiveTvApi.openLiveStream].
+ */
+data class LiveStreamSession(
+    val channelId: String,
+    val liveStreamId: String?,
+    val playSessionId: String?,
+    val mediaSourceId: String?,
+    val streamUrl: String,
+    val container: String?,
+)
+
+/**
+ * Live TV channel listing, paginated EPG grid windowing, open/close tuner streams, and heartbeat reporting.
  */
 class LiveTvApi(
     private val transport: MediaServerHttpTransport,
@@ -105,9 +118,6 @@ class LiveTvApi(
         )
     }
 
-    /**
-     * Loads a paginated EPG grid window grouped by channel ID.
-     */
     suspend fun getEpgGridWindow(
         minStartDateIso: String,
         maxEndDateIso: String,
@@ -127,9 +137,7 @@ class LiveTvApi(
         for (program in page.items) {
             grouped.getOrPut(program.channelId) { mutableListOf() }.add(program)
         }
-        for (list in grouped.values) {
-            list.sortBy { it.startDateIso.orEmpty() }
-        }
+        for (list in grouped.values) list.sortBy { it.startDateIso.orEmpty() }
         return EpgGridWindow(
             minStartDateIso = minStartDateIso,
             maxEndDateIso = maxEndDateIso,
@@ -146,21 +154,96 @@ class LiveTvApi(
         return favorite
     }
 
+    /**
+     * Opens a managed Live TV stream via `POST /Items/{channelId}/PlaybackInfo` with `AutoOpenLiveStream=true`.
+     */
+    suspend fun openLiveStream(
+        channelId: String,
+        deviceProfile: JSONObject = JellyfinDeviceProfile.build(isLiveTv = true, isEmby = transport.isEmby),
+        maxStreamingBitrateBps: Long? = null,
+    ): LiveStreamSession {
+        val query = buildMap<String, String?> {
+            put("UserId", transport.userId)
+            put("AutoOpenLiveStream", "true")
+            put("EnableDirectPlay", "true")
+            put("EnableDirectStream", "true")
+            put("EnableTranscoding", "true")
+            maxStreamingBitrateBps?.let { put("MaxStreamingBitrate", it.toString()) }
+        }
+        val body = JSONObject().apply {
+            put("UserId", transport.userId)
+            put("AutoOpenLiveStream", true)
+            put("DeviceProfile", deviceProfile)
+            maxStreamingBitrateBps?.let { put("MaxStreamingBitrate", it) }
+        }
+        val resp = JSONObject(transport.postJson("/Items/$channelId/PlaybackInfo", body, query))
+        val playSessionId = resp.optNonBlankString("PlaySessionId")
+        val source = resp.optJSONArray("MediaSources").toObjectList().firstOrNull()
+        val liveStreamId = source?.optNonBlankString("LiveStreamId") ?: resp.optNonBlankString("LiveStreamId")
+        val mediaSourceId = source?.optNonBlankString("Id")
+        val container = source?.optNonBlankString("Container")
+        val directPath = source?.optNonBlankString("Path")
+        val transcodingUrl = source?.optNonBlankString("TranscodingUrl")
+        val streamUrl = when {
+            !transcodingUrl.isNullOrBlank() -> if (transcodingUrl.startsWith("http", true)) transcodingUrl else "${transport.currentBaseUrl.trimEnd('/')}${if (transcodingUrl.startsWith("/")) "" else "/"}$transcodingUrl"
+            !directPath.isNullOrBlank() && (directPath.startsWith("http://", true) || directPath.startsWith("https://", true)) -> directPath
+            else -> buildTuneUrl(channelId, liveStreamId = liveStreamId, maxBitrateBps = maxStreamingBitrateBps)
+        }
+        return LiveStreamSession(
+            channelId = channelId,
+            liveStreamId = liveStreamId,
+            playSessionId = playSessionId,
+            mediaSourceId = mediaSourceId,
+            streamUrl = streamUrl,
+            container = container,
+        )
+    }
+
+    /**
+     * Closes an active Live TV tuner stream via `POST /LiveStreams/Close?LiveStreamId=...`.
+     */
+    suspend fun closeLiveStream(liveStreamId: String): Boolean {
+        if (liveStreamId.isBlank()) return false
+        transport.postJson("/LiveStreams/Close", JSONObject().put("LiveStreamId", liveStreamId), mapOf("LiveStreamId" to liveStreamId))
+        return true
+    }
+
+    /**
+     * Sends a keep-alive playback progress heartbeat to keep the server tuner alive.
+     */
+    suspend fun sendLiveStreamHeartbeat(
+        channelId: String,
+        playSessionId: String?,
+        liveStreamId: String?,
+        mediaSourceId: String? = null,
+    ) {
+        val body = JSONObject().apply {
+            put("ItemId", channelId)
+            playSessionId?.let { put("PlaySessionId", it) }
+            liveStreamId?.let { put("LiveStreamId", it) }
+            mediaSourceId?.let { put("MediaSourceId", it) }
+            put("IsPaused", false)
+            put("PositionTicks", 0L)
+        }
+        transport.postJson("/Sessions/Playing/Progress", body)
+    }
+
     fun buildTuneUrl(
         channelId: String,
         container: String = "m3u8",
         maxBitrateBps: Long? = null,
+        liveStreamId: String? = null,
     ): String = transport.buildUrl(
         "/Videos/$channelId/master.$container",
         mapOf(
-            "LiveStreamId" to channelId,
+            "LiveStreamId" to (liveStreamId ?: channelId),
             "VideoBitrate" to maxBitrateBps?.toString(),
             "DeviceId" to transport.config.deviceId,
-            "api_key" to transport.config.token,
+            transport.apiKeyQueryParam to transport.config.token,
         ),
     )
 
-    private fun parseChannel(obj: org.json.JSONObject): LiveTvChannel? {
+    private fun parseChannel(obj: JSONObject): LiveTvChannel? {
         val id = obj.optNonBlankString("Id") ?: return null
         val name = obj.optNonBlankString("Name") ?: id
         val logoTag = obj.optJSONObject("ImageTags")?.optNonBlankString("Primary")
@@ -177,7 +260,7 @@ class LiveTvApi(
         )
     }
 
-    private fun parseProgram(obj: org.json.JSONObject): LiveTvProgram? {
+    private fun parseProgram(obj: JSONObject): LiveTvProgram? {
         val id = obj.optNonBlankString("Id") ?: return null
         val channelId = obj.optNonBlankString("ChannelId") ?: ""
         val logoTag = obj.optJSONObject("ImageTags")?.optNonBlankString("Primary")

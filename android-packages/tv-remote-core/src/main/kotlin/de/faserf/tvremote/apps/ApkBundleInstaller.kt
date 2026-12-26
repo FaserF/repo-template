@@ -12,7 +12,24 @@ import java.util.zip.ZipFile
 enum class InstallActionKind {
     NEW_INSTALL,
     UPDATE,
+    REINSTALL,
     DOWNGRADE,
+}
+
+enum class InstallRefusal(val friendlyMessage: String) {
+    SIGNATURE("Signed by a different developer; cannot replace in place."),
+    DOWNGRADE("Older version than what is currently installed."),
+    NO_SPACE("Not enough free storage on the TV."),
+    TV_SAID_NO("Blocked by TV policy or Play Protect verifier."),
+    TV_TOO_OLD("App requires a newer Android version than this TV runs."),
+    WRONG_CPU("App was built for a different CPU architecture."),
+    APP_TOO_OLD("App targets an Android version too old for this TV."),
+    MISSING_FEATURE("App requires hardware this TV does not have."),
+    MISSING_PARTS("Split APK bundle is missing required split parts."),
+    TEST_ONLY("App is marked test-only and cannot be installed normally."),
+    CONFLICT("Conflicts with a permission or provider of another app."),
+    BROKEN("APK file is corrupted or invalid."),
+    UNKNOWN("Installation failed on the TV."),
 }
 
 data class ApkBundleInspection(
@@ -50,13 +67,23 @@ class ApkBundleInstaller {
         }
 
         if (format == "apk") {
-            val action = classifyInstallAction(hintVersionCode, installedVersionCode)
+            val axmlMeta = runCatching {
+                ZipFile(file).use { zip ->
+                    val entry = zip.getEntry("AndroidManifest.xml") ?: return@use AxmlManifestParser.ManifestMeta()
+                    val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                    AxmlManifestParser.parse(bytes)
+                }
+            }.getOrDefault(AxmlManifestParser.ManifestMeta())
+            val pkg = axmlMeta.packageName.ifBlank { hintPackageName.ifBlank { file.nameWithoutExtension } }
+            val vName = axmlMeta.versionName.ifBlank { hintVersionName }
+            val vCode = if (axmlMeta.versionCode > 0L) axmlMeta.versionCode else hintVersionCode
+            val action = classifyInstallAction(vCode, installedVersionCode)
             return@runCatching ApkBundleInspection(
                 fileName = file.name,
                 format = format,
-                packageName = hintPackageName.ifBlank { file.nameWithoutExtension },
-                versionName = hintVersionName,
-                versionCode = hintVersionCode,
+                packageName = pkg,
+                versionName = vName,
+                versionCode = vCode,
                 installedVersionCode = installedVersionCode,
                 apkEntries = listOf(file.name),
                 totalSizeBytes = file.length(),
@@ -164,7 +191,28 @@ class ApkBundleInstaller {
             when {
                 installedVersionCode == null || installedVersionCode <= 0L -> InstallActionKind.NEW_INSTALL
                 candidateVersionCode > 0L && candidateVersionCode < installedVersionCode -> InstallActionKind.DOWNGRADE
+                candidateVersionCode > 0L && candidateVersionCode == installedVersionCode -> InstallActionKind.REINSTALL
                 else -> InstallActionKind.UPDATE
             }
+
+        /** Maps raw Android `INSTALL_FAILED_*` output into 13 friendly refusal diagnostics. */
+        fun classifyInstallFailure(rawOutput: String): InstallRefusal {
+            val u = rawOutput.uppercase()
+            return when {
+                "UPDATE_INCOMPATIBLE" in u || "INCONSISTENT_CERTIFICATES" in u -> InstallRefusal.SIGNATURE
+                "VERSION_DOWNGRADE" in u -> InstallRefusal.DOWNGRADE
+                "INSUFFICIENT_STORAGE" in u || "NO_SPACE" in u -> InstallRefusal.NO_SPACE
+                "VERIFICATION_FAILURE" in u || "ABORTED_BY_USER" in u || "USER_RESTRICTED" in u -> InstallRefusal.TV_SAID_NO
+                "OLDER_SDK" in u -> InstallRefusal.TV_TOO_OLD
+                "NO_MATCHING_ABIS" in u -> InstallRefusal.WRONG_CPU
+                "DEPRECATED_SDK_VERSION" in u -> InstallRefusal.APP_TOO_OLD
+                "MISSING_FEATURE" in u -> InstallRefusal.MISSING_FEATURE
+                "MISSING_SPLIT" in u || "INVALID_APK_SPLIT" in u -> InstallRefusal.MISSING_PARTS
+                "TEST_ONLY" in u -> InstallRefusal.TEST_ONLY
+                "CONFLICTING_PROVIDER" in u || "DUPLICATE_PERMISSION" in u -> InstallRefusal.CONFLICT
+                "INVALID_APK" in u || "PARSE_FAILED" in u || "INVALID_URI" in u -> InstallRefusal.BROKEN
+                else -> InstallRefusal.UNKNOWN
+            }
+        }
     }
 }
