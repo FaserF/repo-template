@@ -322,6 +322,25 @@ class FaserfPluginsApi(
     suspend fun fetchStreamHubLiveTvPlaylist(): String =
         transport.getString("/StreamHub/LiveTv/playlist.m3u")
 
+    suspend fun getStreamHubCacheStatus(): JSONObject =
+        transport.getJsonObject("/StreamHub/Cache/Status")
+
+    suspend fun getStreamHubPlaybackEvents(sinceSeq: Long = 0L): List<StreamHubPlaybackEvent> {
+        val raw = transport.getString("/StreamHub/Playback/Events", mapOf("since" to sinceSeq.toString()))
+        return extractArray(raw, "events", "Events").toObjectList().mapNotNull { obj ->
+            val seq = obj.optLongOrNull("seq") ?: obj.optLongOrNull("Seq") ?: return@mapNotNull null
+            StreamHubPlaybackEvent(
+                seq = seq,
+                eventType = obj.optNonBlankString("eventType") ?: obj.optNonBlankString("EventType") ?: "",
+                cacheKey = obj.optNonBlankString("cacheKey") ?: obj.optNonBlankString("CacheKey") ?: "",
+                provider = obj.optNonBlankString("provider") ?: obj.optNonBlankString("Provider"),
+                episodeId = obj.optNonBlankString("episodeId") ?: obj.optNonBlankString("EpisodeId"),
+                sizeBytes = obj.optLongOrNull("sizeBytes") ?: obj.optLongOrNull("SizeBytes") ?: 0L,
+                timestampUtc = obj.optNonBlankString("timestampUtc") ?: obj.optNonBlankString("TimestampUtc"),
+            )
+        }
+    }
+
     suspend fun resolveStreamHubUrl(tmdbId: Int, mediaType: String, title: String = ""): String? {
         val params = buildMap {
             put("tmdbId", tmdbId.toString())
