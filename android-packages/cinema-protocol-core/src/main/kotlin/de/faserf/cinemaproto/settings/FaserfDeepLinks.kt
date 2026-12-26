@@ -72,6 +72,9 @@ sealed class FaserfDeepLink {
 
     data class Store(
         val tab: String? = null,
+        val pluginSlug: String? = null,
+        val audioId: String? = null,
+        val installRepoUrl: String? = null,
     ) : FaserfDeepLink() {
         override val profile: String? = null
         override val serverId: String? = null
@@ -112,7 +115,22 @@ object FaserfDeepLinks {
         val segments = uri.path.orEmpty().trim('/').split('/').filter { it.isNotEmpty() }
         val params = parseQuery(uri.rawQuery)
 
-        if (host == "store") {
+        if (host == "store" || host == "plugins") {
+            val first = segments.firstOrNull()?.lowercase().orEmpty()
+            val installRepo = (params["install_repo"] ?: params["repo"] ?: params["url"])
+                ?.takeIf { first == "install-repo" || first == "install_repo" || params.containsKey("install_repo") }
+            if (!installRepo.isNullOrBlank()) {
+                return FaserfDeepLink.Store(tab = "github", installRepoUrl = installRepo.trim())
+            }
+            val pluginSlug = (params["plugin"] ?: params["slug"])?.trim()?.ifEmpty { null }
+                ?: if (first == "plugin" || first == "plugins") segments.getOrNull(1)?.trim()?.ifEmpty { null } else null
+            if (!pluginSlug.isNullOrBlank()) {
+                return FaserfDeepLink.Store(tab = "official", pluginSlug = pluginSlug)
+            }
+            if (first == "audio" || first == "audio_extensions") {
+                val audioId = segments.getOrNull(1)?.trim()?.ifEmpty { null } ?: params["id"]?.trim()?.ifEmpty { null }
+                return FaserfDeepLink.Store(tab = "audio_extensions", audioId = audioId)
+            }
             val tab = (params["tab"] ?: segments.firstOrNull())?.trim()?.lowercase()?.ifEmpty { null }
             return FaserfDeepLink.Store(tab = tab)
         }

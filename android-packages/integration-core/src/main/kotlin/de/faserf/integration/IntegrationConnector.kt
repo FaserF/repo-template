@@ -38,6 +38,9 @@ class IntegrationRegistry(connectors: List<IntegrationConnector> = emptyList()) 
 
     fun get(id: IntegrationId): IntegrationConnector? = map[id]
 
+    fun byPluginSlug(slug: String): IntegrationConnector? =
+        map.values.firstOrNull { it.id.pluginSlug.equals(slug.trim(), ignoreCase = true) }
+
     fun all(): List<IntegrationConnector> = map.values.toList()
 
     fun configured(): List<IntegrationConnector> = map.values.filter { it.isConfigured() }

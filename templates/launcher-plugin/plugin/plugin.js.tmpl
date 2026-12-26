@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: MIT
+// Plugin Standard v2.0 sandboxed entrypoint for {{NAME}} ({{SLUG}})
+
+function onVirtualAppPage(ctx) {
+  return {
+    title: "{{NAME}}",
+    nodes: [
+      { type: "heading", text: "{{NAME}}" },
+      { type: "text", text: "{{DESCRIPTION}}" },
+      { type: "badge", text: "v1.0.0 · Custom Plugin" }
+    ]
+  };
+}
+
+function onHomeShelves() {
+  return {
+    shelves: []
+  };
+}

@@ -1,5 +1,5 @@
 ---
-import type { StorePluginItem } from "./StoreMarketplace.astro";
+import type { StorePluginItem } from "../lib/storeTypes";
 
 export interface Props {
   basePrefix?: string;
@@ -42,7 +42,7 @@ const secretRows = plugin.secrets || [];
   </nav>
 
   <div class="wt-store-detail-layout">
-    <main class="wt-store-detail-main">
+    <main class="wt-store-detail-main" data-pagefind-body>
       <div class="wt-store-card__head" style="margin-bottom:1rem;">
         <div class="wt-store-card__icon" style="width:60px;height:60px;border-radius:16px;" aria-hidden="true">
           {plugin.icon ? <img src={plugin.icon} alt="" width="40" height="40" /> : <span>{plugin.name.slice(0, 2).toUpperCase()}</span>}
@@ -71,16 +71,13 @@ const secretRows = plugin.secrets || [];
       </div>
 
       <div class="wt-store-panel" data-detail-panel="overview" style="padding-top:1.1rem;">
-        {plugin.docs_markdown ? (
-          <div class="wt-store-docs-pre">
-            <pre style="white-space:pre-wrap;font-family:inherit;font-size:0.92rem;line-height:1.55;margin:0;color:var(--faserf-text);">{plugin.docs_markdown}</pre>
-          </div>
+        {plugin.docs_html ? (
+          <div class="wt-store-docs-html" set:html={plugin.docs_html} />
+        ) : plugin.docs_markdown ? (
+          <pre style="white-space:pre-wrap;font-family:inherit;font-size:0.92rem;line-height:1.55;margin:0;color:var(--faserf-text);">{plugin.docs_markdown}</pre>
         ) : (
           <p style="color:var(--faserf-text-muted);">No additional guide provided yet.</p>
         )}
-        <p style="margin-top:1rem;">
-          <a class="wt-store-btn" href={plugin.docs_href}>Open Formatted Documentation →</a>
-        </p>
         {(plugin.capabilities?.length || plugin.facets?.length) ? (
           <div style="margin-top:1.2rem;display:flex;flex-direction:column;gap:0.65rem;">
             {plugin.facets?.length ? (
@@ -212,7 +209,6 @@ const secretRows = plugin.secrets || [];
         <dt>Translations</dt><dd>{plugin.has_de ? "EN, DE" : "EN"}</dd>
       </dl>
       <div style="display:flex;flex-direction:column;gap:0.45rem;border-top:1px solid var(--faserf-border);padding-top:0.85rem;">
-        <a class="wt-store-btn wt-store-btn--block" href={plugin.docs_href}>Documentation</a>
         {plugin.source_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.source_url} target="_blank" rel="noopener">Source Code</a>}
         {plugin.edit_docs_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.edit_docs_url} target="_blank" rel="noopener">Edit Docs on GitHub</a>}
         {plugin.issues_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.issues_url} target="_blank" rel="noopener">Report Issue</a>}

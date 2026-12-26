@@ -1,0 +1,33 @@
+slug: {{SLUG}}
+name: "{{NAME}}"
+version: "1.0.0"
+schema_version: "2.0"
+author: "{{AUTHOR}}"
+description: "{{DESCRIPTION}}"
+url: "{{REPO_URL}}"
+builtin: false
+removable: true
+kind: {{KIND}}
+category: {{CATEGORY}}
+default_enabled: true
+availability: default_on
+core_protected: false
+platforms:
+  - android_tv
+  - android_phone
+  - windows
+  - web
+facets:
+  - virtual_app
+engine: js:{{SLUG}}
+capabilities:
+  - virtual_app
+  - settings_panel
+permissions:
+  - network
+allowed_domains: []
+options:
+  enabled: true
+schema:
+  enabled: bool
+secrets: []

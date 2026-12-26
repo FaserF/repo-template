@@ -1,0 +1,132 @@
+---
+export interface Props {
+  basePrefix?: string;
+  siteUrl?: string;
+  siteTitle?: string;
+}
+
+const { basePrefix = "", siteUrl = "", siteTitle = "Smart Home Launcher" } = Astro.props;
+const myBase = `${basePrefix}/my/`.replace(/\/+/g, "/");
+const templateUrl = "https://github.com/FaserF/repo-template/tree/main/templates/launcher-plugin";
+---
+
+<div class="wt-store-panel" data-store-panel="custom" hidden>
+  <section class="wt-store-detail-main" data-custom-repo-root data-my-base={myBase} data-site-url={siteUrl} data-site-title={siteTitle}>
+    <h2 style="margin-top:0;">Preview &amp; Install Custom GitHub Plugin Repository</h2>
+    <p style="color:var(--faserf-text-muted);font-size:0.92rem;">
+      Enter any public GitHub repository following <strong>Plugin Standard v2.0</strong> (<code>plugins/repository.json</code>).
+      Preview its plugins right in the browser and launch a 1-click install on Android, Windows Desktop, or your Web PWA.
+    </p>
+    <div style="display:flex;flex-wrap:wrap;gap:0.65rem;margin-bottom:1rem;">
+      <input
+        type="text"
+        class="wt-store-search"
+        style="flex:1 1 280px;"
+        placeholder="owner/repo or https://github.com/owner/repo"
+        aria-label="GitHub repository URL or owner/repo"
+        data-custom-repo-input
+      />
+      <select class="wt-store-select" style="width:120px;" aria-label="Branch" data-custom-repo-branch>
+        <option value="main">main</option>
+        <option value="master">master</option>
+      </select>
+      <button type="button" class="wt-store-btn wt-store-btn--primary" data-custom-repo-load>Load Repo</button>
+    </div>
+    <p class="wt-store-count" data-custom-repo-status role="status" aria-live="polite"></p>
+    <div data-custom-repo-actions hidden style="display:flex;flex-wrap:wrap;gap:0.6rem;margin:0.75rem 0 1.25rem;">
+      <a class="wt-store-btn wt-store-btn--primary" href="#" data-custom-repo-install>Install in {siteTitle}</a>
+      <button type="button" class="wt-store-btn" data-custom-repo-copy-badge>Copy Markdown Badge</button>
+    </div>
+    <div class="wt-store-grid" data-custom-repo-grid></div>
+    <hr style="border:none;border-top:1px solid var(--faserf-border);margin:1.5rem 0;" />
+    <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;justify-content:space-between;">
+      <span style="font-size:0.88rem;color:var(--faserf-text-muted);">
+        Building your own custom plugin repository? Start with the official template &amp; CI workflow.
+      </span>
+      <a class="wt-store-btn" href={templateUrl} target="_blank" rel="noopener">Use Plugin Template →</a>
+    </div>
+  </section>
+</div>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-custom-repo-root]");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    const input = root.querySelector("[data-custom-repo-input]");
+    const branchSel = root.querySelector("[data-custom-repo-branch]");
+    const loadBtn = root.querySelector("[data-custom-repo-load]");
+    const statusEl = root.querySelector("[data-custom-repo-status]");
+    const actionsEl = root.querySelector("[data-custom-repo-actions]");
+    const installBtn = root.querySelector("[data-custom-repo-install]");
+    const badgeBtn = root.querySelector("[data-custom-repo-copy-badge]");
+    const grid = root.querySelector("[data-custom-repo-grid]");
+    const { myBase, siteUrl, siteTitle } = root.dataset;
+    let activeBadge = "";
+
+    const parseSlug = (raw) => {
+      const clean = String(raw || "").trim().replace(/\.git$/i, "").replace(/\/+$/, "");
+      if (/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(clean)) return clean;
+      try {
+        const u = new URL(clean);
+        if (u.hostname.toLowerCase() !== "github.com") return "";
+        const segs = u.pathname.split("/").filter(Boolean);
+        return segs.length >= 2 ? `${segs[0]}/${segs[1]}` : "";
+      } catch { return ""; }
+    };
+
+    const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const loadRepo = async () => {
+      const ownerRepo = parseSlug(input?.value);
+      if (!ownerRepo) { if (statusEl) statusEl.textContent = "Enter a valid GitHub owner/repo or URL."; return; }
+      const branch = branchSel?.value || "main";
+      if (statusEl) statusEl.textContent = `Fetching ${ownerRepo} (${branch})…`;
+      if (grid) grid.innerHTML = "";
+      if (actionsEl) actionsEl.hidden = true;
+      try {
+        const res = await fetch(`https://raw.githubusercontent.com/${ownerRepo}/${encodeURIComponent(branch)}/plugins/repository.json`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const repo = await res.json();
+        if (String(repo.schema_version) !== "2.0") throw new Error(`Unsupported schema_version: ${repo.schema_version} (requires 2.0)`);
+        const plugins = Array.isArray(repo.plugins) ? repo.plugins : [];
+        const fullRepo = `https://github.com/${ownerRepo}`;
+        const myUrl = `${(siteUrl || "").replace(/\/+$/, "")}/my/?redirect=install_repo&repo=${encodeURIComponent(ownerRepo)}`;
+        activeBadge = `[![Install in ${siteTitle}](https://img.shields.io/badge/Install%20in-${encodeURIComponent((siteTitle || "App").replace(/\s+/g, "%20"))}-0284c7?style=for-the-badge)](${myUrl})`;
+        if (installBtn) installBtn.href = `${myBase}?redirect=install_repo&repo=${encodeURIComponent(ownerRepo)}`;
+        if (actionsEl) actionsEl.hidden = false;
+        if (statusEl) statusEl.textContent = `${repo.name || ownerRepo} · ${plugins.length} plugin(s) (schema v2.0)`;
+        if (grid) {
+          grid.innerHTML = plugins.map((p) => `
+            <article class="wt-store-card">
+              <div class="wt-store-card__head">
+                <div class="wt-store-card__icon" aria-hidden="true">${esc(String(p.name || p.slug || "?").slice(0, 2).toUpperCase())}</div>
+                <div><div class="wt-store-card__title">${esc(p.name || p.slug)}</div><div class="wt-store-card__meta">v${esc(p.version || "0.0.0")}</div></div>
+              </div>
+              <p class="wt-store-card__desc">${esc(p.description || "")}</p>
+              <div class="wt-store-card__badges">
+                <span class="wt-store-badge">${esc(p.kind || "hybrid")}</span>
+                <span class="wt-store-badge">${esc(p.category || "community")}</span>
+              </div>
+              <div class="wt-store-card__footer">
+                <a class="wt-store-btn" href="${fullRepo}/tree/${encodeURIComponent(branch)}/plugins/${encodeURIComponent(p.path || p.slug)}" target="_blank" rel="noopener">Source</a>
+              </div>
+            </article>`).join("");
+        }
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `Could not load repository: ${err.message || err}`;
+      }
+    };
+
+    loadBtn?.addEventListener("click", loadRepo);
+    input?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadRepo(); } });
+    badgeBtn?.addEventListener("click", async () => {
+      if (!activeBadge) return;
+      try { await navigator.clipboard.writeText(activeBadge); badgeBtn.textContent = "Copied!"; setTimeout(() => { badgeBtn.textContent = "Copy Markdown Badge"; }, 1400); } catch {}
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const initialRepo = params.get("repo");
+    if (initialRepo && input) { input.value = initialRepo; loadRepo(); }
+  })();
+</script>

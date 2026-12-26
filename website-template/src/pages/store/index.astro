@@ -2,12 +2,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import WebsiteLayout from "../../layouts/WebsiteLayout.astro";
-import StoreMarketplace, { type StoreCatalogPayload } from "../../components/StoreMarketplace.astro";
+import StoreMarketplace from "../../components/StoreMarketplace.astro";
+import type { StoreCatalogPayload } from "../../lib/storeTypes";
 import { loadWebsiteConfig } from "../../lib/config";
 import "../../styles/store.css";
 
 const cfg = loadWebsiteConfig();
 const base = cfg.site.basePrefix || "";
+const siteUrl = `${cfg.site.url.replace(/\/+$/, "")}${base}`;
 const catalogPath = path.resolve(process.cwd(), "public", "store", "catalog.json");
 
 let catalog: StoreCatalogPayload = {
@@ -29,7 +31,7 @@ const pageDesc = cfg.store?.subtitle || `Browse ${catalog.plugins.length} plugin
 
 <WebsiteLayout title={`${pageTitle} · ${cfg.site.title}`} description={pageDesc}>
   {catalog.plugins.length > 0 ? (
-    <StoreMarketplace basePrefix={base} siteTitle={cfg.site.title} catalog={catalog} />
+    <StoreMarketplace basePrefix={base} siteUrl={siteUrl} siteTitle={cfg.site.title} catalog={catalog} />
   ) : (
     <section class="wt-store-shell">
       <div class="wt-store-empty">

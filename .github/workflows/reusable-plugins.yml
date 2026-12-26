@@ -1,0 +1,102 @@
+name: Reusable Plugin Standard v2.0 Validation & Changelog
+
+on:
+  workflow_call:
+    inputs:
+      plugins_dir:
+        description: "Relative path to plugins directory"
+        type: string
+        default: "plugins"
+      site_url:
+        description: "Canonical GitHub Pages site URL for store/docs/my links"
+        type: string
+        default: ""
+      app_scheme:
+        description: "Canonical native app URI scheme"
+        type: string
+        default: "faserf-app"
+      check_changelog_cache:
+        description: "Verify plugins/changelog-cache.json is up to date"
+        type: boolean
+        default: true
+      validate_examples:
+        description: "Validate plugins/examples/* bundles"
+        type: boolean
+        default: true
+      required_slugs_file:
+        description: "Optional JSON file listing required official plugin slugs"
+        type: string
+        default: ""
+      template_ref:
+        description: "Ref of FaserF/repo-template containing centralized plugin scripts"
+        type: string
+        default: "v12.0.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugins-v2-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-plugins:
+    name: Validate Plugin Standard v2.0
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Target Repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          path: target-repo
+
+      - name: Checkout Centralized Tooling
+        if: github.repository != 'FaserF/repo-template'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: template-repo
+          sparse-checkout: |
+            scripts/validate_plugins.py
+            scripts/plugin_changelog.py
+            scripts/check_private_data.py
+
+      - name: Setup Python
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v7
+        with:
+          python-version: "3.13"
+
+      - name: Validate Plugin Bundles & Schema v2.0
+        env:
+          PLUGINS_DIR: ${{ inputs.plugins_dir }}
+          REQUIRED_FILE: ${{ inputs.required_slugs_file }}
+          VALIDATE_EXAMPLES: ${{ inputs.validate_examples }}
+          CHECK_CACHE: ${{ inputs.check_changelog_cache }}
+        run: |
+          SCRIPTS_DIR="$GITHUB_WORKSPACE/template-repo/scripts"
+          if [ ! -f "$SCRIPTS_DIR/validate_plugins.py" ]; then SCRIPTS_DIR="$GITHUB_WORKSPACE/target-repo/scripts"; fi
+          ARGS=(--plugins-dir "$GITHUB_WORKSPACE/target-repo/$PLUGINS_DIR")
+          if [ -n "$REQUIRED_FILE" ] && [ -f "$GITHUB_WORKSPACE/target-repo/$REQUIRED_FILE" ]; then
+            ARGS+=(--required-slugs-file "$GITHUB_WORKSPACE/target-repo/$REQUIRED_FILE")
+          fi
+          if [ "$VALIDATE_EXAMPLES" != "true" ]; then ARGS+=(--no-examples); fi
+          if [ "$CHECK_CACHE" = "true" ]; then ARGS+=(--require-changelog-cache); fi
+          python3 "$SCRIPTS_DIR/validate_plugins.py" "${ARGS[@]}"
+
+      - name: Verify Changelog Cache Parity
+        if: inputs.check_changelog_cache
+        env:
+          PLUGINS_DIR: ${{ inputs.plugins_dir }}
+          SITE_URL: ${{ inputs.site_url }}
+          APP_SCHEME: ${{ inputs.app_scheme }}
+        run: |
+          SCRIPTS_DIR="$GITHUB_WORKSPACE/template-repo/scripts"
+          if [ ! -f "$SCRIPTS_DIR/plugin_changelog.py" ]; then SCRIPTS_DIR="$GITHUB_WORKSPACE/target-repo/scripts"; fi
+          python3 "$SCRIPTS_DIR/plugin_changelog.py" \
+            --repo-root "$GITHUB_WORKSPACE/target-repo" \
+            --plugins-dir "$GITHUB_WORKSPACE/target-repo/$PLUGINS_DIR" \
+            --site-url "$SITE_URL" \
+            --app-scheme "$APP_SCHEME" \
+            --check

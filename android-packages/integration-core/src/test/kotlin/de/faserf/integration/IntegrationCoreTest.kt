@@ -48,4 +48,14 @@ class IntegrationCoreTest {
             server.shutdown()
         }
     }
+
+    @Test
+    fun integrationIdExposesCanonicalPluginAndFeatureMappings() {
+        assertEquals("paperless", IntegrationId.PAPERLESS_NGX.pluginSlug)
+        assertEquals("dbf-transit", IntegrationId.DBF.pluginSlug)
+        assertEquals("dbf", IntegrationId.DBF.featureId)
+        assertEquals("finance-hub", IntegrationId.FINANCE_HUB.pluginSlug)
+        assertTrue(IntegrationId.TAILSCALE.storeUrl().endsWith("/store/tailscale/"))
+        assertTrue(IntegrationId.TAILSCALE.myUrl().contains("?redirect=plugin&slug=tailscale"))
+    }
 }
