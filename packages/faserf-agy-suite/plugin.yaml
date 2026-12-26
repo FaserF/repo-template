@@ -1,0 +1,7 @@
+name: faserf-agy-suite
+version: 1.7.0
+description: Unified Antigravity, Paseo, Quota, Fleet & Proactive Telegram Approval Control
+author: FaserF
+license: MIT
+dashboard:
+  manifest: hermes_dashboard/manifest.json
