@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/contracts/shared-session-v1.schema.json",
+  "title": "FaserF Shared Session v1 Contract",
+  "description": "Canonical schema for shareable multi-guest media, AI, and ambient sessions with granular permissions, moderation, fair queues, and vote-to-skip across Android Phone, Android TV, Windows Desktop, Web PWA, and Companion backends.",
+  "oneOf": [
+    { "$ref": "#/$defs/sharedSessionConfig" },
+    { "$ref": "#/$defs/sharedSessionParticipant" },
+    { "$ref": "#/$defs/sharedSessionQueueItem" },
+    { "$ref": "#/$defs/sharedSessionState" },
+    { "$ref": "#/$defs/sharedSessionCreateRequest" },
+    { "$ref": "#/$defs/sharedSessionJoinRequest" },
+    { "$ref": "#/$defs/sharedSessionEvent" }
+  ],
+  "$defs": {
+    "sharedSessionAppKind": {
+      "type": "string",
+      "enum": [
+        "music_hub",
+        "cinema",
+        "video_youtube",
+        "live_tv",
+        "hermes_ai",
+        "nexscore",
+        "web_ambient"
+      ]
+    },
+    "playbackMode": {
+      "type": "string",
+      "enum": ["host_speaker", "synced"]
+    },
+    "queueMode": {
+      "type": "string",
+      "enum": ["fifo", "round_robin"]
+    },
+    "sharedSessionPermissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "queueView",
+        "queueAdd",
+        "queueRemoveOwn",
+        "queueRemoveAny",
+        "queueReorder",
+        "playbackPlayPause",
+        "playbackSkip",
+        "playbackSeek",
+        "volumeControl"
+      ],
+      "properties": {
+        "queueView": { "type": "boolean", "default": true },
+        "queueAdd": { "type": "boolean", "default": true },
+        "queueRemoveOwn": { "type": "boolean", "default": true },
+        "queueRemoveAny": { "type": "boolean", "default": false },
+        "queueReorder": { "type": "boolean", "default": false },
+        "playbackPlayPause": { "type": "boolean", "default": false },
+        "playbackSkip": { "type": "boolean", "default": false },
+        "playbackSeek": { "type": "boolean", "default": false },
+        "volumeControl": { "type": "boolean", "default": false }
+      }
+    },
+    "sharedSessionPermissionOverrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "queueView": { "type": "boolean" },
+        "queueAdd": { "type": "boolean" },
+        "queueRemoveOwn": { "type": "boolean" },
+        "queueRemoveAny": { "type": "boolean" },
+        "queueReorder": { "type": "boolean" },
+        "playbackPlayPause": { "type": "boolean" },
+        "playbackSkip": { "type": "boolean" },
+        "playbackSeek": { "type": "boolean" },
+        "volumeControl": { "type": "boolean" }
+      }
+    },
+    "sharedSessionConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "appKind",
+        "playbackMode",
+        "queueMode",
+        "maxParticipants",
+        "passwordRequired",
+        "knockToJoin",
+        "voteToSkipThreshold",
+        "guestRateLimitPerMin",
+        "idleTtlMinutes",
+        "permissions"
+      ],
+      "properties": {
+        "appKind": { "$ref": "#/$defs/sharedSessionAppKind" },
+        "playbackMode": { "$ref": "#/$defs/playbackMode" },
+        "queueMode": { "$ref": "#/$defs/queueMode" },
+        "maxParticipants": { "type": "integer", "minimum": 2, "maximum": 50, "default": 12 },
+        "passwordRequired": { "type": "boolean", "default": false },
+        "knockToJoin": { "type": "boolean", "default": false },
+        "voteToSkipThreshold": { "type": "number", "minimum": 0.0, "maximum": 1.0, "default": 0.5 },
+        "guestRateLimitPerMin": { "type": "integer", "minimum": 1, "maximum": 60, "default": 10 },
+        "idleTtlMinutes": { "type": "integer", "minimum": 5, "maximum": 1440, "default": 120 },
+        "permissions": { "$ref": "#/$defs/sharedSessionPermissions" }
+      }
+    },
+    "sharedSessionParticipant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["guestId", "displayName", "status", "isHost", "joinedAtEpochMs"],
+      "properties": {
+        "guestId": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "active", "kicked"] },
+        "isHost": { "type": "boolean", "default": false },
+        "permissionOverrides": { "$ref": "#/$defs/sharedSessionPermissionOverrides" },
+        "joinedAtEpochMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "sharedSessionQueueItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "title", "provider", "durationMs", "addedByGuestId", "addedByName"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "artist": { "type": "string", "default": "" },
+        "artworkUrl": { "type": ["string", "null"] },
+        "streamUrl": { "type": ["string", "null"] },
+        "provider": { "type": "string", "minLength": 1 },
+        "durationMs": { "type": "integer", "minimum": 0, "default": 0 },
+        "addedByGuestId": { "type": "string", "minLength": 1 },
+        "addedByName": { "type": "string", "minLength": 1 }
+      }
+    },
+    "sharedSessionState": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sessionId",
+        "shareToken",
+        "title",
+        "hostDeviceId",
+        "hostName",
+        "active",
+        "config",
+        "participants",
+        "queue",
+        "queueIndex",
+        "isPlaying",
+        "positionMs",
+        "durationMs",
+        "voteToSkipCount",
+        "voteToSkipNeeded",
+        "serverTimestampMs",
+        "expiresAtEpochMs"
+      ],
+      "properties": {
+        "sessionId": { "type": "string", "minLength": 1 },
+        "shareToken": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hostDeviceId": { "type": "string", "minLength": 1 },
+        "hostName": { "type": "string", "minLength": 1 },
+        "active": { "type": "boolean" },
+        "config": { "$ref": "#/$defs/sharedSessionConfig" },
+        "participants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sharedSessionParticipant" },
+          "default": []
+        },
+        "queue": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sharedSessionQueueItem" },
+          "default": []
+        },
+        "queueIndex": { "type": "integer", "minimum": 0, "default": 0 },
+        "isPlaying": { "type": "boolean", "default": false },
+        "positionMs": { "type": "integer", "minimum": 0, "default": 0 },
+        "durationMs": { "type": "integer", "minimum": 0, "default": 0 },
+        "voteToSkipCount": { "type": "integer", "minimum": 0, "default": 0 },
+        "voteToSkipNeeded": { "type": "integer", "minimum": 0, "default": 0 },
+        "serverTimestampMs": { "type": "integer", "minimum": 0 },
+        "expiresAtEpochMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "sharedSessionCreateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "hostDeviceId", "hostName", "config"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hostDeviceId": { "type": "string", "minLength": 1 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "config": { "$ref": "#/$defs/sharedSessionConfig" },
+        "password": { "type": ["string", "null"], "maxLength": 128 }
+      }
+    },
+    "sharedSessionJoinRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["displayName"],
+      "properties": {
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "password": { "type": ["string", "null"], "maxLength": 128 },
+        "deviceId": { "type": ["string", "null"] }
+      }
+    },
+    "sharedSessionEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "sessionId", "timestampMs"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "state_updated",
+            "participant_joined",
+            "participant_approved",
+            "participant_kicked",
+            "permissions_updated",
+            "queue_updated",
+            "playback_updated",
+            "vote_to_skip",
+            "reaction",
+            "link_rotated",
+            "session_ended"
+          ]
+        },
+        "sessionId": { "type": "string", "minLength": 1 },
+        "timestampMs": { "type": "integer", "minimum": 0 },
+        "actorId": { "type": ["string", "null"] },
+        "message": { "type": ["string", "null"] },
+        "emoji": { "type": ["string", "null"], "maxLength": 16 },
+        "state": { "$ref": "#/$defs/sharedSessionState" },
+        "participant": { "$ref": "#/$defs/sharedSessionParticipant" }
+      }
+    }
+  }
+}
