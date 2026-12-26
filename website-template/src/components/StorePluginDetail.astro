@@ -16,10 +16,9 @@ const storeIndexHref = `${basePrefix}/store/${isHa ? `?tab=${plugin.item_type}` 
 const categoryHref = `${basePrefix}/store/?category=${encodeURIComponent(plugin.category || "general")}`.replace(/\/+/g, "/");
 const myHref = plugin.my_href || `${basePrefix}/my/?redirect=${isHa ? plugin.item_type : "plugin"}&slug=${encodeURIComponent(plugin.slug)}`.replace(/\/+/g, "/");
 const fullMyUrl = plugin.my_url || `${siteUrl.replace(/\/+$/, "")}/my/?redirect=${isHa ? plugin.item_type : "plugin"}&slug=${encodeURIComponent(plugin.slug)}`;
-const badgeTarget = isHa && plugin.my_ha_url ? plugin.my_ha_url : fullMyUrl;
 const badgeLabel = isAddon ? "Add%20in%20Home%20Assistant" : isIntegration ? "Install%20via%20HACS" : `Open%20in-${encodeURIComponent(siteTitle.replace(/\s+/g, "%20"))}`;
 const badgeMd = isHa
-  ? `[![${isAddon ? "Add in Home Assistant" : "Install via HACS"}](https://img.shields.io/badge/${badgeLabel}-03a9f4?style=for-the-badge)](${badgeTarget})`
+  ? `[![${isAddon ? "Install in Home Assistant" : "Install via HACS"}](https://img.shields.io/badge/${badgeLabel}-03a9f4?style=for-the-badge)](${plugin.my_ha_addon_url || plugin.my_ha_url || fullMyUrl})`
   : `[![Open in ${siteTitle}](https://img.shields.io/badge/Open%20in-${encodeURIComponent(siteTitle.replace(/\s+/g, "%20"))}-0284c7?style=for-the-badge)](${fullMyUrl})`;
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -37,6 +36,13 @@ const PRESETS = ["minimal_standalone", "default", "faserf_default"];
 const changelog = plugin.changelog || [];
 const configRows = plugin.config_options || [];
 const secretRows = plugin.secrets || [];
+const portRows = plugin.ports || [];
+const volumeRows = plugin.volumes || [];
+const serviceRows = plugin.services || [];
+const badgeTarget = isHa && (plugin.my_ha_addon_url || plugin.my_ha_url) ? (plugin.my_ha_addon_url || plugin.my_ha_url) : fullMyUrl;
+const configFlowBadgeMd = plugin.my_ha_config_flow_url
+  ? `[![Configure in Home Assistant](https://img.shields.io/badge/Configure%20in-Home%20Assistant-03a9f4?style=for-the-badge)](${plugin.my_ha_config_flow_url})`
+  : "";
 ---
 
 <section class="wt-store-shell" data-wt-plugin-detail>
@@ -76,7 +82,7 @@ const secretRows = plugin.secrets || [];
           Changelog <span class="wt-store-tab__count">{changelog.length}</span>
         </button>
         <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-detail-tab="config">
-          Configuration <span class="wt-store-tab__count">{configRows.length + secretRows.length}</span>
+          Configuration <span class="wt-store-tab__count">{configRows.length + secretRows.length + portRows.length + serviceRows.length}</span>
         </button>
         <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-detail-tab="compat">Compatibility &amp; Permissions</button>
       </div>
@@ -127,21 +133,63 @@ const secretRows = plugin.secrets || [];
 
       <div class="wt-store-panel" data-detail-panel="config" hidden style="padding-top:1.1rem;">
         {isIntegration ? (
-          <div class="wt-store-table-wrap">
-            <table class="wt-store-table">
-              <thead><tr><th>Manifest Field</th><th>Value</th></tr></thead>
-              <tbody>
-                <tr><td>Domain</td><td><code>{plugin.domain || plugin.slug}</code></td></tr>
-                <tr><td>IoT Class</td><td><code>{plugin.iot_class || "—"}</code></td></tr>
-                <tr><td>Config Flow</td><td>{plugin.config_flow ? "Yes (UI setup)" : "YAML / Legacy"}</td></tr>
-                <tr><td>HACS Ready</td><td>{plugin.hacs ? "Yes" : "No"}</td></tr>
-                <tr><td>Min Home Assistant</td><td><code>{plugin.min_ha_version || "—"}</code></td></tr>
-                <tr><td>Requirements</td><td>{(plugin.requirements || []).length ? plugin.requirements!.map((r) => <code>{r} </code>) : "—"}</td></tr>
-                <tr><td>Dependencies</td><td>{(plugin.dependencies || []).length ? plugin.dependencies!.map((d) => <code>{d} </code>) : "—"}</td></tr>
-                <tr><td>Platforms</td><td>{(plugin.platforms || []).length ? plugin.platforms!.map((pl) => <code>{pl} </code>) : "—"}</td></tr>
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div class="wt-store-table-wrap">
+              <table class="wt-store-table">
+                <thead><tr><th>Manifest Field</th><th>Value</th></tr></thead>
+                <tbody>
+                  <tr><td>Domain</td><td><code>{plugin.domain || plugin.slug}</code></td></tr>
+                  <tr><td>IoT Class</td><td><code>{plugin.iot_class || "—"}</code></td></tr>
+                  <tr><td>Config Flow</td><td>{plugin.config_flow ? "Yes (UI setup)" : "YAML / Legacy"}</td></tr>
+                  <tr><td>HACS Ready</td><td>{plugin.hacs ? "Yes" : "No"}</td></tr>
+                  <tr><td>Min Home Assistant</td><td><code>{plugin.min_ha_version || "—"}</code></td></tr>
+                  <tr><td>Requirements</td><td>{(plugin.requirements || []).length ? plugin.requirements!.map((r) => <code>{r} </code>) : "—"}</td></tr>
+                  <tr><td>Dependencies</td><td>{(plugin.dependencies || []).length ? plugin.dependencies!.map((d) => <code>{d} </code>) : "—"}</td></tr>
+                  <tr><td>Platforms</td><td>{(plugin.platforms || []).length ? plugin.platforms!.map((pl) => <code>{pl} </code>) : "—"}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            {configRows.length > 0 && (
+              <div style="margin-top:1.25rem;">
+                <h3 style="margin:0 0 0.5rem;">Setup &amp; Options Flow Reference</h3>
+                <div class="wt-store-table-wrap">
+                  <table class="wt-store-table">
+                    <thead><tr><th>Flow / Step</th><th>Option</th><th>Label</th><th>Description</th></tr></thead>
+                    <tbody>
+                      {configRows.map((r) => (
+                        <tr>
+                          <td><code>{r.flow || "setup"}{r.step ? `:${r.step}` : ""}</code></td>
+                          <td><code>{r.key}</code></td>
+                          <td>{r.label}</td>
+                          <td>{r.description || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+            {serviceRows.length > 0 && (
+              <div style="margin-top:1.25rem;">
+                <h3 style="margin:0 0 0.5rem;">Services / Actions</h3>
+                <div class="wt-store-table-wrap">
+                  <table class="wt-store-table">
+                    <thead><tr><th>Service</th><th>Description</th><th>Fields</th><th>Try</th></tr></thead>
+                    <tbody>
+                      {serviceRows.map((sv) => (
+                        <tr>
+                          <td><code>{sv.service}</code></td>
+                          <td>{sv.description || sv.name}</td>
+                          <td>{sv.fields.length ? sv.fields.map((f) => <div style="font-size:0.82rem;"><code>{f.key}</code>{f.required ? "*" : ""}: {f.description || f.name}</div>) : "—"}</td>
+                          <td><a class="wt-store-btn" href={sv.my_ha_url} target="_blank" rel="noopener">Dev Tools</a></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </>
         ) : configRows.length > 0 ? (
           <>
             {plugin.demo_href && (
@@ -149,13 +197,14 @@ const secretRows = plugin.secrets || [];
             )}
             <div class="wt-store-table-wrap">
               <table class="wt-store-table">
-                <thead><tr><th>Option</th><th>Label</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+                <thead><tr><th>Option</th><th>Label</th><th>Type</th><th>Req</th><th>Default</th><th>Description</th></tr></thead>
                 <tbody>
                   {configRows.map((r) => (
                     <tr>
                       <td><code>{r.key}</code></td>
                       <td>{r.label}</td>
                       <td><code>{r.type || "—"}</code></td>
+                      <td>{r.required ? "Yes" : "No"}</td>
                       <td><code>{r.default_value === null ? "null" : JSON.stringify(r.default_value)}</code></td>
                       <td>{r.description || "—"}</td>
                     </tr>
@@ -163,6 +212,31 @@ const secretRows = plugin.secrets || [];
                 </tbody>
               </table>
             </div>
+            {portRows.length > 0 && (
+              <div style="margin-top:1.25rem;">
+                <h3 style="margin:0 0 0.5rem;">Network Ports</h3>
+                <div class="wt-store-table-wrap">
+                  <table class="wt-store-table">
+                    <thead><tr><th>Container</th><th>Default Host</th><th>Description</th></tr></thead>
+                    <tbody>
+                      {portRows.map((pt) => (
+                        <tr>
+                          <td><code>{pt.container}</code></td>
+                          <td><code>{pt.host === null ? "disabled" : String(pt.host)}</code></td>
+                          <td>{pt.description || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+            {volumeRows.length > 0 && (
+              <div style="margin-top:1.25rem;">
+                <h3 style="margin:0 0 0.5rem;">Mapped Volumes</h3>
+                <div class="wt-store-card__platforms">{volumeRows.map((v) => <span class="wt-store-pill">{v}</span>)}</div>
+              </div>
+            )}
           </>
         ) : (
           <p style="color:var(--faserf-text-muted);">No configurable options.</p>
@@ -261,12 +335,31 @@ const secretRows = plugin.secrets || [];
     </main>
 
     <aside class="wt-store-detail-sidebar" aria-label="Item metadata and actions">
-      {isHa && plugin.my_ha_url ? (
+      {isAddon && (plugin.my_ha_addon_url || plugin.my_ha_url) ? (
+        <a class="wt-store-btn wt-store-btn--primary wt-store-btn--block" href={plugin.my_ha_addon_url || plugin.my_ha_url} target="_blank" rel="noopener">
+          Install / Open in Home Assistant
+        </a>
+      ) : isIntegration && plugin.my_ha_url ? (
         <a class="wt-store-btn wt-store-btn--primary wt-store-btn--block" href={plugin.my_ha_url} target="_blank" rel="noopener">
-          {isAddon ? "Add Repo in Home Assistant" : "Install via HACS (My HA)"}
+          Install via HACS (My HA)
         </a>
       ) : (
         <a class="wt-store-btn wt-store-btn--primary wt-store-btn--block" href={myHref}>Open in {siteTitle}</a>
+      )}
+      {isAddon && plugin.my_ha_repo_url && (
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.my_ha_repo_url} target="_blank" rel="noopener">Add Stable Repository</a>
+      )}
+      {isAddon && plugin.stage === "experimental" && plugin.my_ha_edge_url && (
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.my_ha_edge_url} target="_blank" rel="noopener">Add Edge Channel (#edge)</a>
+      )}
+      {isIntegration && plugin.my_ha_config_flow_url && (
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.my_ha_config_flow_url} target="_blank" rel="noopener">Configure in Home Assistant</a>
+      )}
+      {isIntegration && plugin.my_ha_integration_url && (
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.my_ha_integration_url} target="_blank" rel="noopener">Open Integration in HA</a>
+      )}
+      {isIntegration && plugin.homepage_url && (
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.homepage_url} target="_blank" rel="noopener">Project Docs Site</a>
       )}
       {isAddon && plugin.demo_href && (
         <a class="wt-store-btn wt-store-btn--block" href={plugin.demo_href}>Open YAML Configurator</a>
@@ -304,6 +397,9 @@ const secretRows = plugin.secrets || [];
           <button type="button" class="wt-store-btn wt-store-btn--block" data-copy-text={fullMyUrl}>Copy /my/ Universal Link</button>
           <textarea class="wt-store-code-box" readonly aria-label="Markdown badge snippet">{badgeMd}</textarea>
           <button type="button" class="wt-store-btn wt-store-btn--block" data-copy-text={badgeMd}>Copy Markdown Badge</button>
+          {configFlowBadgeMd && (
+            <button type="button" class="wt-store-btn wt-store-btn--block" data-copy-text={configFlowBadgeMd}>Copy Config Flow Badge</button>
+          )}
         </div>
       </details>
     </aside>
