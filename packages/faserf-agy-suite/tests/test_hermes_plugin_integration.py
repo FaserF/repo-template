@@ -91,7 +91,15 @@ def test_plugin_registers_expected_surface(tmp_path: Path, monkeypatch: pytest.M
     assert "faserf_agy_suite_live" in ctx.prompt_sections
     assert "agy_paseo_telegram" in ctx.approval_transports
     assert len(ctx.delegation_providers) == 1
-    assert len(ctx.tasks) == 4
+    assert result["watchers"] == 4
+    # Calling handler factory with (native, adapter) matches Hermes wire_platform_handlers.
+    added: list[Any] = []
+
+    class _FakeApp:
+        def add_handler(self, handler: Any, group: int = 0) -> None:
+            added.append((handler, group))
+
+    ctx.tg_handlers[0](_FakeApp(), object())
     for cb in ctx.unload_cbs:
         cb()
 

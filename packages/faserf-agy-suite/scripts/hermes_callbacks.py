@@ -179,7 +179,7 @@ def process_callback_data(
 def build_platform_handler_factory(ledger: ApprovalLedger):
     """Return a PTB-compatible handler factory for BOTH `telegram` and `aegisbot` platforms."""
 
-    def _factory() -> list[Any]:
+    def _factory(native: Any = None, adapter: Any = None) -> list[Any]:
         try:
             from telegram import ForceReply, InlineKeyboardButton, InlineKeyboardMarkup
             from telegram.ext import CallbackQueryHandler, MessageHandler, filters
@@ -245,9 +245,16 @@ def build_platform_handler_factory(ledger: ApprovalLedger):
             ledger.resolve(aid, "reply", f"tg:{getattr(user, 'id', 'owner')}", reply_text=reply_text)
             await msg.reply_text(f"✅ Reply sent for [{aid}].")
 
-        return [
+        handlers = [
             CallbackQueryHandler(_on_callback, pattern=CALLBACK_PATTERN),
             MessageHandler(filters.REPLY & filters.TEXT & (~filters.COMMAND), _on_force_reply),
         ]
+        if native is not None and hasattr(native, "add_handler"):
+            for handler in handlers:
+                try:
+                    native.add_handler(handler, group=-1)
+                except TypeError:
+                    native.add_handler(handler)
+        return handlers
 
     return _factory
