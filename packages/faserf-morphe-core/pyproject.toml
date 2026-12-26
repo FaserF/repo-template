@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "faserf-morphe-core"
+version = "0.1.0"
+description = "Reusable, de-personalized Morphe/ReVanced APK patching, signing, incremental planning, private storage publishing, F-Droid/AutoMorph catalog generation, and generic fleet deployment library"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = []
+
+[project.optional-dependencies]
+http = ["requests>=2.32.0"]
+r2 = ["boto3>=1.35.0"]
+test = ["pytest>=8.3.0", "requests>=2.32.0"]
+
+[project.urls]
+Homepage = "https://github.com/FaserF/repo-template"
+Repository = "https://github.com/FaserF/repo-template"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/faserf_morphe"]
