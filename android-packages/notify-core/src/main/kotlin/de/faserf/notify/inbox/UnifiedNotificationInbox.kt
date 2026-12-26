@@ -143,7 +143,8 @@ class UnifiedNotificationInbox(
     fun snoozeTopic(topic: String, durationMs: Long, origin: String = ORIGIN_LOCAL) {
         val cleanTopic = topic.trim().lowercase().ifBlank { "general" }
         val safeDuration = durationMs.coerceAtLeast(60_000L)
-        snoozeLedger.snooze(cleanTopic, safeDuration, clockMs())
+        val now = clockMs()
+        snoozeLedger.snoozeUntil(topic = cleanTopic, untilMs = now + safeDuration, sourceDevice = origin)
         val listener: ((InboxMutation) -> Unit)?
         synchronized(lock) {
             val toRemove = itemsById.filterValues { env ->
