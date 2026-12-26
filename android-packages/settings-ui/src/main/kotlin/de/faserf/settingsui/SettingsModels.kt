@@ -190,12 +190,14 @@ data class SettingsDeviceTarget(
     val platform: String = "android",
     val online: Boolean = true,
     val isLocal: Boolean = false,
+    val lastSeenLabel: String? = null,
 )
 
 data class SettingsDeviceSwitcher(
     val devices: List<SettingsDeviceTarget>,
     val selectedDeviceId: String,
     val onSelectDevice: (String) -> Unit,
+    val statusLabel: String? = null,
 )
 
 data class SettingsSection(

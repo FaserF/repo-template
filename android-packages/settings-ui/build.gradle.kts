@@ -9,6 +9,7 @@ android {
 
 dependencies {
     api(project(":automation-core"))
+    api(project(":remote-settings-core"))
     implementation(project(":compose-designsystem"))
     implementation(project(":ecosystem-core"))
     implementation(platform(libs.androidx.compose.bom))

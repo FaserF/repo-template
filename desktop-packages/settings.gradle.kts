@@ -22,5 +22,6 @@ includeBuild("../android-packages") {
         substitute(module("de.faserf:app-control-core")).using(project(":app-control-core"))
         substitute(module("de.faserf:design-tokens")).using(project(":design-tokens"))
         substitute(module("de.faserf:notify-core")).using(project(":notify-core"))
+        substitute(module("de.faserf:remote-settings-core")).using(project(":remote-settings-core"))
     }
 }

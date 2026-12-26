@@ -292,24 +292,7 @@ private fun TvQuickSettingsOverlay(
             }
             if (deviceSwitcher != null && deviceSwitcher.devices.size > 1) {
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    deviceSwitcher.devices.forEach { dev ->
-                        val selected = dev.id == deviceSwitcher.selectedDeviceId
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (selected) TvSettingsColors.FocusPillBg else TvSettingsColors.IdlePillBg,
-                            modifier = Modifier.clickable { deviceSwitcher.onSelectDevice(dev.id) },
-                        ) {
-                            Text(
-                                text = dev.name,
-                                color = if (selected) TvSettingsColors.FocusPillText else TvSettingsColors.IdleText,
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            )
-                        }
-                    }
-                }
+                SettingsDeviceSwitcherBar(deviceSwitcher = deviceSwitcher, isTv = true)
             }
             Spacer(Modifier.height(14.dp))
             LazyColumn(

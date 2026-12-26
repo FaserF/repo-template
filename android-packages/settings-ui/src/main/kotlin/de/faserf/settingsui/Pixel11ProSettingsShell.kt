@@ -277,6 +277,12 @@ private fun Pixel11ProSettingsContent(
                                 PixelAccountHeaderChip(header = header, isDark = isDark)
                             }
                         }
+                        val switcher = schema.deviceSwitcher
+                        if (switcher != null && switcher.devices.size > 1) {
+                            item(key = "device_switcher") {
+                                SettingsDeviceSwitcherBar(deviceSwitcher = switcher, isTv = false)
+                            }
+                        }
                         val visibleCategories = orderedSections.filter { section ->
                             section.groups.any { group ->
                                 group.entries.any { it.isVisibleOn(SettingsFormFactor.PHONE) }

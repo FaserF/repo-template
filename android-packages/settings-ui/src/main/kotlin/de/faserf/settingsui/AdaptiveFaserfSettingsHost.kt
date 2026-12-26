@@ -225,6 +225,16 @@ private fun AdaptiveTwoPaneSettingsContent(
                 contentPadding = PaddingValues(bottom = 24.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                val switcher = schema.deviceSwitcher
+                if (switcher != null && switcher.devices.size > 1) {
+                    item(key = "device_switcher") {
+                        SettingsDeviceSwitcherBar(
+                            deviceSwitcher = switcher,
+                            isTv = false,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
+                }
                 item(key = "master_categories") {
                     Column(verticalArrangement = Arrangement.spacedBy(SettingsSegmentedShapeSpec.ITEM_GAP_DP.dp)) {
                         visibleCategories.forEachIndexed { index, section ->

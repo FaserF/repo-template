@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/contracts/remote-settings-v1.schema.json",
+  "title": "FaserF Cross-Device Live Remote Settings v1 Contract",
+  "description": "Canonical schema for discovering online/offline fleet devices, exporting live device settings schemas across the 5 pillars, executing safe/confirmed remote mutations, and pushing live settings updates across Android Phone, Android TV, Windows Desktop, Web PWA, and Home Assistant.",
+  "oneOf": [
+    { "$ref": "#/$defs/deviceDescriptor" },
+    { "$ref": "#/$defs/remoteSettingsSchema" },
+    { "$ref": "#/$defs/remoteSettingsMutationRequest" },
+    { "$ref": "#/$defs/remoteSettingsMutationResponse" },
+    { "$ref": "#/$defs/remoteSettingsPushEvent" }
+  ],
+  "$defs": {
+    "devicePlatform": {
+      "type": "string",
+      "enum": ["android_phone", "android_tv", "windows_desktop", "web_pwa"]
+    },
+    "settingsPillar": {
+      "type": "string",
+      "enum": ["os_settings", "launcher_settings", "in_app_settings", "updates", "about"]
+    },
+    "entryKind": {
+      "type": "string",
+      "enum": [
+        "toggle",
+        "single_choice",
+        "slider",
+        "action",
+        "os_action",
+        "status_pill",
+        "text_input",
+        "sub_page"
+      ]
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "default",
+        "primary",
+        "success",
+        "warning",
+        "error",
+        "info",
+        "teal",
+        "purple",
+        "amber",
+        "coral"
+      ]
+    },
+    "choiceOption": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" }
+      }
+    },
+    "deviceDescriptor": {
+      "type": "object",
+      "required": ["deviceId", "name", "platform", "online"],
+      "additionalProperties": false,
+      "properties": {
+        "deviceId": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "platform": { "$ref": "#/$defs/devicePlatform" },
+        "online": { "type": "boolean" },
+        "isLocal": { "type": "boolean", "default": false },
+        "lastSeenIso": { "type": "string" },
+        "companionUrl": { "type": "string" },
+        "transport": { "type": "string" },
+        "launcherVersion": { "type": "string" },
+        "capabilities": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    },
+    "remoteSettingsEntry": {
+      "type": "object",
+      "required": ["id", "kind", "title"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/entryKind" },
+        "title": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string" },
+        "iconKey": { "type": "string", "default": "settings" },
+        "iconTint": { "$ref": "#/$defs/tone", "default": "default" },
+        "available": { "type": "boolean", "default": true },
+        "unavailableReason": { "type": "string" },
+        "destructive": { "type": "boolean", "default": false },
+        "requiresConfirmation": { "type": "boolean", "default": false },
+        "opensOnTargetDevice": { "type": "boolean", "default": false },
+        "checked": { "type": "boolean" },
+        "selectedId": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/choiceOption" }
+        },
+        "value": { "type": "number" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "steps": { "type": "integer", "minimum": 0 },
+        "unit": { "type": "string" },
+        "statusLabel": { "type": "string" },
+        "tone": { "$ref": "#/$defs/tone" },
+        "textValue": { "type": "string" },
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/remoteSettingsGroup" }
+        }
+      }
+    },
+    "remoteSettingsGroup": {
+      "type": "object",
+      "required": ["id", "entries"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string" },
+        "entries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/remoteSettingsEntry" }
+        }
+      }
+    },
+    "remoteSettingsSection": {
+      "type": "object",
+      "required": ["id", "title", "pillar", "groups"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "pillar": { "$ref": "#/$defs/settingsPillar" },
+        "iconKey": { "type": "string", "default": "settings" },
+        "iconTint": { "$ref": "#/$defs/tone", "default": "primary" },
+        "order": { "type": "integer", "default": 0 },
+        "available": { "type": "boolean", "default": true },
+        "unavailableReason": { "type": "string" },
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/remoteSettingsGroup" }
+        }
+      }
+    },
+    "remoteSettingsSchema": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "deviceId",
+        "deviceName",
+        "platform",
+        "revision",
+        "updatedAtEpochMs",
+        "sections"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": { "type": "integer", "const": 1 },
+        "deviceId": { "type": "string", "minLength": 1 },
+        "deviceName": { "type": "string", "minLength": 1 },
+        "platform": { "$ref": "#/$defs/devicePlatform" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "updatedAtEpochMs": { "type": "integer", "minimum": 0 },
+        "transport": { "type": "string" },
+        "sections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/remoteSettingsSection" }
+        }
+      }
+    },
+    "remoteSettingsMutationRequest": {
+      "type": "object",
+      "required": ["requestId", "targetDeviceId", "entryId", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1 },
+        "targetDeviceId": { "type": "string", "minLength": 1 },
+        "entryId": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/entryKind" },
+        "boolValue": { "type": "boolean" },
+        "stringValue": { "type": "string" },
+        "floatValue": { "type": "number" },
+        "confirmed": { "type": "boolean", "default": false },
+        "callerDeviceId": { "type": "string" }
+      }
+    },
+    "remoteSettingsMutationResponse": {
+      "type": "object",
+      "required": ["ok", "requestId", "targetDeviceId", "entryId", "revision"],
+      "additionalProperties": false,
+      "properties": {
+        "ok": { "type": "boolean" },
+        "requestId": { "type": "string", "minLength": 1 },
+        "targetDeviceId": { "type": "string", "minLength": 1 },
+        "entryId": { "type": "string", "minLength": 1 },
+        "revision": { "type": "integer", "minimum": 0 },
+        "updatedEntry": { "$ref": "#/$defs/remoteSettingsEntry" },
+        "updatedSchema": { "$ref": "#/$defs/remoteSettingsSchema" },
+        "requiresConfirmation": { "type": "boolean", "default": false },
+        "confirmationPrompt": { "type": "string" },
+        "error": { "type": "string" }
+      }
+    },
+    "remoteSettingsPushEvent": {
+      "type": "object",
+      "required": ["event", "deviceId", "revision", "updatedAtEpochMs"],
+      "additionalProperties": false,
+      "properties": {
+        "event": { "type": "string", "const": "settings_schema_updated" },
+        "deviceId": { "type": "string", "minLength": 1 },
+        "revision": { "type": "integer", "minimum": 0 },
+        "updatedAtEpochMs": { "type": "integer", "minimum": 0 },
+        "schema": { "$ref": "#/$defs/remoteSettingsSchema" },
+        "changedEntries": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/remoteSettingsEntry" }
+        }
+      }
+    }
+  }
+}
