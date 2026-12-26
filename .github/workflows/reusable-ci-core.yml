@@ -357,7 +357,7 @@ jobs:
         env: { TPL_REF: "${{ inputs.template_ref || 'v11' }}", IS_PRIVATE: "${{ github.event.repository.private == true && 'true' || 'false' }}", ARCHETYPE: "${{ needs.detect.outputs.archetype }}" }
         run: |
           CONTRACT="scripts/check_ecosystem_contracts.py"
-          [ -f "$CONTRACT" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_ecosystem_contracts.py" -o /tmp/check_ecosystem_contracts.py; CONTRACT="/tmp/check_ecosystem_contracts.py"; }
+          [ -f "$CONTRACT" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 4 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_ecosystem_contracts.py" -o /tmp/check_ecosystem_contracts.py; CONTRACT="/tmp/check_ecosystem_contracts.py"; }
           FLAGS=""; [ "$IS_PRIVATE" = "true" ] && FLAGS="--allow-private"; python3 "$CONTRACT" --repo-root . --archetype "$ARCHETYPE" $FLAGS
 
       - name: Template Drift Guard & Auto-Revert
