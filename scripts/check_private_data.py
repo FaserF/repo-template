@@ -23,6 +23,19 @@ SECRET_RES = (
         r"\b(?:(?:ghp|gho|ghs|ghu|github_pat)_[A-Za-z0-9_]{16,}|(?:sk-proj|sk)-[A-Za-z0-9_-]{16,})"
     ),
     re.compile(r"\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}"),
+    re.compile(r"\bst\.[a-f0-9]{24,}\.[a-zA-Z0-9]{32,}"),
+    re.compile(r"\btskey-[A-Za-z0-9_-]{4,}"),
+)
+PII_ENTITY_ID_RES = (
+    re.compile(
+        r"(?i)\b(?:sensor|binary_sensor|device_tracker|switch|light|button|number|select|text|media_player|camera|notify|todo|calendar|update|zone)\.[a-z0-9_]*(?:_at_[a-z0-9_]+(?:_de|_com|_net|_org|_eu|_io)(?=_|[^a-z0-9]|$)|@)"
+    ),
+    re.compile(
+        r"(?i)\b(?:sensor|binary_sensor|device_tracker|switch|light|button|number|select|text|update|zone)\.[a-z0-9_]*(?:strasse|straße|platz|allee|gasse)_\d+[a-z0-9_]*\b"
+    ),
+    re.compile(
+        r"(?i)\b(?:sensor|binary_sensor|device_tracker|switch|light|button|number|select|text|update)\.[a-z0-9_]*(?:01[567]\d{7,}|49\d{9,}|\d{1,3}_\d{1,3}_\d{1,3}_\d{1,3})[a-z0-9_]*\b"
+    ),
 )
 SYNTHETIC_MAC_RES = (
     re.compile(r"(?i)^00:00:00:00:00:00$"),
@@ -38,7 +51,8 @@ PRIVATE_IPV4_NETWORKS = (
     ipaddress.ip_network("100" + ".64.0.0/10"),
 )
 ALLOWED_PUBLIC_DOC_HOST_RE = re.compile(
-    r"(?i)https://wiki\.fabi" + r"seitz\.de(?:/[^\s\"')]*)?"
+    r"(?i)(?<![a-z0-9.-])(?:https?://)?(?:(?:wiki|docs|sponsor|sponsors|dbf|www)\.)?fabi"
+    + r"seitz\.de(?:/[^\s\"')]*)?"
 )
 SAFE_EXAMPLE_IPS = {
     "192.168.1.1",
@@ -139,6 +153,10 @@ def find_violations(
             violations.add(
                 Violation(line.path, line.line_number, "credential-like value")
             )
+        if any(pat.search(scan_text) for pat in PII_ENTITY_ID_RES) and not is_example:
+            violations.add(
+                Violation(line.path, line.line_number, "PII in entity_id")
+            )
         if any(pat.search(scan_text) for pat in patterns):
             violations.add(
                 Violation(line.path, line.line_number, "installation denylist")
@@ -146,29 +164,59 @@ def find_violations(
     return sorted(violations, key=lambda v: (v.path, v.line_number, v.category))
 
 
+def _iter_all_tracked_lines() -> list[AddedLine]:
+    """Read all UTF-8 text files tracked by git for full-repo scanning."""
+    files = _run_git(["ls-files"]).splitlines()
+    lines: list[AddedLine] = []
+    self_rel = Path(__file__).name
+    for rel in files:
+        if not rel or rel.endswith(self_rel):
+            continue
+        path = Path(rel)
+        if not path.is_file():
+            continue
+        try:
+            raw = path.read_bytes()
+        except OSError:
+            continue
+        if len(raw) > 2_000_000 or b"\x00" in raw[:8192]:
+            continue
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        for idx, text_line in enumerate(text.splitlines(), start=1):
+            lines.append(AddedLine(rel, idx, text_line))
+    return lines
+
+
 def _self_test() -> None:
     lines = [
         AddedLine("a.py", 1, "host = '" + "192." + "168.42.99'"),
         AddedLine("a.py", 2, "ts = '" + "100." + "64.0.9'"),
-        AddedLine("a.py", 3, "dns = 'node." + "tail" + "net.internal.example'"),
+        AddedLine("a.py", 3, "dns = 'node." + "tail" + "net.internal.invalid'"),
         AddedLine("a.py", 4, "mac = '" + "de:ad:be:" + "ef:12:34'"),
         AddedLine("a.py", 5, "tok = '" + "ghp_" + "A" * 24 + "'"),
+        AddedLine("a.py", 6, "inf = 'st." + "a" * 24 + "." + "B" * 32 + "'"),
+        AddedLine("a.py", 7, "tsk = '" + "tskey-" + "auth-AbCdEf1234'"),
+        AddedLine("a.yaml", 8, "entity_id: sensor.user" + "_at_domain_de_status"),
         AddedLine(
-            "README.md", 6, "docs = 'https://wiki." + "fabi" + "seitz.de/architecture'"
+            "README.md", 9, "docs = 'https://wiki." + "fabi" + "seitz.de/architecture'"
+        ),
+        AddedLine(
+            "README.md", 10, "sponsor = 'https://fabi" + "seitz.de/sponsor'"
+        ),
+        AddedLine(
+            "README.md", 11, "dbf = 'https://dbf.fabi" + "seitz.de/api'"
         ),
     ]
-    lines_strict = [
-        line
-        if i != 2
-        else AddedLine("a.py", 3, "dns = 'node." + "tail" + "net.internal.invalid'")
-        for i, line in enumerate(lines)
-    ]
-    cats = {v.category for v in find_violations(lines_strict, ())}
+    cats = {v.category for v in find_violations(lines, ())}
     expected = {
         "private IPv4",
         "tailnet hostname",
         "MAC address",
         "credential-like value",
+        "PII in entity_id",
     }
     if cats != expected:
         raise RuntimeError(f"Privacy scanner self-test failed: {cats}")
@@ -178,6 +226,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Private Data Diff Guard")
     src = parser.add_mutually_exclusive_group()
     src.add_argument("--staged", action="store_true")
+    src.add_argument("--all-files", action="store_true")
     src.add_argument("--base")
     src.add_argument("--github-event-name")
     parser.add_argument("--github-before", default="")
@@ -187,6 +236,15 @@ def main() -> int:
 
     if args.self_test:
         _self_test()
+    if args.all_files:
+        violations = find_violations(_iter_all_tracked_lines(), _load_private_patterns())
+        for v in violations:
+            print(f"{v.path}:{v.line_number}: {v.category}")
+        if violations:
+            print(f"Private-data check failed with {len(violations)} finding(s).")
+            return 1
+        print("Private-data check passed.")
+        return 0
     if args.staged:
         diff = _run_git(["diff", "--cached", "--unified=0", "--no-ext-diff"])
     elif args.base:

@@ -355,6 +355,8 @@ def test_v11_migration_codemod_upgrades_workflows_and_wheels(tmp_path: Path) -> 
         "jobs:\n"
         "  ci:\n"
         "    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v10\n"
+        "  legacy:\n"
+        "    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v5\n"
         "  old:\n"
         "    uses: FaserF/repo-template/.github/workflows/reusable-openhands-resolver.yml@v9\n"
         "  links:\n"

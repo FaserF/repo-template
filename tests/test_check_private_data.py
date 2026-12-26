@@ -9,9 +9,13 @@ from scripts import check_private_data as guard
 
 def test_allows_public_oidc_wiki_links() -> None:
     wiki_url = "https://wiki." + "fabi" + "seitz.de/docs/architecture"
+    sponsor_url = "https://fabi" + "seitz.de/sponsor"
+    dbf_url = "https://dbf.fabi" + "seitz.de/api"
     lines = [
         guard.AddedLine("README.md", 1, f"See docs at {wiki_url}"),
         guard.AddedLine("README.md", 2, "Home: https://wiki." + "fabi" + "seitz.de"),
+        guard.AddedLine("README.md", 3, f"Sponsor: {sponsor_url}"),
+        guard.AddedLine("README.md", 4, f"API: {dbf_url}"),
     ]
     assert guard.find_violations(lines, ()) == []
 
@@ -23,6 +27,9 @@ def test_rejects_tailnet_cgnat_rfc1918_mac_and_tokens() -> None:
         guard.AddedLine("a.py", 3, "d = 'svc." + "tail" + "net.local.lan'"),
         guard.AddedLine("a.py", 4, "m = '" + "de:ad:be:" + "ef:00:01'"),
         guard.AddedLine("a.py", 5, "k = '" + "ghp_" + "Z" * 24 + "'"),
+        guard.AddedLine("a.py", 6, "i = 'st." + "a" * 24 + "." + "B" * 32 + "'"),
+        guard.AddedLine("a.py", 7, "ts = '" + "tskey-" + "auth-AbCdEf1234'"),
+        guard.AddedLine("a.yaml", 8, "entity_id: sensor.user" + "_at_domain_de_status"),
     ]
     cats = {v.category for v in guard.find_violations(lines, ())}
     assert cats == {
@@ -30,6 +37,7 @@ def test_rejects_tailnet_cgnat_rfc1918_mac_and_tokens() -> None:
         "tailnet hostname",
         "MAC address",
         "credential-like value",
+        "PII in entity_id",
     }
 
 

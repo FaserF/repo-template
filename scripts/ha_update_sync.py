@@ -52,6 +52,155 @@ _RESTART_TRANSLATIONS: dict[str, dict[str, Any]] = {
 }
 
 
+_RESTART_REPAIR_TEMPLATE = '''"""Repair flows for Home Assistant restart-required update issues."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.repairs import RepairsFlow
+from homeassistant.core import HomeAssistant
+
+
+class ConfirmRepairFlow(RepairsFlow):
+    """Confirm restarting Home Assistant after an integration update."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> Any:
+        """Handle the first step of a fix flow."""
+        return await self.async_step_confirm(user_input)
+
+    async def async_step_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> Any:
+        """Confirm restarting Home Assistant."""
+        if user_input is not None:
+            await self.hass.services.async_call("homeassistant", "restart")
+            return self.async_create_entry(title="", data={})
+        return self.async_show_form(step_id="confirm")
+
+
+async def async_create_fix_flow(
+    hass: HomeAssistant,
+    issue_id: str,
+    data: dict[str, str | int | float | None] | None,
+) -> RepairsFlow:
+    """Create flow to fix restart_required_* issues."""
+    del hass, data
+    if issue_id.startswith("restart_required_"):
+        return ConfirmRepairFlow()
+    return ConfirmRepairFlow()
+'''
+
+
+def _loads_dedup_json(raw_text: str) -> tuple[dict[str, Any] | None, bool]:
+    """Parse JSON object deduplicating duplicate keys (last value wins)."""
+    had_dupes = False
+
+    def _pairs_hook(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        nonlocal had_dupes
+        out: dict[str, Any] = {}
+        for key, val in pairs:
+            if key in out:
+                had_dupes = True
+            out[key] = val
+        return out
+
+    try:
+        parsed = json.loads(raw_text, object_pairs_hook=_pairs_hook)
+    except (ValueError, TypeError):
+        return None, False
+    if not isinstance(parsed, dict):
+        return None, False
+    return parsed, had_dupes
+
+
+def _sync_hacs_json(clone_path: Path, domain: str) -> bool:
+    """Ensure hacs.json enforces zip_release=true and filename=<domain>.zip without duplicate keys."""
+    hacs_path = clone_path / "hacs.json"
+    if not hacs_path.is_file():
+        return False
+    raw = hacs_path.read_text(encoding="utf-8", errors="ignore")
+    data, had_dupes = _loads_dedup_json(raw)
+    if data is None:
+        return False
+    expected_filename = f"{domain}.zip"
+    changed = had_dupes
+    if data.get("zip_release") is not True:
+        data["zip_release"] = True
+        changed = True
+    if data.get("filename") != expected_filename:
+        data["filename"] = expected_filename
+        changed = True
+    if not changed:
+        return False
+    hacs_path.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    return True
+
+
+def _sync_repairs_flow(comp_dir: Path) -> str | None:
+    """Ensure repairs.py implements ConfirmRepairFlow for restart_required_* issues."""
+    repairs_path = comp_dir / "repairs.py"
+    if not repairs_path.is_file():
+        repairs_path.write_text(
+            _GENERATED_HEADER + _RESTART_REPAIR_TEMPLATE,
+            encoding="utf-8",
+            newline="\n",
+        )
+        return "added"
+    existing = repairs_path.read_text(encoding="utf-8", errors="ignore")
+    if "restart_required_" in existing and 'step_id="confirm"' in existing:
+        return None
+    if "async_create_fix_flow" in existing:
+        snippet = (
+            '\n    if issue_id.startswith("restart_required_"):\n'
+            "        return ConfirmRepairFlow()\n"
+        )
+        updated = existing
+        if "class ConfirmRepairFlow" not in updated:
+            confirm_cls = (
+                "\n\nclass ConfirmRepairFlow(RepairsFlow):\n"
+                '    """Confirm restarting Home Assistant after an integration update."""\n\n'
+                "    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> Any:\n"
+                "        return await self.async_step_confirm(user_input)\n\n"
+                "    async def async_step_confirm(self, user_input: dict[str, Any] | None = None) -> Any:\n"
+                "        if user_input is not None:\n"
+                '            await self.hass.services.async_call("homeassistant", "restart")\n'
+                '            return self.async_create_entry(title="", data={})\n'
+                '        return self.async_show_form(step_id="confirm")\n'
+            )
+            marker = "async def async_create_fix_flow("
+            if marker in updated:
+                updated = updated.replace(marker, confirm_cls.lstrip("\n") + "\n\n" + marker, 1)
+        if "restart_required_" not in updated:
+            import re as _re
+
+            match = _re.search(
+                r"(async def async_create_fix_flow\([^)]*\)\s*(?:->[^:]+)?:\n(?:\s+\"\"\"[^\"]*\"\"\"\n)?)",
+                updated,
+            )
+            if match:
+                updated = updated[: match.end()] + snippet.lstrip("\n") + updated[match.end() :]
+        if updated != existing:
+            repairs_path.write_text(updated, encoding="utf-8", newline="\n")
+            return "updated"
+        return None
+    updated = (
+        existing.rstrip()
+        + "\n\n"
+        + _RESTART_REPAIR_TEMPLATE.split(
+            "from homeassistant.core import HomeAssistant\n\n", 1
+        )[1]
+    )
+    repairs_path.write_text(updated, encoding="utf-8", newline="\n")
+    return "updated"
+
+
 def _merge_missing(target: dict[str, Any], defaults: dict[str, Any]) -> bool:
     changed = False
     for key, val in defaults.items():
@@ -107,7 +256,7 @@ def sync_ha_update_base(
     template_root: Path | None = None,
 ) -> None:
     """Vendor faserf_update_core and update_base.py into single-domain HA integrations."""
-    if repo_type != "ha-integration":
+    if repo_type not in ("ha-integration", "ha-komodo") and clone_path.name != "ha-komodo":
         return
     raw_upd = repo_cfg.get("updates")
     upd_cfg: dict[str, Any] = raw_upd if isinstance(raw_upd, dict) else {}
@@ -233,3 +382,26 @@ def sync_ha_update_base(
                     note="Merged issues.restart_required translations",
                 )
             )
+
+    domain = comp_dir.name
+    if _sync_hacs_json(clone_path, domain):
+        target_list = getattr(changes, "configs", None)
+        if not isinstance(target_list, list):
+            target_list = changes.scripts
+        target_list.append(
+            change_entry_cls(
+                name="hacs.json",
+                action="updated",
+                note=f"Enforced zip_release=true, filename={domain}.zip, and deduplicated keys",
+            )
+        )
+
+    repairs_action = _sync_repairs_flow(comp_dir)
+    if repairs_action:
+        changes.scripts.append(
+            change_entry_cls(
+                name=(comp_dir / "repairs.py").relative_to(clone_path).as_posix(),
+                action=repairs_action,
+                note="Synced ConfirmRepairFlow for restart_required_* issues",
+            )
+        )
