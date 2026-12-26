@@ -4,12 +4,14 @@
 
 ### ✨ New Features
 
+- **android:** Add ContinueArtworkResolver, TvChannelDisplayRules, subtle continuity badge & logo-ready smart feed card ([c5283da7](https://github.com/FaserF/repo-template/commit/c5283da7))
 - **cinema-protocol:** Add StreamHub cache status & playback events API ([51f14081](https://github.com/FaserF/repo-template/commit/51f14081))
 - **jellyfin:** Align plugin API contracts, add shared YouTube adapter SSoT, fix CI hatchling ([19adbc87](https://github.com/FaserF/repo-template/commit/19adbc87))
 - **search:** Centralize CUSM scorer, n-gram vector learning, and dell_build helper ([6b0de71f](https://github.com/FaserF/repo-template/commit/6b0de71f))
 
 ### 🐛 Bug Fixes
 
+- **ci,tokens:** Stamp v12.0.2, compact tokens JSON, fix Wave2MusicParityTest & skip backend health probe on container_e2e ([85a428fa](https://github.com/FaserF/repo-template/commit/85a428fa))
 - **agy-suite:** Fall back to focus-ring-light token when accent contrast < 4.5:1 ([49119046](https://github.com/FaserF/repo-template/commit/49119046))
 - **pages-template:** Ensure WCAG AA+ contrast on active theme segmented buttons ([82a2d6d2](https://github.com/FaserF/repo-template/commit/82a2d6d2))
 - **agy-suite:** Strip empty enum values, cap pre-invocation timeout, drop unsupported CLI surface key ([ae9d4548](https://github.com/FaserF/repo-template/commit/ae9d4548))
@@ -20,8 +22,7 @@
 
 ### 🔧 Maintenance
 
-- **version:** Downgrade manual bump before automated release ([2983b16e](https://github.com/FaserF/repo-template/commit/2983b16e))
-
+- **version:** Downgrade manual bump before automated release ([0122291d](https://github.com/FaserF/repo-template/commit/0122291d), [2983b16e](https://github.com/FaserF/repo-template/commit/2983b16e))
 ## 12.0.1 (2026-12-26)
 
 ### ✨ New Features
