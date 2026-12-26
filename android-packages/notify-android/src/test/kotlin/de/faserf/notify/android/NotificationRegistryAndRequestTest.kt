@@ -35,5 +35,17 @@ class NotificationRegistryAndRequestTest {
         assertEquals("ha_door", req.tag)
         assertEquals(2, req.actions.size)
         assertTrue(req.actions[1].isInlineReply)
+        assertEquals(0, req.smallIconRes)
+        assertEquals("", req.subText)
+        assertEquals("", req.groupSummaryTitle)
+    }
+
+    @Test
+    fun groupSummaryTitleHumanizesInternalKeys() {
+        assertEquals("Automations", Android18StyleBuilder.resolveGroupSummaryTitle("live_updates:routines", isGerman = false))
+        assertEquals("Automationen", Android18StyleBuilder.resolveGroupSummaryTitle("live_updates:routines", isGerman = true))
+        assertEquals("Live Updates", Android18StyleBuilder.resolveGroupSummaryTitle("live_updates", isGerman = false))
+        assertEquals("Live-Updates", Android18StyleBuilder.resolveGroupSummaryTitle("live_updates:progress", isGerman = true))
+        assertEquals("Custom Header", Android18StyleBuilder.resolveGroupSummaryTitle("live_updates:routines", explicitTitle = "Custom Header"))
     }
 }

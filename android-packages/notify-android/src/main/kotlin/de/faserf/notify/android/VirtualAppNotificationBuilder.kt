@@ -25,7 +25,7 @@ data class VirtualAppNotificationPayload(
     val title: String,
     val body: String,
     val appTitle: String = VirtualAppNotificationRegistry.specFor(appId)?.titleEn ?: appId,
-    val smallIconRes: Int = android.R.drawable.ic_dialog_info,
+    val smallIconRes: Int = 0,
     val largeIcon: Bitmap? = null,
     val accentColorArgb: Int = VirtualAppNotificationRegistry.specFor(appId)?.accentColorArgb ?: 0xFF0F172A.toInt(),
     val sectionId: String? = null,
@@ -81,6 +81,7 @@ object VirtualAppNotificationBuilder {
         val supportsLive = spec?.supportsLiveUpdates == true
         val supportsBubble = spec?.supportsBubbles == true
 
+        val resolvedSmallIcon = if (payload.smallIconRes != 0) payload.smallIconRes else Android18StyleBuilder.resolveDefaultSmallIcon(context)
         if (supportsLive && payload.progress != null && Build.VERSION.SDK_INT >= 36) {
             val req = RichNotificationRequest(
                 channelId = channelId,
@@ -90,6 +91,9 @@ object VirtualAppNotificationBuilder {
                 ongoing = payload.ongoing,
                 contentIntent = contentIntent,
                 groupKey = groupKeyFor(payload.appId),
+                groupSummaryTitle = payload.appTitle,
+                subText = payload.appTitle,
+                smallIconRes = resolvedSmallIcon,
                 accentColorArgb = payload.accentColorArgb,
                 progress = payload.progress,
                 progressMax = payload.progressMax,
@@ -106,13 +110,13 @@ object VirtualAppNotificationBuilder {
                 channelId = channelId,
                 req = req,
                 meta = meta,
-                smallIconRes = payload.smallIconRes,
+                smallIconRes = resolvedSmallIcon,
             )
             if (nativeLive != null) return nativeLive
         }
 
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(payload.smallIconRes)
+            .setSmallIcon(resolvedSmallIcon)
             .setContentTitle(payload.title)
             .setContentText(payload.body)
             .setSubText(payload.appTitle)
@@ -134,7 +138,7 @@ object VirtualAppNotificationBuilder {
             val bubbleIcon = if (payload.largeIcon != null) {
                 IconCompat.createWithBitmap(payload.largeIcon)
             } else {
-                IconCompat.createWithResource(context, payload.smallIconRes)
+                IconCompat.createWithResource(context, resolvedSmallIcon)
             }
             Android18StyleBuilder.applyBubble(
                 builder = builder,

@@ -57,8 +57,11 @@ class PwaJsBridge(
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val smallIconRes = arrayOf("flick_notification", "ic_notification", "ic_stat_notification")
+            .firstNotNullOfOrNull { name -> context.resources.getIdentifier(name, "drawable", context.packageName).takeIf { it != 0 } }
+            ?: android.R.drawable.ic_dialog_info
         val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(smallIconRes)
             .setContentTitle(safeTitle)
             .setContentText(safeBody)
             .setSubText(appName)

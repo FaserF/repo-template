@@ -57,18 +57,44 @@ object Android18StyleBuilder {
         else -> NotificationCompat.Action.SEMANTIC_ACTION_NONE
     }
 
+    fun resolveDefaultSmallIcon(context: Context): Int {
+        val res = context.resources
+        val pkg = context.packageName
+        for (name in arrayOf("flick_notification", "ic_notification", "ic_stat_notification")) {
+            val id = res.getIdentifier(name, "drawable", pkg)
+            if (id != 0) return id
+        }
+        return android.R.drawable.ic_dialog_info
+    }
+
+    fun resolveGroupSummaryTitle(groupKey: String, explicitTitle: String = "", isGerman: Boolean = java.util.Locale.getDefault().language.equals("de", ignoreCase = true)): String {
+        val explicit = explicitTitle.trim()
+        if (explicit.isNotEmpty()) return explicit
+        val key = groupKey.trim().lowercase()
+        return when {
+            key == "live_updates:routines" -> if (isGerman) "Automationen" else "Automations"
+            key.startsWith("live_updates") -> if (isGerman) "Live-Updates" else "Live Updates"
+            key.startsWith("vapp_group_") -> key.removePrefix("vapp_group_").replace('_', ' ').replaceFirstChar { it.titlecase() }
+            key == "automation_confirmations" -> if (isGerman) "Automations-Bestätigungen" else "Automation Confirmations"
+            key == "ha_alerts" || key == "home_alerts" -> if (isGerman) "Smart-Home-Hinweise" else "Home Alerts"
+            key.contains(':') -> key.substringAfter(':').replace('_', ' ').replace('-', ' ').replaceFirstChar { it.titlecase() }
+            else -> groupKey.replace('_', ' ').replace('-', ' ').replaceFirstChar { it.titlecase() }
+        }
+    }
+
     /** Builds a native Android 16–18 `Notification` with `ProgressStyle` directly (no reflection). */
     fun buildNativeProgressNotification(
         context: Context,
         channelId: String,
         req: RichNotificationRequest,
         meta: LiveUpdateMetadata,
-        smallIconRes: Int = android.R.drawable.ic_dialog_info,
+        smallIconRes: Int = 0,
     ): Notification? {
         if (Build.VERSION.SDK_INT < 36) return null
         return runCatching {
+            val resolvedIcon = if (smallIconRes != 0) smallIconRes else resolveDefaultSmallIcon(context)
             val nb = Notification.Builder(context, channelId)
-                .setSmallIcon(smallIconRes)
+                .setSmallIcon(resolvedIcon)
                 .setContentTitle(req.title)
                 .setContentText(req.body)
                 .setOngoing(req.ongoing)
@@ -82,6 +108,7 @@ object Android18StyleBuilder {
                         }
                     },
                 )
+            if (req.subText.isNotBlank()) nb.setSubText(req.subText)
             if (req.contentIntent != null) nb.setContentIntent(req.contentIntent)
             if (!req.groupKey.isNullOrBlank()) nb.setGroup(req.groupKey)
             if (req.timeoutMs > 0L) nb.setTimeoutAfter(req.timeoutMs)
@@ -205,7 +232,7 @@ object Android18StyleBuilder {
         bubbleIcon: IconCompat? = null,
     ) {
         if (!req.bubble || bubbleIntent == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        val icon = bubbleIcon ?: IconCompat.createWithResource(context, android.R.drawable.ic_dialog_info)
+        val icon = bubbleIcon ?: IconCompat.createWithResource(context, resolveDefaultSmallIcon(context))
         val meta = NotificationCompat.BubbleMetadata.Builder(bubbleIntent, icon)
             .setDesiredHeight(560)
             .setAutoExpandBubble(false)
@@ -219,9 +246,10 @@ object Android18StyleBuilder {
     fun postGroupSummary(context: Context, channelId: String, groupKey: String, title: String) {
         if (groupKey.isBlank()) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val summaryTitle = resolveGroupSummaryTitle(groupKey, if (title == groupKey) "" else title)
         val summary = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(title.ifBlank { groupKey })
+            .setSmallIcon(resolveDefaultSmallIcon(context))
+            .setContentTitle(summaryTitle)
             .setGroup(groupKey)
             .setGroupSummary(true)
             .setAutoCancel(true)

@@ -72,6 +72,9 @@ data class RichNotificationRequest(
     val accentColorArgb: Int? = null,
     val sensitive: Boolean = false,
     val suppressStockTv: Boolean = true,
+    val smallIconRes: Int = 0,
+    val subText: String = "",
+    val groupSummaryTitle: String = "",
 ) {
     companion object {
         const val ACTION_NOTIFY_BUTTON = "de.faserf.notify.ACTION_BUTTON"
@@ -173,6 +176,7 @@ object RichNotificationDispatcher {
             accentColorArgb = Android18StyleBuilder.parseColorOrNull(envelope.resolvedAccentHex),
             sensitive = ext.sensitive,
             suppressStockTv = envelope.tvExtras?.suppressStockToast ?: true,
+            subText = envelope.badge.trim(),
         )
     }
 
@@ -204,16 +208,18 @@ object RichNotificationDispatcher {
         }
         val canPromote = Android18StyleBuilder.canPostPromotedLiveUpdates(context)
         val meta = buildLiveUpdateMetadata(req, if (canPromote) Build.VERSION.SDK_INT else 35)
+        val smallIcon = if (req.smallIconRes != 0) req.smallIconRes else Android18StyleBuilder.resolveDefaultSmallIcon(context)
+        val summaryTitle = Android18StyleBuilder.resolveGroupSummaryTitle(req.groupKey.orEmpty(), req.groupSummaryTitle)
         if (req.style == NotificationStyle.PROGRESS && Build.VERSION.SDK_INT >= 36 && req.imageBitmap == null) {
-            val native = Android18StyleBuilder.buildNativeProgressNotification(context, channelId, req, meta)
+            val native = Android18StyleBuilder.buildNativeProgressNotification(context, channelId, req, meta, smallIcon)
             if (native != null) {
                 if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, native) else nm.notify(req.notificationId, native)
-                if (!req.groupKey.isNullOrBlank()) Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, req.groupKey)
+                if (!req.groupKey.isNullOrBlank()) Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle)
                 return
             }
         }
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(smallIcon)
             .setContentTitle(req.title)
             .setContentText(req.body)
             .setOngoing(req.ongoing)
@@ -231,6 +237,7 @@ object RichNotificationDispatcher {
                 },
             )
         req.accentColorArgb?.let(builder::setColor)
+        if (req.subText.isNotBlank()) builder.setSubText(req.subText)
         if (req.sensitive) builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         if (req.ongoing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -277,7 +284,7 @@ object RichNotificationDispatcher {
             builder.addAction(ab.build())
         }
         if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, builder.build()) else nm.notify(req.notificationId, builder.build())
-        if (!req.groupKey.isNullOrBlank()) Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, req.groupKey)
+        if (!req.groupKey.isNullOrBlank()) Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle)
     }
 
     fun cancel(context: Context, notificationId: Int, tag: String? = null) {
@@ -285,10 +292,20 @@ object RichNotificationDispatcher {
         if (!tag.isNullOrBlank()) nm.cancel(tag, notificationId) else nm.cancel(notificationId)
     }
 
-    fun endLiveUpdate(context: Context, notificationId: Int, tag: String? = null, finalRequest: RichNotificationRequest? = null, cancelAfter: Boolean = true) {
+    fun endLiveUpdate(
+        context: Context,
+        notificationId: Int,
+        tag: String? = null,
+        finalRequest: RichNotificationRequest? = null,
+        cancelAfter: Boolean = true,
+        forceFinalIfMissing: Boolean = false,
+    ) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val stillActive = runCatching { nm.activeNotifications.any { it.id == notificationId && (tag == null || it.tag == tag) } }.getOrDefault(false)
-        if (stillActive && finalRequest != null) publish(context, finalRequest.copy(ongoing = false, promotedShortText = "", silent = true))
+        if (finalRequest != null && (stillActive || forceFinalIfMissing || !cancelAfter)) {
+            val safeBody = finalRequest.body.ifBlank { finalRequest.title }
+            publish(context, finalRequest.copy(body = safeBody, ongoing = false, promotedShortText = "", silent = finalRequest.silent))
+        }
         if (cancelAfter) cancel(context, notificationId, tag)
     }
 }
