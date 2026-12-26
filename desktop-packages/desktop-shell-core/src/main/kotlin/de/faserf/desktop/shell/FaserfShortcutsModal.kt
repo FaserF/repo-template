@@ -3,6 +3,7 @@ package de.faserf.desktop.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -101,7 +103,14 @@ fun FaserfShortcutsModal(
                         Text(title, color = palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text(subtitle, color = palette.textMuted, fontSize = 12.sp)
                     }
-                    IconButton(onClick = onDismiss) {
+                    val closeInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = onDismiss,
+                        interactionSource = closeInteraction,
+                        modifier = Modifier
+                            .faserfDesktopFocusRing(closeInteraction, CircleShape)
+                            .faserfPointerHand(),
+                    ) {
                         Icon(Icons.Filled.Close, contentDescription = "Close", tint = palette.textMuted)
                     }
                 }

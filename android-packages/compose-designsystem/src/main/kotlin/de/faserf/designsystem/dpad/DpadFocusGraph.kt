@@ -1,5 +1,8 @@
 package de.faserf.designsystem.dpad
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -12,6 +15,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,20 +52,32 @@ import de.faserf.tokens.SpatialDepthMode
 import kotlinx.coroutines.launch
 
 /**
- * Returns `true` when Android's global `ANIMATOR_DURATION_SCALE` is `0f` (reduced motion enabled).
+ * Returns `true` when Android's global `ANIMATOR_DURATION_SCALE` is `0f` (reduced motion enabled),
+ * observing live changes via [ContentObserver] on the content resolver.
  */
 @Composable
 fun rememberIsReducedMotion(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
-        runCatching {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f,
-            ) == 0f
-        }.getOrDefault(false)
+    val resolver = remember(context) { context.contentResolver }
+    fun readScale(): Boolean = runCatching {
+        Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }.getOrDefault(false)
+
+    var reduced by remember(resolver) { mutableStateOf(readScale()) }
+    DisposableEffect(resolver) {
+        reduced = readScale()
+        val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                reduced = readScale()
+            }
+        }
+        runCatching { resolver.registerContentObserver(uri, false, observer) }
+        onDispose {
+            runCatching { resolver.unregisterContentObserver(observer) }
+        }
     }
+    return reduced
 }
 
 /**

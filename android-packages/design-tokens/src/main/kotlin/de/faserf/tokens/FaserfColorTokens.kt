@@ -14,7 +14,7 @@ data class FaserfEcoArgb(
 
 object FaserfEcoAccents {
     val App = FaserfEcoArgb(
-        accent = 0xFF4873DEL,
+        accent = 0xFF3F69D3L,
         onAccent = 0xFFFAFCFFL,
         accentTextLight = 0xFF1E41A8L,
         accentTextDark = 0xFF88AFFFL,

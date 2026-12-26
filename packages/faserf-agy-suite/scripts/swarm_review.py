@@ -101,6 +101,47 @@ def _build_surface_shards(profile: dict[str, Any], worker_prefix: str) -> list[d
     return shards
 
 
+def _build_ui_surface_shards(root: Path, profile: dict[str, Any], worker_prefix: str) -> list[dict[str, Any]]:
+    """Build disjoint UI surface shards for ui-multiplatform reviews."""
+    subp = profile.get("subprojects") or {}
+    mc = profile.get("module_counts") or {}
+    archetypes = {str(a) for a in (profile.get("archetypes") or [])}
+    shards: list[dict[str, Any]] = []
+
+    web_paths = [f"{d}/" for d in ("web", "frontend", "ui", "demo-site", "e2e") if d in subp or d in mc or (root / d).is_dir()]
+    if (root / "packages" / "faserf-agy-suite" / "ui").is_dir():
+        web_paths.append("packages/faserf-agy-suite/ui/")
+    if web_paths:
+        shards.append({"id": f"{worker_prefix}-ui-web-pwa", "surface": "web-pwa", "paths": web_paths, "ownership": ", ".join(web_paths)})
+
+    is_android = "android-app" in archetypes or profile.get("repo_type") == "android-app" or (root / "settings.gradle.kts").is_file() or (root / "settings.gradle").is_file()
+    android_paths = [f"{d}/" for d in ("app", "feature") if is_android and (d in mc or (root / d).is_dir())]
+    if android_paths:
+        shards.append({"id": f"{worker_prefix}-ui-android-tv-phone", "surface": "android-tv-phone", "paths": android_paths, "ownership": ", ".join(android_paths)})
+
+    desktop_paths = [f"{d}/" for d in ("app-desktop", "desktop") if d in subp or d in mc or (root / d).is_dir()]
+    if not desktop_paths and "kotlin-desktop" in archetypes:
+        desktop_paths = ["desktop/"]
+    if desktop_paths:
+        shards.append({"id": f"{worker_prefix}-ui-desktop-compose", "surface": "desktop-compose", "paths": desktop_paths, "ownership": ", ".join(desktop_paths)})
+
+    ds_paths = [
+        f"{d}/" for d in ("designsystem", "design-system", "shared-tokens", "frontend-template/shared-tokens")
+        if (root / d).is_dir()
+    ]
+    for parent in ("core", "shared", "packages"):
+        pdir = root / parent
+        if pdir.is_dir():
+            for child in sorted(pdir.iterdir()):
+                if child.is_dir() and any(tok in child.name.lower() for tok in ("design", "theme", "token", "ui-core")):
+                    rel_child = f"{child.relative_to(root).as_posix()}/"
+                    if rel_child not in ds_paths:
+                        ds_paths.append(rel_child)
+    if ds_paths:
+        shards.append({"id": f"{worker_prefix}-ui-shared-designsystem", "surface": "shared-designsystem", "paths": ds_paths, "ownership": ", ".join(ds_paths)})
+    return shards
+
+
 def plan_swarm_review(
     repo_path: str | Path = ".",
     *,
@@ -148,7 +189,12 @@ def plan_swarm_review(
         if live_sync_report.get("warnings"):
             for warn in live_sync_report["warnings"]:
                 signals.setdefault("ha-live-ops", {"hits": []})["hits"].append(f"live-config: {warn}")
-    surface_shards = candidate_shards if eff_mode == "deep-sharded" else []
+    if eff_mode == "ui-multiplatform":
+        surface_shards = _build_ui_surface_shards(root, profile, worker_prefix)
+    elif eff_mode == "deep-sharded":
+        surface_shards = candidate_shards
+    else:
+        surface_shards = []
 
     use_pane = bool(sr_cfg.get("write_swarm_pane", True))
     use_shots = bool(sr_cfg.get("screenshot_timeline", True)) and profile["has_ui"]
@@ -162,7 +208,13 @@ def plan_swarm_review(
         spec = PILLAR_SPECS[pillar]
         sig = signals[pillar]
         exec_target = "fswarm" if (fswarm_mode == "zero_host_dag" or pillar in HYBRID_OFFLOAD_PILLARS) else "native_swarm"
+        is_ui_mp = eff_mode == "ui-multiplatform" and pillar == "ui-ux-motion" and bool(surface_shards)
         ui_extra = shot_note if pillar == "ui-ux-motion" else ""
+        if is_ui_mp:
+            ui_extra += (
+                f" Multi-platform shards: {', '.join(s['surface'] for s in surface_shards)} "
+                "(include Android TV D-pad & Compose Desktop xvfb checks where applicable)."
+            )
         context_bundle = build_pillar_context_bundle(root, profile, pillar, sig)
         prompt = (
             f"[{pillar}] Authorized defensive static review of '{profile['name']}' "
@@ -172,13 +224,15 @@ def plan_swarm_review(
             "Return prioritized P0-P3 findings strictly grounded in the evidence above with exact "
             "file paths, line numbers, root cause, and concrete minimal fix."
         )
-        shard_tasks = [h.split(":")[0] for h in sig["hits"][:4]] if len(sig["hits"]) >= 8 else []
+        shard_tasks = [s["surface"] for s in surface_shards] if is_ui_mp else ([h.split(":")[0] for h in sig["hits"][:4]] if len(sig["hits"]) >= 8 else [])
         audits.append({
             "id": f"{worker_prefix}-audit-{pillar}", "pillar": pillar, "title": f"Audit: {spec['title']}",
             "domain": spec["domain"], "repo": str(root), "workspace": "inherit", "execution": exec_target,
             "model_hint": "auto/coding" if pillar != "docs-readme" else "auto/fast",
             "signals_count": len(sig["hits"]), "signals": sig, "prompt": prompt,
-            "tasks": shard_tasks, "n": 1, "screenshot_timeline": bool(pillar == "ui-ux-motion" and use_shots),
+            "tasks": shard_tasks, "n": len(surface_shards) if is_ui_mp else 1,
+            "surface_shards": surface_shards if is_ui_mp else [],
+            "screenshot_timeline": bool(pillar == "ui-ux-motion" and use_shots),
             "fork": "coordinator" if allow_fork else None,
         })
         fixers.append({

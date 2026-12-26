@@ -1,6 +1,8 @@
 package de.faserf.designsystem.dpad
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.motion.FaserfMotion
 import de.faserf.designsystem.tokens.FaserfTvTokens
 
@@ -57,14 +60,21 @@ fun SlidingFocusPillIndicator(
     borderColor: Color = Color(0x52FFFFFF),
     modifier: Modifier = Modifier,
 ) {
+    val reducedMotion = rememberIsReducedMotion()
+    val tier = LocalFaserfGlassTier.current
+    val spec: AnimationSpec<Dp> = when {
+        reducedMotion || tier == FaserfGlassTier.OLED_ZERO_BLUR -> snap()
+        tier == FaserfGlassTier.TV_TONAL_GLASS -> FaserfMotion.fastTween()
+        else -> FaserfMotion.focusGlide()
+    }
     val animX by animateDpAsState(
         targetValue = targetOffsetX,
-        animationSpec = FaserfMotion.focusGlide(),
+        animationSpec = spec,
         label = "pill_x",
     )
     val animW by animateDpAsState(
         targetValue = targetWidth,
-        animationSpec = FaserfMotion.focusGlide(),
+        animationSpec = spec,
         label = "pill_w",
     )
     val shape = RoundedCornerShape(999.dp)

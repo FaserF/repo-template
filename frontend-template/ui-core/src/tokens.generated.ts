@@ -34,7 +34,7 @@ export const FASERF_COLORS = {
 } as const;
 
 export const FASERF_ECO_ACCENTS = {
-  "app": {"l":0.58,"c":0.17,"h":265,"accent":"oklch(0.58 0.17 265)","onAccent":"oklch(0.99 0.005 265)","accentTextLight":"oklch(0.42 0.17 265)","accentTextDark":"oklch(0.76 0.13 265)","focusRingLight":"oklch(0.46 0.17 265)","focusRingDark":"oklch(0.72 0.15 265)"},
+  "app": {"l":0.55,"c":0.17,"h":265,"accent":"oklch(0.55 0.17 265)","onAccent":"oklch(0.99 0.005 265)","accentTextLight":"oklch(0.42 0.17 265)","accentTextDark":"oklch(0.76 0.13 265)","focusRingLight":"oklch(0.46 0.17 265)","focusRingDark":"oklch(0.72 0.15 265)"},
   "ha": {"l":0.6,"c":0.15,"h":240,"accent":"oklch(0.60 0.15 240)","onAccent":"oklch(0.08 0.01 240)","accentTextLight":"oklch(0.44 0.15 240)","accentTextDark":"oklch(0.76 0.13 240)","focusRingLight":"oklch(0.48 0.15 240)","focusRingDark":"oklch(0.72 0.14 240)"},
   "jellyfin": {"l":0.55,"c":0.2,"h":300,"accent":"oklch(0.55 0.20 300)","onAccent":"oklch(0.99 0.005 300)","accentTextLight":"oklch(0.42 0.19 300)","accentTextDark":"oklch(0.76 0.15 300)","focusRingLight":"oklch(0.46 0.19 300)","focusRingDark":"oklch(0.72 0.16 300)"},
   "infra": {"l":0.6,"c":0.11,"h":190,"accent":"oklch(0.60 0.11 190)","onAccent":"oklch(0.08 0.01 190)","accentTextLight":"oklch(0.44 0.11 190)","accentTextDark":"oklch(0.78 0.11 190)","focusRingLight":"oklch(0.48 0.11 190)","focusRingDark":"oklch(0.72 0.11 190)"},

@@ -43,6 +43,13 @@ data class FaserfDesktopPalette(
     val error: Color,
     val success: Color,
     val isDark: Boolean,
+    val surfaceContainerHigh: Color = surfaceElevated,
+    val surfaceContainerHighest: Color = surfaceElevated,
+    val outlineStrong: Color = hairline,
+    val tertiary: Color = success,
+    val onTertiary: Color = if (isDark) Color.Black else Color.White,
+    val scrim: Color = Color.Black.copy(alpha = if (isDark) 0.72f else 0.48f),
+    val focusRing: Color = accent,
 ) {
     val hoverTint: Color get() = text.copy(alpha = 0.08f)
     val focusTint: Color get() = accent.copy(alpha = 0.22f)
@@ -65,11 +72,18 @@ data class FaserfDesktopPalette(
             hairline = Color(FaserfDarkColors.Border),
             text = Color(FaserfDarkColors.Text),
             textMuted = Color(FaserfDarkColors.TextMuted),
-            accent = Color(FaserfEcoAccents.Ha.accentTextDark),
-            onAccent = Color(FaserfEcoAccents.Ha.onAccent),
+            accent = Color(FaserfEcoAccents.App.accentTextDark),
+            onAccent = Color(FaserfEcoAccents.App.onAccent),
             error = Color(FaserfDarkColors.Err),
             success = Color(FaserfDarkColors.Ok),
             isDark = true,
+            surfaceContainerHigh = Color(FaserfDarkColors.Surface3),
+            surfaceContainerHighest = Color(FaserfDarkColors.Surface4),
+            outlineStrong = Color(FaserfDarkColors.BorderStrong),
+            tertiary = Color(FaserfDarkColors.Ok),
+            onTertiary = Color(FaserfDarkColors.OnOk),
+            scrim = Color(FaserfDarkColors.Overlay),
+            focusRing = Color(FaserfEcoAccents.App.focusRingDark),
         )
 
         /** Pure OLED black palette for media & TV-mode sessions. */
@@ -78,6 +92,13 @@ data class FaserfDesktopPalette(
             surface = Color(FaserfOledColors.Surface),
             surfaceElevated = Color(FaserfOledColors.Surface2),
             glassSurface = Color(FaserfOledColors.Surface).copy(alpha = 0.94f),
+            hairline = Color(FaserfOledColors.Border),
+            surfaceContainerHigh = Color(FaserfOledColors.Surface3),
+            surfaceContainerHighest = Color(FaserfOledColors.Surface4),
+            outlineStrong = Color(FaserfOledColors.BorderStrong),
+            tertiary = Color(FaserfOledColors.Ok),
+            onTertiary = Color(FaserfOledColors.OnOk),
+            scrim = Color(FaserfOledColors.Overlay),
         )
 
         /** Crisp light desktop palette with high-contrast dark foregrounds. */
@@ -89,11 +110,18 @@ data class FaserfDesktopPalette(
             hairline = Color(FaserfLightColors.Border),
             text = Color(FaserfLightColors.Text),
             textMuted = Color(FaserfLightColors.TextMuted),
-            accent = Color(FaserfEcoAccents.Ha.accentTextLight),
+            accent = Color(FaserfEcoAccents.App.accentTextLight),
             onAccent = Color(0xFFFFFFFF),
             error = Color(FaserfLightColors.Err),
             success = Color(FaserfLightColors.Ok),
             isDark = false,
+            surfaceContainerHigh = Color(FaserfLightColors.Surface3),
+            surfaceContainerHighest = Color(FaserfLightColors.Surface4),
+            outlineStrong = Color(FaserfLightColors.BorderStrong),
+            tertiary = Color(FaserfLightColors.Ok),
+            onTertiary = Color(FaserfLightColors.OnOk),
+            scrim = Color(FaserfLightColors.Overlay),
+            focusRing = Color(FaserfEcoAccents.App.focusRingLight),
         )
     }
 }
@@ -138,6 +166,7 @@ data class FaserfDesktopMetrics(
 
 val LocalFaserfPalette = staticCompositionLocalOf { FaserfDesktopPalette.MidnightDark }
 val LocalFaserfMetrics = staticCompositionLocalOf { FaserfDesktopMetrics.Desktop }
+val LocalFaserfDesktopReducedMotion = staticCompositionLocalOf { false }
 
 object FaserfColors {
     val Background: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.background
@@ -145,10 +174,12 @@ object FaserfColors {
     val SurfaceElevated: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.surfaceElevated
     val GlassSurface: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.glassSurface
     val Hairline: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.hairline
+    val OutlineStrong: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.outlineStrong
     val Text: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.text
     val TextMuted: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.textMuted
     val Accent: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.accent
     val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.onAccent
+    val FocusRing: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.focusRing
     val Error: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.error
     val Success: Color @Composable @ReadOnlyComposable get() = LocalFaserfPalette.current.success
 }
@@ -164,15 +195,23 @@ internal fun FaserfDesktopPalette.toMaterialColorScheme(): ColorScheme {
         onSecondary = background,
         secondaryContainer = surfaceElevated,
         onSecondaryContainer = text,
+        tertiary = tertiary,
+        onTertiary = onTertiary,
         background = background,
         onBackground = text,
         surface = surface,
         onSurface = text,
         surfaceVariant = surfaceElevated,
         onSurfaceVariant = textMuted,
+        surfaceContainerLowest = background,
+        surfaceContainerLow = surface,
+        surfaceContainer = surfaceElevated,
+        surfaceContainerHigh = surfaceContainerHigh,
+        surfaceContainerHighest = surfaceContainerHighest,
         surfaceTint = Color.Transparent,
-        outline = hairline,
+        outline = outlineStrong,
         outlineVariant = hairline,
+        scrim = scrim,
         error = error,
         onError = if (isDark) Color.Black else Color.White,
     )

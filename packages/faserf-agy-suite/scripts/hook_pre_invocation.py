@@ -2,7 +2,7 @@
 """Unified PreInvocation hook for faserf-agy-suite.
 
 Order (all gated by config.json & env overrides; zero network calls when disabled):
-1. Emergency Relay mode (`/relay-omniroute`, `/relay-paseo`, `/relay-off`, or active config)
+1. Emergency Relay mode (`/relay-omniroute`, `/relay-paseo`, `/relay-agx`, `/relay-off`, or active config)
 2. ToS-safe OmniRoute Prompt Optimizer (cascade: auto/fast -> auto/smart, lossless)
 3. Turn-0 Vector Memory context injection (when pgvector configured)
 4. Non-blocking Offload hint (only for long prompts when offload enabled)

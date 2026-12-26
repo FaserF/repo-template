@@ -20,7 +20,7 @@ class FaserfEcoAccent {
 
 abstract final class FaserfEcoAccents {
   static const FaserfEcoAccent app = FaserfEcoAccent(
-    accent: Color(0xFF4873DE),
+    accent: Color(0xFF3F69D3),
     onAccent: Color(0xFFFAFCFF),
     accentTextLight: Color(0xFF1E41A8),
     accentTextDark: Color(0xFF88AFFF),
@@ -151,7 +151,7 @@ abstract final class FaserfColors {
   static const Color surfaceDark = FaserfDarkColors.surface;
   static const Color surfaceOled = FaserfOledColors.surface;
   static const Color surfaceLight = FaserfLightColors.surface;
-  static const Color accentDefault = Color(0xFF4873DE);
+  static const Color accentDefault = Color(0xFF3F69D3);
   static const Color accentHa = Color(0xFF0089D0);
   static const Color accentJellyfin = Color(0xFF864AD2);
   static const Color accentInfra = Color(0xFF00958F);

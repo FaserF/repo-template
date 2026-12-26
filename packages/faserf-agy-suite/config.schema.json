@@ -73,7 +73,7 @@
           "type": "object",
           "properties": {
             "enabled": { "type": "boolean", "default": true },
-            "default_mode": { "type": "string", "enum": ["autopilot", "grill-critical", "live-sync-audit", "deep-sharded", "audit-only", "confirm-plan", "autofix"], "default": "autopilot" },
+            "default_mode": { "type": "string", "enum": ["autopilot", "grill-critical", "live-sync-audit", "deep-sharded", "ui-multiplatform", "audit-only", "confirm-plan", "autofix"], "default": "autopilot" },
             "auto_select_by_archetype": { "type": "boolean", "default": true },
             "auto_deep_sharded_surfaces": { "type": "integer", "minimum": 2, "maximum": 12, "default": 3 },
             "archetype_override": { "type": "string", "default": "auto" },

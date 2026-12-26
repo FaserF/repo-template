@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import de.faserf.designsystem.dpad.rememberIsReducedMotion
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.designsystem.tokens.FaserfGlassTokens
 import de.faserf.designsystem.tokens.FaserfLightColors
@@ -157,7 +158,8 @@ val LocalSkeletonClock = compositionLocalOf<SkeletonClockState?> { null }
 /**
  * Provides ONE demand-driven animation clock for all descendant [FaserfSkeleton] instances.
  * The frame loop runs ONLY while at least 1 [FaserfSkeleton] is mounted, lifecycle is `STARTED`,
- * Power Saver mode is OFF, and [tier] != [FaserfGlassTier.OLED_ZERO_BLUR].
+ * Power Saver mode is OFF, reduced motion is OFF, and [tier] is neither
+ * [FaserfGlassTier.OLED_ZERO_BLUR] nor low-GPU [FaserfGlassTier.TV_TONAL_GLASS].
  */
 @Composable
 fun FaserfSkeletonClockProvider(
@@ -167,7 +169,11 @@ fun FaserfSkeletonClockProvider(
     val clock = remember { SkeletonClockState() }
     val isStarted = rememberIsLifecycleAtLeast(Lifecycle.State.STARTED)
     val powerSave = rememberIsPowerSaveMode()
-    val enabled = tier != FaserfGlassTier.OLED_ZERO_BLUR && !powerSave
+    val reducedMotion = rememberIsReducedMotion()
+    val enabled = tier != FaserfGlassTier.OLED_ZERO_BLUR &&
+        tier != FaserfGlassTier.TV_TONAL_GLASS &&
+        !powerSave &&
+        !reducedMotion
     val shouldRun = enabled && isStarted && clock.subscribers > 0
 
     LaunchedEffect(shouldRun, clock) {
@@ -203,7 +209,12 @@ fun FaserfSkeleton(
     val tier = LocalFaserfGlassTier.current
     val clock = LocalSkeletonClock.current
     val sharedPhase = LocalSkeletonPhase.current
-    if (tier == FaserfGlassTier.OLED_ZERO_BLUR || sharedPhase == null) {
+    val reducedMotion = rememberIsReducedMotion()
+    val staticFallback = reducedMotion ||
+        tier == FaserfGlassTier.OLED_ZERO_BLUR ||
+        tier == FaserfGlassTier.TV_TONAL_GLASS ||
+        sharedPhase == null
+    if (staticFallback) {
         Box(modifier = modifier.clip(shape).background(baseColor, shape))
         return
     }

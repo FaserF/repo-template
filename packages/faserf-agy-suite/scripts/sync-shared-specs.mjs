@@ -15,6 +15,7 @@ const dstDir = path.join(__dirname, "vendor_shared");
 const checkOnly = process.argv.includes("--check");
 
 const FILES = [
+  ["shared/agy/execution-modes.json", "execution-modes.json"],
   ["shared/logging/log-spec.json", "log-spec.json"],
   ["shared/issue-reporter/redactor-rules.json", "redactor-rules.json"],
   ["shared/issue-reporter/error-filters.json", "error-filters.json"],

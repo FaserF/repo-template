@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.desktop.windows
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -45,7 +47,32 @@ class WindowsPermissionsInspector(
     private val appName: String,
     private val exeName: String,
     private val firewallRules: List<FirewallRuleSpec> = emptyList(),
+    private val firewallCacheTtlMs: Long = DEFAULT_FIREWALL_CACHE_TTL_MS,
 ) {
+    @Volatile private var cachedFirewallState: CachedFirewallState? = null
+
+    private data class CachedFirewallState(val timestampMs: Long, val installed: Boolean)
+
+    /** Invalidates the cached firewall rule probe result (e.g. after requesting elevation). */
+    fun invalidateFirewallCache() {
+        cachedFirewallState = null
+    }
+
+    /** Async/IO-offloaded wrapper around [inspect] suitable for Compose UI & ViewModel coroutines. */
+    suspend fun inspectAsync(
+        respectFocusAssist: Boolean = true,
+        trayAvailable: Boolean = WindowsFfm.isWindowsOs(),
+        extraChecks: List<WindowsPermissionCheck> = emptyList(),
+        forceRefreshFirewall: Boolean = false,
+    ): WindowsPermissionsSnapshot = withContext(Dispatchers.IO) {
+        if (forceRefreshFirewall) invalidateFirewallCache()
+        inspect(
+            respectFocusAssist = respectFocusAssist,
+            trayAvailable = trayAvailable,
+            extraChecks = extraChecks,
+        )
+    }
+
     fun inspect(
         respectFocusAssist: Boolean = true,
         trayAvailable: Boolean = WindowsFfm.isWindowsOs(),
@@ -123,17 +150,36 @@ class WindowsPermissionsInspector(
         }.getOrDefault(false)
     }
 
-    fun areFirewallRulesInstalled(): Boolean {
-        if (!WindowsFfm.isWindowsOs()) return false
-        return firewallRules.all { rule ->
-            runCatching {
-                val proc = ProcessBuilder("netsh", "advfirewall", "firewall", "show", "rule", "name=${rule.name}")
-                    .redirectErrorStream(true).start()
-                val ok = proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0
-                if (!ok) proc.destroyForcibly()
-                ok
-            }.getOrDefault(false)
+    /** Async/IO-offloaded cached firewall rule inspection so UI threads never block on `netsh`. */
+    suspend fun areFirewallRulesInstalledAsync(forceRefresh: Boolean = false): Boolean =
+        withContext(Dispatchers.IO) {
+            areFirewallRulesInstalled(forceRefresh = forceRefresh)
         }
+
+    fun areFirewallRulesInstalled(): Boolean = areFirewallRulesInstalled(forceRefresh = false)
+
+    fun areFirewallRulesInstalled(forceRefresh: Boolean): Boolean {
+        if (!WindowsFfm.isWindowsOs()) return false
+        val now = System.currentTimeMillis()
+        if (!forceRefresh) {
+            val cached = cachedFirewallState
+            if (cached != null && (now - cached.timestampMs) in 0L..firewallCacheTtlMs) {
+                return cached.installed
+            }
+        }
+        val installed = queryFirewallRulesViaNetsh()
+        cachedFirewallState = CachedFirewallState(now, installed)
+        return installed
+    }
+
+    private fun queryFirewallRulesViaNetsh(): Boolean = firewallRules.all { rule ->
+        runCatching {
+            val proc = ProcessBuilder("netsh", "advfirewall", "firewall", "show", "rule", "name=${rule.name}")
+                .redirectErrorStream(true).start()
+            val ok = proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0
+            if (!ok) proc.destroyForcibly()
+            ok
+        }.getOrDefault(false)
     }
 
     fun buildFirewallScript(): String = firewallRules.joinToString("; ") { rule ->
@@ -143,6 +189,7 @@ class WindowsPermissionsInspector(
 
     fun requestElevatedFirewallRules(): Boolean {
         if (!WindowsFfm.isWindowsOs() || firewallRules.isEmpty()) return false
+        invalidateFirewallCache()
         val inner = buildFirewallScript().replace("'", "''")
         val launch = "Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile','-Command','$inner'"
         return runCatching {
@@ -153,5 +200,6 @@ class WindowsPermissionsInspector(
 
     companion object {
         const val RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+        const val DEFAULT_FIREWALL_CACHE_TTL_MS = 30_000L
     }
 }

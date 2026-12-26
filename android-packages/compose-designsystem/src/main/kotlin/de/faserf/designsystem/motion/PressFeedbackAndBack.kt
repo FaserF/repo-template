@@ -8,6 +8,7 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -25,6 +26,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.dpad.rememberIsReducedMotion
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -45,12 +49,19 @@ fun rememberPressScale(
     label: String = "faserf_press_scale",
 ): State<Float> {
     val pressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberIsReducedMotion()
+    val tier = LocalFaserfGlassTier.current
+    val staticMode = reducedMotion || tier == FaserfGlassTier.OLED_ZERO_BLUR
     return animateFloatAsState(
-        targetValue = if (enabled && pressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        targetValue = if (enabled && pressed && !staticMode) pressedScale else 1f,
+        animationSpec = when {
+            staticMode -> snap()
+            tier == FaserfGlassTier.TV_TONAL_GLASS -> FaserfMotion.fastTween()
+            else -> spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium,
+            )
+        },
         label = label,
     )
 }
@@ -76,9 +87,16 @@ fun rememberPressProgress(
     label: String = "faserf_press_progress",
 ): State<Float> {
     val pressed by interactionSource.collectIsPressedAsState()
+    val reducedMotion = rememberIsReducedMotion()
+    val tier = LocalFaserfGlassTier.current
+    val staticMode = reducedMotion || tier == FaserfGlassTier.OLED_ZERO_BLUR
     return animateFloatAsState(
-        targetValue = if (enabled && pressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (enabled && pressed && !staticMode) 1f else 0f,
+        animationSpec = when {
+            staticMode -> snap()
+            tier == FaserfGlassTier.TV_TONAL_GLASS -> FaserfMotion.fastTween()
+            else -> spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
+        },
         label = label,
     )
 }
@@ -136,12 +154,17 @@ fun PredictiveBackSlideHandler(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val reducedMotion = rememberIsReducedMotion()
+    val tier = LocalFaserfGlassTier.current
+    val staticMode = reducedMotion || tier == FaserfGlassTier.OLED_ZERO_BLUR
     PredictiveBackHandler(enabled = enabled) { events ->
         try {
             events.collect { event -> progress.snapTo(event.progress) }
             onBack()
         } catch (cancel: CancellationException) {
-            scope.launch { progress.animateTo(0f) }
+            scope.launch {
+                if (staticMode) progress.snapTo(0f) else progress.animateTo(0f)
+            }
             throw cancel
         }
     }

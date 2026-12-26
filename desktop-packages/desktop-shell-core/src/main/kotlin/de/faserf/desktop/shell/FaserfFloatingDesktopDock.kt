@@ -129,7 +129,9 @@ fun FaserfFloatingDesktopDock(
                                     if (selected) palette.accent.copy(alpha = 0.45f) else Color.Transparent,
                                     CircleShape,
                                 )
+                                .faserfDesktopFocusRing(interaction, CircleShape)
                                 .hoverable(interaction)
+                                .faserfPointerHand()
                                 .clickable(
                                     interactionSource = interaction,
                                     indication = null,
@@ -162,7 +164,9 @@ fun FaserfFloatingDesktopDock(
                 Surface(
                     modifier = Modifier
                         .size(dockHeight)
+                        .faserfDesktopFocusRing(orbInteraction, CircleShape)
                         .hoverable(orbInteraction)
+                        .faserfPointerHand()
                         .clickable(
                             interactionSource = orbInteraction,
                             indication = null,

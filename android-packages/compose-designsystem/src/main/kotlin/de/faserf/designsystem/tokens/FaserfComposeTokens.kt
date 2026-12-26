@@ -16,6 +16,8 @@ data class FaserfEcoAccent(
     val onAccent: Color,
     val accentTextLight: Color,
     val accentTextDark: Color,
+    val focusRingLight: Color = accentTextLight,
+    val focusRingDark: Color = accentTextDark,
 )
 
 fun FaserfEcoArgb.toComposeAccent(): FaserfEcoAccent = FaserfEcoAccent(
@@ -23,6 +25,8 @@ fun FaserfEcoArgb.toComposeAccent(): FaserfEcoAccent = FaserfEcoAccent(
     onAccent = Color(onAccent),
     accentTextLight = Color(accentTextLight),
     accentTextDark = Color(accentTextDark),
+    focusRingLight = Color(focusRingLight),
+    focusRingDark = Color(focusRingDark),
 )
 
 object FaserfEcoAccents {

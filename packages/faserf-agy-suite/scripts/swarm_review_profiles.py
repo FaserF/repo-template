@@ -45,7 +45,7 @@ PILLAR_SPECS: dict[str, dict[str, str]] = {
         "title": "UI, UX, Accessibility & Motion",
         "domain": "research",
         "ownership": "UI templates, CSS/tokens, frontend/Compose components, SVG/animations, UI tests",
-        "checklist": "WCAG 2.2 AA contrast & focus rings, @faserf/tokens@11 oklch() usage (or Compose TV D-pad focus), smooth transitions/animations, prefers-reduced-motion guard, CLS/layout-shift stability, empty/loading/error states, responsive viewports, and headless/Playwright checks where runnable.",
+        "checklist": "WCAG 2.2 AA contrast & focus rings, @faserf/tokens@11 oklch() usage, Android TV D-pad focus & FocusRequester checks, Compose Desktop xvfb headless screenshot/smoke checks, smooth transitions/animations, per-surface prefers-reduced-motion / LocalReducedMotion guard, CLS/layout-shift stability, empty/loading/error states, responsive viewports, and headless/Playwright checks where runnable.",
     },
     "security-guard": {
         "title": "Security, Privacy & OWASP 2025/2026",
