@@ -48,4 +48,5 @@ include(
     ":shorts-core",
     ":mini-os-kernel",
     ":nexscore-core",
+    ":remote-control-core",
 )

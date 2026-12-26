@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/contracts/remote-control-v2.schema.json",
+  "title": "FaserF Desktop Remote Control v2 Contract",
+  "description": "Canonical schema for the 3-tier desktop remote policy, approval modes, audit log entries, Companion v2 REST/WS messages, and windows-mcp 2025-03-26 tool names.",
+  "oneOf": [
+    { "$ref": "#/$defs/remotePolicyConfig" },
+    { "$ref": "#/$defs/auditEntry" },
+    { "$ref": "#/$defs/mcpToolInvocation" },
+    { "$ref": "#/$defs/companionMessage" },
+    { "$ref": "#/$defs/wsMessage" }
+  ],
+  "$defs": {
+    "remoteTier": {
+      "type": "string",
+      "enum": ["TIER_0_READ", "TIER_1_INTERACTIVE", "TIER_2_PRIVILEGED"]
+    },
+    "approvalMode": {
+      "type": "string",
+      "enum": ["DISABLED", "LOCAL_PROMPT", "PAIRED_TOKEN", "TELEGRAM_APPROVAL"]
+    },
+    "mcpToolName": {
+      "type": "string",
+      "enum": [
+        "State-Tool",
+        "Screenshot-Tool",
+        "Process-List-Tool",
+        "File-List-Tool",
+        "File-Read-Tool",
+        "Wait-Tool",
+        "Click-Tool",
+        "Move-Tool",
+        "Drag-Tool",
+        "Scroll-Tool",
+        "Type-Tool",
+        "Shortcut-Tool",
+        "Key-Tool",
+        "App-Tool",
+        "Window-Tool",
+        "Clipboard-Tool",
+        "Notify-Tool",
+        "Powershell-Tool",
+        "Shell-Tool",
+        "Process-Kill-Tool",
+        "File-Write-Tool",
+        "File-Delete-Tool",
+        "System-Control-Tool"
+      ]
+    },
+    "tierPolicy": {
+      "type": "object",
+      "required": ["enabled", "approvalMode"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "approvalMode": { "$ref": "#/$defs/approvalMode" }
+      }
+    },
+    "remotePolicyConfig": {
+      "type": "object",
+      "required": ["enabled", "tier0", "tier1", "tier2"],
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "tier0": { "$ref": "#/$defs/tierPolicy" },
+        "tier1": { "$ref": "#/$defs/tierPolicy" },
+        "tier2": { "$ref": "#/$defs/tierPolicy" },
+        "allowedPaths": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "default": []
+        },
+        "maxShellTimeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600,
+          "default": 60
+        },
+        "defaultMcpPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535,
+          "default": 8000
+        }
+      }
+    },
+    "auditEntry": {
+      "type": "object",
+      "required": ["timestampIso", "caller", "tier", "action", "allowed", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "timestampIso": { "type": "string", "format": "date-time" },
+        "caller": { "type": "string", "minLength": 1 },
+        "tier": { "$ref": "#/$defs/remoteTier" },
+        "action": { "type": "string", "minLength": 1 },
+        "allowed": { "type": "boolean" },
+        "reason": { "type": "string" }
+      }
+    },
+    "mcpToolInvocation": {
+      "type": "object",
+      "required": ["tool", "arguments"],
+      "additionalProperties": false,
+      "properties": {
+        "tool": { "$ref": "#/$defs/mcpToolName" },
+        "arguments": { "type": "object" },
+        "caller": { "type": "string" }
+      }
+    },
+    "companionChannel": {
+      "type": "string",
+      "enum": [
+        "screenshot",
+        "windows",
+        "processes",
+        "files",
+        "shell",
+        "clipboard",
+        "notify",
+        "input",
+        "system",
+        "policy",
+        "audit"
+      ]
+    },
+    "screenshotPayload": {
+      "type": "object",
+      "required": ["format", "dataBase64"],
+      "properties": {
+        "format": { "type": "string", "enum": ["png", "jpeg"] },
+        "width": { "type": "integer", "minimum": 0 },
+        "height": { "type": "integer", "minimum": 0 },
+        "dataBase64": { "type": "string" }
+      }
+    },
+    "windowEntry": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "process": { "type": "string" },
+        "bounds": {
+          "type": "object",
+          "properties": {
+            "x": { "type": "integer" },
+            "y": { "type": "integer" },
+            "width": { "type": "integer" },
+            "height": { "type": "integer" }
+          }
+        }
+      }
+    },
+    "processEntry": {
+      "type": "object",
+      "required": ["pid"],
+      "properties": {
+        "pid": { "type": "integer", "minimum": 0 },
+        "command": { "type": "string" },
+        "user": { "type": "string" }
+      }
+    },
+    "fileOperation": {
+      "type": "object",
+      "required": ["op", "path"],
+      "properties": {
+        "op": { "type": "string", "enum": ["list", "read", "write", "delete"] },
+        "path": { "type": "string", "minLength": 1 },
+        "content": { "type": "string" },
+        "append": { "type": "boolean" },
+        "recursive": { "type": "boolean" }
+      }
+    },
+    "shellRequest": {
+      "type": "object",
+      "required": ["command"],
+      "properties": {
+        "shell": { "type": "string", "enum": ["shell", "powershell"] },
+        "command": { "type": "string", "minLength": 1 },
+        "cwd": { "type": "string" },
+        "timeoutSeconds": { "type": "integer", "minimum": 1, "maximum": 600 }
+      }
+    },
+    "shellResult": {
+      "type": "object",
+      "required": ["exitCode", "stdout", "stderr", "timedOut"],
+      "properties": {
+        "exitCode": { "type": "integer" },
+        "stdout": { "type": "string" },
+        "stderr": { "type": "string" },
+        "timedOut": { "type": "boolean" }
+      }
+    },
+    "clipboardPayload": {
+      "type": "object",
+      "required": ["action"],
+      "properties": {
+        "action": { "type": "string", "enum": ["get", "set"] },
+        "text": { "type": "string" }
+      }
+    },
+    "notifyPayload": {
+      "type": "object",
+      "required": ["title", "body"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "body": { "type": "string" },
+        "appLabel": { "type": "string" }
+      }
+    },
+    "inputCommand": {
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["click", "move", "drag", "scroll", "type", "shortcut", "key"]
+        },
+        "x": { "type": "integer" },
+        "y": { "type": "integer" },
+        "toX": { "type": "integer" },
+        "toY": { "type": "integer" },
+        "button": { "type": "string", "enum": ["left", "right", "middle"] },
+        "clicks": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "deltaY": { "type": "integer" },
+        "text": { "type": "string" },
+        "keys": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "key": { "type": "string" }
+      }
+    },
+    "systemAction": {
+      "type": "object",
+      "required": ["action"],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "vitals",
+            "volume",
+            "mute",
+            "audio_output",
+            "brightness",
+            "display_off",
+            "lock",
+            "sleep",
+            "shutdown"
+          ]
+        },
+        "value": {}
+      }
+    },
+    "companionMessage": {
+      "type": "object",
+      "required": ["channel", "ok"],
+      "properties": {
+        "channel": { "$ref": "#/$defs/companionChannel" },
+        "ok": { "type": "boolean" },
+        "payload": {
+          "oneOf": [
+            { "$ref": "#/$defs/screenshotPayload" },
+            { "type": "array", "items": { "$ref": "#/$defs/windowEntry" } },
+            { "type": "array", "items": { "$ref": "#/$defs/processEntry" } },
+            { "$ref": "#/$defs/fileOperation" },
+            { "$ref": "#/$defs/shellRequest" },
+            { "$ref": "#/$defs/shellResult" },
+            { "$ref": "#/$defs/clipboardPayload" },
+            { "$ref": "#/$defs/notifyPayload" },
+            { "$ref": "#/$defs/inputCommand" },
+            { "$ref": "#/$defs/systemAction" },
+            { "$ref": "#/$defs/remotePolicyConfig" },
+            { "type": "array", "items": { "$ref": "#/$defs/auditEntry" } },
+            { "type": "object" }
+          ]
+        },
+        "error": { "type": "string" }
+      }
+    },
+    "wsMessage": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["input", "frame", "ping", "pong", "error"]
+        },
+        "command": { "$ref": "#/$defs/inputCommand" },
+        "format": { "type": "string", "enum": ["jpeg", "png"] },
+        "dataBase64": { "type": "string" },
+        "timestampIso": { "type": "string", "format": "date-time" },
+        "error": { "type": "string" }
+      }
+    }
+  }
+}

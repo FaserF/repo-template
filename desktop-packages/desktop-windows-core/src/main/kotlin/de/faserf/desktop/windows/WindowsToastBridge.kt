@@ -9,6 +9,7 @@ import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.net.URLEncoder
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -16,23 +17,90 @@ import java.util.concurrent.TimeUnit
  * - Canonical `NotificationEnvelope` v2 XML (`hero` & `appLogoOverride` images, `<progress>`,
  *   `<audio>`, `scenario`, `<header>` grouping, dynamic `<actions>`, inline reply `<input>`,
  *   `Tag`/`Group` in-place replacement & `History.Remove`, `ExpirationTime`, `SuppressPopup`)
- * - Focus Assist / Fullscreen D3D detection via `shell32.dll` `SHQueryUserNotificationState`
+ * - HKCU `Software\Classes\AppUserModelId\<appId>` registration fallback for unsigned/per-user apps
+ * - Focus Assist / Quiet Time / Fullscreen D3D detection via `shell32.dll` `SHQueryUserNotificationState`
  */
 object WindowsToastBridge {
     const val QUNS_BUSY = 2
     const val QUNS_RUNNING_D3D_FULL_SCREEN = 3
     const val QUNS_PRESENTATION_MODE = 4
+    const val QUNS_QUIET_TIME = 6
+    private const val AUMID_REGISTRY_PREFIX = "Software\\Classes\\AppUserModelId\\"
 
     @Volatile var focusAssistOverrideForTest: Boolean? = null
     @Volatile var winRtSenderOverrideForTest: ((String) -> Boolean)? = null
+    private val registeredAumids = ConcurrentHashMap.newKeySet<String>()
+    private val actionCallbacks = ConcurrentHashMap<String, () -> Unit>()
 
     private val shell32 by lazy { WindowsFfm.loadLibraryOrNull("shell32") }
     private val shQueryUserNotificationState by lazy {
         shell32?.bind("SHQueryUserNotificationState", FunctionDescriptor.of(JAVA_INT, ADDRESS))
     }
 
+    internal fun isValidAppUserModelId(appUserModelId: String): Boolean {
+        val trimmed = appUserModelId.trim()
+        return trimmed.isNotEmpty() && !trimmed.contains("..") && !trimmed.contains('\\') && !trimmed.contains('/')
+    }
+
+    internal fun aumidRegistryKey(appUserModelId: String): String =
+        "$AUMID_REGISTRY_PREFIX${appUserModelId.trim()}"
+
+    /**
+     * Registers an AppUserModelID under `HKCU\Software\Classes\AppUserModelId\<appId>` so WinRT toasts
+     * deliver reliably for unsigned or per-user Windows 11 desktop builds. Returns `false` off Windows.
+     */
+    fun registerAppUserModelId(
+        appUserModelId: String,
+        displayName: String = appUserModelId,
+        iconUri: String? = null,
+    ): Boolean {
+        if (!WindowsFfm.isWindowsOs() || !isValidAppUserModelId(appUserModelId)) return false
+        val key = aumidRegistryKey(appUserModelId)
+        return runCatching {
+            val nameOk = WindowsRegistry.setString(
+                WindowsRegistry.Root.CURRENT_USER,
+                key,
+                "DisplayName",
+                displayName.ifBlank { appUserModelId }.take(128),
+            )
+            val showOk = WindowsRegistry.setDword(
+                WindowsRegistry.Root.CURRENT_USER,
+                key,
+                "ShowInSettings",
+                1L,
+            )
+            val iconOk = if (!iconUri.isNullOrBlank()) {
+                WindowsRegistry.setString(WindowsRegistry.Root.CURRENT_USER, key, "IconUri", iconUri.take(512))
+            } else {
+                true
+            }
+            (nameOk || showOk) && iconOk
+        }.onSuccess { ok ->
+            if (ok) registeredAumids.add(appUserModelId.trim())
+        }.getOrDefault(false)
+    }
+
+    fun ensureAppUserModelIdRegistered(
+        appUserModelId: String,
+        displayName: String = appUserModelId,
+        iconUri: String? = null,
+    ): Boolean {
+        val id = appUserModelId.trim()
+        if (!isValidAppUserModelId(id)) return false
+        if (id in registeredAumids) return true
+        return registerAppUserModelId(id, displayName, iconUri)
+    }
+
+    /** Invokes and clears an optional action callback registered for [notificationKey]. */
+    fun dispatchAction(notificationKey: String): Boolean {
+        val callback = actionCallbacks.remove(notificationKey) ?: return false
+        callback()
+        return true
+    }
+
     fun queryFocusAssistBusy(): Boolean {
         focusAssistOverrideForTest?.let { return it }
+        if (!WindowsFfm.isWindowsOs()) return false
         val fn = shQueryUserNotificationState ?: return false
         return runCatching {
             Arena.ofConfined().use { arena ->
@@ -40,7 +108,10 @@ object WindowsToastBridge {
                 val hr = fn.invokeExact(state) as Int
                 if (hr != 0) return@use false
                 val v = state.get(JAVA_INT, 0L)
-                v == QUNS_BUSY || v == QUNS_RUNNING_D3D_FULL_SCREEN || v == QUNS_PRESENTATION_MODE
+                v == QUNS_BUSY ||
+                    v == QUNS_RUNNING_D3D_FULL_SCREEN ||
+                    v == QUNS_PRESENTATION_MODE ||
+                    v == QUNS_QUIET_TIME
             }
         }.getOrDefault(false)
     }
@@ -64,23 +135,32 @@ object WindowsToastBridge {
         appLabel: String = "FaserF Desktop",
         urlScheme: String = "faserf-app",
         launchPath: String = "notifications",
+        actionLabel: String? = null,
     ): String {
         val safeTitle = escapeXml(title.take(120))
         val safeBody = escapeXml(body.take(320))
         val safeApp = escapeXml(appLabel.take(64))
-        val encKey = URLEncoder.encode(notificationKey, Charsets.UTF_8)
+        val safeScheme = escapeXml(urlScheme)
+        val safeLaunch = escapeXml(launchPath)
+        val encKey = escapeXml(URLEncoder.encode(notificationKey, Charsets.UTF_8))
+        val safeActionLabel = actionLabel?.takeIf { it.isNotBlank() }?.let { escapeXml(it.take(40)) }
         val actionsBlock = buildString {
-            if (notificationKey.isNotBlank()) {
+            if (notificationKey.isNotBlank() || safeActionLabel != null) {
                 append("<actions>")
-                if (hasInlineReply) {
-                    append("""<input id="replyText" type="text" placeHolderContent="Reply..."/>""")
-                    append("""<action content="Reply" activationType="protocol" arguments="$urlScheme://notif/reply?key=$encKey"/>""")
+                if (safeActionLabel != null) {
+                    append("""<action content="$safeActionLabel" activationType="protocol" arguments="$safeScheme://notif/action?key=$encKey"/>""")
                 }
-                append("""<action content="Dismiss" activationType="protocol" arguments="$urlScheme://notif/dismiss?key=$encKey"/>""")
+                if (notificationKey.isNotBlank()) {
+                    if (hasInlineReply) {
+                        append("""<input id="replyText" type="text" placeHolderContent="Reply..."/>""")
+                        append("""<action content="Reply" activationType="protocol" arguments="$safeScheme://notif/reply?key=$encKey"/>""")
+                    }
+                    append("""<action content="Dismiss" activationType="protocol" arguments="$safeScheme://notif/dismiss?key=$encKey"/>""")
+                }
                 append("</actions>")
             }
         }
-        return """<toast launch="$urlScheme://$launchPath"><visual><binding template="ToastGeneric"><text>$safeTitle</text><text>$safeBody</text><text placement="attribution">$safeApp</text></binding></visual>$actionsBlock</toast>"""
+        return """<toast launch="$safeScheme://$safeLaunch"><visual><binding template="ToastGeneric"><text>$safeTitle</text><text>$safeBody</text><text placement="attribution">$safeApp</text></binding></visual>$actionsBlock</toast>"""
     }
 
     /** Builds a full WinRT `ToastGeneric` XML payload from a canonical v2 [NotificationEnvelope]. */
@@ -92,10 +172,11 @@ object WindowsToastBridge {
         val win = envelope.windowsExtras
         val scenario = win?.scenario?.takeIf { it in setOf("reminder", "alarm", "incomingCall", "urgent") }
         val scenarioAttr = if (scenario != null) """ scenario="$scenario"""" else ""
-        val encKey = URLEncoder.encode(envelope.effectiveId, Charsets.UTF_8)
+        val safeScheme = escapeXml(urlScheme)
+        val encKey = escapeXml(URLEncoder.encode(envelope.effectiveId, Charsets.UTF_8))
         val safeTitle = escapeXml(envelope.title.ifBlank { envelope.badge }.take(120))
         val safeBody = escapeXml(envelope.message.take(320))
-        val safeAttr = escapeXml(win?.attribution?.ifBlank { appLabel } ?: appLabel)
+        val safeAttr = escapeXml((win?.attribution?.ifBlank { appLabel } ?: appLabel).take(64))
         val heroUrl = win?.heroImageUrl?.ifBlank { envelope.mediaUrl } ?: envelope.mediaUrl
         val logoUrl = win?.appLogoUrl.orEmpty()
         val progress = envelope.liveCard?.progress ?: envelope.androidExtras?.progress
@@ -103,15 +184,15 @@ object WindowsToastBridge {
         val hasReply = envelope.actions.any { it.isInlineReply }
 
         return buildString {
-            append("""<toast launch="$urlScheme://notifications?id=$encKey"$scenarioAttr>""")
+            append("""<toast launch="$safeScheme://notifications?id=$encKey"$scenarioAttr>""")
             if (headerId.isNotBlank()) {
-                append("""<header id="${escapeXml(headerId.take(48))}" title="${escapeXml(envelope.topic.replaceFirstChar(Char::titlecase))}" arguments="$urlScheme://notifications?topic=${escapeXml(envelope.topic)}"/>""")
+                append("""<header id="${escapeXml(headerId.take(48))}" title="${escapeXml(envelope.topic.replaceFirstChar(Char::titlecase))}" arguments="$safeScheme://notifications?topic=${escapeXml(envelope.topic)}"/>""")
             }
             append("""<visual><binding template="ToastGeneric">""")
             append("<text>$safeTitle</text><text>$safeBody</text>")
             append("""<text placement="attribution">$safeAttr</text>""")
-            if (heroUrl.startsWith("http")) append("""<image placement="hero" src="${escapeXml(heroUrl)}"/>""")
-            if (logoUrl.startsWith("http")) append("""<image placement="appLogoOverride" hint-crop="circle" src="${escapeXml(logoUrl)}"/>""")
+            if (isHttpUrl(heroUrl)) append("""<image placement="hero" src="${escapeXml(heroUrl)}"/>""")
+            if (isHttpUrl(logoUrl)) append("""<image placement="appLogoOverride" hint-crop="circle" src="${escapeXml(logoUrl)}"/>""")
             if (progress != null) {
                 val frac = (progress.coerceIn(0, 100) / 100.0)
                 val status = escapeXml(envelope.liveCard?.statusText.orEmpty().ifBlank { "$progress%" })
@@ -129,10 +210,10 @@ object WindowsToastBridge {
                 append("""<input id="replyText" type="text" placeHolderContent="$hint"/>""")
             }
             envelope.actions.take(4).forEach { act ->
-                val encAct = URLEncoder.encode(act.id, Charsets.UTF_8)
-                append("""<action content="${escapeXml(act.label.take(40))}" activationType="protocol" arguments="$urlScheme://notif/action?key=$encKey&amp;action=$encAct"/>""")
+                val encAct = escapeXml(URLEncoder.encode(act.id, Charsets.UTF_8))
+                append("""<action content="${escapeXml(act.label.take(40))}" activationType="protocol" arguments="$safeScheme://notif/action?key=$encKey&amp;action=$encAct"/>""")
             }
-            append("""<action content="Dismiss" activationType="protocol" arguments="$urlScheme://notif/dismiss?key=$encKey"/>""")
+            append("""<action content="Dismiss" activationType="protocol" arguments="$safeScheme://notif/dismiss?key=$encKey"/>""")
             append("</actions></toast>")
         }
     }
@@ -164,14 +245,17 @@ object WindowsToastBridge {
         val tag = envelope.replaceTag.ifBlank { envelope.effectiveId }.take(64)
         val group = envelope.threadId.ifBlank { envelope.topic }.take(64)
         val sent = runCatching {
-            winRtSenderOverrideForTest?.invoke(xml) ?: sendWinRtToast(
-                toastXml = xml,
-                appUserModelId = appUserModelId,
-                tag = tag,
-                group = group,
-                suppressPopup = envelope.windowsExtras?.suppressPopup == true || envelope.isSilentHud,
-                expirationSeconds = envelope.durationSeconds.takeIf { it > 0 && envelope.androidExtras?.sticky != true },
-            )
+            winRtSenderOverrideForTest?.invoke(xml) ?: run {
+                ensureAppUserModelIdRegistered(appUserModelId, appLabel)
+                sendWinRtToast(
+                    toastXml = xml,
+                    appUserModelId = appUserModelId,
+                    tag = tag,
+                    group = group,
+                    suppressPopup = envelope.windowsExtras?.suppressPopup == true || envelope.isSilentHud,
+                    expirationSeconds = envelope.durationSeconds.takeIf { it > 0 && envelope.androidExtras?.sticky != true },
+                )
+            }
         }.getOrDefault(false)
         if (!sent) fallbackTrayNotify(envelope.title, envelope.message)
         return true
@@ -188,15 +272,25 @@ object WindowsToastBridge {
         hasInlineReply: Boolean = false,
         mutedApps: Set<String> = emptySet(),
         respectFocusAssist: Boolean = true,
+        actionLabel: String? = null,
+        onAction: (() -> Unit)? = null,
         fallbackTrayNotify: (String, String) -> Unit = { _, _ -> },
     ): Boolean {
         if (shouldSuppress(pkg = pkg, mutedApps = mutedApps, respectFocusAssist = respectFocusAssist)) return false
-        val xml = buildToastXml(title, body, notificationKey, hasInlineReply, appLabel, urlScheme)
+        if (notificationKey.isNotBlank() && onAction != null) {
+            actionCallbacks[notificationKey] = onAction
+        }
+        val xml = buildToastXml(title, body, notificationKey, hasInlineReply, appLabel, urlScheme, actionLabel = actionLabel)
         if (!WindowsFfm.isWindowsOs()) {
             fallbackTrayNotify(title, body)
             return true
         }
-        val sent = runCatching { winRtSenderOverrideForTest?.invoke(xml) ?: sendWinRtToast(xml, appUserModelId) }.getOrDefault(false)
+        val sent = runCatching {
+            winRtSenderOverrideForTest?.invoke(xml) ?: run {
+                ensureAppUserModelIdRegistered(appUserModelId, appLabel)
+                sendWinRtToast(xml, appUserModelId)
+            }
+        }.getOrDefault(false)
         if (!sent) fallbackTrayNotify(title, body)
         return true
     }
@@ -251,7 +345,21 @@ object WindowsToastBridge {
         return proc.exitValue() == 0
     }
 
-    fun escapeXml(raw: String): String = raw
-        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        .replace("\"", "&quot;").replace("'", "&apos;")
+    private fun isHttpUrl(url: String): Boolean =
+        url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
+
+    fun escapeXml(raw: String): String = buildString(raw.length) {
+        for (ch in raw) {
+            val code = ch.code
+            if (code in 0x00..0x08 || code == 0x0B || code == 0x0C || code in 0x0E..0x1F) continue
+            when (ch) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                '\'' -> append("&apos;")
+                else -> append(ch)
+            }
+        }
+    }
 }

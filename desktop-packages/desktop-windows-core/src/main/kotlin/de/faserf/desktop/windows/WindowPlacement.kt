@@ -2,6 +2,8 @@
 package de.faserf.desktop.windows
 
 import de.faserf.desktop.windows.WindowsFfm.bind
+import java.awt.GraphicsEnvironment
+import java.awt.Toolkit
 import java.lang.foreign.Arena
 import java.lang.foreign.FunctionDescriptor
 import java.lang.foreign.MemorySegment
@@ -38,6 +40,109 @@ data class PlacementRect(val left: Int, val top: Int, val right: Int, val bottom
 
 /** Monitor full bounds and work area (excluding taskbar) in screen coordinates. */
 data class PlacementMonitor(val bounds: PlacementRect, val work: PlacementRect)
+
+/**
+ * Clamps persisted window bounds onto the active monitor topology reported by AWT
+ * [GraphicsEnvironment.getLocalGraphicsEnvironment] so multi-monitor unplugs or DPI changes
+ * never restore an off-screen window.
+ */
+fun clampBoundsToMonitors(
+    x: Int,
+    y: Int,
+    width: Int,
+    height: Int,
+    minWidth: Int = 960,
+    minHeight: Int = 640,
+): PlacementRect = clampBoundsToMonitors(
+    x = x,
+    y = y,
+    width = width,
+    height = height,
+    monitors = queryAwtMonitorWorkAreas(),
+    minWidth = minWidth,
+    minHeight = minHeight,
+)
+
+/**
+ * Pure monitor clamping helper selecting the monitor with the largest overlap (or nearest center
+ * when fully off-screen), capping dimensions to that monitor, and clamping origin inside it.
+ */
+fun clampBoundsToMonitors(
+    x: Int,
+    y: Int,
+    width: Int,
+    height: Int,
+    monitors: List<PlacementRect>,
+    minWidth: Int = 960,
+    minHeight: Int = 640,
+): PlacementRect {
+    val safeMinW = minWidth.coerceAtLeast(1)
+    val safeMinH = minHeight.coerceAtLeast(1)
+    val desiredW = width.coerceAtLeast(safeMinW)
+    val desiredH = height.coerceAtLeast(safeMinH)
+    if (monitors.isEmpty()) {
+        return PlacementRect(x, y, x + desiredW, y + desiredH)
+    }
+    val requested = PlacementRect(x, y, x + desiredW, y + desiredH)
+    val validMonitors = monitors.filter { it.width > 0 && it.height > 0 }
+    if (validMonitors.isEmpty()) {
+        return requested
+    }
+    val target = validMonitors
+        .maxByOrNull { intersectionArea(requested, it) }
+        ?.takeIf { intersectionArea(requested, it) > 0L }
+        ?: validMonitors.minByOrNull { centerDistanceSq(requested, it) }
+        ?: validMonitors.first()
+
+    val clampedW = desiredW.coerceAtMost(target.width)
+    val clampedH = desiredH.coerceAtMost(target.height)
+    val maxX = (target.right - clampedW).coerceAtLeast(target.left)
+    val maxY = (target.bottom - clampedH).coerceAtLeast(target.top)
+    val clampedX = x.coerceIn(target.left, maxX)
+    val clampedY = y.coerceIn(target.top, maxY)
+    return PlacementRect(clampedX, clampedY, clampedX + clampedW, clampedY + clampedH)
+}
+
+private fun queryAwtMonitorWorkAreas(): List<PlacementRect> = runCatching {
+    if (GraphicsEnvironment.isHeadless()) return@runCatching emptyList()
+    val toolkit = runCatching { Toolkit.getDefaultToolkit() }.getOrNull()
+    GraphicsEnvironment.getLocalGraphicsEnvironment().screenDevices.mapNotNull { device ->
+        val gc = device.defaultConfiguration ?: return@mapNotNull null
+        val b = gc.bounds
+        val insets = toolkit?.let { runCatching { it.getScreenInsets(gc) }.getOrNull() }
+        val work = if (insets != null) {
+            PlacementRect(
+                left = b.x + insets.left,
+                top = b.y + insets.top,
+                right = b.x + b.width - insets.right,
+                bottom = b.y + b.height - insets.bottom,
+            )
+        } else {
+            PlacementRect(b.x, b.y, b.x + b.width, b.y + b.height)
+        }
+        if (work.width > 0 && work.height > 0) {
+            work
+        } else {
+            PlacementRect(b.x, b.y, b.x + b.width, b.y + b.height).takeIf { it.width > 0 && it.height > 0 }
+        }
+    }
+}.getOrDefault(emptyList())
+
+private fun intersectionArea(a: PlacementRect, b: PlacementRect): Long {
+    val ix = (minOf(a.right, b.right) - maxOf(a.left, b.left)).toLong()
+    val iy = (minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)).toLong()
+    return if (ix > 0L && iy > 0L) ix * iy else 0L
+}
+
+private fun centerDistanceSq(a: PlacementRect, b: PlacementRect): Double {
+    val ax = a.left + a.width / 2.0
+    val ay = a.top + a.height / 2.0
+    val bx = b.left + b.width / 2.0
+    val by = b.top + b.height / 2.0
+    val dx = ax - bx
+    val dy = ay - by
+    return dx * dx + dy * dy
+}
 
 /** Win32 `WINDOWPLACEMENT` (44 bytes little-endian). */
 data class WindowPlacement(
