@@ -4,41 +4,12 @@
 @layer faserf.tokens, faserf.base, faserf.components, faserf.utilities;
 
 /* Animatable Custom Properties */
-@property --faserf-accent {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: oklch(0.58 0.17 265);
-}
-
-@property --faserf-bg {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: oklch(0.141 0.005 286);
-}
-
-@property --faserf-surface {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: oklch(0.178 0.006 286);
-}
-
-@property --faserf-accent-l {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0.58;
-}
-
-@property --faserf-accent-c {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0.17;
-}
-
-@property --faserf-accent-h {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 265;
-}
+@property --faserf-accent { syntax: "<color>"; inherits: true; initial-value: oklch(0.58 0.17 265); }
+@property --faserf-bg { syntax: "<color>"; inherits: true; initial-value: oklch(0.141 0.005 286); }
+@property --faserf-surface { syntax: "<color>"; inherits: true; initial-value: oklch(0.178 0.006 286); }
+@property --faserf-accent-l { syntax: "<number>"; inherits: true; initial-value: 0.58; }
+@property --faserf-accent-c { syntax: "<number>"; inherits: true; initial-value: 0.17; }
+@property --faserf-accent-h { syntax: "<number>"; inherits: true; initial-value: 265; }
 
 @layer faserf.tokens {
   :root {

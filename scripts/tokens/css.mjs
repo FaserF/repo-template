@@ -103,41 +103,12 @@ export function generateTokensCss(tokens, palette) {
 @layer faserf.tokens, faserf.base, faserf.components, faserf.utilities;
 
 /* Animatable Custom Properties */
-@property --faserf-accent {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: ${defaultEco.accent.$value};
-}
-
-@property --faserf-bg {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: ${dark.bg.$value};
-}
-
-@property --faserf-surface {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: ${dark.surface.$value};
-}
-
-@property --faserf-accent-l {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: ${defaultEco.l};
-}
-
-@property --faserf-accent-c {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: ${defaultEco.c};
-}
-
-@property --faserf-accent-h {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: ${defaultEco.h};
-}
+@property --faserf-accent { syntax: "<color>"; inherits: true; initial-value: ${defaultEco.accent.$value}; }
+@property --faserf-bg { syntax: "<color>"; inherits: true; initial-value: ${dark.bg.$value}; }
+@property --faserf-surface { syntax: "<color>"; inherits: true; initial-value: ${dark.surface.$value}; }
+@property --faserf-accent-l { syntax: "<number>"; inherits: true; initial-value: ${defaultEco.l}; }
+@property --faserf-accent-c { syntax: "<number>"; inherits: true; initial-value: ${defaultEco.c}; }
+@property --faserf-accent-h { syntax: "<number>"; inherits: true; initial-value: ${defaultEco.h}; }
 
 @layer faserf.tokens {
   :root {
