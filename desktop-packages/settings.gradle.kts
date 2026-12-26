@@ -24,5 +24,6 @@ includeBuild("../android-packages") {
         substitute(module("de.faserf:notify-core")).using(project(":notify-core"))
         substitute(module("de.faserf:remote-settings-core")).using(project(":remote-settings-core"))
         substitute(module("de.faserf:device-mesh-core")).using(project(":device-mesh-core"))
+        substitute(module("de.faserf:config-backup-core")).using(project(":config-backup-core"))
     }
 }

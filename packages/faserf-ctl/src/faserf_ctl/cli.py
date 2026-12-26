@@ -10,6 +10,14 @@ from pathlib import Path
 from typing import Any
 
 from faserf_ctl.coverage import evaluate_coverage, render_markdown_report
+from faserf_ctl.launcher_config import (
+    DEFAULT_REMOTE_RECEIVER,
+    adb_export_config,
+    adb_import_config,
+    server_pull_config,
+    server_push_config,
+    validate_config_file,
+)
 from faserf_ctl.protocol import ControlClient, ControlTransport
 from faserf_ctl.runner import run_flows
 from faserf_ctl.transports import AdbTransport, DesktopTransport
@@ -122,10 +130,95 @@ def build_parser() -> argparse.ArgumentParser:
     p_cov.add_argument("--report", default=None)
     p_cov.add_argument("--min-coverage", type=float, default=0.0)
 
+    p_lc = sub.add_parser("launcher-config", help="Validate, export, import, or sync launcher config v2")
+    lc_sub = p_lc.add_subparsers(dest="lc_cmd", required=True)
+    p_lcv = lc_sub.add_parser("validate")
+    p_lcv.add_argument("file")
+    p_lcv.add_argument("--allow-secrets", action="store_true")
+    p_lcv.add_argument("--schema", default=None)
+
+    p_lce = lc_sub.add_parser("export")
+    p_lce.add_argument("--device", default=None)
+    p_lce.add_argument("--out", required=True)
+    p_lce.add_argument("--format", choices=("json", "zip"), default="json")
+    p_lce.add_argument("--include-secrets", action="store_true")
+    p_lce.add_argument("--passphrase", default="")
+    p_lce.add_argument("--package", default="de.fabiseitz.launcher")
+    p_lce.add_argument("--receiver", default=DEFAULT_REMOTE_RECEIVER)
+
+    p_lci = lc_sub.add_parser("import")
+    p_lci.add_argument("--device", default=None)
+    p_lci.add_argument("--in", dest="in_path", required=True)
+    p_lci.add_argument("--sections", default="all")
+    p_lci.add_argument("--mode", choices=("replace", "merge"), default="replace")
+    p_lci.add_argument("--grant-widgets", action="store_true")
+    p_lci.add_argument("--hydrate-env", action="store_true")
+    p_lci.add_argument("--passphrase", default="")
+    p_lci.add_argument("--package", default="de.fabiseitz.launcher")
+    p_lci.add_argument("--receiver", default=DEFAULT_REMOTE_RECEIVER)
+
+    p_lcp = lc_sub.add_parser("push-server")
+    p_lcp.add_argument("--url", dest="server_url", required=True)
+    p_lcp.add_argument("--token", dest="server_token", default="")
+    p_lcp.add_argument("--device-id", required=True)
+    p_lcp.add_argument("--platform", required=True)
+    p_lcp.add_argument("--in", dest="in_path", required=True)
+
+    p_lcd = lc_sub.add_parser("pull-server")
+    p_lcd.add_argument("--url", dest="server_url", required=True)
+    p_lcd.add_argument("--token", dest="server_token", default="")
+    p_lcd.add_argument("--device-id", required=True)
+    p_lcd.add_argument("--out", required=True)
+
     return parser
 
 
 async def _dispatch_cli(args: argparse.Namespace) -> int:
+    if args.command == "launcher-config":
+        lc = args.lc_cmd
+        if lc == "validate":
+            schema_path = Path(args.schema) if args.schema else None
+            res = validate_config_file(Path(args.file), allow_secrets=args.allow_secrets, schema_path=schema_path)
+        elif lc == "export":
+            res = adb_export_config(
+                out_path=Path(args.out),
+                serial=args.device,
+                fmt=args.format,
+                include_secrets=args.include_secrets,
+                passphrase=args.passphrase,
+                package=args.package,
+                receiver=args.receiver,
+            )
+        elif lc == "import":
+            res = adb_import_config(
+                in_path=Path(args.in_path),
+                serial=args.device,
+                sections=args.sections,
+                mode=args.mode,
+                grant_widgets=args.grant_widgets,
+                hydrate_env=args.hydrate_env,
+                passphrase=args.passphrase,
+                package=args.package,
+                receiver=args.receiver,
+            )
+        elif lc == "push-server":
+            res = server_push_config(
+                base_url=args.server_url,
+                token=args.server_token,
+                device_id=args.device_id,
+                platform=args.platform,
+                in_path=Path(args.in_path),
+            )
+        else:
+            res = server_pull_config(
+                base_url=args.server_url,
+                token=args.server_token,
+                device_id=args.device_id,
+                out_path=Path(args.out),
+            )
+        print(json.dumps(res, indent=2))
+        return 0 if res.get("ok") else 1
+
     if args.command == "coverage":
         report = evaluate_coverage(Path(args.manifest), [Path(p) for p in args.flows])
         if args.report:

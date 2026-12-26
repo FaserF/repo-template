@@ -1,0 +1,262 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/contracts/launcher-config-v2.schema.json",
+  "title": "FaserF Unified Launcher Config & Backup v2 Contract",
+  "description": "Canonical cross-platform declarative configuration and full backup schema for Android TV, Android Phone, Windows Desktop, and Web PWA clients. Supports dual-format JSON and ZIP bundles (with media/<sha256>), selective section restore, SHA-256 change detection for 24h single-latest server backups, and optional AES-256-GCM encrypted secrets.",
+  "type": "object",
+  "required": ["meta", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "meta": { "$ref": "#/$defs/meta" },
+    "sections": { "$ref": "#/$defs/sections" },
+    "secretsEnc": { "$ref": "#/$defs/encryptedSecretsEnvelope" },
+    "secrets": {
+      "type": "object",
+      "description": "Explicit local/ADB opt-in plaintext secrets map. Never emitted in default exports or 24h server backups.",
+      "additionalProperties": true
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 600,
+      "default": []
+    },
+    "notices": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 240 },
+      "maxItems": 50,
+      "default": []
+    }
+  },
+  "$defs": {
+    "platform": {
+      "type": "string",
+      "enum": ["android_tv", "android_phone", "windows_desktop", "web_pwa"]
+    },
+    "sectionName": {
+      "type": "string",
+      "enum": ["layout", "settings", "services", "plugins", "wallpaper"]
+    },
+    "meta": {
+      "type": "object",
+      "required": ["format", "schemaVersion", "platform", "deviceId"],
+      "additionalProperties": false,
+      "properties": {
+        "format": { "const": "faserf.launcher.config" },
+        "schemaVersion": { "const": 2 },
+        "exportedAtEpochMs": { "type": "integer", "minimum": 0 },
+        "appVersion": { "type": "string", "maxLength": 64 },
+        "deviceId": { "type": "string", "pattern": "^[a-zA-Z0-9._-]{1,64}$" },
+        "deviceName": { "type": "string", "maxLength": 120 },
+        "platform": { "$ref": "#/$defs/platform" },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^([a-f0-9]{64})?$"
+        },
+        "redactedSecrets": { "type": "boolean", "default": true },
+        "includedSections": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sectionName" }
+        },
+        "legacyMigratedFrom": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "encryptedSecretsEnvelope": {
+      "type": "object",
+      "required": ["alg", "kdf", "iterations", "saltB64", "ivB64", "ciphertextB64"],
+      "additionalProperties": false,
+      "properties": {
+        "alg": { "const": "AES-256-GCM" },
+        "kdf": { "const": "PBKDF2-HMAC-SHA256" },
+        "iterations": { "type": "integer", "minimum": 100000, "maximum": 1000000 },
+        "saltB64": { "type": "string", "minLength": 16 },
+        "ivB64": { "type": "string", "minLength": 12 },
+        "ciphertextB64": { "type": "string", "minLength": 16 }
+      }
+    },
+    "phoneGridItem": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["id", "type", "pkg", "page", "x", "y"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "type": { "const": "app" },
+            "pkg": { "type": "string", "minLength": 1 },
+            "page": { "type": "integer", "minimum": 0 },
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "swipe": { "type": "string" },
+            "us": { "type": "integer", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "pkg", "sid", "label", "uri", "page", "x", "y"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "type": { "const": "shortcut" },
+            "pkg": { "type": "string" },
+            "sid": { "type": "string" },
+            "label": { "type": "string" },
+            "uri": { "type": "string" },
+            "page": { "type": "integer", "minimum": 0 },
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "us": { "type": "integer", "minimum": 0 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "title", "pkgs", "page", "x", "y"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "type": { "const": "folder" },
+            "title": { "type": "string" },
+            "pkgs": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "page": { "type": "integer", "minimum": 0 },
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "swipeFirst": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "swid", "page", "x", "y", "sx", "sy"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "type": { "const": "smart_widget" },
+            "swid": { "type": "string", "minLength": 1 },
+            "title": { "type": "string" },
+            "cfg": { "type": "object" },
+            "page": { "type": "integer", "minimum": 0 },
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "sx": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "sy": { "type": "integer", "minimum": 1, "maximum": 10 }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["id", "type", "provider", "page", "x", "y", "sx", "sy"],
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "type": { "const": "widget" },
+            "wid": { "type": "integer" },
+            "provider": { "type": "string", "minLength": 1 },
+            "page": { "type": "integer", "minimum": 0 },
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "sx": { "type": "integer", "minimum": 1, "maximum": 8 },
+            "sy": { "type": "integer", "minimum": 1, "maximum": 10 }
+          }
+        }
+      ]
+    },
+    "phoneWorkspace": {
+      "type": "object",
+      "required": ["version", "pageCount", "items", "dock"],
+      "properties": {
+        "version": { "type": "integer", "enum": [4, 5] },
+        "pageCount": { "type": "integer", "minimum": 1, "maximum": 12 },
+        "defaultPage": { "type": "integer", "minimum": 0 },
+        "gridCols": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "gridRows": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/phoneGridItem" }
+        },
+        "dock": {
+          "type": "array",
+          "items": { "type": "object" },
+          "maxItems": 7
+        }
+      }
+    },
+    "sections": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "common": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ecosystem": { "type": "object" },
+            "materialYou": { "type": "object" },
+            "tuning": { "type": "object" },
+            "locale": { "type": "string", "maxLength": 16 },
+            "wallpaper": { "type": "object" }
+          }
+        },
+        "tv": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "launcherSettings": { "type": "object" },
+            "homeChannels": { "type": "object" },
+            "smartWidgets": { "type": "object" },
+            "buttonMapper": { "type": "object" },
+            "notificationHider": { "type": "object" },
+            "eyeCare": { "type": "object" }
+          }
+        },
+        "phone": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "workspace": { "$ref": "#/$defs/phoneWorkspace" },
+            "phonePrefs": { "type": "object" },
+            "discover": { "type": "object" },
+            "smartSpace": { "type": "object" },
+            "smartWidgets": { "type": "object" },
+            "privateDns": { "type": "object" },
+            "eyeCare": { "type": "object" },
+            "handoffRoomRules": { "type": "object" },
+            "clipboardPrefs": { "type": "object" },
+            "aliases": { "type": "object" },
+            "pcRemoteHosts": { "type": "object" }
+          }
+        },
+        "desktop": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preferences": { "type": "object" },
+            "trackMemory": { "type": "object" },
+            "vaultHosts": { "type": "object" },
+            "materialYou": { "type": "object" }
+          }
+        },
+        "web": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "theme": { "type": "string" },
+            "spatialDepth": { "type": "string" },
+            "language": { "type": "string" },
+            "activePreset": { "type": "string" },
+            "hideUnavailableFeatures": { "type": "boolean" },
+            "featureOverrides": { "type": "object" },
+            "haExclusions": { "type": "object" },
+            "pinnedNavRoutes": { "type": "array", "items": { "type": "string" } },
+            "autoBackupEnabled": { "type": "boolean" }
+          }
+        },
+        "plugins": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "installedIds": { "type": "array", "items": { "type": "string" } },
+            "enabledIds": { "type": "array", "items": { "type": "string" } },
+            "configs": { "type": "object" },
+            "audioExtensions": { "type": "array", "items": { "type": "object" } }
+          }
+        }
+      }
+    }
+  }
+}

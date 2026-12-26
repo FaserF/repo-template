@@ -51,4 +51,5 @@ include(
     ":remote-control-core",
     ":remote-settings-core",
     ":device-mesh-core",
+    ":config-backup-core",
 )

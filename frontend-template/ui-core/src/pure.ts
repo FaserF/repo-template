@@ -14,3 +14,4 @@ export * from "./spoiler-veil";
 export * from "./motion";
 export * from "./redactor";
 export * from "./media-connector";
+export * from "./config-backup";

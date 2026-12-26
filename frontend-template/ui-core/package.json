@@ -47,6 +47,10 @@
       "types": "./dist/media-connector.d.ts",
       "import": "./dist/media-connector.js"
     },
+    "./config-backup": {
+      "types": "./dist/config-backup.d.ts",
+      "import": "./dist/config-backup.js"
+    },
     "./styles.css": "./dist/ui-core.css",
     "./bundle": "./dist/ui-core.js"
   },
