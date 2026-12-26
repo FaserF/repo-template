@@ -27,7 +27,8 @@ def build_session_notices(payload: dict[str, Any], *, cfg: dict[str, Any] | None
 
     active_cfg = cfg or load_config(include_env=False)
     ws_cfg = active_cfg.get("modules", {}).get("workspace", {})
-    cwd = str(payload.get("cwd") or payload.get("workspacePath") or "").strip()
+    ws_paths = payload.get("workspacePaths") if isinstance(payload.get("workspacePaths"), list) else []
+    cwd = str(payload.get("cwd") or (ws_paths[0] if ws_paths else "") or payload.get("workspacePath") or "").strip()
 
     if ws_cfg.get("enabled", True) and ws_cfg.get("surface_on_session_start", True) and cwd and Path(cwd).exists():
         dir_name = str(ws_cfg.get("dir_name") or ".faserf-swarm")
@@ -80,7 +81,7 @@ def main() -> int:
     except (OSError, ValueError) as exc:
         logger.debug("Ignoring stdin read error in SessionStart hook: %s", exc)
     msg = "\n".join(build_session_notices(payload))
-    print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}], "systemMessage": msg}, ensure_ascii=False))
+    print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}, ensure_ascii=False))
     return 0
 
 

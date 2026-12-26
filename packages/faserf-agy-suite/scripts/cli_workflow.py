@@ -18,6 +18,7 @@ from project_state import (
 )
 from review_runners import run_acceptance_review, run_blind_review, run_plan_review
 from review_state import list_review_runs, request_cancel_review_run
+from session_recap import build_session_recap
 from update_check import check_for_updates, set_update_alerts
 from workspace_state import (
     archive_workspace_plan,
@@ -131,6 +132,9 @@ def handle_workflow_cli(args: Any) -> int | None:
 
     if cmd == "observer":
         return _out(build_mission_control_snapshot(args.cwd))
+
+    if cmd == "recap":
+        return _out(build_session_recap(args.cwd))
 
     if cmd == "update":
         if args.action == "enable":

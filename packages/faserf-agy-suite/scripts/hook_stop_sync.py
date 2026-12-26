@@ -109,6 +109,8 @@ def evaluate_stop_gate(payload: dict[str, Any], *, suite_cfg: dict[str, Any] | N
     """Evaluate ADR/BDR index & diff hygiene checks with loop-breaker cap."""
     if payload.get("isSubagent") or payload.get("subagent") or payload.get("parentConversationId"):
         return {"decision": "allow"}
+    if str(payload.get("terminationReason") or "") not in ("NO_TOOL_CALL", ""):
+        return {"decision": "allow"}
     active_cfg = suite_cfg or load_suite_cfg(include_env=False)
     gr = active_cfg.get("modules", {}).get("guardrails", {})
     if not gr.get("stop_gate_enabled", True):
@@ -118,7 +120,8 @@ def evaluate_stop_gate(payload: dict[str, Any], *, suite_cfg: dict[str, Any] | N
     exec_num = payload.get("executionNum")
     loop_break = bool(payload.get("continuationActive")) or (isinstance(exec_num, int) and exec_num >= max_blocks)
 
-    cwd = str(payload.get("cwd") or payload.get("workspacePath") or "").strip()
+    ws_paths = payload.get("workspacePaths") if isinstance(payload.get("workspacePaths"), list) else []
+    cwd = str(payload.get("cwd") or (ws_paths[0] if ws_paths else "") or payload.get("workspacePath") or "").strip()
     if not cwd or not Path(cwd).exists():
         return {"decision": "allow"}
 
@@ -135,7 +138,7 @@ def evaluate_stop_gate(payload: dict[str, Any], *, suite_cfg: dict[str, Any] | N
     if loop_break:
         sys.stderr.write(f"{summary}\n")
         return {"decision": "allow"}
-    return {"decision": "block", "reason": summary}
+    return {"decision": "continue", "reason": summary}
 
 
 def _spawn_background_syncs(payload: dict[str, Any], suite_cfg: dict[str, Any]) -> None:
@@ -193,7 +196,7 @@ def main() -> int:
 
     suite_cfg = load_suite_cfg(include_env=False)
     gate = evaluate_stop_gate(payload, suite_cfg=suite_cfg)
-    if gate.get("decision") == "block":
+    if gate.get("decision") == "continue":
         print(json.dumps(gate, ensure_ascii=False))
         return 0
 

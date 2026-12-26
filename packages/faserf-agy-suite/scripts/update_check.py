@@ -69,10 +69,20 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def _probe_latest_tag(repo: str, timeout_s: float = 3.0) -> str:
-    """Bounded rate-limit-free HEAD redirect check against GitHub releases/latest."""
+    """Bounded rate-limit-free check against upstream plugin.json (fallback: GitHub releases/latest)."""
     safe_repo = repo.strip().strip("/")
     if "/" not in safe_repo:
         return ""
+    raw_url = f"https://raw.githubusercontent.com/{safe_repo}/main/packages/faserf-agy-suite/plugin.json"
+    req_raw = urllib.request.Request(raw_url, headers={"User-Agent": "faserf-agy-suite-update-check"})
+    try:
+        with urllib.request.urlopen(req_raw, timeout=timeout_s) as resp:
+            parsed = json.loads(resp.read(16384).decode("utf-8", errors="replace"))
+            ver = str(parsed.get("version") or "").strip().lstrip("v")
+            if ver:
+                return ver
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        pass
     url = f"https://github.com/{safe_repo}/releases/latest"
     opener = urllib.request.build_opener(_NoRedirect)
     req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "faserf-agy-suite-update-check"})

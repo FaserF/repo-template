@@ -6,7 +6,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,10 +26,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +40,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.PlatformTextStyle
@@ -88,18 +86,19 @@ private val WallpaperLabelShadow = Shadow(
 fun CountBadgePill(
     count: Int,
     modifier: Modifier = Modifier,
-    containerColor: Color = Color(0xFFE11D48),
-    contentColor: Color = Color.White,
+    containerColor: Color = MaterialTheme.colorScheme.tertiary,
+    contentColor: Color = MaterialTheme.colorScheme.onTertiary,
     maxDisplay: Int = 99,
 ) {
     val label = formatBadgeCount(count, maxDisplay)
     if (label.isEmpty()) return
+    val ringColor = MaterialTheme.colorScheme.surfaceContainerLowest
     Box(
         modifier = modifier
             .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
             .clip(CircleShape)
             .background(containerColor, CircleShape)
-            .border(1.5.dp, Color(0xCC0A0E17), CircleShape)
+            .border(1.5.dp, ringColor.copy(alpha = 0.85f), CircleShape)
             .padding(horizontal = 4.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -403,101 +402,4 @@ fun ExpressiveSearchPill(
         trailingActions = trailingActions,
         modifier = modifier,
     )
-}
-
-/**
- * Touch-native Home Assistant bento control tile with active tonal glow and
- * optional inline horizontal scrub bar for brightness/temperature adjustments.
- */
-@Composable
-fun ExpressiveBentoEntityTile(
-    title: String,
-    subtitle: String,
-    isActive: Boolean,
-    accentColor: Color,
-    onToggle: () -> Unit,
-    modifier: Modifier = Modifier,
-    scrubValue: Float? = null,
-    onScrubChange: ((Float) -> Unit)? = null,
-    tier: FaserfGlassTier = LocalFaserfGlassTier.current,
-    icon: (@Composable () -> Unit)? = null,
-) {
-    val shape = RoundedCornerShape(FaserfGlass.RadiusLg)
-    val latestOnScrub by rememberUpdatedState(onScrubChange)
-    val clamped = (scrubValue ?: 0f).coerceIn(0f, 1f)
-    val bgFill = when {
-        isActive && tier == FaserfGlassTier.OLED_ZERO_BLUR -> accentColor.copy(alpha = 0.16f)
-        isActive -> accentColor.copy(alpha = 0.24f)
-        tier == FaserfGlassTier.OLED_ZERO_BLUR -> Color(0xFF07090D)
-        else -> FaserfGlass.Fill
-    }
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .drawBehind {
-                if (isActive && tier != FaserfGlassTier.OLED_ZERO_BLUR) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accentColor.copy(alpha = 0.26f), Color.Transparent),
-                            center = Offset(size.width * 0.2f, size.height * 0.2f),
-                            radius = size.maxDimension.coerceAtLeast(1f) * 0.9f,
-                        ),
-                    )
-                }
-            }
-            .background(bgFill, shape)
-            .border(1.dp, if (isActive) accentColor.copy(alpha = 0.65f) else FaserfGlass.Hairline, shape)
-            .clickable(onClick = onToggle)
-            .padding(14.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (icon != null) icon()
-                Column(modifier = Modifier.weight(1f)) {
-                    BasicText(
-                        text = title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-                    )
-                    BasicText(
-                        text = subtitle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(
-                            color = if (isActive) Color.White.copy(alpha = 0.85f) else Color(0xA6FFFFFF),
-                            fontSize = 11.sp,
-                        ),
-                    )
-                }
-            }
-            if (scrubValue != null && onScrubChange != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(CircleShape)
-                        .background(Color(0x33FFFFFF), CircleShape)
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures { change, _ ->
-                                change.consume()
-                                val frac = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                latestOnScrub?.invoke(frac)
-                            }
-                        },
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(clamped)
-                            .height(10.dp)
-                            .clip(CircleShape)
-                            .background(if (isActive) accentColor else Color.White.copy(alpha = 0.55f), CircleShape),
-                    )
-                }
-            }
-        }
-    }
 }

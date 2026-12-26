@@ -13,7 +13,6 @@ from typing import Any
 
 import fswarm_backends as fb
 from config_store import load_config
-from omniroute_client import chat_completion
 from review_state import (
     create_review_run,
     git_head_sha,
@@ -24,7 +23,7 @@ from review_state import (
 from workspace_state import resolve_repo_root
 
 MAX_PLAN_BYTES = 512 * 1024
-_VERDICT_RE = re.compile(r"^\s*\*{0,2}Status\s*:\s*\*{0,2}\s*(PASS|ISSUES|BLOCKED)\b", re.IGNORECASE)
+_VERDICT_RE = re.compile(r"^\s*[`*_]{0,3}Status[`*_]{0,2}\s*:\s*[`*_]{0,3}(PASS|ISSUES|BLOCKED)[`*_]{0,3}\b", re.IGNORECASE)
 
 _PLAN_PROMPT = (
     "You are an independent Phase 0 plan reviewer. Critique the proposed plan strictly for YAGNI violations, "
@@ -170,7 +169,13 @@ def _invoke_step(
     backend = str(step.get("backend") or "").strip().lower()
     model = str(step.get("model") or "").strip()
     if backend == "omniroute":
-        out = chat_completion(prompt, model=model or "auto/coding", timeout=timeout_s)
+        out = fb.exec_omniroute(
+            {"id": f"lens-{lens}", "title": f"{lens} review", "prompt": prompt, "model_hint": model or "auto/coding", "read_only": True},
+            timeout_s=min(timeout_s, 45),
+            cfg=cfg,
+            repo=str(cwd),
+            max_output_chars=12000,
+        )
         return True, out
     if backend == "agx":
         out = fb.exec_agx({"id": f"lens-{lens}", "title": f"{lens} review", "prompt": prompt, "domain": "security"}, timeout_s=timeout_s, cfg=cfg, repo=str(cwd), max_output_chars=12000)
@@ -182,6 +187,8 @@ def _invoke_step(
         binary = shutil.which(backend)
         if not binary:
             raise RuntimeError(f"CLI binary '{backend}' not found on PATH")
+        cli_timeout = min(timeout_s, 45)
+        run_input: str | None = prompt
         if backend == "claude":
             cmd = [binary, "-p", "--tools", "", *(("--model", model) if model else ())]
             run_cwd = str(cwd)
@@ -189,10 +196,11 @@ def _invoke_step(
             cmd = [binary, "exec", "-", *(("--model", model) if model else ())]
             run_cwd = tempfile.mkdtemp(prefix="faserf-codex-rev-")
         else:
-            cmd = [binary, "-p", *(("--model", model) if model else ())]
+            cmd = [binary, "-p", prompt[:32000], *(("--model", model) if model else ())]
             run_cwd = str(cwd)
+            run_input = ""
         try:
-            proc = subprocess.run(cmd, input=prompt, cwd=run_cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout_s, check=False)
+            proc = subprocess.run(cmd, input=run_input, cwd=run_cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=cli_timeout, check=False)
             if proc.returncode != 0:
                 raise RuntimeError(f"{backend} exited {proc.returncode}: {proc.stderr.strip()[:400]}")
             return True, proc.stdout.strip()

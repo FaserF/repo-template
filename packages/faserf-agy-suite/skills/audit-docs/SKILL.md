@@ -37,5 +37,5 @@ Record architectural and business **why** in auditable files instead of narrativ
 ```markdown
 | ID | Title | Status | File |
 | :--- | :--- | :--- | :--- |
-| ADR-001 | Concise title | Accepted | [ADR-001-slug.md](ADR-001-slug.md) |
+| ADR-001 | Concise title | Accepted | `ADR-001-slug.md` |
 ```

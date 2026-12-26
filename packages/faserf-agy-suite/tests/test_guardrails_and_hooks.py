@@ -91,11 +91,15 @@ def test_stop_gate_checks_adr_index_diff_and_loop_breaker(tmp_path: Path) -> Non
     (repo / "app.ts").write_text("export const x = 1;\n// TODO: fix later\nit.only('x', () => {});\n", encoding="utf-8")
 
     cfg = {"modules": {"guardrails": {"stop_gate_enabled": True, "stop_gate_max_blocks": 2}}}
-    blocked = hook_stop_sync.evaluate_stop_gate({"cwd": str(repo), "executionNum": 0}, suite_cfg=cfg)
-    assert blocked["decision"] == "block"
+    blocked = hook_stop_sync.evaluate_stop_gate({"workspacePaths": [str(repo)], "executionNum": 0, "terminationReason": "NO_TOOL_CALL"}, suite_cfg=cfg)
+    assert blocked["decision"] == "continue"
     assert "docs/adr/INDEX.md" in blocked["reason"]
     assert ".only" in blocked["reason"]
     assert "TODO" in blocked["reason"]
+
+    # Non-NO_TOOL_CALL termination reasons never block
+    canceled = hook_stop_sync.evaluate_stop_gate({"cwd": str(repo), "executionNum": 0, "terminationReason": "USER_CANCELED"}, suite_cfg=cfg)
+    assert canceled["decision"] == "allow"
 
     # Loop breaker allows on 3rd attempt (executionNum >= 2)
     allowed = hook_stop_sync.evaluate_stop_gate({"cwd": str(repo), "executionNum": 2}, suite_cfg=cfg)
@@ -119,9 +123,10 @@ def test_compaction_watch_and_post_tool_redaction(tmp_path: Path, monkeypatch) -
     # Subagent skipped
     assert hook_compaction_watch.evaluate_compaction_watch({"isSubagent": True, "transcriptPath": str(tr)}, cfg=cfg) == {}
 
-    redacted = hook_post_tool_audit.redact_command("curl -H 'Authorization: Bearer secret123456' --token=ghp_123456789012345678901234")
+    fake_gh_tok = "ghp_" + ("0" * 24)
+    redacted = hook_post_tool_audit.redact_command(f"curl -H 'Authorization: Bearer secret123456' --token={fake_gh_tok}")
     assert "secret123456" not in redacted
-    assert "ghp_123456789012345678901234" not in redacted
+    assert fake_gh_tok not in redacted
 
 
 def test_session_start_surfaces_workspace_project_and_backlog(tmp_path: Path, monkeypatch) -> None:
@@ -134,7 +139,7 @@ def test_session_start_surfaces_workspace_project_and_backlog(tmp_path: Path, mo
     project_state.add_backlog_item(repo, "Deferred follow-up")
     (repo / "pyproject.toml").write_text("[project]\nname='demo'\nversion='2.0'\n", encoding="utf-8")
 
-    notices = "\n".join(hook_session_start.build_session_notices({"cwd": str(repo)}))
+    notices = "\n".join(hook_session_start.build_session_notices({"workspacePaths": [str(repo)]}))
     assert "[ACTIVE PLAN] slice=s1" in notices
     assert "[PROJECT BRIEF STALE] 1 key file(s)" in notices
     assert "[LOCAL PROJECT BRIEF]" in notices

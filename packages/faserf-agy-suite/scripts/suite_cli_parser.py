@@ -242,6 +242,9 @@ def build_parser() -> argparse.ArgumentParser:
     ob_p = sub.add_parser("observer", help="Live Swarm Mission Control snapshot (native + fleet + reviews)")
     ob_p.add_argument("--cwd", default=".")
 
+    rc_p = sub.add_parser("recap", help="Concise 2-sentence session recap + Preserve: compaction block")
+    rc_p.add_argument("--cwd", default=".")
+
     up_p = sub.add_parser("update", help="Opt-in 24h plugin update alerts")
     up_sub = up_p.add_subparsers(dest="action", required=True)
     for act in ("status", "check", "enable", "disable"):

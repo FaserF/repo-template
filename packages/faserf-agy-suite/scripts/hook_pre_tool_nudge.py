@@ -58,7 +58,8 @@ def main() -> int:
 
     suite_cfg = load_suite_config(include_env=False)
     gr = suite_cfg.get("modules", {}).get("guardrails", {})
-    cwd = str(payload.get("cwd") or payload.get("workspacePath") or "")
+    ws_paths = payload.get("workspacePaths") if isinstance(payload.get("workspacePaths"), list) else []
+    cwd = str(payload.get("cwd") or (ws_paths[0] if ws_paths else "") or payload.get("workspacePath") or "")
 
     if t_name == "run_command" and gr.get("command_guard_enabled", True):
         verdict = evaluate_command(str(t_args.get("CommandLine") or ""))

@@ -46,8 +46,45 @@ def _parse_native_swarm_dir(conv_dir: Path) -> dict[str, Any] | None:
             plan_data = {}
 
     members: list[dict[str, Any]] = []
+    swarm_title = ""
+    members_file = swarm_dir / "members.json"
     roster_file = swarm_dir / "roster.json"
-    if roster_file.is_file():
+    if members_file.is_file():
+        try:
+            mdata = json.loads(members_file.read_text(encoding="utf-8"))
+            if isinstance(mdata, dict):
+                swarm_title = str(mdata.get("title") or "")
+                raw_members = mdata.get("members")
+                if isinstance(raw_members, dict):
+                    for m_name, info in raw_members.items():
+                        if not isinstance(info, dict):
+                            continue
+                        if info.get("killed"):
+                            state = "killed"
+                        else:
+                            state = str(info.get("phase") or info.get("desired_state") or "waiting").lower()
+                        members.append({
+                            "id": f"native:{m_name}",
+                            "name": str(m_name),
+                            "source": "native",
+                            "state": state,
+                            "model": str(info.get("applied_model") or info.get("model") or info.get("desired_model") or ""),
+                            "workspace": str(info.get("workspace_mode") or info.get("workspace") or "inherit"),
+                        })
+                elif isinstance(raw_members, list):
+                    for m in raw_members:
+                        if isinstance(m, dict) and m.get("name"):
+                            members.append({
+                                "id": f"native:{m['name']}",
+                                "name": str(m["name"]),
+                                "source": "native",
+                                "state": str(m.get("state") or m.get("phase") or "waiting").lower(),
+                                "model": str(m.get("model") or m.get("applied_model") or ""),
+                                "workspace": str(m.get("workspace") or m.get("workspace_mode") or "inherit"),
+                            })
+        except (OSError, ValueError):
+            pass
+    elif roster_file.is_file():
         try:
             roster = json.loads(roster_file.read_text(encoding="utf-8"))
             items = roster.get("members") if isinstance(roster, dict) else roster
@@ -70,12 +107,14 @@ def _parse_native_swarm_dir(conv_dir: Path) -> dict[str, Any] | None:
     board_md = swarm_dir / "board.md"
     if board_jsonl.is_file():
         try:
-            for seq, line in enumerate(board_jsonl.read_text(encoding="utf-8", errors="replace").splitlines()[-80:], start=1):
+            fallback_at = _iso_from_mtime(board_jsonl.stat().st_mtime)
+            for idx, line in enumerate(board_jsonl.read_text(encoding="utf-8", errors="replace").splitlines()[-80:], start=1):
                 if not line.strip():
                     continue
                 obj = json.loads(line)
                 if not isinstance(obj, dict):
                     continue
+                seq = int(obj.get("seq") or idx)
                 sender = str(obj.get("from") or obj.get("agent") or "coordinator")
                 text = str(obj.get("text") or obj.get("body") or "")[:2000]
                 posts.append({
@@ -84,8 +123,9 @@ def _parse_native_swarm_dir(conv_dir: Path) -> dict[str, Any] | None:
                     "seq": seq,
                     "from": f"native:{sender}",
                     "from_label": sender,
+                    "kind": str(obj.get("kind") or "post"),
                     "text": text,
-                    "at": str(obj.get("at") or obj.get("timestamp") or _iso_from_mtime(board_jsonl.stat().st_mtime)),
+                    "at": str(obj.get("at") or obj.get("timestamp") or obj.get("time") or fallback_at),
                 })
         except (OSError, ValueError):
             pass
@@ -102,21 +142,34 @@ def _parse_native_swarm_dir(conv_dir: Path) -> dict[str, Any] | None:
                     "seq": seq,
                     "from": f"native:{m.group(2).strip()}",
                     "from_label": m.group(2).strip(),
+                    "kind": "post",
                     "text": m.group(3).strip()[:2000],
                     "at": m.group(1).strip() or mtime,
                 })
         except OSError:
             pass
 
-    if not members and posts:
-        seen = {p["from_label"] for p in posts}
-        members = [{"id": f"native:{n}", "name": n, "source": "native", "state": "waiting", "model": "", "workspace": "inherit"} for n in sorted(seen)]
+    known_names = {m["name"] for m in members}
+    for p in posts:
+        if p["from_label"] not in known_names:
+            known_names.add(p["from_label"])
+            members.append({
+                "id": f"native:{p['from_label']}",
+                "name": p["from_label"],
+                "source": "native",
+                "state": "active",
+                "model": "",
+                "workspace": "inherit",
+            })
 
-    mtime = swarm_dir.stat().st_mtime
+    goal_obj = plan_data.get("goal") if isinstance(plan_data.get("goal"), dict) else {}
+    goal_title = str(goal_obj.get("title") or plan_data.get("goalTitle") or plan_data.get("goal_title") or swarm_title or conv_dir.name)
+    goal_line = str(goal_obj.get("line") or plan_data.get("goalLine") or plan_data.get("goal_line") or "")
+    mtime = max((f.stat().st_mtime for f in swarm_dir.iterdir() if f.is_file()), default=swarm_dir.stat().st_mtime)
     return {
         "conv_id": conv_dir.name,
-        "goal_title": str(plan_data.get("goalTitle") or plan_data.get("goal_title") or conv_dir.name),
-        "goal_line": str(plan_data.get("goalLine") or plan_data.get("goal_line") or ""),
+        "goal_title": goal_title,
+        "goal_line": goal_line,
         "updated_at": _iso_from_mtime(mtime),
         "mtime": mtime,
         "members": members,

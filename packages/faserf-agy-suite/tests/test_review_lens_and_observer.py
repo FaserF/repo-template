@@ -105,14 +105,23 @@ def test_native_swarm_observer_feed_graph_and_mcp_tools(tmp_path: Path, monkeypa
     brain = tmp_path / "brain"
     swarm_dir = brain / "conv-123" / ".system_generated" / "swarm"
     swarm_dir.mkdir(parents=True)
-    (swarm_dir / "plan.json").write_text(json.dumps({"goalTitle": "Demo Swarm", "goalLine": "Ship v1.6"}), encoding="utf-8")
-    (swarm_dir / "roster.json").write_text(
-        json.dumps({"members": [{"name": "coordinator", "state": "working", "model": "neon"}, {"name": "coder-1", "state": "waiting", "model": "flash"}]}),
+    (swarm_dir / "plan.json").write_text(
+        json.dumps({"goal": {"title": "Demo Swarm", "line": "Ship v1.6"}, "threads": []}),
+        encoding="utf-8",
+    )
+    (swarm_dir / "members.json").write_text(
+        json.dumps({
+            "title": "Demo Swarm",
+            "members": {
+                "coder-1": {"phase": "waiting", "applied_model": "flash", "workspace_mode": "share", "killed": False},
+                "old-worker": {"phase": "waiting", "applied_model": "flash", "workspace_mode": "inherit", "killed": True},
+            },
+        }),
         encoding="utf-8",
     )
     (swarm_dir / "board.jsonl").write_text(
-        json.dumps({"from": "coordinator", "text": "@coder-1 please implement helper", "at": "2026-12-26T10:00:00Z"}) + "\n"
-        + json.dumps({"from": "coder-1", "text": "@coordinator done with tests", "at": "2026-12-26T10:01:00Z"}) + "\n",
+        json.dumps({"seq": 1, "agent": "coordinator", "text": "@coder-1 please implement helper", "time": "2026-12-26 10:00:00", "kind": "brief"}) + "\n"
+        + json.dumps({"seq": 2, "agent": "coder-1", "text": "@coordinator done with tests", "time": "2026-12-26 10:01:00", "kind": "post"}) + "\n",
         encoding="utf-8",
     )
 
@@ -120,7 +129,11 @@ def test_native_swarm_observer_feed_graph_and_mcp_tools(tmp_path: Path, monkeypa
     _init_repo(repo)
     snap = native_swarm_observer.build_mission_control_snapshot(repo, brain_dir=brain)
     assert snap["active_swarm"]["conv_id"] == "conv-123"
-    assert len(snap["members"]) >= 2
+    assert snap["active_swarm"]["goal_title"] == "Demo Swarm"
+    assert snap["active_swarm"]["goal_line"] == "Ship v1.6"
+    assert any(m["name"] == "coder-1" and m["workspace"] == "share" for m in snap["members"])
+    assert any(m["name"] == "old-worker" and m["state"] == "killed" for m in snap["members"])
+    assert any(m["name"] == "coordinator" for m in snap["members"])
     assert len(snap["posts"]) >= 2
     assert any(e["from"] == "native:coordinator" and e["to"] == "native:coder-1" for e in snap["graph"]["edges"])
 
@@ -132,6 +145,10 @@ def test_native_swarm_observer_feed_graph_and_mcp_tools(tmp_path: Path, monkeypa
     # Verify MCP server exposes and executes new tools
     resp = mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "suite_mission_control", "arguments": {"cwd": str(repo)}}})
     assert resp and "result" in resp and resp["result"]["structuredContent"]["ok"] is True
+
+    recap_resp = mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "suite_session_recap", "arguments": {"cwd": str(repo)}}})
+    assert recap_resp and recap_resp["result"]["structuredContent"]["ok"] is True
+    assert recap_resp["result"]["structuredContent"]["preserve_block"].startswith("Preserve: ")
 
 
 def test_opt_in_update_check_disabled_by_default_and_cached(tmp_path: Path, monkeypatch) -> None:

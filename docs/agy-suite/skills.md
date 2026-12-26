@@ -1,5 +1,5 @@
 ---
-title: "Skills Catalog (41 Toggleable)"
+title: "Skills Catalog (44 Toggleable)"
 description: "Complete list of recommended opt-out core skills and opt-in specialized, ops, design, and reverse-engineering skills in FaserF AGY Suite."
 ---
 
@@ -29,6 +29,9 @@ Every skill is individually toggleable via the MCP App Settings UI or `suite_cli
 | `investigate` | Read-only forensics & architecture analysis separating Observed, Inferred & Unknown facts |
 | `audit-docs` | 1-file-per-decision ADRs/BDRs (`docs/{adr,bdr}/`) with `INDEX.md` enforced by the `Stop` hook |
 | `project-setup` | Stack detection, lean project brief, SHA-256 freshness fingerprint & local `.faserf-swarm/backlog.json` |
+| `verify` | Live runtime behavior observation (CLI, HTTP, Playwright, container health) before committing |
+| `simplify` | Quality-only post-change pass for reuse, control-flow clarity & `<= 500`-line file hygiene |
+| `consolidate-memory` | Reflective cleanup of `vector-memory`, project brief freshness & local `.faserf-swarm/backlog.json` |
 | `ssh-remote` | Unified direct SSH discovery & execution |
 | `prompt-playbooks` | Centralized `/grill-me` engineering playbooks |
 | `repo-template-preflight` | Pre-push validation, privacy & CI workflow audits |

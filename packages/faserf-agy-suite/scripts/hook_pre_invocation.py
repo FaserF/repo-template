@@ -147,7 +147,7 @@ def main() -> int:
     # 1. Relay slash toggles
     slash_msg = _handle_relay_slash(prompt, cfg)
     if slash_msg:
-        print(json.dumps({"systemMessage": slash_msg, "terminationBehavior": ""}))
+        print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": slash_msg}}], "terminationBehavior": ""}, ensure_ascii=False))
         return 0
 
     # 2. Active Emergency Relay Mode (skip self-routing when running on target runtime)
@@ -193,7 +193,8 @@ def main() -> int:
                 messages.append(f"[faserf-agy-suite] {hint}")
 
     if messages:
-        print(json.dumps({"systemMessage": "\n\n".join(messages), "terminationBehavior": ""}, ensure_ascii=False))
+        joined = "\n\n".join(messages)
+        print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": joined}}], "terminationBehavior": ""}, ensure_ascii=False))
     else:
         print('{"terminationBehavior": ""}')
     return 0

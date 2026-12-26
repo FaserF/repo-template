@@ -15,6 +15,7 @@ from project_state import (
 )
 from review_runners import run_acceptance_review, run_blind_review, run_plan_review
 from review_state import list_review_runs, request_cancel_review_run
+from session_recap import build_session_recap
 from update_check import check_for_updates, set_update_alerts
 from workspace_state import (
     archive_workspace_plan,
@@ -143,6 +144,10 @@ def handle_workflow_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any] 
             f"Mission control: {len(snap['members'])} member(s), {len(snap['posts'])} post(s), {len(snap['worktrees'])} worktree(s)",
             snap,
         )
+
+    if name == "suite_session_recap":
+        rec = build_session_recap(cwd)
+        return _ok_resp(rec["recap"], rec)
 
     if name == "suite_update_check":
         action = str(args.get("action") or "status").lower()

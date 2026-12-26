@@ -87,5 +87,6 @@ def get_tool_defs() -> list[dict[str, Any]]:
         {"name": "suite_review_runs_list", "description": "List recent 3-lens review runs and verdicts.", "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer"}}}},
         {"name": "suite_review_run_cancel", "description": "Request cooperative cancellation of a running 3-lens review.", "inputSchema": {"type": "object", "properties": {"run_id": {"type": "string"}}, "required": ["run_id"]}},
         {"name": "suite_mission_control", "description": "Return Live Swarm Mission Control snapshot (native /swarm observer, merged board feed, members, worktrees, graph & review runs).", "inputSchema": {"type": "object", "properties": {"cwd": {"type": "string"}}}},
+        {"name": "suite_session_recap", "description": "Generate concise 2-sentence session recap and copyable Preserve: compaction payload.", "inputSchema": {"type": "object", "properties": {"cwd": {"type": "string"}}}},
         {"name": "suite_update_check", "description": "Check, enable, disable, or skip opt-in 24h plugin release update alerts.", "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["status", "check", "enable", "disable"]}, "skip_version": {"type": "string"}}}},
     ]

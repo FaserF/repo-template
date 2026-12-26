@@ -21,47 +21,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
 import okhttp3.WebSocket
-import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
-
-/** Filtered Home Assistant entity model shared across TV Home tab, Smart Feed & Automations. */
-data class HaLiveEntity(
-    val entityId: String,
-    val domain: String,
-    val name: String,
-    val state: String,
-    val detail: String,
-    val brightness: Int = -1,
-    val currentTemp: String = "",
-    val areaName: String = "",
-    val targetTemp: Double? = null,
-    val coverPosition: Int = -1,
-    val mediaTitle: String = "",
-    val isMuted: Boolean = false,
-    val hiddenBy: String = "",
-    val disabledBy: String = "",
-    val restored: Boolean = false,
-)
-
-data class HaLiveSnapshot(
-    val entities: List<HaLiveEntity> = emptyList(),
-    val isConnected: Boolean = false,
-    val isSyncing: Boolean = false,
-    val fromCache: Boolean = false,
-    val lastUpdatedMs: Long = 0L,
-    val error: String? = null,
-)
 
 /**
  * Shared Home Assistant live state repository:
@@ -409,71 +377,34 @@ class HaLiveStateRepository(
             val tok = token
             val wsUrl = url.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/api/websocket"
             val ended = CompletableDeferred<Unit>()
-            val statesReqId = msgId.incrementAndGet()
-            val regReqId = msgId.incrementAndGet()
-            val areaReqId = msgId.incrementAndGet()
-            val subReqId = msgId.incrementAndGet()
-            val subRegReqId = msgId.incrementAndGet()
+            val reqIds = HaWsRequestIds(
+                states = msgId.incrementAndGet(),
+                registry = msgId.incrementAndGet(),
+                areas = msgId.incrementAndGet(),
+                subState = msgId.incrementAndGet(),
+                subRegistry = msgId.incrementAndGet(),
+            )
             var authFailed = false
 
             _state.update { it.copy(isSyncing = true) }
-            val listener = object : WebSocketListener() {
-                override fun onMessage(webSocket: WebSocket, text: String) {
-                    val msg = runCatching { JSONObject(text) }.getOrNull() ?: return
-                    when (msg.optString("type")) {
-                        "auth_required" -> webSocket.send(
-                            JSONObject().put("type", "auth").put("access_token", tok).toString(),
-                        )
-                        "auth_ok" -> {
-                            backoffMs = 1_000L
-                            _state.update { it.copy(isConnected = true, isSyncing = true, error = null) }
-                            webSocket.send(JSONObject().put("id", areaReqId).put("type", "config/area_registry/list").toString())
-                            webSocket.send(JSONObject().put("id", regReqId).put("type", "config/entity_registry/list").toString())
-                            webSocket.send(JSONObject().put("id", statesReqId).put("type", "get_states").toString())
-                            webSocket.send(JSONObject().put("id", subReqId).put("type", "subscribe_events").put("event_type", "state_changed").toString())
-                            webSocket.send(JSONObject().put("id", subRegReqId).put("type", "subscribe_events").put("event_type", "entity_registry_updated").toString())
-                        }
-                        "auth_invalid" -> {
-                            authFailed = true
-                            _state.update { it.copy(isConnected = false, isSyncing = false, error = "Auth rejected") }
-                            ended.complete(Unit)
-                        }
-                        "result" -> {
-                            if (msg.optBoolean("success")) {
-                                val resArr = msg.optJSONArray("result") ?: return
-                                when (msg.optInt("id")) {
-                                    areaReqId -> applyAreaRegistryArray(resArr)
-                                    regReqId -> applyEntityRegistryArray(resArr)
-                                    else -> applyStatesArray(resArr)
-                                }
-                            }
-                        }
-                        "event" -> {
-                            val ev = msg.optJSONObject("event") ?: return
-                            val data = ev.optJSONObject("data") ?: return
-                            when (ev.optString("event_type")) {
-                                "state_changed" -> applyStateDelta(data.optString("entity_id"), data.optJSONObject("new_state"))
-                                "entity_registry_updated" -> {
-                                    val eid = data.optString("entity_id")
-                                    if (eid.isNotBlank()) webSocket.send(JSONObject().put("id", msgId.incrementAndGet()).put("type", "config/entity_registry/list").toString())
-                                }
-                            }
-                        }
-                    }
-                }
-
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    if (!ended.isCompleted) ended.complete(Unit)
-                }
-
-                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                    webSocket.close(1000, null)
-                }
-
-                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    if (!ended.isCompleted) ended.complete(Unit)
-                }
-            }
+            val listener = createHaWebSocketListener(
+                token = tok,
+                reqIds = reqIds,
+                msgId = msgId,
+                ended = ended,
+                onAuthOk = {
+                    backoffMs = 1_000L
+                    _state.update { it.copy(isConnected = true, isSyncing = true, error = null) }
+                },
+                onAuthInvalid = {
+                    authFailed = true
+                    _state.update { it.copy(isConnected = false, isSyncing = false, error = "Auth rejected") }
+                },
+                onAreaRegistry = ::applyAreaRegistryArray,
+                onEntityRegistry = ::applyEntityRegistryArray,
+                onStates = ::applyStatesArray,
+                onStateDelta = ::applyStateDelta,
+            )
 
             try {
                 val sock = wsHttp.newWebSocket(Request.Builder().url(wsUrl).build(), listener)

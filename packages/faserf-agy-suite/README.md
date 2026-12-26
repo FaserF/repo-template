@@ -4,7 +4,7 @@
 
 # FaserF AGY Suite (`faserf-agy-suite`)
 
-One unified, modular, SSoT Antigravity plugin consolidating **Vector Memory**, **Fleet/A2A Orchestration**, **Hybrid `/fswarm`**, **7+3 Pillar `/swarm-review` + 3-Lens Plan/Blind/Acceptance Audit**, **Ephemeral `.faserf-swarm/` Workspace & Project Briefs**, **Lifecycle Guardrail Hooks**, **Live Swarm Mission Control UI**, **OmniRoute Offload + Prompt Optimizer + Emergency Relay**, **Paseo/OpenCode**, **MCPHub (`$smart`) Proxy**, **Direct SSH**, **HA OIDC SSO (PKCE)**, **41 toggleable skills**, **10 specialist agents**, **unified rules**, **`@` Context Providers**, and **opt-out FaserF Dark/Light/OLED Themes**.
+One unified, modular, SSoT Antigravity plugin consolidating **Vector Memory**, **Fleet/A2A Orchestration**, **Hybrid `/fswarm`**, **7+3 Pillar `/swarm-review` + 3-Lens Plan/Blind/Acceptance Audit**, **Ephemeral `.faserf-swarm/` Workspace & Project Briefs**, **Lifecycle Guardrail Hooks**, **Live Swarm Mission Control UI**, **OmniRoute Offload + Prompt Optimizer + Emergency Relay**, **Paseo/OpenCode**, **MCPHub (`$smart`) Proxy**, **Direct SSH**, **HA OIDC SSO (PKCE)**, **44 toggleable skills**, **10 specialist agents**, **unified rules**, **`@` Context Providers**, and **opt-out FaserF Dark/Light/OLED Themes**.
 
 Full documentation: **[https://faserf.github.io/repo-template/docs/agy-suite/](https://faserf.github.io/repo-template/docs/agy-suite/)**
 
@@ -20,7 +20,7 @@ Full documentation: **[https://faserf.github.io/repo-template/docs/agy-suite/](h
 - **Opt-Out `repo-template` Auto-Scaffolding** — enabled by default (`modules.repo_scaffold.enabled: true`) with `suite_cli.py scaffold`, `suite_scaffold_repo`, Settings UI toggle, and lean rule in `rules/AGENTS.md`.
 - **Dual-Mode Emergency Relay** — `/relay-omniroute`, `/relay-paseo`, `/relay-off` in-session relay + true zero-quota CLI (`suite_cli.py relay "<prompt>"`).
 - **ToS-Safe OmniRoute Prompt Optimizer** — opt-out `PreInvocation` hook routing through `auto/fast` → `auto/smart` cascades to compress filler (optional caveman mode) while preserving every path, identifier, and constraint verbatim.
-- **41 Toggleable Skills** — 25 recommended core ON (opt-out, incl. `/suite-plan`, `/tdd-bdd`, `/bug-fix`, `/investigate`, `/audit-docs`, `/project-setup`) and 16 specialized/ops/design/RE/benchmark skills OFF by default (opt-in). Passive reference skills (`python-quality`, `security-and-guardrails`, `git-pr-workflow`) use `disable-slash-command: true`.
+- **44 Toggleable Skills** — 28 recommended core ON (opt-out, incl. `/suite-plan`, `/tdd-bdd`, `/bug-fix`, `/investigate`, `/audit-docs`, `/project-setup`, `/verify`, `/simplify`, `/consolidate-memory`) and 16 specialized/ops/design/RE/benchmark skills OFF by default (opt-in). Passive reference skills (`python-quality`, `security-and-guardrails`, `git-pr-workflow`) use `disable-slash-command: true`.
 - **agy CLI `statusLine`** — compact 1-line status bar via `python3 scripts/suite_cli.py statusline`.
 - **Cross-Platform SSoT Sync** — export skills & platform-adapted `AGENTS.md` to **OpenCode**, **Paseo**, and **Kilo Code** with built-in self-routing loop prevention (`scripts/sync_platforms.py`).
 - **MCPHub Proxy + Direct SSH** — configure once via Settings UI / CLI / env vars; no hardcoded tokens in global `mcp_config.json`.
@@ -52,6 +52,7 @@ python3 scripts/suite_cli.py workspace status --cwd .
 python3 scripts/suite_cli.py project status --cwd .
 python3 scripts/suite_cli.py worktree list --cwd .
 python3 scripts/suite_cli.py observer --cwd .
+python3 scripts/suite_cli.py recap --cwd .
 python3 scripts/suite_cli.py update status
 
 # Plan opt-out repo-template scaffolding for a new repository
