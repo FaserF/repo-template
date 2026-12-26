@@ -9,7 +9,7 @@ import os
 import stat
 from pathlib import Path
 
-__version__ = "12.0.3"
+__version__ = "12.0.4"
 
 MARKER = "# managed-by: faserf-repo-template"
 

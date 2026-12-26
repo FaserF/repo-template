@@ -1,5 +1,15 @@
 # Changelog
 
+## 12.0.4 (2026-12-26)
+
+### 🔧 Maintenance
+
+- **tokens:** Regenerate design tokens for v12.0.3 ([b56896db](https://github.com/FaserF/repo-template/commit/b56896db))
+
+### 🔄 CI / CD
+
+- **release:** Fall back from npm ci to npm install for HA frontend build (match reusable-ci-core) ([e32bb595](https://github.com/FaserF/repo-template/commit/e32bb595))
+
 ## 12.0.3 (2026-12-26)
 
 ### 🔄 CI / CD
