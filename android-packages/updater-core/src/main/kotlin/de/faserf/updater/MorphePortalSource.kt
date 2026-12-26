@@ -23,6 +23,7 @@ data class MorpheCatalogApp(
     val updatedAt: String,
     val downloadUrl: String,
     val changelog: String = "",
+    val appId: String = "",
 )
 
 data class MorpheCatalogResult(
@@ -34,9 +35,9 @@ data class MorpheCatalogResult(
 )
 
 /**
- * Client for the centralized AutoMorph Portal (`templates/morphe-portal`).
+ * Client for the centralized AutoMorph Portal (`templates/morphe-portal`) and integrated Hub API.
  * Supports typed `/api/v1/catalog.json`, CI run polling (`/api/runs`),
- * rebuild dispatch (`POST /api/run`), and token-authenticated APK downloads.
+ * rebuild dispatch (`POST /api/v1/morphe/run` with `/api/run` fallback), and token-authenticated APK downloads.
  */
 class MorphePortalSource(
     private val client: OkHttpClient = UpdateRepository.defaultClient(),
@@ -88,25 +89,43 @@ class MorphePortalSource(
         targetApps: String = "",
         forceFullRebuild: Boolean = false,
         skipDeploy: Boolean = true,
+        appId: String = "",
+        useHubApi: Boolean? = null,
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         runCatching {
             val base = portalBaseUrl.trim().trimEnd('/')
+            require(base.startsWith("http://") || base.startsWith("https://")) {
+                "Invalid Morphe portal URL"
+            }
+            val (hubUrl, legacyUrl) = resolveRebuildUrls(base)
+            val candidates = when (useHubApi) {
+                true -> listOf(hubUrl)
+                false -> listOf(legacyUrl)
+                null -> listOf(hubUrl, legacyUrl)
+            }
             val payload = JSONObject()
+                .put("app_id", appId.trim())
                 .put("target_apps", targetApps.trim())
                 .put("force_full_rebuild", forceFullRebuild)
                 .put("skip_deploy", skipDeploy)
                 .toString()
-            val req = Request.Builder()
-                .url("$base/api/run")
-                .applyAuth(feedToken)
-                .post(payload.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .build()
-            client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful && resp.code != 202) {
-                    error("Morphe rebuild trigger HTTP ${resp.code}")
+            val mediaType = "application/json; charset=utf-8".toMediaType()
+            for ((idx, url) in candidates.withIndex()) {
+                val req = Request.Builder()
+                    .url(url)
+                    .applyAuth(feedToken)
+                    .post(payload.toRequestBody(mediaType))
+                    .build()
+                val succeeded = client.newCall(req).execute().use { resp ->
+                    when {
+                        resp.isSuccessful || resp.code == 202 -> true
+                        resp.code == 404 && idx < candidates.lastIndex -> false
+                        else -> error("Morphe rebuild trigger HTTP ${resp.code}")
+                    }
                 }
-                true
+                if (succeeded) return@runCatching true
             }
+            error("Morphe rebuild trigger HTTP 404")
         }
     }
 
@@ -119,6 +138,23 @@ class MorphePortalSource(
     }
 
     companion object {
+        internal fun resolveRebuildUrls(portalBaseUrl: String): Pair<String, String> {
+            val clean = portalBaseUrl.trim().trimEnd('/')
+            val marker = "/api/v1/morphe"
+            val markerIdx = clean.indexOf(marker)
+            val isMorpheSubPath = markerIdx >= 0 &&
+                (markerIdx + marker.length == clean.length || clean[markerIdx + marker.length] == '/')
+            return if (isMorpheSubPath) {
+                val prefix = clean.substring(0, markerIdx).trimEnd('/')
+                "$prefix$marker/run" to "$prefix/api/run"
+            } else {
+                "$clean$marker/run" to "$clean/api/run"
+            }
+        }
+
+        private fun JSONObject.optNonBlank(key: String): String =
+            if (isNull(key)) "" else optString(key).trim()
+
         fun parseCatalogJson(raw: String, portalBaseUrl: String): MorpheCatalogResult {
             val base = portalBaseUrl.trimEnd('/')
             val root = JSONObject(raw)
@@ -126,31 +162,36 @@ class MorphePortalSource(
             val apps = buildList {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
-                    val appName = o.optString("app_name")
+                    val appName = o.optNonBlank("name").ifBlank { o.optNonBlank("app_name") }
                     if (appName.isBlank()) continue
-                    val knownPkg = BuiltInUpdateCatalog.KNOWN_MORPHE_APPS[appName.lowercase()]?.second.orEmpty()
-                    val pkg = o.optString("package_name").ifBlank { knownPkg }
-                    val rawDl = o.optString("download_url")
+                    val appId = o.optNonBlank("app_id")
+                    val legacyName = o.optNonBlank("app_name").lowercase()
+                    val knownPkg = BuiltInUpdateCatalog.KNOWN_MORPHE_APPS[appName.lowercase()]?.second
+                        ?: BuiltInUpdateCatalog.KNOWN_MORPHE_APPS[legacyName]?.second
+                        .orEmpty()
+                    val pkg = o.optNonBlank("package_name").ifBlank { knownPkg }
+                    val rawDl = o.optNonBlank("download_url").ifBlank { o.optNonBlank("url") }
                     val absDl = when {
                         rawDl.startsWith("http://") || rawDl.startsWith("https://") -> rawDl
                         rawDl.startsWith("/") -> "$base$rawDl"
                         else -> ""
                     }
-                    val ver = o.optString("version_name").ifBlank { o.optString("version") }
+                    val ver = o.optNonBlank("version_name").ifBlank { o.optNonBlank("version") }
                     add(
                         MorpheCatalogApp(
                             appName = appName,
                             packageName = pkg,
-                            source = o.optString("source"),
-                            arch = o.optString("arch", "arm64-v8a"),
+                            source = o.optNonBlank("source"),
+                            arch = o.optNonBlank("arch").ifBlank { "arm64-v8a" },
                             versionName = ver,
                             versionCode = o.optLong("version_code", 0L),
-                            apkName = o.optString("apk"),
+                            apkName = o.optNonBlank("apk"),
                             sizeBytes = o.optLong("size", 0L),
-                            sha256 = o.optString("sha256"),
-                            updatedAt = o.optString("updated_at"),
+                            sha256 = o.optNonBlank("sha256"),
+                            updatedAt = o.optNonBlank("updated_at"),
                             downloadUrl = absDl,
-                            changelog = o.optString("changelog"),
+                            changelog = o.optNonBlank("changelog"),
+                            appId = appId,
                         ),
                     )
                 }
