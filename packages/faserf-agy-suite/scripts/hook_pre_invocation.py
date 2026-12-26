@@ -22,6 +22,7 @@ from config_store import load_config, save_config  # noqa: E402
 from prompt_optimizer import optimize_prompt  # noqa: E402
 
 _USER_REQ_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.S)
+_RELAY_SLASH_RE = re.compile(r"(?<!\S)(/relay-(?:omniroute|paseo|agx|off))(?!\S)", re.I)
 _TRIVIAL_RE = re.compile(
     r"^(?:/(?:toggle|status|reload|debug|compact|fleet|fswarm|help|clear|suite-settings)\b|"
     r"(?:yes|no|ok|okay|ja|nein|weiter|proceed|continue|approved?|lgtm|thanks?|danke|done)[\s!.?]*$|"
@@ -59,20 +60,23 @@ def _extract_prompt(payload: dict[str, Any]) -> str:
 
 
 def _handle_relay_slash(prompt: str, cfg: dict[str, Any]) -> str | None:
-    low = prompt.strip().lower()
-    if low.startswith("/relay-omniroute"):
+    matches = _RELAY_SLASH_RE.findall(prompt)
+    if not matches:
+        return None
+    token = matches[-1].lower()
+    if token == "/relay-omniroute":
         cfg["modules"]["relay"]["mode"] = "omniroute"
         save_config(cfg)
         return "[faserf-agy-suite] Emergency Relay enabled -> OmniRoute (all prompts forwarded via omniroute-relay)."
-    if low.startswith("/relay-paseo"):
+    if token == "/relay-paseo":
         cfg["modules"]["relay"]["mode"] = "paseo"
         save_config(cfg)
         return "[faserf-agy-suite] Emergency Relay enabled -> Paseo (all prompts forwarded via paseo-relay)."
-    if low.startswith("/relay-agx"):
+    if token == "/relay-agx":
         cfg["modules"]["relay"]["mode"] = "agx"
         save_config(cfg)
         return "[faserf-agy-suite] Emergency Relay enabled -> AGX (all prompts forwarded via gemini-web relay)."
-    if low.startswith("/relay-off"):
+    if token == "/relay-off":
         cfg["modules"]["relay"]["mode"] = "off"
         save_config(cfg)
         return "[faserf-agy-suite] Emergency Relay disabled -> normal host model resumed."

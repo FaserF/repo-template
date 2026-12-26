@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       mode:
-        description: "Review mode ('audit-only' or 'autofix')"
+        description: "Review mode ('audit-only', 'autofix', 'grill-critical', 'live-sync-audit', 'autopilot', 'deep-sharded', or 'confirm-plan')"
         type: string
         default: "audit-only"
       pillars:

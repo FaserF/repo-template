@@ -150,7 +150,8 @@ def discover_ssh_hosts(*, include_ssh_config: bool = True) -> list[dict[str, Any
             entry["fallback_hosts"] = fb
 
     for alias, entry in by_alias.items():
-        entry["is_self"] = is_self_target(alias, cfg)
+        extras = (entry.get("ssh_host", ""), entry.get("hostname", ""), *(entry.get("fallback_hosts") or ()))
+        entry["is_self"] = is_self_target(alias, cfg, extra_targets=extras)
 
     return list(by_alias.values())
 

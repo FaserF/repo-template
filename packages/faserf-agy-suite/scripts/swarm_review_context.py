@@ -283,6 +283,11 @@ def _pillar_extra_evidence(root: Path, profile: dict[str, Any], pillar: str, sig
             f"Workflows ({len(wfs)}): {', '.join(wfs[:24])} | "
             f"src={sig.get('src_files', 0)} tests={sig.get('test_files', 0)} ratio={sig.get('test_ratio', 0)}"
         )
+        wf_dir = root / ".github" / "workflows"
+        if wf_dir.is_dir():
+            for wf in sorted(wf_dir.glob("*.y*ml"))[:6]:
+                lines_wf = wf.read_text(encoding="utf-8", errors="replace").splitlines()[:45]
+                extra.append(f"--- .github/workflows/{wf.name} ---\n" + "\n".join(lines_wf))
     elif pillar == "ui-ux-motion":
         extra.append(
             f"UI files={sig.get('ui_files', 0)} has_motion={sig.get('has_motion')} "
