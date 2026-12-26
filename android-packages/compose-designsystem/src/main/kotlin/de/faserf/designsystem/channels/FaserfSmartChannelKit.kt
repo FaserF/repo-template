@@ -144,7 +144,6 @@ fun SmartChannelEditorialCard(
             .background(bgColor)
             .border(borderStroke, shape)
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
-            .focusable(enabled = enabled)
             .clickable(enabled = enabled, onClick = onClick),
     ) {
         Box(

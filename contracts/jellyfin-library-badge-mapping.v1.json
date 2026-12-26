@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "jellyfin-library-badge-mapping.v1",
+  "description": "Canonical SSoT mapping Jellyfin/Emby library names to display badge labels across repo-template, smarthome-launcher (Continue Watching, Wallpaper Carousel, Media Hub), and jellyfin-streamhub Newsletter.",
+  "default_rules": [
+    { "library": "Serien", "badge": "Jellyfin" },
+    { "library": "Filme", "badge": "Jellyfin" }
+  ],
+  "fallback_when_unknown": "Jellyfin",
+  "unmatched_policy": "exact_library_name",
+  "case_sensitive": false,
+  "separators": ["\n", "\r", ";", ","],
+  "rule_operators": ["=", "->"]
+}

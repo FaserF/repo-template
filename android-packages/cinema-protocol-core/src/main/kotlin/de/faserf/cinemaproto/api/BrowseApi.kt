@@ -35,7 +35,9 @@ class BrowseApi(
             .getOrDefault(emptyMap())
         val out = LinkedHashMap<String, String>(items.size)
         for (item in items) {
-            val lookupId = item.seriesId?.takeIf { it.isNotBlank() } ?: item.id
+            val lookupId = item.seriesId?.takeIf { it.isNotBlank() }
+                ?: item.seasonId?.takeIf { it.isNotBlank() }
+                ?: item.id
             val cached = libraryNameCache[lookupId]
             if (!cached.isNullOrBlank()) {
                 out[item.id] = cached
@@ -125,7 +127,7 @@ class BrowseApi(
             if (options.fields.isNotEmpty()) put("Fields", options.fields.joinToString(","))
         }
         val json = transport.getJsonObject("/Users/${transport.userId}/Items", query)
-        val items = parseItems(json)
+        val items = enrichWithLibraryNames(parseItems(json))
         return PagedResult(
             items = items,
             totalRecordCount = json.optIntOrNull("TotalRecordCount") ?: items.size,
@@ -274,7 +276,7 @@ class BrowseApi(
             if (merged.fields.isNotEmpty()) put("Fields", merged.fields.joinToString(","))
         }
         val json = transport.getJsonObject("/Users/${transport.userId}/Items", query)
-        val items = parseItems(json)
+        val items = enrichWithLibraryNames(parseItems(json))
         return PagedResult(
             items = items,
             totalRecordCount = json.optIntOrNull("TotalRecordCount") ?: items.size,
