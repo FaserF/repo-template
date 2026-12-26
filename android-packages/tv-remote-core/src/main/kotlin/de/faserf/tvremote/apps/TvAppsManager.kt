@@ -75,7 +75,7 @@ class TvAppsManager(
         if (!confirmedByUser) {
             return Result.failure(IllegalStateException("User confirmation required before uninstalling ${app.packageName}."))
         }
-        return transport.shell("pm uninstall --user 0 ${app.packageName}").mapCatching { res ->
+        return transport.shell("pm uninstall ${app.packageName}").mapCatching { res ->
             if (!res.combined.contains("Success", ignoreCase = true)) {
                 error("Uninstall failed: ${res.combined}")
             }

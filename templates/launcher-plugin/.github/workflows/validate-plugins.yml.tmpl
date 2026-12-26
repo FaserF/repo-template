@@ -1,0 +1,17 @@
+name: Validate Plugin Repository (v2.0)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  plugins:
+    uses: FaserF/repo-template/.github/workflows/reusable-plugins.yml@v12.0.0
+    with:
+      plugins_dir: "plugins"
+      check_changelog_cache: false
+      validate_examples: false

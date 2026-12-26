@@ -1,21 +1,34 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.integration
 
-/** Supported first-grade integrations in the FaserF ecosystem. */
-enum class IntegrationId(val slug: String, val supportsStandalone: Boolean, val supportsHaPanel: Boolean) {
-    TAILSCALE("tailscale", supportsStandalone = true, supportsHaPanel = false),
-    FINANCE_HUB("finance_hub", supportsStandalone = false, supportsHaPanel = true),
-    OPENWRT("openwrt", supportsStandalone = false, supportsHaPanel = true),
-    SHIELD_DNS("shielddns", supportsStandalone = true, supportsHaPanel = true),
-    AEGIS_BOT("aegisbot", supportsStandalone = true, supportsHaPanel = true),
-    PAPERLESS_NGX("paperless_ngx", supportsStandalone = true, supportsHaPanel = false),
-    SEERR("seerr", supportsStandalone = true, supportsHaPanel = false),
-    JELLYFIN("jellyfin", supportsStandalone = true, supportsHaPanel = false),
-    DBF("dbf", supportsStandalone = true, supportsHaPanel = false),
-    PRIVATE_DNS("private_dns", supportsStandalone = true, supportsHaPanel = false),
-    GEMINI("gemini", supportsStandalone = true, supportsHaPanel = false),
-    VIRTUAL_ANDROID("virtual_android", supportsStandalone = true, supportsHaPanel = false),
-    MAIL_HUB("mail_hub", supportsStandalone = false, supportsHaPanel = true),
+/** Supported first-grade integrations in the FaserF ecosystem with canonical plugin & feature IDs. */
+enum class IntegrationId(
+    val slug: String,
+    val supportsStandalone: Boolean,
+    val supportsHaPanel: Boolean,
+    val pluginSlug: String = slug,
+    val featureId: String = slug,
+) {
+    TAILSCALE("tailscale", supportsStandalone = true, supportsHaPanel = false, pluginSlug = "tailscale", featureId = "tailscale"),
+    FINANCE_HUB("finance_hub", supportsStandalone = false, supportsHaPanel = true, pluginSlug = "finance-hub", featureId = "finance"),
+    OPENWRT("openwrt", supportsStandalone = false, supportsHaPanel = true, pluginSlug = "openwrt", featureId = "openwrt"),
+    SHIELD_DNS("shielddns", supportsStandalone = true, supportsHaPanel = true, pluginSlug = "shielddns", featureId = "shielddns"),
+    AEGIS_BOT("aegisbot", supportsStandalone = true, supportsHaPanel = true, pluginSlug = "aegisbot", featureId = "aegisbot"),
+    PAPERLESS_NGX("paperless_ngx", supportsStandalone = true, supportsHaPanel = false, pluginSlug = "paperless", featureId = "paperless"),
+    SEERR("seerr", supportsStandalone = true, supportsHaPanel = false, pluginSlug = "seerr", featureId = "seerr"),
+    JELLYFIN("jellyfin", supportsStandalone = true, supportsHaPanel = false, pluginSlug = "jellyfin", featureId = "jellyfin"),
+    DBF("dbf", supportsStandalone = true, supportsHaPanel = false, pluginSlug = "dbf-transit", featureId = "dbf"),
+    PRIVATE_DNS("private_dns", supportsStandalone = true, supportsHaPanel = false, pluginSlug = "private-dns", featureId = "private_dns"),
+    GEMINI("gemini", supportsStandalone = true, supportsHaPanel = false, pluginSlug = "google-home", featureId = "gemini"),
+    VIRTUAL_ANDROID("virtual_android", supportsStandalone = true, supportsHaPanel = false, pluginSlug = "virtual-android", featureId = "virtual_android"),
+    MAIL_HUB("mail_hub", supportsStandalone = false, supportsHaPanel = true, pluginSlug = "ha-mail-hub-notify", featureId = "mail_hub"),
+    ;
+
+    fun storeUrl(siteUrl: String = "https://faserf.github.io/smarthome-launcher"): String =
+        "${siteUrl.trimEnd('/')}/store/$pluginSlug/"
+
+    fun myUrl(siteUrl: String = "https://faserf.github.io/smarthome-launcher"): String =
+        "${siteUrl.trimEnd('/')}/my/?redirect=plugin&slug=$pluginSlug"
 }
 
 enum class ConnectionMode {

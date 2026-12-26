@@ -70,7 +70,7 @@ class HaLiveStateRepositoryTest {
                 .put(JSONObject().put("entity_id", "switch.disabled_one").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Disabled")))
                 .put(JSONObject().put("entity_id", "switch.node_route_0").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Route"))),
         )
-        assertEquals(listOf("light.visible", "switch.node_route_0"), repo.state.value.entities.map { it.entityId })
+        assertEquals(listOf("switch.node_route_0", "light.visible"), repo.state.value.entities.map { it.entityId })
         assertEquals("Wohnzimmer", repo.state.value.entities.first { it.entityId == "light.visible" }.areaName)
 
         repo.setExclusionConfig(listOf("switch.*_route_*"), includeHidden = false)

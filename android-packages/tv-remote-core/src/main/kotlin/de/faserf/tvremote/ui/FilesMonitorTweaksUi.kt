@@ -113,6 +113,13 @@ internal fun FilesTabUi(
                             )
                         }
                         OutlinedButton(
+                            onClick = callbacks.onUploadFileToTv,
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Upload", fontSize = 12.sp, maxLines = 1)
+                        }
+                        OutlinedButton(
                             onClick = callbacks.onScreenshot,
                             shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                             modifier = Modifier.weight(1f),
@@ -267,6 +274,9 @@ internal fun FilesTabUi(
                 Text(file.name, color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${file.path} • ${formatFileSize(file.sizeBytes)}", color = FaserfDarkColors.TextMuted, fontSize = 12.sp)
                 Spacer(Modifier.height(4.dp))
+                val lower = file.name.lowercase()
+                val isMedia = lower.endsWith(".mp4") || lower.endsWith(".mkv") || lower.endsWith(".mov") ||
+                    lower.endsWith(".mp3") || lower.endsWith(".flac") || lower.endsWith(".wav")
                 if (isApk) {
                     Button(
                         onClick = {
@@ -281,10 +291,34 @@ internal fun FilesTabUi(
                         Text(stringResource(R.string.tvr_action_install_tv), fontWeight = FontWeight.SemiBold)
                     }
                 }
+                if (isMedia) {
+                    Button(
+                        onClick = {
+                            selectedFile = null
+                            callbacks.onOpenMediaOnTv(file, true)
+                        },
+                        shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Icon(Icons.Rounded.Movie, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Play on TV (Media Hub)", fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            selectedFile = null
+                            callbacks.onOpenMediaOnTv(file, false)
+                        },
+                        shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                    ) {
+                        Text("Open with VLC", fontWeight = FontWeight.SemiBold)
+                    }
+                }
                 OutlinedButton(
                     onClick = {
                         selectedFile = null
-                        callbacks.onFileClick(file)
+                        callbacks.onSaveFileToPhone(file)
                     },
                     shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                     modifier = Modifier.fillMaxWidth().height(48.dp),

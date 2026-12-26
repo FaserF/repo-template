@@ -110,7 +110,7 @@ function isLocalRef(ref) {
   if (!ref) return false;
   const trimmed = ref.trim();
   if (!trimmed) return false;
-  return !/^(?:https?:|\/\/|data:|blob:|mailto:|tel:|javascript:|#)/i.test(trimmed);
+  return !/^(?:https?:|\/\/|data:|blob:|mailto:|tel:|javascript:|faserf-app:|smarthome-launcher:|web\+smarthome:|#)/i.test(trimmed);
 }
 
 function resolvesInDist(rawRef, currentHtmlRel, redirectSources) {

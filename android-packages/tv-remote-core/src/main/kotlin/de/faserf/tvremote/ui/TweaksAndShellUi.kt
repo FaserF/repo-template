@@ -74,7 +74,10 @@ internal fun HomeLauncherSwitcherCard(
                 Icon(Icons.Rounded.Home, contentDescription = null, tint = FaserfEcoAccents.App.accentTextDark, modifier = Modifier.size(20.dp))
                 Text(stringResource(R.string.tvr_home_launcher_switcher), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
-            state.launcherPresets.forEachIndexed { idx, preset ->
+            state.launcherPresets.forEach { preset ->
+                val isCurrent = !preset.isBuiltInRestore &&
+                    state.currentHomePackage.isNotBlank() &&
+                    state.currentHomePackage.equals(preset.packageName, ignoreCase = true)
                 GlassSurface(tier = tier, shape = RoundedCornerShape(TvRemoteDesignTokens.GroupRadius), fill = FaserfDarkColors.Surface2) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -84,7 +87,7 @@ internal fun HomeLauncherSwitcherCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(preset.name, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (idx == 0 && !preset.isBuiltInRestore) {
+                                if (isCurrent) {
                                     Box(modifier = Modifier.background(FaserfDarkColors.OkSoft, RoundedCornerShape(TvRemoteDesignTokens.PillRadius)).padding(horizontal = 7.dp, vertical = 2.dp)) {
                                         Text(stringResource(R.string.tvr_current_launcher), color = FaserfDarkColors.Ok, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     }
@@ -100,6 +103,13 @@ internal fun HomeLauncherSwitcherCard(
                         }
                     }
                 }
+            }
+            Button(
+                onClick = callbacks.onInstallSmartHomeDefault,
+                shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Install & Set SmartHome Launcher Default", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -413,6 +423,11 @@ private fun SystemAndVitalsContent(
                     ) {
                         Text(state.shellOutput, color = FaserfDarkColors.Ok, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                     }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = callbacks.onStopShell, modifier = Modifier.weight(1f)) { Text("Stop", fontSize = 11.sp) }
+                    OutlinedButton(onClick = { callbacks.onCopyShell(state.shellOutput) }, modifier = Modifier.weight(1f)) { Text("Copy", fontSize = 11.sp) }
+                    OutlinedButton(onClick = callbacks.onReportIssue, modifier = Modifier.weight(1f)) { Text("Report Issue", fontSize = 11.sp) }
                 }
             }
         }

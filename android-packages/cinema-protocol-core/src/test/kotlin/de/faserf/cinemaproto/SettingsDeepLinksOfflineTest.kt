@@ -126,6 +126,11 @@ class SettingsDeepLinksOfflineTest {
         assertEquals(FaserfDeepLink.Store(tab = "official"), FaserfDeepLinks.parse("faserf-app://store/official"))
         assertEquals(FaserfDeepLink.Store(tab = "studio"), FaserfDeepLinks.parse("faserf-app://store?tab=studio"))
         assertEquals("faserf-app://store/github", FaserfDeepLinks.build(FaserfDeepLink.Store(tab = "github")))
+        assertEquals(FaserfDeepLink.Store(tab = "official", pluginSlug = "homeassistant"), FaserfDeepLinks.parse("faserf-app://store/plugin/homeassistant"))
+        assertEquals(
+            FaserfDeepLink.Store(tab = "github", installRepoUrl = "https://github.com/example/my-plugin"),
+            FaserfDeepLinks.parse("faserf-app://store/install-repo?url=https%3A%2F%2Fgithub.com%2Fexample%2Fmy-plugin"),
+        )
 
         val videoPlay = FaserfDeepLinks.parse("faserf-app://video/play?videoId=dQw4w9WgXcQ&startMs=15000")
         assertEquals(FaserfDeepLink.VideoPlay(videoId = "dQw4w9WgXcQ", startMs = 15_000L), videoPlay)

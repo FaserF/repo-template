@@ -115,10 +115,10 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
         <label for="wt-my-gen-type">Target Type</label>
         <select id="wt-my-gen-type" class="wt-my-select" data-my-gen-type>
           <option value="plugin">Plugin Detail</option>
+          <option value="install_repo">Install Custom Repo</option>
           <option value="store">Store Hub</option>
           <option value="audio">Audio Extension</option>
           <option value="app">Virtual App / Surface</option>
-          <option value="docs">Documentation Page</option>
         </select>
       </div>
       <div class="wt-my-field">
@@ -191,6 +191,18 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
         webStoreFallback = `${basePrefix}/docs/`.replace(/\/+/g, "/");
         pwaHash = `#${e}`;
         label = `Open ${target}`;
+      } else if (redirect === "install_repo") {
+        const rawRepo = params.get("url") || params.get("repo") || "";
+        const normRepo = /^[\w.-]+\/[\w.-]+$/.test(rawRepo.trim())
+          ? `https://github.com/${rawRepo.trim()}`
+          : cleanUrl(rawRepo);
+        if (normRepo) {
+          const e = encodeURIComponent(normRepo);
+          nativePath = `store/install-repo?url=${e}`;
+          webStoreFallback = `${basePrefix}/store/?tab=custom&repo=${encodeURIComponent(rawRepo.trim())}`.replace(/\/+/g, "/");
+          pwaHash = `#plugins?install_repo=${e}`;
+          label = `Install ${rawRepo.replace(/^https?:\/\/github\.com\//i, "")}`;
+        }
       } else if (redirect === "docs" && slug) {
         const e = encodeURIComponent(slug);
         nativePath = `store/plugin/${e}`;
@@ -298,7 +310,7 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
     const updateGen = () => {
       const type = genType?.value || "plugin";
       const val = (genVal?.value || "").trim();
-      const paramKey = type === "audio" ? "id" : type === "app" ? "target" : type === "store" ? "tab" : "slug";
+      const paramKey = type === "audio" ? "id" : type === "app" ? "target" : type === "store" ? "tab" : type === "install_repo" ? "repo" : "slug";
       const url = `${siteUrl.replace(/\/+$/, "")}/my/?redirect=${encodeURIComponent(type)}${val ? `&${paramKey}=${encodeURIComponent(val)}` : ""}`;
       const badge = `[![Open in ${siteTitle}](https://img.shields.io/badge/Open%20in-${encodeURIComponent(siteTitle.replace(/\s+/g, "%20"))}-0284c7?style=for-the-badge)](${url})`;
       if (genOut) genOut.value = badge;

@@ -10,32 +10,42 @@ import (
 )
 
 var mutableTags = map[string]bool{
-	"latest":   true,
-	"main":     true,
-	"master":   true,
-	"edge":     true,
-	"nightly":  true,
-	"snapshot": true,
-	"canary":   true,
-	"dev":      true,
+	"latest":           true,
+	"main":             true,
+	"master":           true,
+	"edge":             true,
+	"nightly":          true,
+	"snapshot":         true,
+	"canary":           true,
+	"dev":              true,
+	"up to date":       true,
+	"update available": true,
+	"unknown":          true,
 }
 
 var (
-	reBracketMeta  = regexp.MustCompile(`\s*[(\[].*?[)\]]`)
-	reVariant      = regexp.MustCompile(`(?i)-(alpine|slim|bookworm|bullseye|jammy|noble)$`)
-	rePrefixVerGo  = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9._-]*?)-v?(\d+\..*)`)
-	reDevSHA       = regexp.MustCompile(`(?i)^dev-[0-9a-f]{4,}$`)
-	reCoreSplit    = regexp.MustCompile(`^(\d+(?:\.\d+)*)(.*)$`)
-	reToken        = regexp.MustCompile(`[0-9]+|[a-zA-Z]+`)
-	reSplitDelim   = regexp.MustCompile(`[._-]+`)
-	stageAliases   = map[string]string{"a": "alpha", "b": "beta"}
-	stageRank      = map[string]int{"dev": 0, "alpha": 1, "beta": 2, "rc": 3, "post": 5}
+	reMutableSuffix = regexp.MustCompile(`(?i)[-_](?:latest|nightly|edge|canary|snapshot)$`)
+	reBracketMeta   = regexp.MustCompile(`\s*[(\[].*?[)\]]`)
+	reVariant       = regexp.MustCompile(`(?i)-(alpine|slim|bookworm|bullseye|jammy|noble)$`)
+	rePrefixVerGo   = regexp.MustCompile(`^([a-zA-Z][a-zA-Z0-9._-]*?)-v?(\d+\..*)`)
+	reDevSHA        = regexp.MustCompile(`(?i)^dev-[0-9a-f]{4,}$`)
+	reCoreSplit     = regexp.MustCompile(`^(\d+(?:\.\d+)*)(.*)$`)
+	reToken         = regexp.MustCompile(`[0-9]+|[a-zA-Z]+`)
+	reSplitDelim    = regexp.MustCompile(`[._-]+`)
+	stageAliases    = map[string]string{"a": "alpha", "b": "beta"}
+	stageRank       = map[string]int{"dev": 0, "alpha": 1, "beta": 2, "rc": 3, "post": 5}
 )
 
-// IsMutableTag reports whether tag is a moving branch/alias tag.
+// IsMutableTag reports whether tag is a moving branch/channel alias or status placeholder.
 func IsMutableTag(tag string) bool {
 	t := strings.ToLower(strings.TrimSpace(tag))
-	return t != "" && mutableTags[t]
+	if t == "" {
+		return false
+	}
+	if mutableTags[t] {
+		return true
+	}
+	return reMutableSuffix.MatchString(t)
 }
 
 // IsDevSHA reports whether version is a dev-<sha> tag ordered by published_at.
@@ -187,6 +197,14 @@ func comparePre(a, b []preToken) int {
 			return -1
 		}
 		if !ia.isNum && ib.isNum {
+			return 1
+		}
+		ra, oka := stageRank[ia.str]
+		rb, okb := stageRank[ib.str]
+		if oka && okb && ra != rb {
+			if ra < rb {
+				return -1
+			}
 			return 1
 		}
 		if ia.str < ib.str {

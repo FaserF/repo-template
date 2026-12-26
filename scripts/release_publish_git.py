@@ -19,6 +19,7 @@ RELEASE_STAMP_PATTERNS: tuple[str, ...] = (
     "packages/*/package.json",
     "packages/*/pyproject.toml",
     "config.yaml",
+    "app-identity.json",
     "VERSION",
     "Cargo.toml",
     "CHANGELOG.md",
@@ -58,6 +59,36 @@ def _stage_existing_paths(patterns: tuple[str, ...]) -> list[str]:
     return files
 
 
+def _sync_identity_and_stage() -> None:
+    if not pathlib.Path("app-identity.json").is_file():
+        return
+    sync_script = pathlib.Path("/tmp/fleet-scripts/sync_project_identity.py")
+    if not sync_script.is_file():
+        return
+    flags = ["--root", ".", "--json"]
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        flags.append("--metadata-only")
+    proc = subprocess.run(
+        [sys.executable, str(sync_script), *flags],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        return
+    import json
+
+    try:
+        payload = json.loads(proc.stdout.strip() or "{}")
+    except json.JSONDecodeError:
+        return
+    changed = [str(p) for p in payload.get("changed") or [] if pathlib.Path(str(p)).is_file()]
+    if changed:
+        subprocess.run(["git", "add", "--", *changed], check=True)
+
+
 def cmd_git_bump_tag(write_gh_output: Callable[..., None]) -> int:
     target_ver = os.environ["TARGET_VER"]
     target_tag = os.environ["TARGET_TAG"]
@@ -71,6 +102,7 @@ def cmd_git_bump_tag(write_gh_output: Callable[..., None]) -> int:
         subprocess.run([sys.executable, str(upd), target_ver], check=False)
     _git_identity()
     _stage_existing_paths(RELEASE_STAMP_PATTERNS)
+    _sync_identity_and_stage()
     if (
         subprocess.run(["git", "diff", "--staged", "--quiet"], check=False).returncode
         != 0
@@ -146,6 +178,7 @@ def cmd_post_dev_bump() -> int:
     _stage_existing_paths(
         tuple(p for p in RELEASE_STAMP_PATTERNS if p != "CHANGELOG.md")
     )
+    _sync_identity_and_stage()
     if (
         subprocess.run(["git", "diff", "--staged", "--quiet"], check=False).returncode
         != 0

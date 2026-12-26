@@ -167,7 +167,7 @@ data class PluginManifest(
     val slug: String,
     val name: String,
     val version: String,
-    val schemaVersion: String = "1.0",
+    val schemaVersion: String = "2.0",
     val author: String = "",
     val description: String = "",
     val url: String = "",
@@ -259,7 +259,7 @@ data class PluginManifest(
     }
 
     companion object {
-        val SUPPORTED_SCHEMA_VERSIONS: Set<String> = setOf("1.0", "2.0")
+        val SUPPORTED_SCHEMA_VERSIONS: Set<String> = setOf("2.0")
 
         fun fromJson(obj: JSONObject): PluginManifest {
             val builtin = obj.optBoolean("builtin", false)
@@ -298,7 +298,7 @@ data class PluginManifest(
                 slug = obj.getString("slug"),
                 name = obj.optCleanString("name") ?: obj.getString("slug"),
                 version = obj.optCleanString("version") ?: "0.0.0",
-                schemaVersion = obj.optCleanString("schema_version") ?: "1.0",
+                schemaVersion = obj.optCleanString("schema_version") ?: "2.0",
                 author = obj.optCleanString("author").orEmpty(),
                 description = obj.optCleanString("description").orEmpty(),
                 url = obj.optCleanString("url").orEmpty(),
@@ -354,7 +354,7 @@ data class PluginRepositoryIndex(
     val name: String,
     val url: String,
     val maintainer: String = "",
-    val schemaVersion: String = "1.0",
+    val schemaVersion: String = "2.0",
     val channels: List<String> = listOf("stable"),
     val audioExtensionsIndex: String? = null,
     val plugins: List<PluginRepositoryEntry> = emptyList(),

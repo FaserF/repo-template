@@ -320,6 +320,12 @@
     border-radius: 10px; border: 1px solid var(--faserf-border); background: var(--faserf-bg); color: var(--faserf-text);
     resize: vertical;
   }
+  .wt-store-docs-html { font-size: 0.94rem; line-height: 1.6; color: var(--faserf-text); }
+  .wt-store-docs-html h2, .wt-store-docs-html h3, .wt-store-docs-html h4 { margin: 1.2rem 0 0.5rem; color: var(--faserf-text); }
+  .wt-store-docs-html a { color: var(--faserf-accent-text); }
+  .wt-store-docs-html code { font-family: var(--faserf-font-mono); font-size: 0.85em; padding: 0.1rem 0.35rem; border-radius: 5px; background: var(--faserf-surface-2); }
+  .wt-store-md-pre { overflow-x: auto; padding: 0.85rem; border-radius: 12px; background: var(--faserf-bg); border: 1px solid var(--faserf-border); }
+  .wt-store-docs-html blockquote { margin: 0.8rem 0; padding: 0.6rem 0.9rem; border-left: 3px solid var(--faserf-accent); background: var(--faserf-surface-2); border-radius: 0 8px 8px 0; color: var(--faserf-text-muted); }
   .wt-store-empty {
     padding: 2rem; text-align: center; border-radius: var(--faserf-radius-lg, 18px);
     border: 1px dashed var(--faserf-border); color: var(--faserf-text-muted);

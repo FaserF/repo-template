@@ -255,6 +255,38 @@ internal fun TvVitalsExpressiveCard(state: TvRemoteUiState, tier: FaserfGlassTie
                     Text(osLine, color = FaserfDarkColors.TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+            if (state.hardwareFacts.connectedPeripherals.isNotEmpty()) {
+                Text(
+                    text = "Peripherals: " + state.hardwareFacts.connectedPeripherals.take(5).joinToString(" • "),
+                    color = FaserfDarkColors.TextMuted,
+                    fontSize = 11.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (state.appStats.isNotEmpty()) {
+                Text("Top Apps (CPU / RAM / Net)", color = FaserfDarkColors.TextMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                state.appStats.take(8).forEach { app ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = app.label.ifBlank { app.packageName.substringAfterLast(".") },
+                            color = FaserfDarkColors.Text,
+                            fontSize = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = "${"%.1f".format(app.cpuPercent)}% • ${app.ramMb} MB",
+                            color = FaserfDarkColors.TextMuted,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+            }
         }
     }
 }

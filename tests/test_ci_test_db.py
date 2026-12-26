@@ -50,7 +50,7 @@ def test_detect_pgvector_required_variants(tmp_path: Path) -> None:
 def test_build_pythonpath_includes_backend(monkeypatch) -> None:
     monkeypatch.delenv("PYTHONPATH", raising=False)
     parts = backend._build_pythonpath().split(os.pathsep)
-    assert parts[:3] == [".", "backend", "scripts"]
+    assert parts[:4] == [".", "backend", "server", "scripts"]
     assert "packages/faserf-update-core/src" in parts
 
 

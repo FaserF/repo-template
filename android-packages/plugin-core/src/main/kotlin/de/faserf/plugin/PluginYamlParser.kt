@@ -49,7 +49,7 @@ object PluginYamlParser {
             .filter { it.isNotEmpty() }
             .distinct()
 
-        val schemaVersion = root.string("schema_version") ?: "1.0"
+        val schemaVersion = root.string("schema_version") ?: "2.0"
         require(schemaVersion in PluginManifest.SUPPORTED_SCHEMA_VERSIONS) {
             "Plugin '$slug' uses unsupported schema_version '$schemaVersion' (expected one of ${PluginManifest.SUPPORTED_SCHEMA_VERSIONS.joinToString()})"
         }
@@ -152,7 +152,7 @@ object PluginYamlParser {
             name = obj.optCleanString("name") ?: "Plugin Repository",
             url = obj.optCleanString("url").orEmpty(),
             maintainer = obj.optCleanString("maintainer").orEmpty(),
-            schemaVersion = obj.optCleanString("schema_version") ?: "1.0",
+            schemaVersion = obj.optCleanString("schema_version") ?: "2.0",
             channels = obj.optJSONArray("channels").toStringList().ifEmpty { listOf("stable") },
             audioExtensionsIndex = obj.optCleanString("audio_extensions_index"),
             plugins = entries,

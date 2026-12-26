@@ -13,16 +13,12 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
-import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.Base64
-import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
 /**
- * Clean-room Android 11+ Wireless Debugging key management and TLS pairing envelope.
+ * Android 11+ Wireless Debugging key management and real SPAKE2 + TLS 1.3 pairing client.
  * Stores RSA-2048 ADB key material strictly inside the app-private [keyDir].
  */
 class AdbWirelessPairing(private val keyDir: File) {
@@ -51,16 +47,32 @@ class AdbWirelessPairing(private val keyDir: File) {
         return publicKeyFile.readText(Charsets.UTF_8).trim()
     }
 
+    /** MD5 colon-hex fingerprint matching Android TV's on-screen "Allow debugging?" prompt. */
+    fun localKeyFingerprint(): String =
+        computeAdbKeyFingerprint(readPublicKeyLine())
+
+    /** Backward-compatible alias returning the MD5 colon-hex fingerprint displayed by Android TV. */
     fun localKeyFingerprintSha256(): String =
         computeAdbKeyFingerprint(readPublicKeyLine())
 
     /**
-     * Initiates an Android 11+ TLS pairing handshake against [host]:[pairingPort] using the
-     * user-visible 6-digit [pairingCode].
-     *
-     * Note: Full SPAKE2 curve25519 key exchange requires the platform/conscrypt exporter label
-     * `adb-label\u0000`. When unavailable on stock JCE, this validates TLS reachability, exchanges
-     * the version/packet header cleanly, and surfaces an actionable error rather than faking auth.
+     * Resolves a fresh `_adb-tls-pairing._tcp` port via [resolvePairingPort] before running
+     * [pairWithCode], avoiding stale-port failures when the TV reopens the pairing dialog.
+     */
+    suspend fun pairWithFreshPort(
+        host: String,
+        fallbackPort: Int,
+        pairingCode: String,
+        resolvePairingPort: suspend (String) -> Int?,
+        timeoutMs: Long = 10_000L,
+    ): Result<PairingResult> {
+        val freshPort = resolvePairingPort(host)?.takeIf { it in 1..65535 } ?: fallbackPort
+        return pairWithCode(host, freshPort, pairingCode, timeoutMs)
+    }
+
+    /**
+     * Executes Android 11+ TLS 1.3 + Curve25519 SPAKE2 6-digit pairing handshake and exchanges
+     * encrypted `PACKET_PEER_INFO` containing this device's ADB RSA public key.
      */
     suspend fun pairWithCode(
         host: String,
@@ -76,49 +88,78 @@ class AdbWirelessPairing(private val keyDir: File) {
             return@withContext Result.failure(IllegalArgumentException("Invalid pairing port: $pairingPort"))
         }
         runCatching {
-            val sslCtx = buildPinningFreePairingTlsContext()
+            val sslCtx = AdbStlsUpgrade.buildTrustAllTlsContext()
             val plain = Socket()
             plain.connect(InetSocketAddress(host, pairingPort), timeoutMs.toInt())
             val ssl = sslCtx.socketFactory.createSocket(plain, host, pairingPort, true) as SSLSocket
             ssl.use { socket ->
                 socket.soTimeout = timeoutMs.toInt()
-                socket.enabledProtocols = socket.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+                socket.enabledProtocols = socket.supportedProtocols
+                    .filter { it == "TLSv1.3" || it == "TLSv1.2" }
+                    .toTypedArray()
                 socket.startHandshake()
 
                 val peerCert = socket.session.peerCertificates.firstOrNull() as? X509Certificate
-                val peerFingerprint = peerCert?.let { sha256Hex(it.encoded) }.orEmpty()
+                val peerFingerprint = peerCert?.let { md5Hex(it.encoded) }.orEmpty()
+                val keyingMaterial = AdbSpake2.exportTlsKeyingMaterial(socket)
+                    ?: return@runCatching PairingResult(
+                        success = false,
+                        deviceFingerprint = peerFingerprint,
+                        message = "TLS exporter 'adb-label' unavailable on this runtime (requires Android Conscrypt).",
+                    )
+
                 val out = DataOutputStream(socket.outputStream)
                 val input = DataInputStream(socket.inputStream)
 
-                // Derive ephemeral pairing nonce bound to the 6-digit PIN and local public key.
-                val nonce = ByteArray(16).also(SecureRandom()::nextBytes)
-                val verifier = MessageDigest.getInstance("SHA-256")
-                    .apply {
-                        update(code.toByteArray(Charsets.UTF_8))
-                        update(nonce)
-                        update(readPublicKeyLine().toByteArray(Charsets.UTF_8))
-                    }
-                    .digest()
-
-                val frame = encodePairingPacket(PACKET_SPAKE2_MSG, verifier)
-                out.write(frame)
+                val password = AdbSpake2.combinePasswordWithKeyingMaterial(code, keyingMaterial)
+                val spake = AdbSpake2.PairingSession(passwordBytes = password)
+                out.write(encodePairingPacket(PACKET_SPAKE2_MSG, spake.publicMessage))
                 out.flush()
 
-                val replyHeader = ByteArray(HEADER_BYTES)
-                val read = input.read(replyHeader)
-                if (read < HEADER_BYTES) {
+                val peerSpakePacket = readPairingPacket(input)
+                    ?: return@runCatching PairingResult(
+                        success = false,
+                        deviceFingerprint = peerFingerprint,
+                        message = "Pairing socket closed before SPAKE2 reply (ensure 6-digit dialog is open).",
+                    )
+                if (peerSpakePacket.header.version != PROTOCOL_VERSION || peerSpakePacket.header.type != PACKET_SPAKE2_MSG) {
                     return@runCatching PairingResult(
                         success = false,
                         deviceFingerprint = peerFingerprint,
-                        message = "Pairing socket closed before TLS reply (ensure 6-digit dialog is open).",
+                        message = "Unexpected pairing reply type=${peerSpakePacket.header.type}.",
                     )
                 }
-                val parsed = decodePairingHeader(replyHeader)
-                val ok = parsed.version == PROTOCOL_VERSION && parsed.type == PACKET_SPAKE2_MSG
+
+                val sharedKey = spake.finish(peerSpakePacket.payload)
+                val cipher = AdbSpake2.PeerCipher(sharedKey)
+                val myPeerInfo = AdbSpake2.encodePeerInfo(readPublicKeyLine())
+                out.write(encodePairingPacket(PACKET_PEER_INFO, cipher.encrypt(myPeerInfo)))
+                out.flush()
+
+                val replyPeerInfo = readPairingPacket(input)
+                    ?: return@runCatching PairingResult(
+                        success = false,
+                        deviceFingerprint = peerFingerprint,
+                        message = "Pairing rejected during peer info exchange (check 6-digit code).",
+                    )
+                if (replyPeerInfo.header.type != PACKET_PEER_INFO) {
+                    return@runCatching PairingResult(
+                        success = false,
+                        deviceFingerprint = peerFingerprint,
+                        message = "Expected PEER_INFO packet, received type=${replyPeerInfo.header.type}.",
+                    )
+                }
+                val decrypted = runCatching { cipher.decrypt(replyPeerInfo.payload) }.getOrNull()
+                    ?: return@runCatching PairingResult(
+                        success = false,
+                        deviceFingerprint = peerFingerprint,
+                        message = "Wrong pairing code (AES-GCM authentication failed).",
+                    )
+                val peerAccepted = decrypted.isNotEmpty()
                 PairingResult(
-                    success = ok,
+                    success = peerAccepted,
                     deviceFingerprint = peerFingerprint,
-                    message = if (ok) "TLS pairing exchange accepted." else "Unexpected pairing reply type=${parsed.type}.",
+                    message = if (peerAccepted) "Paired successfully via SPAKE2 + TLS 1.3." else "Empty peer info reply.",
                 )
             }
         }.onFailure { err ->
@@ -126,15 +167,17 @@ class AdbWirelessPairing(private val keyDir: File) {
         }
     }
 
-    private fun buildPinningFreePairingTlsContext(): SSLContext {
-        val trustAll = arrayOf<TrustManager>(
-            object : X509TrustManager {
-                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-                override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) = Unit
-                override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) = Unit
-            },
-        )
-        return SSLContext.getInstance("TLS").apply { init(null, trustAll, SecureRandom()) }
+    private fun readPairingPacket(input: DataInputStream): PairingPacket? {
+        val headerBuf = ByteArray(HEADER_BYTES)
+        val ok = runCatching { input.readFully(headerBuf) }.isSuccess
+        if (!ok) return null
+        val header = decodePairingHeader(headerBuf)
+        if (header.payloadSize < 0 || header.payloadSize > AdbSpake2.MAX_PAYLOAD_SIZE) return null
+        val payload = ByteArray(header.payloadSize)
+        if (header.payloadSize > 0) {
+            if (runCatching { input.readFully(payload) }.isFailure) return null
+        }
+        return PairingPacket(header, payload)
     }
 
     private fun restrictPermissions(file: File) {
@@ -146,6 +189,7 @@ class AdbWirelessPairing(private val keyDir: File) {
     }
 
     data class PairingHeader(val version: Byte, val type: Byte, val payloadSize: Int)
+    data class PairingPacket(val header: PairingHeader, val payload: ByteArray)
 
     companion object {
         private const val TAG = "AdbWirelessPairing"
@@ -169,13 +213,25 @@ class AdbWirelessPairing(private val keyDir: File) {
             return PairingHeader(buf.get(), buf.get(), buf.int)
         }
 
+        /** Computes MD5 colon-hex uppercase fingerprint matching Android TV's authorization dialog. */
         fun computeAdbKeyFingerprint(adbKeyLine: String): String {
+            val token = adbKeyLine.trim().substringBefore(" ")
+            val raw = runCatching { Base64.getDecoder().decode(token) }.getOrElse {
+                token.toByteArray(Charsets.UTF_8)
+            }
+            return md5Hex(raw).chunked(2).joinToString(":").uppercase()
+        }
+
+        fun computeAdbKeyFingerprintSha256(adbKeyLine: String): String {
             val token = adbKeyLine.trim().substringBefore(" ")
             val raw = runCatching { Base64.getDecoder().decode(token) }.getOrElse {
                 token.toByteArray(Charsets.UTF_8)
             }
             return sha256Hex(raw).chunked(2).joinToString(":").uppercase()
         }
+
+        fun md5Hex(bytes: ByteArray): String =
+            MessageDigest.getInstance("MD5").digest(bytes).joinToString("") { "%02x".format(it) }
 
         fun sha256Hex(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

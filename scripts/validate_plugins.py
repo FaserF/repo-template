@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""Centralized strict Plugin Standard v2.0 validator (zero external deps, no v1.0 compat)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any
+
+REQUIRED_PLUGIN_FILES = (
+    "config.yaml", "DOCS.md", "README.md", "icon.svg",
+    "translations/en.yaml", "translations/de.yaml",
+)
+SUPPORTED_SCHEMA_VERSION = "2.0"
+VALID_KINDS = frozenset({
+    "virtual_app", "audio_provider", "media_provider",
+    "interface", "system_feature", "hybrid", "autonomous_assistant",
+    "notification_source", "update_source",
+})
+VALID_PLATFORMS = frozenset({"android_tv", "android_phone", "windows", "web"})
+VALID_AVAILABILITY = frozenset({"core_os", "default_on", "opt_in"})
+VALID_PRESETS = frozenset({"minimal_standalone", "default", "faserf_default"})
+VALID_PLATFORM_CAPABILITIES = frozenset({"native", "remote_relay", "unsupported"})
+VALID_FACETS = frozenset({
+    "home_shelves", "virtual_app", "audio_provider",
+    "media_provider", "connector_interface", "search_provider",
+    "notification_assistant", "notification_source", "update_source",
+})
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _parse_scalar(raw: str) -> Any:
+    val = raw.strip()
+    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+        return val[1:-1]
+    low = val.lower()
+    if low == "true":
+        return True
+    if low == "false":
+        return False
+    if val == "[]":
+        return []
+    try:
+        return int(val)
+    except ValueError:
+        return val
+
+
+def parse_simple_yaml(text: str) -> dict[str, Any]:
+    """Parse nested maps and string lists for config.yaml and translation files."""
+    lines = [
+        (len(raw) - len(raw.lstrip(" ")), raw.strip())
+        for raw in text.splitlines()
+        if raw.strip() and not raw.lstrip().startswith("#")
+    ]
+    root: dict[str, Any] = {}
+    stack: list[tuple[int, Any]] = [(-1, root)]
+    for idx, (indent, line) in enumerate(lines):
+        while len(stack) > 1 and indent <= stack[-1][0]:
+            stack.pop()
+        parent = stack[-1][1]
+        if line.startswith("- "):
+            if not isinstance(parent, list):
+                raise ValueError(f"Unexpected list item: {line}")
+            parent.append(_parse_scalar(line[2:]))
+            continue
+        if ":" not in line:
+            raise ValueError(f"Invalid YAML line: {line}")
+        key, rest = line.split(":", 1)
+        key, rest = key.strip(), rest.strip()
+        if rest == "":
+            is_list = (
+                idx + 1 < len(lines)
+                and lines[idx + 1][0] > indent
+                and lines[idx + 1][1].startswith("- ")
+            )
+            child: Any = [] if is_list else {}
+            parent[key] = child
+            stack.append((indent, child))
+        else:
+            parent[key] = _parse_scalar(rest)
+    return root
+
+
+def _leaf_keys(node: dict[str, Any], prefix: str = "") -> set[str]:
+    keys: set[str] = set()
+    for k, v in node.items():
+        path = f"{prefix}.{k}" if prefix else k
+        if isinstance(v, dict):
+            keys.update(_leaf_keys(v, path))
+        else:
+            keys.add(path)
+    return keys
+
+
+def _validate_svg(path: Path, errors: list[str]) -> None:
+    try:
+        root = ET.fromstring(path.read_text(encoding="utf-8"))
+    except (ET.ParseError, OSError) as exc:
+        errors.append(f"{path}: invalid SVG ({exc})")
+        return
+    if not root.tag.endswith("svg"):
+        errors.append(f"{path}: root element is '{root.tag}', expected svg")
+
+
+def _validate_v2_metadata(label: str, data: dict[str, Any], errors: list[str]) -> None:
+    kind = data.get("kind")
+    if kind not in VALID_KINDS:
+        errors.append(f"{label}: invalid kind {kind!r} (expected one of {sorted(VALID_KINDS)})")
+
+    platforms = data.get("platforms")
+    if not isinstance(platforms, list) or not platforms:
+        errors.append(f"{label}: platforms must be a non-empty list")
+    else:
+        invalid = [p for p in platforms if p not in VALID_PLATFORMS]
+        if invalid:
+            errors.append(f"{label}: invalid platform(s) {invalid}")
+        if len(set(platforms)) != len(platforms):
+            errors.append(f"{label}: duplicate entries in platforms {platforms}")
+
+    facets = data.get("facets")
+    if not isinstance(facets, list):
+        errors.append(f"{label}: facets must be a list")
+    else:
+        invalid_f = [f for f in facets if f not in VALID_FACETS]
+        if invalid_f:
+            errors.append(f"{label}: invalid facet(s) {invalid_f}")
+
+    if not isinstance(data.get("default_enabled"), bool):
+        errors.append(f"{label}: default_enabled must be a boolean")
+
+    availability = data.get("availability", "default_on")
+    if availability not in VALID_AVAILABILITY:
+        errors.append(f"{label}: invalid availability {availability!r}")
+    preset_defaults = data.get("preset_defaults")
+    if availability == "opt_in" and not isinstance(preset_defaults, dict):
+        errors.append(f"{label}: opt_in plugins must define preset_defaults mapping")
+    elif preset_defaults is not None:
+        if not isinstance(preset_defaults, dict):
+            errors.append(f"{label}: preset_defaults must be a mapping")
+        else:
+            bad_p = sorted(set(preset_defaults) - VALID_PRESETS)
+            if bad_p:
+                errors.append(f"{label}: unknown preset_defaults key(s) {bad_p}")
+            if availability == "opt_in" and set(preset_defaults) != VALID_PRESETS:
+                errors.append(f"{label}: opt_in preset_defaults must cover {sorted(VALID_PRESETS)}")
+            for pk, pv in preset_defaults.items():
+                if not isinstance(pv, bool):
+                    errors.append(f"{label}: preset_defaults.{pk} must be a boolean")
+
+    plat_caps = data.get("platform_capabilities")
+    if plat_caps is not None:
+        if not isinstance(plat_caps, dict):
+            errors.append(f"{label}: platform_capabilities must be a mapping")
+        else:
+            for pk, pv in plat_caps.items():
+                if pk not in VALID_PLATFORMS:
+                    errors.append(f"{label}: invalid platform_capabilities key {pk!r}")
+                if pv not in VALID_PLATFORM_CAPABILITIES:
+                    errors.append(f"{label}: invalid platform_capabilities.{pk} value {pv!r}")
+
+    if data.get("core_protected") is True and data.get("removable") is True:
+        errors.append(f"{label}: core_protected=true cannot set removable=true")
+    if availability == "default_on" and data.get("default_enabled") is False:
+        errors.append(f"{label}: availability='default_on' conflicts with default_enabled=false")
+
+
+def validate_plugin_bundle(
+    pdir: Path,
+    slug: str,
+    errors: list[str],
+    *,
+    known_slugs: set[str] | None = None,
+    require_js: bool = False,
+) -> dict[str, Any]:
+    """Validate a single Plugin Standard v2.0 directory."""
+    if not SLUG_RE.match(slug):
+        errors.append(f"{slug}: invalid slug (must match {SLUG_RE.pattern})")
+    if not pdir.is_dir():
+        errors.append(f"{slug}: missing plugin directory {pdir}")
+        return {}
+    for rel in REQUIRED_PLUGIN_FILES:
+        if not (pdir / rel).is_file():
+            errors.append(f"{slug}: missing required file '{rel}'")
+    icon_file = pdir / "icon.svg"
+    if icon_file.is_file():
+        _validate_svg(icon_file, errors)
+
+    cfg_file = pdir / "config.yaml"
+    if not cfg_file.is_file():
+        return {}
+    try:
+        cfg = parse_simple_yaml(cfg_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        errors.append(f"{slug}/config.yaml: {exc}")
+        return {}
+
+    sv = str(cfg.get("schema_version", ""))
+    if sv != SUPPORTED_SCHEMA_VERSION:
+        errors.append(f"{slug}/config.yaml: schema_version must be '{SUPPORTED_SCHEMA_VERSION}' (got {sv!r}; v1.0 unsupported)")
+    _validate_v2_metadata(f"{slug}/config.yaml", cfg, errors)
+
+    options = cfg.get("options") if isinstance(cfg.get("options"), dict) else {}
+    if isinstance(cfg.get("default_enabled"), bool) and "enabled" in options:
+        if bool(options["enabled"]) != cfg["default_enabled"]:
+            errors.append(f"{slug}/config.yaml: default_enabled conflicts with options.enabled")
+
+    for dep in cfg.get("requires_plugins", []) if isinstance(cfg.get("requires_plugins"), list) else []:
+        if known_slugs is not None and dep not in known_slugs:
+            errors.append(f"{slug}/config.yaml: unknown requires_plugins dependency {dep!r}")
+
+    engine = str(cfg.get("engine", "")).strip()
+    if (require_js or engine.startswith("js:")) and not (pdir / "plugin.js").is_file():
+        errors.append(f"{slug}: engine '{engine}' requires 'plugin.js'")
+
+    en_file, de_file = pdir / "translations/en.yaml", pdir / "translations/de.yaml"
+    if en_file.is_file() and de_file.is_file():
+        en_keys = _leaf_keys(parse_simple_yaml(en_file.read_text(encoding="utf-8")))
+        de_keys = _leaf_keys(parse_simple_yaml(de_file.read_text(encoding="utf-8")))
+        if en_keys != de_keys:
+            errors.append(f"{slug}: EN/DE translation mismatch (diff={sorted(en_keys ^ de_keys)})")
+        for opt_key in options:
+            if f"configuration.{opt_key}.name" not in en_keys:
+                errors.append(f"{slug}: missing translation configuration.{opt_key}.name")
+        for sec_key in cfg.get("secrets", []) if isinstance(cfg.get("secrets"), list) else []:
+            if f"secrets.{sec_key}.name" not in en_keys:
+                errors.append(f"{slug}: missing translation secrets.{sec_key}.name")
+    return cfg
+
+
+def validate_changelog_cache(plugins_dir: Path, known_slugs: set[str], errors: list[str]) -> None:
+    """Validate plugins/changelog-cache.json strictly against schema v2.0."""
+    cache_path = plugins_dir / "changelog-cache.json"
+    if not cache_path.is_file():
+        return
+    try:
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        errors.append(f"changelog-cache.json: invalid JSON ({exc})")
+        return
+    if not isinstance(cache, dict) or cache.get("schema_version") != SUPPORTED_SCHEMA_VERSION:
+        errors.append(f"changelog-cache.json: schema_version must be '{SUPPORTED_SCHEMA_VERSION}'")
+        return
+    cached_plugins = cache.get("plugins")
+    if not isinstance(cached_plugins, dict):
+        errors.append("changelog-cache.json: 'plugins' must be an object")
+        return
+    missing = sorted(s for s in known_slugs if s and s not in cached_plugins)
+    if missing:
+        errors.append(f"changelog-cache.json: missing plugin slug(s) {missing}")
+    raw_text = cache_path.read_text(encoding="utf-8").lower()
+    for marker in ("100.64.", "tailnet."):
+        if marker in raw_text:
+            errors.append(f"changelog-cache.json: forbidden private marker '{marker}' found")
+    for slug, meta in cached_plugins.items():
+        if not isinstance(meta, dict):
+            errors.append(f"changelog-cache.json[{slug}]: entry must be an object")
+            continue
+        for dk in ("updated_at", "created_at"):
+            val = str(meta.get(dk) or "")
+            if val and not ISO_DATE_RE.match(val):
+                errors.append(f"changelog-cache.json[{slug}].{dk}: invalid ISO date {val!r}")
+        entries = meta.get("changelog")
+        if not isinstance(entries, list):
+            errors.append(f"changelog-cache.json[{slug}].changelog: must be a list")
+
+
+def validate_plugins_dir(
+    plugins_dir: Path,
+    *,
+    required_slugs: list[str] | None = None,
+    validate_examples: bool = True,
+    require_changelog_cache: bool = False,
+) -> list[str]:
+    """Validate a Plugin Standard v2.0 repository directory."""
+    errors: list[str] = []
+    repo_file = plugins_dir / "repository.json"
+    if not repo_file.is_file():
+        return [f"Missing {repo_file}"]
+    try:
+        repo = json.loads(repo_file.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        return [f"Invalid repository.json: {exc}"]
+
+    for field in ("name", "url", "maintainer", "schema_version", "channels", "plugins"):
+        if field not in repo:
+            errors.append(f"repository.json missing field '{field}'")
+    if str(repo.get("schema_version", "")) != SUPPORTED_SCHEMA_VERSION:
+        errors.append(f"repository.json schema_version must be '{SUPPORTED_SCHEMA_VERSION}' (got {repo.get('schema_version')!r})")
+
+    entries = repo.get("plugins", [])
+    known_slugs = {str(e.get("slug", "")).strip() for e in entries if isinstance(e, dict)}
+    seen: set[str] = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        slug = str(entry.get("slug", "")).strip()
+        if slug in seen:
+            errors.append(f"repository.json duplicate plugin slug '{slug}'")
+        seen.add(slug)
+        _validate_v2_metadata(f"repository.json[{slug}]", entry, errors)
+        validate_plugin_bundle(plugins_dir / str(entry.get("path", slug)), slug, errors, known_slugs=known_slugs)
+
+    if required_slugs:
+        for req in required_slugs:
+            if req not in seen:
+                errors.append(f"repository.json missing required plugin '{req}'")
+        for child in sorted(plugins_dir.iterdir()):
+            if not child.is_dir() or child.name in {"examples", "audio-extensions"}:
+                continue
+            if (child / "config.yaml").is_file() and child.name not in seen:
+                errors.append(f"plugins/{child.name}: orphan plugin dir missing from repository.json")
+
+    if validate_examples and (plugins_dir / "examples").is_dir():
+        for child in sorted((plugins_dir / "examples").iterdir()):
+            if child.is_dir() and (child / "config.yaml").is_file():
+                cfg = validate_plugin_bundle(child, child.name, errors, known_slugs=known_slugs, require_js=True)
+                if cfg and cfg.get("builtin") is not False:
+                    errors.append(f"examples/{child.name}/config.yaml: must set builtin=false")
+
+    if require_changelog_cache and not (plugins_dir / "changelog-cache.json").is_file():
+        errors.append("Missing required changelog-cache.json")
+    validate_changelog_cache(plugins_dir, known_slugs, errors)
+    return errors
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Validate Plugin Standard v2.0 monorepo or custom plugin repo.")
+    parser.add_argument("--plugins-dir", type=Path, default=Path.cwd() / "plugins")
+    parser.add_argument("--required-slugs-file", type=Path, default=None)
+    parser.add_argument("--no-examples", action="store_true")
+    parser.add_argument("--require-changelog-cache", action="store_true")
+    args = parser.parse_args(argv)
+    required: list[str] | None = None
+    if args.required_slugs_file and args.required_slugs_file.is_file():
+        data = json.loads(args.required_slugs_file.read_text(encoding="utf-8"))
+        required = list(data) if isinstance(data, list) else list(data.get("required_slugs", []))
+    errors = validate_plugins_dir(
+        args.plugins_dir.resolve(),
+        required_slugs=required,
+        validate_examples=not args.no_examples,
+        require_changelog_cache=args.require_changelog_cache,
+    )
+    if errors:
+        for err in errors:
+            print(err, file=sys.stderr)
+        print(f"validate_plugins: FAILED ({len(errors)} error(s))", file=sys.stderr)
+        return 1
+    print(f"validate_plugins: OK ({args.plugins_dir.resolve()})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

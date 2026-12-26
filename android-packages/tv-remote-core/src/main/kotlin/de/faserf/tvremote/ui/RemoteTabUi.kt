@@ -104,10 +104,27 @@ internal fun RemoteTabUi(
                     mode = state.inputMode,
                     tier = tier,
                     onSwipeKey = { sendWithHaptic(it, heavy = false) },
-                    onTapOk = { sendWithHaptic(RemoteKey.DPAD_CENTER, heavy = true) },
-                    onLongPressMenu = { sendWithHaptic(RemoteKey.MENU, heavy = true) },
+                    onTapOk = {
+                        if (state.inputMode == InputPadMode.POINTER) {
+                            callbacks.onPointerEvent(de.faserf.tvremote.transport.PointerEvent.Tap())
+                        } else {
+                            sendWithHaptic(RemoteKey.DPAD_CENTER, heavy = true)
+                        }
+                    },
+                    onLongPressMenu = {
+                        if (state.inputMode == InputPadMode.POINTER) {
+                            callbacks.onPointerEvent(de.faserf.tvremote.transport.PointerEvent.LongPress())
+                        } else {
+                            sendWithHaptic(RemoteKey.MENU, heavy = true)
+                        }
+                    },
+                    onPointerEvent = callbacks.onPointerEvent,
                 )
-                InputPadMode.GAMEPAD -> ExpressiveGamepadCluster(tier = tier, onKey = { sendWithHaptic(it) })
+                InputPadMode.GAMEPAD -> ExpressiveGamepadCluster(
+                    tier = tier,
+                    onKey = { sendWithHaptic(it) },
+                    onGamepadEvent = callbacks.onGamepadEvent,
+                )
             }
         }
 

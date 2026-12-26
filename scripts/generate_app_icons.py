@@ -386,12 +386,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     identity = _load_identity(Path(args.identity)) if args.identity else {}
-    src = args.source or identity.get("iconSource")
+    logo_cfg = identity.get("logo") if isinstance(identity.get("logo"), dict) else {}
+    src = args.source or logo_cfg.get("source") or identity.get("iconSource")
     if not src:
-        raise ValueError("Provide --source or iconSource in --identity")
+        raise ValueError("Provide --source or iconSource / logo.source in --identity")
     app_name = args.name or identity.get("exeName", "app").removesuffix(".exe")
-    app_id = args.app_id or identity.get("appId", "de.faserf.app")
-    bg_color = args.bg_color or identity.get("backgroundColor", "#0B0E14")
+    app_id = args.app_id or identity.get("appId") or identity.get("packageId") or "de.faserf.app"
+    bg_color = args.bg_color or logo_cfg.get("backgroundColor") or identity.get("backgroundColor") or "#0B0E14"
     targets = (
         ALL_TARGETS
         if args.targets.strip().lower() == "all"

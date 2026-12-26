@@ -67,15 +67,61 @@ class TvLanScanner(private val context: Context) {
                 startMdns(MDNS_ADB_PAIRING)
                 startMdns(CompanionWsTransport.MDNS_SERVICE_TYPE)
 
-                val subnetPrefix = detectLocalIpv4SubnetPrefix()
-                if (subnetPrefix != null) {
-                    probeSubnet5555(subnetPrefix)
-                }
+                val subnetPrefixes = detectLocalIpv4SubnetPrefixes()
+                subnetPrefixes.forEach { prefix -> probeSubnet5555(prefix) }
                 delay(durationMs.coerceAtLeast(1_000L))
                 map.values.toList()
             } finally {
                 stopMdns()
                 _isScanning.value = false
+            }
+        }
+
+    /** Continuously rescans LAN & hotspot interfaces every [intervalMs] until cancelled. */
+    suspend fun startPeriodicRescan(
+        includeLoopback: Boolean = false,
+        intervalMs: Long = 10_000L,
+    ) {
+        while (true) {
+            scan(includeLoopback = includeLoopback, durationMs = intervalMs.coerceAtLeast(3_000L))
+            delay(500L)
+        }
+    }
+
+    /** Resolves a fresh `_adb-tls-pairing._tcp` port for [host] before 6-digit pairing. */
+    suspend fun resolveFreshPairingPort(host: String, timeoutMs: Long = 4_000L): Int? =
+        withContext(Dispatchers.IO) {
+            map[host]?.pairingPort?.let { return@withContext it }
+            startMdns(MDNS_ADB_PAIRING)
+            val deadline = System.currentTimeMillis() + timeoutMs
+            try {
+                while (System.currentTimeMillis() < deadline) {
+                    val found = map[host]?.pairingPort
+                    if (found != null) return@withContext found
+                    delay(200L)
+                }
+                null
+            } finally {
+                stopMdns()
+            }
+        }
+
+    /** Follows standby port changes on Android 11+ wireless debugging after TV wake. */
+    suspend fun followStandbyPort(host: String, lastKnownPort: Int, timeoutMs: Long = 3_500L): Int? =
+        withContext(Dispatchers.IO) {
+            if (probeTcp(host, lastKnownPort, 300)) return@withContext lastKnownPort
+            if (probeTcp(host, 5555, 300)) return@withContext 5555
+            startMdns(MDNS_ADB_CONNECT)
+            val deadline = System.currentTimeMillis() + timeoutMs
+            try {
+                while (System.currentTimeMillis() < deadline) {
+                    val discovered = map[host]?.adbPort
+                    if (discovered != null && probeTcp(host, discovered, 300)) return@withContext discovered
+                    delay(250L)
+                }
+                null
+            } finally {
+                stopMdns()
             }
         }
 
@@ -177,17 +223,19 @@ class TvLanScanner(private val context: Context) {
         }
     }
 
-    private fun detectLocalIpv4SubnetPrefix(): String? = runCatching {
+    private fun detectLocalIpv4SubnetPrefixes(): List<String> = runCatching {
         NetworkInterface.getNetworkInterfaces().toList()
             .filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>()
-            .firstOrNull { !it.isLoopbackAddress }
-            ?.hostAddress
-            ?.substringBeforeLast(".")
+            .flatMap { iface ->
+                iface.inetAddresses.toList()
+                    .filterIsInstance<Inet4Address>()
+                    .filter { !it.isLoopbackAddress }
+                    .mapNotNull { it.hostAddress?.substringBeforeLast(".") }
+            }
+            .distinct()
     }.onFailure { err ->
         FaserfLogger.w(TAG, "Subnet prefix detection failed: ${err.message}", err)
-    }.getOrNull()
+    }.getOrDefault(emptyList())
 
     private fun probeTcp(host: String, port: Int, timeoutMs: Int): Boolean =
         runCatching {

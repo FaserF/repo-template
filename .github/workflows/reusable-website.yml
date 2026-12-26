@@ -88,6 +88,10 @@ jobs:
             pages-template/src/preview
             frontend-template/astro-ui
             frontend-template/shared-tokens
+            scripts/project_identity.py
+            scripts/sync_project_identity.py
+            scripts/generate_app_icons.py
+            scripts/vector_drawable_raster.py
             scripts/validate_ui_contract.mjs
             scripts/test_ux_compliance.mjs
             scripts/test_ui_e2e.mjs
@@ -129,6 +133,15 @@ jobs:
           DEPLOY_TARGET: ${{ inputs.deploy_target }}
           REPO_FULL: ${{ github.repository }}
         run: |
+          if [ -f "$GITHUB_WORKSPACE/target-repo/app-identity.json" ] && [ -f "$GITHUB_WORKSPACE/template-repo/scripts/project_identity.py" ]; then
+            ID_JSON=$(python3 -c "import json, sys; sys.path.insert(0, sys.argv[1]); from project_identity import resolve_identity; from pathlib import Path; print(json.dumps(resolve_identity(Path(sys.argv[2]))))" "$GITHUB_WORKSPACE/template-repo/scripts" "$GITHUB_WORKSPACE/target-repo" || echo '{}')
+            if [ -z "$CUSTOM_DOMAIN" ]; then
+              CUSTOM_DOMAIN=$(python3 -c "import json, sys; print(json.loads(sys.argv[1]).get('customDomain', ''))" "$ID_JSON")
+            fi
+            if [ -z "$LIVE_URL" ]; then
+              LIVE_URL=$(python3 -c "import json, sys; print(json.loads(sys.argv[1]).get('pagesUrl', ''))" "$ID_JSON")
+            fi
+          fi
           REPO_NAME="${REPO_FULL#*/}"
           OWNER_LOWER="$(echo "${REPO_FULL%%/*}" | tr '[:upper:]' '[:lower:]')"
           if [ -n "$CUSTOM_DOMAIN" ] || [ "$DEPLOY_TARGET" = "cloudflare-pages" ]; then
@@ -160,6 +173,10 @@ jobs:
           INPUT_BASE_PATH: "/"
         run: |
           node scripts/ingest-website.mjs --source "$GITHUB_WORKSPACE/target-repo" --out "$PWD" --config-path "${{ inputs.config_path }}" --base-path "/"
+          if [ -f "$GITHUB_WORKSPACE/target-repo/app-identity.json" ] && [ -f "$GITHUB_WORKSPACE/template-repo/scripts/sync_project_identity.py" ]; then
+            python3 -c "import PIL" 2>/dev/null || pip install Pillow --quiet || true
+            python3 "$GITHUB_WORKSPACE/template-repo/scripts/sync_project_identity.py" --root "$GITHUB_WORKSPACE/target-repo" --website-public "$PWD/public"
+          fi
           npm run build
           rm -rf "$GITHUB_WORKSPACE/dist-cf"
           cp -r dist "$GITHUB_WORKSPACE/dist-cf"
@@ -180,6 +197,10 @@ jobs:
           INPUT_BASE_PATH: ${{ steps.meta.outputs.base_path }}
         run: |
           node scripts/ingest-website.mjs --source "$GITHUB_WORKSPACE/target-repo" --out "$PWD" --config-path "${{ inputs.config_path }}" --base-path "${{ steps.meta.outputs.base_path }}"
+          if [ -f "$GITHUB_WORKSPACE/target-repo/app-identity.json" ] && [ -f "$GITHUB_WORKSPACE/template-repo/scripts/sync_project_identity.py" ]; then
+            python3 -c "import PIL" 2>/dev/null || pip install Pillow --quiet || true
+            python3 "$GITHUB_WORKSPACE/template-repo/scripts/sync_project_identity.py" --root "$GITHUB_WORKSPACE/target-repo" --website-public "$PWD/public"
+          fi
           npm run build
           rm -rf "$GITHUB_WORKSPACE/dist-gh"
           cp -r dist "$GITHUB_WORKSPACE/dist-gh"

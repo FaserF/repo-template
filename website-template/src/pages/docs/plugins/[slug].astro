@@ -1,0 +1,37 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import type { StoreCatalogPayload } from "../../../lib/storeTypes";
+import { loadWebsiteConfig } from "../../../lib/config";
+
+export function getStaticPaths() {
+  const catalogPath = path.resolve(process.cwd(), "public", "store", "catalog.json");
+  if (!fs.existsSync(catalogPath)) return [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(catalogPath, "utf-8").replace(/^\uFEFF/, "")) as StoreCatalogPayload;
+    return (parsed.plugins || []).map((plugin) => ({ params: { slug: plugin.slug } }));
+  } catch {
+    return [];
+  }
+}
+
+const { slug } = Astro.params;
+const cfg = loadWebsiteConfig();
+const base = cfg.site.basePrefix || "";
+const target = `${base}/store/${slug}/`.replace(/\/+/g, "/");
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={target} />
+    <title>Redirecting to {slug}…</title>
+  </head>
+  <body>
+    <p>Redirecting to <a href={target}>{slug} in the Plugin Store</a>.</p>
+    <script is:inline define:vars={{ target }}>
+      window.location.replace(target);
+    </script>
+  </body>
+</html>

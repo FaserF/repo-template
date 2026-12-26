@@ -121,6 +121,13 @@ def get_file_version(manifest_path: str | None = None) -> str | None:
         )
         if m:
             return m.group(1)
+    if Path("app-identity.json").is_file():
+        try:
+            id_data = json.loads(Path("app-identity.json").read_text(encoding="utf-8"))
+            if isinstance(id_data, dict) and str(id_data.get("version") or "").strip():
+                return str(id_data["version"]).strip().lstrip("vV")
+        except (OSError, json.JSONDecodeError) as exc:
+            _ = exc
     if Path("VERSION").is_file():
         ver_txt = Path("VERSION").read_text(encoding="utf-8").strip().lstrip("vV")
         if ver_txt:
@@ -209,6 +216,26 @@ def write_version_files(
         )
         if new_cfg != cfg:
             Path("config.yaml").write_text(new_cfg, encoding="utf-8")
+    if Path("app-identity.json").is_file():
+        try:
+            id_path = Path("app-identity.json")
+            id_data = json.loads(id_path.read_text(encoding="utf-8"))
+            if isinstance(id_data, dict) and "version" in id_data:
+                id_changed = False
+                if id_data.get("version") != clean:
+                    id_data["version"] = clean
+                    id_changed = True
+                if isinstance(id_data.get("versionCode"), int) and not isinstance(id_data.get("versionCode"), bool):
+                    m_vc = re.match(r"^(\d+)\.(\d+)\.(\d+)", clean)
+                    if m_vc:
+                        new_code = int(m_vc.group(1)) * 100_000 + int(m_vc.group(2)) * 1_000 + int(m_vc.group(3))
+                        if new_code > 0 and id_data["versionCode"] != new_code:
+                            id_data["versionCode"] = new_code
+                            id_changed = True
+                if id_changed:
+                    id_path.write_text(json.dumps(id_data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        except (OSError, json.JSONDecodeError) as exc:
+            _ = exc
     if Path("VERSION").is_file():
         raw = Path("VERSION").read_text(encoding="utf-8")
         suffix = "\n" if raw.endswith("\n") else ""

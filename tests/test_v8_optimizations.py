@@ -85,8 +85,33 @@ def test_resolve_plan_reuses_green_ci_for_exact_sha(
     data = dict(
         line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines()
     )
-    assert data["run_ci_gate"] == "false"
+    # Normal push CI must NOT bypass full-tier + live-E2E stable release gate.
+    assert data["run_ci_gate"] == "true"
     assert data["effective_channel"] == "stable"
+
+    full_resp = io.BytesIO(
+        json.dumps(
+            {
+                "workflow_runs": [
+                    {
+                        "name": "CI",
+                        "path": ".github/workflows/ci.yml",
+                        "event": "schedule",
+                        "conclusion": "success",
+                        "run_number": 43,
+                    }
+                ]
+            }
+        ).encode("utf-8")
+    )
+    with patch("urllib.request.urlopen", return_value=full_resp):
+        assert release_packaging.cmd_resolve_plan() == 0
+
+    data_full = dict(
+        line.split("=", 1) for line in out_file.read_text(encoding="utf-8").splitlines()
+    )
+    assert data_full["run_ci_gate"] == "false"
+    assert data_full["effective_channel"] == "stable"
 
 
 def test_resolve_plan_force_full_ignores_green_ci(tmp_path: Path, monkeypatch) -> None:

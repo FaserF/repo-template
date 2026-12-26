@@ -66,6 +66,10 @@ class TvDebloatDevicesCatalog(
             FaserfLogger.w(TAG, "Using cached debloat catalog index.json (offline fallback).")
             return@withContext runCatching { parseIndexJson(cached) }
         }
+        val bundled = loadBundledResource("tvremote/index.json")
+        if (bundled != null) {
+            return@withContext runCatching { parseIndexJson(bundled) }
+        }
         Result.failure(fetched.exceptionOrNull() ?: IllegalStateException("Catalog index unavailable"))
     }
 
@@ -82,6 +86,10 @@ class TvDebloatDevicesCatalog(
         }
         if (cached.isNotBlank()) {
             return@withContext runCatching { parseProtectedJson(cached) }
+        }
+        val bundled = loadBundledResource("tvremote/protected.json")
+        if (bundled != null) {
+            return@withContext runCatching { parseProtectedJson(bundled) }
         }
         Result.success(ProtectedCatalogData())
     }
@@ -128,6 +136,13 @@ class TvDebloatDevicesCatalog(
         private const val KEY_PROTECTED_CACHE = "catalog_protected_json_v1"
         private const val KEY_DEVICE_PREFIX = "catalog_device_v1_"
 
+        private fun loadBundledResource(path: String): String? = runCatching {
+            TvDebloatDevicesCatalog::class.java.classLoader
+                ?.getResourceAsStream(path)
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() }
+        }.getOrNull()
+
         fun parseIndexJson(raw: String): List<CatalogDeviceEntry> {
             val root = JSONObject(raw)
             val arr = root.optJSONArray("devices") ?: JSONArray()
@@ -137,14 +152,29 @@ class TvDebloatDevicesCatalog(
                 val file = o.optString("file").trim()
                 if (id.isEmpty() || file.isEmpty()) return@mapNotNull null
                 val match = o.optJSONObject("match")
+                val reports = o.optJSONArray("reports")
+                val reportModels = mutableListOf<String>()
+                val reportDevices = mutableListOf<String>()
+                val reportMfrs = mutableListOf<String>()
+                if (reports != null) {
+                    for (r in 0 until reports.length()) {
+                        val rep = reports.optJSONObject(r) ?: continue
+                        rep.optString("model").trim().ifEmpty { null }?.let(reportModels::add)
+                        rep.optString("device").trim().ifEmpty { null }?.let(reportDevices::add)
+                        rep.optString("product").trim().ifEmpty { null }?.let(reportDevices::add)
+                        rep.optString("manufacturer").trim().ifEmpty { null }?.let(reportMfrs::add)
+                        reportDevices.addAll(rep.optJSONArray("codes").toStringList())
+                        reportModels.addAll(rep.optJSONArray("names").toStringList())
+                    }
+                }
                 CatalogDeviceEntry(
                     id = id,
                     name = o.optString("name", id),
                     file = file,
                     sha256 = o.optString("sha256"),
-                    matchModels = match.optStringList("model"),
-                    matchDevices = match.optStringList("device"),
-                    matchManufacturers = match.optStringList("manufacturer"),
+                    matchModels = (match.optStringList("model") + reportModels).distinct(),
+                    matchDevices = (match.optStringList("device") + match.optStringList("product") + reportDevices).distinct(),
+                    matchManufacturers = (match.optStringList("manufacturer") + reportMfrs).distinct(),
                     sdk = if (o.has("sdk") && !o.isNull("sdk")) o.optInt("sdk") else null,
                 )
             }

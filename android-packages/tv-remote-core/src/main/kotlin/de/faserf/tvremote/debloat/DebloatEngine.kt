@@ -126,13 +126,33 @@ class DebloatEngine(
                 message = "Explicit user confirmation required to uninstall user app $pkg.",
             )
         }
-        val cmd = "pm uninstall --user 0 $pkg"
+        val cmd = "pm uninstall $pkg"
         val res = transport.shell(cmd)
         val ok = res.isSuccess && res.getOrNull()?.combined?.contains("Success", ignoreCase = true) == true
         if (ok) {
             history.recordAction(tvId, HistoryActionType.UNINSTALL_USER_APP, pkg, label)
         }
         return DebloatActionResult(pkg, cmd, ok, message = res.getOrNull()?.combined ?: res.exceptionOrNull()?.message.orEmpty())
+    }
+
+    /** Batch disables non-hidden, unprotected packages with progress reporting and cancellation. */
+    suspend fun disableBatch(
+        tvId: String,
+        transport: TvTransport,
+        entries: List<DebloatAppEntry>,
+        isCancelled: () -> Boolean = { false },
+        onProgress: (completed: Int, total: Int, current: String) -> Unit = { _, _, _ -> },
+    ): List<DebloatActionResult> {
+        val hidden = getSeenGroupHidden(tvId)
+        val queue = entries.filterNot { it.group in hidden }
+        val results = mutableListOf<DebloatActionResult>()
+        queue.forEachIndexed { idx, app ->
+            if (isCancelled()) return results
+            onProgress(idx, queue.size, app.packageName)
+            results.add(disablePackage(tvId, transport, app.packageName, app.label))
+        }
+        onProgress(queue.size, queue.size, "")
+        return results
     }
 
     suspend fun enablePackage(

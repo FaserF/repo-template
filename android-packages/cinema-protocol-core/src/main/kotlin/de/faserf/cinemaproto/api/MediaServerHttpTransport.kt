@@ -6,7 +6,11 @@ import de.faserf.cinemaproto.common.buildMediaBrowserAuthHeader
 import de.faserf.cinemaproto.common.encodeQueryParam
 import de.faserf.cinemaproto.common.normalizeBaseUrl
 import de.faserf.cinemaproto.vault.MediaServerConfig
+import de.faserf.cinemaproto.vault.MediaServerKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -17,7 +21,8 @@ import org.json.JSONObject
 import java.io.IOException
 
 /**
- * Shared async OkHttp transport for Jellyfin & Emby REST endpoints with ordered base-URL failover.
+ * Shared async OkHttp transport for Jellyfin & Emby REST endpoints with dialect-aware auth,
+ * ordered base-URL failover, and concurrent endpoint racing.
  */
 class MediaServerHttpTransport(
     val config: MediaServerConfig,
@@ -34,6 +39,9 @@ class MediaServerHttpTransport(
     val currentBaseUrl: String
         get() = activeBaseUrl
 
+    val isEmby: Boolean
+        get() = config.kind == MediaServerKind.EMBY
+
     val userId: String
         get() = config.userId ?: throw IllegalStateException("Server ${config.id} is missing userId")
 
@@ -45,6 +53,14 @@ class MediaServerHttpTransport(
             clientVersion = clientVersion,
             token = config.token,
         )
+
+    /** Query parameter name used for token auth: `ApiKey` on Jellyfin 12+ vs `api_key` on Emby. */
+    val apiKeyQueryParam: String
+        get() = if (isEmby) "api_key" else "ApiKey"
+
+    /** WebSocket endpoint path: `/embywebsocket` on Emby vs `/socket` on Jellyfin. */
+    val webSocketPath: String
+        get() = if (isEmby) "/embywebsocket" else "/socket"
 
     fun buildUrl(path: String, query: Map<String, String?> = emptyMap(), baseUrl: String = activeBaseUrl): String {
         val cleanPath = if (path.startsWith("/")) path else "/$path"
@@ -63,11 +79,64 @@ class MediaServerHttpTransport(
             else -> "ws://$http"
         }
         val params = buildMap {
-            config.token?.let { put("api_key", it) }
+            config.token?.takeIf { it.isNotBlank() }?.let { put(apiKeyQueryParam, it) }
             put("deviceId", config.deviceId)
         }
         val query = params.entries.joinToString("&") { "${encodeQueryParam(it.key)}=${encodeQueryParam(it.value)}" }
-        return "$ws/socket?$query"
+        return "$ws$webSocketPath?$query"
+    }
+
+    /**
+     * Reports Emby/Jellyfin full client session capabilities (`POST /Sessions/Capabilities/Full`).
+     * Required on Emby before remote control commands arrive over `/embywebsocket`.
+     */
+    suspend fun postCapabilitiesFull(
+        playableMediaTypes: List<String> = listOf("Video", "Audio"),
+        supportedCommands: List<String> = listOf("PlayState", "Play", "Pause", "Seek", "DisplayMessage", "SetVolume"),
+    ): String {
+        val body = JSONObject().apply {
+            put("PlayableMediaTypes", JSONArray(playableMediaTypes))
+            put("SupportedCommands", JSONArray(supportedCommands))
+            put("SupportsMediaControl", true)
+            put("SupportsPersistentIdentifier", true)
+        }
+        return postJson("/Sessions/Capabilities/Full", body)
+    }
+
+    /**
+     * Races all configured base URLs concurrently against `/System/Info/Public` and promotes the fastest healthy URL.
+     */
+    suspend fun raceFastestBaseUrl(probePath: String = "/System/Info/Public"): String = coroutineScope {
+        val candidates = config.normalizedBaseUrls
+        if (candidates.isEmpty()) throw IllegalStateException("No baseUrls configured for server ${config.id}")
+        if (candidates.size == 1) {
+            activeBaseUrl = candidates.first()
+            return@coroutineScope activeBaseUrl
+        }
+        val deferreds = candidates.map { candidate ->
+            async(Dispatchers.IO) {
+                val url = buildUrl(probePath, emptyMap(), candidate)
+                val req = applyDialectHeaders(Request.Builder().url(url).get()).build()
+                runCatching {
+                    httpClient.newCall(req).execute().use { resp ->
+                        if (resp.isSuccessful) candidate else null
+                    }
+                }.getOrNull()
+            }
+        }
+        var winner: String? = null
+        val remaining = deferreds.toMutableList()
+        while (remaining.isNotEmpty() && winner == null) {
+            val (done, result) = select {
+                remaining.forEach { d -> d.onAwait { d to it } }
+            }
+            remaining.remove(done)
+            if (result != null) winner = result
+        }
+        remaining.forEach { it.cancel() }
+        val resolved = winner ?: activeBaseUrl.ifBlank { candidates.first() }
+        activeBaseUrl = resolved
+        resolved
     }
 
     suspend fun getJsonObject(path: String, query: Map<String, String?> = emptyMap()): JSONObject =
@@ -97,6 +166,22 @@ class MediaServerHttpTransport(
 
     suspend fun delete(path: String, query: Map<String, String?> = emptyMap()): String =
         executeWithFailover("DELETE", path, query, null)
+
+    private fun applyDialectHeaders(builder: Request.Builder): Request.Builder {
+        builder.header("Authorization", authHeader)
+        if (isEmby) {
+            builder.header("X-Emby-Authorization", authHeader)
+            config.token?.takeIf { it.isNotBlank() }?.let { token ->
+                builder.header("X-Emby-Token", token)
+                builder.header("X-MediaBrowser-Token", token)
+            }
+        } else {
+            config.token?.takeIf { it.isNotBlank() }?.let { token ->
+                builder.header("X-Emby-Token", token)
+            }
+        }
+        return builder
+    }
 
     private suspend fun executeWithFailover(
         method: String,
@@ -128,14 +213,7 @@ class MediaServerHttpTransport(
         var lastError: IOException? = null
         for (base in candidates) {
             val url = buildUrl(path, query, base)
-            val builder = Request.Builder()
-                .url(url)
-                .header("Authorization", authHeader)
-                .header("X-Emby-Authorization", authHeader)
-            config.token?.takeIf { it.isNotBlank() }?.let { token ->
-                builder.header("X-Emby-Token", token)
-                builder.header("X-MediaBrowser-Token", token)
-            }
+            val builder = applyDialectHeaders(Request.Builder().url(url))
             when (method) {
                 "GET" -> builder.get()
                 "POST" -> {
@@ -159,7 +237,6 @@ class MediaServerHttpTransport(
                     return@withContext bytes
                 }
             } catch (ex: CinemaHttpException) {
-                // Do not retry client errors (4xx) across failover URLs.
                 if (ex.statusCode in 400..499) throw ex
                 lastError = ex
             } catch (ex: IOException) {

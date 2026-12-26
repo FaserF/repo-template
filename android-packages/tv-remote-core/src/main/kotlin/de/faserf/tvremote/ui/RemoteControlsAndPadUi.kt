@@ -6,6 +6,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,14 +61,44 @@ import de.faserf.designsystem.tokens.FaserfEcoAccents
 import de.faserf.tvremote.R
 import de.faserf.tvremote.input.InputPadMode
 import de.faserf.tvremote.input.UhidPointerAndGamepad
+import de.faserf.tvremote.transport.GamepadEvent
+import de.faserf.tvremote.transport.PointerEvent
 import de.faserf.tvremote.transport.RemoteKey
 import kotlin.math.abs
+
+/** Reusable hold-to-repeat gesture modifier (350ms initial delay, 90ms repeat). */
+private fun Modifier.holdToRepeat(
+    enabled: Boolean = true,
+    initialDelayMs: Long = 350L,
+    repeatIntervalMs: Long = 90L,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onAction: () -> Unit,
+): Modifier = this.pointerInput(enabled) {
+    if (!enabled) return@pointerInput
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        onAction()
+        val repeatJob = scope.launch {
+            delay(initialDelayMs)
+            while (true) {
+                onAction()
+                delay(repeatIntervalMs)
+            }
+        }
+        try {
+            waitForUpOrCancellation()
+        } finally {
+            repeatJob.cancel()
+        }
+    }
+}
 
 @Composable
 internal fun CircularDpadWheel(
     onDirection: (RemoteKey) -> Unit,
     onCenter: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     Box(
         modifier = Modifier
             .size(224.dp)
@@ -74,27 +111,31 @@ internal fun CircularDpadWheel(
             .border(1.dp, FaserfDarkColors.BorderStrong.copy(alpha = 0.25f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        IconButton(
-            onClick = { onDirection(RemoteKey.DPAD_UP) },
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).size(56.dp),
+        Box(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp).size(56.dp).clip(CircleShape)
+                .holdToRepeat(scope = scope) { onDirection(RemoteKey.DPAD_UP) },
+            contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.KeyboardArrowUp, contentDescription = "Up", tint = FaserfDarkColors.Text, modifier = Modifier.size(34.dp))
         }
-        IconButton(
-            onClick = { onDirection(RemoteKey.DPAD_DOWN) },
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).size(56.dp),
+        Box(
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).size(56.dp).clip(CircleShape)
+                .holdToRepeat(scope = scope) { onDirection(RemoteKey.DPAD_DOWN) },
+            contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Down", tint = FaserfDarkColors.Text, modifier = Modifier.size(34.dp))
         }
-        IconButton(
-            onClick = { onDirection(RemoteKey.DPAD_LEFT) },
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp).size(56.dp),
+        Box(
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 10.dp).size(56.dp).clip(CircleShape)
+                .holdToRepeat(scope = scope) { onDirection(RemoteKey.DPAD_LEFT) },
+            contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Left", tint = FaserfDarkColors.Text, modifier = Modifier.size(34.dp))
         }
-        IconButton(
-            onClick = { onDirection(RemoteKey.DPAD_RIGHT) },
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(56.dp),
+        Box(
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(56.dp).clip(CircleShape)
+                .holdToRepeat(scope = scope) { onDirection(RemoteKey.DPAD_RIGHT) },
+            contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Right", tint = FaserfDarkColors.Text, modifier = Modifier.size(34.dp))
         }
@@ -129,6 +170,7 @@ internal fun InteractiveSwipeTouchpad(
     onSwipeKey: (RemoteKey) -> Unit,
     onTapOk: () -> Unit,
     onLongPressMenu: () -> Unit,
+    onPointerEvent: (PointerEvent) -> Unit = {},
 ) {
     var accX by remember { mutableFloatStateOf(0f) }
     var accY by remember { mutableFloatStateOf(0f) }
@@ -163,6 +205,11 @@ internal fun InteractiveSwipeTouchpad(
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
+                        if (mode == InputPadMode.POINTER) {
+                            lastSwipeHint = "PTR"
+                            onPointerEvent(PointerEvent.Move(dragAmount.x * 1.4f, dragAmount.y * 1.4f))
+                            return@detectDragGestures
+                        }
                         accX += dragAmount.x
                         accY += dragAmount.y
                         if (abs(accX) > abs(accY) && abs(accX) >= threshold) {
@@ -217,7 +264,12 @@ internal fun InteractiveSwipeTouchpad(
 }
 
 @Composable
-internal fun ExpressiveGamepadCluster(tier: FaserfGlassTier, onKey: (RemoteKey) -> Unit) {
+internal fun ExpressiveGamepadCluster(
+    tier: FaserfGlassTier,
+    onKey: (RemoteKey) -> Unit,
+    onGamepadEvent: (GamepadEvent) -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
     GlassSurface(
         tier = tier,
         shape = RoundedCornerShape(TvRemoteDesignTokens.CardRadius),
@@ -238,7 +290,18 @@ internal fun ExpressiveGamepadCluster(tier: FaserfGlassTier, onKey: (RemoteKey) 
                                 .clip(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
                                 .background(FaserfDarkColors.Surface3)
                                 .faserfFocus(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
-                                .clickable { onKey(spec.key) },
+                                .pointerInput(spec.key) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false)
+                                        onGamepadEvent(GamepadEvent(spec.key, pressed = true))
+                                        onKey(spec.key)
+                                        try {
+                                            waitForUpOrCancellation()
+                                        } finally {
+                                            scope.launch { onGamepadEvent(GamepadEvent(spec.key, pressed = false)) }
+                                        }
+                                    }
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(spec.label, color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -258,6 +321,7 @@ internal fun VolumePillRocker(
     onMute: () -> Unit,
     onVolUp: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     GlassSurface(
         tier = tier,
         shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
@@ -273,7 +337,7 @@ internal fun VolumePillRocker(
                     .weight(1f)
                     .height(48.dp)
                     .clip(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
-                    .clickable(enabled = enabled, onClick = onVolDown),
+                    .holdToRepeat(enabled = enabled, scope = scope, onAction = onVolDown),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -296,7 +360,7 @@ internal fun VolumePillRocker(
                     .weight(1f)
                     .height(48.dp)
                     .clip(RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
-                    .clickable(enabled = enabled, onClick = onVolUp),
+                    .holdToRepeat(enabled = enabled, scope = scope, onAction = onVolUp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
