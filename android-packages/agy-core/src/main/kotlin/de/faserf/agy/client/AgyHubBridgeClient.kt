@@ -4,8 +4,11 @@ package de.faserf.agy.client
 import de.faserf.network.FaserfHttpPool
 
 import de.faserf.agy.model.AgyAccountQuota
+import de.faserf.agy.model.AgyExecutionMode
+import de.faserf.agy.model.AgyModesConfig
 import de.faserf.agy.model.AgyNodeInstance
 import de.faserf.agy.model.AgyPaseoWorker
+import de.faserf.agy.model.AgyRelayFallback
 import de.faserf.agy.model.AgySnapshot
 import de.faserf.agy.quota.AgyQuotaSmartRanker
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +130,48 @@ class AgyHubBridgeClient(
         }
     }
 
+    suspend fun fetchModes(
+        hubUrl: String,
+        token: String,
+    ): Result<AgyModesConfig> = withContext(Dispatchers.IO) {
+        runCatching {
+            val base = normalizeBase(hubUrl)
+            val req = requestBuilder("$base/api/agy/modes", token).get().build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("Hub /api/agy/modes returned HTTP ${resp.code}")
+                parseModesConfig(resp.body?.string().orEmpty())
+            }
+        }
+    }
+
+    suspend fun saveModes(
+        hubUrl: String,
+        token: String,
+        defaultMode: String,
+        relayFallback: String,
+    ): Result<AgyModesConfig> = withContext(Dispatchers.IO) {
+        runCatching {
+            val base = normalizeBase(hubUrl)
+            val normMode = AgyExecutionMode.fromId(defaultMode)
+            val normRelay = AgyRelayFallback.fromId(relayFallback)
+            val body = JSONObject()
+                .put("default_mode", normMode.id)
+                .put("relay_fallback", normRelay.id)
+            val req = requestBuilder("$base/api/agy/modes", token)
+                .post(body.toString().toRequestBody(JSON_MEDIA))
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) error("Hub POST /api/agy/modes returned HTTP ${resp.code}")
+                val raw = resp.body?.string().orEmpty()
+                if (raw.isBlank()) {
+                    AgyModesConfig(defaultMode = normMode, relayFallback = normRelay)
+                } else {
+                    parseModesConfig(raw, fallbackMode = normMode, fallbackRelay = normRelay)
+                }
+            }
+        }
+    }
+
     private fun normalizeBase(url: String): String = url.trim().trimEnd('/').also {
         require(it.isNotBlank()) { "Hermes Hub URL is blank" }
     }
@@ -225,6 +270,40 @@ class AgyHubBridgeClient(
                 )
             }
             return out
+        }
+
+        fun parseModesConfig(
+            rawJson: String,
+            fallbackMode: AgyExecutionMode = AgyExecutionMode.STANDARD,
+            fallbackRelay: AgyRelayFallback = AgyRelayFallback.OFF,
+        ): AgyModesConfig {
+            if (rawJson.isBlank()) return AgyModesConfig(defaultMode = fallbackMode, relayFallback = fallbackRelay)
+            val root = JSONObject(rawJson)
+            val rawMode = when {
+                root.has("default_mode") && !root.isNull("default_mode") -> root.optString("default_mode")
+                root.has("defaultMode") && !root.isNull("defaultMode") -> root.optString("defaultMode")
+                root.has("mode") && !root.isNull("mode") -> root.optString("mode")
+                else -> fallbackMode.id
+            }
+            val rawRelay = when {
+                root.has("relay_fallback") && !root.isNull("relay_fallback") -> root.optString("relay_fallback")
+                root.has("relayFallback") && !root.isNull("relayFallback") -> root.optString("relayFallback")
+                root.has("relay_mode") && !root.isNull("relay_mode") -> root.optString("relay_mode")
+                else -> fallbackRelay.id
+            }
+            val reviewArr = root.optJSONArray("swarm_review_modes") ?: root.optJSONArray("swarmReviewModes")
+            val reviewModes = ArrayList<String>(reviewArr?.length() ?: 0)
+            if (reviewArr != null) {
+                for (i in 0 until reviewArr.length()) {
+                    val item = reviewArr.optString(i).trim()
+                    if (item.isNotEmpty()) reviewModes.add(item)
+                }
+            }
+            return AgyModesConfig(
+                defaultMode = AgyExecutionMode.fromId(rawMode),
+                relayFallback = AgyRelayFallback.fromId(rawRelay),
+                swarmReviewModes = reviewModes,
+            )
         }
 
         private fun parseHubNode(key: String, obj: JSONObject, activeGlobal: String): AgyNodeInstance {

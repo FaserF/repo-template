@@ -284,8 +284,64 @@ def _check_extended_security_and_runtime_smells(root: Path, signals: dict[str, l
                 _add(sec, rel, idx, "node:vm createContext detected (verify zero host-object constructor escape)", added_vm)
 
 
+_COMPOSE_RAW_COLOR_RE = re.compile(r"\bColor\s*\(\s*0x[0-9a-fA-F]{6,8}\s*\)")
+_IS_TV_RE = re.compile(r"\bisTv\b")
+_TV_FOCUS_RE = re.compile(r"\b(?:faserfFocus|FocusRequester)\b")
+_ICON_BTN_RE = re.compile(r"\bIconButton\s*\(")
+_NULL_DESC_RE = re.compile(r"\bcontentDescription\s*=\s*null\b")
+_SEMANTICS_RE = re.compile(r"\bsemantics\b")
+_THEME_PATH_TOKENS = ("token", "theme", "color", "palette")
+
+
+def _extract_balanced(text: str, start: int, open_ch: str, close_ch: str, max_len: int = 2000) -> tuple[str, int]:
+    """Extract balanced delimited span starting at `open_ch`, returning (content, end_index)."""
+    if start >= len(text) or text[start] != open_ch:
+        return "", start
+    depth = 0
+    limit = min(len(text), start + max_len)
+    for pos in range(start, limit):
+        ch = text[pos]
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return text[start + 1 : pos], pos + 1
+    return text[start + 1 : limit], limit
+
+
+def _check_compose_ui_a11y(root: Path, signals: dict[str, list[str]]) -> None:
+    ui = signals.setdefault("ui-ux-motion", [])
+    added_col, added_tv, added_ib = [0], [0], [0]
+    for fpath in _iter_dir(root):
+        if fpath.suffix.lower() != ".kt":
+            continue
+        rel = fpath.relative_to(root).as_posix()
+        if is_test_file(rel, fpath.name):
+            continue
+        text = _safe_read(fpath)
+        if not text or "@Composable" not in text:
+            continue
+        low_rel = rel.lower()
+        if not any(tok in low_rel for tok in _THEME_PATH_TOKENS):
+            raw_colors = _COMPOSE_RAW_COLOR_RE.findall(text)
+            if len(raw_colors) >= 6:
+                _add(ui, rel, 0, f"{len(raw_colors)} raw Color(0x...) literals in Compose UI (use design tokens)", added_col)
+        if _IS_TV_RE.search(text) and not _TV_FOCUS_RE.search(text):
+            _add(ui, rel, 0, "TV isTv Compose file missing faserfFocus/FocusRequester D-pad focus handling", added_tv)
+        for m in _ICON_BTN_RE.finditer(text):
+            args_text, after_args = _extract_balanced(text, m.end() - 1, "(", ")")
+            body_start = after_args
+            while body_start < len(text) and text[body_start].isspace():
+                body_start += 1
+            body_text, _ = _extract_balanced(text, body_start, "{", "}") if body_start < len(text) and text[body_start] == "{" else ("", after_args)
+            if _NULL_DESC_RE.search(body_text) and not _SEMANTICS_RE.search(args_text) and not _SEMANTICS_RE.search(body_text):
+                line_no = text.count("\n", 0, m.start()) + 1
+                _add(ui, rel, line_no, "IconButton has contentDescription = null without semantics modifier", added_ib)
+
+
 def run_deep_checks(repo_path: Path, signals: dict[str, list[str]]) -> None:
-    """Populate deep parity, stub, docs freshness, security/runtime smells & E2E readiness signals."""
+    """Populate deep parity, stub, docs freshness, security/runtime smells, Compose a11y & E2E readiness signals."""
     root = Path(repo_path).resolve()
     parity = signals.setdefault("feature-parity", [])
     docs = signals.setdefault("docs-readme", [])
@@ -297,3 +353,4 @@ def run_deep_checks(repo_path: Path, signals: dict[str, list[str]]) -> None:
     _check_docs_and_plugin_freshness(root, docs)
     _check_playwright_e2e_readiness(root, ci)
     _check_extended_security_and_runtime_smells(root, signals)
+    _check_compose_ui_a11y(root, signals)

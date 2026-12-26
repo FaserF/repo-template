@@ -208,12 +208,15 @@ private fun SidebarHeaderRow(
                 tween(120),
                 label = "toggleBg",
             )
+            val toggleShape = RoundedCornerShape(8.dp)
             Box(
                 modifier = Modifier
                     .size(32.dp)
                     .testTag("action/sidebar.toggle")
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(toggleShape)
+                    .faserfDesktopFocusRing(interaction, toggleShape)
                     .background(bg)
+                    .faserfPointerHand()
                     .clickable(
                         interactionSource = interaction,
                         indication = null,
@@ -284,13 +287,16 @@ private fun SidebarNavItemRow(
     )
     val contentColor = if (selected || focused) palette.text else palette.textMuted
 
+    val navShape = RoundedCornerShape(10.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(metrics.navItemHeight)
             .then(if (item.testTag != null) Modifier.testTag(item.testTag) else Modifier)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(navShape)
             .background(pillColor)
+            .faserfDesktopFocusRing(interaction, navShape)
+            .faserfPointerHand()
             .clickable(
                 interactionSource = interaction,
                 indication = null,

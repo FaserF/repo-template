@@ -9,7 +9,11 @@ import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.foreign.ValueLayout.JAVA_LONG
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -45,8 +49,27 @@ class WindowsGlobalHotkeys(
     private val bindings = ConcurrentHashMap<String, Binding>()
     private val atomToId = ConcurrentHashMap<Int, String>()
     private val running = AtomicBoolean(false)
+    private val commandQueue = ConcurrentLinkedQueue<HotkeyCommand>()
+    @Volatile private var loopReady = CountDownLatch(1)
     @Volatile private var loopThread: Thread? = null
     @Volatile private var loopThreadId: Int = 0
+
+    private sealed class HotkeyCommand {
+        data class Register(
+            val atomId: Int,
+            val spec: GlobalHotkeySpec,
+            val result: CompletableFuture<HotkeyRegistrationStatus>,
+        ) : HotkeyCommand()
+
+        data class Unregister(
+            val atomId: Int,
+            val result: CompletableFuture<Boolean>,
+        ) : HotkeyCommand()
+
+        data class Shutdown(
+            val result: CompletableFuture<Unit>,
+        ) : HotkeyCommand()
+    }
 
     private data class Binding(
         val id: String,
@@ -66,6 +89,9 @@ class WindowsGlobalHotkeys(
     }
     private val getMessageW by lazy {
         user32?.bind("GetMessageW", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT))
+    }
+    private val peekMessageW by lazy {
+        user32?.bind("PeekMessageW", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_INT))
     }
     private val postThreadMessageW by lazy {
         user32?.bind("PostThreadMessageW", FunctionDescriptor.of(JAVA_INT, JAVA_INT, JAVA_INT, JAVA_LONG, JAVA_LONG))
@@ -103,7 +129,7 @@ class WindowsGlobalHotkeys(
         val removed = bindings.remove(id) ?: return false
         atomToId.remove(removed.atomId)
         if (isWindows && removed.status == HotkeyRegistrationStatus.REGISTERED) {
-            runCatching { unregisterHotKey?.invokeExact(MemorySegment.NULL, removed.atomId) }
+            unregisterOnWindows(removed.atomId)
         }
         return true
     }
@@ -119,7 +145,29 @@ class WindowsGlobalHotkeys(
         return true
     }
 
+    /**
+     * Marshals `RegisterHotKey` onto the `"faserf-win32-hotkeys"` message-loop thread so
+     * Win32 delivers `WM_HOTKEY` to that thread's queue.
+     */
     private fun registerOnWindows(atomId: Int, spec: GlobalHotkeySpec): HotkeyRegistrationStatus {
+        if (!running.get() || loopThreadId == 0) return HotkeyRegistrationStatus.FAILED
+        if (Thread.currentThread() === loopThread) return registerHotKeyOnLoopThread(atomId, spec)
+        val future = CompletableFuture<HotkeyRegistrationStatus>()
+        enqueueAndWake(HotkeyCommand.Register(atomId, spec, future))
+        return runCatching { future.get(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+            .getOrDefault(HotkeyRegistrationStatus.FAILED)
+    }
+
+    /** Marshals `UnregisterHotKey` onto the `"faserf-win32-hotkeys"` message-loop thread. */
+    private fun unregisterOnWindows(atomId: Int): Boolean {
+        if (!running.get() || loopThreadId == 0) return false
+        if (Thread.currentThread() === loopThread) return unregisterHotKeyOnLoopThread(atomId)
+        val future = CompletableFuture<Boolean>()
+        enqueueAndWake(HotkeyCommand.Unregister(atomId, future))
+        return runCatching { future.get(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.getOrDefault(false)
+    }
+
+    private fun registerHotKeyOnLoopThread(atomId: Int, spec: GlobalHotkeySpec): HotkeyRegistrationStatus {
         val fn = registerHotKey ?: return HotkeyRegistrationStatus.FAILED
         return runCatching {
             val ok = (fn.invokeExact(MemorySegment.NULL, atomId, spec.modifiers or MOD_NOREPEAT, spec.virtualKey) as Int) != 0
@@ -127,44 +175,118 @@ class WindowsGlobalHotkeys(
         }.getOrDefault(HotkeyRegistrationStatus.FAILED)
     }
 
+    private fun unregisterHotKeyOnLoopThread(atomId: Int): Boolean {
+        val fn = unregisterHotKey ?: return false
+        return runCatching {
+            (fn.invokeExact(MemorySegment.NULL, atomId) as Int) != 0
+        }.getOrDefault(false)
+    }
+
+    private fun enqueueAndWake(command: HotkeyCommand) {
+        commandQueue.offer(command)
+        val tid = loopThreadId
+        if (tid != 0) {
+            runCatching { postThreadMessageW?.invokeExact(tid, WM_FASERF_COMMAND, 0L, 0L) }
+        }
+    }
+
+    /** Drains queued commands on the message-loop thread. Returns `true` if shutdown was requested. */
+    private fun drainCommandsOnLoopThread(): Boolean {
+        var shouldQuit = false
+        while (true) {
+            val cmd = commandQueue.poll() ?: break
+            when (cmd) {
+                is HotkeyCommand.Register -> cmd.result.complete(registerHotKeyOnLoopThread(cmd.atomId, cmd.spec))
+                is HotkeyCommand.Unregister -> cmd.result.complete(unregisterHotKeyOnLoopThread(cmd.atomId))
+                is HotkeyCommand.Shutdown -> {
+                    shouldQuit = true
+                    cmd.result.complete(Unit)
+                }
+            }
+        }
+        return shouldQuit
+    }
+
+    private fun failPendingCommands() {
+        while (true) {
+            val cmd = commandQueue.poll() ?: break
+            when (cmd) {
+                is HotkeyCommand.Register -> cmd.result.complete(HotkeyRegistrationStatus.FAILED)
+                is HotkeyCommand.Unregister -> cmd.result.complete(false)
+                is HotkeyCommand.Shutdown -> cmd.result.complete(Unit)
+            }
+        }
+    }
+
     private fun ensureLoopStarted() {
-        if (!running.compareAndSet(false, true)) return
+        if (!running.compareAndSet(false, true)) {
+            runCatching { loopReady.await(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+            return
+        }
+        val ready = CountDownLatch(1)
+        loopReady = ready
         val thread = Thread({
-            loopThreadId = runCatching { (getCurrentThreadId?.invokeExact() as Int) }.getOrDefault(0)
             val msgFn = getMessageW
             if (msgFn == null) {
                 running.set(false)
+                ready.countDown()
                 return@Thread
             }
             Arena.ofConfined().use { arena ->
                 // Win32 MSG struct is 48 bytes on 64-bit: hwnd(8), message(4+4pad), wParam(8), lParam(8), time(4), pt(8), lPrivate(4).
                 val msg = arena.allocate(48L, 8L)
+                // Force creation of this thread's Win32 message queue before releasing waiters.
+                runCatching { peekMessageW?.invokeExact(msg, MemorySegment.NULL, 0, 0, PM_NOREMOVE) }
+                loopThreadId = runCatching { (getCurrentThreadId?.invokeExact() as Int) }.getOrDefault(0)
+                ready.countDown()
                 while (running.get()) {
+                    if (drainCommandsOnLoopThread()) break
                     val res = runCatching { msgFn.invokeExact(msg, MemorySegment.NULL, 0, 0) as Int }.getOrDefault(-1)
                     if (res <= 0) break
                     val message = msg.get(JAVA_INT, 8L)
-                    if (message == WM_HOTKEY) {
-                        val atomId = msg.get(JAVA_LONG, 16L).toInt()
-                        val id = atomToId[atomId]
-                        if (id != null) {
-                            runCatching { bindings[id]?.callback?.invoke() }
+                    when (message) {
+                        WM_FASERF_COMMAND -> if (drainCommandsOnLoopThread()) return@use
+                        WM_HOTKEY -> {
+                            val atomId = msg.get(JAVA_LONG, 16L).toInt()
+                            val id = atomToId[atomId]
+                            if (id != null) {
+                                runCatching { bindings[id]?.callback?.invoke() }
+                            }
                         }
                     }
                 }
             }
             running.set(false)
+            loopThreadId = 0
+            failPendingCommands()
+            ready.countDown()
         }, "faserf-win32-hotkeys").apply { isDaemon = true }
         loopThread = thread
         thread.start()
+        runCatching { ready.await(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
     }
 
     override fun close() {
         val ids = bindings.keys.toList()
         ids.forEach { unregister(it) }
-        if (running.getAndSet(false) && loopThreadId != 0) {
-            runCatching { postThreadMessageW?.invokeExact(loopThreadId, WM_QUIT, 0L, 0L) }
+        if (running.get()) {
+            val done = CompletableFuture<Unit>()
+            enqueueAndWake(HotkeyCommand.Shutdown(done))
+            runCatching { done.get(COMMAND_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+        }
+        val wasRunning = running.getAndSet(false)
+        val tid = loopThreadId
+        if (wasRunning && tid != 0) {
+            runCatching { postThreadMessageW?.invokeExact(tid, WM_QUIT, 0L, 0L) }
+        }
+        loopThread?.let { thread ->
+            if (Thread.currentThread() !== thread) {
+                runCatching { thread.join(1500L) }
+            }
         }
         loopThread = null
+        loopThreadId = 0
+        failPendingCommands()
     }
 
     companion object {
@@ -175,6 +297,10 @@ class WindowsGlobalHotkeys(
         const val MOD_NOREPEAT = 0x4000
         private const val WM_HOTKEY = 0x0312
         private const val WM_QUIT = 0x0012
+        private const val WM_APP = 0x8000
+        private const val WM_FASERF_COMMAND = WM_APP + 0x42
+        private const val PM_NOREMOVE = 0x0000
+        private const val COMMAND_TIMEOUT_MS = 2000L
 
         /** Parses a human-readable hotkey combo like `CTRL+ALT+SPACE` into Win32 flags + VK code. */
         fun parseHotkeyCombo(raw: String): GlobalHotkeySpec? {

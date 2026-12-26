@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.components
 
-import android.content.Context
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
@@ -41,13 +39,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.dpad.rememberIsReducedMotion
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.motion.FaserfTransitions
@@ -55,13 +53,9 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun rememberReduceMotionEnabled(): Boolean {
-    val context = LocalContext.current
     val tier = LocalFaserfGlassTier.current
-    return remember(context, tier) {
-        if (tier == FaserfGlassTier.OLED_ZERO_BLUR) return@remember true
-        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-        am?.isTouchExplorationEnabled == true
-    }
+    val reducedMotion = rememberIsReducedMotion()
+    return tier == FaserfGlassTier.OLED_ZERO_BLUR || reducedMotion
 }
 
 /**
@@ -120,8 +114,8 @@ fun FaserfWavyProgressRing(
 }
 
 /**
- * Crossfades text smoothly on updates; bypasses animation immediately when TalkBack / reduce-motion
- * is active so screen readers never announce stale labels.
+ * Crossfades text smoothly on updates; bypasses animation immediately when reduce-motion or
+ * OLED zero-blur mode is active.
  */
 @Composable
 fun CrossfadeText(

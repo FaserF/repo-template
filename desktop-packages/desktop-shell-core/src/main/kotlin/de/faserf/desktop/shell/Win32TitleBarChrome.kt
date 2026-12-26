@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -108,11 +109,20 @@ fun FaserfWin32TitleBar(
         }
         Spacer(Modifier.weight(1f))
         if (searchPlaceholder != null && onSearchClick != null) {
+            val searchInteraction = remember { MutableInteractionSource() }
+            val searchShape = RoundedCornerShape(8.dp)
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(searchShape)
                     .background(palette.surfaceElevated.copy(alpha = 0.85f))
-                    .clickable(onClick = onSearchClick)
+                    .faserfDesktopFocusRing(searchInteraction, searchShape)
+                    .faserfPointerHand()
+                    .clickable(
+                        interactionSource = searchInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onSearchClick,
+                    )
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -159,9 +169,16 @@ private fun TitleBarCaptionButton(
         modifier = Modifier
             .width(46.dp)
             .fillMaxHeight()
+            .faserfDesktopFocusRing(interaction, RoundedCornerShape(0.dp))
             .hoverable(interaction)
             .background(if (hovered) hoverColor else Color.Transparent)
-            .clickable(onClick = onClick),
+            .faserfPointerHand()
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         content()

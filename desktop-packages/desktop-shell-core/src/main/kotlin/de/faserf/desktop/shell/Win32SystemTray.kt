@@ -15,6 +15,7 @@ import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -40,9 +41,10 @@ data class TrayMenuItem(
 class Win32SystemTray private constructor(
     private val tooltipInitial: String,
     private val icoPath: Path,
-    private val menuItems: List<TrayMenuItem>,
+    initialMenuItems: List<TrayMenuItem>,
     private val onActivate: () -> Unit,
 ) : AutoCloseable {
+    private val menuItems = CopyOnWriteArrayList(initialMenuItems)
     private val closed = AtomicBoolean(false)
     private val started = CountDownLatch(1)
 
@@ -102,8 +104,10 @@ class Win32SystemTray private constructor(
             hwndAddress = hwnd.address()
 
             val iconPathStr = allocateWideString(localArena, icoPath.toAbsolutePath().toString())
+            val iconW = (u32.getSystemMetrics.invokeExact(SM_CXSMICON) as Int).takeIf { it > 0 } ?: 16
+            val iconH = (u32.getSystemMetrics.invokeExact(SM_CYSMICON) as Int).takeIf { it > 0 } ?: 16
             val hIcon = u32.loadImageW.invokeExact(
-                MemorySegment.NULL, iconPathStr, IMAGE_ICON, 32, 32, LR_LOADFROMFILE,
+                MemorySegment.NULL, iconPathStr, IMAGE_ICON, iconW, iconH, LR_LOADFROMFILE,
             ) as MemorySegment
             hIconAddress = hIcon.address()
 
@@ -198,6 +202,27 @@ class Win32SystemTray private constructor(
         }.getOrDefault(false)
     }
 
+    /** Updates the label (and optional enabled state) of a dynamic tray menu item by [id]. */
+    fun updateMenuItemLabel(id: Int, newLabel: String, enabled: Boolean? = null): Boolean {
+        for (i in menuItems.indices) {
+            val current = menuItems[i]
+            if (!current.isSeparator && current.id == id) {
+                menuItems[i] = current.copy(label = newLabel, enabled = enabled ?: current.enabled)
+                return true
+            }
+        }
+        return false
+    }
+
+    /** Replaces the tray context menu entries atomically for subsequent right-clicks. */
+    fun replaceMenuItems(items: List<TrayMenuItem>) {
+        menuItems.clear()
+        menuItems.addAll(items)
+    }
+
+    /** Returns an immutable snapshot of current menu items. */
+    fun currentMenuItems(): List<TrayMenuItem> = menuItems.toList()
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         activeFlag = false
@@ -244,6 +269,7 @@ class Win32SystemTray private constructor(
         val destroyMenu = lib.bind("DestroyMenu", FunctionDescriptor.of(JAVA_INT, ADDRESS))
         val getCursorPos = lib.bind("GetCursorPos", FunctionDescriptor.of(JAVA_INT, ADDRESS))
         val setForegroundWindow = lib.bind("SetForegroundWindow", FunctionDescriptor.of(JAVA_INT, ADDRESS))
+        val getSystemMetrics = lib.bind("GetSystemMetrics", FunctionDescriptor.of(JAVA_INT, JAVA_INT))
     }
 
     private class Shell32(lib: java.lang.foreign.SymbolLookup) {
@@ -274,6 +300,8 @@ class Win32SystemTray private constructor(
         private const val MF_SEPARATOR = 0x00000800
         private const val TPM_RIGHTBUTTON = 0x0002
         private const val TPM_RETURNCMD = 0x0100
+        private const val SM_CXSMICON = 49
+        private const val SM_CYSMICON = 50
 
         private val user32 by lazy { Win32Ffm.loadLibraryOrNull("user32")?.let(::User32) }
         private val shell32 by lazy { Win32Ffm.loadLibraryOrNull("shell32")?.let(::Shell32) }

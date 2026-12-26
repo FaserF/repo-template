@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.FaserfGlassChipRow
@@ -94,6 +95,7 @@ fun CentralizedUpdateScreen(
     val horizontalPadding = if (isTv) 48.dp else 16.dp
     val itemSpacing = if (isTv) 14.dp else 10.dp
     val bottomInset = LocalBottomBarInsetDp.current
+    val focusManager = LocalFocusManager.current
 
     fun Modifier.tvFocus(shape: RoundedCornerShape = chipShape): Modifier =
         if (isTv) this.faserfFocus(shape = shape, accent = focusAccent) else this
@@ -171,7 +173,7 @@ fun CentralizedUpdateScreen(
                 FaserfGlassSearchBar(
                     query = filter.searchQuery,
                     onQueryChange = { filter = filter.copy(searchQuery = it) },
-                    onSubmit = {},
+                    onSubmit = { focusManager.clearFocus() },
                     placeholder = stringResource(R.string.update_search_placeholder),
                     accentColor = focusAccent,
                     modifier = Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(999.dp)),

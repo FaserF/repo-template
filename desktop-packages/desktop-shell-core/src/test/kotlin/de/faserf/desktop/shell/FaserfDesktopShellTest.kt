@@ -78,7 +78,7 @@ class FaserfDesktopShellTest {
     }
 
     @Test
-    fun `win32 system tray safely no-ops for missing ico and closes idempotently`() {
+    fun `win32 system tray safely no-ops for missing ico and updates dynamic menu labels`() {
         val tray = Win32SystemTray.create(
             tooltip = "FaserF Test",
             icoPath = Path.of("does-not-exist-tray.ico"),
@@ -90,7 +90,40 @@ class FaserfDesktopShellTest {
         )
         assertFalse(tray.isActive)
         assertFalse(tray.updateTooltip("Updated"))
+        assertTrue(tray.updateMenuItemLabel(1, "Restore Window", enabled = false))
+        assertFalse(tray.updateMenuItemLabel(99, "Missing"))
+        val updated = tray.currentMenuItems().first { it.id == 1 }
+        assertEquals("Restore Window", updated.label)
+        assertFalse(updated.enabled)
         tray.close()
         tray.close()
+    }
+
+    @Test
+    fun `material color scheme populates surface containers outline and app accent`() {
+        val dark = FaserfDesktopPalette.MidnightDark
+        val darkScheme = dark.toMaterialColorScheme()
+        assertEquals(dark.background, darkScheme.surfaceContainerLowest)
+        assertEquals(dark.surface, darkScheme.surfaceContainerLow)
+        assertEquals(dark.surfaceElevated, darkScheme.surfaceContainer)
+        assertEquals(dark.surfaceContainerHigh, darkScheme.surfaceContainerHigh)
+        assertEquals(dark.surfaceContainerHighest, darkScheme.surfaceContainerHighest)
+        assertEquals(dark.outlineStrong, darkScheme.outline)
+        assertEquals(dark.hairline, darkScheme.outlineVariant)
+        assertEquals(dark.tertiary, darkScheme.tertiary)
+        assertEquals(dark.onTertiary, darkScheme.onTertiary)
+        assertEquals(dark.scrim, darkScheme.scrim)
+        assertEquals(
+            androidx.compose.ui.graphics.Color(de.faserf.tokens.FaserfEcoAccents.App.accentTextDark),
+            dark.accent,
+        )
+        assertEquals(
+            androidx.compose.ui.graphics.Color(de.faserf.tokens.FaserfEcoAccents.App.focusRingDark),
+            dark.focusRing,
+        )
+        assertEquals(
+            androidx.compose.ui.graphics.Color(de.faserf.tokens.FaserfEcoAccents.App.focusRingLight),
+            FaserfDesktopPalette.Daylight.focusRing,
+        )
     }
 }

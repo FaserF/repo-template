@@ -13,6 +13,9 @@ import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.TooltipPlacement
 import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,9 +37,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,6 +168,20 @@ fun FaserfScrollableLazyColumn(
 
 /** Shows the native hand cursor while hovering over interactive desktop controls. */
 fun Modifier.faserfPointerHand(): Modifier = pointerHoverIcon(PointerIcon.Hand)
+
+/** Renders a crisp 2.dp keyboard focus ring when [interactionSource] reports focus (e.g. `Tab`). */
+fun Modifier.faserfDesktopFocusRing(
+    interactionSource: InteractionSource,
+    shape: Shape = RoundedCornerShape(10.dp),
+): Modifier = composed {
+    val focused by interactionSource.collectIsFocusedAsState()
+    val palette = LocalFaserfPalette.current
+    if (focused) {
+        border(width = 2.dp, color = palette.focusRing, shape = shape)
+    } else {
+        this
+    }
+}
 
 /**
  * Desktop hover tooltip wrapping [TooltipArea] with a subtle dark/glass surface and hover delay.

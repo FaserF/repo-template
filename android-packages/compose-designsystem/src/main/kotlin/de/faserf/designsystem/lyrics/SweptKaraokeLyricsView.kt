@@ -46,6 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.faserf.designsystem.dpad.rememberIsReducedMotion
+import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.designsystem.glass.LocalFaserfGlassTier
 import de.faserf.designsystem.tokens.FaserfGlassTokens
 import kotlinx.coroutines.delay
 
@@ -111,6 +114,10 @@ fun SweptKaraokeLyricsView(
     onToggleSelect: ((Int) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
+    val reducedMotion = rememberIsReducedMotion()
+    val tier = LocalFaserfGlassTier.current
+    val staticMode = reducedMotion || tier == FaserfGlassTier.OLED_ZERO_BLUR
+    val disableLiveSweep = staticMode || tier == FaserfGlassTier.TV_TONAL_GLASS
     val activeIdx = remember(lines, positionMs / 250L) { LyricPhaseResolver.activeLineIndex(lines, positionMs) }
     var userScrolling by remember { mutableStateOf(false) }
     var lastManualScrollMs by remember { mutableLongStateOf(0L) }
@@ -127,9 +134,14 @@ fun SweptKaraokeLyricsView(
             userScrolling = false
         }
     }
-    LaunchedEffect(activeIdx, userScrolling) {
+    LaunchedEffect(activeIdx, userScrolling, staticMode) {
         if (!userScrolling && activeIdx >= 0 && activeIdx < lines.size) {
-            listState.animateScrollToItem((activeIdx - 1).coerceAtLeast(0))
+            val target = (activeIdx - 1).coerceAtLeast(0)
+            if (staticMode) {
+                listState.scrollToItem(target)
+            } else {
+                listState.animateScrollToItem(target)
+            }
         }
     }
 
@@ -156,13 +168,13 @@ fun SweptKaraokeLyricsView(
                         .clickable { if (onToggleSelect != null) onToggleSelect(idx) else onSeekMs(line.startMs) }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
-                    if (showGap) InstrumentalBreakDots(color = accentColor)
+                    if (showGap) InstrumentalBreakDots(color = accentColor, staticDots = staticMode)
                     val color = when (phase) {
                         LyricLinePhase.MOVING -> Color.White
                         LyricLinePhase.AFTER -> Color.White.copy(alpha = 0.72f)
                         LyricLinePhase.BEFORE -> Color.White.copy(alpha = 0.36f)
                     }
-                    val wipeMod = if (phase == LyricLinePhase.MOVING) {
+                    val wipeMod = if (phase == LyricLinePhase.MOVING && !disableLiveSweep) {
                         Modifier
                             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
                             .drawWithContent {
@@ -225,7 +237,15 @@ fun SweptKaraokeLyricsView(
 }
 
 @Composable
-private fun InstrumentalBreakDots(color: Color) {
+private fun InstrumentalBreakDots(color: Color, staticDots: Boolean) {
+    if (staticDots) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+            repeat(3) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(color.copy(alpha = 0.75f)))
+            }
+        }
+        return
+    }
     val transition = rememberInfiniteTransition(label = "instrumental_dots")
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
         repeat(3) { idx ->

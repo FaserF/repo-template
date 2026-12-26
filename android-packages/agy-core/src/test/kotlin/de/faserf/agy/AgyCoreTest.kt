@@ -18,7 +18,9 @@ import de.faserf.agy.mascot.ZeroGTimeOfDay
 import de.faserf.agy.mascot.ZeroGWeather
 import de.faserf.agy.model.AgyAccountQuota
 import de.faserf.agy.model.AgyAlertEvent
+import de.faserf.agy.model.AgyExecutionMode
 import de.faserf.agy.model.AgyNodeInstance
+import de.faserf.agy.model.AgyRelayFallback
 import de.faserf.agy.model.AgySnapshot
 import de.faserf.agy.quota.AgyQuotaSmartRanker
 import de.faserf.agy.smart.AgySmartAction
@@ -248,13 +250,106 @@ class AgyCoreTest {
 
     @Test
     fun executionModesAndRelayFallbackFormatSafely() {
-        assertEquals(de.faserf.agy.model.AgyExecutionMode.STANDARD, de.faserf.agy.model.AgyExecutionMode.fromId("unknown"))
-        assertEquals(de.faserf.agy.model.AgyExecutionMode.DEEP_SHARDED, de.faserf.agy.model.AgyExecutionMode.fromId("deep-sharded"))
-        assertEquals("fix tests", de.faserf.agy.model.AgyExecutionMode.STANDARD.formatPrompt("  fix tests "))
-        assertEquals("/deep-review audit repo", de.faserf.agy.model.AgyExecutionMode.DEEP_SHARDED.formatPrompt("audit repo"))
-        assertEquals("/plan already", de.faserf.agy.model.AgyExecutionMode.DEEP_SHARDED.formatPrompt("/plan already"))
-        assertEquals("/relay-agx", de.faserf.agy.model.AgyExecutionMode.RELAY_AGX.formatPrompt(""))
-        assertEquals(de.faserf.agy.model.AgyRelayFallback.AGX, de.faserf.agy.model.AgyRelayFallback.fromId("AGX"))
-        assertEquals(de.faserf.agy.model.AgyRelayFallback.OFF, de.faserf.agy.model.AgyRelayFallback.fromId(null))
+        val expectedIds = listOf(
+            "standard", "plan", "suite-plan", "grill-me",
+            "fswarm", "swarm-review", "ui-review", "deep-sharded",
+            "bug-fix", "investigate", "boost", "teamwork",
+            "goal", "relay-omniroute", "relay-agx", "relay-paseo",
+        )
+        assertEquals(16, AgyExecutionMode.entries.size)
+        assertEquals(expectedIds, AgyExecutionMode.entries.map { it.id })
+        expectedIds.forEach { id ->
+            assertEquals(id, AgyExecutionMode.fromId(id).id)
+        }
+
+        // Underscore normalization & aliases
+        assertEquals(AgyExecutionMode.SUITE_PLAN, AgyExecutionMode.fromId("suite_plan"))
+        assertEquals(AgyExecutionMode.GRILL_ME, AgyExecutionMode.fromId("GRILL_ME"))
+        assertEquals(AgyExecutionMode.SWARM_REVIEW, AgyExecutionMode.fromId("swarm_review"))
+        assertEquals(AgyExecutionMode.UI_REVIEW, AgyExecutionMode.fromId("ui_review"))
+        assertEquals(AgyExecutionMode.UI_REVIEW, AgyExecutionMode.fromId("ui-ux-review"))
+        assertEquals(AgyExecutionMode.DEEP_SHARDED, AgyExecutionMode.fromId("deep-review"))
+        assertEquals(AgyExecutionMode.DEEP_SHARDED, AgyExecutionMode.fromId("deep_review"))
+        assertEquals(AgyExecutionMode.DEEP_SHARDED, AgyExecutionMode.fromId("deep_sharded"))
+        assertEquals(AgyExecutionMode.BUG_FIX, AgyExecutionMode.fromId("bug_fix"))
+        assertEquals(AgyExecutionMode.RELAY_OMNIROUTE, AgyExecutionMode.fromId("relay_omniroute"))
+        assertEquals(AgyExecutionMode.RELAY_AGX, AgyExecutionMode.fromId("relay_agx"))
+        assertEquals(AgyExecutionMode.RELAY_PASEO, AgyExecutionMode.fromId("relay_paseo"))
+        assertEquals(AgyExecutionMode.STANDARD, AgyExecutionMode.fromId("unknown"))
+        assertEquals(AgyExecutionMode.STANDARD, AgyExecutionMode.fromId(null))
+
+        // Slash prefix formatting & guard against double-prefixing
+        assertEquals("fix tests", AgyExecutionMode.STANDARD.formatPrompt("  fix tests "))
+        assertEquals("/deep-review audit repo", AgyExecutionMode.DEEP_SHARDED.formatPrompt("audit repo"))
+        assertEquals("/swarm-review ui check cards", AgyExecutionMode.UI_REVIEW.formatPrompt("check cards"))
+        assertEquals("/plan already", AgyExecutionMode.DEEP_SHARDED.formatPrompt("/plan already"))
+        assertEquals("/bug-fix crash", AgyExecutionMode.SUITE_PLAN.formatPrompt("  /bug-fix crash  "))
+        assertEquals("/relay-agx", AgyExecutionMode.RELAY_AGX.formatPrompt(""))
+
+        // Relay fallback normalization
+        assertEquals(AgyRelayFallback.AGX, AgyRelayFallback.fromId("AGX"))
+        assertEquals(AgyRelayFallback.OMNIROUTE, AgyRelayFallback.fromId("omniroute"))
+        assertEquals(AgyRelayFallback.PASEO, AgyRelayFallback.fromId("Paseo"))
+        assertEquals(AgyRelayFallback.OFF, AgyRelayFallback.fromId("auto"))
+        assertEquals(AgyRelayFallback.OFF, AgyRelayFallback.fromId("AUTO"))
+        assertEquals(AgyRelayFallback.OFF, AgyRelayFallback.fromId("none"))
+        assertEquals(AgyRelayFallback.OFF, AgyRelayFallback.fromId(null))
+        assertEquals(AgyRelayFallback.OFF, AgyRelayFallback.fromId("unknown"))
+    }
+
+    @Test
+    fun hubBridgeClientParsesAndRoundTripsModes() = runBlocking {
+        val parsed = AgyHubBridgeClient.parseModesConfig(
+            """{"default_mode":"ui-ux-review","relay_fallback":"auto","swarm_review_modes":["autopilot","deep-sharded"]}""",
+        )
+        assertEquals(de.faserf.agy.model.AgyExecutionMode.UI_REVIEW, parsed.defaultMode)
+        assertEquals(de.faserf.agy.model.AgyRelayFallback.OFF, parsed.relayFallback)
+        assertEquals(listOf("autopilot", "deep-sharded"), parsed.swarmReviewModes)
+
+        val aliasParsed = AgyHubBridgeClient.parseModesConfig(
+            """{"defaultMode":"deep_review","relayMode":"agx"}""",
+        )
+        assertEquals(de.faserf.agy.model.AgyExecutionMode.DEEP_SHARDED, aliasParsed.defaultMode)
+        assertEquals(de.faserf.agy.model.AgyRelayFallback.OFF, aliasParsed.relayFallback)
+
+        val relayAliasParsed = AgyHubBridgeClient.parseModesConfig(
+            """{"default_mode":"suite_plan","relay_mode":"omniroute"}""",
+        )
+        assertEquals(de.faserf.agy.model.AgyExecutionMode.SUITE_PLAN, relayAliasParsed.defaultMode)
+        assertEquals(de.faserf.agy.model.AgyRelayFallback.OMNIROUTE, relayAliasParsed.relayFallback)
+
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse().setBody("""{"default_mode":"deep-review","relay_fallback":"none","swarm_review_modes":["audit-only"]}"""),
+        )
+        server.enqueue(
+            MockResponse().setBody("""{"default_mode":"grill_me","relay_fallback":"paseo"}"""),
+        )
+        server.start()
+        try {
+            val baseUrl = server.url("/").toString().trimEnd('/')
+            val bridge = AgyHubBridgeClient()
+
+            val fetched = bridge.fetchModes(baseUrl, "tok").getOrThrow()
+            assertEquals(de.faserf.agy.model.AgyExecutionMode.DEEP_SHARDED, fetched.defaultMode)
+            assertEquals(de.faserf.agy.model.AgyRelayFallback.OFF, fetched.relayFallback)
+            assertEquals(listOf("audit-only"), fetched.swarmReviewModes)
+            val getReq = server.takeRequest()
+            assertEquals("GET", getReq.method)
+            assertEquals("/api/agy/modes", getReq.path)
+            assertEquals("Bearer tok", getReq.getHeader("Authorization"))
+
+            val saved = bridge.saveModes(baseUrl, "tok", "ui_review", "paseo").getOrThrow()
+            assertEquals(de.faserf.agy.model.AgyExecutionMode.GRILL_ME, saved.defaultMode)
+            assertEquals(de.faserf.agy.model.AgyRelayFallback.PASEO, saved.relayFallback)
+            val postReq = server.takeRequest()
+            assertEquals("POST", postReq.method)
+            assertEquals("/api/agy/modes", postReq.path)
+            val sentBody = JSONObject(postReq.body.readUtf8())
+            assertEquals("ui-review", sentBody.getString("default_mode"))
+            assertEquals("paseo", sentBody.getString("relay_fallback"))
+        } finally {
+            runCatching { server.shutdown() }
+        }
     }
 }

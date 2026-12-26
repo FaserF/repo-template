@@ -11,10 +11,12 @@ import de.faserf.desktop.windows.WindowsClipboardListener
 import de.faserf.desktop.windows.WindowsFileAndProtocolRegistrar
 import de.faserf.desktop.windows.WindowsGlobalHotkeys
 import de.faserf.desktop.windows.WindowsLifecycleBridge
+import de.faserf.desktop.windows.WindowsPermissionsInspector
 import de.faserf.desktop.windows.WindowsSessionEvent
 import de.faserf.desktop.windows.WindowsSingleInstanceIpc
 import de.faserf.desktop.windows.WindowsTaskbarBridge
 import de.faserf.desktop.windows.WindowsToastBridge
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -164,5 +166,18 @@ class WindowsDesktopCoreExtendedTest {
         } finally {
             WindowsToastBridge.setTransport(null)
         }
+    }
+
+    @Test
+    fun permissionsInspectorSupportsAsyncInspectionAndCacheInvalidation() = runTest {
+        val inspector = WindowsPermissionsInspector(
+            appName = "DemoApp",
+            exeName = "DemoApp.exe",
+            firewallCacheTtlMs = 5_000L,
+        )
+        val snapshot = inspector.inspectAsync(forceRefreshFirewall = true)
+        assertTrue(snapshot.totalCount >= 4)
+        assertFalse(inspector.areFirewallRulesInstalledAsync())
+        inspector.invalidateFirewallCache()
     }
 }

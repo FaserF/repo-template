@@ -147,11 +147,15 @@ fun FaserfGlassCard(
             }
             .then(
                 if (onClick != null) {
-                    Modifier.clip(shape).clickable(
-                        interactionSource = interaction,
-                        indication = null,
-                        onClick = onClick,
-                    )
+                    Modifier
+                        .clip(shape)
+                        .faserfDesktopFocusRing(interaction, shape)
+                        .faserfPointerHand()
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onClick,
+                        )
                 } else {
                     Modifier
                 },
@@ -295,10 +299,25 @@ fun FaserfContinuityBar(
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val palette = LocalFaserfPalette.current
+    val interaction = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(0.dp)
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .faserfDesktopFocusRing(interaction, shape)
+                        .faserfPointerHand()
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = onClick,
+                        )
+                } else {
+                    Modifier
+                },
+            ),
         color = palette.surfaceElevated,
         contentColor = palette.text,
         border = BorderStroke(1.dp, palette.hairline),
@@ -408,8 +427,13 @@ fun FaserfEmptyState(
             )
             if (!actionLabel.isNullOrBlank() && onAction != null) {
                 Spacer(Modifier.height(4.dp))
+                val actionInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = onAction,
+                    interactionSource = actionInteraction,
+                    modifier = Modifier
+                        .faserfDesktopFocusRing(actionInteraction, CircleShape)
+                        .faserfPointerHand(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.accent,
                         contentColor = palette.onAccent,

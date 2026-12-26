@@ -9,11 +9,12 @@ description: Toggle Dual-Mode Emergency Quota Relay (OmniRoute / Paseo) or run t
 
 ```bash
 python3 scripts/suite_cli.py relay --set-mode omniroute
+python3 scripts/suite_cli.py relay --set-mode agx
 python3 scripts/suite_cli.py relay --set-mode paseo
 python3 scripts/suite_cli.py relay --set-mode off
 ```
 
-Slash shortcuts recognized by `hook_pre_invocation.py`: `/relay-omniroute`, `/relay-paseo`, `/relay-off`.
+Slash shortcuts recognized by `hook_pre_invocation.py`: `/relay-omniroute`, `/relay-agx`, `/relay-paseo`, `/relay-off`.
 
 ## True Zero-Quota CLI Fallback (Quota = 0)
 

@@ -192,13 +192,25 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
     }
 
 
+def _compose_surface_for(rel: str) -> str:
+    low = f"/{rel.lower()}"
+    if any(tok in low for tok in ("/desktop/", "/app-desktop/", "/jvmmain/", "/desktopmain/")) or low.rsplit("/", 1)[-1].startswith("desktop"):
+        return "desktop-compose"
+    return "android-compose"
+
+
 def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
-    """Run fast deterministic static pre-scan across all 7 core + 2 specialist pillars."""
+    """Run fast deterministic static pre-scan across all 7 core + 3 specialist pillars."""
     root = Path(repo_path).resolve()
     prof = profile or detect_repo_profile(root)
     files = _iter_repo_files(root)
 
-    ui_files, has_reduced_motion, has_motion = 0, False, False
+    ui_files = 0
+    motion_by_surface: dict[str, dict[str, bool]] = {
+        "web": {"has_motion": False, "has_reduced_motion": False},
+        "android-compose": {"has_motion": False, "has_reduced_motion": False},
+        "desktop-compose": {"has_motion": False, "has_reduced_motion": False},
+    }
     buckets: dict[str, list[str]] = {p: [] for p in ALL_PILLARS}
     src_count = test_count = 0
     readme_seen = False
@@ -260,8 +272,9 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
         if ext in _UI_EXTS or (ext == ".ts" and not is_test and _LIT_UI_RE.search(text)):
             if ext == ".ts":
                 ui_files += 1
-            has_reduced_motion = has_reduced_motion or ("prefers-reduced-motion" in text)
-            has_motion = has_motion or any(k in text for k in ("@keyframes", "transition:", "animation:"))
+            surf = motion_by_surface["web"]
+            surf["has_reduced_motion"] = surf["has_reduced_motion"] or ("prefers-reduced-motion" in text)
+            surf["has_motion"] = surf["has_motion"] or any(k in text for k in ("@keyframes", "transition:", "animation:"))
             if "tokens" not in rel.lower() and "theme" not in rel.lower():
                 scope_txt = "\n".join(_CSS_BLOCK_RE.findall(text)) if ext == ".ts" else text
                 hex_matches = _HEX_COLOR_RE.findall(scope_txt)
@@ -270,8 +283,9 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
         elif ext == ".kt" and not is_test and is_compose_ui_file(rel, text):
             ui_files += 1
             cm, crm = detect_compose_motion(text)
-            has_motion = has_motion or cm
-            has_reduced_motion = has_reduced_motion or crm
+            surf = motion_by_surface[_compose_surface_for(rel)]
+            surf["has_motion"] = surf["has_motion"] or cm
+            surf["has_reduced_motion"] = surf["has_reduced_motion"] or crm
 
         for idx, line in enumerate(lines, 1):
             if _TODO_RE.search(line) and not is_test:
@@ -294,8 +308,14 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
                 jf_hits=buckets["jellyfin-live-ops"], add_hit=_add_hit,
             )
 
-    if has_motion and not has_reduced_motion:
-        _add_hit(buckets["ui-ux-motion"], ".", 0, "CSS animations/transitions found without prefers-reduced-motion guard")
+    has_motion = any(s["has_motion"] for s in motion_by_surface.values())
+    has_reduced_motion = any(s["has_reduced_motion"] for s in motion_by_surface.values())
+    for surface, state in motion_by_surface.items():
+        if state["has_motion"] and not state["has_reduced_motion"]:
+            if surface == "web":
+                _add_hit(buckets["ui-ux-motion"], ".", 0, "[web] CSS animations/transitions found without prefers-reduced-motion guard")
+            else:
+                _add_hit(buckets["ui-ux-motion"], ".", 0, f"[{surface}] Compose animations found without reduced-motion guard (ANIMATOR_DURATION_SCALE / LocalReducedMotion)")
     if "AGENTS.md" not in prof["docs"]:
         _add_hit(buckets["docs-readme"], "AGENTS.md", 0, "missing AGENTS.md")
     if prof["repo_type"] == "ha-integration" and (root / "README.md").is_file():
@@ -319,7 +339,12 @@ def scan_repo_signals(repo_path: Path, profile: dict[str, Any] | None = None) ->
     run_deep_checks(root, buckets)
 
     out: dict[str, dict[str, Any]] = {p: {"hits": buckets[p]} for p in ALL_PILLARS}
-    out["ui-ux-motion"].update({"ui_files": ui_files, "has_motion": has_motion, "has_reduced_motion": has_reduced_motion})
+    out["ui-ux-motion"].update({
+        "ui_files": ui_files,
+        "has_motion": has_motion,
+        "has_reduced_motion": has_reduced_motion,
+        "motion_by_surface": motion_by_surface,
+    })
     out["docs-readme"]["docs"] = prof["docs"]
     out["ci-tests-coverage"].update({"workflows": len(prof["workflows"]), "src_files": src_count, "test_files": test_count, "test_ratio": ratio})
     return out

@@ -39,6 +39,10 @@ on:
         description: "Enable PWA manifest/SW check for web-spa/addon-ui (auto for pages/astro)"
         type: boolean
         default: false
+      strict_ux:
+        description: "Pass --strict to test_ux_compliance.mjs so UX warnings fail the audit"
+        type: boolean
+        default: true
       base_path:
         description: "Optional URL base path prefix to strip when serving dist_dir (e.g. /repo-template)"
         type: string
@@ -135,7 +139,11 @@ jobs:
           if [ "${{ inputs.mode }}" = "pages" ] || [ "${{ inputs.mode }}" = "astro" ] || { [ "${{ inputs.check_pwa }}" = "true" ] && [ "${{ inputs.mode }}" != "ha-panel" ]; }; then
             PWA_FLAG="--check-pwa"
           fi
-          node "$UX_SCRIPT" --dir "${{ inputs.working_dir }}" $PWA_FLAG
+          STRICT_FLAG=""
+          if [ "${{ inputs.strict_ux }}" = "true" ]; then
+            STRICT_FLAG="--strict"
+          fi
+          node "$UX_SCRIPT" --dir "${{ inputs.working_dir }}" $PWA_FLAG $STRICT_FLAG
 
       - name: Cache Playwright Browsers
         id: cache-playwright

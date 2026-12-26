@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Validate CSS/Astro files against canonical @faserf/tokens definitions.
+ * Validate CSS/Astro/TS/TSX/JSX files against canonical @faserf/tokens definitions.
  * Fails on:
  *  1. Undefined --faserf-* custom property references (var(--faserf-...))
  *  2. Unlayered overrides targeting shared chrome (.faserf-navbar*, .faserf-bottom-dock*, .faserf-banner*)
@@ -18,8 +18,16 @@ const DEFAULT_TOKENS_DIRS = [
 ];
 
 const CHROME_SELECTOR_RE = /^\s*(?:\.faserf-(?:navbar|bottom-dock|banner)[a-z0-9_-]*)/i;
-const VAR_REF_RE = /var\(\s*(--faserf-[a-z0-9-]+)\b/gi;
+const VAR_REF_RE = /var\(\s*(--faserf-[a-z0-9-]+)(?![a-z0-9_-]|\$\{)/gi;
 const VAR_DEF_RE = /(--faserf-[a-z0-9-]+)\s*:/gi;
+const SCAN_EXTS = [".css", ".astro", ".tsx", ".jsx", ".ts"];
+
+function stripCommentsPreserveLines(text) {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
+    .replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "))
+    .replace(/(^|[^:\\])\/\/[^\r\n]*/g, "$1");
+}
 
 function loadDefinedTokens(tokensDir) {
   const defined = new Set();
@@ -40,14 +48,14 @@ function collectFiles(dir, exts, out = []) {
     if (entry.name === "node_modules" || entry.name === "dist" || entry.name === ".git") continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) collectFiles(full, exts, out);
-    else if (exts.some((e) => entry.name.endsWith(e))) out.push(full);
+    else if (exts.some((e) => entry.name.endsWith(e)) && !entry.name.endsWith(".d.ts")) out.push(full);
   }
   return out;
 }
 
 function findIssues(filePath, defined, checkUnlayeredChrome) {
   const issues = [];
-  const text = fs.readFileSync(filePath, "utf8");
+  const text = stripCommentsPreserveLines(fs.readFileSync(filePath, "utf8"));
   const lines = text.split(/\r?\n/);
 
   let braceDepth = 0;
@@ -57,7 +65,7 @@ function findIssues(filePath, defined, checkUnlayeredChrome) {
 
   lines.forEach((line, idx) => {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("/*") || trimmed.startsWith("*") || trimmed.startsWith("//")) return;
+    if (!trimmed) return;
 
     if (filePath.endsWith(".css")) {
       const isImport = /^@import\b/i.test(trimmed);
@@ -74,6 +82,8 @@ function findIssues(filePath, defined, checkUnlayeredChrome) {
 
     for (const m of line.matchAll(VAR_REF_RE)) {
       const token = m[1];
+      const after = line.slice(m.index + m[0].length);
+      if (token.endsWith("-") || after.startsWith("${")) continue;
       if (!defined.has(token)) {
         issues.push(`${filePath}:${idx + 1} undefined token "${token}"`);
       }
@@ -170,7 +180,7 @@ async function main() {
     maxTokens = Math.max(maxTokens, defined.size);
     const files = fs.existsSync(full) && fs.statSync(full).isFile()
       ? [full]
-      : collectFiles(full, [".css", ".astro"]);
+      : collectFiles(full, SCAN_EXTS);
     for (const f of files) {
       allIssues.push(...findIssues(f, defined, !f.includes("astro-ui")));
     }
