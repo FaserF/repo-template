@@ -35,6 +35,8 @@ class InstallerAnalysis:
     # Validation status
     is_corrupted: bool = False
     corruption_reason: str | None = None
+    silent_disabled_reason: str | None = None
+    switch_explanations: list[dict[str, str]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -59,6 +61,8 @@ class InstallerAnalysis:
             "package_ids": list(self.package_ids),
             "is_corrupted": self.is_corrupted,
             "corruption_reason": self.corruption_reason,
+            "silent_disabled_reason": self.silent_disabled_reason,
+            "switch_explanations": list(self.switch_explanations),
         }
 
 
@@ -261,6 +265,7 @@ class WingetPackage:
     license: str | None = None
     tags: list[str] = field(default_factory=list)
     source: str = "winget.run"
+    installers: list[dict[str, Any]] = field(default_factory=list)
     raw: dict[str, Any] = field(default_factory=dict)
 
 

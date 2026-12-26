@@ -31,6 +31,9 @@ dev = [
     "requests>=2.31",
 ]
 
+[project.scripts]
+faserf-switchcraft = "faserf_packaging.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/FaserF/repo-template"
 Repository = "https://github.com/FaserF/repo-template"

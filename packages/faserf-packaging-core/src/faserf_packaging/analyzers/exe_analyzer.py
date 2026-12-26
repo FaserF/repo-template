@@ -375,6 +375,8 @@ class ExeAnalyzer:
 
         analysis.is_signed = is_signed
         name_lower = path.name.lower()
+        if b"SilentModeDisabled" in data or b"RequireGUI" in data:
+            analysis.silent_disabled_reason = "Installer binary marks silent mode disabled (SilentModeDisabled/RequireGUI)"
 
         for rule in _ENGINE_RULES:
             if self._matches_rule(rule, data, sections, name_lower, analysis.properties):
@@ -384,6 +386,9 @@ class ExeAnalyzer:
                 analysis.confidence = rule.confidence
                 if rule.detection_hint:
                     analysis.detection_hints.append(rule.detection_hint)
+                from faserf_packaging.analyzers.switch_explainer import explain_switches
+
+                analysis.switch_explanations = explain_switches(analysis.install_switches, rule.engine_name)
                 return analysis
 
         found_switches = self._scan_switches(data)
@@ -392,6 +397,9 @@ class ExeAnalyzer:
             analysis.install_switches = found_switches
             analysis.detection_hints.append("registry:uninstall")
             analysis.confidence = 0.5
+            from faserf_packaging.analyzers.switch_explainer import explain_switches
+
+            analysis.switch_explanations = explain_switches(found_switches, analysis.installer_type)
         elif self._has_loose_portable_markers(data):
             analysis.installer_type = "Likely Portable Application"
             analysis.detection_hints.append("file:portable_exe")

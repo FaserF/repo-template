@@ -153,3 +153,135 @@ class GraphExchangeClient:
                 }
             )
         return rows
+
+    def list_mailboxes(
+        self,
+        token: str,
+        *,
+        top: int = 50,
+        search: str = "",
+    ) -> list[dict[str, Any]]:
+        """List tenant user mailboxes via Microsoft Graph REST."""
+        headers = self._headers(token)
+        params: dict[str, Any] = {
+            "$top": max(1, min(int(top), 200)),
+            "$select": "id,displayName,mail,userPrincipalName,proxyAddresses,accountEnabled",
+        }
+        if search.strip():
+            escaped = search.strip().replace('"', "")
+            params["$search"] = f'"displayName:{escaped}" OR "mail:{escaped}"'
+            headers["ConsistencyLevel"] = "eventual"
+        resp = self._session.get(f"{GRAPH_V1}/users", headers=headers, params=params, timeout=self._timeout)
+        resp.raise_for_status()
+        return list(resp.json().get("value") or [])
+
+    def get_mailbox_details(self, token: str, mailbox: str) -> dict[str, Any]:
+        """Fetch user profile, mailboxSettings (purpose, OOF, tz), and mailFolder stats."""
+        encoded = quote(mailbox, safe="@.")
+        headers = self._headers(token)
+        user_resp = self._session.get(
+            f"{GRAPH_V1}/users/{encoded}",
+            headers=headers,
+            params={"$select": "id,displayName,mail,userPrincipalName,proxyAddresses,accountEnabled"},
+            timeout=self._timeout,
+        )
+        user_resp.raise_for_status()
+        user_data = user_resp.json()
+        settings: dict[str, Any] = {}
+        settings_resp = self._session.get(
+            f"{GRAPH_V1}/users/{encoded}/mailboxSettings", headers=headers, timeout=self._timeout
+        )
+        if settings_resp.status_code == 200:
+            settings = settings_resp.json()
+        folders: list[dict[str, Any]] = []
+        folders_resp = self._session.get(
+            f"{GRAPH_V1}/users/{encoded}/mailFolders",
+            headers=headers,
+            params={"$select": "displayName,totalItemCount,unreadItemCount,sizeInBytes", "$top": 25},
+            timeout=self._timeout,
+        )
+        if folders_resp.status_code == 200:
+            folders = list(folders_resp.json().get("value") or [])
+        return {"mailbox": user_data, "settings": settings, "folders": folders}
+
+    def update_mailbox_settings(
+        self,
+        token: str,
+        mailbox: str,
+        settings_patch: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Patch mailboxSettings (e.g., automaticRepliesSetting, timeZone, language)."""
+        encoded = quote(mailbox, safe="@.")
+        resp = self._session.patch(
+            f"{GRAPH_V1}/users/{encoded}/mailboxSettings",
+            headers=self._headers(token),
+            json=settings_patch,
+            timeout=self._timeout,
+        )
+        resp.raise_for_status()
+        return resp.json() if resp.content else settings_patch
+
+    def list_group_mailboxes(self, token: str, *, top: int = 50) -> list[dict[str, Any]]:
+        """List mail-enabled M365 Unified Group (shared) mailboxes via Graph REST."""
+        params = {
+            "$filter": "mailEnabled eq true",
+            "$top": max(1, min(int(top), 200)),
+            "$select": "id,displayName,mail,mailNickname,description,groupTypes",
+        }
+        resp = self._session.get(
+            f"{GRAPH_V1}/groups", headers=self._headers(token), params=params, timeout=self._timeout
+        )
+        resp.raise_for_status()
+        return list(resp.json().get("value") or [])
+
+    def create_group_mailbox(
+        self,
+        token: str,
+        *,
+        display_name: str,
+        mail_nickname: str,
+        description: str = "",
+    ) -> dict[str, Any]:
+        """Create a mail-enabled Microsoft 365 Unified Group mailbox."""
+        payload = {
+            "displayName": display_name,
+            "mailNickname": mail_nickname,
+            "description": description,
+            "mailEnabled": True,
+            "securityEnabled": False,
+            "groupTypes": ["Unified"],
+        }
+        resp = self._session.post(
+            f"{GRAPH_V1}/groups", headers=self._headers(token), json=payload, timeout=self._timeout
+        )
+        resp.raise_for_status()
+        return resp.json()
+
+    def list_group_mailbox_members(self, token: str, group_id: str) -> list[dict[str, Any]]:
+        resp = self._session.get(
+            f"{GRAPH_V1}/groups/{quote(group_id, safe='')}/members",
+            headers=self._headers(token),
+            params={"$select": "id,displayName,mail,userPrincipalName"},
+            timeout=self._timeout,
+        )
+        resp.raise_for_status()
+        return list(resp.json().get("value") or [])
+
+    def add_group_mailbox_member(self, token: str, group_id: str, user_id: str) -> bool:
+        resp = self._session.post(
+            f"{GRAPH_V1}/groups/{quote(group_id, safe='')}/members/$ref",
+            headers=self._headers(token),
+            json={"@odata.id": f"{GRAPH_V1}/directoryObjects/{user_id}"},
+            timeout=self._timeout,
+        )
+        resp.raise_for_status()
+        return True
+
+    def remove_group_mailbox_member(self, token: str, group_id: str, user_id: str) -> bool:
+        resp = self._session.delete(
+            f"{GRAPH_V1}/groups/{quote(group_id, safe='')}/members/{quote(user_id, safe='')}/$ref",
+            headers=self._headers(token),
+            timeout=self._timeout,
+        )
+        resp.raise_for_status()
+        return True

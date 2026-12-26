@@ -48,6 +48,7 @@ include(
     ":shorts-core",
     ":mini-os-kernel",
     ":nexscore-core",
+    ":switchcraft-core",
     ":remote-control-core",
     ":remote-settings-core",
     ":device-mesh-core",

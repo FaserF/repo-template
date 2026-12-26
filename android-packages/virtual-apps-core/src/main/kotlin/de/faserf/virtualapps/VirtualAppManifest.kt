@@ -13,6 +13,7 @@ enum class VirtualAppCategory(val displayName: String) {
     HERMES_KNOWLEDGE("Knowledge"),
     HERMES_LIFESTYLE("Lifestyle"),
     HERMES_WEB("Web & Tools"),
+    PLUGIN("Plugins"),
 }
 
 /**

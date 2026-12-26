@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import logging
 import plistlib
+import re
+import shutil
 import struct
+import subprocess
+import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
@@ -125,17 +129,91 @@ class MacOsAnalyzer:
         elif file_path.is_file():
             meta.confidence = 0.3
 
-    @staticmethod
-    def _analyze_dmg(file_path: Path, meta: MacOsMetadata) -> None:
-        # DMG images are HFS+/APFS; record basic signature fallback without requiring 7z.
+    @classmethod
+    def _analyze_dmg(cls, file_path: Path, meta: MacOsMetadata) -> None:
+        size = file_path.stat().st_size if file_path.is_file() else 0
         with file_path.open("rb") as fh:
             head = fh.read(512)
-        if head.endswith(b"koly"):
+            tail = b""
+            if size >= 512:
+                fh.seek(size - 512)
+                tail = fh.read(512)
+        if b"koly" in tail or head.endswith(b"koly"):
             meta.properties["format"] = "udif"
         elif len(head) >= 512:
             meta.properties["format"] = "dmg"
         meta.product_name = meta.product_name or file_path.stem
+
+        if cls._extract_dmg_plist_via_7z(file_path, meta):
+            meta.confidence = 0.9 if meta.bundle_id else 0.7
+            return
+        if cls._scan_dmg_embedded_plist(file_path, meta):
+            meta.confidence = 0.85 if meta.bundle_id else 0.65
+            return
         meta.confidence = 0.35
+
+    @classmethod
+    def _extract_dmg_plist_via_7z(cls, file_path: Path, meta: MacOsMetadata) -> bool:
+        seven_z = shutil.which("7z") or shutil.which("7za")
+        if not seven_z:
+            return False
+        try:
+            listing = subprocess.run(
+                [seven_z, "l", "-slt", str(file_path)],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            if listing.returncode != 0:
+                return False
+            candidates = [
+                line[7:].strip()
+                for line in listing.stdout.splitlines()
+                if line.startswith("Path = ") and line.strip().endswith("Contents/Info.plist")
+            ]
+            if not candidates:
+                return False
+            with tempfile.TemporaryDirectory(prefix="sc-dmg-") as tmp:
+                res = subprocess.run(
+                    [seven_z, "e", "-y", f"-o{tmp}", str(file_path), candidates[0]],
+                    capture_output=True,
+                    timeout=20,
+                    check=False,
+                )
+                if res.returncode != 0:
+                    return False
+                extracted = Path(tmp) / "Info.plist"
+                if not extracted.is_file():
+                    return False
+                data = plistlib.loads(extracted.read_bytes())
+                if isinstance(data, dict):
+                    cls._populate_from_plist(data, meta)
+                    return bool(meta.bundle_id or meta.product_version)
+        except (OSError, subprocess.SubprocessError, plistlib.InvalidFileException):
+            return False
+        return False
+
+    @classmethod
+    def _scan_dmg_embedded_plist(cls, file_path: Path, meta: MacOsMetadata) -> bool:
+        plist_re = re.compile(rb"<plist\b[^>]*>.*?</plist>", re.S)
+        try:
+            with file_path.open("rb") as fh:
+                chunk = fh.read(8 * 1024 * 1024)
+        except OSError:
+            return False
+        for match in plist_re.finditer(chunk):
+            raw = match.group(0)
+            if b"CFBundleIdentifier" not in raw:
+                continue
+            try:
+                data = plistlib.loads(raw)
+            except Exception:
+                continue
+            if isinstance(data, dict) and data.get("CFBundleIdentifier"):
+                cls._populate_from_plist(data, meta)
+                return True
+        return False
 
     def _analyze_app_dir(self, app_dir: Path, meta: MacOsMetadata) -> None:
         plist_path = app_dir / "Contents" / "Info.plist"

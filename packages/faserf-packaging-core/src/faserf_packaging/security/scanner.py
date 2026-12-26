@@ -46,33 +46,67 @@ def compute_file_hashes(file_path: str | Path) -> dict[str, str]:
     }
 
 
+def parse_osv_package_spec(spec: str | dict[str, str]) -> dict[str, str] | None:
+    """Parse ``ecosystem:name@version``, ``name@version``, or dict into OSV query fields."""
+    if isinstance(spec, dict):
+        name = str(spec.get("name") or "").strip()
+        version = str(spec.get("version") or "").strip()
+        ecosystem = str(spec.get("ecosystem") or "").strip()
+        if not name or not version:
+            return None
+        out = {"name": name, "version": version}
+        if ecosystem and ecosystem.lower() != "auto":
+            out["ecosystem"] = ecosystem
+        return out
+    raw = str(spec).strip()
+    if "@" not in raw:
+        return None
+    left, version = raw.rsplit("@", 1)
+    version = version.strip()
+    left = left.strip()
+    if not left or not version:
+        return None
+    if ":" in left:
+        eco, name = left.split(":", 1)
+        out = {"name": name.strip(), "version": version}
+        if eco.strip() and eco.strip().lower() != "auto":
+            out["ecosystem"] = eco.strip()
+        return out
+    return {"name": left, "version": version}
+
+
 def query_osv_batch(
     packages: list[dict[str, str]],
     *,
     http_session: Any | None = None,
     timeout: int = 15,
 ) -> list[SecurityFinding]:
-    """Query OSV.dev batch API for vulnerabilities in ``[{"name", "version", "ecosystem"}]``."""
+    """Query OSV.dev batch API for vulnerabilities without forcing PyPI when ecosystem is absent."""
     if not packages:
         return []
     session = http_session if http_session is not None else _default_session()
-    queries = [
-        {
-            "package": {
-                "name": pkg["name"],
-                "ecosystem": pkg.get("ecosystem", "PyPI"),
-            },
-            "version": pkg["version"],
-        }
-        for pkg in packages
-    ]
+    queries: list[dict[str, Any]] = []
+    normalized: list[dict[str, str]] = []
+    for pkg in packages:
+        parsed = parse_osv_package_spec(pkg)
+        if not parsed:
+            continue
+        pkg_obj: dict[str, str] = {"name": parsed["name"]}
+        if parsed.get("ecosystem"):
+            pkg_obj["ecosystem"] = parsed["ecosystem"]
+        queries.append({"package": pkg_obj, "version": parsed["version"]})
+        normalized.append(parsed)
+    if not queries:
+        return []
     resp = session.post(OSV_BATCH_URL, json={"queries": queries}, timeout=timeout)
     resp.raise_for_status()
     results = resp.json().get("results", [])
 
     findings: list[SecurityFinding] = []
     for idx, result in enumerate(results):
-        pkg = packages[idx]
+        if idx >= len(normalized):
+            break
+        pkg = normalized[idx]
         for vuln in result.get("vulns", []):
             raw_id = str(vuln.get("id", "UNKNOWN"))
             aliases = vuln.get("aliases") or []

@@ -315,7 +315,7 @@
     {
       "id": "nexscore", "virtualPackage": "de.faserf.virtual.nexscore", "title": "NexScore", "shortTitle": "NexScore",
       "subtitle": "Live scoreboards, game rooms & digital decks", "category": "PLUGIN", "iconKey": "nexscore",
-      "accentColorHex": "#4F46E5", "backgroundColorHex": "#0C0A24", "pwaSubdomainSlug": "nexscore",
+      "accentColorHex": "#03A14A", "backgroundColorHex": "#051A0E", "pwaSubdomainSlug": "nexscore",
       "webRoute": "nexscore", "webTab": null, "hasSystemAlias": false, "supportsPhone": true, "supportsTv": true,
       "supportsOffline": true, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
       "notificationChannel": { "channelId": "vapp_nexscore", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
@@ -327,14 +327,16 @@
     {
       "id": "switchcraft", "virtualPackage": "de.faserf.virtual.switchcraft", "title": "SwitchCraft", "shortTitle": "SwitchCraft",
       "subtitle": "Silent installer packaging, WinGet & Intune tools", "category": "PLUGIN", "iconKey": "switchcraft",
-      "accentColorHex": "#0EA5E9", "backgroundColorHex": "#061621", "pwaSubdomainSlug": "switchcraft",
-      "webRoute": "switchcraft", "webTab": null, "hasSystemAlias": false, "supportsPhone": true, "supportsTv": false,
+      "accentColorHex": "#D64938", "backgroundColorHex": "#1A0A08", "pwaSubdomainSlug": "switchcraft",
+      "webRoute": "switchcraft", "webTab": null, "hasSystemAlias": true, "supportsPhone": true, "supportsTv": false,
       "supportsOffline": false, "defaultAliasOnPhone": false, "defaultAliasOnTv": false,
-      "notificationChannel": { "channelId": "vapp_switchcraft", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": false, "supportsBubbles": false, "supportsBadge": true },
+      "notificationChannel": { "channelId": "vapp_switchcraft", "groupId": "group_vapp_hermes", "importance": "default", "supportsLiveUpdates": true, "supportsBubbles": false, "supportsBadge": true },
       "shortcuts": [
-        { "id": "switchcraft_open", "label": "Open SwitchCraft", "deepLinkUri": "faserf-app://switchcraft" }
+        { "id": "switchcraft_open", "label": "Open SwitchCraft", "deepLinkUri": "faserf-app://switchcraft" },
+        { "id": "switchcraft_wizard", "label": "Packaging Wizard", "deepLinkUri": "faserf-app://switchcraft?tab=wizard" },
+        { "id": "switchcraft_winget", "label": "WinGet Search", "deepLinkUri": "faserf-app://switchcraft?tab=winget" }
       ],
-      "shareTargetMimeTypes": []
+      "shareTargetMimeTypes": ["text/plain", "application/octet-stream", "application/x-msdownload", "application/x-msi"]
     },
     {
       "id": "morphe", "virtualPackage": "de.faserf.virtual.morphe", "title": "Morphe", "shortTitle": "Morphe",

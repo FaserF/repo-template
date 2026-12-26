@@ -113,10 +113,12 @@ interface FileInspectionProvider {
     fun fileVersion(path: String): String?
 }
 
-/** Default [FileInspectionProvider] checking local filesystem existence. */
+/** Default [FileInspectionProvider] checking local filesystem existence and PE version info. */
 object LocalFileInspectionProvider : FileInspectionProvider {
     override fun exists(path: String): Boolean = runCatching { Files.exists(Path.of(path)) }.getOrDefault(false)
-    override fun fileVersion(path: String): String? = null
+    override fun fileVersion(path: String): String? =
+        runCatching { de.faserf.switchcraft.PeAndMsiBinaryHeaderInspector.inspect(Path.of(path).toFile()).fileVersion }
+            .getOrNull()
 }
 
 /** Live installer detection rule specification. */
@@ -137,6 +139,11 @@ sealed interface DetectionRule {
 
     data class MsiProductCodeRule(
         val productCode: String,
+    ) : DetectionRule
+
+    data class PowerShellDetectionRule(
+        val script: String,
+        val timeoutMillis: Long = 15_000L,
     ) : DetectionRule
 }
 

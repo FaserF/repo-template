@@ -49,6 +49,12 @@ data class FaserfDesktopPalette(
     val selectedPill: Color get() = accent.copy(alpha = if (isDark) 0.18f else 0.14f)
     val surfaceHigh: Color get() = text.copy(alpha = 0.10f).compositeOver(background)
 
+    /** Returns a copy of this palette tinted with the given ecosystem accent token. */
+    fun withEcoAccent(eco: de.faserf.tokens.FaserfEcoArgb): FaserfDesktopPalette = copy(
+        accent = Color(if (isDark) eco.accentTextDark else eco.accentTextLight),
+        onAccent = Color(eco.onAccent),
+    )
+
     companion object {
         /** High-contrast Midnight Glass dark palette (default for Windows 11 Mica/OLED). */
         val MidnightDark = FaserfDesktopPalette(
