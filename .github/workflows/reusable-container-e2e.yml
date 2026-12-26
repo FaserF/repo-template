@@ -230,7 +230,7 @@ jobs:
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ui_e2e_crawler.mjs" -o /tmp/ui_e2e_crawler.mjs
             E2E="/tmp/test_ui_e2e.mjs"
           fi
-          node "$E2E" --url "$BASE_URL" --health-url "$HEALTH_URL" --routes "$ROUTES" --screenshots .tmp-container-shots
+          NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node "$E2E" --url "$BASE_URL" --health-url "$HEALTH_URL" --routes "$ROUTES" --screenshots .tmp-container-shots
 
       - name: Collect Container Logs & Cleanup
         if: always()

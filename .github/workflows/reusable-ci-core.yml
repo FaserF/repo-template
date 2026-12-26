@@ -449,7 +449,7 @@ jobs:
           bash -c "$START_CMD" &
           APP_PID=$!
           trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
-          node "$E2E" --url "${HEALTH_URL%/*}" --health-url "$HEALTH_URL" --routes "$ROUTES" --check-offline --screenshots .tmp-e2e-shots
+          NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node "$E2E" --url "${HEALTH_URL%/*}" --health-url "$HEALTH_URL" --routes "$ROUTES" --check-offline --screenshots .tmp-e2e-shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         continue-on-error: true
