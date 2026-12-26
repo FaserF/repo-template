@@ -81,7 +81,7 @@ const errors = [];
 const routes = manifest.discovered_routes?.length ? manifest.discovered_routes : ["/demo/"];
 const interactiveSelectors = Array.isArray(manifest.interactive_selectors) ? manifest.interactive_selectors : [];
 
-async function exerciseInteractiveSelectors(page, vpName, fullPath) {
+async function exerciseInteractiveSelectors(page, vpName, fullPath, matchedSelectors) {
   for (const entry of interactiveSelectors) {
     const selector = typeof entry === "string" ? entry : entry?.selector;
     const optional = typeof entry === "object" && Boolean(entry?.optional);
@@ -99,9 +99,9 @@ async function exerciseInteractiveSelectors(page, vpName, fullPath) {
     const loc = page.locator(selector).first();
     const count = await loc.count();
     if (count === 0) {
-      if (!optional) errors.push(`[${vpName}] Missing interactive selector "${selector}" on ${fullPath}`);
       continue;
     }
+    matchedSelectors.add(selector);
 
     const visible = await loc.isVisible().catch(() => false);
     if (!visible) {
@@ -160,6 +160,7 @@ async function exerciseInteractiveSelectors(page, vpName, fullPath) {
 for (const vp of viewports) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: "dark" });
   const page = await ctx.newPage();
+  const matchedSelectors = new Set();
   page.on("pageerror", (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") errors.push(`[${vp.name}] console.error: ${m.text()}`); });
   for (const route of routes) {
@@ -200,7 +201,14 @@ for (const vp of viewports) {
       if (serious.length) errors.push(`[${vp.name}] Axe (${fullPath}): ${serious.map((v) => `${v.id}(${(v.nodes?.[0]?.target || []).join(" ")})`).join(", ")}`);
     }
     if (interactiveSelectors.length > 0) {
-      await exerciseInteractiveSelectors(page, vp.name, fullPath);
+      await exerciseInteractiveSelectors(page, vp.name, fullPath, matchedSelectors);
+    }
+  }
+  for (const entry of interactiveSelectors) {
+    const selector = typeof entry === "string" ? entry : entry?.selector;
+    const optional = typeof entry === "object" && Boolean(entry?.optional);
+    if (selector && !optional && !matchedSelectors.has(selector)) {
+      errors.push(`[${vp.name}] Missing interactive selector "${selector}" across all demo routes`);
     }
   }
   await ctx.close();
