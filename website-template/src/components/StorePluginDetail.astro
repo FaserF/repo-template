@@ -9,11 +9,18 @@ export interface Props {
 }
 
 const { basePrefix = "", siteUrl = "", siteTitle = "Smart Home Launcher", plugin } = Astro.props;
-const storeIndexHref = `${basePrefix}/store/`.replace(/\/+/g, "/");
+const isAddon = plugin.item_type === "addon";
+const isIntegration = plugin.item_type === "integration";
+const isHa = isAddon || isIntegration;
+const storeIndexHref = `${basePrefix}/store/${isHa ? `?tab=${plugin.item_type}` : ""}`.replace(/\/+/g, "/");
 const categoryHref = `${basePrefix}/store/?category=${encodeURIComponent(plugin.category || "general")}`.replace(/\/+/g, "/");
-const myHref = plugin.my_href || `${basePrefix}/my/?redirect=plugin&slug=${encodeURIComponent(plugin.slug)}`.replace(/\/+/g, "/");
-const fullMyUrl = plugin.my_url || `${siteUrl.replace(/\/+$/, "")}/my/?redirect=plugin&slug=${encodeURIComponent(plugin.slug)}`;
-const badgeMd = `[![Open in ${siteTitle}](https://img.shields.io/badge/Open%20in-${encodeURIComponent(siteTitle.replace(/\s+/g, "%20"))}-0284c7?style=for-the-badge)](${fullMyUrl})`;
+const myHref = plugin.my_href || `${basePrefix}/my/?redirect=${isHa ? plugin.item_type : "plugin"}&slug=${encodeURIComponent(plugin.slug)}`.replace(/\/+/g, "/");
+const fullMyUrl = plugin.my_url || `${siteUrl.replace(/\/+$/, "")}/my/?redirect=${isHa ? plugin.item_type : "plugin"}&slug=${encodeURIComponent(plugin.slug)}`;
+const badgeTarget = isHa && plugin.my_ha_url ? plugin.my_ha_url : fullMyUrl;
+const badgeLabel = isAddon ? "Add%20in%20Home%20Assistant" : isIntegration ? "Install%20via%20HACS" : `Open%20in-${encodeURIComponent(siteTitle.replace(/\s+/g, "%20"))}`;
+const badgeMd = isHa
+  ? `[![${isAddon ? "Add in Home Assistant" : "Install via HACS"}](https://img.shields.io/badge/${badgeLabel}-03a9f4?style=for-the-badge)](${badgeTarget})`
+  : `[![Open in ${siteTitle}](https://img.shields.io/badge/Open%20in-${encodeURIComponent(siteTitle.replace(/\s+/g, "%20"))}-0284c7?style=for-the-badge)](${fullMyUrl})`;
 
 const PLATFORM_LABELS: Record<string, string> = {
   android_tv: "Android TV",
@@ -53,7 +60,11 @@ const secretRows = plugin.secrets || [];
             <span class="wt-store-badge">v{plugin.version}</span>
             {plugin.updated_at && <span class="wt-store-badge">Updated {plugin.updated_at}</span>}
             <span class={`wt-store-badge wt-store-badge--${plugin.availability_id}`}>{plugin.availability}</span>
-            <span class="wt-store-badge">{plugin.kind}</span>
+            {plugin.ingress && <span class="wt-store-badge wt-store-badge--ok">Ingress UI</span>}
+            {plugin.hacs && <span class="wt-store-badge">HACS</span>}
+            {plugin.is_fork && <span class="wt-store-badge">Fork</span>}
+            {(plugin.stars || 0) > 0 && <span class="wt-store-badge">★ {plugin.stars}</span>}
+            {!isHa && <span class="wt-store-badge">{plugin.kind}</span>}
           </div>
         </div>
       </div>
@@ -115,23 +126,44 @@ const secretRows = plugin.secrets || [];
       </div>
 
       <div class="wt-store-panel" data-detail-panel="config" hidden style="padding-top:1.1rem;">
-        {configRows.length > 0 ? (
+        {isIntegration ? (
           <div class="wt-store-table-wrap">
             <table class="wt-store-table">
-              <thead><tr><th>Option</th><th>Label</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+              <thead><tr><th>Manifest Field</th><th>Value</th></tr></thead>
               <tbody>
-                {configRows.map((r) => (
-                  <tr>
-                    <td><code>{r.key}</code></td>
-                    <td>{r.label}</td>
-                    <td><code>{r.type || "—"}</code></td>
-                    <td><code>{r.default_value === null ? "null" : JSON.stringify(r.default_value)}</code></td>
-                    <td>{r.description || "—"}</td>
-                  </tr>
-                ))}
+                <tr><td>Domain</td><td><code>{plugin.domain || plugin.slug}</code></td></tr>
+                <tr><td>IoT Class</td><td><code>{plugin.iot_class || "—"}</code></td></tr>
+                <tr><td>Config Flow</td><td>{plugin.config_flow ? "Yes (UI setup)" : "YAML / Legacy"}</td></tr>
+                <tr><td>HACS Ready</td><td>{plugin.hacs ? "Yes" : "No"}</td></tr>
+                <tr><td>Min Home Assistant</td><td><code>{plugin.min_ha_version || "—"}</code></td></tr>
+                <tr><td>Requirements</td><td>{(plugin.requirements || []).length ? plugin.requirements!.map((r) => <code>{r} </code>) : "—"}</td></tr>
+                <tr><td>Dependencies</td><td>{(plugin.dependencies || []).length ? plugin.dependencies!.map((d) => <code>{d} </code>) : "—"}</td></tr>
+                <tr><td>Platforms</td><td>{(plugin.platforms || []).length ? plugin.platforms!.map((pl) => <code>{pl} </code>) : "—"}</td></tr>
               </tbody>
             </table>
           </div>
+        ) : configRows.length > 0 ? (
+          <>
+            {plugin.demo_href && (
+              <p style="margin-top:0;"><a class="wt-store-btn wt-store-btn--primary" href={plugin.demo_href}>Open Interactive YAML Configurator →</a></p>
+            )}
+            <div class="wt-store-table-wrap">
+              <table class="wt-store-table">
+                <thead><tr><th>Option</th><th>Label</th><th>Type</th><th>Default</th><th>Description</th></tr></thead>
+                <tbody>
+                  {configRows.map((r) => (
+                    <tr>
+                      <td><code>{r.key}</code></td>
+                      <td>{r.label}</td>
+                      <td><code>{r.type || "—"}</code></td>
+                      <td><code>{r.default_value === null ? "null" : JSON.stringify(r.default_value)}</code></td>
+                      <td>{r.description || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <p style="color:var(--faserf-text-muted);">No configurable options.</p>
         )}
@@ -153,28 +185,66 @@ const secretRows = plugin.secrets || [];
       </div>
 
       <div class="wt-store-panel" data-detail-panel="compat" hidden style="padding-top:1.1rem;">
-        <h3 style="margin-top:0;">Platform Support Matrix</h3>
-        <div class="wt-store-table-wrap">
-          <table class="wt-store-table">
-            <thead><tr><th>Platform</th><th>Mode</th></tr></thead>
-            <tbody>
-              {Object.entries(PLATFORM_LABELS).map(([id, label]) => (
-                <tr><td>{label}</td><td>{MODE_LABELS[plugin.platform_modes?.[id] || "unsupported"]}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <h3 style="margin-top:1.25rem;">Preset Defaults</h3>
-        <div class="wt-store-table-wrap">
-          <table class="wt-store-table">
-            <thead><tr><th>Preset</th><th>Default</th></tr></thead>
-            <tbody>
-              {PRESETS.map((id) => (
-                <tr><td><code>{id}</code></td><td>{plugin.preset_defaults?.[id] ? "Enabled" : "Disabled"}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {isAddon ? (
+          <>
+            <h3 style="margin-top:0;">Architectures &amp; Runtime</h3>
+            <div class="wt-store-table-wrap">
+              <table class="wt-store-table">
+                <thead><tr><th>Property</th><th>Value</th></tr></thead>
+                <tbody>
+                  <tr><td>Supported Architectures</td><td>{(plugin.arch || []).length ? plugin.arch!.map((a) => <code>{a} </code>) : "all"}</td></tr>
+                  <tr><td>Ingress Web UI</td><td>{plugin.ingress ? `Yes${plugin.ingress_port ? ` (port ${plugin.ingress_port})` : ""}` : "No"}</td></tr>
+                  <tr><td>Startup Mode</td><td><code>{plugin.startup || "services"}</code></td></tr>
+                  <tr><td>Channel / Stage</td><td><code>{plugin.stage || "stable"}</code></td></tr>
+                </tbody>
+              </table>
+            </div>
+            {plugin.my_ha_edge_url && (
+              <p style="margin-top:1rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+                {plugin.my_ha_url && <a class="wt-store-btn wt-store-btn--primary" href={plugin.my_ha_url} target="_blank" rel="noopener">Add Stable Repo in HA</a>}
+                <a class="wt-store-btn" href={plugin.my_ha_edge_url} target="_blank" rel="noopener">Add Edge Channel (#edge)</a>
+              </p>
+            )}
+          </>
+        ) : isIntegration ? (
+          <>
+            <h3 style="margin-top:0;">Install via HACS</h3>
+            <ol style="font-size:0.92rem;line-height:1.65;color:var(--faserf-text);">
+              <li>Click <strong>Install via HACS (My HA)</strong> in the sidebar to open this repository inside your Home Assistant instance.</li>
+              <li>Download the latest release and restart Home Assistant.</li>
+              <li>{plugin.config_flow ? "Add the integration via Settings → Devices & Services." : "Configure the integration in configuration.yaml."}</li>
+            </ol>
+            {plugin.min_ha_version && <p>Minimum Home Assistant version: <code>{plugin.min_ha_version}</code></p>}
+            {plugin.topics?.length ? (
+              <div style="margin-top:1rem;"><h3>Topics</h3><div class="wt-store-card__platforms">{plugin.topics.map((t) => <span class="wt-store-pill">{t}</span>)}</div></div>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <h3 style="margin-top:0;">Platform Support Matrix</h3>
+            <div class="wt-store-table-wrap">
+              <table class="wt-store-table">
+                <thead><tr><th>Platform</th><th>Mode</th></tr></thead>
+                <tbody>
+                  {Object.entries(PLATFORM_LABELS).map(([id, label]) => (
+                    <tr><td>{label}</td><td>{MODE_LABELS[plugin.platform_modes?.[id] || "unsupported"]}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <h3 style="margin-top:1.25rem;">Preset Defaults</h3>
+            <div class="wt-store-table-wrap">
+              <table class="wt-store-table">
+                <thead><tr><th>Preset</th><th>Default</th></tr></thead>
+                <tbody>
+                  {PRESETS.map((id) => (
+                    <tr><td><code>{id}</code></td><td>{plugin.preset_defaults?.[id] ? "Enabled" : "Disabled"}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
         {plugin.permissions?.length ? (
           <div style="margin-top:1.25rem;">
             <h3>Permissions</h3>
@@ -190,26 +260,41 @@ const secretRows = plugin.secrets || [];
       </div>
     </main>
 
-    <aside class="wt-store-detail-sidebar" aria-label="Plugin metadata and actions">
-      <a class="wt-store-btn wt-store-btn--primary wt-store-btn--block" href={myHref}>Open in {siteTitle}</a>
-      {plugin.app_link && (
-        <a class="wt-store-btn wt-store-btn--block" href={plugin.app_link}>Direct App Link (Android / Windows)</a>
+    <aside class="wt-store-detail-sidebar" aria-label="Item metadata and actions">
+      {isHa && plugin.my_ha_url ? (
+        <a class="wt-store-btn wt-store-btn--primary wt-store-btn--block" href={plugin.my_ha_url} target="_blank" rel="noopener">
+          {isAddon ? "Add Repo in Home Assistant" : "Install via HACS (My HA)"}
+        </a>
+      ) : (
+        <a class="wt-store-btn wt-store-btn--primary wt-store-btn--block" href={myHref}>Open in {siteTitle}</a>
       )}
+      {isAddon && plugin.demo_href && (
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.demo_href}>Open YAML Configurator</a>
+      )}
+      {isHa ? (
+        <a class="wt-store-btn wt-store-btn--block" href={myHref}>Open via /my/ Linker</a>
+      ) : plugin.app_link ? (
+        <a class="wt-store-btn wt-store-btn--block" href={plugin.app_link}>Direct App Link (Android / Windows)</a>
+      ) : null}
       <dl class="wt-store-kv">
         <dt>Slug</dt><dd>{plugin.slug}</dd>
         <dt>Version</dt><dd>v{plugin.version}</dd>
         {plugin.updated_at && (<><dt>Updated</dt><dd>{plugin.updated_at}</dd></>)}
         {plugin.created_at && (<><dt>Created</dt><dd>{plugin.created_at}</dd></>)}
-        <dt>Commits</dt><dd>{plugin.commit_count || changelog.length}</dd>
+        {isIntegration && (<><dt>Stars</dt><dd>{plugin.stars || 0}</dd></>)}
+        <dt>{isIntegration ? "Releases" : "Commits"}</dt><dd>{plugin.commit_count || changelog.length}</dd>
         {plugin.author && (<><dt>Author</dt><dd>{plugin.author}</dd></>)}
-        <dt>Engine</dt><dd>{plugin.engine || "—"}</dd>
+        {isIntegration && plugin.domain && (<><dt>Domain</dt><dd><code>{plugin.domain}</code></dd></>)}
+        {isAddon && plugin.stage && (<><dt>Stage</dt><dd>{plugin.stage}</dd></>)}
+        {!isHa && (<><dt>Engine</dt><dd>{plugin.engine || "—"}</dd></>)}
         <dt>Category</dt><dd>{plugin.category || "general"}</dd>
-        <dt>Removable</dt><dd>{plugin.removable === false ? "No (Core OS)" : "Yes"}</dd>
+        {!isHa && (<><dt>Removable</dt><dd>{plugin.removable === false ? "No (Core OS)" : "Yes"}</dd></>)}
         {plugin.virtual_app_id && (<><dt>Virtual App</dt><dd>{plugin.virtual_app_id}</dd></>)}
-        <dt>Translations</dt><dd>{plugin.has_de ? "EN, DE" : "EN"}</dd>
+        {isAddon && (<><dt>Translations</dt><dd>{plugin.has_de ? "EN, DE" : "EN"}</dd></>)}
       </dl>
       <div style="display:flex;flex-direction:column;gap:0.45rem;border-top:1px solid var(--faserf-border);padding-top:0.85rem;">
-        {plugin.source_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.source_url} target="_blank" rel="noopener">Source Code</a>}
+        {plugin.source_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.source_url} target="_blank" rel="noopener">{isIntegration ? "GitHub Repository" : "Source Code"}</a>}
+        {plugin.releases_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.releases_url} target="_blank" rel="noopener">Releases</a>}
         {plugin.edit_docs_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.edit_docs_url} target="_blank" rel="noopener">Edit Docs on GitHub</a>}
         {plugin.issues_url && <a class="wt-store-btn wt-store-btn--block" href={plugin.issues_url} target="_blank" rel="noopener">Report Issue</a>}
       </div>

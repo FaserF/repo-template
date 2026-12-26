@@ -83,6 +83,7 @@ jobs:
           ref: ${{ inputs.template_ref }}
           path: template-repo
           sparse-checkout: |
+            fleet.yml
             website-template
             pages-template/scripts/generate-pwa.mjs
             pages-template/src/preview
@@ -106,6 +107,9 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/astro-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/astro-ui"
           ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/shared-tokens" "$GITHUB_WORKSPACE/template-repo/frontend-template/shared-tokens"
           ln -s "$GITHUB_WORKSPACE/target-repo/scripts" "$GITHUB_WORKSPACE/template-repo/scripts"
+          if [ -f "$GITHUB_WORKSPACE/target-repo/fleet.yml" ]; then
+            ln -s "$GITHUB_WORKSPACE/target-repo/fleet.yml" "$GITHUB_WORKSPACE/template-repo/fleet.yml"
+          fi
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -168,6 +172,7 @@ jobs:
         env:
           LEGAL_IMPRESSUM_ADDRESS: ${{ secrets.LEGAL_IMPRESSUM_ADDRESS }}
           NODE_AUTH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           INPUT_CUSTOM_DOMAIN: ${{ inputs.custom_domain }}
           INPUT_SITE_URL: ${{ steps.meta.outputs.cf_site_url }}
           INPUT_BASE_PATH: "/"
@@ -192,6 +197,7 @@ jobs:
         env:
           LEGAL_IMPRESSUM_ADDRESS: ${{ secrets.LEGAL_IMPRESSUM_ADDRESS }}
           NODE_AUTH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           INPUT_CUSTOM_DOMAIN: ""
           INPUT_SITE_URL: ${{ steps.meta.outputs.site_url }}
           INPUT_BASE_PATH: ${{ steps.meta.outputs.base_path }}

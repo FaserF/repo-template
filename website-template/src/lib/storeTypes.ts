@@ -19,6 +19,30 @@ export interface StorePluginItem {
   availability: string;
   availability_id: string;
   quality_tier?: string;
+  item_type?: "plugin" | "addon" | "integration";
+  repo_name?: string;
+  github_repo?: string;
+  stars?: number;
+  is_fork?: boolean;
+  archived?: boolean;
+  stage?: string;
+  arch?: string[];
+  ingress?: boolean;
+  ingress_port?: number | null;
+  startup?: string;
+  domain?: string;
+  iot_class?: string;
+  config_flow?: boolean;
+  hacs?: boolean;
+  min_ha_version?: string;
+  requirements?: string[];
+  dependencies?: string[];
+  platforms?: string[];
+  topics?: string[];
+  my_ha_url?: string;
+  my_ha_edge_url?: string;
+  demo_href?: string;
+  releases_url?: string;
   platform_modes: Record<string, string>;
   preset_defaults?: Record<string, boolean>;
   companion_requirements?: string[];
@@ -48,15 +72,36 @@ export interface StorePluginItem {
   my_href: string;
 }
 
+export interface StoreCatalogCounts {
+  plugins: number;
+  coreOs: number;
+  defaultOn: number;
+  optIn: number;
+  audioExtensions: number;
+  examples: number;
+  addons?: number;
+  integrations?: number;
+  stable?: number;
+  experimental?: number;
+  archived?: number;
+  ingress?: number;
+  hacs?: number;
+}
+
 export interface StoreCatalogPayload {
   schema_version?: string;
+  mode?: "launcher-plugins" | "ha-ecosystem" | "custom";
   repo_url?: string;
   site_url?: string;
+  github_owner?: string;
+  addon_repo_url?: string;
+  edge_repo_url?: string;
+  live_github_refresh?: boolean;
   app_scheme?: string;
   android_package?: string;
   pwa_protocol?: string;
   releases_url?: string;
-  counts: { plugins: number; coreOs: number; defaultOn: number; optIn: number; audioExtensions: number; examples: number };
+  counts: StoreCatalogCounts;
   plugins: StorePluginItem[];
   audio_extensions: Array<Record<string, any>>;
   examples: Array<Record<string, any>>;

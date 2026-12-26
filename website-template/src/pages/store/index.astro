@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import WebsiteLayout from "../../layouts/WebsiteLayout.astro";
 import StoreMarketplace from "../../components/StoreMarketplace.astro";
+import StoreHaMarketplace from "../../components/StoreHaMarketplace.astro";
 import type { StoreCatalogPayload } from "../../lib/storeTypes";
 import { loadWebsiteConfig } from "../../lib/config";
 import "../../styles/store.css";
@@ -25,18 +26,23 @@ if (fs.existsSync(catalogPath)) {
     // Keep empty fallback
   }
 }
+const isHa = catalog.mode === "ha-ecosystem" || cfg.store?.mode === "ha-ecosystem";
 const pageTitle = cfg.store?.title || `${cfg.site.title} Store`;
-const pageDesc = cfg.store?.subtitle || `Browse ${catalog.plugins.length} plugins, audio extensions, and SDK examples for ${cfg.site.title}.`;
+const pageDesc = cfg.store?.subtitle || `Browse ${catalog.plugins.length} items for ${cfg.site.title}.`;
 ---
 
 <WebsiteLayout title={`${pageTitle} · ${cfg.site.title}`} description={pageDesc}>
   {catalog.plugins.length > 0 ? (
-    <StoreMarketplace basePrefix={base} siteUrl={siteUrl} siteTitle={cfg.site.title} catalog={catalog} />
+    isHa ? (
+      <StoreHaMarketplace basePrefix={base} siteUrl={siteUrl} siteTitle={pageTitle} subtitle={cfg.store?.subtitle} catalog={catalog} />
+    ) : (
+      <StoreMarketplace basePrefix={base} siteUrl={siteUrl} siteTitle={cfg.site.title} catalog={catalog} />
+    )
   ) : (
     <section class="wt-store-shell">
       <div class="wt-store-empty">
-        <h1>Plugin Store</h1>
-        <p>No <code>plugins/repository.json</code> catalog was detected in this repository.</p>
+        <h1>{pageTitle}</h1>
+        <p>No store catalog was generated for this repository yet.</p>
       </div>
     </section>
   )}

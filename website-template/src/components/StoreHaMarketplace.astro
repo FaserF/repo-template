@@ -1,0 +1,334 @@
+---
+import StoreHaInstallTab from "./StoreHaInstallTab.astro";
+import type { StoreCatalogPayload } from "../lib/storeTypes";
+
+export interface Props {
+  basePrefix?: string;
+  siteUrl?: string;
+  siteTitle?: string;
+  subtitle?: string;
+  catalog: StoreCatalogPayload;
+}
+
+const { basePrefix = "", siteTitle = "FaserF Home Assistant Store", subtitle = "", catalog } = Astro.props;
+const items = catalog.plugins || [];
+const addons = items.filter((p) => p.item_type === "addon");
+const integrations = items.filter((p) => p.item_type === "integration");
+const c = catalog.counts || { plugins: items.length, addons: addons.length, integrations: integrations.length, ingress: 0, hacs: 0 };
+const addonRepoUrl = catalog.addon_repo_url || catalog.repo_url || "https://github.com/FaserF/hassio-addons";
+const edgeRepoUrl = catalog.edge_repo_url || `${addonRepoUrl}#edge`;
+const myRepoUrl = `https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=${encodeURIComponent(addonRepoUrl)}`;
+const myHref = `${basePrefix}/my/`.replace(/\/+/g, "/");
+const demoHref = `${basePrefix}/demo/`.replace(/\/+/g, "/");
+
+const categoryCounts = new Map<string, number>();
+for (const p of items) categoryCounts.set(p.category || "utilities", (categoryCounts.get(p.category || "utilities") || 0) + 1);
+const sortedCategories = [...categoryCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+const uniqueIot = [...new Set(integrations.map((p) => p.iot_class).filter(Boolean) as string[])].sort();
+const uniqueArchs = [...new Set(addons.flatMap((p) => p.arch || []).filter(Boolean))].sort();
+---
+
+<section
+  class="wt-store-shell"
+  data-wt-ha-store
+  data-github-owner={catalog.github_owner || ""}
+  data-live-refresh={catalog.live_github_refresh !== false ? "1" : "0"}
+>
+  <header class="wt-store-hero">
+    <div>
+      <div class="wt-store-hero__eyebrow">{siteTitle} · Unified HA Ecosystem</div>
+      <h1>Add-ons &amp; Integrations Store</h1>
+      <p>{subtitle || "All FaserF Home Assistant Supervisor Add-ons and fleet-managed HACS integrations — automatically discovered, searchable, and ready for 1-click install."}</p>
+    </div>
+    <div class="wt-store-hero__actions">
+      <a class="wt-store-btn wt-store-btn--primary" href={myRepoUrl} target="_blank" rel="noopener">Add Repository in HA</a>
+      <a class="wt-store-btn" href={demoHref}>YAML Configurator</a>
+      <a class="wt-store-btn" href={myHref}>Configure /my/</a>
+    </div>
+    <div class="wt-store-hero__search-row">
+      <div class="wt-store-search-wrap">
+        <label class="sr-only" for="wt-ha-search">Search add-ons and integrations</label>
+        <input type="search" id="wt-ha-search" class="wt-store-search" placeholder="Search add-ons, integrations, domains, categories…" autocomplete="off" data-ha-search />
+        <span class="wt-store-kbd" aria-hidden="true">/</span>
+      </div>
+      <div class="wt-store-stats" aria-label="Ecosystem statistics">
+        <span class="wt-store-stat-pill"><strong>{c.plugins}</strong> Total</span>
+        <span class="wt-store-stat-pill"><strong>{c.addons ?? addons.length}</strong> Add-ons</span>
+        <span class="wt-store-stat-pill"><strong>{c.integrations ?? integrations.length}</strong> Integrations</span>
+        <span class="wt-store-stat-pill"><strong>{c.ingress ?? 0}</strong> Ingress UIs</span>
+        <span class="wt-store-stat-pill"><strong>{c.hacs ?? 0}</strong> HACS</span>
+      </div>
+    </div>
+  </header>
+
+  <nav class="wt-store-tabs" role="tablist" aria-label="Store collections">
+    <button type="button" role="tab" class="wt-store-tab is-active" aria-selected="true" data-store-tab="all">All <span class="wt-store-tab__count">{items.filter((i) => !i.archived).length}</span></button>
+    <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-store-tab="addon">Add-ons <span class="wt-store-tab__count">{addons.length}</span></button>
+    <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-store-tab="integration">Integrations <span class="wt-store-tab__count">{integrations.length}</span></button>
+    <button type="button" role="tab" class="wt-store-tab" aria-selected="false" data-store-tab="install">Install Guide</button>
+  </nav>
+
+  <div class="wt-store-panel" data-store-panel="catalog">
+    <div class="wt-store-layout">
+      <aside class="wt-store-sidebar" aria-label="Filter catalog">
+        <div class="wt-store-filter-group">
+          <label class="wt-store-filter-title" for="wt-ha-sort">Sort by</label>
+          <select id="wt-ha-sort" class="wt-store-select" data-ha-sort>
+            <option value="updated">Recently Updated</option>
+            <option value="name">Name (A–Z)</option>
+            <option value="stars">Most Stars / Active</option>
+            <option value="version">Version</option>
+          </select>
+        </div>
+        <div class="wt-store-filter-group">
+          <span class="wt-store-filter-title">Channel / Stage</span>
+          <div class="wt-store-chip-list">
+            {[["active", "Active"], ["stable", "Stable"], ["experimental", "Edge"], ["archived", "Archived"]].map(([id, label]) => (
+              <button type="button" class={`wt-store-chip ${id === "active" ? "is-active" : ""}`} data-ha-filter="stage" data-value={id}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <div class="wt-store-filter-group">
+          <span class="wt-store-filter-title">Features</span>
+          <div class="wt-store-chip-list">
+            {[["all", "All"], ["ingress", "Ingress UI"], ["hacs", "HACS"], ["config_flow", "Config Flow"], ["fork", "Forks"]].map(([id, label]) => (
+              <button type="button" class={`wt-store-chip ${id === "all" ? "is-active" : ""}`} data-ha-filter="feature" data-value={id}>{label}</button>
+            ))}
+          </div>
+        </div>
+        {uniqueArchs.length > 0 && (
+          <div class="wt-store-filter-group">
+            <span class="wt-store-filter-title">Architecture</span>
+            <div class="wt-store-chip-list">
+              <button type="button" class="wt-store-chip is-active" data-ha-filter="arch" data-value="all">All</button>
+              {uniqueArchs.slice(0, 6).map((a) => <button type="button" class="wt-store-chip" data-ha-filter="arch" data-value={a}>{a}</button>)}
+            </div>
+          </div>
+        )}
+        {uniqueIot.length > 0 && (
+          <div class="wt-store-filter-group">
+            <label class="wt-store-filter-title" for="wt-ha-iot">IoT Class</label>
+            <select id="wt-ha-iot" class="wt-store-select" data-ha-iot>
+              <option value="all">All IoT classes</option>
+              {uniqueIot.map((cls) => <option value={cls}>{cls.replace(/_/g, " ")}</option>)}
+            </select>
+          </div>
+        )}
+        <div class="wt-store-filter-group">
+          <span class="wt-store-filter-title">Category</span>
+          <div class="wt-store-cat-list">
+            <button type="button" class="wt-store-cat-btn is-active" data-ha-filter="category" data-value="all"><span>All categories</span><span>{items.length}</span></button>
+            {sortedCategories.map(([cat, count]) => (
+              <button type="button" class="wt-store-cat-btn" data-ha-filter="category" data-value={cat}><span>{cat.replace(/_/g, " ")}</span><span>{count}</span></button>
+            ))}
+          </div>
+        </div>
+        <button type="button" class="wt-store-btn wt-store-btn--block" data-ha-reset hidden>Reset filters</button>
+      </aside>
+
+      <div>
+        <div class="wt-store-toolbar"><p class="wt-store-count" role="status" aria-live="polite" data-ha-count>Showing {items.filter((i) => !i.archived).length} items</p></div>
+        <div class="wt-store-grid" data-ha-grid>
+          {items.map((p) => {
+            const isAddon = p.item_type === "addon";
+            const features = [
+              p.ingress ? "ingress" : "",
+              p.hacs ? "hacs" : "",
+              p.config_flow ? "config_flow" : "",
+              p.is_fork ? "fork" : "",
+            ].filter(Boolean).join(",");
+            const stageVal = p.archived ? "archived" : (p.stage === "experimental" ? "experimental" : "stable");
+            const hay = [p.name, p.slug, p.repo_name, p.domain, p.description, p.category, p.item_type, p.iot_class, ...(p.arch || []), ...(p.topics || [])].join(" ").toLowerCase();
+            return (
+              <article
+                class="wt-store-card"
+                data-ha-card
+                data-repo={String(p.repo_name || "").toLowerCase()}
+                data-type={p.item_type || "addon"}
+                data-stage={stageVal}
+                data-features={features}
+                data-arch={(p.arch || []).join(",")}
+                data-iot={p.iot_class || ""}
+                data-category={p.category || "utilities"}
+                data-name={p.name.toLowerCase()}
+                data-version={p.version}
+                data-updated={p.updated_at || ""}
+                data-stars={String(p.stars ?? p.commit_count ?? 0)}
+                data-search={hay}
+              >
+                <div class="wt-store-card__head">
+                  <a class="wt-store-card__icon" href={p.store_href} aria-hidden="true">
+                    {p.icon ? <img src={p.icon} alt="" width="32" height="32" loading="lazy" /> : <span>{p.name.slice(0, 2).toUpperCase()}</span>}
+                  </a>
+                  <div style="min-width:0;flex:1;">
+                    <a class="wt-store-card__title" href={p.store_href}>{p.name}</a>
+                    <div class="wt-store-card__meta" data-card-meta>
+                      v{p.version}{p.updated_at ? ` · ${p.updated_at}` : ""}{(p.stars || 0) > 0 ? ` · ★ ${p.stars}` : ""}
+                    </div>
+                  </div>
+                </div>
+                <p class="wt-store-card__desc">{p.description}</p>
+                <div class="wt-store-card__badges">
+                  <span class={`wt-store-badge ${isAddon ? "wt-store-badge--core_os" : "wt-store-badge--default_on"}`}>{isAddon ? "Add-on" : "Integration"}</span>
+                  {p.archived && <span class="wt-store-badge wt-store-badge--opt_in">Archived</span>}
+                  {p.stage === "experimental" && <span class="wt-store-badge wt-store-badge--opt_in">Edge</span>}
+                  {p.ingress && <span class="wt-store-badge wt-store-badge--ok">Ingress UI</span>}
+                  {p.hacs && <span class="wt-store-badge">HACS</span>}
+                  {p.is_fork && <span class="wt-store-badge">Fork</span>}
+                </div>
+                <div class="wt-store-card__platforms">
+                  {isAddon ? (p.arch || []).slice(0, 4).map((a) => <span class="wt-store-pill">{a}</span>) : (
+                    <>
+                      {p.domain && <span class="wt-store-pill">{p.domain}</span>}
+                      {p.iot_class && <span class="wt-store-pill">{p.iot_class.replace(/_/g, " ")}</span>}
+                    </>
+                  )}
+                </div>
+                <div class="wt-store-card__footer">
+                  <a class="wt-store-btn wt-store-btn--primary" href={p.store_href}>Details &amp; Docs</a>
+                  {p.my_ha_url && <a class="wt-store-btn" href={p.my_ha_url} target="_blank" rel="noopener">{isAddon ? "Add in HA" : "HACS"}</a>}
+                  {p.demo_href && <a class="wt-store-btn" href={p.demo_href}>YAML</a>}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+        <div class="wt-store-empty" data-ha-empty hidden>No add-ons or integrations match your current filters.</div>
+      </div>
+    </div>
+  </div>
+
+  <StoreHaInstallTab addonRepoUrl={addonRepoUrl} edgeRepoUrl={edgeRepoUrl} githubOwner={catalog.github_owner || "FaserF"} basePrefix={basePrefix} />
+</section>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-wt-ha-store]");
+    if (!root || root.dataset.bound === "1") return;
+    root.dataset.bound = "1";
+    const params = new URLSearchParams(window.location.search);
+    const searchInput = root.querySelector("[data-ha-search]");
+    const sortSel = root.querySelector("[data-ha-sort]");
+    const iotSel = root.querySelector("[data-ha-iot]");
+    const countEl = root.querySelector("[data-ha-count]");
+    const emptyEl = root.querySelector("[data-ha-empty]");
+    const resetBtn = root.querySelector("[data-ha-reset]");
+    const grid = root.querySelector("[data-ha-grid]");
+    const catalogPanel = root.querySelector('[data-store-panel="catalog"]');
+    const installPanel = root.querySelector('[data-store-panel="install"]');
+    const cards = [...root.querySelectorAll("[data-ha-card]")];
+
+    const state = {
+      tab: params.get("tab") || "all",
+      q: params.get("q") || "",
+      stage: params.get("stage") || "active",
+      feature: params.get("feature") || "all",
+      arch: params.get("arch") || "all",
+      iot: params.get("iot") || "all",
+      category: params.get("category") || "all",
+      sort: params.get("sort") || "updated",
+    };
+
+    const cmpVer = (a, b) => {
+      const pa = (a || "0").split(".").map((n) => parseInt(n, 10) || 0);
+      const pb = (b || "0").split(".").map((n) => parseInt(n, 10) || 0);
+      for (let i = 0; i < 3; i += 1) if ((pb[i] || 0) !== (pa[i] || 0)) return (pb[i] || 0) - (pa[i] || 0);
+      return 0;
+    };
+
+    const apply = () => {
+      const tokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const match = (h) => tokens.every((t) => h.includes(t));
+      const sorted = [...cards].sort((a, b) => state.sort === "name"
+        ? (a.dataset.name || "").localeCompare(b.dataset.name || "")
+        : state.sort === "stars" ? (Number(b.dataset.stars) || 0) - (Number(a.dataset.stars) || 0)
+        : state.sort === "version" ? cmpVer(a.dataset.version, b.dataset.version)
+        : (b.dataset.updated || "").localeCompare(a.dataset.updated || "") || (a.dataset.name || "").localeCompare(b.dataset.name || ""));
+      let vis = 0;
+      for (const c of sorted) {
+        if (grid) grid.appendChild(c);
+        const typeOk = state.tab === "all" || state.tab === "install" || c.dataset.type === state.tab;
+        const stageOk = state.stage === "active" ? c.dataset.stage !== "archived" : c.dataset.stage === state.stage;
+        const featOk = state.feature === "all" || (c.dataset.features || "").split(",").includes(state.feature);
+        const archOk = state.arch === "all" || (c.dataset.arch || "").split(",").includes(state.arch);
+        const iotOk = state.iot === "all" || c.dataset.iot === state.iot;
+        const catOk = state.category === "all" || c.dataset.category === state.category;
+        const ok = typeOk && stageOk && featOk && archOk && iotOk && catOk && match(c.dataset.search || "");
+        c.hidden = !ok;
+        if (ok) vis += 1;
+      }
+      if (countEl) countEl.textContent = `Showing ${vis} of ${cards.length} items`;
+      if (emptyEl) emptyEl.hidden = vis > 0;
+      if (resetBtn) resetBtn.hidden = !(state.q || state.stage !== "active" || state.feature !== "all" || state.arch !== "all" || state.iot !== "all" || state.category !== "all");
+      root.querySelectorAll("[data-ha-filter]").forEach((b) => b.classList.toggle("is-active", state[b.dataset.haFilter] === b.dataset.value));
+      const next = new URLSearchParams();
+      if (state.tab !== "all") next.set("tab", state.tab);
+      for (const [k, d] of [["q", ""], ["stage", "active"], ["feature", "all"], ["arch", "all"], ["iot", "all"], ["category", "all"], ["sort", "updated"]]) {
+        if (state[k] && state[k] !== d) next.set(k, state[k]);
+      }
+      window.history.replaceState(null, "", next.toString() ? `?${next}` : window.location.pathname);
+    };
+
+    const setTab = (tab) => {
+      state.tab = ["all", "addon", "integration", "install"].includes(tab) ? tab : "all";
+      root.querySelectorAll("[data-store-tab]").forEach((b) => {
+        const active = b.dataset.storeTab === state.tab;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-selected", String(active));
+      });
+      if (catalogPanel) catalogPanel.hidden = state.tab === "install";
+      if (installPanel) installPanel.hidden = state.tab !== "install";
+      apply();
+    };
+
+    searchInput && (searchInput.value = state.q, searchInput.addEventListener("input", () => { state.q = searchInput.value; apply(); }));
+    sortSel && (sortSel.value = state.sort, sortSel.addEventListener("change", () => { state.sort = sortSel.value; apply(); }));
+    iotSel && (iotSel.value = state.iot, iotSel.addEventListener("change", () => { state.iot = iotSel.value; apply(); }));
+    root.querySelectorAll("[data-store-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.storeTab)));
+    root.querySelectorAll("[data-ha-filter]").forEach((b) => b.addEventListener("click", () => { state[b.dataset.haFilter] = b.dataset.value; apply(); }));
+    resetBtn?.addEventListener("click", () => {
+      Object.assign(state, { q: "", stage: "active", feature: "all", arch: "all", iot: "all", category: "all" });
+      if (searchInput) searchInput.value = "";
+      if (iotSel) iotSel.value = "all";
+      apply();
+    });
+    root.querySelectorAll("[data-copy-text]").forEach((btn) => btn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText(btn.dataset.copyText || ""); const o = btn.textContent; btn.textContent = "Copied!"; setTimeout(() => { btn.textContent = o; }, 1400); } catch {}
+    }));
+    document.addEventListener("keydown", (e) => { if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); searchInput?.focus(); } });
+
+    // Optional live GitHub refresh (cached 15m in sessionStorage, fails silently)
+    const owner = root.dataset.githubOwner;
+    if (root.dataset.liveRefresh === "1" && owner) {
+      const cacheKey = `faserf_ha_gh_${owner.toLowerCase()}`;
+      const updateFromMap = (repos) => {
+        for (const c of cards) {
+          if (c.dataset.type !== "integration") continue;
+          const meta = repos[c.dataset.repo];
+          if (!meta) continue;
+          c.dataset.stars = String(meta.stars);
+          if (meta.updated) c.dataset.updated = meta.updated;
+          const m = c.querySelector("[data-card-meta]");
+          if (m) m.textContent = `v${c.dataset.version}${meta.updated ? ` · ${meta.updated}` : ""}${meta.stars > 0 ? ` · ★ ${meta.stars}` : ""}`;
+        }
+      };
+      try {
+        const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+        if (cached && Date.now() - cached.ts < 900000) updateFromMap(cached.data);
+        else {
+          fetch(`https://api.github.com/users/${encodeURIComponent(owner)}/repos?per_page=100`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((list) => {
+              if (!Array.isArray(list)) return;
+              const data = {};
+              for (const r of list) data[String(r.name || "").toLowerCase()] = { stars: Number(r.stargazers_count || 0), updated: String(r.pushed_at || "").slice(0, 10) };
+              sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data }));
+              updateFromMap(data);
+            }).catch(() => {});
+        }
+      } catch {}
+    }
+
+    setTab(state.tab);
+  })();
+</script>

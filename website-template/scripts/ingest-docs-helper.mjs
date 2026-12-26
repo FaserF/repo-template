@@ -44,7 +44,7 @@ function slugFromRel(rel) {
   return noExt.replace(/\/index$/i, "").toLowerCase();
 }
 
-export function ingestWebsiteDocs({
+export async function ingestWebsiteDocs({
   sourceDir,
   docsCfg,
   docsDest,
@@ -62,6 +62,26 @@ export function ingestWebsiteDocs({
   const docsRel = String(docsCfg?.dir || "docs").replace(/^\/+|\/+$/g, "");
   const docsSrc = path.join(sourceDir, docsRel);
   const excludeMatchers = (docsCfg?.exclude || []).map((g) => picomatch(g));
+  const isHaStoreMode = storeCfg?.mode === "ha-ecosystem";
+  const haAddonSlugs = new Set();
+  if (isHaStoreMode) {
+    excludeMatchers.push(picomatch("addons/**"));
+    if (fs.existsSync(sourceDir)) {
+      for (const e of fs.readdirSync(sourceDir, { withFileTypes: true })) {
+        if (!e.isDirectory() || e.name.startsWith(".") || e.name.startsWith("_")) continue;
+        const cfgFile = path.join(sourceDir, e.name, "config.yaml");
+        if (!fs.existsSync(cfgFile)) continue;
+        try {
+          const parsed = yaml.loadAll(fs.readFileSync(cfgFile, "utf-8").replace(/^\uFEFF/, ""));
+          const merged = Object.assign({}, ...parsed.filter((d) => d && typeof d === "object"));
+          const slug = String(merged.slug || e.name).toLowerCase().replace(/[^a-z0-9_-]/g, "");
+          if (slug) haAddonSlugs.add(slug);
+        } catch {
+          haAddonSlugs.add(e.name.toLowerCase().replace(/[^a-z0-9_-]/g, ""));
+        }
+      }
+    }
+  }
   const pages = [];
   const searchIndex = [];
 
@@ -132,6 +152,13 @@ export function ingestWebsiteDocs({
         if (isImg) return `${pre}${basePrefix}/docs-assets/${resolved}${post}`.replace(/\/+/g, "/");
         if (/\.(?:md|mdx)$/i.test(resolved)) {
           const s = resolveDocSlug(resolved);
+          if (isHaStoreMode && /^addons\/[^/]+$/.test(s)) {
+            const addonSlug = s.slice("addons/".length);
+            const href = addonSlug !== "index" && haAddonSlugs.has(addonSlug)
+              ? `${basePrefix}/store/${addonSlug}/`
+              : `${basePrefix}/store/?tab=addon`;
+            return `${pre}${href.replace(/\/+/g, "/")}${anchor}${post}`;
+          }
           if (validSlugs.has(s)) {
             const href = s === "index" ? `${basePrefix}/docs/` : `${basePrefix}/docs/${s}/`;
             return `${pre}${href.replace(/\/+/g, "/")}${anchor}${post}`;
@@ -230,7 +257,7 @@ export function ingestWebsiteDocs({
     });
   }
 
-  const refRes = extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix, siteUrl, storeCfg });
+  const refRes = await extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix, siteUrl, storeCfg, repoUrl });
   for (const p of refRes.pages) {
     if (!pages.some((x) => x.slug === p.slug)) pages.push(p);
   }

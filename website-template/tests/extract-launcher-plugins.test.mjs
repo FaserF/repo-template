@@ -43,7 +43,7 @@ function createSyntheticLauncherFixture(sourceDir) {
 }
 
 describe("extract-launcher-plugins v2.0 clean-slate", () => {
-  it("emits ONLY public/store/catalog.json with rendered docs_html and no legacy duplicates", () => {
+  it("emits ONLY public/store/catalog.json with rendered docs_html and no legacy duplicates", async () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "launcher-v2-docs-"));
     const sourceDir = path.join(tmpRoot, "repo");
     const docsDest = path.join(tmpRoot, "docs");
@@ -51,7 +51,7 @@ describe("extract-launcher-plugins v2.0 clean-slate", () => {
 
     try {
       createSyntheticLauncherFixture(sourceDir);
-      const res = extractProjectReference({
+      const res = await extractProjectReference({
         sourceDir,
         docsDest,
         publicDest,
@@ -77,7 +77,7 @@ describe("extract-launcher-plugins v2.0 clean-slate", () => {
       assert.match(mh.docs_html, /<code>media-hub<\/code>/);
       assert.equal(res.pages.length, 0);
 
-      const ingested = ingestWebsiteDocs({
+      const ingested = await ingestWebsiteDocs({
         sourceDir,
         docsCfg: { dir: "docs" },
         docsDest: path.join(tmpRoot, "ingested-docs"),

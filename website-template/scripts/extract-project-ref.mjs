@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
 import { extractLauncherPlugins } from "./extract-launcher-plugins.mjs";
+import { extractHaEcosystem } from "./extract-ha-ecosystem.mjs";
 
 function readJson(p) {
   try { return JSON.parse(fs.readFileSync(p, "utf-8").replace(/^\uFEFF/, "")); }
@@ -173,14 +174,17 @@ function extractApiRoutes(sourceDir, docsDest) {
   return [writeRefPage(docsDest, "reference/api-endpoints", "API Endpoints Reference", body, "Reference", 75)];
 }
 
-export function extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix = "", siteUrl = "", storeCfg = null }) {
-  const pluginStoreRes = extractLauncherPlugins(sourceDir, docsDest, publicDest, basePrefix, { siteUrl, storeCfg });
+export async function extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix = "", siteUrl = "", storeCfg = null, repoUrl = "" }) {
+  const isHaMode = storeCfg?.mode === "ha-ecosystem";
+  const pluginStoreRes = isHaMode
+    ? await extractHaEcosystem(sourceDir, docsDest, publicDest, basePrefix, { siteUrl, storeCfg, repoUrl })
+    : extractLauncherPlugins(sourceDir, docsDest, publicDest, basePrefix, { siteUrl, storeCfg });
   const pluginPages = Array.isArray(pluginStoreRes) ? pluginStoreRes : pluginStoreRes.pages;
   const storeMeta = Array.isArray(pluginStoreRes) ? null : pluginStoreRes.storeMeta;
   const extracted = [
     ...pluginPages,
-    ...extractHaIntegration(sourceDir, docsDest),
-    ...extractHaAddons(sourceDir, docsDest, publicDest),
+    ...(isHaMode ? [] : extractHaIntegration(sourceDir, docsDest)),
+    ...(isHaMode ? [] : extractHaAddons(sourceDir, docsDest, publicDest)),
     ...extractApiRoutes(sourceDir, docsDest),
   ];
   const pages = [];
