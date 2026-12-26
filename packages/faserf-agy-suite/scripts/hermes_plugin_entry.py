@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import threading
 import time
 from typing import Any
 
@@ -107,20 +109,68 @@ def register_plugin(ctx: Any) -> dict[str, Any]:
         ctx.register_delegation_provider(_FSwarmDelegationProvider())
 
     tasks: list[Any] = []
-    if hasattr(ctx, "spawn_task"):
-        tasks.append(ctx.spawn_task(paseo_ws_loop(ledger), name="faserf-agy-paseo-ws"))
-        tasks.append(ctx.spawn_task(agy_poll_loop(ledger), name="faserf-agy-poll"))
-        tasks.append(ctx.spawn_task(quota_watch_loop(), name="faserf-agy-quota"))
-        tasks.append(ctx.spawn_task(approval_timer_loop(ledger), name="faserf-agy-approvals"))
+    watcher_loop: asyncio.AbstractEventLoop | None = None
+    watcher_thread: threading.Thread | None = None
+    watcher_stop: asyncio.Event | None = None
+    watcher_specs = (
+        ("faserf-agy-paseo-ws", lambda: paseo_ws_loop(ledger)),
+        ("faserf-agy-poll", lambda: agy_poll_loop(ledger)),
+        ("faserf-agy-quota", quota_watch_loop),
+        ("faserf-agy-approvals", lambda: approval_timer_loop(ledger)),
+    )
+
+    running_loop: asyncio.AbstractEventLoop | None = None
+    try:
+        running_loop = asyncio.get_running_loop()
+    except RuntimeError:
+        running_loop = None
+
+    if running_loop is not None and hasattr(ctx, "spawn_task"):
+        for name, coro_fn in watcher_specs:
+            tasks.append(ctx.spawn_task(coro_fn(), name=name))
+    else:
+        started_evt = threading.Event()
+
+        def _run_watchers() -> None:
+            nonlocal watcher_loop, watcher_stop
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            watcher_loop = loop
+            watcher_stop = asyncio.Event()
+            bg_tasks = [loop.create_task(coro_fn(), name=name) for name, coro_fn in watcher_specs]
+            tasks.extend(bg_tasks)
+            started_evt.set()
+
+            async def _supervise() -> None:
+                assert watcher_stop is not None
+                await watcher_stop.wait()
+                for t in bg_tasks:
+                    t.cancel()
+                await asyncio.gather(*bg_tasks, return_exceptions=True)
+
+            try:
+                loop.run_until_complete(_supervise())
+            finally:
+                loop.close()
+
+        watcher_thread = threading.Thread(target=_run_watchers, name="faserf-agy-suite-watchers", daemon=True)
+        watcher_thread.start()
+        started_evt.wait(timeout=2.0)
 
     def _cleanup() -> None:
-        for task in tasks:
-            if hasattr(task, "cancel"):
-                task.cancel()
+        if watcher_loop is not None and watcher_stop is not None and not watcher_loop.is_closed():
+            watcher_loop.call_soon_threadsafe(watcher_stop.set)
+            if watcher_thread is not None and watcher_thread.is_alive():
+                watcher_thread.join(timeout=2.0)
+        else:
+            for task in tasks:
+                if hasattr(task, "cancel"):
+                    task.cancel()
         ledger.close()
 
     if hasattr(ctx, "on_unload"):
         ctx.on_unload(_cleanup)
 
-    logger.info("faserf-agy-suite loaded: %d tools, %d commands, %d watchers", tools_count, len(commands), len(tasks))
-    return {"enabled": True, "tools": tools_count, "commands": commands, "watchers": len(tasks)}
+    watcher_count = len(watcher_specs)
+    logger.info("faserf-agy-suite loaded: %d tools, %d commands, %d watchers", tools_count, len(commands), watcher_count)
+    return {"enabled": True, "tools": tools_count, "commands": commands, "watchers": watcher_count}
