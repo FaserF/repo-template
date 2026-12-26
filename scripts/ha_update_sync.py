@@ -194,6 +194,23 @@ def sync_ha_update_base(
                 )
             )
 
+    upd_py = comp_dir / "update.py"
+    if upd_py.is_file():
+        old_upd = upd_py.read_text(encoding="utf-8", errors="ignore")
+        new_upd = old_upd.replace(
+            "from faserf_ha_templates.self_update_base import",
+            "from .self_update_base import",
+        )
+        if new_upd != old_upd:
+            upd_py.write_text(new_upd, encoding="utf-8", newline="\n")
+            changes.scripts.append(
+                change_entry_cls(
+                    name=upd_py.relative_to(clone_path).as_posix(),
+                    action="updated",
+                    note="Rewrote unvendored faserf_ha_templates.self_update_base import to relative",
+                )
+            )
+
     for rel_path, lang in (
         (comp_dir / "strings.json", "en"),
         (comp_dir / "translations" / "en.json", "en"),

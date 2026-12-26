@@ -294,20 +294,11 @@ async def test_self_update_defers_until_started_when_marketplace_pending(
     entry = MagicMock(domain="demo", options={})
     added: list[object] = []
 
-    # Disabled globally whenever Marketplace is installed (unless opted in via enable_self_update).
+    # Marketplace is configured, storage hasn't loaded yet, HA still booting -> defers.
     result = await async_setup_self_update(
         hass, entry, added.extend, component_dir=comp
     )
-    # Check that Marketplace-present suppresses self-update by default
     assert result is False
-    assert added == []
-
-    # When explicitly opted in, still defers until HA finishes starting.
-    entry_opt_in = MagicMock(domain="demo", options={"enable_self_update": True})
-    result_opt = await async_setup_self_update(
-        hass, entry_opt_in, added.extend, component_dir=comp
-    )
-    assert result_opt is False
     assert added == []
     assert len(listeners) == 1
 
@@ -320,4 +311,147 @@ async def test_self_update_defers_until_started_when_marketplace_pending(
     hass.data["marketplace"] = manager
 
     await listeners[0]()  # type: ignore[operator]
+    assert added == []
+
+
+@pytest.mark.asyncio
+async def test_self_update_marketplace_storage_and_manual_fallback(
+    tmp_path: Path,
+) -> None:
+    from faserf_ha_templates.self_update_base import async_setup_self_update
+
+    storage = tmp_path / ".storage"
+    storage.mkdir()
+    (storage / "marketplace.repositories").write_text(
+        json.dumps(
+            {
+                "data": {
+                    "1": {
+                        "full_name": "FaserF/ha-managed",
+                        "domain": "managed_dom",
+                        "installed": True,
+                    },
+                    "2": {
+                        "full_name": "FaserF/ha-uninstalled",
+                        "domain": "uninstalled_dom",
+                        "installed": False,
+                    },
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def _make_comp(domain: str, repo: str) -> Path:
+        comp = tmp_path / domain
+        comp.mkdir(exist_ok=True)
+        (comp / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "domain": domain,
+                    "name": domain.title(),
+                    "version": "1.0.0",
+                    "issue_tracker": f"https://github.com/{repo}/issues",
+                }
+            ),
+            encoding="utf-8",
+        )
+        return comp
+
+    def _make_hass() -> MagicMock:
+        hass = MagicMock()
+        hass.data = {}
+        hass.config.config_dir = str(tmp_path)
+        hass.config.path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+        hass.config_entries.async_entries.side_effect = lambda d: (
+            [MagicMock(runtime_data=None)] if d == "marketplace" else []
+        )
+        hass.async_add_executor_job = lambda fn, *a: fn(*a)
+        hass.is_running = True
+        return hass
+
+    # 1. Managed in Marketplace storage (matched by repo or domain) -> suppressed.
+    hass = _make_hass()
+    added: list[object] = []
+    entry = MagicMock(domain="managed_dom", options={})
+    res_managed = await async_setup_self_update(
+        hass, entry, added.extend, component_dir=_make_comp("managed_dom", "FaserF/ha-managed")
+    )
+    assert res_managed is False
+    assert added == []
+
+    # 2. Manually installed (NOT in Marketplace storage) -> fallback ADDED even with Marketplace configured!
+    res_manual = await async_setup_self_update(
+        hass,
+        MagicMock(domain="manual_dom", options={}),
+        added.extend,
+        component_dir=_make_comp("manual_dom", "FaserF/ha-manual"),
+    )
+    assert res_manual is True
+    assert len(added) == 1
+
+    # 3. Present in Marketplace catalog with installed=False -> fallback ADDED!
+    unload_cbs: list[object] = []
+    entry_uninst = MagicMock(domain="uninstalled_dom", options={})
+    entry_uninst.async_on_unload.side_effect = unload_cbs.append
+    res_uninst = await async_setup_self_update(
+        hass,
+        entry_uninst,
+        added.extend,
+        component_dir=_make_comp("uninstalled_dom", "FaserF/ha-uninstalled"),
+    )
+    assert res_uninst is True
+    assert len(added) == 2
+    assert hass.data.get("uninstalled_dom_self_update_added") is True
+    for cb in unload_cbs:
+        cb()  # type: ignore[operator]
+    assert "uninstalled_dom_self_update_added" not in hass.data
+
+
+@pytest.mark.asyncio
+async def test_self_update_legacy_hacs_storage(tmp_path: Path) -> None:
+    from faserf_ha_templates.self_update_base import async_setup_self_update
+
+    storage = tmp_path / ".storage"
+    storage.mkdir()
+    (storage / "hacs.repositories").write_text(
+        json.dumps(
+            {
+                "data": {
+                    "9": {
+                        "full_name": "FaserF/ha-legacy",
+                        "domain": "legacy_dom",
+                        "installed": True,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    comp = tmp_path / "legacy_dom"
+    comp.mkdir()
+    (comp / "manifest.json").write_text(
+        json.dumps(
+            {
+                "domain": "legacy_dom",
+                "name": "Legacy",
+                "version": "1.0.0",
+                "issue_tracker": "https://github.com/FaserF/other-name/issues",
+            }
+        ),
+        encoding="utf-8",
+    )
+    hass = MagicMock()
+    hass.data = {}
+    hass.config.config_dir = str(tmp_path)
+    hass.config.path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
+    hass.config_entries.async_entries.return_value = []
+    hass.async_add_executor_job = lambda fn, *a: fn(*a)
+    hass.is_running = True
+    added: list[object] = []
+
+    res = await async_setup_self_update(
+        hass, MagicMock(domain="legacy_dom", options={}), added.extend, component_dir=comp
+    )
+    assert res is False
     assert added == []

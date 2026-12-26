@@ -104,6 +104,32 @@ class VersionChannelTests(unittest.TestCase):
             finally:
                 os.chdir(orig_cwd)
 
+    def test_write_version_extra_go_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / ".github").mkdir()
+            (tmp_path / ".github" / "repo-config.yml").write_text(
+                "type: go\nreleases:\n  extra_version_files:\n    - admin/main.go\n",
+                encoding="utf-8",
+            )
+            (tmp_path / "VERSION").write_text("1.13.16\n", encoding="utf-8")
+            (tmp_path / "admin").mkdir()
+            main_go = tmp_path / "admin" / "main.go"
+            main_go.write_text('var (\n\tVersion = "v1.13.16"\n)\n', encoding="utf-8")
+
+            orig_cwd = Path.cwd()
+            try:
+                import os
+
+                os.chdir(tmp_path)
+                vm.write_version("1.13.20")
+                self.assertEqual(
+                    (tmp_path / "VERSION").read_text(encoding="utf-8"), "1.13.20\n"
+                )
+                self.assertIn('Version = "v1.13.20"', main_go.read_text(encoding="utf-8"))
+            finally:
+                os.chdir(orig_cwd)
+
     def test_from_files_dev_bump_and_post_dev_eligibility(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

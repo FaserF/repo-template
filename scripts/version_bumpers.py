@@ -236,6 +236,17 @@ def write_version_files(
                 continue
             if p.name == "pubspec.yaml":
                 _write_pubspec_version(p, clean)
+            elif p.suffix == ".go":
+                ptxt = p.read_text(encoding="utf-8")
+                pnew = re.sub(
+                    r'^(\s*Version\s*=\s*)"v?[^"]*"',
+                    rf'\g<1>"v{clean}"',
+                    ptxt,
+                    count=1,
+                    flags=re.MULTILINE,
+                )
+                if pnew != ptxt:
+                    p.write_text(pnew, encoding="utf-8")
             elif p.suffix == ".py":
                 ptxt = p.read_text(encoding="utf-8")
                 pnew = re.sub(

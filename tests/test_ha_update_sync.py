@@ -61,3 +61,21 @@ def test_sync_vendors_single_domain_and_skips_multi(tmp_path: Path) -> None:
     changes3 = _Changes()
     sync_ha_update_base(repo, "ha-integration", {}, changes3, _Entry, tpl_root)
     assert changes3.scripts == []
+
+
+def test_sync_rewrites_unvendored_self_update_import(tmp_path: Path) -> None:
+    repo = tmp_path / "ha-fin"
+    comp = repo / "custom_components" / "fin"
+    comp.mkdir(parents=True)
+    (comp / "manifest.json").write_text(json.dumps({"domain": "fin"}), encoding="utf-8")
+    (comp / "update.py").write_text(
+        "from faserf_ha_templates.self_update_base import async_setup_self_update\n",
+        encoding="utf-8",
+    )
+    changes = _Changes()
+    tpl_root = Path(__file__).resolve().parents[1]
+    sync_ha_update_base(repo, "ha-integration", {}, changes, _Entry, tpl_root)
+    assert (
+        "from .self_update_base import async_setup_self_update"
+        in (comp / "update.py").read_text(encoding="utf-8")
+    )
