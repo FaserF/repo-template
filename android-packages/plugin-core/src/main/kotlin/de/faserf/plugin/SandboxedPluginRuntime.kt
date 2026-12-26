@@ -24,6 +24,14 @@ enum class PluginHook(val wireName: String) {
     ON_SEARCH("onSearch"),
     ON_ACTION("onAction"),
     ON_SETTINGS_CHANGED("onSettingsChanged"),
+    ON_VIRTUAL_APP_PAGE("onVirtualAppPage"),
+    ON_MEDIA_BROWSE("onMediaBrowse"),
+    ON_MEDIA_RESOLVE_STREAM("onMediaResolveStream"),
+    ON_AUDIO_SEARCH("onAudioSearch"),
+    ON_AUDIO_RESOLVE_STREAM("onAudioResolveStream"),
+    ON_SMARTHOME_ENTITIES("onSmartHomeEntities"),
+    ON_SMARTHOME_CALL("onSmartHomeCall"),
+    ON_CONNECTOR_CARDS("onConnectorCards"),
 }
 
 /**
@@ -260,6 +268,76 @@ class SandboxedPluginRuntime(
             )
             PluginHook.ON_SETTINGS_CHANGED -> rhinoSandbox.invokeFunction(
                 manifest, source, "onSettingsChanged", listOf(context), storage, listOf("healthCheck"),
+            )
+            PluginHook.ON_VIRTUAL_APP_PAGE -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "virtualAppPage",
+                listOf(context.optString("route", ""), context.optJSONObject("params") ?: JSONObject(), context),
+                storage,
+                listOf("onVirtualAppPage"),
+            )
+            PluginHook.ON_MEDIA_BROWSE -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "mediaBrowse",
+                listOf(context.optString("libraryId", ""), context.optInt("page", 0), context),
+                storage,
+                listOf("onMediaBrowse"),
+            )
+            PluginHook.ON_MEDIA_RESOLVE_STREAM -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "resolveStream",
+                listOf(context.optString("itemId", ""), context),
+                storage,
+                listOf("onMediaResolveStream"),
+            )
+            PluginHook.ON_AUDIO_SEARCH -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "searchTracks",
+                listOf(context.optString("query", ""), context),
+                storage,
+                listOf("onAudioSearch"),
+            )
+            PluginHook.ON_AUDIO_RESOLVE_STREAM -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "resolveAudioStream",
+                listOf(context.optString("trackId", ""), context),
+                storage,
+                listOf("onAudioResolveStream"),
+            )
+            PluginHook.ON_SMARTHOME_ENTITIES -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "listEntities",
+                listOf(context.optString("domainFilter", ""), context),
+                storage,
+                listOf("onSmartHomeEntities"),
+            )
+            PluginHook.ON_SMARTHOME_CALL -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "callService",
+                listOf(
+                    context.optString("domain", ""),
+                    context.optString("service", ""),
+                    context.optString("entityId", ""),
+                    context.optJSONObject("data") ?: JSONObject(),
+                    context,
+                ),
+                storage,
+                listOf("onSmartHomeCall"),
+            )
+            PluginHook.ON_CONNECTOR_CARDS -> rhinoSandbox.invokeFunction(
+                manifest,
+                source,
+                "summaryCards",
+                listOf(context),
+                storage,
+                listOf("onConnectorCards"),
             )
         }
         return result.getOrThrow()

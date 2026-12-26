@@ -173,4 +173,29 @@ class VirtualAppRegistryTest {
         assertEquals(VirtualAppRegistry.HERMES_AUTOMATIONS, routinesRoute.targetAppId)
         assertEquals("faserf-app://routines", routinesRoute.deepLinkUri)
     }
+
+    @Test
+    fun `pluginSlug mappings and activeApps filter by installed enabled and form factor`() {
+        assertEquals("media-hub", VirtualAppRegistry.findById(VirtualAppRegistry.CORE_MEDIA)?.pluginSlug)
+        assertEquals("tv-remote", VirtualAppRegistry.findById(VirtualAppRegistry.CORE_TV_REMOTE)?.pluginSlug)
+        assertEquals("google-home", VirtualAppRegistry.findById(VirtualAppRegistry.CORE_GOOGLE_HOME)?.pluginSlug)
+        assertEquals("pwa-apps", VirtualAppRegistry.findById(VirtualAppRegistry.HERMES_PWA_HOST)?.pluginSlug)
+        assertEquals("shorts-hub", VirtualAppRegistry.findById(VirtualAppRegistry.CORE_SHORTS)?.pluginSlug)
+        assertEquals("jellyfin", VirtualAppRegistry.legacyPluginSlugAliases[VirtualAppRegistry.CORE_CINEMA])
+
+        val activeTv = VirtualAppRegistry.activeApps(
+            installedSlugs = setOf("media-hub", "shorts-hub", "pwa-apps"),
+            enabledSlugs = setOf("media-hub", "shorts-hub"),
+            isTv = true,
+        )
+        // shorts-hub is phone-only; pwa-apps is not enabled; media-hub backs media + music.
+        assertEquals(setOf("media", "music"), activeTv.map { it.id }.toSet())
+
+        val activePhone = VirtualAppRegistry.activeApps(
+            installedSlugs = setOf("media-hub", "shorts-hub"),
+            enabledSlugs = setOf("media-hub", "shorts-hub"),
+            isTv = false,
+        )
+        assertEquals(setOf("media", "music", "shorts"), activePhone.map { it.id }.toSet())
+    }
 }

@@ -49,11 +49,24 @@ object PluginYamlParser {
             .filter { it.isNotEmpty() }
             .distinct()
 
+        val schemaVersion = root.string("schema_version") ?: "1.0"
+        require(schemaVersion in PluginManifest.SUPPORTED_SCHEMA_VERSIONS) {
+            "Plugin '$slug' uses unsupported schema_version '$schemaVersion' (expected one of ${PluginManifest.SUPPORTED_SCHEMA_VERSIONS.joinToString()})"
+        }
+        val kind = PluginKind.fromWire(root.string("kind")) ?: PluginKind.HYBRID
+        val parsedPlatforms = root.stringList("platforms").mapNotNull(PluginPlatform::fromWire)
+        val platforms = parsedPlatforms.ifEmpty { PluginPlatform.entries }
+        val defaultEnabled = root.bool("default_enabled") ?: true
+        val coreProtected = root.bool("core_protected") ?: false
+        val facets = root.stringList("facets")
+        val virtualAppId = root.string("virtual_app_id")
+        val category = root.string("category") ?: "general"
+
         return PluginManifest(
             slug = slug,
             name = name,
             version = version,
-            schemaVersion = root.string("schema_version") ?: "1.0",
+            schemaVersion = schemaVersion,
             author = root.string("author").orEmpty(),
             description = root.string("description").orEmpty(),
             url = root.string("url").orEmpty(),
@@ -67,6 +80,13 @@ object PluginYamlParser {
             schema = schema,
             secrets = secrets,
             requiresPlugins = requiresPlugins,
+            kind = kind,
+            platforms = platforms,
+            defaultEnabled = defaultEnabled,
+            coreProtected = coreProtected,
+            facets = facets,
+            virtualAppId = virtualAppId,
+            category = category,
         )
     }
 

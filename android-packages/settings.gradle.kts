@@ -46,4 +46,5 @@ include(
     ":pwa-engine-core",
     ":wellbeing-core",
     ":shorts-core",
+    ":mini-os-kernel",
 )

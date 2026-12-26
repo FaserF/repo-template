@@ -55,6 +55,7 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             legacyIds = listOf("central_settings"),
+            pluginSlug = "settings",
         ),
         VirtualAppManifest(
             id = CORE_TV_REMOTE,
@@ -69,6 +70,7 @@ object VirtualAppRegistry {
             defaultAliasOnTv = false,
             enabledByDefault = true,
             legacyIds = listOf("remote_devices", "remote"),
+            pluginSlug = "tv-remote",
         ),
         VirtualAppManifest(
             id = CORE_MEDIA,
@@ -84,6 +86,7 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             legacyIds = listOf("cinema", "video", "streaming_hub", "streaming-hub", "media_hub", "mediahub"),
+            pluginSlug = "media-hub",
         ),
         VirtualAppManifest(
             id = CORE_MUSIC,
@@ -98,6 +101,7 @@ object VirtualAppRegistry {
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
             enabledByDefault = true,
+            pluginSlug = "media-hub",
         ),
         VirtualAppManifest(
             id = CORE_SHORTS,
@@ -114,6 +118,7 @@ object VirtualAppRegistry {
             defaultAliasOnTv = false,
             enabledByDefault = true,
             legacyIds = listOf("shorts_hub", "reels", "short_video"),
+            pluginSlug = "shorts-hub",
         ),
         VirtualAppManifest(
             id = CORE_HERMES,
@@ -127,6 +132,7 @@ object VirtualAppRegistry {
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
             enabledByDefault = true,
+            pluginSlug = "hermes-ai",
         ),
         VirtualAppManifest(
             id = CORE_AGENTS,
@@ -142,6 +148,7 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             legacyIds = listOf("agy_headless", "agy", "antigravity"),
+            pluginSlug = "antigravity",
         ),
         VirtualAppManifest(
             id = CORE_INTEGRATIONS,
@@ -155,6 +162,7 @@ object VirtualAppRegistry {
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
             enabledByDefault = true,
+            pluginSlug = "integrations-hub",
         ),
         VirtualAppManifest(
             id = CORE_UPDATES,
@@ -169,6 +177,7 @@ object VirtualAppRegistry {
             defaultAliasOnTv = false,
             defaultHiddenInLauncher = true,
             enabledByDefault = true,
+            pluginSlug = "updates-hub",
         ),
         VirtualAppManifest(
             id = CORE_STORE,
@@ -183,6 +192,7 @@ object VirtualAppRegistry {
             defaultAliasOnPhone = true,
             defaultAliasOnTv = true,
             enabledByDefault = true,
+            pluginSlug = "app-store",
         ),
         VirtualAppManifest(
             id = CORE_MESSAGING_HUB,
@@ -198,6 +208,7 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             legacyIds = listOf("messaging-hub", "messaging"),
+            pluginSlug = "messaging-hub",
         ),
         VirtualAppManifest(
             id = CORE_GOOGLE_HOME,
@@ -213,6 +224,7 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             legacyIds = listOf("google-home", "googlehome"),
+            pluginSlug = "google-home",
         ),
         VirtualAppManifest(
             id = CORE_VIRTUAL_ANDROID,
@@ -231,169 +243,44 @@ object VirtualAppRegistry {
             defaultHiddenInLauncher = true,
             enabledByDefault = false,
             legacyIds = listOf("virtual-android", "cloud_android", "cloud-android"),
+            pluginSlug = "virtual-android",
         ),
     )
 
-    val hermesDomainApps: List<VirtualAppManifest> = listOf(
-        VirtualAppManifest(
-            id = HERMES_CHATS,
-            virtualPackage = "de.faserf.virtual.hermes.chats",
-            title = "Chats",
-            subtitle = "Main & specialist threads synced with Telegram",
-            category = VirtualAppCategory.HERMES_ASSISTANT,
-            iconKey = "chats",
-            aliasClassName = "de.faserf.virtualapps.alias.ChatsAlias",
-            supportsOffline = true,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-        ),
-        VirtualAppManifest(
-            id = HERMES_MONITOR,
-            virtualPackage = "de.faserf.virtual.hermes.monitor",
-            title = "Monitor",
-            subtitle = "Live services, stacks, schedules & health",
-            category = VirtualAppCategory.HERMES_FLEET,
-            iconKey = "monitor",
-            aliasClassName = "de.faserf.virtualapps.alias.MonitorAlias",
-            supportsOffline = false,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-            legacyIds = listOf("control_center"),
-        ),
-        // Routines studio is canonically hosted under HERMES_AUTOMATIONS (`automations`, title "Routines")
-        // to keep the Core 11 + Hermes 12 = 23 registry contract intact while resolving `routines` and
-        // `routine_studio` aliases seamlessly.
-        VirtualAppManifest(
-            id = HERMES_AUTOMATIONS,
-            virtualPackage = "de.faserf.virtual.hermes.automations",
-            title = "Routines",
-            subtitle = "Scenes, routines & cross-device schedules",
-            category = VirtualAppCategory.HERMES_FLEET,
-            iconKey = "automations",
-            aliasClassName = "de.faserf.virtualapps.alias.AutomationsAlias",
-            requiredCapability = "home_assistant",
-            supportsOffline = true,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-            legacyIds = listOf("routines", "routine_studio", "routine-studio", "automation"),
-        ),
-        VirtualAppManifest(
-            id = HERMES_NEWS,
-            virtualPackage = "de.faserf.virtual.hermes.news",
-            title = "News",
-            subtitle = "Personalized feed, Reader & daily briefing",
-            category = VirtualAppCategory.HERMES_KNOWLEDGE,
-            iconKey = "news",
-            aliasClassName = "de.faserf.virtualapps.alias.NewsAlias",
-            supportsOffline = true,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-            legacyIds = listOf("briefings_news"),
-        ),
-        VirtualAppManifest(
-            id = HERMES_CODING_FLEET,
-            virtualPackage = "de.faserf.virtual.hermes.coding",
-            title = "Coding",
-            subtitle = "Remote coding sessions, PRs & checks",
-            category = VirtualAppCategory.HERMES_FLEET,
-            iconKey = "coding_fleet",
-            aliasClassName = "de.faserf.virtualapps.alias.CodingFleetAlias",
-            requiredCapability = "paseo",
-            supportsOffline = false,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-        ),
-        VirtualAppManifest(
-            id = HERMES_TEAM_AGORA,
-            virtualPackage = "de.faserf.virtual.hermes.agora",
-            title = "Agora",
-            subtitle = "Specialists, Council threads & Kanban tasks",
-            category = VirtualAppCategory.HERMES_ASSISTANT,
-            iconKey = "team_agora",
-            aliasClassName = "de.faserf.virtualapps.alias.TeamAgoraAlias",
-            supportsOffline = false,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-        ),
-        VirtualAppManifest(
-            id = HERMES_KNOWLEDGE_MEMORY,
-            virtualPackage = "de.faserf.virtual.hermes.memory",
-            title = "Memory",
-            subtitle = "Hybrid RAG search, notes & action receipts",
-            category = VirtualAppCategory.HERMES_KNOWLEDGE,
-            iconKey = "knowledge_memory",
-            aliasClassName = "de.faserf.virtualapps.alias.KnowledgeMemoryAlias",
-            supportsOffline = true,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-        ),
-        VirtualAppManifest(
-            id = HERMES_FINANCE,
-            virtualPackage = "de.faserf.virtual.hermes.finance",
-            title = "Finance",
-            subtitle = "Portfolio X-Ray, cashflow & savings analytics",
-            category = VirtualAppCategory.HERMES_LIFESTYLE,
-            iconKey = "finance",
-            aliasClassName = "de.faserf.virtualapps.alias.FinanceAlias",
-            supportsOffline = false,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-        ),
-        VirtualAppManifest(
-            id = HERMES_GAMESEERR,
-            virtualPackage = "de.faserf.virtual.hermes.gameseerr",
-            title = "GameSeerr",
-            subtitle = "Discover PC/Switch games & 1-tap requests",
-            category = VirtualAppCategory.HERMES_LIFESTYLE,
-            iconKey = "gameseerr",
-            aliasClassName = "de.faserf.virtualapps.alias.GameSeerrAlias",
-            requiredCapability = "gameseerr",
-            supportsOffline = false,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-            legacyIds = listOf("game_seerr"),
-        ),
-        VirtualAppManifest(
-            id = HERMES_SHOP_STUDIO,
-            virtualPackage = "de.faserf.virtual.hermes.shop",
-            title = "Shop Studio",
-            subtitle = "Digital product drafts & publish queue",
-            category = VirtualAppCategory.HERMES_LIFESTYLE,
-            iconKey = "shop_studio",
-            aliasClassName = "de.faserf.virtualapps.alias.ShopStudioAlias",
-            requiredCapability = "shop_studio",
-            supportsOffline = false,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-        ),
-        VirtualAppManifest(
-            id = HERMES_OMNIDESK,
-            virtualPackage = "de.faserf.virtual.hermes.omnidesk",
-            title = "OmniDesk",
-            subtitle = "8000 Hz keyboard, Desk Glow & Ambilight",
-            category = VirtualAppCategory.HERMES_FLEET,
-            iconKey = "omnidesk",
-            aliasClassName = "de.faserf.virtualapps.alias.OmniDeskAlias",
-            requiredCapability = "omnidesk",
-            supportsOffline = true,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-        ),
-        VirtualAppManifest(
-            id = HERMES_PWA_HOST,
-            virtualPackage = "de.faserf.virtual.hermes.pwa",
-            title = "Web Apps",
-            subtitle = "Self-hosted web panels & pinned shortcuts",
-            category = VirtualAppCategory.HERMES_WEB,
-            iconKey = "pwa_host",
-            aliasClassName = "de.faserf.virtualapps.alias.PwaHostAlias",
-            supportsOffline = true,
-            defaultAliasOnPhone = true,
-            enabledByDefault = true,
-        ),
+    val hermesDomainApps: List<VirtualAppManifest> = buildHermesDomainApps()
+
+    /**
+     * Explicit slug mapping for legacy virtual app IDs and feature aliases matching `plugins/<slug>/`.
+     */
+    val legacyPluginSlugAliases: Map<String, String> = mapOf(
+        CORE_CINEMA to "jellyfin",
+        CORE_VIDEO to "video-hub",
+        CORE_STREAMING_HUB to "streaming-hub",
+        CORE_ROUTINES to "routines",
+        "private_dns" to "private-dns",
+        "remote" to "tv-remote",
+        "app_store" to "app-store",
     )
 
     val allApps: List<VirtualAppManifest> = coreApps + hermesDomainApps
+
+    /**
+     * Returns virtual apps backed by installed and enabled plugins, optionally filtered by form factor.
+     */
+    fun activeApps(
+        installedSlugs: Set<String>,
+        enabledSlugs: Set<String>,
+        isTv: Boolean? = null,
+    ): List<VirtualAppManifest> {
+        val installed = installedSlugs.map { it.trim().lowercase() }.toSet()
+        val enabled = enabledSlugs.map { it.trim().lowercase() }.toSet()
+        return allApps.filter { app ->
+            val slug = app.pluginSlug.trim().lowercase()
+            slug in installed &&
+                slug in enabled &&
+                (isTv == null || app.supportsFormFactor(isTv))
+        }
+    }
 
     fun findById(id: String): VirtualAppManifest? {
         val normalized = id.trim().lowercase()

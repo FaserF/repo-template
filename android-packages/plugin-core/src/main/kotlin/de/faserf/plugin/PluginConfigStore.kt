@@ -43,6 +43,8 @@ class InMemoryPluginSecretVault : PluginSecretVault {
 data class StoredPluginConfig(
     val slug: String,
     val enabled: Boolean = true,
+    val installed: Boolean = true,
+    val platformOverrides: Map<String, Boolean> = emptyMap(),
     val options: Map<String, Any?> = emptyMap(),
     val personalization: PluginPersonalizationOverride? = null,
     val schemaVersion: String = "1.0",
@@ -70,8 +72,21 @@ class PluginConfigStore(
         return File(configDir, "$safe.json")
     }
 
-    fun load(manifest: PluginManifest): StoredPluginConfig =
-        loadRaw(manifest.slug, manifest.schemaVersion, manifest.options)
+    fun load(manifest: PluginManifest): StoredPluginConfig {
+        val file = configFile(manifest.slug)
+        if (!file.isFile) {
+            val defaultEnabled = (manifest.options["enabled"] as? Boolean) ?: manifest.defaultEnabled
+            return StoredPluginConfig(
+                slug = manifest.slug,
+                enabled = defaultEnabled,
+                installed = true,
+                platformOverrides = emptyMap(),
+                options = LinkedHashMap(manifest.options),
+                schemaVersion = manifest.schemaVersion,
+            )
+        }
+        return loadRaw(manifest.slug, manifest.schemaVersion, manifest.options)
+    }
 
     fun loadRaw(
         slug: String,
@@ -83,6 +98,8 @@ class PluginConfigStore(
             return StoredPluginConfig(
                 slug = slug,
                 enabled = defaultOptions["enabled"] as? Boolean ?: true,
+                installed = true,
+                platformOverrides = emptyMap(),
                 options = LinkedHashMap(defaultOptions),
                 schemaVersion = defaultSchemaVersion,
             )
@@ -94,12 +111,21 @@ class PluginConfigStore(
                 optionsMap[k] = fromJsonValue(opts.opt(k))
             }
         }
+        val platformOverrides = buildMap<String, Boolean> {
+            obj.optJSONObject("platform_overrides")?.let { overrides ->
+                for (k in overrides.keys()) {
+                    put(k.trim().lowercase(), overrides.optBoolean(k))
+                }
+            }
+        }
         val personalization = obj.optJSONObject("personalization")?.let {
             PluginPersonalizationOverride.fromJson(it, fallbackSlug = slug)
         }
         return StoredPluginConfig(
             slug = obj.optCleanString("slug") ?: slug,
             enabled = obj.optBoolean("enabled", true),
+            installed = obj.optBoolean("installed", true),
+            platformOverrides = platformOverrides,
             options = optionsMap,
             personalization = personalization,
             schemaVersion = obj.optCleanString("schema_version") ?: defaultSchemaVersion,
@@ -114,6 +140,8 @@ class PluginConfigStore(
         options: Map<String, Any?>,
         personalization: PluginPersonalizationOverride? = load(manifest).personalization,
         legacyMigrated: Boolean = load(manifest).legacyMigrated,
+        installed: Boolean = load(manifest).installed,
+        platformOverrides: Map<String, Boolean> = load(manifest).platformOverrides,
     ): StoredPluginConfig {
         val secretKeys = manifest.allSecretKeys()
         val nonSecretOptions = LinkedHashMap<String, Any?>()
@@ -128,6 +156,8 @@ class PluginConfigStore(
         val stored = StoredPluginConfig(
             slug = manifest.slug,
             enabled = enabled,
+            installed = installed,
+            platformOverrides = LinkedHashMap(platformOverrides),
             options = nonSecretOptions,
             personalization = personalization,
             schemaVersion = manifest.schemaVersion,
@@ -138,6 +168,80 @@ class PluginConfigStore(
         return stored
     }
 
+    /**
+     * Soft-uninstalls a removable plugin while preserving saved options, secrets, and personalization
+     * for instant reinstall. Core-protected plugins are rejected.
+     */
+    fun softUninstall(manifest: PluginManifest): StoredPluginConfig {
+        check(!manifest.isProtected) {
+            "Plugin '${manifest.slug}' is core-protected and cannot be soft-uninstalled"
+        }
+        val current = load(manifest)
+        return save(
+            manifest = manifest,
+            enabled = false,
+            options = current.options,
+            personalization = current.personalization,
+            legacyMigrated = current.legacyMigrated,
+            installed = false,
+            platformOverrides = current.platformOverrides,
+        )
+    }
+
+    /**
+     * Reinstalls a previously soft-uninstalled plugin and restores its manifest default enabled state,
+     * keeping preserved options, secrets, and personalization intact.
+     */
+    fun reinstall(manifest: PluginManifest): StoredPluginConfig {
+        val current = load(manifest)
+        return save(
+            manifest = manifest,
+            enabled = manifest.defaultEnabled,
+            options = current.options,
+            personalization = current.personalization,
+            legacyMigrated = current.legacyMigrated,
+            installed = true,
+            platformOverrides = current.platformOverrides,
+        )
+    }
+
+    /**
+     * Persists a per-platform enable/disable override without altering the global enabled flag.
+     */
+    fun setPlatformEnabled(
+        manifest: PluginManifest,
+        platform: PluginPlatform,
+        enabled: Boolean,
+    ): StoredPluginConfig {
+        val current = load(manifest)
+        val updatedOverrides = LinkedHashMap(current.platformOverrides).apply {
+            put(platform.wireName, enabled)
+        }
+        return save(
+            manifest = manifest,
+            enabled = current.enabled,
+            options = current.options,
+            personalization = current.personalization,
+            legacyMigrated = current.legacyMigrated,
+            installed = current.installed,
+            platformOverrides = updatedOverrides,
+        )
+    }
+
+    /**
+     * Evaluates whether [manifest] is effectively active (installed, supported on [platform],
+     * and enabled globally or via platform override).
+     */
+    fun isEffectivelyActive(manifest: PluginManifest, platform: PluginPlatform? = null): Boolean {
+        val current = load(manifest)
+        if (!current.installed) return false
+        if (platform != null) {
+            if (!manifest.supportsPlatform(platform)) return false
+            current.platformOverrides[platform.wireName]?.let { return it }
+        }
+        return current.enabled
+    }
+
     fun setEnabled(manifest: PluginManifest, enabled: Boolean): StoredPluginConfig {
         val current = load(manifest)
         val mergedOptions = LinkedHashMap(current.options).apply {
@@ -145,7 +249,15 @@ class PluginConfigStore(
                 put("enabled", enabled)
             }
         }
-        return save(manifest, enabled = enabled, options = mergedOptions, personalization = current.personalization)
+        return save(
+            manifest = manifest,
+            enabled = enabled,
+            options = mergedOptions,
+            personalization = current.personalization,
+            legacyMigrated = current.legacyMigrated,
+            installed = current.installed,
+            platformOverrides = current.platformOverrides,
+        )
     }
 
     fun updateOptions(manifest: PluginManifest, patch: Map<String, Any?>): StoredPluginConfig {
@@ -208,23 +320,40 @@ class PluginConfigStore(
             }
         }
         val enabled = if (obj.has("enabled")) obj.optBoolean("enabled", current.enabled) else current.enabled
+        val installed = if (obj.has("installed")) obj.optBoolean("installed", current.installed) else current.installed
+        val platformOverrides = LinkedHashMap(current.platformOverrides)
+        obj.optJSONObject("platform_overrides")?.let { overrides ->
+            for (k in overrides.keys()) {
+                platformOverrides[k.trim().lowercase()] = overrides.optBoolean(k)
+            }
+        }
         val personalization = obj.optJSONObject("personalization")?.let {
             PluginPersonalizationOverride.fromJson(it, fallbackSlug = manifest.slug)
         } ?: current.personalization
-        return save(manifest, enabled = enabled, options = importedOptions, personalization = personalization)
+        return save(
+            manifest = manifest,
+            enabled = enabled,
+            options = importedOptions,
+            personalization = personalization,
+            legacyMigrated = current.legacyMigrated,
+            installed = installed,
+            platformOverrides = platformOverrides,
+        )
     }
 
     fun resetToDefaults(manifest: PluginManifest, clearSecrets: Boolean = false): StoredPluginConfig {
         if (clearSecrets) {
             manifest.allSecretKeys().forEach { secretVault.removeSecret(manifest.slug, it) }
         }
-        val defaultEnabled = manifest.options["enabled"] as? Boolean ?: true
+        val defaultEnabled = (manifest.options["enabled"] as? Boolean) ?: manifest.defaultEnabled
         return save(
             manifest = manifest,
             enabled = defaultEnabled,
             options = LinkedHashMap(manifest.options),
             personalization = null,
             legacyMigrated = load(manifest).legacyMigrated,
+            installed = true,
+            platformOverrides = emptyMap(),
         )
     }
 
@@ -267,6 +396,10 @@ class PluginConfigStore(
         put("slug", stored.slug)
         put("schema_version", stored.schemaVersion)
         put("enabled", stored.enabled)
+        put("installed", stored.installed)
+        put("platform_overrides", JSONObject().apply {
+            stored.platformOverrides.forEach { (k, v) -> put(k, v) }
+        })
         put("legacy_migrated", stored.legacyMigrated)
         put("updated_at_epoch_ms", stored.updatedAtEpochMs)
         put(

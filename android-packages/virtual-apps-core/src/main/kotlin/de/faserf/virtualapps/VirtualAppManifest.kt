@@ -61,6 +61,7 @@ data class VirtualAppManifest(
     val defaultHiddenInLauncher: Boolean = false,
     val enabledByDefault: Boolean = true,
     val legacyIds: List<String> = emptyList(),
+    val pluginSlug: String = id,
 ) {
     fun supportsFormFactor(isTv: Boolean): Boolean = if (isTv) supportsTv else supportsPhone
 

@@ -37,6 +37,7 @@ enum class SyncActionType {
     UNINSTALL_FROM_REMOTE,
     PUSH_LOCAL,
     PROPAGATE_APPROVAL,
+    UPDATE_STATE_FROM_REMOTE,
 }
 
 /**
@@ -95,6 +96,7 @@ data class PluginSyncRecord(
     val version: String,
     val installed: Boolean = true,
     val enabled: Boolean = true,
+    val platformOverrides: Map<String, Boolean> = emptyMap(),
     val sourceUrl: String = "",
     val approvedDomains: Set<String> = emptySet(),
     val requestedDomains: Set<String> = approvedDomains,
@@ -115,6 +117,9 @@ data class PluginSyncRecord(
         put("version", version)
         put("installed", installed)
         put("enabled", enabled)
+        put("platform_overrides", JSONObject().apply {
+            platformOverrides.forEach { (k, v) -> put(k, v) }
+        })
         put("source_url", sourceUrl)
         put("approved_domains", JSONArray(approvedDomains.sorted()))
         put("requested_domains", JSONArray(requestedDomains.sorted()))
@@ -133,6 +138,7 @@ data class PluginSyncRecord(
             version = obj.optString("version", "0.0.0"),
             installed = obj.optBoolean("installed", true),
             enabled = obj.optBoolean("enabled", true),
+            platformOverrides = obj.optJSONObject("platform_overrides").toBoolMap(),
             sourceUrl = obj.optString("source_url", ""),
             approvedDomains = obj.optJSONArray("approved_domains").toDomainSet(),
             requestedDomains = obj.optJSONArray("requested_domains").toDomainSet(),
@@ -153,6 +159,16 @@ data class PluginSyncRecord(
                     optString(i).trim().lowercase().takeIf { it.isNotEmpty() }?.let(::add)
                 }
             }
+        }
+
+        private fun JSONObject?.toBoolMap(): Map<String, Boolean> {
+            if (this == null) return emptyMap()
+            val out = LinkedHashMap<String, Boolean>()
+            for (k in keys()) {
+                val key = k.trim().lowercase()
+                if (key.isNotEmpty()) out[key] = optBoolean(k)
+            }
+            return out
         }
     }
 }
@@ -276,6 +292,14 @@ class PluginFleetSyncEngine(
                 SyncDecision(slug, SyncActionType.PUSH_LOCAL, loc, reason = "Propagate local permission approval")
             loc.updatedAtEpochMs > rem.updatedAtEpochMs ->
                 SyncDecision(slug, SyncActionType.PUSH_LOCAL, loc, reason = "Local metadata is newer")
+            rem.updatedAtEpochMs > loc.updatedAtEpochMs &&
+                (rem.enabled != loc.enabled || rem.platformOverrides != loc.platformOverrides) ->
+                SyncDecision(
+                    slug,
+                    SyncActionType.UPDATE_STATE_FROM_REMOTE,
+                    rem,
+                    reason = "Remote enabled/platformOverrides state is newer",
+                )
             else -> SyncDecision(slug, SyncActionType.NO_OP, rem, reason = "Already in sync")
         }
     }
@@ -285,12 +309,22 @@ class PluginFleetSyncEngine(
         val remoteApproved = rem.approvedDomains.normalizeDomains()
         val incomingDomains = (rem.requestedDomains.normalizeDomains() + remoteApproved)
         val newDomains = incomingDomains - localApproved
+        val mergedEnabled = if (rem.updatedAtEpochMs >= loc.updatedAtEpochMs) rem.enabled else loc.enabled
+        val mergedOverrides = if (rem.updatedAtEpochMs >= loc.updatedAtEpochMs) {
+            rem.platformOverrides
+        } else {
+            loc.platformOverrides
+        }
 
         if (newDomains.isEmpty()) {
             return SyncDecision(
                 slug,
                 SyncActionType.UPGRADE_FROM_REMOTE,
-                rem.copy(approvedDomains = localApproved),
+                rem.copy(
+                    approvedDomains = localApproved,
+                    enabled = mergedEnabled,
+                    platformOverrides = mergedOverrides,
+                ),
                 reason = "Auto-upgrade ${loc.version} -> ${rem.version} (no new domains)",
             )
         }
@@ -299,7 +333,11 @@ class PluginFleetSyncEngine(
             SyncDecision(
                 slug,
                 SyncActionType.UPGRADE_FROM_REMOTE,
-                rem.copy(approvedDomains = localApproved + remoteApproved),
+                rem.copy(
+                    approvedDomains = localApproved + remoteApproved,
+                    enabled = mergedEnabled,
+                    platformOverrides = mergedOverrides,
+                ),
                 addedDomains = newDomains,
                 reason = "Auto-upgrade ${loc.version} -> ${rem.version} with fleet approval token",
             )

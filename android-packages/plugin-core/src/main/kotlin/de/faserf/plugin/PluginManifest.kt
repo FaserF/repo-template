@@ -5,6 +5,40 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
+ * High-level plugin archetype introduced by Plugin Standard v2.
+ */
+enum class PluginKind(val wireName: String) {
+    VIRTUAL_APP("virtual_app"),
+    INTERFACE("interface"),
+    MEDIA_PROVIDER("media_provider"),
+    AUDIO_PROVIDER("audio_provider"),
+    SYSTEM_FEATURE("system_feature"),
+    HYBRID("hybrid"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): PluginKind? =
+            entries.firstOrNull { it.wireName.equals(value?.trim(), ignoreCase = true) }
+    }
+}
+
+/**
+ * Target runtime platforms supported by a plugin manifest.
+ */
+enum class PluginPlatform(val wireName: String) {
+    ANDROID_TV("android_tv"),
+    ANDROID_PHONE("android_phone"),
+    WINDOWS("windows"),
+    WEB("web"),
+    ;
+
+    companion object {
+        fun fromWire(value: String?): PluginPlatform? =
+            entries.firstOrNull { it.wireName.equals(value?.trim(), ignoreCase = true) }
+    }
+}
+
+/**
  * Standardized launcher capabilities exposed by a plugin manifest.
  */
 enum class PluginCapability(val wireName: String) {
@@ -16,6 +50,13 @@ enum class PluginCapability(val wireName: String) {
     SETTINGS_PANEL("settings_panel"),
     AUTOMATION_ACTIONS("automation_actions"),
     THEME_TOKENS("theme_tokens"),
+    VIRTUAL_APP("virtual_app"),
+    AUDIO_SOURCE("audio_source"),
+    SMART_HOME_INTERFACE("smart_home_interface"),
+    CONNECTOR_INTERFACE("connector_interface"),
+    WIDGET_PROVIDER("widget_provider"),
+    SYSTEM_FEATURE("system_feature"),
+    PWA_HOST("pwa_host"),
     ;
 
     companion object {
@@ -107,12 +148,26 @@ data class PluginManifest(
     val schema: Map<String, PluginOptionSpec> = emptyMap(),
     val secrets: List<String> = emptyList(),
     val requiresPlugins: List<String> = emptyList(),
+    val kind: PluginKind = PluginKind.HYBRID,
+    val platforms: List<PluginPlatform> = PluginPlatform.entries,
+    val defaultEnabled: Boolean = true,
+    val coreProtected: Boolean = false,
+    val facets: List<String> = emptyList(),
+    val virtualAppId: String? = null,
+    val category: String = "general",
 ) {
     /**
-     * Returns true when this plugin is locked as an official built-in and cannot be uninstalled.
+     * Returns true when this plugin is locked by the OS kernel and cannot be uninstalled.
+     * Official built-in plugins with `removable = true` and `coreProtected = false`
+     * may be soft-uninstalled and reinstalled cleanly.
      */
     val isProtected: Boolean
-        get() = builtin || !removable
+        get() = coreProtected || !removable
+
+    /**
+     * Returns true when this plugin declares support for [platform].
+     */
+    fun supportsPlatform(platform: PluginPlatform): Boolean = platform in platforms
 
     fun allSecretKeys(): Set<String> = buildSet {
         addAll(secrets)
@@ -136,6 +191,59 @@ data class PluginManifest(
         put("options", JSONObject().apply { options.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) } })
         put("secrets", JSONArray(secrets))
         put("requires_plugins", JSONArray(requiresPlugins))
+        put("kind", kind.wireName)
+        put("platforms", JSONArray(platforms.map { it.wireName }))
+        put("default_enabled", defaultEnabled)
+        put("core_protected", coreProtected)
+        put("facets", JSONArray(facets))
+        put("virtual_app_id", virtualAppId ?: JSONObject.NULL)
+        put("category", category)
+    }
+
+    companion object {
+        val SUPPORTED_SCHEMA_VERSIONS: Set<String> = setOf("1.0", "2.0")
+
+        fun fromJson(obj: JSONObject): PluginManifest {
+            val builtin = obj.optBoolean("builtin", false)
+            val removable = if (obj.has("removable")) obj.optBoolean("removable") else !builtin
+            val optionsMap = LinkedHashMap<String, Any?>()
+            obj.optJSONObject("options")?.let { opts ->
+                for (k in opts.keys()) {
+                    val v = opts.opt(k)
+                    optionsMap[k] = if (v == null || v === JSONObject.NULL) null else v
+                }
+            }
+            val platforms = obj.optJSONArray("platforms").toStringList()
+                .mapNotNull(PluginPlatform::fromWire)
+                .ifEmpty { PluginPlatform.entries }
+            return PluginManifest(
+                slug = obj.getString("slug"),
+                name = obj.optCleanString("name") ?: obj.getString("slug"),
+                version = obj.optCleanString("version") ?: "0.0.0",
+                schemaVersion = obj.optCleanString("schema_version") ?: "1.0",
+                author = obj.optCleanString("author").orEmpty(),
+                description = obj.optCleanString("description").orEmpty(),
+                url = obj.optCleanString("url").orEmpty(),
+                builtin = builtin,
+                removable = removable,
+                engine = obj.optCleanString("engine") ?: "sandboxed:js",
+                capabilities = obj.optJSONArray("capabilities").toStringList()
+                    .mapNotNull(PluginCapability::fromWire),
+                permissions = obj.optJSONArray("permissions").toStringList()
+                    .mapNotNull(PluginPermission::fromWire),
+                allowedDomains = obj.optJSONArray("allowed_domains").toStringList(),
+                options = optionsMap,
+                secrets = obj.optJSONArray("secrets").toStringList(),
+                requiresPlugins = obj.optJSONArray("requires_plugins").toStringList(),
+                kind = PluginKind.fromWire(obj.optCleanString("kind")) ?: PluginKind.HYBRID,
+                platforms = platforms,
+                defaultEnabled = obj.optBoolean("default_enabled", true),
+                coreProtected = obj.optBoolean("core_protected", false),
+                facets = obj.optJSONArray("facets").toStringList(),
+                virtualAppId = obj.optCleanString("virtual_app_id"),
+                category = obj.optCleanString("category") ?: "general",
+            )
+        }
     }
 }
 

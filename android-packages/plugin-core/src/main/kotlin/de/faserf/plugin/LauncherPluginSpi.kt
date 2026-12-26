@@ -83,6 +83,13 @@ interface LauncherPlugin {
     suspend fun search(query: String): List<PluginSearchHit> = emptyList()
     suspend fun executeAction(actionId: String, params: Map<String, Any?> = emptyMap()): PluginActionResult =
         PluginActionResult(success = false, message = "Action '$actionId' is not supported by '${manifest.slug}'")
+
+    fun virtualAppFacet(): VirtualAppContribution? = null
+    fun mediaCatalogFacet(): MediaCatalogProvider? = null
+    fun audioSourceFacet(): AudioSourceProvider? = null
+    fun smartHomeFacet(): SmartHomeInterfaceProvider? = null
+    fun connectorFacet(): ConnectorInterfaceProvider? = null
+    fun automationFacet(): AutomationProvider? = null
 }
 
 /**
@@ -110,19 +117,91 @@ class PluginRegistry {
     }
 
     /**
-     * Uninstalls a plugin by slug. Built-in or non-removable plugins are strictly rejected.
+     * Uninstalls a plugin by slug. Core-protected or non-removable plugins are strictly rejected.
      */
     fun uninstall(slug: String): Result<PluginManifest> {
         val existing = plugins[slug]
             ?: return Result.failure(NoSuchElementException("Plugin '$slug' is not installed"))
-        if (!existing.manifest.removable || existing.manifest.builtin) {
+        if (existing.manifest.isProtected) {
             return Result.failure(
-                IllegalStateException("Plugin '$slug' is a protected built-in plugin and cannot be uninstalled"),
+                IllegalStateException("Plugin '$slug' is a protected core plugin and cannot be uninstalled"),
             )
         }
         plugins.remove(slug)
         return Result.success(existing.manifest)
     }
+
+    /**
+     * Soft-uninstalls a removable plugin via [configStore], keeping its saved configuration and
+     * secrets so it can be reinstalled instantaneously.
+     */
+    fun softUninstall(slug: String, configStore: PluginConfigStore): Result<StoredPluginConfig> {
+        val existing = plugins[slug]
+            ?: return Result.failure(NoSuchElementException("Plugin '$slug' is not registered"))
+        if (existing.manifest.isProtected) {
+            return Result.failure(
+                IllegalStateException("Plugin '$slug' is a protected core plugin and cannot be soft-uninstalled"),
+            )
+        }
+        return Result.success(configStore.softUninstall(existing.manifest))
+    }
+
+    /**
+     * Reinstalls a previously soft-uninstalled plugin via [configStore].
+     */
+    fun reinstall(slug: String, configStore: PluginConfigStore): Result<StoredPluginConfig> {
+        val existing = plugins[slug]
+            ?: return Result.failure(NoSuchElementException("Plugin '$slug' is not registered"))
+        return Result.success(configStore.reinstall(existing.manifest))
+    }
+
+    /**
+     * Returns plugins that are currently installed, enabled (honoring platform overrides),
+     * and support [platform] when specified.
+     */
+    fun activePlugins(
+        configStore: PluginConfigStore,
+        platform: PluginPlatform? = null,
+    ): List<LauncherPlugin> = list().filter { configStore.isEffectivelyActive(it.manifest, platform) }
+
+    /**
+     * Resolves typed provider facets across all active plugins matching [platform].
+     */
+    inline fun <reified T : Any> providersOf(
+        configStore: PluginConfigStore,
+        platform: PluginPlatform? = null,
+    ): List<T> = buildList {
+        for (plugin in activePlugins(configStore, platform)) {
+            val candidate: Any? = when (T::class) {
+                VirtualAppContribution::class -> plugin.virtualAppFacet() ?: (plugin as? VirtualAppContribution)
+                MediaCatalogProvider::class -> plugin.mediaCatalogFacet() ?: (plugin as? MediaCatalogProvider)
+                AudioSourceProvider::class -> plugin.audioSourceFacet() ?: (plugin as? AudioSourceProvider)
+                SmartHomeInterfaceProvider::class -> plugin.smartHomeFacet() ?: (plugin as? SmartHomeInterfaceProvider)
+                ConnectorInterfaceProvider::class -> plugin.connectorFacet() ?: (plugin as? ConnectorInterfaceProvider)
+                AutomationProvider::class -> plugin.automationFacet() ?: (plugin as? AutomationProvider)
+                else -> plugin as? T
+            }
+            if (candidate is T) add(candidate)
+        }
+    }
+
+    fun virtualAppProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<VirtualAppContribution> =
+        providersOf(configStore, platform)
+
+    fun mediaCatalogProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<MediaCatalogProvider> =
+        providersOf(configStore, platform)
+
+    fun audioSourceProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<AudioSourceProvider> =
+        providersOf(configStore, platform)
+
+    fun smartHomeProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<SmartHomeInterfaceProvider> =
+        providersOf(configStore, platform)
+
+    fun connectorProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<ConnectorInterfaceProvider> =
+        providersOf(configStore, platform)
+
+    fun automationProviders(configStore: PluginConfigStore, platform: PluginPlatform? = null): List<AutomationProvider> =
+        providersOf(configStore, platform)
 
     fun get(slug: String): LauncherPlugin? = plugins[slug]
     fun contains(slug: String): Boolean = plugins.containsKey(slug)
@@ -152,7 +231,12 @@ class PluginRegistry {
                     add("Requires plugin '$depSlug' to be installed")
                     continue
                 }
-                if (!configStore.load(dep.manifest).enabled) {
+                val depConfig = configStore.load(dep.manifest)
+                if (!depConfig.installed) {
+                    add("Requires plugin '${dep.manifest.name}' to be installed")
+                    continue
+                }
+                if (!depConfig.enabled) {
                     add("Requires plugin '${dep.manifest.name}' to be enabled")
                     continue
                 }

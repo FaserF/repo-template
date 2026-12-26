@@ -9,6 +9,7 @@ android {
 
 dependencies {
     api(project(":ecosystem-core"))
+    api(project(":plugin-core"))
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
