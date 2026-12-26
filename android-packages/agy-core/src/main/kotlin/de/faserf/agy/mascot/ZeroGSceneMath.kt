@@ -56,6 +56,14 @@ enum class MascotMood(val wire: String) {
     SULKY("sulky"),
 }
 
+enum class MascotReaction {
+    NONE,
+    PET,
+    FEED,
+    LEVEL_UP,
+    TAP,
+}
+
 object ZeroGSceneMath {
     const val PRIMARY_HEX = 0xFF3B5BDBL
     const val LINK_HEX = 0xFF6D8DFFL

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.agy
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import de.faserf.agy.mascot.MascotHat
 import de.faserf.agy.mascot.MascotMood
+import de.faserf.agy.mascot.MascotReaction
 import de.faserf.agy.mascot.ZeroGSceneMath
 import de.faserf.agy.mascot.ZeroGSeason
 import de.faserf.agy.mascot.ZeroGWeather
@@ -50,12 +54,15 @@ fun ZeroGMascotView(
     reducedMotion: Boolean = false,
     patrolAmplitude: Float = 0.25f,
     isActive: Boolean = true,
+    reaction: MascotReaction = MascotReaction.NONE,
+    reactionNonce: Int = 0,
 ) {
     val accent = remember(season) { ZeroGSceneMath.seasonAccent(season) }
     val isResumed = rememberIsLifecycleAtLeast()
     val powerSave = rememberIsPowerSaveMode()
     val staticMode = reducedMotion || !isActive || !isResumed || powerSave
     var elapsedSec by remember { mutableFloatStateOf(0f) }
+    val burst = remember { Animatable(0f) }
 
     LaunchedEffect(staticMode) {
         if (staticMode) return@LaunchedEffect
@@ -66,6 +73,21 @@ fun ZeroGMascotView(
             }
         }
     }
+
+    LaunchedEffect(reactionNonce) {
+        if (reactionNonce > 0 && reaction != MascotReaction.NONE) {
+            burst.snapTo(0f)
+            burst.animateTo(1f, tween(if (reducedMotion) 280 else 650, easing = FastOutSlowInEasing))
+            burst.snapTo(0f)
+        }
+    }
+
+    val burstT = burst.value
+    val burstActive = burstT > 0f && reaction != MascotReaction.NONE
+    val hopWave = if (burstActive && !reducedMotion) sin(burstT * PI.toFloat()) else 0f
+    val reactScaleX = 1f + hopWave * (if (reaction == MascotReaction.LEVEL_UP) 0.14f else 0.08f)
+    val reactScaleY = 1f + hopWave * (if (reaction == MascotReaction.LEVEL_UP) 0.18f else 0.12f)
+    val reactLiftY = -hopWave * (if (reaction == MascotReaction.LEVEL_UP) 16f else 10f)
 
     val pose = ZeroGSceneMath.computePose(elapsedSec, mood, staticMode, patrolAmplitude)
     val primary = Color(ZeroGSceneMath.PRIMARY_HEX)
@@ -85,17 +107,29 @@ fun ZeroGMascotView(
 
     Canvas(modifier = modifier) {
         val unit = minOf(size.width, size.height) / 160f
-        translate(left = size.width * 0.5f + pose.patrolX * unit, top = size.height * 0.50f + (pose.patrolY + pose.bobY) * unit) {
+        translate(
+            left = size.width * 0.5f + pose.patrolX * unit,
+            top = size.height * 0.50f + (pose.patrolY + pose.bobY + reactLiftY) * unit,
+        ) {
             rotate(degrees = pose.patrolRotDeg, pivot = Offset.Zero) {
-                scale(scaleX = pose.scaleX * unit, scaleY = pose.scaleY * unit, pivot = Offset.Zero) {
+                scale(
+                    scaleX = pose.scaleX * reactScaleX * unit,
+                    scaleY = pose.scaleY * reactScaleY * unit,
+                    pivot = Offset.Zero,
+                ) {
                     // Ambient halo
+                    val haloBoost = if (burstActive) 0.26f * (1f - burstT) else 0f
                     drawCircle(
                         brush = Brush.radialGradient(
-                            listOf(link.copy(alpha = 0.42f), primary.copy(alpha = 0.16f), Color.Transparent),
+                            listOf(
+                                (if (reaction == MascotReaction.LEVEL_UP && burstActive) Color(0xFFFDE047) else link).copy(alpha = (0.42f + haloBoost).coerceAtMost(0.8f)),
+                                primary.copy(alpha = 0.16f + haloBoost * 0.5f),
+                                Color.Transparent,
+                            ),
                             center = Offset.Zero,
-                            radius = 78f,
+                            radius = 78f + haloBoost * 24f,
                         ),
-                        radius = 78f,
+                        radius = 78f + haloBoost * 24f,
                     )
 
                     // Tractor beam + floating code cubes
@@ -144,12 +178,20 @@ fun ZeroGMascotView(
 
                     // Eyes & mouth
                     translate(left = pose.eyeOffsetX, top = 0f) {
-                        val eh = (13f * pose.eyeScaleY).coerceAtLeast(2f)
-                        drawOval(eyeColor, Offset(-19f, -9f - eh * 0.5f), Size(10f, eh))
-                        drawOval(eyeColor, Offset(9f, -9f - eh * 0.5f), Size(10f, eh))
-                        if (pose.eyeScaleY > 0.4f) {
-                            drawCircle(Color.White, 2f, Offset(-12.5f, -11.5f))
-                            drawCircle(Color.White, 2f, Offset(15.5f, -11.5f))
+                        val happyArc = burstActive && (reaction == MascotReaction.PET || reaction == MascotReaction.LEVEL_UP)
+                        if (happyArc) {
+                            val leftArc = Path().apply { moveTo(-20f, -6f); quadraticTo(-14f, -15f, -8f, -6f) }
+                            val rightArc = Path().apply { moveTo(8f, -6f); quadraticTo(14f, -15f, 20f, -6f) }
+                            drawPath(leftArc, eyeColor, style = Stroke(3.2f, cap = StrokeCap.Round))
+                            drawPath(rightArc, eyeColor, style = Stroke(3.2f, cap = StrokeCap.Round))
+                        } else {
+                            val eh = (13f * pose.eyeScaleY).coerceAtLeast(2f)
+                            drawOval(eyeColor, Offset(-19f, -9f - eh * 0.5f), Size(10f, eh))
+                            drawOval(eyeColor, Offset(9f, -9f - eh * 0.5f), Size(10f, eh))
+                            if (pose.eyeScaleY > 0.4f) {
+                                drawCircle(Color.White, 2f, Offset(-12.5f, -11.5f))
+                                drawCircle(Color.White, 2f, Offset(15.5f, -11.5f))
+                            }
                         }
                         val mouth = Path().apply {
                             when (mood) {
@@ -189,10 +231,61 @@ fun ZeroGMascotView(
 
                     // Hat / accessory layer
                     drawHatOrSeasonal(hat, season, weather, accentColor, secondaryColor, propColor)
+
+                    // Interactive reaction particle bursts
+                    if (burstActive && !reducedMotion) {
+                        drawReactionParticles(reaction, burstT, accentColor, codeFg, blush)
+                    }
                 }
             }
         }
     }
+}
+
+private fun DrawScope.drawReactionParticles(
+    reaction: MascotReaction,
+    t: Float,
+    accent: Color,
+    codeFg: Color,
+    blush: Color,
+) {
+    val alpha = (1f - t).coerceIn(0f, 1f)
+    when (reaction) {
+        MascotReaction.PET -> {
+            drawMiniHeart(-36f, -34f - t * 34f, 7f, blush.copy(alpha = alpha))
+            drawMiniHeart(34f, -42f - t * 40f, 8f, blush.copy(alpha = alpha))
+            drawMiniHeart(0f, -54f - t * 30f, 6f, Color(0xFFFDA4AF).copy(alpha = alpha))
+        }
+        MascotReaction.FEED -> {
+            drawCube(-30f, -26f - t * 36f, 9f, t * 140f, codeFg.copy(alpha = alpha))
+            drawCube(32f, -30f - t * 42f, 8f, -t * 120f, accent.copy(alpha = alpha))
+            drawCube(0f, -52f - t * 32f, 7f, t * 90f, Color(0xFFFDE047).copy(alpha = alpha))
+        }
+        MascotReaction.LEVEL_UP -> {
+            drawCircle(
+                color = Color(0xFFFDE047).copy(alpha = alpha * 0.9f),
+                radius = 48f + t * 44f,
+                center = Offset.Zero,
+                style = Stroke(width = 4f * alpha + 1f),
+            )
+            drawMiniHeart(-40f, -38f - t * 36f, 7.5f, Color(0xFFFDE047).copy(alpha = alpha))
+            drawCube(40f, -36f - t * 36f, 8.5f, t * 160f, accent.copy(alpha = alpha))
+        }
+        MascotReaction.TAP -> {
+            drawCircle(accent.copy(alpha = alpha * 0.65f), radius = 42f + t * 28f, center = Offset.Zero, style = Stroke(2.5f))
+        }
+        MascotReaction.NONE -> Unit
+    }
+}
+
+private fun DrawScope.drawMiniHeart(cx: Float, cy: Float, s: Float, color: Color) {
+    val path = Path().apply {
+        moveTo(cx, cy + s * 0.8f)
+        cubicTo(cx - s * 1.4f, cy - s * 0.1f, cx - s * 0.9f, cy - s * 1.1f, cx, cy - s * 0.35f)
+        cubicTo(cx + s * 0.9f, cy - s * 1.1f, cx + s * 1.4f, cy - s * 0.1f, cx, cy + s * 0.8f)
+        close()
+    }
+    drawPath(path, color)
 }
 
 private fun DrawScope.drawCube(cx: Float, cy: Float, s: Float, rot: Float, color: Color) {

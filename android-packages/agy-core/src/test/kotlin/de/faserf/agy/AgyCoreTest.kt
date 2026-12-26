@@ -177,6 +177,20 @@ class AgyCoreTest {
         assertEquals(120, merged.totalXp)
         assertEquals(MascotHat.CYBER_VISOR, merged.equippedHat)
         assertEquals(merged.totalXp, TamagotchiSoulState.fromJson(merged.toJson()).totalXp)
+
+        val quipsDe = (1..4).map { TamagotchiSoulEngine.rotatedQuip("pet", it, "de") }.toSet()
+        val quipsEn = (1..4).map { TamagotchiSoulEngine.rotatedQuip("feed", it, "en") }.toSet()
+        assertTrue(quipsDe.size >= 4)
+        assertTrue(quipsEn.size >= 4)
+
+        val lv1 = TamagotchiSoulState(totalXp = 12, energy = 85)
+        assertEquals(MascotHat.PROPELLER_CAP, TamagotchiSoulEngine.nextUnlockHat(lv1))
+        assertEquals("38 XP to Propeller Cap", TamagotchiSoulEngine.careBonusHint(lv1, "en"))
+        assertEquals("38 XP bis Propellermütze", TamagotchiSoulEngine.careBonusHint(lv1, "de"))
+
+        val lv10 = TamagotchiSoulState(totalXp = 1700, unlockedHats = MascotHat.entries.toSet())
+        assertNull(TamagotchiSoulEngine.nextUnlockHat(lv10))
+        assertTrue(TamagotchiSoulEngine.careBonusHint(lv10, "en").contains("Max level"))
     }
 
     @Test

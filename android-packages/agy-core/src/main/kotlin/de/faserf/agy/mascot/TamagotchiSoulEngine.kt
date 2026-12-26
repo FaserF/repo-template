@@ -136,10 +136,19 @@ object TamagotchiSoulEngine {
         val unlocked = state.unlockedHats + MascotHat.unlockedForLevel(lvl)
         val wasSulky = state.mood == MascotMood.SULKY
         val nextMood = if (wasSulky && state.energy <= 20) MascotMood.SULKY else MascotMood.HAPPY
-        val quip = if (ZeroGGreetings.normalizeLang(lang) == "de") {
-            if (wasSulky) "Hmpf… na gut, das war nett. Nochmal!" else "Piep! Fühlt sich gut an ✨"
-        } else {
-            if (wasSulky) "Hmph… okay, that was nice. Again!" else "Beep! Floating extra happily ✨"
+        val nextPetCount = state.petCount + 1
+        val quip = when {
+            lvl > state.level -> if (ZeroGGreetings.normalizeLang(lang) == "de") {
+                "LEVEL $lvl erreicht! Neuer Hut freigeschaltet 🎉"
+            } else {
+                "LEVEL $lvl reached! New hat unlocked 🎉"
+            }
+            wasSulky -> if (ZeroGGreetings.normalizeLang(lang) == "de") {
+                "Hmpf… na gut, das war nett. Nochmal!"
+            } else {
+                "Hmph… okay, that was nice. Again!"
+            }
+            else -> rotatedQuip("pet", nextPetCount, lang)
         }
         return state.copy(
             totalXp = xp,
@@ -149,7 +158,7 @@ object TamagotchiSoulEngine {
             unlockedHats = unlocked,
             lastInteractionMs = nowMs,
             updatedAtMs = nowMs,
-            petCount = state.petCount + 1,
+            petCount = nextPetCount,
             lastQuip = quip,
         )
     }
@@ -158,10 +167,15 @@ object TamagotchiSoulEngine {
         val xp = state.totalXp + 25
         val lvl = levelFromXp(xp)
         val unlocked = state.unlockedHats + MascotHat.unlockedForLevel(lvl)
-        val quip = if (ZeroGGreetings.normalizeLang(lang) == "de") {
-            if (lvl > state.level) "Mjam! Code-Cube! LEVEL $lvl erreicht 🎉" else "Knuspriger Code-Cube! Danke 🚀"
+        val nextCubesFed = state.cubesFed + 1
+        val quip = if (lvl > state.level) {
+            if (ZeroGGreetings.normalizeLang(lang) == "de") {
+                "Mjam! Code-Cube! LEVEL $lvl erreicht 🎉"
+            } else {
+                "Yum! Code Cube! LEVEL $lvl unlocked 🎉"
+            }
         } else {
-            if (lvl > state.level) "Yum! Code Cube! LEVEL $lvl unlocked 🎉" else "Crunchy Code Cube! Thank you 🚀"
+            rotatedQuip("feed", nextCubesFed, lang)
         }
         return state.copy(
             totalXp = xp,
@@ -171,9 +185,56 @@ object TamagotchiSoulEngine {
             unlockedHats = unlocked,
             lastInteractionMs = nowMs,
             updatedAtMs = nowMs,
-            cubesFed = state.cubesFed + 1,
+            cubesFed = nextCubesFed,
             lastQuip = quip,
         )
+    }
+
+    fun rotatedQuip(kind: String, count: Int, lang: String = "en"): String {
+        val de = ZeroGGreetings.normalizeLang(lang) == "de"
+        val pool = when (kind) {
+            "feed" -> if (de) listOf(
+                "Knuspriger Code-Cube! Danke 🚀",
+                "Volle Energie — bereit für neue Aufgaben! ⚡",
+                "Schmeckt nach frisch kompiliertem Code! ✨",
+                "Nom nom! +25 XP aufgeladen.",
+            ) else listOf(
+                "Crunchy Code Cube! Thank you 🚀",
+                "Energized and ready for your next task! ⚡",
+                "Tastes like freshly compiled code! ✨",
+                "Nom nom! +25 XP charged up.",
+            )
+            else -> if (de) listOf(
+                "Piep! Fühlt sich gut an ✨",
+                "Danke für die Aufmerksamkeit! ♥",
+                "Schwebt gleich ein Stück höher!",
+                "Motivation +15%! Weiter so.",
+            ) else listOf(
+                "Beep! Floating extra happily ✨",
+                "Thanks for the check-in! ♥",
+                "Drifting a little higher now!",
+                "Morale boosted! Let's go.",
+            )
+        }
+        return pool[kotlin.math.abs(count) % pool.size]
+    }
+
+    fun nextUnlockHat(state: TamagotchiSoulState): MascotHat? =
+        MascotHat.entries
+            .filter { it.unlockLevel > state.level && it !in state.unlockedHats }
+            .minByOrNull { it.unlockLevel }
+
+    fun careBonusHint(state: TamagotchiSoulState, lang: String = "en"): String {
+        val de = ZeroGGreetings.normalizeLang(lang) == "de"
+        if (state.energy <= 20) {
+            return if (de) "Wenig Energie — Code-Cube geben" else "Low energy — toss a Code Cube"
+        }
+        val nextHat = nextUnlockHat(state)
+        if (nextHat != null) {
+            val remaining = (xpThresholdForLevel(nextHat.unlockLevel) - state.totalXp).coerceAtLeast(0)
+            return if (de) "$remaining XP bis ${nextHat.label(lang)}" else "$remaining XP to ${nextHat.label(lang)}"
+        }
+        return if (de) "Max-Level · Alle Hüte frei" else "Max level · All hats unlocked"
     }
 
     fun onHealthyAgentRun(state: TamagotchiSoulState, nowMs: Long): TamagotchiSoulState {
