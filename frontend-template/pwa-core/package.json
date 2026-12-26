@@ -75,6 +75,26 @@
       "types": "./dist/media-session-bridge.d.ts",
       "import": "./dist/media-session-bridge.js"
     },
+    "./permissions-hub": {
+      "types": "./dist/permissions-hub.d.ts",
+      "import": "./dist/permissions-hub.js"
+    },
+    "./native-web-apis": {
+      "types": "./dist/native-web-apis.d.ts",
+      "import": "./dist/native-web-apis.js"
+    },
+    "./webauthn-client": {
+      "types": "./dist/webauthn-client.d.ts",
+      "import": "./dist/webauthn-client.js"
+    },
+    "./sw-diagnostics": {
+      "types": "./dist/sw-diagnostics.d.ts",
+      "import": "./dist/sw-diagnostics.js"
+    },
+    "./shortcuts-registry": {
+      "types": "./dist/shortcuts-registry.d.ts",
+      "import": "./dist/shortcuts-registry.js"
+    },
     "./sw-custom.js": "./src/sw-custom.js",
     "./offline.html": "./src/offline.html"
   },

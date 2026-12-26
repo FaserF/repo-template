@@ -93,3 +93,64 @@ export {
   type UnifiedMediaAppId,
   type UnifiedMediaRouteResolution,
 } from "./media-session-bridge";
+export {
+  ALL_CAPABILITY_IDS,
+  PermissionsManager,
+  inspectCapability,
+  type CapabilityId,
+  type CapabilityState,
+  type CapabilityStatus,
+  type PermissionsSnapshot,
+} from "./permissions-hub";
+export {
+  WakeLockManager,
+  canNativeShare,
+  clearAppBadgeCount,
+  observeLaunchQueueFiles,
+  observeWindowControlsOverlay,
+  openDocumentPiP,
+  parseIncomingShareParams,
+  readWindowControlsOverlayState,
+  setAppBadgeCount,
+  sharePayload,
+  toggleFullscreen,
+  toggleVideoPiP,
+  vibrateHaptic,
+  type IncomingSharePayload,
+  type WindowControlsOverlayState,
+} from "./native-web-apis";
+export {
+  authenticatePasskey,
+  base64UrlToBuffer,
+  bufferToBase64Url,
+  isPasskeySupported,
+  isPlatformAuthenticatorAvailable,
+  registerPasskey,
+  type PasskeyAssertionResult,
+  type PasskeyRegistrationResult,
+} from "./webauthn-client";
+export {
+  clearAllCaches,
+  forceSwUpdate,
+  getStorageEstimate,
+  inspectCaches,
+  inspectServiceWorkers,
+  type CacheBucketInfo,
+  type StorageQuotaInfo,
+  type SwRegistrationInfo,
+} from "./sw-diagnostics";
+export {
+  ShortcutRegistry,
+  formatShortcutKeycaps,
+  isEditableTarget,
+  matchesShortcutEvent,
+  type ShortcutDefinition,
+} from "./shortcuts-registry";
+export {
+  handleBackgroundSyncEvent,
+} from "./web-push-sw";
+export type {
+  ManifestFileHandler,
+  ManifestProtocolHandler,
+  ManifestShareTarget,
+} from "./vite-pwa-preset";

@@ -33,6 +33,30 @@ export interface ManifestScreenshot {
   label?: string;
 }
 
+export interface ManifestShareTarget {
+  action: string;
+  method?: "GET" | "POST";
+  enctype?: "application/x-www-form-urlencoded" | "multipart/form-data";
+  params: {
+    title?: string;
+    text?: string;
+    url?: string;
+    files?: Array<{ name: string; accept: string[] }>;
+  };
+}
+
+export interface ManifestFileHandler {
+  action: string;
+  accept: Record<string, string[]>;
+  icons?: ManifestIcon[];
+  launch_type?: "single-client" | "multiple-clients";
+}
+
+export interface ManifestProtocolHandler {
+  protocol: string;
+  url: string;
+}
+
 export interface FaserfPwaOptions {
   name: string;
   shortName?: string;
@@ -41,6 +65,13 @@ export interface FaserfPwaOptions {
   /** Deployment base. Relative (`./`, default) or absolute (`/repo-template/`). */
   base?: string;
   lang?: string;
+  categories?: string[];
+  displayOverride?: string[];
+  launchHandler?: { client_mode: string | string[] };
+  shareTarget?: ManifestShareTarget;
+  fileHandlers?: ManifestFileHandler[];
+  protocolHandlers?: ManifestProtocolHandler[];
+  edgeSidePanel?: { preferred_width: number };
   shortcuts?: ManifestShortcut[];
   screenshots?: ManifestScreenshot[];
   /** `mpa` (default): network-only navigations with offline.html fallback. `spa`: app-shell index.html. */
@@ -166,7 +197,13 @@ export function faserfPwa(options: FaserfPwaOptions) {
       theme_color: scheme.themeColor,
       background_color: scheme.backgroundColor,
       display: "standalone" as const,
-      display_override: ["window-controls-overlay", "standalone"],
+      display_override: options.displayOverride ?? ["window-controls-overlay", "standalone"],
+      launch_handler: options.launchHandler ?? { client_mode: "focus-existing" },
+      ...(options.categories?.length ? { categories: options.categories } : {}),
+      ...(options.shareTarget ? { share_target: options.shareTarget } : {}),
+      ...(options.fileHandlers?.length ? { file_handlers: options.fileHandlers } : {}),
+      ...(options.protocolHandlers?.length ? { protocol_handlers: options.protocolHandlers } : {}),
+      ...(options.edgeSidePanel ? { edge_side_panel: options.edgeSidePanel } : {}),
       icons: faserfManifestIcons(base),
       ...(options.shortcuts?.length ? { shortcuts: options.shortcuts } : {}),
       ...(options.screenshots?.length ? { screenshots: options.screenshots } : {}),

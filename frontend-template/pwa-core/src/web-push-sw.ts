@@ -19,6 +19,8 @@ export interface NotificationEnvelope {
 export interface WebPushSwOptions {
   defaultIcon?: string; defaultBadgeIcon?: string; defaultCallbackUrl?: string;
   headers?: Record<string, string>; showSilentNotifications?: boolean; fetchImpl?: typeof fetch;
+  /** CUSM-style action ID -> relative route path fallback map. */
+  actionUrls?: Record<string, string>;
 }
 
 export interface SwClientLike {
@@ -131,10 +133,20 @@ export async function handleNotificationClickEvent(sw: SwLike, event: Notificati
     await fetchFn(cbUrl, { method: "POST", headers: { "Content-Type": "application/json", ...options.headers }, body: JSON.stringify({ id: env?.id, thread_id: env?.threadId, action_id: event.action, source: "web-push-sw" }) }).catch(() => undefined);
   }
   if (event.action === "dismiss" && !act?.url) return;
-  const targetUrl = resolveSwScopeUrl(sw.registration.scope, sw.location.origin, act?.url || env?.url || data.url || "/");
+  const actionUrlsMap = (data as { actionUrls?: Record<string, string> }).actionUrls ?? {};
+  const mappedActionUrl = event.action
+    ? act?.url || actionUrlsMap[event.action] || options.actionUrls?.[event.action]
+    : undefined;
+  const targetUrl = resolveSwScopeUrl(sw.registration.scope, sw.location.origin, mappedActionUrl || env?.url || data.url || "/");
   for (const client of await sw.clients.matchAll({ type: "window", includeUncontrolled: true })) {
     if (client.url.startsWith(sw.location.origin) && client.focus) {
-      if (client.navigate && client.url !== targetUrl) await client.navigate(targetUrl).catch(() => null);
+      let navigated = false;
+      if (client.navigate && client.url !== targetUrl) {
+        navigated = Boolean(await client.navigate(targetUrl).catch(() => null));
+      }
+      if (!navigated) {
+        try { client.postMessage?.({ type: "NAVIGATE", url: targetUrl }); } catch { /* ignore */ }
+      }
       client.postMessage?.({ type: "FASERF_NOTIFICATION_ACTION", actionId: event.action || "open", url: targetUrl, envelope: env });
       await client.focus();
       return;
@@ -143,7 +155,20 @@ export async function handleNotificationClickEvent(sw: SwLike, event: Notificati
   await sw.clients.openWindow?.(targetUrl);
 }
 
+export async function handleBackgroundSyncEvent(sw: SwLike, tag: string, type: "FASERF_SYNC_FLUSH" | "FASERF_PERIODIC_SYNC"): Promise<void> {
+  const clients = await sw.clients.matchAll({ type: "window", includeUncontrolled: true });
+  clients.forEach((c) => {
+    try { c.postMessage?.({ type, tag }); } catch { /* ignore */ }
+  });
+}
+
 export function installFaserfWebPushSw(sw: SwLike = globalThis as unknown as SwLike, options: WebPushSwOptions = {}): void {
   sw.addEventListener("push", (e: PushEventLike) => e.waitUntil(handlePushEvent(sw, e, options)));
   sw.addEventListener("notificationclick", (e: NotificationClickEventLike) => e.waitUntil(handleNotificationClickEvent(sw, e, options)));
+  sw.addEventListener("sync", (e: { tag?: string; waitUntil: (p: Promise<unknown>) => void }) =>
+    e.waitUntil(handleBackgroundSyncEvent(sw, e.tag ?? "default", "FASERF_SYNC_FLUSH")),
+  );
+  sw.addEventListener("periodicsync", (e: { tag?: string; waitUntil: (p: Promise<unknown>) => void }) =>
+    e.waitUntil(handleBackgroundSyncEvent(sw, e.tag ?? "default", "FASERF_PERIODIC_SYNC")),
+  );
 }
