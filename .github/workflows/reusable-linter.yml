@@ -142,8 +142,8 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           LIMIT_GUARD="scripts/check_file_line_limit.py"
           if [ ! -f "$LIMIT_GUARD" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/repo_config.py" -o /tmp/repo_config.py
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
+            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/repo_config.py" -o /tmp/repo_config.py
+            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
             LIMIT_GUARD="/tmp/check_file_line_limit.py"
           fi
           PYTHONPATH=/tmp python3 "$LIMIT_GUARD" --repo-root .
@@ -185,8 +185,8 @@ jobs:
             python3 scripts/check_i18n.py --repo-root .
           else
             for f in i18n_formats.py i18n_formats_addons.py i18n_code_scan.py check_i18n.py; do
-              curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "$BASE_RAW/$f" -o "/tmp/$f" || \
-                curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "$MAIN_RAW/$f" -o "/tmp/$f"
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 --retry-all-errors "$BASE_RAW/$f" -o "/tmp/$f" || \
+                curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 --retry-all-errors "$MAIN_RAW/$f" -o "/tmp/$f"
             done
             PYTHONPATH=/tmp python3 /tmp/check_i18n.py --repo-root .
           fi
@@ -233,7 +233,7 @@ jobs:
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
             npx --yes "$MD_LINT" $MD_FIX "**/*.md"
           else
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
+            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
             npx --yes "$MD_LINT" --config /tmp/.markdownlint-cli2.jsonc $MD_FIX "**/*.md"
           fi
 
@@ -297,7 +297,7 @@ jobs:
               aarch64|arm64) al_arch="arm64" ;;
               *) echo "::warning::Unsupported architecture for actionlint: $arch"; exit 0 ;;
             esac
-            curl -fsSL --retry 3 \
+            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors \
               "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${al_arch}.tar.gz" \
               -o /tmp/actionlint.tar.gz
             tar -xzf /tmp/actionlint.tar.gz -C "$HOME/.cache/actionlint" actionlint
