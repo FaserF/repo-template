@@ -1,5 +1,27 @@
 # Changelog
 
+## 12.0.2 (2026-12-26)
+
+### ✨ New Features
+
+- **cinema-protocol:** Add StreamHub cache status & playback events API ([51f14081](https://github.com/FaserF/repo-template/commit/51f14081))
+- **jellyfin:** Align plugin API contracts, add shared YouTube adapter SSoT, fix CI hatchling ([19adbc87](https://github.com/FaserF/repo-template/commit/19adbc87))
+- **search:** Centralize CUSM scorer, n-gram vector learning, and dell_build helper ([6b0de71f](https://github.com/FaserF/repo-template/commit/6b0de71f))
+
+### 🐛 Bug Fixes
+
+- **agy-suite:** Fall back to focus-ring-light token when accent contrast < 4.5:1 ([49119046](https://github.com/FaserF/repo-template/commit/49119046))
+- **pages-template:** Ensure WCAG AA+ contrast on active theme segmented buttons ([82a2d6d2](https://github.com/FaserF/repo-template/commit/82a2d6d2))
+- **agy-suite:** Strip empty enum values, cap pre-invocation timeout, drop unsupported CLI surface key ([ae9d4548](https://github.com/FaserF/repo-template/commit/ae9d4548))
+
+### 🎨 UI / Translations
+
+- **tokens:** Compact faserf-tokens.json to <= 500 lines ([91c396cf](https://github.com/FaserF/repo-template/commit/91c396cf))
+
+### 🔧 Maintenance
+
+- **version:** Downgrade manual bump before automated release ([2983b16e](https://github.com/FaserF/repo-template/commit/2983b16e))
+
 ## 12.0.1 (2026-12-26)
 
 ### ✨ New Features
