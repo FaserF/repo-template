@@ -22,6 +22,8 @@ DEFAULT_SOURCES: tuple[str, ...] = (
     "infra_doc",
     "openwiki",
     "episodic_chat",
+    "ha_integration_repo",
+    "ha_live_state",
 )
 
 _PREFIX_SECRET_RE = re.compile(
@@ -118,8 +120,16 @@ def load_config() -> VectorConfig:
         or "hermes_memory"
     ).strip()
     embed_url = os.environ.get("AGY_VECTOR_EMBED_URL", "").strip()
+    omniroute_url = os.environ.get("OMNIROUTE_URL", "").strip().rstrip("/")
+    omniroute_api_key = os.environ.get("OMNIROUTE_API_KEY", "").strip()
     if embed_url and not embed_url.rstrip("/").endswith("/embeddings"):
         embed_url = embed_url.rstrip("/") + "/v1/embeddings"
+    elif not embed_url and omniroute_url:
+        embed_url = (
+            f"{omniroute_url}/embeddings"
+            if omniroute_url.endswith("/v1")
+            else f"{omniroute_url}/v1/embeddings"
+        )
     return VectorConfig(
         query_enabled=env_bool("AGY_VECTOR_QUERY_ENABLED", default=True),
         sync_enabled=env_bool("AGY_VECTOR_SYNC_ENABLED", default=False),
@@ -134,8 +144,8 @@ def load_config() -> VectorConfig:
         node_name=(
             os.environ.get("AGY_NODE") or os.environ.get("HOSTNAME") or "unknown"
         ).strip(),
-        omniroute_url=os.environ.get("OMNIROUTE_URL", "").strip().rstrip("/"),
-        omniroute_api_key=os.environ.get("OMNIROUTE_API_KEY", "").strip(),
+        omniroute_url=omniroute_url,
+        omniroute_api_key=omniroute_api_key,
     )
 
 
@@ -171,10 +181,13 @@ def fetch_embedding(
     payload = json.dumps({"input": [cleaned], "model": "local-onnx-int8"}).encode(
         "utf-8"
     )
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    if cfg.omniroute_api_key:
+        headers["Authorization"] = f"Bearer {cfg.omniroute_api_key}"
     req = urllib.request.Request(
         cfg.embed_url,
         data=payload,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers=headers,
         method="POST",
     )
     try:

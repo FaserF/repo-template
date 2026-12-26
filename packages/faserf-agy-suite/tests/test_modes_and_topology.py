@@ -92,3 +92,37 @@ def test_ha_config_static_scanner(tmp_path: Path) -> None:
     assert any("[REDACTED_SECRET]" in h for h in buckets["bugs-logic-flow"])
     assert any("as_datetime" in h for h in buckets["bugs-logic-flow"])
     assert any("not_from" in h for h in buckets["ha-live-ops"])
+
+
+def test_mcp_tools_have_no_empty_enums() -> None:
+    import mcp_tools
+
+    empty: list[tuple[str, list[str]]] = []
+
+    def _walk(obj: object, path: str) -> None:
+        if isinstance(obj, dict):
+            enum_vals = obj.get("enum")
+            if isinstance(enum_vals, list) and "" in enum_vals:
+                empty.append((path, enum_vals))
+            for k, v in obj.items():
+                _walk(v, f"{path}.{k}")
+        elif isinstance(obj, list):
+            for i, v in enumerate(obj):
+                _walk(v, f"{path}[{i}]")
+
+    for tool in mcp_tools.get_tool_defs():
+        _walk(tool.get("inputSchema", {}), tool.get("name", "?"))
+    assert empty == [], f"Empty enum values found: {empty}"
+
+
+def test_vector_client_omniroute_fallback_and_ha_sources(monkeypatch) -> None:
+    import vector_client
+
+    monkeypatch.delenv("AGY_VECTOR_EMBED_URL", raising=False)
+    monkeypatch.setenv("OMNIROUTE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("OMNIROUTE_API_KEY", "dummy-key")
+    cfg = vector_client.load_config()
+    assert cfg.embed_url == "https://example.invalid/v1/embeddings"
+    assert cfg.omniroute_api_key == "dummy-key"
+    assert "ha_integration_repo" in vector_client.DEFAULT_SOURCES
+    assert "ha_live_state" in vector_client.DEFAULT_SOURCES
