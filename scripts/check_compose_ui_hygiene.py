@@ -6,6 +6,9 @@ Checks:
 2. HARDCODED_M3_LIGHT_PURPLE: hardcoded 0xFF6750A4 / 0xFFE8DEF8 / 0xFF1C1B1F outside tests.
 3. WEB_DESIGN_CONTRACT: web/src/App.tsx imports ResponsiveAppShell; web/src/media/mediaTypes.ts omits "classic".
 4. OVERLAY_HOST_SAFETY: FaserfOverlayHost.kt references FaserfOverlayContainer or safeDrawing.
+5. NON_OBSERVABLE_LOCALE: Locale.getDefault() inside @Composable function bodies.
+6. WEBVIEW_MISSING_ONRELEASE: AndroidView(...) instantiating WebView(...) without onRelease.
+7. COOKIE_REMOVE_ALL: removeAllCookies(...) outside dedicated reset helpers.
 """
 
 from __future__ import annotations
@@ -27,6 +30,35 @@ M3_QUALIFIED_RE = re.compile(r"\bandroidx\.compose\.material3\.MaterialTheme\s*\
 UNQUALIFIED_M3_RE = re.compile(r"(?<![.\w])MaterialTheme\s*\(")
 FORBIDDEN_COLORS_RE = re.compile(r"0x(?:FF6750A4|FFE8DEF8|FF1C1B1F)\b", re.IGNORECASE)
 CLASSIC_LOOK_RE = re.compile(r"""["']classic["']""")
+COMPOSABLE_FUN_RE = re.compile(
+    r"@Composable\s+(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:private|internal|public|override|inline)\s+)*fun\s+(?:<[^>]+>\s+)?[\w.]+\s*\("
+)
+LOCALE_DEFAULT_RE = re.compile(r"\bLocale\.getDefault\s*\(")
+ANDROID_VIEW_RE = re.compile(r"\bAndroidView\s*\(")
+WEBVIEW_CTOR_RE = re.compile(r"\bWebView\s*\(")
+REMOVE_ALL_COOKIES_RE = re.compile(r"\.removeAllCookies\s*\(")
+ALLOWED_COOKIE_RESET_FILES = {"WebResetHelper.kt", "PrivacyResetManager.kt"}
+
+
+def _match_delim(text: str, start: int, open_ch: str, close_ch: str) -> int:
+    depth = 0
+    for idx in range(start, len(text)):
+        ch = text[idx]
+        if ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return idx
+    return len(text) - 1
+
+
+def _strip_strings(text: str) -> str:
+    def _blank(match: re.Match[str]) -> str:
+        return "".join("\n" if ch == "\n" else " " for ch in match.group(0))
+
+    text = re.sub(r'"""[\s\S]*?"""', _blank, text)
+    return re.sub(r'"(?:\\.|[^"\\\n])*"', _blank, text)
 
 
 def _strip_comments(text: str) -> str:
@@ -83,6 +115,50 @@ def scan_kotlin_file(path: pathlib.Path, raw: str) -> list[str]:
             errors.append(
                 f"{path}:1: [OVERLAY_HOST_SAFETY] FaserfOverlayHost.kt must use FaserfOverlayContainer or safeDrawing insets"
             )
+
+    if not _is_test_file(path):
+        code = _strip_strings(text)
+
+        # 5. NON_OBSERVABLE_LOCALE inside @Composable function bodies
+        for cm in COMPOSABLE_FUN_RE.finditer(code):
+            paren_open = cm.end() - 1
+            paren_close = _match_delim(code, paren_open, "(", ")")
+            brace_open = code.find("{", paren_close + 1)
+            eq_pos = code.find("=", paren_close + 1)
+            if brace_open < 0 or (0 <= eq_pos < brace_open):
+                continue
+            brace_close = _match_delim(code, brace_open, "{", "}")
+            body = code[brace_open : brace_close + 1]
+            for lm in LOCALE_DEFAULT_RE.finditer(body):
+                ln = _line_no(code, brace_open + lm.start())
+                errors.append(
+                    f"{path}:{ln}: [NON_OBSERVABLE_LOCALE] Avoid Locale.getDefault() inside @Composable; use LocalConfiguration.current"
+                )
+
+        # 6. WEBVIEW_MISSING_ONRELEASE in AndroidView(...)
+        for av in ANDROID_VIEW_RE.finditer(code):
+            paren_open = av.end() - 1
+            paren_close = _match_delim(code, paren_open, "(", ")")
+            span_end = paren_close + 1
+            ws = span_end
+            while ws < len(code) and code[ws] in " \t\r\n":
+                ws += 1
+            if ws < len(code) and code[ws] == "{":
+                span_end = _match_delim(code, ws, "{", "}") + 1
+            span = code[av.start() : span_end]
+            if WEBVIEW_CTOR_RE.search(span) and not re.search(r"\bonRelease\s*=", span):
+                ln = _line_no(code, av.start())
+                errors.append(
+                    f"{path}:{ln}: [WEBVIEW_MISSING_ONRELEASE] AndroidView hosting WebView must define onRelease = {{ ... }}"
+                )
+
+        # 7. COOKIE_REMOVE_ALL outside dedicated reset helpers
+        if path.name not in ALLOWED_COOKIE_RESET_FILES:
+            for rk in REMOVE_ALL_COOKIES_RE.finditer(code):
+                ln = _line_no(code, rk.start())
+                errors.append(
+                    f"{path}:{ln}: [COOKIE_REMOVE_ALL] Avoid removeAllCookies(); clear cookies scoped to the target origin"
+                )
 
     return errors
 
@@ -160,6 +236,33 @@ def self_test() -> int:
     bad_color = "val purple = Color(0xFF6750A4)\nval bg = Color(0xffe8def8)\nval ink = Color(0xFF1C1B1F)\n"
     bad_overlay = "@Composable fun OverlayHost() { Box {} }\n"
     good_overlay = "@Composable fun OverlayHost() { FaserfOverlayContainer {} }\n"
+    bad_locale = """
+    @Composable
+    fun Greeting(content: () -> Unit = {}) {
+        val lang = Locale.getDefault().language
+        Text(lang)
+    }
+    """
+    good_locale = """
+    @Composable
+    fun Greeting() {
+        val lang = ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language
+        Text(lang.orEmpty())
+    }
+    """
+    bad_webview = """
+    @Composable
+    fun Browser() {
+        AndroidView(factory = { ctx -> WebView(ctx) })
+    }
+    """
+    good_webview = """
+    @Composable
+    fun Browser() {
+        AndroidView(factory = { ctx -> WebView(ctx) }, onRelease = { it.destroy() })
+    }
+    """
+    bad_cookie = "fun clear() { CookieManager.getInstance().removeAllCookies(null) }\n"
 
     with tempfile.TemporaryDirectory() as td:
         tmp = pathlib.Path(td)
@@ -178,6 +281,22 @@ def self_test() -> int:
             for e in scan_kotlin_file(tmp / "FaserfOverlayHost.kt", bad_overlay)
         )
         assert not scan_kotlin_file(tmp / "FaserfOverlayHost.kt", good_overlay)
+        assert any(
+            "NON_OBSERVABLE_LOCALE" in e
+            for e in scan_kotlin_file(tmp / "Greeting.kt", bad_locale)
+        )
+        assert not scan_kotlin_file(tmp / "Greeting.kt", good_locale)
+        assert any(
+            "WEBVIEW_MISSING_ONRELEASE" in e
+            for e in scan_kotlin_file(tmp / "Browser.kt", bad_webview)
+        )
+        assert not scan_kotlin_file(tmp / "Browser.kt", good_webview)
+        assert any(
+            "COOKIE_REMOVE_ALL" in e
+            for e in scan_kotlin_file(tmp / "Cookies.kt", bad_cookie)
+        )
+        assert not scan_kotlin_file(tmp / "WebResetHelper.kt", bad_cookie)
+        assert not scan_kotlin_file(tmp / "test" / "CookiesTest.kt", bad_cookie)
 
         web_app = tmp / "web" / "src" / "App.tsx"
         web_app.parent.mkdir(parents=True)

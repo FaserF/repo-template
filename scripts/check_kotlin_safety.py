@@ -7,6 +7,9 @@ Checks:
 3. UNPOOLED_IMAGELOADER: direct `ImageLoader(` outside singleton factory helpers.
 4. MESSAGE_QUEUE_REFLECTION: direct reflection into `android.os.MessageQueue` / `mMessages`.
 5. SYNC_IN_VALUE_CLASS: `synchronized(...)` inside an `@JvmInline value class`.
+6. UNBOUNDED_LOCK_ACQUIRE: zero-arg `.acquire()` on WakeLock/MulticastLock variables.
+7. FIELD_INIT_FORWARD_REF: class field initializer calling a helper that reads a later-declared field.
+8. SHIZUKU_PUBLIC_GETMETHOD: `.getMethod("newProcess", ...)` instead of `getDeclaredMethod(...)`.
 """
 
 from __future__ import annotations
@@ -25,6 +28,21 @@ MESSAGE_QUEUE_CLASS_RE = re.compile(r"""Class\.forName\s*\(\s*["']android\.os\.M
 MESSAGE_QUEUE_FIELD_RE = re.compile(r"""getDeclaredField\s*\(\s*["']mMessages["']\s*\)""")
 INLINE_VALUE_CLASS_RE = re.compile(r"@JvmInline\s+(?:(?:public|internal|private|final)\s+)*value\s+class\b")
 SYNCHRONIZED_CALL_RE = re.compile(r"\bsynchronized\s*\(")
+UNBOUNDED_LOCK_RE = re.compile(
+    r"\b([a-zA-Z_][a-zA-Z0-9_]*(?:wake|multicast)lock)\??\.acquire\s*\(\s*\)",
+    re.IGNORECASE,
+)
+SHIZUKU_GETMETHOD_RE = re.compile(r"""\.getMethod\s*\(\s*["']newProcess["']""")
+CLASS_DECL_RE = re.compile(
+    r"\b(?:(?:private|internal|public|open|abstract|sealed|data|final)\s+)*class\s+\w+[^{;]*\{"
+)
+CLASS_PROP_RE = re.compile(
+    r"^(?:(?:private|internal|public|protected|override|open|final|lateinit)\s+)*(?:val|var)\s+([a-zA-Z_][a-zA-Z0-9_]*)\b([^=\n]*)=\s*([^\n]+)"
+)
+CLASS_FUN_RE = re.compile(
+    r"^(?:(?:private|internal|public|protected|override|open|final|inline|suspend)\s+)*fun\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*\(([^)]*)\)"
+)
+CALL_NAME_RE = re.compile(r"(?<![.\w])([a-zA-Z_][a-zA-Z0-9_]*)\s*\(")
 
 ALLOWED_IMAGELOADER_FILES = {
     "FlickApplication.kt",
@@ -86,6 +104,85 @@ def _find_enclosing_fun_end(text: str, pos: int) -> int:
         text[pos:],
     )
     return pos + m.start() if m else len(text)
+
+
+def _check_field_init_forward_refs(path: pathlib.Path, text: str) -> list[str]:
+    errors: list[str] = []
+    for cm in CLASS_DECL_RE.finditer(text):
+        open_idx = cm.end() - 1
+        close_idx = _find_block_end(text, open_idx)
+        props: list[tuple[str, int, str]] = []
+        funs: dict[str, tuple[str, str]] = {}
+        depth = 1
+        pos = open_idx + 1
+        while pos < close_idx:
+            nl = text.find("\n", pos, close_idx)
+            line_end = nl if nl >= 0 else close_idx
+            raw_line = text[pos:line_end]
+            if depth == 1:
+                line = raw_line.strip()
+                if line and not line.startswith(("const ", "@", "companion ", "object ")):
+                    fm = CLASS_FUN_RE.match(line)
+                    if fm:
+                        # Handle full member function body (block or expression body)
+                        sig_end = text.find("\n", pos, close_idx)
+                        brace = text.find("{", pos, close_idx)
+                        eq = text.find("=", pos, sig_end if sig_end >= 0 else close_idx)
+                        if brace >= 0 and (eq < 0 or brace < eq):
+                            fend = _find_block_end(text, brace)
+                            funs[fm.group(1)] = (fm.group(2), text[brace + 1 : fend])
+                            pos = fend + 1
+                            continue
+                        if eq >= 0:
+                            # Expression body may contain a trailing block (e.g. `= runCatching { ... }`)
+                            if brace >= 0 and brace < (text.find("\n", eq, close_idx) if text.find("\n", eq, close_idx) >= 0 else close_idx):
+                                fend = _find_block_end(text, brace)
+                                funs[fm.group(1)] = (fm.group(2), text[eq + 1 : fend + 1])
+                                pos = fend + 1
+                                continue
+                            funs[fm.group(1)] = (fm.group(2), text[eq + 1 : line_end])
+                            pos = line_end + 1 if nl >= 0 else close_idx
+                            continue
+                    else:
+                        pm = CLASS_PROP_RE.match(line)
+                        if pm and "by lazy" not in line and "const " not in line:
+                            rhs = pm.group(3)
+                            # Skip deferred callbacks/lambdas (`= Runnable { ... }`, `= { ... }`, `= CastSenderClient(... onX = { ... })`)
+                            if not re.match(r"^(?:Runnable\s*\{|\{)", rhs.strip()):
+                                # If multi-line initializer contains a lambda block, don't treat inner calls as synchronous
+                                if raw_line.count("{") > raw_line.count("}"):
+                                    b_open = text.find("{", pos, close_idx)
+                                    rhs = text[pos + raw_line.find("=") + 1 : b_open] if b_open >= 0 else rhs
+                                props.append((pm.group(1), _line_no(text, pos), rhs))
+            # Update brace depth accurately across the skipped line
+            depth += raw_line.count("{") - raw_line.count("}")
+            if depth <= 0:
+                break
+            pos = line_end + 1 if nl >= 0 else close_idx
+        prop_lines = {name: ln for name, ln, _ in props}
+        for prop_name, prop_ln, rhs in props:
+            # Strip trailing callback arg expressions when calling a constructor with lambdas
+            sync_rhs = re.sub(r"\{[^{}]*\}", " ", rhs)
+            for call_m in CALL_NAME_RE.finditer(sync_rhs):
+                helper = call_m.group(1)
+                if helper not in funs:
+                    continue
+                params_str, body = funs[helper]
+                for other, other_ln in prop_lines.items():
+                    if other_ln <= prop_ln or other == prop_name:
+                        continue
+                    if re.search(rf"\b{re.escape(other)}\s*:", params_str):
+                        continue
+                    if re.search(rf"\b(?:val|var)\s+{re.escape(other)}\b", body):
+                        continue
+                    if re.search(rf"(?<![.\w]){re.escape(other)}\b", body) or re.search(
+                        rf"\bthis\.{re.escape(other)}\b", body
+                    ):
+                        errors.append(
+                            f"{path}:{prop_ln}: [FIELD_INIT_FORWARD_REF] '{prop_name}' initializer calls '{helper}()' which accesses '{other}' declared later at line {other_ln}"
+                        )
+                        break
+    return errors
 
 
 def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
@@ -213,6 +310,27 @@ def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
                     f"{path}:{ln}: [SYNC_IN_VALUE_CLASS] Avoid synchronized(...) inside @JvmInline value class"
                 )
 
+    # 6. UNBOUNDED_LOCK_ACQUIRE (WakeLock/MulticastLock must use acquire(timeoutMs))
+    if not _is_test_path(path):
+        for lm in UNBOUNDED_LOCK_RE.finditer(text):
+            ln = _line_no(text, lm.start())
+            errors.append(
+                f"{path}:{ln}: [UNBOUNDED_LOCK_ACQUIRE] '{lm.group(1)}.acquire()' lacks a timeout; pass explicit timeoutMs"
+            )
+
+    # 7. FIELD_INIT_FORWARD_REF (Kotlin JVM init-order NPE when initializer calls helper)
+    if not _is_test_path(path):
+        errors.extend(_check_field_init_forward_refs(path, text))
+
+    # 8. SHIZUKU_PUBLIC_GETMETHOD (Shizuku.newProcess is non-public)
+    if not _is_test_path(path):
+        comments_stripped = _strip_comments_only(raw)
+        for sm in SHIZUKU_GETMETHOD_RE.finditer(comments_stripped):
+            ln = _line_no(comments_stripped, sm.start())
+            errors.append(
+                f"{path}:{ln}: [SHIZUKU_PUBLIC_GETMETHOD] Use getDeclaredMethod(\"newProcess\", ...) instead of getMethod(\"newProcess\", ...)"
+            )
+
     return errors
 
 
@@ -259,30 +377,76 @@ def self_test() -> int:
         fun read(): String = synchronized(this) { raw }
     }
     """
+    bad_lock = """
+    fun hold(wifiWakeLock: PowerManager.WakeLock, mdnsMulticastLock: WifiManager.MulticastLock) {
+        wifiWakeLock.acquire()
+        mdnsMulticastLock.acquire()
+    }
+    """
+    good_lock = """
+    fun hold(wifiWakeLock: PowerManager.WakeLock) {
+        wifiWakeLock.acquire(15_000L)
+    }
+    """
+    bad_fwd_ref = """
+    class Server {
+        var activePin: String = rotatePin()
+        private val failedPinAttempts = AtomicInteger(0)
+        private fun rotatePin(): String {
+            failedPinAttempts.set(0)
+            return "123456"
+        }
+    }
+    """
+    good_fwd_ref = """
+    class Server {
+        private val failedPinAttempts = AtomicInteger(0)
+        var activePin: String = rotatePin()
+        val deferred = Runnable { resetLater() }
+        private fun rotatePin(): String {
+            failedPinAttempts.set(0)
+            return DEFAULT_PIN
+        }
+        fun importItem(name: String) = runCatching {
+            val clean = sanitize(name)
+            clean
+        }
+        private fun sanitize(name: String): String = name.takeIf { it in ALLOWED } ?: ""
+        private fun resetLater() {
+            lateFlag = true
+        }
+        private var lateFlag = false
+        companion object {
+            val DEFAULT_PIN = "123456"
+            val ALLOWED = setOf("a")
+        }
+    }
+    """
+    bad_shizuku = """
+    fun exec() = Shizuku::class.java.getMethod("newProcess", Array<String>::class.java)
+    """
+    good_shizuku = """
+    fun exec() = Shizuku::class.java.getDeclaredMethod("newProcess", Array<String>::class.java)
+    """
     with tempfile.TemporaryDirectory() as td:
         p = pathlib.Path(td) / "Sample.kt"
-        assert any("USE_AFTER_CLOSE" in e for e in scan_kotlin_source(p, bad_use)), (
-            "expected USE_AFTER_CLOSE"
-        )
-        assert not scan_kotlin_source(p, good_use), (
-            f"unexpected errors on good_use: {scan_kotlin_source(p, good_use)}"
-        )
-        assert any(
-            "DOUBLE_BODY_READ" in e for e in scan_kotlin_source(p, bad_double)
-        ), "expected DOUBLE_BODY_READ"
-        assert any(
-            "UNPOOLED_IMAGELOADER" in e for e in scan_kotlin_source(p, bad_coil)
-        ), "expected UNPOOLED_IMAGELOADER"
+        assert any("USE_AFTER_CLOSE" in e for e in scan_kotlin_source(p, bad_use))
+        assert not scan_kotlin_source(p, good_use), scan_kotlin_source(p, good_use)
+        assert any("DOUBLE_BODY_READ" in e for e in scan_kotlin_source(p, bad_double))
+        assert any("UNPOOLED_IMAGELOADER" in e for e in scan_kotlin_source(p, bad_coil))
         mq_errs = scan_kotlin_source(p, bad_mq)
-        assert len(mq_errs) == 2 and all(
-            "MESSAGE_QUEUE_REFLECTION" in e for e in mq_errs
-        ), f"expected 2 MESSAGE_QUEUE_REFLECTION errors, got {mq_errs}"
-        assert any(
-            "SYNC_IN_VALUE_CLASS" in e for e in scan_kotlin_source(p, bad_sync_vc)
-        ), "expected SYNC_IN_VALUE_CLASS"
+        assert len(mq_errs) == 2 and all("MESSAGE_QUEUE_REFLECTION" in e for e in mq_errs), mq_errs
+        assert any("SYNC_IN_VALUE_CLASS" in e for e in scan_kotlin_source(p, bad_sync_vc))
+        lock_errs = scan_kotlin_source(p, bad_lock)
+        assert len(lock_errs) == 2 and all("UNBOUNDED_LOCK_ACQUIRE" in e for e in lock_errs), lock_errs
+        assert not scan_kotlin_source(p, good_lock)
+        assert any("FIELD_INIT_FORWARD_REF" in e for e in scan_kotlin_source(p, bad_fwd_ref))
+        assert not scan_kotlin_source(p, good_fwd_ref), scan_kotlin_source(p, good_fwd_ref)
+        assert any("SHIZUKU_PUBLIC_GETMETHOD" in e for e in scan_kotlin_source(p, bad_shizuku))
+        assert not scan_kotlin_source(p, good_shizuku)
         test_p = pathlib.Path(td) / "test" / "SampleTest.kt"
-        assert not scan_kotlin_source(test_p, bad_mq), "test fixtures must be skipped"
-        assert not scan_kotlin_source(test_p, bad_sync_vc), "test fixtures must be skipped"
+        for sample in (bad_mq, bad_sync_vc, bad_lock, bad_fwd_ref, bad_shizuku):
+            assert not scan_kotlin_source(test_p, sample), "test fixtures must be skipped"
     print("check_kotlin_safety.py self-test OK")
     return 0
 
