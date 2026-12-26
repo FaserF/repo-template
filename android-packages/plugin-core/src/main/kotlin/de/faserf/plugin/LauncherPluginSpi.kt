@@ -90,6 +90,7 @@ interface LauncherPlugin {
     fun smartHomeFacet(): SmartHomeInterfaceProvider? = null
     fun connectorFacet(): ConnectorInterfaceProvider? = null
     fun automationFacet(): AutomationProvider? = null
+    fun notificationAssistantFacet(): NotificationAssistantProvider? = null
 }
 
 /**
