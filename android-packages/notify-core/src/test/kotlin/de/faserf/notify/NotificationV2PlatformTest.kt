@@ -44,6 +44,36 @@ class NotificationV2PlatformTest {
 
         val acked = WellbeingReminderEngine.acknowledgeBreak(due.state, nowMs = 3000L)
         assertEquals(0, acked.elapsedMinutes)
+        assertEquals(1, acked.consecutiveDoneCount)
+        assertEquals(0L, acked.cooldownUntilMs)
+
+        // Second & third Done within 3h trigger progressive anti-nag cooldown
+        val acked2 = WellbeingReminderEngine.acknowledgeBreak(acked, nowMs = 60_000L)
+        assertEquals(2, acked2.consecutiveDoneCount)
+        assertTrue(acked2.cooldownUntilMs >= 60_000L + 75 * 60_000L)
+        val suppressedCd = WellbeingReminderEngine.evaluateTick(acked2, 60, nowMs = 120_000L)
+        assertNull(suppressedCd.triggeredEnvelope)
+        assertEquals("cooldown", suppressedCd.suppressedReason)
+
+        val acked3 = WellbeingReminderEngine.acknowledgeBreak(acked2, nowMs = 120_000L)
+        assertEquals(3, acked3.consecutiveDoneCount)
+        assertTrue(acked3.cooldownUntilMs >= 120_000L + 120 * 60_000L)
+
+        // Reprompt cooldown prevents re-firing every tick while already due
+        val repromptBlocked = WellbeingReminderEngine.evaluateTick(due.state, 1, nowMs = 32_000L)
+        assertNull(repromptBlocked.triggeredEnvelope)
+        assertEquals("reprompt_cooldown", repromptBlocked.suppressedReason)
+
+        // Snooze ALWAYS honors full duration even at CRITICAL_OVERLAY
+        val critical = due.state.copy(escalation = EscalationEngine.initial(EscalationPreset.EYE_CARE_FIRM).copy(tier = EscalationTier.CRITICAL_OVERLAY, snoozeCount = 2, maxSnoozes = 2))
+        val snoozed = WellbeingReminderEngine.snoozeReminder(critical, nowMs = 10_000L, snoozeMinutes = 5)
+        assertEquals(10_000L + 5 * 60_000L, snoozed.snoozeUntilMs)
+        assertEquals("snoozed", WellbeingReminderEngine.evaluateTick(snoozed, 1, nowMs = 60_000L).suppressedReason)
+
+        // Action ID parser
+        assertEquals("ack" to WellbeingKind.STAND_UP, WellbeingReminderEngine.parseAction("wb:ack:stand_up"))
+        assertEquals("snooze" to WellbeingKind.EYE_CARE_20_20_20, WellbeingReminderEngine.parseAction("wb:snooze:eye_care_20_20_20"))
+        assertNull(WellbeingReminderEngine.parseAction("invalid"))
     }
 
     @Test

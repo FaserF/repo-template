@@ -17,12 +17,10 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.LruCache
-import androidx.core.content.res.ResourcesCompat
-import de.faserf.designsystem.R as DesignR
 
 /**
  * Generates crisp, cached 480×270 (16:9) dark-glass branded Android TV banners for virtual apps
- * using the centralized [VirtualAppAdaptiveDrawableFactory] palette and FaserF Sans Flex typeface.
+ * using the centralized [VirtualAppAdaptiveDrawableFactory] palette and system sans-serif typeface.
  */
 object VirtualAppTvBannerFactory {
     const val BANNER_WIDTH_PX = 480
@@ -133,10 +131,8 @@ object VirtualAppTvBannerFactory {
             icon.draw(canvas)
         }
 
-        // 5. Centralized FaserF Sans Flex title + subtle category caption.
-        val baseTypeface = runCatching {
-            ResourcesCompat.getFont(context, DesignR.font.faserf_sans_flex)
-        }.getOrNull() ?: Typeface.DEFAULT
+        // 5. Centralized Android system sans-serif (Roboto) title + subtle category caption.
+        val baseTypeface = Typeface.SANS_SERIF
         val titleTypeface = Typeface.create(baseTypeface, Typeface.BOLD)
         val captionTypeface = Typeface.create(baseTypeface, Typeface.NORMAL)
 

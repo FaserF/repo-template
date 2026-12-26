@@ -100,4 +100,18 @@ class DesignSystemTest {
         assertEquals(1080, spec.aspect.widthPx)
         assertEquals(1920, spec.aspect.heightPx)
     }
+
+    @Test
+    fun `typography uses Android system sans-serif with tabular numerals`() {
+        assertEquals(
+            androidx.compose.ui.text.font.FontFamily.SansSerif,
+            de.faserf.designsystem.tokens.FaserfSansFontFamily,
+        )
+        assertEquals(
+            androidx.compose.ui.text.font.FontFamily.SansSerif,
+            de.faserf.designsystem.tokens.FaserfTypography.bodyMedium.fontFamily,
+        )
+        assertEquals("tnum", de.faserf.designsystem.tokens.FaserfTypography.bodyMedium.fontFeatureSettings)
+        assertEquals("tnum", de.faserf.designsystem.tokens.faserfTypography(largeText = true).displayLarge.fontFeatureSettings)
+    }
 }

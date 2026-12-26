@@ -245,6 +245,10 @@ object RichNotificationDispatcher {
         if (req.vibrationPattern != null && req.vibrationPattern.isNotEmpty()) builder.setVibrate(req.vibrationPattern)
         if (req.bypassDnd) {
             builder.setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        } else if (!req.silent && !Android18StyleBuilder.isTelevision(context) &&
+            (req.channelId.startsWith("wellbeing") || req.channelId == "eye_care" || req.actions.isNotEmpty())
+        ) {
+            builder.setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_REMINDER)
         }
         if (req.style != NotificationStyle.PROGRESS) Android18StyleBuilder.applyCompatStyle(builder, req)
         if (req.progress != null || req.progressIndeterminate) {
@@ -255,7 +259,8 @@ object RichNotificationDispatcher {
         Android18StyleBuilder.applyTvExtender(builder, Android18StyleBuilder.isTelevision(context), req.suppressStockTv)
         req.actions.take(3).forEachIndexed { idx, act ->
             val intent = Intent(req.actionBroadcastAction).apply {
-                req.actionReceiverPackage?.let(::setPackage)
+                val pkg = req.actionReceiverPackage?.takeIf(String::isNotBlank) ?: context.packageName
+                setPackage(pkg)
                 putExtra(RichNotificationRequest.EXTRA_ACTION_ID, act.id)
                 putExtra(RichNotificationRequest.EXTRA_ACTION_PAYLOAD, act.payload)
                 putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_ID, req.notificationId)

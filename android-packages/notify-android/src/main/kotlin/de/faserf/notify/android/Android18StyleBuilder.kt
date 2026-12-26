@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.UiModeManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.Icon
@@ -116,6 +117,33 @@ object Android18StyleBuilder {
             nb.setStyle(style)
             if (meta.isPromoted) nb.setShortCriticalText(meta.shortCriticalText)
             if (req.sensitive) nb.setVisibility(Notification.VISIBILITY_PRIVATE)
+            if (!req.silent) nb.setCategory(Notification.CATEGORY_REMINDER)
+            req.actions.take(3).forEachIndexed { idx, act ->
+                val intent = Intent(req.actionBroadcastAction).apply {
+                    val pkg = req.actionReceiverPackage?.takeIf(String::isNotBlank) ?: context.packageName
+                    setPackage(pkg)
+                    putExtra(RichNotificationRequest.EXTRA_ACTION_ID, act.id)
+                    putExtra(RichNotificationRequest.EXTRA_ACTION_PAYLOAD, act.payload)
+                    putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_ID, req.notificationId)
+                    req.tag?.let { putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_TAG, it) }
+                }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    if (act.isInlineReply && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        PendingIntent.FLAG_MUTABLE
+                    } else {
+                        PendingIntent.FLAG_IMMUTABLE
+                    }
+                val pi = PendingIntent.getBroadcast(context, req.notificationId * 10 + idx, intent, flags)
+                val ab = Notification.Action.Builder(null as Icon?, act.label, pi)
+                if (act.isInlineReply) {
+                    ab.addRemoteInput(
+                        android.app.RemoteInput.Builder(RichNotificationRequest.EXTRA_REPLY_KEY)
+                            .setLabel(act.replyHint)
+                            .build(),
+                    )
+                }
+                nb.addAction(ab.build())
+            }
             nb.build()
         }.getOrNull()
     }

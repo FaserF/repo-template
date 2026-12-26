@@ -2,43 +2,17 @@
 package de.faserf.designsystem.tokens
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontSynthesis
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import de.faserf.designsystem.R
 
 /**
- * Canonical ecosystem variable sans-serif typeface (Google Sans Flex) shared by the
- * launcher, all virtual apps, settings sheets, and updater modals.
+ * Canonical ecosystem sans-serif typeface (Android system Roboto / sans-serif)
+ * shared uniformly by the launcher, virtual apps, settings sheets, overlays, and notifications.
  */
-@OptIn(ExperimentalTextApi::class)
-val FaserfSansFontFamily: FontFamily = FontFamily(
-    Font(
-        R.font.faserf_sans_flex,
-        weight = FontWeight.Normal,
-        variationSettings = FontVariation.Settings(FontVariation.weight(400)),
-    ),
-    Font(
-        R.font.faserf_sans_flex,
-        weight = FontWeight.Medium,
-        variationSettings = FontVariation.Settings(FontVariation.weight(500)),
-    ),
-    Font(
-        R.font.faserf_sans_flex,
-        weight = FontWeight.SemiBold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(600)),
-    ),
-    Font(
-        R.font.faserf_sans_flex,
-        weight = FontWeight.Bold,
-        variationSettings = FontVariation.Settings(FontVariation.weight(700)),
-    ),
-)
+val FaserfSansFontFamily: FontFamily = FontFamily.SansSerif
 
 /** Canonical monospace font family for version tags, code snippets, and diagnostics. */
 val FaserfMonoFontFamily: FontFamily = FontFamily.Monospace
@@ -58,7 +32,7 @@ private fun faserfTextStyle(
     fontFeatureSettings = "tnum",
 )
 
-/** Canonical M3 typography scale with Google Sans Flex and tabular numerals (`tnum`). */
+/** Canonical M3 typography scale with system sans-serif (Roboto) and tabular numerals (`tnum`). */
 val FaserfTypography: Typography = Typography(
     displayLarge = faserfTextStyle(56f, 62f, FontWeight.Normal, -0.5f),
     displayMedium = faserfTextStyle(44f, 50f, FontWeight.Normal, -0.25f),

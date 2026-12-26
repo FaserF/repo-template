@@ -3,25 +3,27 @@ package de.faserf.notify.android
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
-import android.text.TextUtils
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import de.faserf.notify.NotificationEnvelope
 import de.faserf.notify.NotifyAction
 import de.faserf.notify.snooze.SnoozePreset
 import java.util.Locale
+import kotlin.math.abs
 
 enum class OverlayAnchor(val wireName: String, val androidGravity: Int) {
     TOP_END("top_end", Gravity.TOP or Gravity.END),
@@ -65,8 +67,7 @@ data class OverlayCallbacks(
 )
 
 /**
- * Unified D-Pad focusable & touch-friendly Notification / Live-Card overlay model & Android View builder
- * consolidating legacy `NoticeOverlay` and `DualNotificationEngine`.
+ * Unified D-Pad focusable Google TV 16 overlay & 1:1 Android 16 Pixel heads-up banner renderer.
  */
 object UnifiedOverlayRenderer {
     const val MAX_ACTION_BUTTONS: Int = 3
@@ -106,32 +107,185 @@ object UnifiedOverlayRenderer {
     fun createWindowLayoutParams(context: Context, model: OverlayRenderModel): WindowManager.LayoutParams {
         val density = context.resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
         fun dp(v: Int): Int = (v * density + 0.5f).toInt()
-        val width = if (model.silentHudPill) ViewGroup.LayoutParams.WRAP_CONTENT else {
-            val screenW = context.resources.displayMetrics.widthPixels.takeIf { it > 0 } ?: dp(420)
-            minOf(dp(360), screenW - dp(64)).coerceAtLeast(dp(220))
+        val isTv = Android18StyleBuilder.isTelevision(context)
+        val screenW = context.resources.displayMetrics.widthPixels.takeIf { it > 0 } ?: dp(420)
+        val width = when {
+            model.silentHudPill -> ViewGroup.LayoutParams.WRAP_CONTENT
+            !isTv -> (screenW - dp(24)).coerceAtMost(dp(440)).coerceAtLeast(dp(260))
+            else -> minOf(dp(360), screenW - dp(64)).coerceAtLeast(dp(220))
         }
         val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
             (if (model.interactive) 0 else (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) or
             (if (model.anchor == OverlayAnchor.CENTER) WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else 0)
         val (marginX, marginY) = GoogleTv16OverlayViews.overscanMargins(context, overscanSafe = true)
         return WindowManager.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT).apply {
-            gravity = model.anchor.androidGravity
-            x = marginX; y = marginY; title = "FaserF Google TV 16 Overlay"
+            if (!isTv) {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                x = 0
+                y = dp(42)
+                title = "Smart Home notification"
+            } else {
+                gravity = model.anchor.androidGravity
+                x = marginX
+                y = marginY
+                title = "Google TV 16 overlay"
+            }
         }
     }
 
     fun buildView(context: Context, envelope: NotificationEnvelope, callbacks: OverlayCallbacks = OverlayCallbacks()): LinearLayout {
+        val isTv = Android18StyleBuilder.isTelevision(context)
+        return if (!isTv) {
+            buildPhoneNativeHeadsUpView(context, envelope, callbacks)
+        } else {
+            buildTv16OverlayView(context, envelope, callbacks)
+        }
+    }
+
+    /** 1:1 Android 16 / Pixel Material 3 heads-up notification card with swipe-to-dismiss. */
+    private fun buildPhoneNativeHeadsUpView(
+        context: Context,
+        envelope: NotificationEnvelope,
+        callbacks: OverlayCallbacks,
+    ): LinearLayout {
+        val model = buildModel(envelope)
+        val density = context.resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+        fun dp(v: Int): Int = (v * density + 0.5f).toInt()
+        val isDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val surface = if (isDark) 0xF5202124.toInt() else 0xF8F8F9FA.toInt()
+        val fg = if (isDark) 0xFFE8EAED.toInt() else 0xFF1F1F1F.toInt()
+        val muted = if (isDark) 0xFF9AA0A6.toInt() else 0xFF5F6368.toInt()
+        val hairline = if (isDark) 0x18FFFFFF else 0x12000000
+        val accent = runCatching { Color.parseColor(model.accentHex) }.getOrDefault(0xFF8AB4F8.toInt())
+        val isDe = Locale.getDefault().language.equals("de", ignoreCase = true)
+
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(10))
+            background = GoogleTv16OverlayViews.rounded(surface, dp(28), dp(1).coerceAtLeast(1), hairline)
+            elevation = dp(10).toFloat()
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+
+        // Swipe up or horizontally to dismiss cleanly like Android 16 SystemUI heads-up.
+        var downX = 0f
+        var downY = 0f
+        root.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = ev.rawX; downY = ev.rawY; false }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = ev.rawX - downX
+                    val dy = (ev.rawY - downY).coerceAtMost(0f)
+                    if (abs(dx) > dp(8) || dy < -dp(8)) {
+                        v.translationX = dx
+                        v.translationY = dy
+                        v.alpha = (1f - (maxOf(abs(dx), abs(dy)) / dp(160)).coerceIn(0f, 0.7f))
+                        true
+                    } else {
+                        false
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val dx = ev.rawX - downX
+                    val dy = ev.rawY - downY
+                    if (dy < -dp(44) || abs(dx) > dp(96)) {
+                        GoogleTv16OverlayViews.animateExit(v, isPhone = true) { callbacks.onDismiss(envelope) }
+                    } else {
+                        v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(180L).start()
+                    }
+                    false
+                }
+                else -> false
+            }
+        }
+
+        // Header: circular tinted app icon dot + badge/app name + "· now"
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val iconCircle = FrameLayout(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(accent)
+            }
+        }
+        val innerDot = View(context).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.WHITE)
+            }
+        }
+        iconCircle.addView(innerDot, FrameLayout.LayoutParams(dp(8), dp(8), Gravity.CENTER))
+        header.addView(iconCircle, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) })
+        val appLabel = model.badgeLabel.lowercase(Locale.getDefault()).replaceFirstChar { it.uppercase() }.ifBlank { "Smart Home" }
+        val timeLabel = if (isDe) " · jetzt" else " · now"
+        header.addView(GoogleTv16OverlayViews.text(context, "$appLabel$timeLabel", 12f, muted, 1))
+        root.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+
+        if (model.title.isNotEmpty()) {
+            root.addView(GoogleTv16OverlayViews.text(context, model.title, 14.5f, fg, 2, bold = true))
+        }
+        if (model.message.isNotEmpty()) {
+            root.addView(
+                GoogleTv16OverlayViews.text(context, model.message, 13.5f, muted, 3),
+                matchWrapParams(dp(2)),
+            )
+        }
+        GoogleTv16OverlayViews.buildSegmentedProgress(context, envelope, accent, ::dp)?.let {
+            root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5)).apply { topMargin = dp(8) })
+        }
+
+        val holdMs = envelope.escalation?.holdToDismissMs ?: 0L
+        if (holdMs > 0L) {
+            root.addView(
+                GoogleTv16OverlayViews.buildHoldToDismissButton(context, holdMs, accent, surface, fg, ::dp) {
+                    callbacks.onDismiss(envelope)
+                },
+                matchWrapParams(dp(8)),
+            )
+        } else if (model.actions.isNotEmpty() || model.allowSnooze) {
+            val actionRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            model.actions.forEach { action ->
+                val btn = buildM3TextAction(context, action.label, accent, dp) { callbacks.onAction(envelope, action) }
+                actionRow.addView(btn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(4) })
+            }
+            if (model.allowSnooze && model.actions.size < 3) {
+                val label = if (isDe) "Heute Ruhe" else "Mute today"
+                actionRow.addView(
+                    buildM3TextAction(context, label, muted, dp) { callbacks.onSnooze(envelope, SnoozePreset.REST_OF_DAY) },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)),
+                )
+            }
+            root.addView(actionRow, matchWrapParams(dp(4)))
+        }
+        return root
+    }
+
+    /** Frosted Google TV 16 corner notification card (subtle 1dp hairline, Roboto sans-serif). */
+    private fun buildTv16OverlayView(
+        context: Context,
+        envelope: NotificationEnvelope,
+        callbacks: OverlayCallbacks,
+    ): LinearLayout {
         val model = buildModel(envelope)
         val density = context.resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
         fun dp(v: Int): Int = (v * density + 0.5f).toInt()
         val accent = runCatching { Color.parseColor(model.accentHex) }.getOrDefault(0xFF38BDF8.toInt())
-        val surface = 0xEB0B1220.toInt(); val fg = 0xFFEDF0F5.toInt(); val muted = 0xFF94A3B8.toInt()
-        val border = Color.argb(170, Color.red(accent), Color.green(accent), Color.blue(accent))
+        val surface = 0xE3141821.toInt()
+        val fg = 0xFFF1F5F9.toInt()
+        val muted = 0xFFCBD5E1.toInt()
+        val subtleBorder = 0x20FFFFFF
+        val requireAck = envelope.escalation?.requireAck == true
 
         val root = object : LinearLayout(context) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) callbacks.onNavigationFeedback()
-                if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+                if (event.keyCode == KeyEvent.KEYCODE_BACK && !requireAck) {
                     if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) callbacks.onDismiss(envelope)
                     return true
                 }
@@ -140,35 +294,44 @@ object UnifiedOverlayRenderer {
         }.apply {
             orientation = if (model.silentHudPill) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             gravity = if (model.silentHudPill) Gravity.CENTER_VERTICAL else Gravity.NO_GRAVITY
-            val padH = dp(if (model.silentHudPill) 16 else 20); val padV = dp(if (model.silentHudPill) 10 else 16)
+            val padH = dp(if (model.silentHudPill) 16 else 22)
+            val padV = dp(if (model.silentHudPill) 10 else 18)
             setPadding(padH, padV, padH, padV)
-            background = roundedShape(surface, dp(if (model.silentHudPill) 999 else 20), dp(1).coerceAtLeast(2), border)
+            elevation = dp(14).toFloat()
+            background = GoogleTv16OverlayViews.rounded(surface, dp(if (model.silentHudPill) 999 else 24), dp(1).coerceAtLeast(1), subtleBorder)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
             accessibilityLiveRegion = if (model.silentHudPill) View.ACCESSIBILITY_LIVE_REGION_NONE else View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
 
         if (model.silentHudPill) {
-            if (model.badgeLabel.isNotEmpty()) root.addView(buildPill(context, model.badgeLabel, accent, dp(8)))
-            if (model.occurrencePill.isNotEmpty()) root.addView(buildPill(context, model.occurrencePill, 0xFFFBBF24.toInt(), dp(8)))
-            root.addView(buildText(context, model.title, 14f, fg, 1))
-            if (model.etaLabel.isNotEmpty()) root.addView(buildText(context, " • ${model.etaLabel}", 12f, muted, 1))
+            val dotLabel = listOf(model.badgeLabel, model.occurrencePill).filter(String::isNotBlank).joinToString(" ")
+            if (dotLabel.isNotEmpty()) {
+                root.addView(
+                    GoogleTv16OverlayViews.metaDotLabel(context, dotLabel, accent, muted, ::dp),
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) },
+                )
+            }
+            root.addView(GoogleTv16OverlayViews.text(context, model.title, 14f, fg, 1, bold = true))
+            if (model.etaLabel.isNotEmpty()) root.addView(GoogleTv16OverlayViews.text(context, " · ${model.etaLabel}", 12f, muted, 1))
             return root
         }
 
         GoogleTv16OverlayViews.buildEscalationBanner(context, envelope, accent, ::dp)?.let {
             root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+        } ?: run {
+            val label = listOf(model.badgeLabel, model.occurrencePill).filter(String::isNotBlank).joinToString(" ")
+            if (label.isNotEmpty()) {
+                root.addView(
+                    GoogleTv16OverlayViews.metaDotLabel(context, label, accent, muted, ::dp),
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) },
+                )
+            }
         }
-        if (model.badgeLabel.isNotEmpty() || model.occurrencePill.isNotEmpty()) {
-            val pills = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            if (model.badgeLabel.isNotEmpty()) pills.addView(buildPill(context, model.badgeLabel, accent, dp(6)))
-            if (model.occurrencePill.isNotEmpty()) pills.addView(buildPill(context, model.occurrencePill, 0xFFFBBF24.toInt(), dp(6)))
-            root.addView(pills, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
-        }
-        if (model.title.isNotEmpty()) root.addView(buildText(context, model.title, 17f, fg, 2))
-        if (model.message.isNotEmpty()) root.addView(buildText(context, model.message, 14f, 0xFFCBD5E1.toInt(), 4), matchWrapParams(dp(4)))
-        if (model.etaLabel.isNotEmpty()) root.addView(buildText(context, model.etaLabel, 12f, muted, 1), matchWrapParams(dp(8)))
+        if (model.title.isNotEmpty()) root.addView(GoogleTv16OverlayViews.text(context, model.title, 18f, fg, 2, bold = true))
+        if (model.message.isNotEmpty()) root.addView(GoogleTv16OverlayViews.text(context, model.message, 14f, muted, 4), matchWrapParams(dp(4)))
+        if (model.etaLabel.isNotEmpty()) root.addView(GoogleTv16OverlayViews.text(context, model.etaLabel, 12f, 0xFF94A3B8.toInt(), 1), matchWrapParams(dp(8)))
         GoogleTv16OverlayViews.buildSegmentedProgress(context, envelope, accent, ::dp)?.let {
-            root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6)).apply { topMargin = dp(6) })
+            root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(5)).apply { topMargin = dp(8) })
         }
         GoogleTv16OverlayViews.buildChecklistView(context, envelope, fg, muted, ::dp)?.let {
             root.addView(it, matchWrapParams(dp(6)))
@@ -179,12 +342,12 @@ object UnifiedOverlayRenderer {
                 GoogleTv16OverlayViews.buildHoldToDismissButton(context, holdMs, accent, surface, fg, ::dp) {
                     callbacks.onDismiss(envelope)
                 },
-                matchWrapParams(dp(10)),
+                matchWrapParams(dp(12)),
             )
         }
         if (model.expandableDetails.isNotEmpty()) {
-            val detailTv = buildText(context, model.expandableDetails, 12f, muted, 8).apply { visibility = View.GONE }
-            val toggle = buildFocusButton(context, "Show details", accent, surface, fg, dp(12), dp(36)) { btn ->
+            val detailTv = GoogleTv16OverlayViews.text(context, model.expandableDetails, 12f, muted, 8).apply { visibility = View.GONE }
+            val toggle = buildFocusButton(context, "Show details", surface, fg, dp(999), dp(36)) { btn ->
                 val show = detailTv.visibility == View.GONE
                 detailTv.visibility = if (show) View.VISIBLE else View.GONE
                 btn.text = if (show) "Hide details" else "Show details"
@@ -196,11 +359,11 @@ object UnifiedOverlayRenderer {
         if (model.actions.isNotEmpty()) {
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             model.actions.forEachIndexed { idx, action ->
-                val btn = buildFocusButton(context, action.label, accent, surface, fg, dp(14), dp(44)) { callbacks.onAction(envelope, action) }
-                row.addView(btn, LinearLayout.LayoutParams(0, dp(44), 1f).apply { if (idx > 0) marginStart = dp(8) })
-                if (idx == 0) btn.post { btn.requestFocus() }
+                val btn = buildFocusButton(context, action.label, surface, fg, dp(999), dp(42)) { callbacks.onAction(envelope, action) }
+                row.addView(btn, LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (idx > 0) marginStart = dp(8) })
+                if (idx == 0 && holdMs <= 0L) btn.post { btn.requestFocus() }
             }
-            root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(12) })
+            root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { topMargin = dp(14) })
         }
         if (model.allowSnooze) {
             val isGerman = Locale.getDefault().language.equals("de", ignoreCase = true)
@@ -208,20 +371,18 @@ object UnifiedOverlayRenderer {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val dayLabel = if (isGerman) "Heute Ruhe" else "Mute today"
-            val weekLabel = if (isGerman) "7 Tage Pause" else "Mute 7 days"
-            val dayChip = buildSubtleSnoozeChip(context, dayLabel, accent, surface, muted, dp(10), dp(28)) {
+            val dayChip = buildSubtleSnoozeChip(context, if (isGerman) "Heute Ruhe" else "Mute today", surface, muted, dp(999), dp(28)) {
                 callbacks.onSnooze(envelope, SnoozePreset.REST_OF_DAY)
             }
-            val sep = buildText(context, " · ", 11f, Color.argb(120, 148, 163, 184), 1)
-            val weekChip = buildSubtleSnoozeChip(context, weekLabel, accent, surface, muted, dp(10), dp(28)) {
+            val sep = GoogleTv16OverlayViews.text(context, " · ", 11f, Color.argb(120, 148, 163, 184), 1)
+            val weekChip = buildSubtleSnoozeChip(context, if (isGerman) "7 Tage Pause" else "Mute 7 days", surface, muted, dp(999), dp(28)) {
                 callbacks.onSnooze(envelope, SnoozePreset.ONE_WEEK)
             }
             footer.addView(dayChip)
             footer.addView(sep)
             footer.addView(weekChip)
             root.addView(footer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(6)
+                topMargin = dp(8)
                 gravity = Gravity.END
             })
         }
@@ -230,51 +391,58 @@ object UnifiedOverlayRenderer {
 
     private fun matchWrapParams(topPx: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = topPx }
 
-    private fun buildPill(context: Context, label: String, color: Int, marginEndPx: Int): TextView = buildText(context, label, 11f, color, 1).apply {
-        setPadding(18, 4, 18, 4)
-        background = roundedShape(Color.argb(42, Color.red(color), Color.green(color), Color.blue(color)), 999, 1, color)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = marginEndPx }
-    }
+    private fun buildM3TextAction(context: Context, label: String, color: Int, dp: (Int) -> Int, onClick: () -> Unit): TextView =
+        GoogleTv16OverlayViews.text(context, label, 13.5f, color, 1, bold = true).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), 0, dp(12), 0)
+            minimumHeight = dp(40)
+            isClickable = true
+            isFocusable = true
+            background = GoogleTv16OverlayViews.rounded(Color.TRANSPARENT, dp(999))
+            setOnClickListener { onClick() }
+        }
 
-    private fun buildText(context: Context, value: String, sizeSp: Float, color: Int, lines: Int): TextView = TextView(context).apply {
-        text = value; textSize = sizeSp; setTextColor(color); maxLines = lines; ellipsize = TextUtils.TruncateAt.END
-    }
-
-    private fun buildFocusButton(context: Context, label: String, accent: Int, surface: Int, fg: Int, radiusPx: Int, minHeightPx: Int, onClick: (TextView) -> Unit): TextView {
+    private fun buildFocusButton(context: Context, label: String, surface: Int, fg: Int, radiusPx: Int, minHeightPx: Int, onClick: (TextView) -> Unit): TextView {
         val states = arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(android.R.attr.state_pressed), intArrayOf())
-        return TextView(context).apply {
-            text = label; textSize = 13f; gravity = Gravity.CENTER; minHeight = minHeightPx; setPadding(24, 0, 24, 0)
-            isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+        return GoogleTv16OverlayViews.text(context, label, 13f, fg, 1, bold = true).apply {
+            gravity = Gravity.CENTER
+            minHeight = minHeightPx
+            setPadding(28, 0, 28, 0)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
             setTextColor(ColorStateList(states, intArrayOf(surface, surface, fg)))
             background = StateListDrawable().apply {
-                addState(states[0], roundedShape(fg, radiusPx, 2, accent))
-                addState(states[1], roundedShape(fg, radiusPx, 2, accent))
-                addState(states[2], roundedShape(Color.argb(56, Color.red(accent), Color.green(accent), Color.blue(accent)), radiusPx, 2, accent))
+                addState(states[0], GoogleTv16OverlayViews.rounded(fg, radiusPx))
+                addState(states[1], GoogleTv16OverlayViews.rounded(fg, radiusPx))
+                addState(states[2], GoogleTv16OverlayViews.rounded(0x1EFFFFFF, radiusPx))
             }
             accessibilityDelegate = object : View.AccessibilityDelegate() {
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                    super.onInitializeAccessibilityNodeInfo(host, info); info.className = Button::class.java.name
+                    super.onInitializeAccessibilityNodeInfo(host, info)
+                    info.className = Button::class.java.name
                 }
             }
             setOnClickListener { onClick(this) }
         }
     }
 
-    private fun buildSubtleSnoozeChip(context: Context, label: String, accent: Int, surface: Int, muted: Int, radiusPx: Int, minHeightPx: Int, onClick: () -> Unit): TextView {
+    private fun buildSubtleSnoozeChip(context: Context, label: String, surface: Int, muted: Int, radiusPx: Int, minHeightPx: Int, onClick: () -> Unit): TextView {
         val states = arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(android.R.attr.state_pressed), intArrayOf())
-        return TextView(context).apply {
-            text = label; textSize = 11f; gravity = Gravity.CENTER; minHeight = minHeightPx; setPadding(16, 4, 16, 4)
-            isFocusable = true; isFocusableInTouchMode = true; isClickable = true
+        return GoogleTv16OverlayViews.text(context, label, 11f, muted, 1).apply {
+            gravity = Gravity.CENTER
+            minHeight = minHeightPx
+            setPadding(16, 4, 16, 4)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            isClickable = true
             setTextColor(ColorStateList(states, intArrayOf(surface, surface, muted)))
             background = StateListDrawable().apply {
-                addState(states[0], roundedShape(0xFFCBD5E1.toInt(), radiusPx, 1, accent))
-                addState(states[1], roundedShape(0xFFCBD5E1.toInt(), radiusPx, 1, accent))
-                addState(states[2], roundedShape(Color.argb(24, 148, 163, 184), radiusPx, 1, Color.argb(44, 148, 163, 184)))
+                addState(states[0], GoogleTv16OverlayViews.rounded(0xFFE2E8F0.toInt(), radiusPx))
+                addState(states[1], GoogleTv16OverlayViews.rounded(0xFFE2E8F0.toInt(), radiusPx))
+                addState(states[2], GoogleTv16OverlayViews.rounded(Color.argb(20, 255, 255, 255), radiusPx))
             }
             setOnClickListener { onClick() }
         }
     }
-
-    private fun roundedShape(fill: Int, radiusPx: Int, strokePx: Int = 0, strokeColor: Int = Color.TRANSPARENT): GradientDrawable =
-        GradientDrawable().apply { setColor(fill); cornerRadius = radiusPx.toFloat(); if (strokePx > 0) setStroke(strokePx, strokeColor) }
 }
