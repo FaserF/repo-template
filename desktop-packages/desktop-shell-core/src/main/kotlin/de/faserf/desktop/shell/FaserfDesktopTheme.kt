@@ -55,7 +55,7 @@ data class FaserfDesktopPalette(
             background = Color(FaserfDarkColors.Bg),
             surface = Color(FaserfDarkColors.Surface),
             surfaceElevated = Color(FaserfDarkColors.Surface2),
-            glassSurface = Color(0xCC161D2B),
+            glassSurface = Color(FaserfDarkColors.Surface2).copy(alpha = 0.86f),
             hairline = Color(FaserfDarkColors.Border),
             text = Color(FaserfDarkColors.Text),
             textMuted = Color(FaserfDarkColors.TextMuted),
@@ -71,7 +71,7 @@ data class FaserfDesktopPalette(
             background = Color(FaserfOledColors.Bg),
             surface = Color(FaserfOledColors.Surface),
             surfaceElevated = Color(FaserfOledColors.Surface2),
-            glassSurface = Color(0xCC10141C),
+            glassSurface = Color(FaserfOledColors.Surface).copy(alpha = 0.94f),
         )
 
         /** Crisp light desktop palette with high-contrast dark foregrounds. */
@@ -174,17 +174,22 @@ internal fun FaserfDesktopPalette.toMaterialColorScheme(): ColorScheme {
 
 private val DesktopTypography = Typography().let { base ->
     base.copy(
-        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-        labelSmall = base.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.6.sp),
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+        bodyLarge = base.bodyLarge.copy(fontFeatureSettings = "tnum"),
+        bodyMedium = base.bodyMedium.copy(fontFeatureSettings = "tnum"),
+        bodySmall = base.bodySmall.copy(fontFeatureSettings = "tnum"),
+        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
+        labelMedium = base.labelMedium.copy(fontFeatureSettings = "tnum"),
+        labelSmall = base.labelSmall.copy(fontSize = 11.sp, letterSpacing = 0.4.sp, fontFeatureSettings = "tnum"),
     )
 }
 
 private val DesktopShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(20.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )

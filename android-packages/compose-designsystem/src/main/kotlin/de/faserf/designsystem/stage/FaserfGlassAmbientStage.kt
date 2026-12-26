@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.LocalFaserfGlassTier
+import de.faserf.designsystem.tokens.LocalFaserfIsDark
 import de.faserf.designsystem.tokens.LocalFaserfIsOled
 
 /** Visual aesthetic preset for Music & Media hubs. */
@@ -44,37 +46,43 @@ object FaserfGlassAmbientTokens {
 fun FaserfGlassAmbientStage(
     modifier: Modifier = Modifier,
     backdropContent: (@Composable BoxScope.() -> Unit)? = null,
-    accentPrimary: Color = FaserfGlassAmbientTokens.AmbientSkyGlow,
-    accentSecondary: Color = FaserfGlassAmbientTokens.AmbientVioletGlow,
+    accentPrimary: Color = MaterialTheme.colorScheme.primary,
+    accentSecondary: Color = MaterialTheme.colorScheme.secondaryContainer,
     look: FaserfMediaVisualLook = FaserfMediaVisualLook.IMMERSIVE,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val isOled = LocalFaserfIsOled.current
+    val isDark = LocalFaserfIsDark.current
+    val scheme = MaterialTheme.colorScheme
     val tier = LocalFaserfGlassTier.current
     val allowBlur = look == FaserfMediaVisualLook.IMMERSIVE &&
         (tier == FaserfGlassTier.ULTRA_LENS || tier == FaserfGlassTier.FROST_BLUR)
 
     val baseBrush = when {
-        isOled -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
-        look == FaserfMediaVisualLook.CLASSIC_DARK ->
-            Brush.verticalGradient(listOf(FaserfGlassAmbientTokens.ClassicDark, Color.Black))
-        else -> Brush.linearGradient(
+        isOled && isDark -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
+        look == FaserfMediaVisualLook.CLASSIC_DARK && isDark ->
+            Brush.verticalGradient(listOf(scheme.surfaceContainerLowest, scheme.background))
+        else -> Brush.verticalGradient(
             listOf(
-                FaserfGlassAmbientTokens.BaseTop,
-                FaserfGlassAmbientTokens.BaseMid,
-                FaserfGlassAmbientTokens.BaseBottom,
+                scheme.background,
+                scheme.surfaceContainerLowest,
+                scheme.background,
             ),
         )
     }
 
+    val scrimTop = scheme.background.copy(alpha = if (isDark) 0.45f else 0.72f)
+    val scrimMid = scheme.background.copy(alpha = if (isDark) 0.76f else 0.86f)
+    val scrimBottom = scheme.background.copy(alpha = if (isDark) 0.94f else 0.96f)
+
     Box(modifier = modifier.fillMaxSize().background(baseBrush)) {
-        if (!isOled && look == FaserfMediaVisualLook.IMMERSIVE) {
+        if (!(isOled && isDark) && look == FaserfMediaVisualLook.IMMERSIVE) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
                         Brush.radialGradient(
-                            colors = listOf(accentPrimary.copy(alpha = 0.16f), Color.Transparent),
+                            colors = listOf(accentPrimary.copy(alpha = if (isDark) 0.06f else 0.05f), Color.Transparent),
                             radius = 980f,
                         ),
                     ),
@@ -85,20 +93,20 @@ fun FaserfGlassAmbientStage(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                accentSecondary.copy(alpha = 0.12f),
+                                accentSecondary.copy(alpha = if (isDark) 0.08f else 0.12f),
                                 Color.Transparent,
-                                FaserfGlassAmbientTokens.AmbientIndigoGlow,
+                                Color.Transparent,
                             ),
                         ),
                     ),
             )
         }
 
-        if (!isOled && backdropContent != null) {
+        if (!(isOled && isDark) && backdropContent != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = if (look == FaserfMediaVisualLook.CLASSIC_DARK) 0.24f else 0.44f }
+                    .graphicsLayer { alpha = if (look == FaserfMediaVisualLook.CLASSIC_DARK) 0.20f else if (isDark) 0.36f else 0.18f }
                     .let { if (allowBlur) it.blur(18.dp) else it },
                 content = backdropContent,
             )
@@ -106,13 +114,7 @@ fun FaserfGlassAmbientStage(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                FaserfGlassAmbientTokens.ScrimTop,
-                                FaserfGlassAmbientTokens.ScrimMid,
-                                FaserfGlassAmbientTokens.ScrimBottom,
-                            ),
-                        ),
+                        Brush.verticalGradient(listOf(scrimTop, scrimMid, scrimBottom)),
                     ),
             )
         }

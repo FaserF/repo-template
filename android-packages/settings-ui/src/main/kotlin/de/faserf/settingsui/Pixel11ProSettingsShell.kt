@@ -84,12 +84,22 @@ fun Pixel11ProSettingsShell(
     useDynamicColor: Boolean = true,
     initialSectionId: String? = null,
     initialEntryId: String? = null,
+    overrideColorScheme: androidx.compose.material3.ColorScheme? = null,
     onExitRoot: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val useSystemDynamic = useDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val colorScheme = remember(useSystemDynamic, isDark, oled, context) {
+    val colorScheme = remember(overrideColorScheme, useSystemDynamic, isDark, oled, context) {
         when {
+            overrideColorScheme != null -> if (isDark && oled) {
+                overrideColorScheme.copy(
+                    background = androidx.compose.ui.graphics.Color.Black,
+                    surface = androidx.compose.ui.graphics.Color.Black,
+                    surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black,
+                )
+            } else {
+                overrideColorScheme
+            }
             useSystemDynamic && isDark -> dynamicDarkColorScheme(context).let {
                 if (oled) it.copy(background = androidx.compose.ui.graphics.Color.Black, surface = androidx.compose.ui.graphics.Color.Black, surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black) else it
             }

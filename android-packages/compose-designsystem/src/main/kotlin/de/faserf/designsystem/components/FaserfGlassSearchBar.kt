@@ -50,11 +50,11 @@ import de.faserf.designsystem.tokens.LocalFaserfIsOled
 
 private val SearchPillShape = RoundedCornerShape(999.dp)
 private const val SEARCH_BORDER_ANIM_MS = 160
-val FaserfSearchBarHeight = 48.dp
+val FaserfSearchBarHeight = 52.dp
 
 /**
- * Single centralized Liquid Glass search pill for Home QSB, App Drawer, Universal Search,
- * Discover, Store, Updater, Media, and Streaming screens.
+ * Single centralized Material 3 Expressive translucent search pill for Home QSB,
+ * App Drawer, Universal Search, Discover, Store, Updater, Media, and Streaming screens.
  */
 @Composable
 fun FaserfGlassSearchBar(
@@ -76,16 +76,17 @@ fun FaserfGlassSearchBar(
 ) {
     val isDark = LocalFaserfIsDark.current
     val isOled = LocalFaserfIsOled.current
+    val scheme = MaterialTheme.colorScheme
     val bgColor = when {
-        isDark && isOled -> Color(0xFF0E131D)
-        isDark -> Color(0xCC1A2233)
-        else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+        isDark && isOled -> scheme.surfaceContainerLow
+        isDark -> scheme.surfaceContainerHigh.copy(alpha = 0.90f)
+        else -> scheme.surfaceContainerHigh.copy(alpha = 0.92f)
     }
-    val unfocusedBorder = if (isDark) Color.White.copy(alpha = 0.18f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    val textColor = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface
-    val placeholderColor = if (isDark) Color.White.copy(alpha = 0.58f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
-    val leadingTint = if (isDark) Color.White.copy(alpha = 0.76f) else MaterialTheme.colorScheme.onSurfaceVariant
-    val clearTint = if (isDark) Color.White.copy(alpha = 0.82f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val unfocusedBorder = scheme.outlineVariant.copy(alpha = if (isDark && isOled) 0.36f else 0.24f)
+    val textColor = scheme.onSurface
+    val placeholderColor = scheme.onSurfaceVariant.copy(alpha = 0.80f)
+    val leadingTint = scheme.onSurfaceVariant
+    val clearTint = scheme.onSurfaceVariant
 
     var isFocused by remember { mutableStateOf(false) }
     val borderColor by animateColorAsState(

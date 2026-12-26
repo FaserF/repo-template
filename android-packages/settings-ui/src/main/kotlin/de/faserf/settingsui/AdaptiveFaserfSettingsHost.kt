@@ -67,6 +67,8 @@ fun AdaptiveFaserfSettingsHost(
     isTv: Boolean = detectIsTelevision(LocalContext.current),
     initialSectionId: String? = null,
     initialEntryId: String? = null,
+    oled: Boolean = false,
+    overrideColorScheme: androidx.compose.material3.ColorScheme? = null,
     onExit: (() -> Unit)? = null,
 ) {
     if (isTv) {
@@ -74,6 +76,8 @@ fun AdaptiveFaserfSettingsHost(
             schema = schema,
             modifier = modifier,
             title = title,
+            oled = oled,
+            overrideColorScheme = overrideColorScheme,
             onDismissOverlay = onExit,
         )
         return
@@ -83,10 +87,26 @@ fun AdaptiveFaserfSettingsHost(
     if (viewport.supportsTwoPaneDetail) {
         val context = LocalContext.current
         val useDynamic = followSystemTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        val scheme = remember(useDynamic, resolvedDark, context) {
+        val scheme = remember(overrideColorScheme, useDynamic, resolvedDark, oled, context) {
             when {
-                useDynamic && resolvedDark -> dynamicDarkColorScheme(context)
+                overrideColorScheme != null -> if (resolvedDark && oled) {
+                    overrideColorScheme.copy(
+                        background = androidx.compose.ui.graphics.Color.Black,
+                        surface = androidx.compose.ui.graphics.Color.Black,
+                        surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black,
+                    )
+                } else {
+                    overrideColorScheme
+                }
+                useDynamic && resolvedDark -> dynamicDarkColorScheme(context).let {
+                    if (oled) it.copy(background = androidx.compose.ui.graphics.Color.Black, surface = androidx.compose.ui.graphics.Color.Black, surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black) else it
+                }
                 useDynamic -> dynamicLightColorScheme(context)
+                resolvedDark && oled -> SettingsIconsAndPalette.PixelNeutralDarkScheme.copy(
+                    background = androidx.compose.ui.graphics.Color.Black,
+                    surface = androidx.compose.ui.graphics.Color.Black,
+                    surfaceContainerLowest = androidx.compose.ui.graphics.Color.Black,
+                )
                 resolvedDark -> SettingsIconsAndPalette.PixelNeutralDarkScheme
                 else -> SettingsIconsAndPalette.PixelNeutralLightScheme
             }
@@ -109,9 +129,11 @@ fun AdaptiveFaserfSettingsHost(
             modifier = modifier,
             rootTitle = title,
             isDark = resolvedDark,
+            oled = oled,
             useDynamicColor = followSystemTheme,
             initialSectionId = initialSectionId,
             initialEntryId = initialEntryId,
+            overrideColorScheme = overrideColorScheme,
             onExitRoot = onExit,
         )
     }

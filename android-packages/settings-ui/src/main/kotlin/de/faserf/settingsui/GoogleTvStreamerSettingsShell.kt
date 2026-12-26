@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import de.faserf.designsystem.tokens.FaserfEco
 import de.faserf.designsystem.tokens.FaserfShapes
 import de.faserf.designsystem.tokens.FaserfTypography
+import de.faserf.designsystem.tokens.faserfColorScheme
 import de.faserf.ecosystem.logging.FaserfLogger
 import de.faserf.settingsui.sound.LauncherSoundSurface
 import de.faserf.settingsui.sound.LauncherSoundscapeEngine
@@ -104,17 +105,23 @@ fun GoogleTvStreamerSettingsShell(
     oled: Boolean = false,
     aboutInfo: SettingsAboutInfo? = null,
     soundscapeEngine: LauncherSoundscapeEngine? = null,
+    overrideColorScheme: androidx.compose.material3.ColorScheme? = null,
     onDismissOverlay: (() -> Unit)? = null,
 ) {
-    val tvScheme = remember(oled) {
+    val tvScheme = remember(overrideColorScheme, eco, oled) {
+        val base = overrideColorScheme ?: if (eco != FaserfEco.APP) {
+            faserfColorScheme(eco = eco, darkTheme = true, oled = oled)
+        } else {
+            SettingsIconsAndPalette.PixelNeutralDarkScheme
+        }
         if (oled) {
-            SettingsIconsAndPalette.PixelNeutralDarkScheme.copy(
+            base.copy(
                 background = Color.Black,
                 surface = Color.Black,
                 surfaceContainerLowest = Color.Black,
             )
         } else {
-            SettingsIconsAndPalette.PixelNeutralDarkScheme
+            base
         }
     }
     MaterialTheme(colorScheme = tvScheme, typography = FaserfTypography, shapes = FaserfShapes) {

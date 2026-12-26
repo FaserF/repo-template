@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -34,15 +36,10 @@ import androidx.compose.ui.unit.sp
 private val EmptyCardShape = RoundedCornerShape(24.dp)
 private val EmptyBadgeShape = RoundedCornerShape(16.dp)
 private val EmptyPillShape = RoundedCornerShape(999.dp)
-private val EmptyCardBg = Color.White.copy(alpha = 0.06f)
-private val EmptyCardBorder = Color.White.copy(alpha = 0.12f)
-private val EmptySubtitleColor = Color.White.copy(alpha = 0.72f)
-private val EmptySecondaryBg = Color.White.copy(alpha = 0.10f)
-private val EmptySecondaryBorder = Color.White.copy(alpha = 0.18f)
 
 /**
- * Apple Music Liquid Glass / Revera Immersive empty-state card with explicit
- * high-contrast typography, optional icon badge, and primary/secondary pill actions.
+ * Material 3 Expressive empty-state card honoring active [MaterialTheme.colorScheme]
+ * across Light, Dark, OLED, and Monet Dynamic Color modes.
  */
 @Composable
 fun FaserfEmptyStateCard(
@@ -54,9 +51,16 @@ fun FaserfEmptyStateCard(
     onAction: (() -> Unit)? = null,
     secondaryActionLabel: String? = null,
     onSecondaryAction: (() -> Unit)? = null,
-    accentColor: Color = Color(0xFFFA233B),
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     compact: Boolean = false,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val cardBg = scheme.surfaceContainer
+    val cardBorder = scheme.outlineVariant.copy(alpha = 0.28f)
+    val subtitleColor = scheme.onSurfaceVariant
+    val secondaryBg = scheme.surfaceContainerHigh
+    val secondaryBorder = scheme.outlineVariant.copy(alpha = 0.35f)
+    val onAccent = if (accentColor.luminance() > 0.45f) Color(0xFF0B1220) else Color.White
     val cardPadding = if (compact) 16.dp else 24.dp
     val sectionSpacing = if (compact) 10.dp else 14.dp
     val primaryAction = if (!actionLabel.isNullOrBlank() && onAction != null) actionLabel to onAction else null
@@ -71,8 +75,8 @@ fun FaserfEmptyStateCard(
         modifier = modifier
             .fillMaxWidth()
             .clip(EmptyCardShape)
-            .background(EmptyCardBg, EmptyCardShape)
-            .border(width = 1.dp, color = EmptyCardBorder, shape = EmptyCardShape)
+            .background(cardBg, EmptyCardShape)
+            .border(width = 1.dp, color = cardBorder, shape = EmptyCardShape)
             .padding(cardPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(sectionSpacing, Alignment.CenterVertically),
@@ -103,7 +107,7 @@ fun FaserfEmptyStateCard(
             BasicText(
                 text = title,
                 style = TextStyle(
-                    color = Color.White,
+                    color = scheme.onSurface,
                     fontSize = if (compact) 16.sp else 18.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
@@ -113,7 +117,7 @@ fun FaserfEmptyStateCard(
                 BasicText(
                     text = subtitle,
                     style = TextStyle(
-                        color = EmptySubtitleColor,
+                        color = subtitleColor,
                         fontSize = if (compact) 13.sp else 14.sp,
                         lineHeight = if (compact) 18.sp else 20.sp,
                         textAlign = TextAlign.Center,
@@ -132,13 +136,15 @@ fun FaserfEmptyStateCard(
                         label = primaryAction.first,
                         onClick = primaryAction.second,
                         backgroundColor = accentColor,
-                        borderColor = accentColor.copy(alpha = 0.6f),
+                        borderColor = accentColor.copy(alpha = 0.5f),
+                        contentColor = onAccent,
                     )
                     EmptyStatePillButton(
                         label = secondaryAction.first,
                         onClick = secondaryAction.second,
-                        backgroundColor = EmptySecondaryBg,
-                        borderColor = EmptySecondaryBorder,
+                        backgroundColor = secondaryBg,
+                        borderColor = secondaryBorder,
+                        contentColor = scheme.onSurface,
                     )
                 }
             } else {
@@ -151,15 +157,17 @@ fun FaserfEmptyStateCard(
                             label = primaryAction.first,
                             onClick = primaryAction.second,
                             backgroundColor = accentColor,
-                            borderColor = accentColor.copy(alpha = 0.6f),
+                            borderColor = accentColor.copy(alpha = 0.5f),
+                            contentColor = onAccent,
                         )
                     }
                     if (secondaryAction != null) {
                         EmptyStatePillButton(
                             label = secondaryAction.first,
                             onClick = secondaryAction.second,
-                            backgroundColor = EmptySecondaryBg,
-                            borderColor = EmptySecondaryBorder,
+                            backgroundColor = secondaryBg,
+                            borderColor = secondaryBorder,
+                            contentColor = scheme.onSurface,
                         )
                     }
                 }
@@ -174,6 +182,7 @@ private fun EmptyStatePillButton(
     onClick: () -> Unit,
     backgroundColor: Color,
     borderColor: Color,
+    contentColor: Color = Color.White,
 ) {
     Box(
         modifier = Modifier
@@ -193,7 +202,7 @@ private fun EmptyStatePillButton(
         BasicText(
             text = label,
             style = TextStyle(
-                color = Color.White,
+                color = contentColor,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
             ),

@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -42,29 +43,29 @@ object FaserfGlass {
     val Hairline = FaserfDarkColors.Border
     val HairlineStrong = FaserfDarkColors.BorderStrong
     val RadiusPill = 999.dp
-    val RadiusXl = 24.dp
-    val RadiusLg = 18.dp
-    val RadiusMd = 14.dp
-    val RadiusSm = 10.dp
+    val RadiusXl = 28.dp
+    val RadiusLg = 20.dp
+    val RadiusMd = 16.dp
+    val RadiusSm = 12.dp
 
     /** Resolves a Light/Dark/OLED token fill for [tier]. */
     fun fillFor(tier: FaserfGlassTier, darkTheme: Boolean, oled: Boolean): Color = when {
         tier == FaserfGlassTier.OLED_ZERO_BLUR || (darkTheme && oled) -> FaserfOledColors.Surface
-        darkTheme -> Fill
-        else -> FaserfLightColors.Surface.copy(alpha = 0.82f)
+        darkTheme -> FaserfDarkColors.Surface2.copy(alpha = 0.82f)
+        else -> FaserfLightColors.Surface.copy(alpha = 0.88f)
     }
 
     /** Resolves a Light/Dark/OLED hairline border color. */
     fun hairlineFor(darkTheme: Boolean, oled: Boolean): Color = when {
         darkTheme && oled -> FaserfOledColors.Border
         darkTheme -> FaserfDarkColors.Border
-        else -> FaserfLightColors.BorderStrong
+        else -> FaserfLightColors.BorderStrong.copy(alpha = 0.24f)
     }
 }
 
 /**
  * Tier-aware tonal glass surface. Zero live RenderEffect blur on TV / OLED tiers.
- * Uses Light/Dark/OLED tokens when [fill] or [borderColor] is [Color.Unspecified].
+ * Inherits active [MaterialTheme.colorScheme] tonal surfaces so Monet Light, Dark, and OLED stay unified.
  */
 @Composable
 fun GlassSurface(
@@ -78,8 +79,18 @@ fun GlassSurface(
 ) {
     val isDark = LocalFaserfIsDark.current
     val isOled = LocalFaserfIsOled.current
-    val resolvedFill = if (fill != Color.Unspecified) fill else FaserfGlass.fillFor(tier, isDark, isOled)
-    val resolvedBorder = if (borderColor != Color.Unspecified) borderColor else FaserfGlass.hairlineFor(isDark, isOled)
+    val scheme = MaterialTheme.colorScheme
+    val resolvedFill = when {
+        fill != Color.Unspecified -> fill
+        tier == FaserfGlassTier.OLED_ZERO_BLUR || (isDark && isOled) -> scheme.surfaceContainerLow
+        isDark -> scheme.surfaceContainerHigh.copy(alpha = 0.82f)
+        else -> scheme.surfaceContainerHigh.copy(alpha = 0.90f)
+    }
+    val resolvedBorder = when {
+        borderColor != Color.Unspecified -> borderColor
+        isDark && isOled -> scheme.outlineVariant.copy(alpha = 0.36f)
+        else -> scheme.outlineVariant.copy(alpha = 0.28f)
+    }
     Box(
         modifier = modifier
             .clip(shape)

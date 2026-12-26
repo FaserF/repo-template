@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected as semanticsSelected
@@ -37,15 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val ChipPillShape = RoundedCornerShape(999.dp)
-private val ChipUnselectedBg = Color.White.copy(alpha = 0.08f)
-private val ChipUnselectedBorder = Color.White.copy(alpha = 0.16f)
-private val ChipUnselectedContent = Color.White.copy(alpha = 0.88f)
 private const val CHIP_DISABLED_ALPHA = 0.45f
 private const val CHIP_COLOR_ANIM_MS = 160
 
 /**
- * Apple Music Liquid Glass / Revera Immersive pill filter chip with explicit
- * high-contrast colors that never fall back to Material 3 default lavender/black.
+ * Material 3 Expressive pill filter chip honoring active [MaterialTheme.colorScheme]
+ * across Light, Dark, OLED, and Monet Dynamic Color modes.
  */
 @Composable
 fun FaserfGlassChip(
@@ -54,12 +53,14 @@ fun FaserfGlassChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    accentColor: Color = Color(0xFFFA233B),
+    accentColor: Color = MaterialTheme.colorScheme.primary,
     enabled: Boolean = true,
 ) {
-    val targetBg = if (selected) accentColor else ChipUnselectedBg
-    val targetBorder = if (selected) accentColor.copy(alpha = 0.6f) else ChipUnselectedBorder
-    val targetContent = if (selected) Color.White else ChipUnselectedContent
+    val scheme = MaterialTheme.colorScheme
+    val selectedInk = if (accentColor.luminance() > 0.45f) Color(0xFF0B1220) else Color.White
+    val targetBg = if (selected) accentColor else scheme.surfaceContainerHigh.copy(alpha = 0.72f)
+    val targetBorder = if (selected) accentColor.copy(alpha = 0.45f) else scheme.outlineVariant.copy(alpha = 0.42f)
+    val targetContent = if (selected) selectedInk else scheme.onSurfaceVariant
 
     val backgroundColor by animateColorAsState(
         targetValue = targetBg,
