@@ -52,10 +52,13 @@ def generate_automorph_catalog(
         entry = entries[key]
         if not entry.apk:
             continue
+        download_url = _resolve_download_url(entry, base_url)
         apps.append(
             {
                 "id": entry.key,
+                "app_id": entry.app_name,
                 "app_name": entry.app_name,
+                "name": entry.app_name,
                 "package_name": entry.package_name,
                 "source": entry.source,
                 "arch": entry.arch,
@@ -64,7 +67,8 @@ def generate_automorph_catalog(
                 "version_code": entry.version_code,
                 "sha256": entry.sha256,
                 "size": entry.size,
-                "url": _resolve_download_url(entry, base_url),
+                "url": download_url,
+                "download_url": download_url,
                 "icon_url": entry.icon_url,
             }
         )

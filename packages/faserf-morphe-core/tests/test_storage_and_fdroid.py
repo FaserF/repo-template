@@ -269,9 +269,15 @@ def test_automorph_catalog_and_fdroid_index_v2_schemas() -> None:
     assert catalog["name"] == "Test Catalog"
     assert len(catalog["apps"]) == 1
     app = catalog["apps"][0]
+    expected_url = "https://repo.example.invalid/apks/demo-arm64-v8a-morphe-v2.3.4.apk"
+    assert app["id"] == "demo|morphe|arm64-v8a"
+    assert app["app_id"] == "demo"
+    assert app["app_name"] == "demo"
+    assert app["name"] == "demo"
     assert app["package_name"] == "com.example.demo"
     assert app["sha256"] == "deadbeef" * 8
-    assert app["url"] == "https://repo.example.invalid/apks/demo-arm64-v8a-morphe-v2.3.4.apk"
+    assert app["url"] == expected_url
+    assert app["download_url"] == expected_url
 
     index = generate_fdroid_index_v2(
         entries,

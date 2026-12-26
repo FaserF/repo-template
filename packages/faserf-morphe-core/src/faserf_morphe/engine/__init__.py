@@ -1,5 +1,26 @@
-"""Patching, signing, and incremental update-planning engines."""
+"""Patching, signing, downloading, registry, and incremental update-planning engines."""
 
+from faserf_morphe.engine.config_registry import (
+    DEFAULT_APPS,
+    DEFAULT_SOURCES,
+    AppCatalogSpec,
+    AppRegistry,
+    PatchSourceSpec,
+    load_app_registry,
+)
+from faserf_morphe.engine.downloader import (
+    DownloadedAsset,
+    DownloadError,
+    MirrorBlockedError,
+    MirrorHook,
+    download_file_atomic,
+    download_github_release_asset,
+    download_upstream_apk,
+    extract_expected_sha256,
+    fetch_github_release_metadata,
+    is_cloudflare_blocked,
+    select_release_asset,
+)
 from faserf_morphe.engine.patcher import (
     CommandRunner,
     build_patch_command,
@@ -37,9 +58,18 @@ from faserf_morphe.engine.update_checker import (
 )
 
 __all__ = [
+    "DEFAULT_APPS",
+    "DEFAULT_SOURCES",
+    "AppCatalogSpec",
+    "AppRegistry",
     "AppTargetSpec",
     "CommandRunner",
+    "DownloadError",
+    "DownloadedAsset",
     "KeystoreConfig",
+    "MirrorBlockedError",
+    "MirrorHook",
+    "PatchSourceSpec",
     "RebuildPlanItem",
     "RebuildReason",
     "SignResult",
@@ -53,9 +83,16 @@ __all__ = [
     "compare_versions",
     "detect_arch_from_filename",
     "detect_engine",
+    "download_file_atomic",
+    "download_github_release_asset",
+    "download_upstream_apk",
+    "extract_expected_sha256",
     "extract_version_from_filename",
+    "fetch_github_release_metadata",
+    "is_cloudflare_blocked",
     "is_retryable_failure",
     "is_revanced_v6_or_newer",
+    "load_app_registry",
     "load_manifest",
     "make_entry_key",
     "materialized_keystore",
@@ -63,6 +100,7 @@ __all__ = [
     "record_successful_build",
     "run_patch_job",
     "save_manifest",
+    "select_release_asset",
     "should_force_build_suffix_match",
     "sign_apk",
     "unpatched_build_reason",
