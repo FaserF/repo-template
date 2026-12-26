@@ -267,7 +267,7 @@ def run_programmatic_checks(
             if not pkg_path.is_file():
                 continue
             pkg_dir = pkg_path.parent
-            if rel_dir != "." and not (pkg_dir / "node_modules").is_dir():
+            if not (pkg_dir / "node_modules").is_dir():
                 continue
             pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
             scripts = pkg.get("scripts") or {}
