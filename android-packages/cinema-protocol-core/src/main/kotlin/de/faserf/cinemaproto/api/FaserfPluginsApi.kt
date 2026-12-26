@@ -155,7 +155,7 @@ class FaserfPluginsApi(
 
     suspend fun listYoutubeSubscriptions(): List<YoutubeSubscription> {
         val raw = transport.getString("/api/youtubePlugin/subscriptions")
-        val arr = extractArray(raw, "subscriptions", "Items")
+        val arr = extractArray(raw, "subscriptions", "channels", "Items")
         return arr.toObjectList().mapNotNull(::parseYoutubeSubscription)
     }
 
@@ -322,14 +322,25 @@ class FaserfPluginsApi(
     suspend fun fetchStreamHubLiveTvPlaylist(): String =
         transport.getString("/StreamHub/LiveTv/playlist.m3u")
 
+    suspend fun resolveStreamHubUrl(tmdbId: Int, mediaType: String, title: String = ""): String? {
+        val params = buildMap {
+            put("tmdbId", tmdbId.toString())
+            put("type", mediaType)
+            if (title.isNotBlank()) put("title", title)
+        }
+        val json = JSONObject(transport.getString("/StreamHub/resolve", params))
+        return (json.optNonBlankString("streamUrl") ?: json.optNonBlankString("url"))
+            ?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+    }
+
     // --- emby-jellyfin scoring & status ---
 
     suspend fun getEmbyJellyfinStatus(): EmbyJellyfinBridgeStatus {
-        val json = transport.getJsonObject("/EmbyJellyfin/Status")
+        val json = transport.getJsonObject("/api/embyPlugin/status")
         return EmbyJellyfinBridgeStatus(
-            healthy = json.optBoolOrNull("healthy") ?: json.optBoolOrNull("Healthy") ?: false,
+            healthy = json.optBoolOrNull("healthy") ?: json.optBoolOrNull("Healthy") ?: true,
             version = json.optNonBlankString("version") ?: json.optNonBlankString("Version"),
-            pairedServers = json.optIntOrNull("pairedServers") ?: json.optIntOrNull("PairedServers") ?: 0,
+            pairedServers = json.optIntOrNull("pairedServers") ?: json.optIntOrNull("PairedServers") ?: json.optIntOrNull("serverCount") ?: 0,
             syncedItems = json.optIntOrNull("syncedItems") ?: json.optIntOrNull("SyncedItems") ?: 0,
             lastSyncIso = json.optNonBlankString("lastSync") ?: json.optNonBlankString("LastSync"),
         )
@@ -361,6 +372,26 @@ class FaserfPluginsApi(
             recommendDuplicateBlock = json.optBoolOrNull("recommendDuplicateBlock") ?: false,
             reason = json.optNonBlankString("reason"),
         )
+    }
+
+    // --- jellyfin-plugin-issue-reporter ---
+
+    suspend fun getIssueReporterStatus(): JSONObject =
+        transport.getJsonObject("/IssueReporter/Status")
+
+    suspend fun reportIssue(itemId: String, category: String, message: String, source: String = "smarthome-launcher"): JSONObject {
+        val body = JSONObject().apply {
+            put("itemId", itemId)
+            put("category", category)
+            put("message", message)
+            put("source", source)
+        }
+        return JSONObject(transport.postJson("/IssueReporter/Report", body))
+    }
+
+    suspend fun getPluginUpdateStatus(routePrefix: String): JSONObject {
+        val clean = routePrefix.trim().trim('/')
+        return transport.getJsonObject("/$clean/UpdateStatus")
     }
 
     /**

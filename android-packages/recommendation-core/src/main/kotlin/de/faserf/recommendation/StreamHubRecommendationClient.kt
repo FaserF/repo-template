@@ -58,7 +58,7 @@ class StreamHubRecommendationClient(
         apiToken: String? = null,
     ): Result<EveningFeedPayload> = withContext(Dispatchers.IO) {
         runCatching {
-            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/Evening")
+            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/EveningFeed")
             val url = endpoint.newBuilder()
                 .addQueryParameter("userId", userId.trim())
                 .addQueryParameter("preset", presetId.trim().ifEmpty { "all" })
@@ -76,7 +76,7 @@ class StreamHubRecommendationClient(
         apiToken: String? = null,
     ): Result<WeeklyDigestPayload> = withContext(Dispatchers.IO) {
         runCatching {
-            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Recommendations/Digest")
+            val endpoint = buildEndpoint(baseUrl, "/StreamHub/Newsletter/Digest")
             val url = endpoint.newBuilder()
                 .addQueryParameter("userId", userId.trim())
                 .build()
