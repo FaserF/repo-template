@@ -103,6 +103,24 @@ def test_mcp_server_initialize_resource_and_tools(tmp_path: Path, monkeypatch) -
     assert call["result"]["structuredContent"]["config"]["modules"]["relay"]["mode"] == "omniroute"
 
 
+def test_mcp_tools_have_no_empty_enum_values() -> None:
+    def _walk(node: object, path_label: str) -> None:
+        if isinstance(node, dict):
+            if "enum" in node and isinstance(node["enum"], list):
+                assert all(isinstance(v, str) and v != "" for v in node["enum"]), (
+                    f"Empty enum value in {path_label}: {node['enum']}"
+                )
+            for key, val in node.items():
+                _walk(val, f"{path_label}.{key}")
+        elif isinstance(node, list):
+            for idx, val in enumerate(node):
+                _walk(val, f"{path_label}[{idx}]")
+
+    res = mcp_server.handle_request({"jsonrpc": "2.0", "id": 99, "method": "tools/list"})
+    for tool in res["result"]["tools"]:
+        _walk(tool.get("inputSchema", {}), tool["name"])
+
+
 def test_prompt_optimizer_passthrough_when_disabled_or_slash() -> None:
     cfg = {"modules": {"prompt_optimizer": {"enabled": False, "min_prompt_chars": 20}}, "services": {}}
     assert prompt_optimizer.optimize_prompt("hello world test prompt", cfg=cfg)["optimized"] is False

@@ -128,7 +128,7 @@ function buildThemeBundle(variant, tokens) {
   const cliThemeJson = {
     name: label,
     type: mode,
-    colors: { background: bg, surface: card, accent: primary, text: fg, muted, border: cliBorder, success, warning, error },
+    colors: { background: bg, accent: primary, text: fg, muted, border: cliBorder, success, warning, error },
   };
 
   return { themeJson, cliThemeJson, colors: { card, link, primary, codeFg, fg } };

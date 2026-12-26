@@ -103,7 +103,7 @@ def _vector_context(prompt: str, cfg: dict[str, Any]) -> str:
         vcfg = load_vec_cfg()
         if not vcfg.query_enabled or not vcfg.is_db_configured:
             return ""
-        hits = hybrid_search(prompt, limit=4, cfg=vcfg)
+        hits = hybrid_search(prompt, limit=4, cfg=vcfg, timeout=0.5)
         if not hits:
             return ""
         lines = []
@@ -182,7 +182,7 @@ def main() -> int:
             log_event("debug", "hook_pre_invocation.topology", f"Topology banner skipped: {exc}", emit_stderr=False)
     if int(payload.get("invocationNum", 0)) == 0 and prompt and not _TRIVIAL_RE.match(prompt):
         if cfg.get("modules", {}).get("prompt_optimizer", {}).get("enabled", False):
-            res = optimize_prompt(prompt, cfg=cfg)
+            res = optimize_prompt(prompt, cfg=cfg, max_total_timeout_s=1.8)
             if res.get("optimized"):
                 messages.append(
                     f"<OPTIMIZED_PROMPT model=\"{res['model']}\" saved=\"{res['saved_pct']}%\">\n"

@@ -3,7 +3,6 @@
   "type": "dark",
   "colors": {
     "background": "#09090b",
-    "surface": "#111114",
     "accent": "#4873de",
     "text": "#fafafa",
     "muted": "#a1a1a9",
