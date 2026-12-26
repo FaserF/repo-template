@@ -41,6 +41,7 @@ def test_sync_vendors_single_domain_and_skips_multi(tmp_path: Path) -> None:
     assert (comp / "self_update_base.py").is_file()
     assert (comp / "faserf_update" / "__init__.py").is_file()
     assert (comp / "faserf_update" / "version.py").is_file()
+    assert (comp / "faserf_update" / "providers" / "__init__.py").is_file()
     assert "restart_required" in (comp / "strings.json").read_text(encoding="utf-8")
     assert "restart_required" in (comp / "translations" / "de.json").read_text(
         encoding="utf-8"

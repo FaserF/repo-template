@@ -143,8 +143,12 @@ def sync_ha_update_base(
 
     target_core = comp_dir / "faserf_update"
     target_core.mkdir(parents=True, exist_ok=True)
-    for src_py in sorted(core_src.glob("*.py")):
-        dst_py = target_core / src_py.name
+    for src_py in sorted(core_src.rglob("*.py")):
+        if "__pycache__" in src_py.parts:
+            continue
+        rel_py = src_py.relative_to(core_src)
+        dst_py = target_core / rel_py
+        dst_py.parent.mkdir(parents=True, exist_ok=True)
         new_txt = _with_header(src_py.read_text(encoding="utf-8"))
         old_txt = (
             dst_py.read_text(encoding="utf-8", errors="ignore")
