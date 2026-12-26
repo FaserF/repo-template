@@ -84,7 +84,7 @@ def collect_contributors(repo_root: Path) -> list[dict[str, Any]] | None:
         user, url, is_bot = _resolve_contributor(name, email)
         if user not in agg:
             agg[user] = {
-                "username": user, "name": name, "email": email,
+                "username": user, "name": name,
                 "commit_count": 1, "last_commit_date": day, "profile_url": url, "is_bot": is_bot,
             }
         else:
@@ -104,7 +104,7 @@ def check_contributors_changed(
     diffs: list[int] = []
     for user, cur in new_map.items():
         prev = old_map[user]
-        if any(prev.get(k) != cur.get(k) for k in ("name", "email", "profile_url", "is_bot")):
+        if any(prev.get(k) != cur.get(k) for k in ("name", "profile_url", "is_bot")):
             return True
         delta = abs(int(cur.get("commit_count", 0)) - int(prev.get("commit_count", 0)))
         if delta:
@@ -235,11 +235,17 @@ def collect_dependencies(repo_root: Path) -> list[dict[str, str]]:
     """Collect normalized dependencies across fleet ecosystems."""
     deps: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
-    for p in sorted({*repo_root.glob("requirements*.txt"), *repo_root.glob("backend/requirements*.txt")}):
+    for p in sorted({
+        *repo_root.glob("requirements*.txt"),
+        *repo_root.glob("backend/requirements*.txt"),
+        *repo_root.glob("server/requirements*.txt"),
+    }):
         _parse_requirements(p, deps, seen)
     for rel, fn in (
         ("pyproject.toml", _parse_pyproject), ("backend/pyproject.toml", _parse_pyproject),
+        ("server/pyproject.toml", _parse_pyproject),
         ("package.json", _parse_package_json), ("frontend/package.json", _parse_package_json),
+        ("web/package.json", _parse_package_json),
         ("go.mod", _parse_go_mod), ("backend/go.mod", _parse_go_mod),
         ("Cargo.toml", _parse_cargo_toml), ("backend/Cargo.toml", _parse_cargo_toml),
         ("pubspec.yaml", _parse_pubspec),
