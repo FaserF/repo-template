@@ -1,0 +1,8 @@
+{
+  "name": "faserf-agy-suite",
+  "label": "AGY & Paseo Control",
+  "description": "Unified Antigravity, Paseo, Quota, Relay, Fleet & Proactive Approval Ledger API",
+  "icon": "Bot",
+  "version": "1.7.0",
+  "api": "plugin_api.py"
+}

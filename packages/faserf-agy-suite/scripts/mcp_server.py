@@ -378,6 +378,11 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
     wf_res = handle_workflow_mcp_tool(name, args)
     if wf_res is not None:
         return wf_res
+    from mcp_control_handlers import handle_control_mcp_tool
+
+    ctrl_res = handle_control_mcp_tool(name, args)
+    if ctrl_res is not None:
+        return ctrl_res
     raise ValueError(f"Unknown tool: {name}")
 
 
