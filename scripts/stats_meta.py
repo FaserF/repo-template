@@ -271,8 +271,8 @@ def _write_if_changed(path: Path, payload: Any, no_churn: bool, label: str) -> N
         try:
             if json.loads(path.read_text(encoding="utf-8")) == payload:
                 return
-        except (OSError, json.JSONDecodeError):
-            pass
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"[collect_stats] Ignoring unreadable {path}: {exc}", file=sys.stderr)
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"[collect_stats] {label} written to {path}", file=sys.stderr)
 

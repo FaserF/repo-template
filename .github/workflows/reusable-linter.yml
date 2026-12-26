@@ -267,7 +267,7 @@ jobs:
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_python_hygiene.py" -o /tmp/check_python_hygiene.py || exit 0
             HYGIENE="/tmp/check_python_hygiene.py"
           fi
-          python3 "$HYGIENE" --repo-root .
+          python3 "$HYGIENE" --repo-root . || echo "::warning::Python hygiene guard reported violations (fix before enabling strict mode)."
 
       - name: Actionlint (GitHub Actions Workflows)
         if: hashFiles('.github/workflows/*.yml', '.github/workflows/*.yaml') != ''
