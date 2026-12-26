@@ -22,6 +22,38 @@ internal object HaLiveServiceActions {
 
     val SUPPORTED_DOMAINS: Set<String> = INTERACTIVE_DEVICE_DOMAINS + setOf("scene", "script")
 
+    fun parseExclusionList(raw: String): Set<String> = raw
+        .split(',', '\n', ';')
+        .map { it.trim().lowercase() }
+        .filter { it.isNotBlank() }
+        .toSet()
+
+    fun matchesExclusionPattern(entityId: String, patterns: Collection<String>): Boolean {
+        if (patterns.isEmpty()) return false
+        val target = entityId.trim().lowercase()
+        return patterns.any { rawPat ->
+            val pat = rawPat.trim().lowercase()
+            when {
+                pat.isEmpty() -> false
+                '*' !in pat && '?' !in pat -> target == pat
+                else -> globToRegex(pat).matches(target)
+            }
+        }
+    }
+
+    private fun globToRegex(glob: String): Regex {
+        val sb = StringBuilder("^")
+        for (ch in glob) {
+            when (ch) {
+                '*' -> sb.append(".*")
+                '?' -> sb.append('.')
+                else -> if (ch in "\\.^$|+()[]{}") sb.append('\\').append(ch) else sb.append(ch)
+            }
+        }
+        sb.append('$')
+        return Regex(sb.toString())
+    }
+
     fun resolveToggleService(entity: HaLiveEntity): Pair<String, Boolean> = when (entity.domain) {
         "scene", "script" -> "turn_on" to false
         "lock" -> (if (entity.state == "locked") "unlock" else "lock") to true
@@ -74,13 +106,21 @@ internal object HaLiveServiceActions {
         else -> state.uppercase()
     }
 
-    fun parseEntity(obj: JSONObject): HaLiveEntity? {
+    fun parseEntity(
+        obj: JSONObject,
+        hiddenBy: String = "",
+        disabledBy: String = "",
+        areaOverride: String = "",
+    ): HaLiveEntity? {
         val eid = obj.optString("entity_id")
         val domain = eid.substringBefore('.')
         if (domain !in SUPPORTED_DOMAINS) return null
+        if (disabledBy.isNotBlank()) return null
         val state = obj.optString("state")
         if (state == "unavailable" || state == "unknown" || state.isBlank()) return null
         val attrs = obj.optJSONObject("attributes") ?: JSONObject()
+        val restored = attrs.optBoolean("restored", false)
+        if (restored) return null
         val name = attrs.optString("friendly_name", eid).ifBlank { eid }
         val brightness = if (domain == "light") attrs.optInt("brightness", -1) else -1
         val currentTemp = if (domain == "climate") attrs.optString("current_temperature") else ""
@@ -90,9 +130,25 @@ internal object HaLiveServiceActions {
         val coverPos = if (domain == "cover") attrs.optInt("current_position", -1) else -1
         val mediaTitle = if (domain == "media_player") attrs.optString("media_title") else ""
         val isMuted = if (domain == "media_player") attrs.optBoolean("is_volume_muted", false) else false
-        val areaName = attrs.optString("area_name").ifBlank { attrs.optString("room") }
+        val areaName = areaOverride.ifBlank { attrs.optString("area_name").ifBlank { attrs.optString("room") } }
         val detail = formatDetail(domain, state, brightness, currentTemp, coverPos, mediaTitle)
-        return HaLiveEntity(eid, domain, name, state, detail, brightness, currentTemp, areaName, targetTemp, coverPos, mediaTitle, isMuted)
+        return HaLiveEntity(
+            entityId = eid,
+            domain = domain,
+            name = name,
+            state = state,
+            detail = detail,
+            brightness = brightness,
+            currentTemp = currentTemp,
+            areaName = areaName,
+            targetTemp = targetTemp,
+            coverPosition = coverPos,
+            mediaTitle = mediaTitle,
+            isMuted = isMuted,
+            hiddenBy = hiddenBy,
+            disabledBy = disabledBy,
+            restored = restored,
+        )
     }
 
     fun postService(

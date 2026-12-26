@@ -49,6 +49,9 @@ data class HaLiveEntity(
     val coverPosition: Int = -1,
     val mediaTitle: String = "",
     val isMuted: Boolean = false,
+    val hiddenBy: String = "",
+    val disabledBy: String = "",
+    val restored: Boolean = false,
 )
 
 data class HaLiveSnapshot(
@@ -83,6 +86,10 @@ class HaLiveStateRepository(
     @Volatile private var networkAvailable: Boolean = true
     private var networkWakeup = CompletableDeferred<Unit>()
     private val entitiesById = ConcurrentHashMap<String, HaLiveEntity>()
+    private val registryMetaById = ConcurrentHashMap<String, HaEntityRegistryMeta>()
+    private val areasById = ConcurrentHashMap<String, String>()
+    @Volatile private var excludedPatterns: Set<String> = emptySet()
+    @Volatile private var includeHidden: Boolean = false
     private val _state = MutableStateFlow(HaLiveSnapshot())
     val state: StateFlow<HaLiveSnapshot> = _state.asStateFlow()
 
@@ -299,11 +306,53 @@ class HaLiveStateRepository(
         ok
     }
 
+    fun setExclusionConfig(patterns: Collection<String>, includeHidden: Boolean = false) {
+        val nextPatterns = patterns.map { it.trim().lowercase() }.filter { it.isNotBlank() }.toSet()
+        if (nextPatterns == excludedPatterns && includeHidden == this.includeHidden) return
+        excludedPatterns = nextPatterns
+        this.includeHidden = includeHidden
+        publishSnapshot(fromCache = _state.value.fromCache)
+    }
+
+    fun rawEntities(): List<HaLiveEntity> = entitiesById.values.toList()
+
+    internal fun applyAreaRegistryArray(arr: JSONArray) {
+        areasById.clear()
+        areasById.putAll(HaLiveRegistrySync.parseAreasArray(arr))
+        reapplyRegistryMetadata()
+    }
+
+    internal fun applyEntityRegistryArray(arr: JSONArray) {
+        registryMetaById.clear()
+        registryMetaById.putAll(HaLiveRegistrySync.parseEntityRegistryArray(arr))
+        reapplyRegistryMetadata()
+    }
+
+    private fun reapplyRegistryMetadata() {
+        var changed = false
+        for ((eid, entity) in entitiesById) {
+            val meta = registryMetaById[eid] ?: continue
+            val area = areasById[meta.areaId].orEmpty().ifBlank { entity.areaName }
+            val updated = entity.copy(hiddenBy = meta.hiddenBy, disabledBy = meta.disabledBy, areaName = area)
+            if (updated != entity) {
+                entitiesById[eid] = updated
+                changed = true
+            }
+        }
+        if (changed) {
+            publishSnapshot(fromCache = false)
+            schedulePersist()
+        }
+    }
+
     internal fun applyStatesArray(arr: JSONArray) {
         val fresh = HashMap<String, HaLiveEntity>(arr.length() / 4)
         for (i in 0 until arr.length()) {
             val obj = arr.optJSONObject(i) ?: continue
-            val entity = parseEntity(obj) ?: continue
+            val eid = obj.optString("entity_id")
+            val meta = registryMetaById[eid]
+            val area = meta?.areaId?.let { areasById[it].orEmpty() }.orEmpty()
+            val entity = HaLiveServiceActions.parseEntity(obj, meta?.hiddenBy.orEmpty(), meta?.disabledBy.orEmpty(), area) ?: continue
             fresh[entity.entityId] = entity
         }
         entitiesById.clear()
@@ -315,7 +364,9 @@ class HaLiveStateRepository(
     internal fun applyStateDelta(entityId: String, newStateObj: JSONObject?) {
         val domain = entityId.substringBefore('.')
         if (domain !in SUPPORTED_DOMAINS) return
-        val parsed = newStateObj?.let(::parseEntity)
+        val meta = registryMetaById[entityId]
+        val area = meta?.areaId?.let { areasById[it].orEmpty() }.orEmpty()
+        val parsed = newStateObj?.let { HaLiveServiceActions.parseEntity(it, meta?.hiddenBy.orEmpty(), meta?.disabledBy.orEmpty(), area) }
         if (parsed == null) {
             if (entitiesById.remove(entityId) != null) {
                 publishSnapshot(fromCache = false)
@@ -359,7 +410,10 @@ class HaLiveStateRepository(
             val wsUrl = url.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/api/websocket"
             val ended = CompletableDeferred<Unit>()
             val statesReqId = msgId.incrementAndGet()
+            val regReqId = msgId.incrementAndGet()
+            val areaReqId = msgId.incrementAndGet()
             val subReqId = msgId.incrementAndGet()
+            val subRegReqId = msgId.incrementAndGet()
             var authFailed = false
 
             _state.update { it.copy(isSyncing = true) }
@@ -373,11 +427,11 @@ class HaLiveStateRepository(
                         "auth_ok" -> {
                             backoffMs = 1_000L
                             _state.update { it.copy(isConnected = true, isSyncing = true, error = null) }
+                            webSocket.send(JSONObject().put("id", areaReqId).put("type", "config/area_registry/list").toString())
+                            webSocket.send(JSONObject().put("id", regReqId).put("type", "config/entity_registry/list").toString())
                             webSocket.send(JSONObject().put("id", statesReqId).put("type", "get_states").toString())
-                            webSocket.send(
-                                JSONObject().put("id", subReqId).put("type", "subscribe_events")
-                                    .put("event_type", "state_changed").toString(),
-                            )
+                            webSocket.send(JSONObject().put("id", subReqId).put("type", "subscribe_events").put("event_type", "state_changed").toString())
+                            webSocket.send(JSONObject().put("id", subRegReqId).put("type", "subscribe_events").put("event_type", "entity_registry_updated").toString())
                         }
                         "auth_invalid" -> {
                             authFailed = true
@@ -386,14 +440,24 @@ class HaLiveStateRepository(
                         }
                         "result" -> {
                             if (msg.optBoolean("success")) {
-                                msg.optJSONArray("result")?.let(::applyStatesArray)
+                                val resArr = msg.optJSONArray("result") ?: return
+                                when (msg.optInt("id")) {
+                                    areaReqId -> applyAreaRegistryArray(resArr)
+                                    regReqId -> applyEntityRegistryArray(resArr)
+                                    else -> applyStatesArray(resArr)
+                                }
                             }
                         }
                         "event" -> {
                             val ev = msg.optJSONObject("event") ?: return
-                            if (ev.optString("event_type") != "state_changed") return
                             val data = ev.optJSONObject("data") ?: return
-                            applyStateDelta(data.optString("entity_id"), data.optJSONObject("new_state"))
+                            when (ev.optString("event_type")) {
+                                "state_changed" -> applyStateDelta(data.optString("entity_id"), data.optJSONObject("new_state"))
+                                "entity_registry_updated" -> {
+                                    val eid = data.optString("entity_id")
+                                    if (eid.isNotBlank()) webSocket.send(JSONObject().put("id", msgId.incrementAndGet()).put("type", "config/entity_registry/list").toString())
+                                }
+                            }
                         }
                     }
                 }
@@ -454,10 +518,12 @@ class HaLiveStateRepository(
         fromCache: Boolean = _state.value.fromCache,
         error: String? = _state.value.error,
     ) {
-        val sorted = entitiesById.values.sortedWith(
-            compareByDescending<HaLiveEntity> { it.state == "on" || it.state == "playing" || it.state == "open" }
-                .thenBy { it.name.lowercase() },
-        )
+        val sorted = entitiesById.values
+            .filterNot { HaLiveRegistrySync.shouldExclude(it, excludedPatterns, includeHidden) }
+            .sortedWith(
+                compareByDescending<HaLiveEntity> { it.state == "on" || it.state == "playing" || it.state == "open" }
+                    .thenBy { it.name.lowercase() },
+            )
         _state.value = HaLiveSnapshot(
             entities = sorted,
             isConnected = activeSocket != null && _state.value.isConnected,
