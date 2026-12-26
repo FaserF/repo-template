@@ -269,3 +269,35 @@ def test_optimizations_quoted_args_mcp_32602_and_fast_fail(monkeypatch, tmp_path
     for sug in st_tune["efficiency"]["tuning_suggestions"]:
         assert sug["current_value"] != sug["suggested_value"]
 
+
+def test_optimizer_gate_subagent_tracking_and_clean_reset(monkeypatch, tmp_path: Path) -> None:
+    import prompt_optimizer
+
+    # Expansion rejected + real usage recorded
+    monkeypatch.setattr(prompt_optimizer, "_call_chat", lambda *_a, **_kw: ("x" * 400, {"prompt_tokens": 90, "completion_tokens": 110}))
+    cfg = config_store.default_config()
+    cfg["modules"]["prompt_optimizer"]["enabled"] = True
+    cfg["services"]["omniroute_url"] = "http://omni.invalid/v1"
+    rej = prompt_optimizer.optimize_prompt("a " * 200, cfg=cfg)
+    assert rej["optimized"] is False and rej["reason"] == "no_net_reduction"
+
+    # Large meta dict stays valid JSON
+    telemetry_store.record_event(category="fswarm", action="dispatch", backend="omniroute", meta={"big": "z" * 600})
+    rows = telemetry_store.query_events(limit=5)
+    assert isinstance(json.loads(rows[0]["meta_json"]), dict)
+
+    # Subagent calls counted in transcript scanner
+    tp = tmp_path / "brain2" / "c-sub" / ".system_generated" / "logs" / "transcript.jsonl"
+    tp.parent.mkdir(parents=True, exist_ok=True)
+    tp.write_text(json.dumps({"created_at": "2026-12-26T15:00:00Z", "input_tokens": 500, "output_tokens": 100, "tool_calls": [{"name": "invoke_subagent", "args": {}}]}) + "\n", encoding="utf-8")
+    monkeypatch.setenv("AGY_TRANSCRIPTS_DIR", str(tmp_path / "brain2"))
+    nt = telemetry_sources.read_native_swarm_transcripts(None)
+    assert nt["subagent_calls"] == 1 and nt["native_swarm_calls"] == 0
+
+    # Clean reset with mark_backfilled skips legacy re-import
+    _seed_legacy_files(config_store.suite_data_dir(), int(time.time()))
+    telemetry_store.reset_telemetry(mark_backfilled=True)
+    assert telemetry_store.backfill_from_legacy()["log_events"] == 0
+    assert stats_engine.compute_stats(time_range="24h", include_external=False)["pg_sync"]["status"] in ("not_configured", "disabled", "synced", "pending")
+
+

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import threading
 from pathlib import Path
@@ -53,14 +54,18 @@ def save_run(summary: dict[str, Any]) -> None:
         state = load_state()
         runs = list(state.get("runs") or [])
         runs.append(summary)
-        state["runs"] = runs[-10:]
+        state["runs"] = runs[-30:]
         state["last_run"] = summary
         state["backend_health"] = sanitize_backend_health(state.get("backend_health"), summary.get("results") or [])
         p = state_path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        tmp = p.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(p)
+        tmp = p.parent / f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+        try:
+            tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(p)
+        except OSError:
+            tmp.unlink(missing_ok=True)
+            raise
 
 
 def format_fswarm_status(cfg: dict[str, Any], effective_mode: str, state: dict[str, Any]) -> dict[str, Any]:

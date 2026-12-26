@@ -11,6 +11,11 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from telegram_control_config import (
+    DEFAULT_TELEGRAM_CONTROL,
+    merge_telegram_control_config,
+)
+
 logger = logging.getLogger("faserf_agy_suite.config")
 
 _CONFIG_CACHE_LOCK = threading.Lock()
@@ -147,8 +152,8 @@ def default_config() -> dict[str, Any]:
                 "enabled": False,
                 "cascade": ["auto/fast", "auto/smart"],
                 "caveman_mode": True,
-                "min_prompt_chars": 60,
-                "timeout_seconds": 2.5,
+                "min_prompt_chars": 300,
+                "timeout_seconds": 1.5,
             },
             "relay": {"mode": "off", "omniroute_model": "auto/smart", "paseo_repo": ""},
             "theme": {"enabled": True, "variant": "faserf-dark"},
@@ -210,6 +215,7 @@ def default_config() -> dict[str, Any]:
                 "check_interval_hours": 24,
                 "skipped_version": "",
             },
+            "telegram_control": copy.deepcopy(DEFAULT_TELEGRAM_CONTROL),
         },
         "services": {
             "mcphub_url": "",
@@ -217,9 +223,11 @@ def default_config() -> dict[str, Any]:
             "paseo_url": "",
             "opencode_url": "",
             "agx_url": "",
+            "aegisbot_url": "",
             "embed_url": "",
             "oidc_issuer_url": "",
             "oidc_client_id": DEFAULT_OIDC_CLIENT_ID,
+            "agy_nodes": [],
             "fleet_nodes": [],
         },
         "ssh": {
@@ -308,6 +316,7 @@ def _apply_env_overrides(cfg: dict[str, Any]) -> dict[str, Any]:
         ("PASEO_URL", ("services", "paseo_url")),
         ("OPENCODE_URL", ("services", "opencode_url")),
         ("AGX_URL", ("services", "agx_url")),
+        ("AEGISBOT_URL", ("services", "aegisbot_url")),
         ("AGY_VECTOR_EMBED_URL", ("services", "embed_url")),
         ("OIDC_ISSUER_URL", ("services", "oidc_issuer_url")),
         ("OIDC_CLIENT_ID", ("services", "oidc_client_id")),
@@ -450,3 +459,17 @@ def list_skill_states(*, root: Path | None = None) -> dict[str, bool]:
                 if child.is_dir() and (child / "SKILL.md").is_file():
                     states[child.name] = flag
     return dict(sorted(states.items()))
+
+
+def get_telegram_control_config(
+    ctx_settings: dict[str, Any] | None = None,
+    *,
+    include_env: bool = True,
+) -> dict[str, Any]:
+    """Return merged defaults -> config.json -> Hermes ctx_settings -> AGY_SUITE_TG_* env vars."""
+    disk_cfg = load_config(include_env=False).get("modules", {}).get("telegram_control")
+    return merge_telegram_control_config(
+        disk_cfg if isinstance(disk_cfg, dict) else None,
+        ctx_settings,
+        include_env=include_env,
+    )

@@ -134,10 +134,19 @@ def discover_ssh_hosts(*, include_ssh_config: bool = True) -> list[dict[str, Any
         except OSError as exc:
             logger.debug("Could not parse ~/.ssh/config: %s", exc)
 
-    # Auto-link config aliases (e.g. 'oracle' -> 'oracle-vm', 'dell' -> 'dell-worker')
+    # Auto-link config aliases (e.g. 'oracle' -> 'oracle-vm') only when exact alias is absent in ~/.ssh/config
     ssh_cfg_aliases = [k for k, v in by_alias.items() if v.get("source") == "ssh_config"]
+    explicit_ssh_aliases = set(ssh_cfg_aliases)
+    if include_ssh_config and ssh_cfg.is_file():
+        try:
+            for line in ssh_cfg.read_text(encoding="utf-8", errors="replace").splitlines():
+                hm = _HOST_RE.match(line)
+                if hm:
+                    explicit_ssh_aliases.update(t.strip() for t in hm.group(1).split() if t.strip() and "*" not in t and "?" not in t)
+        except OSError as exc:
+            logger.debug("Could not re-read ~/.ssh/config aliases: %s", exc)
     for alias, entry in by_alias.items():
-        if entry.get("source") != "config" or entry.get("ssh_host") in ssh_cfg_aliases:
+        if entry.get("source") != "config" or entry.get("ssh_host") in explicit_ssh_aliases:
             continue
         pref = f"{alias.lower()}-"
         matches = [a for a in ssh_cfg_aliases if a.lower().startswith(pref)]

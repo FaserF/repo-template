@@ -169,8 +169,8 @@
               "default": ["auto/fast", "auto/smart"]
             },
             "caveman_mode": { "type": "boolean", "default": true },
-            "min_prompt_chars": { "type": "integer", "minimum": 20, "default": 60 },
-            "timeout_seconds": { "type": "number", "minimum": 0.5, "maximum": 10.0, "default": 2.5 }
+            "min_prompt_chars": { "type": "integer", "minimum": 20, "default": 300 },
+            "timeout_seconds": { "type": "number", "minimum": 0.5, "maximum": 10.0, "default": 1.5 }
           }
         },
         "relay": {
@@ -280,6 +280,69 @@
             "check_interval_hours": { "type": "integer", "minimum": 1, "maximum": 168, "default": 24 },
             "skipped_version": { "type": "string", "default": "" }
           }
+        },
+        "telegram_control": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "topic_code": { "type": "string", "default": "code" },
+            "topic_infra": { "type": "string", "default": "infra" },
+            "commands_enabled": {
+              "type": "object",
+              "properties": {
+                "agy": { "type": "boolean", "default": true },
+                "paseo": { "type": "boolean", "default": true },
+                "quota": { "type": "boolean", "default": true },
+                "fleet": { "type": "boolean", "default": true },
+                "legacy_agy_aliases": { "type": "boolean", "default": true }
+              }
+            },
+            "proactive_alerts": {
+              "type": "object",
+              "properties": {
+                "permissions": { "type": "boolean", "default": true },
+                "waiting_questions": { "type": "boolean", "default": true },
+                "quota_low": { "type": "boolean", "default": true },
+                "quota_exhausted": { "type": "boolean", "default": true },
+                "quota_reset": { "type": "boolean", "default": true },
+                "session_started": { "type": "boolean", "default": false },
+                "session_stalled": { "type": "boolean", "default": true },
+                "session_compacted": { "type": "boolean", "default": true },
+                "session_completed": { "type": "boolean", "default": true },
+                "session_failed": { "type": "boolean", "default": true },
+                "node_power_prompts": { "type": "boolean", "default": true },
+                "gaming_pc_approval": { "type": "boolean", "default": true }
+              }
+            },
+            "quota_warn_pct": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
+            "quota_critical_pct": { "type": "integer", "minimum": 0, "maximum": 100, "default": 10 },
+            "auto_relay_threshold_pct": { "type": "integer", "minimum": 0, "maximum": 100, "default": 15 },
+            "quota_poll_interval_s": { "type": "integer", "minimum": 15, "maximum": 3600, "default": 120 },
+            "idle_auto_reply_enabled": { "type": "boolean", "default": true },
+            "idle_auto_reply_minutes": { "type": "integer", "minimum": 1, "maximum": 1440, "default": 20 },
+            "idle_auto_reply_model": { "type": "string", "default": "auto/fast" },
+            "never_auto_approve_destructive": { "type": "boolean", "default": true },
+            "extra_destructive_patterns": { "type": "array", "items": { "type": "string" } },
+            "paseo_ws_enabled": { "type": "boolean", "default": true },
+            "agy_ws_enabled": { "type": "boolean", "default": true },
+            "webhooks_enabled": { "type": "boolean", "default": true },
+            "webhook_secret_env": { "type": "string", "default": "AGY_WEBHOOK_SECRET" },
+            "system_prompt_summary_enabled": { "type": "boolean", "default": true },
+            "delegation_provider_enabled": { "type": "boolean", "default": true },
+            "approval_transport_enabled": { "type": "boolean", "default": true },
+            "card_style": {
+              "type": "object",
+              "properties": {
+                "expandable_details": { "type": "boolean", "default": true },
+                "copy_buttons": { "type": "boolean", "default": true },
+                "in_place_edit": { "type": "boolean", "default": true },
+                "show_auto_reply_button": { "type": "boolean", "default": true },
+                "show_switch_account_button": { "type": "boolean", "default": true }
+              }
+            },
+            "grace_stalled_minutes": { "type": "integer", "minimum": 1, "maximum": 720, "default": 15 },
+            "approval_ttl_minutes": { "type": "integer", "minimum": 5, "maximum": 10080, "default": 1440 }
+          }
         }
       }
     },
@@ -291,9 +354,24 @@
         "paseo_url": { "type": "string", "default": "" },
         "opencode_url": { "type": "string", "default": "" },
         "agx_url": { "type": "string", "default": "" },
+        "aegisbot_url": { "type": "string", "default": "" },
         "embed_url": { "type": "string", "default": "" },
         "oidc_issuer_url": { "type": "string", "default": "" },
         "oidc_client_id": { "type": "string", "default": "https://raw.githubusercontent.com/FaserF/repo-template/main/packages/faserf-agy-suite/oauth-client.json" },
+        "agy_nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "url": { "type": "string" },
+              "token_env": { "type": "string" },
+              "role": { "type": "string" },
+              "wake_tool": { "type": "string" },
+              "require_approval": { "type": "boolean", "default": false }
+            }
+          }
+        },
         "fleet_nodes": {
           "type": "array",
           "items": {

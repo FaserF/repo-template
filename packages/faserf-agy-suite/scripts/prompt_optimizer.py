@@ -35,6 +35,14 @@ def _resolve_omniroute_url(cfg: dict[str, Any]) -> str:
     return str(cfg.get("services", {}).get("omniroute_url") or "").strip().rstrip("/")
 
 
+def _is_already_structured(text: str) -> bool:
+    """Skip already-dense prompts (URLs, code fences, or single-line paths)."""
+    if text.count("```") >= 2 and len("".join(text.split("```")[1::2])) > len(text) * 0.55:
+        return True
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    return len(lines) == 1 and (" " not in lines[0] or lines[0].startswith(("http://", "https://", "/")))
+
+
 def _call_chat(
     base_url: str,
     api_key: str,
@@ -43,7 +51,7 @@ def _call_chat(
     *,
     caveman_mode: bool,
     timeout_s: float,
-) -> str:
+) -> tuple[str, dict[str, int]]:
     url = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
     if "/v1/" not in url and not base_url.endswith("/v1"):
         url = f"{base_url}/v1/chat/completions"
@@ -65,9 +73,16 @@ def _call_chat(
         data = json.loads(resp.read().decode("utf-8"))
     choices = data.get("choices") or []
     if not choices:
-        return ""
+        return "", {}
     content = str(choices[0].get("message", {}).get("content") or "").strip()
-    return content
+    raw_usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    usage: dict[str, int] = {}
+    if raw_usage:
+        in_tok = int(raw_usage.get("prompt_tokens") or raw_usage.get("input_tokens") or 0)
+        out_tok = int(raw_usage.get("completion_tokens") or raw_usage.get("output_tokens") or 0)
+        if in_tok > 0 or out_tok > 0:
+            usage = {"prompt_tokens": in_tok, "completion_tokens": out_tok}
+    return content, usage
 
 
 def optimize_prompt(
@@ -86,9 +101,11 @@ def optimize_prompt(
     clean = (prompt or "").strip()
     if clean.startswith("/"):
         return {"optimized": False, "reason": "slash_command", "text": prompt}
-    min_chars = int(opt.get("min_prompt_chars") or 60)
+    min_chars = max(1, int(opt.get("min_prompt_chars") or 300))
     if not force and len(clean) < min_chars:
         return {"optimized": False, "reason": "too_short", "text": prompt}
+    if not force and _is_already_structured(clean):
+        return {"optimized": False, "reason": "already_structured", "text": prompt}
 
     base_url = _resolve_omniroute_url(conf)
     if not base_url:
@@ -103,10 +120,11 @@ def optimize_prompt(
         allowed_cascade = ["auto/fast", "auto/smart"]
 
     api_key = get_service_token("omniroute")
-    timeout_s = float(opt.get("timeout_seconds") or 2.5)
+    timeout_s = float(opt.get("timeout_seconds") or 1.5)
     if max_total_timeout_s is not None:
         timeout_s = min(timeout_s, max_total_timeout_s)
     caveman = bool(opt.get("caveman_mode", True))
+    min_saved_pct = float(opt.get("min_saved_pct") or 5.0)
 
     last_err = ""
     t0 = time.monotonic()
@@ -119,7 +137,7 @@ def optimize_prompt(
                 break
             call_timeout = min(timeout_s, remaining)
         try:
-            rewritten = _call_chat(
+            call_out = _call_chat(
                 base_url,
                 api_key,
                 model,
@@ -127,16 +145,43 @@ def optimize_prompt(
                 caveman_mode=caveman,
                 timeout_s=call_timeout,
             )
+            if isinstance(call_out, tuple):
+                rewritten, usage = call_out
+            else:
+                rewritten, usage = str(call_out or ""), {}
             if rewritten:
-                saved = max(0, len(clean) - len(rewritten))
-                saved_pct = round((saved / len(clean)) * 100) if clean else 0
+                elapsed_ms = int((time.monotonic() - t0) * 1000)
+                delta_chars = len(clean) - len(rewritten)
+                delta_tokens = delta_chars // 4
+                saved_pct = round((delta_chars / len(clean)) * 100, 1) if clean else 0.0
+                has_usage = bool(usage)
+                in_tok = int(usage.get("prompt_tokens") or max(1, len(clean) // 4))
+                out_tok = int(usage.get("completion_tokens") or max(1, len(rewritten) // 4))
                 from telemetry_store import record_event
 
+                if delta_chars <= 0 or (not force and saved_pct < min_saved_pct):
+                    record_event(
+                        category="optimizer", action="optimize", backend=model,
+                        status="skipped_no_gain", ok=True, elapsed_ms=elapsed_ms,
+                        wasted_ms=elapsed_ms, input_tokens=in_tok, output_tokens=out_tok,
+                        saved_tokens=0, saved_usd=0.0, is_estimated=not has_usage,
+                        meta={"saved_pct": saved_pct, "delta_chars": delta_chars, "delta_tokens": delta_tokens, "rejected": True},
+                    )
+                    return {
+                        "optimized": False,
+                        "reason": "no_net_reduction",
+                        "model": model,
+                        "original_chars": len(clean),
+                        "optimized_chars": len(rewritten),
+                        "saved_pct": saved_pct,
+                        "delta_tokens": delta_tokens,
+                        "text": prompt,
+                    }
                 record_event(
                     category="optimizer", action="optimize", backend=model, status="ok", ok=True,
-                    elapsed_ms=int((time.monotonic() - t0) * 1000),
-                    input_tokens=max(1, len(clean) // 4), output_tokens=max(1, len(rewritten) // 4),
-                    saved_tokens=saved // 4, is_estimated=True, meta={"saved_pct": saved_pct},
+                    elapsed_ms=elapsed_ms, input_tokens=in_tok, output_tokens=out_tok,
+                    saved_tokens=delta_tokens, is_estimated=not has_usage,
+                    meta={"saved_pct": saved_pct, "delta_chars": delta_chars, "delta_tokens": delta_tokens, "rejected": False},
                 )
                 return {
                     "optimized": True,
@@ -144,6 +189,7 @@ def optimize_prompt(
                     "original_chars": len(clean),
                     "optimized_chars": len(rewritten),
                     "saved_pct": saved_pct,
+                    "delta_tokens": delta_tokens,
                     "text": rewritten,
                 }
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, KeyError) as exc:
@@ -153,8 +199,9 @@ def optimize_prompt(
 
     from telemetry_store import record_event
 
+    elapsed_ms = int((time.monotonic() - t0) * 1000)
     record_event(
         category="optimizer", action="optimize", backend=allowed_cascade[-1], status="failed",
-        ok=False, elapsed_ms=int((time.monotonic() - t0) * 1000), error_msg=last_err,
+        ok=False, elapsed_ms=elapsed_ms, wasted_ms=elapsed_ms, error_msg=last_err,
     )
     return {"optimized": False, "reason": "all_models_failed", "error": last_err, "text": prompt}

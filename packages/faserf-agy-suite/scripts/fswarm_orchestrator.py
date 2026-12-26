@@ -239,6 +239,7 @@ def dispatch_fswarm(
     approved: bool = False, timeout_s: int | None = None, cfg: dict[str, Any] | None = None,
     local_quota_pct: float | None = None, force_mode: str = "", repo: str = "",
     persist: bool = True, conv_id: str = "", strict_zero_host: bool | None = None,
+    category: str = "fswarm",
 ) -> dict[str, Any]:
     """Execute external /fswarm subtasks in parallel with thread-safe circuit breaker."""
     active_cfg = cfg or load_config()
@@ -338,7 +339,8 @@ def dispatch_fswarm(
     pane_path = maybe_sync_swarm_pane(conv_id, plan.get("swarm_pane_plan") or {}) if conv_id else None
     summary = {
         "ok": all(r["ok"] for r in results) if results else True,
-        "ts": int(time.time()), "goal": goal[:200], "repo": repo, "mode": plan["mode"],
+        "ts": int(time.time()), "category": category or "fswarm",
+        "goal": goal[:200], "repo": repo, "mode": plan["mode"],
         "native_swarm_tasks": plan["native_swarm_tasks"], "fallback_tasks": fallback_tasks,
         "routing_summary": routing_summary, "swarm_pane_path": pane_path, "results": results,
     }
@@ -346,7 +348,7 @@ def dispatch_fswarm(
         _save_run(summary)
         from telemetry_store import record_fswarm_run
 
-        record_fswarm_run(summary)
+        record_fswarm_run(summary, category=category or "fswarm")
     return summary
 
 

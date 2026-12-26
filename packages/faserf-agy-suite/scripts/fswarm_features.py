@@ -54,6 +54,7 @@ DEFAULT_BACKEND_TIMEOUTS_S: dict[str, int] = {
 }
 
 DEFAULT_COOLDOWN_S = 300
+HEALTH_DECAY_SECONDS = 1800
 
 
 def is_backend_in_cooldown(
@@ -108,10 +109,19 @@ def is_deterministic_infra_error(err_text: str) -> bool:
     return any(m in low for m in _FAST_FAIL_MARKERS)
 
 
-def reorder_chain_by_health(chain: list[str], health: dict[str, Any] | None) -> list[str]:
-    """Promote healthy fast external backends ahead of recently failing/stalled ones."""
+def reorder_chain_by_health(
+    chain: list[str],
+    health: dict[str, Any] | None,
+    *,
+    now_ts: int | None = None,
+    decay_s: int = HEALTH_DECAY_SECONDS,
+) -> list[str]:
+    """Promote healthy fast external backends ahead of recently failing ones; decay stale failures to half-open."""
     if not health or len(chain) <= 2:
         return list(chain)
+    import time
+
+    cur_ts = int(time.time()) if now_ts is None else int(now_ts)
     tail = [b for b in chain if b in ("native_swarm", "local_flash")]
     ext = [b for b in chain if b not in ("native_swarm", "local_flash")]
 
@@ -124,6 +134,11 @@ def reorder_chain_by_health(chain: list[str], health: dict[str, Any] | None) -> 
         fail_cnt = int(st.get("fail") or 0)
         avg_ms = int(st.get("avg_ms") or 0)
         last_err = str(st.get("last_error") or "")
+        last_fail_ts = int(st.get("last_fail_ts") or 0)
+        stale_fail = last_fail_ts > 0 and (cur_ts - last_fail_ts) >= decay_s
+        if stale_fail and fail_cnt > 0:
+            # Half-open recovery probe: stale failures drop back to neutral tier.
+            return (1, avg_ms or 30000, idx)
         if fail_cnt > ok_cnt or (fail_cnt > 0 and is_deterministic_infra_error(last_err)):
             return (2, avg_ms or 999999, idx)
         if ok_cnt > 0 and fail_cnt == 0:
@@ -318,10 +333,12 @@ def update_backend_health(existing: dict[str, Any] | None, results: list[dict[st
 
 
 def sanitize_backend_health(existing: dict[str, Any] | None, results: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    """Update health while preventing unit-test dummy errors from poisoning live routing."""
+    """Update backend health strictly from well-formed attempt records."""
     filtered: list[dict[str, Any]] = []
     for res in results:
-        atts = [a for a in (res.get("attempts") or []) if str(a.get("error") or "") not in ("boom", "HTTP 504 gateway timeout")]
+        if not isinstance(res, dict):
+            continue
+        atts = [a for a in (res.get("attempts") or []) if isinstance(a, dict) and str(a.get("backend") or "").strip()]
         if atts:
             filtered.append({**res, "attempts": atts})
     return update_backend_health(existing, filtered)

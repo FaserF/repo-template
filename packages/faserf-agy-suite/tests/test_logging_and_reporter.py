@@ -80,3 +80,18 @@ def test_issue_reporter_gh_token_resolution_and_outbox(tmp_path: Path, monkeypat
     assert mcp_server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize"})["result"]["serverInfo"]["version"] == expected_ver
     tools = {t["name"] for t in mcp_server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})["result"]["tools"]}
     assert {"suite_logs_get", "suite_logs_ingest", "suite_issues_status", "suite_issues_preview", "suite_github_auth_status"} <= tools
+
+
+def test_suite_logger_dynamic_version_priority_trim_and_context(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("AGY_SUITE_DATA_DIR", str(tmp_path))
+    suite_logger.clear_logs()
+    expected_ver = json.loads((SUITE_ROOT / "plugin.json").read_text(encoding="utf-8"))["version"]
+    rec = suite_logger.log_event("warning", "test.ctx", "warn", context={"blob": "a" * 2500}, emit_stderr=False)
+    assert rec["version"] == expected_ver
+    assert isinstance(rec["context"], dict)
+    trimmed = suite_logger._trim_preserving_priority(
+        [json.dumps({"level": "warning", "msg": "keep"})] + [json.dumps({"level": "info", "msg": f"i{i}"}) for i in range(10)],
+        5,
+    )
+    assert any('"warning"' in ln for ln in trimmed)
+

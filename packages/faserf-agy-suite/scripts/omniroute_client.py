@@ -358,6 +358,9 @@ def chat_completion(
     ck = _cache_key(model, system, prompt, max_tokens) if cache_ttl_seconds > 0 else ""
     if ck:
         cached = _get_cache().get(ck)
+        if isinstance(cached, dict) and isinstance(cached.get("content"), str) and cached["content"]:
+            _store_usage(cached.get("usage"))
+            return cached["content"]
         if isinstance(cached, str) and cached:
             return cached
     content = _chat_completion_stdlib(
@@ -368,7 +371,11 @@ def chat_completion(
         max_tokens=max_tokens,
     )
     if ck:
-        _get_cache().set(ck, content, ttl_seconds=cache_ttl_seconds)
+        _get_cache().set(
+            ck,
+            {"content": content, "usage": get_last_usage()},
+            ttl_seconds=cache_ttl_seconds,
+        )
     return content
 
 

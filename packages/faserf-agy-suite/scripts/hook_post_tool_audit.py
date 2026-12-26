@@ -15,16 +15,40 @@ from suite_logger import log_event  # noqa: E402
 from telemetry_store import record_event  # noqa: E402
 from workspace_state import resolve_repo_root  # noqa: E402
 
-_TEST_CMD_RE = re.compile(
-    r"\b(?:pytest|vitest|jest|npm\s+test|pnpm\s+test|yarn\s+test|node\s+--test|cargo\s+test|go\s+test|dotnet\s+test|gradle\w*\s+test|ruff\s+check)\b",
+_TEST_SEG_RE = re.compile(
+    r"^\s*(?:(?:[A-Z_][A-Z0-9_]*=\S+\s+)*(?:tkr\s+)?(?:(?:\S+/)?python\d*\s+-m\s+|(?:\S+/)?\.venv/bin/)?"
+    r"(?:pytest|vitest|jest|npm\s+test|pnpm\s+test|yarn\s+test|node\s+--test|cargo\s+test|go\s+test|dotnet\s+test|(?:\./)?gradle\w*\s+test|ruff\s+check))\b",
     re.IGNORECASE,
 )
+_QUOTED_RE = re.compile(r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')""")
+_SEG_SPLIT_RE = re.compile(r"(?:&&|\|\||;|\||\n)")
+_EXIT_CODE_RE = re.compile(r"(?:exited\s+with\s+code|exit[_ ]code[\"']?\s*[:=]\s*)\s*(\d+)", re.IGNORECASE)
 _SECRET_ASSIGN_RE = re.compile(
     r"(?i)(\b(?:token|secret|password|passwd|pwd|api[_-]?key|authorization)\s*[:=]\s*(?:bearer\s+)?)([^\s\"';&|]+)"
 )
 _KNOWN_TOKEN_RE = re.compile(
     r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9_-]{20,}|eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b"
 )
+
+
+def is_test_command(cmd: str) -> bool:
+    """Return True only when a shell command segment actually invokes a test/lint runner."""
+    stripped = _QUOTED_RE.sub(" ", str(cmd or "").split("<<", 1)[0])
+    return any(_TEST_SEG_RE.search(seg) for seg in _SEG_SPLIT_RE.split(stripped))
+
+
+def _extract_exit_code(payload: dict) -> int | None:
+    resp = payload.get("toolResponse") or payload.get("result") or payload.get("response")
+    if isinstance(resp, dict):
+        for key in ("exitCode", "exit_code", "returncode"):
+            val = resp.get(key)
+            if isinstance(val, int) and not isinstance(val, bool):
+                return val
+        txt = str(resp.get("output") or resp.get("content") or resp.get("error") or "")
+    else:
+        txt = str(resp or "")
+    m = _EXIT_CODE_RE.search(txt)
+    return int(m.group(1)) if m else None
 
 
 def redact_command(text: str, max_chars: int = 240) -> str:
@@ -58,11 +82,20 @@ def main() -> int:
     conv_id = str(payload.get("conversationId") or "default")[:64]
 
     if t_name == "run_command":
-        cmd = redact_command(str(t_args.get("CommandLine") or ""))
-        is_test = bool(_TEST_CMD_RE.search(cmd))
-        log_event("info", "post_tool_audit", f"run_command ({'test' if is_test else 'shell'}): {cmd}", context={"conv_id": conv_id, "is_test": is_test})
+        raw_cmd = str(t_args.get("CommandLine") or "")
+        cmd = redact_command(raw_cmd)
+        is_test = is_test_command(raw_cmd)
+        exit_code = _extract_exit_code(payload)
+        failed = exit_code is not None and exit_code != 0
+        lvl = "warning" if (is_test and failed) else "debug"
+        log_event(lvl, "post_tool_audit", f"run_command ({'test' if is_test else 'shell'}): {cmd}", context={"conv_id": conv_id, "is_test": is_test, "exit_code": exit_code})
         if is_test:
-            record_event(category="verify", action="test_run", backend="local", status="ok", ok=True, meta={"cmd": cmd[:120]})
+            record_event(
+                category="verify", action="test_run", backend="local",
+                status="failed" if failed else ("ok" if exit_code == 0 else "unverified"),
+                ok=not failed, is_estimated=exit_code is None,
+                meta={"cmd": cmd[:120], "exit_code": exit_code},
+            )
     elif t_name in ("edit_file", "write_file"):
         path = str(t_args.get("Path") or "")[:300]
         log_event("debug", "post_tool_audit", f"{t_name}: {Path(path).name if path else '?'}", context={"conv_id": conv_id})

@@ -57,20 +57,24 @@ def format_table(stats: dict[str, Any], *, view: str = "all") -> str:
     if view in ("all", "savings", "compare"):
         q_str = f" (~{tot['est_quota_pct_saved']:.1f}% quota)" if tot.get("est_quota_pct_saved") is not None else ""
         lines.append(f"  Total Saved  ~{_fmt_tok(tot['total_saved_tokens'])} tokens  Est. ${tot['total_saved_usd']:.2f}{q_str}")
-        lines.append(f"  fswarm vs swarm: {fs['fswarm_external_ok']}/{fs['fswarm_total_tasks']} offloaded ({fs['offload_pct']:.1f}%) | saved ~{_fmt_tok(fs['fswarm_saved_tokens'])} (${fs['fswarm_saved_usd']:.2f})")
-        lines.append(f"    Native transcripts: {fs['native_swarm_transcript_calls']} calls, {fs['native_swarm_workers']} workers, {_fmt_tok(fs['native_swarm_tokens'])} tok (${fs['native_swarm_usd']:.2f})")
+        lines.append(f"  fswarm vs swarm: {fs['fswarm_external_ok']}/{fs['fswarm_total_tasks']} offloaded ({fs['offload_pct']:.1f}%) | saved ~{_fmt_tok(fs['fswarm_saved_tokens'])} (${fs['fswarm_saved_usd']:.2f}) | short-clean: {fs.get('fswarm_short_clean_count', 0)}")
+        lines.append(f"    Transcripts: {fs.get('native_swarm_only_calls', 0)} swarm + {fs.get('subagent_calls', 0)} subagent ({fs['native_swarm_workers']} workers, {_fmt_tok(fs['native_swarm_tokens'])} tok, ${fs['native_swarm_usd']:.2f})")
         lines.append(f"    Note: {fs['comparison_note']}")
         src = sav["by_source"]
+        opt = src["optimizer"]
         tkr = src["tokrim"]
         ctui = src["context_tui"]
         lines.append("  Other Savings:")
-        lines.append(f"    optimizer     {src['optimizer']['optimized']:4d} ok / {src['optimizer']['failed']} fail   ~{_fmt_tok(src['optimizer']['saved_tokens']):>7} tok")
+        lines.append(f"    optimizer     {opt['optimized']:4d} ok / {opt.get('rejected_no_gain', 0)} rej / {opt['failed']} fail  ~{_fmt_tok(opt['saved_tokens']):>7} tok ({_fmt_ms(opt.get('total_elapsed_ms', 0))}, net {opt.get('net_char_tokens', 0):+d})")
         lines.append(f"    relay/offload {src['relay_offload']['ok']:4d} ok / {src['relay_offload']['events']} total  ~{_fmt_tok(src['relay_offload']['saved_tokens']):>7} tok")
         lines.append(f"    vector_memory {src['vector_memory']['hits']:4d} hits / {src['vector_memory']['nudges']} nudges ~{_fmt_tok(src['vector_memory']['saved_tokens']):>7} tok")
         if tkr.get("available"):
             lines.append(f"    tokrim        {tkr['runs']:4d} runs ({tkr['saved_pct']}% cut)  ~{_fmt_tok(tkr['est_tokens_saved']):>7} tok (${tkr['est_usd_saved']:.2f})")
         if ctui.get("available"):
             lines.append(f"    context-tui   {ctui['sessions_count']:4d} sess (cave+ho)  ~{_fmt_tok(ctui['est_tokens_saved']):>7} tok (${ctui['est_usd_saved']:.2f})")
+        pg = stats.get("pg_sync") or {}
+        if pg:
+            lines.append(f"  PG Sync: {pg.get('status', 'unknown')} ({pg.get('unsynced_count', 0)} unsynced)")
 
     if view in ("all", "backends", "efficiency"):
         lines.append("─" * 72)
@@ -113,7 +117,8 @@ def format_markdown(stats: dict[str, Any]) -> str:
         "",
         f"- **Efficiency:** `{eff['score']}/100 ({eff['grade']})` · Wasted `{_fmt_ms(eff['summary']['total_wasted_ms'])}` (`{eff['summary']['wasted_time_pct']:.1f}%`)",
         f"- **Total Saved:** `~{_fmt_tok(sav['totals']['total_saved_tokens'])} tokens` (`${sav['totals']['total_saved_usd']:.2f}`)",
-        f"- **fswarm vs. swarm:** `{fs['fswarm_external_ok']}/{fs['fswarm_total_tasks']}` offloaded (`{fs['offload_pct']:.1f}%`), native transcripts: `{fs['native_swarm_transcript_calls']}` calls (`{_fmt_tok(fs['native_swarm_tokens'])}` tok)",
+        f"- **fswarm vs. swarm:** `{fs['fswarm_external_ok']}/{fs['fswarm_total_tasks']}` offloaded (`{fs['offload_pct']:.1f}%`, short-clean `{fs.get('fswarm_short_clean_count', 0)}`), transcripts: `{fs.get('native_swarm_only_calls', 0)}` swarm + `{fs.get('subagent_calls', 0)}` subagent (`{_fmt_tok(fs['native_swarm_tokens'])}` tok)",
+        f"- **PG Sync:** `{(stats.get('pg_sync') or {}).get('status', 'unknown')}` (`{(stats.get('pg_sync') or {}).get('unsynced_count', 0)}` unsynced)",
         f"- **Problems:** `{err['total_problems']}` ({', '.join(f'{x['problem_type']}:{x['count']}' for x in err['by_type'][:5]) or 'none'})",
         "",
         "| Backend | Calls | OK | Fail | 1st% | Avg | p95 | Wasted | Health |",

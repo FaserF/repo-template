@@ -42,13 +42,30 @@ _SPEC: dict[str, Any] = (
     json.loads(_SPEC_PATH.read_text(encoding="utf-8")) if _SPEC_PATH.is_file() else {}
 )
 _DEFAULTS = _SPEC.get("defaults") or {}
-RING_BUFFER_SIZE = int(_DEFAULTS.get("ring_buffer_size", 250))
+RING_BUFFER_SIZE = max(1000, int(_DEFAULTS.get("ring_buffer_size", 250)))
 MAX_DIAGNOSTICS_ENTRIES = int(_DEFAULTS.get("max_diagnostics_entries", 100))
 MAX_MESSAGE_CHARS = int(_DEFAULTS.get("max_message_chars", 4000))
 MAX_STACK_CHARS = int(_DEFAULTS.get("max_stack_chars", 8000))
 MAX_CLIENT_PAYLOAD_BYTES = int(_DEFAULTS.get("max_client_payload_bytes", 32768))
 RATE_LIMIT_EVENTS = int(_DEFAULTS.get("rate_limit_events", 30))
 RATE_LIMIT_WINDOW_SEC = float(_DEFAULTS.get("rate_limit_window_sec", 60))
+_STALE_TMP_AGE_S = 300.0
+_TMP_PRUNED = False
+
+
+def _load_plugin_version() -> str:
+    manifest = Path(__file__).resolve().parent.parent / "plugin.json"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        ver = str(data.get("version") or "").strip()
+        if ver:
+            return ver
+    except (OSError, json.JSONDecodeError) as exc:
+        logging.getLogger("faserf_agy_suite").debug("Unable to read plugin.json version: %s", exc)
+    return "1.7.0"
+
+
+PLUGIN_VERSION = _load_plugin_version()
 
 _LOCK = threading.Lock()
 _BUFFER: deque[dict[str, Any]] = deque(maxlen=RING_BUFFER_SIZE)
@@ -86,10 +103,55 @@ def _effective_level() -> int:
     return _LEVEL_ORDER.get(cfg_lvl.lower(), 20)
 
 
+def _redact_value(value: Any, max_str: int = 400) -> Any:
+    if isinstance(value, str):
+        return redact(value)[:max_str]
+    if isinstance(value, dict):
+        return {str(k)[:64]: _redact_value(v, max_str) for k, v in list(value.items())[:24]}
+    if isinstance(value, list):
+        return [_redact_value(v, max_str) for v in value[:20]]
+    if isinstance(value, (int, float, bool)) or value is None:
+        return value
+    return redact(str(value))[:max_str]
+
+
+def _prune_stale_tmp_files(log_file: Path) -> None:
+    global _TMP_PRUNED
+    if _TMP_PRUNED:
+        return
+    _TMP_PRUNED = True
+    cutoff = time.time() - _STALE_TMP_AGE_S
+    for stale in log_file.parent.glob(f"{log_file.name}.*.tmp"):
+        try:
+            if stale.stat().st_mtime < cutoff:
+                stale.unlink(missing_ok=True)
+        except OSError:
+            continue
+
+
+def _trim_preserving_priority(lines: list[str], max_items: int) -> list[str]:
+    if len(lines) <= max_items:
+        return lines
+    keep_hi: list[tuple[int, str]] = []
+    keep_lo: list[tuple[int, str]] = []
+    for idx, ln in enumerate(lines):
+        try:
+            lvl = str(json.loads(ln).get("level") or "info").lower()
+        except json.JSONDecodeError:
+            lvl = "info"
+        (keep_hi if lvl in ("warning", "error", "critical") else keep_lo).append((idx, ln))
+    need_lo = max(0, max_items - len(keep_hi))
+    selected = keep_hi[-max_items:] + (keep_lo[-need_lo:] if need_lo else [])
+    selected.sort(key=lambda item: item[0])
+    return [ln for _, ln in selected]
+
+
 def _persist_record(record: dict[str, Any]) -> None:
+    tmp: Path | None = None
     try:
         p = logs_path()
         p.parent.mkdir(parents=True, exist_ok=True)
+        _prune_stale_tmp_files(p)
         lock_p = p.with_suffix(".jsonl.lock")
         tmp = p.parent / f"{p.name}.{os.getpid()}.{threading.get_ident()}.tmp"
         with open(lock_p, "a+", encoding="utf-8") as lfh:
@@ -102,14 +164,21 @@ def _persist_record(record: dict[str, Any]) -> None:
                         ln for ln in p.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()
                     ]
                 existing.append(json.dumps(record, ensure_ascii=False))
-                trimmed = existing[-RING_BUFFER_SIZE:]
+                trimmed = _trim_preserving_priority(existing, RING_BUFFER_SIZE)
                 tmp.write_text("\n".join(trimmed) + "\n", encoding="utf-8")
                 tmp.replace(p)
+                tmp = None
             finally:
                 if fcntl is not None:
                     fcntl.flock(lfh.fileno(), fcntl.LOCK_UN)
     except OSError as exc:
         sys.stderr.write(f"[suite_logger] failed persisting log record: {exc}\n")
+    finally:
+        if tmp is not None:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError as exc:
+                logging.getLogger("faserf_agy_suite").debug("Failed removing temp log %s: %s", tmp, exc)
 
 
 def _load_persisted_records() -> list[dict[str, Any]]:
@@ -144,7 +213,7 @@ def log_event(
     stack: str = "",
     trace_id: str = "",
     component: str = "faserf-agy-suite",
-    version: str = "1.5.0",
+    version: str = "",
     context: dict[str, Any] | None = None,
     emit_stderr: bool = True,
 ) -> dict[str, Any]:
@@ -169,7 +238,7 @@ def log_event(
         "source": str(source)[:80],
         "message": clean_msg,
         "component": component,
-        "version": version,
+        "version": version or PLUGIN_VERSION,
     }
     if err_t:
         record["error_type"] = err_t[:120]
@@ -179,12 +248,9 @@ def log_event(
     if trace_id:
         record["trace_id"] = str(trace_id)[:64]
     if context:
-        try:
-            safe_ctx = json.loads(redact(json.dumps(context, default=str, ensure_ascii=False))[:2000])
-            if isinstance(safe_ctx, dict):
-                record["context"] = safe_ctx
-        except json.JSONDecodeError:
-            record["context"] = {"raw": redact(str(context))[:400]}
+        safe_ctx = _redact_value(context)
+        if isinstance(safe_ctx, dict):
+            record["context"] = safe_ctx
 
     with _LOCK:
         _BUFFER.append(record)

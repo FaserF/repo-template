@@ -200,10 +200,10 @@ def read_native_swarm_transcripts(
     usd_per_1m_input: float = 2.0,
     usd_per_1m_output: float = 12.0,
 ) -> dict[str, Any]:
-    """Scan recent local AGY transcripts for real native `swarm` tool calls & token usage."""
+    """Scan recent local AGY transcripts for native `swarm` and `invoke_subagent` calls & token usage."""
     root = _transcript_root()
     if not root.is_dir():
-        return {"available": False, "reason": "dir_not_found", "calls": 0, "workers_spawned": 0, "total_tokens": 0, "est_usd": 0.0}
+        return {"available": False, "reason": "dir_not_found", "calls": 0, "native_swarm_calls": 0, "subagent_calls": 0, "workers_spawned": 0, "total_tokens": 0, "est_usd": 0.0}
     candidates: list[tuple[float, Path]] = []
     try:
         for tp in root.glob("*/.system_generated/logs/transcript.jsonl"):
@@ -215,10 +215,11 @@ def read_native_swarm_transcripts(
                 continue
             candidates.append((mt, tp))
     except OSError as exc:
-        return {"available": False, "reason": str(exc)[:120], "calls": 0, "workers_spawned": 0, "total_tokens": 0, "est_usd": 0.0}
+        return {"available": False, "reason": str(exc)[:120], "calls": 0, "native_swarm_calls": 0, "subagent_calls": 0, "workers_spawned": 0, "total_tokens": 0, "est_usd": 0.0}
 
     candidates.sort(key=lambda item: item[0], reverse=True)
-    calls = 0
+    swarm_calls = 0
+    subagent_calls = 0
     workers = 0
     in_tok = 0
     out_tok = 0
@@ -230,10 +231,10 @@ def read_native_swarm_transcripts(
             text = tp.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
-        if '"swarm"' not in text:
+        if '"swarm"' not in text and '"invoke_subagent"' not in text:
             continue
         for line in text.splitlines():
-            if '"swarm"' not in line:
+            if '"swarm"' not in line and '"invoke_subagent"' not in line:
                 continue
             try:
                 obj = json.loads(line)
@@ -241,15 +242,23 @@ def read_native_swarm_transcripts(
                 continue
             if not isinstance(obj, dict):
                 continue
-            tcs = [tc for tc in (obj.get("tool_calls") or []) if isinstance(tc, dict) and tc.get("name") == "swarm"]
+            tcs = [
+                tc for tc in (obj.get("tool_calls") or [])
+                if isinstance(tc, dict) and tc.get("name") in ("swarm", "invoke_subagent")
+            ]
             if not tcs:
                 continue
             step_ts = _parse_created_at(obj.get("created_at"), int(mt))
             if since_ts is not None and step_ts < since_ts:
                 continue
             convs.add(conv_id)
-            calls += len(tcs)
             for tc in tcs:
+                tname = tc.get("name")
+                if tname == "invoke_subagent":
+                    subagent_calls += 1
+                    workers += 1
+                    continue
+                swarm_calls += 1
                 args = tc.get("args") if isinstance(tc.get("args"), dict) else {}
                 raw_act = str(args.get("action") or "").strip().strip('"\'').lower()
                 if raw_act == "add":
@@ -272,7 +281,9 @@ def read_native_swarm_transcripts(
         "available": True,
         "scanned_files": min(len(candidates), max_files),
         "conversations_count": len(convs),
-        "calls": calls,
+        "calls": swarm_calls + subagent_calls,
+        "native_swarm_calls": swarm_calls,
+        "subagent_calls": subagent_calls,
         "workers_spawned": workers,
         "input_tokens": in_tok,
         "output_tokens": out_tok,
