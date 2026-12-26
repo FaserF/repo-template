@@ -52,4 +52,5 @@
     <string name="vapp_hermes_shop_title">Shop Studio</string>
     <string name="vapp_hermes_omnidesk_title">OmniDesk</string>
     <string name="vapp_hermes_pwa_title">Web Apps</string>
+    <string name="vapp_show_in_app_drawer">Im System-App-Drawer anzeigen</string>
 </resources>

@@ -1,0 +1,2 @@
+# Upstream vendored docs in skills.disabled/reverse-engineer-anything
+^https?://github\.com/morluto/rea/blob/main/docs/

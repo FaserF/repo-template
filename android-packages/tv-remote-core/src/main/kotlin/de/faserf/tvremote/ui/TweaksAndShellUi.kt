@@ -260,7 +260,7 @@ private fun SystemAndVitalsContent(
                                 onClick = callbacks.onApplyAllTclOptimizations,
                                 shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
                                 modifier = Modifier.weight(1f),
-                            ) { Text("Optimize All", fontSize = 11.sp, maxLines = 1) }
+                            ) { Text(stringResource(R.string.tvr_tcl_optimize_all), fontSize = 11.sp, maxLines = 1) }
                         }
                     }
                     state.tclAuditItems.forEach { item ->
@@ -282,9 +282,9 @@ private fun SystemAndVitalsContent(
                                 OutlinedButton(
                                     onClick = { callbacks.onApplyTclOptimization(item.id) },
                                     shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
-                                ) { Text("Fix", fontSize = 11.sp, maxLines = 1) }
+                                ) { Text(stringResource(R.string.tvr_tcl_fix), fontSize = 11.sp, maxLines = 1) }
                             } else {
-                                Text("Manual", color = FaserfDarkColors.Warn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.tvr_tcl_manual), color = FaserfDarkColors.Warn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }

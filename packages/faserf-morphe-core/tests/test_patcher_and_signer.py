@@ -7,7 +7,6 @@ import stat
 from pathlib import Path
 
 import pytest
-
 from faserf_morphe.engine.patcher import (
     build_patch_command,
     detect_engine,

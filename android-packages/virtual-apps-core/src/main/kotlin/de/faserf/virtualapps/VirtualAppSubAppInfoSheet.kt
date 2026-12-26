@@ -32,6 +32,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import de.faserf.virtualapps.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -129,7 +131,7 @@ fun VirtualAppSubAppInfoSheet(
                 ) {
                     Icon(Icons.Rounded.Apps, contentDescription = null)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Show in System App Drawer", style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.vapp_show_in_app_drawer), style = MaterialTheme.typography.bodyLarge)
                         Text(
                             "Expose as standalone launcher icon",
                             style = MaterialTheme.typography.bodySmall,

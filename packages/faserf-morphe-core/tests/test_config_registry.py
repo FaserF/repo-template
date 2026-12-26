@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from faserf_morphe.engine.config_registry import (
     DEFAULT_APPS,
     DEFAULT_SOURCES,

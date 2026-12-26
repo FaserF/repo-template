@@ -10,8 +10,11 @@ from typing import Any
 
 import pytest
 import yaml
-
-from faserf_packaging.clients import GraphExchangeClient, GraphIntuneClient, WingetClient
+from faserf_packaging.clients import (
+    GraphExchangeClient,
+    GraphIntuneClient,
+    WingetClient,
+)
 from faserf_packaging.generators import (
     generate_intune_detection_ps1,
     generate_intune_ps1,

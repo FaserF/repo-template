@@ -306,7 +306,7 @@ internal fun UpdateItemCard(
             if (item.hasUpdate && item.supportsBackup && item.supportsRemoteTrigger && !item.isInProgress()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { backupChecked = !backupChecked }) {
                     Checkbox(checked = backupChecked, onCheckedChange = { backupChecked = it })
-                    Text("Backup before update", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.update_action_backup_before_update), style = MaterialTheme.typography.bodySmall)
                 }
             }
 
@@ -341,7 +341,7 @@ internal fun UpdateItemCard(
                             TextButton(onClick = { onOpenManual(item.releaseUrl) }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) {
                                 Icon(Icons.Rounded.OpenInNew, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Release URL")
+                                Text(stringResource(R.string.update_action_release_url))
                             }
                         }
                         if (onSkip != null && item.hasUpdate) {
@@ -351,7 +351,7 @@ internal fun UpdateItemCard(
                         }
                         if (onClearSkip != null && item.skippedVersion.isNotBlank()) {
                             TextButton(onClick = onClearSkip, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) {
-                                Text("Clear Skip")
+                                Text(stringResource(R.string.update_action_clear_skip))
                             }
                         }
                         if (onRefresh != null) {
@@ -363,7 +363,7 @@ internal fun UpdateItemCard(
                             ) {
                                 Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Refresh")
+                                Text(stringResource(R.string.update_action_refresh))
                             }
                         }
                     }

@@ -115,6 +115,9 @@
     <string name="tvr_tcl_audio_output">Audio Output</string>
     <string name="tvr_tcl_controls_title">TCL TV Controls</string>
     <string name="tvr_tcl_settings">TCL Settings</string>
+    <string name="tvr_tcl_optimize_all">Optimize All</string>
+    <string name="tvr_tcl_fix">Fix</string>
+    <string name="tvr_tcl_manual">Manual</string>
     <string name="tvr_screenshot">Screenshot</string>
     <string name="tvr_search_apps">Search installed or running apps</string>
     <string name="tvr_search_youtube">Search YouTube</string>

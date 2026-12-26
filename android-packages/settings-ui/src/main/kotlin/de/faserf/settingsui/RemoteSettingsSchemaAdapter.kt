@@ -8,6 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import de.faserf.settingsui.R
 import de.faserf.remotesettings.PendingRemoteConfirmation
 import de.faserf.remotesettings.RemoteSettingsEntry
 import de.faserf.remotesettings.RemoteSettingsEntryKind
@@ -246,12 +248,12 @@ fun RemoteConfirmationDialog(
                 onClick = onConfirm,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
             ) {
-                Text("Confirm")
+                Text(stringResource(R.string.settings_remote_confirm))
             }
         },
         dismissButton = {
             OutlinedButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.settings_remote_cancel))
             }
         },
     )

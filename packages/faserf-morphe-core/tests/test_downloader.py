@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from faserf_morphe.engine.downloader import (
     DownloadError,
     MirrorBlockedError,

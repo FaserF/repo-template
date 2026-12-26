@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from faserf_morphe.deploy.adb_deployer import (
     deploy_to_mcphub_adb,
     deploy_to_targets,

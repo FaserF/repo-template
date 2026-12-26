@@ -307,7 +307,7 @@ def slugify_repo_prefix(name: str, max_len: int = 10) -> str:
 def build_live_prechecks(profile: dict[str, Any], live_adapters: dict[str, Any]) -> list[dict[str, str]]:
     """Build mandatory live pre-checks for ha-config, jellyfin-plugin & android-app archetypes."""
     rtype = str(profile.get("repo_type") or "")
-    archetypes = set(str(a) for a in (profile.get("archetypes") or [rtype]))
+    archetypes = {str(a) for a in (profile.get("archetypes") or [rtype])}
     out: list[dict[str, str]] = []
     if "ha-config" in archetypes:
         ha = live_adapters.get("ha") or {}

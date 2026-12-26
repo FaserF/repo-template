@@ -33,6 +33,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
+import de.faserf.settingsui.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -171,7 +173,7 @@ fun FaserfFocusedAboutView(
                     ) {
                         QrMatrixBadge(data = qrTarget, modifier = Modifier.size(92.dp))
                         Spacer(Modifier.height(6.dp))
-                        Text("Link Code", color = Color(0xFF0B1221), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                        Text(stringResource(R.string.settings_about_link_code), color = Color(0xFF0B1221), fontSize = 10.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

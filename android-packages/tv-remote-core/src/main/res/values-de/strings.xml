@@ -110,6 +110,14 @@
     <string name="tvr_scanning">Suche…</string>
     <string name="tvr_screen_audio_cast">Bildschirm- &amp; Audio-Cast</string>
     <string name="tvr_screen_off">Bildschirm aus</string>
+    <string name="tvr_tcl_audio_only">Nur Audio</string>
+    <string name="tvr_tcl_audio_only_on">Nur Audio: AN</string>
+    <string name="tvr_tcl_audio_output">Audioausgabe</string>
+    <string name="tvr_tcl_controls_title">TCL-TV-Steuerung</string>
+    <string name="tvr_tcl_settings">TCL-Einstellungen</string>
+    <string name="tvr_tcl_optimize_all">Alle optimieren</string>
+    <string name="tvr_tcl_fix">Beheben</string>
+    <string name="tvr_tcl_manual">Manuell</string>
     <string name="tvr_screenshot">Screenshot</string>
     <string name="tvr_search_apps">Installierte oder laufende Apps suchen</string>
     <string name="tvr_search_youtube">YouTube durchsuchen</string>

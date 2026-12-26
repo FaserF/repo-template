@@ -106,4 +106,8 @@
     <string name="update_modal_perms_missing_fmt">Noch fehlend (%1$d)</string>
     <string name="update_modal_auto_grant">Auto-Grant via Shizuku / ADB / Root</string>
     <string name="update_modal_auto_granting">Vergebe Berechtigungen…</string>
+    <string name="update_action_backup_before_update">Vor Update sichern</string>
+    <string name="update_action_release_url">Release-URL</string>
+    <string name="update_action_clear_skip">Überspringen aufheben</string>
+    <string name="update_action_refresh">Aktualisieren</string>
 </resources>

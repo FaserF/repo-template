@@ -20,4 +20,7 @@
     <string name="perm_matrix_restricted_tip">Android 13–18: If this toggle is grayed out, open App Info → ⋮ menu → Allow restricted settings first.</string>
     <string name="perm_matrix_adb_copy">Copy</string>
     <string name="perm_matrix_adb_copied">Copied</string>
+    <string name="settings_about_link_code">Link Code</string>
+    <string name="settings_remote_confirm">Confirm</string>
+    <string name="settings_remote_cancel">Cancel</string>
 </resources>

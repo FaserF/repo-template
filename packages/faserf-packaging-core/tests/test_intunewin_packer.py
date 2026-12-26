@@ -6,7 +6,6 @@ import zipfile
 from pathlib import Path
 
 import pytest
-
 from faserf_packaging.packers import build_intunewin, verify_and_decrypt_intunewin
 
 

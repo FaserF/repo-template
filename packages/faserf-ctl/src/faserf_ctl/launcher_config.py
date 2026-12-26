@@ -221,12 +221,12 @@ def server_push_config(
         ("content_sha256", content_sha),
         ("auto", "false"),
     ):
-        parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode("utf-8"))
+        parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode())
     parts.append(
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"archive\"; filename=\"latest.{ext}\"\r\n"
-        f"Content-Type: {mime}\r\n\r\n".encode("utf-8") + raw + b"\r\n"
+        f"Content-Type: {mime}\r\n\r\n".encode() + raw + b"\r\n"
     )
-    parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+    parts.append(f"--{boundary}--\r\n".encode())
     req = urllib.request.Request(
         f"{base_url.rstrip('/')}/api/v1/launcher/backups",
         data=b"".join(parts),

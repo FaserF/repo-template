@@ -20,4 +20,7 @@
     <string name="perm_matrix_restricted_tip">Android 13–18: Falls ausgegraut, zuerst App-Info → ⋮ Menü → „Eingeschränkte Einstellungen zulassen“ aktivieren.</string>
     <string name="perm_matrix_adb_copy">Kopieren</string>
     <string name="perm_matrix_adb_copied">Kopiert</string>
+    <string name="settings_about_link_code">Link-Code</string>
+    <string name="settings_remote_confirm">Bestätigen</string>
+    <string name="settings_remote_cancel">Abbrechen</string>
 </resources>

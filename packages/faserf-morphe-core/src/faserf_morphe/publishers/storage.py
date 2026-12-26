@@ -13,8 +13,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
-from faserf_morphe.engine.update_checker import load_manifest, make_entry_key, save_manifest
-from faserf_morphe.models import BuildManifestEntry, PublicRepoRefusedError, ReleaseArtifact
+from faserf_morphe.engine.update_checker import (
+    load_manifest,
+    make_entry_key,
+    save_manifest,
+)
+from faserf_morphe.models import (
+    BuildManifestEntry,
+    PublicRepoRefusedError,
+    ReleaseArtifact,
+)
 
 DEFAULT_FORBIDDEN_REPOS: frozenset[str] = frozenset({"faserf/smarthome-launcher"})
 _REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$")

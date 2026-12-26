@@ -186,7 +186,7 @@ def _build_fake_xar(files: dict[str, bytes]) -> bytes:
             f'<encoding style="application/octet-stream"/>'
             f"</data></file>"
         )
-    toc_xml = f'<?xml version="1.0" encoding="UTF-8"?><xar><toc>{"".join(file_nodes)}</toc></xar>'.encode("utf-8")
+    toc_xml = f'<?xml version="1.0" encoding="UTF-8"?><xar><toc>{"".join(file_nodes)}</toc></xar>'.encode()
     toc_comp = zlib.compress(toc_xml)
     header = struct.pack(">4sHHQQI", b"xar!", 28, 1, len(toc_comp), len(toc_xml), 1)
     return header + toc_comp + bytes(heap)
