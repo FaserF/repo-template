@@ -470,34 +470,17 @@ class ExeAnalyzer:
 
         if rule.filename_contains and any(pat in name_lower for pat in rule.filename_contains):
             return True
-
         if rule.filename_prefixes and any(name_lower.startswith(pre) for pre in rule.filename_prefixes):
             return True
-
         if rule.require_secondary_markers:
-            has_primary = any(m in data for m in rule.markers)
-            has_secondary = any(m in data for m in rule.require_secondary_markers)
-            if has_primary and has_secondary:
-                return True
-            return False
-
+            return any(m in data for m in rule.markers) and any(m in data for m in rule.require_secondary_markers)
         if any(marker in data for marker in rule.markers):
             return True
-
-        if rule.engine_name == "PortableApps.com":
-            return any("PortableApps.com" in val for val in properties.values())
-
-        return False
+        return rule.engine_name == "PortableApps.com" and any("PortableApps.com" in val for val in properties.values())
 
     @staticmethod
     def _scan_switches(data: bytes) -> list[str]:
-        found: list[str] = []
-        for switch in _COMMON_SWITCHES:
-            if switch in data:
-                decoded = switch.decode("ascii")
-                if decoded not in found:
-                    found.append(decoded)
-        return found
+        return list(dict.fromkeys(s.decode("ascii") for s in _COMMON_SWITCHES if s in data))
 
     @staticmethod
     def _has_loose_portable_markers(data: bytes) -> bool:

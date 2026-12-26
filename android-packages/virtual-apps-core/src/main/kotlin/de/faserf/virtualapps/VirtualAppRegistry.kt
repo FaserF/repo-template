@@ -473,8 +473,7 @@ object VirtualAppRegistry {
     }
 
     /** Returns the 2 primary media virtual apps: unified [CORE_MEDIA] and audio-first [CORE_MUSIC]. */
-    fun primaryMediaApps(): List<VirtualAppManifest> =
-        listOfNotNull(findById(CORE_MEDIA), findById(CORE_MUSIC))
+    fun primaryMediaApps(): List<VirtualAppManifest> = listOfNotNull(findById(CORE_MEDIA), findById(CORE_MUSIC))
 
     /** Returns the canonical Routines app manifest resolved via [CORE_ROUTINES] / [HERMES_AUTOMATIONS]. */
     fun routinesApp(): VirtualAppManifest? = findById(CORE_ROUTINES)
@@ -484,54 +483,15 @@ object VirtualAppRegistry {
         VirtualAppMediaRouting.isSupersededLegacyMediaId(id, unifiedModeActive)
 
     /** Resolves a media/music/routines ID or `faserf-app://` URI with unified sub-tab metadata. */
-    fun resolveUnifiedMediaRoute(
-        idOrUri: String,
-        unifiedModeActive: Boolean = true,
-    ): UnifiedMediaRoute? = VirtualAppMediaRouting.resolveUnifiedMediaRoute(idOrUri, unifiedModeActive)
+    fun resolveUnifiedMediaRoute(idOrUri: String, unifiedModeActive: Boolean = true): UnifiedMediaRoute? =
+        VirtualAppMediaRouting.resolveUnifiedMediaRoute(idOrUri, unifiedModeActive)
 
-    fun appsForFormFactor(
-        isTv: Boolean,
-        category: VirtualAppCategory? = null,
-    ): List<VirtualAppManifest> = allApps.filter { app ->
-        app.supportsFormFactor(isTv) && (category == null || app.category == category)
-    }
+    fun appsForFormFactor(isTv: Boolean, category: VirtualAppCategory? = null): List<VirtualAppManifest> =
+        allApps.filter { it.supportsFormFactor(isTv) && (category == null || it.category == category) }
 
-    fun resolveAvailability(
-        app: VirtualAppManifest,
-        availableCapabilities: Set<String>,
-        isOnline: Boolean,
-    ): VirtualAppAvailability {
-        val required = app.requiredCapability
-        if (required != null && availableCapabilities.none { it.equals(required, ignoreCase = true) }) {
-            return VirtualAppAvailability.MissingCapability(
-                capability = required,
-                reason = "Requires '$required' capability on the connected host",
-            )
-        }
-        if (!isOnline && !app.supportsOffline) {
-            return VirtualAppAvailability.OfflineLimited(
-                reason = "Requires an active connection to the connected host",
-            )
-        }
-        if (!isOnline) {
-            return VirtualAppAvailability.OfflineLimited(
-                reason = "Offline cache active — queued actions sync when online",
-            )
-        }
-        return VirtualAppAvailability.Available
-    }
+    fun resolveAvailability(app: VirtualAppManifest, availableCapabilities: Set<String>, isOnline: Boolean): VirtualAppAvailability =
+        VirtualAppRegistryQuery.resolveAvailability(app, availableCapabilities, isOnline)
 
-    fun search(
-        query: String,
-        isTv: Boolean,
-        category: VirtualAppCategory? = null,
-    ): List<VirtualAppManifest> {
-        val clean = query.trim().lowercase()
-        return appsForFormFactor(isTv = isTv, category = category).filter { app ->
-            clean.isEmpty() ||
-                app.title.lowercase().contains(clean) ||
-                app.subtitle.lowercase().contains(clean) ||
-                app.id.lowercase().contains(clean)
-        }
-    }
+    fun search(query: String, isTv: Boolean, category: VirtualAppCategory? = null): List<VirtualAppManifest> =
+        VirtualAppRegistryQuery.search(appsForFormFactor(isTv = isTv, category = category), query)
 }
