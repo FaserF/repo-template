@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "faserf-packaging-core"
+version = "11.1.0"
+description = "Pure-Python packaging, installer analysis, IntuneWin encryption, Microsoft Graph, Winget, script generation, and security scanning library"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "cryptography>=42.0",
+    "olefile>=0.47",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+pe = ["pefile>=2023.2.7"]
+archive = ["py7zr>=0.22"]
+graph = ["requests>=2.31"]
+all = [
+    "pefile>=2023.2.7",
+    "py7zr>=0.22",
+    "requests>=2.31",
+]
+dev = [
+    "pytest>=8.0",
+    "pefile>=2023.2.7",
+    "py7zr>=0.22",
+    "requests>=2.31",
+]
+
+[project.urls]
+Homepage = "https://github.com/FaserF/repo-template"
+Repository = "https://github.com/FaserF/repo-template"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/faserf_packaging"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
