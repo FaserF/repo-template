@@ -56,6 +56,13 @@ object VirtualAppRegistry {
             enabledByDefault = true,
             legacyIds = listOf("central_settings"),
             pluginSlug = "settings",
+            accentColorArgb = 0xFF334155.toInt(),
+            pwaSubdomainSlug = "settings",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("settings_display", "Display & Theme", "faserf-app://settings?section=appearance"),
+                VirtualAppQuickAction("settings_servers", "Servers & Sync", "faserf-app://settings?section=servers"),
+            ),
         ),
         VirtualAppManifest(
             id = CORE_TV_REMOTE,
@@ -71,6 +78,13 @@ object VirtualAppRegistry {
             enabledByDefault = true,
             legacyIds = listOf("remote_devices", "remote"),
             pluginSlug = "tv-remote",
+            accentColorArgb = 0xFF0891B2.toInt(),
+            pwaSubdomainSlug = "remote",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("remote_dpad", "D-Pad", "faserf-app://tv_remote"),
+                VirtualAppQuickAction("remote_apps", "TV Apps", "faserf-app://tv_remote?tab=apps"),
+            ),
         ),
         VirtualAppManifest(
             id = CORE_MEDIA,
@@ -87,6 +101,16 @@ object VirtualAppRegistry {
             enabledByDefault = true,
             legacyIds = listOf("cinema", "video", "streaming_hub", "streaming-hub", "media_hub", "mediahub"),
             pluginSlug = "media-hub",
+            accentColorArgb = 0xFF4F46E5.toInt(),
+            pwaSubdomainSlug = "media",
+            hasSystemAlias = true,
+            supportsLiveUpdates = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("media_cinema", "Cinema", "faserf-app://media?tab=cinema"),
+                VirtualAppQuickAction("media_video", "Videos", "faserf-app://media?tab=video"),
+                VirtualAppQuickAction("media_live", "Live TV", "faserf-app://media?tab=live_offline"),
+            ),
+            shareMimeTypes = listOf("text/plain", "video/*"),
         ),
         VirtualAppManifest(
             id = CORE_MUSIC,
@@ -102,6 +126,15 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             pluginSlug = "media-hub",
+            accentColorArgb = 0xFF059669.toInt(),
+            pwaSubdomainSlug = "music",
+            hasSystemAlias = true,
+            supportsLiveUpdates = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("music_radio", "Live Radio", "faserf-app://music?tab=radio"),
+                VirtualAppQuickAction("music_library", "Library", "faserf-app://music?tab=library"),
+            ),
+            shareMimeTypes = listOf("text/plain", "audio/*"),
         ),
         VirtualAppManifest(
             id = CORE_SHORTS,
@@ -119,6 +152,13 @@ object VirtualAppRegistry {
             enabledByDefault = true,
             legacyIds = listOf("shorts_hub", "reels", "short_video"),
             pluginSlug = "shorts-hub",
+            accentColorArgb = 0xFFE11D48.toInt(),
+            pwaSubdomainSlug = "shorts",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("shorts_feed", "Open Feed", "faserf-app://shorts"),
+            ),
+            shareMimeTypes = listOf("text/plain"),
         ),
         VirtualAppManifest(
             id = CORE_HERMES,
@@ -133,6 +173,15 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             pluginSlug = "hermes-ai",
+            accentColorArgb = 0xFF2563EB.toInt(),
+            pwaSubdomainSlug = "hermes",
+            hasSystemAlias = true,
+            supportsBubbles = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("hermes_chat", "New Chat", "faserf-app://chats"),
+                VirtualAppQuickAction("hermes_monitor", "Monitor", "faserf-app://monitor"),
+            ),
+            shareMimeTypes = listOf("text/plain", "image/*", "*/*"),
         ),
         VirtualAppManifest(
             id = CORE_AGENTS,
@@ -149,6 +198,12 @@ object VirtualAppRegistry {
             enabledByDefault = true,
             legacyIds = listOf("agy_headless", "agy", "antigravity"),
             pluginSlug = "antigravity",
+            accentColorArgb = 0xFF7C3AED.toInt(),
+            pwaSubdomainSlug = "agents",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("agents_fleet", "Fleet Status", "faserf-app://agents"),
+            ),
         ),
         VirtualAppManifest(
             id = CORE_INTEGRATIONS,
@@ -163,6 +218,12 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             pluginSlug = "integrations-hub",
+            accentColorArgb = 0xFF0D9488.toInt(),
+            pwaSubdomainSlug = "plugins",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("plugins_sync", "Sync Plugins", "faserf-app://integrations"),
+            ),
         ),
         VirtualAppManifest(
             id = CORE_UPDATES,
@@ -178,6 +239,13 @@ object VirtualAppRegistry {
             defaultHiddenInLauncher = true,
             enabledByDefault = true,
             pluginSlug = "updates-hub",
+            accentColorArgb = 0xFF16A34A.toInt(),
+            pwaSubdomainSlug = "updates",
+            hasSystemAlias = true,
+            supportsLiveUpdates = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("updates_check", "Check Updates", "faserf-app://updates"),
+            ),
         ),
         VirtualAppManifest(
             id = CORE_STORE,
@@ -193,6 +261,12 @@ object VirtualAppRegistry {
             defaultAliasOnTv = true,
             enabledByDefault = true,
             pluginSlug = "app-store",
+            accentColorArgb = 0xFF1D4ED8.toInt(),
+            pwaSubdomainSlug = "store",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("store_apps", "Browse Apps", "faserf-app://store"),
+            ),
         ),
         VirtualAppManifest(
             id = CORE_MESSAGING_HUB,
@@ -209,6 +283,14 @@ object VirtualAppRegistry {
             enabledByDefault = true,
             legacyIds = listOf("messaging-hub", "messaging"),
             pluginSlug = "messaging-hub",
+            accentColorArgb = 0xFF0284C7.toInt(),
+            pwaSubdomainSlug = "messages",
+            hasSystemAlias = true,
+            supportsBubbles = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("msg_inbox", "Inbox", "faserf-app://messaging-hub"),
+            ),
+            shareMimeTypes = listOf("text/plain", "image/*"),
         ),
         VirtualAppManifest(
             id = CORE_GOOGLE_HOME,
@@ -225,6 +307,12 @@ object VirtualAppRegistry {
             enabledByDefault = true,
             legacyIds = listOf("google-home", "googlehome"),
             pluginSlug = "google-home",
+            accentColorArgb = 0xFF0EA5E9.toInt(),
+            pwaSubdomainSlug = "home",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("gh_rooms", "Rooms", "faserf-app://google-home"),
+            ),
         ),
         VirtualAppManifest(
             id = CORE_VIRTUAL_ANDROID,
@@ -244,6 +332,12 @@ object VirtualAppRegistry {
             enabledByDefault = false,
             legacyIds = listOf("virtual-android", "cloud_android", "cloud-android"),
             pluginSlug = "virtual-android",
+            accentColorArgb = 0xFF3B82F6.toInt(),
+            pwaSubdomainSlug = "cloudphone",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("va_screen", "Open Screen", "faserf-app://virtual-android"),
+            ),
         ),
     )
 
@@ -288,6 +382,15 @@ object VirtualAppRegistry {
             app.id == normalized || app.legacyIds.any { it.equals(normalized, ignoreCase = true) }
         }
     }
+
+    fun findBySubdomainSlug(slug: String): VirtualAppManifest? {
+        val normalized = slug.trim().lowercase()
+        if (normalized.isEmpty()) return null
+        return allApps.firstOrNull { it.pwaSubdomainSlug.equals(normalized, ignoreCase = true) }
+    }
+
+    /** Returns the 13 Core Virtual Apps eligible for system `<activity-alias>` drawer icons. */
+    fun coreAliasApps(): List<VirtualAppManifest> = allApps.filter { it.hasSystemAlias }
 
     fun findByDeepLink(uri: String?): VirtualAppManifest? {
         val parsed = VirtualAppManifest.parseDeepLinkId(uri) ?: return null

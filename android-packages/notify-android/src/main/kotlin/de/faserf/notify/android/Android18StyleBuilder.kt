@@ -62,11 +62,12 @@ object Android18StyleBuilder {
         channelId: String,
         req: RichNotificationRequest,
         meta: LiveUpdateMetadata,
+        smallIconRes: Int = android.R.drawable.ic_dialog_info,
     ): Notification? {
         if (Build.VERSION.SDK_INT < 36) return null
         return runCatching {
             val nb = Notification.Builder(context, channelId)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(smallIconRes)
                 .setContentTitle(req.title)
                 .setContentText(req.body)
                 .setOngoing(req.ongoing)
@@ -173,9 +174,10 @@ object Android18StyleBuilder {
         context: Context,
         req: RichNotificationRequest,
         bubbleIntent: PendingIntent?,
+        bubbleIcon: IconCompat? = null,
     ) {
         if (!req.bubble || bubbleIntent == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        val icon = IconCompat.createWithResource(context, android.R.drawable.ic_dialog_info)
+        val icon = bubbleIcon ?: IconCompat.createWithResource(context, android.R.drawable.ic_dialog_info)
         val meta = NotificationCompat.BubbleMetadata.Builder(bubbleIntent, icon)
             .setDesiredHeight(560)
             .setAutoExpandBubble(false)

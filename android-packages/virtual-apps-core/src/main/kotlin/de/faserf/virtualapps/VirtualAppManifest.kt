@@ -38,8 +38,18 @@ sealed interface VirtualAppAvailability {
 }
 
 /**
+ * Long-press quick action published as a dynamic/pinned Android shortcut for a Sub-App.
+ */
+data class VirtualAppQuickAction(
+    val id: String,
+    val label: String,
+    val deepLinkUri: String,
+)
+
+/**
  * Declarative manifest for a FaserF virtual app hosted inside the unified shell.
- * Supports dynamic shortcuts, pinned home screen shortcuts, and standalone activity-alias toggling.
+ * Supports dynamic shortcuts, pinned home screen shortcuts, standalone activity-alias toggling,
+ * deduplicated Android Recents tasks, per-app notification channels, and subdomain PWAs.
  */
 data class VirtualAppManifest(
     val id: String,
@@ -62,6 +72,14 @@ data class VirtualAppManifest(
     val enabledByDefault: Boolean = true,
     val legacyIds: List<String> = emptyList(),
     val pluginSlug: String = id,
+    val accentColorArgb: Int = 0xFF0F172A.toInt(),
+    val pwaSubdomainSlug: String = id.replace('_', '-'),
+    val notificationChannelId: String = "vapp_$id",
+    val hasSystemAlias: Boolean = false,
+    val supportsLiveUpdates: Boolean = false,
+    val supportsBubbles: Boolean = false,
+    val quickActions: List<VirtualAppQuickAction> = emptyList(),
+    val shareMimeTypes: List<String> = emptyList(),
 ) {
     fun supportsFormFactor(isTv: Boolean): Boolean = if (isTv) supportsTv else supportsPhone
 

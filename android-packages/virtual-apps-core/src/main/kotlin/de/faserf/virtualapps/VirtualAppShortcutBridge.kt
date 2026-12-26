@@ -121,24 +121,27 @@ class VirtualAppShortcutBridge(
         }
     }
 
-    fun isAliasEnabled(manifest: VirtualAppManifest): Boolean =
-        isAliasEnabled(manifest, isTv = false)
-
-    fun isAliasEnabled(app: VirtualAppManifest, isTv: Boolean): Boolean {
-        val component = ComponentName(hostPackage, app.aliasClassName)
+    fun isAliasEnabled(aliasClassName: String, fallback: Boolean = false): Boolean {
+        val component = ComponentName(hostPackage, aliasClassName)
         return try {
             when (context.packageManager.getComponentEnabledSetting(component)) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER,
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED -> false
-                else -> app.defaultAliasEnabled(isTv)
+                else -> fallback
             }
         } catch (t: Throwable) {
-            FaserfLogger.w(loggerSource, "Unable to read alias state for ${app.aliasClassName}", t)
-            app.defaultAliasEnabled(isTv)
+            FaserfLogger.w(loggerSource, "Unable to read alias state for $aliasClassName", t)
+            fallback
         }
     }
+
+    fun isAliasEnabled(manifest: VirtualAppManifest): Boolean =
+        isAliasEnabled(manifest, isTv = false)
+
+    fun isAliasEnabled(app: VirtualAppManifest, isTv: Boolean): Boolean =
+        isAliasEnabled(app.aliasClassName, fallback = app.defaultAliasEnabled(isTv))
 
     fun setAliasEnabled(app: VirtualAppManifest, enabled: Boolean): Boolean {
         val component = ComponentName(hostPackage, app.aliasClassName)
@@ -166,13 +169,51 @@ class VirtualAppShortcutBridge(
         }
     }
 
-    fun buildLaunchIntent(app: VirtualAppManifest): Intent = Intent(Intent.ACTION_VIEW, Uri.parse(app.deepLinkUri)).apply {
-        setPackage(hostPackage)
-        if (!hostActivityClass.isNullOrBlank()) {
-            setClassName(hostPackage, hostActivityClass)
+    /**
+     * Publishes per-Sub-App long-press quick actions targeting the standalone task host activity
+     * with `FLAG_ACTIVITY_NEW_DOCUMENT` (deduplicated Recents card per Sub-App).
+     */
+    fun publishSubAppQuickActions(
+        app: VirtualAppManifest,
+        maxCount: Int = ShortcutSpecBuilder.MAX_DYNAMIC_SHORTCUTS,
+    ): Boolean {
+        val actions = app.quickActions.take(maxCount.coerceIn(0, ShortcutSpecBuilder.MAX_DYNAMIC_SHORTCUTS))
+        if (actions.isEmpty()) return publishDynamicShortcuts(listOf(app))
+        val resId = if (app.iconRes != 0) app.iconRes else defaultIconRes
+        val shortcuts = actions.mapIndexed { index, action ->
+            val launchIntent = Intent(Intent.ACTION_VIEW, Uri.parse("${VirtualAppTaskLauncher.SCHEME}://${app.id}")).apply {
+                setPackage(hostPackage)
+                if (!hostActivityClass.isNullOrBlank()) setClassName(hostPackage, hostActivityClass)
+                putExtra(VirtualAppTaskLauncher.EXTRA_SURFACE, app.id)
+                putExtra(VirtualAppTaskLauncher.EXTRA_DEEP_LINK, action.deepLinkUri)
+                addFlags(VirtualAppTaskLauncher.DEDUPLICATED_LAUNCH_FLAGS)
+            }
+            ShortcutInfoCompat.Builder(context, "faserf_qa_${app.id}_${action.id}")
+                .setShortLabel(action.label.take(ShortcutSpecBuilder.MAX_SHORT_LABEL_CHARS))
+                .setLongLabel("${app.title}: ${action.label}".take(ShortcutSpecBuilder.MAX_LONG_LABEL_CHARS))
+                .setIntent(launchIntent)
+                .setRank(index)
+                .apply { if (resId != 0) setIcon(IconCompat.createWithResource(context, resId)) }
+                .build()
         }
-        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return try {
+            ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)
+        } catch (t: Throwable) {
+            FaserfLogger.w(loggerSource, "Failed to publish quick actions for ${app.id}", t)
+            false
+        }
     }
+
+    fun buildLaunchIntent(app: VirtualAppManifest): Intent =
+        Intent(Intent.ACTION_VIEW, Uri.parse("${VirtualAppTaskLauncher.SCHEME}://${app.id}")).apply {
+            setPackage(hostPackage)
+            if (!hostActivityClass.isNullOrBlank()) {
+                setClassName(hostPackage, hostActivityClass)
+            }
+            putExtra(VirtualAppTaskLauncher.EXTRA_SURFACE, app.id)
+            putExtra(VirtualAppTaskLauncher.EXTRA_DEEP_LINK, app.deepLinkUri)
+            addFlags(VirtualAppTaskLauncher.DEDUPLICATED_LAUNCH_FLAGS)
+        }
 
     private fun buildShortcutInfo(
         spec: VirtualAppShortcutSpec,

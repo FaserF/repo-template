@@ -154,3 +154,27 @@ export type {
   ManifestProtocolHandler,
   ManifestShareTarget,
 } from "./vite-pwa-preset";
+export {
+  ALL_SUBAPP_SPECS,
+  PLUGIN_SUBAPP_APPS,
+  VIRTUAL_SUBAPP_APPS,
+  findSubAppById,
+  findSubAppBySlug,
+  type VirtualSubAppCategory,
+  type VirtualSubAppNotificationSpec,
+  type VirtualSubAppShortcutSpec,
+  type VirtualSubAppSpec,
+} from "./subapp-catalog";
+export {
+  buildSubAppOriginUrl,
+  listConfiguredSubAppLinks,
+  resolveSubAppContext,
+  type InjectedSubAppGlobal,
+  type ResolveSubAppOptions,
+  type ResolvedSubAppContext,
+} from "./subdomain-resolver";
+export {
+  buildSubAppManifest,
+  type BuildSubAppManifestOptions,
+  type SubAppWebManifest,
+} from "./subapp-manifest";

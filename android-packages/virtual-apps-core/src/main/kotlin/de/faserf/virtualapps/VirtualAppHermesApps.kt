@@ -17,6 +17,11 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         defaultAliasOnPhone = true,
         enabledByDefault = true,
         pluginSlug = "hermes-ai",
+        accentColorArgb = 0xFF2563EB.toInt(),
+        pwaSubdomainSlug = "chats",
+        supportsBubbles = true,
+        quickActions = listOf(VirtualAppQuickAction("chats_new", "New Thread", "faserf-app://chats")),
+        shareMimeTypes = listOf("text/plain"),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_MONITOR,
@@ -31,6 +36,10 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         enabledByDefault = true,
         legacyIds = listOf("control_center"),
         pluginSlug = "hermes-ai",
+        accentColorArgb = 0xFF0891B2.toInt(),
+        pwaSubdomainSlug = "monitor",
+        supportsLiveUpdates = true,
+        quickActions = listOf(VirtualAppQuickAction("monitor_health", "Health", "faserf-app://monitor")),
     ),
     // Routines studio is canonically hosted under HERMES_AUTOMATIONS (`automations`, title "Routines")
     // to keep the Core + Hermes registry contract intact while resolving `routines` and
@@ -49,6 +58,9 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         enabledByDefault = true,
         legacyIds = listOf("routines", "routine_studio", "routine-studio", "automation"),
         pluginSlug = "routines",
+        accentColorArgb = 0xFFD97706.toInt(),
+        pwaSubdomainSlug = "routines",
+        quickActions = listOf(VirtualAppQuickAction("routines_studio", "Routine Studio", "faserf-app://routines")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_NEWS,
@@ -63,6 +75,9 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         enabledByDefault = true,
         legacyIds = listOf("briefings_news"),
         pluginSlug = "hermes-ai",
+        accentColorArgb = 0xFF6366F1.toInt(),
+        pwaSubdomainSlug = "news",
+        quickActions = listOf(VirtualAppQuickAction("news_brief", "Daily Briefing", "faserf-app://news")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_CODING_FLEET,
@@ -77,6 +92,10 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         defaultAliasOnPhone = true,
         enabledByDefault = true,
         pluginSlug = "hermes-ai",
+        accentColorArgb = 0xFF9333EA.toInt(),
+        pwaSubdomainSlug = "coding",
+        supportsLiveUpdates = true,
+        quickActions = listOf(VirtualAppQuickAction("coding_sessions", "Sessions", "faserf-app://coding_fleet")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_TEAM_AGORA,
@@ -90,6 +109,9 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         defaultAliasOnPhone = true,
         enabledByDefault = true,
         pluginSlug = "hermes-ai",
+        accentColorArgb = 0xFF4338CA.toInt(),
+        pwaSubdomainSlug = "agora",
+        quickActions = listOf(VirtualAppQuickAction("agora_board", "Council Board", "faserf-app://team_agora")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_KNOWLEDGE_MEMORY,
@@ -103,6 +125,9 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         defaultAliasOnPhone = true,
         enabledByDefault = true,
         pluginSlug = "hermes-ai",
+        accentColorArgb = 0xFF0F766E.toInt(),
+        pwaSubdomainSlug = "memory",
+        quickActions = listOf(VirtualAppQuickAction("memory_search", "Search Memory", "faserf-app://knowledge_memory")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_FINANCE,
@@ -116,6 +141,9 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         defaultAliasOnPhone = true,
         enabledByDefault = true,
         pluginSlug = "hermes-ai",
+        accentColorArgb = 0xFF15803D.toInt(),
+        pwaSubdomainSlug = "finance",
+        quickActions = listOf(VirtualAppQuickAction("finance_overview", "Overview", "faserf-app://finance")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_GAMESEERR,
@@ -131,6 +159,9 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         enabledByDefault = true,
         legacyIds = listOf("game_seerr"),
         pluginSlug = "gameseerr",
+        accentColorArgb = 0xFFDB2777.toInt(),
+        pwaSubdomainSlug = "gameseerr",
+        quickActions = listOf(VirtualAppQuickAction("gameseerr_discover", "Discover", "faserf-app://gameseerr")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_SHOP_STUDIO,
@@ -145,6 +176,9 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         defaultAliasOnPhone = true,
         enabledByDefault = true,
         pluginSlug = "hermes-ai",
+        accentColorArgb = 0xFFEA580C.toInt(),
+        pwaSubdomainSlug = "shop",
+        quickActions = listOf(VirtualAppQuickAction("shop_queue", "Publish Queue", "faserf-app://shop_studio")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_OMNIDESK,
@@ -159,6 +193,9 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         defaultAliasOnPhone = true,
         enabledByDefault = true,
         pluginSlug = "omnidesk",
+        accentColorArgb = 0xFF06B6D4.toInt(),
+        pwaSubdomainSlug = "omnidesk",
+        quickActions = listOf(VirtualAppQuickAction("omnidesk_glow", "Desk Glow", "faserf-app://omnidesk")),
     ),
     VirtualAppManifest(
         id = VirtualAppRegistry.HERMES_PWA_HOST,
@@ -172,5 +209,8 @@ internal fun buildHermesDomainApps(): List<VirtualAppManifest> = listOf(
         defaultAliasOnPhone = true,
         enabledByDefault = true,
         pluginSlug = "pwa-apps",
+        accentColorArgb = 0xFF475569.toInt(),
+        pwaSubdomainSlug = "webapps",
+        quickActions = listOf(VirtualAppQuickAction("pwa_manager", "Manage Web Apps", "faserf-app://pwa_host")),
     ),
 )

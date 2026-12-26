@@ -95,6 +95,18 @@
       "types": "./dist/shortcuts-registry.d.ts",
       "import": "./dist/shortcuts-registry.js"
     },
+    "./subapp-catalog": {
+      "types": "./dist/subapp-catalog.d.ts",
+      "import": "./dist/subapp-catalog.js"
+    },
+    "./subdomain-resolver": {
+      "types": "./dist/subdomain-resolver.d.ts",
+      "import": "./dist/subdomain-resolver.js"
+    },
+    "./subapp-manifest": {
+      "types": "./dist/subapp-manifest.d.ts",
+      "import": "./dist/subapp-manifest.js"
+    },
     "./sw-custom.js": "./src/sw-custom.js",
     "./offline.html": "./src/offline.html"
   },

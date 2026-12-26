@@ -31,7 +31,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -182,9 +184,19 @@ fun FaserfVirtualAppShell(
     chromeState: FaserfImmersiveChromeState? = null,
     useLegacySidebar: Boolean = false,
     transparentBackground: Boolean = false,
+    onOpenSubAppInfo: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     FaserfVirtualTheme(accentColor = accentColor) {
+        val hostView = LocalView.current
+        androidx.compose.runtime.LaunchedEffect(selectedTabId) {
+            if (android.os.Build.VERSION.SDK_INT >= 35) {
+                runCatching {
+                    val m = hostView.javaClass.getMethod("setRequestedFrameRate", Float::class.javaPrimitiveType)
+                    m.invoke(hostView, 120f)
+                }
+            }
+        }
         val resolvedChrome = chromeState ?: rememberFaserfImmersiveChromeState()
         var backProgress by remember { mutableFloatStateOf(0f) }
         PredictiveBackHandler(enabled = true) { progressFlow ->
@@ -221,6 +233,7 @@ fun FaserfVirtualAppShell(
                 overflowMenuContent = overflowMenuContent,
                 statusChip = statusChip,
                 primaryAction = primaryAction,
+                onOpenSubAppInfo = onOpenSubAppInfo,
             )
         }
 
@@ -388,6 +401,7 @@ fun FaserfVirtualTopBar(
     overflowMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     statusChip: (@Composable () -> Unit)? = null,
     primaryAction: (@Composable () -> Unit)? = null,
+    onOpenSubAppInfo: (() -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val config = LocalConfiguration.current
@@ -449,6 +463,21 @@ fun FaserfVirtualTopBar(
             SkeletonSyncBadge(syncing = isSyncing)
             primaryAction?.invoke()
             actions()
+            if (onOpenSubAppInfo != null) {
+                IconButton(
+                    onClick = onOpenSubAppInfo,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .let { if (isTv) it.faserfFocus(CircleShape) else it },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = "Sub-App info",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             if (overflowMenuContent != null) {
                 Box {
                     IconButton(

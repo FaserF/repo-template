@@ -10,6 +10,7 @@ export interface LiveCardSpec { progress?: number; etaText?: string; statusText?
 
 export interface NotificationEnvelope {
   id: string; replaceTag?: string; dismissId?: string; threadId?: string; topic?: string;
+  subAppId?: string;
   title: string; message: string; badge?: string; occurrenceCount: number;
   triageTier: NotifyTriageTier; silent: boolean; badgeCount?: number; expandableDetails?: string;
   url?: string; callbackUrl?: string; icon?: string; mediaUrl?: string; accentHex?: string;
@@ -21,6 +22,8 @@ export interface WebPushSwOptions {
   headers?: Record<string, string>; showSilentNotifications?: boolean; fetchImpl?: typeof fetch;
   /** CUSM-style action ID -> relative route path fallback map. */
   actionUrls?: Record<string, string>;
+  /** Optional Sub-App ID used to scope tags, push payloads, and app badges. */
+  subAppId?: string;
 }
 
 export interface SwClientLike {
@@ -67,6 +70,7 @@ export function parsePushNotificationEnvelope(raw: unknown): NotificationEnvelop
     dismissId: optStr(obj.dismissId ?? obj.dismiss_id),
     threadId: optStr(obj.threadId ?? obj.thread_id),
     topic: optStr(obj.topic),
+    subAppId: optStr(obj.subAppId ?? obj.sub_app_id ?? obj.virtual_app_id),
     title: String(obj.title ?? ""),
     message: String(obj.message ?? obj.body ?? ""),
     badge: optStr(obj.badge ?? obj.source_label),
@@ -110,15 +114,19 @@ export async function handlePushEvent(sw: SwLike, event: PushEventLike, options:
   try { payload = event.data?.json ? event.data.json() : event.data?.text?.(); } catch { payload = event.data?.text?.(); }
   const env = parsePushNotificationEnvelope(payload);
   if (!env) return;
+  const scopedSubAppId = env.subAppId || options.subAppId;
+  if (options.subAppId && env.subAppId && env.subAppId !== options.subAppId) return;
   if (env.dismissId && sw.registration.getNotifications) (await sw.registration.getNotifications({ tag: env.dismissId })).forEach((n) => n.close());
   if (typeof env.badgeCount === "number") await (env.badgeCount > 0 ? sw.navigator?.setAppBadge?.(env.badgeCount) : sw.navigator?.clearAppBadge?.());
-  (await sw.clients.matchAll({ type: "window", includeUncontrolled: true })).forEach((c) => { try { c.postMessage?.({ type: "FASERF_PUSH_ENVELOPE", envelope: env }); } catch { /* ignore */ } });
+  (await sw.clients.matchAll({ type: "window", includeUncontrolled: true })).forEach((c) => { try { c.postMessage?.({ type: "FASERF_PUSH_ENVELOPE", envelope: env, subAppId: scopedSubAppId }); } catch { /* ignore */ } });
   if ((env.silent && !options.showSilentNotifications) || (!env.title && !env.message)) return;
   const title = `${env.badge ? `[${env.badge}] ` : ""}${env.title || "Notification"}${env.occurrenceCount > 1 ? ` (×${env.occurrenceCount})` : ""}`;
+  const baseTag = env.replaceTag || env.id;
+  const tag = scopedSubAppId ? `vapp:${scopedSubAppId}:${baseTag}` : baseTag;
   await sw.registration.showNotification(title, {
-    body: env.message, tag: env.replaceTag || env.id, silent: env.silent, icon: env.icon || options.defaultIcon,
+    body: env.message, tag, silent: env.silent, icon: env.icon || options.defaultIcon,
     badge: options.defaultBadgeIcon, image: env.mediaUrl, actions: env.actions.slice(0, 3).map((a) => ({ action: a.id, title: a.label })),
-    data: { envelope: env, url: env.url || "/", callbackUrl: env.callbackUrl || options.defaultCallbackUrl },
+    data: { envelope: env, subAppId: scopedSubAppId, url: env.url || "/", callbackUrl: env.callbackUrl || options.defaultCallbackUrl },
   });
 }
 
