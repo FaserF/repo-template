@@ -9,6 +9,8 @@ android {
 
 dependencies {
     api(project(":network-core"))
+    api(project(":hermes-domain-core"))
+    api(project(":automation-core"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.security.crypto)
     implementation(libs.okhttp)

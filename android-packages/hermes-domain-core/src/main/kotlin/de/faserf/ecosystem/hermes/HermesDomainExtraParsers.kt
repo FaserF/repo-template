@@ -120,15 +120,6 @@ internal object HermesDomainExtraParsers {
         )
     }
 
-    fun parseGames(json: JSONObject): List<GameDiscoverItem> =
-        json.arrayOf("games", "results", "items").objects().map { o ->
-            GameDiscoverItem(o.str("id", "title"), o.str("title", default = "Game"), o.str("platform", default = "pc").lowercase(), o.str("genre"), o.optInt("release_year", 0), o.optDouble("rating", 0.0), o.str("status", default = "available"))
-        }
-
-    fun parseShopDrafts(json: JSONObject): List<ShopDraftItem> =
-        json.arrayOf("drafts", "items").objects().map { o ->
-            ShopDraftItem(o.str("id"), o.str("title", default = "Draft"), o.str("language", default = "EN"), o.optDouble("price_eur", 0.0), o.str("status", default = "draft"), o.optInt("qa_score", 0))
-        }
 
     fun parsePwaApps(json: JSONObject): List<PwaAppEntry> =
         json.arrayOf("apps", "items").objects().map { o ->

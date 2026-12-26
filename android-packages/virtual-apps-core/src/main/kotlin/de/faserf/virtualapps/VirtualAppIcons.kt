@@ -89,14 +89,12 @@ object VirtualAppIcons {
         VirtualAppRegistry.CORE_GOOGLE_HOME -> FaserfEcoAccents.Ha.accent
         VirtualAppRegistry.CORE_VIRTUAL_ANDROID -> FaserfEcoAccents.Infra.accent
         VirtualAppRegistry.HERMES_FINANCE -> FaserfEcoAccents.Nexscore.accent
-        VirtualAppRegistry.HERMES_GAMESEERR -> FaserfEcoAccents.Switchcraft.accent
         VirtualAppRegistry.HERMES_MONITOR,
         VirtualAppRegistry.HERMES_AUTOMATIONS,
         VirtualAppRegistry.HERMES_OMNIDESK,
         VirtualAppRegistry.HERMES_CODING_FLEET -> FaserfEcoAccents.Infra.accent
         VirtualAppRegistry.HERMES_NEWS,
         VirtualAppRegistry.HERMES_KNOWLEDGE_MEMORY -> FaserfEcoAccents.Ha.accent
-        VirtualAppRegistry.HERMES_SHOP_STUDIO -> FaserfEcoAccents.Jellyfin.accent
         else -> FaserfEcoAccents.App.accent
     }
 }

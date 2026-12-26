@@ -81,6 +81,9 @@ object PluginYamlParser {
             }
         }
         val companionRequirements = root.stringList("companion_requirements")
+        val allowPrivateNetwork = root.bool("allow_private_network")
+            ?: root.map("permissions").let { it["allow_private_network"] as? Boolean }
+            ?: (PluginPermission.ALLOW_PRIVATE_NETWORK in permissions)
 
         return PluginManifest(
             slug = slug,
@@ -111,6 +114,7 @@ object PluginYamlParser {
             presetDefaults = presetDefaults,
             platformCapabilities = platformCapabilities,
             companionRequirements = companionRequirements,
+            allowPrivateNetwork = allowPrivateNetwork,
         )
     }
 

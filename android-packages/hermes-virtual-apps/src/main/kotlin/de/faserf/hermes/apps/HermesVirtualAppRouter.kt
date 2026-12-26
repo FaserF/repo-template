@@ -68,8 +68,6 @@ fun HermesVirtualAppRouter(
         HermesVirtualAppId.TEAM_AGORA -> TeamAgoraApp(env = env, modifier = modifier)
         HermesVirtualAppId.KNOWLEDGE_MEMORY -> KnowledgeMemoryApp(env = env, modifier = modifier)
         HermesVirtualAppId.FINANCE -> WealthFinanceApp(env = env, modifier = modifier)
-        HermesVirtualAppId.GAMESEERR -> GameSeerrApp(env = env, modifier = modifier)
-        HermesVirtualAppId.SHOP_STUDIO -> ShopStudioApp(env = env, modifier = modifier)
         HermesVirtualAppId.OMNIDESK -> OmniDeskApp(env = env, modifier = modifier)
         HermesVirtualAppId.PWA_HOST -> PwaHostApp(env = env, modifier = modifier)
     }

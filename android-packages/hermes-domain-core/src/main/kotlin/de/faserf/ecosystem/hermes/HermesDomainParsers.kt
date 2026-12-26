@@ -144,7 +144,5 @@ object HermesDomainParsers {
     fun parseAgora(json: JSONObject): AgoraSnapshot = HermesDomainExtraParsers.parseAgora(json)
     fun parseMemory(json: JSONObject): MemorySnapshot = HermesDomainExtraParsers.parseMemory(json)
     fun parseFinance(json: JSONObject): FinanceSummary = HermesDomainExtraParsers.parseFinance(json)
-    fun parseGames(json: JSONObject): List<GameDiscoverItem> = HermesDomainExtraParsers.parseGames(json)
-    fun parseShopDrafts(json: JSONObject): List<ShopDraftItem> = HermesDomainExtraParsers.parseShopDrafts(json)
     fun parsePwaApps(json: JSONObject): List<PwaAppEntry> = HermesDomainExtraParsers.parsePwaApps(json)
 }

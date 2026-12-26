@@ -26,8 +26,6 @@ enum class HermesVirtualAppId(
     TEAM_AGORA("team_agora", "Team Agora", "Specialists, Council & Kanban", aliases = listOf("agora")),
     KNOWLEDGE_MEMORY("knowledge_memory", "Knowledge", "Hybrid RAG search, notes & receipts", aliases = listOf("memory")),
     FINANCE("finance", "Wealth & Finance", "Net worth, X-Ray & cashflow", aliases = listOf("wealth_finance")),
-    GAMESEERR("gameseerr", "GameSeerr", "PC & Switch discovery and requests", requiredCapability = "gameseerr", aliases = listOf("game_seerr")),
-    SHOP_STUDIO("shop_studio", "Shop Studio", "Digital product drafts & publish queue", requiredCapability = "shop_studio", aliases = listOf("shop")),
     OMNIDESK("omnidesk", "OmniDesk", "8000 Hz keyboard, Desk Glow & Ambilight", requiredCapability = "omnidesk"),
     PWA_HOST("pwa_host", "Web & PWA", "Self-hosted panels & Home Assistant views", aliases = listOf("pwa")),
     ;

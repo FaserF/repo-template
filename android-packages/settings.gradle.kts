@@ -14,6 +14,7 @@ include(
     ":ai-transport-core",
     ":compose-designsystem",
     ":media-core",
+    ":hermes-domain-core",
     ":ecosystem-core",
     ":automation-core",
     ":updater-core",

@@ -111,6 +111,7 @@ enum class PluginPermission(val wireName: String, val isHighRisk: Boolean = fals
     SECRETS("secrets", true),
     BACKGROUND_SYNC("background_sync", false),
     UI_OVERLAY("ui_overlay", false),
+    ALLOW_PRIVATE_NETWORK("allow_private_network", true),
     ;
 
     companion object {
@@ -192,7 +193,38 @@ data class PluginManifest(
     val presetDefaults: Map<String, Boolean> = emptyMap(),
     val platformCapabilities: Map<PluginPlatform, PluginPlatformMode> = emptyMap(),
     val companionRequirements: List<String> = emptyList(),
+    val allowPrivateNetwork: Boolean = false,
 ) {
+    /**
+     * Returns true when this plugin declares explicit LAN/overlay network permission.
+     */
+    val requestsPrivateNetwork: Boolean
+        get() = allowPrivateNetwork || PluginPermission.ALLOW_PRIVATE_NETWORK in permissions
+
+    /**
+     * Returns true when outbound HTTP calls to RFC1918/CGNAT/ULA hosts are permitted for this plugin.
+     * Cloud metadata, loopback, and link-local hosts remain unconditionally blocked by [PluginHttpSecurity].
+     */
+    fun allowsPrivateNetworkAccess(userApproved: Boolean): Boolean =
+        requestsPrivateNetwork && (builtin || userApproved)
+
+    /**
+     * Effective facet names, inferring sensible defaults from [kind] when manifests omit `facets`.
+     */
+    fun resolvedFacets(): List<String> {
+        if (facets.isNotEmpty()) return facets
+        return when (kind) {
+            PluginKind.NOTIFICATION_SOURCE -> listOf("notification_source")
+            PluginKind.UPDATE_SOURCE -> listOf("update_source")
+            PluginKind.AUTONOMOUS_ASSISTANT -> listOf("notification_assistant")
+            PluginKind.VIRTUAL_APP -> listOf("virtual_app", "home_shelves", "search_provider")
+            PluginKind.INTERFACE -> listOf("connector_interface", "home_shelves", "search_provider")
+            PluginKind.MEDIA_PROVIDER -> listOf("media_provider", "home_shelves", "search_provider")
+            PluginKind.AUDIO_PROVIDER -> listOf("audio_provider", "home_shelves", "search_provider")
+            PluginKind.SYSTEM_FEATURE -> listOf("home_shelves")
+            PluginKind.HYBRID -> listOf("virtual_app", "home_shelves", "search_provider")
+        }
+    }
     /**
      * Returns true when this plugin is locked by the OS kernel and cannot be uninstalled.
      * Official built-in plugins with `removable = true` and `coreProtected = false`
@@ -256,6 +288,7 @@ data class PluginManifest(
             platformCapabilities.forEach { (k, v) -> put(k.wireName, v.wireName) }
         })
         put("companion_requirements", JSONArray(companionRequirements))
+        put("allow_private_network", requestsPrivateNetwork)
     }
 
     companion object {
@@ -324,6 +357,7 @@ data class PluginManifest(
                 presetDefaults = presetDefaults,
                 platformCapabilities = platformCapabilities,
                 companionRequirements = obj.optJSONArray("companion_requirements").toStringList(),
+                allowPrivateNetwork = obj.optBoolean("allow_private_network", false),
             )
         }
     }

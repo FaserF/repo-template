@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.automation
 
-import de.faserf.ecosystem.logging.FaserfLogger
+import de.faserf.ecosystem.hermes.DomainLog as FaserfLogger
 import org.w3c.dom.Element
 import org.xml.sax.InputSource
 import java.io.StringReader
