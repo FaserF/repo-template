@@ -1,6 +1,6 @@
 ---
 title: "FaserF AGY Suite"
-description: "Unified Antigravity SSoT plugin: Vector Memory, Fleet/A2A, Hybrid /fswarm, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, 33 toggleable skills, @faserf/tokens v10 MCP App UI, and opt-out FaserF Themes."
+description: "Unified Antigravity SSoT plugin v1.6: Vector Memory, Fleet/A2A, Hybrid /fswarm, 7+3 Pillar /swarm-review & 3-Lens Audit, Ephemeral Workspace & Guardrail Hooks, Live Swarm Mission Control UI, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, 41 toggleable skills, and opt-out FaserF Themes."
 ---
 
 ![FaserF AGY Suite](../assets/agy-suite-logo.svg)
@@ -11,7 +11,11 @@ One modular, single-source-of-truth plugin replacing all legacy FaserF Antigravi
 
 | Capability | Module | Default |
 |---|---|---|
-| **MCP App Settings UI** | 8-tab `ui://faserf-agy-suite/settings.html` built from `@faserf/tokens` v10 (`aux_pane` + `global`) | ON |
+| **MCP App & Mission Control UI** | 8-tab `ui://faserf-agy-suite/settings.html` (`@faserf/tokens` v11) with Live Board, Members/Worktree Diffs & Interactive Graph Replay | ON |
+| **Lifecycle Guardrail Hooks** | `SessionStart` context, `PreToolUse` command/reviewer guard, `PostToolUse` redacted audit, `PostInvocation` compaction watch, `Stop` diff/ADR gate | ON (configurable toggles) |
+| **Workspace, Briefs & Worktrees** | Self-ignored `.faserf-swarm/` atomic plan state, SHA-256 brief freshness, local `backlog.json`, isolated git worktrees | Passive until used |
+| **3-Lens Independent Reviewers** | `plan`, `blind` (diff-only), and `acceptance` (plan + checks + immutability) over Fleet + CLI + hybrid `/swarm` handoff | ON (opt-out) |
+| **Opt-In 24h Update Check** | Bounded rate-limit-free HEAD redirect release check (`suite_cli.py update`) | OFF (opt-in) |
 | **Unified Logging & Issue Reporter** | `log-spec.json` ring buffer (`250`), FE→BE bridge, opt-in GitHub issues (`gh` CLI / Device Flow / PAT, leak-guard, dedup, outbox) | Logging ON · Reporter OFF (opt-in) |
 | **Hybrid `/fswarm`** | Native AGY `swarm` + OmniRoute, Paseo, Hermes & A2A (`<15%` auto DAG) | ON (opt-out) |
 | **Universal `/swarm-review`** | Modular 7+2 pillar review, `efficiency-power`, CI/coverage, live HA/Jellyfin ops & final-reviewer gate | ON (opt-out) |
@@ -24,7 +28,7 @@ One modular, single-source-of-truth plugin replacing all legacy FaserF Antigravi
 | **MCPHub (`$smart`) Proxy** | Centralized gateway calls without hardcoded global tokens | Ready when configured |
 | **Direct SSH MCP & Skill** | Unified `~/.ssh/config` + `config.json` discovery & exec | ON (approval gate on workstations) |
 | **HA OIDC SSO (PKCE)** | Browser Web Auth + CLI/env fallback for Docker & headless | Ready when configured |
-| **33 Toggleable Skills** | 18 recommended core ON (opt-out) · 15 specialized/design/RE OFF | Configurable per skill |
+| **41 Toggleable Skills** | 25 recommended core ON (opt-out) · 16 specialized/design/RE/benchmark OFF | Configurable per skill |
 | **agy CLI `statusLine`** | Compact 1-line terminal bar (`suite_cli.py statusline`) | Opt-in snippet |
 | **FaserF Dark / Light / OLED** | Theme presets, CLI themes & dynamic mascot SVG scripts | ON (opt-out) |
 | **Cross-Platform Sync** | Export skills & rules to OpenCode, Paseo & Kilo Code | CLI (`sync-platforms`) |
@@ -43,6 +47,6 @@ flowchart LR
 
 - [Configuration, Settings UI & Auth](./configuration.md) — MCP App panel, `config.json`, HA OIDC SSO PKCE login, env vars & opt-out theme.
 - [Examples & Workflows](./examples.md) — practical recipes for Relay, Prompt Optimizer, Fleet, SSH, Vector Memory & Sync.
-- [Skills Catalog](./skills.md) — all 33 toggleable skills (recommended defaults vs opt-in).
+- [Skills Catalog](./skills.md) — all 41 toggleable skills (recommended defaults vs opt-in).
 - [Architecture & Security](./architecture.md) — ToS-safe hook lifecycle, privacy rules, and cross-platform loop guards.
 - [Migration Guide](./migration.md) — replacing the 4 legacy plugins cleanly across desktop, Docker & remote nodes.

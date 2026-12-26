@@ -19,6 +19,7 @@ from auth_manager import (  # noqa: E402
     redacted_status,
     set_service_credentials,
 )
+from cli_workflow import handle_workflow_cli  # noqa: E402
 from config_store import (  # noqa: E402
     RECOMMENDED_SKILLS,
     apply_skill_state,
@@ -135,6 +136,9 @@ def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(raw_argv)
 
     install_global_excepthooks("suite_cli")
+    wf_rc = handle_workflow_cli(args)
+    if wf_rc is not None:
+        return wf_rc
     if args.cmd == "logs":
         if args.action == "list":
             _print_json(get_recent_logs(limit=args.limit, origin=args.origin, level=args.level))

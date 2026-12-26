@@ -3,7 +3,7 @@
   "title": "FaserF AGY Suite Configuration",
   "type": "object",
   "properties": {
-    "version": { "type": "string", "default": "1.5.0" },
+    "version": { "type": "string", "default": "1.6.0" },
     "platform": { "type": "string", "enum": ["agy", "opencode", "paseo", "kilo"], "default": "agy" },
     "modules": {
       "type": "object",
@@ -208,6 +208,59 @@
             "max_per_hour": { "type": "integer", "minimum": 1, "maximum": 60, "default": 5 },
             "dedup_window_seconds": { "type": "integer", "minimum": 60, "default": 3600 },
             "github_device_client_id": { "type": "string", "default": "" }
+          }
+        },
+        "guardrails": {
+          "type": "object",
+          "properties": {
+            "command_guard_enabled": { "type": "boolean", "default": true },
+            "reviewer_gate_enabled": { "type": "boolean", "default": false },
+            "require_explicit_swarm_model": { "type": "boolean", "default": false },
+            "stop_gate_enabled": { "type": "boolean", "default": true },
+            "stop_gate_max_blocks": { "type": "integer", "minimum": 1, "maximum": 5, "default": 2 },
+            "compaction_watch_enabled": { "type": "boolean", "default": true },
+            "compaction_threshold_kb": { "type": "integer", "minimum": 100, "maximum": 4096, "default": 550 },
+            "compaction_cooldown_kb": { "type": "integer", "minimum": 25, "maximum": 1024, "default": 150 },
+            "post_tool_audit_enabled": { "type": "boolean", "default": true }
+          }
+        },
+        "workspace": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "dir_name": { "type": "string", "default": ".faserf-swarm" },
+            "surface_on_session_start": { "type": "boolean", "default": true },
+            "brief_mode": { "type": "string", "enum": ["committed", "local"], "default": "committed" }
+          }
+        },
+        "review_lens": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "plan_review_enabled": { "type": "boolean", "default": false },
+            "effort": { "type": "string", "enum": ["low", "medium", "high"], "default": "medium" },
+            "timeout_s": { "type": "integer", "minimum": 15, "maximum": 600, "default": 120 },
+            "max_diff_bytes": { "type": "integer", "minimum": 65536, "maximum": 20971520, "default": 4194304 },
+            "fallback_chain": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "backend": { "type": "string", "enum": ["omniroute", "agx", "hermes", "agy", "claude", "codex"] },
+                  "model": { "type": "string" },
+                  "effort": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "updates": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "repo": { "type": "string", "default": "FaserF/repo-template" },
+            "check_interval_hours": { "type": "integer", "minimum": 1, "maximum": 168, "default": 24 },
+            "skipped_version": { "type": "string", "default": "" }
           }
         }
       }

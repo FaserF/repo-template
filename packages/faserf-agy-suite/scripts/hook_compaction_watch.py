@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Antigravity PostInvocation hook: deterministic transcript-size compaction watch."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config_store import load_config, suite_data_dir  # noqa: E402
+
+_CHECKPOINT_NEEDLE = b'"CHECKPOINT"'
+_SAFE_CONV_RE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def _sanitize_conv(conv_id: str) -> str:
+    clean = _SAFE_CONV_RE.sub("_", str(conv_id or "default")).strip("_")
+    return clean[:64] or "default"
+
+
+def measure_active_bytes(transcript_path: str | Path, threshold_bytes: int) -> tuple[int, int]:
+    """Return (active_bytes_since_last_checkpoint, last_checkpoint_end_offset)."""
+    fp = Path(transcript_path)
+    if not fp.is_file():
+        return 0, 0
+    size = fp.stat().st_size
+    if size < threshold_bytes:
+        return size, 0
+    raw = fp.read_bytes()
+    last_end = 0
+    pos = 0
+    while True:
+        hit = raw.find(_CHECKPOINT_NEEDLE, pos)
+        if hit == -1:
+            break
+        start = raw.rfind(b"\n", 0, hit) + 1
+        nl = raw.find(b"\n", hit)
+        if nl == -1:
+            nl = len(raw)
+        try:
+            obj = json.loads(raw[start:nl].decode("utf-8", errors="replace"))
+            if isinstance(obj, dict) and obj.get("type") == "CHECKPOINT":
+                last_end = nl + 1 if nl < len(raw) else len(raw)
+        except ValueError:
+            pass
+        pos = nl + 1
+    return max(0, len(raw) - last_end), last_end
+
+
+def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Check active transcript bytes and return injectSteps payload when compaction is due."""
+    if payload.get("isSubagent") or payload.get("subagent") or payload.get("parentConversationId"):
+        return {}
+    transcript = str(payload.get("transcriptPath") or "").strip()
+    if not transcript:
+        return {}
+
+    active_cfg = cfg or load_config(include_env=False)
+    gr = active_cfg.get("modules", {}).get("guardrails", {})
+    if not gr.get("compaction_watch_enabled", True):
+        return {}
+
+    threshold_kb = max(100, int(gr.get("compaction_threshold_kb") or 550))
+    cooldown_kb = max(25, int(gr.get("compaction_cooldown_kb") or 150))
+    threshold_bytes = threshold_kb * 1024
+    cooldown_bytes = cooldown_kb * 1024
+
+    active_bytes, last_marker_end = measure_active_bytes(transcript, threshold_bytes)
+    if active_bytes < threshold_bytes:
+        return {}
+
+    conv_key = _sanitize_conv(str(payload.get("conversationId") or "default"))
+    st_dir = suite_data_dir() / "compact-watch"
+    st_dir.mkdir(parents=True, exist_ok=True)
+    st_path = st_dir / f"{conv_key}.json"
+    state = {"last_prompted_bytes": 0, "last_marker_end": 0}
+    if st_path.is_file():
+        try:
+            loaded = json.loads(st_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                state.update(loaded)
+        except (OSError, ValueError):
+            pass
+
+    same_boundary = int(state.get("last_marker_end") or 0) == last_marker_end
+    last_prompted = int(state.get("last_prompted_bytes") or 0)
+    if same_boundary and last_prompted > 0 and last_prompted <= active_bytes < (last_prompted + cooldown_bytes):
+        return {}
+
+    try:
+        st_path.write_text(
+            json.dumps(
+                {"last_prompted_bytes": active_bytes, "last_marker_end": last_marker_end, "updated_at": int(time.time())},
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
+
+    active_kb = round(active_bytes / 1024)
+    msg = (
+        f"[faserf-agy-suite][Compaction Checkpoint] Active transcript is ~{active_kb} KB (threshold: {threshold_kb} KB). "
+        "At the end of this step/wave, instruct the user to run /compact from the slash menu and provide a copyable "
+        "payload-only block starting with `Preserve: <goal, modified files, active .faserf-swarm/manifest.json, ADRs, next step>` "
+        "(never put `/compact` inside the copyable block)."
+    )
+    return {"injectSteps": [{"systemMessage": {"systemMessage": msg}}]}
+
+
+def main() -> int:
+    try:
+        raw = sys.stdin.read()
+        payload = json.loads(raw) if raw.strip() else {}
+    except (OSError, ValueError):
+        print("{}")
+        return 0
+    out = evaluate_compaction_watch(payload if isinstance(payload, dict) else {})
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

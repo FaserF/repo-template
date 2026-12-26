@@ -52,6 +52,7 @@ from issue_reporter_service import (  # noqa: E402
     validate_and_save_github_pat,
 )
 from mcp_tools import APP_URI, get_tool_defs  # noqa: E402
+from mcp_workflow_handlers import handle_workflow_mcp_tool  # noqa: E402
 from mcphub_proxy import call_mcphub_tool  # noqa: E402
 from paseo_client import paseo_list  # noqa: E402
 from prompt_optimizer import optimize_prompt  # noqa: E402
@@ -374,6 +375,9 @@ def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
 
         res = reset_telemetry()
         return {"content": [{"type": "text", "text": json.dumps(res)}], "structuredContent": res}
+    wf_res = handle_workflow_mcp_tool(name, args)
+    if wf_res is not None:
+        return wf_res
     raise ValueError(f"Unknown tool: {name}")
 
 
@@ -386,7 +390,7 @@ def _plugin_version() -> str:
                 return ver
         except (OSError, json.JSONDecodeError) as exc:
             log_event("debug", "mcp_server", f"Could not read plugin.json version: {exc}", emit_stderr=False)
-    return "1.5.0"
+    return "1.6.0"
 
 
 def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:

@@ -3,7 +3,11 @@
  * Strictly uses @faserf/tokens v11 CSS variables — zero hardcoded colors or external URLs.
  */
 export function createSwarmTabHelpers(esc) {
-  function renderSwarmTab({ state, mods, lastPlan, fleetProbe, statsUi, statsData, statsFilters, statsLoading, canMsg }) {
+  function renderSwarmTab({ state, mods, lastPlan, fleetProbe, statsUi, statsData, statsFilters, statsLoading, canMsg, missionUi, missionData, swarmSubTab, missionFilter, activeWtDiff, replayIdx }) {
+    const subNav = missionUi ? missionUi.renderSubNav(swarmSubTab || "control", missionData) : "";
+    if (missionUi && swarmSubTab === "board") return `${subNav}${missionUi.renderBoardView(missionData, missionFilter || {})}`;
+    if (missionUi && swarmSubTab === "members") return `${subNav}${missionUi.renderMembersView(missionData, activeWtDiff)}`;
+    if (missionUi && swarmSubTab === "graph") return `${subNav}${missionUi.renderGraphView(missionData, replayIdx)}`;
     const fs = state.fswarm || {};
     const fm = mods.fswarm || { mode: "hybrid", low_quota_threshold_pct: 15, auto_wake_nodes: true };
     const sr = mods.swarm_review || {};
@@ -25,7 +29,7 @@ export function createSwarmTabHelpers(esc) {
       .map((b) => `<label class="muted"><input type="checkbox" data-fs-backend="${b}" ${bk[b] !== false ? "checked" : ""} /> ${b}</label>`)
       .join(" ");
     const agxMode = fm.agx_feature_mode || "chat";
-    return `${statsUi ? statsUi.renderSwarmStats(statsData, statsFilters, statsLoading) : ""}<div class="card faserf-glass-refractive">
+    return `${subNav}${missionUi ? missionUi.renderGuardrailsCard(mods) : ""}${statsUi ? statsUi.renderSwarmStats(statsData, statsFilters, statsLoading) : ""}<div class="card faserf-glass-refractive">
       <div class="row"><span>Execution Mode</span><select id="fs-mode" aria-label="Execution mode"><option value="hybrid" ${fm.mode === "hybrid" ? "selected" : ""}>Hybrid (AGY Swarm + Fleet)</option><option value="subagent_hybrid" ${fm.mode === "subagent_hybrid" ? "selected" : ""}>Subagent Hybrid (Disjoint Surface Workers)</option><option value="zero_host_dag" ${fm.mode === "zero_host_dag" ? "selected" : ""}>Zero-Host-Token DAG</option></select></div>
       <div class="row"><span>Auto-switch to DAG below quota (%)</span><input id="fs-thresh" aria-label="Low quota DAG threshold percent" type="number" min="0" max="100" value="${esc(fm.low_quota_threshold_pct ?? 15)}" style="width:76px" /></div>
       <div class="row"><span>AGX Feature Mode</span><select id="fs-agx-mode" aria-label="AGX feature mode">${["auto", "chat", "remy", "janus", "vesper"].map((m) => `<option value="${m}" ${agxMode === m ? "selected" : ""}>${m}</option>`).join("")}</select></div>

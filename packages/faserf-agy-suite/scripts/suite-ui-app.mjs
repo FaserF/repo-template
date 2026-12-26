@@ -2,9 +2,15 @@
  * FaserF AGY Suite v1.5 MCP App UI controller (8 tabs, FE->BE log bridge, opt-in GitHub Issue Reporter, @faserf/tokens v11).
  */
 export function bootSuiteApp(createBridge) {
-  const bridge = createBridge({ name: "FaserF AGY Suite", version: "1.5.0" });
+  const bridge = createBridge({ name: "FaserF AGY Suite", version: "1.6.0" });
   let state = null;
   let activeTab = "overview";
+  let swarmSubTab = "control";
+  let missionData = null;
+  let missionFilter = { source: "", q: "" };
+  let activeWtDiff = null;
+  let replayIdx = null;
+  let replayTimer = null;
   let skillQuery = "";
   let lastPlan = null;
   let lastDoctor = null;
@@ -52,6 +58,7 @@ export function bootSuiteApp(createBridge) {
   };
   const statsUi = typeof createStatsHelpers === "function" ? createStatsHelpers(esc) : null;
   const swarmUi = typeof createSwarmTabHelpers === "function" ? createSwarmTabHelpers(esc) : null;
+  const missionUi = typeof createMissionHelpers === "function" ? createMissionHelpers(esc) : null;
   const toast = (msg, isErr = false) => {
     const el = document.getElementById("toast");
     if (!el) return;
@@ -84,7 +91,7 @@ export function bootSuiteApp(createBridge) {
   window.addEventListener("error", (ev) => pushFeLog("error", ev.message || "UI error", "WindowError", ev.error?.stack || ""));
   window.addEventListener("unhandledrejection", (ev) => pushFeLog("error", ev.reason?.message || String(ev.reason || "Unhandled rejection"), "UnhandledRejection", ev.reason?.stack || ""));
   const logFlushTimer = setInterval(flushFeLogs, 2000);
-  window.addEventListener("pagehide", () => { clearInterval(pollTimer); pollTimer = null; clearInterval(logFlushTimer); });
+  window.addEventListener("pagehide", () => { clearInterval(pollTimer); pollTimer = null; clearInterval(logFlushTimer); clearInterval(replayTimer); replayTimer = null; });
 
   const callTool = async (name, args = {}, { silent = false } = {}) => {
     try {
@@ -131,6 +138,7 @@ export function bootSuiteApp(createBridge) {
       syncTabThumb();
       document.getElementById("content")?.setAttribute("aria-labelledby", `tab-${tab}`);
       if (tab === "logs") refreshLogsAndIssues();
+      if (tab === "swarm" && !missionData) refreshMission();
       if (["overview", "swarm", "logs"].includes(tab) && !statsData && !statsLoading) refreshStats();
       render();
     });
@@ -189,8 +197,33 @@ export function bootSuiteApp(createBridge) {
     return `<div style="padding-top:4px">${list.map((n) => { const ok = Boolean(n.online ?? n.ok); const meta = [n.state || "", n.transport || "", n.detail || ""].filter(Boolean).join(" · "); return `<div class="row"><span><strong>${esc(n.name || n.node || "node")}</strong> <span class="muted">${esc(meta)}</span></span><span class="pill ${ok ? "ok" : "warn"}">${ok ? "ONLINE" : esc(n.state || "OFFLINE")}</span></div>`; }).join("")}</div>`;
   };
 
+  const refreshMission = async () => {
+    try {
+      const r = await bridge.callServerTool("suite_mission_control", {});
+      if (r?.structuredContent) { missionData = r.structuredContent; replayIdx = (missionData.posts || []).length; }
+    } catch (err) { toast(err?.message || String(err), true); }
+    if (activeTab === "swarm") render();
+  };
+  const stepReplay = (delta) => {
+    const total = (missionData?.posts || []).length;
+    if (!total) return;
+    replayIdx = Math.max(0, Math.min(total, (replayIdx ?? total) + delta));
+    render();
+  };
+  const toggleReplay = () => {
+    if (replayTimer) { clearInterval(replayTimer); replayTimer = null; return; }
+    const total = (missionData?.posts || []).length;
+    if (!total) return;
+    if ((replayIdx ?? total) >= total) replayIdx = 0;
+    replayTimer = setInterval(() => {
+      replayIdx = (replayIdx ?? 0) + 1;
+      if (replayIdx >= total) { clearInterval(replayTimer); replayTimer = null; }
+      if (activeTab === "swarm" && swarmSubTab === "graph") render();
+    }, 650);
+  };
+
   function renderSwarm(mods) {
-    return swarmUi ? swarmUi.renderSwarmTab({ state, mods, lastPlan, fleetProbe, statsUi, statsData, statsFilters, statsLoading, canMsg: canMsg() }) : "";
+    return swarmUi ? swarmUi.renderSwarmTab({ state, mods, lastPlan, fleetProbe, statsUi, statsData, statsFilters, statsLoading, canMsg: canMsg(), missionUi, missionData, swarmSubTab, missionFilter, activeWtDiff, replayIdx }) : "";
   }
 
   function renderAuth(cfg, auth) {
@@ -279,6 +312,12 @@ export function bootSuiteApp(createBridge) {
     }));
     on("btn-copy-sl", "click", () => { navigator.clipboard?.writeText(JSON.stringify({ statusLine: { command: "python3 ~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py statusline", stack_with_default: true } })).catch(() => {}); toast("statusLine JSON copied"); });
     swarmUi?.bindSwarmHandlers(c, { on, callTool, bridge, toast, withBusy, setPlan: (p) => { lastPlan = p; }, render });
+    missionUi?.bindMissionHandlers(c, {
+      on, callTool, bridge, toast, withBusy, refreshMission, stepReplay, toggleReplay,
+      setSubTab: (sub) => { swarmSubTab = sub; if (!missionData) refreshMission(); else render(); },
+      setFilter: (k, v) => { missionFilter[k] = v; render(); },
+      setDiff: (d) => { activeWtDiff = d; render(); },
+    });
     on("relay-omodel", "change", (e) => callTool("suite_update_config", { key: "modules.relay.omniroute_model", value: e.target.value.trim() }).then(() => toast("Relay model saved")));
     on("relay-prepo", "change", (e) => callTool("suite_update_config", { key: "modules.relay.paseo_repo", value: e.target.value.trim() }).then(() => toast("Relay Paseo repo saved")));
     on("rs-en", "change", (e) => callTool("suite_update_config", { key: "modules.repo_scaffold.enabled", value: e.target.checked }).then(() => toast("Auto-scaffold updated")));

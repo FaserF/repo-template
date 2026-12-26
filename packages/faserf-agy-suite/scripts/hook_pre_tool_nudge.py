@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Antigravity PreToolUse hook: one-time nudge after >3 blind reads without vector search."""
+"""Antigravity PreToolUse hook: safety command/reviewer guardrails + vector-first nudge."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from command_rules import evaluate_command, evaluate_reviewer_or_swarm_call  # noqa: E402
+from config_store import load_config as load_suite_config  # noqa: E402
 from vector_client import load_config  # noqa: E402
 
 _BLIND_THRESHOLD = 4
@@ -50,14 +52,39 @@ def main() -> int:
         print('{"decision": "allow"}')
         return 0
 
+    tool = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
+    t_name = str(tool.get("name") or "")
+    t_args = tool.get("args") if isinstance(tool.get("args"), dict) else {}
+
+    suite_cfg = load_suite_config(include_env=False)
+    gr = suite_cfg.get("modules", {}).get("guardrails", {})
+    cwd = str(payload.get("cwd") or payload.get("workspacePath") or "")
+
+    if t_name == "run_command" and gr.get("command_guard_enabled", True):
+        verdict = evaluate_command(str(t_args.get("CommandLine") or ""))
+        if verdict:
+            print(json.dumps(verdict, ensure_ascii=False))
+            return 0
+
+    if t_name in ("invoke_subagent", "swarm"):
+        verdict = evaluate_reviewer_or_swarm_call(
+            t_name,
+            t_args,
+            cwd=cwd,
+            reviewer_gate_enabled=bool(gr.get("reviewer_gate_enabled", False)),
+            require_explicit_swarm_model=bool(gr.get("require_explicit_swarm_model", False)),
+        )
+        if verdict:
+            print(json.dumps(verdict, ensure_ascii=False))
+            return 0
+        print('{"decision": "allow"}')
+        return 0
+
     cfg = load_config()
     if not cfg.query_enabled or not cfg.is_db_configured:
         print('{"decision": "allow"}')
         return 0
 
-    tool = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
-    t_name = str(tool.get("name") or "")
-    t_args = tool.get("args") if isinstance(tool.get("args"), dict) else {}
     if t_name not in _EXPLORE_TOOLS:
         print('{"decision": "allow"}')
         return 0

@@ -157,6 +157,9 @@ def plan_swarm_review(
         threads=threads,
     )
 
+    rl_cfg = active_cfg.get("modules", {}).get("review_lens", {})
+    rl_chain = [s for s in (rl_cfg.get("fallback_chain") or []) if isinstance(s, dict) and s.get("backend")]
+
     return {
         "ok": True, "repo": str(root), "repo_profile": profile, "mode": eff_mode, "requested_mode": mode, "fswarm_mode": fswarm_mode,
         "surface_shards": surface_shards,
@@ -178,7 +181,18 @@ def plan_swarm_review(
         ],
         "phase3_fixers": fixers,
         "phase4_verifier": {"id": ver_id, "commands": profile["verify_commands"], "browser_check": bool(sr_cfg.get("enable_browser_checks", True)) and profile["has_ui"]},
-        "phase5_final_reviewer": {"id": rev_id, "fork": "coordinator" if allow_fork else None, "rule": "Read-only independent gatekeeper. Never edited Phase 3 files. Reviews full git diff against active pillars, Late-2026 standards, efficiency/power, coverage delta, and privacy rules. Must post APPROVE before [done]."},
+        "phase5_final_reviewer": {
+            "id": rev_id,
+            "fork": "coordinator" if allow_fork else None,
+            "rule": "Read-only independent gatekeeper. Never edited Phase 3 files. Reviews full git diff against active pillars, Late-2026 standards, efficiency/power, coverage delta, and privacy rules. Must post APPROVE before [done].",
+            "three_lens_enabled": bool(rl_cfg.get("enabled", True)),
+            "fallback_chain": rl_chain,
+            "lenses": {
+                "blind_diff": {"agent": "blind-edge-hunter", "tool": "suite_lens_review", "args": {"lens": "blind", "cwd": str(root)}},
+                "acceptance": {"agent": "acceptance-auditor", "tool": "suite_lens_review", "args": {"lens": "acceptance", "cwd": str(root)}},
+                "docs_adr_bdr": {"agent": "doc-auditor", "rule": "1 file per ADR/BDR + INDEX.md update"},
+            },
+        },
     }
 
 

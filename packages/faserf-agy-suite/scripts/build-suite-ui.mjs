@@ -117,6 +117,7 @@ function buildHtml() {
 
   const bridgeJs = stripExports(fs.readFileSync(path.join(__dirname, "mcp-app-bridge.mjs"), "utf8"));
   const statsJs = stripExports(fs.readFileSync(path.join(__dirname, "suite-ui-stats.mjs"), "utf8"));
+  const missionJs = stripExports(fs.readFileSync(path.join(__dirname, "suite-ui-mission.mjs"), "utf8"));
   const swarmJs = stripExports(fs.readFileSync(path.join(__dirname, "suite-ui-swarm.mjs"), "utf8"));
   const appJs = stripExports(fs.readFileSync(path.join(__dirname, "suite-ui-app.mjs"), "utf8"));
 
@@ -149,7 +150,7 @@ function buildHtml() {
     '<main id="content" role="tabpanel" aria-labelledby="tab-overview" tabindex="0"><div class="card faserf-glass-refractive loader-card" role="status" aria-live="polite"><div class="loader-ring"><svg class="loader-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><path d="M12 8v8M8 12h8"/></svg></div><div><strong>Loading FaserF AGY Suite&hellip;</strong><div class="muted">Synchronizing modules, /fswarm fleet nodes, OIDC &amp; skills</div></div><div class="skel-grid" aria-hidden="true"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></div></main>',
     '<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>',
     "<script>",
-    compactJsBundle(`${bridgeJs}\n${statsJs}\n${swarmJs}\n${appJs}`).split("\n").reduce((acc, line) => {
+    compactJsBundle(`${bridgeJs}\n${statsJs}\n${missionJs}\n${swarmJs}\n${appJs}`).split("\n").reduce((acc, line) => {
       const last = acc[acc.length - 1];
       if (last !== undefined && last.length < 480 && (last.endsWith(";") || last.endsWith("{") || last.endsWith("}") || last.endsWith(","))) {
         acc[acc.length - 1] = `${last} ${line}`;

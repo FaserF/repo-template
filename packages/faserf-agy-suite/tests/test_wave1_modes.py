@@ -32,7 +32,7 @@ def test_default_config_and_schema_parity() -> None:
     assert "deep-review" in config_store.RECOMMENDED_SKILLS
     assert "deep-review" in config_store.ALL_KNOWN_SKILLS
     assert (SCRIPTS_DIR.parent / "skills" / "deep-review" / "SKILL.md").is_file()
-    assert cfg["version"] == "1.5.0"
+    assert cfg["version"] == "1.6.0"
 
 
 def test_subagent_hybrid_and_relay_agx(monkeypatch, tmp_path: Path) -> None:
