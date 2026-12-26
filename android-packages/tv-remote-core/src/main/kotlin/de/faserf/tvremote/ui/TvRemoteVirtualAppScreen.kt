@@ -42,6 +42,7 @@ import de.faserf.tvremote.transport.RemoteKey
 import de.faserf.tvremote.transport.TransferProgress
 import de.faserf.tvremote.transport.TvFileEntry
 import de.faserf.tvremote.transport.TvVitals
+import de.faserf.tvremote.tweaks.TclAuditItem
 import de.faserf.tvremote.tweaks.TclTvState
 
 enum class TvRemoteTab(val label: String) {
@@ -83,6 +84,8 @@ data class TvRemoteUiState(
     val hardwareFacts: TvHardwareFacts = TvHardwareFacts(),
     val shellOutput: String = "",
     val tclState: TclTvState = TclTvState(supported = false),
+    val tclAuditItems: List<TclAuditItem> = emptyList(),
+    val tclAuditLoading: Boolean = false,
 )
 
 data class TvRemoteCallbacks(
@@ -123,6 +126,9 @@ data class TvRemoteCallbacks(
     val onToggleTclAudioOnly: () -> Unit = {},
     val onSetTclAudioOutput: (String) -> Unit = {},
     val onOpenTclSettings: (String) -> Unit = {},
+    val onRunTclAudit: () -> Unit = {},
+    val onApplyTclOptimization: (String) -> Unit = {},
+    val onApplyAllTclOptimizations: () -> Unit = {},
 )
 
 internal val PhonePrimaryTabs = listOf(

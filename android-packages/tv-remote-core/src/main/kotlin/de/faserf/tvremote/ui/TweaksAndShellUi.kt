@@ -249,6 +249,45 @@ private fun SystemAndVitalsContent(
                             ) { Text(lbl, fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = callbacks.onRunTclAudit,
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            modifier = Modifier.weight(1f),
+                        ) { Text(if (state.tclAuditLoading) "Scanning…" else "Scan TV Settings", fontSize = 11.sp, maxLines = 1) }
+                        if (state.tclAuditItems.any { !it.isOptimal && it.canAutoApply }) {
+                            Button(
+                                onClick = callbacks.onApplyAllTclOptimizations,
+                                shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                                modifier = Modifier.weight(1f),
+                            ) { Text("Optimize All", fontSize = 11.sp, maxLines = 1) }
+                        }
+                    }
+                    state.tclAuditItems.forEach { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(FaserfDarkColors.Surface2, RoundedCornerShape(TvRemoteDesignTokens.GroupRadius))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.title, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${item.currentValue} → ${item.recommendedValue}", color = FaserfDarkColors.TextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (item.isOptimal) {
+                                Text("OK", color = FaserfDarkColors.Ok, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            } else if (item.canAutoApply) {
+                                OutlinedButton(
+                                    onClick = { callbacks.onApplyTclOptimization(item.id) },
+                                    shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                                ) { Text("Fix", fontSize = 11.sp, maxLines = 1) }
+                            } else {
+                                Text("Manual", color = FaserfDarkColors.Warn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
                 }
             }
         }

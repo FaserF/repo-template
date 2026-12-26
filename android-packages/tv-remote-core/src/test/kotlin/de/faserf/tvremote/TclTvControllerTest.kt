@@ -4,6 +4,7 @@ package de.faserf.tvremote
 import de.faserf.tvremote.tweaks.TclAudioOutput
 import de.faserf.tvremote.tweaks.TclSettingsSection
 import de.faserf.tvremote.tweaks.TclTvController
+import de.faserf.tvremote.tweaks.TclTvOptimizer
 import de.faserf.tvremote.tweaks.TclTvState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,5 +85,31 @@ class TclTvControllerTest {
         assertTrue(TclTvController.isTclOutput("TCL"))
         assertTrue(TclTvController.isTclOutput("package:com.tcl.settings"))
         assertFalse(TclTvController.isTclOutput("Google\n"))
+    }
+
+    @Test
+    fun parsesAuditAndGeneratesSafeOptimizationCommands() {
+        val raw = """
+            ANIM=0.75
+            LOC=3
+            DNS=off
+            A11Y=null
+            DREAM_CUR=de.fabiseitz.launcher/.Dream
+            DREAM_DEF=de.fabiseitz.hermeslink/.Dream
+            APPSTATS=true
+            BOOTREC=true
+            SLEEP=14339000
+            EARC=0
+            CEC=0
+            OUT=10
+        """.trimIndent()
+        val items = TclTvOptimizer.parseAuditOutput(raw)
+        assertEquals(10, items.size)
+        assertFalse(items.first { it.id == "animation_scale" }.isOptimal)
+        assertFalse(items.first { it.id == "location_mode" }.isOptimal)
+        assertFalse(items.first { it.id == "tcl_telemetry_app_stats" }.canAutoApply)
+        assertTrue(TclTvOptimizer.optimizationCommand("animation_scale")!!.contains("0.5"))
+        assertEquals("settings put secure location_mode 0", TclTvOptimizer.optimizationCommand("location_mode"))
+        assertNull(TclTvOptimizer.optimizationCommand("tcl_telemetry_app_stats"))
     }
 }
