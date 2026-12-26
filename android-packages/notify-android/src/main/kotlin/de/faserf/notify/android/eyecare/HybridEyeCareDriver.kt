@@ -2,10 +2,12 @@
 package de.faserf.notify.android.eyecare
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -28,22 +30,26 @@ data class EyeCareDriverStatus(
 )
 
 /**
- * Hybrid eye-care driver:
- * - On phones/devices supporting native Night Display with `WRITE_SECURE_SETTINGS`, drives
- *   zero-overhead hardware settings (`night_display_*`, `reduce_bright_colors_*`, optional
- *   `accessibility_display_daltonizer` wind-down grayscale), snapshotting & restoring user state.
- * - On Android TV (where Night Display is typically unavailable) or unprivileged phones,
- *   renders a single non-focusable, touch-transparent `TYPE_APPLICATION_OVERLAY` scrim.
+ * Layered hybrid eye-care driver:
+ * 1. Native Night Display (`WRITE_SECURE_SETTINGS`) when `config_nightDisplayAvailable` is true.
+ * 2. Optional privileged `SurfaceFlinger` 4x4 hardware color matrix (Shizuku / Root) on Android TV.
+ * 3. Safe `TYPE_APPLICATION_OVERLAY` fallback capped below Android's tapjacking limit (0.74f)
+ *    with automatic pause on installers/settings and smooth ARGB transitions.
  */
 class HybridEyeCareDriver(
     context: Context,
     private val isTvDevice: Boolean,
+    privilegedShellExecutor: ((String) -> Boolean)? = null,
 ) {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private val windowManager = appContext.getSystemService(WindowManager::class.java)
+    private val hardwareColorDriver = TvHardwareColorDriver(privilegedShellExecutor)
     private var overlayView: View? = null
+    private var overlayAnimator: ValueAnimator? = null
     private var lastAppliedArgb: Int = 0
+    private var sensitivePackagePaused: Boolean = false
+    private var lastEvaluatedState: CircadianTargetState = CircadianTargetState.INACTIVE
 
     private var hardwareSnapshotTaken: Boolean = false
     private var origNightActivated: Int? = null
@@ -73,15 +79,32 @@ class HybridEyeCareDriver(
     fun canDrawOverlay(): Boolean = Settings.canDrawOverlays(appContext)
 
     fun hasNativeNightDisplay(): Boolean {
-        if (isTvDevice) return false
         val res = appContext.resources
         val id = res.getIdentifier("config_nightDisplayAvailable", "bool", "android")
-        return if (id != 0) runCatching { res.getBoolean(id) }.getOrDefault(false) else true
+        return if (id != 0) runCatching { res.getBoolean(id) }.getOrDefault(false) else !isTvDevice
     }
 
-    fun maxSafeOverlayAlpha(): Float = if (Build.VERSION.SDK_INT >= 31) 0.72f else 0.85f
+    /** Kept strictly below Android 12+'s `0.80f` `maxObscuringOpacityForTouch` tapjacking gate. */
+    fun maxSafeOverlayAlpha(): Float = if (Build.VERSION.SDK_INT >= 31) 0.74f else 0.78f
+
+    /**
+     * Immediately hides/restores the fallback overlay when a package installer, update screen,
+     * or permission controller is in the foreground. Hardware tiers stay untouched.
+     */
+    fun setSensitivePackagePaused(paused: Boolean) {
+        if (sensitivePackagePaused == paused) return
+        sensitivePackagePaused = paused
+        if (lastDriverMode == "tv_overlay" || lastDriverMode == "overlay_fallback" || overlayView != null) {
+            if (paused) {
+                runOnMain { overlayView?.visibility = View.GONE }
+            } else if (lastEvaluatedState.active) {
+                applyOverlay(lastEvaluatedState.overlayArgb)
+            }
+        }
+    }
 
     fun apply(state: CircadianTargetState) {
+        lastEvaluatedState = state
         val canSecure = canWriteSecureSettings()
         val canOverlay = canDrawOverlay()
         val nativeAvailable = hasNativeNightDisplay()
@@ -89,6 +112,7 @@ class HybridEyeCareDriver(
 
         if (!state.active) {
             removeOverlay()
+            if (hardwareColorDriver.isActive) hardwareColorDriver.reset()
             if (hardwareSnapshotTaken && canSecure) {
                 restoreHardwareSnapshot()
             }
@@ -108,24 +132,37 @@ class HybridEyeCareDriver(
         }
 
         var grayscaleOn = false
+        var activeApplied = false
         if (useHardware) {
             removeOverlay()
+            if (hardwareColorDriver.isActive) hardwareColorDriver.reset()
             grayscaleOn = applyHardware(state)
             lastDriverMode = "hardware_native"
+            activeApplied = true
+        } else if (hardwareColorDriver.isSupported && hardwareColorDriver.apply(state.kelvin, state.extraDimFraction, state.grayscaleRequested)) {
+            removeOverlay()
+            grayscaleOn = state.grayscaleRequested
+            lastDriverMode = "tv_hardware_matrix"
+            activeApplied = true
         } else if (canOverlay) {
-            applyOverlay(state.overlayArgb)
+            if (sensitivePackagePaused) {
+                runOnMain { overlayView?.visibility = View.GONE }
+            } else {
+                applyOverlay(state.overlayArgb)
+            }
             lastDriverMode = if (isTvDevice) "tv_overlay" else "overlay_fallback"
+            activeApplied = !sensitivePackagePaused && overlayView != null
         } else {
             lastDriverMode = "permission_missing"
         }
 
         lastStatus = EyeCareDriverStatus(
             mode = lastDriverMode,
-            active = state.active && (useHardware || overlayView != null),
+            active = state.active && activeApplied,
             kelvin = state.kelvin,
             extraDimPct = (state.extraDimFraction * 100f).toInt(),
             grayscaleActive = grayscaleOn,
-            overlayAttached = overlayView != null,
+            overlayAttached = overlayView != null && !sensitivePackagePaused,
             hasWriteSecureSettings = canSecure,
             hasOverlayPermission = canOverlay,
             hasNativeNightDisplay = nativeAvailable,
@@ -134,6 +171,7 @@ class HybridEyeCareDriver(
 
     fun release() {
         removeOverlay()
+        if (hardwareColorDriver.isActive) hardwareColorDriver.reset()
         if (hardwareSnapshotTaken && canWriteSecureSettings()) {
             restoreHardwareSnapshot()
         }
@@ -194,8 +232,9 @@ class HybridEyeCareDriver(
         runOnMain {
             val existing = overlayView
             if (existing != null) {
+                existing.visibility = View.VISIBLE
                 if (lastAppliedArgb != argb) {
-                    existing.setBackgroundColor(argb)
+                    animateOverlayColor(existing, lastAppliedArgb, argb)
                     lastAppliedArgb = argb
                 }
                 return@runOnMain
@@ -221,9 +260,7 @@ class HybridEyeCareDriver(
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 title = "FaserF EyeCare Filter"
-                if (Build.VERSION.SDK_INT >= 31) {
-                    alpha = 0.99f
-                }
+                alpha = maxSafeOverlayAlpha()
             }
             runCatching {
                 windowManager.addView(view, params)
@@ -233,8 +270,22 @@ class HybridEyeCareDriver(
         }
     }
 
+    private fun animateOverlayColor(view: View, fromArgb: Int, toArgb: Int) {
+        overlayAnimator?.cancel()
+        val startColor = (view.background as? ColorDrawable)?.color ?: fromArgb
+        overlayAnimator = ValueAnimator.ofArgb(startColor, toArgb).apply {
+            duration = 240L
+            addUpdateListener { anim ->
+                view.setBackgroundColor(anim.animatedValue as Int)
+            }
+            start()
+        }
+    }
+
     private fun removeOverlay() {
         runOnMain {
+            overlayAnimator?.cancel()
+            overlayAnimator = null
             overlayView?.let { v ->
                 runCatching { windowManager.removeViewImmediate(v) }
             }
