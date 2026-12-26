@@ -364,12 +364,48 @@ def run_swarm_review(
     if dry_run or not subtasks:
         res = {**plan, "dry_run": dry_run, "native_swarm_audits": native_audits, "dispatch": {"ok": True, "dry_run": dry_run, "results": [], "fallback_tasks": []}}
     else:
-        dispatch = dispatch_fswarm(
-            f"Swarm review audit for {plan['repo_profile']['name']}",
-            subtasks=subtasks, cfg=active_cfg, force_mode="zero_host_dag", repo=plan["repo"],
-            persist=True, timeout_s=110 if timeout_s is None else timeout_s, strict_zero_host=True if strict_zero_host else None,
+        import time as _time
+
+        from review_state import create_review_run, save_review_run
+
+        run_id = f"sr-{slugify_repo_prefix(plan['repo_profile']['name'])}-{int(_time.time() * 1000) % 10_000_000}"
+        run_rec = create_review_run(
+            run_id=run_id,
+            lens="swarm_review",
+            cwd=plan["repo"],
+            chain=[{"backend": str(a.get("domain") or "audit"), "pillar": a["pillar"]} for a in fswarm_audits],
         )
+        try:
+            dispatch = dispatch_fswarm(
+                f"Swarm review audit for {plan['repo_profile']['name']}",
+                subtasks=subtasks, cfg=active_cfg, force_mode="zero_host_dag", repo=plan["repo"],
+                persist=True, timeout_s=110 if timeout_s is None else timeout_s,
+                strict_zero_host=True if strict_zero_host else None, category="swarm_review",
+            )
+        except TypeError:
+            dispatch = dispatch_fswarm(
+                f"Swarm review audit for {plan['repo_profile']['name']}",
+                subtasks=subtasks, cfg=active_cfg, force_mode="zero_host_dag", repo=plan["repo"],
+                persist=True, timeout_s=110 if timeout_s is None else timeout_s,
+                strict_zero_host=True if strict_zero_host else None,
+            )
+        qr = verify_review_outputs(Path(plan["repo"]), dispatch.get("results") or [])
+        run_rec["status"] = "completed" if dispatch.get("ok") else "partial_failure"
+        run_rec["verdict"] = "APPROVE" if (dispatch.get("ok") and qr.get("grounding_ok")) else "REVIEW"
+        run_rec["attempts"] = [
+            {
+                "id": r.get("id"), "backend": r.get("backend_used") or "none",
+                "ok": bool(r.get("ok")), "elapsed_ms": int(r.get("elapsed_ms") or 0),
+                "output_chars": len(str(r.get("output") or "")),
+            }
+            for r in (dispatch.get("results") or []) if isinstance(r, dict)
+        ]
+        run_rec["output_preview"] = (
+            f"{sum(1 for r in (dispatch.get('results') or []) if r.get('ok'))}/{len(dispatch.get('results') or [])} ok"
+            f" · grounding_ok={qr.get('grounding_ok')} · flagged={len(qr.get('flagged_hallucinations') or [])}"
+        )
+        save_review_run(run_rec)
         res = {**plan, "dry_run": False, "native_swarm_audits": native_audits, "dispatch": dispatch,
-               "quality_review": verify_review_outputs(Path(plan["repo"]), dispatch.get("results") or [])}
+               "review_run_id": run_id, "quality_review": qr}
     res["markdown"] = format_review_markdown(res)
     return res

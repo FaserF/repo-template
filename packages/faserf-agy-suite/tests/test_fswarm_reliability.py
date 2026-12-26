@@ -119,3 +119,14 @@ def test_omniroute_retry_and_fast_fail_timeout_marker() -> None:
     out = fswarm_backends.exec_omniroute({"prompt": "audit", "model_hint": "auto/coding"}, timeout_s=30, chat_fn=_flaky_omni)
     assert "No findings" in out
     assert len(calls) == 4
+
+
+def test_reorder_chain_decays_stale_failures_to_half_open() -> None:
+    stale = {"agx": {"ok": 0, "fail": 3, "avg_ms": 0, "last_error": "HTTP 504", "last_fail_ts": 1000}}
+    recent_order = fswarm_features.reorder_chain_by_health(["agx", "omniroute", "local_flash"], stale, now_ts=1200)
+    assert recent_order[0] == "omniroute"
+    # After 30m decay, agx returns to neutral tier instead of permanent exile
+    decayed = {"agx": {"ok": 0, "fail": 3, "avg_ms": 0, "last_error": "HTTP 504", "last_fail_ts": 1000}, "hermes": {"ok": 0, "fail": 1, "avg_ms": 0, "last_error": "HTTP 504", "last_fail_ts": 2900}}
+    decayed_order = fswarm_features.reorder_chain_by_health(["hermes", "agx", "local_flash"], decayed, now_ts=3000)
+    assert decayed_order[0] == "agx"
+

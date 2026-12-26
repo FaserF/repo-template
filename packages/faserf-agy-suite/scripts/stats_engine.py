@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from collections import Counter, defaultdict
 from typing import Any
@@ -73,11 +74,24 @@ def _compute_savings(
     fs_saved_usd = round(sum(float(e["saved_usd"]) for e in fs_ext_ok), 4)
     fs_exact_cnt = sum(1 for e in fs_ext_ok if not e["is_estimated"])
     fs_est_cnt = sum(1 for e in fs_ext_ok if e["is_estimated"])
+    fs_short_clean = 0
+    for e in fs_ext_ok:
+        try:
+            if json.loads(str(e.get("meta_json") or "{}")).get("short_clean"):
+                fs_short_clean += 1
+        except (ValueError, TypeError):
+            continue
 
     opt_evs = [e for e in events if e["category"] == "optimizer"]
-    opt_ok = [e for e in opt_evs if e["ok"] and e["action"] == "optimize"]
+    opt_ok = [e for e in opt_evs if e["ok"] and e["action"] == "optimize" and e["status"] == "ok"]
+    opt_rejected = [e for e in opt_evs if e["status"] == "skipped_no_gain"]
+    opt_failed = [e for e in opt_evs if not e["ok"]]
     opt_saved_tok = sum(int(e["saved_tokens"]) for e in opt_ok)
     opt_saved_usd = round(sum(float(e["saved_usd"]) for e in opt_ok), 4)
+    opt_elapsed_ms = sum(int(e["elapsed_ms"] or 0) for e in opt_evs)
+    opt_wasted_ms = sum(int(e["wasted_ms"] or 0) for e in opt_evs)
+    opt_in_tok = sum(int(e["input_tokens"] or 0) for e in opt_evs)
+    opt_out_tok = sum(int(e["output_tokens"] or 0) for e in opt_evs)
 
     rel_evs = [e for e in events if e["category"] in ("relay", "offload")]
     rel_ok = [e for e in rel_evs if e["ok"]]
@@ -120,20 +134,31 @@ def _compute_savings(
             "fswarm_saved_usd": fs_saved_usd,
             "fswarm_exact_tokens_count": fs_exact_cnt,
             "fswarm_estimated_count": fs_est_cnt,
+            "fswarm_short_clean_count": fs_short_clean,
             "native_swarm_available": bool(native_tr.get("available")),
             "native_swarm_transcript_calls": int(native_tr.get("calls") or 0),
+            "native_swarm_only_calls": int(native_tr.get("native_swarm_calls") or 0),
+            "subagent_calls": int(native_tr.get("subagent_calls") or 0),
             "native_swarm_workers": int(native_tr.get("workers_spawned") or 0),
             "native_swarm_tokens": int(native_tr.get("total_tokens") or 0),
             "native_swarm_usd": float(native_tr.get("est_usd") or 0.0),
             "comparison_note": (
-                f"{fs_exact_cnt} exact usage / {fs_est_cnt} est. (chars/4 + native coordinator overhead)"
+                f"{fs_exact_cnt} exact / {fs_est_cnt} est. · {fs_short_clean} short-clean · USD blends suite rates & tokrim CLI"
                 if fs_ext_ok
                 else "No successful external /fswarm tasks in selected window"
             ),
         },
         "by_source": {
-            "fswarm": {"events": len(fs_ext_ok), "saved_tokens": fs_saved_tok, "saved_usd": fs_saved_usd, "estimated": fs_exact_cnt == 0 and fs_est_cnt > 0},
-            "optimizer": {"events": len(opt_evs), "optimized": len(opt_ok), "failed": sum(1 for e in opt_evs if not e["ok"]), "saved_tokens": opt_saved_tok, "saved_usd": opt_saved_usd},
+            "fswarm": {"events": len(fs_ext_ok), "short_clean": fs_short_clean, "saved_tokens": fs_saved_tok, "saved_usd": fs_saved_usd, "estimated": fs_exact_cnt == 0 and fs_est_cnt > 0},
+            "optimizer": {
+                "events": len(opt_evs), "optimized": len(opt_ok), "rejected_no_gain": len(opt_rejected),
+                "failed": len(opt_failed), "saved_tokens": opt_saved_tok, "saved_usd": opt_saved_usd,
+                "total_elapsed_ms": opt_elapsed_ms, "wasted_ms": opt_wasted_ms,
+                "avg_ms": int(opt_elapsed_ms / len(opt_evs)) if opt_evs else 0,
+                "input_tokens": opt_in_tok, "output_tokens": opt_out_tok,
+                "net_char_tokens": opt_in_tok - opt_out_tok,
+                "roi_positive": opt_saved_tok > 0 and opt_wasted_ms < opt_elapsed_ms,
+            },
             "relay_offload": {"events": len(rel_evs), "ok": len(rel_ok), "saved_tokens": rel_saved_tok, "saved_usd": rel_saved_usd},
             "vector_memory": {"hits": len(vec_hits), "nudges": len(vec_nudges), "saved_tokens": vec_saved_tok, "saved_usd": vec_saved_usd},
             "tokrim": tokrim,
@@ -195,16 +220,19 @@ def _compute_efficiency(
     cfg: dict[str, Any],
 ) -> dict[str, Any]:
     dispatch = [e for e in events if e["action"] in ("dispatch", "legacy_log_error")]
+    measured_events = [e for e in events if e["action"] != "legacy_log_error"]
+    unmeasured_err_cnt = sum(1 for e in events if e["action"] == "legacy_log_error" and int(e["elapsed_ms"] or 0) == 0 and int(e["wasted_ms"] or 0) == 0)
     total_events = len(events)
-    total_elapsed = sum(int(e["elapsed_ms"] or 0) for e in events)
-    total_wasted = sum(int(e["wasted_ms"] or 0) for e in events)
+    total_elapsed = sum(int(e["elapsed_ms"] or 0) for e in measured_events)
+    total_wasted = sum(int(e["wasted_ms"] or 0) for e in measured_events)
     wasted_pct = round((total_wasted / total_elapsed) * 100.0, 1) if total_elapsed > 0 else 0.0
     retries = sum(max(0, int(e["attempts_count"] or 1) - 1) for e in dispatch)
     local_leaks = sum(1 for e in dispatch if e["status"] == "fallback" or e["problem_type"] == "local_fallback_leak")
     first_try_ok_cnt = sum(1 for e in dispatch if e["ok"] and e["first_try_ok"])
     first_try_pct = round((first_try_ok_cnt / len(dispatch)) * 100.0, 1) if dispatch else 100.0
     offload_pct = float(savings["fswarm_vs_swarm"]["offload_pct"])
-    time_eff_pct = round(max(0.0, 100.0 - wasted_pct), 1)
+    unmeasured_penalty = min(35.0, unmeasured_err_cnt * 1.5)
+    time_eff_pct = round(max(0.0, 100.0 - wasted_pct - unmeasured_penalty), 1)
     low_leak_pct = round(max(0.0, 100.0 - (local_leaks / max(1, len(dispatch))) * 100.0), 1) if dispatch else 100.0
     score = round(0.30 * first_try_pct + 0.25 * offload_pct + 0.25 * time_eff_pct + 0.20 * low_leak_pct)
     score = max(0, min(100, int(score)))
@@ -307,6 +335,15 @@ def _compute_efficiency(
             "detail": "External backends failed or were skipped, forcing local AGY quota usage.",
             "metric": f"{local_leaks} leak(s)",
         })
+    opt_src = (savings.get("by_source") or {}).get("optimizer") or {}
+    if int(opt_src.get("total_elapsed_ms") or 0) >= 60_000 and int(opt_src.get("saved_tokens") or 0) <= 0:
+        insights.append({
+            "severity": "medium",
+            "code": "optimizer_negative_roi",
+            "title": "Prompt Optimizer burned latency with zero net savings",
+            "detail": f"{int(opt_src.get('total_elapsed_ms', 0) / 1000)}s elapsed across {opt_src.get('events', 0)} calls ({opt_src.get('rejected_no_gain', 0)} rejected).",
+            "metric": f"{opt_src.get('avg_ms', 0)}ms avg",
+        })
     if not insights and dispatch:
         insights.append({
             "severity": "info",
@@ -328,6 +365,7 @@ def _compute_efficiency(
         "summary": {
             "total_events": total_events,
             "dispatch_events": len(dispatch),
+            "unmeasured_error_events": unmeasured_err_cnt,
             "total_elapsed_ms": total_elapsed,
             "total_wasted_ms": total_wasted,
             "wasted_time_pct": wasted_pct,
@@ -384,6 +422,28 @@ def compute_stats(
         savings["totals"]["external_excluded_due_to_filter"] = True
     errors = _compute_errors(events)
     efficiency = _compute_efficiency(events, savings, cfg)
+    pg_enabled = bool(tcfg.get("pg_sync", True))
+    try:
+        from telemetry_store import fetch_unsynced_events
+        from vector_client import load_config as _load_vec_cfg
+
+        pg_configured = bool(_load_vec_cfg().is_db_configured)
+        unsynced = len(fetch_unsynced_events(limit=500))
+    except Exception:
+        pg_configured = False
+        unsynced = 0
+    pg_status = (
+        "disabled" if not pg_enabled
+        else ("not_configured" if not pg_configured else ("synced" if unsynced == 0 else "pending"))
+    )
+    if pg_status == "not_configured":
+        efficiency["insights"].append({
+            "severity": "info",
+            "code": "pg_sync_not_configured",
+            "title": "PG telemetry sync enabled but DB not configured",
+            "detail": f"{unsynced} event(s) remain local in SQLite.",
+            "metric": "pg_not_configured",
+        })
     return {
         "ok": True,
         "view": view or "all",
@@ -397,6 +457,7 @@ def compute_stats(
             "mode": mode,
             "include_external": inc_ext,
         },
+        "pg_sync": {"enabled": pg_enabled, "configured": pg_configured, "unsynced_count": unsynced, "status": pg_status},
         "available_filters": list_distinct_filters(),
         "savings": savings,
         "errors": errors,

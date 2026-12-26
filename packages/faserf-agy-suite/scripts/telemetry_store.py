@@ -85,15 +85,25 @@ def _estimate_usd(input_tokens: int, output_tokens: int) -> float:
     return round((max(0, input_tokens) * in_rate + max(0, output_tokens) * out_rate) / 1_000_000.0, 6)
 
 
-def _redact(text: str) -> str:
+def _redact(text: str, max_chars: int = 400) -> str:
     if not text:
         return ""
     try:
         from suite_logger import redact
 
-        return redact(str(text))[:400]
+        return redact(str(text))[:max_chars]
     except Exception:
-        return str(text)[:400]
+        return str(text)[:max_chars]
+
+
+def _redact_meta(value: Any) -> Any:
+    if isinstance(value, str):
+        return _redact(value, 240)
+    if isinstance(value, dict):
+        return {str(k)[:48]: _redact_meta(v) for k, v in list(value.items())[:24]}
+    if isinstance(value, list):
+        return [_redact_meta(v) for v in value[:12]]
+    return value
 
 
 def _normalize_repo(repo: str) -> str:
@@ -180,7 +190,9 @@ def record_event(
     clean_repo = _normalize_repo(repo)
     prob = problem_type or (classify_problem(clean_err, status=status) if not ok else "")
     usd = float(saved_usd) if saved_usd is not None else _estimate_usd(saved_tokens, 0)
-    meta_str = _redact(json.dumps(meta or {}, ensure_ascii=False))[:1000] if meta else "{}"
+    meta_str = json.dumps(_redact_meta(meta), ensure_ascii=False)[:1200] if meta else "{}"
+    if len(meta_str) >= 1200:
+        meta_str = json.dumps({"truncated": True}, ensure_ascii=False)
     key = event_key or _make_key(category, action, backend, task_id, ev_ts, time.monotonic_ns(), os.getpid())
     try:
         with _WRITE_LOCK:
@@ -265,13 +277,15 @@ def record_fswarm_run(summary: dict[str, Any], *, category: str = "fswarm") -> i
             saved_tokens = in_tok + out_tok + _NATIVE_SWARM_OVERHEAD_TOKENS
             saved_usd = _estimate_usd(in_tok + _NATIVE_SWARM_OVERHEAD_TOKENS, out_tok)
         ek = _make_key(category, ts, mode, task_id, backend, status)
+        out_str = str(res.get("output") or "")
+        short_clean = ok and len(out_str.strip()) <= 64 and "no findings" in out_str.lower()
         if record_event(
             category=category, action="dispatch", backend=backend, status=status, problem_type=prob,
             mode=mode, repo=repo, task_id=task_id, ok=ok, attempts_count=max(1, len(attempts)),
             first_try_ok=ok and len(failed_atts) == 0, elapsed_ms=elapsed_ms, wasted_ms=wasted_ms,
             input_tokens=in_tok, output_tokens=out_tok, saved_tokens=saved_tokens, saved_usd=saved_usd,
             is_estimated=not exact, error_msg="" if ok else last_err,
-            meta={"attempts": [{"b": a.get("backend"), "ok": a.get("ok"), "ms": a.get("elapsed_ms"), "sk": a.get("skipped")} for a in attempts[:6]]},
+            meta={"attempts": [{"b": a.get("backend"), "ok": a.get("ok"), "ms": a.get("elapsed_ms"), "sk": a.get("skipped")} for a in attempts[:6]], "short_clean": short_clean, "out_chars": len(out_str)},
             ts=ts, event_key=ek,
         ):
             recorded += 1
@@ -453,16 +467,18 @@ def mark_events_synced(event_keys: list[str]) -> int:
         return 0
 
 
-def reset_telemetry() -> dict[str, Any]:
-    """Delete all stored telemetry events and reset backfill state."""
+def reset_telemetry(*, mark_backfilled: bool = False) -> dict[str, Any]:
+    """Delete all stored telemetry events; optionally skip legacy re-backfill."""
     with _WRITE_LOCK:
         conn = _connect()
         try:
             cnt = int(conn.execute("SELECT COUNT(*) FROM telemetry_events").fetchone()[0])
             conn.execute("DELETE FROM telemetry_events")
             conn.execute("DELETE FROM telemetry_meta")
+            if mark_backfilled:
+                conn.execute("INSERT OR REPLACE INTO telemetry_meta(key, value) VALUES('legacy_backfill_v1', '1')")
             conn.commit()
-            return {"ok": True, "deleted": cnt}
+            return {"ok": True, "deleted": cnt, "marked_backfilled": mark_backfilled}
         finally:
             conn.close()
 

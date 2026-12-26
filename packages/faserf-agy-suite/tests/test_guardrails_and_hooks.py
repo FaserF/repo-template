@@ -144,3 +144,12 @@ def test_session_start_surfaces_workspace_project_and_backlog(tmp_path: Path, mo
     assert "[PROJECT BRIEF STALE] 1 key file(s)" in notices
     assert "[LOCAL PROJECT BRIEF]" in notices
     assert "[LOCAL BACKLOG] 1 open item(s)" in notices
+
+
+def test_post_tool_audit_test_detection_strict() -> None:
+    assert hook_post_tool_audit.is_test_command("pytest -q tests/") is True
+    assert hook_post_tool_audit.is_test_command("cd /repo && tkr ruff check src") is True
+    assert hook_post_tool_audit.is_test_command("echo '=== PYTEST ==='") is False
+    assert hook_post_tool_audit.is_test_command("ls -la node_modules/.bin/vitest") is False
+    assert hook_post_tool_audit.is_test_command("grep -rn 'ruff check' src/") is False
+

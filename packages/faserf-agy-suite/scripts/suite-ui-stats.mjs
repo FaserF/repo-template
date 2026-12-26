@@ -50,7 +50,7 @@ export function createStatsHelpers(esc) {
       ["fswarm vs. swarm", Number(src.fswarm?.saved_tokens || 0), src.fswarm?.saved_usd || 0, `${src.fswarm?.events || 0} ext`],
       ["tokrim (CLI)", Number(src.tokrim?.est_tokens_saved || 0), src.tokrim?.est_usd_saved || 0, src.tokrim?.available ? `${src.tokrim.runs} runs · ${src.tokrim.saved_pct}%` : "n/a"],
       ["context-tui", Number(src.context_tui?.est_tokens_saved || 0), src.context_tui?.est_usd_saved || 0, src.context_tui?.available ? `${src.context_tui.sessions_count} sess` : "n/a"],
-      ["Prompt Optimizer", Number(src.optimizer?.saved_tokens || 0), src.optimizer?.saved_usd || 0, `${src.optimizer?.optimized || 0} ok`],
+      ["Prompt Optimizer", Number(src.optimizer?.saved_tokens || 0), src.optimizer?.saved_usd || 0, `${src.optimizer?.optimized || 0} ok · ${src.optimizer?.rejected_no_gain || 0} rej · ${fmtMs(src.optimizer?.total_elapsed_ms)}`],
       ["Relay / Offload", Number(src.relay_offload?.saved_tokens || 0), src.relay_offload?.saved_usd || 0, `${src.relay_offload?.ok || 0} ok`],
       ["Vector Memory", Number(src.vector_memory?.saved_tokens || 0), src.vector_memory?.saved_usd || 0, `${src.vector_memory?.hits || 0} hits`],
     ];
@@ -72,10 +72,12 @@ export function createStatsHelpers(esc) {
     const err = stats.errors || {};
     const ins = (eff.insights || []).slice(0, 3);
     const quotaTxt = tot.est_quota_pct_saved != null ? ` · ~${tot.est_quota_pct_saved}% quota` : "";
+    const pg = stats.pg_sync || {};
+    const pgTxt = pg.status ? ` · PG: ${pg.status}${pg.unsynced_count ? ` (${pg.unsynced_count})` : ""}` : "";
     return `${bar}
     <div class="kpi-grid">
       <div class="kpi faserf-glass-refractive"><span class="muted">Efficiency Score</span><strong class="faserf-num">${eff.score ?? 0}/100 <span class="pill ${gradeClass(eff.score ?? 0)}">${esc(eff.grade || "C")}</span></strong></div>
-      <div class="kpi faserf-glass-refractive"><span class="muted">Total Saved (${esc(filters.range)})</span><strong class="faserf-num">~${fmtTok(tot.total_saved_tokens)}</strong><span class="muted">${fmtUsd(tot.total_saved_usd)}${esc(quotaTxt)}</span></div>
+      <div class="kpi faserf-glass-refractive"><span class="muted">Total Saved (${esc(filters.range)})</span><strong class="faserf-num">~${fmtTok(tot.total_saved_tokens)}</strong><span class="muted">${fmtUsd(tot.total_saved_usd)}${esc(quotaTxt)}${esc(pgTxt)}</span></div>
       <div class="kpi faserf-glass-refractive"><span class="muted">fswarm Offload</span><strong class="faserf-num">${fs.offload_pct ?? 0}%</strong><span class="muted">${fs.fswarm_external_ok ?? 0}/${fs.fswarm_total_tasks ?? 0} tasks</span></div>
       <div class="kpi faserf-glass-refractive"><span class="muted">Swarm Problems</span><strong class="faserf-num">${err.total_problems ?? 0}</strong><span class="muted">${fmtMs(err.total_wasted_ms)} wasted</span></div>
     </div>
@@ -105,7 +107,7 @@ export function createStatsHelpers(esc) {
       <div class="row"><strong>fswarm vs. Native AGY Swarm (${esc(filters.range)})</strong><span class="pill ${gradeClass(eff.score ?? 0)}">Score ${eff.score ?? 0} (${esc(eff.grade || "C")})</span></div>
       <div class="kpi-grid" style="margin-top:6px;margin-bottom:4px">
         <div class="kpi"><span class="muted">External Offloaded</span><strong class="faserf-num">${fs.fswarm_external_ok ?? 0}/${fs.fswarm_total_tasks ?? 0} (${fs.offload_pct ?? 0}%)</strong><span class="muted">~${fmtTok(fs.fswarm_saved_tokens)} saved (${fmtUsd(fs.fswarm_saved_usd)})</span></div>
-        <div class="kpi"><span class="muted">Native Swarm Transcripts</span><strong class="faserf-num">${fs.native_swarm_transcript_calls ?? 0} calls</strong><span class="muted">${fs.native_swarm_workers ?? 0} workers · ${fmtTok(fs.native_swarm_tokens)} tok</span></div>
+        <div class="kpi"><span class="muted">Swarm / Subagents</span><strong class="faserf-num">${fs.native_swarm_only_calls ?? 0} / ${fs.subagent_calls ?? 0}</strong><span class="muted">${fs.native_swarm_workers ?? 0} workers · ${fmtTok(fs.native_swarm_tokens)} tok</span></div>
         <div class="kpi"><span class="muted">Wasted / Fallbacks</span><strong class="faserf-num">${eff.summary?.wasted_time_pct ?? 0}%</strong><span class="muted">${fmtMs(eff.summary?.total_wasted_ms)} · ${fs.fswarm_local_fallbacks ?? 0} leak(s)</span></div>
       </div>
       <div class="muted">1st-try: ${comp.first_attempt_success_pct ?? 0}% · Offload: ${comp.offload_pct ?? 0}% · TimeEff: ${comp.time_efficiency_pct ?? 0}% · LowLeak: ${comp.low_leak_pct ?? 0}% · ${esc(fs.comparison_note || "")}</div>
