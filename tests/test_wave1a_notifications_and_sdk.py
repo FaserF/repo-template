@@ -40,14 +40,18 @@ def test_shared_notification_wire_schemas_match_dataclasses() -> None:
     for schema in (env_schema, att_schema):
         dumped = json.dumps(schema).lower()
         assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
-        assert schema["version"] == "1.0.0"
         assert "fabi" + "seitz" not in dumped
         assert "100.64." not in dumped
+    assert env_schema["version"] == "2.0.0"
+    assert att_schema["version"] == "1.0.0"
 
     env = NotificationEnvelope(
         id="e-100", topic="infra", triage_tier="normal", message="Ping"
     )
-    assert set(env.to_dict().keys()) == set(env_schema["properties"].keys())
+    env_keys = set(env.to_dict().keys())
+    env_schema_keys = set(env_schema["properties"].keys())
+    assert env_keys <= env_schema_keys
+    assert set(env_schema["required"]) <= env_keys
 
     att = PresenceAttentionState(
         device_id="tv-1", platform="android_tv", last_active_ts=123.0

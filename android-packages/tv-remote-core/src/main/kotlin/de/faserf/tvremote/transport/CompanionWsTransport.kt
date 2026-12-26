@@ -23,7 +23,7 @@ fun interface MqttFallbackBridge {
 
 /**
  * Low-latency (<5 ms LAN) Companion WebSocket + REST transport (`_faserf-tv._tcp` on port 8765).
- * Aligns strictly with `TvCompanionServer.kt` (`/ws`, `/ws/cast`, `POST /api/v1/pair`, `/api/v1/*`).
+ * Aligns strictly with `TvCompanionServer.kt` (`/ws`, `/ws/cast`, `POST /api/v1/pair`, and `/api/v1/` endpoints).
  */
 class CompanionWsTransport(
     override val host: String,
