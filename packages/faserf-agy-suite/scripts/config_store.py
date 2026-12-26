@@ -81,6 +81,7 @@ def default_config() -> dict[str, Any]:
                 "agx_status_tool": "",
                 "agx_cancel_tool": "",
                 "agx_model": "neon",
+                "agx_effort": "high",
                 "agx_feature_mode": "chat",
                 "agx_model_ladder": ["neon", "helium", "auto"],
                 "quality_guard": True,
@@ -129,6 +130,7 @@ def default_config() -> dict[str, Any]:
                 "model_hotswap_on_quota": True,
                 "live_adapters": {
                     "ha": {"ssh_host": "", "backup_tool": "", "check_config_tool": "", "restart_tool": "", "allow_live_restart": False},
+                    "ha_dev": {"ssh_host": "", "config_dir": "", "container_name": "", "url": "", "check_config_tool": "", "logs_tool": "", "prod_ssh_host": "", "allow_deploy_reload": False},
                     "jellyfin": {"ssh_host": "", "plugin_dir": "", "info_tool": "", "libraries_tool": "", "sessions_tool": "", "restart_tool": "", "allow_deploy_restart": False},
                     "seerr": {"status_tool": ""},
                     "android": {"adb_host": "", "adb_tool": "", "package_id": "", "apk_build_cmd": "", "allow_install_smoke": False},

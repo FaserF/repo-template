@@ -157,4 +157,24 @@ def handle_workflow_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any] 
             res = check_for_updates(force=(action == "check"))
         return _ok_resp(f"Update check ({action}): available={res.get('update_available', False)}", res)
 
+    if name == "suite_swarm_review_fleet":
+        from swarm_review_fleet import (
+            load_ledger,
+            plan_fleet_review,
+            render_ledger_markdown,
+        )
+        action = str(args.get("action") or "plan").lower()
+        if action in ("status", "render"):
+            ledger = load_ledger(str(args.get("ledger_path") or "ha-integrations-audit-ledger.json"))
+            text = render_ledger_markdown(ledger) if action == "render" else f"Ledger repos: {len(ledger.get('repos') or {})}"
+            return _ok_resp(text, ledger)
+        res = plan_fleet_review(
+            str(args.get("manifest") or "fleet.yml"),
+            str(args.get("repos_root") or ".."),
+            archetype=str(args.get("archetype") or "ha-integration"),
+            include_forks=bool(args.get("include_forks", False)),
+            wave_size=int(args.get("wave_size") or 5),
+        )
+        return _ok_resp(f"Fleet review plan: {res['total_repos']} repos in {len(res['waves'])} waves", res)
+
     return None

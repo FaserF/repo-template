@@ -16,6 +16,8 @@ Run `/swarm-review` to analyze, plan, fix, harden CI/test coverage, verify, and 
   python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" review plan [repo_path] --pillars all --mode autopilot
   python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" review run [repo_path] --pillars all --mode audit-only --format markdown
   python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" review pane --conv-id <conv-id> --repo [repo_path]
+  python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" review fleet plan --manifest fleet.yml --repos-root .. --archetype ha-integration --wave-size 5 --init-ledger ledger.json
+  python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" review fleet status --ledger ledger.json --format markdown
   python3 "${PLUGIN_ROOT}/scripts/suite_cli.py" mcphub call <tool_name> '{}'
   ```
 
@@ -43,7 +45,8 @@ Auto-selected by repository archetype (`modules.swarm_review.auto_select_by_arch
 6. **`ci-tests-coverage`** — Dec 2026 CI invariants (`checkout@v7`, `setup-python@v7`, `setup-node@v7`, `github-script@v9`, SHA-pinning, `timeout-minutes` on non-caller jobs, `cancel-in-progress`), coverage measurement (`pytest --cov` / `vitest --coverage` / `dotnet test`), Playwright E2E readiness for `web/`/`demo-site/`, and missing unit/regression tests.
 7. **`efficiency-power`** — CPU/RAM/I/O efficiency, polling intervals, HTTP ETag/caching, debouncing/batching, bundle sizes, Android battery/wake-lock/Doze, HA recorder/standby/energy optimization, token efficiency.
 8. **`ha-live-ops`** *(auto for `ha-config`)* — Backup-First via configured `backup_tool`, live inspection via SSH/MCPHub (system, logs, repairs, add-ons, automations, notifications, dashboards, power savings), safe YAML fixes + `ha core check`.
-9. **`jellyfin-live-ops`** *(auto for `jellyfin-plugin`)* — Live Jellyfin/Seerr diagnostics (ABI, plugins, libraries, sessions, logs), async `.Result`/`.Wait()` safety, `.NET` build/test, optional DLL deploy + server restart + post-restart log verification.
+9. **`ha-integration-live-ops`** *(auto for `ha-integration`)* — Correlate read-only HA Prod logs/repairs with code; audit HACS/`manifest.json` (`quality_scale`, `iot_class`, `integration_type`), EN+DE translation parity & clear `data_description` tooltips, HA 2026.12+ `UpdateFailedUnreachable`/`runtime_data`/`async_step_reconfigure`/`diagnostics.py` redaction, blocking event-loop I/O, and batched HA Dev deploy/reload/log smoke verification (`live_adapters.ha_dev`).
+10. **`jellyfin-live-ops`** *(auto for `jellyfin-plugin`)* — Live Jellyfin/Seerr diagnostics (ABI, plugins, libraries, sessions, logs), async `.Result`/`.Wait()` safety, `.NET` build/test, optional DLL deploy + server restart + post-restart log verification.
 
 > **Commit Rule:** Commit atomically as `faserf-hermes-agent[bot]` after **every completed subtask** before starting the next pillar or repo.
 

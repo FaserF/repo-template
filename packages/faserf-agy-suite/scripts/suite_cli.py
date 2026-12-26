@@ -190,6 +190,42 @@ def main(argv: list[str] | None = None) -> int:
             _print_json(dispatch_fswarm(args.goal, subtasks=subtasks_parsed, dry_run=args.dry_run, approved=args.approved, force_mode=args.mode, repo=args.repo, timeout_s=args.timeout, strict_zero_host=True if args.strict_zero_host else None))
         return 0
     if args.cmd == "review":
+        if args.action == "fleet":
+            from swarm_review_fleet import (
+                init_ledger,
+                load_ledger,
+                plan_fleet_review,
+                render_ledger_markdown,
+                update_ledger_entry,
+            )
+            if args.fleet_action == "plan":
+                repo_list = [r.strip() for r in args.repos.split(",") if r.strip()] or None
+                res = plan_fleet_review(args.manifest, args.repos_root, archetype=args.archetype, include_forks=args.include_forks, wave_size=args.wave_size, repos=repo_list, scan=not args.no_scan)
+                if args.init_ledger:
+                    init_ledger(args.init_ledger, res)
+                _print_json(res)
+                return 0
+            if args.fleet_action == "status":
+                ledger = load_ledger(args.ledger)
+                print(render_ledger_markdown(ledger)) if args.format == "markdown" else _print_json(ledger)
+                return 0
+            if args.fleet_action == "render":
+                md = render_ledger_markdown(load_ledger(args.ledger))
+                if args.out:
+                    Path(args.out).write_text(md, encoding="utf-8")
+                    _print_json({"ok": True, "out": args.out})
+                else:
+                    print(md)
+                return 0
+            entry = update_ledger_entry(
+                args.ledger, args.repo,
+                status=args.status or None, notes=args.notes or None,
+                commits=[args.commit] if args.commit else None,
+                ha_dev_verified=True if args.ha_dev_verified else None,
+                playwright_checked=True if args.playwright_checked else None,
+            )
+            _print_json({"ok": True, "entry": entry})
+            return 0
         if args.action == "pane":
             from swarm_pane import build_swarm_pane_plan, write_swarm_pane_plan
             plan = plan_swarm_review(args.repo, pillars="all")["swarm_pane_plan"]

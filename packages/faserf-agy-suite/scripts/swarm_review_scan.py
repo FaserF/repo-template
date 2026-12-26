@@ -13,6 +13,7 @@ from swarm_review_context import (
     iter_balanced_repo_files,
 )
 from swarm_review_deep_checks import run_deep_checks
+from swarm_review_ha_checks import has_ha_custom_ui
 from swarm_review_profiles import (
     ALL_PILLARS,
     IGNORE_DIRS,
@@ -79,6 +80,7 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
         any((root / d).is_dir() for d in ("frontend", "web", "ui"))
         or (root / "packages" / "faserf-agy-suite" / "ui").is_dir()
         or ext_type == "android-app"
+        or (has_ha and has_ha_custom_ui(root))
         or any(
             (p.parent.name == "Configuration" and p.suffix.lower() == ".html")
             or ("compose" in p.relative_to(root).parts and p.suffix.lower() == ".kt")
