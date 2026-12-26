@@ -57,7 +57,14 @@ jobs:
           path: _repo_template
           sparse-checkout: packages/faserf-agy-suite/scripts
 
-      - name: Setup Python (3.14)
+      - name: Set up Python 3.15
+        id: py315
+        continue-on-error: true
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Set up Python 3.14 (fallback)
+        if: steps.py315.outcome != 'success'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"

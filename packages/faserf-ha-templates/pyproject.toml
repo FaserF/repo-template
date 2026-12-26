@@ -8,7 +8,7 @@ version = "11.1.0"
 description = "Reusable base classes for FaserF Home Assistant integrations (coordinator, config flow, diagnostics, update, addon client)"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 dependencies = ["faserf-update-core>=11.0.0"]
 
 [project.optional-dependencies]

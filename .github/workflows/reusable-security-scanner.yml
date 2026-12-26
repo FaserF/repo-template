@@ -86,8 +86,16 @@ jobs:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           fetch-depth: ${{ inputs.mode == 'diff' && 2 || 0 }}
 
-      - name: Setup Python (3.14 default, 3.15 optional)
+      - name: Set up Python 3.15
+        id: py315
         if: steps.gate.outputs.should_run != 'false'
+        continue-on-error: true
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+
+      - name: Set up Python 3.14 (fallback)
+        if: steps.gate.outputs.should_run != 'false' && steps.py315.outcome != 'success'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"

@@ -8,7 +8,7 @@ version = "11.1.0"
 description = "Standardized auth, HA Supervisor discovery, and terminal bridge helpers for FaserF Home Assistant Add-ons"
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 dependencies = ["faserf-update-core>=11.0.0"]
 
 [project.optional-dependencies]

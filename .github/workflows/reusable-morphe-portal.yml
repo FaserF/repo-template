@@ -80,7 +80,14 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/target-repo/templates/morphe-portal" "$GITHUB_WORKSPACE/template-repo/templates/morphe-portal"
           ln -s "$GITHUB_WORKSPACE/target-repo/scripts/generate_morphe_portal.py" "$GITHUB_WORKSPACE/template-repo/scripts/generate_morphe_portal.py"
 
-      - name: Setup Python
+      - name: Set up Python 3.15
+        id: py315
+        continue-on-error: true
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Set up Python 3.14 (fallback)
+        if: steps.py315.outcome != 'success'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"

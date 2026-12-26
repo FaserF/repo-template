@@ -1,11 +1,11 @@
 name: "Setup Python (Auto)"
-description: "Configures Python cleanly with 3.14 default (or requested version with 3.14 fallback) and optional pip caching."
+description: "Configures Python cleanly with 3.15 default (and automatic 3.14 fallback) and optional pip caching."
 
 inputs:
   python_version:
     description: "Preferred Python version"
     required: false
-    default: "3.14"
+    default: "3.15"
   enable_cache:
     description: "Enable pip cache when dependency manifests exist"
     required: false
