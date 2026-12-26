@@ -118,10 +118,11 @@ jobs:
         run: |
           STATS_SCRIPT="scripts/collect_stats.py"
           if [ ! -f "$STATS_SCRIPT" ]; then
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/stats_meta.py" -o /tmp/stats_meta.py
             STATS_SCRIPT="/tmp/collect_stats.py"
           fi
-          python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
+          PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
 
       - name: Upload Project Statistics Artifact
         if: inputs.refresh_stats == true && hashFiles('stats.json') != ''

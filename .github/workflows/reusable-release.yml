@@ -352,8 +352,8 @@ jobs:
         env: { TPL_REF: "${{ inputs.template_ref || 'v11' }}" }
         shell: bash
         run: |
-          STATS_SCRIPT="scripts/collect_stats.py"; [ -f "$STATS_SCRIPT" ] || { curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py; STATS_SCRIPT="/tmp/collect_stats.py"; }
-          python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
+          STATS_SCRIPT="scripts/collect_stats.py"; [ -f "$STATS_SCRIPT" ] || { curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/collect_stats.py" -o /tmp/collect_stats.py; curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/stats_meta.py" -o /tmp/stats_meta.py; STATS_SCRIPT="/tmp/collect_stats.py"; }
+          PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps
       - name: Combine All Release Artifacts
         id: all-assets
         if: steps.meta.outputs.skip_release != 'true'

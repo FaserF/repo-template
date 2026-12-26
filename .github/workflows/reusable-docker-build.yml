@@ -162,10 +162,15 @@ jobs:
         run: |
           STATS_SCRIPT="scripts/collect_stats.py"
           if [ ! -f "$STATS_SCRIPT" ]; then
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/stats_meta.py" -o /tmp/stats_meta.py
             STATS_SCRIPT="/tmp/collect_stats.py"
           fi
-          python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
+          if [ -f .github/stats-config.json ]; then
+            PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps
+          else
+            PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
+          fi
 
       - name: Build and Push Docker Image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
