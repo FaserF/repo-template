@@ -13,7 +13,7 @@ import subprocess
 import sys
 import urllib.request
 
-__version__ = "11.4.0"
+__version__ = "12.0.4"
 
 
 def _run(cmd: list[str], cwd: pathlib.Path | None = None, check: bool = True) -> int:
@@ -413,7 +413,8 @@ def main() -> int:
                 _run(["bash", "-c", extra])
 
         health_url = os.environ.get("API_HEALTH_URL", "")
-        if tier != "short" and health_url:
+        container_e2e = os.environ.get("CONTAINER_E2E", "").lower() == "true"
+        if tier != "short" and health_url and not container_e2e:
             smoke = pathlib.Path("scripts/test_api_smoke.py")
             if not smoke.is_file():
                 smoke = pathlib.Path("/tmp/test_api_smoke.py")

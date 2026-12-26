@@ -197,7 +197,7 @@ class DvrMetadataPersonPluginsTest {
                     """{"healthy":true,"version":"2.0.0","liveTvChannelCount":12,"aiSearchEnabled":true}""",
                 )
                 request.path == "/StreamHub/LiveTv/playlist.m3u" -> MockResponse().setBody("#EXTM3U\n#EXTINF:-1,Test\nhttp://s/1")
-                request.path == "/EmbyJellyfin/Status" -> MockResponse().setBody(
+                request.path == "/api/embyPlugin/status" -> MockResponse().setBody(
                     """{"healthy":true,"version":"0.9.0","pairedServers":2,"syncedItems":400}""",
                 )
                 request.path == "/EmbyJellyfin/Score" && request.method == "POST" -> MockResponse().setBody(

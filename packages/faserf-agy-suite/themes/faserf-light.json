@@ -5,8 +5,8 @@
   "seeds": {
     "background": "#fafafa",
     "foreground": "#09090b",
-    "primary": "#4873de",
-    "primaryForeground": "#010203",
+    "primary": "#284eb5",
+    "primaryForeground": "#fafcff",
     "codeForeground": "#006460",
     "sidebar": "#ffffff",
     "card": "#ffffff",

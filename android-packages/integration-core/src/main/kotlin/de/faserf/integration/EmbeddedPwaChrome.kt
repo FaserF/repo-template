@@ -160,6 +160,11 @@ fun EmbeddedPwaChrome(
                         webViewRef = this
                     }
                 },
+                onRelease = { view ->
+                    view.stopLoading()
+                    view.destroy()
+                    webViewRef = null
+                },
             )
         }
     }

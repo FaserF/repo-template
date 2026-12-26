@@ -73,7 +73,7 @@ permissions:
   packages: read
 
 concurrency:
-  group: reusable-ui-audit-${{ github.workflow }}-${{ github.ref }}
+  group: reusable-ui-audit-${{ github.workflow }}-${{ github.ref }}-${{ inputs.working_dir }}-${{ inputs.dist_dir }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 jobs:

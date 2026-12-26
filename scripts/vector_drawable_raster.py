@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from PIL import Image as PILImage
 
-__version__ = "11.4.0"
+__version__ = "12.0.4"
 
 ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
 _TOKEN_RE = re.compile(

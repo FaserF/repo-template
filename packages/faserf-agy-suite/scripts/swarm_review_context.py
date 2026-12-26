@@ -149,6 +149,19 @@ def detect_monorepo_details(root: Path, files: list[Path]) -> dict[str, Any]:
             subprojects[d] = "node/web"
             verify_cmds.extend(_read_npm_verify_cmds(d, pkg))
 
+    # Detect depth-1 Node proxy/service subprojects (e.g. consumet-proxy/) with runnable scripts
+    try:
+        top_dirs = sorted(p for p in root.iterdir() if p.is_dir() and p.name not in IGNORE_DIRS and p.name not in _SUBPROJECT_WEB_DIRS and not p.name.startswith("."))
+    except OSError:
+        top_dirs = []
+    for sub in top_dirs:
+        pkg = sub / "package.json"
+        if pkg.is_file():
+            npm_cmds = _read_npm_verify_cmds(sub.name, pkg)
+            if npm_cmds:
+                subprojects[sub.name] = "node/proxy"
+                verify_cmds.extend(npm_cmds)
+
     for d in _SUBPROJECT_PY_DIRS:
         sub = root / d
         if sub.is_dir() and ((sub / "pyproject.toml").is_file() or any(sub.rglob("*.py"))):

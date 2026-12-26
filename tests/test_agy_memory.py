@@ -155,7 +155,9 @@ def test_hooks_fail_open_with_valid_protojson(tmp_path: Path) -> None:
         env=env,
         check=True,
     )
-    assert json.loads(pre.stdout) == {"terminationBehavior": ""}
+    pre_out = json.loads(pre.stdout)
+    assert isinstance(pre_out, dict)
+    assert pre_out.get("terminationBehavior") == ""
 
     nudge = subprocess.run(
         [sys.executable, str(SCRIPTS_DIR / "hook_pre_tool_nudge.py")],

@@ -13,7 +13,7 @@ import java.io.InputStream
 import java.net.URLEncoder
 
 /**
- * REST fast-path client matching `TvCompanionServer.kt` `/api/v1/<route>` routes on port `:8765`.
+ * REST fast-path client matching `TvCompanionServer.kt` `/api/v1/` routes on port `:8765`.
  */
 internal class CompanionRestClient(
     private val host: String,

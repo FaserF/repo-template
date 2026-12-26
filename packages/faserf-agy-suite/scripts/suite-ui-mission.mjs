@@ -23,12 +23,15 @@ export function createMissionHelpers(esc) {
     const up = mods.updates || {};
     const chain = (rl.fallback_chain || []).map((s) => `${s.backend}${s.model ? "/" + s.model : ""}`).join(" -> ");
     return `<div class="card faserf-glass-refractive">
-      <div class="row"><strong>Lifecycle Guardrails &amp; 3-Lens Audit</strong><span class="pill ok">v1.6</span></div>
+      <div class="row"><strong>Lifecycle Guardrails &amp; 3-Lens Audit</strong><span class="pill ok">v1.7</span></div>
       <div class="row"><span>Hooks</span><span class="actions-inline" style="flex-wrap:wrap">
         <label class="muted"><input type="checkbox" id="gr-cmd" ${gr.command_guard_enabled !== false ? "checked" : ""} /> Cmd Guard</label>
         <label class="muted"><input type="checkbox" id="gr-stop" ${gr.stop_gate_enabled !== false ? "checked" : ""} /> Stop Gate</label>
         <label class="muted"><input type="checkbox" id="gr-cmp" ${gr.compaction_watch_enabled !== false ? "checked" : ""} /> Compaction Watch</label>
         <label class="muted"><input type="checkbox" id="gr-aud" ${gr.post_tool_audit_enabled !== false ? "checked" : ""} /> PostTool Audit</label>
+        <label class="muted"><input type="checkbox" id="gr-edit" ${gr.post_edit_guard_enabled !== false ? "checked" : ""} /> Post-Edit Guard</label>
+        <label class="muted"><input type="checkbox" id="gr-pc" ${gr.pre_commit_gate_enabled !== false ? "checked" : ""} /> Pre-Commit Gate</label>
+        <label class="muted"><input type="checkbox" id="gr-413" ${gr.protocol_413_guard_enabled !== false ? "checked" : ""} /> Protocol 413</label>
       </span></div>
       <div class="row"><span>Strict Reviewer / Model Gates</span><span class="actions-inline" style="flex-wrap:wrap">
         <label class="muted"><input type="checkbox" id="gr-rev" ${gr.reviewer_gate_enabled ? "checked" : ""} /> Phase 4 Gate</label>
@@ -119,11 +122,14 @@ export function createMissionHelpers(esc) {
     cfg("gr-stop", "modules.guardrails.stop_gate_enabled", "Stop gate updated");
     cfg("gr-cmp", "modules.guardrails.compaction_watch_enabled", "Compaction watch updated");
     cfg("gr-aud", "modules.guardrails.post_tool_audit_enabled", "PostTool audit updated");
+    cfg("gr-edit", "modules.guardrails.post_edit_guard_enabled", "Post-edit guard updated");
+    cfg("gr-pc", "modules.guardrails.pre_commit_gate_enabled", "Pre-commit gate updated");
+    cfg("gr-413", "modules.guardrails.protocol_413_guard_enabled", "Protocol 413 guard updated");
     cfg("gr-rev", "modules.guardrails.reviewer_gate_enabled", "Reviewer gate updated");
     cfg("gr-mod", "modules.guardrails.require_explicit_swarm_model", "Explicit swarm model rule updated");
     cfg("gr-kb", "modules.guardrails.compaction_threshold_kb", "Compaction KB updated", (e) => Number(e.target.value));
     cfg("up-en", "modules.updates.enabled", "Update alerts updated");
-    on("btn-up-chk", "click", (e) => withBusy(e.currentTarget, async () => { const r = await bridge.callServerTool("suite_update_check", { action: "check" }); const s = r?.structuredContent; toast(s?.update_available ? `Update v${s.latest} available!` : `Up to date (v${s?.current || "1.6.0"})`); }));
+    on("btn-up-chk", "click", (e) => withBusy(e.currentTarget, async () => { const r = await bridge.callServerTool("suite_update_check", { action: "check" }); const s = r?.structuredContent; toast(s?.update_available ? `Update v${s.latest} available!` : `Up to date (v${s?.current || "1.7.0"})`); }));
     on("mc-src", "change", (e) => setFilter("source", e.target.value));
     on("mc-q", "input", (e) => setFilter("q", e.target.value));
     c.querySelectorAll("[data-wt-diff]").forEach((b) => b.addEventListener("click", (e) => withBusy(e.currentTarget, async () => { const r = await bridge.callServerTool("suite_worktree_manage", { action: "diff", worker_id: b.dataset.wtDiff }); if (r?.structuredContent) setDiff(r.structuredContent); })));

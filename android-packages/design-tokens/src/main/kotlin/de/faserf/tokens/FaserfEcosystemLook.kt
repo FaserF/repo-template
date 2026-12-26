@@ -294,8 +294,14 @@ object FaserfLookThemeParser {
         val surface = parseHexArgb(map["surface"] as? String, fallback.surface)
         val surfaceElevated = parseHexArgb(map["surfaceElevated"] as? String, fallback.surfaceElevated)
         val accent = parseHexArgb(map["accent"] as? String, fallback.accent)
-        val text = FaserfContrastChecker.ensureContrast(parseHexArgb(map["text"] as? String, fallback.text), bg)
-        val textMuted = FaserfContrastChecker.ensureContrast(parseHexArgb(map["textMuted"] as? String, fallback.textMuted), surface)
+        val text = FaserfContrastChecker.ensureContrast(
+            FaserfContrastChecker.ensureContrast(parseHexArgb(map["text"] as? String, fallback.text), bg),
+            surface,
+        )
+        val textMuted = FaserfContrastChecker.ensureContrast(
+            FaserfContrastChecker.ensureContrast(parseHexArgb(map["textMuted"] as? String, fallback.textMuted), surface),
+            bg,
+        )
         val onAccent = FaserfContrastChecker.ensureContrast(
             parseHexArgb(map["onAccent"] as? String, FaserfContrastChecker.bestForegroundFor(accent)),
             accent,

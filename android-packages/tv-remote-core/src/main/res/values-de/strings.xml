@@ -146,4 +146,17 @@
     <string name="tvr_use_list">Liste verwenden</string>
     <string name="tvr_who_has_access">Wer hat Zugriff (adb_keys)</string>
     <string name="tvr_wireless_pairing">WLAN-Debugging-Kopplung (6-stellige PIN)</string>
+    <string name="tvr_edit">Bearbeiten</string>
+    <string name="tvr_wol">WoL</string>
+    <string name="tvr_forget">Vergessen</string>
+    <string name="tvr_connect_ip_port">IP:Port verbinden</string>
+    <string name="tvr_pair_companion_pin">:8765 PIN koppeln</string>
+    <string name="tvr_upload">Hochladen</string>
+    <string name="tvr_play_media_hub">Auf TV abspielen (Media Hub)</string>
+    <string name="tvr_open_vlc">Mit VLC öffnen</string>
+    <string name="tvr_top_apps_header">Top-Apps (CPU / RAM / Netz)</string>
+    <string name="tvr_install_set_default_home">Installieren &amp; als Standard-Launcher setzen</string>
+    <string name="tvr_stop">Stopp</string>
+    <string name="tvr_copy">Kopieren</string>
+    <string name="tvr_report_issue">Problem melden</string>
 </resources>

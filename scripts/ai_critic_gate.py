@@ -31,7 +31,7 @@ else:
     )
     from check_file_line_limit import check_paths as check_line_limits
 
-__version__ = "11.4.0"
+__version__ = "12.0.4"
 
 MAX_FILE_LINES = 500
 SOURCE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go"}
@@ -267,7 +267,7 @@ def run_programmatic_checks(
             if not pkg_path.is_file():
                 continue
             pkg_dir = pkg_path.parent
-            if rel_dir != "." and not (pkg_dir / "node_modules").is_dir():
+            if not (pkg_dir / "node_modules").is_dir():
                 continue
             pkg = json.loads(pkg_path.read_text(encoding="utf-8"))
             scripts = pkg.get("scripts") or {}

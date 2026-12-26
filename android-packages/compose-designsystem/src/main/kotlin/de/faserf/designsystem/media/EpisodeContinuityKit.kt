@@ -19,11 +19,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Semantic colors shared by [EpisodeContinuityBadge] and [EpisodeContinuityCallout].
+ * Semantic colors and subtle cover-integrated formatting shared by
+ * [EpisodeContinuityBadge] and [EpisodeContinuityCallout].
  */
 object EpisodeContinuityPalette {
-    val FinaleAccent = Color(0xFFF59E0B)
-    val NextSeasonAccent = Color(0xFF38BDF8)
+    val FinaleAccent = Color(0xFFE7B866)
+    val NextSeasonAccent = Color(0xFF7DD3FC)
     val FewLeftAccent = Color(0xFF94A3B8)
 
     fun accentForMilestone(milestoneName: String): Color = when (milestoneName.uppercase()) {
@@ -32,34 +33,70 @@ object EpisodeContinuityPalette {
         "FEW_LEFT_IN_SEASON" -> FewLeftAccent
         else -> NextSeasonAccent
     }
+
+    /**
+     * Shortens verbose continuity labels for subtle integration directly onto cover artwork
+     * while preserving full context inside player OSD callouts.
+     */
+    fun compactCoverLabel(milestoneName: String, rawLabel: String): String {
+        val trimmed = rawLabel.trim()
+        if (trimmed.isEmpty()) return ""
+        return when (milestoneName.uppercase()) {
+            "NEXT_IS_NEW_SEASON" -> {
+                val nextMatch = Regex("""S(\d+)""").find(trimmed)?.groupValues?.getOrNull(1)
+                if (nextMatch != null) "Finale · Next S$nextMatch" else "Finale"
+            }
+            "SEASON_FINALE" -> "Season Finale"
+            "SERIES_FINALE" -> if (trimmed.contains("Series", ignoreCase = true)) "Series Finale" else "Last Ep"
+            "FEW_LEFT_IN_SEASON" -> {
+                val count = Regex("""(\d+)""").find(trimmed)?.groupValues?.getOrNull(1)
+                if (count != null) "$count left" else trimmed
+            }
+            else -> trimmed
+        }
+    }
 }
 
 /**
- * Compact pill badge rendered on Continue Watching cards and Player OSD headers
- * for `Season Finale`, `Series Finale / Last Episode`, `Next: Season X`, and remaining-episode cues.
+ * Understated frosted tag integrated cleanly onto Continue Watching cover artwork
+ * for `Season Finale`, `Series Finale`, `Last Ep`, `Finale · Next SX`, and remaining-episode cues.
  */
 @Composable
 fun EpisodeContinuityBadge(
     milestoneName: String,
     label: String,
+    compactOnCover: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    if (label.isBlank() || milestoneName.equals("NONE", ignoreCase = true)) return
+    val displayText = if (compactOnCover) {
+        EpisodeContinuityPalette.compactCoverLabel(milestoneName, label)
+    } else {
+        label.trim()
+    }
+    if (displayText.isBlank() || milestoneName.equals("NONE", ignoreCase = true)) return
     val accent = EpisodeContinuityPalette.accentForMilestone(milestoneName)
-    val shape = RoundedCornerShape(999.dp)
+    val shape = RoundedCornerShape(6.dp)
     Text(
-        text = label,
-        color = accent,
-        fontSize = 9.5.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.2.sp,
+        text = displayText,
+        color = accent.copy(alpha = if (compactOnCover) 0.88f else 0.96f),
+        fontSize = if (compactOnCover) 8.5.sp else 9.5.sp,
+        fontWeight = if (compactOnCover) FontWeight.Medium else FontWeight.SemiBold,
+        letterSpacing = if (compactOnCover) 0.15.sp else 0.2.sp,
         maxLines = 1,
+        softWrap = false,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .clip(shape)
-            .background(Color(0xD90A101E))
-            .border(0.8.dp, accent.copy(alpha = 0.65f), shape)
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .background(Color(if (compactOnCover) 0x8F070C16 else 0xC20A101E))
+            .border(
+                width = if (compactOnCover) 0.5.dp else 0.8.dp,
+                color = accent.copy(alpha = if (compactOnCover) 0.34f else 0.55f),
+                shape = shape,
+            )
+            .padding(
+                horizontal = if (compactOnCover) 5.5.dp else 7.dp,
+                vertical = if (compactOnCover) 1.5.dp else 2.dp,
+            ),
     )
 }
 
@@ -79,17 +116,17 @@ fun EpisodeContinuityCallout(
     Row(
         modifier = modifier
             .clip(shape)
-            .background(accent.copy(alpha = 0.14f))
-            .border(0.8.dp, accent.copy(alpha = 0.45f), shape)
+            .background(accent.copy(alpha = 0.12f))
+            .border(0.6.dp, accent.copy(alpha = 0.38f), shape)
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = hint,
-            color = accent,
+            color = accent.copy(alpha = 0.94f),
             fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

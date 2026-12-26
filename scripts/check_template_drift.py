@@ -30,7 +30,7 @@ except ImportError:
         TOOLCHAIN_PROVIDED_PY_TEST_DEPS,
     )
 
-__version__ = "11.4.0"
+__version__ = "12.0.4"
 
 DOCS_URL = "https://faserf.github.io/repo-template/template_drift/"
 BOT_NAME = "faserf-hermes-agent[bot]"

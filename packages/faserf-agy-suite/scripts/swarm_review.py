@@ -53,6 +53,7 @@ def _build_surface_shards(profile: dict[str, Any], worker_prefix: str) -> list[d
     """Build strictly disjoint surface shards for deep-sharded polyglot monorepo reviews."""
     subp = profile.get("subprojects") or {}
     mc = profile.get("module_counts") or {}
+    archetypes = set(profile.get("archetypes") or [])
     shards: list[dict[str, Any]] = []
     if "app" in mc or "core" in mc:
         shards.append({"id": f"{worker_prefix}-shard-app-core", "surface": "android-app-core", "paths": [p for p in ("app/", "core/", "settings.gradle.kts", "build.gradle.kts") if p.rstrip("/") in mc or p.endswith(".kts")], "ownership": "app/, core/, root Gradle files"})
@@ -67,6 +68,34 @@ def _build_surface_shards(profile: dict[str, Any], worker_prefix: str) -> list[d
     if "desktop" in subp or any(v == "rust" for v in subp.values()):
         d_paths = ["desktop/"] if "desktop" in subp else [f"{k}/" for k, v in subp.items() if v == "rust"]
         shards.append({"id": f"{worker_prefix}-shard-desktop", "surface": "desktop-native", "paths": d_paths, "ownership": ", ".join(d_paths)})
+    if "jellyfin-plugin" in archetypes:
+        root_path = Path(str(profile.get("path") or "."))
+        plugin_dirs = sorted(
+            d for d in root_path.iterdir()
+            if d.is_dir() and not d.name.endswith(".Tests") and any(d.glob("*.csproj"))
+        ) if root_path.is_dir() else []
+        p_root = plugin_dirs[0] if plugin_dirs else None
+        if p_root is not None:
+            p_rel = p_root.name
+            dotnet_groups = (
+                ("dotnet-api", "dotnet-api-controllers", ("Controllers", "Filters", "Api")),
+                ("dotnet-providers", "dotnet-providers", ("Providers", "Channels")),
+                ("dotnet-services", "dotnet-services", ("Services", "ScheduledTasks", "Virtual", "Models")),
+                ("dotnet-features", "dotnet-features", ("Features",)),
+                ("plugin-ui", "plugin-ui-web", ("Configuration", "Web")),
+            )
+            for sid, surf, dirs in dotnet_groups:
+                present = [f"{p_rel}/{d}/" for d in dirs if (p_root / d).is_dir()]
+                if sid == "dotnet-api":
+                    present.extend(f"{p_rel}/{f.name}" for f in sorted(p_root.glob("Plugin*.cs")))
+                if sid == "plugin-ui" and (root_path / "package.json").is_file():
+                    present.append("package.json")
+                if present:
+                    shards.append({"id": f"{worker_prefix}-shard-{sid}", "surface": surf, "paths": present, "ownership": ", ".join(present)})
+        proxy_dirs = [k for k, v in subp.items() if v == "node/proxy"]
+        if proxy_dirs:
+            proxy_paths = [f"{k}/" for k in proxy_dirs]
+            shards.append({"id": f"{worker_prefix}-shard-node-proxy", "surface": "node-proxy", "paths": proxy_paths, "ownership": ", ".join(proxy_paths)})
     if profile.get("workflows") or profile.get("docs"):
         shards.append({"id": f"{worker_prefix}-shard-ci-docs", "surface": "ci-docs", "paths": [".github/workflows/", "docs/", "scripts/", "README.md", "ARCHITECTURE.md"], "ownership": ".github/workflows/, docs/, scripts/, root docs"})
     return shards
@@ -101,9 +130,16 @@ def plan_swarm_review(
     offload_pillars = sorted(p for p in selected if p in HYBRID_OFFLOAD_PILLARS)
 
     auto_threshold = int(sr_cfg.get("auto_deep_sharded_surfaces", 3) or 3)
+    auto_file_threshold = int(sr_cfg.get("auto_deep_sharded_files", 250) or 250)
     detected_surfaces = max(len(profile.get("subprojects") or {}), len(profile.get("archetypes") or []))
+    ci_sig = signals.get("ci-tests-coverage") or {}
+    total_code_files = int(ci_sig.get("src_files") or 0) + int(ci_sig.get("test_files") or 0)
     eff_mode = req_mode
-    if req_mode == "autopilot" and detected_surfaces >= auto_threshold:
+    candidate_shards = _build_surface_shards(profile, worker_prefix)
+    if req_mode == "autopilot" and (
+        detected_surfaces >= auto_threshold
+        or (total_code_files >= auto_file_threshold and len(candidate_shards) >= 2)
+    ):
         eff_mode = "deep-sharded"
     decision_gate = build_decision_gate(signals, eff_mode)
     live_sync_report: dict[str, Any] | None = None
@@ -112,7 +148,7 @@ def plan_swarm_review(
         if live_sync_report.get("warnings"):
             for warn in live_sync_report["warnings"]:
                 signals.setdefault("ha-live-ops", {"hits": []})["hits"].append(f"live-config: {warn}")
-    surface_shards = _build_surface_shards(profile, worker_prefix) if eff_mode == "deep-sharded" else []
+    surface_shards = candidate_shards if eff_mode == "deep-sharded" else []
 
     use_pane = bool(sr_cfg.get("write_swarm_pane", True))
     use_shots = bool(sr_cfg.get("screenshot_timeline", True)) and profile["has_ui"]

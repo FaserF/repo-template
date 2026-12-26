@@ -115,6 +115,7 @@ jobs:
             --exclude "^https?://(www\.)?ko-fi\.com/"
             --exclude "^https?://(www\.)?reddit\.com/"
             --exclude "^https?://(localhost|127\.0\.0\.1)(:|/|$)"
+            --exclude-path "skills\.disabled"
             ${{ steps.excludes.outputs.flags }}
             "**/*.md"
           fail: true

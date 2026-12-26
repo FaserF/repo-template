@@ -92,3 +92,40 @@ func TestChannelAndSumsConformance(t *testing.T) {
 		}
 	}
 }
+
+func TestParseDigestAndSHA256Sums(t *testing.T) {
+	validHex := "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+	if got := ParseDigest("SHA256: " + validHex); got != validHex {
+		t.Errorf("ParseDigest with prefix = %q, want %q", got, validHex)
+	}
+	if got := ParseDigest("invalid"); got != "" {
+		t.Errorf("ParseDigest invalid = %q, want empty", got)
+	}
+	sums := "# comment\n" + validHex + " *release/app-linux-amd64.tar.gz\nbadline\n"
+	if got := ParseSHA256Sums(sums, "app-linux-amd64.tar.gz"); got != validHex {
+		t.Errorf("ParseSHA256Sums match = %q, want %q", got, validHex)
+	}
+	if got := ParseSHA256Sums(sums, "missing.tar.gz"); got != "" {
+		t.Errorf("ParseSHA256Sums missing = %q, want empty", got)
+	}
+}
+
+func TestCacheStoreAndNewChecker(t *testing.T) {
+	cachePath := filepath.Join(t.TempDir(), "cache.json")
+	store := NewCacheStore(cachePath)
+	entry := RepoCacheEntry{
+		ETag:     `"abc"`,
+		Source:   "api",
+		Releases: []ReleaseInfo{{TagName: "v1.2.3"}},
+	}
+	store.Set("owner/repo", entry)
+	reloaded := NewCacheStore(cachePath)
+	got := reloaded.Get("owner/repo")
+	if got.ETag != `"abc"` || len(got.Releases) != 1 || got.Releases[0].TagName != "v1.2.3" {
+		t.Errorf("reloaded cache mismatch: %+v", got)
+	}
+	checker := NewChecker(reloaded, "test-app", "1.0.0")
+	if checker.AppName != "test-app" || checker.AppVersion != "1.0.0" {
+		t.Errorf("unexpected checker config: %+v", checker)
+	}
+}

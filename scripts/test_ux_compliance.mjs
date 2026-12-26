@@ -47,6 +47,7 @@ const IGNORE_DIRS = new Set([
   "__pycache__",
   ".tmp-e2e-shots",
   ".tmp-ui-shots",
+  "skills.disabled",
 ]);
 
 function walk(dir, out = []) {

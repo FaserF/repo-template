@@ -19,7 +19,12 @@ import re
 import sys
 import tempfile
 
-__version__ = "11.4.0"
+try:
+    from kotlin_safety_rules import scan_extra_kotlin_rules
+except ImportError:
+    from scripts.kotlin_safety_rules import scan_extra_kotlin_rules  # type: ignore[import-not-found,no-redef]
+
+__version__ = "12.0.4"
 
 USE_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.use\s*\{")
 BODY_STRING_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.body\??\.string\s*\(")
@@ -331,6 +336,7 @@ def scan_kotlin_source(path: pathlib.Path, raw: str) -> list[str]:
                 f"{path}:{ln}: [SHIZUKU_PUBLIC_GETMETHOD] Use getDeclaredMethod(\"newProcess\", ...) instead of getMethod(\"newProcess\", ...)"
             )
 
+    errors.extend(scan_extra_kotlin_rules(path, raw))
     return errors
 
 
@@ -444,6 +450,10 @@ def self_test() -> int:
         assert not scan_kotlin_source(p, good_fwd_ref), scan_kotlin_source(p, good_fwd_ref)
         assert any("SHIZUKU_PUBLIC_GETMETHOD" in e for e in scan_kotlin_source(p, bad_shizuku))
         assert not scan_kotlin_source(p, good_shizuku)
+        assert any("KDOC_NESTED_BLOCK_COMMENT" in e for e in scan_kotlin_source(p, "/** See https://x/* */\nfun f() {}\n"))
+        assert not scan_kotlin_source(p, "/** Clean doc */\nfun f() {}\n")
+        assert any("UNGUARDED_API_31_CALL" in e for e in scan_kotlin_source(p, "fun h(w: WallpaperColors) = w.colorHints\n"))
+        assert not scan_kotlin_source(p, "fun h(w: WallpaperColors) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) w.colorHints else 0\n")
         test_p = pathlib.Path(td) / "test" / "SampleTest.kt"
         for sample in (bad_mq, bad_sync_vc, bad_lock, bad_fwd_ref, bad_shizuku):
             assert not scan_kotlin_source(test_p, sample), "test fixtures must be skipped"

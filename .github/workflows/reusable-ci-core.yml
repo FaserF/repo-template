@@ -163,6 +163,7 @@ jobs:
           NORMAL_CMD: ${{ needs.detect.outputs.testing_normal_cmd }}
           FULL_CMD: ${{ needs.detect.outputs.testing_full_cmd }}
           API_HEALTH_URL: ${{ needs.detect.outputs.testing_api_health_url }}
+          CONTAINER_E2E: ${{ needs.detect.outputs.testing_container_e2e }}
           MIN_COVERAGE: ${{ inputs.min_coverage }}
           TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
@@ -217,14 +218,20 @@ jobs:
           dotnet restore "${RESTORE_ARGS[@]}"
           dotnet build -c Release --no-restore
           if [ "$TIER" != "short" ]; then
+            MTP_FALLBACK=0
             if ! dotnet test -c Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults 2>&1 | tee /tmp/dotnet-test.log; then
               if grep -qE "For MTP code coverage|Microsoft\.Testing\.Platform|Unknown option '--collect'" /tmp/dotnet-test.log; then
+                MTP_FALLBACK=1
                 dotnet test -c Release --no-build
               else
                 exit 1
               fi
             fi
-            python3 -c "import glob, os, sys, xml.etree.ElementTree as ET; files = glob.glob('TestResults/**/coverage.cobertura.xml', recursive=True); req = float(os.environ.get('MIN_COVERAGE', '70')); print('ERROR: missing coverage.cobertura.xml') if not files else None; sys.exit(1) if not files else None; rates = [float(ET.parse(f).getroot().attrib.get('line-rate', 0)) * 100 for f in files]; avg = sum(rates) / len(rates); print(f'.NET line coverage: {avg:.1f}% (min {req:.1f}%) across {len(files)} report(s)'); sys.exit(0 if avg >= req else 1)"
+            if [ "$MTP_FALLBACK" = "1" ]; then
+              echo "::warning::Microsoft.Testing.Platform does not emit Coverlet XPlat cobertura; tests passed without coverage gate."
+            else
+              python3 -c "import glob, os, sys, xml.etree.ElementTree as ET; files = glob.glob('TestResults/**/coverage.cobertura.xml', recursive=True); req = float(os.environ.get('MIN_COVERAGE', '70')); print('ERROR: missing coverage.cobertura.xml') if not files else None; sys.exit(1) if not files else None; rates = [float(ET.parse(f).getroot().attrib.get('line-rate', 0)) * 100 for f in files]; avg = sum(rates) / len(rates); print(f'.NET line coverage: {avg:.1f}% (min {req:.1f}%) across {len(files)} report(s)'); sys.exit(0 if avg >= req else 1)"
+            fi
           fi
 
       - name: Setup Flutter
@@ -350,7 +357,7 @@ jobs:
         env: { TPL_REF: "${{ inputs.template_ref || 'v11' }}", IS_PRIVATE: "${{ github.event.repository.private == true && 'true' || 'false' }}", ARCHETYPE: "${{ needs.detect.outputs.archetype }}" }
         run: |
           CONTRACT="scripts/check_ecosystem_contracts.py"
-          [ -f "$CONTRACT" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_ecosystem_contracts.py" -o /tmp/check_ecosystem_contracts.py; CONTRACT="/tmp/check_ecosystem_contracts.py"; }
+          [ -f "$CONTRACT" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 4 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_ecosystem_contracts.py" -o /tmp/check_ecosystem_contracts.py; CONTRACT="/tmp/check_ecosystem_contracts.py"; }
           FLAGS=""; [ "$IS_PRIVATE" = "true" ] && FLAGS="--allow-private"; python3 "$CONTRACT" --repo-root . --archetype "$ARCHETYPE" $FLAGS
 
       - name: Template Drift Guard & Auto-Revert
@@ -443,7 +450,7 @@ jobs:
           bash -c "$START_CMD" &
           APP_PID=$!
           trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
-          node "$E2E" --url "${HEALTH_URL%/*}" --health-url "$HEALTH_URL" --routes "$ROUTES" --check-offline --screenshots .tmp-e2e-shots
+          NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node "$E2E" --url "${HEALTH_URL%/*}" --health-url "$HEALTH_URL" --routes "$ROUTES" --check-offline --screenshots .tmp-e2e-shots
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         continue-on-error: true

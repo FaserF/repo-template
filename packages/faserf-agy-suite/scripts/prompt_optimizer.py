@@ -75,6 +75,7 @@ def optimize_prompt(
     *,
     cfg: dict[str, Any] | None = None,
     force: bool = False,
+    max_total_timeout_s: float | None = None,
 ) -> dict[str, Any]:
     """Optimize a prompt through the configured OmniRoute auto/smart cascade."""
     conf = cfg or load_config()
@@ -103,11 +104,20 @@ def optimize_prompt(
 
     api_key = get_service_token("omniroute")
     timeout_s = float(opt.get("timeout_seconds") or 2.5)
+    if max_total_timeout_s is not None:
+        timeout_s = min(timeout_s, max_total_timeout_s)
     caveman = bool(opt.get("caveman_mode", True))
 
     last_err = ""
     t0 = time.monotonic()
+    deadline = (t0 + max_total_timeout_s) if max_total_timeout_s is not None else None
     for model in allowed_cascade:
+        call_timeout = timeout_s
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0.15:
+                break
+            call_timeout = min(timeout_s, remaining)
         try:
             rewritten = _call_chat(
                 base_url,
@@ -115,7 +125,7 @@ def optimize_prompt(
                 model,
                 clean,
                 caveman_mode=caveman,
-                timeout_s=timeout_s,
+                timeout_s=call_timeout,
             )
             if rewritten:
                 saved = max(0, len(clean) - len(rewritten))

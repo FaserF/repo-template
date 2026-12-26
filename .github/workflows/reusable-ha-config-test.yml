@@ -161,9 +161,12 @@ jobs:
 
       - name: Run HA Config Hygiene Gate
         if: needs.prepare.outputs.hygiene_check == 'true' && matrix.version == 'stable'
+        env:
+          SECRETS_FILE: ${{ needs.prepare.outputs.secrets_file }}
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
           python3 - <<'PY'
+          import os
           import re
           import sys
           from pathlib import Path
@@ -176,18 +179,27 @@ jobs:
               _SafeLoader.add_constructor(tag, lambda loader, node, t=tag: f"{t}:{loader.construct_scalar(node)}")
 
           errors = []
+          warnings = []
           mojibake_tokens = ("\u00c3\u00bc", "\u00c3\u00a4", "\u00c3\u00b6", "\u00c3\u009f", "\u00c2\u00b0", "\u00c3\x9c", "\u00c3\x84", "\u00c3\x96", "\u00f0\u0178", "\u00e2\u20ac\u2022", "\u00e2\u00ac", "\u00e2\u0161")
           bad_jinja_dict_re = re.compile(r"%\}\s*\{'{1,2}[^']+'{1,2}\s*:\s*(?:true|false|null)\b")
+          redacted_re = re.compile(r"\[REDACTED_[A-Z0-9_]+\]")
+          secret_ref_re = re.compile(r"!secret\s+([A-Za-z0-9_.-]+)")
+          bare_as_datetime_re = re.compile(r"\|\s*as_datetime\b(?!\s*\()")
+          two_arg_strptime_re = re.compile(r"\bstrptime\s*\([^,()]+,\s*[^,()]+?\s*\)")
+          input_domain_re = re.compile(r"^(input_(?:boolean|number|select|text|datetime|button))\s*:")
 
           yaml_files = [Path(f) for f in ("configuration.yaml", "scripts.yaml", "automations.yaml") if Path(f).is_file()]
-          for split_dir in ("packages", "automations", "scripts"):
+          for split_dir in ("packages", "automations", "scripts", "dashboards", "templates", "sensor", "switch"):
               dp = Path(split_dir)
               if dp.is_dir():
                   yaml_files.extend(sorted(dp.rglob("*.y*ml")))
+          seen_paths = set()
+          referenced_secrets = set()
           for p in yaml_files:
               fname = str(p)
-              if not p.is_file():
+              if fname in seen_paths or not p.is_file():
                   continue
+              seen_paths.add(fname)
               txt = p.read_text(encoding="utf-8")
               for tok in mojibake_tokens:
                   if tok in txt:
@@ -195,6 +207,23 @@ jobs:
                       break
               if bad_jinja_dict_re.search(txt):
                   errors.append(f"{fname}: raw Jinja single-quoted dict literal outside {{{{ ... }}}} detected (evaluates to str)")
+              if redacted_re.search(txt):
+                  errors.append(f"{fname}: contains [REDACTED_*] placeholder")
+              in_input_block = False
+              for lineno, line in enumerate(txt.splitlines(), start=1):
+                  stripped = line.lstrip()
+                  if stripped.startswith("#"):
+                      continue
+                  if line and not line[0].isspace():
+                      in_input_block = bool(input_domain_re.match(line))
+                  elif in_input_block and re.match(r"^\s+initial\s*:", line) and "# sentinel-ignore: initial" not in line:
+                      errors.append(f"{fname}:{lineno}: input_* uses 'initial:' (add '# sentinel-ignore: initial' to override)")
+                  if bare_as_datetime_re.search(line) and "| default(" not in line and "# sentinel-ignore: as_datetime" not in line:
+                      errors.append(f"{fname}:{lineno}: unguarded '| as_datetime' without default argument")
+                  if two_arg_strptime_re.search(line) and "# sentinel-ignore: strptime" not in line:
+                      errors.append(f"{fname}:{lineno}: unguarded 2-arg strptime() without default argument")
+                  for m in secret_ref_re.finditer(line):
+                      referenced_secrets.add(m.group(1))
               try:
                   data = yaml.load(txt, Loader=_SafeLoader)
               except Exception as err:
@@ -216,6 +245,20 @@ jobs:
                           else:
                               seen.add(aid)
 
+          secrets_path = Path(os.environ.get("SECRETS_FILE") or "secrets.fake.yaml")
+          if secrets_path.is_file():
+              secrets_data = yaml.safe_load(secrets_path.read_text(encoding="utf-8")) or {}
+              if isinstance(secrets_data, dict):
+                  defined_secrets = set(secrets_data.keys())
+                  for missing in sorted(referenced_secrets - defined_secrets):
+                      errors.append(f"{secrets_path}: missing referenced !secret key {missing!r}")
+                  for unused in sorted(defined_secrets - referenced_secrets):
+                      warnings.append(f"{secrets_path}: unused key {unused!r}")
+          elif referenced_secrets:
+              errors.append(f"{secrets_path}: file missing but !secret references exist ({', '.join(sorted(referenced_secrets))})")
+
+          for w in warnings:
+              print(f"::warning::{w}")
           if errors:
               print("HA Config Hygiene Gate FAILED:")
               for e in errors:

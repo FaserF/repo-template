@@ -80,3 +80,30 @@ def test_sync_rewrites_unvendored_self_update_import(tmp_path: Path) -> None:
         "from .self_update_base import async_setup_self_update"
         in (comp / "update.py").read_text(encoding="utf-8")
     )
+
+
+def test_sync_enforces_hacs_json_repairs_and_ha_komodo(tmp_path: Path) -> None:
+    repo = tmp_path / "ha-komodo"
+    comp = repo / "custom_components" / "komodo"
+    comp.mkdir(parents=True)
+    (comp / "manifest.json").write_text(
+        json.dumps({"domain": "komodo"}), encoding="utf-8"
+    )
+    (repo / "hacs.json").write_text(
+        '{"name": "Komodo", "name": "Komodo", "zip_release": false}',
+        encoding="utf-8",
+    )
+    changes = _Changes()
+    tpl_root = Path(__file__).resolve().parents[1]
+    sync_ha_update_base(repo, "ha-komodo", {}, changes, _Entry, tpl_root)
+
+    hacs_raw = (repo / "hacs.json").read_text(encoding="utf-8")
+    assert hacs_raw.count('"name"') == 1
+    hacs = json.loads(hacs_raw)
+    assert hacs["zip_release"] is True
+    assert hacs["filename"] == "komodo.zip"
+
+    repairs = (comp / "repairs.py").read_text(encoding="utf-8")
+    assert "class ConfirmRepairFlow" in repairs
+    assert 'issue_id.startswith("restart_required_")' in repairs
+    assert 'step_id="confirm"' in repairs

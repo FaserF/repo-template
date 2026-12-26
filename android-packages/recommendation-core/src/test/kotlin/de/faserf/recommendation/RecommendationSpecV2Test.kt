@@ -260,14 +260,14 @@ class RecommendationSpecV2Test {
             assertEquals(1, evening.continuingItems.size)
             assertEquals(2, evening.continuingItems.first().newRegularEpisodeCount)
             val req1 = server.takeRequest()
-            assertEquals("/StreamHub/Recommendations/Evening", req1.requestUrl!!.encodedPath)
+            assertEquals("/StreamHub/Recommendations/EveningFeed", req1.requestUrl!!.encodedPath)
             assertEquals("quick_anime", req1.requestUrl!!.queryParameter("preset"))
             assertEquals("tok", req1.getHeader("X-Emby-Token"))
 
             val digest = client.fetchWeeklyDigest(base, "u1", apiToken = "tok").getOrThrow()
             assertEquals("Weekly Picks", digest.title)
             assertEquals(1, digest.items.size)
-            assertEquals("/StreamHub/Recommendations/Digest", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals("/StreamHub/Newsletter/Digest", server.takeRequest().requestUrl!!.encodedPath)
 
             assertTrue(client.submitDismiss(base, "u1", "tmdb:123", reason = "not_interested", apiToken = "tok").getOrThrow())
             val req3 = server.takeRequest()

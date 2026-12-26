@@ -190,6 +190,7 @@ export function ImmersivePlayerSheet({
       : `transform ${SHEET_SPRING_SPEC.durationMs}ms var(--faserf-spring-player-sheet, ${SHEET_SPRING_SPEC.linear})`;
 
   return (
+    // @allow-inline-overlay — uses native <dialog> top layer via showModal()
     <dialog
       ref={dialogRef}
       aria-modal="true"

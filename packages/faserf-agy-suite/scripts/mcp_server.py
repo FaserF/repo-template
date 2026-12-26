@@ -390,7 +390,7 @@ def _plugin_version() -> str:
                 return ver
         except (OSError, json.JSONDecodeError) as exc:
             log_event("debug", "mcp_server", f"Could not read plugin.json version: {exc}", emit_stderr=False)
-    return "1.6.0"
+    return "1.7.0"
 
 
 def handle_request(req: dict[str, Any]) -> dict[str, Any] | None:

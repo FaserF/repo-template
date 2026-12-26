@@ -155,7 +155,7 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
             "pytest packages/faserf-agy-suite/tests",
             "ruff check packages/faserf-agy-suite/scripts packages/faserf-agy-suite/tests",
         ])
-    elif repo_type == "jellyfin-plugin":
+    elif repo_type == "jellyfin-plugin" or "jellyfin-plugin" in archetypes:
         cmds.extend(["dotnet build -c Release", "dotnet test"])
     elif repo_type == "android-app" or "android-app" in archetypes:
         app_gradle = root / "app" / "build.gradle.kts"
@@ -173,7 +173,18 @@ def detect_repo_profile(repo_path: Path) -> dict[str, Any]:
     if (root / "frontend" / "package.json").is_file():
         cmds.extend(["npm --prefix frontend run typecheck", "npm --prefix frontend run test", "npm --prefix frontend run build"])
     elif (root / "package.json").is_file():
-        cmds.extend(["npm test", "npm run build"])
+        import json as _json
+
+        try:
+            _root_pkg = _json.loads((root / "package.json").read_text(encoding="utf-8", errors="replace"))
+            _root_scripts = _root_pkg.get("scripts") if isinstance(_root_pkg, dict) else {}
+        except (OSError, _json.JSONDecodeError):
+            _root_scripts = {}
+        if isinstance(_root_scripts, dict):
+            if "test" in _root_scripts:
+                cmds.append("npm test")
+            if "build" in _root_scripts:
+                cmds.append("npm run build")
 
     wf_dir = root / ".github" / "workflows"
     workflows = sorted(p.name for p in wf_dir.glob("*.y*ml")) if wf_dir.is_dir() else []

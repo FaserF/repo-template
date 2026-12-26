@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-__version__ = "11.4.0"
+__version__ = "12.0.4"
 
 FRONTEND_CANDIDATES = (
     ".",
@@ -202,7 +202,6 @@ def _compute_changed_domains(
         or (Path(f).name.startswith("requirements") and f.endswith(".txt"))
         or f.startswith(
             (
-                "app/",
                 "backend/",
                 "server/",
                 "custom_components/",
@@ -211,6 +210,7 @@ def _compute_changed_domains(
                 "tests/",
             )
         )
+        or (f.startswith("app/") and not f.endswith((".kt", ".kts", ".java", ".xml", ".gradle")))
         for f in changed_files
     )
     shell_touched = any(

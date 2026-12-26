@@ -26,6 +26,7 @@ data class SearchUsageRecord(
     val lastUsedMs: Long = 0L,
     val queryPrefixCounts: Map<String, Int> = emptyMap(),
     val timeBuckets: Map<String, Int> = emptyMap(),
+    val queryVector: FloatArray? = null,
 )
 
 /**
@@ -59,12 +60,14 @@ class UniversalSearchPersonalizer(
             }
             val nextBuckets = prev.timeBuckets.toMutableMap()
             nextBuckets[bucket] = (nextBuckets[bucket] ?: 0) + 1
+            val qVec = if (prefix.length >= 2) SearchVectorRanker.embed(rawQuery) else null
             records[item.id] = prev.copy(
                 scopeId = item.scope.id,
                 count = prev.count + 1,
                 lastUsedMs = now,
                 queryPrefixCounts = nextPrefixes,
                 timeBuckets = nextBuckets,
+                queryVector = if (qVec != null) SearchVectorRanker.updateCentroid(prev.queryVector, qVec) else prev.queryVector,
             )
             trimRecordsLocked()
             val cleanedQuery = rawQuery.trim()
@@ -109,6 +112,12 @@ class UniversalSearchPersonalizer(
                     ?.value ?: 0
             } else 0
             boost += ((direct * 9.0) + (partial * 5.0)).coerceAtMost(24.0) * decay
+            if (rec.queryVector != null) {
+                val sim = SearchVectorRanker.cosineSimilarity(rec.queryVector, SearchVectorRanker.embed(query))
+                if (sim > 0.25) {
+                    boost += (sim * 16.0) * decay
+                }
+            }
         }
         val bucketCount = rec.timeBuckets[bucket.name] ?: 0
         boost += (bucketCount * 1.8).coerceAtMost(6.0)
@@ -146,6 +155,7 @@ class UniversalSearchPersonalizer(
                         lastUsedMs = o.optLong("t", 0L),
                         queryPrefixCounts = jsonToIntMap(o.optJSONObject("q")),
                         timeBuckets = jsonToIntMap(o.optJSONObject("b")),
+                        queryVector = jsonToFloatArray(o.optJSONArray("v")),
                     )
                 }
                 val recents = root.optJSONArray("recents") ?: JSONArray()
@@ -188,19 +198,26 @@ class UniversalSearchPersonalizer(
     private fun exportJsonLocked(): String {
         val arr = JSONArray()
         records.values.forEach { r ->
-            arr.put(
-                JSONObject()
-                    .put("id", r.itemId)
-                    .put("s", r.scopeId)
-                    .put("c", r.count)
-                    .put("t", r.lastUsedMs)
-                    .put("q", JSONObject(r.queryPrefixCounts))
-                    .put("b", JSONObject(r.timeBuckets)),
-            )
+            val obj = JSONObject()
+                .put("id", r.itemId)
+                .put("s", r.scopeId)
+                .put("c", r.count)
+                .put("t", r.lastUsedMs)
+                .put("q", JSONObject(r.queryPrefixCounts))
+                .put("b", JSONObject(r.timeBuckets))
+            if (r.queryVector != null) {
+                obj.put("v", JSONArray(SearchVectorRanker.toCompactList(r.queryVector)))
+            }
+            arr.put(obj)
         }
         val rec = JSONArray()
         recentQueries.forEach { rec.put(it) }
         return JSONObject().put("records", arr).put("recents", rec).toString()
+    }
+
+    private fun jsonToFloatArray(arr: JSONArray?): FloatArray? {
+        if (arr == null || arr.length() != SearchVectorRanker.VECTOR_DIMS) return null
+        return FloatArray(SearchVectorRanker.VECTOR_DIMS) { i -> arr.optDouble(i, 0.0).toFloat() }
     }
 
     private fun jsonToIntMap(obj: JSONObject?): Map<String, Int> {

@@ -69,12 +69,20 @@ jobs:
           changed_readme="true"
           changed_mkdocs="true"
           changed_node="true"
+          has_changed_py="false"
+          has_changed_kt="false"
+          has_changed_docker="false"
+          has_ci_invariants="false"
+          [ -f "scripts/check-ci-invariants.py" ] && has_ci_invariants="true"
+          : > /tmp/changed_py.list
+          : > /tmp/changed_kt.list
+          : > /tmp/changed_docker.list
           if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "pull_request" ]; then
             diff_files=""
             if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ] && git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-              diff_files="$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null || true)"
+              diff_files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" HEAD 2>/dev/null || true)"
             elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
-              diff_files="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)"
+              diff_files="$(git diff --name-only --diff-filter=ACMR HEAD~1 HEAD 2>/dev/null || true)"
             fi
             if [ -n "$diff_files" ]; then
               changed_md="false"
@@ -85,6 +93,12 @@ jobs:
               printf '%s\n' "$diff_files" | grep -qE '^(README\.md|\.github/(repo-config|hermes-repo)\.yml|custom_components/|config\.yaml|manifest\.json)' && changed_readme="true"
               printf '%s\n' "$diff_files" | grep -qE '^(mkdocs\.yml|docs/)' && changed_mkdocs="true"
               printf '%s\n' "$diff_files" | grep -qE '(package(-lock)?\.json|tsconfig\.json|eslint|\.(js|jsx|mjs|cjs|ts|tsx|css|scss|vue|svelte|astro))$' && changed_node="true"
+              printf '%s\n' "$diff_files" | grep -E '\.py$' > /tmp/changed_py.list || true
+              printf '%s\n' "$diff_files" | grep -E '\.kt$' > /tmp/changed_kt.list || true
+              printf '%s\n' "$diff_files" | grep -E '(^|/)Dockerfile(\.[^/]*)?$' > /tmp/changed_docker.list || true
+              [ -s /tmp/changed_py.list ] && has_changed_py="true"
+              [ -s /tmp/changed_kt.list ] && has_changed_kt="true"
+              [ -s /tmp/changed_docker.list ] && has_changed_docker="true"
             fi
           fi
           {
@@ -96,6 +110,10 @@ jobs:
             echo "changed_readme=$changed_readme"
             echo "changed_mkdocs=$changed_mkdocs"
             echo "changed_node=$changed_node"
+            echo "has_changed_py=$has_changed_py"
+            echo "has_changed_kt=$has_changed_kt"
+            echo "has_changed_docker=$has_changed_docker"
+            echo "has_ci_invariants=$has_ci_invariants"
           } >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js Environment
@@ -142,8 +160,8 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           LIMIT_GUARD="scripts/check_file_line_limit.py"
           if [ ! -f "$LIMIT_GUARD" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/repo_config.py" -o /tmp/repo_config.py
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
+            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/repo_config.py" -o /tmp/repo_config.py
+            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
             LIMIT_GUARD="/tmp/check_file_line_limit.py"
           fi
           PYTHONPATH=/tmp python3 "$LIMIT_GUARD" --repo-root .
@@ -185,8 +203,8 @@ jobs:
             python3 scripts/check_i18n.py --repo-root .
           else
             for f in i18n_formats.py i18n_formats_addons.py i18n_code_scan.py check_i18n.py; do
-              curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "$BASE_RAW/$f" -o "/tmp/$f" || \
-                curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "$MAIN_RAW/$f" -o "/tmp/$f"
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 --retry-all-errors "$BASE_RAW/$f" -o "/tmp/$f" || \
+                curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 --retry-all-errors "$MAIN_RAW/$f" -o "/tmp/$f"
             done
             PYTHONPATH=/tmp python3 /tmp/check_i18n.py --repo-root .
           fi
@@ -233,7 +251,7 @@ jobs:
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
             npx --yes "$MD_LINT" $MD_FIX "**/*.md"
           else
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
+            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
             npx --yes "$MD_LINT" --config /tmp/.markdownlint-cli2.jsonc $MD_FIX "**/*.md"
           fi
 
@@ -269,16 +287,56 @@ jobs:
       - name: Python AST Hygiene Guard
         if: steps.detect.outputs.has_python == 'true'
         run: |
+          SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("python_hygiene") is False else "false")' 2>/dev/null || echo "false")
+          [ "$SKIP" = "true" ] && { echo "::notice::Skipping Python hygiene (preflight.checks.python_hygiene: false)."; exit 0; }
           HYGIENE="scripts/check_python_hygiene.py"
           if [ ! -f "$HYGIENE" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_python_hygiene.py" -o /tmp/check_python_hygiene.py || exit 0
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_python_hygiene.py" -o /tmp/check_python_hygiene.py || exit 0
             HYGIENE="/tmp/check_python_hygiene.py"
           fi
           if [ "${{ inputs.tier }}" = "full" ]; then
             python3 "$HYGIENE" --repo-root .
+          elif [ "${{ steps.detect.outputs.has_changed_py }}" = "true" ] && [ -s /tmp/changed_py.list ]; then
+            mapfile -t py_files < /tmp/changed_py.list
+            python3 "$HYGIENE" --repo-root . "${py_files[@]}"
           else
-            python3 "$HYGIENE" --repo-root . || echo "::warning::Python hygiene guard reported violations (fix before enabling strict mode)."
+            python3 "$HYGIENE" --repo-root . || echo "::warning::Python hygiene guard reported violations (non-full, no changed .py files)."
           fi
+
+      - name: Kotlin Safety & KDoc Guard (Diff-Scoped)
+        if: steps.detect.outputs.has_changed_kt == 'true'
+        run: |
+          SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("kotlin_safety") is False else "false")' 2>/dev/null || echo "false")
+          [ "$SKIP" = "true" ] && { echo "::notice::Skipping Kotlin safety (preflight.checks.kotlin_safety: false)."; exit 0; }
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts"
+          KT_GUARD="scripts/check_kotlin_safety.py"
+          if [ ! -f "$KT_GUARD" ]; then
+            curl -fsSL --retry 3 "$BASE_RAW/kotlin_safety_rules.py" -o /tmp/kotlin_safety_rules.py
+            curl -fsSL --retry 3 "$BASE_RAW/check_kotlin_safety.py" -o /tmp/check_kotlin_safety.py
+            KT_GUARD="/tmp/check_kotlin_safety.py"
+          fi
+          mapfile -t kt_files < /tmp/changed_kt.list
+          PYTHONPATH=/tmp python3 "$KT_GUARD" "${kt_files[@]}"
+
+      - name: Dockerfile Hygiene Guard (Diff-Scoped)
+        if: steps.detect.outputs.has_changed_docker == 'true'
+        run: |
+          SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("dockerfile_hygiene") is False else "false")' 2>/dev/null || echo "false")
+          [ "$SKIP" = "true" ] && { echo "::notice::Skipping Dockerfile hygiene (preflight.checks.dockerfile_hygiene: false)."; exit 0; }
+          DF_GUARD="scripts/check_dockerfile_hygiene.py"
+          if [ ! -f "$DF_GUARD" ]; then
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_dockerfile_hygiene.py" -o /tmp/check_dockerfile_hygiene.py
+            DF_GUARD="/tmp/check_dockerfile_hygiene.py"
+          fi
+          mapfile -t df_files < /tmp/changed_docker.list
+          python3 "$DF_GUARD" --repo-root . "${df_files[@]}"
+
+      - name: Repo-Local CI Invariants Gate
+        if: steps.detect.outputs.has_ci_invariants == 'true'
+        run: |
+          SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("ci_invariants") is False else "false")' 2>/dev/null || echo "false")
+          [ "$SKIP" = "true" ] && { echo "::notice::Skipping ci-invariants (preflight.checks.ci_invariants: false)."; exit 0; }
+          python3 scripts/check-ci-invariants.py
 
       - name: Actionlint (GitHub Actions Workflows)
         if: hashFiles('.github/workflows/*.yml', '.github/workflows/*.yaml') != ''
@@ -297,7 +355,7 @@ jobs:
               aarch64|arm64) al_arch="arm64" ;;
               *) echo "::warning::Unsupported architecture for actionlint: $arch"; exit 0 ;;
             esac
-            curl -fsSL --retry 3 \
+            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors \
               "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_${al_arch}.tar.gz" \
               -o /tmp/actionlint.tar.gz
             tar -xzf /tmp/actionlint.tar.gz -C "$HOME/.cache/actionlint" actionlint

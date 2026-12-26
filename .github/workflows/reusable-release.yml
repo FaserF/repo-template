@@ -236,7 +236,7 @@ jobs:
         working-directory: frontend
         env: { NODE_AUTH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
         shell: bash
-        run: npm ci && if node -e "const s=require('./package.json').scripts||{}; process.exit(s['build:release']?0:1)"; then npm run build:release; else npm run build; fi
+        run: (npm ci || npm install --no-audit --no-fund) && if node -e "const s=require('./package.json').scripts||{}; process.exit(s['build:release']?0:1)"; then npm run build:release; else npm run build; fi
       - name: Package HACS Zip Release
         id: hacs-zip
         if: steps.meta.outputs.skip_release != 'true'

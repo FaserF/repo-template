@@ -287,7 +287,7 @@ _V11_REUSABLE_OH_RE = re.compile(
     r"(FaserF/repo-template/\.github/workflows/)reusable-openhands-resolver\.yml@[^\s\"']+"
 )
 _V11_WF_REF_RE = re.compile(
-    r"(FaserF/repo-template/\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml)@v(?:8|9|10)(?![0-9])"
+    r"(FaserF/repo-template/\.github/workflows/[A-Za-z0-9_.-]+\.ya?ml)@v(?:5|6|7|8|9|10)(?![0-9])"
 )
 _V11_YAML_RENAMES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bclose-fixed-issues\.yaml\b"), "close-fixed-issues.yml"),

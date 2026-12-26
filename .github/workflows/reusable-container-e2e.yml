@@ -157,11 +157,7 @@ jobs:
             ENV_ARGS+=(--env-file .github/container-e2e.env)
           fi
           docker run -d --name "$CONTAINER" "${NET_ARGS[@]}" "${PORT_ARGS[@]}" "${ENV_ARGS[@]}" faserf-ci-e2e:test
-          sleep 5
-          STATUS=$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo "missing")
-          if [ "$STATUS" != "running" ]; then
-            docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
-            sleep 2
+          sleep 2
           STATUS="$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)"
           if [ "$STATUS" != "running" ]; then
             docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
@@ -234,7 +230,7 @@ jobs:
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ui_e2e_crawler.mjs" -o /tmp/ui_e2e_crawler.mjs
             E2E="/tmp/test_ui_e2e.mjs"
           fi
-          node "$E2E" --url "$BASE_URL" --health-url "$HEALTH_URL" --routes "$ROUTES" --screenshots .tmp-container-shots
+          NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node "$E2E" --url "$BASE_URL" --health-url "$HEALTH_URL" --routes "$ROUTES" --mode spa --screenshots .tmp-container-shots
 
       - name: Collect Container Logs & Cleanup
         if: always()

@@ -93,8 +93,9 @@ test("cli/faserf-{light,dark,oled}.json define required CLI color keys", () => {
     const cli = JSON.parse(fs.readFileSync(path.join(pkgRoot, "cli", `faserf-${id}.json`), "utf8"));
     assert.equal(cli.name, name);
     assert.equal(cli.type, type);
-    for (const k of ["background", "surface", "accent", "text", "muted", "border", "success", "warning", "error"]) {
+    for (const k of ["background", "accent", "text", "muted", "border", "success", "warning", "error"]) {
       assert.match(cli.colors[k], /^#[0-9a-f]{6}$/i);
     }
+    assert.equal("surface" in cli.colors, false, `${id} CLI theme must not include unsupported 'surface' key`);
   }
 });

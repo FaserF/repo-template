@@ -7,16 +7,17 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,19 +61,22 @@ data class SmartChannelDisplayItem(
 
 /**
  * Calm fixed-width editorial telemetry rail for Android TV & Phone launchers.
- * Eliminates jerky width-expanding hero/mini cards and keeps focus geometry stable.
+ * Supports optional per-item thumbnails (no empty reserved box when absent) and
+ * virtual plugin app logos inside the eyebrow row.
  */
 @Composable
 fun SmartChannelRail(
     items: List<SmartChannelDisplayItem>,
     enabled: Boolean = true,
-    cardWidth: Dp = 276.dp,
-    cardHeight: Dp = 124.dp,
+    cardWidth: Dp = 286.dp,
+    cardHeight: Dp = 132.dp,
     startPad: Dp = 44.dp,
     endPad: Dp = 36.dp,
     listState: LazyListState = rememberLazyListState(),
     itemModifier: (Int, SmartChannelDisplayItem) -> Modifier = { _, _ -> Modifier },
+    thumbnailVisible: (SmartChannelDisplayItem) -> Boolean = { true },
     leadingThumbnail: (@Composable (SmartChannelDisplayItem, Dp) -> Unit)? = null,
+    sourceBadge: (@Composable (SmartChannelDisplayItem, Dp) -> Unit)? = null,
     onItemClick: (SmartChannelDisplayItem) -> Unit,
     onSecondaryAction: ((SmartChannelDisplayItem) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -89,13 +93,15 @@ fun SmartChannelRail(
             key = { _, item -> item.id },
             contentType = { _, _ -> "smart_channel_editorial" },
         ) { index, item ->
+            val showThumb = leadingThumbnail != null && thumbnailVisible(item)
             SmartChannelEditorialCard(
                 item = item,
                 enabled = enabled,
                 cardWidth = cardWidth,
                 cardHeight = cardHeight,
                 modifier = itemModifier(index, item),
-                thumbnail = leadingThumbnail?.let { slot -> { size -> slot(item, size) } },
+                thumbnail = if (showThumb) ({ size -> leadingThumbnail(item, size) }) else null,
+                sourceBadge = sourceBadge?.let { slot -> { size -> slot(item, size) } },
                 onClick = { onItemClick(item) },
                 onSecondaryAction = onSecondaryAction?.let { cb -> { cb(item) } },
             )
@@ -104,16 +110,18 @@ fun SmartChannelRail(
 }
 
 /**
- * Fixed-geometry editorial surface: subtle glass base, thin left accent rule,
- * uppercase eyebrow + live metric badge, bold headline, muted contextual subline.
+ * Editorial surface with overflow-safe typography: subtle glass base, thin left accent rule,
+ * optional source app/plugin logo + uppercase eyebrow + live metric badge, crisp headline,
+ * muted contextual subline, and clean footer actions.
  */
 @Composable
 fun SmartChannelEditorialCard(
     item: SmartChannelDisplayItem,
     enabled: Boolean = true,
-    cardWidth: Dp = 276.dp,
-    cardHeight: Dp = 124.dp,
+    cardWidth: Dp = 286.dp,
+    cardHeight: Dp = 132.dp,
     thumbnail: (@Composable (Dp) -> Unit)? = null,
+    sourceBadge: (@Composable (Dp) -> Unit)? = null,
     onClick: () -> Unit,
     onSecondaryAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -131,11 +139,13 @@ fun SmartChannelEditorialCard(
     } else {
         BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
     }
+    val hasFooter = item.actionLabel.isNotBlank() || (item.secondaryActionLabel.isNotBlank() && onSecondaryAction != null)
 
     Row(
         modifier = modifier
             .width(cardWidth)
-            .height(cardHeight)
+            .height(IntrinsicSize.Min)
+            .heightIn(min = cardHeight)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -157,20 +167,32 @@ fun SmartChannelEditorialCard(
                 .weight(1f)
                 .fillMaxHeight()
                 .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                if (sourceBadge != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(RoundedCornerShape(5.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        sourceBadge(18.dp)
+                    }
+                }
                 Text(
                     text = item.eyebrow.uppercase(),
                     color = item.accentColor,
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.6.sp,
+                    letterSpacing = 0.55.sp,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -178,18 +200,20 @@ fun SmartChannelEditorialCard(
                     Text(
                         text = item.metricBadge,
                         color = Color(0xFF06101E),
-                        fontSize = 9.5.sp,
+                        fontSize = 9.sp,
+                        lineHeight = 11.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
                             .background(item.accentColor)
-                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                            .padding(horizontal = 6.dp, vertical = 1.5.dp),
                     )
                 }
             }
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = true),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -197,31 +221,38 @@ fun SmartChannelEditorialCard(
                     Text(
                         text = item.title,
                         color = Color.White,
-                        fontSize = 13.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
-                        lineHeight = 17.sp,
+                        lineHeight = 16.5.sp,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (item.subtitle.isNotBlank()) {
                         Text(
                             text = item.subtitle,
                             color = Color(0xFFB6C2D4),
-                            fontSize = 11.sp,
-                            maxLines = 1,
+                            fontSize = 10.5.sp,
+                            lineHeight = 13.5.sp,
+                            maxLines = if (hasFooter) 1 else 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
                 if (thumbnail != null) {
-                    Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp))) {
-                        thumbnail(48.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(RoundedCornerShape(10.dp)),
+                    ) {
+                        thumbnail(50.dp)
                     }
                 }
             }
-            if (item.actionLabel.isNotBlank() || item.secondaryActionLabel.isNotBlank()) {
+            if (hasFooter) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 1.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -229,19 +260,25 @@ fun SmartChannelEditorialCard(
                         Text(
                             text = item.actionLabel,
                             color = if (focused) Color.White else Color(0xFFCBD5E1),
-                            fontSize = 10.sp,
+                            fontSize = 9.5.sp,
+                            lineHeight = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (item.secondaryActionLabel.isNotBlank() && onSecondaryAction != null) {
                         Spacer(Modifier.weight(1f))
                         Text(
                             text = item.secondaryActionLabel,
-                            color = item.accentColor.copy(alpha = 0.9f),
-                            fontSize = 10.sp,
+                            color = item.accentColor.copy(alpha = 0.92f),
+                            fontSize = 9.5.sp,
+                            lineHeight = 12.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

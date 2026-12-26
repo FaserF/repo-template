@@ -54,6 +54,7 @@ __all__ = [
     "panel_api_base",
     "panel_base",
     "panel_loader",
+    "pii_migration",
     "portal_ast",
     "repairs_base",
     "retry_outbox",

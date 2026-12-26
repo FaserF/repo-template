@@ -1,0 +1,122 @@
+name: Reusable Change Filter (Domains + Gradle Graph)
+
+on:
+  workflow_call:
+    inputs:
+      base_sha:
+        description: "Base git SHA to diff against (empty falls back to event base/before or full)"
+        type: string
+        default: ""
+      force_full:
+        description: "Force full matrix and all Gradle unit tests"
+        type: boolean
+        default: false
+      enable_gradle:
+        description: "Parse settings.gradle.kts and module build.gradle.kts dependency graph"
+        type: boolean
+        default: true
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper script"
+        type: string
+        default: "v12"
+    outputs:
+      is_full:
+        value: ${{ jobs.detect.outputs.is_full }}
+      reason:
+        value: ${{ jobs.detect.outputs.reason }}
+      changed_modules:
+        value: ${{ jobs.detect.outputs.changed_modules }}
+      run_fast_gates:
+        value: ${{ jobs.detect.outputs.run_fast_gates }}
+      run_android_checks:
+        value: ${{ jobs.detect.outputs.run_android_checks }}
+      run_android_apk:
+        value: ${{ jobs.detect.outputs.run_android_apk }}
+      run_android_lint:
+        value: ${{ jobs.detect.outputs.run_android_lint }}
+      run_desktop:
+        value: ${{ jobs.detect.outputs.run_desktop }}
+      run_desktop_rust:
+        value: ${{ jobs.detect.outputs.run_desktop_rust }}
+      run_web:
+        value: ${{ jobs.detect.outputs.run_web }}
+      run_server:
+        value: ${{ jobs.detect.outputs.run_server }}
+      run_plugins:
+        value: ${{ jobs.detect.outputs.run_plugins }}
+      run_e2e_android:
+        value: ${{ jobs.detect.outputs.run_e2e_android }}
+      run_e2e_desktop:
+        value: ${{ jobs.detect.outputs.run_e2e_desktop }}
+      run_e2e_web:
+        value: ${{ jobs.detect.outputs.run_e2e_web }}
+      gradle_test_tasks:
+        value: ${{ jobs.detect.outputs.gradle_test_tasks }}
+      gradle_lint_tasks:
+        value: ${{ jobs.detect.outputs.gradle_lint_tasks }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: change-filter-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
+
+jobs:
+  detect:
+    name: Detect Affected Domains & Modules
+    timeout-minutes: 5
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    outputs:
+      is_full: ${{ steps.filter.outputs.is_full }}
+      reason: ${{ steps.filter.outputs.reason }}
+      changed_modules: ${{ steps.filter.outputs.changed_modules }}
+      run_fast_gates: ${{ steps.filter.outputs.run_fast_gates }}
+      run_android_checks: ${{ steps.filter.outputs.run_android_checks }}
+      run_android_apk: ${{ steps.filter.outputs.run_android_apk }}
+      run_android_lint: ${{ steps.filter.outputs.run_android_lint }}
+      run_desktop: ${{ steps.filter.outputs.run_desktop }}
+      run_desktop_rust: ${{ steps.filter.outputs.run_desktop_rust }}
+      run_web: ${{ steps.filter.outputs.run_web }}
+      run_server: ${{ steps.filter.outputs.run_server }}
+      run_plugins: ${{ steps.filter.outputs.run_plugins }}
+      run_e2e_android: ${{ steps.filter.outputs.run_e2e_android }}
+      run_e2e_desktop: ${{ steps.filter.outputs.run_e2e_desktop }}
+      run_e2e_web: ${{ steps.filter.outputs.run_e2e_web }}
+      gradle_test_tasks: ${{ steps.filter.outputs.gradle_test_tasks }}
+      gradle_lint_tasks: ${{ steps.filter.outputs.gradle_lint_tasks }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Compute Affected Domains & Gradle Test Tasks
+        id: filter
+        env:
+          INPUT_BASE_SHA: ${{ inputs.base_sha }}
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          FORCE_FULL: ${{ inputs.force_full }}
+          ENABLE_GRADLE: ${{ inputs.enable_gradle }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
+        run: |
+          set -euo pipefail
+          SCRIPT="scripts/ci_affected_gradle.py"
+          if [ ! -f "$SCRIPT" ]; then
+            curl -fsSL --retry 3 --retry-delay 2 \
+              "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_affected_gradle.py" \
+              -o /tmp/ci_affected_gradle.py
+            SCRIPT="/tmp/ci_affected_gradle.py"
+          fi
+          BASE="${INPUT_BASE_SHA:-$EVENT_BASE_SHA}"
+          ARGS=(--repo-root . --base-sha "$BASE" --ref-name "${GITHUB_REF:-}" --event-name "${GITHUB_EVENT_NAME:-}")
+          if [ "$FORCE_FULL" = "true" ]; then
+            ARGS+=(--force-full)
+          fi
+          if [ "$ENABLE_GRADLE" != "true" ]; then
+            ARGS+=(--no-gradle)
+          fi
+          python3 "$SCRIPT" "${ARGS[@]}"

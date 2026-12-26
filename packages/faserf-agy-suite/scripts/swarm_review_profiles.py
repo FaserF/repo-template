@@ -123,7 +123,14 @@ IGNORE_DIRS: frozenset[str] = frozenset({
 })
 
 _TIGHT_POLL_RE = re.compile(r"\b(?:time\.sleep|asyncio\.sleep)\(\s*0?(?:\.\d+|1(?:\.0)?)\s*\)|\bminutes:\s*['\"]?/1['\"]?\b|\bseconds:\s*['\"]?/\d{1,2}['\"]?\b|\bscan_interval['\"]?\s*[:=]\s*(?:[1-9]|1\d|2\d)\b")
-_SYNC_BLOCK_CS_RE = re.compile(r"\.(?:Result|Wait\(\)|GetAwaiter\(\)\.GetResult\(\))\b")
+_SYNC_BLOCK_CS_RE = re.compile(r"\.(?:Result\b|Wait\s*\(|GetAwaiter\s*\(\s*\)\s*\.GetResult\s*\()")
+_ASPNET_RESULT_RE = re.compile(
+    r"(?:\b(?:context|executed|filterContext|actionContext|resultContext|executingContext)\s*\.\s*Result\b"
+    r"|\.\s*Result\s*=(?!=)"
+    r"|\.\s*Result\s+(?:is|as)\b"
+    r"|\bIsCompletedSuccessfully\b"
+    r"|TaskStatus\.RanToCompletion)"
+)
 _WAKELOCK_RE = re.compile(r"(?:newWakeLock|WakeLock|\.acquire\(|AlarmManager\.setRepeating|GlobalScope\.launch)")
 _FREQUENT_TP_RE = re.compile(r"platform:\s*time_pattern|trigger:\s*time_pattern")
 _JF_PKG_RE = re.compile(r"(?:Jellyfin\.Controller|MediaBrowser\.Controller|Jellyfin\.Model)", re.I)
@@ -274,7 +281,7 @@ def scan_specialist_line(
         add_hit(eff_hits, rel, idx, f"battery/wake-lock risk: {line.strip()[:70]}")
     if ext in (".yaml", ".yml") and _FREQUENT_TP_RE.search(line):
         add_hit(ha_hits, rel, idx, f"time_pattern trigger (check efficiency): {line.strip()[:70]}")
-    if ext == ".cs" and _SYNC_BLOCK_CS_RE.search(line):
+    if ext == ".cs" and _SYNC_BLOCK_CS_RE.search(line) and not _ASPNET_RESULT_RE.search(line):
         add_hit(jf_hits, rel, idx, f"blocking async call (.Result/.Wait): {line.strip()[:70]}")
 
 

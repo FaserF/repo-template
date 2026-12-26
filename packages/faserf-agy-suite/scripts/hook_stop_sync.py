@@ -14,6 +14,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config_store import load_config as load_suite_cfg  # noqa: E402
+from quality_guards import check_working_tree_stop_gate  # noqa: E402
 from vector_client import load_config  # noqa: E402
 from workspace_state import resolve_repo_root  # noqa: E402
 
@@ -130,6 +131,10 @@ def evaluate_stop_gate(payload: dict[str, Any], *, suite_cfg: dict[str, Any] | N
     diff_text = _git_working_diff(root)
     if len(diff_text.encode("utf-8", errors="ignore")) <= 16_777_216:
         issues.extend(scan_diff_hygiene(diff_text))
+    for item in check_working_tree_stop_gate(root):
+        if item not in issues:
+            issues.append(item)
+    issues = issues[:15]
 
     if not issues:
         return {"decision": "allow"}

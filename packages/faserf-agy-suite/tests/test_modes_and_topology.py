@@ -18,14 +18,14 @@ from swarm_review_ha import scan_ha_config_repo  # noqa: E402
 def test_ipv4_not_split_into_first_octet_alias() -> None:
     topo = {
         "agy_node": "dell",
-        "self_aliases": ["100", "100.64.0.3", "dell", "dell-worker", "localhost"],
+        "self_aliases": ["198", "198.51.100.3", "dell", "dell-worker", "localhost"],
     }
-    assert "100" not in _sanitize_aliases(topo["self_aliases"])
-    assert is_self_target("100.64.0.2", topo=topo) is False
-    assert is_self_target("100.64.0.1", topo=topo) is False
-    assert is_self_target("100.64.0.3", topo=topo) is True
+    assert "198" not in _sanitize_aliases(topo["self_aliases"])
+    assert is_self_target("198.51.100.2", topo=topo) is False
+    assert is_self_target("198.51.100.1", topo=topo) is False
+    assert is_self_target("198.51.100.3", topo=topo) is True
     assert is_self_target("dell", topo=topo) is True
-    assert is_self_target("dell-alias", topo=topo, extra_targets=("100.64.0.3",)) is True
+    assert is_self_target("dell-alias", topo=topo, extra_targets=("198.51.100.3",)) is True
 
 
 def test_trailing_relay_slash_command(monkeypatch) -> None:

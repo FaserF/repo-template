@@ -8,11 +8,11 @@ from typing import Any
 
 TEMPLATE_REPO = "FaserF/repo-template"
 # Floating major tag that downstream caller workflows pin to (``@v8``).
-TEMPLATE_VERSION = "v11"
-TEMPLATE_MAJOR = 11
+TEMPLATE_VERSION = "v12"
+TEMPLATE_MAJOR = 12
 # Fallback full release used for wheel URLs / ``template_version`` when the
 # repository ``VERSION`` file is still on an older major (pre-release window).
-TEMPLATE_RELEASE_FALLBACK = "11.0.0"
+TEMPLATE_RELEASE_FALLBACK = "12.0.0"
 # Shared Renovate preset every child extends (``renovate/default.json``).
 RENOVATE_PRESET = "github>FaserF/repo-template//renovate/default"
 RENOVATE_JELLYFIN_PRESET = "github>FaserF/repo-template//renovate/jellyfin-plugin"

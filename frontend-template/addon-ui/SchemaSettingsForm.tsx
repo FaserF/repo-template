@@ -38,7 +38,7 @@ export function SchemaSettingsForm({
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
 
   if (schema.length === 0) {
-    return <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-xs text-white/60">{emptyText}</p>;
+    return <p className="rounded-2xl border border-[var(--faserf-border)] bg-white/[0.03] p-4 text-xs text-white/60">{emptyText}</p>;
   }
 
   const handleReset = () => {
@@ -69,7 +69,7 @@ export function SchemaSettingsForm({
         if (rawType === "toggle" || rawType === "boolean" || rawType === "bool") {
           const checked = Boolean(curVal);
           return (
-            <div key={k} className="flex items-start justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+            <div key={k} className="flex items-start justify-between gap-3 rounded-2xl border border-[var(--faserf-border)] bg-white/[0.04] p-3.5">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-white">
                   <span>{label}</span>
@@ -99,7 +99,7 @@ export function SchemaSettingsForm({
 
         if (rawType === "choice" || rawType === "select" || rawType === "enum" || choices.length > 0) {
           return (
-            <div key={k} className="space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+            <div key={k} className="space-y-1.5 rounded-2xl border border-[var(--faserf-border)] bg-white/[0.04] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-white">{label}</label>
                 {hasDefault && (
@@ -127,7 +127,7 @@ export function SchemaSettingsForm({
         if (rawType === "secret" || rawType === "password") {
           const isShown = Boolean(revealed[k]);
           return (
-            <div key={k} className="space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+            <div key={k} className="space-y-1.5 rounded-2xl border border-[var(--faserf-border)] bg-white/[0.04] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-white">{label}</label>
                 <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] text-amber-300">Secret</span>
@@ -157,7 +157,7 @@ export function SchemaSettingsForm({
         if (rawType === "number" || rawType === "int" || rawType === "float" || rawType === "range") {
           const numVal = Number(curVal ?? field.min ?? 0);
           return (
-            <div key={k} className="space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+            <div key={k} className="space-y-1.5 rounded-2xl border border-[var(--faserf-border)] bg-white/[0.04] p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-xs font-semibold text-white">{label}</label>
                 <span className="font-mono text-xs text-[var(--faserf-accent)]">{numVal}</span>
@@ -189,7 +189,7 @@ export function SchemaSettingsForm({
         }
 
         return (
-          <div key={k} className="space-y-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
+          <div key={k} className="space-y-1.5 rounded-2xl border border-[var(--faserf-border)] bg-white/[0.04] p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold text-white">{label}</label>
               {hasDefault && (

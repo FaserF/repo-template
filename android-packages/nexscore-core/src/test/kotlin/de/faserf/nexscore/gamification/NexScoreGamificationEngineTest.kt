@@ -40,8 +40,8 @@ class NexScoreGamificationEngineTest {
         val start = PlayerGamificationProfile(
             playerId = "cap",
             displayName = "Cap",
-            totalXp = 0,
-            level = 1,
+            totalXp = 2250,
+            level = 4,
             levelTrackingDate = "2026-12-26",
             dayStartLevel = 1,
             levelUpsToday = 3,

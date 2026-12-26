@@ -236,6 +236,7 @@
   }
 
   async function removeApp(appName) {
+    // @allow-native-dialog — lightweight zero-dependency portal confirmation
     if (!window.confirm(`Remove "${appName}" from patch-config.json?`)) return;
     try {
       const nextPatch = state.config.patch_list.filter((a) => a.app_name !== appName);

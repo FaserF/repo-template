@@ -355,6 +355,8 @@ def test_v11_migration_codemod_upgrades_workflows_and_wheels(tmp_path: Path) -> 
         "jobs:\n"
         "  ci:\n"
         "    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v10\n"
+        "  legacy:\n"
+        "    uses: FaserF/repo-template/.github/workflows/reusable-ci.yml@v5\n"
         "  old:\n"
         "    uses: FaserF/repo-template/.github/workflows/reusable-openhands-resolver.yml@v9\n"
         "  links:\n"
@@ -379,15 +381,16 @@ def test_v11_migration_codemod_upgrades_workflows_and_wheels(tmp_path: Path) -> 
     assert "@v10" in caller.read_text(encoding="utf-8")
 
     # Default call (TEMPLATE_MAJOR >= 11) performs full migration idempotently.
+    expected_ver = (Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="utf-8").strip()
+    expected_major = f"v{expected_ver.split('.', 1)[0]}"
     assert apply_v11_migration_codemod(tmp_path, changes) == 3
     wf_txt = caller.read_text(encoding="utf-8")
-    assert "reusable-ci.yml@v11" in wf_txt
-    assert "reusable-ai-solver.yml@v11" in wf_txt
+    assert f"reusable-ci.yml@{expected_major}" in wf_txt
+    assert f"reusable-ai-solver.yml@{expected_major}" in wf_txt
     assert "reusable-openhands-resolver" not in wf_txt
     assert "close-fixed-issues.yml link-checker.yml" in wf_txt
     assert "close-fixed-issues.yml" in cfg.read_text(encoding="utf-8")
     assert "link-checker.yml" in cfg.read_text(encoding="utf-8")
-    expected_ver = (Path(__file__).resolve().parents[1] / "VERSION").read_text(encoding="utf-8").strip()
     req_txt = reqs.read_text(encoding="utf-8")
     assert f"/v{expected_ver}/faserf_ha_templates-{expected_ver}-py3-none-any.whl" in req_txt
     assert f"/v{expected_ver}/faserf_ai_core-{expected_ver}-py3-none-any.whl" in req_txt

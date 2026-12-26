@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -83,7 +84,8 @@ fun FaserfPermissionMatrix(
     accessibilityComponent: String = "",
     notificationListenerComponent: String = "",
 ) {
-    val isDe = remember { Locale.getDefault().language.equals("de", ignoreCase = true) }
+    val locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT
+    val isDe = remember(locale) { locale.language.equals("de", ignoreCase = true) }
     var selectedCategory by remember { mutableStateOf<PermissionCategory?>(null) }
 
     val presentCategories = remember(snapshot) {
@@ -231,7 +233,8 @@ fun FaserfPermissionGuideCard(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val isDe = remember { Locale.getDefault().language.equals("de", ignoreCase = true) }
+    val locale = LocalConfiguration.current.locales.get(0) ?: Locale.ROOT
+    val isDe = remember(locale) { locale.language.equals("de", ignoreCase = true) }
     var expanded by remember { mutableStateOf(initiallyExpanded) }
     var copied by remember { mutableStateOf(false) }
 

@@ -27,12 +27,12 @@ class ShizukuInstaller(
             val ping = clazz.getMethod("pingBinder").invoke(null) as? Boolean ?: false
             check(ping) { "Shizuku binder not running" }
             val splits = SplitApkInstaller.extractSplits(apkFile, workDir, Build.SUPPORTED_ABIS.toList())
-            val newProc = clazz.getMethod(
+            val newProc = clazz.getDeclaredMethod(
                 "newProcess",
                 Array<String>::class.java,
                 Array<String>::class.java,
                 String::class.java,
-            )
+            ).apply { isAccessible = true }
             if (splits.size == 1) {
                 val proc = newProc.invoke(null, arrayOf("pm", "install", "-r", splits.first().absolutePath), null, null) as Process
                 check(proc.waitFor() == 0) { "pm install exited with non-zero status" }

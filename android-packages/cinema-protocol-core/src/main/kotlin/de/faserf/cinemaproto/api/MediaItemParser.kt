@@ -87,6 +87,12 @@ object MediaItemParser {
         val logoTag = imageTags?.optNonBlankString("Logo")
         val thumbTag = imageTags?.optNonBlankString("Thumb")
         val backdropTag = backdropTags.firstOrNull()
+        val seriesId = obj.optNonBlankString("SeriesId")
+        val seriesPrimaryTag = obj.optNonBlankString("SeriesPrimaryImageTag")
+        val parentThumbItemId = obj.optNonBlankString("ParentThumbItemId") ?: seriesId
+        val parentThumbTag = obj.optNonBlankString("ParentThumbImageTag")
+        val parentBackdropItemId = obj.optNonBlankString("ParentBackdropItemId") ?: seriesId
+        val parentBackdropTag = obj.optJSONArray("ParentBackdropImageTags").toStringList().firstOrNull()
 
         return MediaItem(
             id = id,
@@ -105,7 +111,7 @@ object MediaItemParser {
             played = userData?.optBoolOrNull("Played") ?: false,
             isFavorite = userData?.optBoolOrNull("IsFavorite") ?: false,
             playedPercentage = userData?.optDoubleOrNull("PlayedPercentage"),
-            seriesId = obj.optNonBlankString("SeriesId"),
+            seriesId = seriesId,
             seriesName = obj.optNonBlankString("SeriesName"),
             seasonId = obj.optNonBlankString("SeasonId"),
             seasonName = obj.optNonBlankString("SeasonName"),
@@ -126,6 +132,21 @@ object MediaItemParser {
             backdropImageUrl = backdropTag?.let { buildImageUrl(baseUrl, id, "Backdrop", 1280, it) },
             logoImageUrl = logoTag?.let { buildImageUrl(baseUrl, id, "Logo", 600, it) },
             thumbImageUrl = thumbTag?.let { buildImageUrl(baseUrl, id, "Thumb", 640, it) },
+            seriesPrimaryImageUrl = if (seriesId != null && seriesPrimaryTag != null) {
+                buildImageUrl(baseUrl, seriesId, "Primary", 600, seriesPrimaryTag)
+            } else {
+                null
+            },
+            parentThumbImageUrl = if (parentThumbItemId != null && parentThumbTag != null) {
+                buildImageUrl(baseUrl, parentThumbItemId, "Thumb", 640, parentThumbTag)
+            } else {
+                null
+            },
+            parentBackdropImageUrl = if (parentBackdropItemId != null && parentBackdropTag != null) {
+                buildImageUrl(baseUrl, parentBackdropItemId, "Backdrop", 1280, parentBackdropTag)
+            } else {
+                null
+            },
             badges = MediaBadgeParser.parse(primarySource),
             lastPlayedDate = userData?.optNonBlankString("LastPlayedDate"),
             dateCreated = obj.optNonBlankString("DateCreated"),

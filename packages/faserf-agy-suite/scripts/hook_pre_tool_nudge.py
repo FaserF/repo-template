@@ -8,9 +8,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from command_rules import evaluate_command, evaluate_reviewer_or_swarm_call  # noqa: E402
+from command_rules import (  # noqa: E402
+    evaluate_command,
+    evaluate_reviewer_or_swarm_call,
+    extract_git_commit_cwd,
+)
 from config_store import load_config as load_suite_config  # noqa: E402
+from quality_guards import check_staged_commit_gate  # noqa: E402
 from vector_client import load_config  # noqa: E402
+from workspace_state import resolve_repo_root  # noqa: E402
 
 _BLIND_THRESHOLD = 4
 _EXPLORE_TOOLS = {"read_file", "grep_search", "find_by_name", "run_command"}
@@ -62,8 +68,26 @@ def main() -> int:
     cwd = str(payload.get("cwd") or (ws_paths[0] if ws_paths else "") or payload.get("workspacePath") or "")
 
     if t_name == "run_command" and gr.get("command_guard_enabled", True):
-        verdict = evaluate_command(str(t_args.get("CommandLine") or ""))
-        if verdict:
+        cmd_line = str(t_args.get("CommandLine") or "")
+        verdict = evaluate_command(
+            cmd_line,
+            protocol_413_guard_enabled=bool(gr.get("protocol_413_guard_enabled", True)),
+            pull_rebase_nudge_enabled=bool(gr.get("pull_rebase_nudge_enabled", True)),
+        )
+        if verdict and verdict.get("decision") in ("deny", "force_ask"):
+            print(json.dumps(verdict, ensure_ascii=False))
+            return 0
+        if gr.get("pre_commit_gate_enabled", True):
+            commit_dir = extract_git_commit_cwd(cmd_line, cwd)
+            if commit_dir and commit_dir.exists():
+                issues = check_staged_commit_gate(resolve_repo_root(str(commit_dir)))
+                if issues:
+                    reason = "[faserf-agy-suite Pre-Commit Gate] Fix staged violations before committing:\n" + "\n".join(
+                        f"- {i}" for i in issues
+                    )
+                    print(json.dumps({"decision": "deny", "reason": reason}, ensure_ascii=False))
+                    return 0
+        if verdict and verdict.get("reason"):
             print(json.dumps(verdict, ensure_ascii=False))
             return 0
 
