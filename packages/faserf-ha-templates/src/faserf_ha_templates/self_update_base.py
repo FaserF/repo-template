@@ -233,6 +233,7 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
         self._cache = GitHubReleaseCache(cache_path, lazy=True)
         self._unsub_interval: Any = None
         self._unsub_start: Any = None
+        self._refresh_task: Any = None
 
     @property
     def _channel(self) -> str:
@@ -274,7 +275,7 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
                 )
         if getattr(self.hass, "is_running", False):
             if hasattr(self.hass, "async_create_task"):
-                self.hass.async_create_task(self._async_refresh_callback())
+                self._refresh_task = self.hass.async_create_task(self._async_refresh_callback())
             else:
                 await self.async_update()
         elif hasattr(self.hass, "bus"):
@@ -292,6 +293,10 @@ class FaserFIntegrationSelfUpdateEntity(UpdateEntity):
             unsub_start = self._unsub_start
             self._unsub_start = None
             unsub_start()
+        task = self._refresh_task
+        self._refresh_task = None
+        if task is not None and hasattr(task, "done") and hasattr(task, "cancel") and not task.done():
+            task.cancel()
 
     async def _async_refresh_callback(self, _now: Any = None) -> None:
         self._unsub_start = None
@@ -391,7 +396,11 @@ def _register_self_update_entity(
         return False
     hass.data[flag_key] = True
     if hasattr(entry, "async_on_unload"):
-        entry.async_on_unload(lambda: hass.data.pop(flag_key, None))
+
+        def _clear_self_update_flag() -> None:
+            hass.data.pop(flag_key, None)
+
+        entry.async_on_unload(_clear_self_update_flag)
     entity = FaserFIntegrationSelfUpdateEntity(
         hass,
         entry,
