@@ -47,7 +47,7 @@ object GoogleTv16NotificationDrawer {
         callbacks: DrawerCallbacks = DrawerCallbacks(),
     ): LinearLayout {
         val density = context.resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
-        fun dp(v: Int): Int = (v * density + 0.5f).toInt()
+        val dp: (Int) -> Int = { v -> (v * density + 0.5f).toInt() }
         val de = Locale.getDefault().language.equals("de", ignoreCase = true)
         val surface = 0xF50A0F1A.toInt()
         val cardBg = 0xCC161F30.toInt()

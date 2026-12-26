@@ -1,6 +1,6 @@
 {
   "name": "@faserf/notifications",
-  "version": "11.2.0",
+  "version": "11.2.1",
   "type": "module",
   "description": "Unified FaserF v2 Notification Mesh, 4-tier Escalation FSM, Cross-Device Wellbeing Scheduler, VAPID Web Push Manager, Android 18 Beta 1 Overlay, and 4-Tab Notification Center Drawer.",
   "license": "MIT",
