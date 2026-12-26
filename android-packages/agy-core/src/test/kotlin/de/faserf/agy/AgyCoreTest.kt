@@ -231,4 +231,16 @@ class AgyCoreTest {
         assertEquals("Refactor UI", workers.first().title)
         assertEquals("dell", workers.first().node)
     }
+
+    @Test
+    fun executionModesAndRelayFallbackFormatSafely() {
+        assertEquals(de.faserf.agy.model.AgyExecutionMode.STANDARD, de.faserf.agy.model.AgyExecutionMode.fromId("unknown"))
+        assertEquals(de.faserf.agy.model.AgyExecutionMode.DEEP_SHARDED, de.faserf.agy.model.AgyExecutionMode.fromId("deep-sharded"))
+        assertEquals("fix tests", de.faserf.agy.model.AgyExecutionMode.STANDARD.formatPrompt("  fix tests "))
+        assertEquals("/deep-review audit repo", de.faserf.agy.model.AgyExecutionMode.DEEP_SHARDED.formatPrompt("audit repo"))
+        assertEquals("/plan already", de.faserf.agy.model.AgyExecutionMode.DEEP_SHARDED.formatPrompt("/plan already"))
+        assertEquals("/relay-agx", de.faserf.agy.model.AgyExecutionMode.RELAY_AGX.formatPrompt(""))
+        assertEquals(de.faserf.agy.model.AgyRelayFallback.AGX, de.faserf.agy.model.AgyRelayFallback.fromId("AGX"))
+        assertEquals(de.faserf.agy.model.AgyRelayFallback.OFF, de.faserf.agy.model.AgyRelayFallback.fromId(null))
+    }
 }

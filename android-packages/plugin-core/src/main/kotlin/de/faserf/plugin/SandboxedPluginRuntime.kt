@@ -84,7 +84,8 @@ interface PluginHttpClient {
 }
 
 /**
- * Default OkHttp-backed [PluginHttpClient] enforcing bounded response payload size.
+ * Default OkHttp-backed [PluginHttpClient] enforcing redirect blocking, SSRF address validation,
+ * and bounded streaming response payload size.
  */
 class OkHttpPluginHttpClient(
     private val baseClient: OkHttpClient = FaserfHttpPool.baseClient,
@@ -97,8 +98,11 @@ class OkHttpPluginHttpClient(
         body: String?,
         timeoutMs: Long,
     ): PluginHttpResponse = withContext(Dispatchers.IO) {
+        PluginHttpSecurity.assertResolvedHostSafe(url)
         val client = baseClient.newBuilder()
             .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
         val reqBuilder = Request.Builder().url(url)
         headers.forEach { (k, v) -> reqBuilder.header(k, v) }
@@ -109,10 +113,7 @@ class OkHttpPluginHttpClient(
             else -> throw PluginSecurityException("Unsupported HTTP method '$method'")
         }
         client.newCall(reqBuilder.build()).execute().use { resp ->
-            val rawBytes = resp.body?.bytes() ?: ByteArray(0)
-            if (rawBytes.size > maxPayloadBytes) {
-                throw PluginSecurityException("HTTP response exceeds max payload cap ($maxPayloadBytes bytes)")
-            }
+            val rawBytes = PluginHttpSecurity.readBoundedBytes(resp.body?.byteStream(), maxPayloadBytes)
             PluginHttpResponse(
                 statusCode = resp.code,
                 body = String(rawBytes, Charsets.UTF_8),
@@ -450,14 +451,8 @@ class SandboxedPluginRuntime(
             }
         }
 
-        private fun isBlockedMetadataHost(host: String): Boolean {
-            val clean = host.trim('[', ']').lowercase()
-            return clean == "169.254.169.254" ||
-                clean.startsWith("169.254.") ||
-                clean == "metadata.google.internal" ||
-                clean == "metadata.goog" ||
-                clean == "fd00:ec2::254"
-        }
+        private fun isBlockedMetadataHost(host: String): Boolean =
+            PluginHttpSecurity.isBlockedHost(host)
 
         private fun extractHooksObject(source: String): JSONObject {
             val trimmed = source.trim()
