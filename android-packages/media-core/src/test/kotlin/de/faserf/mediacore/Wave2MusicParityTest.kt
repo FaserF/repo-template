@@ -183,7 +183,10 @@ class Wave2MusicParityTest {
         val familiarRanked = DynamicRadioTuner.rankCandidates(candidates, cfg.copy(variety = RadioVariety.FAMILIAR))
         assertEquals("1", familiarRanked.first().id)
 
-        val deepRanked = DynamicRadioTuner.rankCandidates(candidates, cfg.copy(variety = RadioVariety.DEEP_CUTS))
+        val deepRanked = DynamicRadioTuner.rankCandidates(
+            candidates,
+            cfg.copy(variety = RadioVariety.DEEP_CUTS, mood = RadioMood.ANY),
+        )
         assertEquals("3", deepRanked.first().id)
     }
 }

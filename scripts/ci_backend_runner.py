@@ -413,7 +413,8 @@ def main() -> int:
                 _run(["bash", "-c", extra])
 
         health_url = os.environ.get("API_HEALTH_URL", "")
-        if tier != "short" and health_url:
+        container_e2e = os.environ.get("CONTAINER_E2E", "").lower() == "true"
+        if tier != "short" and health_url and not container_e2e:
             smoke = pathlib.Path("scripts/test_api_smoke.py")
             if not smoke.is_file():
                 smoke = pathlib.Path("/tmp/test_api_smoke.py")

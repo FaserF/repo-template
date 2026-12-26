@@ -163,6 +163,7 @@ jobs:
           NORMAL_CMD: ${{ needs.detect.outputs.testing_normal_cmd }}
           FULL_CMD: ${{ needs.detect.outputs.testing_full_cmd }}
           API_HEALTH_URL: ${{ needs.detect.outputs.testing_api_health_url }}
+          CONTAINER_E2E: ${{ needs.detect.outputs.testing_container_e2e }}
           MIN_COVERAGE: ${{ inputs.min_coverage }}
           TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
