@@ -38,6 +38,12 @@ enum class PluginHook(val wireName: String) {
     ON_NOTIFICATION_SOURCE_POLL("onNotificationSourcePoll"),
     ON_NOTIFICATION_SOURCE_ACT("onNotificationSourceAct"),
     ON_NOTIFICATION_SOURCE_DISMISS("onNotificationSourceDismiss"),
+    ON_UPDATE_CHECK("onUpdateCheck"),
+    ON_UPDATE_INSTALL("onUpdateInstall"),
+    ON_UPDATE_SKIP("onUpdateSkip"),
+    ON_UPDATE_CLEAR_SKIP("onUpdateClearSkip"),
+    ON_UPDATE_CANCEL("onUpdateCancel"),
+    ON_UPDATE_RELEASE_NOTES("onUpdateReleaseNotes"),
 }
 
 /**
@@ -362,6 +368,24 @@ class SandboxedPluginRuntime(
             )
             PluginHook.ON_NOTIFICATION_SOURCE_DISMISS -> rhinoSandbox.invokeFunction(
                 manifest, source, "onNotificationSourceDismiss", listOf(context), storage, listOf("dismissRemote"),
+            )
+            PluginHook.ON_UPDATE_CHECK -> rhinoSandbox.invokeFunction(
+                manifest, source, "onUpdateCheck", listOf(context), storage, listOf("checkUpdates"),
+            )
+            PluginHook.ON_UPDATE_INSTALL -> rhinoSandbox.invokeFunction(
+                manifest, source, "onUpdateInstall", listOf(context), storage, listOf("installUpdate"),
+            )
+            PluginHook.ON_UPDATE_SKIP -> rhinoSandbox.invokeFunction(
+                manifest, source, "onUpdateSkip", listOf(context), storage, listOf("skipUpdate"),
+            )
+            PluginHook.ON_UPDATE_CLEAR_SKIP -> rhinoSandbox.invokeFunction(
+                manifest, source, "onUpdateClearSkip", listOf(context), storage, listOf("clearSkip"),
+            )
+            PluginHook.ON_UPDATE_CANCEL -> rhinoSandbox.invokeFunction(
+                manifest, source, "onUpdateCancel", listOf(context), storage, listOf("cancelUpdate"),
+            )
+            PluginHook.ON_UPDATE_RELEASE_NOTES -> rhinoSandbox.invokeFunction(
+                manifest, source, "onUpdateReleaseNotes", listOf(context), storage, listOf("fetchReleaseNotes"),
             )
         }
         return result.getOrThrow()

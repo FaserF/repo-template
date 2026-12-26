@@ -265,6 +265,76 @@ class SandboxedLauncherPlugin(
         }
     }
 
+    override fun updateSourceFacet(): UpdateSourceProvider? {
+        if (!declaresFacet(PluginFacetNames.UPDATE_SOURCE, PluginCapability.UPDATE_SOURCE)) return null
+        return object : UpdateSourceProvider {
+            override val providerId: String = manifest.slug
+            override val displayName: String = manifest.name
+            override val defaultCategoryId: String = manifest.category.ifBlank { "custom" }
+            override val defaultCategoryLabel: String = manifest.name
+
+            override fun capabilities(): PluginUpdateSourceCapabilities = PluginUpdateSourceCapabilities(
+                canInstall = true,
+                canSkip = true,
+                canCancel = true,
+                supportsReleaseNotes = true,
+            )
+
+            override suspend fun checkUpdates(contextJson: String): List<String> {
+                val ctx = runCatching { JSONObject(contextJson) }.getOrDefault(JSONObject())
+                val json = runtime.executeHook(manifest, source, PluginHook.ON_UPDATE_CHECK, ctx)
+                    .getOrNull() ?: return emptyList()
+                val arr = json.optJSONArray("items") ?: return emptyList()
+                return buildList {
+                    for (i in 0 until arr.length()) {
+                        arr.optJSONObject(i)?.let { add(it.toString()) }
+                    }
+                }
+            }
+
+            override suspend fun installUpdate(itemId: String, optionsJson: String): PluginUpdateActionResult =
+                invokeUpdateHook(PluginHook.ON_UPDATE_INSTALL, itemId, optionsJson)
+
+            override suspend fun skipUpdate(itemId: String): PluginUpdateActionResult =
+                invokeUpdateHook(PluginHook.ON_UPDATE_SKIP, itemId, "{}")
+
+            override suspend fun clearSkip(itemId: String): PluginUpdateActionResult =
+                invokeUpdateHook(PluginHook.ON_UPDATE_CLEAR_SKIP, itemId, "{}")
+
+            override suspend fun cancelUpdate(itemId: String): PluginUpdateActionResult =
+                invokeUpdateHook(PluginHook.ON_UPDATE_CANCEL, itemId, "{}")
+
+            override suspend fun fetchReleaseNotes(itemId: String): String? {
+                val ctx = JSONObject().put("item_id", itemId)
+                val json = runtime.executeHook(manifest, source, PluginHook.ON_UPDATE_RELEASE_NOTES, ctx)
+                    .getOrNull() ?: return null
+                return json.optCleanString("markdown") ?: json.optCleanString("release_notes")
+            }
+
+            private suspend fun invokeUpdateHook(
+                hook: PluginHook,
+                itemId: String,
+                optionsJson: String,
+            ): PluginUpdateActionResult {
+                val opts = runCatching { JSONObject(optionsJson) }.getOrDefault(JSONObject())
+                val ctx = JSONObject().put("item_id", itemId).put("options", opts)
+                return runtime.executeHook(manifest, source, hook, ctx).fold(
+                    onSuccess = {
+                        PluginUpdateActionResult(
+                            ok = it.optBoolean("ok", true),
+                            message = it.optCleanString("message").orEmpty(),
+                            error = it.optCleanString("error").orEmpty(),
+                            dataJson = it.optJSONObject("data")?.toString() ?: "{}",
+                        )
+                    },
+                    onFailure = { err ->
+                        PluginUpdateActionResult(ok = false, error = err.message ?: "Hook execution failed")
+                    },
+                )
+            }
+        }
+    }
+
     private fun JSONArray?.toShelfItems(): List<PluginShelfItem> {
         if (this == null) return emptyList()
         return buildList {

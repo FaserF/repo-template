@@ -58,13 +58,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import com.mikepenz.markdown.m3.Markdown
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.updater.DetectionState
 import de.faserf.updater.InstallPhase
 import de.faserf.updater.ManagedUpdateItem
 import de.faserf.updater.MorpheBuildRunStatus
-import de.faserf.updater.UpdateCategory
+import de.faserf.updater.UpdateCategoryIds
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun UpdateHeroCard(
@@ -194,17 +198,35 @@ internal fun MorpheServerCard(
 internal fun UpdateItemCard(
     item: ManagedUpdateItem,
     showDeviceBadge: Boolean,
-    onAction: () -> Unit,
+    defaultBackup: Boolean = true,
+    onAction: (Boolean?) -> Unit,
     onCancel: () -> Unit,
     onSkip: (() -> Unit)?,
+    onClearSkip: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
+    onLoadReleaseNotes: (suspend () -> String?)? = null,
     onOpenManual: (String) -> Unit,
     isTv: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    var backupChecked by remember(item.id, defaultBackup) { mutableStateOf(defaultBackup) }
+    var loadedNotes by remember(item.id, item.latestVersion) { mutableStateOf<String?>(null) }
+    var loadingNotes by remember(item.id) { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val isUnavailable = !item.isDetected()
     val sizeText = if (item.assetSizeBytes > 0L) Formatter.formatShortFileSize(ctx, item.assetSizeBytes) else ""
+    val effectiveChangelog = loadedNotes?.takeIf { it.isNotBlank() } ?: item.changelogMarkdown
+    val canExpand = effectiveChangelog.isNotBlank() || item.supportsReleaseNotes || item.releaseUrl.isNotBlank()
+
+    LaunchedEffect(expanded) {
+        if (expanded && item.supportsReleaseNotes && loadedNotes == null && onLoadReleaseNotes != null) {
+            loadingNotes = true
+            loadedNotes = runCatching { onLoadReleaseNotes() }.getOrNull()
+            loadingNotes = false
+        }
+    }
 
     Card(
         shape = RoundedCornerShape(18.dp),
@@ -214,14 +236,14 @@ internal fun UpdateItemCard(
             .fillMaxWidth()
             .alpha(if (isUnavailable) 0.55f else 1f)
             .onFocusChanged { focused = it.isFocused || it.hasFocus }
-            .clickable(enabled = item.changelogMarkdown.isNotBlank()) { expanded = !expanded },
+            .clickable(enabled = canExpand) { expanded = !expanded },
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Icon(
-                    imageVector = when (item.category) {
-                        UpdateCategory.SYSTEM_AND_PLAY -> Icons.Rounded.SystemUpdate
-                        UpdateCategory.MORPHE -> Icons.Rounded.AutoAwesome
+                    imageVector = when (item.categoryId) {
+                        UpdateCategoryIds.SYSTEM_PLAY -> Icons.Rounded.SystemUpdate
+                        UpdateCategoryIds.MORPHE -> Icons.Rounded.AutoAwesome
                         else -> Icons.Rounded.Apps
                     },
                     contentDescription = null,
@@ -242,12 +264,15 @@ internal fun UpdateItemCard(
                 if (item.isInProgress()) {
                     IconButton(onClick = onCancel, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Icon(Icons.Rounded.Close, contentDescription = "Cancel") }
                 } else if (isUnavailable && item.canInstallWhenMissing && item.supportsRemoteTrigger) {
-                    OutlinedButton(onClick = onAction, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_install_new)) }
+                    OutlinedButton(onClick = { onAction(null) }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_install_new)) }
                 } else if (item.challengeRequired && item.manualFallbackUrl.isNotBlank() && item.downloadUrl.isBlank()) {
                     OutlinedButton(onClick = { onOpenManual(item.manualFallbackUrl) }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_store)) }
                 } else if (item.hasUpdate && item.supportsRemoteTrigger) {
-                    Button(onClick = onAction, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_install)) }
-                } else if (item.changelogMarkdown.isNotBlank()) {
+                    Button(
+                        onClick = { onAction(if (item.supportsBackup) backupChecked else null) },
+                        modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                    ) { Text(stringResource(R.string.update_action_install)) }
+                } else if (canExpand) {
                     IconButton(onClick = { expanded = !expanded }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) {
                         Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
                     }
@@ -264,6 +289,9 @@ internal fun UpdateItemCard(
                 if (item.isSplitBundle) {
                     MiniPill("Split APK", MaterialTheme.colorScheme.tertiaryContainer)
                 }
+                if (item.skippedVersion.isNotBlank()) {
+                    MiniPill("Skipped ${item.skippedVersion}", MaterialTheme.colorScheme.tertiaryContainer)
+                }
                 if (item.fleetGroup.isNotBlank()) {
                     MiniPill(item.fleetGroup, MaterialTheme.colorScheme.surfaceContainerHighest)
                 }
@@ -272,6 +300,13 @@ internal fun UpdateItemCard(
                         if (item.detectionState == DetectionState.UNCONFIGURED) "Not configured" else "Not detected",
                         MaterialTheme.colorScheme.surfaceContainerHighest,
                     )
+                }
+            }
+
+            if (item.hasUpdate && item.supportsBackup && item.supportsRemoteTrigger && !item.isInProgress()) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { backupChecked = !backupChecked }) {
+                    Checkbox(checked = backupChecked, onCheckedChange = { backupChecked = it })
+                    Text("Backup before update", style = MaterialTheme.typography.bodySmall)
                 }
             }
 
@@ -293,12 +328,44 @@ internal fun UpdateItemCard(
                 Text(item.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
 
-            AnimatedVisibility(visible = expanded && item.changelogMarkdown.isNotBlank()) {
-                Column(modifier = Modifier.padding(top = 4.dp)) {
-                    Markdown(content = item.changelogMarkdown)
-                    if (onSkip != null && item.hasUpdate) {
-                        Spacer(Modifier.height(4.dp))
-                        TextButton(onClick = onSkip, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_skip_version)) }
+            AnimatedVisibility(visible = expanded && canExpand) {
+                Column(modifier = Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (loadingNotes) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    if (effectiveChangelog.isNotBlank()) {
+                        Markdown(content = effectiveChangelog)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (item.releaseUrl.isNotBlank()) {
+                            TextButton(onClick = { onOpenManual(item.releaseUrl) }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) {
+                                Icon(Icons.Rounded.OpenInNew, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Release URL")
+                            }
+                        }
+                        if (onSkip != null && item.hasUpdate) {
+                            TextButton(onClick = onSkip, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) {
+                                Text(stringResource(R.string.update_action_skip_version))
+                            }
+                        }
+                        if (onClearSkip != null && item.skippedVersion.isNotBlank()) {
+                            TextButton(onClick = onClearSkip, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) {
+                                Text("Clear Skip")
+                            }
+                        }
+                        if (onRefresh != null) {
+                            TextButton(
+                                onClick = {
+                                    coroutineScope.launch { onRefresh() }
+                                },
+                                modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier,
+                            ) {
+                                Icon(Icons.Rounded.Refresh, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Refresh")
+                            }
+                        }
                     }
                 }
             }

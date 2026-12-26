@@ -43,7 +43,7 @@ import de.faserf.updater.CustomUpdateSource
 import de.faserf.updater.InstalledAppSummary
 import de.faserf.updater.ManagedUpdateItem
 import de.faserf.updater.MorpheBuildRunStatus
-import de.faserf.updater.UpdateCategory
+import de.faserf.updater.UpdateCategoryMeta
 
 /**
  * Unified Google Play Store / Android System Update UX screen.
@@ -62,7 +62,7 @@ fun CentralizedUpdateScreen(
     installedApps: List<InstalledAppSummary>,
     onBack: () -> Unit,
     onCheckAll: () -> Unit,
-    onUpdateItem: (ManagedUpdateItem) -> Unit,
+    onUpdateItem: (ManagedUpdateItem, Boolean?) -> Unit,
     onCancelItem: (ManagedUpdateItem) -> Unit,
     onSkipItem: (ManagedUpdateItem) -> Unit,
     onUpdateAll: (List<ManagedUpdateItem>) -> Unit,
@@ -72,13 +72,18 @@ fun CentralizedUpdateScreen(
     modifier: Modifier = Modifier,
     isTv: Boolean = false,
     showTopBar: Boolean = true,
+    defaultHaBackup: Boolean = true,
+    registeredCategories: List<UpdateCategoryMeta> = emptyList(),
+    onClearSkipItem: ((ManagedUpdateItem) -> Unit)? = null,
+    onRefreshItem: ((ManagedUpdateItem) -> Unit)? = null,
+    onLoadReleaseNotes: (suspend (ManagedUpdateItem) -> String?)? = null,
     otaHeaderContent: (@Composable () -> Unit)? = null,
 ) {
     var filter by remember { mutableStateOf(UpdateFilterState(selectedDeviceId = UpdateFilterState.DEVICE_ALL)) }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    val partitioned = remember(items, localDeviceId, filter) {
-        UpdateFilterEngine.filterAndPartition(items, localDeviceId, filter)
+    val partitioned = remember(items, localDeviceId, filter, registeredCategories) {
+        UpdateFilterEngine.filterAndPartition(items, localDeviceId, filter, registeredCategories)
     }
     val showDeviceBadges = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL
     val focusAccent = MaterialTheme.colorScheme.primary
@@ -203,17 +208,19 @@ fun CentralizedUpdateScreen(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(UpdateStatusFilter.entries, key = { it.name }) { st ->
                         FilterChip(
-                            selected = filter.statusFilter == st && filter.selectedCategory == null,
-                            onClick = { filter = filter.copy(statusFilter = st, selectedCategory = null) },
+                            selected = filter.statusFilter == st && filter.selectedCategoryId == null && filter.selectedProviderId == null,
+                            onClick = { filter = filter.copy(statusFilter = st, selectedCategoryId = null, selectedProviderId = null) },
                             label = { Text(st.label) },
                             modifier = Modifier.tvFocus(),
                         )
                     }
-                    items(UpdateCategory.entries, key = { it.wire }) { cat ->
+                    items(partitioned.categories, key = { "cat:${it.id}" }) { cat ->
                         FilterChip(
-                            selected = filter.selectedCategory == cat,
+                            selected = filter.selectedCategoryId == cat.id,
                             onClick = {
-                                filter = filter.copy(selectedCategory = if (filter.selectedCategory == cat) null else cat)
+                                filter = filter.copy(
+                                    selectedCategoryId = if (filter.selectedCategoryId == cat.id) null else cat.id,
+                                )
                             },
                             label = { Text(cat.label) },
                             modifier = Modifier.tvFocus(),
@@ -227,6 +234,23 @@ fun CentralizedUpdateScreen(
                                 label = {
                                     Text(stringResource(R.string.update_show_all_ha, partitioned.hiddenHaUpToDateCount))
                                 },
+                                modifier = Modifier.tvFocus(),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (partitioned.providers.size > 1) {
+                item(key = "provider_chips") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(partitioned.providers, key = { "prov:${it.first}" }) { (id, label) ->
+                            FilterChip(
+                                selected = filter.selectedProviderId == id,
+                                onClick = {
+                                    filter = filter.copy(selectedProviderId = if (filter.selectedProviderId == id) null else id)
+                                },
+                                label = { Text(label) },
                                 modifier = Modifier.tvFocus(),
                             )
                         }
@@ -249,9 +273,13 @@ fun CentralizedUpdateScreen(
                     UpdateItemCard(
                         item = item,
                         showDeviceBadge = showDeviceBadges,
-                        onAction = { onUpdateItem(item) },
+                        defaultBackup = defaultHaBackup,
+                        onAction = { backup -> onUpdateItem(item, backup) },
                         onCancel = { onCancelItem(item) },
-                        onSkip = if (item.category == UpdateCategory.FLEET_HA) ({ onSkipItem(item) }) else null,
+                        onSkip = if (item.supportsSkip) ({ onSkipItem(item) }) else null,
+                        onClearSkip = if (onClearSkipItem != null && item.supportsSkip) ({ onClearSkipItem(item) }) else null,
+                        onRefresh = if (onRefreshItem != null) ({ onRefreshItem(item) }) else null,
+                        onLoadReleaseNotes = if (onLoadReleaseNotes != null) ({ onLoadReleaseNotes(item) }) else null,
                         onOpenManual = onOpenUrl,
                         isTv = isTv,
                     )
@@ -273,7 +301,8 @@ fun CentralizedUpdateScreen(
                     UpdateItemCard(
                         item = item,
                         showDeviceBadge = showDeviceBadges,
-                        onAction = { onUpdateItem(item) },
+                        defaultBackup = defaultHaBackup,
+                        onAction = { backup -> onUpdateItem(item, backup) },
                         onCancel = { onCancelItem(item) },
                         onSkip = null,
                         onOpenManual = onOpenUrl,

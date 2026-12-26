@@ -16,6 +16,7 @@ enum class PluginKind(val wireName: String) {
     HYBRID("hybrid"),
     AUTONOMOUS_ASSISTANT("autonomous_assistant"),
     NOTIFICATION_SOURCE("notification_source"),
+    UPDATE_SOURCE("update_source"),
     ;
 
     companion object {
@@ -88,6 +89,7 @@ enum class PluginCapability(val wireName: String) {
     WIDGET_PROVIDER("widget_provider"),
     SYSTEM_FEATURE("system_feature"),
     PWA_HOST("pwa_host"),
+    UPDATE_SOURCE("update_source"),
     ;
 
     companion object {

@@ -16,6 +16,7 @@ object PluginFacetNames {
     const val NOTIFICATION_ASSISTANT = "notification_assistant"
     const val NOTIFICATION_SOURCE = "notification_source"
     const val HERO_CAROUSEL = "hero_carousel"
+    const val UPDATE_SOURCE = "update_source"
 }
 
 /**

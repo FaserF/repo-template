@@ -1,0 +1,14 @@
+"""Built-in native Python update-source providers."""
+
+from .github_provider import GitHubReleaseUpdateProvider
+from .ha_provider import HaUpdateProviderConfig, HomeAssistantUpdateProvider
+from .os_provider import OsUpdateProvider
+from .plugins_provider import PluginsCatalogUpdateProvider
+
+__all__ = [
+    "GitHubReleaseUpdateProvider",
+    "HaUpdateProviderConfig",
+    "HomeAssistantUpdateProvider",
+    "OsUpdateProvider",
+    "PluginsCatalogUpdateProvider",
+]

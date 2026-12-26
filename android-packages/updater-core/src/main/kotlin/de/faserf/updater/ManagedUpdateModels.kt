@@ -15,6 +15,9 @@ enum class UpdateTargetKind(val wire: String) {
     GITHUB_APP("github_app"),
     FORGEJO_APP("forgejo_app"),
     STORE_APP("store_app"),
+    AURORA_STORE("aurora_store"),
+    WINDOWS_OS("windows_os"),
+    LINUX_OS("linux_os"),
     HA_ENTITY("ha_entity");
 
     companion object {
@@ -23,18 +26,40 @@ enum class UpdateTargetKind(val wire: String) {
     }
 }
 
-enum class UpdateCategory(val wire: String, val label: String) {
-    SYSTEM_AND_PLAY("system_play", "System & Play"),
-    APPS("apps", "Apps"),
-    MORPHE("morphe", "Morphe"),
-    CUSTOM("custom", "Custom"),
-    FLEET_HA("fleet_ha", "HA Fleet");
+/** Canonical built-in category IDs; any plugin may register additional custom IDs. */
+object UpdateCategoryIds {
+    const val SYSTEM_PLAY = "system_play"
+    const val APPS = "apps"
+    const val MORPHE = "morphe"
+    const val CUSTOM = "custom"
+    const val HOME_ASSISTANT = "home_assistant"
+    const val PLUGINS = "plugins"
 
-    companion object {
-        fun fromWire(raw: String?): UpdateCategory =
-            entries.firstOrNull { it.wire.equals(raw, ignoreCase = true) } ?: APPS
+    fun defaultLabel(categoryId: String): String = when (categoryId.lowercase()) {
+        SYSTEM_PLAY -> "System & Play"
+        APPS -> "Apps"
+        MORPHE -> "Morphe"
+        CUSTOM -> "Custom"
+        HOME_ASSISTANT, "fleet_ha" -> "Home Assistant"
+        PLUGINS -> "Plugins"
+        else -> categoryId.replace('_', ' ').replace('-', ' ')
+            .replaceFirstChar { it.uppercaseChar() }
+    }
+
+    fun normalize(raw: String?): String = when (val clean = raw?.trim()?.lowercase().orEmpty()) {
+        "" -> APPS
+        "fleet_ha" -> HOME_ASSISTANT
+        else -> clean
     }
 }
+
+/** Dynamic category metadata contributed by update-source plugins. */
+data class UpdateCategoryMeta(
+    val id: String,
+    val label: String,
+    val iconKey: String = "apps",
+    val sortOrder: Int = 50,
+)
 
 enum class DetectionState(val wire: String) {
     DETECTED("detected"),
@@ -70,7 +95,9 @@ data class ManagedUpdateItem(
     val subtitle: String = "",
     val packageName: String = "",
     val kind: UpdateTargetKind = UpdateTargetKind.GITHUB_APP,
-    val category: UpdateCategory = UpdateCategory.APPS,
+    val categoryId: String = UpdateCategoryIds.APPS,
+    val categoryLabel: String = UpdateCategoryIds.defaultLabel(categoryId),
+    val providerId: String = "",
     val sourceLabel: String = "",
     val sourceRef: String = "",
     val detectionState: DetectionState = DetectionState.DETECTED,
@@ -78,22 +105,31 @@ data class ManagedUpdateItem(
     val installedVersionCode: Long = 0L,
     val latestVersion: String = "",
     val latestVersionCode: Long = 0L,
+    val skippedVersion: String = "",
     val hasUpdate: Boolean = false,
     val phase: InstallPhase = InstallPhase.IDLE,
     val progressPct: Int? = null,
     val changelogMarkdown: String = "",
     val releaseUrl: String = "",
     val downloadUrl: String = "",
+    val iconUrl: String = "",
     val sha256: String = "",
     val assetSizeBytes: Long = 0L,
     val isSplitBundle: Boolean = false,
     val challengeRequired: Boolean = false,
     val manualFallbackUrl: String = "",
     val supportsRemoteTrigger: Boolean = true,
+    val supportsBackup: Boolean = false,
+    val supportsSkip: Boolean = false,
+    val supportsReleaseNotes: Boolean = false,
+    val supportsSpecificVersion: Boolean = false,
+    val autoUpdate: Boolean = false,
     val canInstallWhenMissing: Boolean = false,
+    val origin: String = "local",
     val fleetGroup: String = "",
     val error: String = "",
     val updatedAtMs: Long = 0L,
+    val metadata: Map<String, String> = emptyMap(),
 ) {
     fun isDetected(): Boolean = detectionState == DetectionState.DETECTED
     fun isInProgress(): Boolean = phase in setOf(
@@ -103,8 +139,14 @@ data class ManagedUpdateItem(
         InstallPhase.INSTALLING,
     )
 
+    fun isHomeAssistantOrigin(): Boolean =
+        origin.equals("homeassistant", ignoreCase = true) ||
+            providerId.equals("update-source-homeassistant", ignoreCase = true) ||
+            categoryId.equals(UpdateCategoryIds.HOME_ASSISTANT, ignoreCase = true)
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
+        put("provider_id", providerId)
         put("device_id", deviceId)
         put("device_name", deviceName)
         put("device_platform", devicePlatform)
@@ -112,7 +154,8 @@ data class ManagedUpdateItem(
         put("subtitle", subtitle)
         put("package_name", packageName)
         put("kind", kind.wire)
-        put("category", category.wire)
+        put("category", categoryId)
+        put("category_label", categoryLabel.ifBlank { UpdateCategoryIds.defaultLabel(categoryId) })
         put("source_label", sourceLabel)
         put("source_ref", sourceRef)
         put("detection_state", detectionState.wire)
@@ -120,22 +163,33 @@ data class ManagedUpdateItem(
         put("installed_version_code", installedVersionCode)
         put("latest_version", latestVersion)
         put("latest_version_code", latestVersionCode)
+        put("skipped_version", skippedVersion)
         put("has_update", hasUpdate)
         put("phase", phase.name)
         if (progressPct != null) put("progress_pct", progressPct.coerceIn(0, 100))
-        put("changelog_markdown", changelogMarkdown.take(2000))
+        put("changelog_markdown", changelogMarkdown.take(8000))
         put("release_url", releaseUrl)
         put("download_url", downloadUrl)
+        put("icon_url", iconUrl)
         put("sha256", sha256)
         put("asset_size_bytes", assetSizeBytes)
         put("is_split_bundle", isSplitBundle)
         put("challenge_required", challengeRequired)
         put("manual_fallback_url", manualFallbackUrl)
         put("supports_remote_trigger", supportsRemoteTrigger)
+        put("supports_backup", supportsBackup)
+        put("supports_skip", supportsSkip)
+        put("supports_release_notes", supportsReleaseNotes)
+        put("supports_specific_version", supportsSpecificVersion)
+        put("auto_update", autoUpdate)
         put("can_install_when_missing", canInstallWhenMissing)
+        put("origin", origin)
         put("fleet_group", fleetGroup)
         put("error", error.take(300))
         put("updated_at_ms", updatedAtMs)
+        if (metadata.isNotEmpty()) {
+            put("metadata", JSONObject().apply { metadata.forEach { (k, v) -> put(k, v) } })
+        }
     }
 
     companion object {
@@ -143,8 +197,16 @@ data class ManagedUpdateItem(
             val phaseName = o.optString("phase", InstallPhase.IDLE.name)
             val phase = InstallPhase.entries.firstOrNull { it.name.equals(phaseName, ignoreCase = true) }
                 ?: InstallPhase.IDLE
+            val catId = UpdateCategoryIds.normalize(o.optString("category").ifBlank { o.optString("category_id") })
+            val metaObj = o.optJSONObject("metadata")
+            val meta = buildMap {
+                if (metaObj != null) {
+                    metaObj.keys().forEach { k -> put(k, metaObj.optString(k)) }
+                }
+            }
             return ManagedUpdateItem(
                 id = o.optString("id"),
+                providerId = o.optString("provider_id"),
                 deviceId = o.optString("device_id"),
                 deviceName = o.optString("device_name"),
                 devicePlatform = o.optString("device_platform", "android"),
@@ -152,7 +214,8 @@ data class ManagedUpdateItem(
                 subtitle = o.optString("subtitle"),
                 packageName = o.optString("package_name"),
                 kind = UpdateTargetKind.fromWire(o.optString("kind")),
-                category = UpdateCategory.fromWire(o.optString("category")),
+                categoryId = catId,
+                categoryLabel = o.optString("category_label").ifBlank { UpdateCategoryIds.defaultLabel(catId) },
                 sourceLabel = o.optString("source_label"),
                 sourceRef = o.optString("source_ref"),
                 detectionState = DetectionState.fromWire(o.optString("detection_state")),
@@ -160,22 +223,31 @@ data class ManagedUpdateItem(
                 installedVersionCode = o.optLong("installed_version_code", 0L),
                 latestVersion = o.optString("latest_version"),
                 latestVersionCode = o.optLong("latest_version_code", 0L),
+                skippedVersion = o.optString("skipped_version"),
                 hasUpdate = o.optBoolean("has_update", false),
                 phase = phase,
                 progressPct = if (o.has("progress_pct") && !o.isNull("progress_pct")) o.optInt("progress_pct") else null,
                 changelogMarkdown = o.optString("changelog_markdown"),
                 releaseUrl = o.optString("release_url"),
                 downloadUrl = o.optString("download_url"),
+                iconUrl = o.optString("icon_url"),
                 sha256 = o.optString("sha256"),
                 assetSizeBytes = o.optLong("asset_size_bytes", 0L),
                 isSplitBundle = o.optBoolean("is_split_bundle", false),
                 challengeRequired = o.optBoolean("challenge_required", false),
                 manualFallbackUrl = o.optString("manual_fallback_url"),
                 supportsRemoteTrigger = o.optBoolean("supports_remote_trigger", true),
+                supportsBackup = o.optBoolean("supports_backup", false),
+                supportsSkip = o.optBoolean("supports_skip", false),
+                supportsReleaseNotes = o.optBoolean("supports_release_notes", false),
+                supportsSpecificVersion = o.optBoolean("supports_specific_version", false),
+                autoUpdate = o.optBoolean("auto_update", false),
                 canInstallWhenMissing = o.optBoolean("can_install_when_missing", false),
+                origin = o.optString("origin", "local").ifBlank { "local" },
                 fleetGroup = o.optString("fleet_group"),
                 error = o.optString("error"),
                 updatedAtMs = o.optLong("updated_at_ms", 0L),
+                metadata = meta,
             )
         }
     }

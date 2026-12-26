@@ -9,7 +9,8 @@ data class BuiltInUpdateSpec(
     val title: String,
     val subtitle: String,
     val kind: UpdateTargetKind,
-    val category: UpdateCategory,
+    val categoryId: String,
+    val categoryLabel: String = UpdateCategoryIds.defaultLabel(categoryId),
     val sourceLabel: String,
     val sourceRef: String,
     val packageCandidates: List<String> = emptyList(),
@@ -20,7 +21,7 @@ data class BuiltInUpdateSpec(
 )
 
 /**
- * Declarative registry of all 11 built-in update targets centralized in repo-template.
+ * Declarative registry of built-in update targets centralized in repo-template.
  * Zero private domains, tokens, or personal hostnames are included.
  */
 object BuiltInUpdateCatalog {
@@ -30,14 +31,16 @@ object BuiltInUpdateCatalog {
     const val ID_PLAY_SYSTEM = "play_system"
     const val ID_PLAY_STORE_APP = "play_store_app"
     const val ID_PLAY_STORE_APPS = "play_store_apps"
+    const val ID_AURORA_STORE = "aurora_store"
     const val ID_MORPHE_MANAGER = "morphe_manager"
     const val ID_MICROG_RE = "microg_re"
     const val ID_EDEN = "eden"
     const val ID_ANTIGRAVITY = "antigravity"
     const val ID_SMARTTUBE = "smarttube"
 
-    val PKG_PLAY_STORE = "com.android.vending"
-    val PKG_PLAY_SYSTEM = "com.google.android.modulemetadata"
+    const val PKG_PLAY_STORE = "com.android.vending"
+    const val PKG_PLAY_SYSTEM = "com.google.android.modulemetadata"
+    const val PKG_AURORA_STORE = "com.aurora.store"
 
     val KNOWN_MORPHE_APPS: Map<String, Pair<String, String>> = mapOf(
         "youtube" to ("YouTube (Morphe)" to "app.morphe.android.youtube"),
@@ -53,7 +56,7 @@ object BuiltInUpdateCatalog {
             title = "Smart Home Launcher",
             subtitle = "Self-update from GitHub Releases",
             kind = UpdateTargetKind.LAUNCHER,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "GitHub",
             sourceRef = "FaserF/smarthome-launcher",
             canInstallWhenMissing = false,
@@ -63,7 +66,7 @@ object BuiltInUpdateCatalog {
             title = "System OS",
             subtitle = "Android / Android TV OTA & security patch",
             kind = UpdateTargetKind.SYSTEM_OS,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "Android OTA",
             sourceRef = "android.settings.SYSTEM_UPDATE_SETTINGS",
         ),
@@ -72,7 +75,7 @@ object BuiltInUpdateCatalog {
             title = "Google Play System Updates",
             subtitle = "Project Mainline modules",
             kind = UpdateTargetKind.PLAY_SYSTEM,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "Mainline",
             sourceRef = "android.settings.MODULE_UPDATE_SETTINGS",
             packageCandidates = listOf(PKG_PLAY_SYSTEM),
@@ -82,7 +85,7 @@ object BuiltInUpdateCatalog {
             title = "Google Play Store",
             subtitle = "Play Store client version",
             kind = UpdateTargetKind.PLAY_STORE_APP,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "APKMirror / Play",
             sourceRef = "google-inc/google-play-store",
             packageCandidates = listOf(PKG_PLAY_STORE),
@@ -92,17 +95,27 @@ object BuiltInUpdateCatalog {
             title = "Play Store App Updates",
             subtitle = "All apps managed by Google Play",
             kind = UpdateTargetKind.PLAY_STORE_APPS,
-            category = UpdateCategory.SYSTEM_AND_PLAY,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "Play Store",
             sourceRef = "market://myapps",
             packageCandidates = listOf(PKG_PLAY_STORE),
+        ),
+        BuiltInUpdateSpec(
+            id = ID_AURORA_STORE,
+            title = "Aurora Store",
+            subtitle = "Anonymous Play Store client & app updates",
+            kind = UpdateTargetKind.AURORA_STORE,
+            categoryId = UpdateCategoryIds.SYSTEM_PLAY,
+            sourceLabel = "Aurora Store",
+            sourceRef = "com.aurora.store",
+            packageCandidates = listOf(PKG_AURORA_STORE),
         ),
         BuiltInUpdateSpec(
             id = ID_LAUNCHER_PLUGINS,
             title = "Launcher & Audio Plugins",
             subtitle = "Media Hub & Launcher server-side extensions",
             kind = UpdateTargetKind.LAUNCHER_PLUGINS,
-            category = UpdateCategory.APPS,
+            categoryId = UpdateCategoryIds.PLUGINS,
             sourceLabel = "Media Hub API",
             sourceRef = "/api/extensions",
         ),
@@ -111,7 +124,7 @@ object BuiltInUpdateCatalog {
             title = "MicroG RE",
             subtitle = "GmsCore companion for Morphe / patched apps",
             kind = UpdateTargetKind.GITHUB_APP,
-            category = UpdateCategory.MORPHE,
+            categoryId = UpdateCategoryIds.MORPHE,
             sourceLabel = "GitHub",
             sourceRef = "MorpheApp/MicroG-RE",
             packageCandidates = listOf("app.revanced.android.gms", "app.morphe.android.gms"),
@@ -122,7 +135,7 @@ object BuiltInUpdateCatalog {
             title = "Morphe Manager",
             subtitle = "Morphe APK patcher & manager",
             kind = UpdateTargetKind.GITHUB_APP,
-            category = UpdateCategory.MORPHE,
+            categoryId = UpdateCategoryIds.MORPHE,
             sourceLabel = "GitHub",
             sourceRef = "MorpheApp/morphe-manager",
             packageCandidates = listOf("app.morphe.manager"),
@@ -133,7 +146,7 @@ object BuiltInUpdateCatalog {
             title = "Eden Emulator",
             subtitle = "Switch emulator from official Forgejo releases",
             kind = UpdateTargetKind.FORGEJO_APP,
-            category = UpdateCategory.APPS,
+            categoryId = UpdateCategoryIds.APPS,
             sourceLabel = "Forgejo",
             sourceRef = "https://git.eden-emu.dev/eden-emu/eden",
             packageCandidates = listOf("dev.eden.eden_emulator"),
@@ -142,9 +155,9 @@ object BuiltInUpdateCatalog {
         BuiltInUpdateSpec(
             id = ID_ANTIGRAVITY,
             title = "Google Antigravity",
-            subtitle = "Split-APK update via APKMirror / Store",
+            subtitle = "Manual Split-APK monitoring via APKMirror / Store",
             kind = UpdateTargetKind.STORE_APP,
-            category = UpdateCategory.APPS,
+            categoryId = UpdateCategoryIds.APPS,
             sourceLabel = "APKMirror / Store",
             sourceRef = "google-inc/google-antigravity",
             packageCandidates = listOf("com.google.android.apps.antigravity"),
@@ -156,7 +169,7 @@ object BuiltInUpdateCatalog {
             title = "SmartTube",
             subtitle = "YouTube client for Android TV",
             kind = UpdateTargetKind.GITHUB_APP,
-            category = UpdateCategory.APPS,
+            categoryId = UpdateCategoryIds.APPS,
             sourceLabel = "GitHub",
             sourceRef = "yuliskov/SmartTube",
             packageCandidates = listOf(

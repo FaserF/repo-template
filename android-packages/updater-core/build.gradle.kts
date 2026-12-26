@@ -14,6 +14,7 @@ android {
 
 dependencies {
     api(project(":notify-android"))
+    api(project(":plugin-core"))
     implementation(project(":network-core"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.preferences)
