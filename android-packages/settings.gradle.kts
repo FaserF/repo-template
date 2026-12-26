@@ -47,4 +47,5 @@ include(
     ":wellbeing-core",
     ":shorts-core",
     ":mini-os-kernel",
+    ":nexscore-core",
 )
