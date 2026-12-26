@@ -39,11 +39,17 @@ object FaserfNotificationChannelRegistry {
     const val CH_MEDIA_PLAYBACK = "media_playback"
     const val CH_MEDIA_DOWNLOADS = "media_downloads"
 
+    // Wellbeing & Ergonomics
+    const val CH_WELLBEING_REMINDERS = "wellbeing_reminders"
+    const val CH_WELLBEING_URGENT = "wellbeing_urgent"
+
     // Messages & AI
     const val CH_COMMS_URGENT = "comms_urgent"
     const val CH_COMMS_GENERAL = "comms_general"
+    const val CH_COMMS_BUBBLES = "comms_bubbles"
 
-    // Fleet & System
+    // Fleet, Redroid & System
+    const val CH_REDROID_BRIDGE = "redroid_bridge"
     const val CH_SYS_UPDATES = "sys_updates"
     const val CH_FLEET_UPDATES = "fleet_updates"
     const val CH_SYS_BRIDGE = "sys_bridge"
@@ -61,6 +67,7 @@ object FaserfNotificationChannelRegistry {
         val vibrate: Boolean = false,
         val publicLockscreen: Boolean = false,
         val alarmSound: Boolean = false,
+        val allowBubbles: Boolean = false,
     )
 
     val allGroups: List<GroupSpec> = listOf(
@@ -78,11 +85,15 @@ object FaserfNotificationChannelRegistry {
         ChannelSpec(CH_HA_STATUS, GROUP_SMARTHOME, "Persistent HA Status", "Dauerhafter HA-Status", "Silent ongoing Home Assistant connection indicator", "Stille dauerhafte Home-Assistant-Verbindungsanzeige", NotificationManager.IMPORTANCE_MIN),
         ChannelSpec(CH_AUTO_ALERTS, GROUP_AUTOMATION, "Routine Alerts", "Routinen-Hinweise", "Interactive notifications triggered by routines", "Interaktive Hinweise aus Automationen und Routinen", NotificationManager.IMPORTANCE_DEFAULT, vibrate = true),
         ChannelSpec(CH_AUTO_SILENT, GROUP_AUTOMATION, "Routine Silent Log", "Stilles Routinen-Log", "Low-priority automation status notifications", "Unauffällige Status-Hinweise aus Automationen", NotificationManager.IMPORTANCE_LOW),
-        ChannelSpec(CH_LIVE_UPDATES, GROUP_MEDIA, "Live Updates", "Live-Updates", "Ongoing timers, transit countdowns, OTA progress, and handoff", "Laufende Timer, Abfahrten, Updates und Übergaben", NotificationManager.IMPORTANCE_LOW, publicLockscreen = true),
+        ChannelSpec(CH_LIVE_UPDATES, GROUP_MEDIA, "Live Updates", "Live-Updates", "Ongoing timers, transit countdowns, OTA progress, and handoff", "Laufende Timer, Abfahrten, Updates und Übergaben", NotificationManager.IMPORTANCE_DEFAULT, publicLockscreen = true),
         ChannelSpec(CH_MEDIA_PLAYBACK, GROUP_MEDIA, "Media Playback & Cast", "Medienwiedergabe & Cast", "Playback controls, casting, and Ambilight sync", "Wiedergabesteuerung, Cast und Ambilight-Sync", NotificationManager.IMPORTANCE_LOW),
         ChannelSpec(CH_MEDIA_DOWNLOADS, GROUP_MEDIA, "Offline Downloads", "Offline-Downloads", "Cinema, music, and media download progress", "Fortschritt für Cinema-, Musik- und Medien-Downloads", NotificationManager.IMPORTANCE_LOW),
+        ChannelSpec(CH_WELLBEING_REMINDERS, GROUP_AUTOMATION, "Wellbeing & Posture Reminders", "Wohlbefinden & Haltung", "Stand-up, 20-20-20 eye care, and hydration nudges", "Aufsteh-, 20-20-20-Augen- und Trink-Erinnerungen", NotificationManager.IMPORTANCE_DEFAULT, vibrate = true),
+        ChannelSpec(CH_WELLBEING_URGENT, GROUP_AUTOMATION, "Urgent Break & Shorts Limits", "Dringende Pausen & Shorts-Limits", "Escalated break reminders and Shorts doomscroll alerts", "Eskalierte Pausen- und Shorts-Limit-Warnungen", NotificationManager.IMPORTANCE_HIGH, vibrate = true),
         ChannelSpec(CH_COMMS_URGENT, GROUP_COMMS, "Urgent AI & Approvals", "Dringende KI- & Freigabe-Prompts", "Telegram/Hermes approval requests and urgent alerts", "Dringende Freigabeanfragen und wichtige Hinweise", NotificationManager.IMPORTANCE_HIGH, vibrate = true),
         ChannelSpec(CH_COMMS_GENERAL, GROUP_COMMS, "Hermes & Messages", "Hermes & Nachrichten", "Standard assistant replies and push messages", "Standard-Antworten des Assistenten und Push-Nachrichten", NotificationManager.IMPORTANCE_DEFAULT),
+        ChannelSpec(CH_COMMS_BUBBLES, GROUP_COMMS, "Chat Bubbles", "Chat-Bubbles", "Bubble-enabled conversations and quick replies", "Konversationen mit Bubble-Unterstützung und Schnellantworten", NotificationManager.IMPORTANCE_HIGH, vibrate = true, allowBubbles = true),
+        ChannelSpec(CH_REDROID_BRIDGE, GROUP_SYSTEM, "Redroid Virtual Android", "Redroid Virtuelles Android", "Translated notifications from virtual Redroid testbeds", "Übersetzte Benachrichtigungen aus virtuellen Redroid-Geräten", NotificationManager.IMPORTANCE_DEFAULT),
         ChannelSpec(CH_SYS_UPDATES, GROUP_SYSTEM, "App & System Updates", "App- & System-Updates", "Available launcher updates and install confirmations", "Verfügbare Launcher-Updates und Installationsbestätigungen", NotificationManager.IMPORTANCE_DEFAULT),
         ChannelSpec(CH_FLEET_UPDATES, GROUP_SYSTEM, "Fleet & Managed App Updates", "Flotten- & App-Updates", "Available Morphe, catalog, plugin, and fleet updates", "Verfügbare Morphe-, Katalog-, Plugin- und Flotten-Updates", NotificationManager.IMPORTANCE_DEFAULT),
         ChannelSpec(CH_SYS_BRIDGE, GROUP_SYSTEM, "Background Bridge & Link", "Hintergrund-Bridge & Link", "Persistent MQTT bridge and Phone Link foreground service", "Dauerhafte MQTT-Bridge und Phone-Link-Hintergrunddienst", NotificationManager.IMPORTANCE_LOW),
@@ -101,6 +112,9 @@ object FaserfNotificationChannelRegistry {
                 enableVibration(spec.vibrate)
                 if (spec.bypassDnd) setBypassDnd(true)
                 if (spec.publicLockscreen) lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                if (spec.allowBubbles && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    setAllowBubbles(true)
+                }
                 if (spec.alarmSound) {
                     val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
                     val attrs = AudioAttributes.Builder()

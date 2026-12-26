@@ -2,21 +2,38 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://faserf.github.io/repo-template/schemas/notification-envelope.schema.json",
   "title": "FaserF Canonical Multi-Surface Notification Envelope",
-  "version": "1.0.0",
-  "description": "Wire contract for multi-surface notifications across AegisBot (Telegram Bot API 9.x), Home Assistant Companion App, SmartHome Launcher HUD, VAPID WebPush, and ntfy/UnifiedPush.",
+  "version": "2.0.0",
+  "description": "Wire contract for unified cross-device notifications across Android 18 Beta 1, Google TV 16, Redroid, Windows 11, Web/PWA, Home Assistant Companion, Telegram Bot API 9.x, and ntfy/UnifiedPush.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "topic", "triage_tier", "message"],
   "properties": {
-    "id": {
+    "id": { "type": "string", "minLength": 1 },
+    "idempotency_key": { "type": ["string", "null"] },
+    "mesh_dedup_key": { "type": ["string", "null"] },
+    "origin_os_keys": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "default": {},
+      "description": "Map of device_id -> native OS notification key for symmetric cross-device dismissal."
+    },
+    "source": {
       "type": "string",
-      "minLength": 1,
-      "description": "Unique notification envelope identifier."
+      "enum": ["native", "ha", "redroid", "windows", "hub", "wellbeing", "system"],
+      "default": "native"
     },
-    "idempotency_key": {
-      "type": ["string", "null"],
-      "description": "Deterministic deduplication and outbox replay key."
+    "source_device_id": { "type": ["string", "null"] },
+    "source_package": { "type": ["string", "null"] },
+    "sync_state": {
+      "type": "string",
+      "enum": ["active", "ai_digest", "snoozed", "dismissed_ai", "dismissed_user"],
+      "default": "active"
     },
+    "dismissed_at": { "type": ["string", "null"] },
+    "dismissed_expires_at": { "type": ["string", "null"] },
+    "dismiss_id": { "type": ["string", "null"] },
+    "clear_notification": { "type": "boolean", "default": false },
+    "thread_id": { "type": ["string", "null"] },
     "topic": {
       "type": "string",
       "enum": [
@@ -29,65 +46,44 @@
         "devices",
         "commute",
         "janitor",
-        "assistant"
+        "assistant",
+        "wellbeing",
+        "media",
+        "updates"
       ],
       "default": "assistant"
     },
-    "category": {
-      "type": "string",
-      "minLength": 1,
-      "default": "general",
-      "description": "Domain category slug used for feedback callbacks and filtering."
-    },
+    "snooze_topic": { "type": ["string", "null"] },
+    "category": { "type": "string", "minLength": 1, "default": "general" },
     "triage_tier": {
       "type": "string",
-      "enum": ["normal", "digest", "urgent"],
+      "enum": ["silent", "ambient", "normal", "digest", "urgent", "critical"],
       "default": "normal"
     },
-    "silent": {
-      "type": "boolean",
-      "default": false,
-      "description": "Suppress audible/vibration alert on target surface."
-    },
-    "live_card_scope": {
-      "type": ["string", "null"],
-      "description": "Scope key binding in-place Live-Card updates."
-    },
-    "draft_stream_id": {
-      "type": ["string", "null"],
-      "description": "Active streaming draft identifier for Bot API 9.x sendMessageDraft."
-    },
+    "silent": { "type": "boolean", "default": false },
+    "badge": { "type": ["string", "null"] },
+    "badge_count": { "type": ["integer", "null"], "minimum": 0 },
+    "accent_hex": { "type": ["string", "null"] },
+    "position": { "type": "string", "default": "top_end" },
+    "duration_seconds": { "type": "integer", "minimum": 2, "maximum": 120, "default": 8 },
+    "live_card_scope": { "type": ["string", "null"] },
+    "draft_stream_id": { "type": ["string", "null"] },
     "checklist_items": {
       "type": "array",
       "default": [],
       "items": { "$ref": "#/$defs/checklist_item" }
     },
-    "title": {
-      "type": ["string", "null"]
-    },
-    "message": {
-      "type": "string",
-      "minLength": 1
-    },
+    "title": { "type": ["string", "null"] },
+    "message": { "type": "string", "minLength": 1 },
     "parse_mode": {
       "type": "string",
       "enum": ["HTML", "Markdown", "PlainText"],
       "default": "HTML"
     },
-    "tag": {
-      "type": ["string", "null"]
-    },
-    "replace_tag": {
-      "type": ["string", "null"]
-    },
-    "occurrence_count": {
-      "type": "integer",
-      "minimum": 1,
-      "default": 1
-    },
-    "expandable_details": {
-      "type": ["string", "null"]
-    },
+    "tag": { "type": ["string", "null"] },
+    "replace_tag": { "type": ["string", "null"] },
+    "occurrence_count": { "type": "integer", "minimum": 1, "default": 1 },
+    "expandable_details": { "type": ["string", "null"] },
     "actions": {
       "type": "array",
       "default": [],
@@ -98,16 +94,9 @@
       "default": [],
       "items": { "$ref": "#/$defs/copy_button_spec" }
     },
-    "media_url": {
-      "type": ["string", "null"]
-    },
-    "show_caption_above_media": {
-      "type": "boolean",
-      "default": false
-    },
-    "effect": {
-      "type": ["string", "null"]
-    },
+    "media_url": { "type": ["string", "null"] },
+    "show_caption_above_media": { "type": "boolean", "default": false },
+    "effect": { "type": ["string", "null"] },
     "tts_policy": {
       "type": "string",
       "enum": ["never", "urgent_only", "attention_aware", "always"],
@@ -118,18 +107,31 @@
       "default": [],
       "items": {
         "type": "string",
-        "enum": ["telegram", "companion_push", "launcher_hud", "webpush", "ntfy", "tts"]
+        "enum": [
+          "telegram",
+          "companion_push",
+          "launcher_hud",
+          "android_phone",
+          "android_tv",
+          "windows_desktop",
+          "webpush",
+          "ntfy",
+          "tts"
+        ]
       }
     },
-    "escalate_after_s": {
-      "type": ["integer", "null"],
-      "minimum": 0
-    },
+    "escalate_after_s": { "type": ["integer", "null"], "minimum": 0 },
     "fallback_policy": {
       "type": "string",
       "enum": ["none", "companion_and_ntfy", "emergency_telegram", "all_available"],
       "default": "companion_and_ntfy"
-    }
+    },
+    "ai_draft_reply": { "type": ["object", "null"], "$ref": "#/$defs/ai_draft_reply" },
+    "ai_reflex_prompt": { "type": ["object", "null"], "$ref": "#/$defs/ai_reflex_prompt" },
+    "escalation": { "type": ["object", "null"], "$ref": "#/$defs/escalation_spec" },
+    "android": { "type": ["object", "null"], "$ref": "#/$defs/android_extras" },
+    "tv": { "type": ["object", "null"], "$ref": "#/$defs/tv_extras" },
+    "windows": { "type": ["object", "null"], "$ref": "#/$defs/windows_extras" }
   },
   "$defs": {
     "checklist_item": {
@@ -151,9 +153,15 @@
         "id": { "type": "string", "minLength": 1 },
         "label": { "type": "string", "minLength": 1 },
         "callback_data": { "type": ["string", "null"] },
+        "callback_url": { "type": ["string", "null"] },
         "url": { "type": ["string", "null"] },
         "web_app_url": { "type": ["string", "null"] },
-        "destructive": { "type": "boolean", "default": false }
+        "destructive": { "type": "boolean", "default": false },
+        "undo": { "type": "boolean", "default": false },
+        "is_inline_reply": { "type": "boolean", "default": false },
+        "reply_hint": { "type": ["string", "null"] },
+        "semantic_action": { "type": ["string", "null"] },
+        "copy_text": { "type": ["string", "null"], "maxLength": 256 }
       }
     },
     "copy_button_spec": {
@@ -163,6 +171,134 @@
       "properties": {
         "label": { "type": "string", "minLength": 1 },
         "copy_text": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "ai_draft_reply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 },
+        "context_summary": { "type": ["string", "null"] },
+        "model_tier": { "type": "string", "default": "aicore_nano" }
+      }
+    },
+    "ai_reflex_prompt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pattern_id", "question", "proposed_action"],
+      "properties": {
+        "pattern_id": { "type": "string", "minLength": 1 },
+        "question": { "type": "string", "minLength": 1 },
+        "proposed_action": { "type": "string", "minLength": 1 }
+      }
+    },
+    "escalation_spec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tier": {
+          "type": "string",
+          "enum": ["ambient", "standard", "nagging", "critical_overlay"],
+          "default": "standard"
+        },
+        "preset": {
+          "type": "string",
+          "enum": ["default", "shorts_aggressive", "eye_care_firm", "stand_up_gentle_to_firm"],
+          "default": "default"
+        },
+        "step_index": { "type": "integer", "minimum": 0, "default": 0 },
+        "snooze_count": { "type": "integer", "minimum": 0, "default": 0 },
+        "max_snoozes": { "type": "integer", "minimum": 0, "default": 2 },
+        "hold_to_dismiss_ms": { "type": "integer", "minimum": 0, "default": 0 },
+        "reprompt_after_s": { "type": "integer", "minimum": 0, "default": 0 },
+        "require_ack": { "type": "boolean", "default": false }
+      }
+    },
+    "progress_segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["length"],
+      "properties": {
+        "length": { "type": "integer", "minimum": 1 },
+        "color_hex": { "type": ["string", "null"] }
+      }
+    },
+    "progress_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position"],
+      "properties": {
+        "position": { "type": "integer", "minimum": 0 },
+        "color_hex": { "type": ["string", "null"] }
+      }
+    },
+    "messaging_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sender", "text"],
+      "properties": {
+        "sender": { "type": "string", "minLength": 1 },
+        "text": { "type": "string", "minLength": 1 },
+        "timestamp_ms": { "type": "integer", "minimum": 0, "default": 0 },
+        "is_self": { "type": "boolean", "default": false }
+      }
+    },
+    "android_extras": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "style": {
+          "type": "string",
+          "enum": ["default", "big_text", "big_picture", "inbox", "messaging", "call", "media", "progress"],
+          "default": "default"
+        },
+        "channel_id": { "type": ["string", "null"] },
+        "group_key": { "type": ["string", "null"] },
+        "is_group_summary": { "type": "boolean", "default": false },
+        "shortcut_id": { "type": ["string", "null"] },
+        "bubble": { "type": "boolean", "default": false },
+        "chronometer_ms": { "type": ["integer", "null"] },
+        "chronometer_countdown": { "type": "boolean", "default": false },
+        "sticky": { "type": "boolean", "default": false },
+        "persistent": { "type": "boolean", "default": false },
+        "colorized": { "type": "boolean", "default": false },
+        "sensitive": { "type": "boolean", "default": false },
+        "promoted_live_update": { "type": "boolean", "default": false },
+        "short_critical_text": { "type": ["string", "null"] },
+        "progress": { "type": ["integer", "null"] },
+        "progress_max": { "type": "integer", "minimum": 1, "default": 100 },
+        "progress_indeterminate": { "type": "boolean", "default": false },
+        "progress_segments": { "type": "array", "default": [], "items": { "$ref": "#/$defs/progress_segment" } },
+        "progress_points": { "type": "array", "default": [], "items": { "$ref": "#/$defs/progress_point" } },
+        "inbox_lines": { "type": "array", "default": [], "items": { "type": "string" } },
+        "messages": { "type": "array", "default": [], "items": { "$ref": "#/$defs/messaging_item" } },
+        "caller_name": { "type": ["string", "null"] },
+        "is_video_call": { "type": "boolean", "default": false },
+        "reply_hint": { "type": ["string", "null"] },
+        "semantic_action": { "type": ["string", "null"] }
+      }
+    },
+    "tv_extras": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "overscan_safe": { "type": "boolean", "default": true },
+        "keep_screen_on": { "type": "boolean", "default": false },
+        "focus_mode": { "type": "string", "enum": ["auto", "none", "primary_action"], "default": "auto" },
+        "suppress_stock_toast": { "type": "boolean", "default": true }
+      }
+    },
+    "windows_extras": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "scenario": { "type": "string", "enum": ["default", "reminder", "alarm", "incomingCall", "urgent"], "default": "default" },
+        "hero_image_url": { "type": ["string", "null"] },
+        "app_logo_url": { "type": ["string", "null"] },
+        "attribution": { "type": ["string", "null"] },
+        "suppress_popup": { "type": "boolean", "default": false }
       }
     }
   }

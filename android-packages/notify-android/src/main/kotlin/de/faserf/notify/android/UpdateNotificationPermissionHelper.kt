@@ -89,4 +89,21 @@ object UpdateNotificationPermissionHelper {
         context.startActivity(intent)
         true
     }.getOrDefault(false)
+
+    /** Android 16–18 promoted Live Update capability check. */
+    fun canPostPromotedNotifications(context: Context): Boolean =
+        Android18StyleBuilder.canPostPromotedLiveUpdates(context)
+
+    fun openPromotedNotificationsSettings(context: Context): Boolean = runCatching {
+        val action = if (Build.VERSION.SDK_INT >= 36) {
+            "android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS"
+        } else {
+            Settings.ACTION_APP_NOTIFICATION_SETTINGS
+        }
+        val intent = Intent(action)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    }.getOrElse { openAppNotificationSettings(context) }
 }

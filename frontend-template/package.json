@@ -13,11 +13,12 @@
     "jellyfin-ui",
     "toolchain",
     "update-client",
-    "ai-core"
+    "ai-core",
+    "notifications"
   ],
   "scripts": {
-    "typecheck": "npm --workspace=update-client run build && npm --workspace=ai-core run build && tsc --noEmit",
-    "build": "npm --workspace=update-client run build && npm --workspace=ai-core run build && npm --workspace=ui-core run build && npm --workspace=pwa-core run build && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build && npm --workspace=toolchain run build",
+    "typecheck": "npm --workspace=update-client run build && npm --workspace=ai-core run build && npm --workspace=notifications run build && tsc --noEmit",
+    "build": "npm --workspace=update-client run build && npm --workspace=ai-core run build && npm --workspace=notifications run build && npm --workspace=ui-core run build && npm --workspace=pwa-core run build && npm --workspace=ha-ui run build && npm --workspace=addon-ui run build && npm --workspace=toolchain run build",
     "test": "vitest run"
   },
   "devDependencies": {

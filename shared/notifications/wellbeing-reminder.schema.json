@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://faserf.github.io/repo-template/schemas/wellbeing-reminder.schema.json",
+  "title": "FaserF Cross-Device Wellbeing & Ergonomic Reminder State",
+  "version": "2.0.0",
+  "description": "Shared cross-device screen-time and reminder state for stand_up, eye_care_20_20_20, hydration_stretch, and shorts_limit.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["user_id", "updated_at_ms", "reminders"],
+  "properties": {
+    "user_id": { "type": "string", "minLength": 1, "default": "owner" },
+    "updated_at_ms": { "type": "integer", "minimum": 0 },
+    "active_screen_minutes": { "type": "integer", "minimum": 0, "default": 0 },
+    "active_devices": {
+      "type": "array",
+      "default": [],
+      "items": { "type": "string" }
+    },
+    "suppression": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cinema": { "type": "boolean", "default": false },
+        "in_call": { "type": "boolean", "default": false },
+        "work_focus": { "type": "boolean", "default": false },
+        "sleeping": { "type": "boolean", "default": false },
+        "quiet_hours": { "type": "boolean", "default": false },
+        "away": { "type": "boolean", "default": false }
+      }
+    },
+    "reminders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "interval_minutes", "elapsed_minutes", "preset", "enabled"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["stand_up", "eye_care_20_20_20", "hydration_stretch", "shorts_limit"]
+          },
+          "enabled": { "type": "boolean", "default": true },
+          "interval_minutes": { "type": "integer", "minimum": 1 },
+          "elapsed_minutes": { "type": "integer", "minimum": 0 },
+          "last_break_ms": { "type": "integer", "minimum": 0, "default": 0 },
+          "snooze_until_ms": { "type": "integer", "minimum": 0, "default": 0 },
+          "snooze_count": { "type": "integer", "minimum": 0, "default": 0 },
+          "max_snoozes": { "type": "integer", "minimum": 0, "default": 2 },
+          "preset": {
+            "type": "string",
+            "enum": ["default", "shorts_aggressive", "eye_care_firm", "stand_up_gentle_to_firm"]
+          },
+          "escalation_tier": {
+            "type": "string",
+            "enum": ["ambient", "standard", "nagging", "critical_overlay"],
+            "default": "ambient"
+          },
+          "ha_light_hook": { "type": ["string", "null"] },
+          "ha_desk_hook": { "type": ["string", "null"] },
+          "ha_tts_hook": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

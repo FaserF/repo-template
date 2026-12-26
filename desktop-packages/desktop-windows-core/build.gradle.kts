@@ -26,6 +26,7 @@ java {
 
 dependencies {
     api("de.faserf:app-control-core:$repoVersion")
+    api("de.faserf:notify-core:$repoVersion")
     api("org.json:json:20240303")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 

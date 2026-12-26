@@ -32,6 +32,9 @@ enum class PluginHook(val wireName: String) {
     ON_SMARTHOME_ENTITIES("onSmartHomeEntities"),
     ON_SMARTHOME_CALL("onSmartHomeCall"),
     ON_CONNECTOR_CARDS("onConnectorCards"),
+    ON_NOTIFICATION_TRIAGE("onNotificationTriage"),
+    ON_ASSISTANT_JOB("onAssistantJob"),
+    ON_REFLEX_FEEDBACK("onReflexFeedback"),
 }
 
 /**

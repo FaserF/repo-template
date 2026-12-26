@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class TriageTier(val wireName: String) {
-    SILENT("silent"), AMBIENT("ambient"), NORMAL("normal"), URGENT("urgent"), CRITICAL("critical");
+    SILENT("silent"), AMBIENT("ambient"), NORMAL("normal"), DIGEST("digest"), URGENT("urgent"), CRITICAL("critical");
 
     companion object {
         fun fromWire(raw: String?): TriageTier =
@@ -18,22 +18,42 @@ data class ChecklistItem(val id: String, val label: String, val checked: Boolean
 
     companion object {
         fun fromJson(obj: JSONObject): ChecklistItem =
-            ChecklistItem(obj.optString("id").trim(), obj.optString("label").trim(), obj.optBoolean("checked", false))
+            ChecklistItem(obj.optString("id").trim(), obj.optString("label").ifBlank { obj.optString("text") }.trim(), obj.optBoolean("checked", false))
     }
 }
 
 data class NotifyAction(
-    val id: String, val label: String, val url: String = "",
-    val callbackUrl: String = "", val destructive: Boolean = false, val undo: Boolean = false,
+    val id: String,
+    val label: String,
+    val url: String = "",
+    val callbackUrl: String = "",
+    val callbackData: String = "",
+    val destructive: Boolean = false,
+    val undo: Boolean = false,
+    val isInlineReply: Boolean = false,
+    val replyHint: String = "",
+    val semanticAction: String = "",
+    val copyText: String = "",
 ) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("label", label).put("url", url)
-        .put("callback_url", callbackUrl).put("destructive", destructive).put("undo", undo)
+        .put("callback_url", callbackUrl).put("callback_data", callbackData)
+        .put("destructive", destructive).put("undo", undo)
+        .put("is_inline_reply", isInlineReply).put("reply_hint", replyHint)
+        .put("semantic_action", semanticAction).put("copy_text", copyText)
 
     companion object {
         fun fromJson(obj: JSONObject): NotifyAction = NotifyAction(
-            id = obj.str("id", "action"), label = obj.str("label", "title"), url = obj.optString("url").trim(),
+            id = obj.str("id", "action"),
+            label = obj.str("label", "title"),
+            url = obj.optString("url").trim(),
             callbackUrl = obj.str("callback_url", "callbackUrl"),
-            destructive = obj.optBoolean("destructive", false), undo = obj.optBoolean("undo", false),
+            callbackData = obj.str("callback_data", "callbackData"),
+            destructive = obj.optBoolean("destructive", false),
+            undo = obj.optBoolean("undo", false),
+            isInlineReply = obj.optBoolean("is_inline_reply", obj.optBoolean("isInlineReply", obj.optBoolean("reply", false))),
+            replyHint = obj.str("reply_hint", "replyHint"),
+            semanticAction = obj.str("semantic_action", "semanticAction"),
+            copyText = obj.str("copy_text", "copyText"),
         )
     }
 }
@@ -63,6 +83,7 @@ data class NotificationEnvelope(
     val id: String,
     val replaceTag: String = "",
     val dismissId: String = "",
+    val clearNotification: Boolean = false,
     val threadId: String = "",
     val topic: String = "smarthome",
     val snoozeTopic: String = "",
@@ -85,32 +106,58 @@ data class NotificationEnvelope(
     val timestampMs: Long = 0L,
     val actions: List<NotifyAction> = emptyList(),
     val liveCard: LiveCardSpec? = null,
+    val source: NotificationSource = NotificationSource.NATIVE,
+    val sourceDeviceId: String = "",
+    val sourcePackage: String = "",
+    val meshDedupKey: String = "",
+    val originOsKeys: Map<String, String> = emptyMap(),
+    val syncState: SyncState = SyncState.ACTIVE,
+    val dismissedAtMs: Long = 0L,
+    val dismissedExpiresAtMs: Long = 0L,
+    val aiDraftReply: AiDraftReplySpec? = null,
+    val aiReflexPrompt: AiReflexPromptSpec? = null,
+    val escalation: EscalationSpec? = null,
+    val androidExtras: AndroidNotificationExtras? = null,
+    val tvExtras: TvNotificationExtras? = null,
+    val windowsExtras: WindowsNotificationExtras? = null,
 ) {
     val effectiveId: String get() = replaceTag.ifBlank { id }
     val effectiveSnoozeTopic: String get() = snoozeTopic.trim().ifBlank { topic.trim().ifBlank { "general" } }
     val isSilentHud: Boolean get() = silent || triageTier == TriageTier.SILENT
-    val allowSnooze: Boolean get() = !isSilentHud && (triageTier == TriageTier.AMBIENT || triageTier == TriageTier.NORMAL)
+    val allowSnooze: Boolean get() = !isSilentHud && (triageTier == TriageTier.AMBIENT || triageTier == TriageTier.NORMAL || triageTier == TriageTier.DIGEST)
     val resolvedAccentHex: String
         get() = accentHex.ifBlank {
             when (triageTier) {
                 TriageTier.CRITICAL -> "#EF4444"
                 TriageTier.URGENT -> "#F97316"
                 TriageTier.SILENT, TriageTier.AMBIENT -> "#94A3B8"
+                TriageTier.DIGEST -> "#A78BFA"
                 TriageTier.NORMAL -> "#38BDF8"
             }
         }
 
     fun toJson(): JSONObject = JSONObject().apply {
-        put("id", id).put("replace_tag", replaceTag).put("dismiss_id", dismissId).put("thread_id", threadId)
+        put("id", id).put("replace_tag", replaceTag).put("dismiss_id", dismissId)
+        put("clear_notification", clearNotification).put("thread_id", threadId)
         put("topic", topic).put("snooze_topic", snoozeTopic).put("title", title).put("message", message).put("badge", badge)
         put("occurrence_count", occurrenceCount.coerceAtLeast(1)).put("triage_tier", triageTier.wireName)
         put("silent", isSilentHud).put("expandable_details", expandableDetails).put("accent_hex", accentHex)
         put("media_url", mediaUrl).put("url", url).put("callback_url", callbackUrl).put("channel", channel)
         put("position", position).put("duration_s", durationSeconds).put("timestamp_ms", timestampMs)
         put("post_system_notification", postSystemNotification)
+        put("source", source.wireName).put("source_device_id", sourceDeviceId).put("source_package", sourcePackage)
+        put("mesh_dedup_key", meshDedupKey).put("sync_state", syncState.wireName)
+        put("dismissed_at_ms", dismissedAtMs).put("dismissed_expires_at_ms", dismissedExpiresAtMs)
+        put("origin_os_keys", JSONObject(originOsKeys))
         put("actions", JSONArray(actions.map { it.toJson() }))
         if (badgeCount != null) put("badge_count", badgeCount)
         if (liveCard != null) put("live_card", liveCard.toJson())
+        if (aiDraftReply != null) put("ai_draft_reply", aiDraftReply.toJson())
+        if (aiReflexPrompt != null) put("ai_reflex_prompt", aiReflexPrompt.toJson())
+        if (escalation != null) put("escalation", escalation.toJson())
+        if (androidExtras != null) put("android", androidExtras.toJson())
+        if (tvExtras != null) put("tv", tvExtras.toJson())
+        if (windowsExtras != null) put("windows", windowsExtras.toJson())
     }
 
     fun toJsonString(): String = toJson().toString()
@@ -120,10 +167,22 @@ data class NotificationEnvelope(
         fun fromJson(obj: JSONObject): NotificationEnvelope {
             val tier = TriageTier.fromWire(obj.str("triage_tier", "triageTier"))
             val tag = obj.str("replace_tag", "replaceTag", "tag")
+            val originObj = obj.optJSONObject("origin_os_keys") ?: obj.optJSONObject("originOsKeys")
+            val originMap = buildMap<String, String> {
+                if (originObj != null) {
+                    val keys = originObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        val v = originObj.optString(k).trim()
+                        if (k.isNotBlank() && v.isNotBlank()) put(k, v)
+                    }
+                }
+            }
             return NotificationEnvelope(
                 id = obj.optString("id").trim().ifBlank { tag }.ifBlank { "notice_${System.currentTimeMillis()}" },
                 replaceTag = tag,
                 dismissId = obj.str("dismiss_id", "dismissId"),
+                clearNotification = obj.optBoolean("clear_notification", obj.optBoolean("clearNotification", false)),
                 threadId = obj.str("thread_id", "threadId"),
                 topic = obj.optString("topic").trim().ifBlank { "smarthome" },
                 snoozeTopic = obj.str("snooze_topic", "snoozeTopic"),
@@ -146,6 +205,20 @@ data class NotificationEnvelope(
                 timestampMs = obj.optLong("timestamp_ms", obj.optLong("timestampMs", 0L)),
                 actions = obj.optJSONArray("actions").toObjectList().map(NotifyAction::fromJson).filter { it.id.isNotBlank() && it.label.isNotBlank() },
                 liveCard = (obj.optJSONObject("live_card") ?: obj.optJSONObject("liveCard"))?.let(LiveCardSpec::fromJson),
+                source = NotificationSource.fromWire(obj.optString("source")),
+                sourceDeviceId = obj.str("source_device_id", "sourceDeviceId"),
+                sourcePackage = obj.str("source_package", "sourcePackage"),
+                meshDedupKey = obj.str("mesh_dedup_key", "meshDedupKey"),
+                originOsKeys = originMap,
+                syncState = SyncState.fromWire(obj.str("sync_state", "syncState")),
+                dismissedAtMs = obj.optLong("dismissed_at_ms", obj.optLong("dismissedAtMs", 0L)),
+                dismissedExpiresAtMs = obj.optLong("dismissed_expires_at_ms", obj.optLong("dismissedExpiresAtMs", 0L)),
+                aiDraftReply = (obj.optJSONObject("ai_draft_reply") ?: obj.optJSONObject("aiDraftReply"))?.let(AiDraftReplySpec::fromJson),
+                aiReflexPrompt = (obj.optJSONObject("ai_reflex_prompt") ?: obj.optJSONObject("aiReflexPrompt"))?.let(AiReflexPromptSpec::fromJson),
+                escalation = obj.optJSONObject("escalation")?.let(EscalationSpec::fromJson),
+                androidExtras = obj.optJSONObject("android")?.let(AndroidNotificationExtras::fromJson),
+                tvExtras = obj.optJSONObject("tv")?.let(TvNotificationExtras::fromJson),
+                windowsExtras = obj.optJSONObject("windows")?.let(WindowsNotificationExtras::fromJson),
             )
         }
     }

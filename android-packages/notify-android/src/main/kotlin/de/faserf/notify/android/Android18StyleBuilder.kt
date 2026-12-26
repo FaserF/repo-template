@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.notify.android
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.os.Bundle
+import androidx.core.app.NotificationCompat
+import androidx.core.app.Person
+import androidx.core.graphics.drawable.IconCompat
+import de.faserf.notify.AndroidNotificationExtras
+import de.faserf.notify.NotificationEnvelope
+import de.faserf.notify.NotificationStyle
+
+/**
+ * Android 8–18 Beta 1 style & platform feature builder with zero private `mBuilder` reflection.
+ * Handles Promoted Live Updates, ProgressStyle, MessagingStyle, InboxStyle, CallStyle,
+ * BigPicture/BigText, Bubbles, Chronometer, GroupSummary, OTP redaction, and TV extender.
+ */
+object Android18StyleBuilder {
+    const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
+    const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
+    const val EXTRA_SENSITIVE_CONTENT = "android.isSensitiveContent"
+
+    fun isTelevision(context: Context): Boolean {
+        val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager ?: return false
+        return uiMode.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+    }
+
+    fun canPostPromotedLiveUpdates(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 36) return false
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+        return runCatching {
+            val m = nm.javaClass.methods.firstOrNull { it.name == "canPostPromotedNotifications" && it.parameterTypes.isEmpty() }
+            (m?.invoke(nm) as? Boolean) ?: true
+        }.getOrDefault(true)
+    }
+
+    fun parseColorOrNull(hex: String?): Int? =
+        hex?.trim()?.takeIf { it.startsWith("#") }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+
+    /** Maps semantic action names to `NotificationCompat.Action.SEMANTIC_ACTION_*`. */
+    fun resolveSemanticAction(name: String): Int = when (name.trim().lowercase()) {
+        "reply" -> NotificationCompat.Action.SEMANTIC_ACTION_REPLY
+        "mark_read", "mark_as_read", "mark_done" -> NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ
+        "archive" -> NotificationCompat.Action.SEMANTIC_ACTION_ARCHIVE
+        "delete", "dismiss" -> NotificationCompat.Action.SEMANTIC_ACTION_DELETE
+        "mute", "snooze" -> NotificationCompat.Action.SEMANTIC_ACTION_MUTE
+        "call" -> NotificationCompat.Action.SEMANTIC_ACTION_CALL
+        else -> NotificationCompat.Action.SEMANTIC_ACTION_NONE
+    }
+
+    /** Builds a native Android 16–18 `Notification` with `ProgressStyle` directly (no reflection). */
+    fun buildNativeProgressNotification(
+        context: Context,
+        channelId: String,
+        req: RichNotificationRequest,
+        meta: LiveUpdateMetadata,
+    ): Notification? {
+        if (Build.VERSION.SDK_INT < 36) return null
+        return runCatching {
+            val nb = Notification.Builder(context, channelId)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(req.title)
+                .setContentText(req.body)
+                .setOngoing(req.ongoing)
+                .setAutoCancel(!req.ongoing)
+                .setOnlyAlertOnce(req.ongoing)
+                .setExtras(
+                    Bundle().apply {
+                        if (meta.isPromoted) {
+                            putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
+                            putString(EXTRA_SHORT_CRITICAL_TEXT, meta.shortCriticalText)
+                        }
+                    },
+                )
+            if (req.contentIntent != null) nb.setContentIntent(req.contentIntent)
+            if (!req.groupKey.isNullOrBlank()) nb.setGroup(req.groupKey)
+            if (req.timeoutMs > 0L) nb.setTimeoutAfter(req.timeoutMs)
+            req.accentColorArgb?.let(nb::setColor)
+            if (req.chronometerMs != null) {
+                nb.setUsesChronometer(true).setWhen(req.chronometerMs).setShowWhen(true)
+                nb.setChronometerCountDown(req.chronometerCountdown)
+            }
+            val style = Notification.ProgressStyle()
+            val segs = req.progressSegments.filter { it.length > 0 }
+            if (segs.isNotEmpty()) {
+                style.setProgressSegments(
+                    segs.map { s ->
+                        Notification.ProgressStyle.Segment(s.length).apply {
+                            s.colorArgb?.let { runCatching { setColor(it) } }
+                        }
+                    },
+                )
+            } else {
+                style.setProgressSegments(listOf(Notification.ProgressStyle.Segment(meta.totalSegmentLength)))
+            }
+            if (meta.clampedProgress != null && !req.progressIndeterminate) {
+                style.setProgress(meta.clampedProgress)
+            } else {
+                style.setProgressIndeterminate(true)
+            }
+            if (req.progressTrackerIcon != null) {
+                runCatching {
+                    val m = style.javaClass.methods.firstOrNull { it.name == "setProgressTrackerIcon" && it.parameterTypes.size == 1 }
+                    m?.invoke(style, Icon.createWithBitmap(req.progressTrackerIcon))
+                }
+            }
+            nb.setStyle(style)
+            if (meta.isPromoted) nb.setShortCriticalText(meta.shortCriticalText)
+            if (req.sensitive) nb.setVisibility(Notification.VISIBILITY_PRIVATE)
+            nb.build()
+        }.getOrNull()
+    }
+
+    /** Applies non-ProgressStyle styles (`BigPicture`, `BigText`, `Inbox`, `Messaging`, `Call`). */
+    fun applyCompatStyle(
+        builder: NotificationCompat.Builder,
+        req: RichNotificationRequest,
+    ) {
+        when (req.style) {
+            NotificationStyle.MESSAGING -> if (req.messages.isNotEmpty()) {
+                val me = Person.Builder().setName("You").build()
+                val msgStyle = NotificationCompat.MessagingStyle(me)
+                if (req.title.isNotBlank()) msgStyle.setConversationTitle(req.title)
+                req.messages.takeLast(12).forEach { m ->
+                    val person = if (m.isSelf) me else Person.Builder().setName(m.sender.ifBlank { "Contact" }).build()
+                    msgStyle.addMessage(m.text, m.timestampMs.takeIf { it > 0L } ?: System.currentTimeMillis(), person)
+                }
+                builder.setStyle(msgStyle)
+                return
+            }
+            NotificationStyle.INBOX -> if (req.inboxLines.isNotEmpty()) {
+                val inbox = NotificationCompat.InboxStyle().setBigContentTitle(req.title)
+                req.inboxLines.take(7).forEach(inbox::addLine)
+                builder.setStyle(inbox)
+                return
+            }
+            NotificationStyle.CALL -> if (req.callerName.isNotBlank() && req.contentIntent != null) {
+                val caller = Person.Builder().setName(req.callerName).setImportant(true).build()
+                builder.setStyle(NotificationCompat.CallStyle.forScreeningCall(caller, req.contentIntent, req.contentIntent))
+                builder.setCategory(NotificationCompat.CATEGORY_CALL)
+                return
+            }
+            NotificationStyle.BIG_PICTURE -> if (req.imageBitmap != null) {
+                builder.setStyle(
+                    NotificationCompat.BigPictureStyle()
+                        .bigPicture(req.imageBitmap)
+                        .setSummaryText(req.body)
+                        .showBigPictureWhenCollapsed(true),
+                )
+                return
+            }
+            else -> Unit
+        }
+        when {
+            req.imageBitmap != null -> builder.setStyle(
+                NotificationCompat.BigPictureStyle().bigPicture(req.imageBitmap).setSummaryText(req.body),
+            )
+            req.bigText.isNotBlank() -> builder.setStyle(NotificationCompat.BigTextStyle().bigText(req.bigText))
+        }
+    }
+
+    /** Attaches Android 11–18 Bubble metadata when requested and shortcut/intent exist. */
+    fun applyBubble(
+        builder: NotificationCompat.Builder,
+        context: Context,
+        req: RichNotificationRequest,
+        bubbleIntent: PendingIntent?,
+    ) {
+        if (!req.bubble || bubbleIntent == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val icon = IconCompat.createWithResource(context, android.R.drawable.ic_dialog_info)
+        val meta = NotificationCompat.BubbleMetadata.Builder(bubbleIntent, icon)
+            .setDesiredHeight(560)
+            .setAutoExpandBubble(false)
+            .setSuppressNotification(false)
+            .build()
+        builder.setBubbleMetadata(meta)
+        if (req.shortcutId.isNotBlank()) builder.setShortcutId(req.shortcutId)
+    }
+
+    /** Ensures a group summary parent exists so grouped notifications stack properly on Android 7+. */
+    fun postGroupSummary(context: Context, channelId: String, groupKey: String, title: String) {
+        if (groupKey.isBlank()) return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val summary = NotificationCompat.Builder(context, channelId)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title.ifBlank { groupKey })
+            .setGroup(groupKey)
+            .setGroupSummary(true)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .build()
+        nm.notify("group:$groupKey", groupKey.hashCode(), summary)
+    }
+
+    fun applyTvExtender(builder: NotificationCompat.Builder, isTv: Boolean, suppressStock: Boolean) {
+        if (!isTv) return
+        val ext = NotificationCompat.TvExtender()
+            .setChannelId(FaserfNotificationChannelRegistry.CH_HA_ALERTS)
+            .setSuppressShowOverApps(suppressStock)
+        builder.extend(ext)
+    }
+
+    fun extractExtras(envelope: NotificationEnvelope): AndroidNotificationExtras =
+        envelope.androidExtras ?: AndroidNotificationExtras()
+}

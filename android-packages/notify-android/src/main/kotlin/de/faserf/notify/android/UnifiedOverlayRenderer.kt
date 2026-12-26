@@ -111,10 +111,12 @@ object UnifiedOverlayRenderer {
             minOf(dp(360), screenW - dp(64)).coerceAtLeast(dp(220))
         }
         val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            if (model.interactive) 0 else (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            (if (model.interactive) 0 else (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) or
+            (if (model.anchor == OverlayAnchor.CENTER) WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else 0)
+        val (marginX, marginY) = GoogleTv16OverlayViews.overscanMargins(context, overscanSafe = true)
         return WindowManager.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT).apply {
             gravity = model.anchor.androidGravity
-            x = dp(28); y = dp(24); title = "FaserF Live Overlay"
+            x = marginX; y = marginY; title = "FaserF Google TV 16 Overlay"
         }
     }
 
@@ -153,6 +155,9 @@ object UnifiedOverlayRenderer {
             return root
         }
 
+        GoogleTv16OverlayViews.buildEscalationBanner(context, envelope, accent, ::dp)?.let {
+            root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+        }
         if (model.badgeLabel.isNotEmpty() || model.occurrencePill.isNotEmpty()) {
             val pills = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             if (model.badgeLabel.isNotEmpty()) pills.addView(buildPill(context, model.badgeLabel, accent, dp(6)))
@@ -162,11 +167,20 @@ object UnifiedOverlayRenderer {
         if (model.title.isNotEmpty()) root.addView(buildText(context, model.title, 17f, fg, 2))
         if (model.message.isNotEmpty()) root.addView(buildText(context, model.message, 14f, 0xFFCBD5E1.toInt(), 4), matchWrapParams(dp(4)))
         if (model.etaLabel.isNotEmpty()) root.addView(buildText(context, model.etaLabel, 12f, muted, 1), matchWrapParams(dp(8)))
-        if (model.progressPercent != null) {
-            val bar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 100; progress = model.progressPercent; progressTintList = ColorStateList.valueOf(accent)
-            }
-            root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6)).apply { topMargin = dp(4) })
+        GoogleTv16OverlayViews.buildSegmentedProgress(context, envelope, accent, ::dp)?.let {
+            root.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(6)).apply { topMargin = dp(6) })
+        }
+        GoogleTv16OverlayViews.buildChecklistView(context, envelope, fg, muted, ::dp)?.let {
+            root.addView(it, matchWrapParams(dp(6)))
+        }
+        val holdMs = envelope.escalation?.holdToDismissMs ?: 0L
+        if (holdMs > 0L) {
+            root.addView(
+                GoogleTv16OverlayViews.buildHoldToDismissButton(context, holdMs, accent, surface, fg, ::dp) {
+                    callbacks.onDismiss(envelope)
+                },
+                matchWrapParams(dp(10)),
+            )
         }
         if (model.expandableDetails.isNotEmpty()) {
             val detailTv = buildText(context, model.expandableDetails, 12f, muted, 8).apply { visibility = View.GONE }

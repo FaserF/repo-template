@@ -13,6 +13,7 @@ object PluginFacetNames {
     const val SMART_HOME = "smart_home"
     const val CONNECTOR = "connector"
     const val AUTOMATION = "automation"
+    const val NOTIFICATION_ASSISTANT = "notification_assistant"
 }
 
 /**

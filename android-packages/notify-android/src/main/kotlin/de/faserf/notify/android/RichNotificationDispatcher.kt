@@ -1,34 +1,24 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.notify.android
 
-import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
-import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
+import de.faserf.notify.MessagingItem
 import de.faserf.notify.NotificationEnvelope
+import de.faserf.notify.NotificationStyle
 import de.faserf.notify.TriageTier
+import de.faserf.notify.escalation.EscalationEngine
 
-/** Segment descriptor for Android 16 / 17 QPR3 / 18 `Notification.ProgressStyle`. */
-data class ProgressSegmentSpec(
-    val length: Int,
-    val colorArgb: Int? = null,
-)
+data class ProgressSegmentSpec(val length: Int, val colorArgb: Int? = null)
+data class ProgressPointSpec(val position: Int, val colorArgb: Int? = null)
 
-/** Milestone point descriptor for Android 16 / 17 QPR3 / 18 `Notification.ProgressStyle`. */
-data class ProgressPointSpec(
-    val position: Int,
-    val colorArgb: Int? = null,
-)
-
-/** Pure-JVM testable summary of Live Update extras & promoted pill chip eligibility. */
 data class LiveUpdateMetadata(
     val isPromoted: Boolean,
     val shortCriticalText: String,
@@ -42,6 +32,7 @@ data class RichNotificationAction(
     val payload: String = "",
     val isInlineReply: Boolean = false,
     val replyHint: String = "Reply…",
+    val semanticAction: String = "",
 )
 
 data class RichNotificationRequest(
@@ -61,6 +52,7 @@ data class RichNotificationRequest(
     val actions: List<RichNotificationAction> = emptyList(),
     val progress: Int? = null,
     val progressMax: Int = 100,
+    val progressIndeterminate: Boolean = false,
     val promotedShortText: String = "",
     val contentIntent: PendingIntent? = null,
     val actionBroadcastAction: String = ACTION_NOTIFY_BUTTON,
@@ -68,6 +60,18 @@ data class RichNotificationRequest(
     val progressSegments: List<ProgressSegmentSpec> = emptyList(),
     val progressPoints: List<ProgressPointSpec> = emptyList(),
     val progressTrackerIcon: Bitmap? = null,
+    val style: NotificationStyle = NotificationStyle.DEFAULT,
+    val inboxLines: List<String> = emptyList(),
+    val messages: List<MessagingItem> = emptyList(),
+    val callerName: String = "",
+    val shortcutId: String = "",
+    val bubble: Boolean = false,
+    val chronometerMs: Long? = null,
+    val chronometerCountdown: Boolean = false,
+    val colorized: Boolean = false,
+    val accentColorArgb: Int? = null,
+    val sensitive: Boolean = false,
+    val suppressStockTv: Boolean = true,
 ) {
     companion object {
         const val ACTION_NOTIFY_BUTTON = "de.faserf.notify.ACTION_BUTTON"
@@ -80,21 +84,14 @@ data class RichNotificationRequest(
 }
 
 /**
- * Publishes rich Tasker + Home Assistant parity notifications across Android 8–18:
- * BigPicture / BigText, up to 3 action buttons, inline RemoteInput reply, group summaries,
- * tags, auto-timeout, vibration patterns, DND-bypass channel routing, and Android 16–18
- * Promoted Live Updates extras.
+ * Publishes rich Android 8–18 Beta 1 notifications cleanly without private `mBuilder` reflection:
+ * Promoted Ongoing Live Updates, ProgressStyle, MessagingStyle, InboxStyle, CallStyle,
+ * BigPicture/BigText, Bubbles, RemoteInput + semantic actions, GroupSummary, Chronometer,
+ * OTP/sensitive redaction, TvExtender, and smart escalation overlay fallback signaling.
  */
 object RichNotificationDispatcher {
-    private const val EXTRA_REQUEST_PROMOTED_ONGOING = "android.requestPromotedOngoing"
-    private const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
-
-    /** Pure-JVM helper computing promoted Live Update pill/progress metadata. */
-    fun buildLiveUpdateMetadata(
-        req: RichNotificationRequest,
-        apiLevel: Int = 36,
-    ): LiveUpdateMetadata {
-        val shortText = req.promotedShortText.trim().take(12)
+    fun buildLiveUpdateMetadata(req: RichNotificationRequest, apiLevel: Int = 36): LiveUpdateMetadata {
+        val shortText = req.promotedShortText.trim().take(7)
         val totalSeg = req.progressSegments.filter { it.length > 0 }.sumOf { it.length }
         val max = if (totalSeg > 0) totalSeg else req.progressMax.coerceAtLeast(1)
         val clamped = req.progress?.coerceIn(0, max)
@@ -107,7 +104,10 @@ object RichNotificationDispatcher {
         )
     }
 
-    /** Maps a pure-JVM [NotificationEnvelope] into a [RichNotificationRequest]. */
+    /** Returns true when Phone should also render an in-app/system escalation overlay. */
+    fun shouldEscalateToPhoneOverlay(envelope: NotificationEnvelope): Boolean =
+        EscalationEngine.requiresPhoneOverlay(envelope.escalation, osSupportsPersistentNagging = false)
+
     fun toRequest(
         envelope: NotificationEnvelope,
         notificationId: Int = envelope.effectiveId.hashCode(),
@@ -115,6 +115,7 @@ object RichNotificationDispatcher {
         actionBroadcastAction: String = RichNotificationRequest.ACTION_NOTIFY_BUTTON,
         actionReceiverPackage: String? = null,
     ): RichNotificationRequest {
+        val ext = Android18StyleBuilder.extractExtras(envelope)
         val isCritical = envelope.triageTier == TriageTier.CRITICAL
         val isAmbient = envelope.isSilentHud || envelope.triageTier == TriageTier.AMBIENT
         val liveCard = envelope.liveCard
@@ -122,32 +123,59 @@ object RichNotificationDispatcher {
             RichNotificationAction(
                 id = act.id,
                 label = act.label,
-                payload = act.callbackUrl.ifBlank { act.url },
+                payload = act.callbackData.ifBlank { act.callbackUrl.ifBlank { act.url } },
+                isInlineReply = act.isInlineReply,
+                replyHint = act.replyHint.ifBlank { ext.replyHint.ifBlank { "Reply…" } },
+                semanticAction = act.semanticAction.ifBlank { ext.semanticAction },
             )
         }
+        val ch = when {
+            isCritical -> FaserfNotificationChannelRegistry.CH_HA_CRITICAL
+            ext.channelId.isNotBlank() -> ext.channelId
+            ext.promotedLiveUpdate -> FaserfNotificationChannelRegistry.CH_LIVE_UPDATES
+            ext.bubble -> FaserfNotificationChannelRegistry.CH_COMMS_BUBBLES
+            else -> envelope.channel.ifBlank { FaserfNotificationChannelRegistry.CH_AUTO_ALERTS }
+        }
+        val ongoing = ext.sticky || ext.persistent || ext.promotedLiveUpdate || (liveCard != null && (liveCard.progress ?: 0) in 0..99)
+        val shortText = ext.shortCriticalText.ifBlank { liveCard?.statusText.orEmpty() }.take(7)
+        val prog = ext.progress ?: liveCard?.progress
         return RichNotificationRequest(
-            channelId = if (isCritical) FaserfNotificationChannelRegistry.CH_HA_CRITICAL else envelope.channel.ifBlank { FaserfNotificationChannelRegistry.CH_AUTO_ALERTS },
+            channelId = ch,
             notificationId = notificationId,
             tag = envelope.replaceTag.ifBlank { null },
-            groupKey = envelope.threadId.ifBlank { envelope.topic.ifBlank { null } },
+            groupKey = ext.groupKey.ifBlank { envelope.threadId.ifBlank { envelope.topic.ifBlank { null } } },
             title = envelope.title.ifBlank { envelope.badge.ifBlank { "Notification" } },
             body = envelope.message,
             bigText = envelope.expandableDetails,
-            ongoing = liveCard != null && (liveCard.progress ?: 0) in 0..99,
+            ongoing = ongoing,
             silent = isAmbient,
-            timeoutMs = if (liveCard == null && envelope.durationSeconds > 0 && !isCritical) envelope.durationSeconds * 1_000L else 0L,
+            timeoutMs = if (!ongoing && envelope.durationSeconds > 0 && !isCritical) envelope.durationSeconds * 1_000L else 0L,
             bypassDnd = isCritical,
             actions = mappedActions,
-            progress = liveCard?.progress,
-            progressMax = 100,
-            promotedShortText = liveCard?.statusText?.take(12).orEmpty(),
+            progress = prog,
+            progressMax = ext.progressMax,
+            progressIndeterminate = ext.progressIndeterminate,
+            promotedShortText = shortText,
             contentIntent = contentIntent,
             actionBroadcastAction = actionBroadcastAction,
             actionReceiverPackage = actionReceiverPackage,
+            progressSegments = ext.progressSegments.map { ProgressSegmentSpec(it.length, Android18StyleBuilder.parseColorOrNull(it.colorHex)) },
+            progressPoints = ext.progressPoints.map { ProgressPointSpec(it.position, Android18StyleBuilder.parseColorOrNull(it.colorHex)) },
+            style = if (ext.promotedLiveUpdate || prog != null) NotificationStyle.PROGRESS else ext.style,
+            inboxLines = ext.inboxLines,
+            messages = ext.messages,
+            callerName = ext.callerName,
+            shortcutId = ext.shortcutId,
+            bubble = ext.bubble,
+            chronometerMs = ext.chronometerMs,
+            chronometerCountdown = ext.chronometerCountdown,
+            colorized = ext.colorized,
+            accentColorArgb = Android18StyleBuilder.parseColorOrNull(envelope.resolvedAccentHex),
+            sensitive = ext.sensitive,
+            suppressStockTv = envelope.tvExtras?.suppressStockToast ?: true,
         )
     }
 
-    /** Maps and publishes a pure-JVM [NotificationEnvelope] via [publish]. */
     fun dispatch(
         context: Context,
         envelope: NotificationEnvelope,
@@ -155,15 +183,15 @@ object RichNotificationDispatcher {
         actionBroadcastAction: String = RichNotificationRequest.ACTION_NOTIFY_BUTTON,
         actionReceiverPackage: String? = null,
     ) {
+        if (envelope.clearNotification || envelope.dismissId.isNotBlank()) {
+            val targetId = envelope.dismissId.ifBlank { envelope.effectiveId }
+            cancel(context, targetId.hashCode(), envelope.replaceTag.ifBlank { null })
+            if (envelope.clearNotification) return
+        }
         if (!envelope.postSystemNotification) return
         publish(
             context = context,
-            req = toRequest(
-                envelope = envelope,
-                contentIntent = contentIntent,
-                actionBroadcastAction = actionBroadcastAction,
-                actionReceiverPackage = actionReceiverPackage,
-            ),
+            req = toRequest(envelope, envelope.effectiveId.hashCode(), contentIntent, actionBroadcastAction, actionReceiverPackage),
         )
     }
 
@@ -174,16 +202,16 @@ object RichNotificationDispatcher {
         } else {
             FaserfNotificationChannelRegistry.ensureCustomChannel(context, req.channelId, req.channelId)
         }
-
-        val meta = buildLiveUpdateMetadata(req, Build.VERSION.SDK_INT)
-        val isLiveUpdate = meta.isPromoted
-        val extras = Bundle().apply {
-            if (isLiveUpdate) {
-                putBoolean(EXTRA_REQUEST_PROMOTED_ONGOING, true)
-                putString(EXTRA_SHORT_CRITICAL_TEXT, meta.shortCriticalText)
+        val canPromote = Android18StyleBuilder.canPostPromotedLiveUpdates(context)
+        val meta = buildLiveUpdateMetadata(req, if (canPromote) Build.VERSION.SDK_INT else 35)
+        if (req.style == NotificationStyle.PROGRESS && Build.VERSION.SDK_INT >= 36 && req.imageBitmap == null) {
+            val native = Android18StyleBuilder.buildNativeProgressNotification(context, channelId, req, meta)
+            if (native != null) {
+                if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, native) else nm.notify(req.notificationId, native)
+                if (!req.groupKey.isNullOrBlank()) Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, req.groupKey)
+                return
             }
         }
-
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(req.title)
@@ -192,72 +220,59 @@ object RichNotificationDispatcher {
             .setAutoCancel(!req.ongoing)
             .setSilent(req.silent)
             .setOnlyAlertOnce(req.ongoing)
-            .addExtras(extras)
-
+            .setColorized(req.colorized)
+            .addExtras(
+                Bundle().apply {
+                    if (meta.isPromoted) {
+                        putBoolean(Android18StyleBuilder.EXTRA_REQUEST_PROMOTED_ONGOING, true)
+                        putString(Android18StyleBuilder.EXTRA_SHORT_CRITICAL_TEXT, meta.shortCriticalText)
+                    }
+                    if (req.sensitive) putBoolean(Android18StyleBuilder.EXTRA_SENSITIVE_CONTENT, true)
+                },
+            )
+        req.accentColorArgb?.let(builder::setColor)
+        if (req.sensitive) builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         if (req.ongoing && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         }
-        if (isLiveUpdate) {
-            Api36LiveUpdateCompat.apply(builder, req, meta)
+        if (req.chronometerMs != null) {
+            builder.setUsesChronometer(true).setWhen(req.chronometerMs).setShowWhen(true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) builder.setChronometerCountDown(req.chronometerCountdown)
         }
-
         if (req.contentIntent != null) builder.setContentIntent(req.contentIntent)
         if (!req.groupKey.isNullOrBlank()) builder.setGroup(req.groupKey)
         if (req.timeoutMs > 0L) builder.setTimeoutAfter(req.timeoutMs)
         if (req.vibrationPattern != null && req.vibrationPattern.isNotEmpty()) builder.setVibrate(req.vibrationPattern)
         if (req.bypassDnd) {
-            builder.setPriority(NotificationCompat.PRIORITY_HIGH)
-            builder.setCategory(NotificationCompat.CATEGORY_ALARM)
-            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            builder.setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         }
-
-        when {
-            req.imageBitmap != null -> builder.setStyle(
-                NotificationCompat.BigPictureStyle()
-                    .bigPicture(req.imageBitmap)
-                    .setSummaryText(req.body),
-            )
-            req.bigText.isNotBlank() -> builder.setStyle(
-                NotificationCompat.BigTextStyle().bigText(req.bigText),
-            )
-        }
-
-        if (req.progress != null) {
-            val max = req.progressMax.coerceAtLeast(1)
+        if (req.style != NotificationStyle.PROGRESS) Android18StyleBuilder.applyCompatStyle(builder, req)
+        if (req.progress != null || req.progressIndeterminate) {
             builder.setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            builder.setProgress(max, req.progress.coerceIn(0, max), false)
+            builder.setProgress(req.progressMax.coerceAtLeast(1), (req.progress ?: 0).coerceIn(0, req.progressMax.coerceAtLeast(1)), req.progressIndeterminate)
         }
-
+        Android18StyleBuilder.applyBubble(builder, context, req, req.contentIntent)
+        Android18StyleBuilder.applyTvExtender(builder, Android18StyleBuilder.isTelevision(context), req.suppressStockTv)
         req.actions.take(3).forEachIndexed { idx, act ->
             val intent = Intent(req.actionBroadcastAction).apply {
-                req.actionReceiverPackage?.let { setPackage(it) }
+                req.actionReceiverPackage?.let(::setPackage)
                 putExtra(RichNotificationRequest.EXTRA_ACTION_ID, act.id)
                 putExtra(RichNotificationRequest.EXTRA_ACTION_PAYLOAD, act.payload)
                 putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_ID, req.notificationId)
                 req.tag?.let { putExtra(RichNotificationRequest.EXTRA_NOTIFICATION_TAG, it) }
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                if (act.isInlineReply && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    PendingIntent.FLAG_MUTABLE
-                } else {
-                    PendingIntent.FLAG_IMMUTABLE
-                }
+                if (act.isInlineReply && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
             val pi = PendingIntent.getBroadcast(context, req.notificationId * 10 + idx, intent, flags)
-            val actBuilder = NotificationCompat.Action.Builder(0, act.label, pi)
+            val ab = NotificationCompat.Action.Builder(0, act.label, pi)
+                .setSemanticAction(Android18StyleBuilder.resolveSemanticAction(act.semanticAction))
             if (act.isInlineReply) {
-                val remoteInput = RemoteInput.Builder(RichNotificationRequest.EXTRA_REPLY_KEY)
-                    .setLabel(act.replyHint)
-                    .build()
-                actBuilder.addRemoteInput(remoteInput)
+                ab.addRemoteInput(RemoteInput.Builder(RichNotificationRequest.EXTRA_REPLY_KEY).setLabel(act.replyHint).build())
             }
-            builder.addAction(actBuilder.build())
+            builder.addAction(ab.build())
         }
-
-        if (!req.tag.isNullOrBlank()) {
-            nm.notify(req.tag, req.notificationId, builder.build())
-        } else {
-            nm.notify(req.notificationId, builder.build())
-        }
+        if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, builder.build()) else nm.notify(req.notificationId, builder.build())
+        if (!req.groupKey.isNullOrBlank()) Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, req.groupKey)
     }
 
     fun cancel(context: Context, notificationId: Int, tag: String? = null) {
@@ -265,90 +280,10 @@ object RichNotificationDispatcher {
         if (!tag.isNullOrBlank()) nm.cancel(tag, notificationId) else nm.cancel(notificationId)
     }
 
-    /**
-     * Demotes an active Android 16/17 Promoted Live Update chip (`live = false`) before cancelling,
-     * preventing stale status-bar or One UI Now Bar chips from lingering after completion.
-     */
-    fun endLiveUpdate(
-        context: Context,
-        notificationId: Int,
-        tag: String? = null,
-        finalRequest: RichNotificationRequest? = null,
-        cancelAfter: Boolean = true,
-    ) {
+    fun endLiveUpdate(context: Context, notificationId: Int, tag: String? = null, finalRequest: RichNotificationRequest? = null, cancelAfter: Boolean = true) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        val stillActive = runCatching {
-            nm.activeNotifications.any { it.id == notificationId && (tag == null || it.tag == tag) }
-        }.getOrDefault(false)
-        if (stillActive && finalRequest != null) {
-            publish(context, finalRequest.copy(ongoing = false, promotedShortText = "", silent = true))
-        }
+        val stillActive = runCatching { nm.activeNotifications.any { it.id == notificationId && (tag == null || it.tag == tag) } }.getOrDefault(false)
+        if (stillActive && finalRequest != null) publish(context, finalRequest.copy(ongoing = false, promotedShortText = "", silent = true))
         if (cancelAfter) cancel(context, notificationId, tag)
-    }
-
-    @RequiresApi(36)
-    private object Api36LiveUpdateCompat {
-        fun apply(
-            builder: NotificationCompat.Builder,
-            req: RichNotificationRequest,
-            meta: LiveUpdateMetadata,
-        ) {
-            // Apply Notification.ProgressStyle (segments, milestone points, tracker icon, short pill chip)
-            // safely on API 36 / 37 QPR3 / 18 while degrading cleanly if a platform variant omits a setter.
-            runCatching {
-                val style = Notification.ProgressStyle()
-                val segments = req.progressSegments.filter { it.length > 0 }
-                if (segments.isNotEmpty()) {
-                    style.setProgressSegments(
-                        segments.map { spec ->
-                            Notification.ProgressStyle.Segment(spec.length).apply {
-                                if (spec.colorArgb != null) {
-                                    runCatching { setColor(spec.colorArgb) }
-                                }
-                            }
-                        },
-                    )
-                } else if (meta.clampedProgress != null) {
-                    style.setProgressSegments(listOf(Notification.ProgressStyle.Segment(meta.totalSegmentLength)))
-                }
-                if (meta.clampedProgress != null) {
-                    style.setProgress(meta.clampedProgress)
-                } else {
-                    style.setProgressIndeterminate(true)
-                }
-                val points = req.progressPoints.filter { it.position >= 0 }
-                if (points.isNotEmpty()) {
-                    runCatching {
-                        val pointCls = Class.forName("android.app.Notification\$ProgressStyle\$Point")
-                        val ctor = pointCls.getConstructor(Int::class.javaPrimitiveType)
-                        val setColorMethod = pointCls.methods.firstOrNull {
-                            it.name == "setColor" && it.parameterTypes.size == 1
-                        }
-                        val pointObjs = points.map { spec ->
-                            ctor.newInstance(spec.position.coerceIn(0, meta.totalSegmentLength)).also { pt ->
-                                if (spec.colorArgb != null) setColorMethod?.invoke(pt, spec.colorArgb)
-                            }
-                        }
-                        style.javaClass.methods.firstOrNull {
-                            it.name == "setProgressPoints" && it.parameterTypes.size == 1
-                        }?.invoke(style, pointObjs)
-                    }
-                }
-                if (req.progressTrackerIcon != null) {
-                    runCatching {
-                        val icon = Icon.createWithBitmap(req.progressTrackerIcon)
-                        style.javaClass.methods.firstOrNull {
-                            it.name == "setProgressTrackerIcon" && it.parameterTypes.size == 1
-                        }?.invoke(style, icon)
-                    }
-                }
-                val nativeBuilder = builder.javaClass
-                    .getDeclaredField("mBuilder")
-                    .apply { isAccessible = true }
-                    .get(builder) as? Notification.Builder
-                nativeBuilder?.setStyle(style)
-                nativeBuilder?.setShortCriticalText(meta.shortCriticalText)
-            }
-        }
     }
 }

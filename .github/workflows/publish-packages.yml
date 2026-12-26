@@ -87,7 +87,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          for ws in update-client shared-tokens ui-core pwa-core astro-ui ha-ui addon-ui jellyfin-ui toolchain; do
+          for ws in update-client ai-core notifications shared-tokens ui-core pwa-core astro-ui ha-ui addon-ui jellyfin-ui toolchain; do
             NAME=$(node -p "require('./$ws/package.json').name")
             VER=$(node -p "require('./$ws/package.json').version")
             if npm view "${NAME}@${VER}" version --registry=https://npm.pkg.github.com >/dev/null 2>&1; then
@@ -208,11 +208,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
-      - name: Publish app-control-core to mavenLocal for desktop-windows-core
+      - name: Publish app-control-core and notify-core to mavenLocal for desktop-windows-core
         working-directory: android-packages
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app-control-core:publishToMavenLocal
+          ./gradlew --no-daemon :app-control-core:publishToMavenLocal :notify-core:publishToMavenLocal
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
