@@ -24,7 +24,7 @@ try:
 except ImportError:
     from scripts.kotlin_safety_rules import scan_extra_kotlin_rules  # type: ignore[import-not-found,no-redef]
 
-__version__ = "11.5.0"
+__version__ = "11.4.0"
 
 USE_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.use\s*\{")
 BODY_STRING_RE = re.compile(r"\b([a-zA-Z_][a-zA-Z0-9_]*)\??\.body\??\.string\s*\(")

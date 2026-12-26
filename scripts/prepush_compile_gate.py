@@ -17,7 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
-__version__ = "11.5.0"
+__version__ = "11.4.0"
 
 _INCLUDE_BLOCK_RE = re.compile(r"\binclude\s*\(([\s\S]*?)\)")
 _MODULE_RE = re.compile(r'":([a-zA-Z0-9_:-]+)"')
