@@ -251,13 +251,13 @@ object UnifiedOverlayRenderer {
                 gravity = Gravity.CENTER_VERTICAL
             }
             model.actions.forEach { action ->
-                val btn = buildM3TextAction(context, action.label, accent, dp) { callbacks.onAction(envelope, action) }
+                val btn = buildM3TextAction(context, action.label, accent, ::dp) { callbacks.onAction(envelope, action) }
                 actionRow.addView(btn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply { marginEnd = dp(4) })
             }
             if (model.allowSnooze && model.actions.size < 3) {
                 val label = if (isDe) "Heute Ruhe" else "Mute today"
                 actionRow.addView(
-                    buildM3TextAction(context, label, muted, dp) { callbacks.onSnooze(envelope, SnoozePreset.REST_OF_DAY) },
+                    buildM3TextAction(context, label, muted, ::dp) { callbacks.onSnooze(envelope, SnoozePreset.REST_OF_DAY) },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)),
                 )
             }
