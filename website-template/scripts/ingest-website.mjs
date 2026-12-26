@@ -97,7 +97,7 @@ function buildCustomSections(rawSections, sourceDir) {
   });
 }
 
-function main() {
+async function main() {
   const args = parseArgs(process.argv.slice(2));
   const sourceDir = path.resolve(args.source);
   const outDir = path.resolve(args.out);
@@ -167,7 +167,7 @@ function main() {
     : null;
   const customSections = buildCustomSections(rawCfg.custom_sections, sourceDir);
 
-  const docsRes = ingestWebsiteDocs({
+  const docsRes = await ingestWebsiteDocs({
     sourceDir,
     docsCfg: rawCfg.docs || {},
     docsDest,
@@ -281,4 +281,7 @@ function main() {
   console.log(`Ingested website "${generated.site.title}" (base=${basePath}, docs=${docsRes.pages.length} page(s))`);
 }
 
-main();
+main().catch((err) => {
+  console.error("Failed to ingest website:", err);
+  process.exit(1);
+});

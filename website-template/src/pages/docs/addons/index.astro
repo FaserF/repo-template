@@ -1,0 +1,22 @@
+---
+import { loadWebsiteConfig } from "../../../lib/config";
+
+const cfg = loadWebsiteConfig();
+const base = cfg.site.basePrefix || "";
+const target = `${base}/store/?tab=addon`.replace(/\/+/g, "/");
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={target} />
+    <title>Redirecting to Store…</title>
+  </head>
+  <body>
+    <p>Add-on documentation now lives in the unified <a href={target}>Home Assistant Store</a>.</p>
+    <script is:inline define:vars={{ target }}>
+      window.location.replace(target);
+    </script>
+  </body>
+</html>

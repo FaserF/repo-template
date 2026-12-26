@@ -36,7 +36,7 @@ function injectRuntimeScript(htmlPath, basePrefix, fixtureJson) {
 
 export function extractDemoSubRoute(rawRoute, basePrefix = "") {
   const normalizedBase = String(basePrefix || "").replace(/\/+$/, "");
-  const cleanRoute = `/${String(rawRoute || "").trim().replace(/^\/+/, "")}`
+  const cleanRoute = `/${String(rawRoute || "").split(/[?#]/)[0].trim().replace(/^\/+/, "")}`
     .replace(/\/+/g, "/")
     .replace(/\/$/, "");
   const candidates = normalizedBase ? [`${normalizedBase}/demo/`, "/demo/"] : ["/demo/"];

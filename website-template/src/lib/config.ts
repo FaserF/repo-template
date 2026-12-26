@@ -43,8 +43,15 @@ export interface WebsiteConfig {
   demo?: { enabled: boolean; mode: string; href: string; label: string } | null;
   store?: {
     enabled: boolean;
+    mode?: "launcher-plugins" | "ha-ecosystem" | "custom";
     title?: string;
     subtitle?: string;
+    githubOwner?: string;
+    includeForks?: boolean;
+    addonRepoUrl?: string;
+    edgeRepoUrl?: string;
+    demoConfiguratorBase?: string;
+    liveGithubRefresh?: boolean;
     appScheme?: string;
     altSchemes?: string[];
     androidPackage?: string;
@@ -58,6 +65,13 @@ export interface WebsiteConfig {
       optIn: number;
       audioExtensions: number;
       examples: number;
+      addons?: number;
+      integrations?: number;
+      stable?: number;
+      experimental?: number;
+      archived?: number;
+      ingress?: number;
+      hacs?: number;
     };
   } | null;
   docs: {

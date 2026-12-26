@@ -170,7 +170,7 @@ for (const { full, rel } of htmlFiles) {
   const isIndex = rel === "index.html";
   const isPartial = /^assets\/html\//.test(rel);
   const isStandaloneHub = rel === "go/index.html" || rel === "offline.html" || rel.startsWith("demo/");
-  const isRedirectStub = /^go\//.test(rel) && /http-equiv=["']refresh["']/i.test(html);
+  const isRedirectStub = /^(?:go|docs\/plugins|docs\/addons)\//.test(rel) && /http-equiv=["']refresh["']/i.test(html);
   const label = isIndex ? "index.html" : rel;
 
   if (isPartial) continue;

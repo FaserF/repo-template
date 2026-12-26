@@ -29,7 +29,7 @@ describe("website-template ingest-docs-helper", () => {
     assert.match(mermaidHtml, /data-mermaid-b64="/);
   });
 
-  it("ingests markdown docs, root extras, and search index cleanly", () => {
+  it("ingests markdown docs, root extras, and search index cleanly", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wt-ingest-"));
     try {
       const src = path.join(tmp, "src");
@@ -46,7 +46,7 @@ describe("website-template ingest-docs-helper", () => {
         "# Demo\n\nOverview text.\n",
         "utf-8",
       );
-      const res = ingestWebsiteDocs({
+      const res = await ingestWebsiteDocs({
         sourceDir: src,
         docsCfg: { dir: "docs" },
         docsDest,
@@ -68,7 +68,7 @@ describe("website-template ingest-docs-helper", () => {
 });
 
 describe("website-template extract-project-ref", () => {
-  it("extracts HA integration, add-on, and FastAPI endpoint docs", () => {
+  it("extracts HA integration, add-on, and FastAPI endpoint docs", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wt-ref-"));
     try {
       const src = path.join(tmp, "src");
@@ -96,7 +96,7 @@ describe("website-template extract-project-ref", () => {
         "utf-8",
       );
 
-      const res = extractProjectReference({ sourceDir: src, docsDest, publicDest, basePrefix: "/app" });
+      const res = await extractProjectReference({ sourceDir: src, docsDest, publicDest, basePrefix: "/app" });
       assert.equal(res.pages.length, 3);
       assert.ok(res.pages.some((p) => p.slug === "reference/demo_int" && p.url === "/app/docs/reference/demo_int/"));
       assert.ok(res.pages.some((p) => p.slug === "addons/my_addon"));

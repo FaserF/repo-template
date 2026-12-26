@@ -6,6 +6,9 @@ import "../../styles/my-redirector.css";
 const cfg = loadWebsiteConfig();
 const base = cfg.site.basePrefix || "";
 const siteUrl = `${cfg.site.url.replace(/\/+$/, "")}${base}`;
+const storeMode = cfg.store?.mode || "launcher-plugins";
+const isHaMode = storeMode === "ha-ecosystem";
+const addonRepoUrl = cfg.store?.addonRepoUrl || cfg.site.repo_url || "https://github.com/FaserF/hassio-addons";
 const appScheme = cfg.store?.appScheme || "faserf-app";
 const androidPkg = cfg.store?.androidPackage || "de.fabiseitz.launcher";
 const pwaProtocol = cfg.store?.pwaProtocol || "web+smarthome";
@@ -16,11 +19,13 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
 
 <WebsiteLayout
   title={`My ${cfg.site.title} · Universal App Link`}
-  description={`Open plugins, stores, docs, and virtual apps in your Android App, Windows Desktop App, or self-hosted ${cfg.site.title} PWA.`}
+  description={`Open ${isHaMode ? "Home Assistant Add-ons and HACS Integrations" : "plugins, stores, docs, and virtual apps"} directly in your preferred instance.`}
 >
   <section
     class="wt-my-shell"
     data-my-root
+    data-store-mode={storeMode}
+    data-addon-repo={addonRepoUrl}
     data-base-prefix={base}
     data-site-url={siteUrl}
     data-site-title={cfg.site.title}
@@ -32,10 +37,10 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
   >
     <div class="wt-my-card">
       <div class="wt-my-head">
-        <div class="wt-my-icon" data-my-icon aria-hidden="true">SL</div>
+        <div class="wt-my-icon" data-my-icon aria-hidden="true">{isHaMode ? "HA" : "SL"}</div>
         <div>
-          <h1 data-my-title>Open in {cfg.site.title}</h1>
-          <p data-my-desc>Universal App Link redirector for Android, Windows Desktop, and self-hosted Web PWA instances.</p>
+          <h1 data-my-title>Open in {isHaMode ? "Home Assistant" : cfg.site.title}</h1>
+          <p data-my-desc>{isHaMode ? "Universal redirector for FaserF Home Assistant Add-ons, HACS Integrations, and your self-hosted Home Assistant instance." : "Universal App Link redirector for Android, Windows Desktop, and self-hosted Web PWA instances."}</p>
         </div>
       </div>
 
@@ -53,16 +58,16 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
           <small data-my-primary-sub>Detecting best client…</small>
         </a>
         <a class="wt-my-target-btn" href="#" data-my-btn-native>
-          <span>Android / Windows App</span>
-          <small data-my-native-url>{appScheme}://store</small>
+          <span>{isHaMode ? "my.home-assistant.io" : "Android / Windows App"}</span>
+          <small data-my-native-url>{isHaMode ? "Official HA Redirector" : `${appScheme}://store`}</small>
         </a>
         <a class="wt-my-target-btn" href="#" data-my-btn-pwa>
-          <span>My Web PWA Instance</span>
+          <span>{isHaMode ? "My Home Assistant URL" : "My Web PWA Instance"}</span>
           <small data-my-pwa-sub>Configure URL below</small>
         </a>
         <a class="wt-my-target-btn" href="#" data-my-btn-proto>
-          <span>Installed PWA Protocol</span>
-          <small data-my-proto-sub>{pwaProtocol}://store</small>
+          <span>{isHaMode ? "YAML Configurator / HACS" : "Installed PWA Protocol"}</span>
+          <small data-my-proto-sub>{isHaMode ? "Open preview or HACS" : `${pwaProtocol}://store`}</small>
         </a>
         <a class="wt-my-target-btn" href={storeHref} data-my-btn-web>
           <span>View in Web Store</span>
@@ -85,8 +90,8 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
         Stored locally in your browser (never sent to any external server) — works just like <code>my.home-assistant.io</code>.
       </p>
       <div class="wt-my-field">
-        <label for="wt-my-instance">Self-Hosted Web Hub / PWA URL</label>
-        <input id="wt-my-instance" class="wt-my-input" type="url" placeholder="https://hub.example.com" data-my-instance-input />
+        <label for="wt-my-instance">{isHaMode ? "Self-Hosted Home Assistant URL" : "Self-Hosted Web Hub / PWA URL"}</label>
+        <input id="wt-my-instance" class="wt-my-input" type="url" placeholder={isHaMode ? "https://homeassistant.local:8123" : "https://hub.example.com"} data-my-instance-input />
       </div>
       <div class="wt-my-field">
         <label for="wt-my-client">Preferred Client</label>
@@ -114,11 +119,22 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
       <div class="wt-my-field">
         <label for="wt-my-gen-type">Target Type</label>
         <select id="wt-my-gen-type" class="wt-my-select" data-my-gen-type>
-          <option value="plugin">Plugin Detail</option>
-          <option value="install_repo">Install Custom Repo</option>
-          <option value="store">Store Hub</option>
-          <option value="audio">Audio Extension</option>
-          <option value="app">Virtual App / Surface</option>
+          {isHaMode ? (
+            <>
+              <option value="addon">Add-on Detail</option>
+              <option value="integration">Integration Detail</option>
+              <option value="add_repo">Add Repository</option>
+              <option value="store">Store Hub</option>
+            </>
+          ) : (
+            <>
+              <option value="plugin">Plugin Detail</option>
+              <option value="install_repo">Install Custom Repo</option>
+              <option value="store">Store Hub</option>
+              <option value="audio">Audio Extension</option>
+              <option value="app">Virtual App / Surface</option>
+            </>
+          )}
         </select>
       </div>
       <div class="wt-my-field">
@@ -140,7 +156,11 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
     const root = document.querySelector("[data-my-root]");
     if (!root || root.dataset.bound === "1") return;
     root.dataset.bound = "1";
-    const { basePrefix, siteUrl, siteTitle, appScheme, androidPkg, pwaProtocol, catalogUrl, storeHref } = root.dataset;
+    const { storeMode, addonRepo, basePrefix, siteUrl, siteTitle, appScheme, androidPkg, pwaProtocol, catalogUrl, storeHref } = root.dataset;
+    const isHaMode = storeMode === "ha-ecosystem";
+    const haOwner = isHaMode ? (() => {
+      try { return new URL(addonRepo || "https://github.com/FaserF/hassio-addons").pathname.split("/").filter(Boolean)[0] || "FaserF"; } catch { return "FaserF"; }
+    })() : "";
     const K_URL = "faserf_my_instance_url";
     const K_CLIENT = "faserf_my_preferred_client";
     const K_AUTO = "faserf_my_auto_redirect";
@@ -169,6 +189,42 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
     const pendingInstance = cleanUrl(params.get("set_instance"));
 
     const buildTargets = (instanceUrl) => {
+      if (isHaMode) {
+        const cleanRepo = addonRepo || "https://github.com/FaserF/hassio-addons";
+        const myHaAddRepo = `https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=${encodeURIComponent(cleanRepo)}`;
+        const instClean = instanceUrl || "";
+        if (redirect === "addon" && slug) {
+          const e = encodeURIComponent(slug);
+          return {
+            nativeUrl: myHaAddRepo,
+            intentUrl: myHaAddRepo,
+            pwaUrl: instClean ? `${instClean}/hassio/addon/${e}/info` : "",
+            protoUrl: `${basePrefix}/demo/?addon=${e}`.replace(/\/+/g, "/"),
+            webStoreFallback: `${basePrefix}/store/${e}/`.replace(/\/+/g, "/"),
+            label: `Add ${slug} in Home Assistant`,
+          };
+        }
+        if (redirect === "integration" && slug) {
+          const e = encodeURIComponent(slug);
+          const myHacs = `https://my.home-assistant.io/redirect/hacs_repository/?owner=${encodeURIComponent(haOwner)}&repository=${e}&category=integration`;
+          return {
+            nativeUrl: myHacs,
+            intentUrl: myHacs,
+            pwaUrl: instClean ? `${instClean}/hacs/entry` : "",
+            protoUrl: myHacs,
+            webStoreFallback: `${basePrefix}/store/${e}/`.replace(/\/+/g, "/"),
+            label: `Install ${slug} via HACS`,
+          };
+        }
+        return {
+          nativeUrl: myHaAddRepo,
+          intentUrl: myHaAddRepo,
+          pwaUrl: instClean ? `${instClean}/hassio/store` : "",
+          protoUrl: myHaAddRepo,
+          webStoreFallback: storeHref || `${basePrefix}/store/`.replace(/\/+/g, "/"),
+          label: "Add FaserF Repository in HA",
+        };
+      }
       let nativePath = "store";
       let webStoreFallback = storeHref || `${basePrefix}/store/`.replace(/\/+/g, "/");
       let pwaHash = "#plugins";
@@ -327,7 +383,7 @@ const storeHref = `${base}/store/`.replace(/\/+/g, "/");
     });
 
     // Enrich metadata from live catalog.json
-    if (catalogUrl && (redirect === "plugin" || redirect === "audio" || redirect === "docs")) {
+    if (catalogUrl && (redirect === "plugin" || redirect === "addon" || redirect === "integration" || redirect === "audio" || redirect === "docs")) {
       fetch(catalogUrl).then((r) => (r.ok ? r.json() : null)).then((cat) => {
         if (!cat) return;
         const item = redirect === "audio"

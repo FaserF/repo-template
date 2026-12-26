@@ -1,0 +1,83 @@
+---
+export interface Props {
+  addonRepoUrl?: string;
+  edgeRepoUrl?: string;
+  githubOwner?: string;
+  basePrefix?: string;
+}
+
+const {
+  addonRepoUrl = "https://github.com/FaserF/hassio-addons",
+  edgeRepoUrl = "https://github.com/FaserF/hassio-addons#edge",
+  githubOwner = "FaserF",
+  basePrefix = "",
+} = Astro.props;
+
+const myStable = `https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=${encodeURIComponent(addonRepoUrl)}`;
+const myEdge = `https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=${encodeURIComponent(edgeRepoUrl)}`;
+const myHref = `${basePrefix}/my/`.replace(/\/+/g, "/");
+const demoHref = `${basePrefix}/demo/`.replace(/\/+/g, "/");
+---
+
+<div class="wt-store-panel" data-store-panel="install" hidden>
+  <div class="wt-store-grid" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr));">
+    <article class="wt-store-card">
+      <div class="wt-store-card__head">
+        <div class="wt-store-card__icon" aria-hidden="true">ST</div>
+        <div>
+          <div class="wt-store-card__title">1. Stable Add-on Repository</div>
+          <div class="wt-store-card__meta">Pre-built GHCR images · amd64 &amp; aarch64</div>
+        </div>
+      </div>
+      <p class="wt-store-card__desc">
+        Recommended for production Home Assistant OS &amp; Supervised installations. One click registers the entire catalog via <code>my.home-assistant.io</code>.
+      </p>
+      <textarea class="wt-store-code-box" readonly aria-label="Stable repository URL" rows="1">{addonRepoUrl}</textarea>
+      <div class="wt-store-card__footer">
+        <a class="wt-store-btn wt-store-btn--primary" href={myStable} target="_blank" rel="noopener">Add in Home Assistant</a>
+        <button type="button" class="wt-store-btn" data-copy-text={addonRepoUrl}>Copy URL</button>
+      </div>
+    </article>
+
+    <article class="wt-store-card">
+      <div class="wt-store-card__head">
+        <div class="wt-store-card__icon" aria-hidden="true">ED</div>
+        <div>
+          <div class="wt-store-card__title">2. Edge Channel (#edge)</div>
+          <div class="wt-store-card__meta">Experimental source builds</div>
+        </div>
+      </div>
+      <p class="wt-store-card__desc">
+        Early previews and experimental add-ons compiled directly from source. Only add if you want to test upcoming features before stable release.
+      </p>
+      <textarea class="wt-store-code-box" readonly aria-label="Edge repository URL" rows="1">{edgeRepoUrl}</textarea>
+      <div class="wt-store-card__footer">
+        <a class="wt-store-btn wt-store-btn--primary" href={myEdge} target="_blank" rel="noopener">Add Edge Channel</a>
+        <button type="button" class="wt-store-btn" data-copy-text={edgeRepoUrl}>Copy URL</button>
+      </div>
+    </article>
+
+    <article class="wt-store-card">
+      <div class="wt-store-card__head">
+        <div class="wt-store-card__icon" aria-hidden="true">HC</div>
+        <div>
+          <div class="wt-store-card__title">3. Custom Integrations via HACS</div>
+          <div class="wt-store-card__meta">Auto-discovered {githubOwner} repositories</div>
+        </div>
+      </div>
+      <p class="wt-store-card__desc">
+        Every <code>ha-*</code> integration (and fleet-managed fork) supports 1-click installation into HACS. Open any integration page and click <strong>Install via HACS</strong>.
+      </p>
+      <ol style="margin:0;padding-left:1.2rem;font-size:0.86rem;color:var(--faserf-text-muted);line-height:1.55;">
+        <li>Install HACS in Home Assistant if not already present.</li>
+        <li>Click <strong>Install via HACS</strong> on any integration card.</li>
+        <li>Confirm in HACS, download the latest release, and restart Home Assistant.</li>
+        <li>Configure it in <em>Settings → Devices &amp; Services</em>.</li>
+      </ol>
+      <div class="wt-store-card__footer">
+        <a class="wt-store-btn wt-store-btn--primary" href={myHref}>Configure /my/ Linker</a>
+        <a class="wt-store-btn" href={demoHref}>YAML Configurator</a>
+      </div>
+    </article>
+  </div>
+</div>
