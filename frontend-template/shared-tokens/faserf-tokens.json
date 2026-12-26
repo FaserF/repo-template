@@ -2,393 +2,98 @@
   "$schema": "https://design-tokens.github.io/community-group/format/",
   "meta": {
     "name": "@faserf/tokens",
-    "version": "11.1.0",
-    "description": "Single source of truth for FaserF v11.0 design tokens (W3C DTCG format)"
+    "version": "11.3.0",
+    "description": "Single source of truth for FaserF v11.3 design tokens (W3C DTCG format)"
   },
   "color": {
-    "theme": {
-      "light": {
-        "bg": { "$type": "color", "$value": "oklch(0.985 0 0)", "$description": "Primary page canvas (#FAFAFA)" },
-        "surface": { "$type": "color", "$value": "oklch(1 0 0)", "$description": "Elevated Surface 1 (#FFFFFF)" },
-        "surface-2": { "$type": "color", "$value": "oklch(0.967 0.002 286)", "$description": "Surface 2 (#F4F4F5)" },
-        "surface-3": { "$type": "color", "$value": "oklch(0.920 0.004 286)", "$description": "Surface 3 / hover (#E4E4E7)" },
-        "overlay": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.48)", "$description": "Backdrop overlay" },
-        "text": { "$type": "color", "$value": "oklch(0.141 0.005 286)", "$description": "Primary text (#09090B)" },
-        "text-muted": { "$type": "color", "$value": "oklch(0.442 0.015 286)", "$description": "Muted text (#52525B)" },
-        "text-subtle": { "$type": "color", "$value": "oklch(0.505 0.014 286)", "$description": "Subtle caption text (>=4.5:1)" },
-        "border": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.08)", "$description": "Crisp 1px hairline border" },
-        "border-strong": { "$type": "color", "$value": "oklch(0.141 0.005 286 / 0.46)", "$description": "Hover/strong hairline border (>=3:1 alpha-composited on bg/surface)" },
-        "ok": { "$type": "color", "$value": "oklch(0.46 0.14 150)", "$description": "Success / positive semantic color" },
-        "ok-soft": { "$type": "color", "$value": "oklch(0.46 0.14 150 / 0.12)", "$description": "Soft success background" },
-        "on-ok": { "$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on ok fill" },
-        "warn": { "$type": "color", "$value": "oklch(0.52 0.15 70)", "$description": "Warning semantic color" },
-        "warn-soft": { "$type": "color", "$value": "oklch(0.52 0.15 70 / 0.12)", "$description": "Soft warning background" },
-        "on-warn": { "$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on warn fill" },
-        "err": { "$type": "color", "$value": "oklch(0.50 0.19 25)", "$description": "Error / destructive semantic color" },
-        "err-soft": { "$type": "color", "$value": "oklch(0.50 0.19 25 / 0.12)", "$description": "Soft error background" },
-        "on-err": { "$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on err fill" },
-        "info": { "$type": "color", "$value": "oklch(0.48 0.15 245)", "$description": "Info semantic color" },
-        "info-soft": { "$type": "color", "$value": "oklch(0.48 0.15 245 / 0.12)", "$description": "Soft info background" },
-        "on-info": { "$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on info fill" },
-        "success": { "$type": "color", "$value": "oklch(0.46 0.14 150)", "$description": "Canonical success semantic status alias" },
-        "warning": { "$type": "color", "$value": "oklch(0.52 0.15 70)", "$description": "Canonical warning semantic status alias" },
-        "danger": { "$type": "color", "$value": "oklch(0.50 0.19 25)", "$description": "Canonical danger semantic status alias" },
-        "glass-bg": { "$type": "color", "$value": "oklch(1 0 0 / 0.80)", "$description": "Translucent glass surface" },
-        "glass-elevated": { "$type": "color", "$value": "oklch(1 0 0 / 0.94)", "$description": "Elevated glass surface" },
-        "glass-surface-1": { "$type": "color", "$value": "oklch(0.99 0.004 250 / 0.62)", "$description": "Glass tier 1 subtle surface" },
-        "glass-surface-2": { "$type": "color", "$value": "oklch(1 0 0 / 0.78)", "$description": "Glass tier 2 card surface" },
-        "glass-surface-3": { "$type": "color", "$value": "oklch(1 0 0 / 0.92)", "$description": "Glass tier 3 floating bar/modal surface" },
-        "glass-border": { "$type": "color", "$value": "oklch(0.205 0.025 258 / 0.11)", "$description": "Glass border hairline" },
-        "glass-border-strong": { "$type": "color", "$value": "oklch(0.205 0.025 258 / 0.20)", "$description": "Specular strong glass border" },
-        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.80)", "$description": "Inner glass top highlight" },
-        "glass-specular": { "$type": "color", "$value": "oklch(1 0 0 / 0.92)", "$description": "YDS 2.1 directional 1px top-left specular border" }
-      },
-      "dark": {
-        "bg": { "$type": "color", "$value": "oklch(0.141 0.005 286)", "$description": "Linear/Vercel dark canvas (#09090B)" },
-        "surface": { "$type": "color", "$value": "oklch(0.178 0.006 286)", "$description": "Surface 1 (#111113)" },
-        "surface-2": { "$type": "color", "$value": "oklch(0.210 0.006 286)", "$description": "Surface 2 (#18181B)" },
-        "surface-3": { "$type": "color", "$value": "oklch(0.256 0.008 286)", "$description": "Surface 3 / hover (#222226)" },
-        "overlay": { "$type": "color", "$value": "oklch(0 0 0 / 0.72)", "$description": "Backdrop overlay" },
-        "text": { "$type": "color", "$value": "oklch(0.985 0 0)", "$description": "Primary text (#FAFAFA)" },
-        "text-muted": { "$type": "color", "$value": "oklch(0.712 0.012 286)", "$description": "Muted text (#A1A1AA, >=4.5:1)" },
-        "text-subtle": { "$type": "color", "$value": "oklch(0.640 0.012 286)", "$description": "Subtle caption text" },
-        "border": { "$type": "color", "$value": "oklch(1 0 0 / 0.08)", "$description": "Crisp 1px hairline border" },
-        "border-strong": { "$type": "color", "$value": "oklch(1 0 0 / 0.38)", "$description": "Hover/strong hairline border (>=3:1 alpha-composited on bg/surface)" },
-        "ok": { "$type": "color", "$value": "oklch(0.72 0.16 150)", "$description": "Success / positive semantic color" },
-        "ok-soft": { "$type": "color", "$value": "oklch(0.72 0.16 150 / 0.16)", "$description": "Soft success background" },
-        "on-ok": { "$type": "color", "$value": "oklch(0.12 0.015 150)", "$description": "Text on ok fill" },
-        "warn": { "$type": "color", "$value": "oklch(0.79 0.16 75)", "$description": "Warning semantic color" },
-        "warn-soft": { "$type": "color", "$value": "oklch(0.79 0.16 75 / 0.16)", "$description": "Soft warning background" },
-        "on-warn": { "$type": "color", "$value": "oklch(0.14 0.02 75)", "$description": "Text on warn fill" },
-        "err": { "$type": "color", "$value": "oklch(0.68 0.19 25)", "$description": "Error / destructive semantic color" },
-        "err-soft": { "$type": "color", "$value": "oklch(0.68 0.19 25 / 0.16)", "$description": "Soft error background" },
-        "on-err": { "$type": "color", "$value": "oklch(0.12 0.02 25)", "$description": "Text on err fill" },
-        "info": { "$type": "color", "$value": "oklch(0.72 0.14 240)", "$description": "Info semantic color" },
-        "info-soft": { "$type": "color", "$value": "oklch(0.72 0.14 240 / 0.16)", "$description": "Soft info background" },
-        "on-info": { "$type": "color", "$value": "oklch(0.12 0.02 240)", "$description": "Text on info fill" },
-        "success": { "$type": "color", "$value": "oklch(0.72 0.16 150)", "$description": "Canonical success semantic status alias" },
-        "warning": { "$type": "color", "$value": "oklch(0.79 0.16 75)", "$description": "Canonical warning semantic status alias" },
-        "danger": { "$type": "color", "$value": "oklch(0.68 0.19 25)", "$description": "Canonical danger semantic status alias" },
-        "glass-bg": { "$type": "color", "$value": "oklch(0.19 0.018 255 / 0.74)", "$description": "Translucent glass surface" },
-        "glass-elevated": { "$type": "color", "$value": "oklch(0.22 0.020 255 / 0.88)", "$description": "Elevated glass surface" },
-        "glass-surface-1": { "$type": "color", "$value": "oklch(1 0 0 / 0.045)", "$description": "Glass tier 1 subtle surface" },
-        "glass-surface-2": { "$type": "color", "$value": "oklch(1 0 0 / 0.075)", "$description": "Glass tier 2 card surface" },
-        "glass-surface-3": { "$type": "color", "$value": "oklch(0.19 0.018 255 / 0.82)", "$description": "Glass tier 3 floating bar/modal surface" },
-        "glass-border": { "$type": "color", "$value": "oklch(1 0 0 / 0.11)", "$description": "Glass border hairline" },
-        "glass-border-strong": { "$type": "color", "$value": "oklch(1 0 0 / 0.18)", "$description": "Specular strong glass border" },
-        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.09)", "$description": "Inner glass top highlight" },
-        "glass-specular": { "$type": "color", "$value": "oklch(1 0 0 / 0.22)", "$description": "YDS 2.1 directional 1px top-left specular border" }
-      },
-      "oled": {
-        "bg": { "$type": "color", "$value": "oklch(0 0 0)", "$description": "True OLED black background" },
-        "surface": { "$type": "color", "$value": "oklch(0.115 0.008 265)", "$description": "Elevated OLED card surface" },
-        "surface-2": { "$type": "color", "$value": "oklch(0.16 0.010 265)", "$description": "Secondary OLED surface" },
-        "surface-3": { "$type": "color", "$value": "oklch(0.21 0.012 265)", "$description": "Tertiary OLED surface" },
-        "overlay": { "$type": "color", "$value": "oklch(0 0 0 / 0.78)", "$description": "Backdrop overlay" },
-        "text": { "$type": "color", "$value": "oklch(0.975 0.005 250)", "$description": "Primary body text" },
-        "text-muted": { "$type": "color", "$value": "oklch(0.73 0.020 255)", "$description": "Muted secondary text (>=4.5:1 on bg)" },
-        "text-subtle": { "$type": "color", "$value": "oklch(0.60 0.018 255)", "$description": "Subtle caption/helper text" },
-        "border": { "$type": "color", "$value": "oklch(1 0 0 / 0.13)", "$description": "Default hairline border" },
-        "border-strong": { "$type": "color", "$value": "oklch(0.55 0.020 255)", "$description": "Strong interactive border (>=3:1 on bg)" },
-        "glass-bg": { "$type": "color", "$value": "oklch(0.115 0.008 265 / 0.84)", "$description": "Translucent OLED glass surface" },
-        "glass-elevated": { "$type": "color", "$value": "oklch(0.16 0.010 265 / 0.92)", "$description": "Elevated OLED glass surface" },
-        "glass-surface-1": { "$type": "color", "$value": "oklch(1 0 0 / 0.035)", "$description": "OLED glass tier 1 surface" },
-        "glass-surface-2": { "$type": "color", "$value": "oklch(1 0 0 / 0.06)", "$description": "OLED glass tier 2 surface" },
-        "glass-surface-3": { "$type": "color", "$value": "oklch(0.09 0.006 265 / 0.90)", "$description": "OLED glass tier 3 floating bar surface" },
-        "glass-border": { "$type": "color", "$value": "oklch(1 0 0 / 0.13)", "$description": "OLED glass border hairline" },
-        "glass-border-strong": { "$type": "color", "$value": "oklch(1 0 0 / 0.22)", "$description": "OLED specular strong glass border" },
-        "glass-highlight": { "$type": "color", "$value": "oklch(1 0 0 / 0.10)", "$description": "Inner OLED glass highlight" },
-        "glass-specular": { "$type": "color", "$value": "oklch(1 0 0 / 0.26)", "$description": "YDS 2.1 OLED directional 1px top-left specular border" }
-      }
-    },
-    "eco": {
-      "app": {
-        "$description": "Default FaserF App ecosystem accent (indigo-blue)",
-        "l": 0.58,
-        "c": 0.17,
-        "h": 265,
-        "accent": { "$type": "color", "$value": "oklch(0.58 0.17 265)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 265)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.42 0.17 265)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.13 265)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.46 0.17 265)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.15 265)" }
-      },
-      "ha": {
-        "$description": "Home Assistant ecosystem accent (blue)",
-        "l": 0.60,
-        "c": 0.15,
-        "h": 240,
-        "accent": { "$type": "color", "$value": "oklch(0.60 0.15 240)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 240)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.44 0.15 240)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.13 240)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.15 240)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.14 240)" }
-      },
-      "jellyfin": {
-        "$description": "Jellyfin media ecosystem accent (violet)",
-        "l": 0.55,
-        "c": 0.20,
-        "h": 300,
-        "accent": { "$type": "color", "$value": "oklch(0.55 0.20 300)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.99 0.005 300)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.42 0.19 300)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.15 300)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.46 0.19 300)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.16 300)" }
-      },
-      "infra": {
-        "$description": "Infrastructure & DevOps ecosystem accent (teal)",
-        "l": 0.60,
-        "c": 0.11,
-        "h": 190,
-        "accent": { "$type": "color", "$value": "oklch(0.60 0.11 190)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 190)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.44 0.11 190)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.78 0.11 190)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.11 190)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.11 190)" }
-      },
-      "nexscore": {
-        "$description": "NexScore derived app accent (green)",
-        "l": 0.62,
-        "c": 0.17,
-        "h": 150,
-        "accent": { "$type": "color", "$value": "oklch(0.62 0.17 150)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 150)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.43 0.15 150)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.78 0.15 150)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.15 150)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.74 0.15 150)" }
-      },
-      "switchcraft": {
-        "$description": "SwitchCraft derived app accent (orange)",
-        "l": 0.60,
-        "c": 0.18,
-        "h": 30,
-        "accent": { "$type": "color", "$value": "oklch(0.60 0.18 30)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 30)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.44 0.16 30)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.15 30)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.16 30)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.15 30)" }
-      }
-    },
-    "brand": {
-      "indigo-emerald": {
-        "$description": "Indigo primary with emerald secondary brand preset",
-        "l": 0.56,
-        "c": 0.205,
-        "h": 277,
-        "accent": { "$type": "color", "$value": "oklch(0.56 0.205 277)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.99 0.005 277)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.45 0.20 277)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.14 277)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.50 0.20 277)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.16 277)" },
-        "secondary": { "$type": "color", "$value": "oklch(0.696 0.149 162)" },
-        "secondary-soft": { "$type": "color", "$value": "oklch(0.696 0.149 162 / 0.14)" }
-      },
-      "navy-cyan": {
-        "$description": "Deep navy dark surfaces with cyan primary and violet secondary",
-        "l": 0.78,
-        "c": 0.155,
-        "h": 215,
-        "accent": { "$type": "color", "$value": "oklch(0.78 0.155 215)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.14 0.03 255)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.46 0.14 220)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.80 0.14 215)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.50 0.14 220)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.76 0.14 215)" },
-        "secondary": { "$type": "color", "$value": "oklch(0.50 0.21 305)" },
-        "secondary-soft": { "$type": "color", "$value": "oklch(0.50 0.21 305 / 0.16)" },
-        "dark-surfaces": {
-          "bg": { "$type": "color", "$value": "oklch(0.16 0.055 268)" },
-          "surface": { "$type": "color", "$value": "oklch(0.21 0.06 268)" },
-          "surface-2": { "$type": "color", "$value": "oklch(0.26 0.065 268)" },
-          "surface-3": { "$type": "color", "$value": "oklch(0.31 0.07 268)" }
-        }
-      },
-      "fintech": {
-        "$description": "Emerald primary with blue secondary for fintech dashboards",
-        "l": 0.62,
-        "c": 0.17,
-        "h": 155,
-        "accent": { "$type": "color", "$value": "oklch(0.62 0.17 155)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.10 0.02 155)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.43 0.15 155)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.78 0.14 155)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.15 155)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.74 0.14 155)" },
-        "secondary": { "$type": "color", "$value": "oklch(0.60 0.15 240)" }
-      },
-      "media": {
-        "$description": "Violet primary with blue secondary for media applications",
-        "l": 0.55,
-        "c": 0.20,
-        "h": 300,
-        "accent": { "$type": "color", "$value": "oklch(0.55 0.20 300)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.99 0.005 300)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.42 0.19 300)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.15 300)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.46 0.19 300)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.16 300)" },
-        "secondary": { "$type": "color", "$value": "oklch(0.60 0.15 240)" }
-      },
-      "infra": {
-        "$description": "Teal primary with emerald secondary for infrastructure tools",
-        "l": 0.60,
-        "c": 0.11,
-        "h": 190,
-        "accent": { "$type": "color", "$value": "oklch(0.60 0.11 190)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 190)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.44 0.11 190)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.78 0.11 190)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.11 190)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.11 190)" },
-        "secondary": { "$type": "color", "$value": "oklch(0.62 0.17 150)" }
-      },
-      "coral": {
-        "$description": "Vibrant coral accent preset with WCAG AA contrast",
-        "l": 0.60,
-        "c": 0.21,
-        "h": 15,
-        "accent": { "$type": "color", "$value": "oklch(0.60 0.21 15)" },
-        "on-accent": { "$type": "color", "$value": "oklch(0.08 0.01 15)" },
-        "accent-text-light": { "$type": "color", "$value": "oklch(0.45 0.19 15)" },
-        "accent-text-dark": { "$type": "color", "$value": "oklch(0.76 0.15 15)" },
-        "focus-ring-light": { "$type": "color", "$value": "oklch(0.48 0.19 15)" },
-        "focus-ring-dark": { "$type": "color", "$value": "oklch(0.72 0.16 15)" },
-        "secondary": { "$type": "color", "$value": "oklch(0.62 0.15 245)" }
-      }
-    }
+    "theme": {"light": {"bg": {"$type": "color", "$value": "oklch(0.985 0 0)", "$description": "Primary page canvas (#FAFAFA)"}, "surface": {"$type": "color", "$value": "oklch(1 0 0)", "$description": "Elevated Surface 1 (#FFFFFF)"}, "surface-2": {"$type": "color", "$value": "oklch(0.967 0.002 286)", "$description": "Surface 2 (#F4F4F5)"}, "surface-3": {"$type": "color", "$value": "oklch(0.920 0.004 286)", "$description": "Surface 3 / hover (#E4E4E7)"}, "overlay": {"$type": "color", "$value": "oklch(0.141 0.005 286 / 0.48)", "$description": "Backdrop overlay"}, "text": {"$type": "color", "$value": "oklch(0.141 0.005 286)", "$description": "Primary text (#09090B)"}, "text-muted": {"$type": "color", "$value": "oklch(0.442 0.015 286)", "$description": "Muted text (#52525B)"}, "text-subtle": {"$type": "color", "$value": "oklch(0.505 0.014 286)", "$description": "Subtle caption text (>=4.5:1)"}, "border": {"$type": "color", "$value": "oklch(0.141 0.005 286 / 0.08)", "$description": "Crisp 1px hairline border"}, "border-strong": {"$type": "color", "$value": "oklch(0.141 0.005 286 / 0.46)", "$description": "Hover/strong hairline border (>=3:1 alpha-composited on bg/surface)"}, "ok": {"$type": "color", "$value": "oklch(0.46 0.14 150)", "$description": "Success / positive semantic color"}, "ok-soft": {"$type": "color", "$value": "oklch(0.46 0.14 150 / 0.12)", "$description": "Soft success background"}, "on-ok": {"$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on ok fill"}, "warn": {"$type": "color", "$value": "oklch(0.52 0.15 70)", "$description": "Warning semantic color"}, "warn-soft": {"$type": "color", "$value": "oklch(0.52 0.15 70 / 0.12)", "$description": "Soft warning background"}, "on-warn": {"$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on warn fill"}, "err": {"$type": "color", "$value": "oklch(0.50 0.19 25)", "$description": "Error / destructive semantic color"}, "err-soft": {"$type": "color", "$value": "oklch(0.50 0.19 25 / 0.12)", "$description": "Soft error background"}, "on-err": {"$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on err fill"}, "info": {"$type": "color", "$value": "oklch(0.48 0.15 245)", "$description": "Info semantic color"}, "info-soft": {"$type": "color", "$value": "oklch(0.48 0.15 245 / 0.12)", "$description": "Soft info background"}, "on-info": {"$type": "color", "$value": "oklch(0.99 0 0)", "$description": "Text on info fill"}, "success": {"$type": "color", "$value": "oklch(0.46 0.14 150)", "$description": "Canonical success semantic status alias"}, "warning": {"$type": "color", "$value": "oklch(0.52 0.15 70)", "$description": "Canonical warning semantic status alias"}, "danger": {"$type": "color", "$value": "oklch(0.50 0.19 25)", "$description": "Canonical danger semantic status alias"}, "glass-bg": {"$type": "color", "$value": "oklch(1 0 0 / 0.80)", "$description": "Translucent glass surface"}, "glass-elevated": {"$type": "color", "$value": "oklch(1 0 0 / 0.94)", "$description": "Elevated glass surface"}, "glass-surface-1": {"$type": "color", "$value": "oklch(0.99 0.004 250 / 0.62)", "$description": "Glass tier 1 subtle surface"}, "glass-surface-2": {"$type": "color", "$value": "oklch(1 0 0 / 0.78)", "$description": "Glass tier 2 card surface"}, "glass-surface-3": {"$type": "color", "$value": "oklch(1 0 0 / 0.92)", "$description": "Glass tier 3 floating bar/modal surface"}, "glass-border": {"$type": "color", "$value": "oklch(0.205 0.025 258 / 0.11)", "$description": "Glass border hairline"}, "glass-border-strong": {"$type": "color", "$value": "oklch(0.205 0.025 258 / 0.20)", "$description": "Specular strong glass border"}, "glass-highlight": {"$type": "color", "$value": "oklch(1 0 0 / 0.80)", "$description": "Inner glass top highlight"}, "glass-specular": {"$type": "color", "$value": "oklch(1 0 0 / 0.92)", "$description": "YDS 2.1 directional 1px top-left specular border"}}, "dark": {"bg": {"$type": "color", "$value": "oklch(0.141 0.005 286)", "$description": "Linear/Vercel dark canvas (#09090B)"}, "surface": {"$type": "color", "$value": "oklch(0.178 0.006 286)", "$description": "Surface 1 (#111113)"}, "surface-2": {"$type": "color", "$value": "oklch(0.210 0.006 286)", "$description": "Surface 2 (#18181B)"}, "surface-3": {"$type": "color", "$value": "oklch(0.256 0.008 286)", "$description": "Surface 3 / hover (#222226)"}, "overlay": {"$type": "color", "$value": "oklch(0 0 0 / 0.72)", "$description": "Backdrop overlay"}, "text": {"$type": "color", "$value": "oklch(0.985 0 0)", "$description": "Primary text (#FAFAFA)"}, "text-muted": {"$type": "color", "$value": "oklch(0.712 0.012 286)", "$description": "Muted text (#A1A1AA, >=4.5:1)"}, "text-subtle": {"$type": "color", "$value": "oklch(0.640 0.012 286)", "$description": "Subtle caption text"}, "border": {"$type": "color", "$value": "oklch(1 0 0 / 0.08)", "$description": "Crisp 1px hairline border"}, "border-strong": {"$type": "color", "$value": "oklch(1 0 0 / 0.38)", "$description": "Hover/strong hairline border (>=3:1 alpha-composited on bg/surface)"}, "ok": {"$type": "color", "$value": "oklch(0.72 0.16 150)", "$description": "Success / positive semantic color"}, "ok-soft": {"$type": "color", "$value": "oklch(0.72 0.16 150 / 0.16)", "$description": "Soft success background"}, "on-ok": {"$type": "color", "$value": "oklch(0.12 0.015 150)", "$description": "Text on ok fill"}, "warn": {"$type": "color", "$value": "oklch(0.79 0.16 75)", "$description": "Warning semantic color"}, "warn-soft": {"$type": "color", "$value": "oklch(0.79 0.16 75 / 0.16)", "$description": "Soft warning background"}, "on-warn": {"$type": "color", "$value": "oklch(0.14 0.02 75)", "$description": "Text on warn fill"}, "err": {"$type": "color", "$value": "oklch(0.68 0.19 25)", "$description": "Error / destructive semantic color"}, "err-soft": {"$type": "color", "$value": "oklch(0.68 0.19 25 / 0.16)", "$description": "Soft error background"}, "on-err": {"$type": "color", "$value": "oklch(0.12 0.02 25)", "$description": "Text on err fill"}, "info": {"$type": "color", "$value": "oklch(0.72 0.14 240)", "$description": "Info semantic color"}, "info-soft": {"$type": "color", "$value": "oklch(0.72 0.14 240 / 0.16)", "$description": "Soft info background"}, "on-info": {"$type": "color", "$value": "oklch(0.12 0.02 240)", "$description": "Text on info fill"}, "success": {"$type": "color", "$value": "oklch(0.72 0.16 150)", "$description": "Canonical success semantic status alias"}, "warning": {"$type": "color", "$value": "oklch(0.79 0.16 75)", "$description": "Canonical warning semantic status alias"}, "danger": {"$type": "color", "$value": "oklch(0.68 0.19 25)", "$description": "Canonical danger semantic status alias"}, "glass-bg": {"$type": "color", "$value": "oklch(0.19 0.018 255 / 0.74)", "$description": "Translucent glass surface"}, "glass-elevated": {"$type": "color", "$value": "oklch(0.22 0.020 255 / 0.88)", "$description": "Elevated glass surface"}, "glass-surface-1": {"$type": "color", "$value": "oklch(1 0 0 / 0.045)", "$description": "Glass tier 1 subtle surface"}, "glass-surface-2": {"$type": "color", "$value": "oklch(1 0 0 / 0.075)", "$description": "Glass tier 2 card surface"}, "glass-surface-3": {"$type": "color", "$value": "oklch(0.19 0.018 255 / 0.82)", "$description": "Glass tier 3 floating bar/modal surface"}, "glass-border": {"$type": "color", "$value": "oklch(1 0 0 / 0.11)", "$description": "Glass border hairline"}, "glass-border-strong": {"$type": "color", "$value": "oklch(1 0 0 / 0.18)", "$description": "Specular strong glass border"}, "glass-highlight": {"$type": "color", "$value": "oklch(1 0 0 / 0.09)", "$description": "Inner glass top highlight"}, "glass-specular": {"$type": "color", "$value": "oklch(1 0 0 / 0.22)", "$description": "YDS 2.1 directional 1px top-left specular border"}}, "oled": {"bg": {"$type": "color", "$value": "oklch(0 0 0)", "$description": "True OLED black background"}, "surface": {"$type": "color", "$value": "oklch(0.115 0.008 265)", "$description": "Elevated OLED card surface"}, "surface-2": {"$type": "color", "$value": "oklch(0.16 0.010 265)", "$description": "Secondary OLED surface"}, "surface-3": {"$type": "color", "$value": "oklch(0.21 0.012 265)", "$description": "Tertiary OLED surface"}, "overlay": {"$type": "color", "$value": "oklch(0 0 0 / 0.78)", "$description": "Backdrop overlay"}, "text": {"$type": "color", "$value": "oklch(0.975 0.005 250)", "$description": "Primary body text"}, "text-muted": {"$type": "color", "$value": "oklch(0.73 0.020 255)", "$description": "Muted secondary text (>=4.5:1 on bg)"}, "text-subtle": {"$type": "color", "$value": "oklch(0.60 0.018 255)", "$description": "Subtle caption/helper text"}, "border": {"$type": "color", "$value": "oklch(1 0 0 / 0.13)", "$description": "Default hairline border"}, "border-strong": {"$type": "color", "$value": "oklch(0.55 0.020 255)", "$description": "Strong interactive border (>=3:1 on bg)"}, "glass-bg": {"$type": "color", "$value": "oklch(0.115 0.008 265 / 0.84)", "$description": "Translucent OLED glass surface"}, "glass-elevated": {"$type": "color", "$value": "oklch(0.16 0.010 265 / 0.92)", "$description": "Elevated OLED glass surface"}, "glass-surface-1": {"$type": "color", "$value": "oklch(1 0 0 / 0.035)", "$description": "OLED glass tier 1 surface"}, "glass-surface-2": {"$type": "color", "$value": "oklch(1 0 0 / 0.06)", "$description": "OLED glass tier 2 surface"}, "glass-surface-3": {"$type": "color", "$value": "oklch(0.09 0.006 265 / 0.90)", "$description": "OLED glass tier 3 floating bar surface"}, "glass-border": {"$type": "color", "$value": "oklch(1 0 0 / 0.13)", "$description": "OLED glass border hairline"}, "glass-border-strong": {"$type": "color", "$value": "oklch(1 0 0 / 0.22)", "$description": "OLED specular strong glass border"}, "glass-highlight": {"$type": "color", "$value": "oklch(1 0 0 / 0.10)", "$description": "Inner OLED glass highlight"}, "glass-specular": {"$type": "color", "$value": "oklch(1 0 0 / 0.26)", "$description": "YDS 2.1 OLED directional 1px top-left specular border"}}},
+    "eco": {"app": {"$description": "Default FaserF App ecosystem accent (indigo-blue)", "l": 0.58, "c": 0.17, "h": 265, "accent": {"$type": "color", "$value": "oklch(0.58 0.17 265)"}, "on-accent": {"$type": "color", "$value": "oklch(0.08 0.01 265)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.42 0.17 265)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.76 0.13 265)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.46 0.17 265)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.15 265)"}}, "ha": {"$description": "Home Assistant ecosystem accent (blue)", "l": 0.6, "c": 0.15, "h": 240, "accent": {"$type": "color", "$value": "oklch(0.60 0.15 240)"}, "on-accent": {"$type": "color", "$value": "oklch(0.08 0.01 240)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.44 0.15 240)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.76 0.13 240)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.48 0.15 240)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.14 240)"}}, "jellyfin": {"$description": "Jellyfin media ecosystem accent (violet)", "l": 0.55, "c": 0.2, "h": 300, "accent": {"$type": "color", "$value": "oklch(0.55 0.20 300)"}, "on-accent": {"$type": "color", "$value": "oklch(0.99 0.005 300)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.42 0.19 300)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.76 0.15 300)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.46 0.19 300)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.16 300)"}}, "infra": {"$description": "Infrastructure & DevOps ecosystem accent (teal)", "l": 0.6, "c": 0.11, "h": 190, "accent": {"$type": "color", "$value": "oklch(0.60 0.11 190)"}, "on-accent": {"$type": "color", "$value": "oklch(0.08 0.01 190)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.44 0.11 190)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.78 0.11 190)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.48 0.11 190)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.11 190)"}}, "nexscore": {"$description": "NexScore derived app accent (green)", "l": 0.62, "c": 0.17, "h": 150, "accent": {"$type": "color", "$value": "oklch(0.62 0.17 150)"}, "on-accent": {"$type": "color", "$value": "oklch(0.08 0.01 150)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.43 0.15 150)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.78 0.15 150)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.48 0.15 150)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.74 0.15 150)"}}, "switchcraft": {"$description": "SwitchCraft derived app accent (orange)", "l": 0.6, "c": 0.18, "h": 30, "accent": {"$type": "color", "$value": "oklch(0.60 0.18 30)"}, "on-accent": {"$type": "color", "$value": "oklch(0.08 0.01 30)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.44 0.16 30)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.76 0.15 30)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.48 0.16 30)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.15 30)"}}},
+    "brand": {"indigo-emerald": {"$description": "Indigo primary with emerald secondary brand preset", "l": 0.56, "c": 0.205, "h": 277, "accent": {"$type": "color", "$value": "oklch(0.56 0.205 277)"}, "on-accent": {"$type": "color", "$value": "oklch(0.99 0.005 277)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.45 0.20 277)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.76 0.14 277)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.50 0.20 277)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.16 277)"}, "secondary": {"$type": "color", "$value": "oklch(0.696 0.149 162)"}, "secondary-soft": {"$type": "color", "$value": "oklch(0.696 0.149 162 / 0.14)"}}, "navy-cyan": {"$description": "Deep navy dark surfaces with cyan primary and violet secondary", "l": 0.78, "c": 0.155, "h": 215, "accent": {"$type": "color", "$value": "oklch(0.78 0.155 215)"}, "on-accent": {"$type": "color", "$value": "oklch(0.14 0.03 255)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.46 0.14 220)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.80 0.14 215)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.50 0.14 220)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.76 0.14 215)"}, "secondary": {"$type": "color", "$value": "oklch(0.50 0.21 305)"}, "secondary-soft": {"$type": "color", "$value": "oklch(0.50 0.21 305 / 0.16)"}, "dark-surfaces": {"bg": {"$type": "color", "$value": "oklch(0.16 0.055 268)"}, "surface": {"$type": "color", "$value": "oklch(0.21 0.06 268)"}, "surface-2": {"$type": "color", "$value": "oklch(0.26 0.065 268)"}, "surface-3": {"$type": "color", "$value": "oklch(0.31 0.07 268)"}}}, "fintech": {"$description": "Emerald primary with blue secondary for fintech dashboards", "l": 0.62, "c": 0.17, "h": 155, "accent": {"$type": "color", "$value": "oklch(0.62 0.17 155)"}, "on-accent": {"$type": "color", "$value": "oklch(0.10 0.02 155)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.43 0.15 155)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.78 0.14 155)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.48 0.15 155)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.74 0.14 155)"}, "secondary": {"$type": "color", "$value": "oklch(0.60 0.15 240)"}}, "media": {"$description": "Violet primary with blue secondary for media applications", "l": 0.55, "c": 0.2, "h": 300, "accent": {"$type": "color", "$value": "oklch(0.55 0.20 300)"}, "on-accent": {"$type": "color", "$value": "oklch(0.99 0.005 300)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.42 0.19 300)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.76 0.15 300)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.46 0.19 300)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.16 300)"}, "secondary": {"$type": "color", "$value": "oklch(0.60 0.15 240)"}}, "infra": {"$description": "Teal primary with emerald secondary for infrastructure tools", "l": 0.6, "c": 0.11, "h": 190, "accent": {"$type": "color", "$value": "oklch(0.60 0.11 190)"}, "on-accent": {"$type": "color", "$value": "oklch(0.08 0.01 190)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.44 0.11 190)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.78 0.11 190)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.48 0.11 190)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.11 190)"}, "secondary": {"$type": "color", "$value": "oklch(0.62 0.17 150)"}}, "coral": {"$description": "Vibrant coral accent preset with WCAG AA contrast", "l": 0.6, "c": 0.21, "h": 15, "accent": {"$type": "color", "$value": "oklch(0.60 0.21 15)"}, "on-accent": {"$type": "color", "$value": "oklch(0.08 0.01 15)"}, "accent-text-light": {"$type": "color", "$value": "oklch(0.45 0.19 15)"}, "accent-text-dark": {"$type": "color", "$value": "oklch(0.76 0.15 15)"}, "focus-ring-light": {"$type": "color", "$value": "oklch(0.48 0.19 15)"}, "focus-ring-dark": {"$type": "color", "$value": "oklch(0.72 0.16 15)"}, "secondary": {"$type": "color", "$value": "oklch(0.62 0.15 245)"}}}
   },
   "mesh": {
-    "mesh1": { "$type": "color", "$value": "oklch(0.62 0.22 18 / 0.30)", "$description": "Ambient mesh backdrop radial stop 1" },
-    "mesh2": { "$type": "color", "$value": "oklch(0.55 0.20 310 / 0.24)", "$description": "Ambient mesh backdrop radial stop 2" },
-    "mesh3": { "$type": "color", "$value": "oklch(0.60 0.16 245 / 0.20)", "$description": "Ambient mesh backdrop radial stop 3" }
+    "mesh1": {"$type": "color", "$value": "oklch(0.62 0.22 18 / 0.30)", "$description": "Ambient mesh backdrop radial stop 1"},
+    "mesh2": {"$type": "color", "$value": "oklch(0.55 0.20 310 / 0.24)", "$description": "Ambient mesh backdrop radial stop 2"},
+    "mesh3": {"$type": "color", "$value": "oklch(0.60 0.16 245 / 0.20)", "$description": "Ambient mesh backdrop radial stop 3"}
   },
   "space": {
-    "3xs": { "$type": "dimension", "$value": "0.125rem" },
-    "2xs": { "$type": "dimension", "$value": "0.25rem" },
-    "xs": { "$type": "dimension", "$value": "0.5rem" },
-    "sm": { "$type": "dimension", "$value": "0.75rem" },
-    "md": { "$type": "dimension", "$value": "1rem" },
-    "lg": { "$type": "dimension", "$value": "1.5rem" },
-    "xl": { "$type": "dimension", "$value": "2rem" },
-    "2xl": { "$type": "dimension", "$value": "3rem" },
-    "3xl": { "$type": "dimension", "$value": "4rem" },
-    "4xl": { "$type": "dimension", "$value": "6rem" }
+    "3xs": {"$type": "dimension", "$value": "0.125rem"},
+    "2xs": {"$type": "dimension", "$value": "0.25rem"},
+    "xs": {"$type": "dimension", "$value": "0.5rem"},
+    "sm": {"$type": "dimension", "$value": "0.75rem"},
+    "md": {"$type": "dimension", "$value": "1rem"},
+    "lg": {"$type": "dimension", "$value": "1.5rem"},
+    "xl": {"$type": "dimension", "$value": "2rem"},
+    "2xl": {"$type": "dimension", "$value": "3rem"},
+    "3xl": {"$type": "dimension", "$value": "4rem"},
+    "4xl": {"$type": "dimension", "$value": "6rem"}
   },
   "typography": {
-    "fontFamily": {
-      "sans": { "$type": "fontFamily", "$value": "\"IBM Plex Sans Variable\", \"IBM Plex Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif" },
-      "mono": { "$type": "fontFamily", "$value": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" }
-    },
-    "scale": {
-      "xs": { "$type": "dimension", "$value": "clamp(0.72rem, 0.70rem + 0.10vw, 0.75rem)" },
-      "sm": { "$type": "dimension", "$value": "clamp(0.84rem, 0.82rem + 0.12vw, 0.875rem)" },
-      "base": { "$type": "dimension", "$value": "clamp(0.95rem, 0.92rem + 0.15vw, 1rem)" },
-      "lg": { "$type": "dimension", "$value": "clamp(1.06rem, 1.02rem + 0.22vw, 1.125rem)" },
-      "xl": { "$type": "dimension", "$value": "clamp(1.18rem, 1.12rem + 0.30vw, 1.25rem)" },
-      "2xl": { "$type": "dimension", "$value": "clamp(1.38rem, 1.28rem + 0.50vw, 1.5rem)" },
-      "3xl": { "$type": "dimension", "$value": "clamp(1.75rem, 3vw, 2.15rem)" },
-      "4xl": { "$type": "dimension", "$value": "clamp(2.1rem, 4vw, 2.65rem)" },
-      "5xl": { "$type": "dimension", "$value": "clamp(2.45rem, 5vw, 3.25rem)" },
-      "6xl": { "$type": "dimension", "$value": "clamp(2.75rem, 6vw, 4rem)" }
-    },
-    "leading": {
-      "tight": { "$type": "number", "$value": 1.18 },
-      "normal": { "$type": "number", "$value": 1.55 },
-      "relaxed": { "$type": "number", "$value": 1.75 }
-    }
+    "fontFamily": {"sans": {"$type": "fontFamily", "$value": "\"IBM Plex Sans Variable\", \"IBM Plex Sans\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"}, "mono": {"$type": "fontFamily", "$value": "\"IBM Plex Mono\", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"}},
+    "scale": {"xs": {"$type": "dimension", "$value": "clamp(0.72rem, 0.70rem + 0.10vw, 0.75rem)"}, "sm": {"$type": "dimension", "$value": "clamp(0.84rem, 0.82rem + 0.12vw, 0.875rem)"}, "base": {"$type": "dimension", "$value": "clamp(0.95rem, 0.92rem + 0.15vw, 1rem)"}, "lg": {"$type": "dimension", "$value": "clamp(1.06rem, 1.02rem + 0.22vw, 1.125rem)"}, "xl": {"$type": "dimension", "$value": "clamp(1.18rem, 1.12rem + 0.30vw, 1.25rem)"}, "2xl": {"$type": "dimension", "$value": "clamp(1.38rem, 1.28rem + 0.50vw, 1.5rem)"}, "3xl": {"$type": "dimension", "$value": "clamp(1.75rem, 3vw, 2.15rem)"}, "4xl": {"$type": "dimension", "$value": "clamp(2.1rem, 4vw, 2.65rem)"}, "5xl": {"$type": "dimension", "$value": "clamp(2.45rem, 5vw, 3.25rem)"}, "6xl": {"$type": "dimension", "$value": "clamp(2.75rem, 6vw, 4rem)"}},
+    "leading": {"tight": {"$type": "number", "$value": 1.18}, "normal": {"$type": "number", "$value": 1.55}, "relaxed": {"$type": "number", "$value": 1.75}}
   },
   "radius": {
-    "xs": { "$type": "dimension", "$value": "6px" },
-    "sm": { "$type": "dimension", "$value": "10px" },
-    "md": { "$type": "dimension", "$value": "14px" },
-    "lg": { "$type": "dimension", "$value": "18px" },
-    "xl": { "$type": "dimension", "$value": "24px" },
-    "full": { "$type": "dimension", "$value": "9999px" }
+    "xs": {"$type": "dimension", "$value": "6px"},
+    "sm": {"$type": "dimension", "$value": "10px"},
+    "md": {"$type": "dimension", "$value": "14px"},
+    "lg": {"$type": "dimension", "$value": "18px"},
+    "xl": {"$type": "dimension", "$value": "24px"},
+    "full": {"$type": "dimension", "$value": "9999px"}
   },
   "shadow": {
-    "1": { "$type": "shadow", "$value": "0 1px 0 oklch(1 0 0 / 0.04) inset" },
-    "2": { "$type": "shadow", "$value": "0 1px 2px oklch(0 0 0 / 0.16)" },
-    "3": { "$type": "shadow", "$value": "0 8px 24px oklch(0 0 0 / 0.24)" },
-    "4": { "$type": "shadow", "$value": "0 16px 40px oklch(0 0 0 / 0.32)" }
+    "1": {"$type": "shadow", "$value": "0 1px 0 oklch(1 0 0 / 0.04) inset"},
+    "2": {"$type": "shadow", "$value": "0 1px 2px oklch(0 0 0 / 0.16)"},
+    "3": {"$type": "shadow", "$value": "0 8px 24px oklch(0 0 0 / 0.24)"},
+    "4": {"$type": "shadow", "$value": "0 16px 40px oklch(0 0 0 / 0.32)"}
   },
   "motion": {
-    "duration": {
-      "xs": { "$type": "duration", "$value": "120ms" },
-      "fast": { "$type": "duration", "$value": "160ms" },
-      "s": { "$type": "duration", "$value": "180ms" },
-      "base": { "$type": "duration", "$value": "240ms" },
-      "m": { "$type": "duration", "$value": "260ms" },
-      "morph": { "$type": "duration", "$value": "320ms" },
-      "previewFade": { "$type": "duration", "$value": "220ms" },
-      "slow": { "$type": "duration", "$value": "360ms" },
-      "l": { "$type": "duration", "$value": "420ms" }
-    },
-    "spring": {
-      "snappy": { "dampingRatio": 0.78, "stiffness": 520 },
-      "fluid": { "dampingRatio": 0.86, "stiffness": 320 },
-      "bouncy": { "dampingRatio": 0.58, "stiffness": 420 }
-    },
-    "ease": {
-      "standard": { "$type": "cubicBezier", "$value": "cubic-bezier(0.2, 0, 0, 1)" },
-      "emphasized": { "$type": "cubicBezier", "$value": "cubic-bezier(0.22, 1, 0.36, 1)" },
-      "spring": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" },
-      "spring-snappy": { "$type": "cubicBezier", "$value": "cubic-bezier(0.2, 1.15, 0.3, 1)" },
-      "spring-fluid": { "$type": "cubicBezier", "$value": "cubic-bezier(0.22, 1, 0.36, 1)" },
-      "spring-bouncy": { "$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)" },
-      "nonlinear": { "$type": "cubicBezier", "$value": "cubic-bezier(0.8, 0, 0.2, 1)" },
-      "menu": { "$type": "cubicBezier", "$value": "cubic-bezier(0.2, 0.8, 0.2, 1)" }
-    }
+    "duration": {"xs": {"$type": "duration", "$value": "120ms"}, "fast": {"$type": "duration", "$value": "160ms"}, "s": {"$type": "duration", "$value": "180ms"}, "base": {"$type": "duration", "$value": "240ms"}, "m": {"$type": "duration", "$value": "260ms"}, "morph": {"$type": "duration", "$value": "320ms"}, "previewFade": {"$type": "duration", "$value": "220ms"}, "slow": {"$type": "duration", "$value": "360ms"}, "l": {"$type": "duration", "$value": "420ms"}},
+    "spring": {"snappy": {"dampingRatio": 0.78, "stiffness": 520}, "fluid": {"dampingRatio": 0.86, "stiffness": 320}, "bouncy": {"dampingRatio": 0.58, "stiffness": 420}},
+    "ease": {"standard": {"$type": "cubicBezier", "$value": "cubic-bezier(0.2, 0, 0, 1)"}, "emphasized": {"$type": "cubicBezier", "$value": "cubic-bezier(0.22, 1, 0.36, 1)"}, "spring": {"$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)"}, "spring-snappy": {"$type": "cubicBezier", "$value": "cubic-bezier(0.2, 1.15, 0.3, 1)"}, "spring-fluid": {"$type": "cubicBezier", "$value": "cubic-bezier(0.22, 1, 0.36, 1)"}, "spring-bouncy": {"$type": "cubicBezier", "$value": "cubic-bezier(0.34, 1.56, 0.64, 1)"}, "nonlinear": {"$type": "cubicBezier", "$value": "cubic-bezier(0.8, 0, 0.2, 1)"}, "menu": {"$type": "cubicBezier", "$value": "cubic-bezier(0.2, 0.8, 0.2, 1)"}}
   },
   "focus": {
-    "scale": { "$type": "number", "$value": 1.06, "$description": "TV D-Pad focused card scale" },
-    "ringWidth": { "$type": "dimension", "$value": "2px", "$description": "Focus outline ring thickness" },
-    "glowAlpha": { "$type": "number", "$value": 0.28, "$description": "Focus glow shadow alpha" }
+    "scale": {"$type": "number", "$value": 1.06, "$description": "TV D-Pad focused card scale"},
+    "ringWidth": {"$type": "dimension", "$value": "2px", "$description": "Focus outline ring thickness"},
+    "glowAlpha": {"$type": "number", "$value": 0.28, "$description": "Focus glow shadow alpha"}
   },
   "artwork": {
-    "minContrast": { "$type": "number", "$value": 4.5, "$description": "Minimum WCAG contrast for artwork foreground text" },
-    "scrimTop": { "$type": "number", "$value": 0.32, "$description": "Top artwork scrim opacity" },
-    "scrimMid": { "$type": "number", "$value": 0.40, "$description": "Middle artwork scrim opacity" },
-    "scrimBottom": { "$type": "number", "$value": 0.76, "$description": "Bottom artwork scrim opacity" },
-    "tonalSurfaceAlpha": { "$type": "number", "$value": 0.18, "$description": "Artwork tint blend factor on dark surfaces" },
-    "accentFallback": { "$type": "color", "$value": "#fa233b", "$description": "Apple Music crimson fallback when no artwork palette is active" }
+    "minContrast": {"$type": "number", "$value": 4.5, "$description": "Minimum WCAG contrast for artwork foreground text"},
+    "scrimTop": {"$type": "number", "$value": 0.32, "$description": "Top artwork scrim opacity"},
+    "scrimMid": {"$type": "number", "$value": 0.4, "$description": "Middle artwork scrim opacity"},
+    "scrimBottom": {"$type": "number", "$value": 0.76, "$description": "Bottom artwork scrim opacity"},
+    "tonalSurfaceAlpha": {"$type": "number", "$value": 0.18, "$description": "Artwork tint blend factor on dark surfaces"},
+    "accentFallback": {"$type": "color", "$value": "#fa233b", "$description": "Apple Music crimson fallback when no artwork palette is active"}
   },
   "liquidGlass": {
-    "blurLg": { "$type": "dimension", "$value": "28px", "$description": "Liquid Glass primary blur radius" },
-    "saturate": { "$type": "number", "$value": "180%", "$description": "Liquid Glass backdrop saturation boost" }
+    "blurLg": {"$type": "dimension", "$value": "28px", "$description": "Liquid Glass primary blur radius"},
+    "saturate": {"$type": "number", "$value": "180%", "$description": "Liquid Glass backdrop saturation boost"}
   },
   "springs": {
-    "playerSheet": { "dampingRatio": 1.0, "stiffness": 195, "visibilityThreshold": 0.5, "flingVelocityPx": 1000, "backdropScale": 0.92 },
-    "tabPill": { "dampingRatio": 0.72, "stiffness": 320 },
-    "spatialSnappy": { "dampingRatio": 0.62, "stiffness": 700 },
-    "spatialStandard": { "dampingRatio": 0.78, "stiffness": 380 },
-    "spatialGentle": { "dampingRatio": 0.88, "stiffness": 260 },
-    "pressScale": { "dampingRatio": 0.5, "stiffness": 1500, "target": 0.9 },
-    "transportPress": { "dampingRatio": 0.6, "stiffness": 700, "target": 0.85 },
-    "nextKick": { "dampingRatio": 0.52, "stiffness": 540, "popScale": 1.1, "kickDp": 6.5 },
-    "glyphSwap": { "dampingRatio": 0.55, "stiffness": 400, "enterScale": 0.6 },
-    "pauseShrink": { "dampingRatio": 0.75, "stiffness": 200, "target": 0.86 },
-    "navRepulsion": { "dampingRatio": 0.35, "stiffness": 300, "longPressScale": 1.019 },
-    "containerMorph": { "dampingRatio": 0.82, "stiffness": 340 },
-    "focusGlide": { "dampingRatio": 0.78, "stiffness": 520 },
-    "dragSettle": { "dampingRatio": 0.74, "stiffness": 460 },
-    "predictiveBack": { "dampingRatio": 0.9, "stiffness": 420 }
+    "playerSheet": {"dampingRatio": 1.0, "stiffness": 195, "visibilityThreshold": 0.5, "flingVelocityPx": 1000, "backdropScale": 0.92},
+    "tabPill": {"dampingRatio": 0.72, "stiffness": 320},
+    "spatialSnappy": {"dampingRatio": 0.62, "stiffness": 700},
+    "spatialStandard": {"dampingRatio": 0.78, "stiffness": 380},
+    "spatialGentle": {"dampingRatio": 0.88, "stiffness": 260},
+    "pressScale": {"dampingRatio": 0.5, "stiffness": 1500, "target": 0.9},
+    "transportPress": {"dampingRatio": 0.6, "stiffness": 700, "target": 0.85},
+    "nextKick": {"dampingRatio": 0.52, "stiffness": 540, "popScale": 1.1, "kickDp": 6.5},
+    "glyphSwap": {"dampingRatio": 0.55, "stiffness": 400, "enterScale": 0.6},
+    "pauseShrink": {"dampingRatio": 0.75, "stiffness": 200, "target": 0.86},
+    "navRepulsion": {"dampingRatio": 0.35, "stiffness": 300, "longPressScale": 1.019},
+    "containerMorph": {"dampingRatio": 0.82, "stiffness": 340},
+    "focusGlide": {"dampingRatio": 0.78, "stiffness": 520},
+    "dragSettle": {"dampingRatio": 0.74, "stiffness": 460},
+    "predictiveBack": {"dampingRatio": 0.9, "stiffness": 420}
   },
   "glassTiers": {
-    "ULTRA_LENS": { "scale": 0.33, "thinDp": 56, "largeDp": 200, "blurMin": 3.5, "blurMax": 14, "tintAlphaMin": 0.42, "tintAlphaMax": 0.6, "rimDp": 0.75, "rimAlpha": 0.9, "pressBulge": 0.35 },
-    "FROST_BLUR": { "downscaleLarge": 4, "downscaleMedium": 2, "downscaleLow": 2 },
-    "TV_TONAL_GLASS": { "washPx": 128, "washAlpha": 0.32, "scrimAlpha": 0.6 },
-    "OLED_ZERO_BLUR": { "surface": "#000000", "governorMs": 18 },
-    "tier3Agsl": { "alias": "ULTRA_LENS", "blur": "14px", "saturate": "180%", "alphaMin": 0.42, "alphaMax": 0.6, "resolutionScale": 0.33, "rimDp": 0.75, "rimAlpha": 0.9, "pressBulge": 0.35 },
-    "tier2Blur": { "alias": "FROST_BLUR", "blur": "28px", "saturate": "170%", "downscaleLarge": 4, "downscaleMedium": 2, "downscaleLow": 2 },
-    "tier1TranslucentGradient": { "alias": "TV_TONAL_GLASS", "blur": "0px", "washPx": 128, "washAlpha": 0.32, "scrimAlpha": 0.6 },
-    "tier0OledPure": { "alias": "OLED_ZERO_BLUR", "blur": "0px", "surface": "#000000", "governorMs": 18 }
+    "ULTRA_LENS": {"scale": 0.33, "thinDp": 56, "largeDp": 200, "blurMin": 3.5, "blurMax": 14, "tintAlphaMin": 0.42, "tintAlphaMax": 0.6, "rimDp": 0.75, "rimAlpha": 0.9, "pressBulge": 0.35},
+    "FROST_BLUR": {"downscaleLarge": 4, "downscaleMedium": 2, "downscaleLow": 2},
+    "TV_TONAL_GLASS": {"washPx": 128, "washAlpha": 0.32, "scrimAlpha": 0.6},
+    "OLED_ZERO_BLUR": {"surface": "#000000", "governorMs": 18},
+    "tier3Agsl": {"alias": "ULTRA_LENS", "blur": "14px", "saturate": "180%", "alphaMin": 0.42, "alphaMax": 0.6, "resolutionScale": 0.33, "rimDp": 0.75, "rimAlpha": 0.9, "pressBulge": 0.35},
+    "tier2Blur": {"alias": "FROST_BLUR", "blur": "28px", "saturate": "170%", "downscaleLarge": 4, "downscaleMedium": 2, "downscaleLow": 2},
+    "tier1TranslucentGradient": {"alias": "TV_TONAL_GLASS", "blur": "0px", "washPx": 128, "washAlpha": 0.32, "scrimAlpha": 0.6},
+    "tier0OledPure": {"alias": "OLED_ZERO_BLUR", "blur": "0px", "surface": "#000000", "governorMs": 18}
   },
   "lyricsTokens": {
     "anchorRatio": 0.37,
@@ -420,36 +125,18 @@
     "dimRampStart": 0.85,
     "rimAlphaDark": 0.14,
     "rimAlphaLight": 0.45,
-    "subtle": {
-      "parallaxPhoneDp": 4,
-      "parallaxTvBgPx": 10,
-      "swayDeg": 1.5,
-      "coverTiltDeg": 2.5,
-      "focusTiltDeg": 1.8,
-      "shadowAlphaKey": 0.34,
-      "shadowAlphaAmbient": 0.2,
-      "elevationDp": 10
-    },
-    "cinema": {
-      "parallaxPhoneDp": 6,
-      "parallaxTvBgPx": 18,
-      "swayDeg": 2.4,
-      "coverTiltDeg": 4.5,
-      "focusTiltDeg": 2.5,
-      "shadowAlphaKey": 0.46,
-      "shadowAlphaAmbient": 0.28,
-      "elevationDp": 16
-    }
+    "subtle": {"parallaxPhoneDp": 4, "parallaxTvBgPx": 10, "swayDeg": 1.5, "coverTiltDeg": 2.5, "focusTiltDeg": 1.8, "shadowAlphaKey": 0.34, "shadowAlphaAmbient": 0.2, "elevationDp": 10},
+    "cinema": {"parallaxPhoneDp": 6, "parallaxTvBgPx": 18, "swayDeg": 2.4, "coverTiltDeg": 4.5, "focusTiltDeg": 2.5, "shadowAlphaKey": 0.46, "shadowAlphaAmbient": 0.28, "elevationDp": 16}
   },
   "z": {
-    "dropdown": { "$type": "number", "$value": 40 },
-    "sticky": { "$type": "number", "$value": 45 },
-    "modal": { "$type": "number", "$value": 50 },
-    "toast": { "$type": "number", "$value": 100 }
+    "dropdown": {"$type": "number", "$value": 40},
+    "sticky": {"$type": "number", "$value": 45},
+    "modal": {"$type": "number", "$value": 50},
+    "toast": {"$type": "number", "$value": 100}
   },
   "layout": {
-    "tap-min": { "$type": "dimension", "$value": "44px" },
-    "container-max": { "$type": "dimension", "$value": "1200px" },
-    "nav-height": { "$type": "dimension", "$value": "4.25rem" }
+    "tap-min": {"$type": "dimension", "$value": "44px"},
+    "container-max": {"$type": "dimension", "$value": "1200px"},
+    "nav-height": {"$type": "dimension", "$value": "4.25rem"}
   }
 }

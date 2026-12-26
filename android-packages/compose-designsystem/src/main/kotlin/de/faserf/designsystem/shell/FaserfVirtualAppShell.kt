@@ -466,55 +466,33 @@ fun FaserfVirtualTopBar(
             if (onOpenSubAppInfo != null) {
                 IconButton(
                     onClick = onOpenSubAppInfo,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .let { if (isTv) it.faserfFocus(CircleShape) else it },
+                    modifier = Modifier.size(48.dp).clip(CircleShape).let { if (isTv) it.faserfFocus(CircleShape) else it },
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = "Sub-App info",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Icon(Icons.Rounded.Info, contentDescription = "Sub-App info", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (overflowMenuContent != null) {
                 Box {
                     IconButton(
                         onClick = { menuExpanded = true },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .let { if (isTv) it.faserfFocus(CircleShape) else it },
+                        modifier = Modifier.size(48.dp).clip(CircleShape).let { if (isTv) it.faserfFocus(CircleShape) else it },
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "More options",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurface)
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        overflowMenuContent { menuExpanded = false }
-                    }
+                    ) { overflowMenuContent { menuExpanded = false } }
                 }
             }
         }
         if (compactWidth && (resolvedStatusChip != null || headerPill != null)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 56.dp, end = 12.dp, bottom = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 56.dp, end = 12.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                headerBadgeSlot?.invoke()
-                if (statusChip != null) statusChip()
-                headerPill?.invoke()
-            }
+            ) { headerBadgeSlot?.invoke(); if (statusChip != null) statusChip(); headerPill?.invoke() }
         }
     }
 }

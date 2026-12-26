@@ -478,34 +478,12 @@
     box-shadow: var(--faserf-shadow-spatial-card);
   }
 
-  .faserf-spatial-hero {
-    box-shadow: var(--faserf-shadow-spatial-hero);
-  }
-
-  .faserf-spatial-tilt-hover {
-    transform-style: preserve-3d;
-    will-change: transform;
-    transition:
-      transform var(--faserf-duration-slow) var(--faserf-ease-emphasized),
-      box-shadow var(--faserf-duration-base) var(--faserf-ease-emphasized);
-  }
-
-  .faserf-spatial-tilt-hover:hover {
-    transform: perspective(var(--faserf-spatial-perspective)) translate3d(0, -3px, 6px) rotateX(1.2deg) rotateY(-1.2deg);
-    box-shadow: var(--faserf-shadow-spatial-hero);
-  }
-
+  .faserf-spatial-hero { box-shadow: var(--faserf-shadow-spatial-hero); }
+  .faserf-spatial-tilt-hover { transform-style: preserve-3d; will-change: transform; transition: transform var(--faserf-duration-slow) var(--faserf-ease-emphasized), box-shadow var(--faserf-duration-base) var(--faserf-ease-emphasized); }
+  .faserf-spatial-tilt-hover:hover { transform: perspective(var(--faserf-spatial-perspective)) translate3d(0, -3px, 6px) rotateX(1.2deg) rotateY(-1.2deg); box-shadow: var(--faserf-shadow-spatial-hero); }
   [data-spatial-depth="off"] .faserf-spatial-tilt-hover:hover,
-  [data-faserf-oled] .faserf-spatial-tilt-hover:hover {
-    transform: none;
-    box-shadow: none;
-  }
-
+  [data-faserf-oled] .faserf-spatial-tilt-hover:hover { transform: none; box-shadow: none; }
   @media (prefers-reduced-motion: reduce) {
-    .faserf-spatial-tilt-hover,
-    .faserf-spatial-tilt-hover:hover {
-      transform: none !important;
-      transition: none !important;
-    }
+    .faserf-spatial-tilt-hover, .faserf-spatial-tilt-hover:hover { transform: none !important; transition: none !important; }
   }
 }

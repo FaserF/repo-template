@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 
-__version__ = "11.1.0"
+__version__ = "11.3.0"
 
 
 def run_mcphub_plugins(write_output) -> int:

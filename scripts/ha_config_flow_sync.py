@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-__version__ = "11.1.0"
+__version__ = "11.3.0"
 
 PRIVACY_TRANSLATION_FRAGMENTS: dict[str, dict[str, Any]] = {
     "en": {

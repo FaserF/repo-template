@@ -15,7 +15,7 @@
     "registry": "https://npm.pkg.github.com"
   },
   "peerDependencies": {
-    "@faserf/tokens": "^11.1.0",
+    "@faserf/tokens": "^11.3.0",
     "vite-plugin-pwa": "^1.0.0 || ^2.0.0"
   },
   "peerDependenciesMeta": {

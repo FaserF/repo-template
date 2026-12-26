@@ -473,22 +473,9 @@ private fun UpdateModalActions(
             Text(stringResource(R.string.update_modal_more_details))
         }
         if (!isBusy) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TextButton(
-                    onClick = onDismissLater,
-                    modifier = if (isTv) Modifier.faserfFocus(RoundedCornerShape(999.dp)) else Modifier,
-                ) {
-                    Text(stringResource(R.string.update_action_later))
-                }
-                TextButton(
-                    onClick = onIgnoreVersion,
-                    modifier = if (isTv) Modifier.faserfFocus(RoundedCornerShape(999.dp)) else Modifier,
-                ) {
-                    Text(stringResource(R.string.update_action_skip_version))
-                }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onDismissLater, modifier = if (isTv) Modifier.faserfFocus(RoundedCornerShape(999.dp)) else Modifier) { Text(stringResource(R.string.update_action_later)) }
+                TextButton(onClick = onIgnoreVersion, modifier = if (isTv) Modifier.faserfFocus(RoundedCornerShape(999.dp)) else Modifier) { Text(stringResource(R.string.update_action_skip_version)) }
             }
         }
     }
@@ -496,7 +483,5 @@ private fun UpdateModalActions(
 
 internal fun formatIsoReleaseDate(raw: String?): String? {
     val iso = raw?.trim()?.take(10)?.takeIf { it.matches(Regex("""\d{4}-\d{2}-\d{2}""")) } ?: return null
-    return runCatching {
-        LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-    }.getOrDefault(iso)
+    return runCatching { LocalDate.parse(iso).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }.getOrDefault(iso)
 }
