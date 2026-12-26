@@ -162,7 +162,16 @@ def main() -> int:
             f"using the `{agent}` subagent or `python3 scripts/suite_cli.py relay --target {relay_mode}`."
         )
 
-    # 3. Turn-0-only Prompt Optimizer & Vector Memory
+    # 3. Turn-0-only Host Topology, Prompt Optimizer & Vector Memory
+    if int(payload.get("invocationNum", 0)) == 0:
+        try:
+            from host_topology import format_topology_banner
+
+            messages.append(format_topology_banner())
+        except Exception as exc:
+            from suite_logger import log_event
+
+            log_event("debug", "hook_pre_invocation.topology", f"Topology banner skipped: {exc}", emit_stderr=False)
     if int(payload.get("invocationNum", 0)) == 0 and prompt and not _TRIVIAL_RE.match(prompt):
         if cfg.get("modules", {}).get("prompt_optimizer", {}).get("enabled", False):
             res = optimize_prompt(prompt, cfg=cfg)

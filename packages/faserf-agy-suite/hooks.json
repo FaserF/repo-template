@@ -1,4 +1,14 @@
 {
+  "faserf-agy-suite-session-start": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/hook_session_start.py",
+        "timeout": 3
+      }
+    ]
+  },
   "faserf-agy-suite-pre-invocation": {
     "enabled": true,
     "PreInvocation": [

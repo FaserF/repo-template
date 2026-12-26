@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from config_store import load_config
+from host_topology import is_self_target
 from mcphub_proxy import call_mcphub_tool
 from suite_logger import log_event
 
@@ -147,6 +148,9 @@ def discover_ssh_hosts(*, include_ssh_config: bool = True) -> list[dict[str, Any
                 if extra != entry["ssh_host"] and extra not in fb:
                     fb.append(extra)
             entry["fallback_hosts"] = fb
+
+    for alias, entry in by_alias.items():
+        entry["is_self"] = is_self_target(alias, cfg)
 
     return list(by_alias.values())
 
@@ -325,6 +329,36 @@ def ssh_exec(
             "attempts": 0,
             "error": f"Host '{host}' requires explicit user approval before remote execution.",
         }
+
+    if meta.get("is_self") or is_self_target(host, cfg):
+        try:
+            proc = subprocess.run(
+                ["bash", "-lc", command],
+                capture_output=True,
+                text=True,
+                timeout=eff_timeout,
+                check=False,
+            )
+            out = (proc.stdout or "") + (f"\n[stderr]\n{proc.stderr}" if proc.stderr else "")
+            return {
+                "ok": int(proc.returncode) == 0,
+                "host": host,
+                "target": "local",
+                "transport": "local-self",
+                "exit_code": int(proc.returncode),
+                "attempts": 1,
+                "output": out.strip(),
+            }
+        except subprocess.TimeoutExpired:
+            return {
+                "ok": False,
+                "host": host,
+                "target": "local",
+                "transport": "local-self",
+                "exit_code": 124,
+                "attempts": 1,
+                "error": f"Local self-exec timed out after {eff_timeout}s",
+            }
 
     mcphub_tool = str(meta.get("mcphub_tool") or "").strip()
     prefer = str(cfg.get("modules", {}).get("fleet", {}).get("prefer_transport") or "mcphub-first").strip().lower()

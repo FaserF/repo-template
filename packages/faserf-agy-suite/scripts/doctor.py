@@ -153,6 +153,12 @@ def run_doctor(*, timeout: float = 4.0) -> dict[str, Any]:
         "installed": tkr_bin is not None,
         "path": tkr_bin or "",
     }
+    try:
+        from host_topology import detect_local_topology
+
+        checks["host_topology"] = detect_local_topology()
+    except OSError:
+        checks["host_topology"] = {"ok": False}
 
     return {
         "ok": all(v.get("ok") for k, v in checks.items() if k in ("mcphub", "omniroute", "oidc")),
