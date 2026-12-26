@@ -86,6 +86,10 @@ fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     }
                 },
                 update = { view -> if (view.url != activeWeb.url) view.loadUrl(activeWeb.url) },
+                onRelease = { view ->
+                    view.stopLoading()
+                    view.destroy()
+                },
             )
         }
         return
