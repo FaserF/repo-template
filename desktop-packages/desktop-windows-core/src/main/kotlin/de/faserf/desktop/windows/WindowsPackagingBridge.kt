@@ -23,7 +23,22 @@ class WindowsPackagingBridge(
             is DetectionRule.FileDetectionRule -> evaluateFileRule(rule)
             is DetectionRule.RegistryDetectionRule -> evaluateRegistryRule(rule)
             is DetectionRule.MsiProductCodeRule -> evaluateMsiRule(rule)
+            is DetectionRule.PowerShellDetectionRule -> evaluatePowerShellRule(rule)
         }
+    }
+
+    private fun evaluatePowerShellRule(rule: DetectionRule.PowerShellDetectionRule): PackagingResult<DetectionEvaluation> {
+        if (rule.script.isBlank()) {
+            return PackagingResult.Failure("evaluateDetectionRule", "PowerShell detection script must not be blank")
+        }
+        val encoded = java.util.Base64.getEncoder().encodeToString(rule.script.toByteArray(StandardCharsets.UTF_16LE))
+        val res = commandRunner.run(
+            listOf("powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded),
+            timeoutMillis = rule.timeoutMillis.coerceIn(1_000L, 120_000L),
+        )
+        val detected = res.isSuccess && res.stdout.isNotBlank()
+        val detail = if (detected) "PowerShell detection matched" else "PowerShell detection did not match (exit=${res.exitCode})"
+        return PackagingResult.Ok(DetectionEvaluation(detected, detail, res.stdout.trim().take(200).ifBlank { null }))
     }
 
     private fun evaluateFileRule(rule: DetectionRule.FileDetectionRule): PackagingResult<DetectionEvaluation> {
@@ -293,7 +308,7 @@ class WindowsPackagingBridge(
             return path
         }
 
-        /** Builds validated argument arrays for SAP `NwSapSetupAdmin`. */
+        /** Builds validated argument arrays for authentic SAP `NwSapSetupAdmin` CLI flags. */
         fun buildNwSapSetupAdminArgs(
             executablePath: String = DEFAULT_SAP_ADMIN_EXE,
             command: SapPackageCommand,
@@ -305,19 +320,27 @@ class WindowsPackagingBridge(
                     validateSafePath(command.outputPath, "outputPath")
                     command.packages.forEach { require(SAP_PACKAGE_REGEX.matches(it)) { "Invalid SAP package name: $it" } }
                     buildList {
-                        addAll(listOf(executablePath, "/create", "/source=${command.sourceServerDir}", "/target=${command.outputPath}"))
-                        if (command.packages.isNotEmpty()) add("/package=${command.packages.joinToString(",")}")
-                        if (command.silent) add("/silent")
+                        add(executablePath)
+                        add("/CreateSFU:${command.outputPath}")
+                        if (command.packages.isNotEmpty()) add("/Package:${command.packages.joinToString(",")}")
+                        add("/Source=${command.sourceServerDir}")
+                        if (command.silent) add("/Silent")
                     }
                 }
                 is SapPackageCommand.MergeUpdates -> {
                     validateSafePath(command.sourceUpdateDir, "sourceUpdateDir")
                     validateSafePath(command.targetServerDir, "targetServerDir")
-                    listOf(executablePath, "/merge", "/source=${command.sourceUpdateDir}", "/target=${command.targetServerDir}")
+                    listOf(
+                        executablePath,
+                        "/UpdateServer",
+                        "/dest=${command.targetServerDir}",
+                        "/source=${command.sourceUpdateDir}",
+                        "/Silent",
+                    )
                 }
                 is SapPackageCommand.ListPackages -> {
                     validateSafePath(command.serverDir, "serverDir")
-                    listOf(executablePath, "/listpackages", "/server=${command.serverDir}")
+                    listOf(executablePath, "/checkserver", "/server=${command.serverDir}")
                 }
             }
         }

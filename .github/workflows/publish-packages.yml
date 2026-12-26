@@ -219,11 +219,11 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
-      - name: Publish app-control-core and notify-core to mavenLocal for desktop-windows-core
+      - name: Publish app-control-core, notify-core, and switchcraft-core to mavenLocal for desktop-windows-core
         working-directory: android-packages
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app-control-core:publishToMavenLocal :notify-core:publishToMavenLocal
+          ./gradlew --no-daemon :app-control-core:publishToMavenLocal :notify-core:publishToMavenLocal :switchcraft-core:publishToMavenLocal
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:

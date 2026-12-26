@@ -303,7 +303,7 @@ export const PLUGIN_SUBAPP_APPS: readonly VirtualSubAppSpec[] = [
   {
     id: "nexscore", virtualPackage: "de.faserf.virtual.nexscore", title: "NexScore", shortTitle: "NexScore",
     subtitle: "Live scoreboards, game rooms & digital decks", category: "PLUGIN", iconKey: "nexscore",
-    accentColorHex: "#4F46E5", backgroundColorHex: "#0C0A24", pwaSubdomainSlug: "nexscore",
+    accentColorHex: "#03A14A", backgroundColorHex: "#051A0E", pwaSubdomainSlug: "nexscore",
     webRoute: "nexscore", webTab: null, hasSystemAlias: false, supportsPhone: true, supportsTv: true, supportsOffline: true,
     notificationChannel: nc("nexscore", "group_vapp_hermes", "default"),
     shortcuts: [sc("nexscore_open", "Scoreboard", "faserf-app://nexscore")],
@@ -312,11 +312,15 @@ export const PLUGIN_SUBAPP_APPS: readonly VirtualSubAppSpec[] = [
   {
     id: "switchcraft", virtualPackage: "de.faserf.virtual.switchcraft", title: "SwitchCraft", shortTitle: "SwitchCraft",
     subtitle: "Silent installer packaging, WinGet & Intune tools", category: "PLUGIN", iconKey: "switchcraft",
-    accentColorHex: "#0EA5E9", backgroundColorHex: "#061621", pwaSubdomainSlug: "switchcraft",
-    webRoute: "switchcraft", webTab: null, hasSystemAlias: false, supportsPhone: true, supportsTv: false, supportsOffline: false,
-    notificationChannel: nc("switchcraft", "group_vapp_hermes", "default"),
-    shortcuts: [sc("switchcraft_open", "Open SwitchCraft", "faserf-app://switchcraft")],
-    shareTargetMimeTypes: [],
+    accentColorHex: "#D64938", backgroundColorHex: "#1A0A08", pwaSubdomainSlug: "switchcraft",
+    webRoute: "switchcraft", webTab: null, hasSystemAlias: true, supportsPhone: true, supportsTv: false, supportsOffline: false,
+    notificationChannel: nc("switchcraft", "group_vapp_hermes", "default", true),
+    shortcuts: [
+      sc("switchcraft_open", "Open SwitchCraft", "faserf-app://switchcraft"),
+      sc("switchcraft_wizard", "Packaging Wizard", "faserf-app://switchcraft?tab=wizard"),
+      sc("switchcraft_winget", "WinGet Search", "faserf-app://switchcraft?tab=winget"),
+    ],
+    shareTargetMimeTypes: ["text/plain", "application/octet-stream", "application/x-msdownload", "application/x-msi"],
   },
   {
     id: "morphe", virtualPackage: "de.faserf.virtual.morphe", title: "Morphe", shortTitle: "Morphe",

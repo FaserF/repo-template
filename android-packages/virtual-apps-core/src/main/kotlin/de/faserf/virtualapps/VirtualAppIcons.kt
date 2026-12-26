@@ -68,6 +68,9 @@ object VirtualAppIcons {
         "shop_studio" -> Icons.Rounded.Storefront
         "omnidesk" -> Icons.Rounded.Keyboard
         "pwa_host" -> Icons.Rounded.Language
+        "switchcraft" -> Icons.Rounded.Bolt
+        "nexscore" -> Icons.Rounded.SportsEsports
+        "morphe" -> Icons.Rounded.SystemUpdate
         else -> Icons.Rounded.Apps
     }
 
@@ -97,6 +100,9 @@ object VirtualAppIcons {
         VirtualAppRegistry.HERMES_NEWS,
         VirtualAppRegistry.HERMES_KNOWLEDGE_MEMORY -> FaserfEcoAccents.Ha.accent
         VirtualAppRegistry.HERMES_SHOP_STUDIO -> FaserfEcoAccents.Jellyfin.accent
+        VirtualAppRegistry.PLUGIN_SWITCHCRAFT -> FaserfEcoAccents.Switchcraft.accent
+        VirtualAppRegistry.PLUGIN_NEXSCORE -> FaserfEcoAccents.Nexscore.accent
+        VirtualAppRegistry.PLUGIN_MORPHE -> FaserfEcoAccents.App.accent
         else -> FaserfEcoAccents.App.accent
     }
 }

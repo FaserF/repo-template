@@ -40,6 +40,9 @@ object VirtualAppRegistry {
     const val HERMES_SHOP_STUDIO = "shop_studio"
     const val HERMES_OMNIDESK = "omnidesk"
     const val HERMES_PWA_HOST = "pwa_host"
+    const val PLUGIN_NEXSCORE = "nexscore"
+    const val PLUGIN_SWITCHCRAFT = "switchcraft"
+    const val PLUGIN_MORPHE = "morphe"
 
     val coreApps: List<VirtualAppManifest> = listOf(
         VirtualAppManifest(
@@ -358,6 +361,78 @@ object VirtualAppRegistry {
 
     val allApps: List<VirtualAppManifest> = coreApps + hermesDomainApps
 
+    val pluginApps: List<VirtualAppManifest> = listOf(
+        VirtualAppManifest(
+            id = PLUGIN_NEXSCORE,
+            virtualPackage = "de.faserf.virtual.nexscore",
+            title = "NexScore",
+            subtitle = "Live scoreboards, game rooms & digital decks",
+            category = VirtualAppCategory.PLUGIN,
+            iconKey = "nexscore",
+            aliasClassName = "de.faserf.virtualapps.alias.NexScoreAlias",
+            supportsPhone = true,
+            supportsTv = true,
+            supportsOffline = true,
+            defaultAliasOnPhone = false,
+            defaultAliasOnTv = false,
+            enabledByDefault = false,
+            pluginSlug = "nexscore",
+            accentColorArgb = 0xFF03A14A.toInt(),
+            pwaSubdomainSlug = "nexscore",
+            hasSystemAlias = false,
+            quickActions = listOf(
+                VirtualAppQuickAction("nexscore_open", "Scoreboard", "faserf-app://nexscore"),
+            ),
+        ),
+        VirtualAppManifest(
+            id = PLUGIN_SWITCHCRAFT,
+            virtualPackage = "de.faserf.virtual.switchcraft",
+            title = "SwitchCraft",
+            subtitle = "Silent installer packaging, WinGet & Intune tools",
+            category = VirtualAppCategory.PLUGIN,
+            iconKey = "switchcraft",
+            aliasClassName = "de.faserf.virtualapps.alias.SwitchCraftAlias",
+            supportsPhone = true,
+            supportsTv = false,
+            supportsOffline = false,
+            defaultAliasOnPhone = false,
+            defaultAliasOnTv = false,
+            enabledByDefault = false,
+            pluginSlug = "switchcraft",
+            accentColorArgb = 0xFFD64938.toInt(),
+            pwaSubdomainSlug = "switchcraft",
+            hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("switchcraft_open", "Open SwitchCraft", "faserf-app://switchcraft"),
+                VirtualAppQuickAction("switchcraft_wizard", "Packaging Wizard", "faserf-app://switchcraft?tab=wizard"),
+                VirtualAppQuickAction("switchcraft_winget", "WinGet Search", "faserf-app://switchcraft?tab=winget"),
+            ),
+        ),
+        VirtualAppManifest(
+            id = PLUGIN_MORPHE,
+            virtualPackage = "de.faserf.virtual.morphe",
+            title = "Morphe",
+            subtitle = "Managed APK patching, updates & fleet sync",
+            category = VirtualAppCategory.PLUGIN,
+            iconKey = "morphe",
+            supportsPhone = true,
+            supportsTv = false,
+            supportsOffline = false,
+            defaultAliasOnPhone = false,
+            defaultAliasOnTv = false,
+            enabledByDefault = false,
+            pluginSlug = "morphe",
+            accentColorArgb = 0xFFA855F7.toInt(),
+            pwaSubdomainSlug = "morphe",
+            hasSystemAlias = false,
+            quickActions = listOf(
+                VirtualAppQuickAction("morphe_open", "Patch Manager", "faserf-app://integrations"),
+            ),
+        ),
+    )
+
+    val allSubApps: List<VirtualAppManifest> = allApps + pluginApps
+
     /**
      * Returns virtual apps backed by installed and enabled plugins, optionally filtered by form factor.
      */
@@ -378,7 +453,7 @@ object VirtualAppRegistry {
 
     fun findById(id: String): VirtualAppManifest? {
         val normalized = id.trim().lowercase()
-        return allApps.firstOrNull { app ->
+        return allSubApps.firstOrNull { app ->
             app.id == normalized || app.legacyIds.any { it.equals(normalized, ignoreCase = true) }
         }
     }
@@ -386,7 +461,7 @@ object VirtualAppRegistry {
     fun findBySubdomainSlug(slug: String): VirtualAppManifest? {
         val normalized = slug.trim().lowercase()
         if (normalized.isEmpty()) return null
-        return allApps.firstOrNull { it.pwaSubdomainSlug.equals(normalized, ignoreCase = true) }
+        return allSubApps.firstOrNull { it.pwaSubdomainSlug.equals(normalized, ignoreCase = true) }
     }
 
     /** Returns the 13 Core Virtual Apps eligible for system `<activity-alias>` drawer icons. */
@@ -394,7 +469,7 @@ object VirtualAppRegistry {
 
     fun findByDeepLink(uri: String?): VirtualAppManifest? {
         val parsed = VirtualAppManifest.parseDeepLinkId(uri) ?: return null
-        return allApps.firstOrNull {
+        return allSubApps.firstOrNull {
             VirtualAppManifest.parseDeepLinkId(it.deepLinkUri).equals(parsed, ignoreCase = true)
         } ?: findById(parsed)
     }
