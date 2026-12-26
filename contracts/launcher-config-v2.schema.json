@@ -189,7 +189,12 @@
             "materialYou": { "type": "object" },
             "tuning": { "type": "object" },
             "locale": { "type": "string", "maxLength": 16 },
-            "wallpaper": { "type": "object" }
+            "wallpaper": { "type": "object" },
+            "cinema": { "type": "object" },
+            "notificationHider": { "type": "object" },
+            "phoneLink": { "type": "object" },
+            "perDeviceAudio": { "type": "object" },
+            "buttonMapper": { "type": "object" }
           }
         },
         "tv": {
@@ -252,6 +257,8 @@
           "properties": {
             "installedIds": { "type": "array", "items": { "type": "string" } },
             "enabledIds": { "type": "array", "items": { "type": "string" } },
+            "disabledIds": { "type": "array", "items": { "type": "string" } },
+            "platformOverrides": { "type": "object" },
             "configs": { "type": "object" },
             "audioExtensions": { "type": "array", "items": { "type": "object" } }
           }
