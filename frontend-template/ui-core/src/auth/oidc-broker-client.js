@@ -38,6 +38,7 @@
     const primary = config.telegram_auto_sso ? providers.find((p) => p.id === "telegram") : null;
     if (primary && !shouldSkipAutoSso(params)) {
       sessionStorage.setItem("oidc_broker_auto_attempted", "1");
+      // @allow-window-location — full-page redirect required to start OIDC login flow
       window.location.href = `${brokerUrl}${primary.login_path}`;
       return;
     }

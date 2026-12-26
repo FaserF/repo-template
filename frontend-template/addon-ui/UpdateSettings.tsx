@@ -8,7 +8,7 @@ export interface UpdateSettingsProps {
 
 export function UpdateSettings({ settings, onChange, disabled = false }: UpdateSettingsProps) {
   return (
-    <div className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white">
+    <div className="space-y-3 rounded-xl border border-[var(--faserf-border)] bg-white/[0.03] p-4 text-sm text-white">
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="font-semibold">Release Channel</div>
@@ -48,7 +48,7 @@ export function UpdateSettings({ settings, onChange, disabled = false }: UpdateS
       </div>
 
       {settings.skip_version && (
-        <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-2 text-xs text-white/70">
+        <div className="flex items-center justify-between gap-3 border-t border-[var(--faserf-border)] pt-2 text-xs text-white/70">
           <span>Skipped version: {settings.skip_version}</span>
           <button
             type="button"

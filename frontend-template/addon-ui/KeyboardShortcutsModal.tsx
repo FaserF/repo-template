@@ -59,7 +59,7 @@ export function KeyboardShortcutsModal({
               <Keyboard className="w-3.5 h-3.5" />
               {group}
             </h4>
-            <ul className="divide-y divide-white/10 rounded-xl border border-white/10 bg-white/[0.03]">
+            <ul className="divide-y divide-white/10 rounded-xl border border-[var(--faserf-border)] bg-white/[0.03]">
               {items.map((item) => (
                 <li key={item.description} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                   <span className="text-slate-200">{item.description}</span>

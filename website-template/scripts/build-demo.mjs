@@ -105,6 +105,8 @@ export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
   }
 
   injectRuntimeScript(path.join(demoOut, "index.html"), basePrefix, fixtureData);
+  // Restore canonical demo runtime after copying custom build output so shim fallbacks never clobber #faserf-demo-bar.
+  fs.copyFileSync(RUNTIME_SRC, path.join(demoOut, "faserf-demo-runtime.js"));
 
   const rawRoutes = demoCfg.routes?.length ? demoCfg.routes : ["/demo/"];
   const normalizedRoutes = [];

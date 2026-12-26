@@ -157,11 +157,7 @@ jobs:
             ENV_ARGS+=(--env-file .github/container-e2e.env)
           fi
           docker run -d --name "$CONTAINER" "${NET_ARGS[@]}" "${PORT_ARGS[@]}" "${ENV_ARGS[@]}" faserf-ci-e2e:test
-          sleep 5
-          STATUS=$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo "missing")
-          if [ "$STATUS" != "running" ]; then
-            docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
-            sleep 2
+          sleep 2
           STATUS="$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)"
           if [ "$STATUS" != "running" ]; then
             docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true

@@ -95,6 +95,7 @@ export function ResponsiveAppShell<T extends string>({
       data-faserf-oled={amoled ? "" : undefined}
       className={`relative flex h-dvh w-full flex-col overflow-hidden bg-[var(--faserf-bg)] text-[var(--faserf-text)] ${className}`}
     >
+      {/* // @allow-inline-overlay — non-interactive ambient backdrop layer */}
       {backdrop && <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">{backdrop}</div>}
 
       <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
