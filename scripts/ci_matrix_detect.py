@@ -48,7 +48,7 @@ except ImportError:
     else:
         import urllib.request
 
-        _ref = os.environ.get("TPL_REF") or "v8"
+        _ref = os.environ.get("TPL_REF") or "v11"
         for _mod in ("ci_matrix_capabilities.py", "ci_matrix_paths.py"):
             _dest = _HERE / _mod
             if not _dest.is_file():
@@ -68,7 +68,7 @@ except ImportError:
             discover_frontends,
         )
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 __all__ = [
     "FRONTEND_CANDIDATES",
@@ -300,7 +300,12 @@ def detect_matrix(
         )
         or any((repo_root / p).is_dir() for p in ("backend/tests", "server/tests"))
     )
-    is_go = (repo_root / "go.mod").is_file() or archetype == "go"
+    is_go = (
+        (repo_root / "go.mod").is_file()
+        or _has_glob(repo_root, "go/*/go.mod")
+        or _has_glob(repo_root, "*/go.mod")
+        or archetype == "go"
+    )
     is_dotnet = (
         _has_glob(repo_root, "*.sln")
         or _has_glob(repo_root, "*.csproj")

@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Ref of FaserF/repo-template providing templates/morphe-portal"
         type: string
-        default: "v7"
+        default: "v11"
       node_version:
         description: "Node.js version for Wrangler and smoke checks"
         type: string

@@ -17,6 +17,10 @@ permissions:
   packages: read
   pull-requests: write
 
+concurrency:
+  group: reusable-template-sync-pr-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   sync-pr:
     concurrency:
@@ -51,7 +55,7 @@ jobs:
       - name: Resolve Target Template Ref
         id: ref
         run: |
-          TAG=$(python3 -c 'import json, pathlib; p = pathlib.Path(".github/template-sync.json"); print(json.loads(p.read_text()).get("template_ref", "v8") if p.is_file() else "v8")')
+          TAG=$(python3 -c 'import json, pathlib; p = pathlib.Path(".github/template-sync.json"); print(json.loads(p.read_text()).get("template_ref", "v11") if p.is_file() else "v11")')
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Checkout FaserF/repo-template

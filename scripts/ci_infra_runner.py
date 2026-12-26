@@ -11,7 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 
 def cmd_detect_matrix() -> int:
@@ -34,7 +34,7 @@ def cmd_detect_matrix() -> int:
                 ],
                 check=False,
             )
-    tpl_ref = os.environ.get("TPL_REF", "v8")
+    tpl_ref = os.environ.get("TPL_REF", "v11")
     detect = Path("scripts/ci_matrix_detect.py")
     caps = Path("scripts/ci_matrix_capabilities.py")
     paths_mod = Path("scripts/ci_matrix_paths.py")
@@ -176,7 +176,7 @@ def _load_ci_test_db() -> object:
     if not local.is_file():
         import urllib.request
 
-        tpl_ref = os.environ.get("TPL_REF", "v8")
+        tpl_ref = os.environ.get("TPL_REF", "v11")
         tmp_path = Path("/tmp/ci_test_db.py")
         urllib.request.urlretrieve(
             f"https://raw.githubusercontent.com/FaserF/repo-template/{tpl_ref}/scripts/ci_test_db.py",

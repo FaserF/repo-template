@@ -46,7 +46,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v8"
+        default: "v11"
     secrets:
       NODE_AUTH_TOKEN:
         required: false
@@ -56,6 +56,10 @@ on:
 permissions:
   contents: read
   packages: read
+
+concurrency:
+  group: reusable-container-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 jobs:
   container-e2e:
@@ -88,7 +92,7 @@ jobs:
           IN_ENV_JSON: ${{ inputs.env_json }}
           IN_DATABASE: ${{ inputs.database || 'auto' }}
           IN_PGVECTOR_IMAGE: ${{ inputs.pgvector_image || 'pgvector/pgvector:1.0.0-pg19-bookworm' }}
-          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
           CONTAINER="faserf-ci-e2e-${GITHUB_RUN_ID}"
           NET="faserf-ci-e2e-net-${GITHUB_RUN_ID}"
@@ -157,6 +161,10 @@ jobs:
           STATUS=$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo "missing")
           if [ "$STATUS" != "running" ]; then
             docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
+            sleep 2
+          STATUS="$(docker inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null || echo missing)"
+          if [ "$STATUS" != "running" ]; then
+            docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
             tail -n 80 .tmp-container-e2e.log || true
             docker rm -f "$CONTAINER" 2>/dev/null || true
             echo "::error::Container failed to stay running (status=$STATUS)."
@@ -167,6 +175,20 @@ jobs:
             HEALTH_URL="http://127.0.0.1:${IN_PORT}${HEALTH_URL}"
           fi
           if [ -n "$HEALTH_URL" ]; then
+            READY="false"
+            for _ in $(seq 1 30); do
+              if curl -fsS --max-time 5 "$HEALTH_URL" >/dev/null 2>&1; then
+                READY="true"
+                break
+              fi
+              sleep 2
+            done
+            if [ "$READY" != "true" ]; then
+              docker logs "$CONTAINER" > .tmp-container-e2e.log 2>&1 || true
+              tail -n 80 .tmp-container-e2e.log || true
+              echo "::error::Container health endpoint did not respond 2xx within 60s: $HEALTH_URL"
+              exit 1
+            fi
             SMOKE="scripts/test_api_smoke.py"
             if [ ! -f "$SMOKE" ]; then
               curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
@@ -177,20 +199,39 @@ jobs:
           fi
           echo "container=$CONTAINER" >> "$GITHUB_OUTPUT"
 
+      - name: Setup Node.js for Playwright UI Smoke
+        if: inputs.run_ui_e2e == 'true' || (inputs.run_ui_e2e == 'auto' && steps.boot.outputs.health_url != '')
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+
+      - name: Cache Playwright Browsers
+        id: cache-pw
+        if: inputs.run_ui_e2e == 'true' || (inputs.run_ui_e2e == 'auto' && steps.boot.outputs.health_url != '')
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-v5
+
       - name: Run Playwright UI Smoke (when enabled and port configured)
         if: inputs.run_ui_e2e == 'true' || (inputs.run_ui_e2e == 'auto' && steps.boot.outputs.health_url != '')
         env:
           HEALTH_URL: ${{ steps.boot.outputs.health_url }}
           ROUTES: ${{ inputs.routes }}
-          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
           if [ -z "$HEALTH_URL" ]; then exit 0; fi
           BASE_URL=$(python3 -c 'import os, urllib.parse; u = urllib.parse.urlparse(os.environ["HEALTH_URL"]); print(f"{u.scheme}://{u.netloc}")')
           npm install --no-save playwright @axe-core/playwright
-          npx playwright install --with-deps chromium
+          if [ "${{ steps.cache-pw.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
           E2E="scripts/test_ui_e2e.mjs"
           if [ ! -f "$E2E" ]; then
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ui_e2e_crawler.mjs" -o /tmp/ui_e2e_crawler.mjs
             E2E="/tmp/test_ui_e2e.mjs"
           fi
           node "$E2E" --url "$BASE_URL" --health-url "$HEALTH_URL" --routes "$ROUTES" --screenshots .tmp-container-shots

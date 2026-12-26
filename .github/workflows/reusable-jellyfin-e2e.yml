@@ -18,7 +18,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v8"
+        default: "v11"
     secrets:
       GH_PACKAGES_TOKEN:
         description: "Optional PAT with read:packages for cross-repo GitHub Packages NuGet restore"
@@ -27,6 +27,10 @@ on:
 permissions:
   contents: read
   packages: read
+
+concurrency:
+  group: reusable-jellyfin-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 jobs:
   jellyfin-e2e:
@@ -68,7 +72,7 @@ jobs:
       - name: Verify Plugin Load Inside Official Jellyfin Container
         env:
           JELLYFIN_IMAGE: ${{ inputs.jellyfin_image }}
-          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
           SCRIPT="scripts/jellyfin_live_e2e.py"
           if [ ! -f "$SCRIPT" ]; then

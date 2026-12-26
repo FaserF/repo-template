@@ -10,11 +10,15 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref"
         type: string
-        default: "v10"
+        default: "v11"
 
 permissions:
   contents: write
   actions: write
+
+concurrency:
+  group: reusable-manual-bump-guard-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   guard:
@@ -64,7 +68,7 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
           HEAD_MSG: ${{ github.event.head_commit.message }}
-          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v11' }}
         run: |
           SCRIPT="scripts/manual_version_bump_guard.py"
           if [ ! -f "$SCRIPT" ]; then

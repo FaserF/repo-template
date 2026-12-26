@@ -28,7 +28,7 @@ def _load_sibling(name: str) -> Any:
             return importlib.import_module(f".{name}", __package__)
         return importlib.import_module(name)
     except ModuleNotFoundError:
-        ref = os.environ.get("TPL_REF") or "v7"
+        ref = os.environ.get("TPL_REF") or "v11"
         for mod in (
             "ai_omniroute.py",
             "ai_context_helpers.py",
@@ -69,7 +69,7 @@ AUTO_COMMIT_TAGS = _tools.AUTO_COMMIT_TAGS
 MAX_AUTO_COMMITS_PER_PR = _tools.MAX_AUTO_COMMITS_PER_PR
 write_outcome = _tools.write_outcome
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 __all__ = [
     "AUTO_COMMIT_TAGS",

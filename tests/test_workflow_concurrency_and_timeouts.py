@@ -31,11 +31,9 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 
 
-def test_all_non_reusable_workflows_define_concurrency() -> None:
+def test_all_workflows_define_concurrency() -> None:
     missing: list[str] = []
     for path in sorted(WORKFLOWS_DIR.glob("*.y*ml")):
-        if path.name.startswith("reusable-"):
-            continue
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
         if not isinstance(data.get("concurrency"), dict):
             missing.append(path.name)
@@ -66,7 +64,7 @@ def test_verification_workflows_cancel_superseded_runs() -> None:
         "issue-triage.yml": True,
         "hermes-bot.yml": True,
         "reusable-ci-core.yml": True,
-        "reusable-android-apk.yml": True,
+        "reusable-android-apk.yml": "${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}",
         "reusable-android-e2e.yml": "${{ !startsWith(github.ref, 'refs/tags/v') }}",
     }
     for name, expected in must_cancel.items():

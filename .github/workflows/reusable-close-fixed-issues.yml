@@ -11,6 +11,10 @@ on:
 permissions:
   issues: write
 
+concurrency:
+  group: reusable-close-fixed-issues-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   close-fixed:
     name: Close Inactive Fixed Issues

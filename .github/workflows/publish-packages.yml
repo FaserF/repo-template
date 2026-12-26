@@ -3,6 +3,17 @@ name: Publish Packages (NuGet + npm + Maven)
 on:
   release:
     types: [published]
+  push:
+    branches: [main]
+    paths:
+      - "VERSION"
+      - "frontend-template/**"
+      - "android-packages/**"
+      - "desktop-packages/**"
+      - "packages/FaserF.Jellyfin.Common/**"
+      - "packages/FaserF.Jellyfin.Common.Tests/**"
+      - "scripts/tokens/**"
+      - ".github/workflows/publish-packages.yml"
   pull_request:
     paths:
       - "VERSION"
@@ -41,7 +52,7 @@ jobs:
         run: python3 scripts/release_publish_pkgs.py nuget-packages
 
       - name: Publish FaserF.Jellyfin.Common to GitHub Packages
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
@@ -55,7 +66,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "24"
+          node-version: "26"
           registry-url: "https://npm.pkg.github.com"
           scope: "@faserf"
 
@@ -81,7 +92,7 @@ jobs:
           npm test
 
       - name: Publish changed workspace versions to GitHub Packages
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: frontend-template
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -166,7 +177,7 @@ jobs:
           fi
 
       - name: Publish de.faserf Maven AARs & JVM JARs
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: android-packages
         env:
           GITHUB_ACTOR: ${{ github.actor }}
@@ -223,10 +234,10 @@ jobs:
         working-directory: desktop-packages
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :desktop-shell-core:test :desktop-windows-core:test :desktop-shell-core:jar :desktop-windows-core:jar
+          ./gradlew --no-daemon :desktop-shell-core:test :desktop-windows-core:test :desktop-remote-agent:test :desktop-shell-core:jar :desktop-windows-core:jar :desktop-remote-agent:jar
 
       - name: Publish de.faserf Desktop Maven JARs
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
         working-directory: desktop-packages
         env:
           GITHUB_ACTOR: ${{ github.actor }}
@@ -234,7 +245,7 @@ jobs:
         run: |
           set -euo pipefail
           VER=$(tr -d '[:space:]' < ../VERSION)
-          for mod in desktop-shell-core desktop-windows-core; do
+          for mod in desktop-shell-core desktop-windows-core desktop-remote-agent; do
             URL="https://maven.pkg.github.com/FaserF/repo-template/de/faserf/${mod}/${VER}/${mod}-${VER}.pom"
             HTTP_CODE=$(curl -sSL -o /dev/null -w "%{http_code}" -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" "$URL" || true)
             if [ "$HTTP_CODE" = "200" ]; then

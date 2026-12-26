@@ -55,14 +55,26 @@ on:
         description: "Run Linux xvfb-run Compose UI test job"
         type: boolean
         default: true
+      run_macos:
+        description: "Run macOS Compose Desktop unit/smoke test job"
+        type: boolean
+        default: false
+      strict:
+        description: "Fail hard if flow directories or uninstaller are missing"
+        type: boolean
+        default: false
+      runner:
+        description: "Linux runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
       template_ref:
         description: "FaserF/repo-template ref used to install faserf-ctl"
         type: string
-        default: "v10"
+        default: "v11"
       python_version:
         description: "Python version for faserf-ctl and mock servers"
         type: string
-        default: \"3.15\"
+        default: "3.15"
 
 permissions:
   contents: read
@@ -91,9 +103,17 @@ jobs:
           sparse-checkout: packages/faserf-ctl
 
       - name: Setup Python
+        id: py315
+        continue-on-error: true
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ inputs.python_version }}
+
+      - name: Setup Python 3.14 (fallback)
+        if: steps.py315.outcome != 'success'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
 
       - name: Install faserf-ctl
         shell: pwsh
@@ -115,6 +135,7 @@ jobs:
           COMMON_FLOWS_DIR: ${{ inputs.common_flows_dir }}
           MOCK_SERVER_CMD: ${{ inputs.mock_server_cmd }}
           CONTROL_PORT: ${{ inputs.control_port }}
+          STRICT_MODE: ${{ inputs.strict }}
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Force -Path ".e2e-out" | Out-Null
@@ -175,6 +196,10 @@ jobs:
                 throw "faserf-ctl desktop flows failed with exit code $LASTEXITCODE"
               }
             } else {
+              if ($env:STRICT_MODE -eq "true") {
+                $flowsFailed = $true
+                throw "Strict mode: no desktop flow directories found ($env:COMMON_FLOWS_DIR, $env:FLOWS_DIR)"
+              }
               Write-Host "::warning::No flow directories found; ran control ping smoke only."
             }
           } finally {
@@ -209,6 +234,9 @@ jobs:
               throw "App executable still exists after uninstall: $appExe"
             }
           } else {
+            if ($env:STRICT_MODE -eq "true") {
+              throw "Strict mode: no unins*.exe found in $installDir"
+            }
             Write-Host "::warning::No unins*.exe found in $installDir; skipping uninstall check."
           }
 
@@ -226,7 +254,7 @@ jobs:
   linux-compose-e2e:
     name: Linux Headless Compose UI E2E
     if: ${{ inputs.run_linux }}
-    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     timeout-minutes: 25
     steps:
       - name: Checkout Repository
@@ -289,3 +317,33 @@ jobs:
             **/build/reports/tests/test/**
           if-no-files-found: ignore
           retention-days: 5
+
+  macos-compose-e2e:
+    name: macOS Compose Desktop Test Smoke
+    if: ${{ inputs.run_macos }}
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Java ${{ inputs.java_version }}
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java_version }}
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+
+      - name: Run Compose Desktop Tests (macOS)
+        env:
+          GRADLE_TASK: ${{ inputs.gradle_test_task }}
+          DESKTOP_DIR: ${{ inputs.desktop_dir }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$DESKTOP_DIR" ]; then cd "$DESKTOP_DIR"; fi
+          chmod +x ./gradlew
+          read -r -a GRADLE_ARGS <<< "$GRADLE_TASK"
+          ./gradlew --no-daemon "${GRADLE_ARGS[@]}"

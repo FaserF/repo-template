@@ -20,6 +20,14 @@ on:
         type: string
         default: "v11"
 
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: reusable-linter-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     concurrency:
@@ -124,7 +132,7 @@ jobs:
         run: |
           ENC_GUARD="scripts/check_encoding.py"
           if [ ! -f "$ENC_GUARD" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/check_encoding.py" -o /tmp/check_encoding.py || exit 0
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_encoding.py" -o /tmp/check_encoding.py || exit 0
             ENC_GUARD="/tmp/check_encoding.py"
           fi
           python3 "$ENC_GUARD" --self-test
@@ -134,9 +142,8 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           LIMIT_GUARD="scripts/check_file_line_limit.py"
           if [ ! -f "$LIMIT_GUARD" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/repo_config.py" -o /tmp/repo_config.py || true
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts/repo_config.py" -o /tmp/repo_config.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/repo_config.py" -o /tmp/repo_config.py
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
             LIMIT_GUARD="/tmp/check_file_line_limit.py"
           fi
           PYTHONPATH=/tmp python3 "$LIMIT_GUARD" --repo-root .
@@ -152,8 +159,8 @@ jobs:
       - name: Universal i18n & Translation Parity Guard
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
-          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'main' }}/scripts"
-          MAIN_RAW="https://raw.githubusercontent.com/FaserF/repo-template/main/scripts"
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts"
+          MAIN_RAW="$BASE_RAW"
           SKIP_I18N=$(python3 - <<'PY'
           import pathlib
           try:
@@ -188,7 +195,7 @@ jobs:
         if: hashFiles('.github/repo-config.yml', '.github/hermes-repo.yml') != '' && steps.detect.outputs.changed_readme == 'true'
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
-          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/scripts"
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts"
           README_RENDER="scripts/render_readme.py"
           if [ -f "$README_RENDER" ]; then
             python3 "$README_RENDER" --check
@@ -199,7 +206,7 @@ jobs:
             curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
             curl -fsSL "$BASE_RAW/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
             curl -fsSL "$BASE_RAW/render_readme.py" -o /tmp/render_readme.py || exit 0
-            PYTHONPATH=/tmp python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@${{ inputs.template_ref || 'v8' }} (will be synced on next Fleet Template Sync)."
+            PYTHONPATH=/tmp python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@${{ inputs.template_ref || 'v11' }} (will be synced on next Fleet Template Sync)."
           fi
           PARITY_CHECK="scripts/check_readme_parity.py"
           if [ -f "$PARITY_CHECK" ]; then
@@ -226,7 +233,7 @@ jobs:
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
             npx --yes "$MD_LINT" $MD_FIX "**/*.md"
           else
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v8' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
             npx --yes "$MD_LINT" --config /tmp/.markdownlint-cli2.jsonc $MD_FIX "**/*.md"
           fi
 
@@ -267,7 +274,11 @@ jobs:
             curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_python_hygiene.py" -o /tmp/check_python_hygiene.py || exit 0
             HYGIENE="/tmp/check_python_hygiene.py"
           fi
-          python3 "$HYGIENE" --repo-root . || echo "::warning::Python hygiene guard reported violations (fix before enabling strict mode)."
+          if [ "${{ inputs.tier }}" = "full" ]; then
+            python3 "$HYGIENE" --repo-root .
+          else
+            python3 "$HYGIENE" --repo-root . || echo "::warning::Python hygiene guard reported violations (fix before enabling strict mode)."
+          fi
 
       - name: Actionlint (GitHub Actions Workflows)
         if: hashFiles('.github/workflows/*.yml', '.github/workflows/*.yaml') != ''

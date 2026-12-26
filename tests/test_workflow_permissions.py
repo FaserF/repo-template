@@ -187,7 +187,7 @@ class WorkflowPermissionsTests(unittest.TestCase):
                 runs_on = str(job_data.get("runs-on") or "")
                 if wf_path.name == "reusable-flutter-windows.yml" or (
                     wf_path.name == "reusable-desktop-e2e.yml"
-                    and runs_on == "windows-latest"
+                    and runs_on in {"windows-latest", "macos-latest"}
                 ):
                     continue
                 self.assertIn(

@@ -118,6 +118,51 @@ jobs:
           npm run typecheck --workspaces --if-present
           npm test --workspaces --if-present
 
+  packages-and-go:
+    name: Packages (Python, AGY Suite & Go)
+    runs-on: ${{ ((github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up Python 3.15
+        id: py315
+        continue-on-error: true
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.15"
+      - name: Set up Python 3.14 (fallback)
+        if: steps.py315.outcome != 'success'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: "1.25"
+          cache-dependency-path: go/updatecheck/go.sum
+      - name: Run Python Package Test Suites
+        run: |
+          python -m pip install --quiet pytest pytest-asyncio pyyaml aiohttp
+          for pkg in packages/faserf-*; do
+            [ -d "$pkg/tests" ] || continue
+            echo "=== Testing $pkg ==="
+            if [ -f "$pkg/pyproject.toml" ]; then
+              python -m pip install --quiet --no-build-isolation "$pkg" || python -m pip install --quiet "$pkg" || true
+            fi
+            pytest -q "$pkg/tests"
+          done
+      - name: Run AGY Suite Node Checks
+        run: |
+          node packages/faserf-agy-suite/scripts/build-suite-ui.mjs --check
+          (cd packages/faserf-agy-suite && node --test tests/theme.test.mjs)
+      - name: Run Go updatecheck Tests
+        working-directory: go/updatecheck
+        run: |
+          go vet ./...
+          go test -race -v ./...
+
   ci:
     uses: ./.github/workflows/reusable-ci.yml
     with:

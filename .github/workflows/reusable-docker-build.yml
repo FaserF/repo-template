@@ -162,8 +162,8 @@ jobs:
         run: |
           STATS_SCRIPT="scripts/collect_stats.py"
           if [ ! -f "$STATS_SCRIPT" ]; then
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/collect_stats.py" -o /tmp/collect_stats.py
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/stats_meta.py" -o /tmp/stats_meta.py
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py
             STATS_SCRIPT="/tmp/collect_stats.py"
           fi
           if [ -f .github/stats-config.json ]; then
@@ -190,13 +190,13 @@ jobs:
 
       - name: Setup Trivy (SBOM)
         if: inputs.generate_sbom == true
-        uses: aquasecurity/setup-trivy@v0.3.1
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
         with:
           version: "v0.72.0"
 
       - name: Generate CycloneDX SBOM (Trivy)
         if: inputs.generate_sbom == true
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: "fs"
           scan-ref: "${{ inputs.context }}"
@@ -229,8 +229,8 @@ jobs:
           RELEASE_VER: ${{ inputs.version }}
         run: |
           if [ -z "$KOMODO_URL" ] || [ -z "$KOMODO_KEY" ] || [ -z "$KOMODO_SECRET" ]; then
-            echo "Komodo credentials/URL not set; skipping auto-deploy."
-            exit 0
+            echo "::error::komodo_stack_id is configured, but KOMODO_URL/KOMODO_API_KEY/KOMODO_API_SECRET are missing."
+            exit 1
           fi
           python3 - <<'PY'
           import hashlib, hmac, json, os, time, urllib.error, urllib.request

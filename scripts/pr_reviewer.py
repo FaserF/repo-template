@@ -33,7 +33,7 @@ try:
             soft_fail,
         )
 except ModuleNotFoundError:
-    _ref = os.environ.get("TPL_REF") or "v7"
+    _ref = os.environ.get("TPL_REF") or "v11"
     for _mod in ("ai_omniroute.py", "ai_context_helpers.py", "pr_reviewer_gh.py"):
         urllib.request.urlretrieve(
             f"https://raw.githubusercontent.com/FaserF/repo-template/{_ref}/scripts/{_mod}",
@@ -46,7 +46,7 @@ except ModuleNotFoundError:
         soft_fail,
     )
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 MARKER = _gh.MARKER
 SECRET_RULES = _gh.SECRET_RULES

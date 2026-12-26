@@ -32,6 +32,14 @@ on:
         type: string
         default: "auto"
 
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: reusable-flutter-web-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
+
 jobs:
   build-flutter-web:
     name: Build Flutter Web Bundle

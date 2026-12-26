@@ -22,7 +22,15 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v8"
+        default: "v11"
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  group: reusable-issue-triage-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   triage:
@@ -79,12 +87,12 @@ jobs:
           INPUT_AUTO_OPENHANDS: ${{ inputs.auto_openhands }}
           INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
           USED_APP_TOKEN: ${{ steps.app-token.outputs.token != '' }}
-          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
-            const tplRef = process.env.TPL_REF || "v7";
+            const tplRef = process.env.TPL_REF || "v11";
             const res = await fetch(`https://raw.githubusercontent.com/FaserF/repo-template/${tplRef}/scripts/issue_triage.js`);
             if (!res.ok) throw new Error(`Failed to fetch issue_triage.js: HTTP ${res.status}`);
             const code = await res.text();

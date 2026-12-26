@@ -36,6 +36,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: write
+  packages: write
+
 jobs:
   resolve-plan:
     name: Resolve Release Gate Plan
@@ -267,7 +271,7 @@ jobs:
             git config user.email "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
             git add manifest.json meta.json
             git commit -m "chore(release): update Jellyfin plugin manifest & meta to ${TARGET_VER} [skip ci]"
-            git push origin "HEAD:${{ github.ref_name }}" || true
+            git push origin "HEAD:${{ github.ref_name }}"
           fi
 
       - name: Build, Test & Pack NuGet Packages
@@ -340,7 +344,7 @@ jobs:
             node packages/faserf-agy-suite/scripts/sync-shared-specs.mjs --check
             node packages/faserf-agy-suite/scripts/generate-agy-theme.mjs --check
             node packages/faserf-agy-suite/scripts/build-suite-ui.mjs --check
-            (cd packages/faserf-agy-suite && node --test tests/theme.test.mjs) || true
+            (cd packages/faserf-agy-suite && node --test tests/theme.test.mjs)
             mkdir -p dist_theme
             (cd packages/faserf-agy-suite && zip -r ../../dist_theme/faserf-agy-suite.zip plugin.json mcp_config.json hooks.json auth.json.example oauth-client.json config.schema.json README.md THIRD_PARTY_NOTICES.md assets ui rules agents skills skills.disabled scripts themes themes.disabled cli -x "*/__pycache__/*" "*.pyc")
             OUT="dist_theme/faserf-agy-suite.zip"
@@ -352,7 +356,7 @@ jobs:
         env: { TPL_REF: "${{ inputs.template_ref || 'v11' }}" }
         shell: bash
         run: |
-          STATS_SCRIPT="scripts/collect_stats.py"; [ -f "$STATS_SCRIPT" ] || { curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/collect_stats.py" -o /tmp/collect_stats.py; curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/stats_meta.py" -o /tmp/stats_meta.py; STATS_SCRIPT="/tmp/collect_stats.py"; }
+          STATS_SCRIPT="scripts/collect_stats.py"; [ -f "$STATS_SCRIPT" ] || { curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py; curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py; STATS_SCRIPT="/tmp/collect_stats.py"; }
           PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps
       - name: Combine All Release Artifacts
         id: all-assets

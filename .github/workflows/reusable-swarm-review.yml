@@ -32,6 +32,14 @@ on:
         type: string
         default: "main"
 
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: reusable-swarm-review-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   swarm-review:
     name: 7+2 Pillar Swarm Review

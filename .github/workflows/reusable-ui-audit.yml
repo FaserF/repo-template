@@ -39,6 +39,14 @@ on:
         description: "Enable PWA manifest/SW check for web-spa/addon-ui (auto for pages/astro)"
         type: boolean
         default: false
+      themes:
+        description: "Comma-separated color schemes to test ('light,dark,oled')"
+        type: string
+        default: "light,dark,oled"
+      crawl:
+        description: "Enable autonomous SPA route/sidebar crawler (--crawl)"
+        type: boolean
+        default: false
       base_path:
         description: "Optional URL base path prefix to strip when serving dist_dir (e.g. /repo-template)"
         type: string
@@ -63,6 +71,10 @@ on:
 permissions:
   contents: read
   packages: read
+
+concurrency:
+  group: reusable-ui-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 jobs:
   ui-audit:
@@ -102,7 +114,7 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f package-lock.json ]; then npm ci || npm install; else npm install; fi
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
           ${{ inputs.build_cmd }}
 
       - name: Run @faserf Peer Deps & CSS Token / Import Order Guards
@@ -143,7 +155,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-v3
+          key: ${{ runner.os }}-playwright-v5
 
       - name: Run Headless Playwright E2E Gate
         if: >
@@ -151,13 +163,17 @@ jobs:
             inputs.run_playwright == 'true' ||
             inputs.tier == 'full' ||
             (inputs.run_playwright == 'auto' && (
-              (github.repository == 'FaserF/repo-template' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main')) ||
-              (github.repository != 'FaserF/repo-template' && (github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')))
+              github.event_name == 'release' ||
+              startsWith(github.ref, 'refs/tags/') ||
+              github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+              (github.event_name == 'pull_request' && inputs.tier != 'short')
             ))
           )
         run: |
           npm install --no-save playwright @axe-core/playwright
-          if [ "${{ steps.cache-playwright.outputs.cache-hit }}" != "true" ]; then
+          if [ "${{ steps.cache-playwright.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
             npx playwright install --with-deps chromium
           fi
           E2E_SCRIPT="scripts/test_ui_e2e.mjs"
@@ -165,8 +181,9 @@ jobs:
           TARGET_ARGS=(--dist "${{ inputs.dist_dir }}")
           if [ -n "${{ inputs.url }}" ]; then TARGET_ARGS=(--url "${{ inputs.url }}"); fi
           if [ -n "${{ inputs.health_url }}" ]; then TARGET_ARGS+=(--health-url "${{ inputs.health_url }}"); fi
-          OFFLINE_ARGS=()
-          if [ "${{ inputs.check_offline }}" = "true" ]; then OFFLINE_ARGS=(--check-offline); fi
+          OFFLINE_ARGS=(--themes "${{ inputs.themes }}")
+          if [ "${{ inputs.check_offline }}" = "true" ]; then OFFLINE_ARGS+=(--check-offline); fi
+          if [ "${{ inputs.crawl }}" = "true" ]; then OFFLINE_ARGS+=(--crawl); fi
           PWA_ARGS=()
           if [ "${{ inputs.check_pwa }}" = "true" ] && [ "${{ inputs.mode }}" != "ha-panel" ]; then PWA_ARGS=(--check-pwa); fi
           BASE_ARGS=()

@@ -46,7 +46,7 @@ on:
       python_version:
         description: "Python version used for backend and companion tests"
         type: string
-        default: "3.13"
+        default: "3.15"
       pgvector_image:
         description: "PostgreSQL + pgvector container image"
         type: string
@@ -62,7 +62,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v8"
+        default: "v11"
     secrets:
       COMPANION_REPO_TOKEN:
         required: false
@@ -71,6 +71,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: reusable-companion-ha-test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 jobs:
   companion-ha-test:
@@ -92,15 +96,23 @@ jobs:
           path: companion-repo
 
       - name: Setup Python
+        id: py315
+        continue-on-error: true
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ inputs.python_version }}
+
+      - name: Setup Python 3.14 (fallback)
+        if: steps.py315.outcome != 'success'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
 
       - name: Start ephemeral pgvector database
         id: db
         env:
           PG_IMAGE: ${{ inputs.pgvector_image }}
-          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
           DB_HELPER="backend-repo/scripts/ci_test_db.py"
           if [ ! -f "$DB_HELPER" ]; then
@@ -146,7 +158,7 @@ jobs:
           START_CMD: ${{ inputs.backend_start_cmd }}
           HEALTH_URL: ${{ inputs.backend_health_url }}
           BACKEND_ENV_JSON: ${{ inputs.backend_env_json }}
-          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
           TARGET="backend-repo/${BACKEND_DIR}"
           python3 -c 'import json, os; [print(f"{k}={v}") for k, v in json.loads(os.environ.get("BACKEND_ENV_JSON") or "{}").items()]' > /tmp/companion-backend.env

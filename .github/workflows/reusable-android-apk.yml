@@ -35,6 +35,10 @@ on:
         description: "Extra Gradle CLI args (e.g. -PBASE_URL=...)"
         type: string
         default: ""
+      run_unit_tests:
+        description: "Run JVM unit tests (testDebugUnitTest) before assembling APK"
+        type: boolean
+        default: true
       run_lint:
         description: "Run Android Lint before packaging APK"
         type: boolean
@@ -93,7 +97,11 @@ on:
 
 concurrency:
   group: android-apk-${{ github.workflow }}-${{ inputs.project_dir }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
+
+permissions:
+  contents: write
+  packages: read
 
 jobs:
   build-apk:
@@ -156,6 +164,9 @@ jobs:
             GRADLE_CMD="gradle --parallel --build-cache"
           fi
           TASKS=()
+          if [ "${{ inputs.run_unit_tests }}" = "true" ]; then
+            TASKS+=(testDebugUnitTest)
+          fi
           if [ "${{ inputs.run_lint }}" = "true" ]; then
             TASKS+=(lintDebug)
           fi
@@ -178,8 +189,12 @@ jobs:
           else
             echo "::notice::apksigner not found on runner; skipping cert print."
           fi
-          if [ "${{ inputs.check_16kb_alignment }}" = "true" ] && [ -n "$BT_DIR" ] && [ -x "$BT_DIR/zipalign" ]; then
-            "$BT_DIR/zipalign" -c -P 16 -v 4 "${{ inputs.apk_filename }}" | tail -n 20 || echo "::warning::16 KB zipalign reported non-aligned entries."
+          if [ "${{ inputs.check_16kb_alignment }}" = "true" ]; then
+            if [ -z "$BT_DIR" ] || [ ! -x "$BT_DIR/zipalign" ]; then
+              echo "::error::zipalign not found on runner; cannot verify required 16 KB page alignment."
+              exit 1
+            fi
+            "$BT_DIR/zipalign" -c -P 16 -v 4 "${{ inputs.apk_filename }}" | tail -n 20
           fi
 
       - name: Collect Project Statistics (optional)
@@ -189,8 +204,8 @@ jobs:
         run: |
           STATS_SCRIPT="scripts/collect_stats.py"
           if [ ! -f "$STATS_SCRIPT" ]; then
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/collect_stats.py" -o /tmp/collect_stats.py
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py || curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/main/scripts/stats_meta.py" -o /tmp/stats_meta.py
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py
             STATS_SCRIPT="/tmp/collect_stats.py"
           fi
           if [ -f .github/stats-config.json ]; then
@@ -234,5 +249,7 @@ jobs:
       package_name: ${{ inputs.package_name }}
       maestro_flows_dir: ${{ inputs.maestro_flows_dir }}
       continue_on_unavailable: ${{ inputs.continue_on_unavailable }}
+      strict: ${{ !inputs.continue_on_unavailable }}
       runner: ${{ inputs.runner }}
+      template_ref: ${{ inputs.template_ref || 'v11' }}
     secrets: inherit

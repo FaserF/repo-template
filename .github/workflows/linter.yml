@@ -23,3 +23,5 @@ concurrency:
 jobs:
   lint:
     uses: ./.github/workflows/reusable-linter.yml
+    with:
+      autofix_pr: false

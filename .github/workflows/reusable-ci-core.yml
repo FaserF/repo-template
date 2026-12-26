@@ -224,7 +224,7 @@ jobs:
                 exit 1
               fi
             fi
-            python3 -c "import glob, os, sys, xml.etree.ElementTree as ET; files = glob.glob('TestResults/**/coverage.cobertura.xml', recursive=True); req = float(os.environ.get('MIN_COVERAGE', '70')); sys.exit(0) if not files else None; rates = [float(ET.parse(f).getroot().attrib.get('line-rate', 0)) * 100 for f in files]; avg = sum(rates) / len(rates); print(f'.NET line coverage: {avg:.1f}% (min {req:.1f}%) across {len(files)} report(s)'); sys.exit(0 if avg >= req else 1)"
+            python3 -c "import glob, os, sys, xml.etree.ElementTree as ET; files = glob.glob('TestResults/**/coverage.cobertura.xml', recursive=True); req = float(os.environ.get('MIN_COVERAGE', '70')); print('ERROR: missing coverage.cobertura.xml') if not files else None; sys.exit(1) if not files else None; rates = [float(ET.parse(f).getroot().attrib.get('line-rate', 0)) * 100 for f in files]; avg = sum(rates) / len(rates); print(f'.NET line coverage: {avg:.1f}% (min {req:.1f}%) across {len(files)} report(s)'); sys.exit(0 if avg >= req else 1)"
           fi
 
       - name: Setup Flutter
@@ -368,7 +368,11 @@ jobs:
           if [ "${{ github.event.pull_request.head.repo.full_name }}" = "${{ github.repository }}" ] || [ "${{ github.event_name }}" = "push" ]; then
             FLAGS="--auto-revert"
           fi
-          python3 /tmp/repo-template-guard/scripts/check_template_drift.py --repo-root . --template-root /tmp/repo-template-guard $FLAGS || true
+          if [ "${{ needs.detect.outputs.tier }}" = "full" ]; then
+            python3 /tmp/repo-template-guard/scripts/check_template_drift.py --repo-root . --template-root /tmp/repo-template-guard $FLAGS
+          else
+            python3 /tmp/repo-template-guard/scripts/check_template_drift.py --repo-root . --template-root /tmp/repo-template-guard $FLAGS || true
+          fi
           rm -rf /tmp/repo-template-guard
 
       - name: Docker Build Smoke Test (normal/full)
@@ -423,11 +427,11 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-v3
+          key: ${{ runner.os }}-playwright-v5
       - name: Install Playwright
         run: |
           npm install --no-save playwright @axe-core/playwright
-          [ "${{ steps.cache-pw.outputs.cache-hit }}" = "true" ] || npx playwright install --with-deps chromium
+          if [ "${{ steps.cache-pw.outputs.cache-hit }}" = "true" ]; then npx playwright install-deps chromium; else npx playwright install --with-deps chromium; fi
       - name: Run Custom E2E Verification
         env:
           START_CMD: ${{ needs.detect.outputs.testing_e2e_start_cmd }}

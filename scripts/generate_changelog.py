@@ -78,7 +78,7 @@ else:
             resolve_github_login,
         )
     except ModuleNotFoundError:
-        _ref = os.environ.get("TPL_REF") or "v10"
+        _ref = os.environ.get("TPL_REF") or "v11"
         for _mod in ("changelog_lib.py", "changelog_format.py", "changelog_categorize.py"):
             if not (_here / _mod).is_file():
                 urllib.request.urlretrieve(
@@ -117,7 +117,7 @@ else:
             resolve_github_login,
         )
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 _is_ignored_author = is_ignored_author
 _render_bucket_items = render_bucket_items

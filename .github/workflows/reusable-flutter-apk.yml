@@ -134,24 +134,19 @@ jobs:
           cache: true
 
       - name: Configure Android SDK
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - name: Write Android local.properties
         shell: bash
         run: |
-          SDK="${ANDROID_HOME:-}"
-          if [ -z "$SDK" ] || [ ! -d "$SDK/platforms" ]; then
-            for p in /opt/docker/data/github-runners/android-sdk /data/android-sdk /opt/android-sdk "$HOME/.android/sdk" /root/.android/sdk; do
-              if [ -d "$p/platforms" ] || [ -d "$p/cmdline-tools" ]; then
-                SDK="$p"
-                break
-              fi
-            done
-          fi
-          SDK="${SDK:-/opt/docker/data/github-runners/android-sdk}"
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
           mkdir -p "$SDK/licenses" "$SDK/platforms"
           echo "24333f8a63b6825ea9c5514f83c2829b004d1fee" > "$SDK/licenses/android-sdk-license"
           echo "84831b9409646a918e30573bab4c9c91346d8abd" >> "$SDK/licenses/android-sdk-license"
           echo "d56f5187479451eabf01fb78af6dfcb131a6481e" > "$SDK/licenses/android-sdk-preview-license"
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           echo "sdk.dir=$SDK" > "${{ inputs.project_dir }}/android/local.properties"
 
       - name: Decode Android Release Keystore
@@ -197,6 +192,13 @@ jobs:
           fi
           mkdir -p dist-apk
           cp "$APK" "dist-apk/${{ inputs.apk_filename }}"
+          BT_DIR=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$BT_DIR" ] && [ -x "$BT_DIR/apksigner" ]; then
+            "$BT_DIR/apksigner" verify --print-certs "dist-apk/${{ inputs.apk_filename }}"
+          fi
+          if [ -n "$BT_DIR" ] && [ -x "$BT_DIR/zipalign" ]; then
+            "$BT_DIR/zipalign" -c -P 16 -v 4 "dist-apk/${{ inputs.apk_filename }}" | tail -n 10
+          fi
           ls -lh "dist-apk/${{ inputs.apk_filename }}"
 
       - name: Upload APK Artifact

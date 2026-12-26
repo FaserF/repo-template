@@ -18,10 +18,14 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v8"
+        default: "v11"
 
 permissions:
   contents: read
+
+concurrency:
+  group: reusable-link-checker-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   link-checker:
@@ -80,7 +84,7 @@ jobs:
         if: inputs.daily_gate == true && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ inputs.template_ref || 'v8' }}
+          TPL_REF: ${{ inputs.template_ref || 'v11' }}
         run: |
           GATE="scripts/workflow_run_gate.py"
           if [ ! -f "$GATE" ]; then

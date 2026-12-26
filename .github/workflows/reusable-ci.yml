@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for fetched helper scripts"
         type: string
-        default: "v8"
+        default: "v11"
       run_live_e2e:
         description: "Run live HA Dev / Jellyfin / Container E2E ('auto', 'true', 'false')"
         type: string
@@ -31,6 +31,15 @@ on:
         description: "Minimum required code coverage percentage (0-100) for non-short CI runs"
         type: number
         default: 70
+
+permissions:
+  contents: write
+  pull-requests: write
+  packages: read
+
+concurrency:
+  group: reusable-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 jobs:
   ci:
@@ -43,7 +52,7 @@ jobs:
       tier: ${{ inputs.tier }}
       python_version: ${{ inputs.python_version }}
       runner: ${{ inputs.runner }}
-      template_ref: ${{ inputs.template_ref || 'v8' }}
+      template_ref: ${{ inputs.template_ref || 'v11' }}
       run_live_e2e: ${{ inputs.run_live_e2e }}
       min_coverage: ${{ inputs.min_coverage }}
     secrets: inherit

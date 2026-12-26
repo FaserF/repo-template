@@ -16,7 +16,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-__version__ = "11.3.0"
+__version__ = "11.4.0"
 
 
 def _write_gh_output(key: str, value: str, multiline: bool = False) -> None:
@@ -341,8 +341,14 @@ def _has_green_ci_for_sha(
     sha: str,
     token: str,
     required_channel: str,
+    required_tier: str = "full",
+    require_live_e2e: bool = True,
 ) -> bool:
-    """Return True if a passing CI workflow run already verified this exact commit SHA."""
+    """Return True if a passing CI workflow run already verified this exact commit SHA.
+
+    For full-tier or live-E2E-required stable releases, only reuse a prior run
+    from a full-coverage trigger (release, schedule, or workflow_dispatch).
+    """
     if not repo or not sha or not token:
         return False
     url = (
@@ -371,12 +377,12 @@ def _has_green_ci_for_sha(
         if name not in {"ci", "nex ci orchestrator"} and not path.endswith("/ci.yml"):
             continue
         event = str(run.get("event") or "")
-        # Require full/release or push/PR CI success on exact commit SHA.
-        allowed = (
-            {"push", "pull_request", "release", "workflow_dispatch"}
-            if required_channel == "stable"
-            else {"push", "pull_request", "workflow_dispatch"}
-        )
+        if required_channel == "stable" and (required_tier == "full" or require_live_e2e):
+            allowed = {"release", "schedule", "workflow_dispatch"}
+        elif required_channel == "stable":
+            allowed = {"push", "pull_request", "release", "schedule", "workflow_dispatch"}
+        else:
+            allowed = {"push", "pull_request", "schedule", "workflow_dispatch"}
         if event in allowed:
             print(
                 f"::notice::Reusing green CI run #{run.get('run_number')} ({event}) for SHA {sha[:7]} — skipping duplicate pre-release CI."
@@ -448,7 +454,15 @@ def cmd_resolve_plan() -> int:
         live_e2e = "false"
     run_ci = (
         "false"
-        if mode == "auto" and _has_green_ci_for_sha(repo, head_sha, token, channel)
+        if mode == "auto"
+        and _has_green_ci_for_sha(
+            repo,
+            head_sha,
+            token,
+            channel,
+            required_tier=ci_tier,
+            require_live_e2e=(live_e2e == "true"),
+        )
         else "true"
     )
     return _emit_plan(channel, run_ci, ci_tier, live_e2e, ai_verify)

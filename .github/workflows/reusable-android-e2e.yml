@@ -67,8 +67,24 @@ on:
         description: "Prebuilt Virtual Android Docker image (falls back to docker/virtual-android/Dockerfile or redroid:15)"
         type: string
         default: "ghcr.io/faserf/virtual-android:15"
+      device_profile:
+        description: "Emulator profile when KVM fallback is used ('phone' or 'tv')"
+        type: string
+        default: "phone"
+      emulator_api_level:
+        description: "Optional API level override for KVM fallback (defaults: 35 for phone, 34 for tv)"
+        type: string
+        default: ""
+      enable_emulator_fallback:
+        description: "Fall back to headless KVM Android Emulator when external ADB and Redroid are unavailable"
+        type: boolean
+        default: true
+      strict:
+        description: "Fail hard when no Android E2E backend is available (overrides continue_on_unavailable)"
+        type: boolean
+        default: false
       continue_on_unavailable:
-        description: "Warn, report in summary, and succeed when Virtual Android / ADB is offline"
+        description: "Warn, report in summary, and succeed when Virtual Android / ADB is offline (ignored if strict=true)"
         type: boolean
         default: true
       runner:
@@ -78,11 +94,11 @@ on:
       template_ref:
         description: "FaserF/repo-template ref used to install faserf-ctl & provisioning helpers"
         type: string
-        default: "v10"
+        default: "v11"
       python_version:
         description: "Python version for faserf-ctl"
         type: string
-        default: \"3.15\"
+        default: "3.15"
     secrets:
       VIRTUAL_ANDROID_ADB:
         required: false
@@ -112,12 +128,34 @@ jobs:
           sparse-checkout: |
             packages/faserf-ctl
             docker/virtual-android
+            scripts/android_e2e_boot.sh
+
+      - name: Setup Android SDK (for KVM emulator fallback)
+        uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+
+      - name: Cache Android Emulator System Image
+        if: inputs.enable_emulator_fallback == true
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.ANDROID_SDK_ROOT }}/system-images
+          key: android-sysimg-${{ inputs.device_profile }}-${{ inputs.emulator_api_level || (inputs.device_profile == 'tv' && '34' || '35') }}-x86_64
 
       - name: Setup Python & faserf-ctl
         if: ${{ inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '' }}
+        id: py315
+        continue-on-error: true
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: ${{ inputs.python_version }}
+
+      - name: Setup Python 3.14 (fallback)
+        if: ${{ (inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '') && steps.py315.outcome != 'success' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
 
       - name: Install faserf-ctl
         if: ${{ inputs.ctl_flows_dir != '' || inputs.common_flows_dir != '' }}
@@ -130,97 +168,18 @@ jobs:
           name: ${{ inputs.apk_artifact_name }}
           path: .e2e-apk
 
-      - name: Ensure ADB & Start Prebuilt Virtual Android Container
+      - name: Ensure ADB & Boot Android Backend (External ADB / Redroid / KVM Emulator)
         id: adb-check
         env:
           INPUT_ADB_TARGET: ${{ inputs.adb_target }}
           SECRET_ADB_TARGET: ${{ secrets.VIRTUAL_ANDROID_ADB }}
           VAR_ADB_TARGET: ${{ vars.VIRTUAL_ANDROID_ADB }}
           VIRTUAL_ANDROID_IMAGE: ${{ inputs.virtual_android_image }}
-          CONTINUE_UNAVAILABLE: ${{ inputs.continue_on_unavailable }}
-        run: |
-          if ! command -v adb >/dev/null 2>&1; then
-            if command -v apt-get >/dev/null 2>&1; then
-              sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends adb || true
-            fi
-          fi
-          TARGET="${INPUT_ADB_TARGET:-${SECRET_ADB_TARGET:-${VAR_ADB_TARGET:-${VIRTUAL_ANDROID_ADB:-}}}}"
-          STARTED_CONTAINER="false"
-
-          probe_adb() {
-            local ep="$1"
-            timeout 15 adb connect "$ep" >/dev/null 2>&1 && timeout 15 adb -s "$ep" shell getprop ro.build.version.release >/tmp/android_ver.txt 2>/dev/null
-          }
-
-          if [ -n "$TARGET" ] && command -v adb >/dev/null 2>&1 && probe_adb "$TARGET"; then
-            echo "Connected to existing Virtual Android target: $TARGET"
-          elif command -v docker >/dev/null 2>&1 && command -v adb >/dev/null 2>&1; then
-            IMAGE_TO_RUN="$VIRTUAL_ANDROID_IMAGE"
-            if ! docker image inspect "$IMAGE_TO_RUN" >/dev/null 2>&1 && ! docker pull "$IMAGE_TO_RUN" >/dev/null 2>&1; then
-              if [ -f ".repo-template/docker/virtual-android/Dockerfile" ]; then
-                echo "Image '$IMAGE_TO_RUN' unavailable; building local docker/virtual-android/Dockerfile..."
-                if docker build -t faserf-virtual-android:local .repo-template/docker/virtual-android >/dev/null 2>&1; then
-                  IMAGE_TO_RUN="faserf-virtual-android:local"
-                else
-                  IMAGE_TO_RUN="redroid/redroid:15.0.0_64only-latest"
-                fi
-              else
-                IMAGE_TO_RUN="redroid/redroid:15.0.0_64only-latest"
-              fi
-            fi
-            echo "Starting prebuilt Virtual Android container ($IMAGE_TO_RUN)..."
-            docker rm -f faserf-virtual-android >/dev/null 2>&1 || true
-            BINDER_ARGS=""
-            if [ -d /dev/binderfs ]; then
-              BINDER_ARGS="-v /dev/binderfs:/dev/binderfs:rw"
-            else
-              sudo modprobe binder_linux devices="binder,hwbinder,vndbinder" 2>/dev/null || true
-            fi
-            # shellcheck disable=SC2086
-            if docker run -d --name faserf-virtual-android --privileged $BINDER_ARGS \
-              -p 127.0.0.1:5555:5555 \
-              "$IMAGE_TO_RUN" \
-              androidboot.redroid_gpu_mode=guest \
-              androidboot.use_memfd=1 >/dev/null 2>&1; then
-              STARTED_CONTAINER="true"
-              TARGET="127.0.0.1:5555"
-              BOOTED="false"
-              for _ in $(seq 1 40); do
-                if probe_adb "$TARGET"; then
-                  BOOT_OK="$(timeout 10 adb -s "$TARGET" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)"
-                  if [ "$BOOT_OK" = "1" ]; then
-                    BOOTED="true"
-                    break
-                  fi
-                fi
-                sleep 3
-              done
-              if [ "$BOOTED" != "true" ]; then
-                docker logs --tail 50 faserf-virtual-android || true
-                TARGET=""
-              fi
-            fi
-          fi
-
-          if [ -z "$TARGET" ] || ! [ -s /tmp/android_ver.txt ]; then
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "started_container=$STARTED_CONTAINER" >> "$GITHUB_OUTPUT"
-            MSG="Virtual Android unavailable (external ADB unreachable and container '$VIRTUAL_ANDROID_IMAGE' did not boot)."
-            echo "::warning::$MSG"
-            echo "### Virtual Android E2E: Skipped" >> "$GITHUB_STEP_SUMMARY"
-            echo "$MSG" >> "$GITHUB_STEP_SUMMARY"
-            if [ "$CONTINUE_UNAVAILABLE" != "true" ]; then exit 1; fi
-            exit 0
-          fi
-
-          VER="$(tr -d '\r\n' < /tmp/android_ver.txt)"
-          {
-            echo "available=true"
-            echo "target=$TARGET"
-            echo "android_version=$VER"
-            echo "started_container=$STARTED_CONTAINER"
-          } >> "$GITHUB_OUTPUT"
-          echo "Connected to Virtual Android ($TARGET, Android $VER, container=$STARTED_CONTAINER)"
+          DEVICE_PROFILE: ${{ inputs.device_profile }}
+          EMULATOR_API_LEVEL: ${{ inputs.emulator_api_level }}
+          ENABLE_EMULATOR_FALLBACK: ${{ inputs.enable_emulator_fallback }}
+          CONTINUE_UNAVAILABLE: ${{ !(inputs.strict == true || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'release') && inputs.continue_on_unavailable }}
+        run: bash .repo-template/scripts/android_e2e_boot.sh
 
       - name: Provision Virtual Android (Install APK without Pre-Granted Permissions)
         if: steps.adb-check.outputs.available == 'true'
@@ -264,14 +223,15 @@ jobs:
           FAIL_ON_CRASH: ${{ inputs.fail_on_crash }}
           CAPTURE_GFXINFO: ${{ inputs.capture_gfxinfo }}
         run: |
+          set -euo pipefail
           mkdir -p .e2e-out
           adb -s "$ADB_TARGET" logcat -c || true
 
           if [ -n "$MAIN_ACTIVITY" ]; then
-            adb -s "$ADB_TARGET" shell am start -W -n "$MAIN_ACTIVITY" || true
+            adb -s "$ADB_TARGET" shell am start -W -n "$MAIN_ACTIVITY"
             sleep 4
           elif [ -n "$PACKAGE_NAME" ]; then
-            adb -s "$ADB_TARGET" shell monkey -p "$PACKAGE_NAME" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+            adb -s "$ADB_TARGET" shell monkey -p "$PACKAGE_NAME" -c android.intent.category.LAUNCHER 1 >/dev/null
             sleep 5
           fi
 
@@ -292,14 +252,13 @@ jobs:
 
           if [ -n "$FLOWS_DIR" ] && [ -d "$FLOWS_DIR" ] && find "$FLOWS_DIR" -name '*.yaml' -o -name '*.yml' | grep -q .; then
             if ! command -v maestro >/dev/null 2>&1; then
-              curl -Ls --connect-timeout 15 --max-time 60 "https://get.maestro.mobile.dev" | bash || true
+              curl -fsSL --connect-timeout 15 --max-time 60 "https://get.maestro.mobile.dev" | bash
               export PATH="$PATH:$HOME/.maestro/bin"
             fi
-            if command -v maestro >/dev/null 2>&1; then
-              maestro --device "$ADB_TARGET" test "$FLOWS_DIR" --format junit --output .e2e-out/maestro-report.xml
-            fi
+            maestro --device "$ADB_TARGET" test "$FLOWS_DIR" --format junit --output .e2e-out/maestro-report.xml
           elif [ -n "$UI_RUNNER" ]; then
             adb -s "$ADB_TARGET" shell am instrument -w "$UI_RUNNER" | tee .e2e-out/uiautomator.log
+            grep -q "OK (" .e2e-out/uiautomator.log
           fi
 
           if [ -n "$DPAD_SMOKE_KEYS" ]; then
@@ -346,9 +305,14 @@ jobs:
             exit 1
           fi
 
-      - name: Cleanup Ephemeral Virtual Android Container
-        if: always() && steps.adb-check.outputs.started_container == 'true'
-        run: docker rm -f faserf-virtual-android >/dev/null 2>&1 || true
+      - name: Cleanup Ephemeral Android Backend
+        if: always() && (steps.adb-check.outputs.started_container == 'true' || steps.adb-check.outputs.started_emulator == 'true')
+        run: |
+          docker rm -f faserf-virtual-android >/dev/null 2>&1 || true
+          if [ -f /tmp/faserf-emulator.pid ]; then
+            kill "$(cat /tmp/faserf-emulator.pid)" 2>/dev/null || true
+            rm -f /tmp/faserf-emulator.pid
+          fi
 
       - name: Upload E2E Artifacts
         if: always() && hashFiles('.e2e-out/**') != ''

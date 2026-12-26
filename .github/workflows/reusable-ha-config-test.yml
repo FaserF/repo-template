@@ -25,9 +25,11 @@ on:
         default: "auto"
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
+
+concurrency:
+  group: reusable-ha-config-test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 jobs:
   prepare:
@@ -177,8 +179,13 @@ jobs:
           mojibake_tokens = ("\u00c3\u00bc", "\u00c3\u00a4", "\u00c3\u00b6", "\u00c3\u009f", "\u00c2\u00b0", "\u00c3\x9c", "\u00c3\x84", "\u00c3\x96", "\u00f0\u0178", "\u00e2\u20ac\u2022", "\u00e2\u00ac", "\u00e2\u0161")
           bad_jinja_dict_re = re.compile(r"%\}\s*\{'{1,2}[^']+'{1,2}\s*:\s*(?:true|false|null)\b")
 
-          for fname in ("configuration.yaml", "scripts.yaml", "automations.yaml"):
-              p = Path(fname)
+          yaml_files = [Path(f) for f in ("configuration.yaml", "scripts.yaml", "automations.yaml") if Path(f).is_file()]
+          for split_dir in ("packages", "automations", "scripts"):
+              dp = Path(split_dir)
+              if dp.is_dir():
+                  yaml_files.extend(sorted(dp.rglob("*.y*ml")))
+          for p in yaml_files:
+              fname = str(p)
               if not p.is_file():
                   continue
               txt = p.read_text(encoding="utf-8")

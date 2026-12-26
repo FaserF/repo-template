@@ -44,6 +44,13 @@ on:
         type: string
         default: "auto"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: reusable-agy-e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
+
 jobs:
   agy-docker-e2e:
     name: Antigravity Docker + HA Integration E2E
