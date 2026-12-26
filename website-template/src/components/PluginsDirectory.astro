@@ -1,0 +1,312 @@
+---
+export interface PluginCatalogItem {
+  slug: string;
+  name: string;
+  version: string;
+  description: string;
+  kind: string;
+  category?: string;
+  availability: string;
+  availability_id: "core_os" | "default_on" | "opt_in" | string;
+  platform_modes: Record<string, "native" | "remote_relay" | "unsupported" | string>;
+  facets?: string[];
+  capabilities?: string[];
+  icon?: string | null;
+  url: string;
+}
+
+export interface Props {
+  basePrefix?: string;
+  catalog?: PluginCatalogItem[];
+}
+
+const { basePrefix = "", catalog = [] } = Astro.props;
+const catalogUrl = `${basePrefix}/demo/plugins-catalog.json`.replace(/\/+/g, "/");
+
+const PLATFORMS = [
+  { id: "all", label: "All" },
+  { id: "android_tv", label: "Android TV" },
+  { id: "android_phone", label: "Android Phone" },
+  { id: "windows", label: "Windows" },
+  { id: "web", label: "Web" },
+];
+
+const KINDS = [
+  { id: "all", label: "All" },
+  { id: "virtual_app", label: "Virtual App" },
+  { id: "hybrid", label: "Hybrid" },
+  { id: "interface", label: "Interface" },
+  { id: "system_feature", label: "System Feature" },
+];
+
+const AVAILABILITIES = [
+  { id: "all", label: "All" },
+  { id: "core_os", label: "Core OS" },
+  { id: "default_on", label: "Default ON" },
+  { id: "opt_in", label: "Opt-in" },
+];
+
+const KIND_LABELS: Record<string, string> = {
+  virtual_app: "Virtual App",
+  hybrid: "Hybrid",
+  interface: "Interface",
+  system_feature: "System Feature",
+};
+
+const AVAIL_LABELS: Record<string, string> = {
+  core_os: "Core OS",
+  default_on: "Default ON",
+  opt_in: "Opt-in",
+};
+
+const PLATFORM_LABELS: Record<string, string> = {
+  android_tv: "Android TV",
+  android_phone: "Android Phone",
+  windows: "Windows",
+  web: "Web",
+};
+
+const countAvail = (id: string) => catalog.filter((p) => p.availability_id === id).length;
+---
+
+<section class="wt-plugins-dir" data-wt-plugins-root data-catalog-url={catalogUrl}>
+  {catalog.length === 0 ? (
+    <div class="wt-plugins-empty" data-wt-plugins-fallback-empty>
+      <h2>No plugins catalog found</h2>
+      <p>
+        This repository does not ship a <code>plugins/repository.json</code> catalog yet.
+      </p>
+    </div>
+  ) : (
+    <>
+      <div class="wt-plugins-stats" aria-label="Plugin summary">
+        <div class="wt-plugins-stat"><strong>{catalog.length}</strong><span>Total</span></div>
+        <div class="wt-plugins-stat"><strong>{countAvail("core_os")}</strong><span>Core OS</span></div>
+        <div class="wt-plugins-stat"><strong>{countAvail("default_on")}</strong><span>Default ON</span></div>
+        <div class="wt-plugins-stat"><strong>{countAvail("opt_in")}</strong><span>Opt-in</span></div>
+      </div>
+
+      <div class="wt-plugins-controls">
+        <label class="sr-only" for="wt-plugins-search">Search plugins</label>
+        <input
+          type="search"
+          id="wt-plugins-search"
+          class="wt-plugins-search"
+          placeholder="Search plugins by name, category, capability…"
+          autocomplete="off"
+          data-wt-plugins-search
+        />
+
+        <div class="wt-plugins-filter-row" role="group" aria-label="Filter by platform">
+          <span class="wt-plugins-filter-label">Platform</span>
+          <div class="wt-plugins-chips">
+            {PLATFORMS.map((p) => (
+              <button
+                type="button"
+                class={`wt-plugins-chip ${p.id === "all" ? "is-active" : ""}`}
+                aria-pressed={p.id === "all" ? "true" : "false"}
+                data-filter-group="platform"
+                data-filter-value={p.id}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="wt-plugins-filter-row" role="group" aria-label="Filter by kind">
+          <span class="wt-plugins-filter-label">Kind</span>
+          <div class="wt-plugins-chips">
+            {KINDS.map((k) => (
+              <button
+                type="button"
+                class={`wt-plugins-chip ${k.id === "all" ? "is-active" : ""}`}
+                aria-pressed={k.id === "all" ? "true" : "false"}
+                data-filter-group="kind"
+                data-filter-value={k.id}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div class="wt-plugins-filter-row" role="group" aria-label="Filter by availability">
+          <span class="wt-plugins-filter-label">Availability</span>
+          <div class="wt-plugins-chips">
+            {AVAILABILITIES.map((a) => (
+              <button
+                type="button"
+                class={`wt-plugins-chip ${a.id === "all" ? "is-active" : ""}`}
+                aria-pressed={a.id === "all" ? "true" : "false"}
+                data-filter-group="availability"
+                data-filter-value={a.id}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div class="wt-plugins-meta">
+        <p class="wt-plugins-count" role="status" aria-live="polite" data-wt-plugins-count>
+          Showing {catalog.length} of {catalog.length} plugins
+        </p>
+        <button type="button" class="wt-plugins-reset" data-wt-plugins-reset hidden>
+          Reset filters
+        </button>
+      </div>
+
+      <div class="wt-plugins-grid" data-wt-plugins-grid>
+        {catalog.map((plugin) => {
+          const supportedPlatforms = Object.entries(plugin.platform_modes || {})
+            .filter(([key, mode]) => key in PLATFORM_LABELS && mode !== "unsupported");
+          const searchHaystack = [
+            plugin.name,
+            plugin.slug,
+            plugin.description,
+            plugin.category || "",
+            plugin.kind,
+            ...(plugin.facets || []),
+            ...(plugin.capabilities || []),
+          ].join(" ").toLowerCase();
+          const platformIds = supportedPlatforms.map(([key]) => key).join(",");
+          const availLabel = AVAIL_LABELS[plugin.availability_id] || plugin.availability;
+          const kindLabel = KIND_LABELS[plugin.kind] || plugin.kind;
+
+          return (
+            <a
+              class="wt-plugin-card"
+              href={plugin.url}
+              data-plugin-card
+              data-search={searchHaystack}
+              data-kind={plugin.kind}
+              data-availability={plugin.availability_id}
+              data-platforms={platformIds}
+            >
+              <div class="wt-plugin-card__head">
+                <span class="wt-plugin-card__icon" aria-hidden="true">
+                  {plugin.icon ? (
+                    <img src={plugin.icon} alt="" width="40" height="40" loading="lazy" />
+                  ) : (
+                    <span>{plugin.name.slice(0, 2).toUpperCase()}</span>
+                  )}
+                </span>
+                <div class="wt-plugin-card__title-wrap">
+                  <strong class="wt-plugin-card__name">{plugin.name}</strong>
+                  <span class="wt-plugin-card__version">v{plugin.version}</span>
+                </div>
+              </div>
+              <p class="wt-plugin-card__desc">{plugin.description}</p>
+              <div class="wt-plugin-card__badges">
+                <span class={`wt-plugin-badge wt-plugin-badge--${plugin.availability_id}`}>
+                  {availLabel}
+                </span>
+                <span class="wt-plugin-badge wt-plugin-badge--kind">{kindLabel}</span>
+              </div>
+              {supportedPlatforms.length > 0 && (
+                <div class="wt-plugin-card__platforms">
+                  {supportedPlatforms.map(([key, mode]) => (
+                    <span class={`wt-plugin-pill ${mode === "remote_relay" ? "is-relay" : ""}`}>
+                      {PLATFORM_LABELS[key]}{mode === "remote_relay" ? " (Relay)" : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </a>
+          );
+        })}
+      </div>
+
+      <div class="wt-plugins-empty" data-wt-plugins-no-results hidden>
+        <h2>No matching plugins</h2>
+        <p>Try clearing your search term or relaxing one of the active filters.</p>
+      </div>
+    </>
+  )}
+</section>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector("[data-wt-plugins-root]");
+    if (!root || root.getAttribute("data-bound") === "1") return;
+    root.setAttribute("data-bound", "1");
+
+    const searchInput = root.querySelector("[data-wt-plugins-search]");
+    const cards = [...root.querySelectorAll("[data-plugin-card]")];
+    const countEl = root.querySelector("[data-wt-plugins-count]");
+    const resetBtn = root.querySelector("[data-wt-plugins-reset]");
+    const noResults = root.querySelector("[data-wt-plugins-no-results]");
+    const chipBtns = [...root.querySelectorAll("[data-filter-group]")];
+    if (!cards.length) return;
+
+    const state = { q: "", platform: "all", kind: "all", availability: "all" };
+
+    const applyFilters = () => {
+      const tokens = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      let visible = 0;
+      for (const card of cards) {
+        const hay = card.getAttribute("data-search") || "";
+        const kind = card.getAttribute("data-kind") || "";
+        const avail = card.getAttribute("data-availability") || "";
+        const platforms = (card.getAttribute("data-platforms") || "").split(",").filter(Boolean);
+
+        const matchQ = tokens.every((t) => hay.includes(t));
+        const matchPlatform = state.platform === "all" || platforms.includes(state.platform);
+        const matchKind = state.kind === "all" || kind === state.kind;
+        const matchAvail = state.availability === "all" || avail === state.availability;
+        const show = matchQ && matchPlatform && matchKind && matchAvail;
+        card.hidden = !show;
+        if (show) visible += 1;
+      }
+
+      const isFiltered = state.q.trim() !== "" || state.platform !== "all" || state.kind !== "all" || state.availability !== "all";
+      if (countEl) {
+        countEl.textContent = `Showing ${visible} of ${cards.length} plugins`;
+      }
+      if (resetBtn) resetBtn.hidden = !isFiltered;
+      if (noResults) noResults.hidden = visible > 0;
+    };
+
+    const syncChips = () => {
+      for (const btn of chipBtns) {
+        const grp = btn.getAttribute("data-filter-group");
+        const val = btn.getAttribute("data-filter-value");
+        const active = grp && val && state[grp] === val;
+        btn.classList.toggle("is-active", Boolean(active));
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+    };
+
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        state.q = searchInput.value;
+        applyFilters();
+      });
+    }
+
+    for (const btn of chipBtns) {
+      btn.addEventListener("click", () => {
+        const grp = btn.getAttribute("data-filter-group");
+        const val = btn.getAttribute("data-filter-value");
+        if (!grp || !val) return;
+        state[grp] = val;
+        syncChips();
+        applyFilters();
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => {
+        state.q = "";
+        state.platform = "all";
+        state.kind = "all";
+        state.availability = "all";
+        if (searchInput) searchInput.value = "";
+        syncChips();
+        applyFilters();
+      });
+    }
+  })();
+</script>

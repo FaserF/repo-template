@@ -5,9 +5,10 @@ export interface Props {
 
 const { basePrefix = "" } = Astro.props;
 const pagefindJs = `${basePrefix}/pagefind/pagefind.js`.replace(/\/+/g, "/");
+const searchJson = `${basePrefix}/docs-search.json`.replace(/\/+/g, "/");
 ---
 
-<div class="wt-docs-search" data-wt-pagefind-root data-pagefind-js={pagefindJs}>
+<div class="wt-docs-search" data-wt-pagefind-root data-pagefind-js={pagefindJs} data-search-json={searchJson}>
   <label class="sr-only" for="wt-docs-search-input">Search documentation</label>
   <input
     type="search"
@@ -44,10 +45,13 @@ const pagefindJs = `${basePrefix}/pagefind/pagefind.js`.replace(/\/+/g, "/");
     const box = document.getElementById("wt-docs-search-results");
     const status = document.getElementById("wt-docs-search-status");
     const pagefindUrl = root.getAttribute("data-pagefind-js") || "/pagefind/pagefind.js";
+    const searchJsonUrl = root.getAttribute("data-search-json") || "/docs-search.json";
     if (!input || !box || !status) return;
 
     let pagefind = null;
     let loadFailed = false;
+    let fallbackIndex = null;
+    let fallbackFailed = false;
     let activeIdx = -1;
 
     const closeResults = () => {
@@ -81,6 +85,44 @@ const pagefindJs = `${basePrefix}/pagefind/pagefind.js`.replace(/\/+/g, "/");
       return pagefind;
     };
 
+    const ensureFallbackIndex = async () => {
+      if (fallbackIndex || fallbackFailed) return fallbackIndex;
+      try {
+        const res = await fetch(searchJsonUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        fallbackIndex = Array.isArray(data) ? data : [];
+      } catch {
+        fallbackFailed = true;
+        fallbackIndex = null;
+      }
+      return fallbackIndex;
+    };
+
+    const searchFallback = async (query) => {
+      const idx = await ensureFallbackIndex();
+      if (!idx) return null;
+      const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+      const scored = [];
+      for (const item of idx) {
+        const title = String(item.title || "");
+        const group = String(item.group || "");
+        const excerpt = String(item.excerpt || "");
+        const hay = `${title} ${group} ${excerpt}`.toLowerCase();
+        if (!tokens.every((t) => hay.includes(t))) continue;
+        const lowerTitle = title.toLowerCase();
+        const score = tokens.reduce((acc, t) => acc + (lowerTitle.includes(t) ? 3 : 1), 0);
+        scored.push({
+          score,
+          url: item.url,
+          meta: { title: title || item.url },
+          excerpt,
+        });
+      }
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, 8);
+    };
+
     let timer = null;
     input.addEventListener("input", () => {
       clearTimeout(timer);
@@ -93,18 +135,23 @@ const pagefindJs = `${basePrefix}/pagefind/pagefind.js`.replace(/\/+/g, "/");
       timer = setTimeout(async () => {
         const pf = await ensurePagefind();
         box.textContent = "";
-        if (!pf) {
+        let results = null;
+        if (pf) {
+          const search = await pf.search(q);
+          results = await Promise.all((search.results || []).slice(0, 8).map((r) => r.data()));
+        } else {
+          results = await searchFallback(q);
+        }
+        if (results === null) {
           const msg = document.createElement("p");
           msg.className = "wt-docs-search-empty";
-          msg.textContent = "Search index unavailable. Run a production build to generate Pagefind.";
+          msg.textContent = "Search index unavailable. Run a production build to generate the search index.";
           box.appendChild(msg);
           box.hidden = false;
           input.setAttribute("aria-expanded", "true");
           status.textContent = msg.textContent;
           return;
         }
-        const search = await pf.search(q);
-        const results = await Promise.all((search.results || []).slice(0, 8).map((r) => r.data()));
         if (!results.length) {
           const msg = document.createElement("p");
           msg.className = "wt-docs-search-empty";

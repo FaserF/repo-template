@@ -16,7 +16,7 @@ import {
   convertGithubAlertsToHtml,
   convertMermaidFencesToHtml,
 } from "./ingest-docs-helper.mjs";
-import { buildDemo } from "./build-demo.mjs";
+import { buildDemo, extractDemoSubRoute } from "./build-demo.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.resolve(__dirname, "../schema/website.schema.json");
@@ -214,9 +214,9 @@ function main() {
     const demoBase = `${basePrefix}/demo`.replace(/\/+/g, "/");
     const subPrefixes = new Set();
     for (const rawRoute of demoMeta.routes || []) {
-      const cleanRoute = String(rawRoute || "").replace(/\/+/g, "/").replace(/\/$/, "");
-      if (!cleanRoute.startsWith(`${demoBase}/`)) continue;
-      const firstSeg = cleanRoute.slice(demoBase.length + 1).split("/")[0];
+      const relSub = extractDemoSubRoute(rawRoute, basePrefix);
+      if (!relSub || relSub.includes("..")) continue;
+      const firstSeg = relSub.split("/")[0];
       if (!firstSeg || firstSeg.includes(".") || firstSeg === "assets") continue;
       subPrefixes.add(`${demoBase}/${firstSeg}`);
     }

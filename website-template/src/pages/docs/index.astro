@@ -1,19 +1,15 @@
 ---
 import { getCollection, render } from "astro:content";
 import WebsiteLayout from "../../layouts/WebsiteLayout.astro";
-import DocsSearch from "../../components/DocsSearch.astro";
+import DocsSidebar from "../../components/DocsSidebar.astro";
 import DocsEnhancements from "../../components/DocsEnhancements.astro";
 import { loadWebsiteConfig } from "../../lib/config";
 import "../../styles/docs.css";
+import "../../styles/plugins.css";
 
 const cfg = loadWebsiteConfig();
 const base = cfg.site.basePrefix || "";
 const pages = cfg.docs.pages || [];
-const groups = new Map<string, typeof pages>();
-for (const p of pages) {
-  if (!groups.has(p.group)) groups.set(p.group, []);
-  groups.get(p.group)!.push(p);
-}
 
 const entries = await getCollection("docs");
 const indexEntry = entries.find((e) => e.id === "index" || e.id.toLowerCase() === "index");
@@ -24,38 +20,7 @@ const headings = rendered?.headings?.filter((h) => h.depth >= 2 && h.depth <= 3)
 
 <WebsiteLayout title={`${cfg.docs.title} · ${cfg.site.title}`} description={`Documentation for ${cfg.site.title}`}>
   <div class="wt-docs-layout">
-    <aside class="wt-docs-sidebar" aria-label="Documentation navigation">
-      <button
-        type="button"
-        class="wt-docs-mobile-toggle"
-        aria-expanded="false"
-        aria-controls="wt-docs-sidebar-body"
-        data-wt-sidebar-toggle
-      >
-        Docs Menu
-      </button>
-      <div class="wt-docs-sidebar-body" id="wt-docs-sidebar-body">
-        <DocsSearch basePrefix={base} />
-        {[...groups.entries()].map(([group, items]) => (
-          <div>
-            <div class="wt-docs-group">{group}</div>
-            <ul class="wt-docs-nav-list">
-              {items.map((item) => (
-                <li>
-                  <a
-                    class={`wt-docs-nav-link ${item.slug === "index" ? "is-active" : ""}`}
-                    href={item.url}
-                    aria-current={item.slug === "index" ? "page" : undefined}
-                  >
-                    {item.title}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </aside>
+    <DocsSidebar basePrefix={base} pages={pages} currentSlug="index" />
 
     <article class="wt-docs-article" data-pagefind-body>
       <h1>{indexEntry?.data.title || cfg.docs.title}</h1>
@@ -82,15 +47,6 @@ const headings = rendered?.headings?.filter((h) => h.depth >= 2 && h.depth <= 3)
 
 <script is:inline>
   (() => {
-    const toggle = document.querySelector("[data-wt-sidebar-toggle]");
-    const body = document.getElementById("wt-docs-sidebar-body");
-    if (toggle && body && toggle.getAttribute("data-bound") !== "1") {
-      toggle.setAttribute("data-bound", "1");
-      toggle.addEventListener("click", () => {
-        const open = body.classList.toggle("is-open");
-        toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      });
-    }
     const tocLinks = [...document.querySelectorAll("[data-toc-link]")];
     if (tocLinks.length && "IntersectionObserver" in window) {
       const bySlug = new Map(tocLinks.map((a) => [a.getAttribute("data-toc-link"), a]));

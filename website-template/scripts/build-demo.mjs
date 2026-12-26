@@ -34,6 +34,21 @@ function injectRuntimeScript(htmlPath, basePrefix, fixtureJson) {
   fs.writeFileSync(htmlPath, html, "utf-8");
 }
 
+export function extractDemoSubRoute(rawRoute, basePrefix = "") {
+  const normalizedBase = String(basePrefix || "").replace(/\/+$/, "");
+  const cleanRoute = `/${String(rawRoute || "").trim().replace(/^\/+/, "")}`
+    .replace(/\/+/g, "/")
+    .replace(/\/$/, "");
+  const candidates = normalizedBase ? [`${normalizedBase}/demo/`, "/demo/"] : ["/demo/"];
+  for (const prefix of candidates) {
+    const normPrefix = prefix.replace(/\/+/g, "/");
+    if (cleanRoute.startsWith(normPrefix)) {
+      return cleanRoute.slice(normPrefix.length).replace(/^\/+|\/+$/g, "");
+    }
+  }
+  return "";
+}
+
 export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
   if (!demoCfg || demoCfg.enabled !== true) return null;
   const demoOut = path.join(publicDest, "demo");
@@ -91,20 +106,25 @@ export function buildDemo({ sourceDir, publicDest, demoCfg, basePrefix }) {
 
   injectRuntimeScript(path.join(demoOut, "index.html"), basePrefix, fixtureData);
 
-  const routes = demoCfg.routes?.length ? demoCfg.routes : ["/demo/"];
+  const rawRoutes = demoCfg.routes?.length ? demoCfg.routes : ["/demo/"];
+  const normalizedRoutes = [];
+  const seenRoutes = new Set();
   const demoIndex = path.join(demoOut, "index.html");
-  if (fs.existsSync(demoIndex) && mode !== "ha-panel") {
-    const demoBase = `${basePrefix}/demo`.replace(/\/+/g, "/");
-    for (const rawRoute of routes) {
-      const cleanRoute = String(rawRoute || "").replace(/\/+/g, "/").replace(/\/$/, "");
-      if (!cleanRoute.startsWith(`${demoBase}/`)) continue;
-      const relSub = cleanRoute.slice(demoBase.length + 1).replace(/^\/+|\/+$/g, "");
+  for (const rawRoute of rawRoutes) {
+    const relSub = extractDemoSubRoute(rawRoute, basePrefix);
+    const normRoute = relSub ? `/demo/${relSub}/` : "/demo/";
+    if (!seenRoutes.has(normRoute)) {
+      seenRoutes.add(normRoute);
+      normalizedRoutes.push(normRoute);
+    }
+    if (fs.existsSync(demoIndex) && mode !== "ha-panel") {
       if (!relSub || relSub.includes("..") || relSub.endsWith(".html")) continue;
       const routeDir = path.join(demoOut, relSub);
       fs.mkdirSync(routeDir, { recursive: true });
       fs.copyFileSync(demoIndex, path.join(routeDir, "index.html"));
     }
   }
+  const routes = normalizedRoutes.length ? normalizedRoutes : ["/demo/"];
 
   const manifest = {
     mode,

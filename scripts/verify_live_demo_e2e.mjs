@@ -79,13 +79,95 @@ const viewports = [
 const errors = [];
 
 const routes = manifest.discovered_routes?.length ? manifest.discovered_routes : ["/demo/"];
+const interactiveSelectors = Array.isArray(manifest.interactive_selectors) ? manifest.interactive_selectors : [];
+
+async function exerciseInteractiveSelectors(page, vpName, fullPath) {
+  for (const entry of interactiveSelectors) {
+    const selector = typeof entry === "string" ? entry : entry?.selector;
+    const optional = typeof entry === "object" && Boolean(entry?.optional);
+    if (!selector) continue;
+
+    // Expand collapsed mobile demo bar before interacting with bar controls.
+    if (vpName === "mobile" && /^#faserf-demo-(?:reset|api)-btn$/.test(selector)) {
+      const collapsedToggle = page.locator("#faserf-demo-bar[data-collapsed='true'] #faserf-demo-toggle-btn").first();
+      if ((await collapsedToggle.count()) > 0 && (await collapsedToggle.isVisible())) {
+        await collapsedToggle.click({ timeout: 5000 });
+        await page.waitForTimeout(100);
+      }
+    }
+
+    const loc = page.locator(selector).first();
+    const count = await loc.count();
+    if (count === 0) {
+      if (!optional) errors.push(`[${vpName}] Missing interactive selector "${selector}" on ${fullPath}`);
+      continue;
+    }
+
+    const visible = await loc.isVisible().catch(() => false);
+    if (!visible) {
+      if (!optional) errors.push(`[${vpName}] Hidden interactive selector "${selector}" on ${fullPath}`);
+      continue;
+    }
+
+    const disabled = await loc.isDisabled().catch(() => false);
+    if (disabled) {
+      errors.push(`[${vpName}] Disabled interactive selector "${selector}" on ${fullPath}`);
+      continue;
+    }
+
+    try {
+      if (selector === "#faserf-demo-reset-btn") {
+        await Promise.all([
+          page.waitForNavigation({ waitUntil: "networkidle", timeout: 5000 }).catch(() => null),
+          loc.click({ timeout: 5000 }),
+        ]);
+        await page.waitForTimeout(200);
+        const barStillPresent = (await page.locator("#faserf-demo-bar").count()) > 0;
+        if (!barStillPresent) {
+          errors.push(`[${vpName}] #faserf-demo-bar missing after reset click on ${fullPath}`);
+        }
+      } else {
+        await loc.click({ timeout: 5000 });
+        await page.waitForTimeout(150);
+      }
+
+      if (typeof entry === "object" && entry.assertVisible) {
+        const targetVisible = await page.locator(entry.assertVisible).first().isVisible().catch(() => false);
+        if (!targetVisible) {
+          errors.push(`[${vpName}] Expected "${entry.assertVisible}" visible after clicking "${selector}" on ${fullPath}`);
+        }
+      }
+      if (typeof entry === "object" && entry.assertText) {
+        const bodyText = await page.evaluate(() => document.body?.innerText || "");
+        if (!bodyText.includes(entry.assertText)) {
+          errors.push(`[${vpName}] Expected text "${entry.assertText}" after clicking "${selector}" on ${fullPath}`);
+        }
+      }
+
+      const postLeak = await page.evaluate(() => {
+        const bodyText = document.body?.innerText || "";
+        return /\b(?:undefined|NaN|Invalid Date)\b|\[object Object\]/.test(bodyText);
+      });
+      if (postLeak) {
+        errors.push(`[${vpName}] Raw JS leak detected after clicking "${selector}" on ${fullPath}`);
+      }
+    } catch (err) {
+      errors.push(`[${vpName}] Click failed for "${selector}" on ${fullPath}: ${err?.message || err}`);
+    }
+  }
+}
+
 for (const vp of viewports) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: "dark" });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`[${vp.name}] pageerror: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") errors.push(`[${vp.name}] console.error: ${m.text()}`); });
   for (const route of routes) {
-    const fullPath = `${basePrefix}${route.startsWith("/") ? route : `/${route}`}`.replace(/\/+/g, "/");
+    const normalizedRoute = route.startsWith("/") ? route : `/${route}`;
+    const fullPath = (basePrefix && normalizedRoute.startsWith(`${basePrefix}/`)
+      ? normalizedRoute
+      : `${basePrefix}${normalizedRoute}`
+    ).replace(/\/+/g, "/");
     const resp = await page.goto(`${origin}${fullPath}`, { waitUntil: "networkidle" });
     if (!resp || resp.status() >= 400) errors.push(`[${vp.name}] HTTP ${resp?.status() || "err"} on ${fullPath}`);
     await page.waitForTimeout(250);
@@ -116,6 +198,9 @@ for (const vp of viewports) {
       const axe = await new AxeBuilder({ page }).analyze();
       const serious = axe.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
       if (serious.length) errors.push(`[${vp.name}] Axe (${fullPath}): ${serious.map((v) => `${v.id}(${(v.nodes?.[0]?.target || []).join(" ")})`).join(", ")}`);
+    }
+    if (interactiveSelectors.length > 0) {
+      await exerciseInteractiveSelectors(page, vp.name, fullPath);
     }
   }
   await ctx.close();

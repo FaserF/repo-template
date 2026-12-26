@@ -1,0 +1,115 @@
+---
+import DocsSearch from "./DocsSearch.astro";
+
+export interface DocPageItem {
+  slug: string;
+  title: string;
+  group: string;
+  url: string;
+  order: number;
+}
+
+export interface Props {
+  basePrefix?: string;
+  pages: DocPageItem[];
+  currentSlug: string;
+}
+
+const { basePrefix = "", pages = [], currentSlug } = Astro.props;
+const groups = new Map<string, DocPageItem[]>();
+for (const p of pages) {
+  if (!groups.has(p.group)) groups.set(p.group, []);
+  groups.get(p.group)!.push(p);
+}
+---
+
+<aside class="wt-docs-sidebar" aria-label="Documentation navigation">
+  <button
+    type="button"
+    class="wt-docs-mobile-toggle"
+    aria-expanded="false"
+    aria-controls="wt-docs-sidebar-body"
+    data-wt-sidebar-toggle
+  >
+    Docs Menu
+  </button>
+  <div class="wt-docs-sidebar-body" id="wt-docs-sidebar-body">
+    <DocsSearch basePrefix={basePrefix} />
+    {[...groups.entries()].map(([group, items]) => {
+      const isPluginsGroup = group.toLowerCase() === "plugins";
+      const dirItem = isPluginsGroup ? items.find((item) => item.slug === "plugins") : null;
+      const listItems = dirItem ? items.filter((item) => item.slug !== "plugins") : items;
+      const shouldCollapse = isPluginsGroup && listItems.length > 0;
+      const isOpen = listItems.some((item) => item.slug === currentSlug);
+
+      return shouldCollapse ? (
+        <div class="wt-docs-group-wrap">
+          <div class="wt-docs-group">{group}</div>
+          {dirItem && (
+            <ul class="wt-docs-nav-list">
+              <li>
+                <a
+                  class={`wt-docs-nav-link ${dirItem.slug === currentSlug ? "is-active" : ""}`}
+                  href={dirItem.url}
+                  aria-current={dirItem.slug === currentSlug ? "page" : undefined}
+                >
+                  {dirItem.title}
+                </a>
+              </li>
+            </ul>
+          )}
+          <details class="wt-docs-group-details" open={isOpen ? true : undefined}>
+            <summary class="wt-docs-group-summary">
+              <span>All {group}</span>
+              <span class="wt-docs-group-count">{listItems.length}</span>
+            </summary>
+            <ul class="wt-docs-nav-list wt-docs-nav-list--nested">
+              {listItems.map((item) => (
+                <li>
+                  <a
+                    class={`wt-docs-nav-link ${item.slug === currentSlug ? "is-active" : ""}`}
+                    href={item.url}
+                    aria-current={item.slug === currentSlug ? "page" : undefined}
+                  >
+                    {item.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      ) : (
+        <div>
+          <div class="wt-docs-group">{group}</div>
+          <ul class="wt-docs-nav-list">
+            {items.map((item) => (
+              <li>
+                <a
+                  class={`wt-docs-nav-link ${item.slug === currentSlug ? "is-active" : ""}`}
+                  href={item.url}
+                  aria-current={item.slug === currentSlug ? "page" : undefined}
+                >
+                  {item.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    })}
+  </div>
+</aside>
+
+<script is:inline>
+  (() => {
+    const toggle = document.querySelector("[data-wt-sidebar-toggle]");
+    const body = document.getElementById("wt-docs-sidebar-body");
+    if (toggle && body && toggle.getAttribute("data-bound") !== "1") {
+      toggle.setAttribute("data-bound", "1");
+      toggle.addEventListener("click", () => {
+        const open = body.classList.toggle("is-open");
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      });
+    }
+  })();
+</script>

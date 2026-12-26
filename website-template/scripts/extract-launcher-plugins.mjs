@@ -258,7 +258,9 @@ export function extractLauncherPlugins(sourceDir, docsDest, publicDest, basePref
   }
 
   if (!results.length) return [];
-  results.unshift(writePage(docsDest, "plugins/index", "Plugins Directory", buildDirectoryIndex(catalog, basePrefix), "Plugins", 39));
+  const dirEntry = writePage(docsDest, "plugins/index", "Plugins Directory", buildDirectoryIndex(catalog, basePrefix), "Plugins", 39);
+  dirEntry.slug = "plugins";
+  results.unshift(dirEntry);
   if (publicDest) {
     const catalogOut = path.join(publicDest, "demo", "plugins-catalog.json");
     fs.mkdirSync(path.dirname(catalogOut), { recursive: true });

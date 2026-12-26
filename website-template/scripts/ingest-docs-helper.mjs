@@ -63,6 +63,17 @@ export function ingestWebsiteDocs({
   const pages = [];
   const searchIndex = [];
 
+  const pluginRepoPath = path.join(sourceDir, "plugins", "repository.json");
+  let hasPluginRepo = false;
+  if (fs.existsSync(pluginRepoPath)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(pluginRepoPath, "utf-8").replace(/^\uFEFF/, ""));
+      hasPluginRepo = Array.isArray(parsed?.plugins) && parsed.plugins.length > 0;
+    } catch {
+      hasPluginRepo = false;
+    }
+  }
+
   const copyDocAsset = (absPath, relFromDocs) => {
     const dest = path.join(publicDest, "docs-assets", relFromDocs);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
@@ -79,14 +90,23 @@ export function ingestWebsiteDocs({
       else if (/\.(?:md|mdx)$/i.test(rel)) mdSet.add(rel);
     }
 
-    const validSlugs = new Set([...mdSet].map(slugFromRel));
+    const resolveDocSlug = (relPath) => {
+      const s = slugFromRel(relPath);
+      if (hasPluginRepo && s === "plugins") return "plugins-overview";
+      return s;
+    };
+
+    const validSlugs = new Set([...mdSet].map(resolveDocSlug));
     const cleanRepo = String(repoUrl || "").replace(/\/+$/, "");
 
     for (const rel of [...mdSet].sort()) {
       const srcPath = path.join(docsSrc, rel);
       const raw = fs.readFileSync(srcPath, "utf-8");
       const { data, body: rawBody } = splitFrontmatter(raw);
-      const title = deriveTitle(srcPath, data, rawBody);
+      const rawSlug = slugFromRel(rel);
+      const isRemappedPluginsOverview = hasPluginRepo && rawSlug === "plugins";
+      const slug = isRemappedPluginsOverview ? "plugins-overview" : rawSlug;
+      const title = isRemappedPluginsOverview ? "Plugins Overview" : deriveTitle(srcPath, data, rawBody);
       let body = stripLeadingDuplicateH1(rawBody, title, { stripAny: true });
       body = convertGithubAlertsToHtml(body);
       body = convertMermaidFencesToHtml(body);
@@ -109,7 +129,7 @@ export function ingestWebsiteDocs({
         }
         if (isImg) return `${pre}${basePrefix}/docs-assets/${resolved}${post}`.replace(/\/+/g, "/");
         if (/\.(?:md|mdx)$/i.test(resolved)) {
-          const s = slugFromRel(resolved);
+          const s = resolveDocSlug(resolved);
           if (validSlugs.has(s)) {
             const href = s === "index" ? `${basePrefix}/docs/` : `${basePrefix}/docs/${s}/`;
             return `${pre}${href.replace(/\/+/g, "/")}${anchor}${post}`;
@@ -118,17 +138,23 @@ export function ingestWebsiteDocs({
         return match;
       });
 
-      const slug = slugFromRel(rel);
-      const group = rel.includes("/")
-        ? rel.split("/")[0].replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-        : "General";
+      const group = isRemappedPluginsOverview
+        ? "Plugins"
+        : rel.includes("/")
+          ? rel.split("/")[0].replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+          : "General";
       const fmObj = {
         title,
         ...(data.description ? { description: String(data.description) } : {}),
         group,
-        ...(Number.isFinite(Number(data.nav_order)) ? { order: Number(data.nav_order) } : {}),
+        ...(Number.isFinite(Number(data.nav_order))
+          ? { order: Number(data.nav_order) }
+          : isRemappedPluginsOverview
+            ? { order: 38 }
+            : {}),
       };
-      const outFile = path.join(docsDest, rel.replace(/\.mdx$/i, ".md"));
+      const outRel = isRemappedPluginsOverview ? "plugins-overview.md" : rel.replace(/\.mdx$/i, ".md");
+      const outFile = path.join(docsDest, outRel);
       fs.mkdirSync(path.dirname(outFile), { recursive: true });
       fs.writeFileSync(outFile, `---\n${yaml.dump(fmObj).trim()}\n---\n\n${body.trimStart()}\n`, "utf-8");
 

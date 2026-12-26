@@ -1,0 +1,71 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import { getCollection, render } from "astro:content";
+import WebsiteLayout from "../../../layouts/WebsiteLayout.astro";
+import DocsSidebar from "../../../components/DocsSidebar.astro";
+import DocsEnhancements from "../../../components/DocsEnhancements.astro";
+import PluginsDirectory, { type PluginCatalogItem } from "../../../components/PluginsDirectory.astro";
+import { loadWebsiteConfig } from "../../../lib/config";
+import "../../../styles/docs.css";
+import "../../../styles/plugins.css";
+
+const cfg = loadWebsiteConfig();
+const base = cfg.site.basePrefix || "";
+const pages = cfg.docs.pages || [];
+
+const catalogPath = path.resolve(process.cwd(), "public", "demo", "plugins-catalog.json");
+let catalog: PluginCatalogItem[] = [];
+if (fs.existsSync(catalogPath)) {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(catalogPath, "utf-8").replace(/^\uFEFF/, ""));
+    if (Array.isArray(parsed)) catalog = parsed;
+  } catch {
+    catalog = [];
+  }
+}
+
+let fallbackEntry: any = null;
+let FallbackContent: any = null;
+if (catalog.length === 0) {
+  const entries = await getCollection("docs");
+  fallbackEntry = entries.find((entry) => {
+    const normalized = entry.id.replace(/\/index$/i, "").toLowerCase();
+    return normalized === "plugins";
+  }) || null;
+  if (fallbackEntry) {
+    const rendered = await render(fallbackEntry);
+    FallbackContent = rendered.Content;
+  }
+}
+
+const pageTitle = catalog.length > 0
+  ? "Plugins Directory"
+  : fallbackEntry?.data.title || "Plugins Directory";
+const pageDesc = fallbackEntry?.data.description || `Browse available plugins for ${cfg.site.title}.`;
+---
+
+<WebsiteLayout title={`${pageTitle} · ${cfg.site.title}`} description={pageDesc}>
+  <div class="wt-docs-layout">
+    <DocsSidebar basePrefix={base} pages={pages} currentSlug="plugins" />
+
+    <article class="wt-docs-article" data-pagefind-body>
+      <h1>{pageTitle}</h1>
+      {catalog.length > 0 ? (
+        <PluginsDirectory basePrefix={base} catalog={catalog} />
+      ) : FallbackContent ? (
+        <FallbackContent />
+      ) : (
+        <PluginsDirectory basePrefix={base} catalog={[]} />
+      )}
+    </article>
+
+    <aside class="wt-docs-toc" aria-label="On this page">
+      <div class="wt-docs-group">Overview</div>
+      <p style="font-size:var(--faserf-text-xs);color:var(--faserf-text-subtle);margin:0;">
+        {catalog.length > 0 ? `${catalog.length} plugin(s)` : `${pages.length} page(s)`}
+      </p>
+    </aside>
+  </div>
+  <DocsEnhancements />
+</WebsiteLayout>
