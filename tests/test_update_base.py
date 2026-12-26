@@ -455,3 +455,31 @@ async def test_self_update_legacy_hacs_storage(tmp_path: Path) -> None:
     )
     assert res is False
     assert added == []
+
+
+@pytest.mark.asyncio
+async def test_async_load_component_manifest_uses_executor_and_cache(tmp_path: Path) -> None:
+    from faserf_ha_templates.self_update_base import (
+        _MANIFEST_CACHE,
+        async_load_component_manifest,
+    )
+
+    comp = tmp_path / "cached_dom"
+    comp.mkdir()
+    (comp / "manifest.json").write_text(json.dumps({"domain": "cached_dom", "version": "1.2.3"}), encoding="utf-8")
+    _MANIFEST_CACHE.pop(comp.resolve(), None)
+
+    calls: list[str] = []
+
+    async def _fake_exec(fn, *args):
+        calls.append(fn.__name__)
+        return fn(*args)
+
+    hass = MagicMock()
+    hass.async_add_executor_job = _fake_exec
+
+    first = await async_load_component_manifest(hass, comp)
+    second = await async_load_component_manifest(hass, comp)
+    assert first == {"domain": "cached_dom", "version": "1.2.3"}
+    assert second == first
+    assert calls == ["load_component_manifest"]
