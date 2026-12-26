@@ -13,7 +13,13 @@ import android.content.Context
 class PrivateDnsController(
     private val backend: PrivateDnsBackend,
     val store: PrivateDnsStore,
+    private val clockMs: () -> Long = System::currentTimeMillis,
 ) {
+    private var lastAutoApplied: Pair<PrivateDnsMode, String>? = null
+    private var lastSeenBoundary: String? = null
+    private var manualOverrideBoundary: String? = null
+    private var manualOverrideUntilMs: Long = 0L
+
     fun adbGrantCommand(): String =
         "adb shell pm grant ${backend.packageName} android.permission.WRITE_SECURE_SETTINGS"
 
@@ -23,7 +29,16 @@ class PrivateDnsController(
         elevationTier = backend.detectElevationTier(),
     )
 
-    fun setMode(mode: PrivateDnsMode, hostname: String = ""): PrivateDnsApplyResult {
+    fun setMode(mode: PrivateDnsMode, hostname: String = ""): PrivateDnsApplyResult =
+        setModeInternal(mode, hostname, isAutoRule = false)
+
+    fun clearManualOverride() {
+        manualOverrideBoundary = null
+        manualOverrideUntilMs = 0L
+        lastAutoApplied = null
+    }
+
+    private fun setModeInternal(mode: PrivateDnsMode, hostname: String, isAutoRule: Boolean): PrivateDnsApplyResult {
         val cleanHost = hostname.trim().lowercase()
         if (mode == PrivateDnsMode.HOSTNAME && !DnsProviderProfile.isValidHostname(cleanHost)) {
             return PrivateDnsApplyResult.Failure("Invalid DNS-over-TLS hostname: $hostname")
@@ -45,10 +60,16 @@ class PrivateDnsController(
         if (modeRes.isFailure) {
             return PrivateDnsApplyResult.Failure(modeRes.exceptionOrNull()?.message ?: "Failed setting DNS mode")
         }
+        val appliedHost = if (mode == PrivateDnsMode.HOSTNAME) cleanHost else backend.readHostname()
+        if (!isAutoRule) {
+            manualOverrideBoundary = lastSeenBoundary ?: ""
+            manualOverrideUntilMs = clockMs() + MANUAL_OVERRIDE_COOLDOWN_MS
+            lastAutoApplied = null
+        }
         return PrivateDnsApplyResult.Success(
             PrivateDnsState(
                 mode = mode,
-                hostname = if (mode == PrivateDnsMode.HOSTNAME) cleanHost else backend.readHostname(),
+                hostname = appliedHost,
                 elevationTier = tier,
             ),
         )
@@ -96,17 +117,46 @@ class PrivateDnsController(
         isMobileData: Boolean = false,
         isTailscaleConnected: Boolean = false,
     ): PrivateDnsApplyResult? {
-        val matched = findMatchingRule(wifiSsid, isMobileData, isTailscaleConnected) ?: return null
+        val boundary = "$wifiSsid|$isMobileData|$isTailscaleConnected"
+        val nowMs = clockMs()
         val current = currentState()
+        val curPair = current.mode to (if (current.mode == PrivateDnsMode.HOSTNAME) current.hostname.lowercase() else "")
+
+        // Detect external OS/QS toggle on the same network boundary -> hold manual override.
+        if (lastAutoApplied != null && lastSeenBoundary == boundary && curPair != lastAutoApplied) {
+            manualOverrideBoundary = boundary
+            manualOverrideUntilMs = nowMs + MANUAL_OVERRIDE_COOLDOWN_MS
+            lastAutoApplied = null
+            return null
+        }
+
+        if (manualOverrideBoundary != null) {
+            if (manualOverrideBoundary == boundary && nowMs < manualOverrideUntilMs) {
+                return null
+            }
+            manualOverrideBoundary = null
+            manualOverrideUntilMs = 0L
+        }
+
+        lastSeenBoundary = boundary
+        val matched = findMatchingRule(wifiSsid, isMobileData, isTailscaleConnected) ?: return null
+        val targetHost = if (matched.targetMode == PrivateDnsMode.HOSTNAME) matched.targetHostname.lowercase() else ""
         if (current.mode == matched.targetMode &&
-            (matched.targetMode != PrivateDnsMode.HOSTNAME || current.hostname.equals(matched.targetHostname, ignoreCase = true))
+            (matched.targetMode != PrivateDnsMode.HOSTNAME || current.hostname.equals(targetHost, ignoreCase = true))
         ) {
+            lastAutoApplied = matched.targetMode to targetHost
             return PrivateDnsApplyResult.Success(current)
         }
-        return setMode(matched.targetMode, matched.targetHostname)
+        val res = setModeInternal(matched.targetMode, matched.targetHostname, isAutoRule = true)
+        if (res is PrivateDnsApplyResult.Success) {
+            lastAutoApplied = matched.targetMode to targetHost
+        }
+        return res
     }
 
     companion object {
+        const val MANUAL_OVERRIDE_COOLDOWN_MS: Long = 4L * 3_600_000L
+
         fun create(context: Context): PrivateDnsController =
             PrivateDnsController(
                 backend = AndroidPrivateDnsBackend(context),

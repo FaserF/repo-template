@@ -11,11 +11,13 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import de.faserf.notify.eyecare.CircadianTargetState
+import de.faserf.notify.eyecare.ManualOverrideGuard
 
 data class EyeCareDriverStatus(
     val mode: String,
@@ -44,7 +46,9 @@ class HybridEyeCareDriver(
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
     private val windowManager = appContext.getSystemService(WindowManager::class.java)
+    private val powerManager = appContext.getSystemService(PowerManager::class.java)
     private val hardwareColorDriver = TvHardwareColorDriver(privilegedShellExecutor)
+    private val overrideGuard = ManualOverrideGuard()
     private var overlayView: View? = null
     private var overlayAnimator: ValueAnimator? = null
     private var lastAppliedArgb: Int = 0
@@ -56,8 +60,10 @@ class HybridEyeCareDriver(
     private var origNightTemp: Int? = null
     private var origReduceBright: Int? = null
     private var origReduceBrightLevel: Int? = null
-    private var origDaltonizerEnabled: Int? = null
     private var origDaltonizerMode: Int? = null
+    private var weEnabledNight: Boolean = false
+    private var weEnabledDim: Boolean = false
+    private var weEnabledGrayscale: Boolean = false
     private var lastDriverMode: String = "idle"
     private var lastStatus = EyeCareDriverStatus(
         mode = "idle",
@@ -77,6 +83,20 @@ class HybridEyeCareDriver(
         appContext.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
     fun canDrawOverlay(): Boolean = Settings.canDrawOverlays(appContext)
+
+    /** Returns `true` when Android Battery Saver owns display power/color settings. */
+    fun isBatterySaverActive(): Boolean {
+        val pmSave = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
+        val globalSave = runCatching { Settings.Global.getInt(appContext.contentResolver, KEY_LOW_POWER, 0) == 1 }.getOrDefault(false)
+        return pmSave || globalSave
+    }
+
+    /** Explicitly clears manual override holds (e.g. when the user toggles EyeCare back on). */
+    fun clearManualOverrides() {
+        overrideGuard.clearOverride(CH_NIGHT_DISPLAY)
+        overrideGuard.clearOverride(CH_EXTRA_DIM)
+        overrideGuard.clearOverride(CH_GRAYSCALE)
+    }
 
     fun hasNativeNightDisplay(): Boolean {
         val res = appContext.resources
@@ -109,6 +129,25 @@ class HybridEyeCareDriver(
         val canOverlay = canDrawOverlay()
         val nativeAvailable = hasNativeNightDisplay()
         val useHardware = nativeAvailable && canSecure
+
+        // Hands-off while Android Battery Saver (low_power=1) owns the display.
+        if (isBatterySaverActive()) {
+            removeOverlay()
+            if (hardwareColorDriver.isActive) hardwareColorDriver.reset()
+            lastDriverMode = "battery_saver_yield"
+            lastStatus = EyeCareDriverStatus(
+                mode = lastDriverMode,
+                active = false,
+                kelvin = 6500,
+                extraDimPct = 0,
+                grayscaleActive = false,
+                overlayAttached = false,
+                hasWriteSecureSettings = canSecure,
+                hasOverlayPermission = canOverlay,
+                hasNativeNightDisplay = nativeAvailable,
+            )
+            return
+        }
 
         if (!state.active) {
             removeOverlay()
@@ -179,48 +218,92 @@ class HybridEyeCareDriver(
 
     private fun applyHardware(state: CircadianTargetState): Boolean {
         val cr = appContext.contentResolver
+        val boundary = state.stageLabel
+        val nowMs = System.currentTimeMillis()
         if (!hardwareSnapshotTaken) {
             origNightActivated = getSecureInt(cr, KEY_NIGHT_DISPLAY_ACTIVATED)
             origNightTemp = getSecureInt(cr, KEY_NIGHT_DISPLAY_TEMP)
             origReduceBright = getSecureInt(cr, KEY_REDUCE_BRIGHT_ACTIVATED)
             origReduceBrightLevel = getSecureInt(cr, KEY_REDUCE_BRIGHT_LEVEL)
-            origDaltonizerEnabled = getSecureInt(cr, KEY_DALTONIZER_ENABLED)
             origDaltonizerMode = getSecureInt(cr, KEY_DALTONIZER_MODE)
             hardwareSnapshotTaken = true
         }
-        runCatching {
-            Settings.Secure.putInt(cr, KEY_NIGHT_DISPLAY_ACTIVATED, 1)
-            Settings.Secure.putInt(cr, KEY_NIGHT_DISPLAY_TEMP, state.kelvin.coerceIn(1800, 6500))
-        }
-        runCatching {
-            val dimActive = state.extraDimFraction >= 0.03f
-            Settings.Secure.putInt(cr, KEY_REDUCE_BRIGHT_ACTIVATED, if (dimActive) 1 else 0)
-            if (dimActive) {
-                val level = (state.extraDimFraction * 100f).toInt().coerceIn(10, 70)
-                Settings.Secure.putInt(cr, KEY_REDUCE_BRIGHT_LEVEL, level)
+        val curNight = getSecureInt(cr, KEY_NIGHT_DISPLAY_ACTIVATED)?.toString()
+        if (!overrideGuard.shouldYieldToManual(CH_NIGHT_DISPLAY, curNight, boundary, nowMs)) {
+            runCatching {
+                Settings.Secure.putInt(cr, KEY_NIGHT_DISPLAY_ACTIVATED, 1)
+                Settings.Secure.putInt(cr, KEY_NIGHT_DISPLAY_TEMP, state.kelvin.coerceIn(1800, 6500))
+                weEnabledNight = true
+                overrideGuard.recordAutomationWrite(CH_NIGHT_DISPLAY, "1", boundary)
             }
         }
+        val dimActive = state.extraDimFraction >= 0.03f
+        val targetDim = if (dimActive) "1" else "0"
+        val curDim = getSecureInt(cr, KEY_REDUCE_BRIGHT_ACTIVATED)?.toString()
+        if (!overrideGuard.shouldYieldToManual(CH_EXTRA_DIM, curDim, boundary, nowMs) && (dimActive || weEnabledDim)) {
+            runCatching {
+                Settings.Secure.putInt(cr, KEY_REDUCE_BRIGHT_ACTIVATED, if (dimActive) 1 else 0)
+                if (dimActive) {
+                    val level = (state.extraDimFraction * 100f).toInt().coerceIn(10, 70)
+                    Settings.Secure.putInt(cr, KEY_REDUCE_BRIGHT_LEVEL, level)
+                }
+                weEnabledDim = dimActive
+                overrideGuard.recordAutomationWrite(CH_EXTRA_DIM, targetDim, boundary)
+            }
+        }
+        // Only touch daltonizer when wind-down explicitly requests it or we previously enabled it.
+        var grayscaleApplied = false
         val wantGrayscale = state.grayscaleRequested
-        runCatching {
-            if (wantGrayscale) {
-                Settings.Secure.putInt(cr, KEY_DALTONIZER_MODE, 0)
-                Settings.Secure.putInt(cr, KEY_DALTONIZER_ENABLED, 1)
-            } else if (origDaltonizerEnabled != null) {
-                Settings.Secure.putInt(cr, KEY_DALTONIZER_ENABLED, origDaltonizerEnabled ?: 0)
-                origDaltonizerMode?.let { Settings.Secure.putInt(cr, KEY_DALTONIZER_MODE, it) }
+        if (wantGrayscale || weEnabledGrayscale) {
+            val curGray = getSecureInt(cr, KEY_DALTONIZER_ENABLED)?.toString()
+            if (!overrideGuard.shouldYieldToManual(CH_GRAYSCALE, curGray, boundary, nowMs)) {
+                runCatching {
+                    if (wantGrayscale) {
+                        Settings.Secure.putInt(cr, KEY_DALTONIZER_MODE, 0)
+                        Settings.Secure.putInt(cr, KEY_DALTONIZER_ENABLED, 1)
+                        weEnabledGrayscale = true
+                        grayscaleApplied = true
+                        overrideGuard.recordAutomationWrite(CH_GRAYSCALE, "1", boundary)
+                    } else {
+                        Settings.Secure.putInt(cr, KEY_DALTONIZER_ENABLED, 0)
+                        origDaltonizerMode?.let { Settings.Secure.putInt(cr, KEY_DALTONIZER_MODE, it) }
+                        weEnabledGrayscale = false
+                        overrideGuard.recordAutomationWrite(CH_GRAYSCALE, "0", boundary)
+                    }
+                }
             }
         }
-        return wantGrayscale
+        return grayscaleApplied
     }
 
     private fun restoreHardwareSnapshot() {
         val cr = appContext.contentResolver
-        runCatching { origNightActivated?.let { Settings.Secure.putInt(cr, KEY_NIGHT_DISPLAY_ACTIVATED, it) } }
-        runCatching { origNightTemp?.let { Settings.Secure.putInt(cr, KEY_NIGHT_DISPLAY_TEMP, it) } }
-        runCatching { origReduceBright?.let { Settings.Secure.putInt(cr, KEY_REDUCE_BRIGHT_ACTIVATED, it) } }
-        runCatching { origReduceBrightLevel?.let { Settings.Secure.putInt(cr, KEY_REDUCE_BRIGHT_LEVEL, it) } }
-        runCatching { origDaltonizerEnabled?.let { Settings.Secure.putInt(cr, KEY_DALTONIZER_ENABLED, it) } }
-        runCatching { origDaltonizerMode?.let { Settings.Secure.putInt(cr, KEY_DALTONIZER_MODE, it) } }
+        val nowMs = System.currentTimeMillis()
+        val boundary = "off"
+        if (weEnabledNight) {
+            val cur = getSecureInt(cr, KEY_NIGHT_DISPLAY_ACTIVATED)?.toString()
+            if (!overrideGuard.shouldYieldToManual(CH_NIGHT_DISPLAY, cur, boundary, nowMs)) {
+                runCatching { origNightActivated?.let { Settings.Secure.putInt(cr, KEY_NIGHT_DISPLAY_ACTIVATED, it) } }
+                runCatching { origNightTemp?.let { Settings.Secure.putInt(cr, KEY_NIGHT_DISPLAY_TEMP, it) } }
+            }
+            weEnabledNight = false
+        }
+        if (weEnabledDim) {
+            val cur = getSecureInt(cr, KEY_REDUCE_BRIGHT_ACTIVATED)?.toString()
+            if (!overrideGuard.shouldYieldToManual(CH_EXTRA_DIM, cur, boundary, nowMs)) {
+                runCatching { origReduceBright?.let { Settings.Secure.putInt(cr, KEY_REDUCE_BRIGHT_ACTIVATED, it) } }
+                runCatching { origReduceBrightLevel?.let { Settings.Secure.putInt(cr, KEY_REDUCE_BRIGHT_LEVEL, it) } }
+            }
+            weEnabledDim = false
+        }
+        if (weEnabledGrayscale) {
+            val cur = getSecureInt(cr, KEY_DALTONIZER_ENABLED)?.toString()
+            if (!overrideGuard.shouldYieldToManual(CH_GRAYSCALE, cur, boundary, nowMs)) {
+                runCatching { Settings.Secure.putInt(cr, KEY_DALTONIZER_ENABLED, 0) }
+                runCatching { origDaltonizerMode?.let { Settings.Secure.putInt(cr, KEY_DALTONIZER_MODE, it) } }
+            }
+            weEnabledGrayscale = false
+        }
         hardwareSnapshotTaken = false
     }
 
@@ -308,6 +391,10 @@ class HybridEyeCareDriver(
         private const val KEY_REDUCE_BRIGHT_LEVEL = "reduce_bright_colors_level"
         private const val KEY_DALTONIZER_ENABLED = "accessibility_display_daltonizer_enabled"
         private const val KEY_DALTONIZER_MODE = "accessibility_display_daltonizer"
+        private const val KEY_LOW_POWER = "low_power"
+        private const val CH_NIGHT_DISPLAY = "night_display"
+        private const val CH_EXTRA_DIM = "extra_dim"
+        private const val CH_GRAYSCALE = "grayscale"
 
         fun formatArgbHex(argb: Int): String = String.format("#%08X", argb)
         fun isTransparent(argb: Int): Boolean = Color.alpha(argb) == 0

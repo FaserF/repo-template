@@ -94,4 +94,49 @@ class PrivateDnsControllerTest {
         assertEquals(PrivateDnsMode.HOSTNAME, awayRes.state.mode)
         assertEquals("dns.quad9.net", awayRes.state.hostname)
     }
+
+    @Test
+    fun autoRulesYieldToManualOverrideUntilNetworkChangeOrCooldown() {
+        var nowMs = 10_000L
+        val backend = FakePrivateDnsBackend(mode = PrivateDnsMode.OPPORTUNISTIC)
+        val store = PrivateDnsStore(InMemoryPrivateDnsPrefs())
+        store.saveRules(
+            listOf(
+                DnsAutoRule(
+                    id = "r1",
+                    label = "Home Wi-Fi",
+                    condition = DnsRuleCondition.WIFI_SSID,
+                    ssidPattern = "HomeNet",
+                    targetMode = PrivateDnsMode.OFF,
+                ),
+            ),
+        )
+        val controller = PrivateDnsController(backend, store, clockMs = { nowMs })
+        val applied = controller.applyAutoRules(wifiSsid = "HomeNet") as PrivateDnsApplyResult.Success
+        assertEquals(PrivateDnsMode.OFF, applied.state.mode)
+
+        // Simulate external Quick Settings toggle back to HOSTNAME on same Wi-Fi
+        backend.mode = PrivateDnsMode.HOSTNAME
+        backend.hostname = "dns.quad9.net"
+        assertEquals(null, controller.applyAutoRules(wifiSsid = "HomeNet"))
+        assertEquals(PrivateDnsMode.HOSTNAME, backend.mode)
+
+        // Still yields before 4h cooldown expires
+        nowMs += 3L * 3_600_000L
+        assertEquals(null, controller.applyAutoRules(wifiSsid = "HomeNet"))
+
+        // Re-arms after cooldown expires
+        nowMs += 2L * 3_600_000L
+        val reapplied = controller.applyAutoRules(wifiSsid = "HomeNet") as PrivateDnsApplyResult.Success
+        assertEquals(PrivateDnsMode.OFF, reapplied.state.mode)
+
+        // Manual setMode also holds until network boundary changes
+        controller.setMode(PrivateDnsMode.OPPORTUNISTIC)
+        assertEquals(null, controller.applyAutoRules(wifiSsid = "HomeNet"))
+        assertEquals(PrivateDnsMode.OPPORTUNISTIC, backend.mode)
+        // Switching away and returning to HomeNet resets boundary and applies rule again
+        controller.applyAutoRules(wifiSsid = "OtherWifi")
+        val returned = controller.applyAutoRules(wifiSsid = "HomeNet") as PrivateDnsApplyResult.Success
+        assertEquals(PrivateDnsMode.OFF, returned.state.mode)
+    }
 }
