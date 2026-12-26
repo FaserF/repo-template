@@ -42,6 +42,7 @@ import de.faserf.tvremote.transport.RemoteKey
 import de.faserf.tvremote.transport.TransferProgress
 import de.faserf.tvremote.transport.TvFileEntry
 import de.faserf.tvremote.transport.TvVitals
+import de.faserf.tvremote.tweaks.TclTvState
 
 enum class TvRemoteTab(val label: String) {
     HUB("TV Hub"),
@@ -81,6 +82,7 @@ data class TvRemoteUiState(
     val sparkline: List<NetworkSample> = emptyList(),
     val hardwareFacts: TvHardwareFacts = TvHardwareFacts(),
     val shellOutput: String = "",
+    val tclState: TclTvState = TclTvState(supported = false),
 )
 
 data class TvRemoteCallbacks(
@@ -118,6 +120,9 @@ data class TvRemoteCallbacks(
     val onToggleCast: (Boolean, Boolean) -> Unit = { _, _ -> },
     val onMarkKeyMine: (AdbAuthorizedKey) -> Unit = {},
     val onRevokeOthers: () -> Unit = {},
+    val onToggleTclAudioOnly: () -> Unit = {},
+    val onSetTclAudioOutput: (String) -> Unit = {},
+    val onOpenTclSettings: (String) -> Unit = {},
 )
 
 internal val PhonePrimaryTabs = listOf(

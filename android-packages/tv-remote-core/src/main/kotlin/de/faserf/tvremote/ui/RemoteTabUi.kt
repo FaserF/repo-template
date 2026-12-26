@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -167,6 +168,41 @@ internal fun RemoteTabUi(
                 color = FaserfDarkColors.TextMuted,
                 fontSize = 11.sp,
             )
+        }
+
+        if (state.tclState.supported) {
+            GlassSurface(
+                tier = tier,
+                shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                fill = FaserfDarkColors.Surface2,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ControlIconButton(
+                        icon = Icons.Rounded.NightlightRound,
+                        label = stringResource(R.string.tvr_tcl_audio_only),
+                        tint = if (state.tclState.audioOnly) FaserfEcoAccents.App.accent else FaserfDarkColors.Text,
+                        onClick = callbacks.onToggleTclAudioOnly,
+                    )
+                    ControlIconButton(
+                        icon = Icons.Rounded.Tune,
+                        label = stringResource(R.string.tvr_tcl_settings),
+                        onClick = { callbacks.onOpenTclSettings("main") },
+                    )
+                    Text(
+                        text = state.tclState.audioOutput?.replace('_', ' ')?.uppercase() ?: "AUTO",
+                        color = FaserfDarkColors.TextMuted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
 
         RemoteNowPlayingBar(

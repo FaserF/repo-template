@@ -59,6 +59,7 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.designsystem.tokens.FaserfEcoAccents
 import de.faserf.tvremote.R
 import de.faserf.tvremote.tweaks.PrivateDnsPreset
+import de.faserf.tvremote.tweaks.TclAudioOutput
 import de.faserf.tvremote.tweaks.TvTweaksAndShell
 
 @Composable
@@ -181,6 +182,76 @@ private fun SystemAndVitalsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         TvVitalsExpressiveCard(state = state, tier = tier)
+
+        if (state.tclState.supported) {
+            GlassSurface(tier = tier, shape = RoundedCornerShape(TvRemoteDesignTokens.CardRadius), fill = FaserfDarkColors.Surface) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.Tune, contentDescription = null, tint = FaserfEcoAccents.App.accentTextDark, modifier = Modifier.size(20.dp))
+                            Text(stringResource(R.string.tvr_tcl_controls_title), color = FaserfDarkColors.Text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                        if (state.tclState.audioOnly) {
+                            Box(
+                                modifier = Modifier
+                                    .background(FaserfEcoAccents.App.accent.copy(alpha = 0.25f), RoundedCornerShape(TvRemoteDesignTokens.PillRadius))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Text(state.tclState.audioOnlyMode, color = FaserfEcoAccents.App.accentTextDark, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = callbacks.onToggleTclAudioOnly,
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.NightlightRound, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                stringResource(if (state.tclState.audioOnly) R.string.tvr_tcl_audio_only_on else R.string.tvr_tcl_audio_only),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { callbacks.onOpenTclSettings("main") },
+                            shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.tvr_tcl_settings), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    Text(stringResource(R.string.tvr_tcl_audio_output), color = FaserfDarkColors.TextMuted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        TclAudioOutput.entries.forEach { out ->
+                            val selected = state.tclState.audioOutput == out.id
+                            OutlinedButton(
+                                onClick = { callbacks.onSetTclAudioOutput(out.id) },
+                                shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                                colors = if (selected) ButtonDefaults.outlinedButtonColors(containerColor = FaserfEcoAccents.App.accent.copy(alpha = 0.22f)) else ButtonDefaults.outlinedButtonColors(),
+                            ) { Text(out.label, fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        listOf("quick" to "Quick", "picture" to "Picture", "sound" to "Sound", "live_tv" to "Live TV").forEach { (sec, lbl) ->
+                            OutlinedButton(
+                                onClick = { callbacks.onOpenTclSettings(sec) },
+                                shape = RoundedCornerShape(TvRemoteDesignTokens.PillRadius),
+                            ) { Text(lbl, fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                        }
+                    }
+                }
+            }
+        }
 
         GlassSurface(tier = tier, shape = RoundedCornerShape(TvRemoteDesignTokens.CardRadius), fill = FaserfDarkColors.Surface) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
