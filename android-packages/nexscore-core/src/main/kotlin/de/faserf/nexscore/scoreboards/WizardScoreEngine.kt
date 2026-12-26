@@ -10,6 +10,12 @@ enum class WizardScoringVariant {
     EXTREME,
 }
 
+enum class JesterTrumpRule {
+    NO_TRUMP,
+    FIRST_CARD_SUIT,
+    DEALER_CHOOSE,
+}
+
 data class WizardRound(
     val roundIndex: Int,
     val bids: Map<String, Int> = emptyMap(),
@@ -30,7 +36,27 @@ data class WizardGameState(
     val currentRoundBids: Map<String, Int> = emptyMap(),
     val startedAtIso: String? = null,
     val endedAtIso: String? = null,
-)
+    val ruleSticheDuertenNichtAufgehen: Boolean = false,
+    val jesterTrumpRules: JesterTrumpRule = JesterTrumpRule.NO_TRUMP,
+) {
+    /** Effective forbidden-bid rule (alias supporting both legacy and German flag names). */
+    val isForbiddenBidActive: Boolean
+        get() = cannotEqualRoundIndex || ruleSticheDuertenNichtAufgehen
+
+    /** Total number of rounds to play, honoring custom start/total overrides. */
+    fun effectiveTotalRounds(): Int {
+        val defaultTotal = if (playerIds.isNotEmpty()) 60 / playerIds.size else 10
+        val raw = customTotalRounds ?: defaultTotal
+        return maxOf(1, raw)
+    }
+
+    /** Ordered round hand-size sequence starting at [customStartRound]. */
+    fun roundSequence(): List<Int> {
+        val start = maxOf(1, customStartRound)
+        val end = maxOf(start, effectiveTotalRounds())
+        return (start..end).toList()
+    }
+}
 
 /**
  * Scoreboard engine for Wizard supporting standard, lenient, extreme,
@@ -54,23 +80,37 @@ class WizardScoreEngine(
         customStartRound: Int = 1,
         customTotalRounds: Int? = null,
         startedAtIso: String? = null,
+        ruleSticheDuertenNichtAufgehen: Boolean = false,
+        jesterTrumpRules: JesterTrumpRule = JesterTrumpRule.NO_TRUMP,
     ) {
         require(playerIds.size >= 2) { "Wizard requires at least 2 players" }
         history = history.reset(
             WizardGameState(
                 playerIds = playerIds,
                 scoringVariant = scoringVariant,
-                cannotEqualRoundIndex = cannotEqualRoundIndex,
+                cannotEqualRoundIndex = cannotEqualRoundIndex || ruleSticheDuertenNichtAufgehen,
                 anniversaryCards = anniversaryCards,
-                customStartRound = customStartRound,
+                customStartRound = maxOf(1, customStartRound),
                 customTotalRounds = customTotalRounds,
                 startedAtIso = startedAtIso,
+                ruleSticheDuertenNichtAufgehen = ruleSticheDuertenNichtAufgehen,
+                jesterTrumpRules = jesterTrumpRules,
             ),
         )
     }
 
+    /**
+     * Returns the disallowed bid for the final bidder when forbidden-bid mode is enabled,
+     * or null when any bid is allowed.
+     */
+    fun forbiddenBid(bidsSoFar: Map<String, Int>, roundIndex: Int): Int? {
+        if (!state.isForbiddenBidActive) return null
+        val forbidden = roundIndex - bidsSoFar.values.sum()
+        return if (forbidden in 0..roundIndex) forbidden else null
+    }
+
     fun recordBids(bids: Map<String, Int>, roundIndex: Int): Boolean {
-        if (state.cannotEqualRoundIndex && bids.values.sum() == roundIndex) {
+        if (state.isForbiddenBidActive && bids.values.sum() == roundIndex) {
             return false
         }
         history = history.push(state.copy(currentRoundBids = bids))

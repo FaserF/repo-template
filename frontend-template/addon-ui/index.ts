@@ -1,4 +1,4 @@
-export { AboutModal, type AboutModalProps } from "./AboutModal";
+export { AboutModal, type AboutModalProps, type ProjectStats } from "./AboutModal";
 export {
   createMockFetch,
   installDemoFetchInterceptor,

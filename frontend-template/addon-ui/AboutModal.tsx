@@ -1,6 +1,21 @@
 import { useEffect, useRef } from "react";
 import { OpenIssuesList } from "./OpenIssuesList";
 
+export interface ProjectStats {
+  version?: string;
+  commit_id?: string;
+  commit_count?: number;
+  generated_at?: string;
+  code?: {
+    total: { files: number; lines: number };
+  };
+  tests?: {
+    files?: number;
+    cases?: number;
+    total?: { files: number; tests?: number; cases?: number };
+  };
+}
+
 export interface AboutModalProps {
   open: boolean;
   onClose: () => void;
@@ -9,6 +24,7 @@ export interface AboutModalProps {
   license?: string;
   githubRepo: string;
   credits?: string[];
+  stats?: ProjectStats;
 }
 
 export function AboutModal({
@@ -19,6 +35,7 @@ export function AboutModal({
   license = "MIT / GPL-3.0",
   githubRepo,
   credits = [],
+  stats,
 }: AboutModalProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const lastFocusRef = useRef<HTMLElement | null>(null);
@@ -95,6 +112,33 @@ export function AboutModal({
           </a>
         )}
       </div>
+
+      {stats && (
+        <div
+          className="mt-4 flex flex-wrap gap-1.5"
+          aria-label="Project statistics"
+        >
+          {stats.code?.total && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--faserf-surface-3)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--faserf-text)]">
+              Code {stats.code.total.files}f · {stats.code.total.lines.toLocaleString()} LOC
+            </span>
+          )}
+          {(stats.tests?.total || stats.tests?.files !== undefined) && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--faserf-surface-3)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--faserf-text)]">
+              Tests {stats.tests.total?.cases ?? stats.tests.total?.tests ?? stats.tests.cases ?? 0} in{" "}
+              {stats.tests.total?.files ?? stats.tests.files ?? 0}f
+            </span>
+          )}
+          {stats.commit_id && stats.commit_id !== "unknown" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--faserf-surface-3)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--faserf-text-muted)]">
+              {stats.commit_id}
+              {typeof stats.commit_count === "number" && stats.commit_count > 0
+                ? ` (#${stats.commit_count})`
+                : ""}
+            </span>
+          )}
+        </div>
+      )}
 
       {credits.length > 0 && (
         <div className="mt-4">

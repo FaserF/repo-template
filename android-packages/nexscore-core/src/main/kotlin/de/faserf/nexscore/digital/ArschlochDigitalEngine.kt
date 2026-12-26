@@ -14,8 +14,17 @@ enum class ArschlochRole(val label: String) {
 /** Game phases for Arschloch (President). */
 enum class ArschlochPhase {
     PLAYING,
+    CARD_SWAP,
     ROUND_END,
 }
+
+/** Pending inter-round card transfer between social ranks. */
+data class PendingCardSwap(
+    val fromPlayerId: String,
+    val toPlayerId: String,
+    val count: Int,
+    val mustGiveBest: Boolean,
+)
 
 /** Per-player state in Arschloch. */
 data class ArschlochPlayerState(
@@ -46,6 +55,8 @@ data class ArschlochState(
     val roundNumber: Int = 1,
     val lastExchanges: List<ArschlochExchange> = emptyList(),
     val phase: ArschlochPhase = ArschlochPhase.PLAYING,
+    val pendingSwaps: List<PendingCardSwap> = emptyList(),
+    val submittedSwaps: Map<String, List<PlayingCard>> = emptyMap(),
 )
 
 /**
@@ -66,7 +77,11 @@ class ArschlochDigitalEngine(
         return dealRound(base, applyExchange = false)
     }
 
-    fun dealRound(state: ArschlochState, applyExchange: Boolean = true): ArschlochState {
+    fun dealRound(
+        state: ArschlochState,
+        applyExchange: Boolean = true,
+        interactiveSwap: Boolean = false,
+    ): ArschlochState {
         val deck = DeckBuilder.shuffled(DeckBuilder.standard52(), random)
         val count = state.playerOrder.size
         val dealt = state.playerOrder.associateWith { mutableListOf<PlayingCard>() }
@@ -90,12 +105,113 @@ class ArschlochDigitalEngine(
             finishOrder = emptyList(),
             lastExchanges = emptyList(),
             phase = ArschlochPhase.PLAYING,
+            pendingSwaps = emptyList(),
+            submittedSwaps = emptyMap(),
         )
+        if (interactiveSwap && state.roundNumber > 1) {
+            val swaps = buildPendingSwaps(base)
+            if (swaps.isNotEmpty()) {
+                return base.copy(
+                    phase = ArschlochPhase.CARD_SWAP,
+                    pendingSwaps = swaps,
+                    submittedSwaps = emptyMap(),
+                )
+            }
+        }
         return if (applyExchange && state.roundNumber > 1) {
             performCardExchange(base)
         } else {
             base
         }
+    }
+
+    /** Build role-pair swap requirements (President<->Arschloch 2, Vices 1 for >=4 players). */
+    fun buildPendingSwaps(state: ArschlochState): List<PendingCardSwap> {
+        val president = state.playerOrder.firstOrNull { state.playerStates[it]?.role == ArschlochRole.PRESIDENT }
+        val bottom = state.playerOrder.firstOrNull { state.playerStates[it]?.role == ArschlochRole.ARSCHLOCH }
+        if (president == null || bottom == null) return emptyList()
+
+        val swaps = mutableListOf(
+            PendingCardSwap(fromPlayerId = bottom, toPlayerId = president, count = 2, mustGiveBest = true),
+            PendingCardSwap(fromPlayerId = president, toPlayerId = bottom, count = 2, mustGiveBest = false),
+        )
+        if (state.playerOrder.size >= 4) {
+            val vicePres = state.playerOrder.firstOrNull { state.playerStates[it]?.role == ArschlochRole.VICE_PRESIDENT }
+            val viceBottom = state.playerOrder.firstOrNull { state.playerStates[it]?.role == ArschlochRole.VICE_ARSCHLOCH }
+            if (vicePres != null && viceBottom != null) {
+                swaps.add(PendingCardSwap(fromPlayerId = viceBottom, toPlayerId = vicePres, count = 1, mustGiveBest = true))
+                swaps.add(PendingCardSwap(fromPlayerId = vicePres, toPlayerId = viceBottom, count = 1, mustGiveBest = false))
+            }
+        }
+        return swaps
+    }
+
+    /** Submit cards for a pending inter-round CARD_SWAP transfer; finalizes into PLAYING once complete. */
+    fun submitCardSwap(
+        state: ArschlochState,
+        fromPlayerId: String,
+        cards: List<PlayingCard>,
+    ): ArschlochState {
+        require(state.phase == ArschlochPhase.CARD_SWAP) { "Not in CARD_SWAP phase." }
+        val swap = state.pendingSwaps.firstOrNull { it.fromPlayerId == fromPlayerId }
+            ?: throw IllegalArgumentException("No pending swap for $fromPlayerId.")
+        val hand = state.playerStates[fromPlayerId]!!.hand.sortedBy { it.rank.numericValue }
+        val requiredCount = minOf(swap.count, hand.size)
+        require(cards.size == requiredCount) { "Must submit exactly $requiredCount cards." }
+        val cardIds = cards.map { it.id }.toSet()
+        require(cardIds.size == cards.size && cardIds.all { id -> hand.any { it.id == id } }) {
+            "Submitted cards must be distinct cards in $fromPlayerId's hand."
+        }
+        if (swap.mustGiveBest) {
+            val minRequiredRank = hand.takeLast(requiredCount).minOf { it.rank.numericValue }
+            val chosenMinRank = cards.minOf { it.rank.numericValue }
+            require(chosenMinRank >= minRequiredRank) {
+                "Arschloch/Vice-Arschloch must give their highest-ranked cards."
+            }
+        }
+
+        val updatedSubmitted = state.submittedSwaps + (fromPlayerId to cards)
+        val allDone = state.pendingSwaps.all { it.fromPlayerId in updatedSubmitted }
+        if (!allDone) {
+            return state.copy(submittedSwaps = updatedSubmitted)
+        }
+
+        val mutableStates = state.playerStates.toMutableMap()
+        val exchanges = mutableListOf<ArschlochExchange>()
+        for (req in state.pendingSwaps) {
+            val sent = updatedSubmitted.getValue(req.fromPlayerId)
+            val sentIds = sent.map { it.id }.toSet()
+            val fromHand = mutableStates[req.fromPlayerId]!!.hand.filterNot { it.id in sentIds }
+            mutableStates[req.fromPlayerId] = mutableStates[req.fromPlayerId]!!.copy(hand = fromHand)
+            exchanges.add(ArschlochExchange(fromPlayerId = req.fromPlayerId, toPlayerId = req.toPlayerId, cards = sent))
+        }
+        for (ex in exchanges) {
+            val toHand = (mutableStates[ex.toPlayerId]!!.hand + ex.cards).sortedBy { it.rank.numericValue }
+            mutableStates[ex.toPlayerId] = mutableStates[ex.toPlayerId]!!.copy(hand = toHand)
+        }
+        val bottom = state.playerOrder.firstOrNull { mutableStates[it]?.role == ArschlochRole.ARSCHLOCH }
+            ?: state.playerOrder.first()
+        return state.copy(
+            playerStates = mutableStates,
+            currentPlayerId = bottom,
+            lastExchanges = exchanges,
+            pendingSwaps = emptyList(),
+            submittedSwaps = emptyMap(),
+            phase = ArschlochPhase.PLAYING,
+        )
+    }
+
+    /** Automatically complete remaining swaps (highest for bottom roles, lowest for top roles). */
+    fun autoCompletePendingSwaps(state: ArschlochState): ArschlochState {
+        var current = state
+        for (swap in state.pendingSwaps) {
+            if (current.phase != ArschlochPhase.CARD_SWAP) break
+            if (swap.fromPlayerId in current.submittedSwaps) continue
+            val hand = current.playerStates[swap.fromPlayerId]!!.hand.sortedBy { it.rank.numericValue }
+            val pick = if (swap.mustGiveBest) hand.takeLast(swap.count) else hand.take(swap.count)
+            current = submitCardSwap(current, swap.fromPlayerId, pick)
+        }
+        return current
     }
 
     /** Exchanges best/worst cards between President/Arschloch (2) and Vices (1, for >= 4 players). */
@@ -301,6 +417,16 @@ class ArschlochDigitalEngine(
     fun startNextRound(state: ArschlochState): ArschlochState {
         require(state.phase == ArschlochPhase.ROUND_END) { "Round not finished." }
         return dealRound(state.copy(roundNumber = state.roundNumber + 1), applyExchange = true)
+    }
+
+    /** Starts the next round in interactive CARD_SWAP phase so players choose exchanged cards. */
+    fun startNextRoundWithSwapPhase(state: ArschlochState): ArschlochState {
+        require(state.phase == ArschlochPhase.ROUND_END) { "Round not finished." }
+        return dealRound(
+            state.copy(roundNumber = state.roundNumber + 1),
+            applyExchange = false,
+            interactiveSwap = true,
+        )
     }
 
     /** AI bot move selector. Returns null to pass. */

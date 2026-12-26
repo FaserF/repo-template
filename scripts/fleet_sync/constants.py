@@ -126,7 +126,7 @@ CALVER_REPOS = {"FaserF/ha-db_infoscreen", "FaserF/ha-rewe"}
 # Scripts in ``scripts/`` that belong to the template itself and are never
 # reported as centrally versioned runner scripts.
 TEMPLATE_INTERNAL_SCRIPTS = frozenset(
-    {"fleet_template_sync.py", "version_stamp.py"}
+    {"fleet_template_sync.py", "version_stamp.py", "collect_stats.py", "stats_meta.py"}
 )
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
