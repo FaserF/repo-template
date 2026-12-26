@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.m3.Markdown
 import de.faserf.designsystem.components.LocalBottomBarInsetDp
@@ -273,19 +274,20 @@ private fun DeviceUpdateTabContent(
     ) {
         if (!model.abiWarningMessage.isNullOrBlank()) {
             item(key = "abi_warn") {
+                val colorScheme = MaterialTheme.colorScheme
                 GlassSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
-                    fill = Color(0xFF451A1A),
-                    borderColor = Color(0xFFF87171).copy(alpha = 0.5f),
+                    fill = colorScheme.errorContainer.copy(alpha = 0.85f),
+                    borderColor = colorScheme.error.copy(alpha = 0.55f),
                 ) {
                     Row(
                         modifier = Modifier.padding(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = Color(0xFFF87171))
-                        Text(model.abiWarningMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFEE2E2))
+                        Icon(Icons.Rounded.Warning, contentDescription = null, tint = colorScheme.error)
+                        Text(model.abiWarningMessage.orEmpty(), style = MaterialTheme.typography.bodySmall, color = colorScheme.onErrorContainer)
                     }
                 }
             }
@@ -451,12 +453,12 @@ private fun DeviceOtaHeroCard(
                     OtaUiPhase.Idle, OtaUiPhase.Current -> Button(
                         onClick = onCheck,
                         modifier = primaryMod,
-                    ) { Text(stringResource(R.string.update_check_for_updates)) }
+                    ) { Text(stringResource(R.string.update_check_for_updates), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     OtaUiPhase.Available -> {
                         Button(
                             onClick = onDownload,
                             modifier = primaryMod,
-                        ) { Text(stringResource(R.string.update_download_cta, model.downloadSizeLabel?.let { " ($it)" }.orEmpty())) }
+                        ) { Text(stringResource(R.string.update_download_cta, model.downloadSizeLabel?.let { " ($it)" }.orEmpty()), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                         if (onIgnoreVersion != null) {
                             OutlinedButton(
                                 onClick = onIgnoreVersion,
@@ -467,11 +469,11 @@ private fun DeviceOtaHeroCard(
                     OtaUiPhase.Ready -> Button(
                         onClick = onInstall,
                         modifier = primaryMod,
-                    ) { Text(stringResource(R.string.update_install_now)) }
+                    ) { Text(stringResource(R.string.update_install_now), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                     OtaUiPhase.Checking, OtaUiPhase.Downloading, OtaUiPhase.Verifying, OtaUiPhase.Installing -> OutlinedButton(
                         onClick = onCancel,
                         modifier = primaryMod,
-                    ) { Text(stringResource(R.string.update_action_cancel)) }
+                    ) { Text(stringResource(R.string.update_action_cancel), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }

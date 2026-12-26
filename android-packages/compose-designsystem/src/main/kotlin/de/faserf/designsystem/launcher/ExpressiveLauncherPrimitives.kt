@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -227,13 +229,85 @@ fun ExpressiveFolderTile(
             fill = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) Color(0xFF0A0D12) else Color(0x40263142),
             borderColor = Color(0x38FFFFFF),
         ) {
+            val inset = (iconSize * 0.10f).coerceIn(4.dp, 8.dp)
             Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding((iconSize * 0.08f).coerceAtLeast(3.dp)),
+                    .fillMaxSize()
+                    .padding(inset),
                 contentAlignment = Alignment.Center,
             ) {
-                previewContent(iconSize * 0.84f)
+                previewContent(iconSize - inset * 2)
+            }
+        }
+    }
+}
+
+/**
+ * Balanced preview grid for [ExpressiveFolderTile] keeping 1, 2, 3, and 4+ app icons
+ * square, centered, and evenly scaled without vertical squishing or top-clumping.
+ */
+@Composable
+fun <T> ExpressiveFolderPreviewGrid(
+    items: List<T>,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 2.5.dp,
+    itemContent: @Composable (T) -> Unit,
+) {
+    val preview = items.take(4)
+    when (preview.size) {
+        0 -> Unit
+        1 -> Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .aspectRatio(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                itemContent(preview[0])
+            }
+        }
+        2 -> Row(
+            modifier = modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            preview.forEach { entry ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(1f),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    itemContent(entry)
+                }
+            }
+        }
+        else -> Column(
+            modifier = modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            for (rowIdx in 0..1) {
+                Row(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    for (colIdx in 0..1) {
+                        val entry = preview.getOrNull(rowIdx * 2 + colIdx)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (entry != null) itemContent(entry)
+                        }
+                    }
+                }
             }
         }
     }

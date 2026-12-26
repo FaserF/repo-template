@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,7 +20,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +34,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.components.FaserfGlassChip
+import de.faserf.designsystem.components.FaserfGlassChipRow
+import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.shell.FaserfVirtualTheme
 import de.faserf.updater.CustomUpdateSource
@@ -87,9 +89,10 @@ fun CentralizedUpdateScreen(
     }
     val showDeviceBadges = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL
     val focusAccent = MaterialTheme.colorScheme.primary
-    val chipShape = RoundedCornerShape(10.dp)
+    val chipShape = RoundedCornerShape(999.dp)
     val horizontalPadding = if (isTv) 48.dp else 16.dp
     val itemSpacing = if (isTv) 14.dp else 10.dp
+    val bottomInset = LocalBottomBarInsetDp.current
 
     fun Modifier.tvFocus(shape: RoundedCornerShape = chipShape): Modifier =
         if (isTv) this.faserfFocus(shape = shape, accent = focusAccent) else this
@@ -97,7 +100,7 @@ fun CentralizedUpdateScreen(
     FaserfVirtualTheme(accentColor = MaterialTheme.colorScheme.primary) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (showTopBar) MaterialTheme.colorScheme.background else Color.Transparent,
         topBar = {
             if (showTopBar) {
                 TopAppBar(
@@ -130,7 +133,12 @@ fun CentralizedUpdateScreen(
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = itemSpacing),
+            contentPadding = PaddingValues(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = itemSpacing,
+                bottom = bottomInset + itemSpacing + 20.dp,
+            ),
             verticalArrangement = Arrangement.spacedBy(itemSpacing),
         ) {
             if (otaHeaderContent != null) {
@@ -176,28 +184,27 @@ fun CentralizedUpdateScreen(
             }
 
             item(key = "device_chips") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
-                        FilterChip(
-                            selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL,
-                            onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_ALL) },
-                            label = { Text(stringResource(R.string.update_scope_all)) },
-                            modifier = Modifier.tvFocus(),
-                        )
-                    }
-                    item {
-                        FilterChip(
-                            selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_THIS,
-                            onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_THIS) },
-                            label = { Text(stringResource(R.string.update_scope_device)) },
-                            modifier = Modifier.tvFocus(),
-                        )
-                    }
-                    items(partitioned.devices.filter { it.first != localDeviceId }, key = { it.first }) { (id, label) ->
-                        FilterChip(
+                FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                    FaserfGlassChip(
+                        label = stringResource(R.string.update_scope_all),
+                        selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_ALL,
+                        accentColor = focusAccent,
+                        onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_ALL) },
+                        modifier = Modifier.tvFocus(),
+                    )
+                    FaserfGlassChip(
+                        label = stringResource(R.string.update_scope_device),
+                        selected = filter.selectedDeviceId == UpdateFilterState.DEVICE_THIS,
+                        accentColor = focusAccent,
+                        onClick = { filter = filter.copy(selectedDeviceId = UpdateFilterState.DEVICE_THIS) },
+                        modifier = Modifier.tvFocus(),
+                    )
+                    partitioned.devices.filter { it.first != localDeviceId }.forEach { (id, label) ->
+                        FaserfGlassChip(
+                            label = label,
                             selected = filter.selectedDeviceId == id,
+                            accentColor = focusAccent,
                             onClick = { filter = filter.copy(selectedDeviceId = id) },
-                            label = { Text(label) },
                             modifier = Modifier.tvFocus(),
                         )
                     }
@@ -205,52 +212,52 @@ fun CentralizedUpdateScreen(
             }
 
             item(key = "cat_chips") {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(UpdateStatusFilter.entries, key = { it.name }) { st ->
-                        FilterChip(
+                FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                    UpdateStatusFilter.entries.forEach { st ->
+                        FaserfGlassChip(
+                            label = st.label,
                             selected = filter.statusFilter == st && filter.selectedCategoryId == null && filter.selectedProviderId == null,
+                            accentColor = focusAccent,
                             onClick = { filter = filter.copy(statusFilter = st, selectedCategoryId = null, selectedProviderId = null) },
-                            label = { Text(st.label) },
                             modifier = Modifier.tvFocus(),
                         )
                     }
-                    items(partitioned.categories, key = { "cat:${it.id}" }) { cat ->
-                        FilterChip(
+                    partitioned.categories.forEach { cat ->
+                        FaserfGlassChip(
+                            label = cat.label,
                             selected = filter.selectedCategoryId == cat.id,
+                            accentColor = focusAccent,
                             onClick = {
                                 filter = filter.copy(
                                     selectedCategoryId = if (filter.selectedCategoryId == cat.id) null else cat.id,
                                 )
                             },
-                            label = { Text(cat.label) },
                             modifier = Modifier.tvFocus(),
                         )
                     }
                     if (partitioned.hiddenHaUpToDateCount > 0 || filter.showAllHaUpToDate) {
-                        item {
-                            FilterChip(
-                                selected = filter.showAllHaUpToDate,
-                                onClick = { filter = filter.copy(showAllHaUpToDate = !filter.showAllHaUpToDate) },
-                                label = {
-                                    Text(stringResource(R.string.update_show_all_ha, partitioned.hiddenHaUpToDateCount))
-                                },
-                                modifier = Modifier.tvFocus(),
-                            )
-                        }
+                        FaserfGlassChip(
+                            label = stringResource(R.string.update_show_all_ha, partitioned.hiddenHaUpToDateCount),
+                            selected = filter.showAllHaUpToDate,
+                            accentColor = focusAccent,
+                            onClick = { filter = filter.copy(showAllHaUpToDate = !filter.showAllHaUpToDate) },
+                            modifier = Modifier.tvFocus(),
+                        )
                     }
                 }
             }
 
             if (partitioned.providers.size > 1) {
                 item(key = "provider_chips") {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(partitioned.providers, key = { "prov:${it.first}" }) { (id, label) ->
-                            FilterChip(
+                    FaserfGlassChipRow(modifier = Modifier.fillMaxWidth()) {
+                        partitioned.providers.forEach { (id, label) ->
+                            FaserfGlassChip(
+                                label = label,
                                 selected = filter.selectedProviderId == id,
+                                accentColor = focusAccent,
                                 onClick = {
                                     filter = filter.copy(selectedProviderId = if (filter.selectedProviderId == id) null else id)
                                 },
-                                label = { Text(label) },
                                 modifier = Modifier.tvFocus(),
                             )
                         }

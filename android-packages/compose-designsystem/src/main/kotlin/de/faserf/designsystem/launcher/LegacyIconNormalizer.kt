@@ -35,13 +35,46 @@ internal object LegacyIconNormalizer {
         }
 
         val backingColor = if (themed && bgTint != 0) bgTint else dominantTonalPlateColor(sampleBmp)
+        val visibleRatio = computeVisibleBoundsRatio(sampleBmp)
         sampleBmp.recycle()
         canvas.drawColor(backingColor)
-        val inset = (sizePx * 0.14f).roundToInt()
+        // Compact/padded transparent symbols get less inset so their visual footprint matches adaptive icons.
+        val insetFraction = when {
+            visibleRatio <= 0.72f -> 0.04f
+            visibleRatio <= 0.86f -> 0.08f
+            else -> 0.11f
+        }
+        val inset = (sizePx * insetFraction).roundToInt()
         drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
         if (themed) drawable.colorFilter = AdaptiveAppIconRenderer.highContrastMonoFilter(fgTint)
         drawable.draw(canvas)
         if (themed) drawable.colorFilter = null
+    }
+
+    /** Returns the max fraction of width/height occupied by non-transparent pixels. */
+    fun computeVisibleBoundsRatio(bitmap: Bitmap): Float {
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w < 8 || h < 8) return 1f
+        val step = (minOf(w, h) / 24).coerceAtLeast(1)
+        var minX = w
+        var maxX = -1
+        var minY = h
+        var maxY = -1
+        for (y in 0 until h step step) {
+            for (x in 0 until w step step) {
+                if (Color.alpha(bitmap.getPixel(x, y)) >= 24) {
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) return 1f
+        val ratioW = (maxX - minX + step).toFloat() / w.toFloat()
+        val ratioH = (maxY - minY + step).toFloat() / h.toFloat()
+        return maxOf(ratioW, ratioH).coerceIn(0f, 1f)
     }
 
     /** Returns true when border samples around all 4 edges are predominantly opaque. */
