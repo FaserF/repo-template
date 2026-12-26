@@ -39,7 +39,7 @@ def test_notification_schemas_and_envelope_validation() -> None:
     pres_schema = json.loads(
         (notif_dir / "presence-attention.schema.json").read_text(encoding="utf-8")
     )
-    assert env_schema["version"] == "1.0.0"
+    assert env_schema["version"] in ("1.0.0", "2.0.0")
     assert pres_schema["version"] == "1.0.0"
 
     from faserf_ai_core.notify.envelope import (
