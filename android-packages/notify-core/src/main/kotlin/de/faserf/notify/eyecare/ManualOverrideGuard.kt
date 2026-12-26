@@ -91,8 +91,10 @@ class ManualOverrideGuard(
     }
 
     /** Clears any active manual override and tracked write state for [channel]. */
-    fun clearOverride(channel: String) = synchronized(lock) {
-        channels.remove(channel)
+    fun clearOverride(channel: String) {
+        synchronized(lock) {
+            channels.remove(channel)
+        }
     }
 
     /** Returns `true` if [channel] is currently held by an active manual override. */
