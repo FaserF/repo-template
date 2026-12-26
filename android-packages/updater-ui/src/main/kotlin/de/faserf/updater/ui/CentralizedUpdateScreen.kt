@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.components.FaserfGlassChip
 import de.faserf.designsystem.components.FaserfGlassChipRow
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import de.faserf.designsystem.components.LocalBottomBarInsetDp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.shell.FaserfVirtualTheme
@@ -167,18 +168,12 @@ fun CentralizedUpdateScreen(
             }
 
             item(key = "search") {
-                OutlinedTextField(
-                    value = filter.searchQuery,
-                    onValueChange = { filter = filter.copy(searchQuery = it) },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Rounded.Search,
-                            contentDescription = stringResource(R.string.update_cd_search),
-                        )
-                    },
-                    placeholder = { Text(stringResource(R.string.update_search_placeholder)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(999.dp),
+                FaserfGlassSearchBar(
+                    query = filter.searchQuery,
+                    onQueryChange = { filter = filter.copy(searchQuery = it) },
+                    onSubmit = {},
+                    placeholder = stringResource(R.string.update_search_placeholder),
+                    accentColor = focusAccent,
                     modifier = Modifier.fillMaxWidth().tvFocus(RoundedCornerShape(999.dp)),
                 )
             }

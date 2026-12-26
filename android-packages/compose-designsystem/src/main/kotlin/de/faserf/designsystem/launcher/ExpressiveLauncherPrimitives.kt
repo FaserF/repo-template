@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.designsystem.adaptive.CellLayoutMetrics
+import de.faserf.designsystem.components.FaserfGlassSearchBar
 import de.faserf.designsystem.glass.FaserfGlass
 import de.faserf.designsystem.glass.FaserfGlassTier
 import de.faserf.designsystem.glass.GlassSurface
@@ -380,7 +381,7 @@ fun WorkProfileBadge(
     }
 }
 
-/** Pill-shaped search bar with refined Pixel M3 tonal surface and balanced trailing action slots. */
+/** Pill-shaped search bar delegating to the unified [FaserfGlassSearchBar] SSoT. */
 @Composable
 fun ExpressiveSearchPill(
     text: String,
@@ -391,44 +392,17 @@ fun ExpressiveSearchPill(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingActions: @Composable RowScope.() -> Unit = {},
 ) {
-    GlassSurface(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(52.dp)
-            .clickable(onClick = onClick),
-        tier = tier,
-        shape = RoundedCornerShape(FaserfGlass.RadiusPill),
-        fill = if (tier == FaserfGlassTier.OLED_ZERO_BLUR) Color(0xFF0E131D) else Color(0xE21A2233),
-        borderColor = Color(0x28FFFFFF),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .padding(start = 16.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (leadingIcon != null) leadingIcon()
-            val isPlaceholder = text.isBlank()
-            BasicText(
-                text = if (isPlaceholder) placeholder else text,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = TextStyle(
-                    color = if (isPlaceholder) Color(0xC2E2E8F0) else Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = if (isPlaceholder) FontWeight.Normal else FontWeight.Medium,
-                ),
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                content = trailingActions,
-            )
-        }
-    }
+    FaserfGlassSearchBar(
+        query = text,
+        onQueryChange = {},
+        onSubmit = onClick,
+        placeholder = placeholder,
+        readOnly = true,
+        onClick = onClick,
+        leadingIcon = leadingIcon,
+        trailingActions = trailingActions,
+        modifier = modifier,
+    )
 }
 
 /**
