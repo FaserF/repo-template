@@ -4,10 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 try:
     from scripts.github_api import GitHubScriptError, github_request
@@ -205,6 +208,128 @@ def close_superseded_ci_prs(
     return closed
 
 
+def fetch_latest_release(repo: str, *, token: str = "", timeout: float = 15.0) -> dict[str, Any]:
+    """Return latest published release metadata for a repository."""
+    tok = token or _default_token()
+    if not repo or "/" not in repo:
+        return {}
+    data = github_request(
+        f"/repos/{repo}/releases/latest",
+        token=tok,
+        timeout=timeout,
+        max_retries=2,
+        allow_404=True,
+    )
+    if not isinstance(data, dict):
+        return {}
+    return {
+        "tag_name": str(data.get("tag_name") or ""),
+        "name": str(data.get("name") or ""),
+        "html_url": str(data.get("html_url") or ""),
+        "published_at": str(data.get("published_at") or ""),
+        "body": str(data.get("body") or ""),
+    }
+
+
+def tag_has_release(repo: str, tag: str, *, token: str = "", timeout: float = 10.0) -> bool:
+    """Return True if a GitHub Release exists for the given tag."""
+    tok = token or _default_token()
+    if not repo or "/" not in repo or not tag:
+        return False
+    encoded = quote(tag, safe="")
+    data = github_request(
+        f"/repos/{repo}/releases/tags/{encoded}",
+        token=tok,
+        timeout=timeout,
+        max_retries=1,
+        allow_404=True,
+    )
+    return isinstance(data, dict) and bool(data.get("id"))
+
+
+def upsert_pr(
+    repo: str,
+    *,
+    head: str,
+    base: str,
+    title: str,
+    body: str = "",
+    labels: list[str] | None = None,
+    token: str = "",
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Create or update an open pull request for `head` -> `base`."""
+    tok = token or _default_token()
+    if not repo or "/" not in repo or not head or not base or not tok:
+        raise RuntimeError("upsert-pr requires --repo, --head, --base, and GH_TOKEN/GITHUB_TOKEN")
+    owner = repo.split("/", 1)[0]
+    head_ref = head if ":" in head else f"{owner}:{head}"
+    existing = github_request(
+        f"/repos/{repo}/pulls?state=open&head={quote(head_ref, safe=':')}&base={quote(base, safe='')}",
+        token=tok,
+        timeout=timeout,
+        max_retries=2,
+    )
+    if isinstance(existing, list) and existing:
+        pr = existing[0]
+        num = int(pr["number"])
+        updated = github_request(
+            f"/repos/{repo}/pulls/{num}",
+            method="PATCH",
+            token=tok,
+            body={"title": title, "body": body},
+            timeout=timeout,
+        )
+        pr_data = updated if isinstance(updated, dict) else pr
+        action = "updated"
+    else:
+        created = github_request(
+            f"/repos/{repo}/pulls",
+            method="POST",
+            token=tok,
+            body={"title": title, "head": head, "base": base, "body": body},
+            timeout=timeout,
+        )
+        pr_data = created if isinstance(created, dict) else {}
+        action = "created"
+    pr_num = pr_data.get("number")
+    if pr_num and labels:
+        github_request(
+            f"/repos/{repo}/issues/{pr_num}/labels",
+            method="POST",
+            token=tok,
+            body={"labels": labels},
+            timeout=timeout,
+        )
+    return {
+        "action": action,
+        "number": pr_num,
+        "html_url": str(pr_data.get("html_url") or ""),
+    }
+
+
+def dispatch_repo(
+    repo: str,
+    *,
+    event_type: str,
+    payload: dict[str, Any] | None = None,
+    token: str = "",
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Send a repository_dispatch event to `repo`."""
+    tok = token or _default_token()
+    if not repo or "/" not in repo or not event_type or not tok:
+        raise RuntimeError("dispatch-repo requires --repo, --event-type, and GH_TOKEN/GITHUB_TOKEN")
+    github_request(
+        f"/repos/{repo}/dispatches",
+        method="POST",
+        token=tok,
+        body={"event_type": event_type, "client_payload": payload or {}},
+        timeout=timeout,
+    )
+    return {"dispatched": True, "repo": repo, "event_type": event_type}
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -220,6 +345,27 @@ def main(argv: list[str] | None = None) -> int:
     p_cap.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     p_cap.add_argument("--heavy", action="store_true")
 
+    p_rel = sub.add_parser("latest-release")
+    p_rel.add_argument("--repo", required=True)
+
+    p_tag = sub.add_parser("tag-has-release")
+    p_tag.add_argument("--repo", required=True)
+    p_tag.add_argument("--tag", required=True)
+
+    p_pr = sub.add_parser("upsert-pr")
+    p_pr.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
+    p_pr.add_argument("--head", required=True)
+    p_pr.add_argument("--base", default="main")
+    p_pr.add_argument("--title", required=True)
+    p_pr.add_argument("--body", default="")
+    p_pr.add_argument("--body-file", default="")
+    p_pr.add_argument("--labels", default="")
+
+    p_disp = sub.add_parser("dispatch-repo")
+    p_disp.add_argument("--repo", required=True)
+    p_disp.add_argument("--event-type", required=True)
+    p_disp.add_argument("--payload-json", default="{}")
+
     args = parser.parse_args(argv)
     if args.cmd == "close-superseded-ci-prs":
         closed = close_superseded_ci_prs(args.repo, dry_run=args.dry_run)
@@ -229,12 +375,36 @@ def main(argv: list[str] | None = None) -> int:
         p = fetch_runner_pressure(args.repo)
         print(f"available={p.available} queued={p.queued} in_progress={p.in_progress}")
         return 0
-    labels = ("self-hosted", "linux", "heavy") if args.heavy else ("self-hosted", "linux")
-    cap = fetch_self_hosted_capacity(args.repo, required_labels=labels)
-    print(
-        f"available={cap.available} online={cap.online} "
-        f"idle={cap.idle} busy={cap.busy} matching_idle={cap.matching_idle}"
-    )
+    if args.cmd == "self-hosted-capacity":
+        labels = ("self-hosted", "linux", "heavy") if args.heavy else ("self-hosted", "linux")
+        cap = fetch_self_hosted_capacity(args.repo, required_labels=labels)
+        print(
+            f"available={cap.available} online={cap.online} "
+            f"idle={cap.idle} busy={cap.busy} matching_idle={cap.matching_idle}"
+        )
+        return 0
+    if args.cmd == "latest-release":
+        print(json.dumps(fetch_latest_release(args.repo)))
+        return 0
+    if args.cmd == "tag-has-release":
+        print("true" if tag_has_release(args.repo, args.tag) else "false")
+        return 0
+    if args.cmd == "upsert-pr":
+        body = Path(args.body_file).read_text(encoding="utf-8") if args.body_file else args.body
+        lbls = [x.strip() for x in args.labels.split(",") if x.strip()]
+        res = upsert_pr(
+            args.repo,
+            head=args.head,
+            base=args.base,
+            title=args.title,
+            body=body,
+            labels=lbls or None,
+        )
+        print(json.dumps(res))
+        return 0
+    payload = json.loads(args.payload_json or "{}")
+    res = dispatch_repo(args.repo, event_type=args.event_type, payload=payload)
+    print(json.dumps(res))
     return 0
 
 

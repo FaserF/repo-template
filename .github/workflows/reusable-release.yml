@@ -166,19 +166,13 @@ jobs:
             python3 -c "import PIL" 2>/dev/null || pip install Pillow --quiet || true
           fi
           mkdir -p /tmp/fleet-scripts
-          for f in repo_config.py project_identity.py sync_project_identity.py generate_app_icons.py vector_drawable_raster.py github_api.py version_manager.py version_bumpers.py version_stamp.py release_details.py generate_changelog.py changelog_categorize.py changelog_format.py changelog_lib.py update_templates.py release_sync.py release_packaging.py release_publish_pkgs.py release_publish_git.py release_publish_npm.py release_publish_nuget.py release_mcphub.py mcphub_plugins.py; do
-            if [ -f "scripts/$f" ]; then
-              cp "scripts/$f" "/tmp/fleet-scripts/$f"
-            elif [ -f ".github/scripts/$f" ]; then
-              cp ".github/scripts/$f" "/tmp/fleet-scripts/$f"
-            else
-              if ! curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 \
-                "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/$f" \
-                -o "/tmp/fleet-scripts/$f"; then
-                gh api "repos/FaserF/repo-template/contents/scripts/$f?ref=${{ inputs.template_ref || 'v11' }}" \
-                  -H "Accept: application/vnd.github.raw+json" > "/tmp/fleet-scripts/$f" || { echo "::error::Failed to download release helper $f"; exit 1; }
-              fi
-            fi
+          TPL_REF="${{ inputs.template_ref || 'v12' }}"
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors \
+            "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz
+          tar -xzf /tmp/tpl.tar.gz -C /tmp/fleet-scripts --strip-components=2 --wildcards '*/scripts/*'
+          rm -f /tmp/tpl.tar.gz
+          for f in scripts/*.py .github/scripts/*.py; do
+            [ -f "$f" ] && cp "$f" "/tmp/fleet-scripts/$(basename "$f")" || true
           done
           cp /tmp/fleet-scripts/github_api.py /tmp/fleet-scripts/generate_changelog.py /tmp/fleet-scripts/changelog_categorize.py /tmp/fleet-scripts/changelog_format.py /tmp/fleet-scripts/changelog_lib.py /tmp/ 2>/dev/null || true
 

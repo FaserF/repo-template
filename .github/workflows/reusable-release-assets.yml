@@ -1,0 +1,179 @@
+name: Reusable Release Asset Publisher & ADB Deploy
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: "Target GitHub release tag (e.g. v0.9.0)"
+        type: string
+        required: true
+      apk_pattern:
+        description: "Optional artifact name glob for APK shards (empty to skip)"
+        type: string
+        default: "apk-shard-*"
+      windows_artifact:
+        description: "Optional Windows desktop artifact name"
+        type: string
+        default: ""
+      linux_debs_artifact:
+        description: "Optional Linux .deb packages artifact name"
+        type: string
+        default: ""
+      linux_image_artifact:
+        description: "Optional Linux TV OS image artifact name"
+        type: string
+        default: ""
+      extra_artifact:
+        description: "Optional extra artifact name"
+        type: string
+        default: ""
+      include_linux_on_stable_only:
+        description: "Skip Linux debs/image downloads for pre-release tags containing '-'"
+        type: boolean
+        default: true
+      adb_deploy_json:
+        description: "Optional JSON array of {device, glob, notify} for MCPHub ADB auto-deploy"
+        type: string
+        default: ""
+      apk_package_map_json:
+        description: "Optional JSON map passed as APK_PACKAGE_MAP_JSON to mcphub_adb_deploy.py"
+        type: string
+        default: ""
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for helper scripts"
+        type: string
+        default: "v12"
+      runner:
+        description: "Runner target ('ubuntu-latest' or 'self-hosted')"
+        type: string
+        default: "ubuntu-latest"
+    secrets:
+      MCPHUB_URL:
+        required: false
+      MCPHUB_TOKEN:
+        required: false
+      HA_WEBHOOK_URL:
+        required: false
+
+permissions:
+  contents: write
+  packages: read
+
+concurrency:
+  group: release-assets-${{ github.repository }}-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish-assets:
+    name: Publish Verified Release Assets
+    timeout-minutes: 15
+    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - name: Fetch Central Release Helpers
+        env:
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/faserf-tpl-scripts release-assets
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors \
+            "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz
+          tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*'
+          rm -f /tmp/tpl.tar.gz
+
+      - name: Download APK Shard Artifacts
+        if: inputs.apk_pattern != ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: ${{ inputs.apk_pattern }}
+          merge-multiple: true
+          path: release-assets
+
+      - name: Download Windows Artifact
+        if: inputs.windows_artifact != ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ inputs.windows_artifact }}
+          path: release-assets
+
+      - name: Download Linux Debs Artifact
+        if: inputs.linux_debs_artifact != '' && (inputs.include_linux_on_stable_only != true || !contains(inputs.release_tag, '-'))
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ inputs.linux_debs_artifact }}
+          path: release-assets
+
+      - name: Download Linux Image Artifact
+        if: inputs.linux_image_artifact != '' && (inputs.include_linux_on_stable_only != true || !contains(inputs.release_tag, '-'))
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ inputs.linux_image_artifact }}
+          path: release-assets
+
+      - name: Download Extra Artifact
+        if: inputs.extra_artifact != ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ${{ inputs.extra_artifact }}
+          path: release-assets
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          rm -f SHA256SUMS.txt
+          shopt -s nullglob
+          ASSETS=(*.apk *.exe *.zip *.msi *.deb *.img.zst *.json *.nro *.nsp)
+          if [ ${#ASSETS[@]} -eq 0 ]; then
+            echo "::error::No release assets found in release-assets/"
+            exit 1
+          fi
+          sha256sum -- "${ASSETS[@]}" | LC_ALL=C sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload Verified Release Assets
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          files: release-assets/*
+
+      - name: Auto-Deploy Release via MCPHub ADB
+        if: inputs.adb_deploy_json != ''
+        working-directory: release-assets
+        env:
+          ADB_DEPLOY_JSON: ${{ inputs.adb_deploy_json }}
+          APK_PACKAGE_MAP_JSON: ${{ inputs.apk_package_map_json }}
+          MCPHUB_URL: ${{ secrets.MCPHUB_URL }}
+          MCPHUB_TOKEN: ${{ secrets.MCPHUB_TOKEN }}
+          HA_WEBHOOK_URL: ${{ secrets.HA_WEBHOOK_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [ -z "$MCPHUB_URL" ] || [ -z "$MCPHUB_TOKEN" ]; then
+            echo "::notice::MCPHUB_URL/MCPHUB_TOKEN not configured; skipping CI ADB push."
+            exit 0
+          fi
+          python3 - <<'PY'
+          import glob, json, os, shutil, subprocess, sys
+          targets = json.loads(os.environ["ADB_DEPLOY_JSON"])
+          for idx, entry in enumerate(targets):
+              device = str(entry["device"])
+              pattern = str(entry["glob"])
+              notify = "true" if entry.get("notify", True) else "false"
+              stage = f"./deploy-{device}-{idx}"
+              os.makedirs(stage, exist_ok=True)
+              matches = sorted(glob.glob(pattern))
+              if not matches:
+                  print(f"::warning::No APKs matched {pattern} for ADB target {device}")
+                  continue
+              for src in matches:
+                  shutil.copy2(src, os.path.join(stage, os.path.basename(src)))
+              env = dict(os.environ, APKS_DIR=stage, ADB_DEVICE=device, TELEGRAM_NOTIFY_ENABLED=notify)
+              res = subprocess.run([sys.executable, "/tmp/faserf-tpl-scripts/mcphub_adb_deploy.py"], env=env, check=False)
+              if res.returncode != 0:
+                  sys.exit(res.returncode)
+          PY
