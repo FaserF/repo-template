@@ -31,10 +31,10 @@ def test_direct_client_calls_unprefixed_tools() -> None:
             {},
         )
 
-    client = LauncherMcpClient("https://example.invalid/api/smarthome_launcher/mcp", http_post=fake_post)
+    client = LauncherMcpClient("https://example.invalid/api/cevlon/mcp", http_post=fake_post)
     res = client.adb_command("Virtual Android", "getprop ro.product.model")
     assert res == {"ok": True, "output": "ok"}
-    assert seen[0]["payload"]["params"]["name"] == "launcher_adb_command"
+    assert seen[0]["payload"]["params"]["name"] == "cevlon_adb_command"
     assert seen[0]["payload"]["params"]["arguments"] == {
         "device": "Virtual Android",
         "command": "getprop ro.product.model",
@@ -59,7 +59,7 @@ def test_mcphub_client_wraps_and_prefixes_tools() -> None:
     assert res == {"ok": True}
     params = seen[0]["params"]
     assert params["name"] == "mcphub_call_tool"
-    assert params["arguments"]["tool_name"] == "smarthome-launcher-launcher_screenshot"
+    assert params["arguments"]["tool_name"] == "cevlon-cevlon_screenshot"
     assert params["arguments"]["arguments"]["telegram_approved"] is True
 
 
@@ -67,8 +67,12 @@ def test_smart_catalog_contains_adb_keywords() -> None:
     desc, tags = SMARTHOME_LAUNCHER_SERVER_META
     assert "adb" in desc.lower()
     assert "adb" in tags
-    assert "smarthome-launcher:smarthome-launcher-launcher_adb_command" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
-    assert "smarthome-launcher:smarthome-launcher-launcher_screenshot" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
-    assert "smarthome-launcher:smarthome-launcher-launcher_ui_tree" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
-    assert "smarthome-launcher:smarthome-launcher-launcher_phone_sms" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
-    assert LAUNCHER_MCP_SYNONYMS["adb"] == ["smarthome-launcher"]
+    assert "cevlon:cevlon-cevlon_adb_command" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
+    assert "cevlon:cevlon-cevlon_screenshot" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
+    assert "cevlon:cevlon-cevlon_ui_tree" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
+    assert "cevlon:cevlon-cevlon_phone_sms" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
+    assert "cevlon:cevlon-cevlon_wait_for_node" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
+    assert "cevlon:cevlon-cevlon_rag_search" in SMARTHOME_LAUNCHER_TOOL_ENRICHMENTS
+    assert LAUNCHER_MCP_SYNONYMS["adb"] == ["cevlon"]
+    assert LAUNCHER_MCP_SYNONYMS["jarvis"] == ["cevlon"]
+    assert LAUNCHER_MCP_SYNONYMS["hermes"] == ["cevlon"]

@@ -4,7 +4,7 @@
 Zero hardcoded URLs, tokens, or personal domains. Configure strictly via env vars:
 - MCPHUB_URL: MCPHub Streamable HTTP endpoint (e.g. .../mcp/$smart)
 - MCPHUB_TOKEN: Bearer token for MCPHub
-- ADB_DEVICE: Target device selector for smarthome-launcher MCP (default: "pixel")
+- ADB_DEVICE: Target device selector for cevlon MCP (default: "pixel")
 - ADB_DEPLOY_ENABLED: "true"/"false" toggle (default: "true")
 - HA_WEBHOOK_URL: Optional Home Assistant webhook URL for Telegram notifications
 - TELEGRAM_NOTIFY_ENABLED: "true"/"false" toggle (default: "true")
@@ -289,7 +289,7 @@ def main() -> int:
     ok_dev, dev_msg = _mcphub_call(
         mcphub_url,
         mcphub_token,
-        "smarthome-launcher-launcher_list_devices",
+        "cevlon-cevlon_list_devices",
         {},
         session_id=session_id,
         req_id=1,
@@ -316,7 +316,7 @@ def main() -> int:
         ok, msg = _mcphub_call(
             mcphub_url,
             mcphub_token,
-            "smarthome-launcher-launcher_install_apk",
+            "cevlon-cevlon_install_apk",
             install_args,
             session_id=session_id,
             req_id=idx,
@@ -333,7 +333,7 @@ def main() -> int:
             ok_v, ver_msg = _mcphub_call(
                 mcphub_url,
                 mcphub_token,
-                "smarthome-launcher-launcher_adb_command",
+                "cevlon-cevlon_adb_command",
                 shell_args,
                 session_id=session_id,
                 req_id=idx + 50,

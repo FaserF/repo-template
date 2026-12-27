@@ -107,25 +107,29 @@ class LauncherMcpClient:
         is_mcphub = "/mcp/$smart" in self.endpoint_url or "/mcp/" in self.endpoint_url
         self.use_mcphub_wrapper = is_mcphub if use_mcphub_wrapper is None else use_mcphub_wrapper
         if tool_prefix is None:
-            self.tool_prefix = "smarthome-launcher-" if is_mcphub else ""
+            self.tool_prefix = "cevlon-" if is_mcphub else ""
         else:
             self.tool_prefix = tool_prefix
 
     @classmethod
     def from_env(cls) -> LauncherMcpClient:
-        """Build a client from standard env vars (direct Launcher MCP or MCPHub)."""
+        """Build a client from standard env vars (direct Cevlon MCP or MCPHub)."""
         url = (
-            os.environ.get("SMARTHOME_LAUNCHER_MCP_URL", "").strip()
+            os.environ.get("CEVLON_MCP_URL", "").strip()
+            or os.environ.get("CEVLON_HA_MCP_URL", "").strip()
+            or os.environ.get("SMARTHOME_LAUNCHER_MCP_URL", "").strip()
             or os.environ.get("MCPHUB_URL", "").strip()
         )
         token = (
-            os.environ.get("SMARTHOME_LAUNCHER_MCP_TOKEN", "").strip()
+            os.environ.get("CEVLON_MCP_TOKEN", "").strip()
+            or os.environ.get("CEVLON_HA_MCP_TOKEN", "").strip()
+            or os.environ.get("SMARTHOME_LAUNCHER_MCP_TOKEN", "").strip()
             or os.environ.get("MCPHUB_TOKEN", "").strip()
         )
         if not url:
             ha_url = os.environ.get("HA_URL", "").strip().rstrip("/")
             if ha_url:
-                url = f"{ha_url}/api/smarthome_launcher/mcp"
+                url = f"{ha_url}/api/cevlon/mcp"
         return cls(url, token=token)
 
     def _headers(self) -> dict[str, str]:
@@ -214,7 +218,7 @@ class LauncherMcpClient:
     # --- Typed convenience helpers ---
 
     def list_devices(self) -> dict[str, Any]:
-        return self.call_tool("launcher_list_devices", {})
+        return self.call_tool("cevlon_list_devices", {})
 
     def adb_command(
         self, device: str, command: str, *, telegram_approved: bool = False
@@ -222,16 +226,16 @@ class LauncherMcpClient:
         args: dict[str, Any] = {"device": device, "command": command}
         if telegram_approved:
             args["telegram_approved"] = True
-        return self.call_tool("launcher_adb_command", args)
+        return self.call_tool("cevlon_adb_command", args)
 
     def screenshot(self, device: str, *, telegram_approved: bool = False) -> dict[str, Any]:
         args: dict[str, Any] = {"device": device}
         if telegram_approved:
             args["telegram_approved"] = True
-        return self.call_tool("launcher_screenshot", args)
+        return self.call_tool("cevlon_screenshot", args)
 
     def ui_tree(self, device: str, *, max_nodes: int = 80) -> dict[str, Any]:
-        return self.call_tool("launcher_ui_tree", {"device": device, "max_nodes": max_nodes})
+        return self.call_tool("cevlon_ui_tree", {"device": device, "max_nodes": max_nodes})
 
     def ui_action(
         self,
@@ -244,7 +248,7 @@ class LauncherMcpClient:
         args: dict[str, Any] = {"device": device, "action": action, "params": params or {}}
         if telegram_approved:
             args["telegram_approved"] = True
-        return self.call_tool("launcher_ui_action", args)
+        return self.call_tool("cevlon_ui_action", args)
 
     def logcat(
         self,
@@ -262,7 +266,7 @@ class LauncherMcpClient:
             args["tag"] = tag
         if telegram_approved:
             args["telegram_approved"] = True
-        return self.call_tool("launcher_logcat", args)
+        return self.call_tool("cevlon_logcat", args)
 
     def install_apk(
         self, device: str, url: str, *, telegram_approved: bool = False
@@ -270,16 +274,16 @@ class LauncherMcpClient:
         args: dict[str, Any] = {"device": device, "url": url}
         if telegram_approved:
             args["telegram_approved"] = True
-        return self.call_tool("launcher_install_apk", args)
+        return self.call_tool("cevlon_install_apk", args)
 
     def launch_app(self, device: str, package: str) -> dict[str, Any]:
-        return self.call_tool("launcher_launch_app", {"device": device, "package": package})
+        return self.call_tool("cevlon_launch_app", {"device": device, "package": package})
 
     def stop_app(self, device: str, package: str) -> dict[str, Any]:
-        return self.call_tool("launcher_stop_app", {"device": device, "package": package})
+        return self.call_tool("cevlon_stop_app", {"device": device, "package": package})
 
     def list_apps(self, device: str) -> dict[str, Any]:
-        return self.call_tool("launcher_list_apps", {"device": device})
+        return self.call_tool("cevlon_list_apps", {"device": device})
 
     def set_tweak(
         self, device: str, key: str, value: Any, *, telegram_approved: bool = False
@@ -287,7 +291,7 @@ class LauncherMcpClient:
         args: dict[str, Any] = {"device": device, "key": key, "value": value}
         if telegram_approved:
             args["telegram_approved"] = True
-        return self.call_tool("launcher_set_tweak", args)
+        return self.call_tool("cevlon_set_tweak", args)
 
     def debloat(
         self,
@@ -302,7 +306,7 @@ class LauncherMcpClient:
             args["packages"] = packages
         if telegram_approved:
             args["telegram_approved"] = True
-        return self.call_tool("launcher_debloat", args)
+        return self.call_tool("cevlon_debloat", args)
 
     def phone_rpc(
         self,

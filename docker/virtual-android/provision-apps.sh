@@ -213,6 +213,15 @@ if [ "$PROFILE" = "testbed" ] && [ -n "${PACKAGE_NAME:-}" ] && is_installed "$PA
   appops_allow "$PACKAGE_NAME" "REQUEST_INSTALL_PACKAGES"
   adb_cmd shell settings put secure enabled_accessibility_services "${PACKAGE_NAME}/de.faserf.hamqtt.LauncherAccessibilityService" >/dev/null 2>&1 || true
   adb_cmd shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 || true
+  if [ -n "${CEVLON_COMPANION_TOKEN:-}" ]; then
+    log "Seeding zero-click Cevlon Companion Bearer token hash (no manual PIN)..."
+    TOKEN_HASH="$(printf '%s' "$CEVLON_COMPANION_TOKEN" | sha256sum | awk '{print $1}')"
+    NOW_MS="$(python3 -c 'import time; print(int(time.time()*1000))')"
+    AUTH_XML="<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"paired_devices\">[{\"id\":\"ci-auto\",\"name\":\"CI/HA Auto\",\"ip\":\"127.0.0.1\",\"hash\":\"${TOKEN_HASH}\",\"paired_at\":${NOW_MS},\"last_seen\":${NOW_MS}}]</string></map>"
+    PKG_UID="$(adb_cmd shell stat -c '%u:%g' "/data/data/${PACKAGE_NAME}" 2>/dev/null | tr -d '\r\n' || true)"
+    adb_cmd shell "mkdir -p /data/data/${PACKAGE_NAME}/shared_prefs && printf '%s' '${AUTH_XML}' > /data/data/${PACKAGE_NAME}/shared_prefs/faserf_companion_auth.xml && ${PKG_UID:+chown ${PKG_UID} /data/data/${PACKAGE_NAME}/shared_prefs/faserf_companion_auth.xml &&} chmod 660 /data/data/${PACKAGE_NAME}/shared_prefs/faserf_companion_auth.xml" >/dev/null 2>&1 || true
+    adb_cmd shell "am force-stop ${PACKAGE_NAME} && am start-foreground-service -n ${PACKAGE_NAME}/de.faserf.hamqtt.HaMqttBridgeService" >/dev/null 2>&1 || true
+  fi
 fi
 
 log "Done (profile=$PROFILE)."

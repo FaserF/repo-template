@@ -147,9 +147,9 @@ def test_main_uses_smarthome_launcher_mcp_tools(
     assert rc == 0
     names = [name for name, _ in called_tools]
     assert names == [
-        "smarthome-launcher-launcher_list_devices",
-        "smarthome-launcher-launcher_install_apk",
-        "smarthome-launcher-launcher_adb_command",
+        "cevlon-cevlon_list_devices",
+        "cevlon-cevlon_install_apk",
+        "cevlon-cevlon_adb_command",
     ]
     assert all("android-adb" not in n for n in names)
     assert called_tools[1][1]["url"] == "https://example.invalid/yt.apk"

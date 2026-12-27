@@ -15,15 +15,15 @@ def test_load_catalog_merges_canonical_launcher_metadata(tmp_path: Path) -> None
             {
                 "SERVER_META": {"github": ["GitHub tools", ["git"]]},
                 "TOOL_ENRICHMENTS": {"github:github-list_prs": ["List PRs", "github pull requests"]},
-                "GROUP_DEFS": {"core": ["Core tools", ["github", "smarthome-launcher"]]},
+                "GROUP_DEFS": {"core": ["Core tools", ["github", "cevlon"]]},
             }
         ),
         encoding="utf-8",
     )
     meta, enrich, groups = load_catalog(cat)
     assert "github" in meta
-    assert "smarthome-launcher" in meta
-    assert "smarthome-launcher:smarthome-launcher-launcher_adb_command" in enrich
+    assert "cevlon" in meta
+    assert "cevlon:cevlon-cevlon_adb_command" in enrich
     assert "core" in groups
 
 
