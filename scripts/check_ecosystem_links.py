@@ -167,7 +167,7 @@ def check_ecosystem_links(
             if re.match(r"^##\s+Recent\s+Changelog\b", line, re.IGNORECASE):
                 in_changelog_section = True
                 continue
-            if in_changelog_section and line.startswith("## "):
+            if in_changelog_section and re.match(r"^##\s+(?!v?\d+\.\d+|\[)", line):
                 in_changelog_section = False
             if in_changelog_section:
                 continue
