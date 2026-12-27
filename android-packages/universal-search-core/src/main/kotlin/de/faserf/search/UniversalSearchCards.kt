@@ -103,8 +103,8 @@ fun UniversalTopHitCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (!item.badge.isNullOrBlank()) {
-                            SearchMiniBadge(item.badge, scheme.primary.copy(alpha = 0.22f), scheme.onPrimaryContainer)
+                        item.badge?.takeIf { it.isNotBlank() }?.let { badge ->
+                            SearchMiniBadge(badge, scheme.primary.copy(alpha = 0.22f), scheme.onPrimaryContainer)
                         }
                     }
                     if (item.subtitle.isNotBlank()) {
@@ -192,8 +192,8 @@ fun UniversalSearchResultRow(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (!item.badge.isNullOrBlank()) {
-                        SearchMiniBadge(item.badge, scheme.primaryContainer.copy(alpha = 0.85f), scheme.onPrimaryContainer)
+                    item.badge?.takeIf { it.isNotBlank() }?.let { badge ->
+                        SearchMiniBadge(badge, scheme.primaryContainer.copy(alpha = 0.85f), scheme.onPrimaryContainer)
                     }
                 }
                 if (item.subtitle.isNotBlank()) {

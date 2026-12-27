@@ -40,12 +40,16 @@ import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.ecosystem.hermes.ActionReceipt
-import de.faserf.ecosystem.hermes.HermesMiniAppId
 import de.faserf.ecosystem.hermes.MemoryEntry
+import de.faserf.ecosystem.hermes.OpenWikiPage
+import de.faserf.ecosystem.hermes.addMemoryNote
+import de.faserf.ecosystem.hermes.getOpenWikiPages
+import de.faserf.ecosystem.hermes.rollbackActionReceipt
+import de.faserf.ecosystem.hermes.setMemoryNotePinned
+import de.faserf.ecosystem.hermes.synthesizeOpenWiki
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
-/** Hybrid RAG search bar, pinned memories, add note & action receipts with rollback. */
+/** 4-tab Knowledge hub: Search & Notes, Pinned, OpenWiki, and Action Receipts with Undo / Rollback. */
 @Composable
 fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
@@ -53,7 +57,9 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
     var query by remember { mutableStateOf("") }
     var noteTitle by remember { mutableStateOf("") }
     var noteBody by remember { mutableStateOf("") }
+    var wikiRepo by remember { mutableStateOf("") }
     val entries = remember { mutableStateListOf<MemoryEntry>() }
+    val wikiPages = remember { mutableStateListOf<OpenWikiPage>() }
     val receipts = remember { mutableStateListOf<ActionReceipt>() }
     var fromCache by remember { mutableStateOf(false) }
     var feedback by remember { mutableStateOf("") }
@@ -61,14 +67,16 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
 
     LaunchedEffect(refreshTick) {
         val res = env.client.searchMemory(query)
-        fromCache = res.fromCache
+        val wikiRes = env.client.getOpenWikiPages()
+        fromCache = res.fromCache && wikiRes.fromCache
         entries.clear(); entries.addAll(res.data.entries)
         receipts.clear(); receipts.addAll(res.data.receipts)
+        wikiPages.clear(); wikiPages.addAll(wikiRes.data)
     }
 
     VirtualAppScaffold(
         title = "Knowledge",
-        subtitle = "Hybrid RAG memory, notes & action receipts",
+        subtitle = "Hybrid RAG memory, OpenWiki & action receipts",
         env = env,
         modifier = modifier,
         onRefresh = { refreshTick++ },
@@ -80,7 +88,8 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.hva_search)) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.hva_pinned)) })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.hva_receipts)) })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("OpenWiki") })
+            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(stringResource(R.string.hva_receipts)) })
         }
         Spacer(Modifier.height(8.dp))
         if (feedback.isNotBlank()) {
@@ -119,10 +128,12 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
                                 if (b.isEmpty()) return@Button
                                 val item = MemoryEntry("local_${System.currentTimeMillis()}", t, b, 1f, pinned = true, tags = listOf("note"))
                                 entries.add(0, item)
-                                env.client.enqueueMutation(HermesMiniAppId.MEMORY, JSONObject().put("action", "add_note").put("title", t).put("content", b))
-                                env.refreshOutboxCount()
+                                scope.launch {
+                                    val live = env.client.addMemoryNote(title = t, body = b, pinned = true, tags = listOf("note"))
+                                    env.refreshOutboxCount()
+                                    feedback = if (live) "Saved note '$t'" else "Saved note '$t' (queued offline)"
+                                }
                                 noteTitle = ""; noteBody = ""
-                                feedback = "Saved note '$t' (queued for RAG sync)"
                             },
                             enabled = noteBody.isNotBlank(),
                             modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
@@ -136,10 +147,13 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
                     } else {
                         items(entries, key = { it.id }) { entry ->
                             MemoryCard(entry = entry, env = env, onTogglePin = {
+                                val next = !entry.pinned
                                 val idx = entries.indexOfFirst { it.id == entry.id }
-                                if (idx >= 0) entries[idx] = entry.copy(pinned = !entry.pinned)
-                                env.client.enqueueMutation(HermesMiniAppId.MEMORY, JSONObject().put("action", "toggle_pin").put("id", entry.id).put("pinned", !entry.pinned))
-                                env.refreshOutboxCount()
+                                if (idx >= 0) entries[idx] = entry.copy(pinned = next)
+                                scope.launch {
+                                    env.client.setMemoryNotePinned(entry.id, next)
+                                    env.refreshOutboxCount()
+                                }
                             })
                         }
                     }
@@ -156,6 +170,43 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
                                 val idx = entries.indexOfFirst { it.id == entry.id }
                                 if (idx >= 0) entries[idx] = entry.copy(pinned = false)
                             })
+                        }
+                    }
+                }
+            }
+            2 -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                item {
+                    AdaptiveCard(glassTier = env.glassTier) {
+                        Text("OpenWiki Knowledge Base", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = wikiRepo, onValueChange = { wikiRepo = it }, placeholder = { Text("Repository slug...") }, modifier = Modifier.weight(1f), singleLine = true)
+                            Button(
+                                onClick = {
+                                    val r = wikiRepo.trim()
+                                    if (r.isEmpty()) return@Button
+                                    wikiRepo = ""
+                                    scope.launch {
+                                        val ok = env.client.synthesizeOpenWiki(r)
+                                        env.refreshOutboxCount()
+                                        feedback = if (ok) "Synthesizing wiki for $r" else "Queued wiki synthesis for $r"
+                                        refreshTick++
+                                    }
+                                },
+                                enabled = wikiRepo.isNotBlank(),
+                            ) { Text("Synthesize") }
+                        }
+                    }
+                }
+                if (wikiPages.isEmpty()) {
+                    item { EmptyStateCard("No OpenWiki pages yet", "Synthesize a repository wiki above or pull refresh.") }
+                } else {
+                    items(wikiPages, key = { it.repo }) { page ->
+                        AdaptiveCard(glassTier = env.glassTier) {
+                            Text(page.title, color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                            Text("${page.repo} · ${page.updatedAt.ifBlank { "synced" }}", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
+                            Spacer(Modifier.height(4.dp))
+                            SimpleMarkdownTextBlock(page.summary.ifBlank { page.markdown.take(280) })
                         }
                     }
                 }
@@ -177,9 +228,11 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
                                 Spacer(Modifier.height(6.dp))
                                 OutlinedButton(
                                     onClick = {
-                                        env.client.enqueueMutation(HermesMiniAppId.MEMORY, JSONObject().put("action", "rollback").put("receipt_id", rec.id))
-                                        env.refreshOutboxCount()
-                                        feedback = "Rollback queued for '${rec.action}'"
+                                        scope.launch {
+                                            val ok = env.client.rollbackActionReceipt(rec.id)
+                                            env.refreshOutboxCount()
+                                            feedback = if (ok) "Rolled back '${rec.action}'" else "Rollback queued for '${rec.action}'"
+                                        }
                                     },
                                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
                                 ) { Text(stringResource(R.string.hva_rollback)) }

@@ -16,9 +16,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,13 +28,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
-import de.faserf.ecosystem.hermes.HermesMiniAppId
 import de.faserf.ecosystem.hermes.OmniDeskState
-import org.json.JSONObject
+import de.faserf.ecosystem.hermes.getOmniDeskState
+import de.faserf.ecosystem.hermes.sendOmniDeskCommand
+import kotlinx.coroutines.launch
 
 /** Capability-gated (`omnidesk`) 8000 Hz keyboard profile switcher, Desk Glow & GPU Ambilight controls. */
 @Composable
 fun OmniDeskApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf(OmniDeskState()) }
     var feedback by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
@@ -43,21 +47,19 @@ fun OmniDeskApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val glowScenes = listOf("Focus", "Warm", "Cyber", "Night")
     val ambilightModes = listOf("Screen Sync", "Warm Static", "Breathing", "Off")
 
+    LaunchedEffect(refreshTick, unlocked) {
+        if (!unlocked) return@LaunchedEffect
+        val res = env.client.getOmniDeskState()
+        state = res.data
+    }
+
     fun pushState(next: OmniDeskState, reason: String) {
         state = next
-        env.client.enqueueMutation(
-            HermesMiniAppId.OMNIDESK,
-            JSONObject()
-                .put("keyboard_profile", next.keyboardProfile)
-                .put("polling_rate_hz", next.pollingRateHz)
-                .put("desk_glow_enabled", next.deskGlowEnabled)
-                .put("desk_glow_brightness", next.deskGlowBrightness.toDouble())
-                .put("desk_glow_scene", next.deskGlowScene)
-                .put("ambilight_enabled", next.ambilightEnabled)
-                .put("ambilight_mode", next.ambilightMode),
-        )
-        env.refreshOutboxCount()
-        feedback = reason
+        scope.launch {
+            val sent = env.client.sendOmniDeskCommand(next)
+            env.refreshOutboxCount()
+            feedback = if (sent) reason else "$reason (queued offline)"
+        }
     }
 
     VirtualAppScaffold(

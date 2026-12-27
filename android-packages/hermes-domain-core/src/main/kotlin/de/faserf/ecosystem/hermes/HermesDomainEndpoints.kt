@@ -369,16 +369,7 @@ class HermesDomainClient(
     }
 
     fun enqueueMutation(miniApp: HermesMiniAppId, payload: JSONObject) {
-        val now = clockMs()
-        val seq = mutationSeq.incrementAndGet()
-        hub.enqueueOffline(
-            HermesCommandItem(
-                id = "${miniApp.name.lowercase()}_${now}_$seq",
-                miniApp = miniApp,
-                payloadJson = payload.toString(),
-                createdAtMs = now,
-            ),
-        )
+        hub.persistentOutbox.enqueue(miniApp, payload)
     }
 
     suspend fun flushOutboxIfAllowed(

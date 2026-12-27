@@ -3,7 +3,6 @@ package de.faserf.integration.haapps
 
 import de.faserf.network.FaserfHttpPool
 
-import android.content.Context
 import de.faserf.integration.HaPanelAuthBridge
 import de.faserf.integration.IntegrationMetric
 import de.faserf.integration.PwaLaunchSpec
@@ -13,38 +12,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
-
-/** Persists user-created HA Ingress / Integration / PWA blueprints and disabled IDs. */
-class HaAppBlueprintStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    fun loadUserBlueprints(): List<HaAppBlueprint> =
-        HaAppBlueprintCatalog.fromJsonArray(prefs.getString(KEY_USER_BLUEPRINTS, "[]").orEmpty())
-
-    fun upsertUserBlueprint(blueprint: HaAppBlueprint) {
-        val current = loadUserBlueprints().filterNot { it.id == blueprint.id } + blueprint.copy(isUserDefined = true)
-        prefs.edit().putString(KEY_USER_BLUEPRINTS, HaAppBlueprintCatalog.toJsonArray(current)).apply()
-    }
-
-    fun deleteUserBlueprint(id: String) {
-        val current = loadUserBlueprints().filterNot { it.id == id }
-        prefs.edit().putString(KEY_USER_BLUEPRINTS, HaAppBlueprintCatalog.toJsonArray(current)).apply()
-    }
-
-    fun loadDisabledIds(): Set<String> = prefs.getStringSet(KEY_DISABLED_IDS, emptySet()).orEmpty().toSet()
-
-    fun setDisabled(id: String, disabled: Boolean) {
-        val next = loadDisabledIds().toMutableSet()
-        if (disabled) next.add(id) else next.remove(id)
-        prefs.edit().putStringSet(KEY_DISABLED_IDS, next).apply()
-    }
-
-    companion object {
-        private const val PREFS_NAME = "faserf_ha_app_blueprints"
-        private const val KEY_USER_BLUEPRINTS = "user_blueprints_json"
-        private const val KEY_DISABLED_IDS = "disabled_ids"
-    }
-}
 
 /**
  * Runtime engine querying `ha-smarthome-launcher`'s `/api/smarthome_launcher/apps` endpoint

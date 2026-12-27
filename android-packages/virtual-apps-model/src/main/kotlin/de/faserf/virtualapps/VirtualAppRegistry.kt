@@ -348,7 +348,7 @@ object VirtualAppRegistry {
             iconKey = "nexscore", aliasClassName = "de.faserf.virtualapps.alias.NexScoreAlias",
             supportsPhone = true, supportsTv = true, supportsOffline = true,
             defaultAliasOnPhone = true, defaultAliasOnTv = true, enabledByDefault = true,
-            legacyIds = listOf("games", "games_hub", "gameseerr", "game_seerr"),
+            legacyIds = listOf("games", "games_hub"),
             pluginSlug = "nexscore", accentColorArgb = 0xFF03A14A.toInt(),
             pwaSubdomainSlug = "nexscore", hasSystemAlias = true,
             quickActions = listOf(

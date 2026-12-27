@@ -161,6 +161,7 @@ object VirtualAppTvBannerFactory {
             VirtualAppCategory.HERMES_KNOWLEDGE,
             VirtualAppCategory.HERMES_LIFESTYLE,
             VirtualAppCategory.HERMES_WEB -> "HERMES · ${app.category.displayName.uppercase()}"
+            VirtualAppCategory.PLUGIN -> "PLUGIN"
         }
         val captionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xB8CBD5E1.toInt()

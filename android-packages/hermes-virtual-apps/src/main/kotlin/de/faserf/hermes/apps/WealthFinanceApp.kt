@@ -14,10 +14,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,16 +33,21 @@ import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.ecosystem.hermes.FinanceSummary
 import de.faserf.ecosystem.hermes.HermesMiniAppId
+import de.faserf.ecosystem.hermes.TradingAlertItem
+import de.faserf.ecosystem.hermes.getTradingAlerts
+import de.faserf.ecosystem.hermes.ingestBelegOcr
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.Locale
 
-/** Net worth, asset allocation, X-Ray breakdown & cashflow/savings summary. */
+/** Net worth, asset allocation, X-Ray breakdown, Beleg-OCR ingest & trading alerts. */
 @Composable
 fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val cached = remember { env.client.peekFinanceSummary() }
     var summary by remember { mutableStateOf(cached ?: FinanceSummary()) }
+    val tradingAlerts = remember { mutableStateListOf<TradingAlertItem>() }
+    var ocrDocId by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
     var fromCache by remember { mutableStateOf(cached != null) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -51,8 +59,15 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     LaunchedEffect(refreshTick) {
         isRefreshing = true
         val res = env.client.getFinanceSummary()
+        val alertsRes = env.client.getTradingAlerts()
+        tradingAlerts.clear(); tradingAlerts.addAll(alertsRes.data)
+        if (res.fromCache && res.data.accounts.isEmpty() && res.data.netWorthEur == 0.0) {
+            val fallback = env.offlineFinanceFallback?.invoke()
+            summary = fallback ?: res.data
+        } else {
+            summary = res.data
+        }
         fromCache = res.fromCache
-        summary = res.data
         isRefreshing = false
     }
 
@@ -156,6 +171,49 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                 Text(acc.type.uppercase(), color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.labelSmall)
                             }
                             Text(formatEur(acc.balanceEur), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            item {
+                AdaptiveCard(glassTier = env.glassTier) {
+                    Text("Beleg-OCR → Tax Classifier", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(6.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(value = ocrDocId, onValueChange = { ocrDocId = it }, placeholder = { Text("Paperless doc ID...") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedButton(
+                            onClick = {
+                                val docId = ocrDocId.trim()
+                                if (docId.isEmpty()) return@OutlinedButton
+                                ocrDocId = ""
+                                scope.launch {
+                                    val res = env.client.ingestBelegOcr(docId)
+                                    feedback = if (res != null) {
+                                        "OCR ${res.docType.ifBlank { res.action }}: ${res.vendor} ${res.amountEur?.let { formatEur(it) }.orEmpty()} (${res.taxCategory})"
+                                    } else {
+                                        env.client.enqueueMutation(HermesMiniAppId.FINANCE, JSONObject().put("action", "ocr_ingest").put("document_id", docId))
+                                        env.refreshOutboxCount()
+                                        "Beleg-OCR queued offline for doc #$docId"
+                                    }
+                                }
+                            },
+                            enabled = ocrDocId.isNotBlank(),
+                        ) { Text("Classify") }
+                    }
+                }
+            }
+            if (tradingAlerts.isNotEmpty()) {
+                item {
+                    Text("Trading Sentinel Alerts", color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                }
+                items(tradingAlerts, key = { it.id }) { alert ->
+                    AdaptiveCard(glassTier = env.glassTier) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${alert.symbol} · ${alert.signal.uppercase()}", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                                Text(alert.message, color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            StatusBadge(String.format(Locale.US, "%+.2f%%", alert.changePct), if (alert.changePct >= 0) FaserfDarkColors.Ok else FaserfDarkColors.Err)
                         }
                     }
                 }

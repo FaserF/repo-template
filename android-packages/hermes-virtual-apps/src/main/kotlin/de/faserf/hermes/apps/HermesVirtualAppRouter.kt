@@ -9,8 +9,8 @@ import androidx.compose.ui.Modifier
  * Single universal entrypoint routing any virtual app ID to its native adaptive Compose screen
  * on both Smartphone (M3 Expressive touch) and Android TV (10-ft D-Pad focus).
  *
- * When [onOpenAntigravity] is supplied, `agy_headless`, `coding_fleet`, `agents`, `agy`, and
- * `antigravity` redirect straight to the unified Antigravity virtual app.
+ * Consolidates `agy_headless`, `coding_fleet`, `team_agora`, `agents`, `agy`, and `antigravity`
+ * into the unified [AgentsSuperHubApp] with tab deep-linking.
  */
 @Composable
 fun HermesVirtualAppRouter(
@@ -54,18 +54,24 @@ fun HermesVirtualAppRouter(
     modifier: Modifier = Modifier,
     onOpenAntigravity: (() -> Unit)? = null,
 ) {
-    if (onOpenAntigravity != null && (app == HermesVirtualAppId.AGY || app == HermesVirtualAppId.CODING_FLEET)) {
+    if (onOpenAntigravity != null && app == HermesVirtualAppId.AGY) {
         LaunchedEffect(app) { onOpenAntigravity() }
         return
+    }
+    val subTabIdx = when (env.initialSubTab?.trim()?.lowercase()) {
+        "coding" -> 1
+        "agora", "kanban" -> 2
+        "zerog", "zero-g" -> 3
+        else -> null
     }
     when (app) {
         HermesVirtualAppId.CHATS -> HermesChatsApp(env = env, modifier = modifier)
         HermesVirtualAppId.MONITOR -> FleetMonitorApp(env = env, modifier = modifier)
-        HermesVirtualAppId.AGY -> AgyHeadlessApp(env = env, modifier = modifier)
+        HermesVirtualAppId.AGY -> AgentsSuperHubApp(env = env, modifier = modifier, initialTab = subTabIdx ?: 0)
         HermesVirtualAppId.AUTOMATIONS -> AutomationsApp(env = env, modifier = modifier)
         HermesVirtualAppId.NEWS -> NewsBriefingsApp(env = env, modifier = modifier)
-        HermesVirtualAppId.CODING_FLEET -> CodingFleetApp(env = env, modifier = modifier)
-        HermesVirtualAppId.TEAM_AGORA -> TeamAgoraApp(env = env, modifier = modifier)
+        HermesVirtualAppId.CODING_FLEET -> AgentsSuperHubApp(env = env, modifier = modifier, initialTab = 1)
+        HermesVirtualAppId.TEAM_AGORA -> AgentsSuperHubApp(env = env, modifier = modifier, initialTab = 2)
         HermesVirtualAppId.KNOWLEDGE_MEMORY -> KnowledgeMemoryApp(env = env, modifier = modifier)
         HermesVirtualAppId.FINANCE -> WealthFinanceApp(env = env, modifier = modifier)
         HermesVirtualAppId.OMNIDESK -> OmniDeskApp(env = env, modifier = modifier)
@@ -73,4 +79,4 @@ fun HermesVirtualAppRouter(
     }
 }
 
-private val UNIFIED_ANTIGRAVITY_IDS = setOf("agy_headless", "coding_fleet", "agents", "agy", "antigravity")
+private val UNIFIED_ANTIGRAVITY_IDS = setOf("agy_headless", "agents", "agy", "antigravity")

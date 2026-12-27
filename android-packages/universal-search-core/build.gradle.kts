@@ -8,6 +8,7 @@ android {
 }
 
 dependencies {
+    api(project(":universal-search-engine"))
     api(project(":compose-designsystem"))
     api(project(":ecosystem-core"))
     api(project(":pixel-ai-core"))

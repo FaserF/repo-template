@@ -177,6 +177,8 @@ class HermesVirtualAppsTest {
                 assertEquals(app, HermesVirtualAppId.fromId(alias))
             }
         }
+        assertNull(HermesVirtualAppId.fromId("gameseerr"))
+        assertNull(HermesVirtualAppId.fromId("shop_studio"))
         assertNull(HermesVirtualAppId.fromId("nonexistent_app"))
     }
 

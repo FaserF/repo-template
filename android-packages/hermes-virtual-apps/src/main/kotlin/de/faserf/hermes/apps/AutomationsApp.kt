@@ -91,7 +91,9 @@ fun AutomationsApp(
 
     var permissions by remember { mutableStateOf(PermissionsHealthSnapshot(emptyList())) }
     val presets = remember { mutableStateListOf<AutomationRule>().apply { addAll(SmartAutomationPresets.all()) } }
-    val customRules = remember { mutableStateListOf<AutomationRule>() }
+    val customRules = remember(env.automationStore) {
+        mutableStateListOf<AutomationRule>().apply { env.automationStore?.getRules()?.let(::addAll) }
+    }
     val history = remember { mutableStateListOf<AutomationRunRecord>() }
     val haEntities = remember { mutableStateListOf<HaAutomationEntity>() }
     val cronJobs = remember { mutableStateListOf<HermesCronJobItem>() }
@@ -129,6 +131,7 @@ fun AutomationsApp(
             onDismiss = { showBuilder = false },
             onCreateRule = { rule ->
                 customRules.add(0, rule)
+                env.automationStore?.saveRule(rule)
                 env.client.enqueueMutation(
                     HermesMiniAppId.AUTOMATIONS,
                     JSONObject().put("action", "create_rule").put("id", rule.id).put("name", rule.name),
@@ -211,18 +214,29 @@ fun AutomationsApp(
                     val pIdx = presets.indexOfFirst { it.id == id }
                     if (pIdx >= 0) presets[pIdx] = presets[pIdx].copy(enabled = enabled)
                     val cIdx = customRules.indexOfFirst { it.id == id }
-                    if (cIdx >= 0) customRules[cIdx] = customRules[cIdx].copy(enabled = enabled)
+                    if (cIdx >= 0) {
+                        val updatedRule = customRules[cIdx].copy(enabled = enabled)
+                        customRules[cIdx] = updatedRule
+                        env.automationStore?.saveRule(updatedRule)
+                    }
                     feedback = "Rule '$id' ${if (enabled) "enabled" else "disabled"}"
                 },
                 onTestRunRule = { rule ->
-                    val steps = rule.actions.map { ActionStepResult(it::class.java.simpleName, true, "simulated") }
-                    history.add(AutomationRunRecord("run_${System.currentTimeMillis()}", rule.id, rule.name, "test", System.currentTimeMillis(), steps))
-                    feedback = "Test run completed for '${rule.name}'"
+                    scope.launch {
+                        val steps = env.onRunAutomationRule?.invoke(rule)
+                            ?: rule.actions.map { ActionStepResult(it::class.java.simpleName, true, "simulated") }
+                        val record = AutomationRunRecord("run_${System.currentTimeMillis()}", rule.id, rule.name, "test", System.currentTimeMillis(), steps)
+                        history.add(0, record)
+                        val summary = "${rule.name}: ${steps.count { it.succeeded }}/${steps.size} ok"
+                        env.automationStore?.recordHistory(summary)
+                        feedback = "Run completed for $summary"
+                    }
                 },
                 onOpenRuleBuilder = { showBuilder = true },
                 onImportAutomationXml = { xml ->
                     AutomationXmlCodec.importXml(xml).onSuccess { imported ->
                         customRules.addAll(0, imported)
+                        imported.forEach { env.automationStore?.saveRule(it) }
                         scope.launch { env.client.importAutomationXml(xml); env.refreshOutboxCount() }
                         feedback = "Imported ${imported.size} rule(s)"
                     }.onFailure { err ->

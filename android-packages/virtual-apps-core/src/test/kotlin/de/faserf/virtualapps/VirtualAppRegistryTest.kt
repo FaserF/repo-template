@@ -9,10 +9,10 @@ import org.junit.Test
 
 class VirtualAppRegistryTest {
     @Test
-    fun `registry exposes core 14 and 11 hermes domain virtual apps`() {
+    fun `registry exposes core 14 and 10 active hermes domain virtual apps`() {
         assertEquals(14, VirtualAppRegistry.coreApps.size)
-        assertEquals(11, VirtualAppRegistry.hermesDomainApps.size)
-        assertEquals(25, VirtualAppRegistry.allApps.size)
+        assertEquals(10, VirtualAppRegistry.hermesDomainApps.size)
+        assertEquals(24, VirtualAppRegistry.allApps.size)
 
         val expectedCore = setOf(
             "settings", "tv_remote", "media", "music", "shorts", "hermes",
@@ -41,14 +41,13 @@ class VirtualAppRegistryTest {
         assertTrue(!updates.defaultAliasOnPhone && !updates.defaultAliasOnTv)
         assertTrue(
             VirtualAppRegistry.allApps
-                .filterNot { it.id == VirtualAppRegistry.CORE_UPDATES || it.id == VirtualAppRegistry.CORE_VIRTUAL_ANDROID }
+                .filterNot { it.id in setOf(VirtualAppRegistry.CORE_UPDATES, VirtualAppRegistry.CORE_VIRTUAL_ANDROID, VirtualAppRegistry.HERMES_CODING_FLEET, VirtualAppRegistry.HERMES_TEAM_AGORA) }
                 .all { it.defaultAliasOnPhone && !it.defaultHiddenInLauncher },
         )
 
         val expectedHermes = setOf(
             "chats", "monitor", "automations", "news", "coding_fleet",
-            "team_agora", "knowledge_memory", "finance",
-            "shop_studio", "omnidesk", "pwa_host",
+            "team_agora", "knowledge_memory", "finance", "omnidesk", "pwa_host",
         )
         assertEquals(expectedHermes, VirtualAppRegistry.hermesDomainApps.map { it.id }.toSet())
     }
@@ -65,6 +64,8 @@ class VirtualAppRegistryTest {
             "messaging_hub" to "faserf-app://messaging-hub",
             "google_home" to "faserf-app://google-home",
             "virtual_android" to "faserf-app://virtual-android",
+            "coding_fleet" to "faserf-app://agents?tab=coding",
+            "team_agora" to "faserf-app://agents?tab=agora",
         )
         all.forEach { app ->
             assertTrue("Manifest ${app.id} errors: ${app.validate()}", app.validate().isEmpty())
@@ -82,9 +83,10 @@ class VirtualAppRegistryTest {
     @Test
     fun `lookup resolves canonical ids legacy media aliases and deep links`() {
         assertEquals("monitor", VirtualAppRegistry.findById("control_center")?.id)
-        assertEquals("nexscore", VirtualAppRegistry.findById("game_seerr")?.id)
-        assertEquals("nexscore", VirtualAppRegistry.findById("gameseerr")?.id)
         assertEquals("nexscore", VirtualAppRegistry.findById("games_hub")?.id)
+        assertNull(VirtualAppRegistry.findById("gameseerr"))
+        assertNull(VirtualAppRegistry.findById("game_seerr"))
+        assertNull(VirtualAppRegistry.findById("shop_studio"))
         assertEquals("media", VirtualAppRegistry.findById("media_hub")?.id)
         assertEquals("media", VirtualAppRegistry.findById("mediahub")?.id)
         assertEquals("media", VirtualAppRegistry.findById("cinema")?.id)
@@ -111,13 +113,13 @@ class VirtualAppRegistryTest {
 
     @Test
     fun `capability and offline gating return exact availability states`() {
-        val shopStudio = VirtualAppRegistry.findById("shop_studio")!!
-        val missing = VirtualAppRegistry.resolveAvailability(shopStudio, emptySet(), isOnline = true)
+        val coding = VirtualAppRegistry.findById("coding_fleet")!!
+        val missing = VirtualAppRegistry.resolveAvailability(coding, emptySet(), isOnline = true)
         assertTrue(missing is VirtualAppAvailability.MissingCapability)
-        assertEquals("shop_studio", (missing as VirtualAppAvailability.MissingCapability).capability)
+        assertEquals("paseo", (missing as VirtualAppAvailability.MissingCapability).capability)
         assertTrue(!missing.isLaunchable)
 
-        val enabled = VirtualAppRegistry.resolveAvailability(shopStudio, setOf("shop_studio"), isOnline = true)
+        val enabled = VirtualAppRegistry.resolveAvailability(coding, setOf("paseo"), isOnline = true)
         assertEquals(VirtualAppAvailability.Available, enabled)
 
         val chats = VirtualAppRegistry.findById("chats")!!
@@ -132,7 +134,7 @@ class VirtualAppRegistryTest {
         assertEquals(listOf("omnidesk"), hits.map { it.id })
 
         val lifestyle = VirtualAppRegistry.search("", isTv = false, category = VirtualAppCategory.HERMES_LIFESTYLE)
-        assertEquals(setOf("finance", "shop_studio"), lifestyle.map { it.id }.toSet())
+        assertEquals(setOf("finance"), lifestyle.map { it.id }.toSet())
     }
 
     @Test

@@ -32,6 +32,7 @@ import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.ecosystem.hermes.FleetServiceHealth
 import de.faserf.ecosystem.hermes.HermesFleetStatus
 import de.faserf.ecosystem.hermes.HermesMiniAppId
+import de.faserf.ecosystem.hermes.cronJobAction
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
@@ -52,7 +53,20 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
         isRefreshing = true
         val res = env.client.getFleetStatus()
         fromCache = res.fromCache
-        status = if (res.data.services.isNotEmpty()) res.data else defaultFleetPreview()
+        status = if (res.data.services.isNotEmpty()) {
+            res.data
+        } else {
+            val fallbackServices = env.offlineHealthFallback?.invoke().orEmpty()
+            if (fallbackServices.isNotEmpty()) {
+                HermesFleetStatus(
+                    services = fallbackServices,
+                    containersRunning = fallbackServices.count { it.status.equals("healthy", ignoreCase = true) || it.status.equals("ok", ignoreCase = true) },
+                    containersTotal = fallbackServices.size,
+                )
+            } else {
+                defaultFleetPreview()
+            }
+        }
         isRefreshing = false
     }
 
@@ -154,12 +168,35 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                 }
                 items(status.crons, key = { it.id }) { cron ->
                     AdaptiveCard(glassTier = env.glassTier) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(cron.name, color = FaserfDarkColors.Text, fontWeight = FontWeight.Medium)
                                 Text("${cron.schedule} · Next: ${cron.nextRun.ifBlank { "scheduled" }}", color = FaserfDarkColors.TextMuted, style = MaterialTheme.typography.bodySmall)
                             }
                             StatusBadge(cron.lastStatus.uppercase(), healthColor(cron.lastStatus))
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        val ok = env.client.cronJobAction(cron.id, "run")
+                                        env.refreshOutboxCount()
+                                        feedback = if (ok) "Triggered cron '${cron.name}'" else "Queued cron run for '${cron.name}'"
+                                    }
+                                },
+                                modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
+                            ) { Text("Run Now") }
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        val ok = env.client.cronJobAction(cron.id, "pause")
+                                        env.refreshOutboxCount()
+                                        feedback = if (ok) "Toggled pause for '${cron.name}'" else "Queued pause for '${cron.name}'"
+                                    }
+                                },
+                                modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
+                            ) { Text("Pause") }
                         }
                     }
                 }
