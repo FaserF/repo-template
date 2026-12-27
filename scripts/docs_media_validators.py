@@ -228,7 +228,7 @@ def build_valid_site_routes(repo_root: Path, docs_rel: str = "docs") -> set[str]
     if (repo_root / "plugins" / "repository.json").is_file():
         routes.update({"/plugins-overview", "/plugins", "/docs/plugins-overview"})
     if (repo_root / ".website.yml").is_file():
-        routes.update({"/demo", "/store", "/legal", "/impressum", "/privacy"})
+        routes.update({"/demo", "/store", "/my", "/legal", "/impressum", "/privacy"})
         try:
             import yaml
 

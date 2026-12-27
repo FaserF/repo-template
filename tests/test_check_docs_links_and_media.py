@@ -145,3 +145,13 @@ def test_security_special_relative_link_allowed(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert check_links_and_media(tmp_path, canonical_slug="FaserF/demo") == []
+
+
+def test_website_yml_my_route_allowed(tmp_path: Path) -> None:
+    _seed_base(tmp_path)
+    (tmp_path / ".website.yml").write_text("site:\n  title: Demo\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        "# Demo\n\nInstall via [My Link](https://faserf.github.io/demo/my/?redirect=store) and [Guide](docs/guide.md).\n",
+        encoding="utf-8",
+    )
+    assert check_links_and_media(tmp_path, canonical_slug="FaserF/demo") == []
