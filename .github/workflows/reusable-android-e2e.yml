@@ -107,7 +107,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-e2e-${{ github.workflow }}-${{ github.ref }}
+  group: android-e2e-${{ github.workflow }}-${{ github.ref }}-${{ inputs.device_profile }}-${{ inputs.apk_artifact_name }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
