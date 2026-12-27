@@ -5,9 +5,16 @@ import de.faserf.agy.model.AgyAccountQuota
 import de.faserf.agy.model.AgyAlertEvent
 import de.faserf.agy.model.AgyChatMessage
 import de.faserf.agy.model.AgyChatSession
+import de.faserf.agy.model.AgyFleetCounts
+import de.faserf.agy.model.AgyFleetSessionsSnapshot
 import de.faserf.agy.model.AgyNodeInstance
+import de.faserf.agy.model.AgyPendingQuestion
+import de.faserf.agy.model.AgyQuestionOption
+import de.faserf.agy.model.AgySessionSource
 import de.faserf.agy.model.AgySessionsPayload
 import de.faserf.agy.model.AgySnapshot
+import de.faserf.agy.model.AgyStepItem
+import de.faserf.agy.model.AgyTriageState
 import de.faserf.agy.quota.AgyQuotaSmartRanker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -138,27 +145,138 @@ internal object HaAgyJsonParsers {
         val sessions = buildList(arr.length()) {
             for (i in 0 until arr.length()) {
                 val obj = arr.optJSONObject(i) ?: continue
-                val id = obj.optString("id", obj.optString("session_id", "")).trim()
-                if (id.isEmpty()) continue
-                add(
-                    AgyChatSession(
-                        id = id,
-                        title = obj.optString("title", id).ifBlank { id },
-                        project = obj.optString("project", obj.optString("cwd", "")),
-                        updatedAt = obj.optString("updated_at", obj.optString("timestamp", "")),
-                        pinned = obj.optBoolean("pinned", false),
-                        status = obj.optString("status", "idle"),
-                        messageCount = obj.optInt("message_count", obj.optInt("turns", 0)),
-                        entryId = entryId,
-                    ),
-                )
+                parseSessionItem(obj, entryId)?.let(::add)
             }
         }
-        val projArr = resultObj.optJSONArray("projects") ?: JSONArray()
-        val projects = buildList(projArr.length()) {
-            for (i in 0 until projArr.length()) {
-                val item = projArr.opt(i)
-                val name = when (item) {
+        val projects = parseStringList(resultObj.optJSONArray("projects"))
+        return AgySessionsPayload(sessions = sessions, projects = projects)
+    }
+
+    fun parseFleetSessions(resultObj: JSONObject): AgyFleetSessionsSnapshot {
+        val arr = resultObj.optJSONArray("sessions") ?: JSONArray()
+        val sessions = buildList(arr.length()) {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                parseSessionItem(obj)?.let(::add)
+            }
+        }
+        val countsObj = resultObj.optJSONObject("counts")
+        val counts = if (countsObj != null) {
+            AgyFleetCounts(
+                needsInput = countsObj.optInt("needs_input", 0),
+                waitingApproval = countsObj.optInt("waiting_approval", 0),
+                blockedQuota = countsObj.optInt("blocked_quota", 0),
+                error = countsObj.optInt("error", 0),
+                running = countsObj.optInt("running", 0),
+                done = countsObj.optInt("done", 0),
+                idle = countsObj.optInt("idle", 0),
+                archived = countsObj.optInt("archived", 0),
+                total = countsObj.optInt("total", sessions.size),
+            )
+        } else {
+            AgyFleetCounts(
+                needsInput = sessions.count { it.triageState == AgyTriageState.NEEDS_INPUT },
+                waitingApproval = sessions.count { it.triageState == AgyTriageState.WAITING_APPROVAL },
+                blockedQuota = sessions.count { it.triageState == AgyTriageState.BLOCKED_QUOTA },
+                error = sessions.count { it.triageState == AgyTriageState.ERROR },
+                running = sessions.count { it.triageState == AgyTriageState.RUNNING },
+                done = sessions.count { it.triageState == AgyTriageState.DONE },
+                idle = sessions.count { it.triageState == AgyTriageState.IDLE },
+                archived = sessions.count { it.triageState == AgyTriageState.ARCHIVED },
+                total = sessions.size,
+            )
+        }
+        val projects = parseStringList(resultObj.optJSONArray("projects"))
+        val nodes = parseStringList(resultObj.optJSONArray("nodes")).ifEmpty {
+            sessions.map { it.nodeName }.filter { it.isNotBlank() }.distinct()
+        }
+        return AgyFleetSessionsSnapshot(sessions = sessions, counts = counts, projects = projects, nodes = nodes)
+    }
+
+    fun parseSessionItem(obj: JSONObject, fallbackEntryId: String = ""): AgyChatSession? {
+        val id = obj.optString("session_id", obj.optString("id", "")).trim()
+        if (id.isEmpty()) return null
+        val entryId = obj.optString("node_entry_id", obj.optString("entry_id", fallbackEntryId)).trim()
+        val rawStatus = obj.optString("status", "idle")
+        val rawTriage = obj.optString("triage_state", "").ifBlank {
+            when {
+                obj.optBoolean("archived", false) -> "archived"
+                obj.optBoolean("waiting_for_user", false) -> "needs_input"
+                obj.optBoolean("is_running", false) -> "running"
+                else -> rawStatus
+            }
+        }
+        val stepsArr = obj.optJSONArray("steps") ?: JSONArray()
+        val steps = buildList(stepsArr.length()) {
+            for (i in 0 until stepsArr.length()) {
+                val st = stepsArr.optJSONObject(i) ?: continue
+                val title = st.optString("title", "").trim()
+                if (title.isNotEmpty()) add(AgyStepItem(title = title, status = st.optString("status", "pending")))
+            }
+        }
+        return AgyChatSession(
+            id = id,
+            title = obj.optString("title", id).ifBlank { id },
+            project = obj.optString("project", obj.optString("cwd", "")),
+            updatedAt = obj.optString("updated_at", obj.optString("timestamp", "")),
+            pinned = obj.optBoolean("pinned", false),
+            status = rawStatus,
+            messageCount = obj.optInt("message_count", obj.optInt("step_count", obj.optInt("turns", 0))),
+            entryId = entryId,
+            source = AgySessionSource.fromWire(obj.optString("source", "agy")),
+            nodeEntryId = entryId,
+            nodeName = obj.optString("node_name", obj.optString("node", "")),
+            triageState = AgyTriageState.fromWire(rawTriage),
+            summary1l = obj.optString("summary_1l", obj.optString("subtitle", "")).trim(),
+            summarySource = obj.optString("summary_source", "local_heuristic"),
+            summaryHash = obj.optString("summary_hash", ""),
+            pendingQuestion = parsePendingQuestion(obj.opt("pending_question")),
+            steps = steps,
+            parentSessionId = obj.optStringOrNull("parent_session_id"),
+            childSessionIds = parseStringList(obj.optJSONArray("child_session_ids")),
+            swarmRole = obj.optStringOrNull("swarm_role"),
+            contextPct = obj.optDoubleOrNull("context_pct"),
+            model = obj.optString("model", ""),
+            mode = obj.optString("mode", ""),
+            archived = obj.optBoolean("archived", false),
+            muted = obj.optBoolean("muted", false),
+        )
+    }
+
+    fun parsePendingQuestion(raw: Any?): AgyPendingQuestion? = when (raw) {
+        is JSONObject -> {
+            val optsArr = raw.optJSONArray("options") ?: JSONArray()
+            val options = buildList(optsArr.length()) {
+                for (i in 0 until optsArr.length()) {
+                    when (val item = optsArr.opt(i)) {
+                        is JSONObject -> {
+                            val label = item.optString("label", item.optString("text", "")).trim()
+                            if (label.isNotEmpty()) add(AgyQuestionOption(item.optInt("index", i), label, item.optBoolean("recommended", false)))
+                        }
+                        is String -> {
+                            val t = item.trim()
+                            if (t.isNotEmpty()) add(AgyQuestionOption(i, t, t.startsWith("(Recommended)", true)))
+                        }
+                    }
+                }
+            }
+            val prompt = raw.optString("prompt", raw.optString("question", "")).trim()
+            if (prompt.isEmpty() && options.isEmpty()) null else AgyPendingQuestion(raw.optString("question_id", ""), raw.optString("kind", "free_text"), prompt, raw.optBoolean("multi_select", false), options)
+        }
+        is String -> raw.trim().takeIf { it.isNotEmpty() && it != "null" }?.let { AgyPendingQuestion(kind = "free_text", prompt = it) }
+        else -> null
+    }
+
+    fun parseFleetDeltaEvent(data: JSONObject): Pair<AgyChatSession, String>? {
+        val item = parseSessionItem(data.optJSONObject("session") ?: data) ?: return null
+        return item to data.optString("prev_state", "")
+    }
+
+    private fun parseStringList(arr: JSONArray?): List<String> {
+        if (arr == null) return emptyList()
+        return buildList(arr.length()) {
+            for (i in 0 until arr.length()) {
+                val name = when (val item = arr.opt(i)) {
                     is JSONObject -> item.optString("name", item.optString("path", "")).trim()
                     is String -> item.trim()
                     else -> ""
@@ -166,7 +284,6 @@ internal object HaAgyJsonParsers {
                 if (name.isNotEmpty()) add(name)
             }
         }.distinct()
-        return AgySessionsPayload(sessions = sessions, projects = projects)
     }
 
     fun parseMessages(resultObj: JSONObject): List<AgyChatMessage> {

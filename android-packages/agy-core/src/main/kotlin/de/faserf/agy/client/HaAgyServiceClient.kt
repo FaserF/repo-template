@@ -74,6 +74,39 @@ class HaAgyServiceClient(
             JSONObject().put("entry_id", entryId).put("session_id", sessionId),
         )
 
+    suspend fun answerSession(
+        haUrl: String,
+        haToken: String,
+        sessionId: String,
+        entryId: String? = null,
+        text: String? = null,
+        optionIndices: List<Int>? = null,
+        approve: Boolean? = null,
+        mode: String? = null,
+        model: String? = null,
+    ): Result<Boolean> = callService(
+        haUrl,
+        haToken,
+        "answer_session",
+        JSONObject().put("session_id", sessionId).apply {
+            if (!entryId.isNullOrBlank()) put("entry_id", entryId)
+            if (text != null) put("text", text)
+            if (optionIndices != null) put("option_indices", JSONArray(optionIndices))
+            if (approve != null) put("approve", approve)
+            if (!mode.isNullOrBlank()) put("mode", mode)
+            if (!model.isNullOrBlank()) put("model", model)
+        },
+    )
+
+    suspend fun stopSession(haUrl: String, haToken: String, sessionId: String, entryId: String? = null): Result<Boolean> =
+        callService(haUrl, haToken, "stop_session", JSONObject().put("session_id", sessionId).apply { if (!entryId.isNullOrBlank()) put("entry_id", entryId) })
+
+    suspend fun archiveSession(haUrl: String, haToken: String, sessionId: String, entryId: String? = null, archived: Boolean = true): Result<Boolean> =
+        callService(haUrl, haToken, "archive_session", JSONObject().put("session_id", sessionId).put("archived", archived).apply { if (!entryId.isNullOrBlank()) put("entry_id", entryId) })
+
+    suspend fun handoffSession(haUrl: String, haToken: String, sessionId: String, target: String, entryId: String? = null): Result<Boolean> =
+        callService(haUrl, haToken, "handoff_session", JSONObject().put("session_id", sessionId).put("target", target).apply { if (!entryId.isNullOrBlank()) put("entry_id", entryId) })
+
     suspend fun routeTask(
         haUrl: String,
         haToken: String,

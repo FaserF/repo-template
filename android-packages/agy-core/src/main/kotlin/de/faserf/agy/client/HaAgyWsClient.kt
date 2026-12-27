@@ -6,8 +6,10 @@ import de.faserf.network.FaserfHttpPool
 import de.faserf.agy.model.AgyAlertEvent
 import de.faserf.agy.model.AgyChatMessage
 import de.faserf.agy.model.AgyChatSession
+import de.faserf.agy.model.AgyFleetSessionsSnapshot
 import de.faserf.agy.model.AgySessionsPayload
 import de.faserf.agy.model.AgySnapshot
+import org.json.JSONArray
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -51,6 +53,12 @@ class HaAgyWsClient(
 
     private val _fleetStateChanged = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val fleetStateChanged: SharedFlow<Unit> = _fleetStateChanged.asSharedFlow()
+
+    private val _fleetDeltas = MutableSharedFlow<AgyChatSession>(extraBufferCapacity = 32)
+    val fleetDeltas: SharedFlow<AgyChatSession> = _fleetDeltas.asSharedFlow()
+
+    private val _resolvedSessionIds = MutableSharedFlow<String>(extraBufferCapacity = 32)
+    val resolvedSessionIds: SharedFlow<String> = _resolvedSessionIds.asSharedFlow()
 
     suspend fun fetchSnapshot(haUrl: String, haToken: String): Result<AgySnapshot> =
         sendRpc(haUrl, haToken, JSONObject().put("type", "agy_headless/snapshot"))
@@ -153,6 +161,85 @@ class HaAgyWsClient(
         return sendRpc(haUrl, haToken, cmd).map { it.optBoolean("ok", true) }
     }
 
+    suspend fun fetchFleetSessions(
+        haUrl: String,
+        haToken: String,
+        includeArchived: Boolean = false,
+        query: String = "",
+        project: String = "",
+        source: String = "",
+        limit: Int = 200,
+    ): Result<AgyFleetSessionsSnapshot> {
+        val cmd = JSONObject()
+            .put("type", "agy_headless/fleet_sessions")
+            .put("include_archived", includeArchived)
+            .put("limit", limit)
+        if (query.isNotBlank()) cmd.put("q", query.trim())
+        if (project.isNotBlank()) cmd.put("project", project.trim())
+        if (source.isNotBlank()) cmd.put("source", source.trim())
+        val primary = sendRpc(haUrl, haToken, cmd).map { HaAgyJsonParsers.parseFleetSessions(it) }
+        if (primary.isSuccess) return primary
+        val errMsg = primary.exceptionOrNull()?.message.orEmpty()
+        if (!errMsg.contains("unknown", ignoreCase = true) && !errMsg.contains("not found", ignoreCase = true)) {
+            return primary
+        }
+        return fetchSessionsWithProjects(haUrl, haToken, query = query, project = project, limit = limit)
+            .map { legacy ->
+                HaAgyJsonParsers.parseFleetSessions(JSONObject().put("projects", JSONArray(legacy.projects)))
+                    .copy(sessions = legacy.sessions)
+            }
+    }
+
+    suspend fun subscribeFleetUpdates(haUrl: String, haToken: String): Result<Boolean> = runCatching {
+        val socket = ensureConnected(haUrl, haToken)
+        socket.send(JSONObject().put("id", nextId.getAndIncrement()).put("type", "agy_headless/subscribe_fleet").toString())
+        for (ev in FLEET_EVENT_TYPES) {
+            socket.send(JSONObject().put("id", nextId.getAndIncrement()).put("type", "subscribe_events").put("event_type", ev).toString())
+        }
+        true
+    }
+
+    suspend fun answerSession(
+        haUrl: String,
+        haToken: String,
+        sessionId: String,
+        entryId: String? = null,
+        source: String? = null,
+        text: String? = null,
+        optionIndices: List<Int>? = null,
+        approve: Boolean? = null,
+        mode: String? = null,
+        model: String? = null,
+    ): Result<Boolean> {
+        val cmd = JSONObject().put("type", "agy_headless/answer_session").put("session_id", sessionId)
+        if (!entryId.isNullOrBlank()) cmd.put("entry_id", entryId)
+        if (!source.isNullOrBlank()) cmd.put("source", source)
+        if (text != null) cmd.put("text", text)
+        if (optionIndices != null) cmd.put("option_indices", JSONArray(optionIndices))
+        if (approve != null) cmd.put("approve", approve)
+        if (!mode.isNullOrBlank()) cmd.put("mode", mode)
+        if (!model.isNullOrBlank()) cmd.put("model", model)
+        return sendRpc(haUrl, haToken, cmd).map { it.optBoolean("ok", true) }
+    }
+
+    suspend fun sessionLifecycle(
+        haUrl: String,
+        haToken: String,
+        sessionId: String,
+        action: String,
+        entryId: String? = null,
+        source: String? = null,
+        target: String? = null,
+        title: String? = null,
+    ): Result<Boolean> {
+        val cmd = JSONObject().put("type", "agy_headless/session_lifecycle").put("session_id", sessionId).put("action", action)
+        if (!entryId.isNullOrBlank()) cmd.put("entry_id", entryId)
+        if (!source.isNullOrBlank()) cmd.put("source", source)
+        if (!target.isNullOrBlank()) cmd.put("target", target)
+        if (!title.isNullOrBlank()) cmd.put("title", title)
+        return sendRpc(haUrl, haToken, cmd).map { it.optBoolean("ok", true) }
+    }
+
     suspend fun sendRpc(haUrl: String, haToken: String, payload: JSONObject): Result<JSONObject> = runCatching {
         val socket = ensureConnected(haUrl, haToken)
         val id = nextId.getAndIncrement()
@@ -238,9 +325,22 @@ class HaAgyWsClient(
     }
 
     private fun handleEvent(event: JSONObject) {
+        if (event.optString("type") == "fleet_sessions_delta") {
+            HaAgyJsonParsers.parseFleetDeltaEvent(event)?.first?.let { _fleetDeltas.tryEmit(it) }
+            return
+        }
         val data = event.optJSONObject("data") ?: return
         when (event.optString("event_type")) {
             "agy_headless_approval_required" -> _alerts.tryEmit(HaAgyJsonParsers.parseApprovalEvent(data))
+            "agy_headless_session_needs_input",
+            "agy_headless_session_completed",
+            "agy_headless_session_error",
+            -> HaAgyJsonParsers.parseFleetDeltaEvent(data)?.first?.let { _fleetDeltas.tryEmit(it) }
+            "agy_headless_session_resolved" -> {
+                val sid = data.optString("session_id", data.optJSONObject("session")?.optString("session_id").orEmpty()).trim()
+                if (sid.isNotEmpty()) _resolvedSessionIds.tryEmit(sid)
+                HaAgyJsonParsers.parseFleetDeltaEvent(data)?.first?.let { _fleetDeltas.tryEmit(it) }
+            }
             "state_changed" -> {
                 val entityId = data.optString("entity_id", "")
                 if (entityId == COMPANION_SOUL_ENTITY_ID) {
@@ -263,6 +363,12 @@ class HaAgyWsClient(
 
     companion object {
         const val COMPANION_SOUL_ENTITY_ID = "sensor.faserf_agy_companion_soul"
+        private val FLEET_EVENT_TYPES = listOf(
+            "agy_headless_session_needs_input",
+            "agy_headless_session_completed",
+            "agy_headless_session_error",
+            "agy_headless_session_resolved",
+        )
 
         fun toWsUrl(haUrl: String): String {
             val base = haUrl.trim().trimEnd('/')
