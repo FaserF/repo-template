@@ -220,3 +220,13 @@ def test_fastapi_router_auth_and_opt_in() -> None:
         ).status_code
         == 204
     )
+
+
+def test_mcp_server_disallows_future_annotations() -> None:
+    """PEP 563 stringifies Request in nested FastAPI route closures, causing HTTP 422."""
+    mcp_server_path = (
+        ROOT / "packages" / "faserf-addon-sdk" / "src" / "faserf_addon_sdk" / "mcp_server.py"
+    )
+    source = mcp_server_path.read_text(encoding="utf-8")
+    assert "from __future__ import annotations" not in source
+
