@@ -166,14 +166,20 @@ fun FaserfSkeletonClockProvider(
     tier: FaserfGlassTier = LocalFaserfGlassTier.current,
     content: @Composable () -> Unit,
 ) {
+    // Skip lifecycle, PowerSave BroadcastReceiver, and reduced-motion observers on static/TV tiers.
+    if (tier == FaserfGlassTier.OLED_ZERO_BLUR || tier == FaserfGlassTier.TV_TONAL_GLASS) {
+        CompositionLocalProvider(
+            LocalSkeletonClock provides null,
+            LocalSkeletonPhase provides null,
+            content = content,
+        )
+        return
+    }
     val clock = remember { SkeletonClockState() }
     val isStarted = rememberIsLifecycleAtLeast(Lifecycle.State.STARTED)
     val powerSave = rememberIsPowerSaveMode()
     val reducedMotion = rememberIsReducedMotion()
-    val enabled = tier != FaserfGlassTier.OLED_ZERO_BLUR &&
-        tier != FaserfGlassTier.TV_TONAL_GLASS &&
-        !powerSave &&
-        !reducedMotion
+    val enabled = !powerSave && !reducedMotion
     val shouldRun = enabled && isStarted && clock.subscribers > 0
 
     LaunchedEffect(shouldRun, clock) {
