@@ -51,6 +51,7 @@ AUTO_EXCLUDE_BASENAMES = frozenset(
         "changelog-cache.json",
         "subapps_catalog.json",
         "virtual-subapps.v1.json",
+        "ui-core.js",
     }
 )
 AUTO_EXCLUDE_PREFIXES = ("license", "notice", "third_party", "copying")
