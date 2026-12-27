@@ -36,7 +36,7 @@ jobs:
   lint:
     concurrency:
       group: linter-${{ github.ref }}
-      cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/master' }}
+      cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
     name: Code Quality & Linting
     timeout-minutes: 10
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
@@ -154,7 +154,7 @@ jobs:
         run: |
           ENC_GUARD="scripts/check_encoding.py"
           if [ ! -f "$ENC_GUARD" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_encoding.py" -o /tmp/check_encoding.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_encoding.py" -o /tmp/check_encoding.py || exit 0
             ENC_GUARD="/tmp/check_encoding.py"
           fi
           python3 "$ENC_GUARD" --self-test
@@ -164,8 +164,8 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
           LIMIT_GUARD="scripts/check_file_line_limit.py"
           if [ ! -f "$LIMIT_GUARD" ]; then
-            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/repo_config.py" -o /tmp/repo_config.py
-            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/repo_config.py" -o /tmp/repo_config.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_file_line_limit.py" -o /tmp/check_file_line_limit.py
             LIMIT_GUARD="/tmp/check_file_line_limit.py"
           fi
           PYTHONPATH=/tmp python3 "$LIMIT_GUARD" --repo-root .
@@ -181,7 +181,7 @@ jobs:
       - name: Universal i18n & Translation Parity Guard
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml || python3 -m pip install --quiet --break-system-packages pyyaml
-          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts"
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts"
           MAIN_RAW="$BASE_RAW"
           SKIP_I18N=$(python3 - <<'PY'
           import pathlib
@@ -222,13 +222,13 @@ jobs:
           if [ -f "scripts/check_docs_quality.py" ] && [ -f "scripts/docs_quality_rules.py" ] && [ -f "scripts/docs_media_validators.py" ] && [ -f "scripts/check_docs_links_and_media.py" ]; then
             python3 scripts/check_docs_quality.py --repo-root .
           else
-            curl -fsSL --retry 3 "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
-            curl -fsSL --retry 3 "$BASE_RAW/docs_quality_rules.py" -o /tmp/docs_quality_rules.py
-            curl -fsSL --retry 3 "$BASE_RAW/docs_media_validators.py" -o /tmp/docs_media_validators.py
-            curl -fsSL --retry 3 "$BASE_RAW/check_docs_links_and_media.py" -o /tmp/check_docs_links_and_media.py
-            curl -fsSL --retry 3 "$BASE_RAW/readme_ecosystem.py" -o /tmp/readme_ecosystem.py || true
-            curl -fsSL --retry 3 "$BASE_RAW/check_ecosystem_links.py" -o /tmp/check_ecosystem_links.py || true
-            curl -fsSL --retry 3 "$BASE_RAW/check_docs_quality.py" -o /tmp/check_docs_quality.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/docs_quality_rules.py" -o /tmp/docs_quality_rules.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/docs_media_validators.py" -o /tmp/docs_media_validators.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/check_docs_links_and_media.py" -o /tmp/check_docs_links_and_media.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_ecosystem.py" -o /tmp/readme_ecosystem.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/check_ecosystem_links.py" -o /tmp/check_ecosystem_links.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/check_docs_quality.py" -o /tmp/check_docs_quality.py
             PYTHONPATH=/tmp python3 /tmp/check_docs_quality.py --repo-root .
           fi
 
@@ -241,23 +241,23 @@ jobs:
           if [ -f "$README_RENDER" ]; then
             python3 "$README_RENDER" --check
           else
-            curl -fsSL "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
-            curl -fsSL "$BASE_RAW/readme_sections_meta.py" -o /tmp/readme_sections_meta.py || exit 0
-            curl -fsSL "$BASE_RAW/readme_sections.py" -o /tmp/readme_sections.py || exit 0
-            curl -fsSL "$BASE_RAW/readme_ecosystem.py" -o /tmp/readme_ecosystem.py || true
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/shared/ecosystem/ha-ecosystem-links.json" -o /tmp/ha-ecosystem-links.json || true
-            curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
-            curl -fsSL "$BASE_RAW/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
-            curl -fsSL "$BASE_RAW/render_readme.py" -o /tmp/render_readme.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_sections_meta.py" -o /tmp/readme_sections_meta.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_sections.py" -o /tmp/readme_sections.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_ecosystem.py" -o /tmp/readme_ecosystem.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/shared/ecosystem/ha-ecosystem-links.json" -o /tmp/ha-ecosystem-links.json || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/render_readme.py" -o /tmp/render_readme.py || exit 0
             PYTHONPATH=/tmp python3 /tmp/render_readme.py --check || echo "::warning::README.md differs from FaserF/repo-template@${{ inputs.template_ref || 'v12' }} (will be synced on next Fleet Template Sync)."
           fi
           PARITY_CHECK="scripts/check_readme_parity.py"
           if [ -f "$PARITY_CHECK" ]; then
             python3 "$PARITY_CHECK" --root .
           else
-            curl -fsSL "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
-            curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
-            curl -fsSL "$BASE_RAW/check_readme_parity.py" -o /tmp/check_readme_parity.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/check_readme_parity.py" -o /tmp/check_readme_parity.py || exit 0
             PYTHONPATH=/tmp python3 /tmp/check_readme_parity.py --root .
           fi
 
@@ -276,7 +276,7 @@ jobs:
           if [ -f ".markdownlint-cli2.jsonc" ] || [ -f ".markdownlint-cli2.yaml" ] || [ -f ".markdownlint.json" ] || [ -f ".markdownlint.yaml" ]; then
             npx --yes "$MD_LINT" $MD_FIX "**/*.md"
           else
-            curl -fsSL --retry 3 --retry-delay 2 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/.markdownlint-cli2.jsonc" -o /tmp/.markdownlint-cli2.jsonc
             npx --yes "$MD_LINT" --config /tmp/.markdownlint-cli2.jsonc $MD_FIX "**/*.md"
           fi
 
@@ -316,7 +316,7 @@ jobs:
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping Python hygiene (preflight.checks.python_hygiene: false)."; exit 0; }
           HYGIENE="scripts/check_python_hygiene.py"
           if [ ! -f "$HYGIENE" ]; then
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_python_hygiene.py" -o /tmp/check_python_hygiene.py || exit 0
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_python_hygiene.py" -o /tmp/check_python_hygiene.py || exit 0
             HYGIENE="/tmp/check_python_hygiene.py"
           fi
           if [ "${{ inputs.tier }}" = "full" ]; then
@@ -335,7 +335,7 @@ jobs:
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping HA integration check (preflight.checks.ha_integration: false)."; exit 0; }
           HA_CHECK="scripts/check_ha_integration.py"
           if [ ! -f "$HA_CHECK" ]; then
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_ha_integration.py" -o /tmp/check_ha_integration.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_ha_integration.py" -o /tmp/check_ha_integration.py
             HA_CHECK="/tmp/check_ha_integration.py"
           fi
           python3 "$HA_CHECK" --repo-root .
@@ -348,11 +348,11 @@ jobs:
         run: |
           SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("kotlin_safety") is False else "false")' 2>/dev/null || echo "false")
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping Kotlin safety (preflight.checks.kotlin_safety: false)."; exit 0; }
-          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts"
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts"
           KT_GUARD="scripts/check_kotlin_safety.py"
           if [ ! -f "$KT_GUARD" ]; then
-            curl -fsSL --retry 3 "$BASE_RAW/kotlin_safety_rules.py" -o /tmp/kotlin_safety_rules.py
-            curl -fsSL --retry 3 "$BASE_RAW/check_kotlin_safety.py" -o /tmp/check_kotlin_safety.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/kotlin_safety_rules.py" -o /tmp/kotlin_safety_rules.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$BASE_RAW/check_kotlin_safety.py" -o /tmp/check_kotlin_safety.py
             KT_GUARD="/tmp/check_kotlin_safety.py"
           fi
           mapfile -t kt_files < /tmp/changed_kt.list
@@ -365,7 +365,7 @@ jobs:
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping Dockerfile hygiene (preflight.checks.dockerfile_hygiene: false)."; exit 0; }
           DF_GUARD="scripts/check_dockerfile_hygiene.py"
           if [ ! -f "$DF_GUARD" ]; then
-            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_dockerfile_hygiene.py" -o /tmp/check_dockerfile_hygiene.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_dockerfile_hygiene.py" -o /tmp/check_dockerfile_hygiene.py
             DF_GUARD="/tmp/check_dockerfile_hygiene.py"
           fi
           mapfile -t df_files < /tmp/changed_docker.list

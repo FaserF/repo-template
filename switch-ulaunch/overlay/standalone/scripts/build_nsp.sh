@@ -24,6 +24,8 @@ echo "Overlay dir: $OVERLAY_DIR"
 echo "Theme dir: $THEME_DIR"
 echo ""
 
+REQUIRED_FILES=("$OVERLAY_DIR/src/cevlon_bridge.cpp" "$OVERLAY_DIR/src/cevlon_config.cpp")
+
 echo "[DRY-RUN] Checking for required files..."
 for f in "${REQUIRED_FILES[@]}"; do
     if [[ ! -f "$f" ]]; then

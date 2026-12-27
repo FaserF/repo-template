@@ -39,6 +39,10 @@ on:
         description: "Run Playwright UI E2E against running container ('auto', 'true', 'false')"
         type: string
         default: "auto"
+      cache_scope:
+        description: "Shared Buildx GHA cache scope (reuses docker-amd64 / docker build layers)"
+        type: string
+        default: "docker-amd64"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -46,7 +50,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
     secrets:
       NODE_AUTH_TOKEN:
         required: false
@@ -79,8 +83,11 @@ jobs:
           file: ${{ inputs.dockerfile }}
           load: true
           tags: faserf-ci-e2e:test
-          cache-from: type=gha,scope=container-e2e
-          cache-to: type=gha,mode=max,scope=container-e2e
+          cache-from: |
+            type=gha,scope=${{ inputs.cache_scope }}
+            type=gha,scope=docker
+            type=gha
+          cache-to: type=gha,mode=max,scope=${{ inputs.cache_scope }}
           secrets: |
             NODE_AUTH_TOKEN=${{ secrets.NODE_AUTH_TOKEN || secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
@@ -92,7 +99,7 @@ jobs:
           IN_ENV_JSON: ${{ inputs.env_json }}
           IN_DATABASE: ${{ inputs.database || 'auto' }}
           IN_PGVECTOR_IMAGE: ${{ inputs.pgvector_image || 'pgvector/pgvector:1.0.0-pg19-bookworm' }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           CONTAINER="faserf-ci-e2e-${GITHUB_RUN_ID}"
           NET="faserf-ci-e2e-net-${GITHUB_RUN_ID}"
@@ -106,8 +113,8 @@ jobs:
           elif [ "$IN_DATABASE" = "auto" ]; then
             DB_HELPER="scripts/ci_test_db.py"
             if [ ! -f "$DB_HELPER" ]; then
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_test_db.py" -o /tmp/ci_test_db.py
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_test_db.py" -o /tmp/ci_test_db.py
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py
               DB_HELPER="/tmp/ci_test_db.py"
             fi
             USE_PG=$(python3 "$DB_HELPER" detect)
@@ -187,7 +194,7 @@ jobs:
             fi
             SMOKE="scripts/test_api_smoke.py"
             if [ ! -f "$SMOKE" ]; then
-              curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
               SMOKE="/tmp/test_api_smoke.py"
             fi
             python3 "$SMOKE" --health-url "$HEALTH_URL"
@@ -214,7 +221,7 @@ jobs:
         env:
           HEALTH_URL: ${{ steps.boot.outputs.health_url }}
           ROUTES: ${{ inputs.routes }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           if [ -z "$HEALTH_URL" ]; then exit 0; fi
           BASE_URL=$(python3 -c 'import os, urllib.parse; u = urllib.parse.urlparse(os.environ["HEALTH_URL"]); print(f"{u.scheme}://{u.netloc}")')
@@ -226,8 +233,8 @@ jobs:
           fi
           E2E="scripts/test_ui_e2e.mjs"
           if [ ! -f "$E2E" ]; then
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
-            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ui_e2e_crawler.mjs" -o /tmp/ui_e2e_crawler.mjs
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ui_e2e_crawler.mjs" -o /tmp/ui_e2e_crawler.mjs
             E2E="/tmp/test_ui_e2e.mjs"
           fi
           NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node "$E2E" --url "$BASE_URL" --health-url "$HEALTH_URL" --routes "$ROUTES" --mode spa --screenshots .tmp-container-shots

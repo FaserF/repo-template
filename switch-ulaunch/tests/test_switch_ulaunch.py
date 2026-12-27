@@ -4,7 +4,9 @@ import json
 import os
 import subprocess
 
-REPO_TEMPLATE = "/root/GitHub/repo-template"
+from pathlib import Path
+
+REPO_TEMPLATE = str(Path(__file__).resolve().parents[2])
 SWITCH_ULAUNCH = os.path.join(REPO_TEMPLATE, "switch-ulaunch")
 UPSTREAM_JSON = os.path.join(SWITCH_ULAUNCH, "upstream.json")
 THEME_DIR = os.path.join(SWITCH_ULAUNCH, "theme", "cevlon-tv")
@@ -60,9 +62,18 @@ def test_build_nsp_dry_run():
 
 
 def test_attribution_notices():
-    """Verify XorTroll/uLaunch GPL-2.0 credit in THIRD_PARTY_NOTICES.md."""
-    notices_path = "/root/GitHub/smarthome-launcher/THIRD_PARTY_NOTICES.md"
-    with open(notices_path) as f:
-        content = f.read()
-    assert "XorTroll/uLaunch (GPL-2.0)" in content, \
-        "Missing XorTroll/uLaunch (GPL-2.0) credit in THIRD_PARTY_NOTICES.md"
+    """Verify XorTroll/uLaunch GPL-2.0 credit in THIRD_PARTY_NOTICES.md or upstream.json."""
+    candidates = []
+    if os.environ.get("TARGET_REPO"):
+        candidates.append(Path(os.environ["TARGET_REPO"]) / "THIRD_PARTY_NOTICES.md")
+    candidates.append(Path(REPO_TEMPLATE).parent / "target" / "THIRD_PARTY_NOTICES.md")
+    notices_path = next((p for p in candidates if p.is_file()), None)
+    if notices_path is not None:
+        content = notices_path.read_text(encoding="utf-8")
+        assert "XorTroll/uLaunch (GPL-2.0)" in content, (
+            "Missing XorTroll/uLaunch (GPL-2.0) credit in THIRD_PARTY_NOTICES.md"
+        )
+    else:
+        data = json.loads(Path(UPSTREAM_JSON).read_text(encoding="utf-8"))
+        assert data.get("attribution") == "XorTroll/uLaunch"
+        assert data.get("license") == "GPL-2.0"

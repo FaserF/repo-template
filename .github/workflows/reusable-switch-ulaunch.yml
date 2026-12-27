@@ -18,7 +18,11 @@ on:
       template_ref:
         description: "Ref of FaserF/repo-template"
         type: string
-        default: "main"
+        default: "v12"
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
     secrets:
       SWITCH_PROD_KEYS:
         required: false
@@ -26,9 +30,13 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: switch-ulaunch-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-switch-ulaunch:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -42,6 +50,8 @@ jobs:
           path: repo-template
 
       - name: Run Centralized Switch uLaunch Overlay Checks
+        env:
+          TARGET_REPO: ${{ github.workspace }}/target
         run: |
           python3 -m pip install --quiet pytest
           pytest -q repo-template/switch-ulaunch/tests/test_switch_ulaunch.py
@@ -50,20 +60,22 @@ jobs:
         env:
           RAW_VERSION: ${{ inputs.app_version }}
           SWITCH_PROD_KEYS: ${{ secrets.SWITCH_PROD_KEYS }}
-          THEME_OVERRIDE_DIR: ${{ github.workspace }}/target/${{ inputs.theme_dir }}
-          OUT_DIR: ${{ github.workspace }}/dist/switch
         run: |
           APP_VERSION="${RAW_VERSION#v}"
           export APP_VERSION
+          mkdir -p "${{ github.workspace }}/dist/switch"
           docker run --rm \
             -v "${{ github.workspace }}:/work" \
             -e "APP_VERSION=${APP_VERSION}" \
             -e "SWITCH_PROD_KEYS=${SWITCH_PROD_KEYS}" \
+            -e "THEME_OVERRIDE_DIR=/work/target/${{ inputs.theme_dir }}" \
+            -e "TARGET_DIR=/work/target" \
+            -e "OUT_DIR=/work/dist/switch" \
             -w /work \
             devkitpro/devkita64:latest \
             bash /work/repo-template/switch-ulaunch/scripts/apply_overlay.sh
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: switch-tv-ulaunch
           path: dist/switch/*
