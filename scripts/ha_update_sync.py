@@ -330,11 +330,25 @@ def sync_ha_update_base(
             "self_update_marketplace.py",
             "Synced centralized HA self_update_marketplace.py from repo-template",
         ),
+        (
+            "backup_base.py",
+            "Synced centralized HA backup_base.py from repo-template",
+        ),
     ):
         src_tpl = update_base_src.parent / tpl_name
         if not src_tpl.is_file():
             continue
         dst_tpl = comp_dir / tpl_name
+        if tpl_name == "backup_base.py" and not dst_tpl.is_file():
+            # Only vendor backup_base.py if the integration opts in by already having it
+            # or explicitly referencing backup_base in its Python sources.
+            uses_backup = any(
+                "backup_base" in p.read_text(encoding="utf-8", errors="ignore")
+                for p in comp_dir.glob("*.py")
+                if p.name != "backup_base.py"
+            )
+            if not uses_backup:
+                continue
         new_tpl = _with_header(src_tpl.read_text(encoding="utf-8"))
         old_tpl = (
             dst_tpl.read_text(encoding="utf-8", errors="ignore")
@@ -351,6 +365,28 @@ def sync_ha_update_base(
                     note=note,
                 )
             )
+
+    domain = comp_dir.name
+    if domain == "ha_sentinel":
+        spec_src = tpl_root / "shared" / "ecosystem" / "update-policy-spec.json"
+        if spec_src.is_file():
+            spec_dst = comp_dir / "shared_specs" / "update-policy-spec.json"
+            spec_dst.parent.mkdir(parents=True, exist_ok=True)
+            new_spec = spec_src.read_text(encoding="utf-8")
+            old_spec = (
+                spec_dst.read_text(encoding="utf-8", errors="ignore")
+                if spec_dst.is_file()
+                else None
+            )
+            if old_spec != new_spec:
+                spec_dst.write_text(new_spec, encoding="utf-8", newline="\n")
+                changes.scripts.append(
+                    change_entry_cls(
+                        name=spec_dst.relative_to(clone_path).as_posix(),
+                        action="updated" if old_spec is not None else "added",
+                        note="Synced centralized update-policy-spec.json from repo-template",
+                    )
+                )
 
     upd_py = comp_dir / "update.py"
     if upd_py.is_file():
@@ -383,7 +419,6 @@ def sync_ha_update_base(
                 )
             )
 
-    domain = comp_dir.name
     if _sync_hacs_json(clone_path, domain):
         target_list = getattr(changes, "configs", None)
         if not isinstance(target_list, list):

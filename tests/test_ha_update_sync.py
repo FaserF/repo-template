@@ -107,3 +107,18 @@ def test_sync_enforces_hacs_json_repairs_and_ha_komodo(tmp_path: Path) -> None:
     assert "class ConfirmRepairFlow" in repairs
     assert 'issue_id.startswith("restart_required_")' in repairs
     assert 'step_id="confirm"' in repairs
+
+
+def test_sync_sentinel_spec_and_opt_in_backup_base(tmp_path: Path) -> None:
+    repo = tmp_path / "ha-sentinel"
+    comp = repo / "custom_components" / "ha_sentinel"
+    comp.mkdir(parents=True)
+    (comp / "manifest.json").write_text(
+        json.dumps({"domain": "ha_sentinel"}), encoding="utf-8"
+    )
+    (comp / "feature.py").write_text("from .backup_base import async_write_backup_file\n", encoding="utf-8")
+    changes = _Changes()
+    tpl_root = Path(__file__).resolve().parents[1]
+    sync_ha_update_base(repo, "ha-integration", {}, changes, _Entry, tpl_root)
+    assert (comp / "shared_specs" / "update-policy-spec.json").is_file()
+    assert (comp / "backup_base.py").is_file()

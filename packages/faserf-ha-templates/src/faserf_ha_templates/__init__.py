@@ -33,6 +33,7 @@ __all__ = [
     "addon_discovery",
     "agent_supervisor_base",
     "automation_events",
+    "backup_base",
     "config_flow_base",
     "config_flow_helpers",
     "config_flow_introspection",

@@ -413,6 +413,16 @@ def _check_self_update_base(comp_dir: Path, repo_root: Path) -> list[str]:
                     f"{rel}:{node.lineno}: async_on_unload lambda returns .pop() result "
                     "instead of None"
                 )
+    upd_path = comp_dir / "update.py"
+    if not upd_path.is_file():
+        errors.append(
+            f"{comp_dir.relative_to(repo_root).as_posix()}/update.py: missing update platform "
+            "for self_update_base fallback"
+        )
+    elif "async_setup_self_update" not in upd_path.read_text(encoding="utf-8", errors="ignore"):
+        errors.append(
+            f"{upd_path.relative_to(repo_root).as_posix()}: does not call async_setup_self_update"
+        )
     return errors
 
 
