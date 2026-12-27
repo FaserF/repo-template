@@ -1,5 +1,47 @@
 # Changelog
 
+## 12.3.0 (2026-12-27)
+
+### ✨ New Features
+
+- **android-packages:** Centralize pure-JVM Jarvis cores, 13-connector factory, and native Hermes virtual apps ([b045c55f](https://github.com/FaserF/repo-template/commit/b045c55f))
+- **ui-ux:** Unify v12.3 4-tab/4-settings design system, OLED tokens & brand-clean shells ([664d4b0e](https://github.com/FaserF/repo-template/commit/664d4b0e))
+- **template,nexscore,tvos:** Sync Linux TV OS, NexScore couch multiplayer, and virtual-apps ([8be28e65](https://github.com/FaserF/repo-template/commit/8be28e65))
+- **nexscore:** Centralize 29-game engine, couch HMAC QR multiplayer, career Elo, and core virtual app ([79546fd5](https://github.com/FaserF/repo-template/commit/79546fd5))
+- **faserf-agy-suite:** Add dual-runtime Hermes plugin, unified quota/approvals & AegisBot bridge ([211ef4b7](https://github.com/FaserF/repo-template/commit/211ef4b7), [66b5a64b](https://github.com/FaserF/repo-template/commit/66b5a64b))
+- **agy-core:** Add fleet triage, pending question, step, and swarm models/RPC ([dd54db15](https://github.com/FaserF/repo-template/commit/dd54db15), [13450a8f](https://github.com/FaserF/repo-template/commit/13450a8f))
+- **website:** Generalize centralized store engine for HA ecosystem and plugins ([28ad65f4](https://github.com/FaserF/repo-template/commit/28ad65f4))
+
+### 🐛 Bug Fixes
+
+- **ci,tokens:** Align subapp catalog test to 24 apps, sync generated tokens, and align release min_coverage ([07db0b0a](https://github.com/FaserF/repo-template/commit/07db0b0a))
+- **repo-template:** Align NexScore defaultEnabled and purge retired Shop Studio/GameSeerr remnants ([dd59fc20](https://github.com/FaserF/repo-template/commit/dd59fc20))
+- **hermes-virtual-apps:** Render GAMER_HEADSET and GRANDMASTER_CROWN in ZeroGMascotView ([c754101e](https://github.com/FaserF/repo-template/commit/c754101e))
+- **hermes-domain-core:** Add sequence suffix to enqueueMutation id to prevent same-ms outbox collisions ([2994623f](https://github.com/FaserF/repo-template/commit/2994623f))
+- **hermes-virtual-apps:** Align HermesVirtualAppId count to 11 and gated entries ([fda75a33](https://github.com/FaserF/repo-template/commit/fda75a33))
+- **hermes-virtual-apps,docs:** Drop stale endpoint assertions and stamp docs_media_validators ([efde2faf](https://github.com/FaserF/repo-template/commit/efde2faf))
+- **hermes-virtual-apps,docs:** Handle new MascotHat entries and align version stamp ([2fde8ac8](https://github.com/FaserF/repo-template/commit/2fde8ac8))
+- **virtual-apps-core:** Align coreAliasApps test count to 14 ([ec761ee5](https://github.com/FaserF/repo-template/commit/ec761ee5))
+- **updater-core:** Compile glob wildcards instead of replacing inside Pattern.quote ([add48cf7](https://github.com/FaserF/repo-template/commit/add48cf7))
+- **mini-os-kernel:** Fall back to URI authority when host contains underscore ([9521b364](https://github.com/FaserF/repo-template/commit/9521b364))
+- **android-packages:** Expose HA live helpers across module boundary and complete VirtualAppRegistry ([e264d22f](https://github.com/FaserF/repo-template/commit/e264d22f))
+- **notify-core:** Use JUnit assertions in NotificationSurfacePolicyTest ([6af88d87](https://github.com/FaserF/repo-template/commit/6af88d87))
+- **automation-core:** Move permission health models to automation-core, fix codec calls, and exclude virtual-subapps.v1.json ([ee86f6b9](https://github.com/FaserF/repo-template/commit/ee86f6b9))
+- **prepush:** Skip gradle compile when no JDK is available and fall back to sh gradlew ([eefebd28](https://github.com/FaserF/repo-template/commit/eefebd28))
+- **faserf-agy-suite:** Match Hermes handler factory signature & watcher startup loop ([11df1187](https://github.com/FaserF/repo-template/commit/11df1187), [5bed511f](https://github.com/FaserF/repo-template/commit/5bed511f))
+- **agy-suite:** Optimize fswarm routing, optimizer gate, logging & telemetry stats ([61548edc](https://github.com/FaserF/repo-template/commit/61548edc), [25ff75b5](https://github.com/FaserF/repo-template/commit/25ff75b5))
+
+### ⚡ Performance
+
+- **tv:** Add tier-aware backdrop motion properties and skip TV skeleton clock observers ([d15f1fce](https://github.com/FaserF/repo-template/commit/d15f1fce))
+
+### 📚 Documentation
+
+- **docs:** Allow /my universal app-link route for .website.yml repos ([c5712db0](https://github.com/FaserF/repo-template/commit/c5712db0))
+- **docs:** Enforce link, media, embed, format, and content gates across workflows ([63f6296d](https://github.com/FaserF/repo-template/commit/63f6296d))
+- **docs:** Match GitHub anchor double-hyphen slug and ignore link URLs in prose checks ([2bb6d328](https://github.com/FaserF/repo-template/commit/2bb6d328))
+- **docs:** Enforce unified README/docs quality standard, fix badges and clean auto-renderer ([f45cc860](https://github.com/FaserF/repo-template/commit/f45cc860))
+
 ## 12.0.4 (2026-12-26)
 
 ### 🔧 Maintenance

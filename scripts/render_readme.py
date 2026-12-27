@@ -87,7 +87,7 @@ else:
             sanitize_docs_url,
         )
 
-__version__ = "12.0.4"
+__version__ = "12.3.0"
 
 __all__ = [
     "DOC_LABEL_MAP",

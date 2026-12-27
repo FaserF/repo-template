@@ -9,7 +9,7 @@ import re
 import subprocess
 from collections.abc import Callable
 
-__version__ = "12.0.4"
+__version__ = "12.3.0"
 
 
 def _semver_tup(raw: object) -> tuple[int, int, int] | None:

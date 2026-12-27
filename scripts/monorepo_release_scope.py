@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.0.4"
+__version__ = "12.3.0"
 
 
 @dataclass(frozen=True)
