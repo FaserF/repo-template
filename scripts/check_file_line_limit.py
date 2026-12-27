@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -49,6 +50,7 @@ AUTO_EXCLUDE_BASENAMES = frozenset(
         "project_manifest.json",
         "changelog-cache.json",
         "subapps_catalog.json",
+        "virtual-subapps.v1.json",
     }
 )
 AUTO_EXCLUDE_PREFIXES = ("license", "notice", "third_party", "copying")
@@ -357,8 +359,8 @@ def _list_repo_files(repo_root: Path) -> list[str]:
                 for p in proc.stdout.split(b"\x00")
                 if p
             ]
-    except OSError:
-        pass
+    except OSError as exc:
+        sys.stderr.write(f"warning: git ls-files failed ({exc}); falling back to directory scan\n")
     out: list[str] = []
     for p in repo_root.rglob("*"):
         if not p.is_file() or any(part in SKIP_DIRS for part in p.parts):

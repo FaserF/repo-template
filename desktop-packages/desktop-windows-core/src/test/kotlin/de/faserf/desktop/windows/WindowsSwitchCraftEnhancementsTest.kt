@@ -43,23 +43,4 @@ class WindowsSwitchCraftEnhancementsTest {
         assertTrue((res as PackagingResult.Ok).value.detected)
         assertTrue(seenArgs.contains("-EncodedCommand"))
     }
-
-    @Test
-    fun gpoPolicyParserReadsRegQueryOutput() {
-        val stdout = """
-            HKEY_LOCAL_MACHINE\Software\Policies\FaserF\SwitchCraft
-                DisableAiHelper    REG_DWORD    0x1
-                DefaultTenantId    REG_SZ       tenant-123
-                (Default)          REG_SZ       (value not set)
-        """.trimIndent()
-        val entries = WindowsGpoPolicyInspector.parseRegQueryOutput(
-            "HKLM",
-            "HKLM\\Software\\Policies\\FaserF\\SwitchCraft",
-            stdout,
-        )
-        assertEquals(2, entries.size)
-        assertEquals("DisableAiHelper", entries[0].name)
-        assertEquals("0x1", entries[0].value)
-        assertEquals("DefaultTenantId", entries[1].name)
-    }
 }

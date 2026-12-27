@@ -24,10 +24,6 @@ logger = logging.getLogger(__name__)
 _REQUIRED_GRAPH_ROLES: tuple[str, ...] = (
     "DeviceManagementApps.ReadWrite.All",
     "DeviceManagementConfiguration.ReadWrite.All",
-    "Group.ReadWrite.All",
-    "User.Read.All",
-    "Mail.Send",
-    "MailboxSettings.ReadWrite",
 )
 
 _SCRIPT_ENDPOINTS: dict[str, str] = {

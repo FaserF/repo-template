@@ -5,7 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Extended canonical `/api/v1/...` client methods for kept former Jarvis capabilities:
+ * Extended canonical `/api/v1/` client methods for kept former Jarvis capabilities:
  * Unified Coding Fleet (Paseo + Jules + AGY), Team Agora live mutations, OpenWiki + Memory,
  * Finance Beleg-OCR / Tax / Trading Sentinel, Commute Buffer, News Bookmarks, OmniDesk,
  * Duplex Voice, and 1-Scan Bootstrap.

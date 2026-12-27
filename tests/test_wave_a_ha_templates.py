@@ -221,3 +221,126 @@ def test_check_ha_integration_catches_and_passes(tmp_path: Path) -> None:
     )
     (comp / "sensor.py").write_text('DeviceInfo(name="Demo Hub")\n', encoding="utf-8")
     assert check_ha_integration(tmp_path) == []
+
+
+def test_check_ha_integration_expanded_fleet_gates(tmp_path: Path) -> None:
+    comp = tmp_path / "custom_components" / "demo"
+    (comp / "translations").mkdir(parents=True)
+    (tmp_path / "hacs.json").write_text(
+        json.dumps({"name": "Demo", "zip_release": True, "filename": "demo.zip"}),
+        encoding="utf-8",
+    )
+    (comp / "manifest.json").write_text(
+        json.dumps({"domain": "demo", "requirements": []}), encoding="utf-8"
+    )
+    (comp / "panel_loader.py").write_text(
+        "from faserf_ha_templates.panel_loader import async_setup_ha_panel_frontend\n",
+        encoding="utf-8",
+    )
+    (comp / "__init__.py").write_text(
+        "from .pii_migration import async_sanitize_entry_and_registry\n"
+        "async def async_setup_entry(hass, entry): return True\n",
+        encoding="utf-8",
+    )
+    (comp / "sensor.py").write_text(
+        "class DemoSensor(CoordinatorEntity):\n    pass\n"
+        "async def async_setup_entry(hass, entry, async_add_entities):\n"
+        "    async_add_entities([DemoSensor()], True)\n",
+        encoding="utf-8",
+    )
+    (comp / "self_update_base.py").write_text(
+        "class SelfUpdate:\n"
+        "    async def async_added_to_hass(self):\n"
+        "        await self.async_update()\n"
+        "        self.async_on_unload(lambda: self._d.pop('k', None))\n",
+        encoding="utf-8",
+    )
+    (comp / "repairs.py").write_text(
+        'if issue_id.startswith("restart_required_"): pass\n', encoding="utf-8"
+    )
+    bad_strings = {
+        "config": {
+            "step": {
+                "user": {
+                    "data": {"host": {"value": "Host"}, "port": "Port"},
+                    "data_description": {"orphan": "Orphan"},
+                }
+            }
+        }
+    }
+    (comp / "strings.json").write_text(json.dumps(bad_strings), encoding="utf-8")
+    (comp / "translations" / "en.json").write_text(
+        json.dumps({"config": {"step": {"user": {"data": {"host": "Host"}}}}}),
+        encoding="utf-8",
+    )
+    (comp / "translations" / "de.json").write_text(
+        json.dumps(bad_strings), encoding="utf-8"
+    )
+
+    errs = "\n".join(check_ha_integration(tmp_path))
+    assert "unguarded import of 'faserf_ha_templates'" in errs
+    assert "must be a plain string" in errs
+    assert "orphan key(s)" in errs
+    assert "missing data_description tooltip(s)" in errs
+    assert "parity mismatch" in errs
+    assert "never calls it" in errs
+    assert "update_before_add=True" in errs
+    assert "without async_create_task" in errs
+    assert "returns .pop() result" in errs
+
+    # Clean pass with guarded import, wired migration, non-blocking sensor, valid tooltips
+    (comp / "panel_loader.py").write_text(
+        "try:\n"
+        "    from faserf_ha_templates.panel_loader import async_setup_ha_panel_frontend\n"
+        "except ImportError:\n"
+        "    async_setup_ha_panel_frontend = None\n",
+        encoding="utf-8",
+    )
+    (comp / "__init__.py").write_text(
+        "from .pii_migration import async_sanitize_entry_and_registry\n"
+        "async def async_setup_entry(hass, entry):\n"
+        "    await async_sanitize_entry_and_registry(hass, entry, 'Demo')\n"
+        "    return True\n",
+        encoding="utf-8",
+    )
+    (comp / "sensor.py").write_text(
+        "class DemoSensor(CoordinatorEntity):\n    pass\n"
+        "async def async_setup_entry(hass, entry, async_add_entities):\n"
+        "    async_add_entities([DemoSensor()])\n",
+        encoding="utf-8",
+    )
+    (comp / "self_update_base.py").write_text(
+        "class SelfUpdate:\n"
+        "    def _clear(self):\n"
+        "        self._d.pop('k', None)\n"
+        "    async def async_added_to_hass(self):\n"
+        "        if hasattr(self.hass, 'async_create_task'):\n"
+        "            self.hass.async_create_task(self.async_update())\n"
+        "        else:\n"
+        "            await self.async_update()\n"
+        "        self.async_on_unload(self._clear)\n",
+        encoding="utf-8",
+    )
+    good_strings = {
+        "config": {
+            "step": {
+                "user": {
+                    "data": {"host": "Host", "port": "Port"},
+                    "data_description": {"host": "Host URL", "port": "TCP port"},
+                }
+            }
+        }
+    }
+    for rel in ("strings.json", "translations/en.json", "translations/de.json"):
+        (comp / rel).write_text(json.dumps(good_strings), encoding="utf-8")
+    assert check_ha_integration(tmp_path) == []
+    # Also verify declared manifest requirement allows unguarded import
+    (comp / "panel_loader.py").write_text(
+        "from faserf_ha_templates.panel_loader import async_setup_ha_panel_frontend\n",
+        encoding="utf-8",
+    )
+    (comp / "manifest.json").write_text(
+        json.dumps({"domain": "demo", "requirements": ["faserf-ha-templates==1.0.0"]}),
+        encoding="utf-8",
+    )
+    assert check_ha_integration(tmp_path) == []

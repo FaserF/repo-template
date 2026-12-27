@@ -20,22 +20,6 @@ import android.provider.Settings
 import androidx.core.content.ContextCompat
 import de.faserf.ecosystem.logging.FaserfLogger
 
-data class PermissionHealthItem(
-    val id: AutomationPermissionId,
-    val granted: Boolean,
-    val detail: String = "",
-    val supportsTvAutoGrant: Boolean = false,
-)
-
-data class PermissionsHealthSnapshot(
-    val items: List<PermissionHealthItem>,
-    val isFullFleet: Boolean = false,
-) {
-    val grantedCount: Int get() = items.count { it.granted }
-    val totalCount: Int get() = items.size
-    val allHealthy: Boolean get() = items.all { it.granted }
-}
-
 /**
  * Inspects live Phone & Android TV permission health, builds 1-tap OS Role/Settings Intents,
  * and generates Shizuku / Loopback ADB / Root auto-grant command lists.

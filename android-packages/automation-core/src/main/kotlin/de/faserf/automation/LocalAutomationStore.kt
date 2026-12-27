@@ -82,9 +82,17 @@ class LocalAutomationStore(
                 for (i in 0 until h.length()) history.addLast(h.optString(i))
             }
             root.optJSONArray("rules")?.let { r ->
-                for (i in 0 until r.length()) {
-                    val raw = r.optString(i)
-                    runCatching { AutomationRuleCodec.fromJson(raw) }.getOrNull()?.let(rules::add)
+                val rawJson = r.toString()
+                val decoded = runCatching { AutomationRuleCodec.decodeRules(rawJson) }.getOrDefault(emptyList())
+                if (decoded.isNotEmpty()) {
+                    rules.addAll(decoded)
+                } else {
+                    for (i in 0 until r.length()) {
+                        val raw = r.optString(i)
+                        if (raw.isNotBlank()) {
+                            runCatching { AutomationRuleCodec.decodeRules("[$raw]") }.getOrNull()?.let(rules::addAll)
+                        }
+                    }
                 }
             }
         }
@@ -98,7 +106,7 @@ class LocalAutomationStore(
                 put("home_ssid", homeSsid)
                 put("presets", JSONObject().apply { presetStates.forEach { (k, v) -> put(k, v) } })
                 put("history", JSONArray(history.toList()))
-                put("rules", JSONArray(rules.map { AutomationRuleCodec.toJson(it) }))
+                put("rules", JSONArray(AutomationRuleCodec.encodeRules(rules)))
             }
             val tmp = File(file.parentFile, ".${file.name}.tmp")
             tmp.writeText(root.toString(2), Charsets.UTF_8)

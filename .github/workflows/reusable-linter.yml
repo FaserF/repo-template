@@ -303,6 +303,21 @@ jobs:
             python3 "$HYGIENE" --repo-root . || echo "::warning::Python hygiene guard reported violations (non-full, no changed .py files)."
           fi
 
+      - name: HA Integration Compliance Gate
+        if: hashFiles('custom_components/*/manifest.json') != ''
+        run: |
+          SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("ha_integration") is False else "false")' 2>/dev/null || echo "false")
+          [ "$SKIP" = "true" ] && { echo "::notice::Skipping HA integration check (preflight.checks.ha_integration: false)."; exit 0; }
+          HA_CHECK="scripts/check_ha_integration.py"
+          if [ ! -f "$HA_CHECK" ]; then
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v11' }}/scripts/check_ha_integration.py" -o /tmp/check_ha_integration.py
+            HA_CHECK="/tmp/check_ha_integration.py"
+          fi
+          python3 "$HA_CHECK" --repo-root .
+          if command -v node >/dev/null 2>&1; then
+            find custom_components -path '*/static/*.js' -print0 | xargs -0 -r -n1 node --check
+          fi
+
       - name: Kotlin Safety & KDoc Guard (Diff-Scoped)
         if: steps.detect.outputs.has_changed_kt == 'true'
         run: |
