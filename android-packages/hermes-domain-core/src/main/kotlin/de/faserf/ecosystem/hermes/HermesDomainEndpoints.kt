@@ -13,6 +13,7 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /** Canonical REST paths for the 13 Hermes Virtual Apps. */
 object HermesEndpoints {
@@ -160,6 +161,7 @@ class HermesDomainClient(
     val cache: HermesOfflineCache = HermesOfflineCache(),
     private val clockMs: () -> Long = { System.currentTimeMillis() },
 ) {
+    private val mutationSeq = AtomicLong(0L)
     fun <T> peekCached(cacheKey: String, parser: (JSONObject) -> T): T? =
         cache.get(cacheKey)?.let(parser)
 
@@ -368,9 +370,10 @@ class HermesDomainClient(
 
     fun enqueueMutation(miniApp: HermesMiniAppId, payload: JSONObject) {
         val now = clockMs()
+        val seq = mutationSeq.incrementAndGet()
         hub.enqueueOffline(
             HermesCommandItem(
-                id = "${miniApp.name.lowercase()}_$now",
+                id = "${miniApp.name.lowercase()}_${now}_$seq",
                 miniApp = miniApp,
                 payloadJson = payload.toString(),
                 createdAtMs = now,
