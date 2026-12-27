@@ -423,6 +423,13 @@ def _check_self_update_base(comp_dir: Path, repo_root: Path) -> list[str]:
         errors.append(
             f"{upd_path.relative_to(repo_root).as_posix()}: does not call async_setup_self_update"
         )
+    for uf in sorted(comp_dir.glob("update*.py")):
+        if uf.name in ("update_base.py", "self_update_base.py", "self_update_marketplace.py"):
+            continue
+        txt = uf.read_text(encoding="utf-8", errors="ignore")
+        for pat in ("docker compose pull", "Update it via Komodo", "Update via Docker", "manual updates may be reverted"):
+            if pat in txt:
+                errors.append(f"{uf.relative_to(repo_root).as_posix()}: contains '{pat}' boilerplate; omit INSTALL & set updatable_via_ha=False instead")
     return errors
 
 
