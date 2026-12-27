@@ -72,12 +72,12 @@ jobs:
         run: |
           SCRIPT="scripts/release_packaging.py"
           if [ ! -f "$SCRIPT" ]; then
-            if ! curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 \
-              "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/release_packaging.py" \
-              -o /tmp/release_packaging.py; then
-              gh api "repos/FaserF/repo-template/contents/scripts/release_packaging.py?ref=${TPL_REF}" \
-                -H "Accept: application/vnd.github.raw+json" > /tmp/release_packaging.py
-            fi
+            for f in release_packaging.py ci_github_ops.py; do
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 \
+                "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/${f}" -o "/tmp/${f}" || \
+                gh api "repos/FaserF/repo-template/contents/scripts/${f}?ref=${TPL_REF}" \
+                  -H "Accept: application/vnd.github.raw+json" > "/tmp/${f}"
+            done
             SCRIPT="/tmp/release_packaging.py"
           fi
           python3 "$SCRIPT" resolve-plan

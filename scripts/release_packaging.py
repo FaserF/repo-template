@@ -347,18 +347,47 @@ def _has_green_ci_for_sha(
     """Return True if a passing ci.yml run already verified this exact commit SHA."""
     if not repo or not sha or not token:
         return False
+    res: dict[str, object] | None = None
     try:
         from scripts.ci_github_ops import check_ci_green_on_sha
+
+        res = check_ci_green_on_sha(repo, sha, workflow="ci.yml", token=token)
     except ImportError:
-        from ci_github_ops import check_ci_green_on_sha  # type: ignore[import-not-found,no-redef]
-    res = check_ci_green_on_sha(repo, sha, workflow="ci.yml", token=token)
-    if res.get("green"):
+        try:
+            from ci_github_ops import check_ci_green_on_sha  # type: ignore[import-not-found,no-redef]
+
+            res = check_ci_green_on_sha(repo, sha, workflow="ci.yml", token=token)
+        except ImportError:
+            res = _check_ci_green_fallback(repo, sha, token)
+    if res and res.get("green"):
         print(
             f"::notice::Skipping duplicate pre-release-ci — ci.yml run #{res.get('run_number')} "
             f"({res.get('event')}, id={res.get('run_id')}) already passed on exact SHA {sha[:7]}."
         )
         return True
     return False
+
+
+def _check_ci_green_fallback(repo: str, sha: str, token: str) -> dict[str, object]:
+    url = f"https://api.github.com/repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&status=completed&per_page=20"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "faserf-release-packaging",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            runs = json.loads(resp.read().decode("utf-8")).get("workflow_runs") or []
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"::warning::Standalone ci.yml SHA lookup failed for {repo}@{sha[:7]}: {exc}")
+        return {"green": False}
+    for run in runs:
+        if run.get("conclusion") == "success" and run.get("event") in {"push", "workflow_dispatch", "pull_request"}:
+            return {"green": True, "run_number": run.get("run_number"), "event": run.get("event"), "run_id": run.get("id")}
+    return {"green": False}
 
 
 def _is_patch_release(bump_level: str, tag: str) -> bool:
