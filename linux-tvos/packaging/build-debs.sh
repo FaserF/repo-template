@@ -66,7 +66,7 @@ Description: ${APP_NAME} Smart Home Launcher & 10-ft TV OS Shell
  multi-provider Music, 58 sandboxed plugins, Home Assistant MQTT, and Cast.
 EOF
 
-dpkg-deb --build --root-owner-group "$PKG1" "$OUT_DIR/${APP_SLUG}_${APP_VERSION}_${ARCH}.deb"
+dpkg-deb -Zxz -z1 --build --root-owner-group "$PKG1" "$OUT_DIR/${APP_SLUG}_${APP_VERSION}_${ARCH}.deb"
 
 # --- Package 2: Minimal Wayland TV Session, hw-detect, os-helper, udev & systemd ---
 PKG2="$WORK/${SESSION_SLUG}_${APP_VERSION}_${ARCH}"
@@ -177,5 +177,5 @@ Description: ${APP_NAME} Minimal Wayland TV OS Kiosk Session
  auto-detect (iMac12,2 & Intel/NVIDIA HDMI), BlueZ, PipeWire & OTA helper.
 EOF
 
-dpkg-deb --build --root-owner-group "$PKG2" "$OUT_DIR/${SESSION_SLUG}_${APP_VERSION}_${ARCH}.deb"
+dpkg-deb -Zxz -z1 --build --root-owner-group "$PKG2" "$OUT_DIR/${SESSION_SLUG}_${APP_VERSION}_${ARCH}.deb"
 ls -lh "$OUT_DIR"/*.deb
