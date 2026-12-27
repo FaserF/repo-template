@@ -85,3 +85,6 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .kotlin/
+
+# Local AI agent skills (keep .agents/rules/ trackable)
+.agents/skills/
