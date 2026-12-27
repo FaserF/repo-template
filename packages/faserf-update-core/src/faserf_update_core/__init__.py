@@ -26,6 +26,11 @@ from .github_api import (
     SentinelProxyFn,
     normalize_github_api_path,
 )
+from .github_release_sync import (
+    DEFAULT_RATE_LIMIT_FALLBACK_S,
+    ReleaseLookupResult,
+    fetch_latest_tag_sync,
+)
 from .http_cache import CachedResponse, ConditionalHttpCache
 from .http_client import (
     DEFAULT_USER_AGENT as DEFAULT_API_USER_AGENT,
@@ -100,6 +105,24 @@ from .source import (
     compute_error_backoff,
     compute_rate_limit_wait,
 )
+from .system_updates import (
+    ADVISORY_SOURCES,
+    DEFAULT_MAX_CHANGELOG_ROWS,
+    SOURCE_LABELS_SHORT,
+    SOURCE_ORDER,
+    SOURCE_TITLES,
+    compute_system_fingerprint,
+    count_by_source,
+    format_source_breakdown,
+    format_system_version_labels,
+    is_advisory_item,
+    is_major_bump,
+    is_version_newer,
+    parse_semver_tuple,
+    render_system_changelog_markdown,
+    shorten_os_name,
+    split_actionable_and_advisory,
+)
 from .transport import AiohttpTransport, HttpResponse, HttpTransport, HttpxTransport
 from .version import (
     MUTABLE_TAGS,
@@ -116,7 +139,26 @@ __all__ = [
     "DEFAULT_ALLOWED_HOSTS",
     "DEFAULT_API_USER_AGENT",
     "DEFAULT_MANUAL_COOLDOWN_SECONDS",
+    "DEFAULT_MAX_CHANGELOG_ROWS",
+    "DEFAULT_RATE_LIMIT_FALLBACK_S",
     "DEFAULT_TTL_SECONDS",
+    "ADVISORY_SOURCES",
+    "SOURCE_LABELS_SHORT",
+    "SOURCE_ORDER",
+    "SOURCE_TITLES",
+    "ReleaseLookupResult",
+    "compute_system_fingerprint",
+    "count_by_source",
+    "fetch_latest_tag_sync",
+    "format_source_breakdown",
+    "format_system_version_labels",
+    "is_advisory_item",
+    "is_major_bump",
+    "is_version_newer",
+    "parse_semver_tuple",
+    "render_system_changelog_markdown",
+    "shorten_os_name",
+    "split_actionable_and_advisory",
     "GITHUB_API_BASE",
     "MCP_PROTOCOL_VERSION",
     "MUTABLE_TAGS",
