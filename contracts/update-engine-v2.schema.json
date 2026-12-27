@@ -32,7 +32,7 @@
     },
     "updateOrigin": {
       "type": "string",
-      "enum": ["local", "remote_mqtt", "homeassistant", "server", "plugin_js"]
+      "enum": ["local", "remote_mqtt", "homeassistant", "jellyfin", "server", "plugin_js"]
     },
     "updateCategoryMeta": {
       "type": "object",

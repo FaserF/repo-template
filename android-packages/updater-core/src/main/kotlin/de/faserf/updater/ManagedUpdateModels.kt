@@ -18,7 +18,9 @@ enum class UpdateTargetKind(val wire: String) {
     AURORA_STORE("aurora_store"),
     WINDOWS_OS("windows_os"),
     LINUX_OS("linux_os"),
-    HA_ENTITY("ha_entity");
+    HA_ENTITY("ha_entity"),
+    JELLYFIN_PLUGIN("jellyfin_plugin"),
+    JELLYFIN_SERVER("jellyfin_server");
 
     companion object {
         fun fromWire(raw: String?): UpdateTargetKind =
@@ -33,6 +35,7 @@ object UpdateCategoryIds {
     const val MORPHE = "morphe"
     const val CUSTOM = "custom"
     const val HOME_ASSISTANT = "home_assistant"
+    const val JELLYFIN = "jellyfin"
     const val PLUGINS = "plugins"
 
     fun defaultLabel(categoryId: String): String = when (categoryId.lowercase()) {
@@ -41,6 +44,7 @@ object UpdateCategoryIds {
         MORPHE -> "Morphe"
         CUSTOM -> "Custom"
         HOME_ASSISTANT, "fleet_ha" -> "Home Assistant"
+        JELLYFIN -> "Jellyfin"
         PLUGINS -> "Plugins"
         else -> categoryId.replace('_', ' ').replace('-', ' ')
             .replaceFirstChar { it.uppercaseChar() }

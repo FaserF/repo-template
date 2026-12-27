@@ -69,6 +69,7 @@ object OfficialPluginCatalog {
     const val SLUG_UPDATE_APPS = "update-source-apps"
     const val SLUG_UPDATE_MORPHE = "update-source-morphe"
     const val SLUG_UPDATE_HOME_ASSISTANT = "update-source-homeassistant"
+    const val SLUG_UPDATE_JELLYFIN = "update-source-jellyfin"
 
     data class OfficialPluginSpec(
         val slug: String,
@@ -144,6 +145,7 @@ object OfficialPluginCatalog {
         OfficialPluginSpec(SLUG_UPDATE_APPS, "Apps & Stores Updater", PluginKind.UPDATE_SOURCE, "apps", engine = "js:$SLUG_UPDATE_APPS"),
         OfficialPluginSpec(SLUG_UPDATE_MORPHE, "Morphe Updates", PluginKind.UPDATE_SOURCE, "morphe", TV_PHONE, defaultEnabled = false, engine = "js:$SLUG_UPDATE_MORPHE"),
         OfficialPluginSpec(SLUG_UPDATE_HOME_ASSISTANT, "Home Assistant Updates", PluginKind.UPDATE_SOURCE, "home_assistant", engine = "js:$SLUG_UPDATE_HOME_ASSISTANT", allowPrivateNetwork = true),
+        OfficialPluginSpec(SLUG_UPDATE_JELLYFIN, "Jellyfin Updates", PluginKind.UPDATE_SOURCE, "jellyfin", engine = "js:$SLUG_UPDATE_JELLYFIN", allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_ACTION_LOOP_ASSISTANT, "Action Loop Assistant", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", engine = "js:$SLUG_ACTION_LOOP_ASSISTANT"),
         OfficialPluginSpec(SLUG_NOISE_JANITOR_DIGEST, "Noise Janitor & Digest", PluginKind.AUTONOMOUS_ASSISTANT, "wellbeing", engine = "js:$SLUG_NOISE_JANITOR_DIGEST"),
         OfficialPluginSpec(SLUG_OTP_PARCEL_EXTRACTOR, "OTP & Parcel Extractor", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", PHONE_WIN_WEB, engine = "js:$SLUG_OTP_PARCEL_EXTRACTOR"),
