@@ -19,11 +19,12 @@ for p in (PKG_ROOT, SCRIPTS_DIR, DASH_DIR):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+pytest.importorskip("fastapi")
+
 import hermes_callbacks  # noqa: E402
 import hermes_commands  # noqa: E402
 import hermes_plugin_entry  # noqa: E402
 import plugin_api  # noqa: E402
-pytest.importorskip("fastapi")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from unified_approvals import ApprovalLedger  # noqa: E402

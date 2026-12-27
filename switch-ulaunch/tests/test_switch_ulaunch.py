@@ -1,9 +1,8 @@
 """Tests for Cevlon TV uLaunch overlay."""
 
 import json
-import subprocess
 import os
-import pytest
+import subprocess
 
 REPO_TEMPLATE = "/root/GitHub/repo-template"
 SWITCH_ULAUNCH = os.path.join(REPO_TEMPLATE, "switch-ulaunch")

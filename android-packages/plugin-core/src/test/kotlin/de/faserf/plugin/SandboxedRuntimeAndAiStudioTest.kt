@@ -49,6 +49,7 @@ class SandboxedRuntimeAndAiStudioTest {
                 headers: Map<String, String>,
                 body: String?,
                 timeoutMs: Long,
+                allowPrivateNetwork: Boolean,
             ) = PluginHttpResponse(200, """{"ok":true}""")
         }
         val runtime = SandboxedPluginRuntime(httpClient = fakeHttp)

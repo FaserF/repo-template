@@ -24,6 +24,7 @@ class RhinoPluginSandboxTest {
                 headers: Map<String, String>,
                 body: String?,
                 timeoutMs: Long,
+                allowPrivateNetwork: Boolean,
             ) = PluginHttpResponse(
                 statusCode = 200,
                 body = """{"headline":"Hello Fleet"}""",
@@ -159,6 +160,7 @@ class RhinoPluginSandboxTest {
                 headers: Map<String, String>,
                 body: String?,
                 timeoutMs: Long,
+                allowPrivateNetwork: Boolean,
             ): PluginHttpResponse {
                 called = true
                 return PluginHttpResponse(200, "{}")
