@@ -19,7 +19,12 @@ sys.path.insert(0, str(REPO_ROOT / "packages" / "faserf-ha-templates" / "src"))
 from faserf_addon_sdk.heartbeat_mutex import HeartbeatMutex  # noqa: E402
 from faserf_addon_sdk.release_cache import ETagReleaseCache  # noqa: E402
 from faserf_ha_templates.addon_discovery import (  # noqa: E402
+    FASERF_EDGE_REPO_HASH,
+    FASERF_STABLE_REPO_HASH,
     async_discover_ha_addon,
+    async_find_supervisor_addons,
+    build_addon_candidate_hosts,
+    build_addon_slugs,
     classify_addon_channel,
 )
 
@@ -191,5 +196,86 @@ def test_async_discover_ha_addon_supervisor_and_fallback() -> None:
         assert found.slug == "local_automorph"
         assert found.channel == "local"
         assert found.base_url == "http://local-automorph:8080"
+
+    asyncio.run(_run())
+
+
+def test_build_addon_slugs_and_candidate_hosts_priority() -> None:
+    slugs = build_addon_slugs("traderepublic")
+    assert slugs == (
+        "local_traderepublic",
+        f"{FASERF_EDGE_REPO_HASH}_traderepublic",
+        f"{FASERF_STABLE_REPO_HASH}_traderepublic",
+    )
+    hosts = build_addon_candidate_hosts("traderepublic", extra_hosts=["custom-tr"])
+    assert hosts[0] == "custom-tr"
+    assert hosts.index("local-traderepublic") < hosts.index("edfe50eb-traderepublic")
+    assert hosts.index("edfe50eb-traderepublic") < hosts.index("605cee21-traderepublic")
+    assert hosts.index("605cee21-traderepublic") < hosts.index("127.0.0.1")
+    assert classify_addon_channel("edfe50eb_traderepublic", "traderepublic") == "edge"
+    assert classify_addon_channel("edfe50eb-traderepublic", "traderepublic") == "edge"
+    assert classify_addon_channel("605cee21_traderepublic", "traderepublic") == "stable"
+    assert classify_addon_channel("local_traderepublic", "traderepublic") == "local"
+
+
+def test_async_find_supervisor_addons_uses_hassio_api() -> None:
+    fake_hassio = MagicMock()
+    fake_hassio.get_apps_list = AsyncMock(
+        return_value=[
+            {"slug": "605cee21_traderepublic", "name": "TR Stable", "state": "started", "version": "3.3.1"},
+            {"slug": "edfe50eb_traderepublic", "name": "TR Edge", "state": "stopped", "version": "3.3.2"},
+        ]
+    )
+    fake_hassio.hostname_from_addon_slug = lambda s: s.replace("_", "-")
+
+    async def _run() -> None:
+        with pytest.MonkeyPatch.context() as mp:
+            fake_comp = MagicMock()
+            fake_comp.hassio = fake_hassio
+            mp.setitem(sys.modules, "homeassistant.components", fake_comp)
+            mp.setitem(sys.modules, "homeassistant.components.hassio", fake_hassio)
+            found = await async_find_supervisor_addons(MagicMock(), "traderepublic", 8095)
+            assert [a.slug for a in found] == ["605cee21_traderepublic", "edfe50eb_traderepublic"]
+            assert found[0].channel == "stable"
+            assert found[0].host == "605cee21-traderepublic"
+            assert found[0].source == "hassio"
+            assert found[1].channel == "edge"
+            assert found[1].state == "stopped"
+
+    asyncio.run(_run())
+
+
+def test_async_discover_ha_addon_parallel_respects_priority() -> None:
+    def _ctx(status: int) -> MagicMock:
+        resp = MagicMock()
+        resp.status = status
+        cm = MagicMock()
+        cm.__aenter__ = AsyncMock(return_value=resp)
+        cm.__aexit__ = AsyncMock(return_value=False)
+        return cm
+
+    session = MagicMock()
+
+    def fake_get(url: str, **_kwargs: object) -> MagicMock:
+        if url in (
+            "http://605cee21-traderepublic:8095/api/health",
+            "http://edfe50eb-traderepublic:8095/api/health",
+        ):
+            return _ctx(200)
+        return _ctx(404)
+
+    session.get.side_effect = fake_get
+
+    async def _run() -> None:
+        found = await async_discover_ha_addon(
+            session,
+            "traderepublic",
+            8095,
+            health_paths=("/api/health", "/api/v1/status"),
+            parallel=True,
+        )
+        assert found is not None
+        assert found.host == "edfe50eb-traderepublic"
+        assert found.channel == "edge"
 
     asyncio.run(_run())

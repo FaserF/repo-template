@@ -1,15 +1,27 @@
-"""Universal Home Assistant add-on auto-discovery (Supervisor API + hostname probe)."""
+"""Universal Home Assistant add-on auto-discovery (hassio/Supervisor + host probe).
+
+Single source of truth for discovering companion add-ons across ``local``,
+``edge``, and ``stable`` channels without relying on deprecated Core
+``SUPERVISOR_TOKEN`` HTTP calls by default.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import aiohttp
 
 _LOGGER = logging.getLogger(__name__)
+
+FASERF_STABLE_REPO_HASH = "605cee21"
+FASERF_EDGE_REPO_HASH = "edfe50eb"
+_CHANNEL_PRIORITY: dict[str, int] = {"local": 0, "edge": 1, "stable": 2, "probe": 3}
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,22 +42,167 @@ class DiscoveredAddon:
         return f"http://{self.host}:{self.port}"
 
 
-def classify_addon_channel(slug: str, slug_base: str) -> str | None:
-    """Match an add-on slug against ``local``, ``edge``, or ``stable`` channels.
+@dataclass(frozen=True, slots=True)
+class AddonLifecycleState:
+    """Normalized lifecycle state of a paired Home Assistant add-on."""
 
-    Returns ``"local"``, ``"edge"``, ``"stable"``, or ``None`` if it does not match.
-    """
+    slug: str
+    state: str  # "started" | "starting" | "stopped" | "error" | "missing" | "unknown"
+    name: str = ""
+    version: str = ""
+    source: str = "supervisor"
+
+    @property
+    def is_running(self) -> bool:
+        return self.state == "started"
+
+    @property
+    def is_stopped(self) -> bool:
+        return self.state in {"stopped", "error", "missing"}
+
+
+def _normalize_slug_base(slug_base: str) -> str:
+    return slug_base.strip().lower().replace("_", "-")
+
+
+def classify_addon_channel(
+    slug: str,
+    slug_base: str,
+    *,
+    edge_repo_hash: str = FASERF_EDGE_REPO_HASH,
+) -> str | None:
+    """Match an add-on slug or container hostname against ``local``, ``edge``, or ``stable``."""
     norm = slug.strip().lower()
     base = slug_base.strip().lower()
     if not norm or not base:
         return None
-    if norm == f"local_{base}" or norm == f"local-{base}" or norm == base:
+    base_alt = base.replace("_", "-")
+    edge_prefix = edge_repo_hash.strip().lower()
+    local_names = {
+        f"local_{base}",
+        f"local-{base}",
+        f"local_{base_alt}",
+        f"local-{base_alt}",
+        base,
+        base_alt,
+    }
+    if norm in local_names:
         return "local"
-    if norm.endswith((f"_{base}-edge", f"_{base}_edge")) or norm == f"{base}-edge":
+    edge_exact = {
+        f"{edge_prefix}_{base}",
+        f"{edge_prefix}-{base}",
+        f"{edge_prefix}_{base_alt}",
+        f"{edge_prefix}-{base_alt}",
+        f"{base}-edge",
+        f"{base_alt}-edge",
+    }
+    edge_suffixes = (
+        f"_{base}-edge",
+        f"_{base}_edge",
+        f"-{base}-edge",
+        f"_{base_alt}-edge",
+        f"_{base_alt}_edge",
+        f"-{base_alt}-edge",
+    )
+    if norm in edge_exact or norm.endswith(edge_suffixes):
         return "edge"
-    if norm.endswith((f"_{base}", f"-{base}")):
+    stable_suffixes = (f"_{base}", f"-{base}", f"_{base_alt}", f"-{base_alt}")
+    if norm.endswith(stable_suffixes):
         return "stable"
     return None
+
+
+def build_addon_slugs(
+    slug_base: str,
+    *,
+    stable_repo_hash: str = FASERF_STABLE_REPO_HASH,
+    edge_repo_hash: str = FASERF_EDGE_REPO_HASH,
+) -> tuple[str, ...]:
+    """Return canonical add-on slugs in priority order: local, edge, stable."""
+    base = slug_base.strip().lower()
+    return (
+        f"local_{base}",
+        f"{edge_repo_hash.strip().lower()}_{base}",
+        f"{stable_repo_hash.strip().lower()}_{base}",
+    )
+
+
+def build_addon_candidate_hosts(
+    slug_base: str,
+    *,
+    extra_hosts: Sequence[str] | None = None,
+    include_loopback: bool = True,
+    stable_repo_hash: str = FASERF_STABLE_REPO_HASH,
+    edge_repo_hash: str = FASERF_EDGE_REPO_HASH,
+) -> list[str]:
+    """Return ordered, deduplicated add-on hostnames across local, edge, stable & loopback."""
+    base = _normalize_slug_base(slug_base)
+    edge = edge_repo_hash.strip().lower()
+    stable = stable_repo_hash.strip().lower()
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    def _add(host: str) -> None:
+        clean = (host or "").strip()
+        key = clean.lower()
+        if not clean or key in seen:
+            return
+        seen.add(key)
+        ordered.append(clean)
+
+    for raw in extra_hosts or ():
+        _add(raw)
+    if base:
+        for host in (
+            f"local-{base}",
+            f"local_{base}",
+            f"{edge}-{base}",
+            f"{edge}_{base}",
+            f"{base}-edge",
+            f"{stable}-{base}",
+            f"{stable}_{base}",
+            base,
+        ):
+            _add(host)
+    if include_loopback:
+        _add("localhost")
+        _add("127.0.0.1")
+    return ordered
+
+
+def _slug_to_hostname(slug: str) -> str:
+    try:
+        from homeassistant.components.hassio import hostname_from_addon_slug
+
+        resolved = str(hostname_from_addon_slug(slug) or "").strip()
+        if resolved:
+            return resolved
+    except Exception as exc:  # noqa: BLE001
+        _LOGGER.debug("hassio.hostname_from_addon_slug(%s) failed: %s", slug, exc)
+    return slug.replace("_", "-")
+
+
+async def _fetch_hassio_addons(hass: Any) -> list[dict[str, Any]]:
+    """Query installed add-ons via Home Assistant's official hassio helper API."""
+    if hass is None:
+        return []
+    try:
+        from homeassistant.components import hassio as ha_hassio
+    except Exception:  # noqa: BLE001
+        return []
+    for fn_name in ("get_apps_list", "get_addons_list"):
+        fn = getattr(ha_hassio, fn_name, None)
+        if not callable(fn):
+            continue
+        try:
+            raw = fn(hass)
+            if asyncio.iscoroutine(raw):
+                raw = await raw
+            if isinstance(raw, list):
+                return [item for item in raw if isinstance(item, dict)]
+        except Exception as exc:  # noqa: BLE001
+            _LOGGER.debug("hassio.%s failed: %s", fn_name, exc)
+    return []
 
 
 async def _fetch_supervisor_addons(
@@ -99,26 +256,97 @@ async def _fetch_supervisor_addon_host(
                         return ip_addr
     except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
         _LOGGER.debug("Supervisor /addons/%s/info failed: %s", slug, exc)
-    return slug.replace("_", "-")
+    return _slug_to_hostname(slug)
+
+
+async def async_find_supervisor_addons(
+    hass: Any | None,
+    slug_base: str,
+    default_port: int = 80,
+    *,
+    session: aiohttp.ClientSession | None = None,
+    supervisor_url: str = "http://supervisor",
+    supervisor_token: str | None = None,
+    allow_supervisor_api: bool = False,
+    edge_repo_hash: str = FASERF_EDGE_REPO_HASH,
+) -> list[DiscoveredAddon]:
+    """Return all installed add-ons matching ``slug_base`` across local/edge/stable.
+
+    Prefers Home Assistant's official ``homeassistant.components.hassio`` API
+    when ``hass`` is provided so Core never relies on deprecated HTTP calls with
+    ``SUPERVISOR_TOKEN``. Falls back to direct Supervisor HTTP only when
+    ``allow_supervisor_api=True``.
+    """
+    source = "hassio"
+    raw_addons = await _fetch_hassio_addons(hass) if hass is not None else []
+    token = ""
+    if not raw_addons and allow_supervisor_api:
+        token = (
+            supervisor_token
+            if supervisor_token is not None
+            else os.environ.get("SUPERVISOR_TOKEN", "")
+        ).strip()
+        if token and session is not None:
+            source = "supervisor"
+            raw_addons = await _fetch_supervisor_addons(session, supervisor_url, token)
+
+    matches: list[tuple[int, int, DiscoveredAddon]] = []
+    for addon in raw_addons:
+        if not isinstance(addon, dict):
+            continue
+        slug = str(addon.get("slug") or "").strip()
+        channel = classify_addon_channel(
+            slug, slug_base, edge_repo_hash=edge_repo_hash
+        )
+        if channel is None:
+            continue
+        state = str(addon.get("state") or "unknown").strip().lower()
+        host = str(addon.get("hostname") or addon.get("ip_address") or "").strip()
+        if not host:
+            if source == "supervisor" and session is not None and token:
+                host = await _fetch_supervisor_addon_host(
+                    session, supervisor_url, token, slug
+                )
+            else:
+                host = _slug_to_hostname(slug)
+        item = DiscoveredAddon(
+            slug=slug,
+            name=str(addon.get("name") or slug),
+            host=host,
+            port=default_port,
+            channel=channel,
+            state=state,
+            version=str(addon.get("version") or ""),
+            source=source,
+        )
+        state_rank = 0 if state == "started" else (1 if state == "starting" else 2)
+        matches.append((state_rank, _CHANNEL_PRIORITY.get(channel, 9), item))
+
+    matches.sort(key=lambda entry: (entry[0], entry[1]))
+    return [entry[2] for entry in matches]
 
 
 async def _probe_http_health(
     session: aiohttp.ClientSession,
     host: str,
     port: int,
-    health_path: str,
+    health_paths: tuple[str, ...],
     timeout_seconds: float,
+    headers: dict[str, str] | None = None,
 ) -> bool:
-    url = f"http://{host}:{port}{health_path}"
-    try:
-        async with session.get(
-            url,
-            timeout=aiohttp.ClientTimeout(total=timeout_seconds),
-        ) as resp:
-            return resp.status == 200
-    except (aiohttp.ClientError, TimeoutError) as exc:
-        _LOGGER.debug("Health probe failed for %s: %s", url, exc)
-        return False
+    for path in health_paths:
+        url = f"http://{host}:{port}{path}"
+        try:
+            async with session.get(
+                url,
+                headers=headers or None,
+                timeout=aiohttp.ClientTimeout(total=timeout_seconds),
+            ) as resp:
+                if resp.status == 200:
+                    return True
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            _LOGGER.debug("Health probe failed for %s: %s", url, exc)
+    return False
 
 
 async def async_discover_ha_addon(
@@ -126,110 +354,90 @@ async def async_discover_ha_addon(
     slug_base: str,
     default_port: int,
     *,
+    hass: Any | None = None,
     health_path: str = "/api/status",
-    extra_hosts: list[str] | None = None,
+    health_paths: tuple[str, ...] | None = None,
+    headers: dict[str, str] | None = None,
+    extra_hosts: Sequence[str] | None = None,
+    include_loopback: bool = True,
+    parallel: bool = True,
     supervisor_url: str = "http://supervisor",
     supervisor_token: str | None = None,
     allow_supervisor_api: bool = False,
     probe_timeout: float = 2.0,
+    edge_repo_hash: str = FASERF_EDGE_REPO_HASH,
 ) -> DiscoveredAddon | None:
     """Discover a Home Assistant add-on across local, edge, and stable channels.
 
-    By default probes candidate Docker/localhost hostnames without calling
-    Supervisor's ``/addons`` HTTP endpoints using Core's ``SUPERVISOR_TOKEN``
-    (deprecated in HA 2026.x, removed in HA 2027.6.0). Set
-    ``allow_supervisor_api=True`` only when invoked with an add-on-scoped token.
+    Queries ``homeassistant.components.hassio`` when ``hass`` is passed (or
+    Supervisor HTTP when ``allow_supervisor_api=True``), then probes candidate
+    hostnames in priority order (in parallel by default, returning the highest
+    priority reachable host).
     """
-    token = (
-        (
-            supervisor_token
-            if supervisor_token is not None
-            else os.environ.get("SUPERVISOR_TOKEN", "")
-        ).strip()
-        if allow_supervisor_api
-        else ""
-    )
-
-    if token:
-        addons = await _fetch_supervisor_addons(session, supervisor_url, token)
-        matches: list[tuple[int, str, dict[str, Any]]] = []
-        channel_priority = {"local": 0, "edge": 1, "stable": 2}
-        for addon in addons:
-            if not isinstance(addon, dict):
-                continue
-            slug = str(addon.get("slug") or "").strip()
-            channel = classify_addon_channel(slug, slug_base)
-            if channel is None:
-                continue
-            state = str(addon.get("state") or "unknown").strip().lower()
-            if state != "started":
-                continue
-            matches.append((channel_priority.get(channel, 9), channel, addon))
-
-        matches.sort(key=lambda item: item[0])
-        for _prio, channel, addon in matches:
-            slug = str(addon["slug"]).strip()
-            host = await _fetch_supervisor_addon_host(
-                session, supervisor_url, token, slug
-            )
-            if await _probe_http_health(
-                session, host, default_port, health_path, probe_timeout
-            ):
-                return DiscoveredAddon(
-                    slug=slug,
-                    name=str(addon.get("name") or slug),
-                    host=host,
-                    port=default_port,
-                    channel=channel,
-                    state=str(addon.get("state") or "started"),
-                    version=str(addon.get("version") or ""),
-                    source="supervisor",
-                )
-
-    candidates = [
-        f"local-{slug_base}",
+    paths = health_paths if health_paths else (health_path,)
+    discovered = await async_find_supervisor_addons(
+        hass,
         slug_base,
-        *(extra_hosts or []),
-        "localhost",
-        "127.0.0.1",
-    ]
-    seen: set[str] = set()
-    for host in candidates:
-        clean = host.strip()
-        if not clean or clean in seen:
+        default_port,
+        session=session,
+        supervisor_url=supervisor_url,
+        supervisor_token=supervisor_token,
+        allow_supervisor_api=allow_supervisor_api,
+        edge_repo_hash=edge_repo_hash,
+    )
+    for addon in discovered:
+        if addon.state != "started":
             continue
-        seen.add(clean)
         if await _probe_http_health(
-            session, clean, default_port, health_path, probe_timeout
+            session, addon.host, default_port, paths, probe_timeout, headers
         ):
-            return DiscoveredAddon(
-                slug=f"probe_{slug_base}",
-                name=slug_base,
-                host=clean,
-                port=default_port,
-                channel="probe",
-                source="probe",
-            )
-    return None
+            return addon
 
+    candidates = build_addon_candidate_hosts(
+        slug_base,
+        extra_hosts=extra_hosts,
+        include_loopback=include_loopback,
+        edge_repo_hash=edge_repo_hash,
+    )
+    if parallel and len(candidates) > 1:
+        results = await asyncio.gather(
+            *(
+                _probe_http_health(
+                    session, host, default_port, paths, probe_timeout, headers
+                )
+                for host in candidates
+            ),
+            return_exceptions=False,
+        )
+        matched = [host for host, ok in zip(candidates, results, strict=False) if ok]
+    else:
+        matched = []
+        for host in candidates:
+            if await _probe_http_health(
+                session, host, default_port, paths, probe_timeout, headers
+            ):
+                matched.append(host)
+                break
 
-@dataclass(frozen=True, slots=True)
-class AddonLifecycleState:
-    """Normalized lifecycle state of a paired Home Assistant add-on."""
-
-    slug: str
-    state: str  # "started" | "starting" | "stopped" | "error" | "missing" | "unknown"
-    name: str = ""
-    version: str = ""
-    source: str = "supervisor"
-
-    @property
-    def is_running(self) -> bool:
-        return self.state == "started"
-
-    @property
-    def is_stopped(self) -> bool:
-        return self.state in {"stopped", "error", "missing"}
+    if not matched:
+        return None
+    best = matched[0]
+    channel = (
+        "probe"
+        if best.lower() in _LOOPBACK_HOSTS
+        else (
+            classify_addon_channel(best, slug_base, edge_repo_hash=edge_repo_hash)
+            or "probe"
+        )
+    )
+    return DiscoveredAddon(
+        slug=f"probe_{slug_base}" if channel == "probe" else best.replace("-", "_"),
+        name=slug_base,
+        host=best,
+        port=default_port,
+        channel=channel,
+        source="probe",
+    )
 
 
 async def async_get_addon_lifecycle(

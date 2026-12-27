@@ -288,6 +288,17 @@ def _check_translation_schema(
                 orphans = sorted(set(dd_map) - set(data_map))
                 if orphans:
                     errors.append(f"{rel}: {sec}.data_description has orphan key(s): {orphans[:5]}")
+                if strict_tooltips:
+                    dups = sorted(
+                        k for k in set(data_map) & set(dd_map)
+                        if isinstance(data_map[k], str) and isinstance(dd_map[k], str)
+                        and data_map[k].strip()
+                        and data_map[k].strip().lower() == dd_map[k].strip().lower()
+                    )
+                    if dups:
+                        errors.append(
+                            f"{rel}: {sec} data_description duplicates data label verbatim for: {dups[:8]}"
+                        )
             if strict_tooltips and name == "strings.json":
                 dd_keys = set(dd_map or {})
                 missing = sorted(set(data_map) - dd_keys)
@@ -441,9 +452,7 @@ def check_ha_integration(repo_root: Path, *, strict_tooltips: bool = True) -> li
     cc_dir = repo_root / "custom_components"
     if not cc_dir.is_dir():
         return [f"custom_components directory not found under {repo_root}"]
-    comps = [
-        d for d in sorted(cc_dir.iterdir()) if d.is_dir() and (d / "manifest.json").is_file()
-    ]
+    comps = [d for d in sorted(cc_dir.iterdir()) if d.is_dir() and (d / "manifest.json").is_file()]
     if not comps:
         return ["No custom_components/*/manifest.json found"]
 

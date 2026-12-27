@@ -113,3 +113,26 @@ def test_eco001_flags_and_exemptions(tmp_path: Path) -> None:
     assert "https://faserf.github.io/ha-whatsapp/" in msgs
     assert "https://faserf.github.io/hassio-addons/store/whatsapp/" in msgs
     assert "https://faserf.github.io/hassio-addons/store/" in msgs
+
+
+def test_eco001_scans_custom_component_flows(tmp_path: Path) -> None:
+    comp = tmp_path / "custom_components" / "demo_hub"
+    comp.mkdir(parents=True)
+    flow = comp / "demo_flow.py"
+    flow.write_text(
+        "\n".join(
+            [
+                'DOCS = "https://github.com/FaserF/ha-finance-hub"',
+                'GUIDE = "https://github.com/FaserF/hassio-addons/blob/master/traderepublic/DOCS.md"',
+                'ADDON_URL = "https://my.home-assistant.io/redirect/supervisor_addon/?addon=605cee21_traderepublic&repository_url=https://github.com/FaserF/hassio-addons"',
+                'ADDON_REPO_URL = "https://github.com/FaserF/hassio-addons/tree/master/traderepublic"',
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    violations = check_ecosystem_links(tmp_path)
+    assert len(violations) == 2
+    msgs = "\n".join(v.message for v in violations)
+    assert "https://faserf.github.io/ha-finance-hub/" in msgs
+    assert "https://faserf.github.io/hassio-addons/store/traderepublic/" in msgs
