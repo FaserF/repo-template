@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "event_name": "faserf_update_webhook",
+  "modes": [
+    "disabled",
+    "direct",
+    "relay"
+  ],
+  "defaults": {
+    "mode": "disabled",
+    "webhook_only": false,
+    "safety_poll_hours": 24,
+    "stale_fallback_hours": 48,
+    "fanout_max_retries": 3,
+    "fanout_timeout_seconds": 10,
+    "delivery_dedup_size": 256
+  },
+  "supported_events": [
+    "ping",
+    "release",
+    "package",
+    "workflow_run",
+    "push"
+  ],
+  "headers": {
+    "signature": "X-Hub-Signature-256",
+    "event": "X-GitHub-Event",
+    "delivery": "X-GitHub-Delivery",
+    "relay_source": "X-Sentinel-Relay-Source",
+    "consumer": "X-Sentinel-Consumer",
+    "cache": "X-Sentinel-Cache"
+  },
+  "payload_schema": {
+    "repo": "owner/name (lowercased)",
+    "event": "ping | release | package | workflow_run | push",
+    "action": "string (e.g. published, created, completed)",
+    "delivery_id": "string",
+    "tag_name": "string (optional)",
+    "name": "string (optional)",
+    "prerelease": "bool",
+    "draft": "bool",
+    "html_url": "string (optional)",
+    "published_at": "ISO-8601 string (optional)",
+    "body_summary": "string (truncated <= 1000 chars)",
+    "package_name": "string (optional)",
+    "package_version": "string (optional)",
+    "package_type": "string (optional, e.g. container)",
+    "assets": "list[{name, size, digest, browser_download_url}] (optional)",
+    "matched_entity_ids": "list[str] (dynamically mapped HA update.* entities)",
+    "received_at": "epoch float",
+    "relay_source": "string (optional, e.g. prod-ha or oracle)",
+    "source": "webhook"
+  },
+  "fanout_target_schema": {
+    "name": "string",
+    "url": "https:// or http:// target endpoint",
+    "secret": "optional per-target HMAC secret (falls back to incoming secret)",
+    "events": "list[str] (empty = all supported_events)",
+    "repos": "list[str] (empty = all repos; supports fnmatch globs)",
+    "enabled": "bool"
+  },
+  "addon_proxy": {
+    "path": "/api/ha_sentinel/github_proxy",
+    "auth": "Authorization: Bearer <github_proxy_token> or HA auth",
+    "consumer_header": "X-Sentinel-Consumer: addon:<slug>"
+  }
+}
