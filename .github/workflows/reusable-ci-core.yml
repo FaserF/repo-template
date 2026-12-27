@@ -218,6 +218,7 @@ jobs:
           dotnet restore "${RESTORE_ARGS[@]}"
           dotnet build -c Release --no-restore
           if [ "$TIER" != "short" ]; then
+            set -o pipefail
             MTP_FALLBACK=0
             if ! dotnet test -c Release --no-build --collect:"XPlat Code Coverage" --results-directory TestResults 2>&1 | tee /tmp/dotnet-test.log; then
               if grep -qE "For MTP code coverage|Microsoft\.Testing\.Platform|Unknown option '--collect'" /tmp/dotnet-test.log; then
