@@ -30,6 +30,32 @@ def _download(url: str, token: str = "", timeout: int = 45) -> bytes:
         return resp.read()
 
 
+def _download_release_asset(
+    repo: str, tag: str, asset_name: str, token: str = "", timeout: int = 45
+) -> bytes:
+    url = f"https://github.com/{repo}/releases/download/{tag}/{asset_name}"
+    try:
+        return _download(url, token=token, timeout=timeout)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 404 or not token:
+            raise
+    api_url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+    req = urllib.request.Request(
+        api_url,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        release_data = json.loads(resp.read().decode("utf-8"))
+    for asset in release_data.get("assets") or []:
+        if asset.get("name") == asset_name and asset.get("url"):
+            return _download(str(asset["url"]), token=token, timeout=timeout)
+    raise urllib.error.HTTPError(url, 404, f"Asset {asset_name} not found", req.headers, None)
+
+
 def emit_release_webhook(
     event_type: str,
     payload: dict[str, Any],
@@ -73,7 +99,7 @@ def verify_hacs_zip(repo_root: Path, repo: str, tag: str, token: str = "") -> li
     expected_ver = tag.lstrip("vV")
     url = f"https://github.com/{repo}/releases/download/{tag}/{zip_name}"
     try:
-        raw = _download(url, token=token)
+        raw = _download_release_asset(repo, tag, zip_name, token=token)
         with zipfile.ZipFile(BytesIO(raw)) as zf:
             if "manifest.json" not in zf.namelist():
                 return [f"Published HACS zip {zip_name} missing root manifest.json"]
