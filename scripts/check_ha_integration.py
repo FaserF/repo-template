@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ha_mcp_vendor_sync import check_ha_mcp_vendoring
+
 __version__ = "12.3.0"
 
 _PII_NAME_RES = (
@@ -459,6 +461,7 @@ def check_ha_integration(repo_root: Path, *, strict_tooltips: bool = True) -> li
         errors.extend(_check_pii_migration_wiring(comp_dir, repo_root))
         errors.extend(_check_blocking_coordinator_add_entities(comp_dir, repo_root))
         errors.extend(_check_self_update_base(comp_dir, repo_root))
+        errors.extend(check_ha_mcp_vendoring(comp_dir, rel_prefix))
     return errors
 
 

@@ -72,6 +72,8 @@ from faserf_ha_templates.mcp_server_base import (
 ## Gateway Registration & Security
 
 - Register enabled endpoints as `type: "streamable-http"` with concise tool descriptions and semantic tags so smart routing discovers tools without duplicating overlapping servers.
+- **Mandatory local vendoring:** Any HA integration shipping `mcp_server.py` must vendor canonical `mcp_core.py` and `mcp_server_base.py` via `python3 scripts/ha_mcp_vendor_sync.py --sync <repo>` and use relative fallback imports (`from .mcp_core` / `from .mcp_server_base`) rather than silently disabling MCP (`async_register_ha_mcp_view = None`). Enforced by `scripts/check_ha_integration.py`.
+- **Actionable gateway errors:** Domain-scoped proxies guarding `tools/call` must return MCP tool error payloads (`{"result": {"isError": true, "content": [{"type": "text", "text": "..."}]}}`) instead of bare JSON-RPC protocol errors so clients like Claude and Gemini display the exact reason and target domain hint instead of generic empty-result messages.
 - Keep `mcp_read_only: true` for monitoring-only deployments.
 - Never commit or log `mcp_api_token`; redaction rules in [`shared/issue-reporter/redactor-rules.json`](../shared/issue-reporter/redactor-rules.json) strip bearer tokens and API keys automatically (see [Unified Logging](logging.md)).
 
