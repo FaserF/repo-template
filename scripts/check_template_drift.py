@@ -408,6 +408,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-name", default=os.environ.get("GITHUB_REPOSITORY", ""))
     parser.add_argument("--auto-revert", action="store_true")
     parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Check mode (default; report drift without auto-reverting)",
+    )
+    parser.add_argument(
         "--policy-only",
         action="store_true",
         help="Only run v6 policy checks (skip local template sync diff)",
