@@ -121,7 +121,7 @@ def test_cevlon_log_helper_format_and_seat_fallback():
             check=True,
         )
         assert "hidden" not in res.stdout
-        assert "[cevlon][INFO][test] hello" in res.stdout
-        assert "[cevlon][WARN][test] heads_up" in res.stderr
+        assert "[test][INFO] hello" in res.stdout
+        assert "[test][WARNING] heads_up" in res.stderr
         assert "hello" in log_file.read_text(encoding="utf-8")
         assert any(res.stdout.endswith(b) for b in ("seatd", "logind", "builtin", "noop"))

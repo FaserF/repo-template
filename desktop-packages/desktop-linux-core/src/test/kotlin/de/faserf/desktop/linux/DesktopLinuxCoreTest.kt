@@ -98,6 +98,40 @@ class DesktopLinuxCoreTest {
         assertEquals(TvRemoteAction.DPAD_RIGHT, pad.mapAxis(6, 30000))
         val cec = LinuxCecBridge(onAction = actions::add)
         assertEquals(TvRemoteAction.SELECT, cec.parseKeyLine("TRAFFIC: key pressed: select (0)"))
+        assertEquals(TvRemoteAction.BACK, cec.parseKeyLine("Event: ui command: exit (0x0d)"))
+        var woke = 0
+        var standby = 0
+        val cecPower = LinuxCecBridge(onAction = actions::add, onTvWake = { woke++ }, onTvStandby = { standby++ })
+        cecPower.parseEventLine("TRAFFIC: received Standby (opcode: 0x36)")
+        cecPower.parseEventLine("TRAFFIC: Active Source (0x82)")
+        cecPower.parseEventLine("TRAFFIC: key pressed: up (0)")
+        assertEquals(1, standby)
+        assertEquals(2, woke)
+
+        val cmds = mutableListOf<List<String>>()
+        var now = 1_000_000L
+        var activeClaims = 0
+        val pm = LinuxPowerManager(
+            idleSleepMinutes = 5,
+            allowSystemSuspend = false,
+            isPlaybackActive = { false },
+            runCmd = { c -> cmds += c; true },
+            listHdmiOutputs = { listOf("HDMI-A-2") },
+            onClaimActiveSource = { activeClaims++ },
+            clockMs = { now },
+        )
+        assertFalse(pm.evaluateIdle(now + 60_000L))
+        assertTrue(pm.evaluateIdle(now + 300_001L))
+        assertEquals(LinuxPowerMode.IDLE_BLANKED, pm.mode.value)
+        assertTrue(pm.isIdlePaused.value)
+        assertEquals(listOf("wlr-randr", "--output", "HDMI-A-2", "--off"), cmds.first())
+        assertFalse(cmds.any { it.contains("systemctl") })
+        pm.wake("cec")
+        assertEquals(LinuxPowerMode.ACTIVE, pm.mode.value)
+        assertFalse(pm.isIdlePaused.value)
+        assertEquals(listOf("wlr-randr", "--output", "HDMI-A-2", "--on"), cmds.last())
+        assertEquals(1, activeClaims)
+
         val ota = LinuxOtaUpdater().parseAptUpgradable(
             "Listing... Done\ncevlon-launcher/stable 0.9.1 amd64 [upgradable from: 0.9.0]\nopenssl/stable 3.5.1 amd64\n",
             "cevlon-launcher",

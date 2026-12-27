@@ -122,25 +122,54 @@ class LinuxGamepadInput(
 }
 
 /**
- * Optional HDMI-CEC listener backed by `cec-client` (no-op when `/dev/cec*` is absent).
+ * Dual-layer HDMI-CEC bridge supporting native `/dev/cec*` (`cec-ctl --monitor`) and
+ * USB-CEC adapters (`/dev/ttyACM*`, `cec-client` / libcec). No-ops cleanly when absent
+ * so Home Assistant / Android TV / Smartphone `:8765` software remote bridges take over.
  */
 class LinuxCecBridge(
     private val onAction: (TvRemoteAction) -> Unit,
+    private val onTvWake: () -> Unit = {},
+    private val onTvStandby: () -> Unit = {},
     private val devRoot: Path = Path.of("/dev"),
 ) : Closeable {
     private val running = AtomicBoolean(false)
     @Volatile private var process: Process? = null
+    @Volatile private var nativeCecDevice: Path? = null
 
-    fun isAvailable(): Boolean = runCatching {
-        Files.list(devRoot).use { stream ->
-            stream.anyMatch { it.fileName.toString().startsWith("cec") }
+    fun detectBackend(): String {
+        val native = findDevice("cec")
+        if (native != null) {
+            nativeCecDevice = native
+            return "native:${native.fileName}"
         }
+        if (findDevice("ttyACM") != null && commandExists("cec-client")) {
+            return "usb-cec"
+        }
+        return "none"
+    }
+
+    fun isAvailable(): Boolean = detectBackend() != "none"
+
+    private fun findDevice(prefix: String): Path? = runCatching {
+        Files.list(devRoot).use { stream ->
+            stream.filter { it.fileName.toString().startsWith(prefix) }.findFirst().orElse(null)
+        }
+    }.getOrNull()
+
+    private fun commandExists(cmd: String): Boolean = runCatching {
+        ProcessBuilder("sh", "-c", "command -v $cmd >/dev/null 2>&1").start().waitFor() == 0
     }.getOrDefault(false)
 
     fun start(): Boolean {
-        if (!isAvailable() || !running.compareAndSet(false, true)) return false
+        val backend = detectBackend()
+        if (backend == "none" || !running.compareAndSet(false, true)) return false
+        val cmd = if (backend.startsWith("native:") && commandExists("cec-ctl")) {
+            listOf("cec-ctl", "-d", nativeCecDevice.toString(), "--monitor")
+        } else {
+            listOf("cec-client", "-t", "p", "-d", "1")
+        }
         val proc = runCatching {
-            ProcessBuilder("cec-client", "-t", "p", "-d", "1").redirectErrorStream(true).start()
+            ProcessBuilder(cmd).redirectErrorStream(true).start()
         }.getOrNull() ?: run {
             running.set(false)
             return false
@@ -151,7 +180,7 @@ class LinuxCecBridge(
                 proc.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
                     for (line in lines) {
                         if (!running.get()) break
-                        parseKeyLine(line)?.let(onAction)
+                        parseEventLine(line)
                     }
                 }
             }
@@ -159,24 +188,61 @@ class LinuxCecBridge(
         return true
     }
 
+    fun claimActiveSource(): Boolean {
+        val backend = detectBackend()
+        if (backend == "none") return false
+        return runCatching {
+            if (backend.startsWith("native:") && commandExists("cec-ctl")) {
+                val dev = nativeCecDevice.toString()
+                ProcessBuilder("cec-ctl", "-d", dev, "--to", "0", "--image-view-on").start().waitFor()
+                ProcessBuilder("cec-ctl", "-d", dev, "--active-source", "phys-addr=1.0.0.0").start().waitFor() == 0
+            } else {
+                val p = ProcessBuilder("sh", "-c", "printf 'on 0\\nas\\n' | cec-client -s -d 1").start()
+                p.waitFor() == 0
+            }
+        }.getOrDefault(false)
+    }
+
+    internal fun parseEventLine(line: String): TvRemoteAction? {
+        val low = line.lowercase()
+        if (low.contains("standby") && (low.contains("received") || low.contains("opcode: 0x36") || low.contains("cec_msg_standby"))) {
+            onTvStandby()
+            return null
+        }
+        if (low.contains("active source") || low.contains("image view on") || low.contains("cec_msg_active_source")) {
+            onTvWake()
+        }
+        val action = parseKeyLine(line)
+        if (action != null) {
+            onTvWake()
+            onAction(action)
+        }
+        return action
+    }
+
     internal fun parseKeyLine(line: String): TvRemoteAction? {
-        if (!line.contains("key pressed:", ignoreCase = true)) return null
-        val keyPart = line.substringAfter("key pressed:", "").substringBefore('(').trim().lowercase()
+        val keyPart = when {
+            line.contains("key pressed:", ignoreCase = true) ->
+                line.substringAfter("key pressed:", "").substringBefore('(').trim().lowercase()
+            line.contains("ui command:", ignoreCase = true) ->
+                line.substringAfter("ui command:", "").substringBefore('(').trim().lowercase()
+            else -> return null
+        }
         return when (keyPart) {
             "up" -> TvRemoteAction.DPAD_UP
             "down" -> TvRemoteAction.DPAD_DOWN
             "left" -> TvRemoteAction.DPAD_LEFT
             "right" -> TvRemoteAction.DPAD_RIGHT
-            "select" -> TvRemoteAction.SELECT
-            "exit", "return" -> TvRemoteAction.BACK
-            "root menu" -> TvRemoteAction.HOME
-            "setup menu" -> TvRemoteAction.MENU
-            "play", "pause" -> TvRemoteAction.PLAY_PAUSE
+            "select", "enter" -> TvRemoteAction.SELECT
+            "exit", "return", "back" -> TvRemoteAction.BACK
+            "root menu", "home" -> TvRemoteAction.HOME
+            "setup menu", "options" -> TvRemoteAction.MENU
+            "play", "pause", "play-pause" -> TvRemoteAction.PLAY_PAUSE
             "stop" -> TvRemoteAction.STOP
-            "fast forward" -> TvRemoteAction.SEEK_FORWARD
+            "fast forward", "fast-forward" -> TvRemoteAction.SEEK_FORWARD
             "rewind" -> TvRemoteAction.SEEK_BACKWARD
-            "volume up" -> TvRemoteAction.VOL_UP
-            "volume down" -> TvRemoteAction.VOL_DOWN
+            "volume up", "volume-up" -> TvRemoteAction.VOL_UP
+            "volume down", "volume-down" -> TvRemoteAction.VOL_DOWN
             "mute" -> TvRemoteAction.MUTE
             else -> null
         }

@@ -25,6 +25,7 @@ include(
     ":settings-ui",
     ":tv-remote-core",
     ":tv-shell-core",
+    ":tv-ui-core",
     ":hermes-virtual-apps",
     ":cast-core",
     ":cinema-protocol-core",

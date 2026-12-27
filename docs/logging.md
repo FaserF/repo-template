@@ -63,6 +63,13 @@ for method, path, handler in make_log_routes(logger, log_buffer):
 - Endpoints: `POST /api/logs/client` and `GET /api/logs`.
 - Config precedence: `/data/options.json` (`log_level`, `log_format`, `debug: true` overrides to `debug`) → `LOG_LEVEL` / `LOG_FORMAT` env vars → defaults (`info`, `ha`).
 
+### 3b. Shell Entrypoints & Non-Python HA Add-ons (`shared/logging/faserf-log.sh`)
+
+- Canonical shell library: [`shared/logging/faserf-log.sh`](../shared/logging/faserf-log.sh) (synced into `hassio-addons/.scripts/shared/faserf-log.sh`).
+- Bridges automatically to `bashio::log.*` on Home Assistant base/s6 images and emits ISO-8601 structured `ha`/`json`/`text` lines with secret redaction and 5 MiB file rotation on minimal Debian images (e.g., `cevlon`).
+- Centralizes `faserf_map_log_level <target> [level]` (`nginx`, `apache`, `python`, `node`, `go`, `mpv`, `wlroots`) and `faserf_select_seat_backend`.
+- CI/verification gate: `python3 scripts/verify_addon_logging.py /path/to/hassio-addons`.
+
 ## 4. Frontends (`@faserf/ui-core`, `@faserf/addon-ui`, `@faserf/ha-ui` `v10.0.0`)
 
 ```ts
