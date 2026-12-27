@@ -53,44 +53,32 @@ def build_auto_body(
     if arch_override:
         arch_text = arch_override
     else:
-        ver_note = f" (`v{info['version']}`)" if info["version"] else ""
-        summary = tagline or f"Standardized FaserF `{repo_type}` repository."
-        arch_lines = [
-            f"{summary}{ver_note}",
-            "",
-            f"- **Type:** `{repo_type}`",
-            f"- **Repository:** `https://github.com/{repo_slug}`",
-        ]
+        summary = tagline or f"Modular `{repo_type}` project."
+        arch_lines = [summary]
         if ha.get("domain"):
-            arch_lines.append(
-                f"- **HA Domain:** `{ha['domain']}` (`{ha['iot_class']}`)"
+            arch_lines.extend(
+                ["", f"- **Home Assistant Domain:** `{ha['domain']}` (`{ha['iot_class']}`)"]
             )
         if addon.get("slug"):
-            arch_lines.append(
-                f"- **Add-on Slug:** `{addon['slug']}` (Ingress: `{addon['ingress']}`)"
-            )
-        if info["api_routes"]:
-            arch_lines.append(
-                f"- **Detected API Endpoints:** {len(info['api_routes'])} route(s)"
-            )
-        if info["cli_flags"]:
-            arch_lines.append(
-                f"- **Detected CLI Flags:** {len(info['cli_flags'])} option(s)"
+            arch_lines.extend(
+                ["", f"- **Add-on Slug:** `{addon['slug']}` (Ingress: `{addon['ingress']}`)"]
             )
         arch_text = "\n".join(arch_lines)
-    sections.append(f"## 🏗️ Architecture Overview\n\n{arch_text}")
+    sections.append(f"## 🏗️ Overview\n\n{arch_text}")
 
     # 2. Prerequisites
-    prereq_lines = [f"- {item}" for item in info["prerequisites"]]
-    sections.append("## 📋 Prerequisites\n\n" + "\n".join(prereq_lines))
+    if info["prerequisites"]:
+        prereq_lines = [f"- {item}" for item in info["prerequisites"]]
+        sections.append("## 📋 Prerequisites\n\n" + "\n".join(prereq_lines))
 
-    # 3. Quickstart
+    # 3. Quickstart (only when custom override or HA/Add-on steps exist; avoids duplicating Installation)
     qs_override = str(readme_cfg.get("quickstart") or "").strip()
+    qs_text = ""
     if qs_override:
         qs_text = qs_override
     elif repo_type == "ha-integration" and ha.get("domain"):
         qs_text = (
-            "1. Install via **Home Assistant Marketplace (fka HACS)** or copy "
+            "1. Install via **Home Assistant Marketplace** or copy "
             f"`custom_components/{ha['domain']}` into your HA `/config/custom_components/`.\n"
             "2. Restart Home Assistant.\n"
             f"3. Go to **Settings → Devices & Services → Add Integration** and select **{ha['name']}**."
@@ -100,16 +88,10 @@ def build_auto_body(
             f"1. Add `https://github.com/{repo_slug}` to **Settings → Apps → App Store → Repositories**.\n"
             "2. Install and start the add-on, then open the Web UI via Ingress or configured port."
         )
-    else:
-        qs_text = (
-            "```bash\n"
-            f"git clone https://github.com/{repo_slug}.git\n"
-            f"cd {repo_name}\n"
-            "```"
-        )
-    sections.append(f"## 🚀 Quickstart\n\n{qs_text}")
+    if qs_text:
+        sections.append(f"## 🚀 Quickstart\n\n{qs_text}")
 
-    # 4. Configuration Table
+    # 4. Configuration Table (only real introspected HA / Add-on config keys)
     rows: list[dict[str, str]] = []
     if ha.get("config_rows"):
         rows.extend(ha["config_rows"])
@@ -126,22 +108,7 @@ def build_auto_body(
             typ = _escape_md_cell(row["type"])
             desc = _escape_md_cell(_sanitize_md_text(row["description"]))
             table.append(f"| `{key}` | `{scope}` | `{typ}` | {desc} |")
-        cfg_text = "\n".join(table)
-    elif info["cli_flags"]:
-        table = [
-            "| Flag | Scope | Type | Description |",
-            "| :--- | :--- | :--- | :--- |",
-        ]
-        for flag in info["cli_flags"]:
-            table.append(
-                f"| `{_escape_md_cell(flag)}` | `cli` | `option` | Detected CLI option |"
-            )
-        cfg_text = "\n".join(table)
-    else:
-        cfg_text = (
-            "No extra runtime configuration keys detected — uses repository defaults."
-        )
-    sections.append(f"## ⚙️ Configuration\n\n{cfg_text}")
+        sections.append("## ⚙️ Configuration\n\n" + "\n".join(table))
 
     # 5. Services / API Endpoints (when detected)
     if ha.get("services") or info["api_routes"]:
@@ -158,24 +125,18 @@ def build_auto_body(
             )
         sections.append("## 🔌 Services & Endpoints\n\n" + "\n\n".join(extra_lines))
 
-    # 6. Automatic FaserF Ecosystem Connectors
-    conn_lines = [
-        "| Connector | Protocol | Integration |",
-        "| :--- | :--- | :--- |",
-    ]
+    # 6. Integrations & Protocols (only when real connectors are detected)
     if info["connectors"]:
+        conn_lines = [
+            "| Integration | Protocol | Description |",
+            "| :--- | :--- | :--- |",
+        ]
         for conn in info["connectors"]:
             cname = _escape_md_cell(conn["name"])
             cproto = _escape_md_cell(conn["protocol"])
             cdesc = _escape_md_cell(_sanitize_md_text(conn["description"]))
             conn_lines.append(f"| **{cname}** | `{cproto}` | {cdesc} |")
-    else:
-        conn_lines.append(
-            "| **FaserF Repo Template** | `github-actions` | Standardized CI, releases, security scanning & parity checks |"
-        )
-    sections.append(
-        "## 🔗 Automatic FaserF Ecosystem Connectors\n\n" + "\n".join(conn_lines)
-    )
+        sections.append("## 🔌 Integrations & Protocols\n\n" + "\n".join(conn_lines))
 
     # 7. Troubleshooting
     ts_override = readme_cfg.get("troubleshooting")
@@ -187,9 +148,8 @@ def build_auto_body(
     else:
         ts_lines.extend(
             [
-                "- Check application / Home Assistant logs with `debug` logging enabled.",
-                "- Verify `/api/health` returns `200 OK` (for services/add-ons with a web backend).",
-                f"- Open an issue at `https://github.com/{repo_slug}/issues` with redacted diagnostics.",
+                "- Check application or Home Assistant logs with debug logging enabled.",
+                f"- Open an issue at `https://github.com/{repo_slug}/issues` with relevant log output.",
             ]
         )
     sections.append("## 🛠️ Troubleshooting\n\n" + "\n".join(ts_lines))

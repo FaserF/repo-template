@@ -18,7 +18,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
 
 permissions:
   contents: read
@@ -78,6 +78,18 @@ jobs:
             done <<< "$EXTRA_EXCLUDES"
           fi
           echo "flags=$flags" >> "$GITHUB_OUTPUT"
+
+      - name: Validate Markdown Badges & Internal Anchors
+        run: |
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts"
+          if [ -f "scripts/check_docs_quality.py" ] && [ -f "scripts/docs_quality_rules.py" ]; then
+            python3 scripts/check_docs_quality.py --badges-only --repo-root .
+          else
+            curl -fsSL --retry 3 "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
+            curl -fsSL --retry 3 "$BASE_RAW/docs_quality_rules.py" -o /tmp/docs_quality_rules.py
+            curl -fsSL --retry 3 "$BASE_RAW/check_docs_quality.py" -o /tmp/check_docs_quality.py
+            PYTHONPATH=/tmp python3 /tmp/check_docs_quality.py --badges-only --repo-root .
+          fi
 
       - name: Check Daily Run Gate (push)
         id: gate

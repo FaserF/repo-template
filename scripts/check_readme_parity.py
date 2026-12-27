@@ -76,15 +76,11 @@ def check_readme_version_parity(repo_root: Path, text: str) -> list[str]:
 
 
 def check_readme_sections(text: str, *, auto_mode: bool) -> list[str]:
-    """Verify standardized Wave 3 sections exist in auto-generated READMEs."""
+    """Verify standardized overview/troubleshooting sections exist in auto-generated READMEs."""
     if not auto_mode:
         return []
     required = (
-        "Architecture",
-        "Prerequisites",
-        "Quickstart",
-        "Configuration",
-        "Ecosystem Connectors",
+        "Overview",
         "Troubleshooting",
     )
     missing = [sec for sec in required if sec.lower() not in text.lower()]

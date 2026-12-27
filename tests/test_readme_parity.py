@@ -61,7 +61,7 @@ def test_auto_mode_readme_generation_and_parity(tmp_path: Path) -> None:
 
     rendered = render_readme(tmp_path)
     assert "<!-- readme:auto-start -->" in rendered
-    assert "## 🏗️ Architecture Overview" in rendered
+    assert "## 🏗️ Overview" in rendered
     assert "## 📋 Prerequisites" in rendered
     assert "## 🚀 Quickstart" in rendered
     assert "`host`" in rendered
