@@ -11,6 +11,9 @@ dist_py/
 dist_nuget/
 dist_npm/
 frontend-template/*/dist/
+frontend-template/update-client/src/*.d.ts
+frontend-template/update-client/src/*.d.ts.map
+frontend-template/update-client/src/*.js
 *.egg-info/
 .eggs/
 *.zip
