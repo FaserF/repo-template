@@ -69,10 +69,10 @@ data class FaserfNavSection(
 )
 
 /**
- * Plezy-v3-inspired collapsible desktop navigation scaffold:
+ * Collapsible desktop navigation scaffold (Fluent 2 calm Mica/tonal layering):
  * - Animated `228.dp` expanded / `68.dp` collapsed sidebar (scaled up in 10-ft TV mode).
- * - Grouped sections with subtle headers.
- * - Smooth hover/focus pills and leading active accent indicator bar.
+ * - Grouped sections (target `<= 4` primary items + top `Ctrl+K` slot + bottom Settings).
+ * - Smooth hover/focus pills (`2.dp` focus ring) and leading active accent indicator bar.
  * - Pinned bottom footer that is never clipped (middle section scrolls independently).
  */
 @Composable

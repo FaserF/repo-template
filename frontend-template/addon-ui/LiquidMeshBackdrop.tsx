@@ -7,12 +7,14 @@ export interface LiquidMeshBackdropProps {
   vibrantHex?: string;
   mutedHex?: string;
   intensity?: "full" | "reduced" | "off";
+  /** Disabled by default for calm static surfaces; opt in to enable ambient drift. */
+  animated?: boolean;
   position?: "fixed" | "absolute";
   className?: string;
 }
 
 /**
- * GPU-friendly 3-orb Liquid Glass ambient mesh backdrop driven by artwork palette colors.
+ * Calm tonal ambient mesh backdrop driven by artwork palette colors.
  * Shares palette defaults and reduced-motion / low-perf detection with MeshBackdrop.
  */
 export function LiquidMeshBackdrop({
@@ -22,6 +24,7 @@ export function LiquidMeshBackdrop({
   vibrantHex = DEFAULT_MESH_CSS_FALLBACKS.vibrant,
   mutedHex = DEFAULT_MESH_CSS_FALLBACKS.muted,
   intensity = "full",
+  animated = false,
   position = "fixed",
   className = "",
 }: LiquidMeshBackdropProps) {
@@ -54,8 +57,10 @@ export function LiquidMeshBackdrop({
   const orbOpacity = isFull ? "opacity-[0.34]" : "opacity-[0.18]";
   const orb2Opacity = isFull ? "opacity-[0.24]" : "opacity-[0.12]";
   const orb3Opacity = isFull ? "opacity-[0.18]" : "opacity-[0.10]";
-  const animA = isFull ? "motion-safe:animate-[faserfMeshDriftA_16s_ease-in-out_infinite_alternate]" : "";
-  const animB = isFull ? "motion-safe:animate-[faserfMeshDriftB_20s_ease-in-out_infinite_alternate]" : "";
+  const animA =
+    isFull && animated ? "motion-safe:animate-[faserfMeshDriftA_16s_ease-in-out_infinite_alternate]" : "";
+  const animB =
+    isFull && animated ? "motion-safe:animate-[faserfMeshDriftB_20s_ease-in-out_infinite_alternate]" : "";
 
   return (
     <div

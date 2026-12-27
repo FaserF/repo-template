@@ -2,8 +2,10 @@
 package de.faserf.desktop.shell
 
 /**
- * Canonical 5-pillar top-level settings specification for Desktop (Windows / JVM),
+ * Canonical top-level settings specification for Desktop (Windows / JVM),
  * aligned with `shared/settings-spec/settings-top-menu-spec.json`.
+ * v12.3 introduces the universal 4-group layout (`General · Appearance · Connections · Advanced`)
+ * while preserving the legacy 5-pillar enum entries for backward compatibility.
  */
 enum class DesktopSettingsPillarId(val wireId: String, val order: Int) {
     OS_SETTINGS("os_settings", 0),
@@ -11,6 +13,10 @@ enum class DesktopSettingsPillarId(val wireId: String, val order: Int) {
     IN_APP_SETTINGS("in_app_settings", 2),
     UPDATES("updates", 3),
     ABOUT("about", 4),
+    GENERAL("general", 1),
+    APPEARANCE("appearance", 2),
+    CONNECTIONS("connections", 3),
+    ADVANCED("advanced", 4),
 }
 
 data class DesktopSettingsPillar(
@@ -44,7 +50,20 @@ object SettingsTopPillarSpec {
         "plugins_extensions",
     )
 
-    /** Five canonical Desktop settings pillars with `"Windows Settings"` as pillar #1. */
+    /** Universal v12.3 4-group Desktop settings layout plus optional OS shortcut. */
+    val unifiedDesktopGroups: List<DesktopSettingsPillar> = listOf(
+        DesktopSettingsPillar(id = DesktopSettingsPillarId.GENERAL, label = "General", iconKey = "general"),
+        DesktopSettingsPillar(id = DesktopSettingsPillarId.APPEARANCE, label = "Appearance", iconKey = "appearance"),
+        DesktopSettingsPillar(
+            id = DesktopSettingsPillarId.CONNECTIONS,
+            label = "Connections",
+            iconKey = "connections",
+            moduleIds = inAppModuleIds,
+        ),
+        DesktopSettingsPillar(id = DesktopSettingsPillarId.ADVANCED, label = "Advanced", iconKey = "advanced"),
+    )
+
+    /** Legacy 5-pillar Desktop settings list retained for backward compatibility. */
     val desktopPillars: List<DesktopSettingsPillar> = listOf(
         DesktopSettingsPillar(
             id = DesktopSettingsPillarId.OS_SETTINGS,

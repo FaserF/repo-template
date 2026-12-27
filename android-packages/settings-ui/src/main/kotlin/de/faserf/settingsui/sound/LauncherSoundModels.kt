@@ -11,17 +11,17 @@ enum class SoundscapeProfile(
 ) {
     WARM_FELT_MARIMBA(
         id = "warm_felt_marimba",
-        displayName = "Warm Felt Marimba",
+        displayName = "Soft Click",
         subtitle = "Soft felt-hammer attack with warm D4/F#4/A4 rosewood resonance",
     ),
     PENTATONIC_RAINDROP_GLASS(
         id = "pentatonic_raindrop_glass",
-        displayName = "Pentatonic Raindrop Glass",
+        displayName = "Subtle Tone",
         subtitle = "Delicate glass water drops cycling softly across C5-D5-E5-G5-A5",
     ),
     VELVET_AIR_ZEN_CHIME(
         id = "velvet_air_zen_chime",
-        displayName = "Velvet Air Zen Chime",
+        displayName = "Quiet Chime",
         subtitle = "Ultra-soft filtered air puff on navigation with a warm bell on confirm",
     ),
     ;

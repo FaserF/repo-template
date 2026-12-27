@@ -104,4 +104,26 @@ class SettingsTopPillarTest {
         assertEquals("1.2.3", info.versionName)
         assertEquals("2026-12-25", info.releaseDate)
     }
+
+    @Test
+    fun unifiedFourGroupLayoutCoversAllPlatformsAndLegacyIds() {
+        val web = SettingsTopPillars.unifiedFor(SettingsPlatform.WEB_PWA)
+        assertEquals(
+            listOf(
+                SettingsTopPillarId.GENERAL,
+                SettingsTopPillarId.APPEARANCE,
+                SettingsTopPillarId.CONNECTIONS,
+                SettingsTopPillarId.ADVANCED,
+            ),
+            web.map { it.id },
+        )
+        val tv = SettingsTopPillars.unifiedFor(SettingsPlatform.ANDROID_TV)
+        assertEquals(5, tv.size)
+        assertEquals("System Settings", tv[0].label)
+        assertEquals(SettingsTopPillarId.GENERAL, SettingsTopPillars.classifyUnifiedGroup("launcher_settings"))
+        assertEquals(SettingsTopPillarId.APPEARANCE, SettingsTopPillars.classifyUnifiedGroup("in_app_settings"))
+        assertEquals(SettingsTopPillarId.ADVANCED, SettingsTopPillars.classifyUnifiedGroup("updates"))
+        assertEquals(SettingsTopPillarId.ADVANCED, SettingsTopPillars.classifyUnifiedGroup("about"))
+        assertEquals(SettingsTopPillarId.CONNECTIONS, SettingsTopPillars.classifyUnifiedGroup("media_hub"))
+    }
 }

@@ -23,7 +23,7 @@ enum class FaserfEcosystemLook(
 ) {
     LIQUID_GLASS(
         wireId = "liquid_glass",
-        displayName = "Liquid Glass",
+        displayName = "Standard",
         supportsLiveBlur = true,
         usesAmbientMesh = false,
         isOledPure = false,
@@ -31,15 +31,15 @@ enum class FaserfEcosystemLook(
     ),
     IMMERSIVE_MESH(
         wireId = "immersive_mesh",
-        displayName = "Immersive Mesh",
+        displayName = "Tinted",
         supportsLiveBlur = true,
-        usesAmbientMesh = true,
+        usesAmbientMesh = false,
         isOledPure = false,
         defaultTintAlpha = 0.62f,
     ),
     OLED_BLACKOUT(
         wireId = "oled_blackout",
-        displayName = "OLED Blackout",
+        displayName = "Pure Black (OLED)",
         supportsLiveBlur = false,
         usesAmbientMesh = false,
         isOledPure = true,
@@ -47,7 +47,7 @@ enum class FaserfEcosystemLook(
     ),
     CLASSIC_EXPRESSIVE(
         wireId = "classic_expressive",
-        displayName = "Classic Expressive",
+        displayName = "Solid",
         supportsLiveBlur = false,
         usesAmbientMesh = false,
         isOledPure = false,
@@ -59,9 +59,9 @@ enum class FaserfEcosystemLook(
         fun fromWire(raw: String?): FaserfEcosystemLook {
             val normalized = raw?.trim()?.lowercase()?.replace('-', '_').orEmpty()
             return when (normalized) {
-                "liquid_glass", "liquid", "glass", "frosted" -> LIQUID_GLASS
-                "immersive_mesh", "mesh", "ambient_mesh", "immersive" -> IMMERSIVE_MESH
-                "oled_blackout", "oled", "blackout", "true_black" -> OLED_BLACKOUT
+                "liquid_glass", "liquid", "glass", "frosted", "standard" -> LIQUID_GLASS
+                "immersive_mesh", "mesh", "ambient_mesh", "immersive", "tinted" -> IMMERSIVE_MESH
+                "oled_blackout", "oled", "blackout", "true_black", "pure_black_oled" -> OLED_BLACKOUT
                 "classic_expressive", "classic", "expressive", "solid" -> CLASSIC_EXPRESSIVE
                 else -> LIQUID_GLASS
             }

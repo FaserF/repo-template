@@ -16,4 +16,14 @@ class SettingsTopPillarSpecTest {
         assertEquals(8, pillars[2].moduleIds.size)
         assertEquals(DesktopSettingsPillarId.ABOUT, pillars.last().id)
     }
+
+    @Test
+    fun unifiedDesktopGroupsExposeFourUniversalEntries() {
+        val groups = SettingsTopPillarSpec.unifiedDesktopGroups
+        assertEquals(
+            listOf("General", "Appearance", "Connections", "Advanced"),
+            groups.map { it.label },
+        )
+        assertEquals(8, groups[2].moduleIds.size)
+    }
 }
