@@ -213,64 +213,14 @@ export function useSilentPolling(
   return { busy, lastUpdated, refresh, hasLoaded: hasLoadedRef.current };
 }
 
-export interface UseScrollChromeOptions {
-  hideThresholdPx?: number;
-  showThresholdPx?: number;
-  minScrollToHidePx?: number;
-  enabled?: boolean;
-}
-
-/**
- * Scroll-aware chrome hook for React PWAs.
- * Hides the floating bottom dock when scrolling down and reveals it on scroll-up, top, or bottom.
- */
-export function useScrollChrome(options: UseScrollChromeOptions = {}) {
-  const { hideThresholdPx = 24, showThresholdPx = 10, minScrollToHidePx = 48, enabled = true } = options;
-  const [hidden, setHidden] = useState(false);
-  const [compact, setCompact] = useState(false);
-  const lastYRef = useRef(0);
-  const rafRef = useRef(0);
-
-  const reveal = useCallback(() => {
-    setHidden(false);
-    setCompact((globalThis.window?.scrollY ?? 0) > 24);
-  }, []);
-
-  useEffect(() => {
-    if (!enabled || !globalThis.window) return;
-    lastYRef.current = globalThis.window.scrollY;
-    const onScroll = () => {
-      if (rafRef.current) return;
-      rafRef.current = globalThis.window.requestAnimationFrame(() => {
-        rafRef.current = 0;
-        const y = globalThis.window.scrollY;
-        const doc = globalThis.document?.documentElement;
-        const nearBottom = doc ? doc.scrollHeight - y - globalThis.window.innerHeight <= 32 : false;
-        setCompact(y > 28);
-        if (y <= 24 || nearBottom) {
-          setHidden(false);
-          lastYRef.current = y;
-          return;
-        }
-        const delta = y - lastYRef.current;
-        if (delta > hideThresholdPx && y > minScrollToHidePx) {
-          setHidden(true);
-          lastYRef.current = y;
-        } else if (delta < -showThresholdPx) {
-          setHidden(false);
-          lastYRef.current = y;
-        }
-      });
-    };
-    globalThis.window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      if (rafRef.current) globalThis.window.cancelAnimationFrame(rafRef.current);
-      globalThis.window.removeEventListener("scroll", onScroll);
-    };
-  }, [enabled, hideThresholdPx, showThresholdPx, minScrollToHidePx]);
-
-  return { hidden, compact, reveal };
-}
+export {
+  computeNextScrollChromeStage,
+  useScrollChrome,
+  type ScrollChromeStage,
+  type ScrollChromeTransitionInput,
+  type ScrollChromeTransitionResult,
+  type UseScrollChromeOptions,
+} from "./useScrollChrome";
 
 export function useTableScrollIndicators(containerSelector = ".overflow-x-auto") {
   useEffect(() => {

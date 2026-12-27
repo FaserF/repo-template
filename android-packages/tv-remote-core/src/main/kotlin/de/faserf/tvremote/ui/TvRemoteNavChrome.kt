@@ -26,9 +26,6 @@ import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -123,52 +120,6 @@ internal fun DeviceSwitcherPill(
                 contentDescription = stringResource(R.string.tvr_switch_device),
                 tint = FaserfDarkColors.TextMuted,
                 modifier = Modifier.size(22.dp),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun PhoneNavigationBar(
-    activeTab: TvRemoteTab,
-    onSelect: (TvRemoteTab) -> Unit,
-) {
-    NavigationBar(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = TvRemoteDesignTokens.CardRadius, topEnd = TvRemoteDesignTokens.CardRadius)),
-        containerColor = FaserfDarkColors.Surface,
-        tonalElevation = 0.dp,
-    ) {
-        PhonePrimaryTabs.forEach { tab ->
-            val selected = tab == activeTab
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelect(tab) },
-                icon = {
-                    Icon(
-                        imageVector = tabIcon(tab),
-                        contentDescription = tabLabel(tab),
-                        modifier = Modifier.size(22.dp),
-                    )
-                },
-                label = {
-                    Text(
-                        text = tabLabel(tab),
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = FaserfEcoAccents.App.accentTextDark,
-                    selectedTextColor = FaserfEcoAccents.App.accentTextDark,
-                    indicatorColor = FaserfEcoAccents.App.accent.copy(alpha = 0.22f),
-                    unselectedIconColor = FaserfDarkColors.TextMuted,
-                    unselectedTextColor = FaserfDarkColors.TextMuted,
-                ),
             )
         }
     }

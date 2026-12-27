@@ -12,6 +12,7 @@ export interface AddonShellProps<T extends string = string> {
   tabs: ReadonlyArray<DockTabItem<T>>;
   activeTab: T;
   onSelectTab: (id: T) => void;
+  autoHideDock?: boolean;
   dockActionButton?: {
     ariaLabel: string;
     icon: ReactNode;
@@ -39,6 +40,7 @@ export function AddonShell<T extends string>({
   tabs,
   activeTab,
   onSelectTab,
+  autoHideDock = true,
   dockActionButton,
   repoUrl,
   sponsorUrl,
@@ -95,6 +97,8 @@ export function AddonShell<T extends string>({
         tabs={tabs}
         activeTab={activeTab}
         onSelect={onSelectTab}
+        autoHide={autoHideDock}
+        resetKey={activeTab}
         actionButton={dockActionButton}
       />
     </div>

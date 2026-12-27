@@ -28,6 +28,7 @@ export { FaserfFooter, type FaserfFooterProps } from "./FaserfFooter";
 export { FloatingDock, type DockTabItem, type FloatingDockProps } from "./FloatingDock";
 export { GlassCard, type GlassCardProps } from "./GlassCard";
 export {
+  computeNextScrollChromeStage,
   useAsyncView,
   useNetworkResilience,
   useOptimisticState,
@@ -36,6 +37,9 @@ export {
   useSilentPolling,
   useTableScrollIndicators,
   useUrlState,
+  type ScrollChromeStage,
+  type ScrollChromeTransitionInput,
+  type ScrollChromeTransitionResult,
   type UseAsyncViewOptions,
   type UseAsyncViewResult,
   type UseNetworkResilienceOptions,

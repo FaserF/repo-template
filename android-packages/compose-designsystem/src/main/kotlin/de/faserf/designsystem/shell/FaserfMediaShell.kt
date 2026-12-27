@@ -91,6 +91,8 @@ fun FaserfMediaShell(
     primaryAction: (@Composable () -> Unit)? = null,
     trailingActionOrb: FaserfPillActionOrb? = null,
     chromeState: FaserfImmersiveChromeState? = null,
+    autoHideBottomBar: Boolean = true,
+    hideAboveBarOnScroll: Boolean = false,
     transparentBackground: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -151,6 +153,8 @@ fun FaserfMediaShell(
         primaryAction = primaryAction,
         trailingActionOrb = trailingActionOrb,
         chromeState = chromeState,
+        autoHideBottomBar = autoHideBottomBar,
+        hideAboveBarOnScroll = hideAboveBarOnScroll,
         transparentBackground = transparentBackground,
         content = {
             if (isTv) {

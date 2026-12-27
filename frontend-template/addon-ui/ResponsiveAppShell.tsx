@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { FloatingDock, type DockTabItem } from "./FloatingDock";
@@ -42,6 +42,8 @@ export interface ResponsiveAppShellProps<T extends string = string> {
   rightDrawerWidthClass?: string;
   bottomBar?: ReactNode;
   mobileMiniBar?: ReactNode;
+  autoHideDock?: boolean;
+  hideMiniPlayerOnScroll?: boolean;
   dockActionButton?: {
     ariaLabel: string;
     icon: ReactNode;
@@ -84,6 +86,8 @@ export function ResponsiveAppShell<T extends string>({
   rightDrawerWidthClass = "w-80 xl:w-96",
   bottomBar,
   mobileMiniBar,
+  autoHideDock = true,
+  hideMiniPlayerOnScroll = false,
   dockActionButton,
   density = "comfortable",
   amoled = false,
@@ -91,6 +95,7 @@ export function ResponsiveAppShell<T extends string>({
   children,
 }: ResponsiveAppShellProps<T>) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   return (
     <div
@@ -279,6 +284,7 @@ export function ResponsiveAppShell<T extends string>({
           </header>
 
           <main
+            ref={mainRef}
             className={`faserf-touch-scroll flex-1 overflow-y-auto px-3 pt-4 sm:px-5 lg:px-6 ${
               mobileMiniBar ? "pb-40 lg:pb-6" : "pb-28 lg:pb-6"
             }`}
@@ -329,6 +335,10 @@ export function ResponsiveAppShell<T extends string>({
           tabs={dockTabs}
           activeTab={activeTab}
           onSelect={onSelectTab}
+          autoHide={autoHideDock}
+          hideMiniPlayerOnScroll={hideMiniPlayerOnScroll}
+          scrollContainerRef={mainRef}
+          resetKey={activeTab}
           actionButton={dockActionButton}
           miniPlayerSlot={mobileMiniBar}
         />

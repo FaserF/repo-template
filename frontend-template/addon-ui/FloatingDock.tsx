@@ -1,5 +1,5 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { motion } from "framer-motion";
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { useScrollChrome } from "./hooks";
 
 export interface DockTabItem<T extends string = string> {
@@ -14,6 +14,9 @@ export interface FloatingDockProps<T extends string = string> {
   activeTab: T;
   onSelect: (id: T) => void;
   autoHide?: boolean;
+  hideMiniPlayerOnScroll?: boolean;
+  scrollContainerRef?: RefObject<HTMLElement | null>;
+  resetKey?: string | number;
   embedded?: boolean;
   tvRailMode?: boolean;
   miniPlayerSlot?: ReactNode;
@@ -35,14 +38,24 @@ export function FloatingDock<T extends string>({
   activeTab,
   onSelect,
   autoHide = true,
+  hideMiniPlayerOnScroll = false,
+  scrollContainerRef,
+  resetKey,
   embedded = false,
   tvRailMode = false,
   miniPlayerSlot,
   actionButton,
   className = "",
 }: FloatingDockProps<T>) {
-  const { hidden, reveal } = useScrollChrome({ enabled: autoHide && !tvRailMode });
-  const isHidden = autoHide && !tvRailMode && hidden;
+  const { stage, reveal } = useScrollChrome({
+    enabled: autoHide && !tvRailMode,
+    scrollContainerRef,
+    resetKey,
+  });
+  const prefersReducedMotion = useReducedMotion();
+  const effectiveStage = autoHide && !tvRailMode ? stage : "expanded";
+  const isHidden = effectiveStage === "hidden";
+  const isCompact = effectiveStage === "compact";
   const barRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
   const movedRef = useRef(false);
@@ -130,13 +143,28 @@ export function FloatingDock<T extends string>({
     }, 0);
   };
 
+  const miniAnimate = hideMiniPlayerOnScroll
+    ? {
+        y: isHidden ? (prefersReducedMotion ? 0 : 72) : isCompact ? (prefersReducedMotion ? 0 : 4) : 0,
+        opacity: isHidden ? 0 : 1,
+        scale: isHidden ? (prefersReducedMotion ? 1 : 0.94) : 1,
+      }
+    : {
+        y: isHidden ? (prefersReducedMotion ? 0 : 68) : isCompact ? (prefersReducedMotion ? 0 : 12) : 0,
+        opacity: 1,
+        scale: 1,
+      };
+  const pillAnimate = {
+    y: isHidden ? (prefersReducedMotion ? 0 : 72) : isCompact ? (prefersReducedMotion ? 0 : 4) : 0,
+    opacity: isHidden ? 0 : isCompact ? 0.9 : 1,
+    scale: isHidden ? (prefersReducedMotion ? 1 : 0.92) : isCompact ? (prefersReducedMotion ? 1 : 0.96) : 1,
+  };
+  const transition = prefersReducedMotion ? { duration: 0.16 } : DOCK_SPRING;
+
   return (
-    <motion.nav
-      initial={false}
-      animate={{ y: isHidden ? 96 : 0, opacity: isHidden ? 0 : 1, scale: isHidden ? 0.94 : 1 }}
-      transition={DOCK_SPRING}
+    <nav
       style={{
-        pointerEvents: isHidden ? "none" : "auto",
+        pointerEvents: "none",
         ...(embedded ? {} : { bottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))" }),
       }}
       className={`${
@@ -147,9 +175,25 @@ export function FloatingDock<T extends string>({
       aria-label="Primary navigation"
     >
       {miniPlayerSlot && (
-        <div className="w-full">{miniPlayerSlot}</div>
+        <motion.div
+          initial={false}
+          animate={miniAnimate}
+          transition={transition}
+          style={{ pointerEvents: hideMiniPlayerOnScroll && isHidden ? "none" : "auto" }}
+          aria-hidden={hideMiniPlayerOnScroll && isHidden}
+          className="w-full"
+        >
+          {miniPlayerSlot}
+        </motion.div>
       )}
-      <div className="flex w-full items-center gap-2.5">
+      <motion.div
+        initial={false}
+        animate={pillAnimate}
+        transition={transition}
+        style={{ pointerEvents: isHidden ? "none" : "auto" }}
+        aria-hidden={isHidden}
+        className="flex w-full items-center gap-2.5"
+      >
         <div
           ref={barRef}
           onPointerDown={handlePointerDown}
@@ -157,7 +201,9 @@ export function FloatingDock<T extends string>({
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
           style={{ backdropFilter: "blur(20px) saturate(160%)" }}
-          className="faserf-glass-refractive relative flex flex-1 touch-none select-none items-center justify-around rounded-full p-1.5 shadow-[inset_1px_1px_0_var(--faserf-glass-highlight),0_16px_40px_rgba(0,0,0,0.28)]"
+          className={`faserf-glass-refractive relative flex flex-1 touch-none select-none items-center justify-around rounded-full shadow-[inset_1px_1px_0_var(--faserf-glass-highlight),0_16px_40px_rgba(0,0,0,0.28)] transition-[padding] duration-200 ${
+            isCompact ? "p-1" : "p-1.5"
+          }`}
         >
           {tabs.map((tab, idx) => {
             const isActive = scrubIndex !== null ? scrubIndex === idx : (tab.activeMatch ?? activeTab === tab.id);
@@ -165,6 +211,7 @@ export function FloatingDock<T extends string>({
               <motion.button
                 key={tab.id}
                 type="button"
+                tabIndex={isHidden ? -1 : 0}
                 whileTap={{ scale: 0.94 }}
                 transition={DOCK_SPRING}
                 onClick={() => {
@@ -173,7 +220,10 @@ export function FloatingDock<T extends string>({
                   onSelect(tab.id);
                 }}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative z-10 flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center rounded-full px-1 py-2 text-[11px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] ${
+                aria-label={isCompact ? tab.label : undefined}
+                className={`relative z-10 flex min-w-[44px] flex-1 flex-col items-center justify-center rounded-full px-1 text-[11px] font-semibold transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--faserf-focus-ring)] ${
+                  isCompact ? "min-h-[38px] py-1.5" : "min-h-[44px] py-2"
+                } ${
                   isActive
                     ? "text-[var(--faserf-accent-text)]"
                     : "text-[var(--faserf-text-muted)] hover:text-[var(--faserf-text)]"
@@ -187,8 +237,8 @@ export function FloatingDock<T extends string>({
                     className="absolute inset-0 -z-10 rounded-full border border-[var(--faserf-glass-border-strong)] bg-[color-mix(in_oklch,var(--faserf-accent)_18%,var(--faserf-surface-3))] shadow-[inset_0_1px_0_var(--faserf-glass-highlight)]"
                   />
                 )}
-                <span className="mb-0.5 flex h-5 w-5 shrink-0 items-center justify-center">{tab.icon}</span>
-                <span className="max-w-full truncate">{tab.label}</span>
+                <span className={`flex h-5 w-5 shrink-0 items-center justify-center ${isCompact ? "" : "mb-0.5"}`}>{tab.icon}</span>
+                {!isCompact && <span className="max-w-full truncate">{tab.label}</span>}
               </motion.button>
             );
           })}
@@ -197,6 +247,7 @@ export function FloatingDock<T extends string>({
         {actionButton && (
           <motion.button
             type="button"
+            tabIndex={isHidden ? -1 : 0}
             whileTap={{ scale: 0.92 }}
             transition={DOCK_SPRING}
             onClick={() => {
@@ -204,7 +255,9 @@ export function FloatingDock<T extends string>({
               actionButton.onClick();
             }}
             aria-label={actionButton.ariaLabel}
-            className={`faserf-glass-refractive grid h-[58px] w-[58px] shrink-0 place-items-center rounded-full shadow-[inset_1px_1px_0_var(--faserf-glass-highlight),0_16px_40px_rgba(0,0,0,0.28)] transition-colors ${
+            className={`faserf-glass-refractive grid shrink-0 place-items-center rounded-full shadow-[inset_1px_1px_0_var(--faserf-glass-highlight),0_16px_40px_rgba(0,0,0,0.28)] transition-all ${
+              isCompact ? "h-[46px] w-[46px]" : "h-[58px] w-[58px]"
+            } ${
               actionButton.active
                 ? "text-[var(--faserf-accent)]"
                 : "text-[var(--primary-text-color)] opacity-85 hover:opacity-100"
@@ -213,7 +266,7 @@ export function FloatingDock<T extends string>({
             {actionButton.icon}
           </motion.button>
         )}
-      </div>
-    </motion.nav>
+      </motion.div>
+    </nav>
   );
 }

@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -182,6 +183,8 @@ fun FaserfVirtualAppShell(
     useTvTopPillBar: Boolean = false,
     trailingActionOrb: FaserfPillActionOrb? = null,
     chromeState: FaserfImmersiveChromeState? = null,
+    autoHideBottomBar: Boolean = true,
+    hideAboveBarOnScroll: Boolean = false,
     useLegacySidebar: Boolean = false,
     transparentBackground: Boolean = false,
     onOpenSubAppInfo: (() -> Unit)? = null,
@@ -197,7 +200,11 @@ fun FaserfVirtualAppShell(
                 }
             }
         }
-        val resolvedChrome = chromeState ?: rememberFaserfImmersiveChromeState()
+        val effectiveAutoHide = autoHideBottomBar && LocalFaserfAutoHideBottomBarEnabled.current && !isTv
+        val resolvedChrome = chromeState ?: rememberFaserfImmersiveChromeState(enabled = effectiveAutoHide)
+        androidx.compose.runtime.LaunchedEffect(selectedTabId) {
+            resolvedChrome.reveal()
+        }
         var backProgress by remember { mutableFloatStateOf(0f) }
         PredictiveBackHandler(enabled = true) { progressFlow ->
             try {
@@ -319,18 +326,12 @@ fun FaserfVirtualAppShell(
                         bottomBar = {
                             CompositionLocalProvider(LocalFaserfBackdropHaze provides backdropHaze) {
                                 if (useScrollablePhoneBar) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        if (aboveBottomBarSlot != null) {
-                                            Box(modifier = Modifier.fillMaxWidth().focusGroup()) {
-                                                aboveBottomBarSlot()
-                                            }
-                                        }
-                                        FaserfScrollablePillTabBar(items = pillItems)
-                                    }
+                                    FaserfScrollablePillTabBar(
+                                        items = pillItems,
+                                        chromeState = resolvedChrome,
+                                        abovePillSlot = aboveBottomBarSlot,
+                                        hideAboveBarOnScroll = hideAboveBarOnScroll,
+                                    )
                                 } else {
                                     FaserfFloatingGlassPillBar(
                                         items = pillItems,
@@ -338,6 +339,7 @@ fun FaserfVirtualAppShell(
                                         trailingOrb = trailingActionOrb,
                                         chromeState = resolvedChrome,
                                         abovePillSlot = aboveBottomBarSlot,
+                                        hideAboveBarOnScroll = hideAboveBarOnScroll,
                                     )
                                 }
                             }
@@ -346,6 +348,13 @@ fun FaserfVirtualAppShell(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .then(
+                                    if (effectiveAutoHide) {
+                                        Modifier.nestedScroll(resolvedChrome.nestedScrollConnection)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
                                 .hazeSource(backdropHaze),
                         ) {
                             topBar()

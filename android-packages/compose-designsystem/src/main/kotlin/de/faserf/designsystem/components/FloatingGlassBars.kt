@@ -2,8 +2,13 @@
 package de.faserf.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,11 +59,14 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -77,6 +85,11 @@ import de.faserf.designsystem.motion.FaserfTransitions
 import de.faserf.designsystem.motion.pressScale
 import de.faserf.designsystem.motion.rememberHapticClick
 import de.faserf.designsystem.motion.rememberPressShape
+import de.faserf.designsystem.shell.FaserfBottomBarStage
+import de.faserf.designsystem.shell.FaserfImmersiveChromeState
+import de.faserf.designsystem.shell.LocalFaserfImmersiveChrome
+import de.faserf.designsystem.shell.isFaserfReducedMotionEnabled
+import de.faserf.designsystem.shell.rememberBottomBarStageMotion
 import de.faserf.designsystem.tokens.LocalFaserfIsDark
 import de.faserf.designsystem.tokens.LocalFaserfIsOled
 import kotlin.math.roundToInt
@@ -164,27 +177,47 @@ fun FloatingBarsLayout(
 fun FloatingPillBar(
     items: List<FloatingPillItem>,
     modifier: Modifier = Modifier,
+    chromeState: FaserfImmersiveChromeState? = LocalFaserfImmersiveChrome.current,
 ) {
     val isDark = LocalFaserfIsDark.current
     val isOled = LocalFaserfIsOled.current
     val tier = LocalFaserfGlassTier.current
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isFaserfReducedMotionEnabled(context) }
     val borderColor = FaserfGlass.hairlineFor(isDark, isOled)
     val accent = MaterialTheme.colorScheme.primary
     val slots = remember { mutableStateMapOf<Int, IntRange>() }
     val selectedIdx = items.indexOfFirst { it.selected }
+    val stage = chromeState?.stage ?: FaserfBottomBarStage.EXPANDED
+    val motion = rememberBottomBarStageMotion(
+        stage = stage,
+        expandedBarHeight = PillBarHeight,
+        expandedOrbSize = 48.dp,
+        aboveSlotSpacing = 8.dp,
+        hideAboveBarOnScroll = false,
+        reducedMotion = reducedMotion,
+    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .height(PillBarHeight),
+        contentAlignment = Alignment.BottomCenter,
     ) {
         Surface(
             modifier = Modifier
                 .widthIn(max = PillHorizontalInset * 2 + PillMaxSlotWidth * items.size.coerceAtLeast(1))
                 .fillMaxWidth()
-                .height(PillBarHeight)
+                .height(motion.barHeight)
+                .graphicsLayer {
+                    translationY = motion.pillTranslationYPx
+                    alpha = motion.pillAlpha
+                    scaleX = motion.pillScale
+                    scaleY = motion.pillScale
+                }
+                .focusProperties { canFocus = motion.isInteractive }
                 .faserfGlassFill(shape = CircleShape, tier = tier, tintAlpha = 0.62f),
             shape = CircleShape,
             color = Color.Transparent,
@@ -213,7 +246,7 @@ fun FloatingPillBar(
                             .align(AbsoluteAlignment.CenterLeft)
                             .absoluteOffset { IntOffset(left, 0) }
                             .width(with(density) { width.toDp() })
-                            .height(PillActionHeight)
+                            .height(motion.barHeight - 8.dp)
                             .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f), CircleShape)
                             .border(1.dp, accent.copy(alpha = 0.45f), CircleShape),
                     )
@@ -230,12 +263,15 @@ fun FloatingPillBar(
                             if (item.selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             label = "pill_item_color",
                         )
-                        val onClick = rememberHapticClick(item.onClick)
+                        val onClick = rememberHapticClick {
+                            chromeState?.reveal()
+                            item.onClick()
+                        }
                         val compact5 = items.size >= 5
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(PillActionHeight)
+                                .height(motion.barHeight - 8.dp)
                                 .padding(horizontal = if (compact5) 2.dp else 4.dp)
                                 .onPlaced { coords ->
                                     val x = coords.positionInParent().x.roundToInt()
@@ -245,27 +281,41 @@ fun FloatingPillBar(
                                 .clip(pressShape)
                                 .faserfFocus(shape = CircleShape, accent = accent)
                                 .semantics { selected = item.selected }
-                                .clickable(
-                                    interactionSource = interaction,
-                                    indication = null,
-                                    role = Role.Tab,
-                                    onClick = onClick,
+                                .then(
+                                    if (motion.isInteractive) {
+                                        Modifier.clickable(
+                                            interactionSource = interaction,
+                                            indication = null,
+                                            role = Role.Tab,
+                                            onClick = onClick,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
                                 ),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
                             PillBadgedIcon(item.icon, item.badgeCount, contentColor, item.contentDescription ?: item.label)
-                            Spacer(Modifier.height(if (compact5) 1.dp else 2.dp))
-                            Text(
-                                text = item.label,
-                                fontSize = if (compact5) 10.sp else 11.sp,
-                                lineHeight = if (compact5) 12.sp else 13.sp,
-                                fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
-                                color = contentColor,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            AnimatedVisibility(
+                                visible = motion.showLabels,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically(),
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Spacer(Modifier.height(if (compact5) 1.dp else 2.dp))
+                                    Text(
+                                        text = item.label,
+                                        fontSize = if (compact5) 10.sp else 11.sp,
+                                        lineHeight = if (compact5) 12.sp else 13.sp,
+                                        fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = contentColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

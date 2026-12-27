@@ -12,16 +12,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,102 +72,6 @@ fun shouldUseScrollablePillTabs(
     tabCount: Int,
     forceScrollable: Boolean = false,
 ): Boolean = forceScrollable || tabCount >= 6 || (screenWidthDp in 1..339 && tabCount >= 5)
-
-/**
- * Non-truncating horizontally scrollable floating pill bar for narrow phone widths
- * or virtual apps with 5+ tabs so tab labels never clip or wrap.
- */
-@Composable
-fun FaserfScrollablePillTabBar(
-    items: List<FloatingPillItem>,
-    modifier: Modifier = Modifier,
-) {
-    val isDark = LocalFaserfIsDark.current
-    val isOled = LocalFaserfIsOled.current
-    val tier = LocalFaserfGlassTier.current
-    val borderColor = FaserfGlass.hairlineFor(isDark, isOled)
-    val accent = MaterialTheme.colorScheme.primary
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .faserfGlassFill(shape = CircleShape, tier = tier, tintAlpha = 0.64f),
-            shape = CircleShape,
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, borderColor),
-        ) {
-            Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                items.forEach { item ->
-                    val interaction = remember { MutableInteractionSource() }
-                    val bg by animateColorAsState(
-                        targetValue = if (item.selected) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                        } else {
-                            Color.Transparent
-                        },
-                        label = "scroll_pill_bg",
-                    )
-                    val fg by animateColorAsState(
-                        targetValue = if (item.selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        label = "scroll_pill_fg",
-                    )
-                    val border by animateColorAsState(
-                        targetValue = if (item.selected) accent.copy(alpha = 0.50f) else Color.Transparent,
-                        label = "scroll_pill_border",
-                    )
-                    val onClick = rememberHapticClick(item.onClick)
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .pressScale(interaction, pressedScale = 0.96f)
-                            .clip(CircleShape)
-                            .background(bg, CircleShape)
-                            .border(1.dp, border, CircleShape)
-                            .faserfFocus(shape = CircleShape, accent = accent)
-                            .semantics { selected = item.selected }
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = onClick,
-                            )
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TabIconWithBadge(item, fg)
-                        Text(
-                            text = item.label,
-                            color = fg,
-                            fontSize = 13.sp,
-                            fontWeight = if (item.selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 /**
  * 10-ft Android TV D-Pad top pill tab bar using [FaserfTvTokens] spacing/focus metrics
@@ -423,7 +322,7 @@ fun FaserfScrollableTabPills(
 }
 
 @Composable
-private fun TabIconWithBadge(item: FloatingPillItem, tint: Color) {
+internal fun TabIconWithBadge(item: FloatingPillItem, tint: Color) {
     if (item.badgeCount > 0) {
         BadgedBox(badge = { Badge { Text(if (item.badgeCount > 99) "99+" else item.badgeCount.toString()) } }) {
             Icon(

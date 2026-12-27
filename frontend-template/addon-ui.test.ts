@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { ADDON_THEME_STORAGE_KEY } from "./addon-ui/theme";
+import { computeNextScrollChromeStage } from "./addon-ui/hooks";
 
 describe("@faserf/tokens & @faserf/addon-ui", () => {
   it("exports canonical theme storage key", () => {
@@ -107,5 +108,75 @@ describe("@faserf/tokens & @faserf/addon-ui", () => {
     expect(modeSrc).toContain('role="radiogroup"');
     expect(modeSrc).toContain('role="radio"');
     expect(modeSrc).toContain("min-h-[44px]");
+  });
+
+  it("drives two-stage iOS 26 scroll chrome transitions and wires mainRef in ResponsiveAppShell", () => {
+    const s1 = computeNextScrollChromeStage({
+      currentStage: "expanded",
+      scrollTop: 80,
+      maxScroll: 800,
+      deltaY: 40,
+      accumulatedDownPx: 0,
+      accumulatedUpPx: 0,
+    });
+    expect(s1.stage).toBe("compact");
+
+    const s2 = computeNextScrollChromeStage({
+      currentStage: s1.stage,
+      scrollTop: 220,
+      maxScroll: 800,
+      deltaY: 110,
+      accumulatedDownPx: s1.accumulatedDownPx,
+      accumulatedUpPx: s1.accumulatedUpPx,
+    });
+    expect(s2.stage).toBe("hidden");
+
+    const s3 = computeNextScrollChromeStage({
+      currentStage: s2.stage,
+      scrollTop: 200,
+      maxScroll: 800,
+      deltaY: -20,
+      accumulatedDownPx: s2.accumulatedDownPx,
+      accumulatedUpPx: s2.accumulatedUpPx,
+    });
+    expect(s3.stage).toBe("expanded");
+
+    expect(
+      computeNextScrollChromeStage({
+        currentStage: "hidden",
+        scrollTop: 10,
+        maxScroll: 800,
+        deltaY: 5,
+        accumulatedDownPx: 200,
+        accumulatedUpPx: 0,
+      }).stage,
+    ).toBe("expanded");
+
+    expect(
+      computeNextScrollChromeStage({
+        currentStage: "hidden",
+        scrollTop: 790,
+        maxScroll: 800,
+        deltaY: 10,
+        accumulatedDownPx: 200,
+        accumulatedUpPx: 0,
+      }).stage,
+    ).toBe("expanded");
+
+    expect(
+      computeNextScrollChromeStage({
+        currentStage: "hidden",
+        scrollTop: 0,
+        maxScroll: 10,
+        deltaY: 50,
+        accumulatedDownPx: 200,
+        accumulatedUpPx: 0,
+      }).stage,
+    ).toBe("expanded");
+
+    const shellSrc = readFileSync(resolve(__dirname, "addon-ui/ResponsiveAppShell.tsx"), "utf-8");
+    expect(shellSrc).toContain("scrollContainerRef={mainRef}");
+    expect(shellSrc).toContain("resetKey={activeTab}");
+    expect(shellSrc).toContain("ref={mainRef}");
   });
 });
