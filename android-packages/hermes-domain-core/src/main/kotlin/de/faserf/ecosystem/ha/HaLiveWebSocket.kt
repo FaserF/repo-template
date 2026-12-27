@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicInteger
 
-internal data class HaWsRequestIds(
+data class HaWsRequestIds(
     val states: Int,
     val registry: Int,
     val areas: Int,
@@ -17,7 +17,7 @@ internal data class HaWsRequestIds(
     val subRegistry: Int,
 )
 
-internal fun createHaWebSocketListener(
+fun createHaWebSocketListener(
     token: String,
     reqIds: HaWsRequestIds,
     msgId: AtomicInteger,

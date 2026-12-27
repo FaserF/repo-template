@@ -155,6 +155,7 @@ object VirtualAppTvBannerFactory {
 
         val caption = when (app.category) {
             VirtualAppCategory.CORE -> "INTEGRATED"
+            VirtualAppCategory.PLUGIN -> "PLUGIN"
             VirtualAppCategory.HERMES_ASSISTANT,
             VirtualAppCategory.HERMES_FLEET,
             VirtualAppCategory.HERMES_KNOWLEDGE,
