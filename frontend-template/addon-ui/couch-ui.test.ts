@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { encodeQrMatrix } from "./QrMatrix";
 import { isAndroidUserAgent } from "./SmartAndroidJoinBanner";
-import { FaserfGithubLinks } from "../update-client/src/github-links";
+import { FaserfGithubLinks } from "@faserf/update-client";
 
 describe("Couch UI & QR primitives", () => {
   it("encodes deterministic ISO QR matrices with finder patterns", () => {

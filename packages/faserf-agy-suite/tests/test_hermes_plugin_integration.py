@@ -23,6 +23,7 @@ import hermes_callbacks  # noqa: E402
 import hermes_commands  # noqa: E402
 import hermes_plugin_entry  # noqa: E402
 import plugin_api  # noqa: E402
+pytest.importorskip("fastapi")
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from unified_approvals import ApprovalLedger  # noqa: E402
