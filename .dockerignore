@@ -1,0 +1,58 @@
+# Version control & CI
+.git
+.github
+.gitignore
+.gitattributes
+
+# Local agent / IDE / OS state
+.faserf-swarm
+.agents
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+secrets
+
+# Python caches, envs & tests
+**/__pycache__
+**/*.py[cod]
+**/*$py.class
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.hypothesis
+**/.venv
+**/venv
+**/htmlcov
+**/.coverage
+**/.coverage.*
+**/coverage.xml
+**/*.egg-info
+
+# Node / Web caches & build output
+**/node_modules
+**/.eslintcache
+**/.vitest
+**/test-results
+**/playwright-report
+**/*.tsbuildinfo
+
+# Logs, raw outputs & backups
+*.log
+*.tmp
+*.raw
+*.bak
+*.bak-*
+*.bak.*

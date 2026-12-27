@@ -88,3 +88,15 @@ playwright-report/
 
 # Local AI agent skills (keep .agents/rules/ trackable)
 .agents/skills/
+.faserf-swarm/
+
+# CLI compaction raw outputs, backups & editor files
+*.raw
+*.bak
+*.bak-*
+*.bak.*
+*.swp
+*.swo
+.idea/
+.vscode/
+coverage/
