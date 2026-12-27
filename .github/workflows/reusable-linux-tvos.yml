@@ -142,7 +142,7 @@ jobs:
       - name: Install Image Builder Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends mmdebstrap parted dosfstools e2fsprogs grub-efi-amd64-bin zstd dpkg-dev icnsutils
+          sudo apt-get install -y --no-install-recommends mmdebstrap debian-archive-keyring parted dosfstools e2fsprogs grub-efi-amd64-bin zstd dpkg-dev icnsutils
 
       - name: Build Universal x86_64 UEFI TV OS Image
         env:
@@ -154,7 +154,13 @@ jobs:
         run: |
           APP_VERSION="${RAW_VERSION#v}"
           export APP_VERSION
-          sudo -E bash "${{ github.workspace }}/repo-template/linux-tvos/image/build-tvos-image.sh"
+          sudo env \
+            APP_VERSION="$APP_VERSION" \
+            DEB_DIR="$DEB_DIR" \
+            OUT_DIR="$OUT_DIR" \
+            LOGO_PNG="$LOGO_PNG" \
+            CEVLON_APT_URL="$CEVLON_APT_URL" \
+            bash "${{ github.workspace }}/repo-template/linux-tvos/image/build-tvos-image.sh"
 
       - name: Generate APT Repo Metadata & Imager Manifest
         env:

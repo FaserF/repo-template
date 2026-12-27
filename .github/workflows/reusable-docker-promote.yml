@@ -15,6 +15,10 @@ on:
         description: "Comma-separated target tags to apply (e.g. 0.9.0,v0.9.0,latest)"
         type: string
         required: true
+      auto_major_tag:
+        description: "Also promote floating major tags (<major>, v<major>) for stable semver tags"
+        type: boolean
+        default: true
 
 concurrency:
   group: docker-promote-${{ github.repository }}-${{ inputs.source_tag }}
@@ -45,6 +49,7 @@ jobs:
           IMAGES: ${{ inputs.images }}
           SOURCE_TAG: ${{ inputs.source_tag }}
           TARGET_TAGS: ${{ inputs.target_tags }}
+          AUTO_MAJOR_TAG: ${{ inputs.auto_major_tag }}
         run: |
           set -euo pipefail
           IFS=',' read -ra IMG_LIST <<< "$IMAGES"
@@ -54,12 +59,25 @@ jobs:
             [ -z "$img" ] && continue
             SRC="${img}:${SOURCE_TAG}"
             TAG_ARGS=()
+            SEEN_TAGS=","
             FIRST_TARGET=""
             for raw_tag in "${TAG_LIST[@]}"; do
               tag="$(echo "$raw_tag" | xargs)"
               [ -z "$tag" ] && continue
-              TAG_ARGS+=(-t "${img}:${tag}")
-              [ -z "$FIRST_TARGET" ] && FIRST_TARGET="${img}:${tag}"
+              if [[ "$SEEN_TAGS" != *",${tag},"* ]]; then
+                TAG_ARGS+=(-t "${img}:${tag}")
+                SEEN_TAGS+="${tag},"
+                [ -z "$FIRST_TARGET" ] && FIRST_TARGET="${img}:${tag}"
+              fi
+              if [ "$AUTO_MAJOR_TAG" = "true" ] && [[ "$tag" =~ ^v?([0-9]+)\.[0-9]+\.[0-9]+$ ]]; then
+                maj="${BASH_REMATCH[1]}"
+                for mtag in "$maj" "v${maj}"; do
+                  if [[ "$SEEN_TAGS" != *",${mtag},"* ]]; then
+                    TAG_ARGS+=(-t "${img}:${mtag}")
+                    SEEN_TAGS+="${mtag},"
+                  fi
+                done
+              fi
             done
             if [ "${#TAG_ARGS[@]}" -eq 0 ]; then
               echo "::error::No valid target_tags supplied for ${img}"

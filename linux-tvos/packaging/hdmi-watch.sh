@@ -25,7 +25,9 @@ check_hdmi() {
   if [ "$connected" = "1" ]; then
     systemctl is-active --quiet cevlon-tv.service || systemctl start cevlon-tv.service
   else
-    systemctl is-active --quiet cevlon-tv.service && systemctl stop cevlon-tv.service
+    if systemctl is-active --quiet cevlon-tv.service; then
+      systemctl stop cevlon-tv.service
+    fi
   fi
 }
 

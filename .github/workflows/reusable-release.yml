@@ -15,7 +15,7 @@ on:
       draft: { description: "Create as draft release", type: boolean, default: false }
       extra_files: { description: "Optional extra release asset glob/paths", type: string, default: "" }
       prerelease: { description: "Prerelease override (auto, true, false)", type: string, default: "auto" }
-      floating_major_tag: { description: "Update floating major tag (e.g. v1) on stable", type: boolean, default: false }
+      floating_major_tag: { description: "Update floating major tag (e.g. v1) on stable", type: boolean, default: true }
       post_dev_bump: { description: "Post-release -dev0 bump (auto, true, false)", type: string, default: "auto" }
       ai_verify: { description: "Run pre-release AI & deterministic verification gate", type: boolean, default: false }
       verify_mode: { description: "Gate mode (auto, full, fast, skip)", type: string, default: "auto" }

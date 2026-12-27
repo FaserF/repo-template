@@ -5,11 +5,20 @@
 # used on manual Debian/Ubuntu installations, layered with iMac12,2 (OpenCore) support.
 set -euo pipefail
 
+DEB_DIR="${DEB_DIR:-$PWD/dist/debs}"
+OUT_DIR="${OUT_DIR:-$PWD/dist/image}"
+if [ -z "${APP_VERSION:-}" ]; then
+  FIRST_DEB="$(ls "$DEB_DIR"/cevlon-launcher_*.deb 2>/dev/null | head -n1 || true)"
+  if [ -n "$FIRST_DEB" ]; then
+    APP_VERSION="$(basename "$FIRST_DEB" | sed -E 's/^cevlon-launcher_([^_]+)_.*/\1/')"
+  fi
+fi
 VERSION="${APP_VERSION:?APP_VERSION is required}"
-DEB_DIR="${DEB_DIR:?DEB_DIR containing cevlon-launcher & cevlon-tv-session .debs is required}"
-OUT_DIR="${OUT_DIR:-dist/image}"
 IMAGE_NAME="cevlon-tv-os-v${VERSION}-x86_64.img"
 IMAGE_SIZE_MB="${IMAGE_SIZE_MB:-3072}"
+if [ -z "${LOGO_PNG:-}" ] && [ -f "$PWD/target/docs/assets/logo.png" ]; then
+  LOGO_PNG="$PWD/target/docs/assets/logo.png"
+fi
 LOGO_PNG="${LOGO_PNG:-}"
 APT_URL="${CEVLON_APT_URL:-https://faserf.github.io/cevlon/apt}"
 
@@ -21,8 +30,12 @@ ROOTFS="$WORK/rootfs"
 mkdir -p "$ROOTFS"
 
 echo "==> Bootstrapping ultra-minimal Debian 13 (Trixie) rootfs ..."
+if [ ! -f /usr/share/keyrings/debian-archive-keyring.gpg ]; then
+  apt-get update -qq && apt-get install -y --no-install-recommends debian-archive-keyring
+fi
 mmdebstrap \
   --variant=minbase \
+  --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
   --components="main,contrib,non-free,non-free-firmware" \
   --include="linux-image-amd64,systemd-sysv,grub-efi-amd64-bin,efibootmgr,dbus,sudo,python3,curl,ca-certificates,network-manager,bluez,avahi-daemon,pipewire,pipewire-pulse,wireplumber,cage,wlr-randr,chromium,libmpv2,flatpak,mesa-vulkan-drivers,libgl1-mesa-dri,zram-tools,tlp,mbpfan,firmware-linux-free,firmware-amd-graphics,firmware-brcm80211,firmware-misc-nonfree,locales,util-linux" \
   --aptopt='APT::Install-Recommends "false"' \
@@ -32,9 +45,13 @@ mmdebstrap \
 echo "==> Installing canonical Cevlon .deb packages ..."
 mkdir -p "$ROOTFS/tmp/debs"
 cp "$DEB_DIR"/cevlon-launcher_*.deb "$DEB_DIR"/cevlon-tv-session_*.deb "$ROOTFS/tmp/debs/"
-chroot "$ROOTFS" /bin/sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/debs/*.deb && rm -rf /tmp/debs'
+if [ -f /etc/resolv.conf ]; then
+  cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
+fi
+chroot "$ROOTFS" /bin/sh -c 'apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /tmp/debs/*.deb && rm -rf /tmp/debs'
 
 echo "==> Applying minimal footprint, low-power, and always-on TV OS config ..."
+mkdir -p "$ROOTFS/etc/cevlon" "$ROOTFS/etc/default" "$ROOTFS/etc/systemd/journald.conf.d"
 echo "cevlon-tv" > "$ROOTFS/etc/hostname"
 cat > "$ROOTFS/etc/cevlon/tv-session.conf" <<'EOF'
 # Dedicated bootable TV OS image configuration (auto-always-on)
@@ -57,7 +74,6 @@ cat > "$ROOTFS/etc/systemd/journald.conf.d/10-cevlon-minimal.conf" <<'EOF'
 Storage=volatile
 RuntimeMaxUse=64M
 EOF
-mkdir -p "$ROOTFS/etc/systemd/journald.conf.d"
 
 # Enable core TV services inside chroot
 chroot "$ROOTFS" systemctl enable NetworkManager bluetooth avahi-daemon cevlon-tv.service tlp mbpfan 2>/dev/null || true

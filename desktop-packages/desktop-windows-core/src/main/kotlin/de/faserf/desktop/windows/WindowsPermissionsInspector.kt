@@ -80,6 +80,7 @@ class WindowsPermissionsInspector(
     ): WindowsPermissionsSnapshot {
         val win = WindowsFfm.isWindowsOs()
         val autostart = if (win) isAutostartEnabled() else false
+        val autostartDetail = if (win) autostartStatusDetail(autostart) else "Not registered (optional)"
         val firewallOk = if (win && firewallRules.isNotEmpty()) areFirewallRulesInstalled() else firewallRules.isEmpty()
         val focusBusy = if (win) WindowsToastBridge.queryFocusAssistBusy() else false
 
@@ -100,9 +101,9 @@ class WindowsPermissionsInspector(
             add(
                 WindowsPermissionCheck(
                     "win_autostart",
-                    "Start with Windows (Minimized)",
+                    "Start with Windows (System Service / Elevated)",
                     autostart,
-                    if (autostart) "Registered in HKCU Run (--minimized)" else "Not registered (optional)",
+                    autostartDetail,
                     actionHint = "autostart",
                 ),
             )
@@ -132,10 +133,34 @@ class WindowsPermissionsInspector(
 
     fun isAutostartEnabled(): Boolean {
         if (!WindowsFfm.isWindowsOs()) return false
-        return runCatching {
-            !WindowsRegistry.string(WindowsRegistry.Root.CURRENT_USER, RUN_KEY, appName).isNullOrBlank()
-        }.getOrDefault(false)
+        if (hasSystemService() || hasLogonTask()) return true
+        return hasLegacyRunEntry()
     }
+
+    private fun autostartStatusDetail(enabled: Boolean): String {
+        if (!enabled) return "Not registered (optional)"
+        val parts = buildList {
+            if (hasSystemService()) add("${appName}Service (pre-login)")
+            if (hasLogonTask()) add("${appName}Autostart task (elevated)")
+            if (isEmpty() && hasLegacyRunEntry()) add("HKCU Run (--minimized)")
+        }
+        return "Registered: ${parts.joinToString(" + ")}"
+    }
+
+    private fun hasSystemService(): Boolean = queryCommandSuccess("sc.exe", "query", "${appName}Service")
+
+    private fun hasLogonTask(): Boolean = queryCommandSuccess("schtasks.exe", "/Query", "/TN", "${appName}Autostart")
+
+    private fun hasLegacyRunEntry(): Boolean = runCatching {
+        !WindowsRegistry.string(WindowsRegistry.Root.CURRENT_USER, RUN_KEY, appName).isNullOrBlank()
+    }.getOrDefault(false)
+
+    private fun queryCommandSuccess(vararg command: String): Boolean = runCatching {
+        val proc = ProcessBuilder(*command).redirectErrorStream(true).start()
+        val ok = proc.waitFor(3, TimeUnit.SECONDS) && proc.exitValue() == 0
+        if (!ok) proc.destroyForcibly()
+        ok
+    }.getOrDefault(false)
 
     fun setAutostart(enabled: Boolean, exePath: String? = null): Boolean {
         if (!WindowsFfm.isWindowsOs()) return false

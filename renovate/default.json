@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Shared FaserF v11 release-train Renovate preset for downstream fleet repositories",
+  "description": "Shared FaserF v12 floating-major Renovate preset for downstream fleet repositories (major-only for FaserF stack to prevent PR spam)",
   "extends": [
     "config:recommended",
     ":dependencyDashboard",
@@ -54,7 +54,7 @@
         "github-actions"
       ],
       "matchPackageNames": [
-        "!/^FaserF\\/repo-template/"
+        "!/^FaserF\\//i"
       ],
       "enabled": false
     },
@@ -88,22 +88,57 @@
       "enabled": false
     },
     {
-      "description": "Group de.faserf Android & Desktop Maven packages (including app-control-core & desktop-shell-core) into one atomic PR",
+      "description": "Track FaserF GitHub Actions & reusable workflows by floating major tag only (e.g. @v12 -> @v13)",
       "matchManagers": [
-        "gradle"
+        "github-actions"
       ],
       "matchPackageNames": [
-        "/^de\\.faserf:/"
+        "/^FaserF\\//i"
       ],
-      "groupName": "faserf-android-packages",
+      "versioning": "regex:^v(?<major>\\d+)$",
+      "extractVersion": "^v(?<version>\\d+)$",
+      "pinDigests": false
+    },
+    {
+      "description": "Disable ALL non-major updates for FaserF-owned packages, workflows, actions, and container images (always use floating major; avoid PR spam)",
+      "matchPackageNames": [
+        "/^@faserf\\//",
+        "/^FaserF\\//i",
+        "/^de\\.faserf:/",
+        "/^faserf-/i",
+        "/^FaserF\\./i",
+        "/^ghcr\\.io\\/faserf\\//i"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Group ALL FaserF-owned MAJOR updates into one single review PR",
+      "matchPackageNames": [
+        "/^@faserf\\//",
+        "/^FaserF\\//i",
+        "/^de\\.faserf:/",
+        "/^faserf-/i",
+        "/^FaserF\\./i",
+        "/^ghcr\\.io\\/faserf\\//i"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "FaserF stack (major)",
       "schedule": [
-        "at any time"
+        "before 6am on monday"
       ],
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true,
+      "pinDigests": false,
+      "automerge": false,
       "addLabels": [
-        "template-sync"
+        "template-sync",
+        "needs-review"
       ]
     },
     {
@@ -152,12 +187,11 @@
       "groupName": "faserf virtual-android image"
     },
     {
-      "description": "Group Virtual Android & E2E container images (redroid, ghcr.io/faserf/virtual-android, scrcpy-web)",
+      "description": "Group third-party Virtual Android & E2E container images (redroid, scrcpy-web)",
       "matchDatasources": [
         "docker"
       ],
       "matchPackageNames": [
-        "ghcr.io/faserf/virtual-android",
         "redroid/redroid",
         "shmayro/scrcpy-web"
       ],
@@ -175,52 +209,6 @@
       ]
     },
     {
-      "description": "Group all FaserF stack minor/patch/pin/digest updates into one release-train PR with automerge",
-      "matchPackageNames": [
-        "/^@faserf\\//",
-        "/^FaserF\\/repo-template/",
-        "/^faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)$/i"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "pin",
-        "digest"
-      ],
-      "groupName": "FaserF stack",
-      "schedule": [
-        "at any time"
-      ],
-      "pinDigests": false,
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true,
-      "addLabels": [
-        "template-sync"
-      ]
-    },
-    {
-      "description": "Group all FaserF stack major updates into one release-train PR requiring manual review",
-      "matchPackageNames": [
-        "/^@faserf\\//",
-        "/^FaserF\\/repo-template/",
-        "/^faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)$/i"
-      ],
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "groupName": "FaserF stack (major)",
-      "schedule": [
-        "at any time"
-      ],
-      "pinDigests": false,
-      "automerge": false,
-      "addLabels": [
-        "template-sync",
-        "needs-review"
-      ]
-    },
-    {
       "description": "Group all non-major third-party updates into one weekly automerge PR to prevent PR storms",
       "matchUpdateTypes": [
         "minor",
@@ -229,11 +217,12 @@
       ],
       "matchPackageNames": [
         "!/^@faserf\\//",
-        "!/^FaserF\\/repo-template/",
-        "!/^faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)$/i",
+        "!/^FaserF\\//i",
+        "!/^FaserF\\./i",
+        "!/^faserf-/i",
         "!/^de\\.faserf:/",
+        "!/^ghcr\\.io\\/faserf\\//i",
         "!/^dev\\.edde746:compose-dcomp-/",
-        "!ghcr.io/faserf/virtual-android",
         "!redroid/redroid",
         "!shmayro/scrcpy-web"
       ],
@@ -264,15 +253,17 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Track FaserF/repo-template release version in .github/template-sync.json",
+      "description": "Track FaserF/repo-template floating major tag in .github/template-sync.json (v12 -> v13 only)",
       "managerFilePatterns": [
         "/^\\.github/template-sync\\.json$/"
       ],
       "matchStrings": [
-        "\"template_ref\":\\s*\"(?<currentValue>v[^\"]+)\""
+        "\"template_ref\":\\s*\"(?<currentValue>v\\d+)\""
       ],
       "depNameTemplate": "FaserF/repo-template",
-      "datasourceTemplate": "github-releases"
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^v(?<major>\\d+)$",
+      "extractVersionTemplate": "^v(?<version>\\d+)$"
     },
     {
       "customType": "regex",

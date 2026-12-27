@@ -48,6 +48,8 @@ def compute_image_tags(
             _add(f"{repo}:{clean_ver}")
         if semver and "-" not in clean_ver:
             _add(f"{repo}:{semver.group(1)}.{semver.group(2)}")
+            _add(f"{repo}:{semver.group(1)}")
+            _add(f"{repo}:v{semver.group(1)}")
         if release_type in ("stable", "beta"):
             _add(f"{repo}:{release_type}")
         if is_latest:

@@ -17,6 +17,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -51,8 +53,13 @@ class Win32SystemTray private constructor(
     @Volatile private var hwndAddress: Long = 0L
     @Volatile private var hIconAddress: Long = 0L
     @Volatile private var activeFlag: Boolean = false
+    @Volatile private var wmTaskbarCreated: Int = 0
+    @Volatile private var currentTooltip: String = tooltipInitial
     private var pumpThread: Thread? = null
     private var arena: Arena? = null
+    private val actionExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "faserf-win32-tray-actions").apply { isDaemon = true }
+    }
 
     val isActive: Boolean get() = activeFlag && !closed.get()
 
@@ -97,11 +104,14 @@ class Win32SystemTray private constructor(
             u32.registerClassExW.invokeExact(wc) as Short
 
             val hwnd = u32.createWindowExW.invokeExact(
-                0, className, className, 0, 0, 0, 0, 0,
-                MemorySegment.ofAddress(-3L), MemorySegment.NULL, hInstance, MemorySegment.NULL,
+                WS_EX_TOOLWINDOW, className, className, 0, 0, 0, 0, 0,
+                MemorySegment.NULL, MemorySegment.NULL, hInstance, MemorySegment.NULL,
             ) as MemorySegment
             if (hwnd.address() == 0L) return
             hwndAddress = hwnd.address()
+
+            val taskbarMsgName = allocateWideString(localArena, "TaskbarCreated")
+            wmTaskbarCreated = u32.registerWindowMessageW.invokeExact(taskbarMsgName) as Int
 
             val iconPathStr = allocateWideString(localArena, icoPath.toAbsolutePath().toString())
             val iconW = (u32.getSystemMetrics.invokeExact(SM_CXSMICON) as Int).takeIf { it > 0 } ?: 16
@@ -111,7 +121,7 @@ class Win32SystemTray private constructor(
             ) as MemorySegment
             hIconAddress = hIcon.address()
 
-            val nid = buildNotifyIconData(localArena, hwnd, hIcon, tooltipInitial)
+            val nid = buildNotifyIconData(localArena, hwnd, hIcon, currentTooltip)
             val added = (s32.shellNotifyIconW.invokeExact(NIM_ADD, nid) as Int) != 0
             activeFlag = added
             started.countDown()
@@ -138,11 +148,19 @@ class Win32SystemTray private constructor(
     @Suppress("unused")
     private fun wndProc(hwnd: MemorySegment, msg: Int, wParam: Long, lParam: Long): Long {
         val u32 = user32 ?: return 0L
+        if (wmTaskbarCreated != 0 && msg == wmTaskbarCreated) {
+            readdTrayIcon(hwnd)
+            return 0L
+        }
         if (msg == WM_TRAY_CALLBACK) {
             when ((lParam and 0xFFFFL).toInt()) {
-                WM_LBUTTONUP, WM_LBUTTONDBLCLK -> runCatching { onActivate() }
-                WM_RBUTTONUP -> showContextMenu(hwnd)
+                WM_LBUTTONUP, WM_LBUTTONDBLCLK, NIN_SELECT, NIN_KEYSELECT -> dispatchAsync(onActivate)
+                WM_RBUTTONUP, WM_CONTEXTMENU -> showContextMenu(hwnd)
             }
+            return 0L
+        }
+        if (msg == WM_CLOSE) {
+            u32.destroyWindow.invokeExact(hwnd) as Int
             return 0L
         }
         if (msg == WM_DESTROY) {
@@ -150,6 +168,29 @@ class Win32SystemTray private constructor(
             return 0L
         }
         return u32.defWindowProcW.invokeExact(hwnd, msg, wParam, lParam) as Long
+    }
+
+    private fun dispatchAsync(action: () -> Unit) {
+        if (closed.get()) return
+        runCatching {
+            actionExecutor.execute { runCatching { action() } }
+        }
+    }
+
+    private fun readdTrayIcon(hwnd: MemorySegment) {
+        val s32 = shell32 ?: return
+        if (hIconAddress == 0L) return
+        runCatching {
+            Arena.ofConfined().use { local ->
+                val nid = buildNotifyIconData(
+                    local,
+                    hwnd,
+                    MemorySegment.ofAddress(hIconAddress),
+                    currentTooltip,
+                )
+                activeFlag = (s32.shellNotifyIconW.invokeExact(NIM_ADD, nid) as Int) != 0
+            }
+        }
     }
 
     private fun showContextMenu(hwnd: MemorySegment) {
@@ -173,11 +214,13 @@ class Win32SystemTray private constructor(
                 val y = pt.get(JAVA_INT, 4L)
                 u32.setForegroundWindow.invokeExact(hwnd) as Int
                 val selectedId = u32.trackPopupMenuEx.invokeExact(
-                    menu, TPM_RETURNCMD or TPM_RIGHTBUTTON, x, y, hwnd, MemorySegment.NULL,
+                    menu, TPM_RETURNCMD or TPM_RIGHTBUTTON or TPM_NONOTIFY, x, y, hwnd, MemorySegment.NULL,
                 ) as Int
+                // Required by Microsoft KB135788 so subsequent outside clicks dismiss cleanly.
+                u32.postMessageW.invokeExact(hwnd, WM_NULL, 0L, 0L) as Int
                 if (selectedId > 0) {
                     menuItems.firstOrNull { !it.isSeparator && it.id == selectedId }
-                        ?.let { runCatching { it.onClick() } }
+                        ?.let { item -> dispatchAsync(item.onClick) }
                 }
             } finally {
                 u32.destroyMenu.invokeExact(menu) as Int
@@ -187,6 +230,7 @@ class Win32SystemTray private constructor(
 
     /** Updates the tray icon tooltip text while active. */
     fun updateTooltip(tooltip: String): Boolean {
+        currentTooltip = tooltip
         if (!isActive || hwndAddress == 0L) return false
         val s32 = shell32 ?: return false
         return runCatching {
@@ -233,6 +277,7 @@ class Win32SystemTray private constructor(
             }
         }
         pumpThread?.join(1500)
+        actionExecutor.shutdownNow()
     }
 
     private fun buildNotifyIconData(
@@ -270,6 +315,8 @@ class Win32SystemTray private constructor(
         val getCursorPos = lib.bind("GetCursorPos", FunctionDescriptor.of(JAVA_INT, ADDRESS))
         val setForegroundWindow = lib.bind("SetForegroundWindow", FunctionDescriptor.of(JAVA_INT, ADDRESS))
         val getSystemMetrics = lib.bind("GetSystemMetrics", FunctionDescriptor.of(JAVA_INT, JAVA_INT))
+        val registerWindowMessageW = lib.bind("RegisterWindowMessageW", FunctionDescriptor.of(JAVA_INT, ADDRESS))
+        val destroyWindow = lib.bind("DestroyWindow", FunctionDescriptor.of(JAVA_INT, ADDRESS))
     }
 
     private class Shell32(lib: java.lang.foreign.SymbolLookup) {
@@ -281,12 +328,17 @@ class Win32SystemTray private constructor(
     }
 
     companion object {
+        private const val WM_NULL = 0x0000
         private const val WM_DESTROY = 0x0002
         private const val WM_CLOSE = 0x0010
+        private const val WM_CONTEXTMENU = 0x007B
         private const val WM_TRAY_CALLBACK = 0x8001
         private const val WM_LBUTTONUP = 0x0202
         private const val WM_LBUTTONDBLCLK = 0x0203
         private const val WM_RBUTTONUP = 0x0205
+        private const val NIN_SELECT = 0x0400
+        private const val NIN_KEYSELECT = 0x0401
+        private const val WS_EX_TOOLWINDOW = 0x00000080
         private const val NIM_ADD = 0x00000000
         private const val NIM_MODIFY = 0x00000001
         private const val NIM_DELETE = 0x00000002
@@ -299,6 +351,7 @@ class Win32SystemTray private constructor(
         private const val MF_GRAYED = 0x00000001
         private const val MF_SEPARATOR = 0x00000800
         private const val TPM_RIGHTBUTTON = 0x0002
+        private const val TPM_NONOTIFY = 0x0080
         private const val TPM_RETURNCMD = 0x0100
         private const val SM_CXSMICON = 49
         private const val SM_CYSMICON = 50
