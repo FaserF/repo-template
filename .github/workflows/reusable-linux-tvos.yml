@@ -142,7 +142,7 @@ jobs:
       - name: Install Image Builder Tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends mmdebstrap parted dosfstools e2fsprogs grub-efi-amd64-bin zstd dpkg-dev icnsutils
+          sudo apt-get install -y --no-install-recommends mmdebstrap debian-archive-keyring parted dosfstools e2fsprogs grub-efi-amd64-bin zstd dpkg-dev icnsutils
 
       - name: Build Universal x86_64 UEFI TV OS Image
         env:
