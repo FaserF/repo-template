@@ -5,11 +5,20 @@
 # used on manual Debian/Ubuntu installations, layered with iMac12,2 (OpenCore) support.
 set -euo pipefail
 
+DEB_DIR="${DEB_DIR:-$PWD/dist/debs}"
+OUT_DIR="${OUT_DIR:-$PWD/dist/image}"
+if [ -z "${APP_VERSION:-}" ]; then
+  FIRST_DEB="$(ls "$DEB_DIR"/cevlon-launcher_*.deb 2>/dev/null | head -n1 || true)"
+  if [ -n "$FIRST_DEB" ]; then
+    APP_VERSION="$(basename "$FIRST_DEB" | sed -E 's/^cevlon-launcher_([^_]+)_.*/\1/')"
+  fi
+fi
 VERSION="${APP_VERSION:?APP_VERSION is required}"
-DEB_DIR="${DEB_DIR:?DEB_DIR containing cevlon-launcher & cevlon-tv-session .debs is required}"
-OUT_DIR="${OUT_DIR:-dist/image}"
 IMAGE_NAME="cevlon-tv-os-v${VERSION}-x86_64.img"
 IMAGE_SIZE_MB="${IMAGE_SIZE_MB:-3072}"
+if [ -z "${LOGO_PNG:-}" ] && [ -f "$PWD/target/docs/assets/logo.png" ]; then
+  LOGO_PNG="$PWD/target/docs/assets/logo.png"
+fi
 LOGO_PNG="${LOGO_PNG:-}"
 APT_URL="${CEVLON_APT_URL:-https://faserf.github.io/cevlon/apt}"
 
