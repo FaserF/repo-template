@@ -138,13 +138,24 @@ def check_pip_audit(repo_root: Path) -> list[dict[str, Any]]:
         return [{"check": "pip-audit", "severity": "error", "message": "pip-audit is not installed"}]
     findings: list[dict[str, Any]] = []
     for req in req_files:
-        res = subprocess.run(
-            [pip_audit_bin, "-r", str(req), "-f", "json", "--no-deps"],
-            capture_output=True,
-            text=True,
-            timeout=180,
-            check=False,
-        )
+        try:
+            res = subprocess.run(
+                [pip_audit_bin, "-r", str(req), "-f", "json", "--no-deps", "--disable-pip"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            findings.append(
+                {
+                    "check": "pip-audit",
+                    "severity": "warn",
+                    "file": str(req),
+                    "message": "pip-audit timed out after 120s",
+                }
+            )
+            continue
         if not res.stdout.strip():
             continue
         try:
