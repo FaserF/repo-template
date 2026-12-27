@@ -42,6 +42,8 @@ object Win32DesktopChrome {
     private const val ICON_BIG = 1L
     private const val IMAGE_ICON = 1
     private const val LR_LOADFROMFILE = 0x00000010
+    private const val SW_SHOW = 5
+    private const val SW_RESTORE = 9
 
     private val dwmapi by lazy { Win32Ffm.loadLibraryOrNull("dwmapi") }
     private val user32 by lazy { Win32Ffm.loadLibraryOrNull("user32") }
@@ -65,6 +67,18 @@ object Win32DesktopChrome {
             "SendMessageW",
             FunctionDescriptor.of(JAVA_LONG, ADDRESS, JAVA_INT, JAVA_LONG, JAVA_LONG),
         )
+    }
+
+    private val showWindow by lazy {
+        user32?.bind("ShowWindow", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT))
+    }
+
+    private val isIconic by lazy {
+        user32?.bind("IsIconic", FunctionDescriptor.of(JAVA_INT, ADDRESS))
+    }
+
+    private val setForegroundWindow by lazy {
+        user32?.bind("SetForegroundWindow", FunctionDescriptor.of(JAVA_INT, ADDRESS))
     }
 
     private fun setDwmIntAttribute(hwnd: Long, attribute: Int, value: Int): Boolean {
@@ -137,6 +151,20 @@ object Win32DesktopChrome {
                 }
                 applied
             }
+        }.getOrDefault(false)
+    }
+
+    /** Restores (if minimized), shows, and brings [hwnd] to the foreground on Windows. */
+    fun bringWindowToFront(hwnd: Long): Boolean {
+        if (!Win32Ffm.isWindowsOs() || hwnd == 0L) return false
+        val showFn = showWindow ?: return false
+        val fgFn = setForegroundWindow ?: return false
+        return runCatching {
+            val seg = MemorySegment.ofAddress(hwnd)
+            val iconic = isIconic?.let { (it.invokeExact(seg) as Int) != 0 } ?: false
+            if (iconic) showFn.invokeExact(seg, SW_RESTORE) as Int
+            showFn.invokeExact(seg, SW_SHOW) as Int
+            (fgFn.invokeExact(seg) as Int) != 0
         }.getOrDefault(false)
     }
 }
