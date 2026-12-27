@@ -243,19 +243,43 @@ object Android18StyleBuilder {
     }
 
     /** Ensures a group summary parent exists so grouped notifications stack properly on Android 7+. */
-    fun postGroupSummary(context: Context, channelId: String, groupKey: String, title: String) {
+    fun postGroupSummary(
+        context: Context,
+        channelId: String,
+        groupKey: String,
+        title: String,
+        summaryText: String = "",
+        timeoutMs: Long = 0L,
+    ) {
         if (groupKey.isBlank()) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val summaryTitle = resolveGroupSummaryTitle(groupKey, if (title == groupKey) "" else title)
-        val summary = NotificationCompat.Builder(context, channelId)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(resolveDefaultSmallIcon(context))
             .setContentTitle(summaryTitle)
             .setGroup(groupKey)
             .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
             .setSilent(true)
-            .build()
-        nm.notify("group:$groupKey", groupKey.hashCode(), summary)
+        if (summaryText.isNotBlank()) builder.setContentText(summaryText)
+        if (timeoutMs > 0L) builder.setTimeoutAfter(timeoutMs)
+        nm.notify("group:$groupKey", groupKey.hashCode(), builder.build())
+    }
+
+    /** Cancels a group summary notification if no non-summary child notifications remain active. */
+    fun cancelGroupSummaryIfOrphaned(context: Context, groupKey: String) {
+        if (groupKey.isBlank()) return
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val hasChildren = runCatching {
+            nm.activeNotifications.any { sbn ->
+                sbn.notification.group == groupKey &&
+                    (sbn.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0
+            }
+        }.getOrDefault(false)
+        if (!hasChildren) {
+            nm.cancel("group:$groupKey", groupKey.hashCode())
+        }
     }
 
     fun applyTvExtender(builder: NotificationCompat.Builder, isTv: Boolean, suppressStock: Boolean) {

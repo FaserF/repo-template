@@ -214,7 +214,9 @@ object RichNotificationDispatcher {
             val native = Android18StyleBuilder.buildNativeProgressNotification(context, channelId, req, meta, smallIcon)
             if (native != null) {
                 if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, native) else nm.notify(req.notificationId, native)
-                if (!req.groupKey.isNullOrBlank()) Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle)
+                if (!req.groupKey.isNullOrBlank()) {
+                    Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle, req.title, req.timeoutMs)
+                }
                 return
             }
         }
@@ -284,12 +286,18 @@ object RichNotificationDispatcher {
             builder.addAction(ab.build())
         }
         if (!req.tag.isNullOrBlank()) nm.notify(req.tag, req.notificationId, builder.build()) else nm.notify(req.notificationId, builder.build())
-        if (!req.groupKey.isNullOrBlank()) Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle)
+        if (!req.groupKey.isNullOrBlank()) {
+            Android18StyleBuilder.postGroupSummary(context, channelId, req.groupKey, summaryTitle, req.title, req.timeoutMs)
+        }
     }
 
     fun cancel(context: Context, notificationId: Int, tag: String? = null) {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val groupKey = runCatching {
+            nm.activeNotifications.firstOrNull { it.id == notificationId && (tag == null || it.tag == tag) }?.notification?.group
+        }.getOrNull()
         if (!tag.isNullOrBlank()) nm.cancel(tag, notificationId) else nm.cancel(notificationId)
+        if (!groupKey.isNullOrBlank()) Android18StyleBuilder.cancelGroupSummaryIfOrphaned(context, groupKey)
     }
 
     fun endLiveUpdate(
