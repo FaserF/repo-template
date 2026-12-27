@@ -308,6 +308,38 @@ def upsert_pr(
     }
 
 
+def check_ci_green_on_sha(
+    repo: str,
+    sha: str,
+    *,
+    workflow: str = "ci.yml",
+    token: str = "",
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Return {green: bool, run_id: int|None, run_number: int|None, event: str} for exact SHA."""
+    tok = token or _default_token()
+    if not repo or "/" not in repo or not sha or not tok:
+        return {"green": False, "run_id": None, "run_number": None, "event": ""}
+    try:
+        data = github_request(
+            f"/repos/{repo}/actions/workflows/{workflow}/runs?head_sha={sha}&status=completed&per_page=10",
+            token=tok,
+            timeout=timeout,
+        )
+    except Exception:  # noqa: BLE001
+        return {"green": False, "run_id": None, "run_number": None, "event": ""}
+    runs = data.get("workflow_runs") if isinstance(data, dict) else []
+    for run in runs or []:
+        if isinstance(run, dict) and run.get("conclusion") == "success":
+            return {
+                "green": True,
+                "run_id": run.get("id"),
+                "run_number": run.get("run_number"),
+                "event": str(run.get("event") or ""),
+            }
+    return {"green": False, "run_id": None, "run_number": None, "event": ""}
+
+
 def dispatch_repo(
     repo: str,
     *,
@@ -366,6 +398,12 @@ def main(argv: list[str] | None = None) -> int:
     p_disp.add_argument("--event-type", required=True)
     p_disp.add_argument("--payload-json", default="{}")
 
+    p_green = sub.add_parser("ci-green-on-sha")
+    p_green.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
+    p_green.add_argument("--sha", required=True)
+    p_green.add_argument("--workflow", default="ci.yml")
+    p_green.add_argument("--github-output", default="")
+
     args = parser.parse_args(argv)
     if args.cmd == "close-superseded-ci-prs":
         closed = close_superseded_ci_prs(args.repo, dry_run=args.dry_run)
@@ -401,6 +439,14 @@ def main(argv: list[str] | None = None) -> int:
             labels=lbls or None,
         )
         print(json.dumps(res))
+        return 0
+    if args.cmd == "ci-green-on-sha":
+        res = check_ci_green_on_sha(args.repo, args.sha, workflow=args.workflow)
+        if args.github_output:
+            with open(args.github_output, "a", encoding="utf-8") as fh:
+                fh.write(f"green={'true' if res['green'] else 'false'}\n")
+                fh.write(f"run_id={res['run_id'] or ''}\n")
+        print(f"green={'true' if res['green'] else 'false'} run_id={res['run_id'] or ''} event={res['event']}")
         return 0
     payload = json.loads(args.payload_json or "{}")
     res = dispatch_repo(args.repo, event_type=args.event_type, payload=payload)

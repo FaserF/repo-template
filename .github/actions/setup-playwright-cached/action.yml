@@ -1,0 +1,67 @@
+name: Setup Playwright & Python Deps (Cached)
+description: Caches Playwright browser binaries and pip/uv downloads, installs optional requirements.txt and Playwright packages quickly.
+
+inputs:
+  browsers:
+    description: "Space-separated Playwright browsers to install"
+    required: false
+    default: "chromium"
+  requirements_file:
+    description: "Optional Python requirements.txt path"
+    required: false
+    default: ""
+  node_packages:
+    description: "Space-separated npm packages to install with --no-save"
+    required: false
+    default: "playwright @axe-core/playwright"
+  cache_key_suffix:
+    description: "Optional suffix to bust cache"
+    required: false
+    default: "v1"
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Playwright browsers
+      id: pw-cache
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ~/.cache/ms-playwright
+        key: pw-${{ runner.os }}-${{ inputs.browsers }}-${{ inputs.cache_key_suffix }}
+
+    - name: Cache pip/uv downloads
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ~/.cache/pip
+          ~/.cache/uv
+        key: py-deps-${{ runner.os }}-${{ hashFiles(inputs.requirements_file || 'requirements.txt') }}-${{ inputs.cache_key_suffix }}
+        restore-keys: py-deps-${{ runner.os }}-
+
+    - name: Install Python requirements
+      if: inputs.requirements_file != ''
+      shell: bash
+      env:
+        REQ_FILE: ${{ inputs.requirements_file }}
+      run: |
+        if command -v uv >/dev/null 2>&1; then
+          uv pip install --system --quiet -r "$REQ_FILE"
+        else
+          python3 -m pip install --quiet -r "$REQ_FILE"
+        fi
+
+    - name: Install Playwright npm packages & browsers
+      shell: bash
+      env:
+        NODE_PKGS: ${{ inputs.node_packages }}
+        BROWSERS: ${{ inputs.browsers }}
+        CACHE_HIT: ${{ steps.pw-cache.outputs.cache-hit }}
+      run: |
+        read -r -a PKG_ARR <<< "$NODE_PKGS"
+        read -r -a BROWSER_ARR <<< "$BROWSERS"
+        npm install --no-save "${PKG_ARR[@]}"
+        if [ "$CACHE_HIT" = "true" ]; then
+          npx playwright install-deps "${BROWSER_ARR[@]}"
+        else
+          npx playwright install --with-deps "${BROWSER_ARR[@]}"
+        fi

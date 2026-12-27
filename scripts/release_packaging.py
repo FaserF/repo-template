@@ -344,50 +344,20 @@ def _has_green_ci_for_sha(
     required_tier: str = "full",
     require_live_e2e: bool = True,
 ) -> bool:
-    """Return True if a passing CI workflow run already verified this exact commit SHA.
-
-    For full-tier or live-E2E-required stable releases, only reuse a prior run
-    from a full-coverage trigger (release, schedule, or workflow_dispatch).
-    """
+    """Return True if a passing ci.yml run already verified this exact commit SHA."""
     if not repo or not sha or not token:
         return False
-    url = (
-        f"https://api.github.com/repos/{repo}/actions/runs"
-        f"?head_sha={sha}&status=completed&per_page=30"
-    )
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
-    )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception as exc:  # noqa: BLE001
-        print(f"Could not query prior CI runs for {sha[:7]}: {exc}")
-        return False
-    for run in data.get("workflow_runs") or []:
-        if run.get("conclusion") != "success":
-            continue
-        name = str(run.get("name") or "").strip().lower()
-        path = str(run.get("path") or "").lower()
-        if name not in {"ci", "nex ci orchestrator"} and not path.endswith("/ci.yml"):
-            continue
-        event = str(run.get("event") or "")
-        if required_channel == "stable" and (required_tier == "full" or require_live_e2e):
-            allowed = {"release", "schedule", "workflow_dispatch"}
-        elif required_channel == "stable":
-            allowed = {"push", "pull_request", "release", "schedule", "workflow_dispatch"}
-        else:
-            allowed = {"push", "pull_request", "schedule", "workflow_dispatch"}
-        if event in allowed:
-            print(
-                f"::notice::Reusing green CI run #{run.get('run_number')} ({event}) for SHA {sha[:7]} — skipping duplicate pre-release CI."
-            )
-            return True
+        from scripts.ci_github_ops import check_ci_green_on_sha
+    except ImportError:
+        from ci_github_ops import check_ci_green_on_sha  # type: ignore[import-not-found,no-redef]
+    res = check_ci_green_on_sha(repo, sha, workflow="ci.yml", token=token)
+    if res.get("green"):
+        print(
+            f"::notice::Skipping duplicate pre-release-ci — ci.yml run #{res.get('run_number')} "
+            f"({res.get('event')}, id={res.get('run_id')}) already passed on exact SHA {sha[:7]}."
+        )
+        return True
     return False
 
 

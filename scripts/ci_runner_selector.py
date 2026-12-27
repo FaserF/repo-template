@@ -64,6 +64,7 @@ def select_runner(
     use_self_hosted: str = "",
     routing_v2: bool = False,
     heavy: bool = False,
+    prefer_private_heavy: bool = False,
     gh_busy_threshold: int = 14,
     gh_queued_threshold: int = 3,
     pressure: RunnerPressure | None = None,
@@ -84,6 +85,7 @@ def select_runner(
         or _truthy(force_self_hosted)
         or _truthy(use_self_hosted)
         or use_github_runners.strip().lower() == "false"
+        or (heavy and prefer_private_heavy)
     )
     if want_private_default:
         if capacity is not None and capacity.available:
@@ -143,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", ""))
     parser.add_argument("--requested", default=os.environ.get("INPUT_RUNNER", "auto"))
     parser.add_argument("--heavy", action="store_true")
+    parser.add_argument("--prefer-private-heavy", action="store_true")
     parser.add_argument("--gh-busy-threshold", type=int, default=14)
     parser.add_argument("--gh-queued-threshold", type=int, default=3)
     parser.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT", ""))
@@ -154,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
     force_sh = os.environ.get("FORCE_SELF_HOSTED_RUNNER", "")
     use_sh = os.environ.get("USE_SELF_HOSTED_RUNNERS", "")
     routing_v2 = _truthy(os.environ.get("RUNNER_ROUTING_V2"))
+    prefer_private_heavy = args.prefer_private_heavy or _truthy(os.environ.get("PREFER_PRIVATE_HEAVY"))
 
     req = (args.requested or "auto").strip().lower()
     want_private_default = (
@@ -164,15 +168,16 @@ def main(argv: list[str] | None = None) -> int:
         or use_gh.strip().lower() == "false"
     )
     labels_tuple = ("self-hosted", "linux", "heavy") if (args.heavy and routing_v2) else ("self-hosted", "linux")
+    heavy_labels_tuple = ("self-hosted", "linux", "heavy") if routing_v2 else ("self-hosted", "linux")
 
     pressure: RunnerPressure | None = None
     capacity: SelfHostedCapacity | None = None
     if req == "auto":
-        if want_private_default:
-            capacity = fetch_self_hosted_capacity(args.repo, required_labels=labels_tuple)
-        else:
+        if want_private_default or prefer_private_heavy:
+            capacity = fetch_self_hosted_capacity(args.repo, required_labels=heavy_labels_tuple if prefer_private_heavy else labels_tuple)
+        if not want_private_default:
             pressure = fetch_runner_pressure(args.repo)
-            if pressure.available and (
+            if capacity is None and pressure.available and (
                 pressure.queued >= args.gh_queued_threshold
                 or pressure.in_progress >= args.gh_busy_threshold
             ):
@@ -187,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
         use_self_hosted=use_sh,
         routing_v2=routing_v2,
         heavy=args.heavy,
+        prefer_private_heavy=prefer_private_heavy,
         gh_busy_threshold=args.gh_busy_threshold,
         gh_queued_threshold=args.gh_queued_threshold,
         pressure=pressure,
@@ -202,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
             use_self_hosted=use_sh,
             routing_v2=routing_v2,
             heavy=True,
+            prefer_private_heavy=prefer_private_heavy,
             gh_busy_threshold=args.gh_busy_threshold,
             gh_queued_threshold=args.gh_queued_threshold,
             pressure=pressure,

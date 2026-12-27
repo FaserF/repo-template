@@ -350,55 +350,79 @@ def check_and_revert_drift(
     repo_full_name: str,
     auto_revert: bool = False,
 ) -> tuple[bool, list[str]]:
-    """Run local template sync against template_root; return (had_drift, changed_files)."""
+    """Run local template sync against template_root; return (had_drift, changed_files).
+
+    When ``auto_revert`` is False (--check mode), sync executes against an isolated
+    temporary copy so ``repo_root`` is never mutated.
+    """
+    import shutil
+    import tempfile
+
     sync_script = template_root / "scripts" / "fleet_template_sync.py"
     if not sync_script.is_file():
         return False, []
 
-    cmd = [
-        sys.executable,
-        str(sync_script),
-        "--local",
-        "--repo-path",
-        str(repo_root),
-        "--repos",
-        repo_full_name,
-        "--apply",
-    ]
-    res = subprocess.run(
-        cmd, cwd=template_root, capture_output=True, text=True, check=False
-    )
-    if res.returncode != 0:
-        print(f"Template drift check failed to run sync: {res.stderr}", file=sys.stderr)
-        return False, []
-
-    status = subprocess.run(
-        ["git", "-C", str(repo_root), "status", "--porcelain"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    changed = [line[3:].strip() for line in status.stdout.splitlines() if line.strip()]
-    if not changed:
-        return False, []
-
     if auto_revert:
-        subprocess.run(
-            ["git", "-C", str(repo_root), "config", "user.name", BOT_NAME], check=False
+        target_root = repo_root
+        tmpdir_ctx = None
+    else:
+        tmpdir_ctx = tempfile.TemporaryDirectory(prefix="faserf-drift-check-")
+        target_root = Path(tmpdir_ctx.name) / repo_root.name
+        shutil.copytree(
+            repo_root,
+            target_root,
+            symlinks=True,
+            ignore=shutil.ignore_patterns("node_modules", "build", "dist", ".venv", ".venv314", "__pycache__", ".gradle"),
         )
-        subprocess.run(
-            ["git", "-C", str(repo_root), "config", "user.email", BOT_EMAIL],
+
+    try:
+        cmd = [
+            sys.executable,
+            str(sync_script),
+            "--local",
+            "--repo-path",
+            str(target_root),
+            "--repos",
+            repo_full_name,
+            "--apply",
+        ]
+        res = subprocess.run(
+            cmd, cwd=template_root, capture_output=True, text=True, check=False
+        )
+        if res.returncode != 0:
+            print(f"Template drift check failed to run sync: {res.stderr}", file=sys.stderr)
+            return False, []
+
+        status = subprocess.run(
+            ["git", "-C", str(target_root), "status", "--porcelain"],
+            capture_output=True,
+            text=True,
             check=False,
         )
-        subprocess.run(["git", "-C", str(repo_root), "add", "-A"], check=False)
-        msg = (
-            "chore(template): revert direct edit to template-managed files\n\n"
-            "Direct edits to files or README sections managed by FaserF/repo-template were reverted automatically.\n"
-            f"Learn how to customize safely via .github/repo-config.yml or <!-- readme:custom-start -->:\n{DOCS_URL}\n"
-        )
-        subprocess.run(["git", "-C", str(repo_root), "commit", "-m", msg], check=False)
-        subprocess.run(["git", "-C", str(repo_root), "push"], check=False)
-    return True, changed
+        changed = [line[3:].strip() for line in status.stdout.splitlines() if line.strip()]
+        if not changed:
+            return False, []
+
+        if auto_revert:
+            subprocess.run(
+                ["git", "-C", str(repo_root), "config", "user.name", BOT_NAME], check=False
+            )
+            subprocess.run(
+                ["git", "-C", str(repo_root), "config", "user.email", BOT_EMAIL],
+                check=False,
+            )
+            subprocess.run(["git", "-C", str(repo_root), "add", "-A"], check=False)
+            msg = (
+                "chore(template): revert direct edit to template-managed files\n\n"
+                "Direct edits to files or README sections managed by FaserF/repo-template were reverted automatically.\n"
+                f"Learn how to customize safely via .github/repo-config.yml or <!-- readme:custom-start -->:\n{DOCS_URL}\n"
+            )
+            subprocess.run(["git", "-C", str(repo_root), "commit", "-m", msg], check=False)
+            subprocess.run(["git", "-C", str(repo_root), "push"], check=False)
+        return True, changed
+    finally:
+        if tmpdir_ctx is not None:
+            tmpdir_ctx.cleanup()
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -59,6 +59,37 @@ def test_private_default_respects_full_pool() -> None:
     assert d2.runner == ["self-hosted", "linux", "heavy"]
 
 
+def test_prefer_private_heavy_uses_idle_private_or_falls_back() -> None:
+    idle = ci_github_ops.SelfHostedCapacity(online=1, idle=1, busy=0, matching_idle=1, available=True)
+    full = ci_github_ops.SelfHostedCapacity(online=1, idle=0, busy=1, matching_idle=0, available=True)
+    d_idle = ci_runner_selector.select_runner(
+        requested="auto",
+        is_private=False,
+        heavy=True,
+        prefer_private_heavy=True,
+        routing_v2=True,
+        capacity=idle,
+    )
+    assert d_idle.runner == ["self-hosted", "linux", "heavy"]
+    d_full = ci_runner_selector.select_runner(
+        requested="auto",
+        is_private=False,
+        heavy=True,
+        prefer_private_heavy=True,
+        routing_v2=True,
+        capacity=full,
+    )
+    assert d_full.runner == "ubuntu-latest"
+    d_non_heavy = ci_runner_selector.select_runner(
+        requested="auto",
+        is_private=False,
+        heavy=False,
+        prefer_private_heavy=True,
+        capacity=idle,
+    )
+    assert d_non_heavy.runner == "ubuntu-latest"
+
+
 def test_explicit_runner_override() -> None:
     assert ci_runner_selector.select_runner(requested="ubuntu-latest", is_private=True).runner == "ubuntu-latest"
     assert ci_runner_selector.select_runner(requested="self-hosted", is_private=False).runner == ["self-hosted", "linux"]

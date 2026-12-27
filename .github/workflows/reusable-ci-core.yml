@@ -95,6 +95,22 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", INPUT_RUNNER: "${{ inputs.runner || 'auto' }}", REPO_PRIVATE: "${{ github.event.repository.private == true && 'true' || 'false' }}", USE_GITHUB_RUNNERS: "${{ vars.USE_GITHUB_RUNNERS }}", FORCE_SELF_HOSTED_RUNNER: "${{ vars.FORCE_SELF_HOSTED_RUNNER }}", USE_SELF_HOSTED_RUNNERS: "${{ vars.USE_SELF_HOSTED_RUNNERS }}", RUNNER_ROUTING_V2: "${{ vars.RUNNER_ROUTING_V2 }}" }
         run: PYTHONPATH=/tmp/faserf-tpl-scripts python3 /tmp/faserf-tpl-scripts/ci_runner_selector.py --repo "$GITHUB_REPOSITORY" --requested "$INPUT_RUNNER"
 
+  ha-validate:
+    name: HA Integration Validation (Hassfest + HACS)
+    needs: [detect]
+    if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short'
+    timeout-minutes: 10
+    runs-on: ${{ fromJSON(needs.detect.outputs.runner_json) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 1 }
+      - name: Hassfest Validation
+        uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
+      - name: HACS Validation
+        if: github.event.repository.private != true
+        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
+        with: { category: integration }
+
   backend:
     name: Backend & API (${{ needs.detect.outputs.archetype }} · ${{ needs.detect.outputs.tier }})
     needs: [detect]
@@ -105,16 +121,7 @@ jobs:
     runs-on: ${{ fromJSON(needs.detect.outputs.heavy_runner_json) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 1
-      - name: Hassfest Validation
-        if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short'
-        uses: home-assistant/actions/hassfest@9e9565e68f5a70d874202871f4c4064d23814235 # master
-      - name: HACS Validation
-        if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short' && github.event.repository.private != true
-        uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main
-        with:
-          category: integration
+        with: { fetch-depth: 1 }
       - name: Setup Python (${{ inputs.python_version }} with 3.14 fallback)
         id: setup-py-primary
         if: needs.detect.outputs.is_python == 'true'

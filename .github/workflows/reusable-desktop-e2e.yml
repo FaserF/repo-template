@@ -47,6 +47,10 @@ on:
         description: "Optional docker-compose file for Linux E2E fixtures"
         type: string
         default: ""
+      hub_image:
+        description: "Optional pre-built Hub container image URI (skips rebuilding Dockerfile in compose)"
+        type: string
+        default: ""
       run_windows:
         description: "Run Windows installer + faserf-ctl E2E job"
         type: boolean
@@ -283,9 +287,16 @@ jobs:
         if: ${{ inputs.docker_compose_file != '' }}
         env:
           COMPOSE_FILE: ${{ inputs.docker_compose_file }}
+          HUB_IMAGE: ${{ inputs.hub_image }}
         run: |
           if [ -f "$COMPOSE_FILE" ]; then
-            docker compose -f "$COMPOSE_FILE" up -d --wait
+            if [ -n "$HUB_IMAGE" ]; then
+              export CEVLON_HUB_IMAGE="$HUB_IMAGE"
+              docker compose -f "$COMPOSE_FILE" pull || true
+              docker compose -f "$COMPOSE_FILE" up -d --no-build --wait
+            else
+              docker compose -f "$COMPOSE_FILE" up -d --wait
+            fi
           else
             echo "::warning::Docker compose file '$COMPOSE_FILE' not found; running without fixtures."
           fi

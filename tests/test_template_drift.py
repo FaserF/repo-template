@@ -57,6 +57,45 @@ def test_detects_and_reverts_template_drift(tmp_path: Path) -> None:
         assert "template_drift/" in commit_call[-1]
 
 
+def test_check_mode_never_mutates_repo_root(tmp_path: Path) -> None:
+    repo = tmp_path / "caller"
+    tpl_root = tmp_path / "tpl"
+    repo.mkdir()
+    (tpl_root / "scripts").mkdir(parents=True)
+    marker = repo / "managed.txt"
+    marker.write_text("original", encoding="utf-8")
+    (tpl_root / "scripts" / "fleet_template_sync.py").write_text(
+        "import argparse, pathlib\n"
+        "p = argparse.ArgumentParser()\n"
+        "p.add_argument('--local', action='store_true')\n"
+        "p.add_argument('--repo-path')\n"
+        "p.add_argument('--repos')\n"
+        "p.add_argument('--apply', action='store_true')\n"
+        "a = p.parse_args()\n"
+        "pathlib.Path(a.repo_path, 'managed.txt').write_text('mutated', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    import subprocess
+
+    orig_run = subprocess.run
+
+    def fake_run(cmd, *args, **kwargs):
+        if cmd[:2] == ["git", "-C"] and "status" in cmd:
+            return mock.Mock(returncode=0, stdout=" M managed.txt\n")
+        return orig_run(cmd, *args, **kwargs)
+
+    with mock.patch("scripts.check_template_drift.subprocess.run", side_effect=fake_run):
+        had_drift, changed = check_and_revert_drift(
+            repo_root=repo,
+            template_root=tpl_root,
+            repo_full_name="FaserF/caller",
+            auto_revert=False,
+        )
+    assert had_drift is True
+    assert changed == ["managed.txt"]
+    assert marker.read_text(encoding="utf-8") == "original"
+
+
 def test_policy_drift_detects_all_v6_violations(tmp_path: Path) -> None:
     gh = tmp_path / ".github"
     wf = gh / "workflows"

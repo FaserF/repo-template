@@ -77,6 +77,26 @@ class CiGithubOpsTests(unittest.TestCase):
         self.assertEqual(kwargs["method"], "POST")
         self.assertEqual(kwargs["body"]["event_type"], "catalog-sync")
 
+    def test_check_ci_green_on_sha_returns_match_or_false(self) -> None:
+        with patch.object(
+            ci_github_ops,
+            "github_request",
+            return_value={
+                "workflow_runs": [
+                    {"id": 101, "run_number": 42, "conclusion": "failure", "event": "push"},
+                    {"id": 202, "run_number": 43, "conclusion": "success", "event": "push"},
+                ]
+            },
+        ):
+            res = ci_github_ops.check_ci_green_on_sha("o/r", "abc123", token="tok")
+        self.assertTrue(res["green"])
+        self.assertEqual(res["run_id"], 202)
+        self.assertEqual(res["run_number"], 43)
+
+        with patch.object(ci_github_ops, "github_request", return_value={"workflow_runs": []}):
+            res2 = ci_github_ops.check_ci_green_on_sha("o/r", "abc123", token="tok")
+        self.assertFalse(res2["green"])
+
 
 if __name__ == "__main__":
     unittest.main()

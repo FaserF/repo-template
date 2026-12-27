@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Skip duplicate Hermes GitHub Actions bot run
-        run: echo "::notice::dispatch_mode=sentinel: interactive commands are handled centrally by HA Sentinel + AGY Scrum."
+        run: 'echo "::notice::dispatch_mode=sentinel: interactive commands are handled centrally by HA Sentinel + AGY Scrum."'
 
   interactive-bot:
     name: Hermes Interactive Bot
