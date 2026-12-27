@@ -158,6 +158,8 @@ jobs:
 
       - name: Load Central Release Helpers
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 -c "import yaml" 2>/dev/null || pip install pyyaml --quiet
           if [ -f app-identity.json ]; then
