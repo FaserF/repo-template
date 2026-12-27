@@ -60,7 +60,7 @@ object Android18StyleBuilder {
     fun resolveDefaultSmallIcon(context: Context): Int {
         val res = context.resources
         val pkg = context.packageName
-        for (name in arrayOf("flick_notification", "ic_notification", "ic_stat_notification")) {
+        for (name in arrayOf("ic_stat_cevlon", "ic_stat_notification", "flick_notification", "ic_notification")) {
             val id = res.getIdentifier(name, "drawable", pkg)
             if (id != 0) return id
         }

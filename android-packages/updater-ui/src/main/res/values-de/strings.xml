@@ -110,4 +110,7 @@
     <string name="update_action_release_url">Release-URL</string>
     <string name="update_action_clear_skip">Überspringen aufheben</string>
     <string name="update_action_refresh">Aktualisieren</string>
+    <string name="update_release_stats_heading">Release-Infos &amp; Statistiken</string>
+    <string name="update_release_stats_count">%1$d Kennzahlen</string>
+    <string name="update_sheet_swipe_dismiss">Zum Schließen nach unten wischen</string>
 </resources>

@@ -251,7 +251,7 @@ fun FaserfVirtualAppShell(
         }
         val config = LocalConfiguration.current
         val hasTabs = tabs.size >= 2 && onSelectTab != null
-        val useTvTopBar = isTv && useTvTopPillBar && hasTabs && !preferScrollableTabs
+        val useTvTopBar = isTv && hasTabs && !preferScrollableTabs && !useLegacySidebar
         val useScrollablePills = hasTabs && preferScrollableTabs
         val useSidebar = useLegacySidebar && !useTvTopBar && !useScrollablePills && (isTv || config.screenWidthDp >= 720) && hasTabs
         val useScrollablePhoneBar = !isTv && !useSidebar && !useScrollablePills && hasTabs &&

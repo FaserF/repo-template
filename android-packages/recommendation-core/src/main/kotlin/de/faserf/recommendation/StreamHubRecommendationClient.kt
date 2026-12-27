@@ -242,8 +242,13 @@ class StreamHubRecommendationClient(
             ?: throw IllegalArgumentException("Invalid StreamHub base URL")
 
     private fun applyToken(builder: Request.Builder, apiToken: String?): Request.Builder {
-        if (!apiToken.isNullOrBlank()) {
-            builder.header("X-Emby-Token", apiToken.trim())
+        val clean = apiToken?.trim().orEmpty()
+        if (clean.isNotEmpty()) {
+            builder.header("X-Emby-Token", clean)
+            builder.header(
+                "Authorization",
+                "MediaBrowser Client=\"Cevlon\", Device=\"Cevlon\", DeviceId=\"cevlon-streamhub\", Version=\"1.0\", Token=\"$clean\"",
+            )
         }
         return builder
     }

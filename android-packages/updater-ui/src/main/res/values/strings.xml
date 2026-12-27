@@ -110,4 +110,7 @@
     <string name="update_action_release_url">Release URL</string>
     <string name="update_action_clear_skip">Clear Skip</string>
     <string name="update_action_refresh">Refresh</string>
+    <string name="update_release_stats_heading">Release info &amp; statistics</string>
+    <string name="update_release_stats_count">%1$d metrics</string>
+    <string name="update_sheet_swipe_dismiss">Swipe down to dismiss</string>
 </resources>

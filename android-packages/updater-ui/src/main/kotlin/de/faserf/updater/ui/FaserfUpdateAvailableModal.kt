@@ -83,15 +83,14 @@ fun FaserfUpdateAvailableModal(
     }
 
     val scheme = MaterialTheme.colorScheme
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(scheme.scrim)
-            .focusProperties { canFocus = false }
-            .then(if (!isTv) Modifier.clickable(enabled = !isBusy, onClick = onDismissLater) else Modifier),
-        contentAlignment = if (isTv) Alignment.Center else Alignment.BottomCenter,
-    ) {
-        if (isTv) {
+    if (isTv) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(scheme.scrim)
+                .focusProperties { canFocus = false },
+            contentAlignment = Alignment.Center,
+        ) {
             Surface(
                 shape = RoundedCornerShape(30.dp),
                 color = FaserfDarkColors.Surface.copy(alpha = 0.94f),
@@ -145,65 +144,50 @@ fun FaserfUpdateAvailableModal(
                     }
                 }
             }
-        } else {
-            Surface(
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = scheme.surfaceContainerLow,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(top = 48.dp)
-                    .heightIn(max = 720.dp)
-                    .clickable(enabled = false) {},
-            ) {
-                Column(
+        }
+    } else {
+        FaserfUpdateBottomSheet(
+            canDismiss = !isBusy,
+            onDismiss = onDismissLater,
+            modifier = modifier,
+            topPeekPadding = 56.dp,
+            maxHeight = 720.dp,
+            headerContent = {
+                UpdateModalHeader(model.currentVersion, targetVersion, isTv = false)
+                UpdateMetadataChips(model, formattedDate, isTv = false)
+                if (model.fleetPendingCount > 0) {
+                    FleetPendingBanner(model.fleetPendingCount, isTv = false, onClick = onOpenFleetUpdates)
+                }
+                model.statusMessage?.takeIf { it.isNotBlank() }?.let { msg ->
+                    Text(msg, style = MaterialTheme.typography.bodySmall, color = scheme.error)
+                }
+            },
+            scrollContent = {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                        .heightIn(min = 120.dp, max = 360.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(scheme.surfaceContainer)
+                        .padding(14.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(38.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(scheme.onSurfaceVariant.copy(alpha = 0.4f)),
-                    )
-                    UpdateModalHeader(model.currentVersion, targetVersion, isTv = false)
-                    UpdateMetadataChips(model, formattedDate, isTv = false)
-                    if (model.fleetPendingCount > 0) {
-                        FleetPendingBanner(model.fleetPendingCount, isTv = false, onClick = onOpenFleetUpdates)
-                    }
-                    model.statusMessage?.takeIf { it.isNotBlank() }?.let { msg ->
-                        Text(msg, style = MaterialTheme.typography.bodySmall, color = scheme.error)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .heightIn(min = 120.dp, max = 320.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(scheme.surfaceContainer)
-                            .padding(14.dp),
-                    ) {
-                        UpdateModalBodyContent(model, parsedEntries, isTv = false)
-                    }
-                    UpdateModalActions(
-                        model = model,
-                        isTv = false,
-                        primaryFocus = primaryFocus,
-                        onUpdateNow = onUpdateNow,
-                        onInstallNow = onInstallNow,
-                        onCancel = onCancel,
-                        onRequestPermission = onRequestPermission,
-                        onMoreDetails = onMoreDetails,
-                        onDismissLater = onDismissLater,
-                        onIgnoreVersion = onIgnoreVersion,
-                    )
+                    UpdateModalBodyContent(model, parsedEntries, isTv = false)
                 }
-            }
-        }
+            },
+            footerContent = {
+                UpdateModalActions(
+                    model = model,
+                    isTv = false,
+                    primaryFocus = primaryFocus,
+                    onUpdateNow = onUpdateNow,
+                    onInstallNow = onInstallNow,
+                    onCancel = onCancel,
+                    onRequestPermission = onRequestPermission,
+                    onMoreDetails = onMoreDetails,
+                    onDismissLater = onDismissLater,
+                    onIgnoreVersion = onIgnoreVersion,
+                )
+            },
+        )
     }
 }

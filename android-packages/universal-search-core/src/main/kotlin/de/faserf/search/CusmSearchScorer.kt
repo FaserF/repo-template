@@ -55,31 +55,95 @@ object CusmSearchScorer {
 
         if (normDesc.contains(original)) score += 200
 
-        // Multi-word & alias keyword token scoring
+        // Multi-word, bilingual synonym & typo-tolerant alias keyword token scoring
         val words = original.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val labelTokens = TOKEN_SPLIT.split(normLabel).filter { it.isNotEmpty() }
         val keywordTokens = TOKEN_SPLIT.split(normKeywords).filter { it.isNotEmpty() }
         for (word in words) {
-            score += when {
-                normLabel == word -> 100
-                normLabel.startsWith(word) -> 50
-                normLabel.contains(word) -> 30
-                else -> 0
+            val variants = expandTokenSynonyms(word)
+            for (v in variants) {
+                val boost = if (v == word) 1.0 else 0.7
+                score += (when {
+                    normLabel == v -> 100
+                    normLabel.startsWith(v) -> 50
+                    normLabel.contains(v) -> 30
+                    else -> 0
+                } * boost).toInt()
+                var matchedKw = false
+                for (token in keywordTokens) {
+                    val delta = when {
+                        token == v -> { matchedKw = true; 40 }
+                        token.startsWith(v) -> { matchedKw = true; 25 }
+                        v.startsWith(token) -> { matchedKw = true; 20 }
+                        token.contains(v) -> { matchedKw = true; 15 }
+                        v.contains(token) -> { matchedKw = true; 10 }
+                        else -> 0
+                    }
+                    score += (delta * boost).toInt()
+                }
+                if (!matchedKw && normKeywords.contains(v)) score += (10 * boost).toInt()
             }
-            var matchedKw = false
-            for (token in keywordTokens) {
-                when {
-                    token == word -> { score += 40; matchedKw = true }
-                    token.startsWith(word) -> { score += 25; matchedKw = true }
-                    word.startsWith(token) -> { score += 20; matchedKw = true }
-                    token.contains(word) -> { score += 15; matchedKw = true }
-                    word.contains(token) -> { score += 10; matchedKw = true }
+            if (word.length >= 4 && score == 0) {
+                val maxDist = if (word.length >= 7) 2 else 1
+                if (labelTokens.any { it.length >= 3 && boundedEditDistance(word, it, maxDist) <= maxDist }) {
+                    score += 120
+                } else if (keywordTokens.any { it.length >= 4 && boundedEditDistance(word, it, 1) <= 1 }) {
+                    score += 35
                 }
             }
-            if (!matchedKw && normKeywords.contains(word)) score += 10
         }
         return score
     }
 
+    private val SYNONYMS: Map<String, List<String>> = mapOf(
+        "licht" to listOf("light", "lamp", "lampe", "stehlampe"),
+        "light" to listOf("licht", "lamp", "lampe"),
+        "lights" to listOf("licht", "lamp", "lampe"),
+        "lampe" to listOf("light", "licht", "lamp"),
+        "einstellungen" to listOf("settings", "config", "preferences"),
+        "settings" to listOf("einstellungen", "config", "optionen"),
+        "filme" to listOf("movies", "film", "cinema", "jellyfin"),
+        "movies" to listOf("filme", "film", "cinema"),
+        "serie" to listOf("series", "show", "tv"),
+        "serien" to listOf("series", "shows", "tv"),
+        "musik" to listOf("music", "song", "album", "spotify"),
+        "music" to listOf("musik", "song", "album"),
+        "wetter" to listOf("weather", "forecast"),
+        "weather" to listOf("wetter", "forecast"),
+        "heizung" to listOf("climate", "thermostat", "heating"),
+        "fernseher" to listOf("tv", "television", "remote"),
+    )
+
     fun isSmartModeActive(totalInteractions: Int): Boolean =
         totalInteractions >= LEARNING_THRESHOLD
+
+    /** Expands a single normalized query token with bilingual DE/EN synonyms for smarter search. */
+    fun expandTokenSynonyms(token: String): List<String> {
+        val norm = token.trim().lowercase(Locale.ROOT)
+        if (norm.isEmpty()) return emptyList()
+        return buildList {
+            add(norm)
+            SYNONYMS[norm]?.let(::addAll)
+        }.distinct()
+    }
+
+    /** Bounded Levenshtein distance for typo-tolerant matching (returns maxDist+1 when exceeded). */
+    fun boundedEditDistance(a: String, b: String, maxDist: Int = 2): Int {
+        if (a == b) return 0
+        if (kotlin.math.abs(a.length - b.length) > maxDist) return maxDist + 1
+        var prev = IntArray(b.length + 1) { it }
+        var curr = IntArray(b.length + 1)
+        for (i in 1..a.length) {
+            curr[0] = i
+            var rowMin = curr[0]
+            for (j in 1..b.length) {
+                val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                curr[j] = minOf(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost)
+                if (curr[j] < rowMin) rowMin = curr[j]
+            }
+            if (rowMin > maxDist) return maxDist + 1
+            val tmp = prev; prev = curr; curr = tmp
+        }
+        return prev[b.length]
+    }
 }

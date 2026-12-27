@@ -24,9 +24,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -233,7 +235,9 @@ fun ChangelogReleaseRow(
 
             ListRowFold(visible = expanded) {
                 Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    entry.alerts.forEach { alert -> ChangelogAlertBanner(alert) }
                     entry.sections.forEach { section -> ChangelogSectionCard(section) }
+                    if (entry.stats.isNotEmpty()) ChangelogStatsCard(entry.stats)
                 }
             }
         }
@@ -374,6 +378,8 @@ private fun sectionVisual(kind: ChangelogSection.Kind): Pair<ImageVector, Color>
     ChangelogSection.Kind.FEATURES -> Icons.Rounded.AutoAwesome to Color(0xFF60A5FA)
     ChangelogSection.Kind.FIXES -> Icons.Rounded.BugReport to Color(0xFF34D399)
     ChangelogSection.Kind.PERFORMANCE -> Icons.Rounded.Speed to Color(0xFFFBBF24)
+    ChangelogSection.Kind.CI_CD -> Icons.Rounded.Sync to Color(0xFF38BDF8)
+    ChangelogSection.Kind.MAINTENANCE -> Icons.Rounded.Construction to Color(0xFF94A3B8)
     ChangelogSection.Kind.IMPROVEMENTS, ChangelogSection.Kind.APP_SUPPORT, ChangelogSection.Kind.OTHER ->
         Icons.Rounded.Build to Color(0xFFA78BFA)
 }

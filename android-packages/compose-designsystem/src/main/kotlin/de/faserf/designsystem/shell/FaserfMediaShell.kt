@@ -4,6 +4,7 @@ package de.faserf.designsystem.shell
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -161,19 +162,13 @@ fun FaserfMediaShell(
     )
 
     if (showSourceSheet && onSelectSource != null && sources.isNotEmpty()) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val colorScheme = MaterialTheme.colorScheme
-        ModalBottomSheet(
-            onDismissRequest = { showSourceSheet = false },
-            sheetState = sheetState,
-            containerColor = colorScheme.surfaceContainer,
-            contentColor = colorScheme.onSurface,
-        ) {
+        val sourceListContent: @Composable () -> Unit = {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp),
+                    .padding(top = if (isTv) 20.dp else 0.dp, bottom = if (isTv) 20.dp else 28.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
@@ -242,6 +237,28 @@ fun FaserfMediaShell(
                         }
                     }
                 }
+            }
+        }
+        if (isTv) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { showSourceSheet = false }) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = colorScheme.surfaceContainer,
+                    contentColor = colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().border(1.dp, colorScheme.outlineVariant.copy(alpha = 0.35f), RoundedCornerShape(24.dp)),
+                ) {
+                    sourceListContent()
+                }
+            }
+        } else {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showSourceSheet = false },
+                sheetState = sheetState,
+                containerColor = colorScheme.surfaceContainer,
+                contentColor = colorScheme.onSurface,
+            ) {
+                sourceListContent()
             }
         }
     }

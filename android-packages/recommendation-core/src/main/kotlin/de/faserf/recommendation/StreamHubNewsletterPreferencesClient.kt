@@ -38,9 +38,14 @@ class StreamHubNewsletterPreferencesClient(
         runCatching {
             val endpoint = "${baseUrl.trim().trimEnd('/')}/StreamHub/Newsletter/Me".toHttpUrlOrNull()
                 ?: throw IllegalArgumentException("Invalid StreamHub base URL")
+            val cleanToken = apiToken.trim()
             val req = Request.Builder()
                 .url(endpoint)
-                .header("X-Emby-Token", apiToken.trim())
+                .header("X-Emby-Token", cleanToken)
+                .header(
+                    "Authorization",
+                    "MediaBrowser Client=\"Cevlon\", Device=\"Cevlon\", DeviceId=\"cevlon-streamhub\", Version=\"1.0\", Token=\"$cleanToken\"",
+                )
                 .get()
                 .build()
             httpClient.newCall(req).execute().use { resp ->
@@ -70,9 +75,14 @@ class StreamHubNewsletterPreferencesClient(
                 if (!prefs.language.isNullOrBlank()) put("language", prefs.language.trim()) else put("language", JSONObject.NULL)
                 if (!prefs.emailOverride.isNullOrBlank()) put("emailOverride", prefs.emailOverride.trim()) else put("emailOverride", JSONObject.NULL)
             }
+            val cleanToken = apiToken.trim()
             val req = Request.Builder()
                 .url(endpoint)
-                .header("X-Emby-Token", apiToken.trim())
+                .header("X-Emby-Token", cleanToken)
+                .header(
+                    "Authorization",
+                    "MediaBrowser Client=\"Cevlon\", Device=\"Cevlon\", DeviceId=\"cevlon-streamhub\", Version=\"1.0\", Token=\"$cleanToken\"",
+                )
                 .put(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
                 .build()
             httpClient.newCall(req).execute().use { resp ->

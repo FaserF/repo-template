@@ -325,7 +325,7 @@ class JellyfinUpdateProvider(
     private fun Request.Builder.applyAuth(apiKey: String): Request.Builder {
         val token = apiKey.trim()
         return header("X-Emby-Token", token)
-            .header("Authorization", "MediaBrowser Token=\"$token\"")
+            .header("Authorization", "MediaBrowser Client=\"Cevlon\", Device=\"Cevlon\", DeviceId=\"cevlon-updater\", Version=\"1.0\", Token=\"$token\"")
             .header("Accept", "application/json")
     }
 

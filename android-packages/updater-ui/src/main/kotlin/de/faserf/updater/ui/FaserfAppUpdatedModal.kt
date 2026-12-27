@@ -96,15 +96,14 @@ fun FaserfAppUpdatedModal(
     val formattedDate = remember(releaseDate) { formatIsoReleaseDate(releaseDate) }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xB8030712))
-            .focusProperties { canFocus = false }
-            .then(if (!isTv) Modifier.clickable(onClick = onDismiss) else Modifier),
-        contentAlignment = if (isTv) Alignment.Center else Alignment.BottomCenter,
-    ) {
-        if (isTv) {
+    if (isTv) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color(0xB8030712))
+                .focusProperties { canFocus = false },
+            contentAlignment = Alignment.Center,
+        ) {
             Surface(
                 shape = RoundedCornerShape(30.dp),
                 color = Color(0xEC0F172A),
@@ -169,71 +168,55 @@ fun FaserfAppUpdatedModal(
                     }
                 }
             }
-        } else {
-            Surface(
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(top = 40.dp)
-                    .heightIn(max = 760.dp)
-                    .clickable(enabled = false) {},
-            ) {
+        }
+    } else {
+        FaserfUpdateBottomSheet(
+            canDismiss = true,
+            onDismiss = onDismiss,
+            modifier = modifier,
+            topPeekPadding = 56.dp,
+            maxHeight = 760.dp,
+            headerContent = {
+                UpdatedModalHeader(previousVersion, currentVersion, formattedDate, isTv = false)
+            },
+            scrollContent = {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(38.dp)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+                    ChangelogSectionBody(previousVersion, currentVersion, changelogEntries, fallbackSummary, expanded, isTv = false)
+                    PermissionDeltaSection(
+                        deltaReport = deltaReport,
+                        packageName = packageName,
+                        isTv = false,
+                        onGrantPermission = onGrantPermission,
+                        onAutoGrantAll = onAutoGrantAll,
+                        autoGrantBusy = autoGrantBusy,
+                        autoGrantStatus = autoGrantStatus,
+                        accessibilityComponent = accessibilityComponent,
+                        notificationListenerComponent = notificationListenerComponent,
                     )
-                    UpdatedModalHeader(previousVersion, currentVersion, formattedDate, isTv = false)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                }
+            },
+            footerContent = {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onMoreDetails,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
-                        ChangelogSectionBody(previousVersion, currentVersion, changelogEntries, fallbackSummary, expanded, isTv = false)
-                        PermissionDeltaSection(
-                            deltaReport = deltaReport,
-                            packageName = packageName,
-                            isTv = false,
-                            onGrantPermission = onGrantPermission,
-                            onAutoGrantAll = onAutoGrantAll,
-                            autoGrantBusy = autoGrantBusy,
-                            autoGrantStatus = autoGrantStatus,
-                            accessibilityComponent = accessibilityComponent,
-                            notificationListenerComponent = notificationListenerComponent,
-                        )
+                        Text(stringResource(R.string.update_modal_more_details))
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = onMoreDetails,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.update_modal_more_details))
-                        }
-                        Button(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Text(stringResource(R.string.update_modal_continue), fontWeight = FontWeight.Bold)
-                        }
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(R.string.update_modal_continue), fontWeight = FontWeight.Bold)
                     }
                 }
-            }
-        }
+            },
+        )
     }
 }
 
