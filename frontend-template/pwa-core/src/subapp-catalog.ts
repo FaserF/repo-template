@@ -262,15 +262,6 @@ export const VIRTUAL_SUBAPP_APPS: readonly VirtualSubAppSpec[] = [
     shareTargetMimeTypes: [],
   },
   {
-    id: "gameseerr", virtualPackage: "de.faserf.virtual.hermes.gameseerr", title: "GameSeerr", shortTitle: "GameSeerr",
-    subtitle: "Discover PC/Switch games & 1-tap requests", category: "HERMES_LIFESTYLE", iconKey: "gameseerr",
-    accentColorHex: "#DB2777", backgroundColorHex: "#1D0712", pwaSubdomainSlug: "gameseerr",
-    webRoute: "hermes", webTab: "gameseerr", hasSystemAlias: false, supportsPhone: true, supportsTv: true, supportsOffline: false,
-    notificationChannel: nc("gameseerr", "group_vapp_hermes", "default"),
-    shortcuts: [sc("gameseerr_discover", "Discover", "faserf-app://gameseerr")],
-    shareTargetMimeTypes: [],
-  },
-  {
     id: "shop_studio", virtualPackage: "de.faserf.virtual.hermes.shop", title: "Shop Studio", shortTitle: "Shop",
     subtitle: "Digital product drafts & publish queue", category: "HERMES_LIFESTYLE", iconKey: "shop_studio",
     accentColorHex: "#EA580C", backgroundColorHex: "#1D0D05", pwaSubdomainSlug: "shop",
@@ -297,18 +288,23 @@ export const VIRTUAL_SUBAPP_APPS: readonly VirtualSubAppSpec[] = [
     shortcuts: [sc("pwa_manager", "Manage Web Apps", "faserf-app://pwa_host")],
     shareTargetMimeTypes: [],
   },
+  {
+    id: "nexscore", virtualPackage: "de.faserf.virtual.nexscore", title: "NexScore", shortTitle: "NexScore",
+    subtitle: "Games, couch boards, party decks, discovery & career", category: "CORE", iconKey: "nexscore",
+    accentColorHex: "#7C3AED", backgroundColorHex: "#051A0E", pwaSubdomainSlug: "nexscore",
+    webRoute: "nexscore", webTab: null, hasSystemAlias: true, supportsPhone: true, supportsTv: true, supportsOffline: true,
+    notificationChannel: nc("nexscore", "group_vapp_hermes", "default", true, false, true),
+    shortcuts: [
+      sc("nexscore_arcade", "Arcade & Boards", "faserf-app://nexscore?tab=arcade"),
+      sc("nexscore_couch", "Couch Party", "faserf-app://nexscore?tab=couch"),
+      sc("nexscore_discover", "Discover", "faserf-app://nexscore?tab=discover"),
+      sc("nexscore_career", "Career & Quests", "faserf-app://nexscore?tab=career"),
+    ],
+    shareTargetMimeTypes: [],
+  },
 ];
 
 export const PLUGIN_SUBAPP_APPS: readonly VirtualSubAppSpec[] = [
-  {
-    id: "nexscore", virtualPackage: "de.faserf.virtual.nexscore", title: "NexScore", shortTitle: "NexScore",
-    subtitle: "Live scoreboards, game rooms & digital decks", category: "PLUGIN", iconKey: "nexscore",
-    accentColorHex: "#03A14A", backgroundColorHex: "#051A0E", pwaSubdomainSlug: "nexscore",
-    webRoute: "nexscore", webTab: null, hasSystemAlias: false, supportsPhone: true, supportsTv: true, supportsOffline: true,
-    notificationChannel: nc("nexscore", "group_vapp_hermes", "default"),
-    shortcuts: [sc("nexscore_open", "Scoreboard", "faserf-app://nexscore")],
-    shareTargetMimeTypes: [],
-  },
   {
     id: "switchcraft", virtualPackage: "de.faserf.virtual.switchcraft", title: "SwitchCraft", shortTitle: "SwitchCraft",
     subtitle: "Silent installer packaging, WinGet & Intune tools", category: "PLUGIN", iconKey: "switchcraft",
@@ -338,14 +334,23 @@ export const ALL_SUBAPP_SPECS: readonly VirtualSubAppSpec[] = [
   ...PLUGIN_SUBAPP_APPS,
 ];
 
+const LEGACY_SUBAPP_ALIASES: Record<string, string> = {
+  gameseerr: "nexscore",
+  game_seerr: "nexscore",
+  games: "nexscore",
+  games_hub: "nexscore",
+};
+
 export function findSubAppById(id: string | null | undefined): VirtualSubAppSpec | null {
   if (!id) return null;
   const clean = id.trim().toLowerCase();
-  return ALL_SUBAPP_SPECS.find((a) => a.id === clean) ?? null;
+  const canonical = LEGACY_SUBAPP_ALIASES[clean] ?? clean;
+  return ALL_SUBAPP_SPECS.find((a) => a.id === canonical) ?? null;
 }
 
 export function findSubAppBySlug(slug: string | null | undefined): VirtualSubAppSpec | null {
   if (!slug) return null;
   const clean = slug.trim().toLowerCase();
-  return ALL_SUBAPP_SPECS.find((a) => a.pwaSubdomainSlug.toLowerCase() === clean) ?? null;
+  const canonical = LEGACY_SUBAPP_ALIASES[clean] ?? clean;
+  return ALL_SUBAPP_SPECS.find((a) => a.pwaSubdomainSlug.toLowerCase() === canonical) ?? null;
 }

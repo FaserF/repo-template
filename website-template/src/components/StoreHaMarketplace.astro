@@ -186,8 +186,18 @@ const uniqueArchs = [...new Set(addons.flatMap((p) => p.arch || []).filter(Boole
                 </div>
                 <div class="wt-store-card__footer">
                   <a class="wt-store-btn wt-store-btn--primary" href={p.store_href}>Details &amp; Docs</a>
-                  {p.my_ha_url && <a class="wt-store-btn" href={p.my_ha_url} target="_blank" rel="noopener">{isAddon ? "Add in HA" : "HACS"}</a>}
-                  {p.demo_href && <a class="wt-store-btn" href={p.demo_href}>YAML</a>}
+                  {isAddon ? (
+                    <>
+                      {(p.my_ha_addon_url || p.my_ha_url) && <a class="wt-store-btn" href={p.my_ha_addon_url || p.my_ha_url} target="_blank" rel="noopener">Install in HA</a>}
+                      {p.demo_href && <a class="wt-store-btn" href={p.demo_href}>YAML</a>}
+                    </>
+                  ) : (
+                    <>
+                      {p.my_ha_url && <a class="wt-store-btn" href={p.my_ha_url} target="_blank" rel="noopener">HACS</a>}
+                      {p.my_ha_config_flow_url && <a class="wt-store-btn" href={p.my_ha_config_flow_url} target="_blank" rel="noopener">Configure</a>}
+                      {p.homepage_url && <a class="wt-store-btn" href={p.homepage_url} target="_blank" rel="noopener">Docs</a>}
+                    </>
+                  )}
                 </div>
               </article>
             );

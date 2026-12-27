@@ -60,7 +60,7 @@ object VirtualAppNotificationRegistry {
         VirtualAppChannelSpec("team_agora", "Agora", "Agora", groupId = GROUP_VAPP_HERMES, accentColorArgb = 0xFF4338CA.toInt()),
         VirtualAppChannelSpec("knowledge_memory", "Memory", "Wissen & Memory", groupId = GROUP_VAPP_HERMES, importance = NotificationManager.IMPORTANCE_LOW, accentColorArgb = 0xFF0F766E.toInt()),
         VirtualAppChannelSpec("finance", "Finance", "Finanzen", groupId = GROUP_VAPP_HERMES, accentColorArgb = 0xFF15803D.toInt()),
-        VirtualAppChannelSpec("gameseerr", "GameSeerr", "GameSeerr", groupId = GROUP_VAPP_HERMES, accentColorArgb = 0xFFDB2777.toInt()),
+        VirtualAppChannelSpec("nexscore", "NexScore", "NexScore", groupId = GROUP_VAPP_HERMES, supportsLiveUpdates = true, accentColorArgb = 0xFF03A14A.toInt()),
         VirtualAppChannelSpec("shop_studio", "Shop Studio", "Shop Studio", groupId = GROUP_VAPP_HERMES, accentColorArgb = 0xFFEA580C.toInt()),
         VirtualAppChannelSpec("omnidesk", "OmniDesk", "OmniDesk", groupId = GROUP_VAPP_HERMES, importance = NotificationManager.IMPORTANCE_LOW, supportsBadge = false, accentColorArgb = 0xFF06B6D4.toInt()),
         VirtualAppChannelSpec("pwa_host", "Web Apps", "Web-Apps", groupId = GROUP_VAPP_HERMES, importance = NotificationManager.IMPORTANCE_LOW, accentColorArgb = 0xFF475569.toInt()),

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,34 @@ import { fetchHaIntegrations, inferHaCategory } from "./extract-ha-github.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SKIP_DIRS = new Set(["docs", "scripts", "demo", "tests", "node_modules", "dist", "public", "src"]);
 const MY_HA_ADDON_REPO = "https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=";
+const MY_HA_ADDON = "https://my.home-assistant.io/redirect/supervisor_addon/?addon=";
+const repoHash = (url) => crypto.createHash("sha1").update(String(url).trim()).digest("hex").slice(0, 8);
+
+function buildAddonConfigRows(cfg, trEn, trDe) {
+  const rows = buildConfigRows(cfg, trEn);
+  const schema = cfg.schema && typeof cfg.schema === "object" ? cfg.schema : {};
+  const deCfg = trDe?.configuration && typeof trDe.configuration === "object" ? trDe.configuration : {};
+  return rows.map((r) => {
+    const rawType = schema[r.key] !== undefined ? String(schema[r.key]) : r.type;
+    const deEntry = deCfg[r.key] && typeof deCfg[r.key] === "object" ? deCfg[r.key] : {};
+    return {
+      ...r,
+      required: rawType ? !rawType.trim().endsWith("?") : false,
+      ...(deEntry.name ? { de_label: String(deEntry.name) } : {}),
+      ...(deEntry.description ? { de_description: String(deEntry.description) } : {}),
+    };
+  });
+}
+
+function buildPortsRows(cfg) {
+  const ports = cfg.ports && typeof cfg.ports === "object" ? cfg.ports : {};
+  const desc = cfg.ports_description && typeof cfg.ports_description === "object" ? cfg.ports_description : {};
+  return Object.entries(ports).map(([container, host]) => ({
+    container: String(container),
+    host: host === null || host === undefined ? null : (typeof host === "number" ? host : String(host)),
+    description: desc[container] ? String(desc[container]) : "",
+  }));
+}
 
 function sanitizeText(value) {
   return String(value ?? "").replace(/\r\n/g, "\n").trim();
@@ -70,7 +99,8 @@ function extractLocalAddons(sourceDir, publicDest, basePrefix, siteUrl, storeCfg
     if (!slug) continue;
 
     const trEn = readYaml(path.join(addonDir, "translations", "en.yaml"));
-    const hasDe = fs.existsSync(path.join(addonDir, "translations", "de.yaml"));
+    const trDe = readYaml(path.join(addonDir, "translations", "de.yaml"));
+    const hasDe = Boolean(trDe);
     const stage = String(cfg.stage || "stable").toLowerCase();
     const ingress = Boolean(cfg.ingress);
     const arch = Array.isArray(cfg.arch) ? cfg.arch.map(String) : [];
@@ -89,6 +119,14 @@ function extractLocalAddons(sourceDir, publicDest, basePrefix, siteUrl, storeCfg
       ? demoBase
       : `${demoBase.startsWith(basePrefix) ? demoBase : `${basePrefix}${demoBase.startsWith("/") ? "" : "/"}${demoBase}`}`.replace(/\/+/g, "/");
     const demoHref = `${normalizedDemoBase}${encodeURIComponent(entry.name)}`;
+    const repoForStage = stage === "experimental" && edgeRepo ? edgeRepo : cleanRepo;
+    const supervisorSlug = repoForStage ? `${repoHash(repoForStage)}_${slug}` : slug;
+    const myHaAddonUrl = repoForStage
+      ? `${MY_HA_ADDON}${encodeURIComponent(supervisorSlug)}&repository_url=${encodeURIComponent(repoForStage)}`
+      : "";
+    const volumes = Array.isArray(cfg.map)
+      ? cfg.map.map((m) => (typeof m === "string" ? m : String(m?.folder || m?.type || ""))).filter(Boolean)
+      : [];
 
     addons.push({
       slug,
@@ -110,11 +148,16 @@ function extractLocalAddons(sourceDir, publicDest, basePrefix, siteUrl, storeCfg
       ingress_port: cfg.ingress_port ?? null,
       startup: String(cfg.startup || "services"),
       archived: stage === "deprecated",
-      my_ha_url: stage === "experimental" && myHaEdge ? myHaEdge : myHaStable,
+      supervisor_addon_slug: supervisorSlug,
+      my_ha_addon_url: myHaAddonUrl,
+      my_ha_repo_url: myHaStable,
+      my_ha_url: myHaAddonUrl || (stage === "experimental" && myHaEdge ? myHaEdge : myHaStable),
       my_ha_edge_url: myHaEdge,
+      ports: buildPortsRows(cfg),
+      volumes,
       demo_href: demoHref,
       platform_modes: {},
-      config_options: buildConfigRows(cfg, trEn),
+      config_options: buildAddonConfigRows(cfg, trEn, trDe),
       secrets: [],
       docs_markdown: docsMd,
       docs_html: renderMarkdownToSimpleHtml(docsMd),
@@ -129,7 +172,7 @@ function extractLocalAddons(sourceDir, publicDest, basePrefix, siteUrl, storeCfg
       edit_docs_url: cleanRepo ? `${cleanRepo}/edit/${branch}/${entry.name}/DOCS.md` : "",
       issues_url: cleanRepo ? `${cleanRepo}/issues/new?title=${encodeURIComponent(`[Add-on: ${entry.name}] `)}` : "",
       my_url: myUrl,
-      app_link: myHaStable,
+      app_link: myHaAddonUrl || myHaStable,
       icon,
       store_href: storeHref,
       docs_href: storeHref,

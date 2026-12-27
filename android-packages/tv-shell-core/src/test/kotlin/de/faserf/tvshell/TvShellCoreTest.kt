@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT
+package de.faserf.tvshell
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TvShellCoreTest {
+    @Test
+    fun `locked tv-only device always resolves to TV`() {
+        val caps = DeviceCapabilities(isLockedTvOnly = true, hasTouch = true, viewportWidthDp = 400)
+        assertEquals(ResolvedSurfaceMode.TV, UiModePolicy.resolve(AdaptiveUiMode.MOBILE, caps))
+        assertEquals(ResolvedSurfaceMode.TV, UiModePolicy.resolve(AdaptiveUiMode.DESKTOP, caps))
+        assertEquals(listOf(AdaptiveUiMode.TV), UiModePolicy.availableModes(caps))
+    }
+
+    @Test
+    fun `auto mode resolves tv, desktop, and mobile cleanly`() {
+        assertEquals(
+            ResolvedSurfaceMode.TV,
+            UiModePolicy.resolve(AdaptiveUiMode.AUTO, DeviceCapabilities(isTvOsSession = true, isDesktopOs = true)),
+        )
+        assertEquals(
+            ResolvedSurfaceMode.TV,
+            UiModePolicy.resolve(AdaptiveUiMode.AUTO, DeviceCapabilities(isDesktopOs = true, hasGamepadFocus = true, viewportWidthDp = 1280)),
+        )
+        assertEquals(
+            ResolvedSurfaceMode.DESKTOP,
+            UiModePolicy.resolve(AdaptiveUiMode.AUTO, DeviceCapabilities(isDesktopOs = true, viewportWidthDp = 1440)),
+        )
+        assertEquals(
+            ResolvedSurfaceMode.MOBILE,
+            UiModePolicy.resolve(AdaptiveUiMode.AUTO, DeviceCapabilities(hasTouch = true, viewportWidthDp = 412)),
+        )
+        assertEquals(
+            ResolvedSurfaceMode.DESKTOP,
+            UiModePolicy.resolve(AdaptiveUiMode.AUTO, DeviceCapabilities(hasTouch = true, viewportWidthDp = 1024)),
+        )
+    }
+
+    @Test
+    fun `remote action aliases parse companion and HA keys`() {
+        assertEquals(TvRemoteAction.DPAD_UP, TvRemoteAction.parse("KEY_UP"))
+        assertEquals(TvRemoteAction.SELECT, TvRemoteAction.parse("dpad_center"))
+        assertEquals(TvRemoteAction.HOME, TvRemoteAction.parse("homepage"))
+        assertEquals(TvRemoteAction.PLAY_PAUSE, TvRemoteAction.parse("media-play-pause"))
+        assertEquals(TvRemoteAction.SWITCH_TO_TV_MODE, TvRemoteAction.parse("switch_tv_mode"))
+        assertEquals(TvRemoteAction.SWITCH_TO_DESKTOP_MODE, TvRemoteAction.parse("desktop_mode"))
+        assertNull(TvRemoteAction.parse("unknown_action"))
+    }
+
+    @Test
+    fun `oobe state machine skips wired network and provisioned hub`() {
+        val initial = TvOobeState(
+            readiness = TvOobeReadiness(
+                ethernetConnected = true,
+                bootstrapProvisioned = true,
+                hubConnected = true,
+                homeAssistantConnected = true,
+            ),
+        )
+        assertTrue(initial.readiness.hasAnyRemoteInput)
+        val afterPair = initial.next()
+        assertEquals(TvOobeStep.LANGUAGE, afterPair.currentStep)
+        val afterLang = afterPair.next()
+        assertEquals(TvOobeStep.DISPLAY_AUDIO, afterLang.currentStep)
+        val finished = afterLang.next()
+        assertEquals(TvOobeStep.DONE, finished.currentStep)
+        assertTrue(finished.completed)
+        assertFalse(TvOobeState.shouldAutoBypass(forceOobe = true, alreadyCompleted = true, bootstrapSkipOobe = true))
+        assertTrue(TvOobeState.shouldAutoBypass(forceOobe = false, alreadyCompleted = false, bootstrapSkipOobe = true))
+    }
+
+    @Test
+    fun `tab localization supports english and german`() {
+        assertEquals("Movies", TvShellTab.MOVIES.localizedLabel("en"))
+        assertEquals("Filme", TvShellTab.MOVIES.localizedLabel("de-DE"))
+        assertEquals(TvShellTab.STORE, TvShellTab.fromWire("store"))
+    }
+}

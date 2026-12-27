@@ -31,13 +31,17 @@ data class SchafkopfRound(
     val baseTariffCents: Int = 10,
     val isBockRound: Boolean = false,
     val isMussSpiel: Boolean = false,
+    val jungfrauCount: Int? = null,
 ) {
     val baseTariff: Double get() = baseTariffCents / 100.0
 
     fun calculateGameValueCents(): Int {
         var value = baseTariffCents
-        if (gameType != SchafkopfGameType.SAUSPIEL && gameType != SchafkopfGameType.RAMSCH) {
-            value *= 2
+        when (gameType) {
+            SchafkopfGameType.TOUT -> value *= 4
+            SchafkopfGameType.SIE -> value *= 8
+            SchafkopfGameType.SAUSPIEL, SchafkopfGameType.RAMSCH -> Unit
+            else -> value *= 2
         }
         if (schneider) value += baseTariffCents
         if (schwarz) value += baseTariffCents
@@ -69,8 +73,8 @@ data class SchafkopfRound(
             SchafkopfGameType.RAMSCH -> {
                 val loserId = allPlayerIds.maxByOrNull { points[it] ?: 0 } ?: activePlayerId
                 val loserPoints = points[loserId] ?: 0
-                val isJungfrau = allPlayerIds.any { it != loserId && (points[it] ?: 0) == 0 }
-                val ramschValue = if (isJungfrau) gameValue * 2 else gameValue
+                val effectiveJungfrau = jungfrauCount ?: if (points.isNotEmpty() && allPlayerIds.any { it != loserId && (points[it] ?: 0) == 0 }) 1 else 0
+                val ramschValue = if (effectiveJungfrau > 0) gameValue shl effectiveJungfrau else gameValue
                 if (loserPoints > 0) {
                     payouts[loserId] = -ramschValue * 3
                     allPlayerIds.filter { it != loserId }.forEach { payouts[it] = ramschValue }

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import yaml from "js-yaml";
 import { readJson, readYaml, renderMarkdownToSimpleHtml } from "./extract-plugin-helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -87,6 +88,66 @@ function humanizeRepoName(repoName) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function parseStringsOptions(strings) {
+  const out = [];
+  if (!strings || typeof strings !== "object") return out;
+  for (const [flowKey, flowLabel] of [["config", "setup"], ["options", "options"]]) {
+    const steps = strings[flowKey]?.step;
+    if (!steps || typeof steps !== "object") continue;
+    for (const [stepName, stepObj] of Object.entries(steps)) {
+      if (!stepObj || typeof stepObj !== "object") continue;
+      const data = stepObj.data && typeof stepObj.data === "object" ? stepObj.data : {};
+      const desc = stepObj.data_description && typeof stepObj.data_description === "object" ? stepObj.data_description : {};
+      for (const [key, label] of Object.entries(data)) {
+        const lbl = typeof label === "string" ? label : (label && typeof label === "object" ? JSON.stringify(label) : String(label ?? key));
+        const dVal = desc[key];
+        const dStr = typeof dVal === "string" ? dVal : (dVal && typeof dVal === "object" ? JSON.stringify(dVal) : "");
+        out.push({
+          key: String(key),
+          label: lbl,
+          type: "",
+          default_value: null,
+          description: dStr,
+          step: String(stepName),
+          flow: flowLabel,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+function parseServicesYaml(rawText, domain) {
+  if (!rawText || !domain) return [];
+  let parsed = null;
+  try { parsed = yaml.load(rawText.replace(/^\uFEFF/, "")); } catch { return []; }
+  if (!parsed || typeof parsed !== "object") return [];
+  return Object.entries(parsed).map(([svcKey, svc]) => {
+    const info = svc && typeof svc === "object" ? svc : {};
+    const fieldsObj = info.fields && typeof info.fields === "object" ? info.fields : {};
+    const fields = Object.entries(fieldsObj).map(([fk, fv]) => {
+      const f = fv && typeof fv === "object" ? fv : {};
+      const exVal = f.example;
+      const exStr = exVal === undefined ? "" : (typeof exVal === "string" ? exVal : JSON.stringify(exVal));
+      return {
+        key: String(fk),
+        name: typeof f.name === "string" ? f.name : String(fk),
+        description: typeof f.description === "string" ? f.description : (f.description ? JSON.stringify(f.description) : ""),
+        required: Boolean(f.required),
+        example: exStr,
+      };
+    });
+    const fullService = `${domain}.${svcKey}`;
+    return {
+      service: fullService,
+      name: String(info.name || svcKey),
+      description: String(info.description || ""),
+      my_ha_url: `https://my.home-assistant.io/redirect/developer_services/?service=${encodeURIComponent(fullService)}`,
+      fields,
+    };
+  });
+}
+
 function readLocalIntegration(localDir) {
   if (!localDir || !fs.existsSync(localDir)) return null;
   const hacs = readJson(path.join(localDir, "hacs.json"));
@@ -94,16 +155,22 @@ function readLocalIntegration(localDir) {
   let manifest = null;
   let domain = "";
   let platforms = [];
+  let strings = null;
+  let servicesRaw = "";
   if (fs.existsSync(ccDir) && fs.statSync(ccDir).isDirectory()) {
     const dirs = fs.readdirSync(ccDir, { withFileTypes: true }).filter((e) => e.isDirectory());
     for (const d of dirs) {
-      const m = readJson(path.join(ccDir, d.name, "manifest.json"));
+      const compDir = path.join(ccDir, d.name);
+      const m = readJson(path.join(compDir, "manifest.json"));
       if (m) {
         manifest = m;
         domain = String(m.domain || d.name);
-        platforms = fs.readdirSync(path.join(ccDir, d.name))
+        platforms = fs.readdirSync(compDir)
           .filter((f) => f.endsWith(".py") && !f.startsWith("_"))
           .map((f) => f.replace(/\.py$/, ""));
+        strings = readJson(path.join(compDir, "strings.json")) || readJson(path.join(compDir, "translations", "en.json"));
+        const svcPath = path.join(compDir, "services.yaml");
+        if (fs.existsSync(svcPath)) servicesRaw = fs.readFileSync(svcPath, "utf-8");
         break;
       }
     }
@@ -111,7 +178,7 @@ function readLocalIntegration(localDir) {
   const readmePath = ["DOCS.md", "README.md"].map((f) => path.join(localDir, f)).find((p) => fs.existsSync(p));
   const readme = readmePath ? fs.readFileSync(readmePath, "utf-8") : "";
   const iconFile = ["icon.png", "icon.svg", "logo.png"].find((f) => fs.existsSync(path.join(localDir, f)));
-  return { hacs, manifest, domain, platforms, readme, iconPath: iconFile ? path.join(localDir, iconFile) : null };
+  return { hacs, manifest, domain, platforms, strings, servicesRaw, readme, iconPath: iconFile ? path.join(localDir, iconFile) : null };
 }
 
 async function fetchRemoteIntegration(owner, repoName, branch, headers, skipReleases = false) {
@@ -149,7 +216,16 @@ async function fetchRemoteIntegration(owner, repoName, branch, headers, skipRele
     }
   }
 
+  let compSubDir = domain;
   const docsMd = (await fetchTextSafe(`${rawBase}/DOCS.md`)) || (await fetchTextSafe(`${rawBase}/README.md`));
+  let strings = null;
+  let servicesRaw = "";
+  if (compSubDir) {
+    const stTxt = (await fetchTextSafe(`${rawBase}/custom_components/${compSubDir}/strings.json`))
+      || (await fetchTextSafe(`${rawBase}/custom_components/${compSubDir}/translations/en.json`));
+    if (stTxt) { try { strings = JSON.parse(stTxt.replace(/^\uFEFF/, "")); } catch { strings = null; } }
+    servicesRaw = await fetchTextSafe(`${rawBase}/custom_components/${compSubDir}/services.yaml`);
+  }
   const releases = skipReleases
     ? []
     : (await fetchJsonSafe(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/releases?per_page=8`, headers)) || [];
@@ -164,7 +240,7 @@ async function fetchRemoteIntegration(owner, repoName, branch, headers, skipRele
     }))
     : [];
 
-  return { hacs, manifest, domain, platforms: [], readme: docsMd, changelog, rawBase };
+  return { hacs, manifest, domain, platforms: [], strings, servicesRaw, readme: docsMd, changelog, rawBase };
 }
 
 async function mapWithConcurrency(items, limit, fn) {
@@ -238,7 +314,15 @@ export async function fetchHaIntegrations({
     const storeHref = `${basePrefix}/store/${slug}/`.replace(/\/+/g, "/");
     const storeUrl = siteUrl ? `${siteUrl.replace(/\/+$/, "")}/store/${enc}/` : storeHref;
     const repoUrl = String(repoMeta.html_url || `https://github.com/${owner}/${repoName}`).replace(/\/+$/, "");
+    const rawHomepage = String(repoMeta.homepage || "").trim();
+    const homepageUrl = /^https?:\/\/[^/\s]+/i.test(rawHomepage) ? rawHomepage : "";
     const myHaUrl = `https://my.home-assistant.io/redirect/hacs_repository/?owner=${encodeURIComponent(owner)}&repository=${encodeURIComponent(repoName)}&category=integration`;
+    const myHaConfigFlowUrl = manifest.config_flow
+      ? `https://my.home-assistant.io/redirect/config_flow_start/?domain=${encodeURIComponent(domain)}`
+      : "";
+    const myHaIntegrationUrl = `https://my.home-assistant.io/redirect/integration/?domain=${encodeURIComponent(domain)}`;
+    const configOptions = parseStringsOptions(data.strings);
+    const services = parseServicesYaml(data.servicesRaw, domain);
     const myHref = `${basePrefix}/my/?redirect=integration&slug=${enc}`.replace(/\/+/g, "/");
     const myUrl = siteUrl ? `${siteUrl.replace(/\/+$/, "")}/my/?redirect=integration&slug=${enc}` : myHref;
 
@@ -272,7 +356,12 @@ export async function fetchHaIntegrations({
       dependencies: Array.isArray(manifest.dependencies) ? manifest.dependencies.map(String) : [],
       platforms: data.platforms || [],
       topics,
+      homepage_url: homepageUrl,
       my_ha_url: myHaUrl,
+      my_ha_config_flow_url: myHaConfigFlowUrl,
+      my_ha_integration_url: myHaIntegrationUrl,
+      config_options: configOptions,
+      services,
       releases_url: `${repoUrl}/releases`,
       platform_modes: {},
       capabilities: Array.isArray(data.platforms) ? data.platforms : [],

@@ -39,8 +39,23 @@ export interface StorePluginItem {
   dependencies?: string[];
   platforms?: string[];
   topics?: string[];
+  homepage_url?: string;
+  supervisor_addon_slug?: string;
   my_ha_url?: string;
+  my_ha_addon_url?: string;
+  my_ha_repo_url?: string;
   my_ha_edge_url?: string;
+  my_ha_config_flow_url?: string;
+  my_ha_integration_url?: string;
+  ports?: Array<{ container: string; host: string | number | null; description: string }>;
+  volumes?: string[];
+  services?: Array<{
+    service: string;
+    name: string;
+    description: string;
+    my_ha_url: string;
+    fields: Array<{ key: string; name: string; description: string; required: boolean; example: string }>;
+  }>;
   demo_href?: string;
   releases_url?: string;
   platform_modes: Record<string, string>;
@@ -50,7 +65,18 @@ export interface StorePluginItem {
   capabilities?: string[];
   permissions?: string[];
   allowed_domains?: string[];
-  config_options?: Array<{ key: string; label: string; type: string; default_value: unknown; description: string }>;
+  config_options?: Array<{
+    key: string;
+    label: string;
+    type: string;
+    default_value: unknown;
+    description: string;
+    required?: boolean;
+    step?: string;
+    flow?: "setup" | "options";
+    de_label?: string;
+    de_description?: string;
+  }>;
   secrets?: Array<{ key: string; label: string; description: string }>;
   docs_markdown?: string;
   docs_html?: string;

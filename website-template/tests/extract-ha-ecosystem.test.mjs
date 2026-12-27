@@ -77,6 +77,16 @@ function createSyntheticHaFixture(tmpRoot) {
     "utf-8",
   );
   fs.writeFileSync(path.join(reposDir, "ha-openwrt", "custom_components", "openwrt", "sensor.py"), "# sensor\n", "utf-8");
+  fs.writeFileSync(
+    path.join(reposDir, "ha-openwrt", "custom_components", "openwrt", "strings.json"),
+    JSON.stringify({ config: { step: { user: { data: { host: "Host" }, data_description: { host: "Router IP" } } } } }),
+    "utf-8",
+  );
+  fs.writeFileSync(
+    path.join(reposDir, "ha-openwrt", "custom_components", "openwrt", "services.yaml"),
+    "reboot:\n  name: Reboot\n  description: Reboot router\n",
+    "utf-8",
+  );
   fs.writeFileSync(path.join(reposDir, "ha-openwrt", "README.md"), "# OpenWrt\n\nManage OpenWrt routers.\n", "utf-8");
 
   fs.mkdirSync(path.join(reposDir, "hass-valetudo", "custom_components", "valetudo"), { recursive: true });
@@ -146,7 +156,9 @@ describe("extract-ha-ecosystem unified store", () => {
       const addon = catalog.plugins.find((p) => p.slug === "shielddns");
       assert.equal(addon.item_type, "addon");
       assert.equal(addon.demo_href, "/hassio-addons/demo/?addon=shielddns");
-      assert.match(addon.my_ha_url, /supervisor_add_addon_repository/);
+      assert.match(addon.supervisor_addon_slug, /^[a-f0-9]{8}_shielddns$/);
+      assert.match(addon.my_ha_addon_url, /supervisor_addon\/\?addon=[a-f0-9]{8}_shielddns/);
+      assert.match(addon.my_ha_repo_url, /supervisor_add_addon_repository/);
       assert.match(addon.docs_html, /<h3>Setup<\/h3>/);
       assert.equal(addon.icon, "/hassio-addons/docs-assets/store/shielddns.png");
 
@@ -158,8 +170,12 @@ describe("extract-ha-ecosystem unified store", () => {
       const openwrt = catalog.plugins.find((p) => p.slug === "ha-openwrt");
       assert.equal(openwrt.hacs, true);
       assert.equal(openwrt.config_flow, true);
+      assert.match(openwrt.my_ha_config_flow_url, /config_flow_start\/\?domain=openwrt/);
+      assert.match(openwrt.my_ha_integration_url, /integration\/\?domain=openwrt/);
       assert.equal(openwrt.min_ha_version, "2025.1.0");
       assert.deepEqual(openwrt.platforms, ["sensor"]);
+      assert.ok(openwrt.config_options.some((o) => o.key === "host" && o.flow === "setup"));
+      assert.ok(openwrt.services.some((s) => s.service === "openwrt.reboot"));
 
       const ingested = await ingestWebsiteDocs({
         sourceDir,

@@ -15,7 +15,7 @@ import {
 } from "./src/index";
 
 describe("subapp-catalog parity with contracts/virtual-subapps.v1.json", () => {
-  it("matches contract 1:1 for all 25 virtual apps and 3 plugin sub-apps", () => {
+  it("matches contract 1:1 for all 25 virtual apps and 2 plugin sub-apps", () => {
     const raw = readFileSync(
       resolve(__dirname, "../../contracts/virtual-subapps.v1.json"),
       "utf-8",
@@ -26,9 +26,9 @@ describe("subapp-catalog parity with contracts/virtual-subapps.v1.json", () => {
     };
 
     expect(VIRTUAL_SUBAPP_APPS).toHaveLength(25);
-    expect(PLUGIN_SUBAPP_APPS).toHaveLength(3);
-    expect(ALL_SUBAPP_SPECS).toHaveLength(28);
-    expect(VIRTUAL_SUBAPP_APPS.filter((a) => a.hasSystemAlias)).toHaveLength(13);
+    expect(PLUGIN_SUBAPP_APPS).toHaveLength(2);
+    expect(ALL_SUBAPP_SPECS).toHaveLength(27);
+    expect(VIRTUAL_SUBAPP_APPS.filter((a) => a.hasSystemAlias)).toHaveLength(14);
 
     expect(VIRTUAL_SUBAPP_APPS.map((a) => a.id)).toEqual(contract.apps.map((a) => a.id));
     expect(VIRTUAL_SUBAPP_APPS.map((a) => a.pwaSubdomainSlug)).toEqual(

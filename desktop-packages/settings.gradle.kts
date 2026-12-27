@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "faserf-desktop-packages"
-include(":desktop-shell-core", ":desktop-windows-core", ":desktop-remote-agent")
+include(":desktop-shell-core", ":desktop-windows-core", ":desktop-linux-core", ":desktop-remote-agent")
 
 includeBuild("../android-packages") {
     dependencySubstitution {
@@ -26,5 +26,6 @@ includeBuild("../android-packages") {
         substitute(module("de.faserf:device-mesh-core")).using(project(":device-mesh-core"))
         substitute(module("de.faserf:config-backup-core")).using(project(":config-backup-core"))
         substitute(module("de.faserf:switchcraft-core")).using(project(":switchcraft-core"))
+        substitute(module("de.faserf:tv-shell-core")).using(project(":tv-shell-core"))
     }
 }

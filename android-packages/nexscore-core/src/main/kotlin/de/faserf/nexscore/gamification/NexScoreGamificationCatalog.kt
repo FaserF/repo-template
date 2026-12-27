@@ -15,6 +15,7 @@ object LeaderboardMode {
     const val SEASON = "season"
     const val RECENT_30D = "recent30d"
     const val EFFICIENCY = "efficiency"
+    const val ELO = "elo"
     const val GAME_PREFIX = "game:"
 
     fun forGame(gameId: String): String = "$GAME_PREFIX$gameId"

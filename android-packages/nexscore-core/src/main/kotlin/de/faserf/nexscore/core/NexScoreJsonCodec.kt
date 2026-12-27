@@ -21,7 +21,7 @@ object NexScoreJsonCodec {
     fun decodePlayer(json: JSONObject): Player = Player(
         id = json.getString("id"),
         name = json.getString("name"),
-        avatarColor = json.getString("avatarColor"),
+        avatarColor = json.optString("avatarColor").ifBlank { json.optString("color", "#38bdf8") },
         emoji = json.optNullableString("emoji"),
         ownerUid = json.optNullableString("ownerUid"),
         isDeleted = json.optBoolean("isDeleted", false),
@@ -76,9 +76,9 @@ object NexScoreJsonCodec {
         }
         return GameSession(
             id = json.getString("id"),
-            gameType = json.getString("gameType"),
-            startTimeIso = json.getString("startTime"),
-            endTimeIso = json.optNullableString("endTime"),
+            gameType = json.optString("gameType").ifBlank { json.optString("gameId") },
+            startTimeIso = json.optString("startTime").ifBlank { json.optString("startedAt") },
+            endTimeIso = json.optNullableString("endTime") ?: json.optNullableString("endedAt"),
             durationSeconds = json.optLong("durationSeconds", 0L),
             players = players,
             scores = scores,

@@ -1,0 +1,35 @@
+{
+    "layout": {
+        "type": "grid",
+        "rows": 2,
+        "columns": 2,
+        "items": [
+            {
+                "type": "button",
+                "label": "Home",
+                "action": "home"
+            },
+            {
+                "type": "button",
+                "label": "Settings",
+                "action": "settings"
+            },
+            {
+                "type": "button",
+                "label": "Cevlon Hub",
+                "action": "cevlon_hub"
+            },
+            {
+                "type": "button",
+                "label": "Jellyfin",
+                "action": "jellyfin"
+            }
+        ]
+    },
+    "palette": {
+        "background": "#0F172A",
+        "text": "#F8FAFC",
+        "accent": "#38BDF8",
+        "focus": "#0EA5E9"
+    }
+}

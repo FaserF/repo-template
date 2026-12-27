@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/FaserF/repo-template/main/contracts/couch-multiplayer-v1.schema.json",
+  "title": "FaserF Couch Multiplayer v1 Contract",
+  "description": "Canonical schema for Jackbox-style TV stage + smartphone guest controller rooms, room-scoped HMAC-SHA256 guest tokens, private-seat state projections, VIP-host remote controls, and cross-platform join bundles.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["roomCode", "gameId", "interactionMode", "seats", "joinBundle"],
+  "properties": {
+    "roomCode": { "type": "string", "pattern": "^[A-HJ-NP-Z2-9]{5}$" },
+    "gameId": { "type": "string", "minLength": 1 },
+    "interactionMode": { "$ref": "#/$defs/couchInteractionMode" },
+    "seats": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/couchSeatInfo" }
+    },
+    "joinBundle": { "$ref": "#/$defs/couchJoinBundle" },
+    "publicStateJson": { "type": "string" },
+    "privateSeatStateJson": { "type": "string" }
+  },
+  "$defs": {
+    "couchRole": {
+      "type": "string",
+      "enum": ["host_stage", "vip_controller", "player_seat", "spectator"]
+    },
+    "couchInteractionMode": {
+      "type": "string",
+      "enum": ["private_hand_or_move", "vip_remote_and_spectator"]
+    },
+    "couchSeatInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seatId", "displayName", "role", "connected"],
+      "properties": {
+        "seatId": { "type": "string", "minLength": 1 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "avatarColor": { "type": "string" },
+        "emoji": { "type": "string" },
+        "role": { "$ref": "#/$defs/couchRole" },
+        "connected": { "type": "boolean" }
+      }
+    },
+    "couchJoinBundle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roomCode", "webControllerUrl", "nativeAppDeepLink", "latestAndroidApkUrl", "expiresEpochSec"],
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[A-HJ-NP-Z2-9]{5}$" },
+        "webControllerUrl": { "type": "string", "format": "uri" },
+        "nativeAppDeepLink": { "type": "string" },
+        "latestAndroidApkUrl": { "type": "string", "format": "uri" },
+        "expiresEpochSec": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "scopedGuestTokenClaims": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "roomCode", "expiresEpochSec", "roleScope", "nonce"],
+      "properties": {
+        "version": { "const": "v1" },
+        "roomCode": { "type": "string", "pattern": "^[A-HJ-NP-Z2-9]{5}$" },
+        "expiresEpochSec": { "type": "integer", "minimum": 0 },
+        "roleScope": { "$ref": "#/$defs/couchRole" },
+        "nonce": { "type": "string", "minLength": 4 }
+      }
+    },
+    "couchActionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roomCode", "seatId", "actionType", "payload"],
+      "properties": {
+        "roomCode": { "type": "string", "pattern": "^[A-HJ-NP-Z2-9]{5}$" },
+        "seatId": { "type": "string", "minLength": 1 },
+        "actionType": { "type": "string", "minLength": 1 },
+        "payload": { "type": "object" }
+      }
+    }
+  }
+}

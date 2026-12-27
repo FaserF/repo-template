@@ -26,6 +26,7 @@ object VirtualAppRegistry {
     const val CORE_MESSAGING_HUB = "messaging_hub"
     const val CORE_GOOGLE_HOME = "google_home"
     const val CORE_VIRTUAL_ANDROID = "virtual_android"
+    const val CORE_NEXSCORE = "nexscore"
 
     const val HERMES_CHATS = "chats"
     const val HERMES_MONITOR = "monitor"
@@ -38,7 +39,7 @@ object VirtualAppRegistry {
     const val HERMES_FINANCE = "finance"
     const val HERMES_OMNIDESK = "omnidesk"
     const val HERMES_PWA_HOST = "pwa_host"
-    const val PLUGIN_NEXSCORE = "nexscore"
+    const val PLUGIN_NEXSCORE = CORE_NEXSCORE
     const val PLUGIN_SWITCHCRAFT = "switchcraft"
     const val PLUGIN_MORPHE = "morphe"
 
@@ -340,6 +341,22 @@ object VirtualAppRegistry {
                 VirtualAppQuickAction("va_screen", "Open Screen", "faserf-app://virtual-android"),
             ),
         ),
+        VirtualAppManifest(
+            id = CORE_NEXSCORE, virtualPackage = "de.faserf.virtual.nexscore", title = "NexScore",
+            subtitle = "Games, scoreboards, couch party & career", category = VirtualAppCategory.CORE,
+            iconKey = "nexscore", aliasClassName = "de.faserf.virtualapps.alias.NexScoreAlias",
+            supportsPhone = true, supportsTv = true, supportsOffline = true,
+            defaultAliasOnPhone = true, defaultAliasOnTv = true, enabledByDefault = true,
+            legacyIds = listOf("games", "games_hub", "gameseerr", "game_seerr"),
+            pluginSlug = "nexscore", accentColorArgb = 0xFF03A14A.toInt(),
+            pwaSubdomainSlug = "nexscore", hasSystemAlias = true,
+            quickActions = listOf(
+                VirtualAppQuickAction("nexscore_open", "Arcade", "faserf-app://nexscore"),
+                VirtualAppQuickAction("nexscore_couch", "Couch Party", "faserf-app://nexscore?tab=room"),
+                VirtualAppQuickAction("nexscore_discover", "Discover", "faserf-app://nexscore?tab=discover"),
+                VirtualAppQuickAction("nexscore_career", "Career", "faserf-app://nexscore?tab=career"),
+            ),
+        ),
     )
 
     val hermesDomainApps: List<VirtualAppManifest> = buildHermesDomainApps()
@@ -360,28 +377,6 @@ object VirtualAppRegistry {
     val allApps: List<VirtualAppManifest> = coreApps + hermesDomainApps
 
     val pluginApps: List<VirtualAppManifest> = listOf(
-        VirtualAppManifest(
-            id = PLUGIN_NEXSCORE,
-            virtualPackage = "de.faserf.virtual.nexscore",
-            title = "NexScore",
-            subtitle = "Live scoreboards, game rooms & digital decks",
-            category = VirtualAppCategory.PLUGIN,
-            iconKey = "nexscore",
-            aliasClassName = "de.faserf.virtualapps.alias.NexScoreAlias",
-            supportsPhone = true,
-            supportsTv = true,
-            supportsOffline = true,
-            defaultAliasOnPhone = false,
-            defaultAliasOnTv = false,
-            enabledByDefault = false,
-            pluginSlug = "nexscore",
-            accentColorArgb = 0xFF03A14A.toInt(),
-            pwaSubdomainSlug = "nexscore",
-            hasSystemAlias = false,
-            quickActions = listOf(
-                VirtualAppQuickAction("nexscore_open", "Scoreboard", "faserf-app://nexscore"),
-            ),
-        ),
         VirtualAppManifest(
             id = PLUGIN_SWITCHCRAFT,
             virtualPackage = "de.faserf.virtual.switchcraft",

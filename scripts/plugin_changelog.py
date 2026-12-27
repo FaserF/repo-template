@@ -249,6 +249,17 @@ def main(argv: list[str] | None = None) -> int:
         if not out_path.is_file():
             print(f"plugin_changelog: MISSING {out_path}", file=sys.stderr)
             return 1
+        shallow = _git_lines(repo_root, ["rev-parse", "--is-shallow-repository"])
+        if shallow and shallow[0] == "true":
+            existing_obj = json.loads(out_path.read_text(encoding="utf-8"))
+            if existing_obj.get("schema_version") != SCHEMA_VERSION or not isinstance(existing_obj.get("plugins"), dict):
+                print(f"plugin_changelog: INVALID {out_path}", file=sys.stderr)
+                return 1
+            print(
+                f"plugin_changelog: OK (shallow clone, schema v{SCHEMA_VERSION}, "
+                f"{len(existing_obj['plugins'])} plugins)"
+            )
+            return 0
         if out_path.read_text(encoding="utf-8") != rendered:
             print(f"plugin_changelog: STALE {out_path}", file=sys.stderr)
             return 1

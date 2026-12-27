@@ -1,0 +1,177 @@
+name: Reusable Linux TV OS Packages & Stable Image
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        description: "Build mode: 'packages' (always) or 'image' (stable releases only)"
+        type: string
+        default: "packages"
+      app_slug:
+        description: "Main launcher package slug"
+        type: string
+        default: "cevlon-launcher"
+      session_slug:
+        description: "TV session package slug"
+        type: string
+        default: "cevlon-tv-session"
+      app_name:
+        description: "Human-readable app name"
+        type: string
+        default: "Cevlon"
+      app_version:
+        description: "Package/image semantic version (no leading v)"
+        type: string
+        required: true
+      gradle_dir:
+        description: "Desktop Gradle project directory relative to repo root"
+        type: string
+        default: "desktop"
+      logo_png:
+        description: "Logo PNG path relative to repo root for OpenCore .VolumeIcon.icns"
+        type: string
+        default: "docs/assets/logo.png"
+      template_ref:
+        description: "Ref of FaserF/repo-template"
+        type: string
+        default: "main"
+      release_repo:
+        description: "GitHub owner/repo hosting release assets"
+        type: string
+        default: "FaserF/cevlon"
+      apt_url:
+        description: "Public APT repo URL for OTA updates"
+        type: string
+        default: "https://faserf.github.io/cevlon/apt"
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build-linux-packages:
+    if: inputs.mode == 'packages' || inputs.mode == 'image'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: target
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: repo-template
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install Linux Packaging Prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends dpkg-dev fakeroot libmpv2 python3-pytest
+
+      - name: Build Linux Compose Desktop App Image
+        working-directory: target/${{ inputs.gradle_dir }}
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RAW_VERSION: ${{ inputs.app_version }}
+          REPO_TEMPLATE_PACKAGES_DIR: ${{ github.workspace }}/repo-template/android-packages
+          REPO_TEMPLATE_DESKTOP_PACKAGES_DIR: ${{ github.workspace }}/repo-template/desktop-packages
+        run: |
+          APP_VERSION="${RAW_VERSION#v}"
+          export APP_VERSION
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:test :app:createDistributable
+
+      - name: Build Canonical Debian .deb Packages
+        env:
+          APP_SLUG: ${{ inputs.app_slug }}
+          SESSION_SLUG: ${{ inputs.session_slug }}
+          APP_NAME: ${{ inputs.app_name }}
+          RAW_VERSION: ${{ inputs.app_version }}
+          OUT_DIR: ${{ github.workspace }}/dist/debs
+        run: |
+          APP_VERSION="${RAW_VERSION#v}"
+          export APP_VERSION
+          APP_IMG="$(find "${{ github.workspace }}/target/${{ inputs.gradle_dir }}/app/build/compose/binaries" -maxdepth 4 -type d -name "${{ inputs.app_name }}" | head -n 1 || true)"
+          if [ -z "$APP_IMG" ]; then
+            APP_IMG="$(find "${{ github.workspace }}/target/${{ inputs.gradle_dir }}/app/build/compose/binaries/main/app" -mindepth 1 -maxdepth 1 -type d | head -n 1 || true)"
+          fi
+          APP_IMAGE_DIR="$APP_IMG" bash "${{ github.workspace }}/repo-template/linux-tvos/packaging/build-debs.sh"
+
+      - name: Run Centralized Linux TV OS Tests
+        run: pytest -q "${{ github.workspace }}/repo-template/linux-tvos/tests/test_linux_tvos.py"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-tvos-debs
+          path: dist/debs/*.deb
+          if-no-files-found: error
+          retention-days: 14
+
+  build-tvos-image:
+    needs: [build-linux-packages]
+    if: inputs.mode == 'image'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: target
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: repo-template
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: linux-tvos-debs
+          path: dist/debs
+
+      - name: Install Image Builder Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mmdebstrap parted dosfstools e2fsprogs grub-efi-amd64-bin zstd dpkg-dev icnsutils
+
+      - name: Build Universal x86_64 UEFI TV OS Image
+        env:
+          RAW_VERSION: ${{ inputs.app_version }}
+          DEB_DIR: ${{ github.workspace }}/dist/debs
+          OUT_DIR: ${{ github.workspace }}/dist/image
+          LOGO_PNG: ${{ github.workspace }}/target/${{ inputs.logo_png }}
+          CEVLON_APT_URL: ${{ inputs.apt_url }}
+        run: |
+          APP_VERSION="${RAW_VERSION#v}"
+          export APP_VERSION
+          sudo -E bash "${{ github.workspace }}/repo-template/linux-tvos/image/build-tvos-image.sh"
+
+      - name: Generate APT Repo Metadata & Imager Manifest
+        env:
+          RAW_VERSION: ${{ inputs.app_version }}
+        run: |
+          VER="${RAW_VERSION#v}"
+          IMG="${{ github.workspace }}/dist/image/cevlon-tv-os-v${VER}-x86_64.img.zst"
+          SHA="$(sha256sum "$IMG" | awk '{print $1}')"
+          SIZE="$(stat -c%s "$IMG")"
+          URL="https://github.com/${{ inputs.release_repo }}/releases/download/v${VER}/$(basename "$IMG")"
+          bash "${{ github.workspace }}/repo-template/linux-tvos/image/generate-apt-repo.sh" \
+            "${{ github.workspace }}/dist/debs" \
+            "${{ github.workspace }}/dist/apt" \
+            "$VER" \
+            "$URL" "$SHA" "$SIZE"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-tvos-image
+          path: |
+            dist/image/*
+            dist/apt/rpi-imager-os-list.json
+          if-no-files-found: error
+          retention-days: 14

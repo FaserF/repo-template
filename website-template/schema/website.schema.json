@@ -412,6 +412,21 @@
         "my_enabled": { "type": "boolean", "default": true }
       }
     },
+    "static_mounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "source_dir", "mount_path"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "source_dir": { "type": "string", "minLength": 1 },
+          "dist_subdir": { "type": "string", "default": "dist" },
+          "build_cmd": { "type": "string" },
+          "mount_path": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "i18n": {
       "type": "object",
       "additionalProperties": false,

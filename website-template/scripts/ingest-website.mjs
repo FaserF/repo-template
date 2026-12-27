@@ -17,6 +17,54 @@ import {
   convertMermaidFencesToHtml,
 } from "./ingest-docs-helper.mjs";
 import { buildDemo, extractDemoSubRoute } from "./build-demo.mjs";
+import { execSync } from "node:child_process";
+
+function copyStaticDir(src, dest) {
+  fs.mkdirSync(dest, { recursive: true });
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, entry.name);
+    const d = path.join(dest, entry.name);
+    if (entry.isDirectory()) copyStaticDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
+function buildStaticMounts({ sourceDir, publicDest, mounts }) {
+  if (!Array.isArray(mounts) || mounts.length === 0) return [];
+  const realRoot = fs.realpathSync(sourceDir);
+  const mounted = [];
+  for (const m of mounts) {
+    const srcDir = path.resolve(sourceDir, String(m.source_dir));
+    const relSrc = path.relative(sourceDir, srcDir);
+    if (path.isAbsolute(String(m.source_dir)) || relSrc.startsWith("..") || path.isAbsolute(relSrc)) {
+      console.warn(`Skipping static_mounts[${m.name}] outside sourceDir: ${m.source_dir}`);
+      continue;
+    }
+    if (!fs.existsSync(srcDir) || !fs.statSync(srcDir).isDirectory()) {
+      console.warn(`Missing static_mounts[${m.name}] source_dir: ${m.source_dir}`);
+      continue;
+    }
+    const realSrcRel = path.relative(realRoot, fs.realpathSync(srcDir));
+    if (realSrcRel.startsWith("..") || path.isAbsolute(realSrcRel)) {
+      console.warn(`Skipping static_mounts[${m.name}] symlink outside sourceDir`);
+      continue;
+    }
+    if (m.build_cmd) {
+      execSync(String(m.build_cmd), { cwd: srcDir, stdio: "inherit" });
+    }
+    const distSub = m.dist_subdir ? path.join(srcDir, String(m.dist_subdir)) : srcDir;
+    const copyFrom = fs.existsSync(distSub) ? distSub : srcDir;
+    const cleanMount = String(m.mount_path).replace(/^\/+|\/+$/g, "");
+    if (!cleanMount || cleanMount.includes("..")) {
+      console.warn(`Skipping invalid static_mounts[${m.name}] mount_path: ${m.mount_path}`);
+      continue;
+    }
+    const targetDir = path.join(publicDest, cleanMount);
+    copyStaticDir(copyFrom, targetDir);
+    mounted.push({ name: m.name, mountPath: `/${cleanMount}/` });
+  }
+  return mounted;
+}
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SCHEMA_PATH = path.resolve(__dirname, "../schema/website.schema.json");
@@ -186,6 +234,12 @@ async function main() {
     basePrefix,
   });
 
+  const staticMounts = buildStaticMounts({
+    sourceDir,
+    publicDest,
+    mounts: rawCfg.static_mounts || [],
+  });
+
   generateDocsPwaAssets({
     publicDest,
     title: rawCfg.site.title,
@@ -255,6 +309,7 @@ async function main() {
     customSections,
     contactModal: rawCfg.contact_modal || { enabled: false },
     demo: demoMeta,
+    staticMounts,
     store: docsRes.storeMeta || (rawCfg.store?.enabled ? {
       enabled: true,
       title: rawCfg.store.title || `${rawCfg.site.title} Store`,

@@ -180,7 +180,7 @@ object SmartAutomationPresets {
         AutomationRule(
             id = PRESET_WORKER_WOL_BATTERY,
             name = "Smart Compute Worker Auto-WoL & Battery Saver",
-            description = "Auto-wakes Dell worker on Code Agents/GameSeerr. Gaming PC actions stay strictly Telegram-gated. Below 15% enables zero-wake mode.",
+            description = "Auto-wakes Dell worker on Code Agents/NexScore. Gaming PC actions stay strictly Telegram-gated. Below 15% enables zero-wake mode.",
             domain = AutomationDomain.HERMES,
             enabled = false,
             isPreset = true,
