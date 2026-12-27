@@ -62,6 +62,7 @@ AUTO_EXCLUDE_PATH_FRAGMENTS = (
     "/resources/i18n/",
     "/vendor/",
     "/static/assets/",
+    "/static/dashboard/",
     "/static/panel/",
     "/node_modules/",
     "/dist/",
