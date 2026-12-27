@@ -84,6 +84,9 @@ def _plan_gradle(repo_root: Path, changed: list[str]) -> list[tuple[str, list[st
     gradlew = repo_root / "gradlew"
     if not settings.is_file() or not gradlew.is_file():
         return []
+    if not (os.environ.get("JAVA_HOME") or shutil.which("java")):
+        print("prepush_compile_gate: SKIP gradle-compile-test (no JDK/JAVA_HOME in environment)")
+        return []
     modules = _read_gradle_modules(settings)
     kt_java = [f for f in changed if f.endswith((".kt", ".kts", ".java", ".xml"))]
     if not kt_java:
@@ -110,7 +113,8 @@ def _plan_gradle(repo_root: Path, changed: list[str]) -> list[tuple[str, list[st
             _add(":app-desktop:compileKotlin")
     if not tasks:
         return []
-    return [("gradle-compile-test", [str(gradlew), "--no-daemon", *tasks], repo_root)]
+    cmd_prefix = [str(gradlew)] if os.access(gradlew, os.X_OK) else ["sh", str(gradlew)]
+    return [("gradle-compile-test", [*cmd_prefix, "--no-daemon", *tasks], repo_root)]
 
 
 def _plan_frontend(repo_root: Path, changed: list[str]) -> list[tuple[str, list[str], Path]]:
@@ -228,10 +232,18 @@ def self_test() -> int:
         (root / "server" / "tests").mkdir(parents=True)
         (root / "server" / "api.py").write_text("x = 1\n", encoding="utf-8")
 
-        plan = plan_compile_checks(
-            root,
-            ["feature/demo/Main.kt", "desktop/App.kt", "app/Main.kt", "server/api.py"],
-        )
+        orig_java_home = os.environ.get("JAVA_HOME")
+        os.environ["JAVA_HOME"] = str(root)
+        try:
+            plan = plan_compile_checks(
+                root,
+                ["feature/demo/Main.kt", "desktop/App.kt", "app/Main.kt", "server/api.py"],
+            )
+        finally:
+            if orig_java_home is None:
+                os.environ.pop("JAVA_HOME", None)
+            else:
+                os.environ["JAVA_HOME"] = orig_java_home
         names = [n for n, _, _ in plan]
         assert "gradle-compile-test" in names, names
         gradle_cmd = next(cmd for n, cmd, _ in plan if n == "gradle-compile-test")
