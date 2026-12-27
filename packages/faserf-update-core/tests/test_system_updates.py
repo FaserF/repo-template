@@ -9,13 +9,19 @@ import json
 import urllib.error
 from types import SimpleNamespace
 
+import pytest
 from faserf_update_core.github_release_sync import fetch_latest_tag_sync
 from faserf_update_core.system_updates import (
+    SourceSpec,
     compute_system_fingerprint,
+    compute_system_metadata,
+    count_by_source,
     format_system_version_labels,
     is_major_bump,
     is_version_newer,
+    register_source,
     render_system_changelog_markdown,
+    resolve_source_key,
     shorten_os_name,
     split_actionable_and_advisory,
 )
@@ -36,14 +42,19 @@ def test_version_helpers_and_major_bump() -> None:
 
 def test_split_and_labels() -> None:
     items = [
-        {"source": "pip", "name": "acme", "current": "5.7.0", "latest": "5.12.1"},
-        {"source": "npm", "name": "npm", "current": "11.21.3", "latest": "12.2.3"},
+        {"source": "linux.lang.pip", "name": "acme", "current": "5.7.0", "latest": "5.12.1"},
+        {"source": "linux.lang.npm", "name": "npm", "current": "11.21.3", "latest": "12.2.3"},
         {"source": "tool", "name": "yq", "current": "4.45.4", "latest": "4.55.1"},
     ]
     act, adv = split_actionable_and_advisory(items)
     assert len(act) == 2
     assert len(adv) == 1
+    assert adv[0]["source"] == "linux.lang.pip"
     assert adv[0]["advisory"] is True
+    assert count_by_source(act) == {"linux.tool.cli": 1, "linux.lang.npm": 1}
+
+    meta = compute_system_metadata(act, adv)
+    assert meta == {"reboot_required": False, "confirm_required": True, "major_count": 1}
 
     inst0, lat0 = format_system_version_labels("Debian GNU/Linux 13 (trixie)", [])
     assert inst0 == "Debian 13 (current)"
@@ -55,13 +66,47 @@ def test_split_and_labels() -> None:
     assert lat == f"CLI 1 · npm 1 · #{fp}"
 
 
+def test_windows_custom_and_invalid_source_keys() -> None:
+    assert resolve_source_key("wu") == "windows.os.update"
+    assert resolve_source_key("winget") == "windows.pkg.winget"
+    assert resolve_source_key("apt-get") == "linux.pkg.apt"
+    with pytest.raises(ValueError):
+        resolve_source_key("unknown_flat")
+
+    custom = register_source(
+        SourceSpec(
+            key="custom.pkg.nix",
+            os_family="custom",
+            kind="pkg",
+            tool="nix",
+            short_label="Nix",
+            title="Nix Store Packages",
+            sort_order=90,
+        )
+    )
+    assert custom.key == "custom.pkg.nix"
+    items = [
+        {"source": "windows.os.update", "name": "KB5049999", "current": "26100.1", "latest": "26100.2"},
+        {"source": "windows.pkg.winget", "name": "Git.Git", "current": "2.48.0", "latest": "3.0.0"},
+        {"source": "custom.pkg.nix", "name": "ripgrep", "current": "14.0", "latest": "14.1"},
+    ]
+    act, adv = split_actionable_and_advisory(items)
+    assert not adv
+    meta = compute_system_metadata(act, adv)
+    assert meta == {"reboot_required": True, "confirm_required": True, "major_count": 1}
+    md = render_system_changelog_markdown(act, os_name="Windows 11 Pro")
+    assert "WinUp 1 · Winget 1 · Nix 1" in md
+    assert "↻ reboot" in md
+    assert "confirm" in md
+
+
 def test_render_changelog_collapsible_and_capped() -> None:
     items = [
-        {"source": "pip", "name": f"pkg{i:02d}", "current": "1.0.0", "latest": "1.1.0"}
+        {"source": "linux.lang.pip", "name": f"pkg{i:02d}", "current": "1.0.0", "latest": "1.1.0"}
         for i in range(25)
     ] + [
-        {"source": "pip", "name": "zmajor", "current": "1.0.0", "latest": "2.0.0"},
-        {"source": "tool", "name": "yq", "current": "4.45.4", "latest": "4.55.1"},
+        {"source": "linux.lang.pip", "name": "zmajor", "current": "1.0.0", "latest": "2.0.0"},
+        {"source": "linux.tool.cli", "name": "yq", "current": "4.45.4", "latest": "4.55.1"},
     ]
     md = render_system_changelog_markdown(
         items, warnings=["note-a"], os_name="Debian GNU/Linux 13 (trixie)"
