@@ -22,6 +22,7 @@ if __package__ == "scripts":
         is_ignored_author,
         read_deprecation_caution,
         render_bucket_items,
+        write_changelog_output,
     )
     from scripts.changelog_lib import (
         CATEGORY_EMOJI,
@@ -58,6 +59,7 @@ else:
             is_ignored_author,
             read_deprecation_caution,
             render_bucket_items,
+            write_changelog_output,
         )
         from changelog_lib import (  # type: ignore[import-not-found,no-redef]  # noqa: F401
             CATEGORY_EMOJI,
@@ -97,6 +99,7 @@ else:
             is_ignored_author,
             read_deprecation_caution,
             render_bucket_items,
+            write_changelog_output,
         )
         from changelog_lib import (  # type: ignore[import-not-found,no-redef]  # noqa: F401
             CATEGORY_EMOJI,
@@ -117,7 +120,7 @@ else:
             resolve_github_login,
         )
 
-__version__ = "12.3.0"
+__version__ = "12.4.0"
 
 _is_ignored_author = is_ignored_author
 _render_bucket_items = render_bucket_items
@@ -137,6 +140,7 @@ def render_changelog(
     caution: str = "",
     custom_note: str = "",
     latest_highlight: str = "",
+    user_facing: bool = False,
 ) -> str:
     """Render categorized buckets into GitHub Release or CHANGELOG.md markdown."""
     out: list[str] = []
@@ -190,7 +194,11 @@ def render_changelog(
         out.append("")
 
     if output_format == "changelog-md":
-        md_extra = ["refactor", "chore", "other"] + ([] if has_user else ["ci", "test"])
+        md_extra = (
+            []
+            if user_facing
+            else (["refactor", "chore", "other"] + ([] if has_user else ["ci", "test"]))
+        )
         for key in md_extra:
             items = buckets[key]
             if not items:
@@ -202,7 +210,7 @@ def render_changelog(
                 contributors=contributors, collapse=False, limit=30,
             )
             out.append("")
-    else:
+    elif not user_facing:
         internal_total = sum(len(buckets[k]) for k in INTERNAL_CATEGORIES)
         if internal_total > 0:
             has_user = True
@@ -272,6 +280,8 @@ def main() -> int:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     parser.add_argument("--from-tag", default="", help="Git ref to diff against")
     parser.add_argument("--to-ref", default="HEAD", help="Git end ref (default HEAD)")
+    parser.add_argument("--since", default="", help="Include commits after date/ref (git --since)")
+    parser.add_argument("--until", default="", help="Include commits before date/ref (git --until)")
     parser.add_argument("--total-commits", default="", help="Total commit count input")
     parser.add_argument("--repo", default="", help="Repository identifier (owner/name)")
     parser.add_argument("--paths", nargs="*", default=[], help="Optional pathspecs")
@@ -283,20 +293,33 @@ def main() -> int:
     parser.add_argument("--heading", default="", help="Optional markdown heading")
     parser.add_argument("--custom-note", default="", help="Optional release note")
     parser.add_argument(
+        "--user-facing", action="store_true",
+        help="Filter internal commits and polish descriptions for user-facing release notes",
+    )
+    parser.add_argument("--output", default="", help="Write output markdown to file instead of stdout")
+    parser.add_argument(
+        "--prepend", action="store_true",
+        help="When used with --output, prepend new entry under an existing # Changelog header",
+    )
+    parser.add_argument(
         "--highlight-latest", action="store_true",
         help="Highlight the newest trigger commit at the top (auto-enabled for -dev/edge headings)",
     )
     parser.add_argument("--no-api", action="store_true", help="Disable GitHub API author lookups")
     args = parser.parse_args()
 
-    commit_lines = collect_commits(from_ref=args.from_tag, to_ref=args.to_ref, paths=args.paths)
+    commit_lines = collect_commits(
+        from_ref=args.from_tag, to_ref=args.to_ref, paths=args.paths,
+        since=args.since, until=args.until,
+    )
     try:
         total_raw = int(args.total_commits) if args.total_commits else len(commit_lines)
     except ValueError:
         total_raw = len(commit_lines)
 
     buckets, commit_authors = categorize_commits(
-        commit_lines, repo=args.repo, addon_slug=args.addon_slug, allow_api=not args.no_api
+        commit_lines, repo=args.repo, addon_slug=args.addon_slug,
+        allow_api=not args.no_api, user_facing=args.user_facing,
     )
     is_edge_heading = "-dev" in args.heading.lower() or "edge" in args.heading.lower()
     latest_highlight = (
@@ -309,7 +332,11 @@ def main() -> int:
         buckets, commit_authors, repo=args.repo, from_tag=args.from_tag, to_ref=args.to_ref,
         total_raw=total_raw, output_format=args.output_format, heading=args.heading,
         caution=caution, custom_note=args.custom_note, latest_highlight=latest_highlight,
+        user_facing=args.user_facing,
     )
+    if args.output:
+        write_changelog_output(rendered, Path(args.output), prepend=args.prepend)
+        return 0
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")
     print(rendered, end="")

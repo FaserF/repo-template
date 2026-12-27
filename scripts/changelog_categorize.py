@@ -8,6 +8,7 @@ from typing import Any
 if __package__ == "scripts":
     from scripts.changelog_lib import (
         CATEGORY_ORDER,
+        INTERNAL_CATEGORIES,
         INTERNAL_SCOPES,
         NOISE_PATTERNS,
         SCOPE_MAP,
@@ -15,12 +16,14 @@ if __package__ == "scripts":
         classify_unconventional,
         extract_resolved_issues,
         get_norm_key,
+        humanize_display,
         make_version_link,
         resolve_github_login,
     )
 else:
     from changelog_lib import (  # type: ignore[import-not-found,no-redef]
         CATEGORY_ORDER,
+        INTERNAL_CATEGORIES,
         INTERNAL_SCOPES,
         NOISE_PATTERNS,
         SCOPE_MAP,
@@ -28,11 +31,12 @@ else:
         classify_unconventional,
         extract_resolved_issues,
         get_norm_key,
+        humanize_display,
         make_version_link,
         resolve_github_login,
     )
 
-__version__ = "12.3.0"
+__version__ = "12.4.0"
 
 
 def categorize_commits(
@@ -40,6 +44,7 @@ def categorize_commits(
     repo: str = "",
     addon_slug: str = "",
     allow_api: bool = True,
+    user_facing: bool = False,
 ) -> tuple[dict[str, list[dict[str, Any]]], dict[str, tuple[str | None, str]]]:
     """Parse, filter, deduplicate, and categorize raw git log lines."""
     del addon_slug
@@ -97,7 +102,7 @@ def categorize_commits(
 
         bucket = "other"
         display = msg_clean
-        is_break = False
+        is_break = bool(re.search(r"\bbreaking change:", msg_clean, re.IGNORECASE))
 
         conv_match = re.match(
             r"^([A-Za-z][A-Za-z0-9_-]*)(\([^)]*\))?(!)?:\s*(.+)$", msg_clean
@@ -109,7 +114,7 @@ def categorize_commits(
                 if conv_match.group(2)
                 else ""
             )
-            is_break = bool(conv_match.group(3))
+            is_break = is_break or bool(conv_match.group(3))
             desc = conv_match.group(4).strip()
 
             if raw_scope and raw_scope in INTERNAL_SCOPES:
@@ -124,6 +129,11 @@ def categorize_commits(
         else:
             display = msg_clean[0].upper() + msg_clean[1:] if msg_clean else msg_clean
             bucket = classify_unconventional(msg_clean)
+
+        if user_facing and not is_break and bucket in INTERNAL_CATEGORIES:
+            continue
+        if user_facing:
+            display = humanize_display(display)
 
         ver_match = re.search(r"\bv?(\d+\.\d+\.\d+(?:\.\d+)?)\b", display)
         if ver_match:
@@ -150,6 +160,8 @@ def categorize_commits(
                 }
                 seen_items[break_key] = break_item
                 buckets["breaking"].append(break_item)
+            if user_facing and bucket in INTERNAL_CATEGORIES:
+                continue
 
         if norm_key in seen_items:
             if commit_hash and commit_hash not in seen_items[norm_key]["hashes"]:

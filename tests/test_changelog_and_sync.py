@@ -320,6 +320,58 @@ class ChangelogAndSyncTests(unittest.TestCase):
             self.assertIn("tag=v2026.11.2", out_text)
             self.assertIn("version=2026.11.2", out_text)
 
+    def test_changelog_user_facing_breaking_since_and_prepend(self) -> None:
+        from scripts import changelog_format as cf
+        from scripts import changelog_lib as cl
+
+        with mock.patch("subprocess.check_output", return_value=b"") as m_out:
+            cl.collect_commits(
+                from_ref="v1.0.0",
+                to_ref="HEAD",
+                paths=["scripts/"],
+                since="2026-12-01",
+                until="2026-12-27",
+            )
+            called_args = m_out.call_args_list[0][0][0]
+            self.assertIn("--since=2026-12-01", called_args)
+            self.assertIn("--until=2026-12-27", called_args)
+
+        lines = [
+            "a1b2c3d Alice <a@example.com> || feat: Add dark mode support.",
+            "b2c3d4e Bob <b@example.com> || refactor: split helper module",
+            "c3d4e5f Carol <c@example.com> || chore: BREAKING CHANGE: drop legacy v1 endpoint.",
+            "d4e5f6a Dan <d@example.com> || test: add unit tests for parser",
+        ]
+        buckets, authors = gc.categorize_commits(
+            lines, repo="FaserF/demo", allow_api=False, user_facing=True
+        )
+        self.assertEqual(len(buckets["feat"]), 1)
+        self.assertFalse(buckets["feat"][0]["display"].endswith("."))
+        self.assertEqual(len(buckets["breaking"]), 1)
+        self.assertEqual(len(buckets["refactor"]), 0)
+        self.assertEqual(len(buckets["test"]), 0)
+        self.assertEqual(len(buckets["chore"]), 0)
+
+        rendered = gc.render_changelog(
+            buckets,
+            authors,
+            repo="FaserF/demo",
+            output_format="changelog-md",
+            heading="## 2.0.0 (2026-12-27)",
+            user_facing=True,
+        )
+        self.assertIn("BREAKING CHANGE", rendered)
+        self.assertNotIn("Code Improvements", rendered)
+        self.assertNotIn("Developer & Maintenance Changes", rendered)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cl_path = Path(tmp) / "CHANGELOG.md"
+            cl_path.write_text("# Changelog\n\nAll notable changes.\n\n## 1.0.0\n\n- Old item\n", encoding="utf-8")
+            cf.write_changelog_output(rendered, cl_path, prepend=True)
+            updated = cl_path.read_text(encoding="utf-8")
+            self.assertTrue(updated.startswith("# Changelog\n\nAll notable changes.\n\n## 2.0.0 (2026-12-27)"))
+            self.assertIn("## 1.0.0\n\n- Old item", updated)
+
 
 if __name__ == "__main__":
     unittest.main()

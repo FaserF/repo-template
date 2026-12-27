@@ -12,7 +12,7 @@ if __package__ == "scripts":
 else:
     from changelog_lib import linkify_references  # type: ignore[import-not-found,no-redef]
 
-__version__ = "12.3.0"
+__version__ = "12.4.0"
 
 MAX_PER_SECTION = 15
 MAX_HASHES_PER_ITEM = 3
@@ -204,3 +204,28 @@ def read_deprecation_caution() -> str:
         url = repl if repl.startswith("http") else f"https://github.com/{repl}"
         caution += f"\n> Replacement repository: [{repl}]({url})"
     return caution
+
+
+def write_changelog_output(
+    rendered: str,
+    output_path: Path,
+    *,
+    prepend: bool = False,
+) -> None:
+    """Write rendered changelog markdown to disk, optionally prepending under a title header."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    if not prepend or not output_path.is_file():
+        output_path.write_text(rendered, encoding="utf-8")
+        return
+
+    existing = output_path.read_text(encoding="utf-8")
+    new_block = rendered.strip() + "\n"
+    match = re.match(r"^(# .*(?:\r?\n){1,2}(?:[^\n#].*\r?\n)*\r?\n?)", existing)
+    if match:
+        header = match.group(1).rstrip("\r\n") + "\n\n"
+        rest = existing[match.end():].lstrip("\r\n")
+        combined = f"{header}{new_block}\n{rest}" if rest else f"{header}{new_block}"
+    else:
+        rest = existing.lstrip("\r\n")
+        combined = f"{new_block}\n{rest}" if rest else new_block
+    output_path.write_text(combined, encoding="utf-8")

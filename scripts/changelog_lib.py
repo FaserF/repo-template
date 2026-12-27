@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-__version__ = "12.3.0"
+__version__ = "12.4.0"
 
 NOISE_PATTERNS = [
     r"^\s*$",
@@ -269,12 +269,22 @@ def resolve_github_login(
     return login, author_name
 
 
+def humanize_display(text: str) -> str:
+    """Clean commit formatting remnants for user-facing changelog entries."""
+    cleaned = re.sub(r"\s*\[skip[\s-][^\]]+\]\s*", " ", text, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    cleaned = re.sub(r"(?<!\.)\.$", "", cleaned).strip()
+    return cleaned
+
+
 def collect_commits(
     from_ref: str = "",
     to_ref: str = "HEAD",
     paths: list[str] | None = None,
     max_count: int = 2000,
     cwd: str | None = None,
+    since: str = "",
+    until: str = "",
 ) -> list[str]:
     """Collect raw git log lines for a revision range and optional pathspecs."""
     clean_paths = [p.strip() for p in (paths or []) if p and p.strip()]
@@ -286,6 +296,10 @@ def collect_commits(
         "--pretty=format:%h %an <%ae> || %s",
         f"--max-count={max_count}",
     ]
+    if since:
+        git_args.append(f"--since={since}")
+    if until:
+        git_args.append(f"--until={until}")
     if clean_paths:
         git_args.append("--")
         git_args.extend(clean_paths)
@@ -306,9 +320,12 @@ def collect_commits(
             rev_spec,
             "--pretty=format:%h %an <%ae> || %s",
             f"--max-count={max_count}",
-            "--",
-            clean_paths[0],
         ]
+        if since:
+            follow_args.append(f"--since={since}")
+        if until:
+            follow_args.append(f"--until={until}")
+        follow_args.extend(["--", clean_paths[0]])
         try:
             follow_out = subprocess.check_output(
                 follow_args, stderr=subprocess.DEVNULL, cwd=cwd
