@@ -1,6 +1,22 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.automation
 
+data class PermissionHealthItem(
+    val id: AutomationPermissionId,
+    val granted: Boolean,
+    val detail: String = "",
+    val supportsTvAutoGrant: Boolean = false,
+)
+
+data class PermissionsHealthSnapshot(
+    val items: List<PermissionHealthItem>,
+    val isFullFleet: Boolean = false,
+) {
+    val grantedCount: Int get() = items.count { it.granted }
+    val totalCount: Int get() = items.size
+    val allHealthy: Boolean get() = items.all { it.granted }
+}
+
 /**
  * Result of comparing a live [PermissionsHealthSnapshot] against an app version transition
  * (`previousVersion -> currentVersion`) for the "App Updated" screen.

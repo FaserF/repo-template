@@ -7,7 +7,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** Explicit UTF-8 disk persistence helper for [HaLiveStateRepository] snapshots. */
-internal object HaLiveSnapshotStore {
+object HaLiveSnapshotStore {
     fun save(file: File, entities: Collection<HaLiveEntity>) {
         runCatching {
             val arr = JSONArray()
