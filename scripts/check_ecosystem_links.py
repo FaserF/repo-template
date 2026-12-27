@@ -73,8 +73,16 @@ class EcoViolation:
     message: str
 
 
+_SOURCE_BLOB_RE = re.compile(
+    r"^/(?:blob|tree)/(?:[0-9a-f]{40}(?:/.*)?|(?:main|master)/.*(?:\.(?:py|sh|json|ya?ml|ts|js|toml|txt|cfg|ini)|LICENSE))$",
+    re.IGNORECASE,
+)
+
+
 def _is_exempt_subpath(subpath: str) -> bool:
     low = subpath.lower()
+    if _SOURCE_BLOB_RE.match(subpath):
+        return True
     return any(low == p or low.startswith(p + "/") or low.startswith(p + "?") or p in low for p in _EXEMPT_SUBPATHS)
 
 
