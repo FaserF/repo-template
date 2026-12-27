@@ -71,9 +71,8 @@ const toneClass =
                 target={isExt ? "_blank" : undefined}
                 rel={isExt ? "noopener noreferrer" : undefined}
                 class="faserf-btn faserf-btn--ghost"
-                data-i18n={link.i18nKey}
               >
-                <span>{link.label}</span>
+                <span data-i18n={link.i18nKey}>{link.label}</span>
                 {isExt && <Icon name="external-link" size={14} />}
               </a>
             );

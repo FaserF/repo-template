@@ -140,9 +140,8 @@ const langCodes = languages.map((l) => l.code);
         class={`faserf-bottom-dock__item ${isActive(item.href) ? "is-active" : ""}`}
         href={item.href}
         aria-current={isActive(item.href) ? "page" : undefined}
-        data-i18n={item.shortLabel ? undefined : item.i18nKey}
       >
-        <span>{item.shortLabel || item.label}</span>
+        <span data-i18n={item.shortLabel ? undefined : item.i18nKey}>{item.shortLabel || item.label}</span>
       </a>
     ))}
     {overflowItems.length > 0 && (
@@ -155,9 +154,8 @@ const langCodes = languages.map((l) => l.code);
           aria-haspopup="menu"
           aria-expanded="false"
           aria-controls="faserf-dock-more-menu"
-          data-i18n="nav.more"
         >
-          <span>More</span>
+          <span data-i18n="nav.more">More</span>
         </button>
         <div
           id="faserf-dock-more-menu"
@@ -171,9 +169,8 @@ const langCodes = languages.map((l) => l.code);
               role="menuitem"
               class={`faserf-lang-menu__item ${isActive(item.href) ? "is-active" : ""}`}
               href={item.href}
-              data-i18n={item.i18nKey}
             >
-              <span>{item.label}</span>
+              <span data-i18n={item.i18nKey}>{item.label}</span>
             </a>
           ))}
         </div>
