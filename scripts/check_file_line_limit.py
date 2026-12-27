@@ -50,6 +50,7 @@ AUTO_EXCLUDE_BASENAMES = frozenset(
         "project_manifest.json",
         "changelog-cache.json",
         "subapps_catalog.json",
+        "virtual-subapps.v1.json",
     }
 )
 AUTO_EXCLUDE_PREFIXES = ("license", "notice", "third_party", "copying")
