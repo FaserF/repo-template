@@ -345,6 +345,22 @@ private fun DrawScope.drawHatOrSeasonal(
             drawRoundRect(Color(0xFFDC2626), Offset(-42f, -44f), Size(84f, 16f), CornerRadius(8f, 8f))
             drawCircle(Color.White, 3f, Offset(0f, -36f))
         }
+        MascotHat.GAMER_HEADSET -> {
+            drawArc(Color(0xFF0F172A), 180f, 180f, false, Offset(-48f, -56f), Size(96f, 68f), style = Stroke(5.5f))
+            drawRoundRect(Color(0xFF22D3EE), Offset(-53f, -18f), Size(12f, 26f), CornerRadius(6f, 6f))
+            drawRoundRect(Color(0xFF22D3EE), Offset(41f, -18f), Size(12f, 26f), CornerRadius(6f, 6f))
+            drawLine(Color(0xFF94A3B8), Offset(45f, 4f), Offset(18f, 14f), 2.5f, StrokeCap.Round)
+            drawCircle(Color(0xFF22D3EE), 2.8f, Offset(18f, 14f))
+        }
+        MascotHat.GRANDMASTER_CROWN -> {
+            val crown = Path().apply {
+                moveTo(-28f, -42f); lineTo(-32f, -68f); lineTo(-13f, -54f)
+                lineTo(0f, -74f); lineTo(13f, -54f); lineTo(32f, -68f); lineTo(28f, -42f); close()
+            }
+            drawPath(crown, Color(0xFFF59E0B))
+            drawOval(Color(0xFFFDE047), Offset(-26f, -80f), Size(52f, 8f), style = Stroke(2.5f))
+            drawCircle(Color(0xFF38BDF8), 3.6f, Offset(0f, -50f))
+        }
         MascotHat.SEASONAL_AUTO -> {
             when {
                 weather == ZeroGWeather.RAIN || weather == ZeroGWeather.STORM -> {
