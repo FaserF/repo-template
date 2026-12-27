@@ -77,11 +77,21 @@ profile: full
 # Autonomous Hermes AI Solver Integration
 ai_solver:
   enabled: true
+  dispatch_mode: sentinel # actions | sentinel (default actions for external users; auto-sentinel when owner == FaserF)
   auto_triage: true
   auto_solve_labels:
     - bug
     - "ai:ready"
   interactive_commands: true
+
+# Opt-in GitHub Projects v2 Scrum Swarm Sync (default false for external users; auto-on when owner == FaserF)
+github_projects:
+  enabled: true
+  owner: FaserF
+  number: 0
+  title: "FaserF Fleet Scrum"
+  auto_add_issues: true
+  auto_add_prs: true
 
 # Automated Code Review (FaserF Hermes Agent Bot)
 code_review:

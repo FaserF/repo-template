@@ -61,6 +61,7 @@ def default_config() -> dict[str, Any]:
         "platform": "agy",
         "modules": {
             "memory": {"enabled": True, "sync_enabled": False, "learn_lessons": True},
+            "scrum": {"enabled": True, "inject_on_session_start": True, "default_visibility": "internal"},
             "fleet": {"enabled": True, "auto_compact_pct": 75, "prefer_transport": "mcphub-first"},
             "fswarm": {
                 "enabled": True,

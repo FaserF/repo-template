@@ -18,6 +18,7 @@ from .callers_bots import (
     get_caller_workflow_maintenance,
     get_caller_workflow_pr_automation,
     get_caller_workflow_pr_reviewer,
+    get_caller_workflow_project_sync,
     get_caller_workflow_security_scanner,
 )
 from .callers_ci import (
@@ -57,6 +58,8 @@ from .sync_helpers import (
     _remove_retired_files,
     _sync_funding_yml,
     _sync_renovate,
+    resolve_ai_solver_dispatch_mode,
+    resolve_github_projects_config,
 )
 
 log = logging.getLogger("fleet_template_sync")
@@ -270,11 +273,14 @@ def _sync_workflows(
             )
         )
 
+    _owner = repo_full_name.split("/", 1)[0] if "/" in repo_full_name else ""
+    _dispatch_mode = resolve_ai_solver_dispatch_mode(repo_cfg, _owner)
+    _gh_proj_cfg = resolve_github_projects_config(repo_cfg, _owner)
     for wf_name, wf_content in (
         ("linter.yml", get_caller_workflow_linter()),
         ("issue-triage.yml", get_caller_workflow_issue_triage()),
-        ("hermes-bot.yml", get_caller_workflow_bot()),
-        ("ai-solver.yml", get_caller_workflow_ai_solver()),
+        ("hermes-bot.yml", get_caller_workflow_bot(_dispatch_mode)),
+        ("ai-solver.yml", get_caller_workflow_ai_solver(_dispatch_mode)),
         ("pr-reviewer.yml", get_caller_workflow_pr_reviewer()),
         ("security-scanner.yml", get_caller_workflow_security_scanner(repo_full_name)),
         ("link-checker.yml", get_caller_workflow_link_checker()),
@@ -288,6 +294,21 @@ def _sync_workflows(
     ):
         _write_caller_if_not_kept(
             workflows_dir, wf_name, wf_content, keep_local, changes
+        )
+
+    if _gh_proj_cfg["enabled"]:
+        _write_caller_if_not_kept(
+            workflows_dir,
+            "project-sync.yml",
+            get_caller_workflow_project_sync(
+                owner=_gh_proj_cfg["owner"],
+                number=_gh_proj_cfg["number"],
+                title=_gh_proj_cfg["title"],
+                auto_add_issues=_gh_proj_cfg["auto_add_issues"],
+                auto_add_prs=_gh_proj_cfg["auto_add_prs"],
+            ),
+            keep_local,
+            changes,
         )
 
     raw_pages = repo_cfg.get("pages")

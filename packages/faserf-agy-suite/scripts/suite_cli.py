@@ -371,6 +371,24 @@ def main(argv: list[str] | None = None) -> int:
         touched = sanitize_dir(args.directory, fix=not args.check)
         _print_json({"touched": touched, "check": args.check})
         return 1 if (args.check and touched) else 0
+    if args.cmd == "scrum":
+        import scrum_bridge as _sb
+
+        act = args.action
+        if act == "list":
+            res = _sb.scrum_list(node=args.node)
+        elif act == "github-sync":
+            res = _sb.scrum_github_sync(node=args.node)
+        elif act == "sync-backlog":
+            res = _sb.scrum_sync_local_backlog(args.cwd, node=args.node)
+        elif act == "claim":
+            res = _sb.scrum_claim(args.task_id, args.agent, branch_name=args.branch, node=args.node)
+        elif act == "comment":
+            res = _sb.scrum_comment(args.task_id, args.body, visibility=args.visibility, kind=args.kind, node=args.node)
+        else:
+            res = _sb.scrum_complete(args.task_id, status=args.status, pr_url=args.pr_url, branch_name=args.branch, summary=args.summary, node=args.node)
+        _print_json(res)
+        return 0 if res.get("ok") else 1
     if args.cmd == "hooks":
         from git_hooks_manager import hooks_status, install_repo_hooks
 

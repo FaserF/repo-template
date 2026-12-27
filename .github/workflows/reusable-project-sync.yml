@@ -1,0 +1,103 @@
+name: Reusable GitHub Projects v2 Sync
+
+on:
+  workflow_call:
+    inputs:
+      project_owner:
+        description: "GitHub user or org owning the target Project v2"
+        type: string
+        default: ""
+      project_number:
+        description: "Target Project v2 number (0 = match by title)"
+        type: number
+        default: 0
+      project_title:
+        description: "Project v2 title fallback when project_number is 0"
+        type: string
+        default: "FaserF Fleet Scrum"
+      auto_add_issues:
+        description: "Automatically enroll opened/labeled/closed issues"
+        type: boolean
+        default: true
+      auto_add_prs:
+        description: "Automatically enroll opened/draft/ready/closed PRs"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: project-sync-${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    name: Sync Item to Project v2
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enroll & sync status via GraphQL
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          PROJECT_TOKEN: ${{ secrets.GITHUB_PROJECTS_TOKEN }}
+          PROJECT_OWNER: ${{ inputs.project_owner || github.repository_owner }}
+          PROJECT_NUMBER: ${{ inputs.project_number }}
+          PROJECT_TITLE: ${{ inputs.project_title }}
+          AUTO_ADD_ISSUES: ${{ inputs.auto_add_issues }}
+          AUTO_ADD_PRS: ${{ inputs.auto_add_prs }}
+        with:
+          github-token: ${{ secrets.GITHUB_PROJECTS_TOKEN || secrets.GITHUB_TOKEN }}
+          script: |
+            if (!process.env.PROJECT_TOKEN) {
+              core.notice("GITHUB_PROJECTS_TOKEN not set; skipping Project v2 sync.");
+              return;
+            }
+            const ev = context.eventName;
+            const isIssue = ev === "issues" && process.env.AUTO_ADD_ISSUES === "true";
+            const isPR = ev === "pull_request" && process.env.AUTO_ADD_PRS === "true";
+            if (!isIssue && !isPR) return;
+            const nodeId = isIssue ? context.payload.issue?.node_id : context.payload.pull_request?.node_id;
+            if (!nodeId) return;
+            const owner = process.env.PROJECT_OWNER;
+            const num = parseInt(process.env.PROJECT_NUMBER || "0", 10);
+            const title = process.env.PROJECT_TITLE || "FaserF Fleet Scrum";
+            let project;
+            try {
+              const q = `query($login:String!){user(login:$login){projectsV2(first:25){nodes{id number title field(name:"Status"){... on ProjectV2SingleSelectField{id options{id name}}}}}}}`;
+              const res = await github.graphql(q, { login: owner });
+              const nodes = res?.user?.projectsV2?.nodes || [];
+              project = nodes.find(n => (num > 0 ? n.number === num : (n.title || "").toLowerCase() === title.toLowerCase()));
+            } catch (err) {
+              core.notice(`Project v2 lookup skipped (missing 'project' scope or org mismatch): ${err.message}`);
+              return;
+            }
+            if (!project) {
+              core.notice(`Project v2 not found for ${owner} (#${num || title}); skipping.`);
+              return;
+            }
+            const addRes = await github.graphql(
+              `mutation($p:ID!,$c:ID!){addProjectV2ItemById(input:{projectId:$p,contentId:$c}){item{id}}}`,
+              { p: project.id, c: nodeId }
+            );
+            const itemId = addRes?.addProjectV2ItemById?.item?.id;
+            const statusField = project.field;
+            if (!itemId || !statusField?.id) return;
+            const action = context.payload.action || "";
+            const labels = (isIssue ? context.payload.issue?.labels : context.payload.pull_request?.labels) || [];
+            const hasReady = labels.some(l => (l.name || "").toLowerCase() === "ai:ready");
+            let desired = "Backlog";
+            if (isPR) {
+              desired = action === "closed" ? "Done" : (context.payload.pull_request?.draft ? "Backlog" : "In Review");
+            } else {
+              desired = action === "closed" ? "Done" : (hasReady ? "Planned" : "Backlog");
+            }
+            const opt = (statusField.options || []).find(o => (o.name || "").toLowerCase() === desired.toLowerCase());
+            if (opt?.id) {
+              await github.graphql(
+                `mutation($p:ID!,$i:ID!,$f:ID!,$v:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$v}}){projectV2Item{id}}}`,
+                { p: project.id, i: itemId, f: statusField.id, v: opt.id }
+              );
+            }

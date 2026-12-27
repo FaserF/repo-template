@@ -104,6 +104,12 @@ def _snapshot() -> dict[str, Any]:
 
 
 def _call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    if name.startswith("suite_scrum_"):
+        from mcp_scrum_handlers import handle_scrum_mcp_tool
+
+        res = handle_scrum_mcp_tool(name, args)
+        if res is not None:
+            return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "structuredContent": res}
     if name in ("open_suite_settings", "suite_get_config"):
         snap = _snapshot()
         return {

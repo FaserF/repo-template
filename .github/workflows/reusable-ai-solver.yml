@@ -31,6 +31,10 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      dispatch_mode:
+        description: "Dispatch target: 'actions' (default) or 'sentinel' (skip duplicate GH Actions AI run, forward webhook)"
+        type: string
+        default: "actions"
 
 permissions:
   contents: write
@@ -42,6 +46,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sentinel-dispatch:
+    name: Sentinel Dispatch Guard
+    if: ${{ inputs.dispatch_mode == 'sentinel' }}
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Forward signed webhook to HA Sentinel (skip duplicate Actions run)
+        env:
+          SENTINEL_WEBHOOK_URL: ${{ secrets.SENTINEL_WEBHOOK_URL }}
+          SENTINEL_WEBHOOK_SECRET: ${{ secrets.SENTINEL_WEBHOOK_SECRET }}
+          EVENT_NAME: ${{ github.event_name }}
+          DELIVERY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          if [ -z "$SENTINEL_WEBHOOK_URL" ]; then
+            echo "::notice::dispatch_mode=sentinel: skipping GitHub Actions AI solver (SENTINEL_WEBHOOK_URL not configured)."
+            exit 0
+          fi
+          SIG_HEADER=""
+          if [ -n "$SENTINEL_WEBHOOK_SECRET" ]; then
+            DIGEST=$(openssl dgst -sha256 -hmac "$SENTINEL_WEBHOOK_SECRET" -hex "$GITHUB_EVENT_PATH" | awk '{print $2}')
+            SIG_HEADER="X-Hub-Signature-256: sha256=${DIGEST}"
+          fi
+          curl -fsSL --max-time 15 -X POST "$SENTINEL_WEBHOOK_URL" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Event: ${EVENT_NAME}" \
+            -H "X-GitHub-Delivery: ${DELIVERY_ID}" \
+            ${SIG_HEADER:+-H "$SIG_HEADER"} \
+            --data-binary "@${GITHUB_EVENT_PATH}" || echo "::warning::Sentinel webhook ping failed; skipping duplicate Actions run."
+
   resolve:
     name: AI Autonomous Solver
     timeout-minutes: ${{ inputs.timeout_minutes || 30 }}
@@ -49,6 +82,7 @@ jobs:
       group: ai-solver-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number || github.event.workflow_run.head_branch || github.ref }}
       cancel-in-progress: false
     if: |
+      inputs.dispatch_mode != 'sentinel' &&
       (
         ((github.event_name == 'issues' || github.event_name == 'pull_request') && github.event.action == 'labeled' && (github.event.label.name == 'ai:ready' || github.event.label.name == 'openhands:ready')) ||
         (github.actor != 'faserf-hermes-agent[bot]' && !endsWith(github.actor, '[bot]') && !startsWith(github.actor, 'app/'))

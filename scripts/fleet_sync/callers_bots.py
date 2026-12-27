@@ -51,7 +51,7 @@ jobs:
 """
 
 
-def get_caller_workflow_bot() -> str:
+def get_caller_workflow_bot(dispatch_mode: str = "actions") -> str:
     return f"""name: Hermes Interactive Bot
 
 on:
@@ -79,11 +79,13 @@ permissions:
 jobs:
   bot:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-hermes-bot.yml@{TEMPLATE_VERSION}
+    with:
+      dispatch_mode: "{dispatch_mode}"
     secrets: inherit
 """
 
 
-def get_caller_workflow_ai_solver() -> str:
+def get_caller_workflow_ai_solver(dispatch_mode: str = "actions") -> str:
     return f"""name: AI Issue & PR Solver
 
 on:
@@ -122,6 +124,45 @@ jobs:
     with:
       target_number: ${{{{ github.event.inputs.target_number || '' }}}}
       template_ref: "{TEMPLATE_VERSION}"
+      dispatch_mode: "{dispatch_mode}"
+    secrets: inherit
+"""
+
+
+def get_caller_workflow_project_sync(
+    *,
+    owner: str = "",
+    number: int = 0,
+    title: str = "FaserF Fleet Scrum",
+    auto_add_issues: bool = True,
+    auto_add_prs: bool = True,
+) -> str:
+    return f"""name: GitHub Projects Sync
+
+on:
+  issues:
+    types: [opened, labeled, closed, reopened]
+  pull_request:
+    types: [opened, ready_for_review, converted_to_draft, closed, reopened]
+
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.event.issue.number || github.event.pull_request.number || github.ref }}}}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  sync:
+    uses: {TEMPLATE_REPO}/.github/workflows/reusable-project-sync.yml@{TEMPLATE_VERSION}
+    with:
+      project_owner: "{owner}"
+      project_number: {int(number)}
+      project_title: "{title}"
+      auto_add_issues: {"true" if auto_add_issues else "false"}
+      auto_add_prs: {"true" if auto_add_prs else "false"}
     secrets: inherit
 """
 

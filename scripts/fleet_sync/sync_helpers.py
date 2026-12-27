@@ -127,6 +127,35 @@ def _sync_funding_yml(
         changes.configs.append(ChangeEntry(name=".github/FUNDING.yml", action=action))
 
 
+def resolve_github_projects_config(
+    repo_cfg: dict[str, Any], owner: str
+) -> dict[str, Any]:
+    """Resolve opt-in github_projects config (auto-on when owner == FaserF)."""
+    raw = repo_cfg.get("github_projects")
+    cfg: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    enabled = bool(
+        cfg.get("enabled") if "enabled" in cfg else (owner.lower() == "faserf")
+    )
+    return {
+        "enabled": enabled,
+        "owner": str(cfg.get("owner") or owner or "").strip(),
+        "number": int(cfg.get("number") or 0),
+        "title": str(cfg.get("title") or "FaserF Fleet Scrum").strip(),
+        "auto_add_issues": bool(cfg.get("auto_add_issues", True)),
+        "auto_add_prs": bool(cfg.get("auto_add_prs", True)),
+    }
+
+
+def resolve_ai_solver_dispatch_mode(repo_cfg: dict[str, Any], owner: str) -> str:
+    """Resolve ai_solver.dispatch_mode ('sentinel' auto-on when owner == FaserF)."""
+    raw = repo_cfg.get("ai_solver")
+    cfg: dict[str, Any] = raw if isinstance(raw, dict) else {}
+    mode = str(cfg.get("dispatch_mode") or "").strip().lower()
+    if mode in ("actions", "sentinel"):
+        return mode
+    return "sentinel" if owner.lower() == "faserf" else "actions"
+
+
 def _sync_renovate(
     clone_path: Path,
     github_dir: Path,

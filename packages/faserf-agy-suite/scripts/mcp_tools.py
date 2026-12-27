@@ -27,7 +27,10 @@ def get_tool_defs() -> list[dict[str, Any]]:
         "openWorldHint": False,
     }
     app_only = {"ui": {"visibility": ["app"]}}
+    from mcp_scrum_handlers import SCRUM_MCP_TOOLS
+
     return [
+        *SCRUM_MCP_TOOLS,
         {"name": "open_suite_settings", "title": "FaserF AGY Suite", "description": "Open the interactive FaserF AGY Suite settings, auth, optimizer, skills, SSH & theme panel.", "inputSchema": {"type": "object", "properties": {}}, "annotations": open_annotations, "_meta": pane_meta},
         {"name": "suite_get_config", "description": "Return current suite config, skill toggle states, SSH hosts, fleet nodes, and redacted auth status.", "inputSchema": {"type": "object", "properties": {}}},
         {"name": "suite_update_config", "description": "Update a dotted config key and apply side effects.", "inputSchema": {"type": "object", "properties": {"key": {"type": "string"}, "value": {}}, "required": ["key", "value"]}, "_meta": app_only},

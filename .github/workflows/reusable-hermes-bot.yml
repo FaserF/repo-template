@@ -15,6 +15,10 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      dispatch_mode:
+        description: "Dispatch target: 'actions' (default) or 'sentinel' (skip duplicate GH Actions bot run)"
+        type: string
+        default: "actions"
 
 permissions:
   contents: read
@@ -26,10 +30,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sentinel-dispatch:
+    name: Sentinel Bot Dispatch Guard
+    if: ${{ inputs.dispatch_mode == 'sentinel' }}
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip duplicate Hermes GitHub Actions bot run
+        run: echo "::notice::dispatch_mode=sentinel: interactive commands are handled centrally by HA Sentinel + AGY Scrum."
+
   interactive-bot:
     name: Hermes Interactive Bot
     timeout-minutes: 5
     if: |
+      inputs.dispatch_mode != 'sentinel' &&
       github.actor != 'faserf-hermes-agent[bot]' &&
       !endsWith(github.actor, '[bot]') &&
       !startsWith(github.actor, 'app/') &&

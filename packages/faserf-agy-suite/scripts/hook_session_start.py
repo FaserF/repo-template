@@ -61,6 +61,17 @@ def build_session_notices(payload: dict[str, Any], *, cfg: dict[str, Any] | None
         if chain:
             lines.append(f"[3-LENS REVIEW] Chain: {' -> '.join(chain)} (plan_review={'on' if rl.get('plan_review_enabled') else 'off'}).")
 
+    scrum_cfg = active_cfg.get("modules", {}).get("scrum", {})
+    if scrum_cfg.get("enabled", True) and scrum_cfg.get("inject_on_session_start", True) and cwd:
+        try:
+            from scrum_bridge import fetch_repo_active_scrum_context
+
+            ctx = fetch_repo_active_scrum_context(cwd, timeout=1.5)
+            if ctx:
+                lines.append(ctx)
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Skipping Scrum SessionStart context: %s", exc)
+
     upd = check_for_updates(cfg=active_cfg)
     if upd.get("update_available"):
         lines.append(
