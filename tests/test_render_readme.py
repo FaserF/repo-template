@@ -168,7 +168,7 @@ def test_dynamic_banners_and_docs_deeplinks(tmp_path: Path) -> None:
     (docs / "configuration.md").write_text("# Configuration\n", encoding="utf-8")
     (tmp_path / "CHANGELOG.md").write_text("# Changelog\n", encoding="utf-8")
 
-    # Capsule banner + ha-integration + dynamic Starlight subpage links + fabiseitz.de/ha
+    # Capsule banner + ha-integration + dynamic Starlight subpage links + unified store hub
     (gh / "repo-config.yml").write_text(
         "type: ha-integration\n"
         "ha_integration:\n"
@@ -190,7 +190,9 @@ def test_dynamic_banners_and_docs_deeplinks(tmp_path: Path) -> None:
     assert "managed_by-Hermes_Fleet_AI" not in rendered
     assert "| :--- | :--- | :--- | :--- |" not in rendered
     assert " · " in rendered
-    assert "https://fabiseitz.de/ha" in rendered
+    assert "https://faserf.github.io/hassio-addons/store/" in rendered
+    assert "## 🌐 FaserF Ecosystem" in rendered
+    assert "https://fabiseitz.de/ha" not in rendered
     assert "https://faserf.github.io/ha-demo/faq/" in rendered
     assert "https://faserf.github.io/ha-demo/configuration/" in rendered
     assert "https://faserf.github.io/ha-demo/changelog/" in rendered

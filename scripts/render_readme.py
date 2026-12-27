@@ -179,6 +179,7 @@ def _clean_migrated_body(body: str) -> str:
         r"(?mis)^##\s+(?:🧭\s*)?Quick Links\b.*?(?=^##\s|\Z)",
         r"(?mis)^##\s+(?:📖\s*)?(?:Website,\s*Live\s*Demo\s*&\s*Documentation|Documentation\s*&\s*Guides)\b.*?(?=^##\s|\Z)",
         r"(?mis)^##\s+(?:📦\s*)?Installation\b.*?(?=^##\s|\Z)",
+        r"(?mis)^##\s+(?:🌐\s*)?FaserF\s+Ecosystem\b.*?(?=^##\s|\Z)",
         r"(?mis)^##\s+(?:❤️?\s*|☕\s*)?Support(?:\s+This\s+Project)?\b.*?(?=^##\s|\Z)",
         r"(?mis)^##\s+(?:🤖\s*)?Autonomous Agent Commands\b.*?(?=^##\s|\Z)",
         r"(?mis)^##\s+(?:🤝\s*)?Contributing\b.*?(?=^##\s|\Z)",
@@ -326,6 +327,23 @@ def render_readme(repo_root: Path) -> str:
     parts.append(body_section)
     if install_md:
         parts.append(install_md)
+    try:
+        from scripts.readme_ecosystem import build_ecosystem_section
+    except ImportError:
+        try:
+            from readme_ecosystem import build_ecosystem_section  # type: ignore[import-not-found,no-redef]
+        except ImportError:
+            build_ecosystem_section = None  # type: ignore[assignment]
+    if build_ecosystem_section is not None:
+        ecosystem_md = build_ecosystem_section(
+            repo_slug,
+            repo_name,
+            repo_type,
+            is_private=is_private,
+            repo_root=repo_root,
+        )
+        if ecosystem_md:
+            parts.append(ecosystem_md)
     if show_support and (support_md := _build_support_section(sponsors)):
         parts.append(support_md)
 

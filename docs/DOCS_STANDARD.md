@@ -32,6 +32,7 @@ Use consistent leading emojis for top-level `## ` headings in `README.md`:
 - `## 📥 Downloads`
 - `## 🚀 Quickstart`
 - `## 📦 Installation`
+- `## 🌐 FaserF Ecosystem`
 - `## ⚙️ Configuration`
 - `## 🔌 Integrations & Protocols`
 - `## 📖 Documentation`
@@ -70,6 +71,7 @@ Use consistent leading emojis for top-level `## ` headings in `README.md`:
 | `CONTENT003` | All `.md`/`.mdx` | Flags unclosed or malformed YAML frontmatter. |
 | `CONTENT004` | `docs/**/*.md(x)` | Flags orphaned docs not linked from `README.md`, `docs/index.md`, other docs, or `.pages.yml`/`.website.yml`. |
 | `STYLE001` | `README.md` | Verifies H1 title, leading H2 emojis, and accurate license footer. |
+| `ECO001` | All public `.md`/`.mdx` | Enforces canonical `faserf.github.io` docs & `hassio-addons/store/` URLs (exempts issues, releases, actions, discussions, commits, security, sponsors, HACS/Supervisor repo-add, `git clone`, `CHANGELOG.md`, and `<!-- eco:keep -->`). |
 
 In addition, `reusable-pages.yml` runs `scripts/validate_ui_contract.mjs --mode pages --all-pages --check-assets` on the built Astro Starlight `dist/` directory (including `<a>`, `<link>`, `<script>`, `<img>`, `<source>`, `<video>`, `<video poster>`, and `<iframe>`) to block broken site routes and assets before deployment.
 

@@ -14,7 +14,8 @@ __version__ = "12.3.0"
 
 _LOGGER = logging.getLogger(__name__)
 
-HA_OVERVIEW_URL = "https://fabiseitz.de/ha"
+HA_OVERVIEW_URL = "https://faserf.github.io/hassio-addons/store/"
+HA_STORE_BASE_URL = HA_OVERVIEW_URL
 SPONSOR_PAGE_URL = "https://github.com/sponsors/FaserF"
 BOGUS_DOCS_URL_SUBSTRINGS: tuple[str, ...] = ("github.com/apps/faserf-hermes-agent",)
 

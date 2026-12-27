@@ -226,6 +226,8 @@ jobs:
             curl -fsSL --retry 3 "$BASE_RAW/docs_quality_rules.py" -o /tmp/docs_quality_rules.py
             curl -fsSL --retry 3 "$BASE_RAW/docs_media_validators.py" -o /tmp/docs_media_validators.py
             curl -fsSL --retry 3 "$BASE_RAW/check_docs_links_and_media.py" -o /tmp/check_docs_links_and_media.py
+            curl -fsSL --retry 3 "$BASE_RAW/readme_ecosystem.py" -o /tmp/readme_ecosystem.py || true
+            curl -fsSL --retry 3 "$BASE_RAW/check_ecosystem_links.py" -o /tmp/check_ecosystem_links.py || true
             curl -fsSL --retry 3 "$BASE_RAW/check_docs_quality.py" -o /tmp/check_docs_quality.py
             PYTHONPATH=/tmp python3 /tmp/check_docs_quality.py --repo-root .
           fi
@@ -242,6 +244,8 @@ jobs:
             curl -fsSL "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
             curl -fsSL "$BASE_RAW/readme_sections_meta.py" -o /tmp/readme_sections_meta.py || exit 0
             curl -fsSL "$BASE_RAW/readme_sections.py" -o /tmp/readme_sections.py || exit 0
+            curl -fsSL "$BASE_RAW/readme_ecosystem.py" -o /tmp/readme_ecosystem.py || true
+            curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/shared/ecosystem/ha-ecosystem-links.json" -o /tmp/ha-ecosystem-links.json || true
             curl -fsSL "$BASE_RAW/readme_introspect.py" -o /tmp/readme_introspect.py || exit 0
             curl -fsSL "$BASE_RAW/readme_auto_body.py" -o /tmp/readme_auto_body.py || exit 0
             curl -fsSL "$BASE_RAW/render_readme.py" -o /tmp/render_readme.py || exit 0

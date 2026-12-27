@@ -209,7 +209,7 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
-  - name: ha-tado_aa
+  - name: ha-tado-aa
     type: ha-integration
     eco: ha
     language: Python
@@ -239,12 +239,12 @@ repos:
     type: ha-addon
     eco: ha
     language: JavaScript
-  - name: hass-valetudo
+  - name: ha-valetudo
     type: ha-integration
     eco: ha
     language: Python
     fork: true
-    readme_managed: false
+    readme_managed: true
   - name: homeassistant
     type: ha-config
     eco: ha

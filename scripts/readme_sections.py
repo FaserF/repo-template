@@ -159,7 +159,7 @@ def _build_badges(
             f"[![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain={domain})"
         )
     if docs_url:
-        label = "All_HA_Projects" if docs_url.rstrip("/") == HA_OVERVIEW_URL else "Documentation"
+        label = "All_HA_Projects" if docs_url.rstrip("/") == HA_OVERVIEW_URL.rstrip("/") else "Documentation"
         badges.append(
             f"[![Documentation](https://img.shields.io/badge/docs-{label}-blue?style=flat-square)]({docs_url})"
         )
@@ -239,7 +239,7 @@ def _build_quick_links(
 
 
 def _build_docs_callout(docs_url: str, doc_links: list[tuple[str, str]]) -> str:
-    if not docs_url or docs_url.rstrip("/") == HA_OVERVIEW_URL:
+    if not docs_url or docs_url.rstrip("/") == HA_OVERVIEW_URL.rstrip("/"):
         return ""
     lines = [
         "<!-- readme:docs-start -->",

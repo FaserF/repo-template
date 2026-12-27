@@ -409,6 +409,20 @@ def check_repo(
         files=files,
     ):
         violations.append(Violation(lm.path, lm.line, lm.rule_id, lm.message))
+    if not badges_only:
+        try:
+            from check_ecosystem_links import check_ecosystem_links
+        except ImportError:
+            check_ecosystem_links = None  # type: ignore[assignment]
+        if check_ecosystem_links is not None:
+            for ev in check_ecosystem_links(
+                repo_root,
+                excludes=excludes,
+                dq_cfg=dq_cfg,
+                files=files,
+                is_private=is_private,
+            ):
+                violations.append(Violation(ev.path, ev.line, ev.rule_id, ev.message))
     return violations
 
 
