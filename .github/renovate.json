@@ -114,12 +114,14 @@
       "enabled": false
     },
     {
-      "description": "Pin FaserF/repo-template reusable workflows to @major only (e.g. @v11); skip minor/patch PRs",
-      "matchManagers": [
-        "github-actions"
-      ],
+      "description": "Disable ALL non-major updates for FaserF-owned dependencies (floating major only; avoid PR spam)",
       "matchPackageNames": [
-        "/^FaserF\\/repo-template/"
+        "/^@faserf\\//",
+        "/^FaserF\\//i",
+        "/^de\\.faserf:/",
+        "/^faserf-/i",
+        "/^FaserF\\./i",
+        "/^ghcr\\.io\\/faserf\\//i"
       ],
       "matchUpdateTypes": [
         "minor",
@@ -130,52 +132,26 @@
       "enabled": false
     },
     {
-      "description": "Group FaserF/repo-template script & template sync updates into one PR per release",
-      "matchManagers": [
-        "custom.regex"
-      ],
+      "description": "Group major updates for FaserF-owned dependencies into one review PR",
       "matchPackageNames": [
-        "/^FaserF\\/repo-template/"
-      ],
-      "groupName": "FaserF/repo-template",
-      "pinDigests": false,
-      "automerge": false,
-      "addLabels": [
-        "template-sync"
-      ]
-    },
-    {
-      "description": "Group & auto-merge FaserF design system & toolchain packages (@faserf/*)",
-      "matchPackageNames": [
-        "/^@faserf\\//"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "FaserF stack",
-      "schedule": [
-        "at any time"
-      ],
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true
-    },
-    {
-      "description": "Group major updates for FaserF design system & toolchain packages for manual review",
-      "matchPackageNames": [
-        "/^@faserf\\//"
+        "/^@faserf\\//",
+        "/^FaserF\\//i",
+        "/^de\\.faserf:/",
+        "/^faserf-/i",
+        "/^FaserF\\./i",
+        "/^ghcr\\.io\\/faserf\\//i"
       ],
       "matchUpdateTypes": [
         "major"
       ],
       "groupName": "FaserF stack (major)",
       "schedule": [
-        "at any time"
+        "before 6am on monday"
       ],
+      "pinDigests": false,
       "automerge": false,
       "addLabels": [
-        "design-system",
+        "template-sync",
         "needs-review"
       ]
     },
@@ -198,15 +174,17 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Track FaserF/repo-template release version in .github/template-sync.json",
+      "description": "Track FaserF/repo-template floating major tag in .github/template-sync.json (v12 -> v13 only)",
       "managerFilePatterns": [
         "/^\\.github/template-sync\\.json$/"
       ],
       "matchStrings": [
-        "\"template_ref\":\\s*\"(?<currentValue>v[^\"]+)\""
+        "\"template_ref\":\\s*\"(?<currentValue>v\\d+)\""
       ],
       "depNameTemplate": "FaserF/repo-template",
-      "datasourceTemplate": "github-releases"
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^v(?<major>\\d+)$",
+      "extractVersionTemplate": "^v(?<version>\\d+)$"
     },
     {
       "customType": "regex",

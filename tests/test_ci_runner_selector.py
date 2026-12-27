@@ -121,6 +121,8 @@ def test_compute_image_tags_semver_and_branch() -> None:
     ) == [
         "ghcr.io/faserf/cevlon-hub:0.9.0",
         "ghcr.io/faserf/cevlon-hub:0.9",
+        "ghcr.io/faserf/cevlon-hub:0",
+        "ghcr.io/faserf/cevlon-hub:v0",
         "ghcr.io/faserf/cevlon-hub:stable",
         "ghcr.io/faserf/cevlon-hub:latest",
     ]
