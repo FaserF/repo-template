@@ -28,8 +28,12 @@ def parse_releases_atom(xml_text: str) -> list[ReleaseInfo]:
     """Parse GitHub releases.atom XML into ReleaseInfo records."""
     if not xml_text or not xml_text.strip():
         return []
+    upper = xml_text.upper()
+    if "<!DOCTYPE" in upper or "<!ENTITY" in upper:
+        _LOGGER.debug("Rejected releases.atom XML containing DTD/entity declaration")
+        return []
     try:
-        root = ET.fromstring(xml_text)  # noqa: S314 - trusted GitHub Atom fallback, no DTD eval
+        root = ET.fromstring(xml_text)  # noqa: S314  # nosec B314 - DTD/entity rejected above
     except ET.ParseError as exc:
         _LOGGER.debug("Failed to parse releases.atom XML: %s", exc)
         return []
