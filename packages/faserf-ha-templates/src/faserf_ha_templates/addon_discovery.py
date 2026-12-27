@@ -211,3 +211,77 @@ async def async_discover_ha_addon(
                 source="probe",
             )
     return None
+
+
+@dataclass(frozen=True, slots=True)
+class AddonLifecycleState:
+    """Normalized lifecycle state of a paired Home Assistant add-on."""
+
+    slug: str
+    state: str  # "started" | "starting" | "stopped" | "error" | "missing" | "unknown"
+    name: str = ""
+    version: str = ""
+    source: str = "supervisor"
+
+    @property
+    def is_running(self) -> bool:
+        return self.state == "started"
+
+    @property
+    def is_stopped(self) -> bool:
+        return self.state in {"stopped", "error", "missing"}
+
+
+async def async_get_addon_lifecycle(
+    session: aiohttp.ClientSession,
+    slug: str,
+    *,
+    supervisor_url: str = "http://supervisor",
+    supervisor_token: str | None = None,
+    allow_supervisor_api: bool = False,
+) -> AddonLifecycleState:
+    """Query a paired add-on's lifecycle state without raising on stopped add-ons."""
+    clean_slug = slug.strip()
+    if not clean_slug:
+        return AddonLifecycleState(slug="", state="unknown", source="none")
+
+    token = (
+        (
+            supervisor_token
+            if supervisor_token is not None
+            else os.environ.get("SUPERVISOR_TOKEN", "")
+        ).strip()
+        if allow_supervisor_api
+        else ""
+    )
+    if not token:
+        return AddonLifecycleState(slug=clean_slug, state="unknown", source="disabled")
+
+    headers = {"Authorization": f"Bearer {token}"}
+    try:
+        async with session.get(
+            f"{supervisor_url.rstrip('/')}/addons/{clean_slug}/info",
+            headers=headers,
+            timeout=aiohttp.ClientTimeout(total=5),
+        ) as resp:
+            if resp.status == 404:
+                return AddonLifecycleState(slug=clean_slug, state="missing")
+            if resp.status != 200:
+                return AddonLifecycleState(slug=clean_slug, state="unknown")
+            payload = await resp.json()
+            data = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(data, dict):
+                return AddonLifecycleState(slug=clean_slug, state="unknown")
+            raw_state = str(data.get("state") or "unknown").strip().lower()
+            if raw_state not in {"started", "starting", "stopped", "error", "unknown"}:
+                raw_state = "unknown"
+            return AddonLifecycleState(
+                slug=clean_slug,
+                state=raw_state,
+                name=str(data.get("name") or clean_slug),
+                version=str(data.get("version") or ""),
+                source="supervisor",
+            )
+    except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+        _LOGGER.debug("Addon lifecycle check failed for %s: %s", clean_slug, exc)
+        return AddonLifecycleState(slug=clean_slug, state="unknown")

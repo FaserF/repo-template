@@ -125,7 +125,38 @@ _SYNC_FILES: tuple[tuple[str, str], ...] = (
         "github_api_base.py",
         "Synced centralized GitHub API helper (local token -> HA Sentinel -> anonymous)",
     ),
+    (
+        "device_identity.py",
+        "Synced centralized MAC merge, auto-naming & RouterPeerBridge helpers",
+    ),
 )
+
+ADDON_LIFECYCLE_ISSUES_TRANSLATIONS: dict[str, dict[str, Any]] = {
+    "en": {
+        "issues": {
+            "addon_stopped": {
+                "title": "Paired add-on {addon_name} is {state}",
+                "description": (
+                    "The paired Home Assistant add-on **{addon_name}** (`{addon_slug}`) is currently **{state}**. "
+                    "This integration stays configured safely and resumes automatically once the add-on is started "
+                    "in **Settings → Add-ons**."
+                ),
+            }
+        }
+    },
+    "de": {
+        "issues": {
+            "addon_stopped": {
+                "title": "Zugehöriges Add-on {addon_name} ist {state}",
+                "description": (
+                    "Das zugehörige Home-Assistant-Add-on **{addon_name}** (`{addon_slug}`) ist aktuell **{state}**. "
+                    "Die Integration bleibt sauber eingerichtet und läuft automatisch weiter, sobald das Add-on unter "
+                    "**Einstellungen → Add-ons** gestartet wird."
+                ),
+            }
+        }
+    },
+}
 
 GITHUB_API_OPTIONS_TRANSLATIONS: dict[str, dict[str, Any]] = {
     "en": {
@@ -260,6 +291,10 @@ def _merge_translation_file(
         lang, GITHUB_API_OPTIONS_TRANSLATIONS["en"]
     )
     changed = _merge_missing(data, gh_frag) or changed
+    addon_frag = ADDON_LIFECYCLE_ISSUES_TRANSLATIONS.get(
+        lang, ADDON_LIFECYCLE_ISSUES_TRANSLATIONS["en"]
+    )
+    changed = _merge_missing(data, addon_frag) or changed
     if include_privacy and _upgrade_privacy_description(cfg_section, lang):
         changed = True
     if not changed:

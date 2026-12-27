@@ -234,3 +234,47 @@ def async_clear_reauth_issue(
         *extra_issue_ids,
     ):
         async_delete_repair_issue(hass, domain, issue_id)
+
+
+def sync_addon_lifecycle_repair(
+    hass: HomeAssistant,
+    domain: str,
+    entry_id: str,
+    *,
+    addon_name: str,
+    addon_slug: str,
+    state: str,
+    learn_more_url: str | None = None,
+) -> None:
+    """Create or auto-clear a single Repair issue reflecting a paired add-on's state.
+
+    Keeps the config entry registered cleanly without error-log spam when an add-on
+    is intentionally stopped (e.g., Paseo Edge Add-on) and clears immediately once
+    the add-on reports ``started``.
+    """
+    issue_id = f"addon_stopped_{entry_id}"
+    norm_state = (state or "unknown").strip().lower()
+    if norm_state in {"stopped", "error", "missing"}:
+        async_create_repair_issue(
+            hass,
+            domain,
+            issue_id,
+            translation_key="addon_stopped",
+            translation_placeholders={
+                "addon_name": addon_name or addon_slug,
+                "addon_slug": addon_slug,
+                "state": norm_state,
+            },
+            config_entry_id=entry_id,
+            is_fixable=False,
+            is_persistent=False,
+            learn_more_url=learn_more_url,
+            data={
+                "entry_id": entry_id,
+                "domain": domain,
+                "addon_slug": addon_slug,
+                "state": norm_state,
+            },
+        )
+    elif norm_state == "started":
+        async_delete_repair_issue(hass, domain, issue_id)
