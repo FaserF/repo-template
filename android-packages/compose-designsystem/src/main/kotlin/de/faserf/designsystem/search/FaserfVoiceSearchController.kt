@@ -49,13 +49,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import java.util.Locale
 
 @Stable
 data class FaserfVoiceSearchState(
@@ -100,7 +100,10 @@ fun rememberFaserfVoiceSearchController(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var recognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
 
-    val localeTag = remember(german) { if (german) "de-DE" else Locale.getDefault().toLanguageTag() }
+    val configuration = LocalConfiguration.current
+    val localeTag = remember(german, configuration) {
+        if (german) "de-DE" else configuration.locales[0]?.toLanguageTag().orEmpty().ifBlank { "en-US" }
+    }
 
     val intentFallbackLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
