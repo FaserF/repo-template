@@ -76,8 +76,10 @@ mkdir -p "$PKG2/DEBIAN" \
          "$PKG2/etc/udev/rules.d" \
          "$PKG2/etc/sudoers.d" \
          "$PKG2/etc/cevlon" \
+         "$PKG2/usr/local/lib/cevlon" \
          "$PKG2/var/lib/cevlon"
 
+install -m 0644 "$SCRIPT_DIR/cevlon-log.sh" "$PKG2/usr/local/lib/cevlon/cevlon-log.sh"
 install -m 0755 "$SCRIPT_DIR/hw-detect.sh" "$PKG2/usr/local/bin/cevlon-hw-detect"
 install -m 0755 "$SCRIPT_DIR/tv-session.sh" "$PKG2/usr/local/bin/cevlon-tv-session"
 install -m 0755 "$SCRIPT_DIR/os-helper.py" "$PKG2/usr/local/bin/cevlon-os-helper"

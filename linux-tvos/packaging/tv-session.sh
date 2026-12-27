@@ -5,8 +5,26 @@ set -euo pipefail
 
 APP_BIN="${TVOS_APP_BIN:-/usr/bin/cevlon-launcher}"
 HW_DETECT="${TVOS_HW_DETECT:-/usr/local/bin/cevlon-hw-detect}"
+LOG_LIB="${TVOS_LOG_LIB:-/usr/local/lib/cevlon/cevlon-log.sh}"
 HW_ENV="/run/cevlon/hw.env"
 EXTRA_ARGS=("$@")
+
+export CEVLON_LOG_COMPONENT="tv-session"
+if [ -r "$LOG_LIB" ]; then
+  # shellcheck disable=SC1090
+  source "$LOG_LIB"
+else
+  cevlon_log_info()  { printf '%s [cevlon][INFO][tv-session] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"; }
+  cevlon_log_warn()  { printf '%s [cevlon][WARN][tv-session] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" >&2; }
+  cevlon_log_error() { printf '%s [cevlon][ERROR][tv-session] %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*" >&2; }
+  cevlon_select_seat_backend() {
+    if [ -n "${LIBSEAT_BACKEND:-}" ]; then printf '%s' "$LIBSEAT_BACKEND"
+    elif [ -S /run/seatd.sock ]; then printf 'seatd'
+    elif [ -d /run/systemd/seats ] && [ -n "$(ls -A /run/systemd/seats 2>/dev/null || true)" ]; then printf 'logind'
+    elif (exec 3<>/dev/tty0) 2>/dev/null; then printf 'builtin'
+    else printf 'noop'; fi
+  }
+fi
 
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 mkdir -p "$XDG_RUNTIME_DIR"
@@ -19,7 +37,7 @@ export _JAVA_AWT_WM_NONREPARENTING=1
 export WLR_RENDERER_ALLOW_SOFTWARE=1
 
 if [ -x "$HW_DETECT" ]; then
-  "$HW_DETECT" >/dev/null 2>&1 || true
+  "$HW_DETECT" >/dev/null 2>&1 || cevlon_log_warn "hw-detect exited non-zero"
 fi
 if [ -r "$HW_ENV" ]; then
   set -a
@@ -27,6 +45,23 @@ if [ -r "$HW_ENV" ]; then
   source "$HW_ENV"
   set +a
 fi
+
+for conn in /sys/class/drm/card*-HDMI-*/status; do
+  [ -r "$conn" ] || continue
+  cevlon_log_info "DRM $(basename "$(dirname "$conn")"): $(cat "$conn")"
+done
+
+export LIBSEAT_BACKEND="$(cevlon_select_seat_backend)"
+if [ "$LIBSEAT_BACKEND" = "noop" ]; then
+  export WLR_LIBINPUT_NO_DEVICES="${WLR_LIBINPUT_NO_DEVICES:-1}"
+  if [ -e /dev/dri/card0 ]; then
+    export WLR_DRM_DEVICES="${WLR_DRM_DEVICES:-/dev/dri/card0}"
+    export WLR_BACKENDS="${WLR_BACKENDS:-drm}"
+  else
+    export WLR_BACKENDS="${WLR_BACKENDS:-headless}"
+  fi
+fi
+cevlon_log_info "starting session (seat=${LIBSEAT_BACKEND}, backends=${WLR_BACKENDS:-auto}, drm=${WLR_DRM_DEVICES:-auto}, hdmi_only=${CEVLON_HDMI_ONLY:-0})"
 
 # Start PipeWire audio daemon if user manager isn't running yet.
 if command -v pipewire >/dev/null 2>&1 && ! pgrep -u "$(id -u)" -x pipewire >/dev/null 2>&1; then

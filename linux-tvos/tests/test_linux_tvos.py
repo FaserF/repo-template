@@ -86,6 +86,7 @@ def test_macos_dualboot_helper_dry_run_safety():
 
 def test_shell_scripts_have_valid_syntax():
     for script in [
+        PACKAGING / "cevlon-log.sh",
         PACKAGING / "hw-detect.sh",
         PACKAGING / "tv-session.sh",
         PACKAGING / "hdmi-watch.sh",
@@ -96,3 +97,31 @@ def test_shell_scripts_have_valid_syntax():
         IMAGE / "generate-apt-repo.sh",
     ]:
         subprocess.run(["bash", "-n", str(script)], check=True)
+
+
+def test_cevlon_log_helper_format_and_seat_fallback():
+    with tempfile.TemporaryDirectory() as tmp:
+        log_file = pathlib.Path(tmp) / "cevlon.log"
+        env = dict(
+            os.environ,
+            CEVLON_LOG_COMPONENT="test",
+            CEVLON_LOG_LEVEL="info",
+            CEVLON_LOG_FILE=str(log_file),
+            LIBSEAT_BACKEND="",
+        )
+        res = subprocess.run(
+            [
+                "bash",
+                "-c",
+                f'source "{PACKAGING / "cevlon-log.sh"}" && cevlon_log_debug hidden && cevlon_log_info hello && cevlon_log_warn heads_up && cevlon_select_seat_backend',
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        assert "hidden" not in res.stdout
+        assert "[cevlon][INFO][test] hello" in res.stdout
+        assert "[cevlon][WARN][test] heads_up" in res.stderr
+        assert "hello" in log_file.read_text(encoding="utf-8")
+        assert any(res.stdout.endswith(b) for b in ("seatd", "logind", "builtin", "noop"))
