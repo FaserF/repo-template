@@ -80,7 +80,7 @@ object FaserfDeepLinkBus {
         val scheme = uri.scheme?.lowercase().orEmpty()
         if (scheme !in KNOWN_SCHEMES) return FaserfDeepLinkTarget.Unknown(trimmed)
 
-        val host = uri.host?.lowercase().orEmpty()
+        val host = (uri.host ?: uri.authority)?.substringBefore(':')?.lowercase().orEmpty()
         val path = uri.path?.trim('/').orEmpty()
         val params = parseQuery(uri.rawQuery)
 
