@@ -10,7 +10,12 @@ from typing import Any
 import pytest
 from aiohttp import web
 from faserf_ctl.protocol import ControlRequest
-from faserf_ctl.transports import AdbTransport, DesktopTransport, parse_broadcast_data
+from faserf_ctl.transports import (
+    AdbTransport,
+    CevlonTransport,
+    DesktopTransport,
+    parse_broadcast_data,
+)
 
 
 @pytest.mark.asyncio
@@ -97,3 +102,53 @@ def test_parse_broadcast_data() -> None:
     out = 'Broadcast completed: result=0, data="{"id":"1","ok":true}"'
     assert parse_broadcast_data(out) == '{"id":"1","ok":true}'
     assert parse_broadcast_data("Broadcast completed: result=0") is None
+
+
+@pytest.mark.asyncio
+async def test_cevlon_transport_routes_and_pull(tmp_path: Path) -> None:
+    seen: list[tuple[str, str, str]] = []
+
+    async def handle_info(request: web.Request) -> web.Response:
+        seen.append(("GET", request.path, request.headers.get("Authorization", "")))
+        return web.json_response({"ok": True, "device_id": "virtual_android"})
+
+    async def handle_shell(request: web.Request) -> web.Response:
+        body = await request.json()
+        seen.append(("POST", request.path, body.get("command", "")))
+        return web.json_response({"ok": True, "stdout": "komodo"})
+
+    async def handle_download(request: web.Request) -> web.Response:
+        seen.append(("GET", request.path, request.query.get("path", "")))
+        return web.Response(body=b"SNAPBYTES", content_type="application/octet-stream")
+
+    app = web.Application()
+    app.router.add_get("/api/v1/info", handle_info)
+    app.router.add_post("/api/v1/shell", handle_shell)
+    app.router.add_get("/api/v1/files/download", handle_download)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    try:
+        port = site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+        transport = CevlonTransport(url=f"http://127.0.0.1:{port}", token="tok-123")
+        info = await transport.send(ControlRequest(id="c1", cmd="ping"))
+        assert info.ok
+        assert info.data == {"ok": True, "device_id": "virtual_android"}
+
+        sh = await transport.send(
+            ControlRequest(id="c2", cmd="shell", args={"command": "getprop ro.product.device"})
+        )
+        assert sh.ok
+        assert sh.data == {"ok": True, "stdout": "komodo"}
+
+        dst = await transport.pull_file("Download/snap.png", str(tmp_path / "snap.png"))
+        assert dst is not None
+        assert Path(dst).read_bytes() == b"SNAPBYTES"
+        assert seen == [
+            ("GET", "/api/v1/info", "Bearer tok-123"),
+            ("POST", "/api/v1/shell", "getprop ro.product.device"),
+            ("GET", "/api/v1/files/download", "Download/snap.png"),
+        ]
+    finally:
+        await runner.cleanup()

@@ -20,7 +20,7 @@ from faserf_ctl.launcher_config import (
 )
 from faserf_ctl.protocol import ControlClient, ControlTransport
 from faserf_ctl.runner import run_flows
-from faserf_ctl.transports import AdbTransport, DesktopTransport
+from faserf_ctl.transports import AdbTransport, CevlonTransport, DesktopTransport
 
 
 def _parse_json_value(raw: str) -> Any:
@@ -51,6 +51,8 @@ def _build_transport(args: argparse.Namespace) -> ControlTransport:
             package=args.package,
             receiver=args.receiver,
         )
+    if target == "cevlon":
+        return CevlonTransport(url=args.url, token=args.token)
     raise ValueError(f"Unsupported target: {target}")
 
 
@@ -59,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="faserf-ctl",
         description="Unified FaserF app control CLI, E2E flow runner, and coverage reporter.",
     )
-    parser.add_argument("--target", choices=("desktop", "adb"), default="desktop")
+    parser.add_argument("--target", choices=("desktop", "adb", "cevlon"), default="desktop")
     parser.add_argument("--url", help="Desktop HTTP control endpoint URL")
     parser.add_argument("--token", help="Desktop Bearer token override")
     parser.add_argument("--control-file", help="Path to Desktop control.json")
@@ -119,7 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_run = sub.add_parser("run")
     p_run.add_argument("flows", nargs="+")
     p_run.add_argument(
-        "--target", choices=("desktop", "adb"), default=argparse.SUPPRESS
+        "--target", choices=("desktop", "adb", "cevlon"), default=argparse.SUPPRESS
     )
     p_run.add_argument("--out", default=".e2e-out")
     p_run.add_argument("--junit", default=None)
