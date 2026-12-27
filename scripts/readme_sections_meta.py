@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "12.0.4"
+__version__ = "12.3.0"
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -156,13 +156,31 @@ def _detect_license_label(repo_root: Path | None) -> str:
             return "MIT"
         if "apache license" in head and "version 2.0" in head:
             return "Apache-2.0"
+        if "gnu affero general public license" in head:
+            return "AGPL-3.0" if "version 3" in head else "AGPL"
+        if "gnu lesser general public license" in head:
+            return "LGPL-3.0" if "version 3" in head else "LGPL"
         if "gnu general public license" in head:
             return "GPL-3.0" if "version 3" in head else "GPL"
+        if "mozilla public license" in head and "2.0" in head:
+            return "MPL-2.0"
         if "bsd 3-clause" in head:
             return "BSD-3-Clause"
+        if "bsd 2-clause" in head:
+            return "BSD-2-Clause"
         if "isc license" in head:
             return "ISC"
     return ""
+
+
+def _detect_license_display_name(repo_root: Path | None) -> str:
+    """Return human-readable license display name matching LICENSE file."""
+    label = _detect_license_label(repo_root)
+    if not label:
+        return "License"
+    if label.endswith("License"):
+        return label
+    return f"{label} License"
 
 
 def _build_installation(

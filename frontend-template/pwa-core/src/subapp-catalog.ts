@@ -262,15 +262,6 @@ export const VIRTUAL_SUBAPP_APPS: readonly VirtualSubAppSpec[] = [
     shareTargetMimeTypes: [],
   },
   {
-    id: "shop_studio", virtualPackage: "de.faserf.virtual.hermes.shop", title: "Shop Studio", shortTitle: "Shop",
-    subtitle: "Digital product drafts & publish queue", category: "HERMES_LIFESTYLE", iconKey: "shop_studio",
-    accentColorHex: "#EA580C", backgroundColorHex: "#1D0D05", pwaSubdomainSlug: "shop",
-    webRoute: "hermes", webTab: "shop", hasSystemAlias: false, supportsPhone: true, supportsTv: true, supportsOffline: false,
-    notificationChannel: nc("shop_studio", "group_vapp_hermes", "default"),
-    shortcuts: [sc("shop_queue", "Publish Queue", "faserf-app://shop_studio")],
-    shareTargetMimeTypes: [],
-  },
-  {
     id: "omnidesk", virtualPackage: "de.faserf.virtual.hermes.omnidesk", title: "OmniDesk", shortTitle: "OmniDesk",
     subtitle: "8000 Hz keyboard, Desk Glow & Ambilight", category: "HERMES_FLEET", iconKey: "omnidesk",
     accentColorHex: "#06B6D4", backgroundColorHex: "#05191F", pwaSubdomainSlug: "omnidesk",
@@ -335,8 +326,6 @@ export const ALL_SUBAPP_SPECS: readonly VirtualSubAppSpec[] = [
 ];
 
 const LEGACY_SUBAPP_ALIASES: Record<string, string> = {
-  gameseerr: "nexscore",
-  game_seerr: "nexscore",
   games: "nexscore",
   games_hub: "nexscore",
 };

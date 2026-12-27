@@ -73,7 +73,10 @@ class UpdateSourceFacetTest {
 
     @Test
     fun sandboxedPluginOmitsUpdateSourceFacetWhenUndeclared() {
-        val plugin = SandboxedLauncherPlugin(manifest(emptyList()), "function onSearch() { return { items: [] }; }")
+        val plugin = SandboxedLauncherPlugin(
+            manifest(emptyList()).copy(kind = PluginKind.MEDIA_PROVIDER),
+            "function onSearch() { return { items: [] }; }",
+        )
         assertNull(plugin.updateSourceFacet())
     }
 }

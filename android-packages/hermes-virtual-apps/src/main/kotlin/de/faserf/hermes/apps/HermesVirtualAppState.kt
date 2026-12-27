@@ -2,12 +2,24 @@
 package de.faserf.hermes.apps
 
 import androidx.compose.runtime.Composable
+import de.faserf.automation.ActionStepResult
+import de.faserf.automation.AutomationRule
+import de.faserf.automation.LocalAutomationStore
 import de.faserf.designsystem.glass.FaserfGlassTier
+import de.faserf.ecosystem.hermes.FinanceSummary
+import de.faserf.ecosystem.hermes.FleetServiceHealth
 import de.faserf.ecosystem.hermes.HermesCapabilities
 import de.faserf.ecosystem.hermes.HermesDomainClient
 import de.faserf.ecosystem.hermes.HermesEnergyPolicy
+import de.faserf.ecosystem.hermes.HermesLiveEventStream
 import de.faserf.virtualapps.VirtualAppManifest
 import de.faserf.virtualapps.VirtualAppRegistry
+
+/** Host bridge reading/writing real launcher & plugin feature toggles for Automations Tab 2. */
+interface LauncherFeatureToggleBridge {
+    fun loadToggles(): Map<String, Boolean>
+    fun setToggle(key: String, enabled: Boolean)
+}
 
 /** Canonical identifiers for all 13 native adaptive Hermes Virtual Apps. */
 enum class HermesVirtualAppId(
@@ -74,6 +86,15 @@ data class HermesVirtualAppEnv(
     val onRequestVoiceInput: (onResult: (String) -> Unit) -> Unit = { _ -> },
     val openNativeAgentsCenter: (() -> Unit)? = null,
     val nativeAgentsContent: (@Composable () -> Unit)? = null,
+    val automationStore: LocalAutomationStore? = null,
+    val launcherToggleBridge: LauncherFeatureToggleBridge? = null,
+    val offlineHealthFallback: (suspend () -> List<FleetServiceHealth>)? = null,
+    val offlineFinanceFallback: (suspend () -> FinanceSummary?)? = null,
+    val onCopyText: ((String) -> Unit)? = null,
+    val liveEventStream: HermesLiveEventStream? = null,
+    val webSurfaceSlot: (@Composable (url: String, title: String) -> Unit)? = null,
+    val onRunAutomationRule: (suspend (AutomationRule) -> List<ActionStepResult>)? = null,
+    val initialSubTab: String? = null,
 ) {
     fun canLiveSync(): Boolean =
         HermesEnergyPolicy.shouldKeepLiveSyncConnected(isForeground, isScreenOn, powerSave)

@@ -54,6 +54,9 @@ export const haStandardPanelStyles = css`
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    /**
+     * 4 primary tabs (General · Appearance · Connections · Advanced) + Cmd+K search
+     */
     padding: 4px;
     border-radius: var(--faserf-radius-md, 14px);
     background: var(--faserf-surface-2, var(--surface-2));

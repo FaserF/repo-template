@@ -106,7 +106,7 @@ class LocalAutomationStore(
                 put("home_ssid", homeSsid)
                 put("presets", JSONObject().apply { presetStates.forEach { (k, v) -> put(k, v) } })
                 put("history", JSONArray(history.toList()))
-                put("rules", JSONArray(AutomationRuleCodec.encodeRules(rules)))
+                put("rules", JSONArray(AutomationRuleCodec.encodeRules(rules.toList())))
             }
             val tmp = File(file.parentFile, ".${file.name}.tmp")
             tmp.writeText(root.toString(2), Charsets.UTF_8)

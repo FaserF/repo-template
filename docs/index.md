@@ -92,6 +92,8 @@ flowchart TB
 | [Unified Update Platform](updates.md) | Zero-token GitHub Releases update engine, SHA-256 verification, and atomic rollback |
 | [Fleet & AI Governance](FLEET_AND_AI_GOVERNANCE.md) | AI solver/critic gates, leasing, fleet sweep, line limits, and bot identity guardrails |
 | [Prompt Playbooks](PROMPT_PLAYBOOKS.md) | Centralized `v10` `/grill-me` playbooks, `.agents/skills/prompt-playbooks`, and `scripts/run_prompt.py` |
+| [MCPHub-First SSH](mcphub-first-ssh.md) | Unified SSH routing guide via MCPHub and direct fallback |
+| [Stream Hub AI Scoring](recommendations/stream-hub-ai-scoring.md) | Design recommendation for media stream scoring and ranking |
 | [Agent Workflow Best Practices](recommendations/AGENT_WORKFLOW_BEST_PRACTICES.md) | Template-First upstreaming (`owner -> main`, `others -> PR`), local `gh` CLI vs. MCPHub MCP routing, and preflight rules |
 
 ## Key v10 Highlights

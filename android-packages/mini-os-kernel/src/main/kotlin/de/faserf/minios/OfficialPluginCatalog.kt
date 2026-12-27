@@ -127,7 +127,7 @@ object OfficialPluginCatalog {
         OfficialPluginSpec(SLUG_KIDS_PROFILES, "Kids Profiles", PluginKind.SYSTEM_FEATURE, "system", TV_PHONE),
         OfficialPluginSpec(SLUG_OMNIDESK_PERIPHERALS, "OmniDesk & Peripherals", PluginKind.SYSTEM_FEATURE, "peripherals", WIN_WEB, virtualAppId = "omnidesk", defaultEnabled = false, allowPrivateNetwork = true),
         OfficialPluginSpec(SLUG_SWITCHCRAFT, "SwitchCraft", PluginKind.VIRTUAL_APP, "packaging", WIN_WEB, virtualAppId = "switchcraft", defaultEnabled = false),
-        OfficialPluginSpec(SLUG_NEXSCORE, "NexScore", PluginKind.VIRTUAL_APP, "games", virtualAppId = "nexscore", defaultEnabled = false),
+        OfficialPluginSpec(SLUG_NEXSCORE, "NexScore", PluginKind.VIRTUAL_APP, "games", virtualAppId = "nexscore", defaultEnabled = true),
         OfficialPluginSpec(SLUG_SOURCE_ANDROID_OS, "Android OS Notifications", PluginKind.NOTIFICATION_SOURCE, "system", TV_PHONE, engine = "js:$SLUG_SOURCE_ANDROID_OS"),
         OfficialPluginSpec(SLUG_SOURCE_WINDOWS_OS, "Windows OS Notifications", PluginKind.NOTIFICATION_SOURCE, "system", WIN_WEB, engine = "js:$SLUG_SOURCE_WINDOWS_OS"),
         OfficialPluginSpec(SLUG_SOURCE_REDROID, "Redroid Virtual Notifications", PluginKind.NOTIFICATION_SOURCE, "cloud", engine = "js:$SLUG_SOURCE_REDROID", allowPrivateNetwork = true),

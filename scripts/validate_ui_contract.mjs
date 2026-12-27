@@ -257,6 +257,10 @@ for (const { full, rel } of htmlFiles) {
       { kind: "link", regex: /<link\b[^>]*href=["']([^"']+)["'][^>]*>/gi },
       { kind: "script", regex: /<script\b[^>]*src=["']([^"']+)["'][^>]*>/gi },
       { kind: "img", regex: /<img\b[^>]*src=["']([^"']+)["'][^>]*>/gi },
+      { kind: "source", regex: /<source\b[^>]*src=["']([^"']+)["'][^>]*>/gi },
+      { kind: "video", regex: /<video\b[^>]*src=["']([^"']+)["'][^>]*>/gi },
+      { kind: "video-poster", regex: /<video\b[^>]*poster=["']([^"']+)["'][^>]*>/gi },
+      { kind: "iframe", regex: /<iframe\b[^>]*src=["']([^"']+)["'][^>]*>/gi },
       { kind: "anchor", regex: /<a\b[^>]*href=["']([^"']+)["'][^>]*>/gi },
     ];
     for (const { kind, regex } of refPatterns) {

@@ -63,7 +63,7 @@ data class FaserfDesktopPalette(
     )
 
     companion object {
-        /** High-contrast Midnight Glass dark palette (default for Windows 11 Mica/OLED). */
+        /** High-contrast dark palette (default for Windows 11 Mica/tonal chrome). */
         val MidnightDark = FaserfDesktopPalette(
             background = Color(FaserfDarkColors.Bg),
             surface = Color(FaserfDarkColors.Surface),

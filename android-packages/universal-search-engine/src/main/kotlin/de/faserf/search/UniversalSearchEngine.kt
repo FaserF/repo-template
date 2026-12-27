@@ -86,7 +86,7 @@ class UniversalSearchEngine(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (err: Exception) {
-                    de.faserf.ecosystem.logging.FaserfLogger.w("UniversalSearch", "Provider ${provider.id} failed: ${err.message}", err)
+                    System.err.println("UniversalSearch: Provider ${provider.id} failed: ${err.message}")
                     emptyList()
                 }
             }

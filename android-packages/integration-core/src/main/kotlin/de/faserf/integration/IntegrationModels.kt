@@ -24,10 +24,10 @@ enum class IntegrationId(
     MAIL_HUB("mail_hub", supportsStandalone = false, supportsHaPanel = true, pluginSlug = "ha-mail-hub-notify", featureId = "mail_hub"),
     ;
 
-    fun storeUrl(siteUrl: String = "https://faserf.github.io/smarthome-launcher"): String =
+    fun storeUrl(siteUrl: String = "https://faserf.github.io/Cevlon"): String =
         "${siteUrl.trimEnd('/')}/store/$pluginSlug/"
 
-    fun myUrl(siteUrl: String = "https://faserf.github.io/smarthome-launcher"): String =
+    fun myUrl(siteUrl: String = "https://faserf.github.io/Cevlon"): String =
         "${siteUrl.trimEnd('/')}/my/?redirect=plugin&slug=$pluginSlug"
 }
 

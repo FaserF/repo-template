@@ -80,7 +80,8 @@ object FaserfDeepLinkBus {
         val scheme = uri.scheme?.lowercase().orEmpty()
         if (scheme !in KNOWN_SCHEMES) return FaserfDeepLinkTarget.Unknown(trimmed)
 
-        val host = uri.host?.lowercase().orEmpty()
+        // RFC 2396 java.net.URI leaves host null when an authority contains underscores (e.g. coding_fleet).
+        val host = (uri.host ?: uri.rawAuthority?.substringBefore(':')?.substringAfterLast('@'))?.lowercase().orEmpty()
         val path = uri.path?.trim('/').orEmpty()
         val params = parseQuery(uri.rawQuery)
 

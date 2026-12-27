@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.integration
 
-import de.faserf.ecosystem.http.FaserfHttpPool
+import de.faserf.network.FaserfHttpPool
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType

@@ -18,7 +18,7 @@ sealed interface PluginStoreTarget {
 object PluginStoreDeepLink {
     const val CANONICAL_SCHEME = "faserf-app"
     const val PWA_PROTOCOL = "web+smarthome"
-    const val DEFAULT_SITE_URL = "https://faserf.github.io/smarthome-launcher"
+    const val DEFAULT_SITE_URL = "https://faserf.github.io/Cevlon"
 
     private val STORE_HOSTS = setOf("store", "plugins", "plugin_store")
     private val TAB_NAMES = setOf("official", "audio", "audio_extensions", "github", "github_plugins", "studio", "ai_studio", "apps")

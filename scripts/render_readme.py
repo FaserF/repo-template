@@ -28,6 +28,7 @@ if __package__:
         _build_support_section,
         _detect_ci_workflow,
         _detect_docs_links,
+        _detect_license_display_name,
         _detect_repo_slug,
         _is_private_repo,
         _resolve_sponsors,
@@ -49,6 +50,7 @@ else:
             _build_support_section,
             _detect_ci_workflow,
             _detect_docs_links,
+            _detect_license_display_name,
             _detect_repo_slug,
             _is_private_repo,
             _resolve_sponsors,
@@ -61,7 +63,7 @@ else:
         _dest = _HERE / "readme_sections.py"
         if not _dest.is_file():
             urllib.request.urlretrieve(
-                f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v11'}/scripts/readme_sections.py",
+                f"https://raw.githubusercontent.com/FaserF/repo-template/{os.environ.get('TPL_REF') or 'v12'}/scripts/readme_sections.py",
                 _dest,
             )
         from readme_sections import (  # type: ignore[no-redef]
@@ -78,13 +80,14 @@ else:
             _build_support_section,
             _detect_ci_workflow,
             _detect_docs_links,
+            _detect_license_display_name,
             _detect_repo_slug,
             _is_private_repo,
             _resolve_sponsors,
             sanitize_docs_url,
         )
 
-__version__ = "12.0.4"
+__version__ = "12.3.0"
 
 __all__ = [
     "DOC_LABEL_MAP",
@@ -216,11 +219,52 @@ def render_readme(repo_root: Path) -> str:
     zip_name = str(readme_cfg.get("zip_name") or (f"{domain}.zip" if domain else ""))
     sponsors = _resolve_sponsors(cfg, readme_cfg, owner)
     show_support = bool(sponsors["enabled"])
-    show_agent_commands = bool(
-        readme_cfg.get("show_agent_commands", owner.lower() == "faserf")
-    )
+    show_agent_commands = bool(readme_cfg.get("show_agent_commands", False))
     show_quick_links = bool(readme_cfg.get("quick_links", True))
     doc_links = _detect_docs_links(repo_root, docs_url)
+
+    readme_mode = str(readme_cfg.get("mode") or "custom").strip().lower()
+    body_section = ""
+    if readme_mode == "auto":
+        from readme_auto_body import build_auto_body
+
+        body_section = build_auto_body(
+            repo_root,
+            cfg,
+            repo_slug=repo_slug,
+            repo_name=repo_name,
+            repo_type=repo_type,
+            tagline=tagline,
+        )
+    else:
+        custom_file = str(
+            readme_cfg.get("custom_sections_file") or ".github/readme-sections.md"
+        )
+        custom_path = repo_root / custom_file
+        custom_body = (
+            _clean_migrated_body(custom_path.read_text(encoding="utf-8-sig"))
+            if custom_path.is_file()
+            else _extract_custom_block(repo_root / "README.md")
+        )
+        if custom_body:
+            body_section = (
+                f"<!-- readme:custom-start -->\n{custom_body}\n<!-- readme:custom-end -->"
+            )
+        else:
+            body_section = (
+                "<!-- readme:custom-start -->\n"
+                "<!-- Add your project-specific Features, Architecture, Screenshots & FAQ here. Everything outside these markers is auto-managed by repo-template. -->\n"
+                f"## ✨ Features\n\n- Built for **{repo_type}** with standardized CI, security scanning, and documentation.\n<!-- readme:custom-end -->"
+            )
+
+    install_md = _build_installation(
+        repo_slug, repo_name, repo_type, domain, readme_cfg
+    )
+    has_features = bool(re.search(r"(?m)^##\s+(?:\S+\s+)?Features\b", body_section))
+    has_quickstart = bool(re.search(r"(?m)^##\s+(?:\S+\s+)?Quickstart\b", body_section))
+    has_install = bool(install_md) or bool(
+        re.search(r"(?m)^##\s+(?:\S+\s+)?Installation\b", body_section)
+    )
 
     header_parts: list[str] = []
     banner_md = _build_banner(
@@ -259,7 +303,16 @@ def render_readme(repo_root: Path) -> str:
         header_parts.append(tagline)
     if show_quick_links:
         header_parts.append(
-            _build_quick_links(repo_slug, repo_type, docs_url, show_support, doc_links)
+            _build_quick_links(
+                repo_slug,
+                repo_type,
+                docs_url,
+                show_support,
+                doc_links,
+                has_features=has_features,
+                has_install=has_install,
+                has_quickstart=has_quickstart,
+            )
         )
 
     parts: list[str] = [
@@ -270,43 +323,7 @@ def render_readme(repo_root: Path) -> str:
     docs_callout = _build_docs_callout(docs_url, doc_links)
     if docs_callout:
         parts.append(docs_callout)
-    readme_mode = str(readme_cfg.get("mode") or "custom").strip().lower()
-    if readme_mode == "auto":
-        from readme_auto_body import build_auto_body
-
-        parts.append(
-            build_auto_body(
-                repo_root,
-                cfg,
-                repo_slug=repo_slug,
-                repo_name=repo_name,
-                repo_type=repo_type,
-                tagline=tagline,
-            )
-        )
-    else:
-        custom_file = str(
-            readme_cfg.get("custom_sections_file") or ".github/readme-sections.md"
-        )
-        custom_path = repo_root / custom_file
-        custom_body = (
-            _clean_migrated_body(custom_path.read_text(encoding="utf-8-sig"))
-            if custom_path.is_file()
-            else _extract_custom_block(repo_root / "README.md")
-        )
-        if custom_body:
-            parts.append(
-                f"<!-- readme:custom-start -->\n{custom_body}\n<!-- readme:custom-end -->"
-            )
-        else:
-            parts.append(
-                "<!-- readme:custom-start -->\n"
-                "<!-- Add your project-specific Features, Architecture, Screenshots & FAQ here. Everything outside these markers is auto-managed by repo-template. -->\n"
-                f"## ✨ Features\n\n- Built for **{repo_type}** with standardized CI, security scanning, and documentation.\n<!-- readme:custom-end -->"
-            )
-    install_md = _build_installation(
-        repo_slug, repo_name, repo_type, domain, readme_cfg
-    )
+    parts.append(body_section)
     if install_md:
         parts.append(install_md)
     if show_support and (support_md := _build_support_section(sponsors)):
@@ -320,9 +337,10 @@ def render_readme(repo_root: Path) -> str:
             "- `@faserf-hermes-agent resolve` — Request autonomous investigation and bugfix PR generation.\n"
             "- `@faserf-hermes-agent help` — Display supported commands and capabilities."
         )
+    license_name = _detect_license_display_name(repo_root)
     footer_parts.append(
         f"## 🤝 Contributing\n\nContributions, issues, and feature requests are welcome via the [issues page](https://github.com/{repo_slug}/issues).\n\n"
-        "## 📄 License\n\nDistributed under the [MIT License](LICENSE)."
+        f"## 📄 License\n\nDistributed under the [{license_name}](LICENSE)."
     )
     parts.append(
         "<!-- readme:footer-start -->\n"

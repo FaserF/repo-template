@@ -23,6 +23,8 @@ export interface FloatingDockProps<T extends string = string> {
     active?: boolean;
     onClick: () => void;
   };
+  /** Must be ≤ 4 tabs; each requires visible text label */
+  maxTabs?: number;
   className?: string;
 }
 
@@ -154,6 +156,7 @@ export function FloatingDock<T extends string>({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
+          style={{ backdropFilter: "blur(20px) saturate(160%)" }}
           className="faserf-glass-refractive relative flex flex-1 touch-none select-none items-center justify-around rounded-full p-1.5 shadow-[inset_1px_1px_0_var(--faserf-glass-highlight),0_16px_40px_rgba(0,0,0,0.28)]"
         >
           {tabs.map((tab, idx) => {

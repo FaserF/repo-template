@@ -8,13 +8,13 @@ import org.junit.Test
 
 class VirtualAppNotificationRegistryTest {
     @Test
-    fun `registry exposes 25 unique per-virtual-app channels matching core and hermes groups`() {
+    fun `registry exposes 24 unique per-virtual-app channels matching core and hermes groups`() {
         val specs = VirtualAppNotificationRegistry.defaultSpecs
-        assertEquals(25, specs.size)
-        assertEquals(25, specs.map { it.appId }.toSet().size)
-        assertEquals(25, specs.map { it.channelId }.toSet().size)
+        assertEquals(24, specs.size)
+        assertEquals(24, specs.map { it.appId }.toSet().size)
+        assertEquals(24, specs.map { it.channelId }.toSet().size)
         assertEquals(13, specs.count { it.groupId == VirtualAppNotificationRegistry.GROUP_VAPP_CORE })
-        assertEquals(12, specs.count { it.groupId == VirtualAppNotificationRegistry.GROUP_VAPP_HERMES })
+        assertEquals(11, specs.count { it.groupId == VirtualAppNotificationRegistry.GROUP_VAPP_HERMES })
         assertEquals("vapp_music", VirtualAppNotificationRegistry.channelIdFor("music"))
         assertNotNull(VirtualAppNotificationRegistry.specFor("messaging_hub"))
         assertTrue(VirtualAppNotificationRegistry.specFor("messaging_hub")!!.supportsBubbles)

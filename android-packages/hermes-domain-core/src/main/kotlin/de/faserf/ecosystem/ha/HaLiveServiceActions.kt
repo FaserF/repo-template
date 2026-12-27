@@ -12,7 +12,7 @@ import org.json.JSONObject
  * Shared Home Assistant service dispatch & optimistic entity state helpers
  * for [HaLiveStateRepository] (lights, climate, covers, media players, locks, vacuums).
  */
-internal object HaLiveServiceActions {
+object HaLiveServiceActions {
     private val jsonMedia = "application/json".toMediaType()
 
     /** Interactive physical device domains (explicitly excludes automations, scenes, scripts). */

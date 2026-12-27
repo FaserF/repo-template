@@ -34,7 +34,7 @@ enum class IssueSubmitStatus {
 
 data class IssueReporterConfig(
     val enabled: Boolean = false,
-    val repo: String = "FaserF/smarthome-launcher",
+    val repo: String = "FaserF/Cevlon",
     val mode: IssueReportMode = IssueReportMode.PREVIEW,
     val authMethod: IssueAuthMethod = IssueAuthMethod.HERMES_RELAY,
     val relayUrl: String = "",

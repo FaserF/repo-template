@@ -30,8 +30,8 @@ data class PluginCatalogMeta(
 
 /** Shared parser and fallback URL builder for `plugins/changelog-cache.json` across Android & Desktop. */
 object PluginChangelogCache {
-    const val DEFAULT_SITE_URL = "https://faserf.github.io/smarthome-launcher"
-    const val DEFAULT_REPO_URL = "https://github.com/FaserF/smarthome-launcher"
+    const val DEFAULT_SITE_URL = "https://faserf.github.io/Cevlon"
+    const val DEFAULT_REPO_URL = "https://github.com/FaserF/Cevlon"
     const val DEFAULT_APP_SCHEME = "faserf-app"
 
     fun parse(json: String): Map<String, PluginCatalogMeta> = runCatching {

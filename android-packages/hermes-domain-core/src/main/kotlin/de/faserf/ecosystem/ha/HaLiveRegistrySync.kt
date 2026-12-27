@@ -5,14 +5,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Cached Home Assistant entity registry entry metadata (`hidden_by`, `disabled_by`, `area_id`). */
-internal data class HaEntityRegistryMeta(
+data class HaEntityRegistryMeta(
     val hiddenBy: String = "",
     val disabledBy: String = "",
     val areaId: String = "",
 )
 
 /** Parses Home Assistant WebSocket area & entity registry payloads for [HaLiveStateRepository]. */
-internal object HaLiveRegistrySync {
+object HaLiveRegistrySync {
     fun parseAreasArray(arr: JSONArray): Map<String, String> {
         val out = HashMap<String, String>(arr.length())
         for (i in 0 until arr.length()) {

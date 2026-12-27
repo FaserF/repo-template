@@ -22,7 +22,7 @@ import org.junit.Test
 class HermesVirtualAppsTest {
 
     @Test
-    fun `all 14 domain endpoint paths are registered`() {
+    fun `all 12 domain endpoint paths are registered`() {
         val paths = listOf(
             HermesEndpoints.CAPABILITIES,
             HermesEndpoints.CHAT,
@@ -35,22 +35,20 @@ class HermesVirtualAppsTest {
             HermesEndpoints.AGORA_THREADS,
             HermesEndpoints.MEMORY_SEARCH,
             HermesEndpoints.FINANCE_SUMMARY,
-            HermesEndpoints.GAMESEERR_DISCOVER,
-            HermesEndpoints.SHOP_DRAFTS,
             HermesEndpoints.PWA_APPS,
         )
-        assertEquals(14, paths.distinct().size)
+        assertEquals(12, paths.distinct().size)
         assertTrue(paths.all { it.startsWith("/api/") })
     }
 
     @Test
     fun `parsers decode all domain payloads including legacy Jarvis shapes`() {
         val caps = HermesDomainParsers.parseCapabilities(
-            JSONObject("""{"capabilities":{"paseo":true,"gameseerr":false},"enabled_list":["shop_studio"],"mcphub_connected":true}"""),
+            JSONObject("""{"capabilities":{"paseo":true,"openwiki":false},"enabled_list":["omnidesk"],"mcphub_connected":true}"""),
         )
         assertTrue(caps.has("paseo"))
-        assertTrue(caps.has("shop_studio"))
-        assertFalse(caps.has("gameseerr"))
+        assertTrue(caps.has("omnidesk"))
+        assertFalse(caps.has("openwiki"))
         assertTrue(caps.mcphubConnected)
 
         val threads = HermesDomainParsers.parseThreads(
@@ -133,16 +131,6 @@ class HermesVirtualAppsTest {
         assertEquals(12500.5, finance.netWorthEur, 0.01)
         assertEquals(80.0, finance.allocations.first().sharePercent, 0.01)
 
-        val games = HermesDomainParsers.parseGames(
-            JSONObject("""{"results":[{"id":"g1","title":"Demo Quest","platform":"Switch","release_year":2026,"rating":9.1,"status":"available"}]}"""),
-        )
-        assertEquals("switch", games.first().platform)
-
-        val drafts = HermesDomainParsers.parseShopDrafts(
-            JSONObject("""{"drafts":[{"id":"d1","title":"Starter Pack","language":"DE","price_eur":14.99,"status":"draft","qa_score":91}]}"""),
-        )
-        assertEquals(91, drafts.first().qaScore)
-
         val pwas = HermesDomainParsers.parsePwaApps(
             JSONObject("""{"apps":[{"id":"p1","title":"Docs","url":"https://wiki.example.com","category":"docs","pinned":true}]}"""),
         )
@@ -180,8 +168,8 @@ class HermesVirtualAppsTest {
     }
 
     @Test
-    fun `router maps all 13 virtual apps and legacy aliases`() {
-        assertEquals(13, HermesVirtualAppId.entries.size)
+    fun `router maps all 11 virtual apps and legacy aliases`() {
+        assertEquals(11, HermesVirtualAppId.entries.size)
         HermesVirtualAppId.entries.forEach { app ->
             assertEquals(app, HermesVirtualAppId.fromId(app.id))
             assertEquals(app, HermesVirtualAppId.fromId(app.id.uppercase()))
@@ -189,6 +177,8 @@ class HermesVirtualAppsTest {
                 assertEquals(app, HermesVirtualAppId.fromId(alias))
             }
         }
+        assertNull(HermesVirtualAppId.fromId("gameseerr"))
+        assertNull(HermesVirtualAppId.fromId("shop_studio"))
         assertNull(HermesVirtualAppId.fromId("nonexistent_app"))
     }
 
@@ -201,9 +191,8 @@ class HermesVirtualAppsTest {
         assertEquals(CapabilityGateState.AVAILABLE, HermesVirtualAppId.PWA_HOST.evaluateCapability(emptyCaps))
 
         val gated = listOf(
+            HermesVirtualAppId.AGY to "home_assistant",
             HermesVirtualAppId.CODING_FLEET to "paseo",
-            HermesVirtualAppId.GAMESEERR to "gameseerr",
-            HermesVirtualAppId.SHOP_STUDIO to "shop_studio",
             HermesVirtualAppId.OMNIDESK to "omnidesk",
         )
         gated.forEach { (app, cap) ->

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.0.4"
+__version__ = "12.3.0"
 
 DEFAULT_SKIP_HA_LIVE_PATHS = [
     "*.md",
@@ -204,6 +204,18 @@ def build_checks(
             md_bin.append("--fix")
         md_targets = ["**/*.md"] if run_all else md_files
         tasks.append(("markdownlint", md_bin + md_targets))
+
+    # 2b. Documentation & README quality gate
+    dq_script = _resolve_script(repo_root, "check_docs_quality.py")
+    if (
+        _check_enabled(checks_cfg, "docs_quality", bool(md_files or run_all))
+        and (md_files or run_all)
+        and dq_script
+    ):
+        dq_cmd = [sys.executable, str(dq_script), "--repo-root", str(repo_root)]
+        if not run_all:
+            dq_cmd.extend(md_files)
+        tasks.append(("docs-quality", dq_cmd))
 
     # 3. File line limit guard (<= 500 lines)
     limit_script = _resolve_script(repo_root, "check_file_line_limit.py")

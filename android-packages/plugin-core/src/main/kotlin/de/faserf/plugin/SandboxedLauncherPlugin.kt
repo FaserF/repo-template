@@ -16,7 +16,7 @@ class SandboxedLauncherPlugin(
 ) : LauncherPlugin {
 
     private fun declaresFacet(facetName: String, capability: PluginCapability): Boolean =
-        manifest.resolvedFacets().any { it.equals(facetName, ignoreCase = true) } || capability in manifest.capabilities
+        manifest.facets.any { it.equals(facetName, ignoreCase = true) } || capability in manifest.capabilities
 
     override suspend fun checkHealth(): PluginHealthReport {
         val started = System.currentTimeMillis()

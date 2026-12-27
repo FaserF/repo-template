@@ -36,7 +36,7 @@ def test_render_ha_integration_readme_with_custom_sections(tmp_path: Path) -> No
     assert "<!-- readme:custom-start -->\n## ✨ Features" in rendered
     assert "## ❤️ Support This Project" in rendered
     assert "## 📦 Installation" in rendered
-    assert "## 🤖 Autonomous Agent Commands" in rendered
+    assert "## 🤖 Autonomous Agent Commands" not in rendered
 
     assert main(["--root", str(tmp_path), "--write"]) == 0
     assert main(["--root", str(tmp_path), "--check"]) == 0

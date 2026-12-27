@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.virtualapps
 
-import androidx.annotation.DrawableRes
 
 /**
  * Logical grouping for virtual apps rendered inside Phone & TV hub grids.
@@ -59,8 +58,8 @@ data class VirtualAppManifest(
     val subtitle: String,
     val category: VirtualAppCategory,
     val iconKey: String,
-    @DrawableRes val iconRes: Int = 0,
-    @DrawableRes val bannerRes: Int = 0,
+    val iconRes: Int = 0,
+    val bannerRes: Int = 0,
     val deepLinkUri: String = deepLinkUriFor(id),
     val aliasClassName: String,
     val requiredCapability: String? = null,

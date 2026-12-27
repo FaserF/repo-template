@@ -15,6 +15,10 @@ enum class SettingsTopPillarId(
     IN_APP_SETTINGS("in_app_settings", "in_app_settings", 2),
     UPDATES("updates", "updates", 3),
     ABOUT("about", "about", 4),
+    GENERAL("general", "general", 1),
+    APPEARANCE("appearance", "appearance", 2),
+    CONNECTIONS("connections", "connections", 3),
+    ADVANCED("advanced", "advanced", 4),
 }
 
 enum class SettingsPlatform(val wireId: String) {
@@ -114,10 +118,65 @@ object SettingsTopPillars {
         )
     }
 
+    /** Universal v12.3 4-group settings layout (+ optional OS Settings shortcut). */
+    fun unifiedFor(platform: SettingsPlatform): List<SettingsTopPillarSpec> = buildList {
+        when (platform) {
+            SettingsPlatform.ANDROID_TV, SettingsPlatform.ANDROID_PHONE -> add(
+                SettingsTopPillarSpec(
+                    id = SettingsTopPillarId.OS_SETTINGS,
+                    label = "System Settings",
+                    iconKey = "android_settings",
+                ),
+            )
+            SettingsPlatform.WINDOWS_DESKTOP -> add(
+                SettingsTopPillarSpec(
+                    id = SettingsTopPillarId.OS_SETTINGS,
+                    label = "System Settings",
+                    iconKey = "android_settings",
+                ),
+            )
+            SettingsPlatform.WEB_PWA -> Unit
+        }
+        add(SettingsTopPillarSpec(id = SettingsTopPillarId.GENERAL, label = "General", iconKey = "general"))
+        add(SettingsTopPillarSpec(id = SettingsTopPillarId.APPEARANCE, label = "Appearance", iconKey = "appearance"))
+        add(
+            SettingsTopPillarSpec(
+                id = SettingsTopPillarId.CONNECTIONS,
+                label = "Connections",
+                iconKey = "connections",
+                moduleIds = inAppModuleIds,
+            ),
+        )
+        add(SettingsTopPillarSpec(id = SettingsTopPillarId.ADVANCED, label = "Advanced", iconKey = "advanced"))
+    }
+
+    /** Maps canonical and legacy section IDs into their corresponding v12.3 universal group. */
+    fun classifyUnifiedGroup(sectionId: String): SettingsTopPillarId? = when (sectionId.lowercase()) {
+        "os_settings", "android_os_settings", "windows_os_settings", "os" ->
+            SettingsTopPillarId.OS_SETTINGS
+        "general", "launcher_settings", "launcher" ->
+            SettingsTopPillarId.GENERAL
+        "appearance", "in_app_settings", "theme", "look" ->
+            SettingsTopPillarId.APPEARANCE
+        "connections", "tv_remote", "media_hub", "hermes_virtual_apps", "apps", "plugins_extensions" ->
+            SettingsTopPillarId.CONNECTIONS
+        "advanced", "updates", "updates_about", "about", "diagnostics" ->
+            SettingsTopPillarId.ADVANCED
+        else -> null
+    }
+
     /** Maps canonical and legacy section IDs into their corresponding top-level pillar. */
     fun classifySectionId(sectionId: String): SettingsTopPillarId? = when (sectionId.lowercase()) {
         "os_settings", "android_os_settings", "windows_os_settings", "os" ->
             SettingsTopPillarId.OS_SETTINGS
+        "general" ->
+            SettingsTopPillarId.GENERAL
+        "appearance" ->
+            SettingsTopPillarId.APPEARANCE
+        "connections" ->
+            SettingsTopPillarId.CONNECTIONS
+        "advanced" ->
+            SettingsTopPillarId.ADVANCED
         "launcher_settings", "launcher" ->
             SettingsTopPillarId.LAUNCHER_SETTINGS
         "in_app_settings", "tv_remote", "media_hub", "hermes_virtual_apps", "apps", "plugins_extensions" ->

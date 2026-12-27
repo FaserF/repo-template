@@ -30,7 +30,7 @@ class PluginCatalogMetaAndDeepLinkTest {
                 "homeassistant": {
                   "updated_at": "2026-12-26",
                   "commit_count": 3,
-                  "store_url": "https://faserf.github.io/smarthome-launcher/store/homeassistant/",
+                  "store_url": "https://faserf.github.io/Cevlon/store/homeassistant/",
                   "changelog": [{"date":"2026-12-26","sha":"abc1234","short_sha":"abc1234","subject":"feat: store","type":"feat"}]
                 }
               }

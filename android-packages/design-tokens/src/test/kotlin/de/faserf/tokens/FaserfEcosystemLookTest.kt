@@ -14,10 +14,17 @@ class FaserfEcosystemLookTest {
         assertEquals(FaserfEcosystemLook.IMMERSIVE_MESH, FaserfEcosystemLook.fromWire("immersive-mesh"))
         assertEquals(FaserfEcosystemLook.OLED_BLACKOUT, FaserfEcosystemLook.fromWire("oled"))
         assertEquals(FaserfEcosystemLook.CLASSIC_EXPRESSIVE, FaserfEcosystemLook.fromWire("classic_expressive"))
+        assertEquals(FaserfEcosystemLook.LIQUID_GLASS, FaserfEcosystemLook.fromWire("standard"))
+        assertEquals(FaserfEcosystemLook.IMMERSIVE_MESH, FaserfEcosystemLook.fromWire("tinted"))
+        assertEquals(FaserfEcosystemLook.OLED_BLACKOUT, FaserfEcosystemLook.fromWire("pure_black_oled"))
         assertEquals(FaserfEcosystemLook.LIQUID_GLASS, FaserfEcosystemLook.fromWire("unknown"))
+        assertEquals("Standard", FaserfEcosystemLook.LIQUID_GLASS.displayName)
+        assertEquals("Tinted", FaserfEcosystemLook.IMMERSIVE_MESH.displayName)
+        assertEquals("Pure Black (OLED)", FaserfEcosystemLook.OLED_BLACKOUT.displayName)
+        assertEquals("Solid", FaserfEcosystemLook.CLASSIC_EXPRESSIVE.displayName)
         assertTrue(FaserfEcosystemLook.OLED_BLACKOUT.isOledPure)
         assertFalse(FaserfEcosystemLook.OLED_BLACKOUT.supportsLiveBlur)
-        assertTrue(FaserfEcosystemLook.IMMERSIVE_MESH.usesAmbientMesh)
+        assertFalse(FaserfEcosystemLook.IMMERSIVE_MESH.usesAmbientMesh)
     }
 
     @Test

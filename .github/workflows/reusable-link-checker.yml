@@ -18,7 +18,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
 
 permissions:
   contents: read
@@ -79,12 +79,26 @@ jobs:
           fi
           echo "flags=$flags" >> "$GITHUB_OUTPUT"
 
+      - name: Validate Links, Anchors, Media, Badges & Doc Content
+        run: |
+          BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts"
+          if [ -f "scripts/check_docs_quality.py" ] && [ -f "scripts/docs_quality_rules.py" ] && [ -f "scripts/docs_media_validators.py" ] && [ -f "scripts/check_docs_links_and_media.py" ]; then
+            python3 scripts/check_docs_quality.py --badges-only --repo-root .
+          else
+            curl -fsSL --retry 3 "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
+            curl -fsSL --retry 3 "$BASE_RAW/docs_quality_rules.py" -o /tmp/docs_quality_rules.py
+            curl -fsSL --retry 3 "$BASE_RAW/docs_media_validators.py" -o /tmp/docs_media_validators.py
+            curl -fsSL --retry 3 "$BASE_RAW/check_docs_links_and_media.py" -o /tmp/check_docs_links_and_media.py
+            curl -fsSL --retry 3 "$BASE_RAW/check_docs_quality.py" -o /tmp/check_docs_quality.py
+            PYTHONPATH=/tmp python3 /tmp/check_docs_quality.py --badges-only --repo-root .
+          fi
+
       - name: Check Daily Run Gate (push)
         id: gate
         if: inputs.daily_gate == true && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           GATE="scripts/workflow_run_gate.py"
           if [ ! -f "$GATE" ]; then
@@ -118,6 +132,7 @@ jobs:
             --exclude-path "skills\.disabled"
             ${{ steps.excludes.outputs.flags }}
             "**/*.md"
+            "**/*.mdx"
           fail: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

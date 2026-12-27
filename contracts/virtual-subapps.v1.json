@@ -808,42 +808,6 @@
       "shareTargetMimeTypes": []
     },
     {
-      "id": "shop_studio",
-      "virtualPackage": "de.faserf.virtual.hermes.shop",
-      "title": "Shop Studio",
-      "shortTitle": "Shop",
-      "subtitle": "Digital product drafts & publish queue",
-      "category": "HERMES_LIFESTYLE",
-      "iconKey": "shop_studio",
-      "accentColorHex": "#EA580C",
-      "backgroundColorHex": "#1D0D05",
-      "pwaSubdomainSlug": "shop",
-      "webRoute": "hermes",
-      "webTab": "shop",
-      "hasSystemAlias": false,
-      "supportsPhone": true,
-      "supportsTv": true,
-      "supportsOffline": false,
-      "defaultAliasOnPhone": false,
-      "defaultAliasOnTv": false,
-      "notificationChannel": {
-        "channelId": "vapp_shop_studio",
-        "groupId": "group_vapp_hermes",
-        "importance": "default",
-        "supportsLiveUpdates": false,
-        "supportsBubbles": false,
-        "supportsBadge": true
-      },
-      "shortcuts": [
-        {
-          "id": "shop_queue",
-          "label": "Publish Queue",
-          "deepLinkUri": "faserf-app://shop_studio"
-        }
-      ],
-      "shareTargetMimeTypes": []
-    },
-    {
       "id": "omnidesk",
       "virtualPackage": "de.faserf.virtual.hermes.omnidesk",
       "title": "OmniDesk",

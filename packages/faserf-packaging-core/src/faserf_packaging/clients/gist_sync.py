@@ -49,7 +49,7 @@ def redact_secrets(obj: Any) -> Any:
 def build_issueops_switch_contribution(
     entry: dict[str, Any],
     *,
-    repo: str = "FaserF/smarthome-launcher",
+    repo: str = "FaserF/Cevlon",
 ) -> dict[str, str]:
     """Build a prefilled GitHub IssueOps URL and JSON payload for community switch contribution."""
     payload = {

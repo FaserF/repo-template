@@ -44,17 +44,18 @@ fun AutomationsLauncherTab(
     onFeedback: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val toggleStates = remember {
+    val toggleStates = remember(env.launcherToggleBridge) {
+        val loaded = env.launcherToggleBridge?.loadToggles().orEmpty()
         mutableStateMapOf(
-            "ambilight" to true,
-            "notif_mirror" to true,
-            "seerr_wallpaper" to true,
-            "oled_dream" to false,
-            "apps_only_night" to false,
-            "auto_update_launcher" to true,
-            "auto_update_media" to true,
-            "auto_update_remote" to true,
-            "auto_update_hermes" to true,
+            "ambilight" to (loaded["ambilight"] ?: true),
+            "notif_mirror" to (loaded["notif_mirror"] ?: true),
+            "seerr_wallpaper" to (loaded["seerr_wallpaper"] ?: true),
+            "oled_dream" to (loaded["oled_dream"] ?: false),
+            "apps_only_night" to (loaded["apps_only_night"] ?: false),
+            "auto_update_launcher" to (loaded["auto_update_launcher"] ?: true),
+            "auto_update_media" to (loaded["auto_update_media"] ?: true),
+            "auto_update_remote" to (loaded["auto_update_remote"] ?: true),
+            "auto_update_hermes" to (loaded["auto_update_hermes"] ?: true),
         )
     }
 
@@ -87,6 +88,7 @@ fun AutomationsLauncherTab(
                         checked = enabled,
                         onCheckedChange = { next ->
                             toggleStates[key] = next
+                            env.launcherToggleBridge?.setToggle(key, next)
                             env.client.enqueueMutation(
                                 HermesMiniAppId.AUTOMATIONS,
                                 JSONObject().put("scope", "launcher").put("key", key).put("enabled", next),

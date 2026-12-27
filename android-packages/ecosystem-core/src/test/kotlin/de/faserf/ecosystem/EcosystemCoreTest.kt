@@ -44,8 +44,8 @@ class EcosystemCoreTest {
     }
 
     @Test
-    fun `hermes exposes all 15 mini-apps and zero background drain energy policy`() {
-        assertEquals(15, HermesMiniAppId.entries.size)
+    fun `hermes exposes all 13 mini-apps and zero background drain energy policy`() {
+        assertEquals(13, HermesMiniAppId.entries.size)
         assertTrue(HermesEnergyPolicy.shouldKeepLiveSyncConnected(isForeground = true, isScreenOn = true, powerSave = false))
         assertFalse(HermesEnergyPolicy.shouldKeepLiveSyncConnected(isForeground = false, isScreenOn = true, powerSave = false))
         assertFalse(HermesEnergyPolicy.shouldKeepLiveSyncConnected(isForeground = true, isScreenOn = false, powerSave = false))

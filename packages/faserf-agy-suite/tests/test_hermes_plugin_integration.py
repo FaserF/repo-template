@@ -19,6 +19,8 @@ for p in (PKG_ROOT, SCRIPTS_DIR, DASH_DIR):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+pytest.importorskip("fastapi")
+
 import hermes_callbacks  # noqa: E402
 import hermes_commands  # noqa: E402
 import hermes_plugin_entry  # noqa: E402

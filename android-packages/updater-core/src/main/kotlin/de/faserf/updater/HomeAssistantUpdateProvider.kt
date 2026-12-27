@@ -213,8 +213,18 @@ class HomeAssistantUpdateProvider(
         private fun matchesGlob(entityId: String, globs: List<String>): Boolean = globs.any { raw ->
             val g = raw.trim().lowercase()
             if (g.isEmpty()) return@any false
-            val regex = Regex("^" + Regex.escape(g).replace("\\*", ".*").replace("\\?", ".") + "$")
-            regex.matches(entityId.lowercase())
+            val pattern = buildString {
+                append('^')
+                for (ch in g) {
+                    when (ch) {
+                        '*' -> append(".*")
+                        '?' -> append('.')
+                        else -> append(Regex.escape(ch.toString()))
+                    }
+                }
+                append('$')
+            }
+            Regex(pattern).matches(entityId.lowercase())
         }
 
         fun resolveIconUrl(raw: String, haBaseUrl: String): String {

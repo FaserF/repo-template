@@ -8,6 +8,7 @@ android {
 }
 
 dependencies {
+    api(project(":virtual-apps-model"))
     implementation(project(":compose-designsystem"))
     implementation(project(":ecosystem-core"))
     implementation(platform(libs.androidx.compose.bom))

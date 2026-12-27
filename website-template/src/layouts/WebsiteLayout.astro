@@ -147,7 +147,10 @@ const modalCfg = cfg.contactModal;
         if (textNode) {
           textNode.nodeValue = ` ${nextText}`;
         } else {
-          el.appendChild(document.createTextNode(` ${nextText}`));
+          const textChild = [...el.querySelectorAll("span")].find(
+            (span) => span.children.length === 0 && span.getAttribute("aria-hidden") !== "true",
+          );
+          if (textChild) textChild.textContent = nextText;
         }
       });
     };

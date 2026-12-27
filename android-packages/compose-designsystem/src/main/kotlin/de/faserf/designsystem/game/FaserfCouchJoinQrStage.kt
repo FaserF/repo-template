@@ -20,9 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import de.faserf.designsystem.R
 import androidx.compose.ui.unit.sp
 
 data class FaserfCouchSeatChip(
@@ -104,10 +106,10 @@ fun FaserfCouchJoinQrStage(
                 if (onStartGame != null || onRotateLink != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (onStartGame != null) {
-                            Button(onClick = onStartGame) { Text("Start") }
+                            Button(onClick = onStartGame) { Text(stringResource(R.string.ds_couch_start)) }
                         }
                         if (onRotateLink != null) {
-                            OutlinedButton(onClick = onRotateLink) { Text("Rotate Link") }
+                            OutlinedButton(onClick = onRotateLink) { Text(stringResource(R.string.ds_couch_rotate_link)) }
                         }
                     }
                 }

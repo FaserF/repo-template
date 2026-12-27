@@ -14,7 +14,7 @@ if str(_HERE) not in sys.path:
 
 from readme_introspect import detect_version  # noqa: E402
 
-__version__ = "12.0.4"
+__version__ = "12.3.0"
 
 _LINK_RE = re.compile(r"\[[^\]]*\]\(([^)#\s]+)(?:#[^)\s]*)?\)")
 _IGNORE_PREFIXES = (
@@ -76,15 +76,11 @@ def check_readme_version_parity(repo_root: Path, text: str) -> list[str]:
 
 
 def check_readme_sections(text: str, *, auto_mode: bool) -> list[str]:
-    """Verify standardized Wave 3 sections exist in auto-generated READMEs."""
+    """Verify standardized overview/troubleshooting sections exist in auto-generated READMEs."""
     if not auto_mode:
         return []
     required = (
-        "Architecture",
-        "Prerequisites",
-        "Quickstart",
-        "Configuration",
-        "Ecosystem Connectors",
+        "Overview",
         "Troubleshooting",
     )
     missing = [sec for sec in required if sec.lower() not in text.lower()]

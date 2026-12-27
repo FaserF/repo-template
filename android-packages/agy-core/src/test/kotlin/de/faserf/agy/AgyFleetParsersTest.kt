@@ -6,11 +6,10 @@ import de.faserf.agy.model.AgySessionSource
 import de.faserf.agy.model.AgyTriageState
 import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class AgyFleetParsersTest {
     @Test
@@ -88,7 +87,7 @@ class AgyFleetParsersTest {
         assertEquals("omniroute_cached", parent.summarySource)
         assertEquals(listOf("child-1"), parent.childSessionIds)
         assertEquals(2, parent.steps.size)
-        val q = assertNotNull(parent.pendingQuestion)
+        val q = requireNotNull(parent.pendingQuestion)
         assertEquals("ask_question", q.kind)
         assertEquals(2, q.options.size)
         assertTrue(q.options[0].recommended)
@@ -101,23 +100,23 @@ class AgyFleetParsersTest {
 
     @Test
     fun parsePendingQuestion_handlesLegacyStringAndDeltaEvent() {
-        val q = HaAgyJsonParsers.parsePendingQuestion("Should I continue?")
-        assertNotNull(q)
+        val q = requireNotNull(HaAgyJsonParsers.parsePendingQuestion("Should I continue?"))
         assertEquals("free_text", q.kind)
         assertEquals("Should I continue?", q.prompt)
 
-        val delta = HaAgyJsonParsers.parseFleetDeltaEvent(
-            JSONObject()
-                .put("prev_state", "running")
-                .put(
-                    "session",
-                    JSONObject()
-                        .put("session_id", "s-99")
-                        .put("title", "Test")
-                        .put("triage_state", "waiting_approval"),
-                ),
+        val delta = requireNotNull(
+            HaAgyJsonParsers.parseFleetDeltaEvent(
+                JSONObject()
+                    .put("prev_state", "running")
+                    .put(
+                        "session",
+                        JSONObject()
+                            .put("session_id", "s-99")
+                            .put("title", "Test")
+                            .put("triage_state", "waiting_approval"),
+                    ),
+            ),
         )
-        assertNotNull(delta)
         assertEquals("s-99", delta.first.id)
         assertEquals(AgyTriageState.WAITING_APPROVAL, delta.first.triageState)
         assertEquals("running", delta.second)

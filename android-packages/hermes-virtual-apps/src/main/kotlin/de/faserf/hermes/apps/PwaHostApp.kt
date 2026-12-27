@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,15 +41,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.ecosystem.hermes.HermesEndpoints
 import de.faserf.ecosystem.hermes.HermesMiniAppId
 import de.faserf.ecosystem.hermes.PwaAppEntry
 import de.faserf.ecosystem.logging.FaserfLogger
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** Self-hosted Web/HA Panel registry with CustomTabs launcher, embedded WebView & 1-tap Pin Shortcut. */
 @Composable
 fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val cached = remember { env.client.peekPwaApps() }
     val apps = remember { mutableStateListOf<PwaAppEntry>().apply { cached?.let(::addAll) } }
     var embeddedApp by remember { mutableStateOf<PwaAppEntry?>(null) }
@@ -75,22 +79,27 @@ fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             env = env.copy(onBack = { embeddedApp = null }),
             modifier = modifier,
         ) {
-            AndroidView(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        webViewClient = WebViewClient()
-                        loadUrl(activeWeb.url)
-                    }
-                },
-                update = { view -> if (view.url != activeWeb.url) view.loadUrl(activeWeb.url) },
-                onRelease = { view ->
-                    view.stopLoading()
-                    view.destroy()
-                },
-            )
+            val webSlot = env.webSurfaceSlot
+            if (webSlot != null) {
+                webSlot(activeWeb.url, activeWeb.title)
+            } else {
+                AndroidView(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            webViewClient = WebViewClient()
+                            loadUrl(activeWeb.url)
+                        }
+                    },
+                    update = { view -> if (view.url != activeWeb.url) view.loadUrl(activeWeb.url) },
+                    onRelease = { view ->
+                        view.stopLoading()
+                        view.destroy()
+                    },
+                )
+            }
         }
         return
     }
@@ -139,10 +148,18 @@ fun PwaHostApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     }
                     val entry = PwaAppEntry("pwa_${System.currentTimeMillis()}", title, url, "panel", "Custom panel", pinned = false)
                     apps.add(0, entry)
-                    env.client.enqueueMutation(HermesMiniAppId.SETTINGS, JSONObject().put("action", "register_pwa").put("title", title).put("url", url))
-                    env.refreshOutboxCount()
+                    scope.launch {
+                        val payload = JSONObject().put("action", "register_pwa").put("title", title).put("url", url)
+                        val resp = env.client.hub.postJson(HermesEndpoints.PWA_APPS, payload)
+                        if (resp == null) {
+                            env.client.enqueueMutation(HermesMiniAppId.SETTINGS, payload)
+                            env.refreshOutboxCount()
+                            feedback = "Registered '$title' (queued offline)"
+                        } else {
+                            feedback = "Registered '$title'"
+                        }
+                    }
                     newTitle = ""; newUrl = ""
-                    feedback = "Registered '$title'"
                 },
                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
             ) { Text(stringResource(R.string.hva_add_panel)) }

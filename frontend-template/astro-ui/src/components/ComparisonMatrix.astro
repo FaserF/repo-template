@@ -97,10 +97,10 @@ const {
             <tr>
               <th scope="row" style="background:transparent;font-weight:600;" data-i18n={row.featureI18n}>{row.feature}</th>
               <td data-i18n={row.otherI18n}>{row.other}</td>
-              <td data-col="ours" data-i18n={row.oursI18n}>
+              <td data-col="ours">
                 <span style="display:inline-flex;align-items:flex-start;gap:0.4rem;">
                   <Icon name="check" size={15} />
-                  <span>{row.ours}</span>
+                  <span data-i18n={row.oursI18n}>{row.ours}</span>
                 </span>
               </td>
             </tr>

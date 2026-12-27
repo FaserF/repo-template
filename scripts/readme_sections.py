@@ -17,6 +17,7 @@ try:
         TYPE_ACCENTS,
         _build_installation,
         _detect_ci_workflow,
+        _detect_license_display_name,
         _detect_license_label,
         _is_private_repo,
         _is_website_demo_enabled,
@@ -37,6 +38,7 @@ except ImportError:
         TYPE_ACCENTS,
         _build_installation,
         _detect_ci_workflow,
+        _detect_license_display_name,
         _detect_license_label,
         _is_private_repo,
         _is_website_demo_enabled,
@@ -44,7 +46,7 @@ except ImportError:
         sanitize_docs_url,
     )
 
-__version__ = "12.0.4"
+__version__ = "12.3.0"
 
 __all__ = [
     "BOGUS_DOCS_URL_SUBSTRINGS",
@@ -61,6 +63,7 @@ __all__ = [
     "_build_support_section",
     "_detect_ci_workflow",
     "_detect_docs_links",
+    "_detect_license_display_name",
     "_detect_license_label",
     "_detect_repo_slug",
     "_is_private_repo",
@@ -140,35 +143,29 @@ def _build_badges(
                 f"[![Last Commit](https://img.shields.io/github/last-commit/{repo_slug}?style=flat-square)](https://github.com/{repo_slug}/commits)"
             )
         badges.append(
-            f"[![License](https://img.shields.io/github/license/{repo_slug}.svg?style=flat-square)](LICENSE)"
+            f"[![License](https://img.shields.io/github/license/{repo_slug}?style=flat-square)](LICENSE)"
         )
     if repo_type == "ha-integration" and domain:
         if zip_name and not is_private and has_releases:
             badges.insert(
                 1,
-                f"[![Downloads (Current release)](https://img.shields.io/github/downloads/{repo_slug}/latest/{zip_name}?label=Downloads%20(Current%20release)&style=flat-square)](https://github.com/{repo_slug}/releases)",
+                f"[![Downloads](https://img.shields.io/github/downloads/{repo_slug}/latest/{zip_name}?label=Downloads&style=flat-square)](https://github.com/{repo_slug}/releases)",
             )
         if not is_private:
             badges.append(
-                f"[![Home Assistant Marketplace (fka HACS)](https://img.shields.io/badge/HA-Marketplace-blue.svg?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository={repo_slug}&category=integration)"
+                f"[![Home Assistant Marketplace](https://img.shields.io/badge/HA-Marketplace-blue?style=flat-square)](https://my.home-assistant.io/redirect/marketplace_repository/?repository={repo_slug}&category=integration)"
             )
         badges.append(
             f"[![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain={domain})"
         )
     if docs_url:
-        has_website_yml = repo_root is not None and (repo_root / ".website.yml").is_file()
-        if docs_url.rstrip("/") == HA_OVERVIEW_URL:
-            label = "All_HA_Projects"
-        elif has_website_yml:
-            label = "Astro_7_Flagship"
-        else:
-            label = "Astro_Starlight"
+        label = "All_HA_Projects" if docs_url.rstrip("/") == HA_OVERVIEW_URL else "Documentation"
         badges.append(
-            f"[![Documentation](https://img.shields.io/badge/docs-{label}-blue.svg?style=flat-square)]({docs_url})"
+            f"[![Documentation](https://img.shields.io/badge/docs-{label}-blue?style=flat-square)]({docs_url})"
         )
         if _is_website_demo_enabled(repo_root):
             badges.append(
-                f"[![Live Demo](https://img.shields.io/badge/demo-Live_Playground-10b981.svg?style=flat-square)]({docs_url.rstrip('/')}/demo/)"
+                f"[![Live Demo](https://img.shields.io/badge/demo-Live_Demo-10b981?style=flat-square)]({docs_url.rstrip('/')}/demo/)"
             )
     return badges
 
@@ -205,23 +202,39 @@ def _detect_docs_links(repo_root: Path, docs_url: str) -> list[tuple[str, str]]:
 
 
 def _build_quick_links(
-    repo_slug: str, repo_type: str, docs_url: str, has_support: bool, doc_links: list[tuple[str, str]],
+    repo_slug: str,
+    repo_type: str,
+    docs_url: str,
+    has_support: bool,
+    doc_links: list[tuple[str, str]],
+    *,
+    has_features: bool = True,
+    has_install: bool = True,
+    has_quickstart: bool = False,
 ) -> str:
     faq_url = next((u for lbl, u in doc_links if "FAQ" in lbl), "")
     links = [
         f"[📖 Docs]({docs_url})" if docs_url else f"[📖 Repository](https://github.com/{repo_slug})",
-        "[✨ Features](#-features)",
-        "[📦 Installation](#-installation)",
-        f"[❓ FAQ]({faq_url})" if faq_url else f"[🐛 Issues](https://github.com/{repo_slug}/issues)",
-        f"[🏠 All HA Projects]({HA_OVERVIEW_URL})"
-        if repo_type in ("ha-integration", "ha-addon")
-        else "[🛡️ Security](SECURITY.md)",
-        "[🤝 Contributing](#-contributing)",
-        "[❤️ Support](#-support-this-project)"
-        if has_support
-        else f"[💬 Discussions](https://github.com/{repo_slug}/discussions)",
-        "[📄 License](#-license)",
     ]
+    if has_features:
+        links.append("[✨ Features](#-features)")
+    elif has_quickstart:
+        links.append("[🚀 Quickstart](#-quickstart)")
+    if has_install:
+        links.append("[📦 Installation](#-installation)")
+    links.extend(
+        [
+            f"[❓ FAQ]({faq_url})" if faq_url else f"[🐛 Issues](https://github.com/{repo_slug}/issues)",
+            f"[🏠 All HA Projects]({HA_OVERVIEW_URL})"
+            if repo_type in ("ha-integration", "ha-addon")
+            else "[🛡️ Security](SECURITY.md)",
+            "[🤝 Contributing](#-contributing)",
+            "[❤️ Support](#-support-this-project)"
+            if has_support
+            else f"[💬 Discussions](https://github.com/{repo_slug}/discussions)",
+            "[📄 License](#-license)",
+        ]
+    )
     return "## 🧭 Quick Links\n\n" + " · ".join(links)
 
 
@@ -232,7 +245,7 @@ def _build_docs_callout(docs_url: str, doc_links: list[tuple[str, str]]) -> str:
         "<!-- readme:docs-start -->",
         "## 📖 Website, Live Demo & Documentation",
         "",
-        f"> Explore the website & interactive documentation at **[{docs_url}]({docs_url})** — featuring full-text search, dark/light mode, configuration guides, and FAQ.",
+        f"> Explore the documentation at **[{docs_url}]({docs_url})** — configuration guides, usage examples, and troubleshooting.",
     ]
     if doc_links:
         lines.extend(["", " · ".join(f"[{lbl}]({url})" for lbl, url in doc_links[:8])])

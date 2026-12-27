@@ -2,4 +2,6 @@
 <resources>
     <string name="ds_sync_lyrics">Sync Lyrics</string>
     <string name="ds_audio_and_subtitles">Audio &amp; Subtitles</string>
+    <string name="ds_couch_start">Start</string>
+    <string name="ds_couch_rotate_link">Rotate Link</string>
 </resources>

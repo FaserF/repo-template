@@ -28,7 +28,7 @@ def test_execution_modes_vendor_sync_and_schema_enum() -> None:
 
     schema = json.loads((SUITE_ROOT / "config.schema.json").read_text(encoding="utf-8"))
     sr_enum = schema["properties"]["modules"]["properties"]["swarm_review"]["properties"]["default_mode"]["enum"]
-    assert set(["autopilot", "deep-sharded", "ui-multiplatform", "audit-only", "confirm-plan"]).issubset(set(sr_enum))
+    assert {"autopilot", "deep-sharded", "ui-multiplatform", "audit-only", "confirm-plan"}.issubset(set(sr_enum))
 
     tools = {t["name"]: t for t in mcp_tools.get_tool_defs()}
     for tname in ("suite_swarm_review_plan", "suite_swarm_review_run"):

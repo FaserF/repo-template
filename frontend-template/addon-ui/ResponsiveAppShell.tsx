@@ -34,6 +34,8 @@ export interface ResponsiveAppShellProps<T extends string = string> {
   pageTitle?: string;
   pageSubtitle?: string;
   banners?: ReactNode;
+  /** Single statusPill slot - zero stacked banners */
+  statusPill?: ReactNode;
   backdrop?: ReactNode;
   rightDrawer?: ReactNode;
   rightDrawerOpen?: boolean;
@@ -48,13 +50,15 @@ export interface ResponsiveAppShellProps<T extends string = string> {
   };
   density?: "comfortable" | "compact";
   amoled?: boolean;
+  /** Must be ≤ 4 primary tabs; each requires visible text label */
+  maxTabs?: number;
   className?: string;
   children: ReactNode;
 }
 
 /**
- * Standardized Revera Glass-UI responsive application shell:
- * - Desktop (>= lg): Collapsible glass left sidebar + sticky translucent header
+ * Standardized FaserF responsive application shell:
+ * - Desktop (>= lg): Collapsible sidebar + sticky translucent header
  *   + fluid main canvas + optional collapsible right drawer + persistent bottom bar.
  * - Mobile (< lg): Sticky compact header + fluid canvas + optional mini-bar + FloatingDock.
  */

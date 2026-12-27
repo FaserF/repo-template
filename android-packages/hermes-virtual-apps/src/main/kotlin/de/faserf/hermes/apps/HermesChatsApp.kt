@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -31,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -50,9 +52,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
+import de.faserf.ecosystem.hermes.HermesChatAction
 import de.faserf.ecosystem.hermes.HermesChatMessage
 import de.faserf.ecosystem.hermes.HermesChatThread
 import de.faserf.ecosystem.hermes.HermesDomainClient
+import de.faserf.ecosystem.hermes.rollbackActionReceipt
 import kotlinx.coroutines.launch
 
 /**
@@ -84,10 +88,47 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     var activeThreadId by remember { mutableStateOf(threads.firstOrNull()?.id ?: "infra") }
     var draft by remember { mutableStateOf("") }
     var voiceActive by remember { mutableStateOf(false) }
+    var pendingDestructive by remember { mutableStateOf<Pair<String, HermesChatAction>?>(null) }
+    var lastReceiptId by remember { mutableStateOf<String?>(null) }
     var fromCache by remember { mutableStateOf(threads.isNotEmpty()) }
     var isRefreshing by remember { mutableStateOf(false) }
     var statusNote by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
+
+    val liveEvents = env.liveEventStream?.events()?.collectAsState(initial = null)?.value
+    LaunchedEffect(liveEvents) {
+        if (liveEvents != null && env.canLiveSync()) {
+            refreshTick++
+        }
+    }
+
+    pendingDestructive?.let { (messageId, action) ->
+        AlertDialog(
+            onDismissRequest = { pendingDestructive = null },
+            title = { Text("Confirm action") },
+            text = { Text("Execute destructive action '${action.label}'?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDestructive = null
+                        scope.launch {
+                            val resp = env.client.triggerThreadAction(
+                                threadId = activeThreadId,
+                                actionId = action.actionId,
+                                messageId = messageId,
+                                confirmToken = action.confirmToken,
+                            )
+                            lastReceiptId = resp?.optString("receipt_id")?.takeIf { it.isNotBlank() }
+                            statusNote = if (resp != null) "✓ ${action.label}" else "✗ ${action.label}"
+                        }
+                    },
+                ) { Text("Confirm") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDestructive = null }) { Text("Cancel") }
+            },
+        )
+    }
 
     val quickPrompts = listOf(
         stringResource(R.string.hva_prompt_fleet),
@@ -174,12 +215,32 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                     }
                 }
                 if (statusNote.isNotBlank()) {
-                    Text(
-                        statusNote,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            statusNote,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.weight(1f),
+                        )
+                        val rId = lastReceiptId
+                        if (rId != null) {
+                            AssistChip(
+                                onClick = {
+                                    lastReceiptId = null
+                                    scope.launch {
+                                        val ok = env.client.rollbackActionReceipt(rId)
+                                        env.refreshOutboxCount()
+                                        statusNote = if (ok) "Rolled back receipt $rId" else "Rollback queued for $rId"
+                                    }
+                                },
+                                label = { Text("Undo") },
+                            )
+                        }
+                    }
                 }
                 Surface(
                     shape = RoundedCornerShape(28.dp),
@@ -314,12 +375,22 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                         }
                         Spacer(Modifier.height(6.dp))
                         SimpleMarkdownTextBlock(msg.content)
-                        msg.expandableDetails?.takeIf { it.isNotBlank() }?.let { details ->
-                            val open = expandedDetails[msg.id] == true
-                            TextButton(onClick = { expandedDetails[msg.id] = !open }) {
-                                Text(stringResource(if (open) R.string.hva_hide_details else R.string.hva_show_details))
+                        if (msg.expandableDetails?.isNotBlank() == true || env.onCopyText != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                msg.expandableDetails?.takeIf { it.isNotBlank() }?.let { details ->
+                                    val open = expandedDetails[msg.id] == true
+                                    TextButton(onClick = { expandedDetails[msg.id] = !open }) {
+                                        Text(stringResource(if (open) R.string.hva_hide_details else R.string.hva_show_details))
+                                    }
+                                    if (open) SimpleMarkdownTextBlock(details)
+                                }
+                                env.onCopyText?.let { copy ->
+                                    TextButton(onClick = {
+                                        copy(msg.content)
+                                        statusNote = "Copied message"
+                                    }) { Text("Copy") }
+                                }
                             }
-                            if (open) SimpleMarkdownTextBlock(details)
                         }
                         if (msg.actions.isNotEmpty()) {
                             Spacer(Modifier.height(6.dp))
@@ -327,14 +398,19 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                 items(msg.actions, key = { "${msg.id}:${it.actionId}" }) { action ->
                                     AssistChip(
                                         onClick = {
-                                            scope.launch {
-                                                val resp = env.client.triggerThreadAction(
-                                                    threadId = activeThreadId,
-                                                    actionId = action.actionId,
-                                                    messageId = msg.id,
-                                                    confirmToken = action.confirmToken,
-                                                )
-                                                statusNote = if (resp != null) "✓ ${action.label}" else "✗ ${action.label}"
+                                            if (action.destructive) {
+                                                pendingDestructive = msg.id to action
+                                            } else {
+                                                scope.launch {
+                                                    val resp = env.client.triggerThreadAction(
+                                                        threadId = activeThreadId,
+                                                        actionId = action.actionId,
+                                                        messageId = msg.id,
+                                                        confirmToken = action.confirmToken,
+                                                    )
+                                                    lastReceiptId = resp?.optString("receipt_id")?.takeIf { it.isNotBlank() }
+                                                    statusNote = if (resp != null) "✓ ${action.label}" else "✗ ${action.label}"
+                                                }
                                             }
                                         },
                                         enabled = action.resolvedBy.isNullOrBlank(),

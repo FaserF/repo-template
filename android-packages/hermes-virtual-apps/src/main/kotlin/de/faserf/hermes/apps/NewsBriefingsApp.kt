@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,12 +39,17 @@ import de.faserf.designsystem.dpad.faserfFocus
 import de.faserf.designsystem.tokens.FaserfDarkColors
 import de.faserf.ecosystem.hermes.DailyBriefing
 import de.faserf.ecosystem.hermes.NewsArticle
+import de.faserf.ecosystem.hermes.addMemoryNote
+import de.faserf.ecosystem.hermes.setNewsBookmark
+import kotlinx.coroutines.launch
 
 /** Category chips, story cards, clean Reader Mode & Daily AI Briefing with TTS toggle. */
 @Composable
 fun NewsBriefingsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
     val categories = listOf("Top", "Tech", "AI", "Finance", "Smart Home", "Saved")
     var selectedCategory by remember { mutableStateOf("Top") }
+    var feedback by remember { mutableStateOf("") }
     val cached = remember { env.client.peekNews("") }
     var briefing by remember { mutableStateOf<DailyBriefing?>(cached?.briefing) }
     val articles = remember { mutableStateListOf<NewsArticle>().apply { cached?.articles?.let(::addAll) } }
@@ -102,6 +108,25 @@ fun NewsBriefingsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
                                 ) { Text(stringResource(R.string.hva_open_original)) }
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    scope.launch {
+                                        val ok = env.client.addMemoryNote(
+                                            title = openArticle.title,
+                                            body = openArticle.summary.ifBlank { openArticle.body.take(400) },
+                                            pinned = false,
+                                            tags = listOf("news", openArticle.category.lowercase()),
+                                        )
+                                        env.refreshOutboxCount()
+                                        feedback = if (ok) "Saved to Memory" else "Queued Memory note offline"
+                                    }
+                                },
+                                modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
+                            ) { Text("Save to Memory") }
+                        }
+                        if (feedback.isNotBlank()) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(feedback, color = FaserfDarkColors.Info, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -169,8 +194,19 @@ fun NewsBriefingsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                             }
                             IconButton(
                                 onClick = {
+                                    val nextSaved = !article.saved
                                     val idx = articles.indexOfFirst { it.id == article.id }
-                                    if (idx >= 0) articles[idx] = article.copy(saved = !article.saved)
+                                    if (idx >= 0) articles[idx] = article.copy(saved = nextSaved)
+                                    scope.launch {
+                                        env.client.setNewsBookmark(
+                                            articleId = article.id,
+                                            saved = nextSaved,
+                                            title = article.title,
+                                            url = article.url,
+                                        )
+                                        env.refreshOutboxCount()
+                                        feedback = if (nextSaved) "Bookmarked '${article.title}'" else "Removed bookmark"
+                                    }
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(12.dp)),
                             ) {

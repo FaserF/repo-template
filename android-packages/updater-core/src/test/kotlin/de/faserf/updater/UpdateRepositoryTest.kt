@@ -43,7 +43,7 @@ class UpdateRepositoryTest {
               "prerelease": false,
               "draft": false,
               "published_at": "2026-12-24T12:00:00Z",
-              "html_url": "https://github.com/FaserF/smarthome-launcher/releases/tag/v0.5.7",
+              "html_url": "https://github.com/FaserF/Cevlon/releases/tag/v0.5.7",
               "body": "Hotfix release",
               "assets": [{
                 "name": "SmartHomeLauncher-0.5.7-arm64.apk",
@@ -60,17 +60,17 @@ class UpdateRepositoryTest {
             clockSec = { 1_000L },
         )
 
-        val result = repo.check("FaserF/smarthome-launcher", installedVersion = "0.5.6", requireAsset = false)
+        val result = repo.check("FaserF/Cevlon", installedVersion = "0.5.6", requireAsset = false)
         assertTrue("Expected Available update, got $result", result is AppUpdateCheck.Available)
         assertEquals("v0.5.7", (result as AppUpdateCheck.Available).target.tagName)
-        assertEquals("\"etag-1\"", cache.get("FaserF/smarthome-launcher").etag)
+        assertEquals("\"etag-1\"", cache.get("FaserF/Cevlon").etag)
     }
 
     @Test
     fun checkHandles304NotModifiedUsingCachedReleases() = runTest {
         val cache = UpdateCacheStore(tempDir.newFile("cache304.json"))
         cache.set(
-            "FaserF/smarthome-launcher",
+            "FaserF/Cevlon",
             RepoCacheEntry(
                 etag = "\"etag-old\"",
                 fetchedAtSec = 100L,
@@ -81,7 +81,7 @@ class UpdateRepositoryTest {
                         prerelease = false,
                         draft = false,
                         publishedAt = "2026-12-24T12:00:00Z",
-                        htmlUrl = "https://github.com/FaserF/smarthome-launcher/releases/tag/v0.5.7",
+                        htmlUrl = "https://github.com/FaserF/Cevlon/releases/tag/v0.5.7",
                         body = "Cached",
                         assets = listOf(ReleaseAsset("SmartHomeLauncher-0.5.7-arm64.apk", 123L, null, "https://example.org/a.apk")),
                     ),
@@ -94,9 +94,9 @@ class UpdateRepositoryTest {
             clockSec = { 100_000L },
         )
 
-        val result = repo.check("FaserF/smarthome-launcher", installedVersion = "0.5.6", force = true, requireAsset = false)
+        val result = repo.check("FaserF/Cevlon", installedVersion = "0.5.6", force = true, requireAsset = false)
         assertTrue("Expected Available update from cache on 304, got $result", result is AppUpdateCheck.Available)
-        assertEquals(100_000L, cache.get("FaserF/smarthome-launcher").fetchedAtSec)
+        assertEquals(100_000L, cache.get("FaserF/Cevlon").fetchedAtSec)
     }
 
     @Test
@@ -108,9 +108,9 @@ class UpdateRepositoryTest {
             clockSec = { 2_000L },
         )
 
-        val result = repo.check("FaserF/smarthome-launcher", installedVersion = "0.5.6")
+        val result = repo.check("FaserF/Cevlon", installedVersion = "0.5.6")
         assertTrue("Expected Failed result on 429, got $result", result is AppUpdateCheck.Failed)
-        assertEquals(2_120L, cache.get("FaserF/smarthome-launcher").nextAllowedAtSec)
+        assertEquals(2_120L, cache.get("FaserF/Cevlon").nextAllowedAtSec)
     }
 
     @Test
@@ -123,7 +123,7 @@ class UpdateRepositoryTest {
               "prerelease": false,
               "draft": false,
               "published_at": "2026-12-24T12:00:00Z",
-              "html_url": "https://github.com/FaserF/smarthome-launcher/releases/tag/v0.5.9",
+              "html_url": "https://github.com/FaserF/Cevlon/releases/tag/v0.5.9",
               "body": "Release",
               "assets": [
                 {
@@ -163,7 +163,7 @@ class UpdateRepositoryTest {
         val repo = UpdateRepository(cache = cache, client = client, clockSec = { 5_000L })
 
         val result = repo.check(
-            "FaserF/smarthome-launcher",
+            "FaserF/Cevlon",
             installedVersion = "0.5.7",
             force = true,
             bypassCooldown = true,
@@ -186,7 +186,7 @@ class UpdateRepositoryTest {
               "prerelease": false,
               "draft": false,
               "published_at": "2026-12-24T12:00:00Z",
-              "html_url": "https://github.com/FaserF/smarthome-launcher/releases/tag/v0.5.9",
+              "html_url": "https://github.com/FaserF/Cevlon/releases/tag/v0.5.9",
               "body": "Release",
               "assets": [{
                 "name": "SmartHomeLauncher-0.5.9-x86_64.apk",
@@ -199,7 +199,7 @@ class UpdateRepositoryTest {
         val cache = UpdateCacheStore(tempDir.newFile("cacheNoAsset.json"))
         val repo = UpdateRepository(cache = cache, client = jsonClient(200, json), clockSec = { 5_000L })
 
-        val result = repo.check("FaserF/smarthome-launcher", installedVersion = "0.5.7", abi = "arm64-v8a")
+        val result = repo.check("FaserF/Cevlon", installedVersion = "0.5.7", abi = "arm64-v8a")
         assertTrue("Expected Failed(no_matching_asset), got $result", result is AppUpdateCheck.Failed)
         assertEquals("no_matching_asset", (result as AppUpdateCheck.Failed).reason)
     }
@@ -208,7 +208,7 @@ class UpdateRepositoryTest {
     fun checkBypassCooldownIgnoresManualCooldownButHonorsRateLimit() = runTest {
         val cache = UpdateCacheStore(tempDir.newFile("cacheCooldown.json"))
         cache.set(
-            "FaserF/smarthome-launcher",
+            "FaserF/Cevlon",
             RepoCacheEntry(
                 fetchedAtSec = 990L,
                 nextAllowedAtSec = 0L,
@@ -222,7 +222,7 @@ class UpdateRepositoryTest {
               "prerelease": false,
               "draft": false,
               "published_at": "2026-12-24T12:00:00Z",
-              "html_url": "https://github.com/FaserF/smarthome-launcher/releases/tag/v0.5.9",
+              "html_url": "https://github.com/FaserF/Cevlon/releases/tag/v0.5.9",
               "body": "Fresh",
               "assets": [{
                 "name": "app-arm64.apk",
@@ -234,11 +234,11 @@ class UpdateRepositoryTest {
         """.trimIndent()
         val repo = UpdateRepository(cache = cache, client = jsonClient(200, freshJson), clockSec = { 1_000L })
 
-        val blocked = repo.check("FaserF/smarthome-launcher", installedVersion = "0.5.7", force = true, abi = "arm64-v8a")
+        val blocked = repo.check("FaserF/Cevlon", installedVersion = "0.5.7", force = true, abi = "arm64-v8a")
         assertTrue("Expected cached UpToDate under cooldown, got $blocked", blocked is AppUpdateCheck.UpToDate)
 
         val bypassed = repo.check(
-            "FaserF/smarthome-launcher",
+            "FaserF/Cevlon",
             installedVersion = "0.5.7",
             force = true,
             bypassCooldown = true,

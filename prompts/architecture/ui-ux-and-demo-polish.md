@@ -45,4 +45,4 @@ replaces:
 
 - [ ] `npm run build`, `npm run typecheck`, `npm test` (or Gradle Compose tests) pass cleanly.
 - [ ] Responsive & accessibility verification run via Playwright / `reusable-ui-audit.yml` at mobile (`375px`) and desktop (`1280px+`) widths with zero console/page errors.
-- [ ] Zero hardcoded secrets, personal URLs, or unapproved inline hex values.
+- [ ] No hardcoded secrets, personal URLs, or unapproved inline hex values.
