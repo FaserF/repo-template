@@ -5,7 +5,13 @@ enum class GameCategory {
     SCOREBOARD,
     DIGITAL,
     PARTY_DECK,
+    BOARD_GAME,
     SUDOKU,
+}
+
+enum class CouchInteractionMode(val wire: String) {
+    PRIVATE_HAND_OR_MOVE("private_hand_or_move"),
+    VIP_REMOTE_AND_SPECTATOR("vip_remote_and_spectator"),
 }
 
 data class Player(
@@ -58,6 +64,7 @@ data class GameCatalogEntry(
     val description: String,
     val isAdult: Boolean = false,
     val supportsOnlineSync: Boolean = true,
+    val couchInteractionMode: CouchInteractionMode = CouchInteractionMode.VIP_REMOTE_AND_SPECTATOR,
 )
 
 data class NexScoreBackup(
@@ -75,11 +82,11 @@ data class NexScoreBackup(
 
 object GameCatalog {
     /**
-     * All 21 experiences across scoreboards (10), digital tables (6),
-     * party decks (4), and Sudoku (1).
+     * All 29 canonical experiences across scoreboards (13), digital tables (7),
+     * couch board games (4), party decks (4), and Sudoku (1).
      */
     val ALL_GAMES: List<GameCatalogEntry> = listOf(
-        // Scoreboards (10)
+        // Scoreboards (13)
         GameCatalogEntry(
             id = "wizard",
             displayName = "Wizard",
@@ -153,6 +160,24 @@ object GameCatalog {
             description = "Meld and penalty score tracker with Hand-Romme doubling support.",
         ),
         GameCatalogEntry(
+            id = "skyjo",
+            displayName = "Skyjo",
+            category = GameCategory.SCOREBOARD,
+            minPlayers = 2,
+            maxPlayers = 8,
+            emoji = "🃏",
+            description = "Lowest total score wins with automatic ender-doubling penalty and 100-pt finish.",
+        ),
+        GameCatalogEntry(
+            id = "doppelkopf",
+            displayName = "Doppelkopf",
+            category = GameCategory.SCOREBOARD,
+            minPlayers = 4,
+            maxPlayers = 5,
+            emoji = "🃏",
+            description = "Zero-sum Re vs. Kontra scoring with Solo, Ansagen, Bock, and 5-player sit-out.",
+        ),
+        GameCatalogEntry(
             id = "generic",
             displayName = "Generic Scoreboard",
             category = GameCategory.SCOREBOARD,
@@ -168,9 +193,18 @@ object GameCatalog {
             minPlayers = 4,
             maxPlayers = 12,
             emoji = "🏐",
-            description = "DVV Bo5, BVV Freizeitliga 3x25, and Beach Bo3 scorer with side-switches and match report.",
+            description = "DVV Bo5, BVV Freizeitliga 3x25 scorer with rotation tracking and match report.",
         ),
-        // Digital games (6)
+        GameCatalogEntry(
+            id = "volleyball_beach",
+            displayName = "Beach Volleyball",
+            category = GameCategory.SCOREBOARD,
+            minPlayers = 2,
+            maxPlayers = 4,
+            emoji = "🏖️",
+            description = "Beach Bo3 (21/15) scorer with auto side-switch every 7/5 points.",
+        ),
+        // Digital games (7)
         GameCatalogEntry(
             id = "wizard_digital",
             displayName = "Wizard Digital",
@@ -179,6 +213,7 @@ object GameCatalog {
             maxPlayers = 6,
             emoji = "🧙",
             description = "Playable digital Wizard card table with trump and bid flow.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
         ),
         GameCatalogEntry(
             id = "qwixx_digital",
@@ -188,6 +223,7 @@ object GameCatalog {
             maxPlayers = 5,
             emoji = "🎲",
             description = "Interactive digital Qwixx with dice roller and synchronized sheets.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
         ),
         GameCatalogEntry(
             id = "kniffel_digital",
@@ -197,6 +233,7 @@ object GameCatalog {
             maxPlayers = 8,
             emoji = "🎲",
             description = "Digital dice cup with hold toggles and automatic category scoring.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
         ),
         GameCatalogEntry(
             id = "arschloch_digital",
@@ -206,6 +243,7 @@ object GameCatalog {
             maxPlayers = 8,
             emoji = "👑",
             description = "Playable shedding card game with automatic rank and card swaps.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
         ),
         GameCatalogEntry(
             id = "phase10_digital",
@@ -215,6 +253,7 @@ object GameCatalog {
             maxPlayers = 6,
             emoji = "🔟",
             description = "Digital phase-building card game with meld validation.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
         ),
         GameCatalogEntry(
             id = "romme_digital",
@@ -224,6 +263,58 @@ object GameCatalog {
             maxPlayers = 6,
             emoji = "🂡",
             description = "Digital rummy table with draw, discard, and meld laying.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
+        ),
+        GameCatalogEntry(
+            id = "schafkopf_digital",
+            displayName = "Schafkopf Digital",
+            category = GameCategory.DIGITAL,
+            minPlayers = 4,
+            maxPlayers = 4,
+            emoji = "🃏",
+            description = "32-card Bavarian trick-taking table with contracts, Rufsau, and AI bots.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
+        ),
+        // Couch Board Games (4)
+        GameCatalogEntry(
+            id = "connect4",
+            displayName = "Connect 4",
+            category = GameCategory.BOARD_GAME,
+            minPlayers = 2,
+            maxPlayers = 2,
+            emoji = "🔴",
+            description = "7x6 vertical disc drop battle with couch multiplayer and AI bots.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
+        ),
+        GameCatalogEntry(
+            id = "checkers",
+            displayName = "Checkers",
+            category = GameCategory.BOARD_GAME,
+            minPlayers = 2,
+            maxPlayers = 2,
+            emoji = "⚫",
+            description = "8x8 diagonal capture and kinging board game with AI bots.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
+        ),
+        GameCatalogEntry(
+            id = "reversi",
+            displayName = "Reversi",
+            category = GameCategory.BOARD_GAME,
+            minPlayers = 2,
+            maxPlayers = 2,
+            emoji = "⚪",
+            description = "8x8 disc-flipping strategy classic with positional AI.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
+        ),
+        GameCatalogEntry(
+            id = "ultimate_ttt",
+            displayName = "Ultimate Tic-Tac-Toe",
+            category = GameCategory.BOARD_GAME,
+            minPlayers = 2,
+            maxPlayers = 2,
+            emoji = "❎",
+            description = "9 nested boards where every move directs your opponent's next sub-board.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
         ),
         // Party decks (4)
         GameCatalogEntry(
@@ -273,6 +364,7 @@ object GameCatalog {
             maxPlayers = 1,
             emoji = "🧩",
             description = "Sudoku puzzles with campaign, hints, analyzer, and sharing.",
+            couchInteractionMode = CouchInteractionMode.PRIVATE_HAND_OR_MOVE,
         ),
     )
 

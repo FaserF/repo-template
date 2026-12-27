@@ -69,7 +69,7 @@ object VirtualAppAdaptiveDrawableFactory {
         obsidian("team_agora", R.drawable.ic_vapp_fg_team_agora, 0x46C084FC, 0x229333EA),
         obsidian("knowledge_memory", R.drawable.ic_vapp_fg_knowledge_memory, 0x45818CF8, 0x223B82F6),
         obsidian("finance", R.drawable.ic_vapp_fg_finance, 0x4534D399, 0x20059669),
-        obsidian("gameseerr", R.drawable.ic_vapp_fg_gameseerr, 0x46FB923C, 0x22E11D48),
+        obsidian("nexscore", R.drawable.ic_vapp_fg_nexscore, 0x4634D399, 0x2203A14A),
         obsidian("shop_studio", R.drawable.ic_vapp_fg_shop_studio, 0x46F472B6, 0x229333EA),
         obsidian("omnidesk", R.drawable.ic_vapp_fg_omnidesk, 0x4638BDF8, 0x226366F1),
         obsidian("pwa_host", R.drawable.ic_vapp_fg_pwa_host, 0x4567E8F9, 0x200891B2),
@@ -104,7 +104,7 @@ object VirtualAppAdaptiveDrawableFactory {
             pkg.endsWith(".agora") -> "team_agora"
             pkg.endsWith(".memory") -> "knowledge_memory"
             pkg.endsWith(".finance") -> "finance"
-            pkg.endsWith(".gameseerr") -> "gameseerr"
+            pkg.endsWith(".nexscore") || pkg.endsWith(".gameseerr") -> "nexscore"
             pkg.endsWith(".shop") -> "shop_studio"
             pkg.endsWith(".omnidesk") -> "omnidesk"
             pkg.endsWith(".pwa") -> "pwa_host"

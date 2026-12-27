@@ -203,6 +203,11 @@ export {
   type FaserfRelativeOptions,
 } from "@faserf/ui-core";
 export { BentoKpiCard, type BentoKpiCardProps } from "./BentoKpiCard";
+export { encodeQrMatrix } from "./QrMatrix";
+export { QrJoinStageCard, type QrJoinSeat, type QrJoinStageCardProps } from "./QrJoinStageCard";
+export { SmartAndroidJoinBanner, isAndroidUserAgent, type SmartAndroidJoinBannerProps } from "./SmartAndroidJoinBanner";
+export { CouchGuestControllerShell, triggerCouchHaptic, type CouchControllerRole, type CouchGuestControllerShellProps } from "./CouchGuestControllerShell";
+export { PlayGamesPillToast, type PillToastKind, type PlayGamesPillToastProps } from "./PlayGamesPillToast";
 export {
   AreaTimeChart,
   BarComparisonChart,

@@ -14,10 +14,12 @@ enum class MascotHat(val wire: String, val unlockLevel: Int, val labelEn: String
     NONE("none", 1, "Minimal", "Ohne"),
     PROPELLER_CAP("propeller_cap", 2, "Propeller Cap", "Propellermütze"),
     CYBER_VISOR("cyber_visor", 3, "Cyber Visor", "Cyber-Visor"),
+    GAMER_HEADSET("gamer_headset", 3, "Gamer Headset", "Gaming-Headset"),
     DJ_HEADPHONES("dj_headphones", 4, "DJ Headphones", "DJ-Kopfhörer"),
     WIZARD_HAT("wizard_hat", 5, "Wizard Hat", "Zauberhut"),
     PIRATE_BANDANA("pirate_bandana", 6, "Pirate Bandana", "Piratentuch"),
     ASTRONAUT_HELMET("astronaut_helmet", 7, "Astro Dome", "Astro-Helm"),
+    GRANDMASTER_CROWN("grandmaster_crown", 7, "GM Crown", "Großmeister-Krone"),
     HALO_CROWN("halo_crown", 8, "Gold Halo", "Heiligenschein"),
     PIXEL_SHADES("pixel_shades", 9, "Pixel Shades", "Pixel-Brille"),
     ROYAL_CROWN("royal_crown", 10, "Royal Crown", "Königskrone");

@@ -41,6 +41,38 @@ export const FaserfGithubLinks = {
   releasesUrl(ownerRepo: string, webBaseUrl = DEFAULT_GITHUB_WEB_BASE_URL): string {
     return `${FaserfGithubLinks.repoUrl(ownerRepo, webBaseUrl)}/releases`;
   },
+  latestReleaseWebUrl(ownerRepo: string, webBaseUrl = DEFAULT_GITHUB_WEB_BASE_URL): string {
+    return `${FaserfGithubLinks.releasesUrl(ownerRepo, webBaseUrl)}/latest`;
+  },
+  resolvePreferredAndroidApkAsset(
+    releaseJson: { assets?: Array<{ name?: string; browser_download_url?: string }> } | null | undefined,
+    ownerRepo: string,
+    webBaseUrl = DEFAULT_GITHUB_WEB_BASE_URL,
+  ): string {
+    const fallback = FaserfGithubLinks.latestReleaseWebUrl(ownerRepo, webBaseUrl);
+    const assets = releaseJson?.assets;
+    if (!Array.isArray(assets)) return fallback;
+    let bestUrl = "";
+    let bestScore = -1;
+    for (const asset of assets) {
+      const name = String(asset?.name ?? "").toLowerCase();
+      const url = String(asset?.browser_download_url ?? "").trim();
+      if (!name.endsWith(".apk") || !url) continue;
+      if (!FaserfGithubLinks.verifyTrustedAssetUrl(url, ownerRepo)) continue;
+      const score = name.includes("universal")
+        ? 3
+        : name.includes("arm64")
+          ? 2
+          : name.includes("standard") || name.includes("release")
+            ? 1
+            : 0;
+      if (score > bestScore) {
+        bestScore = score;
+        bestUrl = url;
+      }
+    }
+    return bestUrl || fallback;
+  },
   releaseTagUrl(ownerRepo: string, tag: string, webBaseUrl = DEFAULT_GITHUB_WEB_BASE_URL): string {
     return `${FaserfGithubLinks.releasesUrl(ownerRepo, webBaseUrl)}/tag/${tag.trim()}`;
   },

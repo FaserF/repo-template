@@ -9,15 +9,15 @@ import org.junit.Test
 
 class VirtualAppRegistryTest {
     @Test
-    fun `registry exposes core 13 and 12 hermes domain virtual apps`() {
-        assertEquals(13, VirtualAppRegistry.coreApps.size)
-        assertEquals(12, VirtualAppRegistry.hermesDomainApps.size)
+    fun `registry exposes core 14 and 11 hermes domain virtual apps`() {
+        assertEquals(14, VirtualAppRegistry.coreApps.size)
+        assertEquals(11, VirtualAppRegistry.hermesDomainApps.size)
         assertEquals(25, VirtualAppRegistry.allApps.size)
 
         val expectedCore = setOf(
             "settings", "tv_remote", "media", "music", "shorts", "hermes",
             "agents", "integrations", "updates",
-            "store", "messaging_hub", "google_home", "virtual_android",
+            "store", "messaging_hub", "google_home", "virtual_android", "nexscore",
         )
         assertEquals(expectedCore, VirtualAppRegistry.coreApps.map { it.id }.toSet())
         val shorts = VirtualAppRegistry.findById(VirtualAppRegistry.CORE_SHORTS)!!
@@ -47,7 +47,7 @@ class VirtualAppRegistryTest {
 
         val expectedHermes = setOf(
             "chats", "monitor", "automations", "news", "coding_fleet",
-            "team_agora", "knowledge_memory", "finance", "gameseerr",
+            "team_agora", "knowledge_memory", "finance",
             "shop_studio", "omnidesk", "pwa_host",
         )
         assertEquals(expectedHermes, VirtualAppRegistry.hermesDomainApps.map { it.id }.toSet())
@@ -82,7 +82,9 @@ class VirtualAppRegistryTest {
     @Test
     fun `lookup resolves canonical ids legacy media aliases and deep links`() {
         assertEquals("monitor", VirtualAppRegistry.findById("control_center")?.id)
-        assertEquals("gameseerr", VirtualAppRegistry.findById("game_seerr")?.id)
+        assertEquals("nexscore", VirtualAppRegistry.findById("game_seerr")?.id)
+        assertEquals("nexscore", VirtualAppRegistry.findById("gameseerr")?.id)
+        assertEquals("nexscore", VirtualAppRegistry.findById("games_hub")?.id)
         assertEquals("media", VirtualAppRegistry.findById("media_hub")?.id)
         assertEquals("media", VirtualAppRegistry.findById("mediahub")?.id)
         assertEquals("media", VirtualAppRegistry.findById("cinema")?.id)
@@ -109,13 +111,13 @@ class VirtualAppRegistryTest {
 
     @Test
     fun `capability and offline gating return exact availability states`() {
-        val gameSeerr = VirtualAppRegistry.findById("gameseerr")!!
-        val missing = VirtualAppRegistry.resolveAvailability(gameSeerr, emptySet(), isOnline = true)
+        val shopStudio = VirtualAppRegistry.findById("shop_studio")!!
+        val missing = VirtualAppRegistry.resolveAvailability(shopStudio, emptySet(), isOnline = true)
         assertTrue(missing is VirtualAppAvailability.MissingCapability)
-        assertEquals("gameseerr", (missing as VirtualAppAvailability.MissingCapability).capability)
+        assertEquals("shop_studio", (missing as VirtualAppAvailability.MissingCapability).capability)
         assertTrue(!missing.isLaunchable)
 
-        val enabled = VirtualAppRegistry.resolveAvailability(gameSeerr, setOf("gameseerr"), isOnline = true)
+        val enabled = VirtualAppRegistry.resolveAvailability(shopStudio, setOf("shop_studio"), isOnline = true)
         assertEquals(VirtualAppAvailability.Available, enabled)
 
         val chats = VirtualAppRegistry.findById("chats")!!
@@ -130,7 +132,7 @@ class VirtualAppRegistryTest {
         assertEquals(listOf("omnidesk"), hits.map { it.id })
 
         val lifestyle = VirtualAppRegistry.search("", isTv = false, category = VirtualAppCategory.HERMES_LIFESTYLE)
-        assertEquals(setOf("finance", "gameseerr", "shop_studio"), lifestyle.map { it.id }.toSet())
+        assertEquals(setOf("finance", "shop_studio"), lifestyle.map { it.id }.toSet())
     }
 
     @Test

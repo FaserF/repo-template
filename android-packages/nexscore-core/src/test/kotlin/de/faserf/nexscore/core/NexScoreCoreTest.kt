@@ -11,18 +11,24 @@ import org.junit.Test
 class NexScoreCoreTest {
 
     @Test
-    fun `catalog contains exactly 21 unique experiences across all categories`() {
+    fun `catalog contains exactly 29 unique experiences across all categories`() {
         val games = GameCatalog.ALL_GAMES
-        assertEquals(21, games.size)
-        assertEquals(21, games.map { it.id }.toSet().size)
+        assertEquals(29, games.size)
+        assertEquals(29, games.map { it.id }.toSet().size)
 
-        assertEquals(10, GameCatalog.byCategory(GameCategory.SCOREBOARD).size)
-        assertEquals(6, GameCatalog.byCategory(GameCategory.DIGITAL).size)
+        assertEquals(13, GameCatalog.byCategory(GameCategory.SCOREBOARD).size)
+        assertEquals(7, GameCatalog.byCategory(GameCategory.DIGITAL).size)
+        assertEquals(4, GameCatalog.byCategory(GameCategory.BOARD_GAME).size)
         assertEquals(4, GameCatalog.byCategory(GameCategory.PARTY_DECK).size)
         assertEquals(1, GameCatalog.byCategory(GameCategory.SUDOKU).size)
 
         assertNotNull(GameCatalog.byId("wizard"))
         assertNotNull(GameCatalog.byId("volleyball"))
+        assertNotNull(GameCatalog.byId("volleyball_beach"))
+        assertNotNull(GameCatalog.byId("skyjo"))
+        assertNotNull(GameCatalog.byId("doppelkopf"))
+        assertNotNull(GameCatalog.byId("connect4"))
+        assertNotNull(GameCatalog.byId("schafkopf_digital"))
         assertNotNull(GameCatalog.byId("sudoku"))
         assertNotNull(GameCatalog.byId("sipdeck"))
         assertNotNull(GameCatalog.byId("wizard_digital"))

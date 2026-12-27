@@ -242,6 +242,13 @@ object CuratedStoreCatalog {
             featured = false,
             rating = 4.8,
         ),
+        // Gaming (curated open-source Android games)
+        StoreAppListing(id = "org.lichess.mobileapp", title = "Lichess", developer = "Lichess Contributors", summary = "Free open-source chess, puzzles, and tournaments.", backend = StoreBackend.FDROID, category = StoreCategory.GAMING, platforms = TV_AND_PHONE, iconUrl = "https://github.com/lichess-org.png?size=128", webUrl = "https://lichess.org", featured = true, rating = 4.9),
+        StoreAppListing(id = "com.shatteredpixel.shatteredpixeldungeon", title = "Shattered Pixel Dungeon", developer = "00-Evan", summary = "Traditional roguelike RPG with pixel art and deep replayability.", backend = StoreBackend.GITHUB_RELEASES, category = StoreCategory.GAMING, platforms = TV_AND_PHONE, githubRepo = "00-Evan/shattered-pixel-dungeon", iconUrl = "https://github.com/00-Evan.png?size=128", webUrl = "https://shatteredpixel.com", featured = true, rating = 4.9),
+        StoreAppListing(id = "org.supertuxkart.stk", title = "SuperTuxKart", developer = "SuperTuxKart Team", summary = "Open-source 3D arcade kart racer with controller support.", backend = StoreBackend.FDROID, category = StoreCategory.GAMING, platforms = ALL_PLATFORMS, iconUrl = "https://github.com/supertuxkart.png?size=128", webUrl = "https://supertuxkart.net", rating = 4.6),
+        StoreAppListing(id = "com.unciv.app", title = "Unciv", developer = "yairm210", summary = "Open-source 4X turn-based strategy game inspired by Civ V.", backend = StoreBackend.GITHUB_RELEASES, category = StoreCategory.GAMING, platforms = TV_AND_PHONE, githubRepo = "yairm210/Unciv", iconUrl = "https://github.com/yairm210.png?size=128", webUrl = "https://github.com/yairm210/Unciv", rating = 4.8),
+        StoreAppListing(id = "io.anuke.mindustry", title = "Mindustry", developer = "Anuken", summary = "Automation tower-defense sandbox strategy game.", backend = StoreBackend.GITHUB_RELEASES, category = StoreCategory.GAMING, platforms = ALL_PLATFORMS, githubRepo = "Anuken/Mindustry", iconUrl = "https://github.com/Anuken.png?size=128", webUrl = "https://mindustrygame.github.io", rating = 4.8),
+        StoreAppListing(id = "name.boyle.chris.sgtpuzzles", title = "Simon Tatham's Puzzles", developer = "Chris Boyle", summary = "40+ offline logic puzzles with clean touch and D-Pad support.", backend = StoreBackend.FDROID, category = StoreCategory.GAMING, platforms = TV_AND_PHONE, iconUrl = "https://github.com/chrisboyle.png?size=128", webUrl = "https://www.chiark.greenend.org.uk/~sgtatham/puzzles/", rating = 4.7),
     )
 
     fun forPlatform(
