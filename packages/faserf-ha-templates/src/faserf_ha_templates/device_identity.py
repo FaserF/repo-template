@@ -11,8 +11,6 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlparse
 
-from .entity_base import build_device_info
-
 ROUTER_PEERS_DATA_KEY = "faserf_router_peers"
 CONNECTION_NETWORK_MAC = "mac"
 
@@ -63,20 +61,20 @@ def build_merged_device_info(
     entry_type: Any = None,
 ) -> dict[str, Any]:
     """Build DeviceInfo with normalized MAC connections for cross-integration merging."""
-    info = build_device_info(
-        domain=domain,
-        identifier=identifier,
-        name=name,
-        manufacturer=manufacturer,
-        model=model,
-        sw_version=sw_version,
-        configuration_url=configuration_url,
-        docs_url=docs_url,
-        panel_url_path=panel_url_path,
-        config_entry_id=config_entry_id,
-        panel_tab=panel_tab,
-        entry_type=entry_type,
-    )
+    info: dict[str, Any] = {
+        "identifiers": {(domain, identifier)},
+        "name": name,
+        "manufacturer": manufacturer,
+    }
+    if model:
+        info["model"] = model
+    if sw_version:
+        info["sw_version"] = sw_version
+    url = configuration_url or docs_url
+    if url:
+        info["configuration_url"] = url
+    if entry_type is not None:
+        info["entry_type"] = entry_type
     connections: set[tuple[str, str]] = set(extra_connections or ())
     if mac:
         conn = mac_connection(mac)
