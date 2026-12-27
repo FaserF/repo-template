@@ -168,8 +168,8 @@ class HermesVirtualAppsTest {
     }
 
     @Test
-    fun `router maps all 13 virtual apps and legacy aliases`() {
-        assertEquals(13, HermesVirtualAppId.entries.size)
+    fun `router maps all 11 virtual apps and legacy aliases`() {
+        assertEquals(11, HermesVirtualAppId.entries.size)
         HermesVirtualAppId.entries.forEach { app ->
             assertEquals(app, HermesVirtualAppId.fromId(app.id))
             assertEquals(app, HermesVirtualAppId.fromId(app.id.uppercase()))
@@ -189,9 +189,8 @@ class HermesVirtualAppsTest {
         assertEquals(CapabilityGateState.AVAILABLE, HermesVirtualAppId.PWA_HOST.evaluateCapability(emptyCaps))
 
         val gated = listOf(
+            HermesVirtualAppId.AGY to "home_assistant",
             HermesVirtualAppId.CODING_FLEET to "paseo",
-            HermesVirtualAppId.GAMESEERR to "gameseerr",
-            HermesVirtualAppId.SHOP_STUDIO to "shop_studio",
             HermesVirtualAppId.OMNIDESK to "omnidesk",
         )
         gated.forEach { (app, cap) ->
