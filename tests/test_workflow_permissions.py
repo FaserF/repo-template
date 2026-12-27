@@ -188,6 +188,9 @@ class WorkflowPermissionsTests(unittest.TestCase):
                 if wf_path.name == "reusable-flutter-windows.yml" or (
                     wf_path.name == "reusable-desktop-e2e.yml"
                     and runs_on in {"windows-latest", "macos-latest"}
+                ) or (
+                    "runner_json" in runs_on
+                    or (wf_path.name == "reusable-docker-build.yml" and "matrix.runner" in runs_on)
                 ):
                     continue
                 self.assertIn(

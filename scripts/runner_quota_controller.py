@@ -132,31 +132,23 @@ def decide_runner_state(
     billing_error_seen: bool,
     today: dt.date | None = None,
     force_state: bool | None = None,
+    self_hosted_idle: bool = True,
 ) -> Decision:
     """Apply hysteresis rules to decide the target USE_GITHUB_RUNNERS boolean."""
     if force_state is not None:
         return Decision(force_state, f"manual override force_state={force_state}")
-
     if billing_error_seen:
         return Decision(False, "billing-limit failure annotation detected")
-
     rem_min = quota.remaining_minutes
     rem_pct = quota.remaining_pct
     if rem_min is not None and rem_pct is not None:
         if rem_pct < LOW_PCT_THRESHOLD or rem_min < LOW_MINUTES_THRESHOLD:
-            return Decision(
-                False,
-                f"low quota buffer ({rem_min:.0f} min / {rem_pct:.1f}% remaining)",
-            )
+            if not self_hosted_idle:
+                return Decision(None, f"low quota ({rem_min:.0f}m/{rem_pct:.1f}%) but private pool busy/offline; holding")
+            return Decision(False, f"low quota buffer ({rem_min:.0f} min / {rem_pct:.1f}% remaining)")
         if rem_pct > RESET_PCT_THRESHOLD:
-            return Decision(
-                True,
-                f"healthy quota buffer ({rem_min:.0f} min / {rem_pct:.1f}% remaining)",
-            )
-        return Decision(
-            None,
-            f"hysteresis hold band ({rem_min:.0f} min / {rem_pct:.1f}% remaining)",
-        )
+            return Decision(True, f"healthy quota buffer ({rem_min:.0f} min / {rem_pct:.1f}% remaining)")
+        return Decision(None, f"hysteresis hold band ({rem_min:.0f} min / {rem_pct:.1f}% remaining)")
 
     day = (today or dt.datetime.now(dt.UTC).date()).day
     if day == 1:
@@ -286,8 +278,8 @@ def detect_recent_billing_error(repos: list[str], *, hours: int = 24) -> str | N
                     )
                     if created_dt < cutoff:
                         continue
-                except ValueError:
-                    pass
+                except ValueError as exc:
+                    log.debug("Invalid timestamp %r: %s", created, exc)
             run_id = run.get("id")
             if not run_id:
                 continue
@@ -443,10 +435,20 @@ def main(argv: list[str] | None = None) -> int:
     billing_hit = (
         None if force_state is not None else detect_recent_billing_error(repos)
     )
+    self_hosted_idle = True
+    if force_state is None and billing_hit is None:
+        try:
+            from scripts.ci_github_ops import fetch_self_hosted_capacity
+        except ImportError:
+            from ci_github_ops import fetch_self_hosted_capacity  # type: ignore[import-not-found,no-redef]
+        cap = fetch_self_hosted_capacity(repos[0])
+        if cap.available:
+            self_hosted_idle = cap.matching_idle > 0
     decision = decide_runner_state(
         quota,
         billing_error_seen=billing_hit is not None,
         force_state=force_state,
+        self_hosted_idle=self_hosted_idle,
     )
     log.info(
         "Quota source=%s billing_hit=%s decision=%s (%s)",

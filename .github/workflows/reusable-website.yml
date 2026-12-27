@@ -30,11 +30,11 @@ on:
       template_ref:
         description: "Ref of FaserF/repo-template to pull website-template from"
         type: string
-        default: "main"
+        default: "v12"
       node_version:
         description: "Node.js version"
         type: string
-        default: "24"
+        default: "26"
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -229,7 +229,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-v3
+          key: ${{ runner.os }}-playwright-v5
 
       - name: Run Playwright E2E Gate
         working-directory: template-repo/website-template

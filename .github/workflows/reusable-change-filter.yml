@@ -58,6 +58,10 @@ on:
         value: ${{ jobs.detect.outputs.gradle_test_tasks }}
       gradle_lint_tasks:
         value: ${{ jobs.detect.outputs.gradle_lint_tasks }}
+      runner_json:
+        value: ${{ jobs.detect.outputs.runner_json }}
+      heavy_runner_json:
+        value: ${{ jobs.detect.outputs.heavy_runner_json }}
 
 permissions:
   contents: read
@@ -89,6 +93,8 @@ jobs:
       run_e2e_web: ${{ steps.filter.outputs.run_e2e_web }}
       gradle_test_tasks: ${{ steps.filter.outputs.gradle_test_tasks }}
       gradle_lint_tasks: ${{ steps.filter.outputs.gradle_lint_tasks }}
+      runner_json: ${{ steps.runner.outputs.runner_json }}
+      heavy_runner_json: ${{ steps.runner.outputs.heavy_runner_json }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -104,13 +110,13 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           set -euo pipefail
+          mkdir -p /tmp/faserf-tpl-scripts
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors \
+            "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz
+          tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*'
+          rm -f /tmp/tpl.tar.gz
           SCRIPT="scripts/ci_affected_gradle.py"
-          if [ ! -f "$SCRIPT" ]; then
-            curl -fsSL --retry 3 --retry-delay 2 \
-              "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_affected_gradle.py" \
-              -o /tmp/ci_affected_gradle.py
-            SCRIPT="/tmp/ci_affected_gradle.py"
-          fi
+          [ -f "$SCRIPT" ] || SCRIPT="/tmp/faserf-tpl-scripts/ci_affected_gradle.py"
           BASE="${INPUT_BASE_SHA:-$EVENT_BASE_SHA}"
           ARGS=(--repo-root . --base-sha "$BASE" --ref-name "${GITHUB_REF:-}" --event-name "${GITHUB_EVENT_NAME:-}")
           if [ "$FORCE_FULL" = "true" ]; then
@@ -120,3 +126,17 @@ jobs:
             ARGS+=(--no-gradle)
           fi
           python3 "$SCRIPT" "${ARGS[@]}"
+
+      - name: Select Optimal Runner (with private idle capacity check)
+        id: runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_RUNNER: ${{ inputs.runner || 'auto' }}
+          REPO_PRIVATE: ${{ github.event.repository.private == true && 'true' || 'false' }}
+          USE_GITHUB_RUNNERS: ${{ vars.USE_GITHUB_RUNNERS }}
+          FORCE_SELF_HOSTED_RUNNER: ${{ vars.FORCE_SELF_HOSTED_RUNNER }}
+          USE_SELF_HOSTED_RUNNERS: ${{ vars.USE_SELF_HOSTED_RUNNERS }}
+          RUNNER_ROUTING_V2: ${{ vars.RUNNER_ROUTING_V2 }}
+        run: |
+          PYTHONPATH=/tmp/faserf-tpl-scripts python3 /tmp/faserf-tpl-scripts/ci_runner_selector.py \
+            --repo "$GITHUB_REPOSITORY" --requested "$INPUT_RUNNER"

@@ -111,13 +111,10 @@ jobs:
           if [ "$IN_DATABASE" = "pgvector" ]; then
             USE_PG="true"
           elif [ "$IN_DATABASE" = "auto" ]; then
+            mkdir -p /tmp/faserf-tpl-scripts && curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz && tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*' && rm -f /tmp/tpl.tar.gz
             DB_HELPER="scripts/ci_test_db.py"
-            if [ ! -f "$DB_HELPER" ]; then
-              curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_test_db.py" -o /tmp/ci_test_db.py
-              curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py
-              DB_HELPER="/tmp/ci_test_db.py"
-            fi
-            USE_PG=$(python3 "$DB_HELPER" detect)
+            [ -f "$DB_HELPER" ] || DB_HELPER="/tmp/faserf-tpl-scripts/ci_test_db.py"
+            USE_PG=$(PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$DB_HELPER" detect)
           fi
 
           NET_ARGS=()
@@ -194,8 +191,8 @@ jobs:
             fi
             SMOKE="scripts/test_api_smoke.py"
             if [ ! -f "$SMOKE" ]; then
-              curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_api_smoke.py" -o /tmp/test_api_smoke.py
-              SMOKE="/tmp/test_api_smoke.py"
+              [ -d /tmp/faserf-tpl-scripts ] || { mkdir -p /tmp/faserf-tpl-scripts && curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz && tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*' && rm -f /tmp/tpl.tar.gz; }
+              SMOKE="/tmp/faserf-tpl-scripts/test_api_smoke.py"
             fi
             python3 "$SMOKE" --health-url "$HEALTH_URL"
             echo "health_url=$HEALTH_URL" >> "$GITHUB_OUTPUT"
@@ -233,9 +230,8 @@ jobs:
           fi
           E2E="scripts/test_ui_e2e.mjs"
           if [ ! -f "$E2E" ]; then
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ui_e2e_crawler.mjs" -o /tmp/ui_e2e_crawler.mjs
-            E2E="/tmp/test_ui_e2e.mjs"
+            [ -d /tmp/faserf-tpl-scripts ] || { mkdir -p /tmp/faserf-tpl-scripts && curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz && tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*' && rm -f /tmp/tpl.tar.gz; }
+            E2E="/tmp/faserf-tpl-scripts/test_ui_e2e.mjs"
           fi
           NODE_PATH="$PWD/node_modules${NODE_PATH:+:$NODE_PATH}" node "$E2E" --url "$BASE_URL" --health-url "$HEALTH_URL" --routes "$ROUTES" --mode spa --screenshots .tmp-container-shots
 

@@ -4,17 +4,17 @@ on:
   workflow_call:
     inputs:
       images:
-        description: "Comma-separated image names (e.g. ghcr.io/faserf/app,ghcr.io/faserf/alias)"
+        description: "Comma-separated image names (e.g. ghcr.io/faserf/app)"
         type: string
         required: true
       version:
-        description: "Release version tag (e.g. 1.2.3)"
+        description: "Release version tag or branch name (e.g. 1.2.3 or main)"
         type: string
-        required: true
+        default: ""
       release_type:
-        description: "Release channel (stable, beta, nightly)"
+        description: "Release channel (stable, beta, nightly, or empty)"
         type: string
-        default: "stable"
+        default: ""
       is_latest:
         description: "Also tag :latest"
         type: boolean
@@ -39,6 +39,30 @@ on:
         description: "GitHub Actions Buildx cache scope"
         type: string
         default: "docker"
+      push_image:
+        description: "Push built image(s) to registry (false for PR/gate-only smoke builds)"
+        type: boolean
+        default: true
+      smoke_port:
+        description: "Optional container port to boot and smoke-test before pushing"
+        type: string
+        default: ""
+      smoke_health_path:
+        description: "HTTP health path for smoke check"
+        type: string
+        default: "/api/health"
+      smoke_env_json:
+        description: "JSON object of env vars for smoke container"
+        type: string
+        default: "{}"
+      trivy_scan:
+        description: "Run Trivy CVE scan on amd64 image before pushing"
+        type: boolean
+        default: false
+      trivy_severity:
+        description: "Trivy severity threshold"
+        type: string
+        default: "CRITICAL"
       komodo_stack_id:
         description: "Optional Komodo stack ID to trigger DeployStack after push"
         type: string
@@ -72,7 +96,7 @@ on:
         type: string
         default: "v12"
       native_multiarch:
-        description: "Use parallel native amd64 + ubuntu-24.04-arm64 split builds + manifest merge for public GitHub-hosted linux/amd64,linux/arm64 builds"
+        description: "Parallel native amd64 + ubuntu-24.04-arm builds + manifest merge"
         type: boolean
         default: true
       ref:
@@ -84,20 +108,13 @@ on:
         type: string
         default: "auto"
     secrets:
-      KOMODO_URL:
-        required: false
-      KOMODO_API_KEY:
-        required: false
-      KOMODO_API_SECRET:
-        required: false
-      HERMES_WEBHOOK_URL:
-        required: false
-      HERMES_WEBHOOK_SECRET:
-        required: false
-      NODE_AUTH_TOKEN:
-        required: false
-      GH_PACKAGES_TOKEN:
-        required: false
+      KOMODO_URL: { required: false }
+      KOMODO_API_KEY: { required: false }
+      KOMODO_API_SECRET: { required: false }
+      HERMES_WEBHOOK_URL: { required: false }
+      HERMES_WEBHOOK_SECRET: { required: false }
+      NODE_AUTH_TOKEN: { required: false }
+      GH_PACKAGES_TOKEN: { required: false }
 
 permissions:
   contents: read
@@ -105,7 +122,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.repository }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') && github.event_name != 'release' }}
 
 jobs:
   build-arch:
@@ -124,47 +141,111 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - platform: linux/amd64
-            runner: ubuntu-latest
-            slug: amd64
-          - platform: linux/arm64
-            runner: ubuntu-24.04-arm
-            slug: arm64
-    runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "linux"]') || matrix.runner }}
+          - { platform: linux/amd64, runner: ubuntu-latest, slug: amd64 }
+          - { platform: linux/arm64, runner: ubuntu-24.04-arm, slug: arm64 }
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        if: inputs.push_image == true || matrix.slug == 'amd64'
         with:
           ref: ${{ inputs.ref || github.ref_name }}
           fetch-depth: 0
+      - name: Fetch Centralized Template Scripts
+        if: inputs.push_image == true || matrix.slug == 'amd64'
+        env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
+        run: |
+          mkdir -p /tmp/faserf-tpl-scripts
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors \
+            "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz
+          tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*'
+          rm -f /tmp/tpl.tar.gz
+      - name: Collect Build Statistics (opt-in / auto)
+        if: (inputs.push_image == true || matrix.slug == 'amd64') && (inputs.generate_stats == 'true' || (inputs.generate_stats == 'auto' && hashFiles('.github/stats-config.json') != ''))
+        run: |
+          STATS_SCRIPT="scripts/collect_stats.py"
+          [ -f "$STATS_SCRIPT" ] || STATS_SCRIPT="/tmp/faserf-tpl-scripts/collect_stats.py"
+          if [ -f .github/stats-config.json ]; then
+            PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$STATS_SCRIPT" --json --contributors --deps
+          else
+            PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
+          fi
       - name: Login to GitHub Container Registry
+        if: inputs.push_image == true
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Set up Docker Buildx
+        if: inputs.push_image == true || matrix.slug == 'amd64'
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-      - name: Collect Build Statistics (opt-in / auto)
-        if: inputs.generate_stats == 'true' || (inputs.generate_stats == 'auto' && hashFiles('.github/stats-config.json') != '')
+      - name: Build Local ${{ matrix.slug }} Image for Smoke/CVE Gate
+        if: matrix.slug == 'amd64' && (inputs.push_image == false || inputs.smoke_port != '' || inputs.trivy_scan == true)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
+          platforms: ${{ matrix.platform }}
+          load: true
+          push: false
+          tags: faserf-docker-gate:smoke
+          build-args: |
+            VERSION=v${{ inputs.version }}
+            COMMIT_ID=${{ github.sha }}
+          cache-from: |
+            type=gha,scope=${{ inputs.cache_scope }}-${{ matrix.slug }}
+            type=gha,scope=${{ inputs.cache_scope }}
+          cache-to: type=gha,mode=max,scope=${{ inputs.cache_scope }}-${{ matrix.slug }}
+          secrets: |
+            NODE_AUTH_TOKEN=${{ secrets.NODE_AUTH_TOKEN || secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+      - name: Run Container Runtime Smoke Check
+        if: matrix.slug == 'amd64' && inputs.smoke_port != ''
         env:
-          TPL_REF: ${{ inputs.template_ref || 'v12' }}
+          SMOKE_PORT: ${{ inputs.smoke_port }}
+          SMOKE_HEALTH_PATH: ${{ inputs.smoke_health_path }}
+          SMOKE_ENV_JSON: ${{ inputs.smoke_env_json }}
         run: |
-          STATS_SCRIPT="scripts/collect_stats.py"
-          if [ ! -f "$STATS_SCRIPT" ]; then
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py
-            STATS_SCRIPT="/tmp/collect_stats.py"
-          fi
-          if [ -f .github/stats-config.json ]; then
-            PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps
-          else
-            PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
-          fi
+          python3 /tmp/faserf-tpl-scripts/ci_docker_smoke.py smoke \
+            --image faserf-docker-gate:smoke --port "$SMOKE_PORT" \
+            --health-path "$SMOKE_HEALTH_PATH" --env-json "$SMOKE_ENV_JSON"
+      - name: Install Trivy (Scan/SBOM)
+        if: matrix.slug == 'amd64' && (inputs.trivy_scan == true || inputs.generate_sbom == true)
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with: { version: "v0.72.0" }
+      - name: Scan Image for Vulnerabilities (fixable)
+        if: matrix.slug == 'amd64' && inputs.trivy_scan == true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "image"
+          image-ref: "faserf-docker-gate:smoke"
+          scanners: "vuln"
+          severity: ${{ inputs.trivy_severity || 'CRITICAL' }}
+          ignore-unfixed: true
+          exit-code: "1"
+          skip-setup-trivy: true
+      - name: Generate CycloneDX SBOM (Trivy)
+        if: matrix.slug == 'amd64' && inputs.generate_sbom == true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "${{ inputs.context }}"
+          format: "cyclonedx"
+          output: "sbom.json"
+          exit-code: "0"
+          skip-setup-trivy: true
+      - name: Upload SBOM Artifact
+        if: matrix.slug == 'amd64' && inputs.generate_sbom == true && hashFiles('sbom.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: docker-sbom-${{ inputs.version || github.ref_name }}
+          path: sbom.json
+          retention-days: 30
       - name: Build and Push ${{ matrix.slug }} by Digest
         id: build
+        if: inputs.push_image == true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ inputs.context }}
@@ -181,12 +262,13 @@ jobs:
           secrets: |
             NODE_AUTH_TOKEN=${{ secrets.NODE_AUTH_TOKEN || secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Export Image Digest
-        env:
-          DIGEST: ${{ steps.build.outputs.digest }}
+        if: inputs.push_image == true
+        env: { DIGEST: "${{ steps.build.outputs.digest }}" }
         run: |
           mkdir -p /tmp/digests
           touch "/tmp/digests/${DIGEST#sha256:}"
       - name: Upload Digest Artifact
+        if: inputs.push_image == true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: docker-digest-${{ matrix.slug }}
@@ -196,7 +278,7 @@ jobs:
   merge-manifest:
     name: Merge Multi-Arch Manifest
     needs: [build-arch]
-    if: needs.build-arch.result == 'success'
+    if: needs.build-arch.result == 'success' && inputs.push_image == true
     timeout-minutes: 10
     runs-on: ${{ inputs.runner == 'self-hosted' && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
     permissions:
@@ -205,10 +287,15 @@ jobs:
     steps:
       - name: Download Digests
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          path: /tmp/digests
-          pattern: docker-digest-*
-          merge-multiple: true
+        with: { path: /tmp/digests, pattern: docker-digest-*, merge-multiple: true }
+      - name: Fetch Centralized Template Scripts
+        env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
+        run: |
+          mkdir -p /tmp/faserf-tpl-scripts
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors \
+            "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz
+          tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*'
+          rm -f /tmp/tpl.tar.gz
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
@@ -218,32 +305,31 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Create and Push Multi-Arch Manifest List
-        shell: bash
+        env:
+          IMAGES: ${{ inputs.images }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          IS_LATEST: ${{ inputs.is_latest }}
+          EXTRA_TAGS: ${{ inputs.extra_tags }}
         run: |
-          REPO="$(echo "${{ inputs.images }}" | xargs)"
-          TAG_ARGS=(-t "${REPO}:${{ inputs.version }}")
-          if [ "${{ inputs.release_type }}" = "stable" ] || [ "${{ inputs.release_type }}" = "beta" ]; then
-            TAG_ARGS+=(-t "${REPO}:${{ inputs.release_type }}")
-          fi
-          if [ "${{ inputs.is_latest }}" = "true" ]; then
-            TAG_ARGS+=(-t "${REPO}:latest")
-          fi
-          if [ -n "${{ inputs.extra_tags }}" ]; then
-            IFS=',' read -ra EXTRAS <<< "${{ inputs.extra_tags }}"
-            for t in "${EXTRAS[@]}"; do
-              t=$(echo "$t" | xargs)
-              [ -n "$t" ] && TAG_ARGS+=(-t "$t")
-            done
-          fi
+          ARGS=(--images "$IMAGES" --version "$VERSION" --release-type "$RELEASE_TYPE" --extra-tags "$EXTRA_TAGS")
+          [ "$IS_LATEST" = "true" ] && ARGS+=(--is-latest)
+          TAGS="$(python3 /tmp/faserf-tpl-scripts/ci_docker_smoke.py tags "${ARGS[@]}")"
+          TAG_ARGS=()
+          IFS=',' read -ra TAG_LIST <<< "$TAGS"
+          for t in "${TAG_LIST[@]}"; do
+            [ -n "$t" ] && TAG_ARGS+=(-t "$t")
+          done
           DIGEST_ARGS=()
+          REPO="$(echo "$IMAGES" | xargs)"
           for f in /tmp/digests/*; do
             DIGEST_ARGS+=("${REPO}@sha256:$(basename "$f")")
           done
           docker buildx imagetools create "${TAG_ARGS[@]}" "${DIGEST_ARGS[@]}"
-          docker buildx imagetools inspect "${REPO}:${{ inputs.version }}"
+          docker buildx imagetools inspect "${TAG_LIST[0]}"
 
   docker-build-push:
-    name: Build & Push Docker Image
+    name: Build & Push Docker Image (fallback)
     if: >-
       !(
         inputs.native_multiarch == true &&
@@ -262,72 +348,43 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ inputs.ref || github.ref_name }}
-          fetch-depth: 0
-
+        with: { ref: "${{ inputs.ref || github.ref_name }}", fetch-depth: 0 }
+      - name: Fetch Centralized Template Scripts
+        env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
+        run: |
+          mkdir -p /tmp/faserf-tpl-scripts
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors \
+            "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz
+          tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*'
+          rm -f /tmp/tpl.tar.gz
       - name: Login to GitHub Container Registry
+        if: inputs.push_image == true
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
-        with:
-          platforms: ${{ inputs.platforms }}
-
+        with: { platforms: "${{ inputs.platforms }}" }
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
-
       - name: Compute Image Tags
         id: docker-tags
-        shell: bash
-        run: |
-          TAGS=""
-          IFS=',' read -ra REPOS <<< "${{ inputs.images }}"
-          for repo in "${REPOS[@]}"; do
-            repo=$(echo "$repo" | xargs)
-            [ -z "$repo" ] && continue
-            TAGS="${TAGS:+${TAGS},}${repo}:${{ inputs.version }}"
-            if [ "${{ inputs.release_type }}" = "stable" ] || [ "${{ inputs.release_type }}" = "beta" ]; then
-              TAGS="${TAGS},${repo}:${{ inputs.release_type }}"
-            fi
-            if [ "${{ inputs.is_latest }}" = "true" ]; then
-              TAGS="${TAGS},${repo}:latest"
-            fi
-          done
-          if [ -n "${{ inputs.extra_tags }}" ]; then
-            TAGS="${TAGS},${{ inputs.extra_tags }}"
-          fi
-          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
-          echo "Building and pushing tags: ${TAGS}"
-
-      - name: Collect Build Statistics (opt-in / auto)
-        if: inputs.generate_stats == 'true' || (inputs.generate_stats == 'auto' && hashFiles('.github/stats-config.json') != '')
         env:
-          TPL_REF: ${{ inputs.template_ref || 'v12' }}
+          IMAGES: ${{ inputs.images }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+          RELEASE_TYPE: ${{ inputs.release_type }}
+          IS_LATEST: ${{ inputs.is_latest }}
+          EXTRA_TAGS: ${{ inputs.extra_tags }}
         run: |
-          STATS_SCRIPT="scripts/collect_stats.py"
-          if [ ! -f "$STATS_SCRIPT" ]; then
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py
-            STATS_SCRIPT="/tmp/collect_stats.py"
-          fi
-          if [ -f .github/stats-config.json ]; then
-            PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps
-          else
-            PYTHONPATH=/tmp python3 "$STATS_SCRIPT" --json --contributors --deps --out stats.json
-          fi
-
+          ARGS=(--images "$IMAGES" --version "$VERSION" --release-type "$RELEASE_TYPE" --extra-tags "$EXTRA_TAGS")
+          [ "$IS_LATEST" = "true" ] && ARGS+=(--is-latest)
+          python3 /tmp/faserf-tpl-scripts/ci_docker_smoke.py tags "${ARGS[@]}"
       - name: Build and Push Docker Image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.dockerfile }}
           platforms: ${{ inputs.platforms }}
-          push: true
+          push: ${{ inputs.push_image }}
           tags: ${{ steps.docker-tags.outputs.tags }}
           build-args: |
             VERSION=v${{ inputs.version }}
@@ -338,52 +395,29 @@ jobs:
             NODE_AUTH_TOKEN=${{ secrets.NODE_AUTH_TOKEN || secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
   post-push:
-    name: SBOM & Komodo Deploy
+    name: Komodo Deploy
     needs: [merge-manifest, docker-build-push]
     if: >-
       always() &&
       !contains(needs.*.result, 'failure') &&
       !contains(needs.*.result, 'cancelled') &&
       (needs.merge-manifest.result == 'success' || needs.docker-build-push.result == 'success') &&
-      (inputs.generate_sbom == true || inputs.komodo_stack_id != '')
+      inputs.push_image == true &&
+      inputs.komodo_stack_id != ''
     timeout-minutes: 15
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: inputs.generate_sbom == true
-        with:
-          ref: ${{ inputs.ref || github.ref_name }}
-          fetch-depth: 1
-
-      - name: Setup Trivy (SBOM)
-        if: inputs.generate_sbom == true
-        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
-        with:
-          version: "v0.72.0"
-
-      - name: Generate CycloneDX SBOM (Trivy)
-        if: inputs.generate_sbom == true
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          scan-type: "fs"
-          scan-ref: "${{ inputs.context }}"
-          format: "cyclonedx"
-          output: "sbom.json"
-          exit-code: "0"
-          skip-setup-trivy: true
-
-      - name: Upload SBOM Artifact
-        if: inputs.generate_sbom == true && hashFiles('sbom.json') != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: docker-sbom-${{ inputs.version }}
-          path: sbom.json
-          retention-days: 30
-
+      - name: Fetch Centralized Template Scripts
+        env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
+        run: |
+          mkdir -p /tmp/faserf-tpl-scripts
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors \
+            "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz
+          tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*'
+          rm -f /tmp/tpl.tar.gz
       - name: Auto-Deploy Stack via Komodo Core & Verify Health
-        if: ${{ success() && inputs.komodo_stack_id != '' }}
         env:
           KOMODO_URL: ${{ inputs.komodo_url != '' && inputs.komodo_url || secrets.KOMODO_URL }}
           KOMODO_KEY: ${{ secrets.KOMODO_API_KEY }}
@@ -396,97 +430,4 @@ jobs:
           HERMES_WEBHOOK_SECRET: ${{ secrets.HERMES_WEBHOOK_SECRET }}
           REPO_NAME: ${{ github.repository }}
           RELEASE_VER: ${{ inputs.version }}
-        run: |
-          if [ -z "$KOMODO_URL" ] || [ -z "$KOMODO_KEY" ] || [ -z "$KOMODO_SECRET" ]; then
-            echo "::error::komodo_stack_id is configured, but KOMODO_URL/KOMODO_API_KEY/KOMODO_API_SECRET are missing."
-            exit 1
-          fi
-          python3 - <<'PY'
-          import hashlib, hmac, json, os, time, urllib.error, urllib.request
-
-          base = os.environ["KOMODO_URL"].rstrip("/")
-          stack_id = os.environ["STACK_ID"]
-          headers = {
-              "Content-Type": "application/json",
-              "User-Agent": "Fleet-Docker-Release/7.0",
-              "X-Api-Key": os.environ["KOMODO_KEY"],
-              "X-Api-Secret": os.environ["KOMODO_SECRET"],
-          }
-
-          def kcall(path: str, payload: dict) -> dict:
-              req = urllib.request.Request(f"{base}/{path}", data=json.dumps(payload).encode(), headers=headers, method="POST")
-              with urllib.request.urlopen(req, timeout=30) as resp:
-                  return json.loads(resp.read().decode() or "{}")
-
-          def alert(event_type: str, detail: str, prev_info: str = "") -> None:
-              wh = os.environ.get("HERMES_WEBHOOK_URL", "").strip()
-              if not wh:
-                  return
-              body = json.dumps({
-                  "type": event_type,
-                  "repo": os.environ.get("REPO_NAME", ""),
-                  "version": os.environ.get("RELEASE_VER", ""),
-                  "stack_id": stack_id,
-                  "detail": detail,
-                  "previous_state": prev_info,
-              }).encode()
-              wh_headers = {"Content-Type": "application/json", "User-Agent": "Fleet-Docker-Release/7.0"}
-              sec = os.environ.get("HERMES_WEBHOOK_SECRET", "").strip()
-              if sec:
-                  sig = hmac.new(sec.encode(), body, hashlib.sha256).hexdigest()
-                  wh_headers["X-Hub-Signature-256"] = f"sha256={sig}"
-              try:
-                  urllib.request.urlopen(urllib.request.Request(wh, data=body, headers=wh_headers, method="POST"), timeout=10)
-              except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                  print(f"::warning::Webhook alert failed: {exc}")
-
-          prev_name = ""
-          try:
-              prev = kcall("read", {"type": "GetStack", "params": {"stack": stack_id}})
-              prev_name = str(prev.get("name") or "")
-              print(f"Snapshotted Komodo stack: {prev_name or stack_id}")
-          except (urllib.error.URLError, OSError, json.JSONDecodeError) as exc:
-              print(f"::warning::Could not snapshot GetStack: {exc}")
-
-          kcall("execute", {"type": "PullStack", "params": {"stack": stack_id}})
-          kcall("execute", {"type": "DeployStack", "params": {"stack": stack_id}})
-
-          timeout_s = int(os.environ.get("TIMEOUT_S", "120"))
-          health_url = os.environ.get("HEALTH_URL", "").strip()
-          deadline = time.time() + timeout_s
-          healthy = False
-          last_err = "timeout"
-          while time.time() < deadline:
-              time.sleep(5)
-              if health_url:
-                  try:
-                      with urllib.request.urlopen(health_url, timeout=8) as r:
-                          if 200 <= r.status < 400:
-                              healthy = True
-                              break
-                          last_err = f"HTTP {r.status}"
-                  except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                      last_err = str(exc)
-              else:
-                  try:
-                      containers = kcall("read", {"type": "ListAllContainers", "params": {}})
-                      items = containers if isinstance(containers, list) else containers.get("containers", [])
-                      matched = [c for c in items if prev_name and prev_name.lower() in str(c.get("name", "")).lower()]
-                      if matched and all(str(c.get("state", "")).lower() == "running" for c in matched):
-                          healthy = True
-                          break
-                      last_err = f"containers not running yet (matched={len(matched)})"
-                  except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-                      last_err = str(exc)
-
-          if healthy:
-              print("Komodo deploy health verification PASSED.")
-              alert("deployment_verified", f"Stack {prev_name or stack_id} healthy after deploy.")
-          else:
-              msg = f"Komodo deploy health check FAILED for {prev_name or stack_id}: {last_err}"
-              print(f"::error::{msg}")
-              alert("deployment_failed", msg, prev_info=prev_name)
-              if os.environ.get("ROLLBACK_ON_FAIL", "true").lower() == "true":
-                  print("::warning::Rollback required: redeploy previous pinned image tag via Komodo or revert release.")
-              raise SystemExit(1)
-          PY
+        run: python3 /tmp/faserf-tpl-scripts/ci_komodo_deploy.py

@@ -64,24 +64,18 @@ jobs:
       testing_container_e2e: ${{ steps.matrix.outputs.testing_container_e2e }}
       testing_container_port: ${{ steps.matrix.outputs.testing_container_port }}
       testing_container_env: ${{ steps.matrix.outputs.testing_container_env }}
+      runner_json: ${{ steps.runner.outputs.runner_json }}
+      heavy_runner_json: ${{ steps.runner.outputs.heavy_runner_json }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 2
+        with: { fetch-depth: 2 }
+      - name: Fetch Centralized Template Scripts
+        env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
+        run: mkdir -p /tmp/faserf-tpl-scripts && curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz && tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*' && rm -f /tmp/tpl.tar.gz
       - name: Private Data & Credential Diff Guard
         if: github.event_name == 'push' || github.event_name == 'pull_request'
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE_SHA: ${{ github.event.before }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-        run: |
-          GUARD="scripts/check_private_data.py"
-          if [ ! -f "$GUARD" ]; then
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_private_data.py" -o /tmp/check_private_data.py
-            GUARD="/tmp/check_private_data.py"
-          fi
-          python3 "$GUARD" --self-test --github-event-name "$EVENT_NAME" --github-before "$BEFORE_SHA" --default-branch "$DEFAULT_BRANCH"
-
+        env: { EVENT_NAME: "${{ github.event_name }}", BEFORE_SHA: "${{ github.event.before }}", DEFAULT_BRANCH: "${{ github.event.repository.default_branch }}" }
+        run: GUARD="scripts/check_private_data.py"; [ -f "$GUARD" ] || GUARD="/tmp/faserf-tpl-scripts/check_private_data.py"; python3 "$GUARD" --self-test --github-event-name "$EVENT_NAME" --github-before "$BEFORE_SHA" --default-branch "$DEFAULT_BRANCH"
       - name: Resolve Archetype, Stacks & Tier
         id: matrix
         env:
@@ -95,11 +89,11 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
           PROJECT_TYPE: ${{ inputs.project_type }}
           REQ_TIER: ${{ inputs.tier }}
-          TPL_REF: ${{ inputs.template_ref || 'v12' }}
-        run: |
-          INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py && curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
-          PYTHONPATH=/tmp python3 "$INFRA" detect-matrix
+        run: INFRA="scripts/ci_infra_runner.py"; [ -f "$INFRA" ] || INFRA="/tmp/faserf-tpl-scripts/ci_infra_runner.py"; PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$INFRA" detect-matrix
+      - name: Select Optimal Runner (with private idle capacity check)
+        id: runner
+        env: { GH_TOKEN: "${{ github.token }}", INPUT_RUNNER: "${{ inputs.runner || 'auto' }}", REPO_PRIVATE: "${{ github.event.repository.private == true && 'true' || 'false' }}", USE_GITHUB_RUNNERS: "${{ vars.USE_GITHUB_RUNNERS }}", FORCE_SELF_HOSTED_RUNNER: "${{ vars.FORCE_SELF_HOSTED_RUNNER }}", USE_SELF_HOSTED_RUNNERS: "${{ vars.USE_SELF_HOSTED_RUNNERS }}", RUNNER_ROUTING_V2: "${{ vars.RUNNER_ROUTING_V2 }}" }
+        run: PYTHONPATH=/tmp/faserf-tpl-scripts python3 /tmp/faserf-tpl-scripts/ci_runner_selector.py --repo "$GITHUB_REPOSITORY" --requested "$INPUT_RUNNER"
 
   backend:
     name: Backend & API (${{ needs.detect.outputs.archetype }} · ${{ needs.detect.outputs.tier }})
@@ -108,7 +102,7 @@ jobs:
       needs.detect.outputs.changed_backend == 'true' &&
       (needs.detect.outputs.is_python == 'true' || needs.detect.outputs.is_go == 'true' || needs.detect.outputs.is_dotnet == 'true' || needs.detect.outputs.is_flutter == 'true' || needs.detect.outputs.is_php == 'true')
     timeout-minutes: 25
-    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && (needs.detect.outputs.heavy_job_hint == 'true' && vars.RUNNER_ROUTING_V2 == 'true' && fromJSON('["self-hosted", "linux", "heavy"]') || fromJSON('["self-hosted", "linux"]')) || 'ubuntu-latest') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.heavy_runner_json) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -148,10 +142,7 @@ jobs:
           TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           RUNNER="scripts/ci_backend_runner.py"
-          if [ ! -f "$RUNNER" ]; then
-            curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_backend_runner.py" -o /tmp/ci_backend_runner.py
-            RUNNER="/tmp/ci_backend_runner.py"
-          fi
+          [ -f "$RUNNER" ] || { mkdir -p /tmp/faserf-tpl-scripts && curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz && tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*' && rm -f /tmp/tpl.tar.gz; RUNNER="/tmp/faserf-tpl-scripts/ci_backend_runner.py"; }
           python "$RUNNER"
       - name: Upload Coverage to Codecov
         if: needs.detect.outputs.is_ha == 'true' && needs.detect.outputs.tier != 'short' && hashFiles('coverage.xml') != ''
@@ -281,7 +272,7 @@ jobs:
     needs: [detect]
     if: needs.detect.outputs.is_node == 'true' && needs.detect.outputs.changed_frontend == 'true'
     timeout-minutes: 20
-    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.runner_json) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -314,15 +305,13 @@ jobs:
           RUN_UI_E2E: ${{ needs.detect.outputs.tier == 'full' && 'true' || 'false' }}
           TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
-          TPL_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts"
-          fetch_s() { if [ -f "scripts/$1" ]; then echo "scripts/$1"; else curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "$TPL_RAW/$1" -o "/tmp/$1" && echo "/tmp/$1"; fi; }
-          UX_SCRIPT="$(fetch_s test_ux_compliance.mjs)"
-          fetch_s ux_compliance_checks.mjs >/dev/null
-          CONTRACT_SCRIPT="$(fetch_s validate_ui_contract.mjs)"
-          TOKENS_SCRIPT="$(fetch_s check_css_tokens.mjs)"
-          E2E_SCRIPT="$(fetch_s test_ui_e2e.mjs)"
-          fetch_s ui_e2e_crawler.mjs >/dev/null
-          FE_RUNNER="$(fetch_s ci_frontend_runner.mjs)"
+          mkdir -p /tmp/faserf-tpl-scripts && curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz && tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*' && rm -f /tmp/tpl.tar.gz
+          pick() { if [ -f "scripts/$1" ]; then echo "scripts/$1"; else echo "/tmp/faserf-tpl-scripts/$1"; fi; }
+          UX_SCRIPT="$(pick test_ux_compliance.mjs)"
+          CONTRACT_SCRIPT="$(pick validate_ui_contract.mjs)"
+          TOKENS_SCRIPT="$(pick check_css_tokens.mjs)"
+          E2E_SCRIPT="$(pick test_ui_e2e.mjs)"
+          FE_RUNNER="$(pick ci_frontend_runner.mjs)"
           UX_SCRIPT="$UX_SCRIPT" CONTRACT_SCRIPT="$CONTRACT_SCRIPT" TOKENS_SCRIPT="$TOKENS_SCRIPT" E2E_SCRIPT="$E2E_SCRIPT" node "$FE_RUNNER"
 
   infra-and-docker:
@@ -330,23 +319,20 @@ jobs:
     needs: [detect]
     if: needs.detect.outputs.changed_infra == 'true' || needs.detect.outputs.is_docker == 'true' || needs.detect.outputs.is_shell == 'true'
     timeout-minutes: 20
-    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && (needs.detect.outputs.is_docker == 'true' && vars.RUNNER_ROUTING_V2 == 'true' && fromJSON('["self-hosted", "linux", "heavy"]') || fromJSON('["self-hosted", "linux"]')) || 'ubuntu-latest') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.heavy_runner_json) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 1
-
-      - name: Validate JSON/YAML, Managed README & Shared Sync
+        with: { fetch-depth: 1 }
+      - name: Fetch Centralized Template Scripts
         env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
-        run: |
-          INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py && curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
-          PYTHONPATH=/tmp python3 "$INFRA" validate-config
+        run: mkdir -p /tmp/faserf-tpl-scripts && curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz && tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*' && rm -f /tmp/tpl.tar.gz
+      - name: Validate JSON/YAML, Managed README & Shared Sync
+        run: INFRA="scripts/ci_infra_runner.py"; [ -f "$INFRA" ] || INFRA="/tmp/faserf-tpl-scripts/ci_infra_runner.py"; PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$INFRA" validate-config
       - name: Ecosystem Contract & Spec Validation
-        env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}", IS_PRIVATE: "${{ github.event.repository.private == true && 'true' || 'false' }}", ARCHETYPE: "${{ needs.detect.outputs.archetype }}" }
+        env: { IS_PRIVATE: "${{ github.event.repository.private == true && 'true' || 'false' }}", ARCHETYPE: "${{ needs.detect.outputs.archetype }}" }
         run: |
           CONTRACT="scripts/check_ecosystem_contracts.py"
-          [ -f "$CONTRACT" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 4 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_ecosystem_contracts.py" -o /tmp/check_ecosystem_contracts.py; CONTRACT="/tmp/check_ecosystem_contracts.py"; }
+          [ -f "$CONTRACT" ] || CONTRACT="/tmp/faserf-tpl-scripts/check_ecosystem_contracts.py"
           FLAGS=""; [ "$IS_PRIVATE" = "true" ] && FLAGS="--allow-private"; python3 "$CONTRACT" --repo-root . --archetype "$ARCHETYPE" $FLAGS
 
       - name: Template Drift Guard & Auto-Revert
@@ -396,7 +382,7 @@ jobs:
         run: |
           ENABLED=$(python3 -c "import pathlib, yaml; c = next((p for p in map(pathlib.Path, ('.github/repo-config.yml','.github/hermes-repo.yml')) if p.is_file()), None); d = (yaml.safe_load(c.read_text(encoding='utf-8')) or {}) if c else {}; print('true' if (d.get('manifest') or {}).get('enabled') is True else 'false')" 2>/dev/null || echo false)
           echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"; [ "$ENABLED" = "true" ] || exit 0
-          M="scripts/generate_manifest.py"; [ -f "$M" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/generate_manifest.py" -o /tmp/generate_manifest.py; M="/tmp/generate_manifest.py"; }
+          M="scripts/generate_manifest.py"; [ -f "$M" ] || M="/tmp/faserf-tpl-scripts/generate_manifest.py"
           python3 "$M" --repo-root . --out project_manifest.json
       - name: Upload Manifest Artifact
         if: steps.manifest.outputs.enabled == 'true' && hashFiles('project_manifest.json') != ''
@@ -404,11 +390,8 @@ jobs:
         with: { name: project-manifest, path: project_manifest.json, retention-days: 7 }
       - name: ShellCheck & BATS / Installer Suites
         if: needs.detect.outputs.is_shell == 'true' && needs.detect.outputs.tier != 'short'
-        env: { TIER: "${{ needs.detect.outputs.tier }}", TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
-        run: |
-          INFRA="scripts/ci_infra_runner.py"
-          [ -f "$INFRA" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/repo_config.py" -o /tmp/repo_config.py && curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/ci_infra_runner.py" -o /tmp/ci_infra_runner.py; INFRA="/tmp/ci_infra_runner.py"; }
-          PYTHONPATH=/tmp python3 "$INFRA" shell-checks
+        env: { TIER: "${{ needs.detect.outputs.tier }}" }
+        run: INFRA="scripts/ci_infra_runner.py"; [ -f "$INFRA" ] || INFRA="/tmp/faserf-tpl-scripts/ci_infra_runner.py"; PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$INFRA" shell-checks
 
   e2e:
     name: Fullstack / Custom E2E (${{ needs.detect.outputs.tier }})
@@ -421,7 +404,7 @@ jobs:
       needs.detect.outputs.testing_e2e_start_cmd != '' &&
       needs.detect.outputs.tier != 'short'
     timeout-minutes: 20
-    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && (vars.RUNNER_ROUTING_V2 == 'true' && fromJSON('["self-hosted", "linux", "heavy"]') || fromJSON('["self-hosted", "linux"]')) || 'ubuntu-latest') }}
+    runs-on: ${{ fromJSON(needs.detect.outputs.heavy_runner_json) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -444,7 +427,7 @@ jobs:
           ROUTES: ${{ needs.detect.outputs.testing_e2e_routes }}
         run: |
           E2E="scripts/test_ui_e2e.mjs"
-          [ -f "$E2E" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/test_ui_e2e.mjs" -o /tmp/test_ui_e2e.mjs; curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/ui_e2e_crawler.mjs" -o /tmp/ui_e2e_crawler.mjs; E2E="/tmp/test_ui_e2e.mjs"; }
+          [ -f "$E2E" ] || { mkdir -p /tmp/faserf-tpl-scripts && curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors "https://codeload.github.com/FaserF/repo-template/tar.gz/${{ inputs.template_ref || 'v12' }}" -o /tmp/tpl.tar.gz && tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*' && rm -f /tmp/tpl.tar.gz; E2E="/tmp/faserf-tpl-scripts/test_ui_e2e.mjs"; }
           bash -c "$START_CMD" &
           APP_PID=$!
           trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
@@ -464,7 +447,7 @@ jobs:
     permissions: { contents: read }
     if: always() && needs.detect.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (needs.detect.outputs.e2e_strategy == 'ha-dev' || needs.detect.outputs.e2e_strategy == 'ha-config') && (inputs.run_live_e2e == 'true' || (inputs.run_live_e2e == 'auto' && needs.detect.outputs.tier != 'short'))
     uses: ./.github/workflows/reusable-ha-dev-live-test.yml
-    with: { target_type: "${{ needs.detect.outputs.e2e_strategy == 'ha-config' && 'ha-config' || 'integration' }}", domain: "${{ needs.detect.outputs.ha_domain }}", blocking: true, allow_docker_fallback: true, check_panel: "${{ needs.detect.outputs.has_ha_panel == 'true' && 'true' || 'auto' }}", runner: "${{ inputs.runner }}", template_ref: "${{ inputs.template_ref || 'v11' }}" }
+    with: { target_type: "${{ needs.detect.outputs.e2e_strategy == 'ha-config' && 'ha-config' || 'integration' }}", domain: "${{ needs.detect.outputs.ha_domain }}", blocking: true, allow_docker_fallback: true, check_panel: "${{ needs.detect.outputs.has_ha_panel == 'true' && 'true' || 'auto' }}", runner: "${{ inputs.runner }}", template_ref: "${{ inputs.template_ref || 'v12' }}" }
     secrets: inherit
   jellyfin-e2e:
     name: Jellyfin Live Container E2E
@@ -472,7 +455,7 @@ jobs:
     permissions: { contents: read, packages: read }
     if: always() && needs.detect.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && needs.detect.outputs.has_jellyfin_plugin == 'true' && needs.detect.outputs.tier != 'short' && inputs.run_live_e2e != 'false'
     uses: ./.github/workflows/reusable-jellyfin-e2e.yml
-    with: { runner: "${{ inputs.runner }}", template_ref: "${{ inputs.template_ref || 'v11' }}" }
+    with: { runner: "${{ inputs.runner }}", template_ref: "${{ inputs.template_ref || 'v12' }}" }
     secrets: inherit
   container-e2e:
     name: Container Boot, Health & UI E2E

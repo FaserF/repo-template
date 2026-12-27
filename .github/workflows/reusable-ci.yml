@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for fetched helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
       run_live_e2e:
         description: "Run live HA Dev / Jellyfin / Container E2E ('auto', 'true', 'false')"
         type: string
@@ -56,7 +56,7 @@ jobs:
       tier: ${{ inputs.tier }}
       python_version: ${{ inputs.python_version }}
       runner: ${{ inputs.runner }}
-      template_ref: ${{ inputs.template_ref || 'v11' }}
+      template_ref: ${{ inputs.template_ref || 'v12' }}
       run_live_e2e: ${{ inputs.run_live_e2e }}
       min_coverage: ${{ inputs.min_coverage }}
     secrets: inherit
@@ -157,23 +157,13 @@ jobs:
       pull-requests: write
     steps:
       - name: Close Superseded Bot CI-Fix PRs
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        with:
-          script: |
-            const { data: prs } = await github.rest.pulls.list({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: "open",
-              per_page: 50,
-            });
-            for (const pr of prs) {
-              const title = (pr.title || "").toLowerCase();
-              if (title.includes("fix ci") && pr.user?.login === "faserf-hermes-agent[bot]") {
-                await github.rest.pulls.update({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  pull_number: pr.number,
-                  state: "closed",
-                });
-              }
-            }
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
+        run: |
+          mkdir -p /tmp/faserf-tpl-scripts
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 5 --retry-delay 4 --retry-all-errors \
+            "https://codeload.github.com/FaserF/repo-template/tar.gz/${TPL_REF}" -o /tmp/tpl.tar.gz
+          tar -xzf /tmp/tpl.tar.gz -C /tmp/faserf-tpl-scripts --strip-components=2 --wildcards '*/scripts/*'
+          rm -f /tmp/tpl.tar.gz
+          PYTHONPATH=/tmp/faserf-tpl-scripts python3 /tmp/faserf-tpl-scripts/ci_github_ops.py close-superseded-ci-prs --repo "$GITHUB_REPOSITORY"
