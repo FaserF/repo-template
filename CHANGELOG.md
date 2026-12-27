@@ -14,6 +14,8 @@
 
 ### 🐛 Bug Fixes
 
+- **tokens:** Keep faserf-tokens.json single-line in version_stamp ([47c77404](https://github.com/FaserF/repo-template/commit/47c77404))
+- **notify-android,agy-suite:** Align channel count test to 24 and fix C405 set literal ([7f946603](https://github.com/FaserF/repo-template/commit/7f946603))
 - **ci,tokens:** Align subapp catalog test to 24 apps, sync generated tokens, and align release min_coverage ([07db0b0a](https://github.com/FaserF/repo-template/commit/07db0b0a))
 - **repo-template:** Align NexScore defaultEnabled and purge retired Shop Studio/GameSeerr remnants ([dd59fc20](https://github.com/FaserF/repo-template/commit/dd59fc20))
 - **hermes-virtual-apps:** Render GAMER_HEADSET and GRANDMASTER_CROWN in ZeroGMascotView ([c754101e](https://github.com/FaserF/repo-template/commit/c754101e))
@@ -42,6 +44,10 @@
 - **docs:** Match GitHub anchor double-hyphen slug and ignore link URLs in prose checks ([2bb6d328](https://github.com/FaserF/repo-template/commit/2bb6d328))
 - **docs:** Enforce unified README/docs quality standard, fix badges and clean auto-renderer ([f45cc860](https://github.com/FaserF/repo-template/commit/f45cc860))
 
+### 🔧 Maintenance
+
+- **version:** Downgrade manual bump before automated release ([1d7b938b](https://github.com/FaserF/repo-template/commit/1d7b938b))
+- **tokens:** Sync version_stamp and generated design tokens to 12.3.0 ([87950525](https://github.com/FaserF/repo-template/commit/87950525))
 ## 12.0.4 (2026-12-26)
 
 ### 🔧 Maintenance
