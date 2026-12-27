@@ -150,3 +150,60 @@ def test_dashboard_api_hmac_and_dedup(tmp_path: Path, monkeypatch: pytest.Monkey
     assert r_dup.status_code == 200 and r_dup.json()["dedup"] is True
     plugin_api._LEDGER.close()
     plugin_api._LEDGER = None
+
+
+def test_account_switched_webhook_gates_non_urgent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AGY_SUITE_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("AGY_WEBHOOK_SECRET", "top-secret-test")
+    plugin_api._LEDGER = ApprovalLedger(tmp_path / "sw_approvals.sqlite")
+    plugin_api._SEEN_EVENT_IDS.clear()
+    app = FastAPI()
+    app.include_router(plugin_api.router, prefix="/api/plugins/faserf-agy-suite")
+    client = TestClient(app)
+
+    def _post(payload: dict[str, Any]) -> Any:
+        raw = json.dumps(payload).encode("utf-8")
+        sig = "sha256=" + hmac.new(b"top-secret-test", raw, hashlib.sha256).hexdigest()
+        return client.post(
+            "/api/plugins/faserf-agy-suite/webhooks/agy",
+            content=raw,
+            headers={"Content-Type": "application/json", "X-Agy-Signature": sig},
+        )
+
+    try:
+        with patch("plugin_api.asend_card", return_value={"ok": True}) as mock_send:
+            r_norm = _post(
+                {
+                    "event_id": "sw-normal-1",
+                    "event": "account_switched",
+                    "node": "oracle",
+                    "from_email": "a@example.com",
+                    "to_email": "b@example.com",
+                    "reason": "boot_account_changed",
+                    "healthy_accounts": 5,
+                }
+            )
+            assert r_norm.status_code == 200
+            assert r_norm.json()["suppressed"] == "non_urgent"
+            mock_send.assert_not_called()
+
+            r_last = _post(
+                {
+                    "event_id": "sw-last-1",
+                    "event": "account_switched",
+                    "node": "oracle",
+                    "from_email": "a@example.com",
+                    "to_email": "b@example.com",
+                    "reason": "quota_exhausted",
+                    "is_last_account": True,
+                }
+            )
+            assert r_last.status_code == 200
+            assert "suppressed" not in r_last.json()
+            mock_send.assert_called_once()
+            title, msg = mock_send.call_args.args[:2]
+            assert "Last Account" in title and "oracle" in title
+            assert "a@example.com → b@example.com (quota_exhausted)" == msg
+    finally:
+        plugin_api._LEDGER.close()
+        plugin_api._LEDGER = None

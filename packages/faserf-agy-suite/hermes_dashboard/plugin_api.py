@@ -214,7 +214,19 @@ async def webhook_agy(request: Request) -> dict[str, Any]:
         await asend_card(f"❌ AGY Failed ({node})", str(payload.get("message") or payload.get("error") or "")[:600], topic=str(tg_cfg.get("topic_code") or "code"))
     elif event == "task_completed" and alerts.get("session_completed", True):
         await asend_card(f"✅ AGY Completed ({node})", str(payload.get("message") or payload.get("summary") or "")[:600], topic=str(tg_cfg.get("topic_code") or "code"))
-    elif event in {"account_switched", "tos_alert", "quota_exhausted"}:
+    elif event == "account_switched":
+        healthy_cnt = payload.get("healthy_accounts")
+        is_last = bool(payload.get("is_last_account")) or (
+            isinstance(healthy_cnt, int) and not isinstance(healthy_cnt, bool) and healthy_cnt <= 1
+        )
+        if not is_last:
+            return {"ok": True, "event": event, "event_id": event_id, "suppressed": "non_urgent"}
+        from_em = str(payload.get("from_email") or "unknown")
+        to_em = str(payload.get("to_email") or payload.get("email") or "unknown")
+        reason = str(payload.get("reason") or "switch")
+        msg = str(payload.get("message") or f"{from_em} → {to_em} ({reason})")[:600]
+        await asend_card(f"⚠️ AGY Last Account ({node})", msg, topic=str(tg_cfg.get("topic_infra") or "infra"))
+    elif event in {"tos_alert", "quota_exhausted"}:
         await asend_card(f"📊 AGY {event} ({node})", str(payload.get("message") or payload.get("email") or "")[:600], topic=str(tg_cfg.get("topic_infra") or "infra"))
     return {"ok": True, "event": event, "event_id": event_id}
 
