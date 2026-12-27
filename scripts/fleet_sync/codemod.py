@@ -214,7 +214,10 @@ def codemod_requirements_test(
             kept_lines.append(raw_line)
             continue
         norm = m.group(1).lower().replace("_", "-")
-        if norm == "faserf-ha-templates" or norm in TOOLCHAIN_PROVIDED_PY_TEST_DEPS:
+        if (
+            norm in {"faserf-ha-templates", "faserf-update-core"}
+            or norm in TOOLCHAIN_PROVIDED_PY_TEST_DEPS
+        ):
             had_toolchain_dep = True
             continue
         kept_lines.append(stripped)
@@ -223,6 +226,11 @@ def codemod_requirements_test(
         return False
 
     release = resolve_template_release(template_dir)
+    update_core_line = (
+        f"faserf-update-core @ "
+        f"https://github.com/FaserF/repo-template/releases/download/v{release}/"
+        f"faserf_update_core-{release}-py3-none-any.whl"
+    )
     wheel_line = (
         f"faserf-ha-templates[test] @ "
         f"https://github.com/FaserF/repo-template/releases/download/v{release}/"
@@ -230,7 +238,7 @@ def codemod_requirements_test(
     )
     comments = [line for line in kept_lines if line.strip().startswith("#")]
     extras = [line for line in kept_lines if not line.strip().startswith("#")]
-    new_lines = [*comments, wheel_line, *extras]
+    new_lines = [*comments, update_core_line, wheel_line, *extras]
     new_txt = "\n".join(new_lines) + "\n"
     if new_txt == original:
         return False
