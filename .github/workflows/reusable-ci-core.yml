@@ -344,6 +344,11 @@ jobs:
           !startsWith(github.head_ref, 'renovate/') &&
           !startsWith(github.head_ref, 'chore/standardize-hermes-template')
         run: |
+          DRIFT_SCRIPT="/tmp/faserf-tpl-scripts/check_template_drift.py"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$DRIFT_SCRIPT" --repo-root . --policy-only
+            exit 0
+          fi
           TAG=$(python3 -c 'import json; print(json.load(open(".github/template-sync.json")).get("template_ref", "main"))')
           git clone --depth 1 --branch "$TAG" https://github.com/FaserF/repo-template.git /tmp/repo-template-guard 2>/dev/null || git clone --depth 1 https://github.com/FaserF/repo-template.git /tmp/repo-template-guard
           FLAGS="--check"
@@ -351,9 +356,9 @@ jobs:
             FLAGS="--auto-revert"
           fi
           if [ "${{ needs.detect.outputs.tier }}" = "full" ]; then
-            python3 /tmp/repo-template-guard/scripts/check_template_drift.py --repo-root . --template-root /tmp/repo-template-guard $FLAGS
+            PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$DRIFT_SCRIPT" --repo-root . --template-root /tmp/repo-template-guard $FLAGS
           else
-            python3 /tmp/repo-template-guard/scripts/check_template_drift.py --repo-root . --template-root /tmp/repo-template-guard $FLAGS || true
+            PYTHONPATH=/tmp/faserf-tpl-scripts python3 "$DRIFT_SCRIPT" --repo-root . --template-root /tmp/repo-template-guard $FLAGS || true
           fi
           rm -rf /tmp/repo-template-guard
 
