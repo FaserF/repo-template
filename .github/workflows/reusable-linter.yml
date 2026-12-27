@@ -19,6 +19,10 @@ on:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
         default: "v12"
+      strict_security:
+        description: "Enable strict security checks (bandit, pip-audit, secret leak, AST hardening)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read

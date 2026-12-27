@@ -31,6 +31,10 @@ on:
         description: "Minimum required code coverage percentage (0-100) for non-short CI runs"
         type: number
         default: 70
+      strict_security:
+        description: "Enable strict security checks (bandit, pip-audit, secret leak, AST hardening)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write

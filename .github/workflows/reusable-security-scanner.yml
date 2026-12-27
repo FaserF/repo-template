@@ -1,4 +1,4 @@
-name: Reusable AI Security Scanner
+name: Reusable AI Security Scanner with Strict Security Opt-In
 
 on:
   workflow_call:
@@ -31,6 +31,10 @@ on:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
         default: "v11"
+      strict_security:
+        description: "Enable strict security checks (bandit, pip-audit, secret leak, AST hardening)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -120,10 +124,24 @@ jobs:
           HISTORY_DEPTH: ${{ inputs.mode == 'diff' && 2 || inputs.history_depth }}
           CLEAN_HISTORY: ${{ inputs.mode == 'diff' && 'false' || inputs.clean_git_history }}
           TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          STRICT_SECURITY: ${{ inputs.strict_security }}
         run: |
           SCRIPT="scripts/security_scanner.py"
           if [ ! -f "$SCRIPT" ]; then
             curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/security_scanner.py" -o /tmp/security_scanner.py
             SCRIPT="/tmp/security_scanner.py"
+          fi
+          if [ "$STRICT_SECURITY" = "true" ]; then
+            # Run strict security scanner first
+            STRICT_SCRIPT="scripts/strict_security_scanner.py"
+            if [ ! -f "$STRICT_SCRIPT" ]; then
+              curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/strict_security_scanner.py" -o /tmp/strict_security_scanner.py
+              STRICT_SCRIPT="/tmp/strict_security_scanner.py"
+            fi
+            python3 "$STRICT_SCRIPT"
+            if [ $? -ne 0 ]; then
+              echo "::error::Strict security checks failed"
+              exit 1
+            fi
           fi
           python3 "$SCRIPT"
