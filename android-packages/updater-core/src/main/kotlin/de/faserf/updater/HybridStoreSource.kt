@@ -47,6 +47,7 @@ class HybridStoreSource(
             CustomSourceType.APKMIRROR -> lookupApkMirrorFeed(slugOrUrl, packageName)
             CustomSourceType.APKPURE -> lookupApkPure(packageName, slugOrUrl)
             CustomSourceType.UPTODOWN -> lookupUptodown(slugOrUrl, packageName)
+            CustomSourceType.PLAY -> lookupViaAurora(packageName)
             else -> StoreLookupResult(sourceHint, "", error = "unsupported_store_type")
         }
         if (direct.latestVersion.isNotBlank() && !direct.challengeRequired && direct.downloadUrl.isNotBlank()) {
@@ -61,9 +62,9 @@ class HybridStoreSource(
                 )
             }
         }
-        if (auroraDetailsResolver != null && packageName.isNotBlank()) {
-            val viaAurora = runCatching { auroraDetailsResolver.invoke(packageName) }.getOrNull()
-            if (viaAurora != null && viaAurora.latestVersion.isNotBlank()) {
+        if (sourceHint != CustomSourceType.PLAY && auroraDetailsResolver != null && packageName.isNotBlank()) {
+            val viaAurora = lookupViaAurora(packageName)
+            if (viaAurora.latestVersion.isNotBlank()) {
                 return@withContext viaAurora.copy(
                     manualFallbackUrl = viaAurora.manualFallbackUrl.ifBlank { best.manualFallbackUrl },
                 )
@@ -78,6 +79,19 @@ class HybridStoreSource(
             }
         }
         best
+    }
+
+    private suspend fun lookupViaAurora(packageName: String): StoreLookupResult {
+        val pkg = packageName.trim()
+        val playUrl = if (pkg.isNotBlank()) "https://play.google.com/store/apps/details?id=$pkg" else ""
+        val resolver = auroraDetailsResolver
+        if (pkg.isBlank() || resolver == null) {
+            return StoreLookupResult(CustomSourceType.PLAY, "", manualFallbackUrl = playUrl, error = "aurora_unavailable")
+        }
+        return runCatching { resolver.invoke(pkg) }
+            .getOrNull()
+            ?.let { result -> result.copy(manualFallbackUrl = result.manualFallbackUrl.ifBlank { playUrl }) }
+            ?: StoreLookupResult(CustomSourceType.PLAY, "", manualFallbackUrl = playUrl, error = "aurora_not_found")
     }
 
     /** Direct public F-Droid package lookup suitable for background installed-app update scanning. */

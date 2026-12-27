@@ -82,7 +82,8 @@ enum class CustomSourceType(val wire: String, val label: String) {
     APKMIRROR("apkmirror", "APKMirror"),
     APKPURE("apkpure", "APKPure"),
     UPTODOWN("uptodown", "Uptodown"),
-    FDROID("fdroid", "F-Droid");
+    FDROID("fdroid", "F-Droid"),
+    PLAY("play", "Play / Aurora");
 
     companion object {
         fun fromWire(raw: String?): CustomSourceType =

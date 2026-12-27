@@ -76,4 +76,28 @@ class HybridStoreSourceTest {
         assertEquals("", res.latestVersion)
         assertTrue(res.manualFallbackUrl.contains("apkmirror.com"))
     }
+
+    @Test
+    fun lookupSupportsPlaySourceHintDirectlyWithoutDuplicateFallback() = runTest {
+        var calls = 0
+        val source = HybridStoreSource(
+            auroraDetailsResolver = { pkg ->
+                calls++
+                StoreLookupResult(
+                    source = CustomSourceType.PLAY,
+                    latestVersion = "1.2.3",
+                    versionCode = 123L,
+                    downloadUrl = "https://play.example.org/$pkg.apk",
+                )
+            },
+        )
+        val res = source.lookup(
+            packageName = "com.example.playapp",
+            slugOrUrl = "com.example.playapp",
+            sourceHint = CustomSourceType.PLAY,
+        )
+        assertEquals(1, calls)
+        assertEquals(CustomSourceType.PLAY, res.source)
+        assertEquals("1.2.3", res.latestVersion)
+    }
 }
