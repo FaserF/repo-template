@@ -44,11 +44,11 @@ class HermesVirtualAppsTest {
     @Test
     fun `parsers decode all domain payloads including legacy Jarvis shapes`() {
         val caps = HermesDomainParsers.parseCapabilities(
-            JSONObject("""{"capabilities":{"paseo":true,"gameseerr":false},"enabled_list":["shop_studio"],"mcphub_connected":true}"""),
+            JSONObject("""{"capabilities":{"paseo":true,"openwiki":false},"enabled_list":["omnidesk"],"mcphub_connected":true}"""),
         )
         assertTrue(caps.has("paseo"))
-        assertTrue(caps.has("shop_studio"))
-        assertFalse(caps.has("gameseerr"))
+        assertTrue(caps.has("omnidesk"))
+        assertFalse(caps.has("openwiki"))
         assertTrue(caps.mcphubConnected)
 
         val threads = HermesDomainParsers.parseThreads(

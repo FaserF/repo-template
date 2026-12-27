@@ -64,8 +64,6 @@ object VirtualAppIcons {
         "team_agora" -> Icons.Rounded.Groups
         "knowledge_memory" -> Icons.Rounded.Psychology
         "finance" -> Icons.Rounded.AccountBalanceWallet
-        "gameseerr" -> Icons.Rounded.SportsEsports
-        "shop_studio" -> Icons.Rounded.Storefront
         "omnidesk" -> Icons.Rounded.Keyboard
         "pwa_host" -> Icons.Rounded.Language
         "switchcraft" -> Icons.Rounded.Bolt
