@@ -25,7 +25,7 @@ on:
         default: 70
       skip_gates: { description: "Emergency hotfix bypass for pre-release gates", type: boolean, default: false }
       demo_url: { description: "Optional live demo URL to smoke-check post-release", type: string, default: "" }
-      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v11" }
+      template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v12" }
       runner: { description: "Runner (ubuntu-latest, self-hosted, auto)", type: string, default: "auto" }
     outputs:
       version: { description: "Resolved release version", value: "${{ jobs.release.outputs.version }}" }
@@ -68,7 +68,7 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v12' }}
         run: |
           SCRIPT="scripts/release_packaging.py"
           if [ ! -f "$SCRIPT" ]; then
@@ -92,7 +92,7 @@ jobs:
     with:
       tier: ${{ needs.resolve-plan.outputs.ci_tier }}
       run_live_e2e: ${{ needs.resolve-plan.outputs.run_live_e2e }}
-      template_ref: ${{ inputs.template_ref || 'v11' }}
+      template_ref: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v12' }}
       min_coverage: ${{ inputs.min_coverage }}
       runner: ${{ inputs.runner }}
     secrets: inherit
@@ -106,7 +106,7 @@ jobs:
     uses: ./.github/workflows/reusable-ai-verify.yml
     with:
       target_version: ${{ inputs.version_override || inputs.tag_name }}
-      template_ref: ${{ inputs.template_ref || 'v11' }}
+      template_ref: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v12' }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
@@ -352,7 +352,7 @@ jobs:
 
       - name: Collect Release Statistics (optional)
         if: steps.meta.outputs.skip_release != 'true' && hashFiles('.github/stats-config.json') != ''
-        env: { TPL_REF: "${{ inputs.template_ref || 'v11' }}" }
+        env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
         shell: bash
         run: |
           STATS_SCRIPT="scripts/collect_stats.py"; [ -f "$STATS_SCRIPT" ] || { curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/collect_stats.py" -o /tmp/collect_stats.py; curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/stats_meta.py" -o /tmp/stats_meta.py; STATS_SCRIPT="/tmp/collect_stats.py"; }
@@ -483,7 +483,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { ref: "${{ needs.release.outputs.tag }}" }
       - name: Verify Published Release Artifacts & Notify Hermes
-        env: { RELEASE_TAG: "${{ needs.release.outputs.tag }}", RELEASE_VERSION: "${{ needs.release.outputs.version }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", HERMES_WEBHOOK_URL: "${{ secrets.HERMES_WEBHOOK_URL }}", HERMES_WEBHOOK_SECRET: "${{ secrets.HERMES_WEBHOOK_SECRET }}", DEMO_URL: "${{ inputs.demo_url }}", SKIP_GATES: "${{ inputs.skip_gates }}", TPL_REF: "${{ inputs.template_ref || 'v11' }}" }
+        env: { RELEASE_TAG: "${{ needs.release.outputs.tag }}", RELEASE_VERSION: "${{ needs.release.outputs.version }}", GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}", HERMES_WEBHOOK_URL: "${{ secrets.HERMES_WEBHOOK_URL }}", HERMES_WEBHOOK_SECRET: "${{ secrets.HERMES_WEBHOOK_SECRET }}", DEMO_URL: "${{ inputs.demo_url }}", SKIP_GATES: "${{ inputs.skip_gates }}", TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
         run: |
           SCRIPT="scripts/post_release_verify.py"; [ -f "$SCRIPT" ] || { curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/post_release_verify.py" -o /tmp/post_release_verify.py; SCRIPT="/tmp/post_release_verify.py"; }
           python3 "$SCRIPT"
