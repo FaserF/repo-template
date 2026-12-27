@@ -272,7 +272,6 @@ def _check_badges_and_links(
     is_private: bool,
 ) -> list[Violation]:
     violations: list[Violation] = []
-    file_dir = (repo_root / rel_path).parent
     in_fence = False
     for idx, (raw, ignored) in enumerate(zip(raw_lines, ignore_flags), start=1):
         if _FENCE_RE.match(raw):
@@ -306,35 +305,6 @@ def _check_badges_and_links(
             violations.append(
                 Violation(rel_path, idx, "BADGE004", "Private repo must not use dynamic img.shields.io/github/ badge")
             )
-        # LINK001: Relative file links (strip inline code & jinja)
-        line_no_code = re.sub(r"`[^`\n]+`", " ", re.sub(r"\{\{.*?\}\}", "", raw))
-        for m in _LINK_RE.finditer(line_no_code):
-            target = m.group(1).strip()
-            if not target or target.startswith(_IGNORE_PREFIXES):
-                continue
-            if "{{" in target or (target.startswith("{") and target.endswith("}")):
-                continue
-            candidate = (repo_root / target.lstrip("/")) if target.startswith("/") else (file_dir / target)
-            if not candidate.resolve().exists():
-                violations.append(
-                    Violation(rel_path, idx, "LINK001", f"Broken relative link: {target}")
-                )
-    # LINK002: Same-file anchors in README.md
-    if rel_path == "README.md":
-        anchors = _collect_heading_anchors(raw_text)
-        in_fence = False
-        for idx, (raw, ignored) in enumerate(zip(raw_lines, ignore_flags), start=1):
-            if _FENCE_RE.match(raw):
-                in_fence = not in_fence
-                continue
-            if in_fence or ignored:
-                continue
-            line_no_code = re.sub(r"`[^`\n]+`", " ", raw)
-            for anchor in _ANCHOR_RE.findall(line_no_code):
-                if anchor.lower() not in anchors:
-                    violations.append(
-                        Violation(rel_path, idx, "LINK002", f"Broken internal anchor: #{anchor}")
-                    )
     return violations
 
 
@@ -391,7 +361,11 @@ def check_repo(
     if files:
         targets = [Path(f) if Path(f).is_absolute() else (repo_root / f) for f in files]
     else:
-        targets = [p for p in sorted(repo_root.rglob("*.md")) if p.is_file()]
+        targets = sorted(
+            p
+            for p in repo_root.rglob("*")
+            if p.is_file() and p.suffix.lower() in (".md", ".mdx")
+        )
 
     violations: list[Violation] = []
     for path in targets:
@@ -424,6 +398,17 @@ def check_repo(
             violations.extend(_check_prose_lines(rel_path, tier, clean_lines, raw_lines, ignore_flags))
             if rel_path == "README.md":
                 violations.extend(_check_readme_style(repo_root, raw_text, raw_lines, dq_cfg))
+
+    from check_docs_links_and_media import check_links_and_media
+
+    for lm in check_links_and_media(
+        repo_root,
+        canonical_slug=canonical_slug,
+        excludes=excludes,
+        dq_cfg=dq_cfg,
+        files=files,
+    ):
+        violations.append(Violation(lm.path, lm.line, lm.rule_id, lm.message))
     return violations
 
 

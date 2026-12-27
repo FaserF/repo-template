@@ -21,6 +21,18 @@ SKIP_DIR_NAMES: frozenset[str] = frozenset(
         "skills.disabled",
         ".pytest_cache",
         ".ruff_cache",
+        "rootfs",
+        "templates",
+        "pages-template",
+        "website-template",
+        ".astro",
+        ".gradle",
+        "site",
+        "target",
+        ".next",
+        "out",
+        "obj",
+        "bin",
     }
 )
 
@@ -242,6 +254,51 @@ BADGE_FORBIDDEN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 
+# Media formats unsupported for reliable web / GitHub Markdown rendering
+UNSUPPORTED_MEDIA_EXTS: frozenset[str] = frozenset(
+    {
+        ".bmp",
+        ".tif",
+        ".tiff",
+        ".heic",
+        ".heif",
+        ".psd",
+        ".raw",
+        ".avi",
+        ".wmv",
+        ".flv",
+        ".mkv",
+    }
+)
+
+MAX_IMAGE_BYTES_DEFAULT = 5 * 1024 * 1024
+
+# Valid opening directive for Mermaid fenced code blocks
+VALID_MERMAID_STARTER_RE = re.compile(
+    r"^(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram(?:-v2)?|"
+    r"erDiagram|gantt|pie|gitGraph|journey|mindmap|timeline|quadrantChart|"
+    r"requirementDiagram|C4(?:Context|Container|Component|Dynamic|Deployment)|"
+    r"sankey-beta|xychart-beta|block-beta|packet-beta|kanban|architecture-beta|"
+    r"zenuml|radar-beta|treemap-beta|info|%%\{|---)\b"
+)
+
+# Unresolved placeholder strings disallowed outside code blocks
+PLACEHOLDER_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("template placeholder ('{{...}}')", re.compile(r"\{\{[A-Z0-9_]+\}\}")),
+    ("placeholder text ('Lorem ipsum')", re.compile(r"\bLorem\s+ipsum\b", re.IGNORECASE)),
+    ("placeholder text ('TBD')", re.compile(r"\bTBD\b")),
+    ("placeholder text ('Coming soon')", re.compile(r"\bComing\s+soon\b", re.IGNORECASE)),
+    ("placeholder text ('[insert ...]')", re.compile(r"\[insert\s+[^\]]+\]", re.IGNORECASE)),
+    ("placeholder text ('[TODO]')", re.compile(r"\[TODO(?::[^\]]*)?\]", re.IGNORECASE)),
+)
+
+# Relative GitHub UI links allowed inside SECURITY.md / CONTRIBUTING.md
+GITHUB_SPECIAL_REL_RE = re.compile(
+    r"^(?:\.\./)+(?:security/advisories/new|issues|pulls|releases|discussions|wiki)(?:/.*)?$",
+    re.IGNORECASE,
+)
+
+
 def classify_doc_tier(rel_path: str) -> str:
     """Return 'user' for README.md / docs/index.md, else 'tech'."""
     norm = rel_path.replace("\\", "/").lstrip("./")
@@ -265,15 +322,20 @@ __all__ = [
     "BADGE_FORBIDDEN_PATTERNS",
     "GERMAN_STOPWORDS",
     "GERMAN_WORD_RE",
+    "GITHUB_SPECIAL_REL_RE",
     "HEADING_EMOJI_RE",
     "HYPE_ALL_PATTERNS",
     "HYPE_USER_INTRO_PATTERNS",
     "INTRO_VOLATILE_PATTERNS",
+    "MAX_IMAGE_BYTES_DEFAULT",
     "META_DISCLAIMER_PATTERNS",
+    "PLACEHOLDER_PATTERNS",
     "SKIP_DIR_NAMES",
     "SKIP_FILENAMES",
     "SKIP_PATH_PREFIXES",
+    "UNSUPPORTED_MEDIA_EXTS",
     "USER_TECH_JARGON_PATTERNS",
+    "VALID_MERMAID_STARTER_RE",
     "classify_doc_tier",
     "should_skip_rel_path",
 ]

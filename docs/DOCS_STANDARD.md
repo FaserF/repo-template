@@ -55,9 +55,23 @@ Use consistent leading emojis for top-level `## ` headings in `README.md`:
 | `BADGE002` | All public docs | Verifies workflow badge filenames exist and repo slug matches canonical identity. |
 | `BADGE003` | `README.md` | Requires `style=flat-square` on header badges. |
 | `BADGE004` | Private repos | Blocks dynamic `img.shields.io/github/` badges. |
-| `LINK001` | All public docs | Verifies relative file links exist. |
-| `LINK002` | `README.md` | Verifies internal `#anchor` links match real headings. |
+| `LINK001` | All `.md`/`.mdx` | Verifies relative, reference-style, and HTML `<a>` links exist with exact filename case and no unescaped spaces. |
+| `LINK002` | All `.md`/`.mdx` | Verifies same-file and cross-file `#anchor` links match real headings or explicit HTML `id`/`name` attributes. |
+| `LINK003` | All `.md`/`.mdx` | Verifies self-repo `github.com/<slug>/(blob\|tree\|raw)/` and `raw.githubusercontent.com` URLs exist locally. |
+| `LINK004` | All `.md`/`.mdx` | Verifies self-repo GitHub Pages and `/<repo>/...` site-root URLs resolve to valid doc routes or assets. |
+| `LINK005` | `.pages.yml`, `.website.yml` | Verifies configured docs directories, hero/logo/screenshot images, and CTA/feature/quick-link routes exist. |
+| `MEDIA001` | All `.md`/`.mdx` | Verifies local images and HTML `<img/source/video/iframe/embed/object>` embeds exist with exact case and no unescaped spaces. |
+| `MEDIA002` | All `.md`/`.mdx` | Rejects 0-byte files, HTML error pages saved as images, and magic-byte mismatches (`.png`, `.jpg`, `.webp`, `.gif`, `.ico`, `.svg`, `.mp4`, `.webm`). |
+| `MEDIA003` | All `.md`/`.mdx` | Rejects unsupported web/GitHub media formats (`.bmp`, `.tif`, `.tiff`, `.heic`, `.heif`, `.psd`, `.raw`, `.avi`, `.wmv`, `.flv`, `.mkv`). |
+| `MEDIA004` | All `.md`/`.mdx` | Requires non-empty `alt` text on images (unless decorative) and caps referenced media at 5 MB (`docs_quality.max_image_mb`). |
+| `MEDIA005` | All `.md`/`.mdx` | Flags unclosed code fences and empty or invalid Mermaid diagram blocks. |
+| `CONTENT001` | All `.md`/`.mdx` | Flags empty or stub documents with fewer than 25 non-whitespace body characters. |
+| `CONTENT002` | All `.md`/`.mdx` | Flags unresolved placeholders (`{{...}}`, `TBD`, `Lorem ipsum`, `Coming soon`, `[insert ...]`, `[TODO]`). |
+| `CONTENT003` | All `.md`/`.mdx` | Flags unclosed or malformed YAML frontmatter. |
+| `CONTENT004` | `docs/**/*.md(x)` | Flags orphaned docs not linked from `README.md`, `docs/index.md`, other docs, or `.pages.yml`/`.website.yml`. |
 | `STYLE001` | `README.md` | Verifies H1 title, leading H2 emojis, and accurate license footer. |
+
+In addition, `reusable-pages.yml` runs `scripts/validate_ui_contract.mjs --mode pages --all-pages --check-assets` on the built Astro Starlight `dist/` directory (including `<a>`, `<link>`, `<script>`, `<img>`, `<source>`, `<video>`, `<video poster>`, and `<iframe>`) to block broken site routes and assets before deployment.
 
 ## ⚙️ Configuration
 
@@ -66,6 +80,9 @@ Opt out of specific rules or paths in `.github/repo-config.yml` only when necess
 ```yaml
 docs_quality:
   require_heading_emojis: true
+  max_image_mb: 5
+  allow_orphan_docs: false
+  orphan_ignore: []
   exclude:
     - "docs/legacy/*.md"
 ```

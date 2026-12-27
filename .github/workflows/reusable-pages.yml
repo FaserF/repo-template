@@ -34,7 +34,7 @@ on:
       template_ref:
         description: "Ref of FaserF/repo-template to pull pages-template/ from"
         type: string
-        default: "v11"
+        default: "v12"
       node_version:
         description: "Node.js version for building Astro Starlight"
         type: string
@@ -82,6 +82,7 @@ jobs:
             frontend-template/addon-ui
             frontend-template/jellyfin-ui
             frontend-template/ui-core
+            scripts/validate_ui_contract.mjs
 
       - name: Link Self-Build Template
         if: github.repository == 'FaserF/repo-template'
@@ -94,6 +95,7 @@ jobs:
           ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/addon-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/addon-ui"
           ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/jellyfin-ui" "$GITHUB_WORKSPACE/template-repo/frontend-template/jellyfin-ui"
           ln -s "$GITHUB_WORKSPACE/target-repo/frontend-template/ui-core" "$GITHUB_WORKSPACE/template-repo/frontend-template/ui-core"
+          ln -s "$GITHUB_WORKSPACE/target-repo/scripts" "$GITHUB_WORKSPACE/template-repo/scripts"
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -132,6 +134,25 @@ jobs:
             --out "$GITHUB_WORKSPACE/template-repo/pages-template" \
             --config-path "${{ inputs.config_path }}"
           npm run build
+
+      - name: Validate Built Docs Links & Assets
+        env:
+          INPUT_CUSTOM_DOMAIN: ${{ inputs.custom_domain }}
+          REPO_FULL: ${{ github.repository }}
+        run: |
+          REPO_NAME="${REPO_FULL#*/}"
+          OWNER_LOWER="$(echo "${REPO_FULL%%/*}" | tr '[:upper:]' '[:lower:]')"
+          if [ -n "$INPUT_CUSTOM_DOMAIN" ] || [ "$REPO_NAME" = "${OWNER_LOWER}.github.io" ]; then
+            BASE_PATH="/"
+          else
+            BASE_PATH="/${REPO_NAME}"
+          fi
+          node "$GITHUB_WORKSPACE/template-repo/scripts/validate_ui_contract.mjs" \
+            --dist "$GITHUB_WORKSPACE/template-repo/pages-template/dist" \
+            --mode pages \
+            --base "$BASE_PATH" \
+            --all-pages \
+            --check-assets
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5

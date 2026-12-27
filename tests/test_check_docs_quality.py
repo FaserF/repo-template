@@ -109,7 +109,7 @@ def test_private_repo_blocks_dynamic_github_badge(tmp_path: Path) -> None:
 
 
 def test_tech_tier_allows_schema_version_and_counts(tmp_path: Path) -> None:
-    readme = "# Demo\n\n## ✨ Features\n\nClean overview.\n"
+    readme = "# Demo\n\n## ✨ Features\n\nClean overview. See [API](docs/api.md).\n"
     _setup_repo(tmp_path, readme)
     docs = tmp_path / "docs"
     docs.mkdir()

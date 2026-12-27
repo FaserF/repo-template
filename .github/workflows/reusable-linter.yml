@@ -215,11 +215,13 @@ jobs:
           SKIP=$(python3 -c 'import pathlib, yaml; p=pathlib.Path(".github/repo-config.yml"); d=yaml.safe_load(p.read_text("utf-8")) if p.is_file() else {}; print("true" if ((d or {}).get("preflight") or {}).get("checks",{}).get("docs_quality") is False else "false")' 2>/dev/null || echo "false")
           [ "$SKIP" = "true" ] && { echo "::notice::Skipping docs quality gate (preflight.checks.docs_quality: false)."; exit 0; }
           BASE_RAW="https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts"
-          if [ -f "scripts/check_docs_quality.py" ] && [ -f "scripts/docs_quality_rules.py" ]; then
+          if [ -f "scripts/check_docs_quality.py" ] && [ -f "scripts/docs_quality_rules.py" ] && [ -f "scripts/docs_media_validators.py" ] && [ -f "scripts/check_docs_links_and_media.py" ]; then
             python3 scripts/check_docs_quality.py --repo-root .
           else
             curl -fsSL --retry 3 "$BASE_RAW/repo_config.py" -o /tmp/repo_config.py || true
             curl -fsSL --retry 3 "$BASE_RAW/docs_quality_rules.py" -o /tmp/docs_quality_rules.py
+            curl -fsSL --retry 3 "$BASE_RAW/docs_media_validators.py" -o /tmp/docs_media_validators.py
+            curl -fsSL --retry 3 "$BASE_RAW/check_docs_links_and_media.py" -o /tmp/check_docs_links_and_media.py
             curl -fsSL --retry 3 "$BASE_RAW/check_docs_quality.py" -o /tmp/check_docs_quality.py
             PYTHONPATH=/tmp python3 /tmp/check_docs_quality.py --repo-root .
           fi
