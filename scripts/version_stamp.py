@@ -160,7 +160,9 @@ def _stamp_token_json(root: Path, version: str, check: bool) -> list[str]:
                 desc = meta.get("description")
                 if isinstance(desc, str):
                     meta["description"] = re.sub(r"\bv\d+\.\d+\b", f"v{major_minor}", desc)
-                tokens_json.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+                tokens_json.write_text(
+                    json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
+                )
 
     meta_json = root / "frontend-template" / "shared-tokens" / "faserf-meta.json"
     if meta_json.is_file():
