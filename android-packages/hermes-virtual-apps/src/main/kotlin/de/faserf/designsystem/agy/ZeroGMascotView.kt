@@ -304,7 +304,7 @@ private fun DrawScope.drawHatOrSeasonal(
 ) {
     when (hat) {
         MascotHat.NONE -> Unit
-        MascotHat.ROYAL_CROWN -> {
+        MascotHat.ROYAL_CROWN, MascotHat.GRANDMASTER_CROWN -> {
             val crown = Path().apply {
                 moveTo(-24f, -42f); lineTo(-28f, -64f); lineTo(-11f, -52f)
                 lineTo(0f, -68f); lineTo(11f, -52f); lineTo(28f, -64f); lineTo(24f, -42f); close()
@@ -323,7 +323,7 @@ private fun DrawScope.drawHatOrSeasonal(
             drawLine(Color(0xFFF8FAFC), Offset(0f, -52f), Offset(0f, -62f), 2.5f, StrokeCap.Round)
             drawRoundRect(Color(0xFFF43F5E), Offset(-20f, -65f), Size(40f, 5f), CornerRadius(2.5f, 2.5f))
         }
-        MascotHat.DJ_HEADPHONES -> {
+        MascotHat.DJ_HEADPHONES, MascotHat.GAMER_HEADSET -> {
             drawArc(Color(0xFFE2E8F0), 180f, 180f, false, Offset(-48f, -56f), Size(96f, 68f), style = Stroke(5f))
             drawRoundRect(accent, Offset(-53f, -18f), Size(12f, 26f), CornerRadius(6f, 6f))
             drawRoundRect(accent, Offset(41f, -18f), Size(12f, 26f), CornerRadius(6f, 6f))
