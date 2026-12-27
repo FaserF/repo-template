@@ -211,6 +211,8 @@ if [ "$PROFILE" = "testbed" ] && [ -n "${PACKAGE_NAME:-}" ] && is_installed "$PA
   appops_allow "$PACKAGE_NAME" "SYSTEM_ALERT_WINDOW"
   appops_allow "$PACKAGE_NAME" "GET_USAGE_STATS"
   appops_allow "$PACKAGE_NAME" "REQUEST_INSTALL_PACKAGES"
+  adb_cmd shell settings put secure enabled_accessibility_services "${PACKAGE_NAME}/de.faserf.hamqtt.LauncherAccessibilityService" >/dev/null 2>&1 || true
+  adb_cmd shell settings put secure accessibility_enabled 1 >/dev/null 2>&1 || true
 fi
 
 log "Done (profile=$PROFILE)."

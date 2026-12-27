@@ -107,3 +107,50 @@ def test_main_disabled_still_notifies_ha(
     assert rc == 0
     assert len(captured) == 1
     assert "ADB_DEPLOY_ENABLED=false" in str(captured[0]["payload"])
+
+
+def test_main_uses_smarthome_launcher_mcp_tools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "youtube-arm64-v8a-morphe-v21.apk").write_bytes(b"apk")
+    monkeypatch.setenv("APKS_DIR", str(tmp_path))
+    monkeypatch.setenv("ADB_DEPLOY_ENABLED", "true")
+    monkeypatch.setenv("TELEGRAM_NOTIFY_ENABLED", "false")
+    monkeypatch.setenv("MCPHUB_URL", "https://example.invalid/mcp/$smart")
+    monkeypatch.setenv("MCPHUB_TOKEN", "tok")
+    monkeypatch.setenv("ADB_DEVICE", "Virtual Android")
+    monkeypatch.setenv("ADB_TELEGRAM_APPROVED", "true")
+
+    called_tools: list[tuple[str, dict[str, object]]] = []
+
+    def fake_http(
+        url: str, payload: dict[str, object], **_kwargs: object
+    ) -> tuple[int, str, dict[str, str]]:
+        if payload.get("method") == "initialize":
+            return 200, json.dumps({"jsonrpc": "2.0", "id": 0, "result": {}}), {"mcp-session-id": "s1"}
+        params = payload.get("params") or {}
+        if isinstance(params, dict) and params.get("name") == "mcphub_call_tool":
+            args = params.get("arguments") or {}
+            if isinstance(args, dict):
+                called_tools.append((str(args["tool_name"]), dict(args.get("arguments") or {})))
+        return 200, json.dumps({"jsonrpc": "2.0", "result": {"content": [{"type": "text", "text": "versionName=21.0"}]}}), {}
+
+    with (
+        patch("scripts.mcphub_adb_deploy._http_json", side_effect=fake_http),
+        patch(
+            "scripts.mcphub_adb_deploy._get_release_assets",
+            return_value={"youtube-arm64-v8a-morphe-v21.apk": "https://example.invalid/yt.apk"},
+        ),
+    ):
+        rc = main()
+
+    assert rc == 0
+    names = [name for name, _ in called_tools]
+    assert names == [
+        "smarthome-launcher-launcher_list_devices",
+        "smarthome-launcher-launcher_install_apk",
+        "smarthome-launcher-launcher_adb_command",
+    ]
+    assert all("android-adb" not in n for n in names)
+    assert called_tools[1][1]["url"] == "https://example.invalid/yt.apk"
+    assert called_tools[1][1]["telegram_approved"] is True

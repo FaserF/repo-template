@@ -11,7 +11,10 @@ services:
     privileged: true
     restart: unless-stopped
     ports:
+      # Localhost-only ADB for internal provisioning/debug; external ADB is routed
+      # exclusively via the Cevlon Launcher Companion HTTP server (:8765) + MQTT.
       - "${VIRTUAL_ANDROID_ADB_BIND:-127.0.0.1:5555}:5555"
+      - "${LAUNCHER_COMPANION_BIND:-127.0.0.1:8765}:8765"
     volumes:
       - virtual_android_data:/data
     command:

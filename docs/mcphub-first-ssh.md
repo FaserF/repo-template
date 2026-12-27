@@ -8,7 +8,7 @@ All `@FaserF` repositories and Antigravity headless nodes follow an **MCPHub-fir
 
 ## Core Principles
 
-1. **MCPHub First:** Prefer MCPHub tools (`$MCPHUB_URL` with `Authorization: Bearer $MCPHUB_TOKEN`) whenever they reduce token overhead, centralize auth, or reuse persistent worker connections (`compute-workers`, `notebook-worker`, `agy-fleet`, `android-adb`, `home-assistant`).
+1. **MCPHub First:** Prefer MCPHub tools (`$MCPHUB_URL` with `Authorization: Bearer $MCPHUB_TOKEN`) whenever they reduce token overhead, centralize auth, or reuse persistent worker connections (`compute-workers`, `notebook-worker`, `agy-fleet`, `smarthome-launcher`, `home-assistant`).
 2. **Infisical SSoT:** Never hardcode credentials or edit `.env` files with raw tokens. Pass secrets via environment variables or `infisical run -- ...` / `MCPHUB_USE_INFISICAL=true`.
 3. **Native SSH Fallback:** Keep local SSH aliases (`dell-worker`, `oracle-vm`, `ha`, `latitude-worker`) working as a fallback whenever MCPHub is unreachable, unmapped, or returns a transport error.
 4. **Zero-Loss Token Compaction:** Compact verbose remote stdout/stderr by preserving head lines, tail lines, exit codes, errors/warnings/tracebacks, and diff headers (`diff --git`, `@@`). Always write full uncompacted output to a temp `.raw` file and emit its path for recovery.

@@ -4,7 +4,7 @@
 Zero hardcoded URLs, tokens, or personal domains. Configure strictly via env vars:
 - MCPHUB_URL: MCPHub Streamable HTTP endpoint (e.g. .../mcp/$smart)
 - MCPHUB_TOKEN: Bearer token for MCPHub
-- ADB_DEVICE: Target device selector for android-adb MCP (default: "pixel")
+- ADB_DEVICE: Target device selector for smarthome-launcher MCP (default: "pixel")
 - ADB_DEPLOY_ENABLED: "true"/"false" toggle (default: "true")
 - HA_WEBHOOK_URL: Optional Home Assistant webhook URL for Telegram notifications
 - TELEGRAM_NOTIFY_ENABLED: "true"/"false" toggle (default: "true")
@@ -289,48 +289,52 @@ def main() -> int:
     ok_dev, dev_msg = _mcphub_call(
         mcphub_url,
         mcphub_token,
-        "android-adb-adb_devices",
+        "smarthome-launcher-launcher_list_devices",
         {},
         session_id=session_id,
         req_id=1,
     )
     if not ok_dev:
-        lines.append(f"ADB check failed: `{dev_msg}`")
+        lines.append(f"Launcher device check failed: `{dev_msg}`")
         _notify_ha(ha_webhook_url, "\n".join(lines), enabled=notify_enabled)
-        print(f"ADB check failed: {dev_msg}")
+        print(f"Launcher device check failed: {dev_msg}")
         return 0
 
+    telegram_approved = _is_enabled("ADB_TELEGRAM_APPROVED", default=False)
     assets = _get_release_assets(repo, tag, gh_token)
     for idx, apk_name in enumerate(apk_files, start=2):
         asset_url = assets.get(apk_name) or ""
         if not asset_url:
             lines.append(f"- `{apk_name}`: missing release asset URL")
             continue
+        install_args: dict[str, Any] = {
+            "device": adb_device,
+            "url": asset_url,
+        }
+        if telegram_approved:
+            install_args["telegram_approved"] = True
         ok, msg = _mcphub_call(
             mcphub_url,
             mcphub_token,
-            "android-adb-adb_install",
-            {
-                "device": adb_device,
-                "path": asset_url,
-                "reinstall": True,
-                "grant_permissions": True,
-            },
+            "smarthome-launcher-launcher_install_apk",
+            install_args,
             session_id=session_id,
             req_id=idx,
         )
         ver_note = ""
         pkg = _guess_package(apk_name, pkg_map)
         if ok and pkg:
+            shell_args: dict[str, Any] = {
+                "device": adb_device,
+                "command": f"dumpsys package {pkg} | grep versionName | head -n 1",
+            }
+            if telegram_approved:
+                shell_args["telegram_approved"] = True
             ok_v, ver_msg = _mcphub_call(
                 mcphub_url,
                 mcphub_token,
-                "android-adb-adb_shell",
-                {
-                    "device": adb_device,
-                    "command": f"dumpsys package {pkg} | grep versionName | head -n 1",
-                    "fabian_approved": True,
-                },
+                "smarthome-launcher-launcher_adb_command",
+                shell_args,
                 session_id=session_id,
                 req_id=idx + 50,
             )

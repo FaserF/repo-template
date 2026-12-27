@@ -96,7 +96,7 @@ def deploy_to_mcphub_adb(
     artifacts: Sequence[ReleaseArtifact],
     *,
     http_post: HttpPoster | None = None,
-    tool_name: str = "android-adb__install_apk",
+    tool_name: str = "smarthome-launcher-launcher_install_apk",
 ) -> DeployResult:
     """Trigger APK installation through a configured MCPHub Streamable HTTP endpoint."""
     if not target.enabled:

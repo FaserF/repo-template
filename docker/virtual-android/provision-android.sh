@@ -15,7 +15,7 @@ BOOT_TIMEOUT_SECONDS="${BOOT_TIMEOUT_SECONDS:-120}"
 PROVISION_PROFILE="${PROVISION_PROFILE:-ci}"
 PROVISION_WITH_STORES="${PROVISION_WITH_STORES:-false}"
 PROVISION_APPLY_DEFAULTS="${PROVISION_APPLY_DEFAULTS:-false}"
-PROVISION_LAUNCHER_REPO="${PROVISION_LAUNCHER_REPO:-}"
+PROVISION_LAUNCHER_REPO="${PROVISION_LAUNCHER_REPO:-FaserF/Cevlon}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -111,6 +111,10 @@ print(json.dumps(payload))
       action accounts.sync --args "$SYNC_ARGS" || true
   fi
 fi
+
+# Ensure local loopback ADB stays available for the Launcher APK's on-device self-ADB
+# without requiring external Tailnet/LAN exposure of port 5555.
+adb -s "$ADB_TARGET" shell setprop service.adb.tcp.port 5555 >/dev/null 2>&1 || true
 
 # Install optional stores (F-Droid / Aurora), launcher release, defaults, and profile permissions.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
