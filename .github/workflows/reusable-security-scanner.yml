@@ -132,6 +132,10 @@ jobs:
             SCRIPT="/tmp/security_scanner.py"
           fi
           if [ "$STRICT_SECURITY" = "true" ]; then
+            # Ensure strict scanner dependencies are available
+            if ! command -v bandit >/dev/null 2>&1 || ! command -v pip-audit >/dev/null 2>&1; then
+              python3 -m pip install -q --break-system-packages bandit pip-audit 2>/dev/null || python3 -m pip install -q bandit pip-audit
+            fi
             # Run strict security scanner first
             STRICT_SCRIPT="scripts/strict_security_scanner.py"
             if [ ! -f "$STRICT_SCRIPT" ]; then
