@@ -98,6 +98,7 @@ def check_bandit(repo_root: Path) -> list[dict[str, Any]]:
         return [{"check": "bandit", "severity": "error", "message": "bandit is not installed"}]
     cmd = [
         "bandit",
+        "-q",
         "-ll",
         "-f",
         "json",
@@ -107,10 +108,15 @@ def check_bandit(repo_root: Path) -> list[dict[str, Any]]:
         "tests,test,node_modules,.venv,venv,dist,build",
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=False)
-    if not res.stdout.strip():
+    raw = res.stdout.strip()
+    if not raw:
         return []
+    start = raw.find("{")
+    if start == -1:
+        snippet = raw[:200]
+        return [{"check": "bandit", "severity": "error", "message": f"Non-JSON bandit output: {snippet}"}]
     try:
-        payload = json.loads(res.stdout)
+        payload = json.loads(raw[start:])
     except json.JSONDecodeError as err:
         return [{"check": "bandit", "severity": "error", "message": f"Invalid JSON output: {err}"}]
     return [
