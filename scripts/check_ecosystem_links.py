@@ -21,7 +21,7 @@ __version__ = "12.4.0"
 
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _GH_HA_URL_RE = re.compile(
-    r"https?://github\.com/FaserF/(ha-[^/\s)`\"'>#]+|hassio-addons)(/[^\s)`\"'>#]*)?(#[^\s)`\"'>]*)?",
+    r"https?://github\.com/FaserF/(ha-[A-Za-z0-9._-]+|hassio-addons)(/[^\s)`\"'>\]#]*)?(#[^\s)`\"'>\]]*)?",
     re.IGNORECASE,
 )
 _LEGACY_HUB_RE = re.compile(r"https?://(?:www\.)?fabiseitz\.de/ha/?(?![a-z0-9_-])", re.IGNORECASE)
@@ -44,6 +44,7 @@ _EXEMPT_SUBPATHS = (
     "/compare/",
     "/settings",
     "/graphs",
+    "/pkgs/",
 )
 
 _EXEMPT_LINE_MARKERS = (
@@ -148,6 +149,7 @@ def check_ecosystem_links(
 
         raw_lines = path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
         in_fence, fence_char = False, ""
+        in_changelog_section = False
         ignore_next = False
         for idx, line in enumerate(raw_lines, start=1):
             ignored = ignore_next
@@ -161,6 +163,13 @@ def check_ecosystem_links(
                     in_fence = False
                 continue
             if in_fence or ignored:
+                continue
+            if re.match(r"^##\s+Recent\s+Changelog\b", line, re.IGNORECASE):
+                in_changelog_section = True
+                continue
+            if in_changelog_section and line.startswith("## "):
+                in_changelog_section = False
+            if in_changelog_section:
                 continue
             low_line = line.lower()
             if any(marker in low_line for marker in _EXEMPT_LINE_MARKERS):
