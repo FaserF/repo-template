@@ -117,7 +117,7 @@ async def post_relay(request: Request) -> dict[str, Any]:
     try:
         return set_relay_mode(str(body.get("mode") or "off"))
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise HTTPException(status_code=400, detail="Invalid relay mode") from exc
 
 
 @router.get("/fleet")

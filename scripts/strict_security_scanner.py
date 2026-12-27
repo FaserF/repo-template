@@ -133,9 +133,11 @@ def check_bandit(repo_root: Path) -> list[dict[str, Any]]:
 
 
 def check_pip_audit(repo_root: Path) -> list[dict[str, Any]]:
-    """Run pip-audit -f json when requirements files exist."""
+    """Run pip-audit -f json recursively across non-ignored requirements*.txt files."""
     req_files = sorted(
-        p for p in repo_root.glob("requirements*.txt") if p.is_file()
+        p
+        for p in repo_root.rglob("requirements*.txt")
+        if p.is_file() and not _is_ignored(p.relative_to(repo_root))
     )
     if not req_files:
         return []
@@ -144,46 +146,67 @@ def check_pip_audit(repo_root: Path) -> list[dict[str, Any]]:
         return [{"check": "pip-audit", "severity": "error", "message": "pip-audit is not installed"}]
     findings: list[dict[str, Any]] = []
     for req in req_files:
+        rel_req = req.relative_to(repo_root).as_posix()
         try:
             res = subprocess.run(
                 [pip_audit_bin, "-r", str(req), "-f", "json", "--no-deps", "--disable-pip"],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                check=False,
+                capture_output=True, text=True, timeout=120, check=False,
             )
         except subprocess.TimeoutExpired:
-            findings.append(
-                {
-                    "check": "pip-audit",
-                    "severity": "warn",
-                    "file": str(req),
-                    "message": "pip-audit timed out after 120s",
-                }
-            )
+            findings.append({"check": "pip-audit", "severity": "warn", "file": rel_req, "message": "pip-audit timed out"})
             continue
         if not res.stdout.strip():
             continue
         try:
             payload = json.loads(res.stdout)
         except json.JSONDecodeError as err:
-            findings.append(
-                {"check": "pip-audit", "severity": "error", "file": str(req), "message": f"Invalid JSON: {err}"}
-            )
+            findings.append({"check": "pip-audit", "severity": "error", "file": rel_req, "message": f"Invalid JSON: {err}"})
             continue
         for dep in payload.get("dependencies", []):
             for vuln in dep.get("vulns", []):
-                findings.append(
-                    {
-                        "check": "pip-audit",
-                        "severity": "high",
-                        "file": req.name,
-                        "module": dep.get("name", ""),
-                        "version": dep.get("version", ""),
-                        "id": vuln.get("id", ""),
-                        "message": vuln.get("description", "")[:200],
-                    }
-                )
+                findings.append({
+                    "check": "pip-audit", "severity": "high", "file": rel_req,
+                    "module": dep.get("name", ""), "version": dep.get("version", ""),
+                    "id": vuln.get("id", ""), "message": vuln.get("description", "")[:200],
+                })
+    return findings
+
+
+def check_npm_audit(repo_root: Path) -> list[dict[str, Any]]:
+    """Run npm audit --json --audit-level=high recursively across package-lock.json files."""
+    locks = sorted(
+        p for p in repo_root.rglob("package-lock.json") if p.is_file() and not _is_ignored(p.relative_to(repo_root))
+    )
+    if not locks:
+        return []
+    npm_bin = shutil.which("npm")
+    if not npm_bin:
+        return [{"check": "npm-audit", "severity": "warn", "message": "npm is not installed; skipping npm audit"}]
+    findings: list[dict[str, Any]] = []
+    for lock in locks:
+        rel_lock = lock.relative_to(repo_root).as_posix()
+        try:
+            res = subprocess.run(
+                [npm_bin, "audit", "--json", "--audit-level=high"],
+                cwd=lock.parent, capture_output=True, text=True, timeout=120, check=False,
+            )
+        except subprocess.TimeoutExpired:
+            findings.append({"check": "npm-audit", "severity": "warn", "file": rel_lock, "message": "npm audit timed out"})
+            continue
+        if not res.stdout.strip():
+            continue
+        try:
+            payload = json.loads(res.stdout)
+        except json.JSONDecodeError as err:
+            findings.append({"check": "npm-audit", "severity": "warn", "file": rel_lock, "message": f"Invalid JSON: {err}"})
+            continue
+        for pkg, info in (payload.get("vulnerabilities") or {}).items():
+            sev = str((info or {}).get("severity") or "").lower()
+            if sev in ("high", "critical"):
+                findings.append({
+                    "check": "npm-audit", "severity": sev, "file": rel_lock,
+                    "module": pkg, "message": f"{sev} vulnerability in {pkg}",
+                })
     return findings
 
 
@@ -292,6 +315,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("path", nargs="?", default=".", help="Repository path to scan")
     parser.add_argument("--skip-bandit", action="store_true")
     parser.add_argument("--skip-pip-audit", action="store_true")
+    parser.add_argument("--skip-npm-audit", action="store_true")
     parser.add_argument("--json", action="store_true", dest="as_json")
     args = parser.parse_args(argv)
 
@@ -301,6 +325,8 @@ def main(argv: list[str] | None = None) -> int:
         findings.extend(check_bandit(repo_root))
     if not args.skip_pip_audit:
         findings.extend(check_pip_audit(repo_root))
+    if not args.skip_npm_audit:
+        findings.extend(check_npm_audit(repo_root))
     findings.extend(check_secret_leaks(repo_root))
     findings.extend(check_ast_hardening(repo_root))
 

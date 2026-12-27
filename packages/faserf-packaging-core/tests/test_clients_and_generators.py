@@ -7,6 +7,7 @@ import plistlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import pytest
 import yaml
@@ -211,7 +212,7 @@ def test_winget_client_and_manifest_generator(tmp_path: Path) -> None:
                     }
                 }
             )
-        if "api.github.com" in url:
+        if (urlparse(url).hostname or "").lower() == "api.github.com":
             return FakeResponse([{"name": "1.2.0", "type": "dir"}, {"name": "README.md", "type": "file"}])
         return FakeResponse({}, status_code=404)
 
@@ -343,7 +344,7 @@ def test_security_scanner_hashes_osv_and_virustotal(tmp_path: Path) -> None:
                     ]
                 }
             )
-        if "virustotal.com" in url:
+        if (urlparse(url).hostname or "").lower().endswith("virustotal.com"):
             return FakeResponse(
                 {"data": {"attributes": {"last_analysis_stats": {"malicious": 2, "suspicious": 0, "harmless": 60}}}}
             )

@@ -111,6 +111,22 @@ jobs:
         with:
           python-version: "3.14"
 
+      - name: Detect package-lock.json for strict npm audit
+        id: has-npm-locks
+        if: steps.gate.outputs.should_run != 'false' && inputs.strict_security == true
+        run: |
+          if find . -name package-lock.json -not -path '*/node_modules/*' -not -path '*/.git/*' | grep -q .; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js (for strict npm audit)
+        if: steps.gate.outputs.should_run != 'false' && inputs.strict_security == true && steps.has-npm-locks.outputs.present == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+
       - name: Execute Security Scanner & Remediation Engine
         if: steps.gate.outputs.should_run != 'false'
         env:

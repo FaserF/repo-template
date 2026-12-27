@@ -8,6 +8,7 @@ import hmac
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from io import BytesIO
@@ -23,7 +24,8 @@ USER_AGENT = (
 
 def _download(url: str, token: str = "", timeout: int = 45) -> bytes:
     headers = {"User-Agent": USER_AGENT, "Accept": "application/octet-stream"}
-    if token and "api.github.com" in url:
+    parsed = urllib.parse.urlparse(url)
+    if token and parsed.scheme == "https" and (parsed.hostname or "").lower() == "api.github.com":
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
