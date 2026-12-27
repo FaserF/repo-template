@@ -12,7 +12,7 @@
   "repository": "https://github.com/FaserF/repo-template",
   "suggestedPrompts": [
     "/suite-settings Open FaserF AGY Suite settings & Live Swarm Mission Control panel",
-    "/suite-plan Plan a feature slice with 3-archetype triage, frozen contracts & atomic workspace state",
+    "/fswarm Run token-efficient hybrid multi-backend task orchestration",
     "/swarm-review Run 7+3 pillar full-project audit, fix, coverage & 3-lens blind/acceptance gate"
   ],
   "extensions": {

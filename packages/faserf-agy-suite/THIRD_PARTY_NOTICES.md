@@ -9,8 +9,10 @@ This plugin bundles selected optional (opt-in, disabled by default) third-party 
 - `frontend-design` — upstream license retained in `skills.disabled/frontend-design/LICENSE.txt`
 - `impeccable` — upstream license & notices retained in `skills.disabled/impeccable/LICENSE` and `NOTICE.md`
 - `reverse-engineer-anything` — optional reverse-engineering skill (no official Antigravity Marketplace plugin available; check upstream provider for updates)
+- `mcp-builder` — sourced from [`ComposioHQ/awesome-claude-skills`](https://github.com/ComposioHQ/awesome-claude-skills) (Apache-2.0 / upstream `LICENSE.txt` retained in `skills.disabled/mcp-builder/LICENSE.txt`)
+- `pict-test-designer` — sourced from [`omkamal/pypict-claude-skill`](https://github.com/omkamal/pypict-claude-skill) (upstream `LICENSE` retained in `skills.disabled/pict-test-designer/LICENSE`)
 
-> Note: `jules-orchestration` (superseded by A2A) and `animate` have been removed. Where an official Marketplace plugin exists from an upstream provider, prefer installing it from the Marketplace for automatic updates.
+> Note: `jules-orchestration` (superseded by A2A) and `animate` have been removed. Skills covered by [`obra/superpowers`](https://github.com/obra/superpowers) (MIT; `tdd-bdd`, `bug-fix`, `verify`, `git-pr-workflow`, `suite-plan`, `investigate`, `deep-review`) were pruned to avoid duplication. Where an official Marketplace plugin exists from an upstream provider, prefer installing it from the Marketplace for automatic updates.
 
 ### Workflow & Guardrail Inspiration
 

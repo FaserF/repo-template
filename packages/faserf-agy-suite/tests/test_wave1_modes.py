@@ -29,9 +29,18 @@ def test_default_config_and_schema_parity() -> None:
     assert "subagent_hybrid" in schema["properties"]["modules"]["properties"]["fswarm"]["properties"]["mode"]["enum"]
     assert "deep-sharded" in sr_props["default_mode"]["enum"]
     assert "agx" in schema["properties"]["modules"]["properties"]["relay"]["properties"]["mode"]["enum"]
-    assert "deep-review" in config_store.RECOMMENDED_SKILLS
-    assert "deep-review" in config_store.ALL_KNOWN_SKILLS
-    assert (SCRIPTS_DIR.parent / "skills" / "deep-review" / "SKILL.md").is_file()
+    pruned = {"tdd-bdd", "bug-fix", "verify", "git-pr-workflow", "suite-plan", "investigate", "deep-review"}
+    assert pruned.isdisjoint(config_store.RECOMMENDED_SKILLS)
+    assert pruned.isdisjoint(config_store.ALL_KNOWN_SKILLS)
+    for sk in pruned:
+        assert not (SCRIPTS_DIR.parent / "skills" / sk).exists(), f"Pruned skill still exists: {sk}"
+    for kept in ("fswarm", "swarm-review"):
+        assert kept in config_store.RECOMMENDED_SKILLS
+        assert (SCRIPTS_DIR.parent / "skills" / kept / "SKILL.md").is_file()
+    for opt_in in ("mcp-builder", "pict-test-designer"):
+        assert opt_in in config_store.ALL_KNOWN_SKILLS
+        assert opt_in not in config_store.RECOMMENDED_SKILLS
+        assert (SCRIPTS_DIR.parent / "skills.disabled" / opt_in / "SKILL.md").is_file()
     assert cfg["version"] == "1.7.0"
 
 
