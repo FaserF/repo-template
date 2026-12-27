@@ -51,6 +51,25 @@ class TvWaveA5Test {
         assertEquals(FaserfGlassTier.FROST_BLUR, TvGraphicsCapabilityTier.TIER_2_BLUR.toGlassTier())
         assertEquals(FaserfGlassTier.TV_TONAL_GLASS, TvGraphicsCapabilityTier.TIER_1_STICK_60FPS.toGlassTier())
         assertEquals(FaserfGlassTier.OLED_ZERO_BLUR, TvGraphicsCapabilityTier.TIER_0_OLED_PURE.toGlassTier())
+
+        assertEquals(TvGraphicsCapabilityTier.TIER_3_TV16_AGSL, TvGraphicsCapabilityTier.fromGlassTier(FaserfGlassTier.ULTRA_LENS))
+        assertEquals(TvGraphicsCapabilityTier.TIER_2_BLUR, TvGraphicsCapabilityTier.fromGlassTier(FaserfGlassTier.FROST_BLUR))
+        assertEquals(TvGraphicsCapabilityTier.TIER_1_STICK_60FPS, TvGraphicsCapabilityTier.fromGlassTier(FaserfGlassTier.TV_TONAL_GLASS))
+        assertEquals(TvGraphicsCapabilityTier.TIER_0_OLED_PURE, TvGraphicsCapabilityTier.fromGlassTier(FaserfGlassTier.OLED_ZERO_BLUR))
+
+        assertTrue(TvGraphicsCapabilityTier.TIER_3_TV16_AGSL.supportsBackdropDrift)
+        assertTrue(TvGraphicsCapabilityTier.TIER_3_TV16_AGSL.useModulateAlphaCrossfade)
+        assertEquals(450, TvGraphicsCapabilityTier.TIER_3_TV16_AGSL.backdropCrossfadeMs)
+        assertTrue(TvGraphicsCapabilityTier.TIER_2_BLUR.supportsBackdropDrift)
+        assertTrue(TvGraphicsCapabilityTier.TIER_2_BLUR.useModulateAlphaCrossfade)
+        assertEquals(350, TvGraphicsCapabilityTier.TIER_2_BLUR.backdropCrossfadeMs)
+        assertFalse(TvGraphicsCapabilityTier.TIER_1_STICK_60FPS.supportsBackdropDrift)
+        assertFalse(TvGraphicsCapabilityTier.TIER_1_STICK_60FPS.useModulateAlphaCrossfade)
+        assertFalse(TvGraphicsCapabilityTier.TIER_1_STICK_60FPS.supportsFocusGlow)
+        assertEquals(150, TvGraphicsCapabilityTier.TIER_1_STICK_60FPS.backdropCrossfadeMs)
+        assertFalse(TvGraphicsCapabilityTier.TIER_0_OLED_PURE.supportsBackdropDrift)
+        assertFalse(TvGraphicsCapabilityTier.TIER_0_OLED_PURE.useModulateAlphaCrossfade)
+        assertEquals(0, TvGraphicsCapabilityTier.TIER_0_OLED_PURE.backdropCrossfadeMs)
     }
 
     @Test

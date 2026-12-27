@@ -33,6 +33,9 @@ enum class TvGraphicsCapabilityTier(
     val supportsRenderEffectBlur: Boolean,
     val supportsFocusGlow: Boolean,
     val usesAntiBandingDither: Boolean,
+    val supportsBackdropDrift: Boolean = false,
+    val backdropCrossfadeMs: Int = 150,
+    val useModulateAlphaCrossfade: Boolean = false,
 ) {
     /** API 36+ & RAM >= 3.5 GB: full AGSL Liquid Glass + RenderEffect blur + spring halo. */
     TIER_3_TV16_AGSL(
@@ -40,6 +43,9 @@ enum class TvGraphicsCapabilityTier(
         supportsRenderEffectBlur = true,
         supportsFocusGlow = true,
         usesAntiBandingDither = true,
+        supportsBackdropDrift = true,
+        backdropCrossfadeMs = 450,
+        useModulateAlphaCrossfade = true,
     ),
 
     /** API 31–35 & RAM >= 3.0 GB: RenderEffect frosted surface + anti-banding dither. */
@@ -48,6 +54,9 @@ enum class TvGraphicsCapabilityTier(
         supportsRenderEffectBlur = true,
         supportsFocusGlow = true,
         usesAntiBandingDither = true,
+        supportsBackdropDrift = true,
+        backdropCrossfadeMs = 350,
+        useModulateAlphaCrossfade = true,
     ),
 
     /** Google TV 11–14 sticks (< 3.0 GB RAM) or frame-pressured devices: zero-blur 60 fps glass. */
@@ -56,6 +65,9 @@ enum class TvGraphicsCapabilityTier(
         supportsRenderEffectBlur = false,
         supportsFocusGlow = false,
         usesAntiBandingDither = false,
+        supportsBackdropDrift = false,
+        backdropCrossfadeMs = 150,
+        useModulateAlphaCrossfade = false,
     ),
 
     /** OLED mode: true black, zero blur, zero glow. */
@@ -64,6 +76,9 @@ enum class TvGraphicsCapabilityTier(
         supportsRenderEffectBlur = false,
         supportsFocusGlow = false,
         usesAntiBandingDither = false,
+        supportsBackdropDrift = false,
+        backdropCrossfadeMs = 0,
+        useModulateAlphaCrossfade = false,
     );
 
     /** Maps this TV tier to the shared [FaserfGlassTier] used by core glass & focus primitives. */
@@ -72,6 +87,16 @@ enum class TvGraphicsCapabilityTier(
         TIER_2_BLUR -> FaserfGlassTier.FROST_BLUR
         TIER_1_STICK_60FPS -> FaserfGlassTier.TV_TONAL_GLASS
         TIER_0_OLED_PURE -> FaserfGlassTier.OLED_ZERO_BLUR
+    }
+
+    companion object {
+        /** Maps a shared [FaserfGlassTier] back to its corresponding [TvGraphicsCapabilityTier]. */
+        fun fromGlassTier(glassTier: FaserfGlassTier): TvGraphicsCapabilityTier = when (glassTier) {
+            FaserfGlassTier.ULTRA_LENS -> TIER_3_TV16_AGSL
+            FaserfGlassTier.FROST_BLUR -> TIER_2_BLUR
+            FaserfGlassTier.TV_TONAL_GLASS -> TIER_1_STICK_60FPS
+            FaserfGlassTier.OLED_ZERO_BLUR -> TIER_0_OLED_PURE
+        }
     }
 }
 

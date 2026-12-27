@@ -188,14 +188,43 @@ def check_file(
     try:
         tree = ast.parse(raw, filename=rel_str)
     except SyntaxError as exc:
-        return [
-            HygieneViolation(
-                path=rel_str,
-                line=exc.lineno or 1,
-                rule="syntax-error",
-                message=str(exc.msg),
+        if "multiple exception types must be parenthesized" in (exc.msg or ""):
+            rewritten = re.sub(
+                r"^([ \t]*except\s+)([^():\n]+,[^():\n]+?)(:.*)$",
+                lambda m: f"{m.group(1)}({m.group(2).strip()}){m.group(3)}",
+                raw,
+                flags=re.MULTILINE,
             )
-        ]
+            if rewritten != raw:
+                try:
+                    tree = ast.parse(rewritten, filename=rel_str)
+                except SyntaxError as retry_exc:
+                    return [
+                        HygieneViolation(
+                            path=rel_str,
+                            line=retry_exc.lineno or 1,
+                            rule="syntax-error",
+                            message=str(retry_exc.msg),
+                        )
+                    ]
+            else:
+                return [
+                    HygieneViolation(
+                        path=rel_str,
+                        line=exc.lineno or 1,
+                        rule="syntax-error",
+                        message=str(exc.msg),
+                    )
+                ]
+        else:
+            return [
+                HygieneViolation(
+                    path=rel_str,
+                    line=exc.lineno or 1,
+                    rule="syntax-error",
+                    message=str(exc.msg),
+                )
+            ]
 
     lines = raw.splitlines()
     violations: list[HygieneViolation] = []
