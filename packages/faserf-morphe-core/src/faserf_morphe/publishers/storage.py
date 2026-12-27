@@ -24,7 +24,7 @@ from faserf_morphe.models import (
     ReleaseArtifact,
 )
 
-DEFAULT_FORBIDDEN_REPOS: frozenset[str] = frozenset({"faserf/smarthome-launcher"})
+DEFAULT_FORBIDDEN_REPOS: frozenset[str] = frozenset({"faserf/smarthome-launcher", "faserf/cevlon"})
 _REPO_SLUG_RE = re.compile(r"^[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+$")
 _UPLOAD_URL_TEMPLATE_RE = re.compile(r"\{[^}]*\}$")
 

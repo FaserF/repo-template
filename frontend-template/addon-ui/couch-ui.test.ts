@@ -28,16 +28,16 @@ describe("Couch UI & QR primitives", () => {
     const apk = FaserfGithubLinks.resolvePreferredAndroidApkAsset(
       {
         assets: [
-          { name: "app-arm64.apk", browser_download_url: "https://github.com/FaserF/smarthome-launcher/releases/download/v1/app-arm64.apk" },
-          { name: "app-universal.apk", browser_download_url: "https://github.com/FaserF/smarthome-launcher/releases/download/v1/app-universal.apk" },
+          { name: "app-arm64.apk", browser_download_url: "https://github.com/FaserF/Cevlon/releases/download/v1/app-arm64.apk" },
+          { name: "app-universal.apk", browser_download_url: "https://github.com/FaserF/Cevlon/releases/download/v1/app-universal.apk" },
           { name: "evil.apk", browser_download_url: "https://evil.example/evil.apk" },
         ],
       },
-      "FaserF/smarthome-launcher",
+      "FaserF/Cevlon",
     );
     expect(apk).toContain("app-universal.apk");
-    expect(FaserfGithubLinks.latestReleaseWebUrl("FaserF/smarthome-launcher")).toBe(
-      "https://github.com/FaserF/smarthome-launcher/releases/latest",
+    expect(FaserfGithubLinks.latestReleaseWebUrl("FaserF/Cevlon")).toBe(
+      "https://github.com/FaserF/Cevlon/releases/latest",
     );
   });
 });

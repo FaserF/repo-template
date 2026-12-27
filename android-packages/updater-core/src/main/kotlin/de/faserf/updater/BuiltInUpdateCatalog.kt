@@ -58,7 +58,7 @@ object BuiltInUpdateCatalog {
             kind = UpdateTargetKind.LAUNCHER,
             categoryId = UpdateCategoryIds.SYSTEM_PLAY,
             sourceLabel = "GitHub",
-            sourceRef = "FaserF/smarthome-launcher",
+            sourceRef = "FaserF/Cevlon",
             canInstallWhenMissing = false,
         ),
         BuiltInUpdateSpec(

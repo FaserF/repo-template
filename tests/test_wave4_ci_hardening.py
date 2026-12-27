@@ -65,6 +65,27 @@ def test_build_pytest_cmd_detects_backend_tests(tmp_path: Path, monkeypatch) -> 
     assert "--cov-fail-under=70" in cmd
 
 
+def test_build_pytest_cmd_detects_server_subpackages(
+    tmp_path: Path, monkeypatch
+) -> None:
+    (tmp_path / "server" / "tests").mkdir(parents=True)
+    (tmp_path / "server" / "tests" / "test_hub.py").write_text(
+        "def test_ok(): pass\n", encoding="utf-8"
+    )
+    (tmp_path / "server" / "media_hub").mkdir(parents=True)
+    (tmp_path / "server" / "media_hub" / "__init__.py").write_text(
+        "x = 1\n", encoding="utf-8"
+    )
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "helper.py").write_text("y = 2\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    cmd = backend._build_pytest_cmd("normal", is_ha=False, min_cov="25")
+    assert "server/tests/" in cmd
+    assert "--cov=server/media_hub" in cmd
+    assert "--cov=scripts" not in cmd
+    assert "--cov-fail-under=25" in cmd
+
+
 def test_check_ecosystem_contracts_passes_on_repo_template() -> None:
     errors, _warnings = contracts.validate_repo(ROOT, allow_private=False)
     assert errors == []

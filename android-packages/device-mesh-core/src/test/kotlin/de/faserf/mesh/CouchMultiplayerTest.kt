@@ -46,11 +46,11 @@ class CouchMultiplayerTest {
             roomCode = "ABC23",
             guestToken = "v1.ABC23.9999.player_seat.n1.sig",
             expiresEpochSec = 9999L,
-            ownerRepo = "FaserF/smarthome-launcher",
+            ownerRepo = "FaserF/Cevlon",
         )
         assertTrue(bundle.webControllerUrl.startsWith("https://hub.example.org/?nexscore_room=ABC23&guest_token="))
         assertTrue(bundle.nativeAppDeepLink.startsWith("faserf-app://nexscore?room=ABC23&guest_token="))
-        assertEquals("https://github.com/FaserF/smarthome-launcher/releases/latest", bundle.latestAndroidApkUrl)
+        assertEquals("https://github.com/FaserF/Cevlon/releases/latest", bundle.latestAndroidApkUrl)
         assertEquals("ABC23", bundle.roomCode)
     }
 }

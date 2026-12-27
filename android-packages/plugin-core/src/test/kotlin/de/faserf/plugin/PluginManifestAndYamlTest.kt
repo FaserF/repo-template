@@ -85,7 +85,7 @@ class PluginManifestAndYamlTest {
         val repo = PluginYamlParser.parseRepositoryIndex(
             """{
               "name":"Official Plugins",
-              "url":"https://github.com/FaserF/smarthome-launcher",
+              "url":"https://github.com/FaserF/Cevlon",
               "maintainer":"FaserF",
               "schema_version":"2.0",
               "channels":["stable","edge"],

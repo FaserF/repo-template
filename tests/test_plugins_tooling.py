@@ -41,12 +41,12 @@ def test_plugin_changelog_urls_and_cache(tmp_path: Path) -> None:
     urls = pc.build_plugin_urls(
         "homeassistant",
         "plugins/homeassistant",
-        "https://github.com/FaserF/smarthome-launcher",
-        "https://faserf.github.io/smarthome-launcher",
+        "https://github.com/FaserF/Cevlon",
+        "https://faserf.github.io/Cevlon",
     )
-    assert urls["store_url"] == "https://faserf.github.io/smarthome-launcher/store/homeassistant/"
+    assert urls["store_url"] == "https://faserf.github.io/Cevlon/store/homeassistant/"
     assert urls["docs_url"] == urls["store_url"]
-    assert urls["my_url"] == "https://faserf.github.io/smarthome-launcher/my/?redirect=plugin&slug=homeassistant"
+    assert urls["my_url"] == "https://faserf.github.io/Cevlon/my/?redirect=plugin&slug=homeassistant"
     assert urls["app_link"] == "faserf-app://store/plugin/homeassistant"
 
     repo_dir = tmp_path / "repo"

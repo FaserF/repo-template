@@ -130,7 +130,7 @@ def build_join_bundle(
     room_code: str,
     guest_token: str,
     expires_epoch_sec: int,
-    owner_repo: str = "FaserF/smarthome-launcher",
+    owner_repo: str = "FaserF/Cevlon",
     app_scheme: str = "faserf-app",
 ) -> dict[str, Any]:
     clean_room = room_code.strip().upper()

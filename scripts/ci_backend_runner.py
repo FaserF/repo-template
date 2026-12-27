@@ -245,9 +245,28 @@ def _write_ha_cov_config() -> pathlib.Path | None:
     return cfg_path
 
 
-def _detect_cov_targets(is_ha: bool) -> list[str]:
+def _detect_cov_targets(
+    is_ha: bool, tests_dir: pathlib.Path | None = None
+) -> list[str]:
     if is_ha and pathlib.Path("custom_components").is_dir():
         return ["custom_components"]
+    if tests_dir == pathlib.Path("server/tests") and not pathlib.Path(
+        "server/app"
+    ).is_dir():
+        server_root = pathlib.Path("server")
+        if server_root.is_dir():
+            subpkgs = [
+                sub.as_posix()
+                for sub in sorted(server_root.iterdir())
+                if sub.is_dir()
+                and sub.name != "tests"
+                and not sub.name.startswith(".")
+                and any(sub.rglob("*.py"))
+            ]
+            if subpkgs:
+                return subpkgs
+            if any(server_root.glob("*.py")):
+                return ["server"]
     candidates = [
         d
         for d in ("app", "src", "backend/app", "server/app", "packages", "scripts")
@@ -280,7 +299,7 @@ def _build_pytest_cmd(tier: str, is_ha: bool, min_cov: str) -> list[str]:
             "--timeout=30",
         ]
     cmd = [sys.executable, "-m", "pytest", test_arg, "-v", "--timeout=60"]
-    targets = _detect_cov_targets(is_ha)
+    targets = _detect_cov_targets(is_ha, tests_dir)
     for t in targets:
         cmd.append(f"--cov={t}")
     if targets:

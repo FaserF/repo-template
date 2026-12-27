@@ -75,12 +75,12 @@ def test_vip_remote_mode_allows_only_first_vip_and_host() -> None:
 def test_apk_resolution_and_join_bundle() -> None:
     release = {
         "assets": [
-            {"name": "app-arm64.apk", "browser_download_url": "https://github.com/FaserF/smarthome-launcher/releases/download/v1/app-arm64.apk"},
-            {"name": "app-universal.apk", "browser_download_url": "https://github.com/FaserF/smarthome-launcher/releases/download/v1/app-universal.apk"},
+            {"name": "app-arm64.apk", "browser_download_url": "https://github.com/FaserF/Cevlon/releases/download/v1/app-arm64.apk"},
+            {"name": "app-universal.apk", "browser_download_url": "https://github.com/FaserF/Cevlon/releases/download/v1/app-universal.apk"},
             {"name": "evil.apk", "browser_download_url": "https://evil.example/evil.apk"},
         ]
     }
-    apk = resolve_latest_github_apk_url("FaserF/smarthome-launcher", release)
+    apk = resolve_latest_github_apk_url("FaserF/Cevlon", release)
     assert apk.endswith("app-universal.apk")
     bundle = build_join_bundle("https://hub.example.org/", "ABC23", "tok123", 9999)
     assert bundle["webControllerUrl"].startswith("https://hub.example.org/?nexscore_room=ABC23&guest_token=tok123")

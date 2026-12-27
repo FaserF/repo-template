@@ -57,7 +57,7 @@ describe("unified myRedirector", () => {
       redirect: "plugin",
       params: { slug: "media-hub" },
       basePrefix: "/smarthome-launcher",
-      siteUrl: "https://faserf.github.io/smarthome-launcher",
+      siteUrl: "https://faserf.github.io/Cevlon",
       siteTitle: "Smart Home Launcher",
       appScheme: "faserf-app",
       androidPkg: "de.fabiseitz.launcher",

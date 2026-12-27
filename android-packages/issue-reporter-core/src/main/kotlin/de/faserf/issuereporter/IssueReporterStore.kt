@@ -55,7 +55,7 @@ class IssueReporterStore(private val prefs: IssueReporterPrefs) {
             val j = JSONObject(raw)
             IssueReporterConfig(
                 enabled = j.optBoolean("enabled", false),
-                repo = j.optString("repo", "FaserF/smarthome-launcher"),
+                repo = j.optString("repo", "FaserF/Cevlon"),
                 mode = IssueReportMode.entries.firstOrNull { it.name == j.optString("mode") } ?: IssueReportMode.PREVIEW,
                 authMethod = IssueAuthMethod.entries.firstOrNull { it.name == j.optString("authMethod") } ?: IssueAuthMethod.HERMES_RELAY,
                 relayUrl = j.optString("relayUrl", ""),

@@ -5,7 +5,7 @@ import java.net.URLEncoder
 
 /** Builds canonical web controller URL, native Android deep link, and latest GitHub APK URL. */
 object CouchJoinLinkBuilder {
-    const val DEFAULT_OWNER_REPO = "FaserF/smarthome-launcher"
+    const val DEFAULT_OWNER_REPO = "FaserF/Cevlon"
 
     fun build(
         hubBaseUrl: String,
