@@ -22,7 +22,7 @@ import org.junit.Test
 class HermesVirtualAppsTest {
 
     @Test
-    fun `all 14 domain endpoint paths are registered`() {
+    fun `all 12 domain endpoint paths are registered`() {
         val paths = listOf(
             HermesEndpoints.CAPABILITIES,
             HermesEndpoints.CHAT,
@@ -35,11 +35,9 @@ class HermesVirtualAppsTest {
             HermesEndpoints.AGORA_THREADS,
             HermesEndpoints.MEMORY_SEARCH,
             HermesEndpoints.FINANCE_SUMMARY,
-            HermesEndpoints.GAMESEERR_DISCOVER,
-            HermesEndpoints.SHOP_DRAFTS,
             HermesEndpoints.PWA_APPS,
         )
-        assertEquals(14, paths.distinct().size)
+        assertEquals(12, paths.distinct().size)
         assertTrue(paths.all { it.startsWith("/api/") })
     }
 
@@ -132,16 +130,6 @@ class HermesVirtualAppsTest {
         )
         assertEquals(12500.5, finance.netWorthEur, 0.01)
         assertEquals(80.0, finance.allocations.first().sharePercent, 0.01)
-
-        val games = HermesDomainParsers.parseGames(
-            JSONObject("""{"results":[{"id":"g1","title":"Demo Quest","platform":"Switch","release_year":2026,"rating":9.1,"status":"available"}]}"""),
-        )
-        assertEquals("switch", games.first().platform)
-
-        val drafts = HermesDomainParsers.parseShopDrafts(
-            JSONObject("""{"drafts":[{"id":"d1","title":"Starter Pack","language":"DE","price_eur":14.99,"status":"draft","qa_score":91}]}"""),
-        )
-        assertEquals(91, drafts.first().qaScore)
 
         val pwas = HermesDomainParsers.parsePwaApps(
             JSONObject("""{"apps":[{"id":"p1","title":"Docs","url":"https://wiki.example.com","category":"docs","pinned":true}]}"""),
