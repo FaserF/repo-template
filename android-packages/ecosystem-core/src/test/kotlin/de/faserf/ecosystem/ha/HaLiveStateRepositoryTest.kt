@@ -61,12 +61,14 @@ class HaLiveStateRepositoryTest {
             JSONArray()
                 .put(JSONObject().put("entity_id", "light.visible").put("hidden_by", JSONObject.NULL).put("disabled_by", JSONObject.NULL).put("area_id", "living"))
                 .put(JSONObject().put("entity_id", "light.user_hidden").put("hidden_by", "user").put("disabled_by", JSONObject.NULL))
+                .put(JSONObject().put("entity_id", "light.group_member_hidden").put("hidden_by", "integration").put("disabled_by", JSONObject.NULL))
                 .put(JSONObject().put("entity_id", "switch.disabled_one").put("hidden_by", JSONObject.NULL).put("disabled_by", "user")),
         )
         repo.applyStatesArray(
             JSONArray()
                 .put(JSONObject().put("entity_id", "light.visible").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Visible")))
                 .put(JSONObject().put("entity_id", "light.user_hidden").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Hidden")))
+                .put(JSONObject().put("entity_id", "light.group_member_hidden").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Group Member")))
                 .put(JSONObject().put("entity_id", "switch.disabled_one").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Disabled")))
                 .put(JSONObject().put("entity_id", "switch.node_route_0").put("state", "on").put("attributes", JSONObject().put("friendly_name", "Route"))),
         )
@@ -77,6 +79,9 @@ class HaLiveStateRepositoryTest {
         assertEquals(listOf("light.visible"), repo.state.value.entities.map { it.entityId })
 
         repo.setExclusionConfig(listOf("switch.*_route_*"), includeHidden = true)
-        assertEquals(setOf("light.visible", "light.user_hidden", "switch.node_route_0"), repo.state.value.entities.map { it.entityId }.toSet())
+        assertEquals(
+            setOf("light.visible", "light.user_hidden", "light.group_member_hidden", "switch.node_route_0"),
+            repo.state.value.entities.map { it.entityId }.toSet(),
+        )
     }
 }

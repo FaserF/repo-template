@@ -435,6 +435,9 @@ class HaLiveStateRepository(
             val req = Request.Builder().url("$url/api/states").header("Authorization", "Bearer $tok").build()
             http.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return@use false
+                HaLiveRegistrySync.fetchHiddenEntityIds(http, url, tok).forEach { eid ->
+                    registryMetaById.putIfAbsent(eid, HaEntityRegistryMeta(hiddenBy = "integration"))
+                }
                 applyStatesArray(JSONArray(resp.body?.string().orEmpty()))
                 true
             }

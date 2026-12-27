@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.ecosystem.ha
 
+import kotlinx.coroutines.CancellationException
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 /** Cached Home Assistant entity registry entry metadata (`hidden_by`, `disabled_by`, `area_id`). */
 data class HaEntityRegistryMeta(
@@ -13,6 +19,10 @@ data class HaEntityRegistryMeta(
 
 /** Parses Home Assistant WebSocket area & entity registry payloads for [HaLiveStateRepository]. */
 object HaLiveRegistrySync {
+    private val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()
+    private const val HIDDEN_TEMPLATE =
+        "{{ states | map(attribute='entity_id') | select('is_hidden_entity') | list | tojson }}"
+
     fun parseAreasArray(arr: JSONArray): Map<String, String> {
         val out = HashMap<String, String>(arr.length())
         for (i in 0 until arr.length()) {
@@ -50,7 +60,34 @@ object HaLiveRegistrySync {
     ): Boolean {
         if (entity.restored || entity.disabledBy.isNotBlank()) return true
         if (includeHidden) return false
-        if (entity.hiddenBy.equals("user", ignoreCase = true)) return true
+        if (entity.hiddenBy.isNotBlank()) return true
         return HaLiveServiceActions.matchesExclusionPattern(entity.entityId, excludedPatterns)
+    }
+
+    /** Queries Home Assistant `/api/template` for all hidden entity IDs (user & integration). */
+    fun fetchHiddenEntityIds(http: OkHttpClient, baseUrl: String, token: String): Set<String> {
+        val url = baseUrl.trimEnd('/')
+        if (url.isBlank() || token.isBlank()) return emptySet()
+        return try {
+            val body = JSONObject().put("template", HIDDEN_TEMPLATE).toString().toRequestBody(JSON_MEDIA)
+            val req = Request.Builder()
+                .url("$url/api/template")
+                .header("Authorization", "Bearer $token")
+                .post(body)
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return emptySet()
+                val arr = JSONArray(resp.body?.string().orEmpty().trim())
+                buildSet(arr.length()) {
+                    for (i in 0 until arr.length()) {
+                        arr.optString(i).trim().lowercase(Locale.ROOT).takeIf(String::isNotEmpty)?.let(::add)
+                    }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            emptySet()
+        }
     }
 }

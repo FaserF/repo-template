@@ -7,6 +7,8 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 data class HaWsRequestIds(
@@ -29,6 +31,8 @@ fun createHaWebSocketListener(
     onStates: (JSONArray) -> Unit,
     onStateDelta: (String, JSONObject?) -> Unit,
 ): WebSocketListener = object : WebSocketListener() {
+    private val registryRefreshIds: MutableSet<Int> = Collections.newSetFromMap(ConcurrentHashMap())
+
     override fun onMessage(webSocket: WebSocket, text: String) {
         val msg = runCatching { JSONObject(text) }.getOrNull() ?: return
         when (msg.optString("type")) {
@@ -48,13 +52,17 @@ fun createHaWebSocketListener(
                 ended.complete(Unit)
             }
             "result" -> {
+                val id = msg.optInt("id")
                 if (msg.optBoolean("success")) {
                     val resArr = msg.optJSONArray("result") ?: return
-                    when (msg.optInt("id")) {
+                    when (id) {
                         reqIds.areas -> onAreaRegistry(resArr)
                         reqIds.registry -> onEntityRegistry(resArr)
-                        else -> onStates(resArr)
+                        reqIds.states -> onStates(resArr)
+                        else -> if (registryRefreshIds.remove(id)) onEntityRegistry(resArr)
                     }
+                } else {
+                    registryRefreshIds.remove(id)
                 }
             }
             "event" -> {
@@ -65,7 +73,9 @@ fun createHaWebSocketListener(
                     "entity_registry_updated" -> {
                         val eid = data.optString("entity_id")
                         if (eid.isNotBlank()) {
-                            webSocket.send(JSONObject().put("id", msgId.incrementAndGet()).put("type", "config/entity_registry/list").toString())
+                            val rid = msgId.incrementAndGet()
+                            registryRefreshIds.add(rid)
+                            webSocket.send(JSONObject().put("id", rid).put("type", "config/entity_registry/list").toString())
                         }
                     }
                 }
