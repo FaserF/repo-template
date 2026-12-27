@@ -46,7 +46,7 @@ def test_script_bash_n():
     """Verify all scripts pass bash -n syntax check."""
     scripts = [
         os.path.join(SCRIPTS_DIR, "apply_overlay.sh"),
-        os.path.join(SCRIPTS_DIR, "build_nsp.sh"),
+        os.path.join(SWITCH_ULAUNCH, "overlay", "standalone", "scripts", "build_nsp.sh"),
     ]
     for script in scripts:
         result = subprocess.run(["bash", "-n", script], capture_output=True, text=True)
@@ -55,7 +55,7 @@ def test_script_bash_n():
 
 def test_build_nsp_dry_run():
     """Verify build_nsp.sh --dry-run exits 0."""
-    script = os.path.join(SCRIPTS_DIR, "build_nsp.sh")
+    script = os.path.join(SWITCH_ULAUNCH, "overlay", "standalone", "scripts", "build_nsp.sh")
     result = subprocess.run(["bash", script, "--dry-run"], capture_output=True, text=True)
     assert result.returncode == 0, f"build_nsp.sh --dry-run failed: {result.stderr}"
 

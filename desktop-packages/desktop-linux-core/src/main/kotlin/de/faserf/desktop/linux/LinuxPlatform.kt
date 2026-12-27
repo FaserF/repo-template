@@ -96,20 +96,20 @@ object LinuxPlatform {
     fun readDrmDrivers(drmRoot: Path = Path.of("/sys/class/drm")): Set<String> {
         if (!Files.isDirectory(drmRoot)) return emptySet()
         return runCatching {
-            Files.list(drmRoot).use { stream ->
+            val cards = Files.list(drmRoot).use { stream ->
                 stream
                     .map { it.fileName.toString() }
                     .filter { it.matches(Regex("card\\d+")) }
-                    .mapNotNull { card ->
-                        val uevent = drmRoot.resolve(card).resolve("device").resolve("uevent")
-                        if (!Files.isRegularFile(uevent)) return@mapNotNull null
-                        Files.readAllLines(uevent, Charsets.UTF_8)
-                            .firstOrNull { it.startsWith("DRIVER=") }
-                            ?.substringAfter('=')
-                            ?.trim()
-                    }
-                    .toSet()
+                    .toList()
             }
+            cards.mapNotNull { card ->
+                val uevent = drmRoot.resolve(card).resolve("device").resolve("uevent")
+                if (!Files.isRegularFile(uevent)) return@mapNotNull null
+                Files.readAllLines(uevent, Charsets.UTF_8)
+                    .firstOrNull { it.startsWith("DRIVER=") }
+                    ?.substringAfter('=')
+                    ?.trim()
+            }.toSet()
         }.getOrDefault(emptySet())
     }
 

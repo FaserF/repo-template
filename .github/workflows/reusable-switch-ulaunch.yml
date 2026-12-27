@@ -1,0 +1,78 @@
+name: Reusable Nintendo Switch uLaunch + Standalone Build
+
+on:
+  workflow_call:
+    inputs:
+      app_version:
+        description: "Release version (leading v stripped automatically)"
+        type: string
+        required: true
+      theme_dir:
+        description: "Consumer brand theme override dir relative to target repo root"
+        type: string
+        default: "switch-tv"
+      release_tag:
+        description: "Optional GitHub release tag to attach artifacts to"
+        type: string
+        default: ""
+      template_ref:
+        description: "Ref of FaserF/repo-template"
+        type: string
+        default: "main"
+    secrets:
+      SWITCH_PROD_KEYS:
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-switch-ulaunch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: target
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: FaserF/repo-template
+          ref: ${{ inputs.template_ref }}
+          path: repo-template
+
+      - name: Run Centralized Switch uLaunch Overlay Checks
+        run: |
+          python3 -m pip install --quiet pytest
+          pytest -q repo-template/switch-ulaunch/tests/test_switch_ulaunch.py
+
+      - name: Build uLaunch Replacement Pack & Standalone NRO/NSP
+        env:
+          RAW_VERSION: ${{ inputs.app_version }}
+          SWITCH_PROD_KEYS: ${{ secrets.SWITCH_PROD_KEYS }}
+          THEME_OVERRIDE_DIR: ${{ github.workspace }}/target/${{ inputs.theme_dir }}
+          OUT_DIR: ${{ github.workspace }}/dist/switch
+        run: |
+          APP_VERSION="${RAW_VERSION#v}"
+          export APP_VERSION
+          docker run --rm \
+            -v "${{ github.workspace }}:/work" \
+            -e "APP_VERSION=${APP_VERSION}" \
+            -e "SWITCH_PROD_KEYS=${SWITCH_PROD_KEYS}" \
+            -w /work \
+            devkitpro/devkita64:latest \
+            bash /work/repo-template/switch-ulaunch/scripts/apply_overlay.sh
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: switch-tv-ulaunch
+          path: dist/switch/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach Switch Artifacts to Major Release
+        if: inputs.release_tag != ''
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          files: dist/switch/*

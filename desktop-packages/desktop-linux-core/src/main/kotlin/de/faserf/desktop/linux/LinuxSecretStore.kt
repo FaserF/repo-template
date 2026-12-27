@@ -41,11 +41,13 @@ class LinuxSecretStore(
         saveMapLocked(entries)
     }
 
-    fun delete(key: String) = synchronized(lock) {
-        val entries = loadMapLocked()
-        if (!entries.has(key)) return
-        entries.remove(key)
-        saveMapLocked(entries)
+    fun delete(key: String) {
+        synchronized(lock) {
+            val entries = loadMapLocked()
+            if (!entries.has(key)) return
+            entries.remove(key)
+            saveMapLocked(entries)
+        }
     }
 
     private fun ensurePrivateDir() {
