@@ -17,6 +17,10 @@ data class PermissionsHealthSnapshot(
     val grantedCount: Int get() = items.count { it.granted }
     val totalCount: Int get() = items.size
     val allHealthy: Boolean get() = items.all { it.granted }
+    val requiredItems: List<PermissionHealthItem> get() = items.filterNot { it.id.isOptional }
+    val requiredMissingCount: Int get() = requiredItems.count { !it.granted }
+    val optionalMissingCount: Int get() = items.count { it.id.isOptional && !it.granted }
+    val requiredHealthy: Boolean get() = requiredMissingCount == 0
 }
 
 /**

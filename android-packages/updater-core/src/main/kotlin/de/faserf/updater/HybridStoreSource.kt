@@ -32,6 +32,7 @@ data class StoreLookupResult(
 class HybridStoreSource(
     private val client: OkHttpClient = UpdateRepository.defaultClient(),
     private val userAgent: String = "faserf-update/8.6.0",
+    private val auroraDetailsResolver: (suspend (packageName: String) -> StoreLookupResult?)? = null,
 ) {
     suspend fun lookup(
         packageName: String,
@@ -48,16 +49,40 @@ class HybridStoreSource(
             CustomSourceType.UPTODOWN -> lookupUptodown(slugOrUrl, packageName)
             else -> StoreLookupResult(sourceHint, "", error = "unsupported_store_type")
         }
-        if (direct.latestVersion.isNotBlank() && !direct.challengeRequired) {
+        if (direct.latestVersion.isNotBlank() && !direct.challengeRequired && direct.downloadUrl.isNotBlank()) {
             return@withContext direct
+        }
+        val best = direct
+        if (sourceHint != CustomSourceType.FDROID && packageName.isNotBlank()) {
+            val fdroid = lookupFdroid(packageName)
+            if (fdroid.latestVersion.isNotBlank() && !fdroid.challengeRequired) {
+                return@withContext fdroid.copy(
+                    manualFallbackUrl = fdroid.manualFallbackUrl.ifBlank { best.manualFallbackUrl },
+                )
+            }
+        }
+        if (auroraDetailsResolver != null && packageName.isNotBlank()) {
+            val viaAurora = runCatching { auroraDetailsResolver.invoke(packageName) }.getOrNull()
+            if (viaAurora != null && viaAurora.latestVersion.isNotBlank()) {
+                return@withContext viaAurora.copy(
+                    manualFallbackUrl = viaAurora.manualFallbackUrl.ifBlank { best.manualFallbackUrl },
+                )
+            }
         }
         if (hubResolverUrl.isNotBlank()) {
             val viaHub = lookupViaHub(hubResolverUrl, hubAuthToken, packageName, slugOrUrl, sourceHint, arch)
             if (viaHub != null && (viaHub.latestVersion.isNotBlank() || viaHub.challengeRequired)) {
-                return@withContext viaHub
+                return@withContext viaHub.copy(
+                    manualFallbackUrl = viaHub.manualFallbackUrl.ifBlank { best.manualFallbackUrl },
+                )
             }
         }
-        direct
+        best
+    }
+
+    /** Direct public F-Droid package lookup suitable for background installed-app update scanning. */
+    suspend fun lookupFdroidPackage(packageName: String): StoreLookupResult = withContext(Dispatchers.IO) {
+        lookupFdroid(packageName)
     }
 
     private fun lookupFdroid(packageName: String): StoreLookupResult {
@@ -233,6 +258,7 @@ class HybridStoreSource(
         private val ITEM_RE = Regex("""<item>([\s\S]*?)</item>""")
         private val TITLE_RE = Regex("""<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?</title>""")
         private val LINK_RE = Regex("""<link>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?</link>""")
+        private val PUBDATE_RE = Regex("""<pubDate>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?</pubDate>""")
         private val VER_RE = Regex("""([0-9]+(?:\.[0-9]+)+(?:\.[0-9A-Za-z-]+)?)""")
 
         fun normalizeApkMirrorSlug(raw: String): String {
@@ -252,24 +278,31 @@ class HybridStoreSource(
 
         fun parseApkMirrorRss(xml: String, fallbackUrl: String): StoreLookupResult {
             val items = ITEM_RE.findAll(xml).toList()
+            var fallbackPrerelease: StoreLookupResult? = null
             for (m in items) {
                 val block = m.groupValues[1]
                 val title = TITLE_RE.find(block)?.groupValues?.get(1)?.trim().orEmpty()
-                if (title.contains("alpha", ignoreCase = true) || title.contains("beta", ignoreCase = true)) {
-                    continue
-                }
                 val link = LINK_RE.find(block)?.groupValues?.get(1)?.trim().orEmpty().ifBlank { fallbackUrl }
+                val pubDate = PUBDATE_RE.find(block)?.groupValues?.get(1)?.trim().orEmpty()
                 val ver = VER_RE.find(title)?.groupValues?.get(1).orEmpty()
-                if (ver.isNotBlank()) {
-                    return StoreLookupResult(
-                        source = CustomSourceType.APKMIRROR,
-                        latestVersion = ver,
-                        isSplitBundle = title.contains("bundle", true) || title.contains("apkm", true),
-                        manualFallbackUrl = link,
-                        challengeRequired = true,
-                    )
+                if (ver.isBlank()) continue
+                val notes = buildString {
+                    append(title)
+                    if (pubDate.isNotBlank()) append("\nPublished: ").append(pubDate)
                 }
+                val result = StoreLookupResult(
+                    source = CustomSourceType.APKMIRROR,
+                    latestVersion = ver,
+                    isSplitBundle = title.contains("bundle", true) || title.contains("apkm", true),
+                    manualFallbackUrl = link,
+                    challengeRequired = true,
+                    changelog = notes,
+                )
+                val isPre = title.contains("alpha", ignoreCase = true) || title.contains("beta", ignoreCase = true)
+                if (!isPre) return result
+                if (fallbackPrerelease == null) fallbackPrerelease = result
             }
+            if (fallbackPrerelease != null) return fallbackPrerelease
             return StoreLookupResult(
                 source = CustomSourceType.APKMIRROR,
                 latestVersion = "",

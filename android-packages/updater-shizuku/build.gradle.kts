@@ -9,5 +9,6 @@ android {
 
 dependencies {
     api(project(":updater-core"))
-    compileOnly(libs.shizuku.api)
+    api(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 }

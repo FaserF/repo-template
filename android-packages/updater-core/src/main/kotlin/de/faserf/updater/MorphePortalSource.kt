@@ -24,6 +24,7 @@ data class MorpheCatalogApp(
     val downloadUrl: String,
     val changelog: String = "",
     val appId: String = "",
+    val buildSignature: String = "",
 )
 
 data class MorpheCatalogResult(
@@ -35,13 +36,14 @@ data class MorpheCatalogResult(
 )
 
 /**
- * Client for the centralized AutoMorph Portal (`templates/morphe-portal`) and integrated Hub API.
- * Supports typed `/api/v1/catalog.json`, CI run polling (`/api/runs`),
- * rebuild dispatch (`POST /api/v1/morphe/run` with `/api/run` fallback), and token-authenticated APK downloads.
+ * Client for the centralized AutoMorph Portal (`templates/morphe-portal`), Hub API
+ * (`/api/v1/morphe/catalog.json`), and direct GitHub Releases (`owner/repo`) fallback.
+ * Supports typed catalogs, CI run polling (`/api/runs`), rebuild dispatch
+ * (`POST /api/v1/morphe/run` with `/api/run` fallback), and token-authenticated APK downloads.
  */
 class MorphePortalSource(
     private val client: OkHttpClient = UpdateRepository.defaultClient(),
-    private val userAgent: String = "faserf-update/8.6.0",
+    private val userAgent: String = "faserf-update/12.4.0",
 ) {
     private fun Request.Builder.applyAuth(feedToken: String): Request.Builder {
         header("User-Agent", userAgent)
@@ -57,19 +59,45 @@ class MorphePortalSource(
         feedToken: String = "",
     ): Result<MorpheCatalogResult> = withContext(Dispatchers.IO) {
         runCatching {
-            val base = portalBaseUrl.trim().trimEnd('/')
-            require(base.startsWith("http://") || base.startsWith("https://")) {
+            val raw = portalBaseUrl.trim().trimEnd('/')
+            val ghRepo = extractGitHubRepoSlug(raw)
+            if (ghRepo != null) {
+                return@runCatching fetchFromGitHubRelease(ghRepo, feedToken).getOrThrow()
+            }
+            require(raw.startsWith("http://") || raw.startsWith("https://")) {
                 "Invalid Morphe portal URL"
             }
-            val primary = fetchText("$base/api/v1/catalog.json", feedToken)
-            val body = primary.getOrElse {
-                val staticCat = fetchText("$base/data/catalog.json", feedToken)
-                staticCat.getOrElse {
-                    fetchText("$base/data/files.json", feedToken).getOrThrow()
+            val candidates = buildCatalogCandidateUrls(raw)
+            var lastErr: Throwable? = null
+            for (url in candidates) {
+                val res = fetchText(url, feedToken)
+                if (res.isSuccess) {
+                    val text = res.getOrThrow()
+                    val parsed = runCatching { parseCatalogJson(text, raw) }
+                    if (parsed.isSuccess && parsed.getOrThrow().apps.isNotEmpty()) {
+                        return@runCatching parsed.getOrThrow()
+                    }
+                    lastErr = parsed.exceptionOrNull() ?: IllegalStateException("Empty Morphe catalog at $url")
+                } else {
+                    lastErr = res.exceptionOrNull()
                 }
             }
-            parseCatalogJson(body, base)
+            throw (lastErr ?: IllegalStateException("Unable to load Morphe catalog from $raw"))
         }
+    }
+
+    private fun fetchFromGitHubRelease(ownerRepo: String, token: String): Result<MorpheCatalogResult> = runCatching {
+        val req = Request.Builder()
+            .url("https://api.github.com/repos/$ownerRepo/releases/latest")
+            .header("User-Agent", userAgent)
+            .header("Accept", "application/vnd.github+json")
+            .apply { if (token.isNotBlank()) header("Authorization", "Bearer ${token.trim()}") }
+            .build()
+        val body = client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) error("GitHub Morphe release HTTP ${resp.code}")
+            resp.body?.string().orEmpty()
+        }
+        parseGitHubReleaseJson(body, ownerRepo)
     }
 
     suspend fun fetchBuildRuns(
@@ -138,6 +166,32 @@ class MorphePortalSource(
     }
 
     companion object {
+        private val APK_VER_RE = Regex("""-v(\d+\.\d[\w.+\-() ]*)$""")
+        private val KNOWN_ARCHES = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86", "universal")
+        private val GH_URL_RE = Regex("""^https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)(?:/.*)?$""", RegexOption.IGNORE_CASE)
+        private val GH_SLUG_RE = Regex("""^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$""")
+
+        internal fun extractGitHubRepoSlug(raw: String): String? {
+            val clean = raw.trim().trimEnd('/')
+            GH_URL_RE.matchEntire(clean)?.let { return it.groupValues[1].removeSuffix(".git") }
+            if (!clean.contains("://") && GH_SLUG_RE.matches(clean)) return clean
+            return null
+        }
+
+        internal fun buildCatalogCandidateUrls(baseUrl: String): List<String> {
+            val clean = baseUrl.trim().trimEnd('/')
+            return when {
+                clean.endsWith(".json", ignoreCase = true) -> listOf(clean)
+                clean.endsWith("/api/v1/morphe", ignoreCase = true) -> listOf("$clean/catalog.json")
+                else -> listOf(
+                    "$clean/api/v1/catalog.json",
+                    "$clean/api/v1/morphe/catalog.json",
+                    "$clean/data/catalog.json",
+                    "$clean/data/files.json",
+                )
+            }
+        }
+
         internal fun resolveRebuildUrls(portalBaseUrl: String): Pair<String, String> {
             val clean = portalBaseUrl.trim().trimEnd('/')
             val marker = "/api/v1/morphe"
@@ -154,6 +208,74 @@ class MorphePortalSource(
 
         private fun JSONObject.optNonBlank(key: String): String =
             if (isNull(key)) "" else optString(key).trim()
+
+        private fun normalizeSha256(raw: String): String =
+            raw.trim().removePrefix("sha256:").removePrefix("SHA256:").lowercase()
+
+        fun parseGitHubReleaseJson(raw: String, ownerRepo: String): MorpheCatalogResult {
+            val root = JSONObject(raw)
+            val tag = root.optNonBlank("tag_name").ifBlank { "latest" }
+            val publishedAt = root.optNonBlank("published_at")
+            val assets = root.optJSONArray("assets") ?: JSONArray()
+            val apps = buildList {
+                for (i in 0 until assets.length()) {
+                    val a = assets.optJSONObject(i) ?: continue
+                    val name = a.optNonBlank("name")
+                    if (!name.endsWith(".apk", ignoreCase = true)) continue
+                    val parsed = parseApkFilename(name)
+                    if (parsed.appName.isBlank()) continue
+                    val pkg = BuiltInUpdateCatalog.KNOWN_MORPHE_APPS[parsed.appName.lowercase()]?.second.orEmpty()
+                    val sha = normalizeSha256(a.optNonBlank("digest"))
+                    val updated = a.optNonBlank("updated_at").ifBlank { publishedAt }
+                    add(
+                        MorpheCatalogApp(
+                            appName = parsed.appName,
+                            packageName = pkg,
+                            source = parsed.source.ifBlank { "morphe" },
+                            arch = parsed.arch,
+                            versionName = parsed.version,
+                            versionCode = 0L,
+                            apkName = name,
+                            sizeBytes = a.optLong("size", 0L),
+                            sha256 = sha,
+                            updatedAt = updated,
+                            downloadUrl = a.optNonBlank("browser_download_url"),
+                            buildSignature = sha.ifBlank { updated },
+                        ),
+                    )
+                }
+            }
+            return MorpheCatalogResult(
+                repo = ownerRepo,
+                releaseTag = tag,
+                updatedAt = publishedAt,
+                apps = apps,
+                latestRuns = emptyList(),
+            )
+        }
+
+        private data class ParsedApkName(val appName: String, val arch: String, val source: String, val version: String)
+
+        private fun parseApkFilename(apkName: String): ParsedApkName {
+            val stem = if (apkName.endsWith(".apk", ignoreCase = true)) apkName.dropLast(4) else apkName
+            val verMatch = APK_VER_RE.find(stem)
+            val version = verMatch?.groupValues?.get(1)?.trim().orEmpty()
+            val prefix = if (verMatch != null) stem.substring(0, verMatch.range.first) else stem
+            val low = prefix.lowercase()
+            for (arch in KNOWN_ARCHES) {
+                val token = "-$arch-"
+                val idx = low.indexOf(token)
+                if (idx > 0) {
+                    return ParsedApkName(
+                        appName = prefix.substring(0, idx).trim('-'),
+                        arch = arch,
+                        source = prefix.substring(idx + token.length).trim('-'),
+                        version = version,
+                    )
+                }
+            }
+            return ParsedApkName(prefix.trim('-'), "universal", "", version)
+        }
 
         fun parseCatalogJson(raw: String, portalBaseUrl: String): MorpheCatalogResult {
             val base = portalBaseUrl.trimEnd('/')
@@ -176,7 +298,15 @@ class MorphePortalSource(
                         rawDl.startsWith("/") -> "$base$rawDl"
                         else -> ""
                     }
-                    val ver = o.optNonBlank("version_name").ifBlank { o.optNonBlank("version") }
+                    val ver = o.optNonBlank("version_name")
+                        .ifBlank { o.optNonBlank("version") }
+                        .ifBlank { o.optNonBlank("built_version") }
+                    val sha = normalizeSha256(o.optNonBlank("sha256").ifBlank { o.optNonBlank("digest") })
+                    val updatedAt = o.optNonBlank("updated_at")
+                    val sig = o.optNonBlank("source_sig")
+                        .ifBlank { o.optNonBlank("patch_version") }
+                        .ifBlank { sha }
+                        .ifBlank { updatedAt }
                     add(
                         MorpheCatalogApp(
                             appName = appName,
@@ -187,11 +317,12 @@ class MorphePortalSource(
                             versionCode = o.optLong("version_code", 0L),
                             apkName = o.optNonBlank("apk"),
                             sizeBytes = o.optLong("size", 0L),
-                            sha256 = o.optNonBlank("sha256"),
-                            updatedAt = o.optNonBlank("updated_at"),
+                            sha256 = sha,
+                            updatedAt = updatedAt,
                             downloadUrl = absDl,
                             changelog = o.optNonBlank("changelog"),
                             appId = appId,
+                            buildSignature = sig,
                         ),
                     )
                 }

@@ -1,13 +1,21 @@
+// SPDX-License-Identifier: MIT
 package de.faserf.updater.shizuku
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import de.faserf.updater.Installer
 import de.faserf.updater.SessionInstaller
 import de.faserf.updater.SplitApkInstaller
 import java.io.File
+import java.lang.reflect.Method
 
-/** Optional Shizuku installer plugin supporting single APKs and split bundles. Falls back to SessionInstaller. */
+/**
+ * Shizuku installer supporting single APKs and split bundles (`.apkm`/`.xapk`/`.apks`).
+ * Streams APK bytes over stdin into `pm install-create` / `pm install-write -S <bytes> <sid> <name> -`
+ * so Shizuku's UID 2000 (`shell`) never hits `EACCES` reading app-private `cacheDir` on Android 11–18.
+ * Falls back cleanly to [SessionInstaller] when Shizuku is disabled, ungranted, or fails.
+ */
 class ShizukuInstaller(
     private val enabled: Boolean = false,
     private val fallback: Installer = SessionInstaller(),
@@ -26,37 +34,69 @@ class ShizukuInstaller(
             val clazz = Class.forName("rikka.shizuku.Shizuku")
             val ping = clazz.getMethod("pingBinder").invoke(null) as? Boolean ?: false
             check(ping) { "Shizuku binder not running" }
+            val perm = clazz.getMethod("checkSelfPermission").invoke(null) as? Int
+            check(perm == PackageManager.PERMISSION_GRANTED) { "Shizuku permission not granted" }
             val splits = SplitApkInstaller.extractSplits(apkFile, workDir, Build.SUPPORTED_ABIS.toList())
+            check(splits.isNotEmpty()) { "No APK files found in bundle" }
             val newProc = clazz.getDeclaredMethod(
                 "newProcess",
                 Array<String>::class.java,
                 Array<String>::class.java,
                 String::class.java,
             ).apply { isAccessible = true }
-            if (splits.size == 1) {
-                val proc = newProc.invoke(null, arrayOf("pm", "install", "-r", splits.first().absolutePath), null, null) as Process
-                check(proc.waitFor() == 0) { "pm install exited with non-zero status" }
-            } else {
-                val total = splits.sumOf { it.length() }
-                val create = newProc.invoke(null, arrayOf("pm", "install-create", "-r", "-S", total.toString()), null, null) as Process
-                val out = create.inputStream.bufferedReader().readText()
-                check(create.waitFor() == 0) { "pm install-create failed" }
-                val sid = Regex("""\[(\d+)]""").find(out)?.groupValues?.get(1)
-                    ?: error("No install session ID in output: $out")
-                splits.forEachIndexed { idx, f ->
-                    val w = newProc.invoke(
-                        null,
-                        arrayOf("pm", "install-write", "-S", f.length().toString(), sid, "split_$idx.apk", f.absolutePath),
-                        null,
-                        null,
-                    ) as Process
-                    check(w.waitFor() == 0) { "pm install-write failed for ${f.name}" }
+
+            val total = splits.sumOf { it.length() }
+            check(total > 0L) { "Empty APK payload" }
+            val createOut = runShizukuCmd(newProc, arrayOf("pm", "install-create", "-r", "-S", total.toString()))
+            val sid = Regex("""\[(\d+)]""").find(createOut)?.groupValues?.get(1)
+                ?: error("No install session ID in output: $createOut")
+
+            var committed = false
+            try {
+                splits.forEachIndexed { idx, file ->
+                    streamSplitToSession(newProc, sid, "split_$idx.apk", file)
                 }
-                val commit = newProc.invoke(null, arrayOf("pm", "install-commit", sid), null, null) as Process
-                check(commit.waitFor() == 0) { "pm install-commit failed" }
+                val commitOut = runShizukuCmd(newProc, arrayOf("pm", "install-commit", sid))
+                check(commitOut.contains("Success", ignoreCase = true) || commitOut.isBlank()) {
+                    "pm install-commit failed: $commitOut"
+                }
+                committed = true
+            } finally {
+                if (!committed) {
+                    runCatching { runShizukuCmd(newProc, arrayOf("pm", "install-abandon", sid)) }
+                }
             }
         }
         if (SplitApkInstaller.isSplitBundle(apkFile)) workDir.deleteRecursively()
         return if (ok.isSuccess) ok else fallback.install(context, apkFile, targetPackageName)
+    }
+
+    private fun runShizukuCmd(newProc: Method, cmd: Array<String>): String {
+        val proc = newProc.invoke(null, cmd, null, null) as Process
+        val out = proc.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val err = proc.errorStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val code = proc.waitFor()
+        val combined = listOf(out.trim(), err.trim()).filter { it.isNotBlank() }.joinToString(" | ")
+        check(code == 0) { "${cmd.joinToString(" ")} failed (exit $code): $combined" }
+        return combined
+    }
+
+    private fun streamSplitToSession(newProc: Method, sid: String, splitName: String, file: File) {
+        val len = file.length()
+        val cmd = arrayOf("pm", "install-write", "-S", len.toString(), sid, splitName, "-")
+        val proc = newProc.invoke(null, cmd, null, null) as Process
+        file.inputStream().use { input ->
+            proc.outputStream.use { output ->
+                input.copyTo(output, bufferSize = 64 * 1024)
+                output.flush()
+            }
+        }
+        val out = proc.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val err = proc.errorStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val code = proc.waitFor()
+        if (code != 0) {
+            val combined = listOf(out.trim(), err.trim()).filter { it.isNotBlank() }.joinToString(" | ")
+            error("pm install-write failed for ${file.name} (exit $code): $combined")
+        }
     }
 }

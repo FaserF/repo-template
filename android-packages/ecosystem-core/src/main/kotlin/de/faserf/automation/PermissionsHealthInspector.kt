@@ -121,31 +121,105 @@ object PermissionsHealthInspector {
         return runCatching { roleManager.createRequestRoleIntent(roleName) }.getOrNull()
     }
 
+    /** Builds the official Android Device Admin activation prompt Intent (launch via ActivityResultLauncher without NEW_TASK). */
+    fun buildDeviceAdminIntent(
+        packageName: String,
+        deviceAdminComponentName: String = "$packageName/de.faserf.hamqtt.AutomationDeviceAdminReceiver",
+        explanation: String = "Enables instant screen lock and security automation rules.",
+    ): Intent {
+        val cn = ComponentName.unflattenFromString(deviceAdminComponentName)
+            ?: ComponentName(packageName, "de.faserf.hamqtt.AutomationDeviceAdminReceiver")
+        return Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
+            putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, cn)
+            if (explanation.isNotBlank()) {
+                putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, explanation)
+            }
+        }
+    }
+
+    /** Launches installed Shizuku manager app or falls back to the official Shizuku download page. */
+    fun buildShizukuActionIntent(context: Context): Intent {
+        val pm = context.packageManager
+        val shizukuLaunch = listOf(
+            "moe.shizuku.privileged.api",
+            "moe.shizuku.manager",
+        ).firstNotNullOfOrNull { pkg -> runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull() }
+        if (shizukuLaunch != null) return shizukuLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /** Returns launch Intent for an installed root manager (Magisk, KernelSU, APatch), or `null` if none found. */
+    fun findRootManagerIntent(context: Context): Intent? {
+        val pm = context.packageManager
+        return listOf(
+            "com.topjohnwu.magisk",
+            "me.weishu.kernelsu",
+            "com.rifsxd.ksunext",
+            "me.bmax.apatch",
+        ).firstNotNullOfOrNull { pkg -> runCatching { pm.getLaunchIntentForPackage(pkg) }.getOrNull() }
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    internal fun resolveSettingsAction(id: AutomationPermissionId, apiLevel: Int = Build.VERSION.SDK_INT): String = when (id) {
+        AutomationPermissionId.DEFAULT_HOME -> Settings.ACTION_HOME_SETTINGS
+        AutomationPermissionId.DEFAULT_ASSISTANT -> Settings.ACTION_VOICE_INPUT_SETTINGS
+        AutomationPermissionId.POST_NOTIFICATIONS,
+        AutomationPermissionId.PROMOTED_LIVE_UPDATES,
+        -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
+        AutomationPermissionId.INSTALL_UNKNOWN_APPS ->
+            if (apiLevel >= Build.VERSION_CODES.O) Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES
+            else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        AutomationPermissionId.ACCESSIBILITY -> Settings.ACTION_ACCESSIBILITY_SETTINGS
+        AutomationPermissionId.NOTIFICATION_LISTENER -> Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
+        AutomationPermissionId.UNRESTRICTED_BATTERY -> Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+        AutomationPermissionId.OVERLAY -> Settings.ACTION_MANAGE_OVERLAY_PERMISSION
+        AutomationPermissionId.DND_POLICY -> Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS
+        AutomationPermissionId.USAGE_STATS -> Settings.ACTION_USAGE_ACCESS_SETTINGS
+        AutomationPermissionId.WRITE_SETTINGS -> Settings.ACTION_MANAGE_WRITE_SETTINGS
+        AutomationPermissionId.EXACT_ALARMS ->
+            if (apiLevel >= Build.VERSION_CODES.S) Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
+            else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        AutomationPermissionId.ALL_FILES_STORAGE ->
+            if (apiLevel >= Build.VERSION_CODES.R) Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION
+            else Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+        AutomationPermissionId.DEVICE_ADMIN -> Settings.ACTION_SECURITY_SETTINGS
+        AutomationPermissionId.BIOMETRIC ->
+            if (apiLevel >= Build.VERSION_CODES.R) Settings.ACTION_BIOMETRIC_ENROLL
+            else Settings.ACTION_SECURITY_SETTINGS
+        AutomationPermissionId.SHIZUKU_BRIDGE -> Intent.ACTION_VIEW
+        AutomationPermissionId.WRITE_SECURE_SETTINGS -> Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS
+        AutomationPermissionId.ROOT_SHELL -> Intent.ACTION_VIEW
+        else -> Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+    }
+
     fun buildSettingsIntent(id: AutomationPermissionId, packageName: String): Intent {
         val pkgUri = Uri.parse("package:$packageName")
+        val action = resolveSettingsAction(id)
         return when (id) {
-            AutomationPermissionId.DEFAULT_HOME -> Intent(Settings.ACTION_HOME_SETTINGS)
-            AutomationPermissionId.DEFAULT_ASSISTANT -> Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)
             AutomationPermissionId.POST_NOTIFICATIONS,
             AutomationPermissionId.PROMOTED_LIVE_UPDATES,
-            -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-            AutomationPermissionId.INSTALL_UNKNOWN_APPS ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkgUri)
-                else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
-            AutomationPermissionId.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            AutomationPermissionId.NOTIFICATION_LISTENER -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            AutomationPermissionId.UNRESTRICTED_BATTERY -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri)
-            AutomationPermissionId.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri)
-            AutomationPermissionId.DND_POLICY -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-            AutomationPermissionId.USAGE_STATS -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-            AutomationPermissionId.WRITE_SETTINGS -> Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, pkgUri)
-            AutomationPermissionId.EXACT_ALARMS ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkgUri)
-                else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
-            AutomationPermissionId.ALL_FILES_STORAGE ->
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkgUri)
-                else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
-            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri)
+            -> Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            AutomationPermissionId.INSTALL_UNKNOWN_APPS,
+            AutomationPermissionId.UNRESTRICTED_BATTERY,
+            AutomationPermissionId.OVERLAY,
+            AutomationPermissionId.WRITE_SETTINGS,
+            AutomationPermissionId.EXACT_ALARMS,
+            AutomationPermissionId.ALL_FILES_STORAGE,
+            -> Intent(action, pkgUri)
+            AutomationPermissionId.SHIZUKU_BRIDGE -> Intent(action, Uri.parse("https://shizuku.rikka.app/download/"))
+            AutomationPermissionId.ROOT_SHELL -> Intent(action, Uri.parse("https://github.com/topjohnwu/Magisk/releases"))
+            AutomationPermissionId.DEFAULT_HOME,
+            AutomationPermissionId.DEFAULT_ASSISTANT,
+            AutomationPermissionId.ACCESSIBILITY,
+            AutomationPermissionId.NOTIFICATION_LISTENER,
+            AutomationPermissionId.DND_POLICY,
+            AutomationPermissionId.USAGE_STATS,
+            AutomationPermissionId.DEVICE_ADMIN,
+            AutomationPermissionId.BIOMETRIC,
+            AutomationPermissionId.WRITE_SECURE_SETTINGS,
+            -> Intent(action)
+            else -> Intent(action, pkgUri)
         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 

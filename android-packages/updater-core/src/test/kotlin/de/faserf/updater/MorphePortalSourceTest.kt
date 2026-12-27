@@ -162,4 +162,37 @@ class MorphePortalSourceTest {
             MorphePortalSource.resolveRebuildUrls("https://host/api/v1/morphe-legacy"),
         )
     }
+
+    @Test
+    fun parseCatalogCapturesBuildSignatureAndFallsBackToMorpheSubpath() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """
+                {
+                  "apps": [
+                    {
+                      "name": "youtube",
+                      "package_name": "app.morphe.android.youtube",
+                      "version_name": "20.14.43",
+                      "sha256": "sha256:abcdef",
+                      "patch_version": "5.12.0",
+                      "url": "/download/yt.apk"
+                    }
+                  ]
+                }
+                """.trimIndent(),
+            ),
+        )
+        val base = server.url("").toString().trimEnd('/')
+        val res = source.fetchCatalog(base)
+        assertTrue(res.isSuccess)
+        assertEquals(2, server.requestCount)
+        assertEquals("/api/v1/catalog.json", server.takeRequest().path)
+        assertEquals("/api/v1/morphe/catalog.json", server.takeRequest().path)
+        val app = res.getOrThrow().apps.single()
+        assertEquals("5.12.0", app.buildSignature)
+        assertEquals("abcdef", app.sha256)
+        assertEquals("$base/download/yt.apk", app.downloadUrl)
+    }
 }

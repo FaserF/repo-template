@@ -74,6 +74,7 @@ quickjs-android = { module = "io.github.dokar3:quickjs-kt-android", version.ref 
 rhino = { module = "org.mozilla:rhino", version.ref = "rhino" }
 dadb = { module = "dev.mobile:dadb", version.ref = "dadb" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 markdown-renderer-m3 = { module = "com.mikepenz:multiplatform-markdown-renderer-m3", version.ref = "markdownRenderer" }
 junit = { module = "junit:junit", version.ref = "junit" }
 

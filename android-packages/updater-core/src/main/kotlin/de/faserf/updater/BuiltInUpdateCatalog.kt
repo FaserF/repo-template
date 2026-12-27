@@ -18,6 +18,8 @@ data class BuiltInUpdateSpec(
     val isSplitCapable: Boolean = false,
     val tvOnlyHint: Boolean = false,
     val canInstallWhenMissing: Boolean = false,
+    val showOnlyWhenInstalled: Boolean = false,
+    val storeSourceHint: CustomSourceType = CustomSourceType.APKMIRROR,
 )
 
 /**
@@ -37,6 +39,16 @@ object BuiltInUpdateCatalog {
     const val ID_EDEN = "eden"
     const val ID_ANTIGRAVITY = "antigravity"
     const val ID_SMARTTUBE = "smarttube"
+    const val ID_SHIZUKU = "shizuku"
+    const val ID_OBTAINIUM = "obtainium"
+    const val ID_DROIDIFY = "droidify"
+    const val ID_FDROID = "fdroid"
+    const val ID_NEWPIPE = "newpipe"
+    const val ID_HOME_ASSISTANT_APP = "home_assistant_app"
+    const val ID_JELLYFIN_ANDROID = "jellyfin_android"
+    const val ID_JELLYFIN_TV = "jellyfin_tv"
+    const val ID_TERMUX = "termux"
+    const val ID_TAILSCALE = "tailscale"
 
     const val PKG_PLAY_STORE = "com.android.vending"
     const val PKG_PLAY_SYSTEM = "com.google.android.modulemetadata"
@@ -127,7 +139,7 @@ object BuiltInUpdateCatalog {
             categoryId = UpdateCategoryIds.MORPHE,
             sourceLabel = "GitHub",
             sourceRef = "MorpheApp/MicroG-RE",
-            packageCandidates = listOf("app.revanced.android.gms", "app.morphe.android.gms"),
+            packageCandidates = listOf("app.morphe.android.gms", "app.revanced.android.gms", "com.mgoogle.android.gms"),
             canInstallWhenMissing = true,
         ),
         BuiltInUpdateSpec(
@@ -138,7 +150,7 @@ object BuiltInUpdateCatalog {
             categoryId = UpdateCategoryIds.MORPHE,
             sourceLabel = "GitHub",
             sourceRef = "MorpheApp/morphe-manager",
-            packageCandidates = listOf("app.morphe.manager"),
+            packageCandidates = listOf("app.morphe.manager", "app.morphe.manager.debug"),
             canInstallWhenMissing = true,
         ),
         BuiltInUpdateSpec(
@@ -182,6 +194,120 @@ object BuiltInUpdateCatalog {
             assetHint = "smarttube",
             tvOnlyHint = true,
             canInstallWhenMissing = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_SHIZUKU,
+            title = "Shizuku",
+            subtitle = "System API bridge for silent updates & automation",
+            kind = UpdateTargetKind.GITHUB_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "GitHub",
+            sourceRef = "RikkaApps/Shizuku",
+            packageCandidates = listOf("moe.shizuku.privileged.api", "moe.shizuku.manager"),
+            canInstallWhenMissing = true,
+            showOnlyWhenInstalled = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_OBTAINIUM,
+            title = "Obtainium",
+            subtitle = "Direct app update tracker",
+            kind = UpdateTargetKind.GITHUB_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "GitHub",
+            sourceRef = "ImranR98/Obtainium",
+            packageCandidates = listOf("dev.imranr.obtainium", "dev.imranr.obtainium.fdroid"),
+            showOnlyWhenInstalled = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_DROIDIFY,
+            title = "Droid-ify",
+            subtitle = "Material F-Droid client",
+            kind = UpdateTargetKind.GITHUB_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "GitHub",
+            sourceRef = "Droid-ify/client",
+            packageCandidates = listOf("com.looker.droidify"),
+            showOnlyWhenInstalled = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_FDROID,
+            title = "F-Droid",
+            subtitle = "FOSS Android app catalog",
+            kind = UpdateTargetKind.STORE_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "F-Droid",
+            sourceRef = "org.fdroid.fdroid",
+            packageCandidates = listOf("org.fdroid.fdroid"),
+            showOnlyWhenInstalled = true,
+            storeSourceHint = CustomSourceType.FDROID,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_NEWPIPE,
+            title = "NewPipe",
+            subtitle = "Lightweight open-source video player",
+            kind = UpdateTargetKind.GITHUB_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "GitHub",
+            sourceRef = "TeamNewPipe/NewPipe",
+            packageCandidates = listOf("org.schabi.newpipe"),
+            showOnlyWhenInstalled = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_HOME_ASSISTANT_APP,
+            title = "Home Assistant Companion",
+            subtitle = "Official Home Assistant Android app",
+            kind = UpdateTargetKind.GITHUB_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "GitHub",
+            sourceRef = "home-assistant/android",
+            packageCandidates = listOf("io.homeassistant.companion.android", "io.homeassistant.companion.android.minimal"),
+            showOnlyWhenInstalled = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_JELLYFIN_ANDROID,
+            title = "Jellyfin",
+            subtitle = "Jellyfin mobile client",
+            kind = UpdateTargetKind.GITHUB_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "GitHub",
+            sourceRef = "jellyfin/jellyfin-android",
+            packageCandidates = listOf("org.jellyfin.mobile"),
+            showOnlyWhenInstalled = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_JELLYFIN_TV,
+            title = "Jellyfin for Android TV",
+            subtitle = "Jellyfin TV client",
+            kind = UpdateTargetKind.GITHUB_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "GitHub",
+            sourceRef = "jellyfin/jellyfin-androidtv",
+            packageCandidates = listOf("org.jellyfin.androidtv"),
+            tvOnlyHint = true,
+            showOnlyWhenInstalled = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_TERMUX,
+            title = "Termux",
+            subtitle = "Android terminal emulator & Linux environment",
+            kind = UpdateTargetKind.GITHUB_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "GitHub",
+            sourceRef = "termux/termux-app",
+            packageCandidates = listOf("com.termux"),
+            showOnlyWhenInstalled = true,
+        ),
+        BuiltInUpdateSpec(
+            id = ID_TAILSCALE,
+            title = "Tailscale",
+            subtitle = "Mesh VPN client (F-Droid)",
+            kind = UpdateTargetKind.STORE_APP,
+            categoryId = UpdateCategoryIds.APPS,
+            sourceLabel = "F-Droid",
+            sourceRef = "com.tailscale.ipn",
+            packageCandidates = listOf("com.tailscale.ipn"),
+            showOnlyWhenInstalled = true,
+            storeSourceHint = CustomSourceType.FDROID,
         ),
     )
 

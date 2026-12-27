@@ -44,6 +44,7 @@ enum class AutomationPermissionId(
     val minApi: Int = 21,
     val formFactor: PermissionFormFactor = PermissionFormFactor.ALL,
     val isEssential: Boolean = false,
+    val isOptional: Boolean = false,
     val introducedInVersion: String = "0.1.0",
 ) {
     DEFAULT_HOME(
@@ -320,8 +321,9 @@ enum class AutomationPermissionId(
         strategy = AutoGrantStrategy.OS_SETTINGS,
         titleDe = "Geräteadministrator",
         whyNeededDe = "Ermöglicht sofortige Bildschirmsperre & Sicherheits-Trigger.",
-        howToGrantPhoneEn = "Open App info or Settings → Security → Device admin apps and activate Smart Home Launcher.",
-        howToGrantPhoneDe = "Öffne Einstellungen → Sicherheit → Geräte-Admin-Apps und aktiviere Smart Home Launcher.",
+        howToGrantPhoneEn = "Tap Grant Now to open the Android Device Admin activation dialog and tap 'Activate this device admin app'.",
+        howToGrantPhoneDe = "Tippe auf „Jetzt vergeben“, um den Android-Geräteadmin-Dialog direkt zu öffnen und auf „Diese Geräteadmin-App aktivieren“ zu tippen.",
+        isOptional = true,
         introducedInVersion = "0.1.0",
     ),
     TELEPHONY_CALL_SMS(
@@ -421,11 +423,12 @@ enum class AutomationPermissionId(
         strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
         titleDe = "Sichere Einstellungen schreiben",
         whyNeededDe = "Schaltet Private DNS, Nachtmodus, Animationsskalen & Secure-Keys.",
-        howToGrantPhoneEn = "Grant once via Shizuku or run the ADB command below from a PC / Termux.",
-        howToGrantPhoneDe = "Einmalig via Shizuku vergeben oder den ADB-Befehl unten per PC / Termux ausführen.",
+        howToGrantPhoneEn = "Tap Grant Now to auto-grant via Shizuku/Root/ADB, or copy and run the ADB command below from a PC / Termux.",
+        howToGrantPhoneDe = "Tippe auf „Jetzt vergeben“ für Auto-Vergabe per Shizuku/Root/ADB oder kopiere den ADB-Befehl unten für PC / Termux.",
         howToGrantTvEn = "Grant via Shizuku, Auto-Grant (Loopback ADB), or run the ADB command below.",
         howToGrantTvDe = "Per Shizuku, Auto-Grant (Loopback-ADB) oder über den ADB-Befehl unten vergeben.",
         adbCommandTemplate = "pm grant {pkg} android.permission.WRITE_SECURE_SETTINGS",
+        isOptional = true,
         introducedInVersion = "0.1.0",
     ),
     SHIZUKU_BRIDGE(
@@ -435,10 +438,11 @@ enum class AutomationPermissionId(
         strategy = AutoGrantStrategy.SHIZUKU_OR_ADB,
         titleDe = "Shizuku-Bridge",
         whyNeededDe = "Ermöglicht Silent-Updates & erweiterte Aktionen ohne Root auf Android 11–18.",
-        howToGrantPhoneEn = "Install and start Shizuku (via Wireless Debugging), then allow Smart Home Launcher inside Shizuku.",
-        howToGrantPhoneDe = "Installiere und starte Shizuku (via WLAN-Debugging) und erlaube Smart Home Launcher in Shizuku.",
+        howToGrantPhoneEn = "Tap Grant Now: if Shizuku is running, this requests permission directly; otherwise it opens Shizuku (start via Wireless Debugging) or its download page.",
+        howToGrantPhoneDe = "Tippe auf „Jetzt vergeben“: läuft Shizuku, wird die Freigabe direkt angefragt; sonst öffnet sich die Shizuku-App (via WLAN-Debugging starten) bzw. der Download.",
         howToGrantTvEn = "Start Shizuku via ADB/Wireless Debugging and authorize Smart Home Launcher.",
         howToGrantTvDe = "Starte Shizuku via ADB/WLAN-Debugging und autorisiere Smart Home Launcher.",
+        isOptional = true,
         introducedInVersion = "0.1.0",
     ),
     ROOT_SHELL(
@@ -448,10 +452,11 @@ enum class AutomationPermissionId(
         strategy = AutoGrantStrategy.ROOT,
         titleDe = "Root-Shell (su)",
         whyNeededDe = "Optionaler Fallback für Silent-Updates & Systembefehle auf gerooteten Geräten.",
-        howToGrantPhoneEn = "Optional: only needed if your device is rooted (Magisk / KernelSU / APatch). Grant superuser access when prompted.",
-        howToGrantPhoneDe = "Optional: nur auf gerooteten Geräten (Magisk / KernelSU / APatch) nötig.",
+        howToGrantPhoneEn = "Optional: only needed if your device is rooted (Magisk / KernelSU / APatch). Tap Grant Now to trigger the superuser prompt or open your root manager.",
+        howToGrantPhoneDe = "Optional: nur auf gerooteten Geräten (Magisk / KernelSU / APatch) nötig. Tippe auf „Jetzt vergeben“, um die Superuser-Anfrage oder den Root-Manager zu öffnen.",
         howToGrantTvEn = "Optional: only needed on rooted Android TV devices.",
-        howToGrantTvDe = "Optional: nur auf gerooteten Android-TV-Geräten nötig.",
+        howToGrantTvDe = "Optional: only needed on rooted Android TV devices.",
+        isOptional = true,
         introducedInVersion = "0.1.0",
     );
 

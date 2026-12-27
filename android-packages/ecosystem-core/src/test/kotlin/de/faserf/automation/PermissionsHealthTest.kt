@@ -62,4 +62,54 @@ class PermissionsHealthTest {
         assertTrue(cmds.any { it.contains("RECEIVE_SMS") })
         assertTrue(cmds.any { it.contains("MANAGE_EXTERNAL_STORAGE allow") })
     }
+
+    @Test
+    fun requiredHealthyIgnoresMissingOptionalPrivilegedPermissions() {
+        val snap = PermissionsHealthSnapshot(
+            items = listOf(
+                PermissionHealthItem(AutomationPermissionId.DEFAULT_HOME, granted = true),
+                PermissionHealthItem(AutomationPermissionId.DEVICE_ADMIN, granted = false),
+                PermissionHealthItem(AutomationPermissionId.SHIZUKU_BRIDGE, granted = false),
+                PermissionHealthItem(AutomationPermissionId.ROOT_SHELL, granted = false),
+                PermissionHealthItem(AutomationPermissionId.WRITE_SECURE_SETTINGS, granted = false),
+            ),
+            isFullFleet = false,
+        )
+        assertTrue(AutomationPermissionId.DEVICE_ADMIN.isOptional)
+        assertTrue(AutomationPermissionId.SHIZUKU_BRIDGE.isOptional)
+        assertTrue(AutomationPermissionId.ROOT_SHELL.isOptional)
+        assertTrue(AutomationPermissionId.WRITE_SECURE_SETTINGS.isOptional)
+        assertEquals(0, snap.requiredMissingCount)
+        assertEquals(4, snap.optionalMissingCount)
+        assertTrue(snap.requiredHealthy)
+        assertFalse(snap.allHealthy)
+    }
+
+    @Test
+    fun settingsIntentRoutesBiometricDeviceAdminAndPrivilegedTargets() {
+        assertEquals(
+            android.provider.Settings.ACTION_SECURITY_SETTINGS,
+            PermissionsHealthInspector.resolveSettingsAction(AutomationPermissionId.DEVICE_ADMIN, apiLevel = 35),
+        )
+        assertEquals(
+            android.provider.Settings.ACTION_BIOMETRIC_ENROLL,
+            PermissionsHealthInspector.resolveSettingsAction(AutomationPermissionId.BIOMETRIC, apiLevel = 35),
+        )
+        assertEquals(
+            android.provider.Settings.ACTION_SECURITY_SETTINGS,
+            PermissionsHealthInspector.resolveSettingsAction(AutomationPermissionId.BIOMETRIC, apiLevel = 29),
+        )
+        assertEquals(
+            android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+            PermissionsHealthInspector.resolveSettingsAction(AutomationPermissionId.WRITE_SECURE_SETTINGS, apiLevel = 35),
+        )
+        assertEquals(
+            android.content.Intent.ACTION_VIEW,
+            PermissionsHealthInspector.resolveSettingsAction(AutomationPermissionId.SHIZUKU_BRIDGE, apiLevel = 35),
+        )
+        assertEquals(
+            android.content.Intent.ACTION_VIEW,
+            PermissionsHealthInspector.resolveSettingsAction(AutomationPermissionId.ROOT_SHELL, apiLevel = 35),
+        )
+    }
 }

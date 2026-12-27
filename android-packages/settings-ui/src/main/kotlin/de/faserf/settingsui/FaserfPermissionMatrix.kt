@@ -96,6 +96,7 @@ fun FaserfPermissionMatrix(
         base.sortedWith(
             compareBy<PermissionHealthItem>(
                 { it.granted },
+                { it.id.isOptional },
                 { it.id !in newPermissionIds },
                 { !it.id.isEssential },
             ),
@@ -127,8 +128,11 @@ fun FaserfPermissionMatrix(
                         color = if (isTv) Color.White else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        if (snapshot.allHealthy) stringResource(R.string.perm_matrix_all_ready)
-                        else stringResource(R.string.perm_matrix_missing_hint),
+                        when {
+                            snapshot.allHealthy -> stringResource(R.string.perm_matrix_all_ready)
+                            snapshot.requiredHealthy -> stringResource(R.string.perm_matrix_optional_only_hint)
+                            else -> stringResource(R.string.perm_matrix_missing_hint)
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isTv) Color(0xFFCBD5E1) else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -173,7 +177,7 @@ fun FaserfPermissionMatrix(
 
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                val missingAll = snapshot.totalCount - snapshot.grantedCount
+                val missingAll = snapshot.requiredMissingCount
                 val labelAll = if (missingAll > 0) "${stringResource(R.string.perm_matrix_filter_all)} ($missingAll)"
                 else stringResource(R.string.perm_matrix_filter_all)
                 FilterChip(
@@ -184,7 +188,7 @@ fun FaserfPermissionMatrix(
                 )
             }
             items(presentCategories, key = { it.name }) { cat ->
-                val missing = snapshot.items.count { it.id.category == cat && !it.granted }
+                val missing = snapshot.items.count { it.id.category == cat && !it.granted && !it.id.isOptional }
                 val baseLabel = if (isDe) cat.labelDe else cat.label
                 FilterChip(
                     selected = selectedCategory == cat,
@@ -279,10 +283,20 @@ fun FaserfPermissionGuideCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val isOptionalMissing = !item.granted && item.id.isOptional
                 Icon(
-                    imageVector = if (item.granted) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                    imageVector = when {
+                        item.granted -> Icons.Rounded.CheckCircle
+                        isOptionalMissing -> Icons.Rounded.Info
+                        else -> Icons.Rounded.ErrorOutline
+                    },
                     contentDescription = null,
-                    tint = if (item.granted) Color(0xFF34D399) else if (isTv) Color(0xFFFCA5A5) else MaterialTheme.colorScheme.error,
+                    tint = when {
+                        item.granted -> Color(0xFF34D399)
+                        isOptionalMissing -> if (isTv) Color(0xFF94A3B8) else MaterialTheme.colorScheme.onSurfaceVariant
+                        isTv -> Color(0xFFFCA5A5)
+                        else -> MaterialTheme.colorScheme.error
+                    },
                     modifier = Modifier.size(22.dp),
                 )
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -295,6 +309,8 @@ fun FaserfPermissionGuideCard(
                             PermissionBadgePill(stringResource(R.string.perm_matrix_badge_new), Color(0xFF38BDF8))
                         } else if (item.id.isEssential && !item.granted) {
                             PermissionBadgePill(stringResource(R.string.perm_matrix_badge_essential), Color(0xFFFBBF24))
+                        } else if (isOptionalMissing) {
+                            PermissionBadgePill(stringResource(R.string.perm_matrix_badge_optional), Color(0xFF94A3B8))
                         }
                     }
                     if (why.isNotBlank()) {
@@ -316,8 +332,15 @@ fun FaserfPermissionGuideCard(
                             .background(Color(0x3338BDF8))
                             .let { if (isTv) it.faserfFocus(RoundedCornerShape(12.dp)) else it },
                     ) {
+                        val ctaLabel = when (item.id) {
+                            AutomationPermissionId.DEVICE_ADMIN -> if (isDe) "Admin aktivieren" else "Activate Admin"
+                            AutomationPermissionId.SHIZUKU_BRIDGE -> if (isDe) "Shizuku öffnen" else "Open Shizuku"
+                            AutomationPermissionId.ROOT_SHELL -> if (isDe) "Root prüfen" else "Check Root"
+                            AutomationPermissionId.WRITE_SECURE_SETTINGS -> if (isDe) "Per Shizuku/ADB" else "Auto-Grant / ADB"
+                            else -> stringResource(R.string.perm_matrix_grant_now)
+                        }
                         Text(
-                            stringResource(R.string.perm_matrix_grant_now),
+                            ctaLabel,
                             color = if (isTv) Color(0xFF7DD3FC) else MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,

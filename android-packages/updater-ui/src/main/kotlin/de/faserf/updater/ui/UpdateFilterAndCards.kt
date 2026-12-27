@@ -263,9 +263,11 @@ internal fun UpdateItemCard(
                 }
                 if (item.isInProgress()) {
                     IconButton(onClick = onCancel, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Icon(Icons.Rounded.Close, contentDescription = "Cancel") }
+                } else if (isUnavailable && item.canInstallWhenMissing && item.downloadUrl.isBlank() && item.manualFallbackUrl.isNotBlank()) {
+                    OutlinedButton(onClick = { onOpenManual(item.manualFallbackUrl) }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_store)) }
                 } else if (isUnavailable && item.canInstallWhenMissing && item.supportsRemoteTrigger) {
                     OutlinedButton(onClick = { onAction(null) }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_install_new)) }
-                } else if (item.challengeRequired && item.manualFallbackUrl.isNotBlank() && item.downloadUrl.isBlank()) {
+                } else if ((item.challengeRequired || item.hasUpdate) && item.manualFallbackUrl.isNotBlank() && item.downloadUrl.isBlank()) {
                     OutlinedButton(onClick = { onOpenManual(item.manualFallbackUrl) }, modifier = if (isTv) Modifier.faserfFocus(CircleShape) else Modifier) { Text(stringResource(R.string.update_action_store)) }
                 } else if (item.hasUpdate && item.supportsRemoteTrigger) {
                     Button(
