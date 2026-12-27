@@ -48,18 +48,6 @@ object FaserfSpatialTokens {
         elevationDp = 0f,
     )
 
-    // Default: zeroed tilt/sway, ambient mesh disabled
-    val Default = SpatialDepthSpec(
-        parallaxPhoneDp = 0f,
-        parallaxTvBgPx = 0f,
-        swayDeg = 0f,
-        coverTiltDeg = 0f,
-        focusTiltDeg = 0f,
-        shadowAlphaKey = 0f,
-        shadowAlphaAmbient = 0f,
-        elevationDp = 0f,
-    )
-
     val Subtle = SpatialDepthSpec(
         parallaxPhoneDp = 4f,
         parallaxTvBgPx = 10f,
@@ -88,9 +76,10 @@ object FaserfSpatialTokens {
         SpatialDepthMode.CINEMA -> Cinema
     }
 
-    /** Pure-JVM flatness guard returning an amplitude multiplier in [0f, 1f].
-     * Returns 0f (completely flat) for OFF, OLED, reduced-motion, night-clock, deep power save,
-     * or dim factors at/below DimFlatThreshold. Smoothly ramps down between DimRampStart and DimFlatThreshold.
+    /**
+     * Pure-JVM flatness guard returning an amplitude multiplier in `[0f, 1f]`.
+     * Returns `0f` (completely flat) for OFF, OLED, reduced-motion, night-clock, deep power save,
+     * or dim factors at/below [DimFlatThreshold]. Smoothly ramps down between [DimRampStart] and [DimFlatThreshold].
      */
     fun resolveEffectiveIntensity(
         mode: SpatialDepthMode,

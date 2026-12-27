@@ -178,8 +178,6 @@ abstract final class FaserfMotion {
   static const Duration previewFade = Duration(milliseconds: 220);
   static const Duration slow = Duration(milliseconds: 360);
   static const Duration l = Duration(milliseconds: 420);
-  static const Duration xl = Duration(milliseconds: 480);
-  static const Duration xxl = Duration(milliseconds: 540);
 }
 
 abstract final class FaserfRadius {
