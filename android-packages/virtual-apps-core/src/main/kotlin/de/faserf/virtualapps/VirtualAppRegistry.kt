@@ -459,7 +459,7 @@ object VirtualAppRegistry {
         return allSubApps.firstOrNull { it.pwaSubdomainSlug.equals(normalized, ignoreCase = true) }
     }
 
-    /** Returns the 13 Core Virtual Apps eligible for system `<activity-alias>` drawer icons. */
+    /** Returns the 14 Core Virtual Apps eligible for system `<activity-alias>` drawer icons. */
     fun coreAliasApps(): List<VirtualAppManifest> = allApps.filter { it.hasSystemAlias }
 
     fun findByDeepLink(uri: String?): VirtualAppManifest? {
