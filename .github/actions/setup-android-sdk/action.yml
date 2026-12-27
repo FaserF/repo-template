@@ -1,0 +1,40 @@
+name: Setup Android SDK Cache
+description: "Fix Linux SDK ownership, cache requested Android SDK packages, and install on cache miss"
+
+inputs:
+  packages:
+    description: "Space-separated sdkmanager package specs"
+    required: false
+    default: "'platforms;android-37.1' 'build-tools;37.0.0'"
+  cache_paths:
+    description: "Newline-separated paths to cache under ANDROID_SDK_ROOT"
+    required: true
+  cache_key:
+    description: "Cache key for actions/cache"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Fix Android SDK directory ownership (Linux)
+      shell: bash
+      run: |
+        if [ "$(uname -s)" = "Linux" ] && [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT" ]; then
+          sudo chown -R "$(id -u):$(id -g)" "$ANDROID_SDK_ROOT" || true
+        fi
+
+    - name: Cache Android SDK packages
+      id: sdk-cache
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ inputs.cache_paths }}
+        key: ${{ inputs.cache_key }}
+
+    - name: Install Android SDK packages
+      if: steps.sdk-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SDK_PACKAGES: ${{ inputs.packages }}
+      run: |
+        set -euo pipefail
+        eval "sdkmanager ${SDK_PACKAGES}"

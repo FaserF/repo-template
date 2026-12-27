@@ -1,0 +1,67 @@
+name: Reusable Docker Manifest Promote
+
+on:
+  workflow_call:
+    inputs:
+      images:
+        description: "Comma-separated container image repositories (e.g. ghcr.io/faserf/cevlon-hub)"
+        type: string
+        required: true
+      source_tag:
+        description: "Already-pushed source manifest tag to promote (e.g. sha-<commit>)"
+        type: string
+        required: true
+      target_tags:
+        description: "Comma-separated target tags to apply (e.g. 0.9.0,v0.9.0,latest)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  promote:
+    name: Promote Multi-Arch Manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Promote Source Manifest to Target Tags
+        env:
+          IMAGES: ${{ inputs.images }}
+          SOURCE_TAG: ${{ inputs.source_tag }}
+          TARGET_TAGS: ${{ inputs.target_tags }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra IMG_LIST <<< "$IMAGES"
+          IFS=',' read -ra TAG_LIST <<< "$TARGET_TAGS"
+          for raw_img in "${IMG_LIST[@]}"; do
+            img="$(echo "$raw_img" | xargs)"
+            [ -z "$img" ] && continue
+            SRC="${img}:${SOURCE_TAG}"
+            TAG_ARGS=()
+            FIRST_TARGET=""
+            for raw_tag in "${TAG_LIST[@]}"; do
+              tag="$(echo "$raw_tag" | xargs)"
+              [ -z "$tag" ] && continue
+              TAG_ARGS+=(-t "${img}:${tag}")
+              [ -z "$FIRST_TARGET" ] && FIRST_TARGET="${img}:${tag}"
+            done
+            if [ "${#TAG_ARGS[@]}" -eq 0 ]; then
+              echo "::error::No valid target_tags supplied for ${img}"
+              exit 1
+            fi
+            echo "Promoting ${SRC} -> ${TAG_ARGS[*]}"
+            docker buildx imagetools create "${TAG_ARGS[@]}" "$SRC"
+            docker buildx imagetools inspect "$FIRST_TARGET"
+          done

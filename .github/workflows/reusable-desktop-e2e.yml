@@ -297,6 +297,7 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO_TEMPLATE_PACKAGES_DIR: ${{ github.workspace }}/.repo-template/android-packages
+          REPO_TEMPLATE_DESKTOP_PACKAGES_DIR: ${{ github.workspace }}/.repo-template/desktop-packages
         run: |
           if [ -n "$DESKTOP_DIR" ]; then
             cd "$DESKTOP_DIR"
@@ -358,6 +359,7 @@ jobs:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO_TEMPLATE_PACKAGES_DIR: ${{ github.workspace }}/.repo-template/android-packages
+          REPO_TEMPLATE_DESKTOP_PACKAGES_DIR: ${{ github.workspace }}/.repo-template/desktop-packages
         run: |
           if [ -n "$DESKTOP_DIR" ]; then cd "$DESKTOP_DIR"; fi
           chmod +x ./gradlew
