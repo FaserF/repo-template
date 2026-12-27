@@ -138,7 +138,7 @@ class JellyfinUpdateProvider(
         PluginUpdateActionResult(
             ok = true,
             message = "Installed $pluginName $targetVer. Restart required.",
-            data = JSONObject().put("restart_required", true).put("restarted", restarted),
+            dataJson = JSONObject().put("restart_required", true).put("restarted", restarted).toString(),
         )
     }
 
@@ -311,7 +311,7 @@ class JellyfinUpdateProvider(
                     PluginUpdateActionResult(
                         ok = true,
                         message = "Restart requested for ${server.name}",
-                        data = JSONObject().put("restarted", true),
+                        dataJson = JSONObject().put("restarted", true).toString(),
                     )
                 } else {
                     PluginUpdateActionResult(ok = false, error = "Jellyfin restart failed (HTTP ${resp.code})")
