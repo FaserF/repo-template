@@ -7,6 +7,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -106,15 +107,16 @@ class JellyfinUpdateProviderTest {
         recordedPaths.clear()
         val res = provider.installUpdate(intro)
         assertTrue(res.ok)
-        assertTrue(res.data.optBoolean("restart_required"))
-        assertFalse(res.data.optBoolean("restarted"))
+        val resData = JSONObject(res.dataJson)
+        assertTrue(resData.optBoolean("restart_required"))
+        assertFalse(resData.optBoolean("restarted"))
         assertTrue(recordedPaths.any { it.startsWith("POST /Packages/Installed/Intro%20Skipper") })
         assertFalse(recordedPaths.any { it == "POST /System/Restart" })
 
         autoRestart = true
         val res2 = provider.installUpdate(intro, version = "0.1.10.0")
         assertTrue(res2.ok)
-        assertTrue(res2.data.optBoolean("restarted"))
+        assertTrue(JSONObject(res2.dataJson).optBoolean("restarted"))
         assertTrue(recordedPaths.any { it == "POST /System/Restart" })
 
         recordedPaths.clear()
