@@ -150,7 +150,8 @@ def _github_heading_slug(raw_heading: str) -> str:
     text = re.sub(r"<[^>]+>", "", text).strip().lower()
     # Strip punctuation/emojis while keeping word chars, spaces, hyphens, underscores
     cleaned = "".join(ch for ch in text if ch.isalnum() or ch in " -_")
-    return re.sub(r"\s+", "-", cleaned).strip()
+    # GitHub replaces each space with '-' without collapsing consecutive spaces
+    return cleaned.replace(" ", "-")
 
 
 def _collect_heading_anchors(raw_text: str) -> set[str]:
@@ -213,13 +214,15 @@ def _check_prose_lines(
             in_support_section = "support" in stripped.lower()
         if not clean.strip():
             continue
+        # Strip markdown link URLs so filenames/slugs are not flagged as prose hype/meta
+        prose = re.sub(r"\]\([^)]+\)", "]()", clean)
         # DOC001: German prose detection
-        if GERMAN_WORD_RE.search(clean):
+        if GERMAN_WORD_RE.search(prose):
             violations.append(
-                Violation(rel_path, idx, "DOC001", f"Non-English (German) word detected: {clean.strip()[:80]}")
+                Violation(rel_path, idx, "DOC001", f"Non-English (German) word detected: {prose.strip()[:80]}")
             )
         else:
-            words = re.findall(r"[a-zäöüß]+", clean.lower())
+            words = re.findall(r"[a-zäöüß]+", prose.lower())
             hits = {w for w in words if w in GERMAN_STOPWORDS}
             if len(hits) >= 3:
                 violations.append(
@@ -227,15 +230,15 @@ def _check_prose_lines(
                 )
         # DOC002: Meta / defensive disclaimers
         for label, pat in META_DISCLAIMER_PATTERNS:
-            if pat.search(clean):
+            if pat.search(prose):
                 violations.append(Violation(rel_path, idx, "DOC002", f"Forbidden {label}"))
         # DOC003: Hype / marketing exaggeration
         for label, pat in HYPE_ALL_PATTERNS:
-            if pat.search(clean):
+            if pat.search(prose):
                 violations.append(Violation(rel_path, idx, "DOC003", f"Forbidden {label}"))
         if tier == "user" and not seen_first_h2:
             for label, pat in HYPE_USER_INTRO_PATTERNS:
-                if pat.search(clean):
+                if pat.search(prose):
                     violations.append(Violation(rel_path, idx, "DOC003", f"Forbidden {label}"))
         # DOC004: Volatile hardcoded versions/counts in user-facing intro
         if tier == "user" and not seen_first_h2:
@@ -245,7 +248,7 @@ def _check_prose_lines(
         # DOC005: Developer/bot/implementation jargon in README.md
         if rel_path == "README.md":
             for label, pat in USER_TECH_JARGON_PATTERNS:
-                if pat.search(raw if label.startswith("bot commands") else clean):
+                if pat.search(raw if label.startswith("bot commands") else prose):
                     violations.append(Violation(rel_path, idx, "DOC005", label))
         # BADGE003: Enforce flat-square style in README.md outside Support buttons
         if rel_path == "README.md" and not in_support_section:
