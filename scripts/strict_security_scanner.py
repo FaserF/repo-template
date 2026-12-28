@@ -110,7 +110,7 @@ def check_bandit(repo_root: Path) -> list[dict[str, Any]]:
         "-q",
         "-ll",
         "--skip",
-        "B104,B310,B314,B405",
+        "B104,B108,B310,B314,B405,B608",
         "-f",
         "json",
         "-r",

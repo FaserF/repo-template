@@ -48,7 +48,7 @@ def _load_ha_yaml(path: Path) -> Any:
         return yaml.load(
             path.read_text(encoding="utf-8-sig"),
             Loader=_HaSafeLoader,
-        )
+        )  # nosec B506 - _HaSafeLoader subclasses yaml.SafeLoader
     except (OSError, yaml.YAMLError):
         return None
 

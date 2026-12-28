@@ -32,7 +32,7 @@ def compute_file_hashes(file_path: str | Path) -> dict[str, str]:
     """Compute streaming SHA-256, SHA-1, and MD5 digests for a file."""
     path = Path(file_path)
     sha256 = hashlib.sha256()
-    sha1 = hashlib.sha1()
+    sha1 = hashlib.sha1(usedforsecurity=False)
     md5 = hashlib.md5(usedforsecurity=False)
     with path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(65536), b""):
