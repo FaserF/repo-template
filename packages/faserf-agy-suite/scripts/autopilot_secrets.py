@@ -10,14 +10,22 @@ from typing import Any
 logger = logging.getLogger("faserf_agy_suite.autopilot_secrets")
 
 DEFAULT_SECRET_KEYS: tuple[str, ...] = (
+    "OMNIROUTE_API_KEY",
+    "GITHUB_TOKEN",
+    "MCPHUB_TOKEN",
+    "CEVLON_HUB_URL",
+    "CEVLON_MCP_TOKEN",
     "CEVLON_SCRUM_TOKEN",
     "SCRUM_WEBHOOK_TOKEN",
     "HUB_API_TOKEN",
-    "OMNIROUTE_API_KEY",
     "AEGISBOT_CONNECTOR_TOKEN",
     "AGY_VECTOR_PG_PASSWORD",
     "AGY_API_TOKEN",
 )
+_SECRET_ALIASES: dict[str, tuple[str, ...]] = {
+    "CEVLON_SCRUM_TOKEN": ("CEVLON_MCP_TOKEN",),
+    "HUB_API_TOKEN": ("CEVLON_MCP_TOKEN",),
+}
 
 
 def _extract_secret_map(raw_result: Any) -> dict[str, str]:
@@ -114,6 +122,11 @@ def bootstrap_infisical_secrets(
     resolved: list[str] = []
     for k in missing:
         val = secret_map.get(k)
+        if not val:
+            for alias in _SECRET_ALIASES.get(k, ()):
+                val = secret_map.get(alias)
+                if val:
+                    break
         if val:
             os.environ[k] = val
             resolved.append(k)

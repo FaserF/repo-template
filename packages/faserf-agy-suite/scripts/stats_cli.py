@@ -82,7 +82,8 @@ def format_table(stats: dict[str, Any], *, view: str = "all") -> str:
     ap = stats.get("autopilot") or {}
     if view in ("all", "autopilot") and (ap.get("total_events") or view == "autopilot"):
         aw, asa, aa, at, aq = ap.get("waves", {}), ap.get("sanity", {}), ap.get("actions", {}), ap.get("tokens", {}), ap.get("quota", {})
-        lines.append("─" * 72)
+        if view != "autopilot":
+            lines.append("─" * 72)
         lines.append(f"  Autopilot    {ap.get('efficiency_score', 0):3d}/100 ({ap.get('grade', 'N/A')})  {_bar(ap.get('efficiency_score', 0))}   Waves: {aw.get('completed', 0)} ok / {aw.get('failed', 0)} fail / {aw.get('skipped', 0)} skip")
         lines.append(f"    Sanity: {asa.get('approved', 0)} ok / {asa.get('rejected', 0)} rej (avg {asa.get('avg_score', 0.0):.2f}) | Deploy: {aa.get('dev_deploy_ok', 0)} ok / {aa.get('dev_deploy_fail', 0)} fail | Merge: {aa.get('automerged', 0)} | Prop: {aa.get('proposals_created', 0)} | RB: {aa.get('rollbacks', 0)}")
         lines.append(f"    Tokens: in {_fmt_tok(at.get('input_tokens', 0))} / out {_fmt_tok(at.get('output_tokens', 0))} / saved ~{_fmt_tok(at.get('saved_tokens', 0))} (${at.get('saved_usd', 0.0):.2f}) | Quota burn: {aq.get('total_burn_pct', 0.0):.1f}%")

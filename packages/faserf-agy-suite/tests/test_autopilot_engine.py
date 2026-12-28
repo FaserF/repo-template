@@ -314,3 +314,27 @@ def test_resolve_gh_binary_and_skip_disabled_and_pivot_continue(tmp_path: Path, 
         assert cont is not None and cont["decision"] == "continue"
         assert "AUTOPILOT PIVOT" in cont["reason"]
         assert "grill-me" in cont["reason"]
+
+
+def test_no_session_wipe_and_zero_wave_score_and_compact_skip(tmp_path: Path) -> None:
+    import autopilot_compact
+    import autopilot_telemetry
+
+    (tmp_path / ".git").mkdir()
+    with (
+        patch("autopilot_hooks.load_autopilot_session", return_value={"status": "active", "session_id": "ap_keep", "conversation_id": "conv-9"}),
+        patch("autopilot_hooks.start_autopilot") as mock_start,
+    ):
+        res = autopilot_hooks.handle_pre_invocation_autopilot("/autopilot 2h bugs", {"cwd": str(tmp_path), "conversationId": "conv-9"}, {"modules": {"autopilot": {"enabled": True}}})
+        assert res is None
+        mock_start.assert_not_called()
+
+    # Zero waves must NOT score 100/100 (A)
+    stats0 = autopilot_telemetry.compute_autopilot_stats([{"category": "autopilot", "action": "session_start", "ok": True, "status": "ok"}])
+    assert stats0["efficiency_score"] == 0 and stats0["grade"] == "N/A"
+
+    # Compact skipping recently modified conversation must set skipped=True
+    with patch("autopilot_compact.subprocess.run") as mock_run, patch("autopilot_compact.shutil.which", return_value="/usr/bin/agy"):
+        mock_run.return_value = type("CP", (), {"returncode": 0, "stdout": "No conversations to compact.\nSkipping 1 conversation(s) modified in the last 10m0s.\n", "stderr": ""})()
+        cres = autopilot_compact._run_cli_compact("conv-9", dry_run=False)
+        assert cres["ok"] is True and cres["skipped"] is True and cres["skip_reason"] == "recently_modified"
