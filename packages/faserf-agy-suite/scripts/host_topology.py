@@ -8,6 +8,7 @@ import logging
 import os
 import re
 import socket
+import tempfile
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -15,7 +16,15 @@ from typing import Any
 
 logger = logging.getLogger("faserf_agy_suite.host_topology")
 
-CACHE_PATH = Path("/tmp/agy_host_topology.json")
+
+def _default_cache_path() -> Path:
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR", "").strip()
+    base = Path(runtime_dir) if runtime_dir else Path(tempfile.gettempdir())
+    uid = os.getuid() if hasattr(os, "getuid") else 0
+    return base / f"agy_host_topology_{uid}.json"
+
+
+CACHE_PATH = _default_cache_path()
 CACHE_SCHEMA_VERSION = 2
 CACHE_TTL_S = 600
 _KEY_DESTINATIONS = (
