@@ -80,6 +80,10 @@ repos:
     type: ha-integration
     eco: ha
     language: Python
+  - name: ha-cevlon
+    type: ha-integration
+    eco: ha
+    language: Python
   - name: ha-chefkoch
     type: ha-integration
     eco: ha
