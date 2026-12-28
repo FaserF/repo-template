@@ -22,6 +22,33 @@ from faserf_ctl.protocol import ControlClient, ControlTransport
 from faserf_ctl.runner import run_flows
 from faserf_ctl.transports import AdbTransport, CevlonTransport, DesktopTransport
 
+_SENSITIVE_CLI_KEYS = frozenset({
+    "secret",
+    "token",
+    "password",
+    "passphrase",
+    "api_key",
+    "access_token",
+    "refresh_token",
+    "client_secret",
+    "authorization",
+})
+
+
+def _redact_cli_output(value: Any) -> Any:
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            kl = str(k).lower()
+            if kl in _SENSITIVE_CLI_KEYS and isinstance(v, str) and v:
+                out[k] = "[REDACTED]"
+            else:
+                out[k] = _redact_cli_output(v)
+        return out
+    if isinstance(value, list):
+        return [_redact_cli_output(item) for item in value]
+    return value
+
 
 def _parse_json_value(raw: str) -> Any:
     try:
@@ -218,7 +245,7 @@ async def _dispatch_cli(args: argparse.Namespace) -> int:
                 device_id=args.device_id,
                 out_path=Path(args.out),
             )
-        print(json.dumps(res, indent=2))
+        print(json.dumps(_redact_cli_output(res), indent=2))
         return 0 if res.get("ok") else 1
 
     if args.command == "coverage":

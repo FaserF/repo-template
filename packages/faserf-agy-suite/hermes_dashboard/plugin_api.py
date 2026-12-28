@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import logging
 import os
 import sys
 import time
@@ -31,8 +32,31 @@ from unified_approvals import ApprovalLedger  # noqa: E402
 from unified_quota import collect_quota_overview, rotate_best_account, set_relay_mode  # noqa: E402
 
 router = APIRouter()
+logger = logging.getLogger("faserf_agy_suite.plugin_api")
 _LEDGER: ApprovalLedger | None = None
 _SEEN_EVENT_IDS: dict[str, float] = {}
+_SAFE_ERROR_MAP = {
+    "approval_required": "approval_required",
+    "No wake_tool configured for this node.": "No wake_tool configured for this node.",
+}
+
+
+def _sanitize_api_result(result: dict[str, Any]) -> dict[str, Any]:
+    """Log raw upstream/exception errors server-side and return static safe messages."""
+    out = dict(result)
+    if out.get("error"):
+        raw_err = str(out["error"])
+        safe_err = _SAFE_ERROR_MAP.get(raw_err)
+        if safe_err is None:
+            logger.warning(
+                "API upstream error (node=%s, status=%s): %s",
+                out.get("node", "-"),
+                out.get("status_code", "-"),
+                raw_err,
+            )
+            safe_err = "Upstream request failed"
+        out["error"] = safe_err
+    return out
 
 
 def _get_ledger() -> ApprovalLedger:
@@ -102,7 +126,7 @@ async def get_quota() -> dict[str, Any]:
 async def post_quota_rotate(request: Request) -> dict[str, Any]:
     body = await request.json() if (await request.body()) else {}
     node = str(body.get("node") or "").strip() or None if isinstance(body, dict) else None
-    return rotate_best_account(node)
+    return _sanitize_api_result(rotate_best_account(node))
 
 
 @router.get("/relay")
@@ -124,7 +148,7 @@ async def post_relay(request: Request) -> dict[str, Any]:
 async def get_fleet() -> dict[str, Any]:
     return {
         "ok": True,
-        "agy_nodes": all_nodes_status(timeout=6.0),
+        "agy_nodes": [_sanitize_api_result(n) for n in all_nodes_status(timeout=6.0)],
         "pending_approvals": len(_get_ledger().list_pending()),
     }
 
@@ -133,15 +157,15 @@ async def get_fleet() -> dict[str, Any]:
 async def post_fleet_action(node: str, action: str) -> dict[str, Any]:
     act = action.strip().lower()
     if act == "wake":
-        return wake_node(node)
+        return _sanitize_api_result(wake_node(node))
     if act == "stop":
-        return stop_node(node)
+        return _sanitize_api_result(stop_node(node))
     if act == "resume":
-        return resume_session(node)
+        return _sanitize_api_result(resume_session(node))
     if act == "rotate":
-        return rotate_best_account(node)
+        return _sanitize_api_result(rotate_best_account(node))
     if act == "refresh":
-        return {"ok": True, "agy_nodes": all_nodes_status(timeout=6.0)}
+        return {"ok": True, "agy_nodes": [_sanitize_api_result(n) for n in all_nodes_status(timeout=6.0)]}
     raise HTTPException(status_code=400, detail=f"Unsupported fleet action: {act}")
 
 
@@ -162,7 +186,7 @@ async def post_resolve_approval(approval_id: str, request: Request) -> dict[str,
     item = ledger.get(approval_id)
     if not item:
         raise HTTPException(status_code=404, detail="Approval not found")
-    dispatch_res = dispatch_approval_resolution(item, decision, reply_text=reply_text)
+    dispatch_res = _sanitize_api_result(dispatch_approval_resolution(item, decision, reply_text=reply_text))
     resolved = ledger.resolve(approval_id, decision, actor, reply_text=reply_text)
     return {"ok": resolved is not None, "approval": resolved, "dispatch": dispatch_res}
 

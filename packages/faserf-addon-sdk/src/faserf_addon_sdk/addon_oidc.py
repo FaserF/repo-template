@@ -418,12 +418,13 @@ class SupervisorOidcAutoConfigurator:
         path = Path(cache_file)
         path.parent.mkdir(parents=True, exist_ok=True)
         payload_str = json.dumps(creds, indent=2)
-        if os.name != "nt":
-            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload_str)
-        else:
-            path.write_text(payload_str, encoding="utf-8")
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(payload_str)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            _LOGGER.debug("Could not tighten permissions on %s", path)
         return creds
 
     @staticmethod

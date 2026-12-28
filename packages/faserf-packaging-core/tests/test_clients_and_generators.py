@@ -344,7 +344,8 @@ def test_security_scanner_hashes_osv_and_virustotal(tmp_path: Path) -> None:
                     ]
                 }
             )
-        if (urlparse(url).hostname or "").lower().endswith("virustotal.com"):
+        vt_host = (urlparse(url).hostname or "").lower()
+        if vt_host == "virustotal.com" or vt_host.endswith(".virustotal.com"):
             return FakeResponse(
                 {"data": {"attributes": {"last_analysis_stats": {"malicious": 2, "suspicious": 0, "harmless": 60}}}}
             )

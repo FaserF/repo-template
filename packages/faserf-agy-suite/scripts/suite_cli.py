@@ -14,7 +14,6 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
 from auth_manager import (  # noqa: E402
-    get_service_token,
     oidc_pkce_login,
     redacted_status,
     set_service_credentials,
@@ -80,8 +79,37 @@ def _parse_scalar(raw: str) -> Any:
     return raw
 
 
+_SENSITIVE_JSON_KEYS = frozenset({
+    "secret",
+    "token",
+    "password",
+    "passphrase",
+    "api_key",
+    "access_token",
+    "refresh_token",
+    "client_secret",
+    "oidc_client_secret",
+    "authorization",
+    "pg_dsn",
+    "dsn",
+})
+
+
+def _redact_json(data: Any) -> Any:
+    if isinstance(data, dict):
+        return {
+            k: "[REDACTED]"
+            if str(k).lower() in _SENSITIVE_JSON_KEYS and isinstance(v, str) and v
+            else _redact_json(v)
+            for k, v in data.items()
+        }
+    if isinstance(data, list):
+        return [_redact_json(item) for item in data]
+    return data
+
+
 def _print_json(data: Any) -> None:
-    print(json.dumps(data, indent=2, ensure_ascii=False))
+    print(json.dumps(_redact_json(data), indent=2, ensure_ascii=False))
 
 
 def _relay_call(target: str, prompt: str, *, dry_run: bool = False) -> dict[str, Any]:
@@ -255,6 +283,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd in ("status", "health"):
         cfg = load_config()
         skills = list_skill_states()
+        auth_status = redacted_status()
+        services_status = auth_status.get("services") or {}
         _print_json(
             {
                 "plugin": "faserf-agy-suite",
@@ -264,9 +294,12 @@ def main(argv: list[str] | None = None) -> int:
                 "modules": cfg["modules"],
                 "skills": {"enabled": sum(skills.values()), "total": len(skills)},
                 "themes_active": len(list((plugin_root() / "themes").glob("*.json"))),
-                "auth": redacted_status(),
+                "auth": auth_status,
                 "ssh_hosts_count": len(discover_ssh_hosts()),
-                "tokens_present": {s: bool(get_service_token(s)) for s in ("mcphub", "omniroute", "paseo")},
+                "tokens_present": {
+                    s: bool((services_status.get(s) or {}).get("has_token"))
+                    for s in ("mcphub", "omniroute", "paseo")
+                },
             }
         )
         return 0

@@ -453,7 +453,7 @@ def main(argv: list[str] | None = None) -> int:
     log.info(
         "Quota source=%s billing_hit=%s decision=%s (%s)",
         quota.source,
-        billing_hit,
+        billing_hit is not None,
         decision.use_github_runners,
         decision.reason,
     )
