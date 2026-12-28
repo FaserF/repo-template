@@ -89,6 +89,7 @@ playwright-report/
 # Local AI agent skills (keep .agents/rules/ trackable)
 .agents/skills/
 .faserf-swarm/
+.quotanap/
 
 # CLI compaction raw outputs, backups & editor files
 *.raw

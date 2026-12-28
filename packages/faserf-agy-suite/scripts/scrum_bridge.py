@@ -15,6 +15,82 @@ from workspace_state import WORKSPACE_DIR
 logger = logging.getLogger("faserf_agy_suite.scrum_bridge")
 
 
+def _parse_mcp_scrum_result(result: Any) -> dict[str, Any]:
+    """Extract JSON dict from an MCPHub tools/call result envelope."""
+    if isinstance(result, dict):
+        if "ok" in result or "tasks" in result:
+            return result
+        content = result.get("content")
+        if isinstance(content, list):
+            for item in content:
+                if isinstance(item, dict) and item.get("type") == "text":
+                    raw = str(item.get("text") or "").strip()
+                    if raw:
+                        parsed = json.loads(raw)
+                        if isinstance(parsed, dict):
+                            return parsed
+    return {}
+
+
+def _has_mcphub_configured() -> bool:
+    from config_store import load_config
+
+    return bool(str(load_config().get("services", {}).get("mcphub_url") or "").strip())
+
+
+def _call_scrum_mcphub_fallback(
+    path: str,
+    *,
+    method: str = "GET",
+    payload: dict[str, Any] | None = None,
+    timeout: float = 12.0,
+) -> dict[str, Any] | None:
+    """Fallback to MCPHub agy-fleet Scrum tools when no direct AGY HTTP node is configured."""
+    if not _has_mcphub_configured():
+        return None
+    clean_path = "/" + path.strip("/")
+    verb = method.upper()
+    tool_name = ""
+    tool_args: dict[str, Any] = {}
+    if verb == "GET" and clean_path == "/api/scrum/state":
+        tool_name = "agy-fleet-fleet_scrum_list"
+    elif verb == "POST" and clean_path == "/api/scrum/tasks":
+        tool_name = "agy-fleet-fleet_scrum_create"
+        allowed = (
+            "title", "prompt", "repo_path", "repo_full_name", "priority",
+            "status", "executor", "skill_preset", "target_node", "dedup_key",
+        )
+        tool_args = {k: v for k, v in (payload or {}).items() if k in allowed and v not in (None, "")}
+    elif verb == "POST" and clean_path.startswith("/api/scrum/tasks/") and clean_path.endswith("/comments"):
+        parts = clean_path.split("/")
+        if len(parts) == 6 and parts[4]:
+            tool_name = "agy-fleet-fleet_scrum_comment"
+            body = payload or {}
+            tool_args = {
+                "task_id": parts[4],
+                "body": str(body.get("body") or ""),
+                "visibility": str(body.get("visibility") or "internal"),
+                "kind": str(body.get("kind") or "note"),
+                "author": str(body.get("author") or "suite"),
+            }
+    elif verb == "POST" and clean_path == "/api/scrum/github/sync":
+        tool_name = "agy-fleet-fleet_scrum_sync_github"
+    if not tool_name:
+        return None
+    try:
+        from mcphub_proxy import call_mcphub_tool
+
+        res = call_mcphub_tool(tool_name, tool_args, timeout_s=max(5, int(timeout)))
+        if not res.get("ok"):
+            logger.debug("MCPHub Scrum fallback %s failed: %s", tool_name, res.get("error"))
+            return None
+        parsed = _parse_mcp_scrum_result(res.get("result"))
+        return parsed if parsed else None
+    except (OSError, ValueError, RuntimeError) as exc:
+        logger.debug("MCPHub Scrum fallback %s error: %s", tool_name, exc)
+        return None
+
+
 def _call_scrum(
     path: str,
     *,
@@ -50,6 +126,10 @@ def _call_scrum(
     try:
         node_cfg = resolve_agy_node(node)
     except RuntimeError as exc:
+        if not node:
+            fallback = _call_scrum_mcphub_fallback(path, method=method, payload=payload, timeout=timeout)
+            if fallback is not None:
+                return fallback
         return {"ok": False, "error": str(exc)}
     return _http_json(node_cfg, path, method=method, payload=payload, timeout=timeout)
 
@@ -253,7 +333,7 @@ def scrum_sync_local_backlog(cwd: str | Path = ".", *, node: str | None = None) 
 
 def fetch_repo_active_scrum_context(cwd: str | Path = ".", *, timeout: float = 1.5) -> str:
     """Best-effort fast SessionStart summary of active Scrum tasks & latest Swarm Handoff."""
-    if not load_agy_nodes():
+    if not load_agy_nodes() and not _has_mcphub_configured():
         return ""
     res = scrum_list(timeout=timeout)
     if not res.get("ok") or not isinstance(res.get("tasks"), list):

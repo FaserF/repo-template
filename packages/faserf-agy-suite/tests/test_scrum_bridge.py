@@ -52,3 +52,39 @@ def test_scrum_sync_local_backlog(tmp_path: Path) -> None:
         assert res == {"ok": True, "synced": 1}
     saved = json.loads(bf.read_text(encoding="utf-8"))
     assert saved["items"][0]["scrum_task_id"] == "scr_abc123"
+
+
+def test_scrum_mcphub_fallback_when_no_agy_nodes() -> None:
+    seen: list[tuple[str, dict[str, Any]]] = []
+
+    def _fake_mcp(tool_name: str, arguments: dict[str, Any], *, timeout_s: int = 30) -> dict[str, Any]:
+        del timeout_s
+        seen.append((tool_name, arguments))
+        if tool_name == "agy-fleet-fleet_scrum_list":
+            payload = {"ok": True, "tasks": [{"task_id": "scr_m1", "status": "planned", "title": "MCP task", "repo_path": "/work/demo"}]}
+        else:
+            payload = {"ok": True, "task": {"task_id": "scr_m2"}}
+        return {"ok": True, "result": {"content": [{"type": "text", "text": json.dumps(payload)}]}}
+
+    with patch.object(sb, "resolve_agy_node", side_effect=RuntimeError("No AGY Headless nodes configured")), \
+         patch.object(sb, "load_agy_nodes", return_value=[]), \
+         patch.object(sb, "_has_mcphub_configured", return_value=True), \
+         patch("mcphub_proxy.call_mcphub_tool", side_effect=_fake_mcp):
+        listed = sb.scrum_list()
+        assert listed["ok"] is True and listed["tasks"][0]["task_id"] == "scr_m1"
+
+        created = sb.scrum_create({"title": "New", "prompt": "Do it", "kind": "proposal", "priority": "P1"})
+        assert created["ok"] is True
+        assert seen[-1][0] == "agy-fleet-fleet_scrum_create"
+        assert "kind" not in seen[-1][1] and seen[-1][1]["priority"] == "P1"
+
+        cmt = sb.scrum_comment("scr_m1", "hi", visibility="internal")
+        assert cmt["ok"] is True
+        assert seen[-1][0] == "agy-fleet-fleet_scrum_comment"
+
+        synced = sb.scrum_github_sync()
+        assert synced["ok"] is True
+        assert seen[-1][0] == "agy-fleet-fleet_scrum_sync_github"
+
+        ctx = sb.fetch_repo_active_scrum_context("/work/demo")
+        assert "scr_m1" in ctx
