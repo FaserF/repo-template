@@ -9,7 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from autopilot_compact import spawn_idle_compact
-from autopilot_config import is_autopilot_prompt, merged_autopilot_config
+from autopilot_config import (
+    is_autopilot_prompt,
+    merged_autopilot_config,
+    parse_autopilot_args,
+)
 from autopilot_engine import (
     _save_session,
     get_autopilot_status,
@@ -20,8 +24,26 @@ from autopilot_engine import (
     stop_autopilot,
     write_quotanap_handoff,
 )
+from autopilot_git_ci import resolve_gh_binary
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_hooks")
+
+
+_ALLOWED_BOOTSTRAP_SOURCES = frozenset({"env", "mcphub_infisical", "infisical_skipped", "mcphub_error"})
+
+
+def _format_bootstrap_tag(started: dict[str, Any], session: dict[str, Any]) -> str:
+    """Format allowlisted env-bootstrap metadata without forwarding raw dict fields."""
+    info = started.get("env_bootstrap") or session.get("env_bootstrap") or started.get("secrets") or {}
+    if not isinstance(info, dict):
+        return "Infisical=n/a resolved=0"
+    src = str(info.get("source") or "").strip()
+    safe_source = src if src in _ALLOWED_BOOTSTRAP_SOURCES else "n/a"
+    if "resolved_count" in info:
+        count = int(info.get("resolved_count") or 0)
+    else:
+        count = len(info.get("resolved_keys") or [])
+    return f"Infisical={safe_source} resolved={count}"
 
 
 def _extract_cwd(payload: dict[str, Any]) -> str:
@@ -69,12 +91,12 @@ def handle_pre_invocation_autopilot(
 
     cwd = _extract_cwd(payload)
     conv_id = str(payload.get("conversationId") or "").strip()
-    low = prompt.strip().lower()
+    spec = parse_autopilot_args(prompt, default_cfg=ap_cfg)
 
-    if " status" in low and len(low.split()) <= 2:
+    if spec["action"] == "status":
         st = get_autopilot_status(cwd)
         return "[AUTOPILOT STATUS] " + json.dumps(st, ensure_ascii=False)[:900]
-    if any(tok in low for tok in (" stop", " cancel")) and len(low.split()) <= 2:
+    if spec["action"] == "stop":
         res = stop_autopilot(cwd, reason="user_stopped")
         return f"[AUTOPILOT STOPPED] reason={res.get('reason')} ok={res.get('ok')}"
 
@@ -89,7 +111,7 @@ def handle_pre_invocation_autopilot(
                     _save_session(cwd, existing)
                 except OSError as exc:
                     logger.debug("Conversation ID backfill skipped: %s", exc)
-            if " resume" not in low:
+            if spec["action"] != "resume":
                 return None
 
     started = start_autopilot(cwd, prompt, conversation_id=conv_id)
@@ -97,11 +119,10 @@ def handle_pre_invocation_autopilot(
         return f"[AUTOPILOT] Failed to start: {started.get('error')}"
     session = started.get("session") or {}
     nw = started.get("next_wave") or {}
-    quota = started.get("quota") or {}
-    secrets = started.get("secrets") or {}
-    sec_line = f"Infisical={secrets.get('source')} resolved={len(secrets.get('resolved_keys') or [])}"
+    quota = started.get("quota") or session.get("last_quota") or {}
+    sec_line = _format_bootstrap_tag(started, session)
     if nw.get("action") == "execute_wave" and nw.get("wave"):
-        return f"[AUTOPILOT ACTIVE · {sec_line} · pgvector_hits={started.get('memory_hits', 0)}]\n" + _format_wave_directive(nw["wave"], session, quota)
+        return f"[AUTOPILOT ACTIVE · {sec_line} · pgvector_hits={started.get('memory_hits', session.get('memory_hits', 0))}]\n" + _format_wave_directive(nw["wave"], session, quota)
     return (
         f"[AUTOPILOT] Session `{session.get('session_id')}` initialized ({sec_line}, quota={quota.get('remaining_pct')}% "
         f"{quota.get('band')}, next_action={nw.get('action')}, reason={nw.get('reason')})."
@@ -177,17 +198,19 @@ def evaluate_autopilot_stop_continuation(
             ),
         }
 
-    nw = next_autopilot_wave(cwd)
+    nw = next_autopilot_wave(cwd, fast_hook=True)
     if nw.get("action") == "execute_wave" and nw.get("wave"):
         return {"decision": "continue", "reason": _format_wave_directive(nw["wave"], session, nw.get("quota") or {})}
     if nw.get("action") in ("idle_wait", "skip") and (now < deadline) and stagnation < stag_limit:
         rem_min = max(1, round((deadline - now) / 60.0))
+        gh_bin = resolve_gh_binary()
         return {
             "decision": "continue",
             "reason": (
                 f"[AUTOPILOT PIVOT · {rem_min}m remaining · reason={nw.get('reason')}] "
                 f"Do NOT idle or stop yet — think outside the box and find the next high-ROI improvement (edge-case bugs, security hardening, test coverage gaps, perf/DRY refactors, UX/a11y polish, or docs drift). "
-                f"Use `gh` CLI or GitHub MCP and isolated worktrees if the working tree has unrelated dirty files. "
+                f"Run `python3 packages/faserf-agy-suite/scripts/suite_cli.py autopilot next` inside this turn for full CI/Scrum/critic discovery. "
+                f"Use `{gh_bin}` for GitHub CLI and isolated worktrees if the working tree has unrelated dirty files. "
                 f"If genuinely ZERO high-ROI work remains, commit & push everything, call `suite_cli.py autopilot stop --reason no_roi_candidates_remaining`, report results, and offer `/grill-me`."
             ),
         }

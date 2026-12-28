@@ -13,11 +13,27 @@ from .keys import DEFAULT_REPO_PREFIXES
 
 logger = logging.getLogger("faserf_scrum_core.schema")
 
+__all__ = [
+    "DEFAULT_SCRUM_SETTINGS",
+    "EXTRA_COLUMNS",
+    "INTERNAL_ISSUE_SOURCES",
+    "PRIORITY_ORDER",
+    "VALID_STATUSES",
+    "DBCursorWrapper",
+    "init_mariadb_schema",
+    "init_sqlite_schema",
+    "is_internal_only_task",
+    "open_db_connection",
+]
+
+pymysql: Any = None
 try:
-    import pymysql
+    import pymysql as _pymysql
     import pymysql.cursors
+
+    pymysql = _pymysql
 except ImportError:  # pragma: no cover - optional dependency
-    pymysql = None  # type: ignore[assignment]
+    pymysql = None
 
 PRIORITY_ORDER: dict[str, int] = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
 
@@ -133,6 +149,31 @@ def is_internal_only_task(task: dict[str, Any]) -> bool:
     return src in INTERNAL_ISSUE_SOURCES and not has_gh_issue
 
 
+def _translate_placeholders_mariadb(sql: str) -> str:
+    """Replace unquoted `?` placeholders with `%s` while preserving literal `?` and `%`."""
+    out: list[str] = []
+    in_single = False
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if ch == "'":
+            out.append(ch)
+            if in_single and i + 1 < n and sql[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            in_single = not in_single
+        elif ch == "?" and not in_single:
+            out.append("%s")
+        elif ch == "%":
+            out.append("%%")
+        else:
+            out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 class DBCursorWrapper:
     """Normalizes `?` vs `%s` placeholders and dict row returns across SQLite and MariaDB."""
 
@@ -141,7 +182,7 @@ class DBCursorWrapper:
         self._cursor = cursor
 
     def execute(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> Any:
-        q = sql.replace("?", "%s") if self._backend == "mariadb" else sql
+        q = _translate_placeholders_mariadb(sql) if self._backend == "mariadb" else sql
         self._cursor.execute(q, tuple(params))
         return self._cursor
 
@@ -162,6 +203,8 @@ def open_db_connection(
     backend: str,
     sqlite_path: Path,
     mariadb_config: dict[str, Any] | None,
+    *,
+    write_tx: bool = False,
 ) -> Iterator[DBCursorWrapper]:
     """Open a transactional cursor wrapper against MariaDB or SQLite."""
     if backend == "mariadb" and mariadb_config is not None and pymysql is not None:
@@ -174,6 +217,9 @@ def open_db_connection(
             charset="utf8mb4",
             cursorclass=pymysql.cursors.DictCursor,
             autocommit=False,
+            connect_timeout=10,
+            read_timeout=15,
+            write_timeout=15,
         )
         try:
             cur = conn.cursor()
@@ -186,16 +232,25 @@ def open_db_connection(
             conn.close()
         return
 
-    conn_sq = sqlite3.connect(str(sqlite_path), timeout=15.0)
+    conn_sq = sqlite3.connect(str(sqlite_path), timeout=15.0, isolation_level=None if write_tx else "")
     conn_sq.row_factory = sqlite3.Row
     conn_sq.execute("PRAGMA journal_mode=WAL")
     conn_sq.execute("PRAGMA busy_timeout=15000")
     try:
+        if write_tx:
+            conn_sq.execute("BEGIN IMMEDIATE")
         cur_sq = conn_sq.cursor()
         yield DBCursorWrapper("sqlite", cur_sq)
-        conn_sq.commit()
+        if write_tx:
+            conn_sq.execute("COMMIT")
+        else:
+            conn_sq.commit()
     except Exception:
-        conn_sq.rollback()
+        if write_tx:
+            if conn_sq.in_transaction:
+                conn_sq.execute("ROLLBACK")
+        else:
+            conn_sq.rollback()
         raise
     finally:
         conn_sq.close()
@@ -316,6 +371,9 @@ def init_mariadb_schema(sqlite_path: Path, cfg: dict[str, Any]) -> None:
         password=cfg["password"],
         charset="utf8mb4",
         autocommit=True,
+        connect_timeout=10,
+        read_timeout=15,
+        write_timeout=15,
     )
     try:
         with conn.cursor() as cur:
@@ -342,7 +400,7 @@ def init_mariadb_schema(sqlite_path: Path, cfg: dict[str, Any]) -> None:
                 session_id VARCHAR(128) NULL,
                 thread_id VARCHAR(64) NULL,
                 prefilter_mode VARCHAR(32) NOT NULL DEFAULT 'auto',
-                error_summary TEXT NOT NULL,
+                error_summary TEXT NOT NULL DEFAULT '',
                 resume_after DOUBLE NULL,
                 created_at DOUBLE NOT NULL,
                 updated_at DOUBLE NOT NULL,
@@ -397,3 +455,12 @@ def init_mariadb_schema(sqlite_path: Path, cfg: dict[str, Any]) -> None:
             """
         )
         _ensure_columns(cur, "mariadb")
+        cur.execute(
+            "SELECT INDEX_NAME AS idx FROM information_schema.STATISTICS "
+            "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'scrum_tasks'"
+        )
+        existing_idx = {str(r.get("idx") or r.get("INDEX_NAME") or "").lower() for r in cur.fetchall()}
+        if "idx_scrum_issue_key" not in existing_idx:
+            cur.execute("CREATE INDEX idx_scrum_issue_key ON scrum_tasks(issue_key)")
+        if "idx_scrum_fingerprint" not in existing_idx:
+            cur.execute("CREATE INDEX idx_scrum_fingerprint ON scrum_tasks(fingerprint)")

@@ -292,11 +292,13 @@ class OpenIssuesCache:
                         "error": None,
                     }
             detail = redact(_http_error_summary(exc))
-            if entry is not None:
+            with self._lock:
+                cached = list(entry.issues) if entry is not None else None
+            if cached is not None:
                 return {
                     "ok": True,
                     "repo": clean_repo,
-                    "issues": list(entry.issues),
+                    "issues": cached,
                     "cached": True,
                     "error": detail,
                 }
@@ -309,11 +311,13 @@ class OpenIssuesCache:
             }
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
             detail = redact(str(exc))
-            if entry is not None:
+            with self._lock:
+                cached = list(entry.issues) if entry is not None else None
+            if cached is not None:
                 return {
                     "ok": True,
                     "repo": clean_repo,
-                    "issues": list(entry.issues),
+                    "issues": cached,
                     "cached": True,
                     "error": detail,
                 }

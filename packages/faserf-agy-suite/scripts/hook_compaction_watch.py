@@ -108,9 +108,13 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
     if gr.get("auto_compact_headless", True) and raw_cid:
         try:
             from autopilot_compact import spawn_idle_compact
+            from autopilot_engine import load_autopilot_session
 
+            watch_cwd = str(payload.get("cwd") or ".")
+            ap_session = load_autopilot_session(watch_cwd)
+            should_resume = bool(ap_session and ap_session.get("status") == "active")
             preserve = f"Preserve: active conversation {raw_cid}, transcript ~{active_kb} KB, resume via .faserf-swarm/ or .quotanap/handoff.json."
-            sp = spawn_idle_compact(raw_cid, preserve_text=preserve, resume_autopilot=False, cwd=str(payload.get("cwd") or "."))
+            sp = spawn_idle_compact(raw_cid, preserve_text=preserve, resume_autopilot=should_resume, cwd=watch_cwd)
             if sp.get("spawned"):
                 auto_note = " Autonomous idle-compact helper scheduled for agy-headless once this turn completes."
         except Exception as exc:
