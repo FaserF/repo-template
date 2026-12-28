@@ -40,10 +40,13 @@ def select_latest(entries: Iterable[RemoteEntry], spec: ProductSpec) -> Selected
     """Select the newest logical backup artifact matching `spec`."""
     all_entries = list(entries)
     if spec.mode == "file_pattern":
+        sidecar_suffixes = tuple(spec.sidecar_suffixes)
         files = [
             entry
             for entry in all_entries
-            if not entry.is_dir and fnmatch.fnmatchcase(entry.name, spec.pattern)
+            if not entry.is_dir
+            and fnmatch.fnmatchcase(entry.name, spec.pattern)
+            and not (sidecar_suffixes and entry.name.endswith(sidecar_suffixes))
         ]
         if not files:
             return None

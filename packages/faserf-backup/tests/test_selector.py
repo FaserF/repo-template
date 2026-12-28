@@ -54,3 +54,29 @@ def test_snapshot_dir_returns_all_files() -> None:
     assert artifact is not None
     assert artifact.total_bytes == 60
     assert [e.path for e in artifact.entries] == ["a.tar.gz", "sub/b.sha256"]
+
+
+def test_file_pattern_excludes_matching_sidecar_suffixes() -> None:
+    spec = ProductSpec(
+        name="cf",
+        source_subpath="integrations/cloudflare",
+        target_subpath="integrations/cloudflare",
+        mode="file_pattern",
+        pattern="verify_offload-*.json",
+        sidecar_suffixes=(".metadata.json",),
+    )
+    entries = [
+        RemoteEntry("verify_offload-20261227.json", "verify_offload-20261227.json", 94557, "2026-12-27T16:18:50Z", False),
+        RemoteEntry(
+            "verify_offload-20261227.json.metadata.json",
+            "verify_offload-20261227.json.metadata.json",
+            317,
+            "2026-12-27T16:18:50Z",
+            False,
+        ),
+    ]
+    artifact = select_latest(entries, spec)
+    assert artifact is not None
+    assert artifact.primary_name == "verify_offload-20261227.json"
+    assert artifact.entry_names == ("verify_offload-20261227.json", "verify_offload-20261227.json.metadata.json")
+    assert artifact.total_bytes == 94874
