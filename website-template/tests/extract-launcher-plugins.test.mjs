@@ -18,7 +18,7 @@ function createSyntheticLauncherFixture(sourceDir) {
     JSON.stringify({
       name: "Test Official Plugins",
       url: "https://github.com/example/launcher",
-      schema_version: "2.0",
+      schema_version: "2.1",
       audio_extensions_index: "audio-extensions/index.json",
       plugins: [
         { slug: "media-hub", name: "Media Hub", version: "2.0.0", path: "media-hub", kind: "hybrid", category: "media" },
@@ -28,7 +28,7 @@ function createSyntheticLauncherFixture(sourceDir) {
   );
   fs.writeFileSync(
     path.join(pluginsDir, "media-hub", "config.yaml"),
-    'slug: media-hub\nname: Media Hub\nversion: "2.0.0"\nschema_version: "2.0"\ndescription: Native media\nkind: hybrid\ncategory: media\nbuiltin: true\nremovable: true\ndefault_enabled: true\nplatforms:\n  - android_tv\n  - web\noptions:\n  enabled: true\nschema:\n  enabled: bool\nsecrets:\n  - token\n',
+    'slug: media-hub\nname: Media Hub\nversion: "2.0.0"\nschema_version: "2.1"\ndescription: Native media\nkind: hybrid\ncategory: media\nbuiltin: true\nremovable: true\ndefault_enabled: true\nplatforms:\n  - android_tv\n  - web\noptions:\n  enabled: true\nschema:\n  enabled: bool\nsecrets:\n  - token\n',
     "utf-8",
   );
   fs.writeFileSync(path.join(pluginsDir, "media-hub", "DOCS.md"), "# Media Hub\n\n## Usage\n\nUse `media-hub` cleanly.\n", "utf-8");
@@ -66,7 +66,7 @@ describe("extract-launcher-plugins v2.0 clean-slate", () => {
       assert.ok(!fs.existsSync(path.join(docsDest, "plugins", "media-hub.md")), "Duplicate docs/plugins/*.md must NOT be generated");
 
       const store = JSON.parse(fs.readFileSync(storeCatalogPath, "utf-8"));
-      assert.equal(store.schema_version, "2.0");
+      assert.equal(store.schema_version, "2.1");
       assert.equal(store.plugins.length, 1);
       assert.equal(store.audio_extensions.length, 1);
       assert.equal(store.examples.length, 1);

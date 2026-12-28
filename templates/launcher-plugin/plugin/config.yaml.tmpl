@@ -1,7 +1,7 @@
 slug: {{SLUG}}
 name: "{{NAME}}"
 version: "1.0.0"
-schema_version: "2.0"
+schema_version: "2.1"
 author: "{{AUTHOR}}"
 description: "{{DESCRIPTION}}"
 url: "{{REPO_URL}}"
@@ -9,6 +9,9 @@ builtin: false
 removable: true
 kind: {{KIND}}
 category: {{CATEGORY}}
+integration_type: virtual_app
+iot_class: local_push
+quality_scale: silver
 default_enabled: true
 availability: default_on
 core_protected: false
@@ -26,6 +29,12 @@ capabilities:
 permissions:
   - network
 allowed_domains: []
+entities:
+  - "sensor.{{SLUG}}_state: Active status and summary metadata for {{NAME}}"
+actions:
+  app.open: "Launch {{NAME}} on the active surface"
+events:
+  - "cevlon.plugin_updated"
 options:
   enabled: true
 schema:

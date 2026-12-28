@@ -7,10 +7,15 @@ import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPlatform
 
 /**
- * Pure-JVM Single Source of Truth for all 58 official SmartHome Launcher plugins
+ * Pure-JVM Single Source of Truth for all 64 official Cevlon plugins
  * shared across Android Phone, Android TV, Windows Desktop, and Mini-OS runtime hosts.
  */
 object OfficialPluginCatalog {
+    const val SLUG_BACKUP = "backup"
+    const val SLUG_DIAGNOSTICS = "diagnostics"
+    const val SLUG_UNIVERSAL_SEARCH = "universal-search"
+    const val SLUG_WALLPAPER_SCREENSAVER = "wallpaper-screensaver"
+    const val SLUG_THEMES = "themes"
     const val SLUG_MEDIA_HUB = "media-hub"
     const val SLUG_JELLYFIN = "jellyfin"
     const val SLUG_SEERR = "seerr"
@@ -150,6 +155,11 @@ object OfficialPluginCatalog {
         OfficialPluginSpec(SLUG_NOISE_JANITOR_DIGEST, "Noise Janitor & Digest", PluginKind.AUTONOMOUS_ASSISTANT, "wellbeing", engine = "js:$SLUG_NOISE_JANITOR_DIGEST"),
         OfficialPluginSpec(SLUG_OTP_PARCEL_EXTRACTOR, "OTP & Parcel Extractor", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", PHONE_WIN_WEB, engine = "js:$SLUG_OTP_PARCEL_EXTRACTOR"),
         OfficialPluginSpec(SLUG_SMART_REPLY_DRAFTER, "Smart Reply Drafter", PluginKind.AUTONOMOUS_ASSISTANT, "assistant", PHONE_WIN_WEB, engine = "js:$SLUG_SMART_REPLY_DRAFTER"),
+        OfficialPluginSpec(SLUG_BACKUP, "Backup & Restore", PluginKind.SYSTEM_FEATURE, "system", coreProtected = true),
+        OfficialPluginSpec(SLUG_DIAGNOSTICS, "Diagnostics & Repairs", PluginKind.SYSTEM_FEATURE, "system", coreProtected = true),
+        OfficialPluginSpec(SLUG_UNIVERSAL_SEARCH, "Universal Search", PluginKind.SYSTEM_FEATURE, "system"),
+        OfficialPluginSpec(SLUG_WALLPAPER_SCREENSAVER, "Wallpaper & Screensaver", PluginKind.SYSTEM_FEATURE, "personalization", TV_PHONE_WIN),
+        OfficialPluginSpec(SLUG_THEMES, "Themes & Palettes", PluginKind.SYSTEM_FEATURE, "personalization"),
     )
 
     val ALL_SLUGS: Set<String> = ALL.map { it.slug }.toSet()
@@ -161,7 +171,7 @@ object OfficialPluginCatalog {
             slug = spec.slug,
             name = spec.name,
             version = "1.0.0",
-            schemaVersion = "2.0",
+            schemaVersion = "2.1",
             builtin = true,
             removable = !spec.coreProtected,
             coreProtected = spec.coreProtected,
@@ -180,7 +190,7 @@ object OfficialPluginCatalog {
     fun normalizeManifest(manifest: PluginManifest): PluginManifest {
         val spec = BY_SLUG[manifest.slug] ?: return manifest.copy(facets = manifest.resolvedFacets())
         val isCore = spec.coreProtected || manifest.coreProtected
-        val resolvedDefault = if (manifest.schemaVersion == "2.0") manifest.defaultEnabled else spec.defaultEnabled
+        val resolvedDefault = if (manifest.schemaVersion == "2.1") manifest.defaultEnabled else spec.defaultEnabled
         return manifest.copy(
             builtin = true,
             coreProtected = isCore,

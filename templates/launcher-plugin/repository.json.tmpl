@@ -2,7 +2,7 @@
   "name": "{{NAME}} Plugin Repository",
   "url": "{{REPO_URL}}",
   "maintainer": "{{AUTHOR}}",
-  "schema_version": "2.0",
+  "schema_version": "2.1",
   "channels": [
     "stable"
   ],
@@ -16,6 +16,9 @@
       "engine": "js:{{SLUG}}",
       "kind": "{{KIND}}",
       "category": "{{CATEGORY}}",
+      "integration_type": "virtual_app",
+      "iot_class": "local_push",
+      "quality_scale": "silver",
       "platforms": [
         "android_tv",
         "android_phone",

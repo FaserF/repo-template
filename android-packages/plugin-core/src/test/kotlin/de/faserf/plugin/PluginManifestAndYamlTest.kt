@@ -13,7 +13,7 @@ class PluginManifestAndYamlTest {
             slug: jellyfin
             name: "Jellyfin & Emby"
             version: "1.0.0"
-            schema_version: "2.0"
+            schema_version: "2.1"
             author: FaserF
             description: Multi-server cinema & music playback
             builtin: true
@@ -87,7 +87,7 @@ class PluginManifestAndYamlTest {
               "name":"Official Plugins",
               "url":"https://github.com/FaserF/Cevlon",
               "maintainer":"FaserF",
-              "schema_version":"2.0",
+              "schema_version":"2.1",
               "channels":["stable","edge"],
               "audio_extensions_index":"audio-extensions/index.json",
               "plugins":[{"slug":"seerr","name":"Seerr","version":"1.0.0","builtin":true,"removable":false,"engine":"native:seerr","capabilities":["request_provider"]}]
@@ -117,7 +117,7 @@ class PluginManifestAndYamlTest {
             slug: ambilight-spatial
             name: "Ambilight Spatial"
             version: "2.0.0"
-            schema_version: "2.0"
+            schema_version: "2.1"
             default_enabled: false
             availability: opt_in
             platforms:

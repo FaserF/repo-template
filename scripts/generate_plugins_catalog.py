@@ -120,11 +120,11 @@ def render_catalog(plugins_dir: Path, output_path: Path | None = None) -> str:
     )
     total = sum(avail_counts.values())
     lines = [
-        "# Built-In Plugins Catalog (Schema v2.0)",
+        "# Built-In Plugins Catalog (Schema v2.1)",
         "",
         f"Generated deterministically from `plugins/repository.json` via `python3 scripts/generate-plugins-catalog.py`. "
         f"All **{total} official modular plugins** ({_format_counts(kind_counts, kind_order)}).",
-        f"Lifecycle split: **{avail_counts['core_os']} core OS** (`core_protected: true` or `removable: false`), "
+        f"Lifecycle split: **{avail_counts['core_os']} core OS / non-removable** (`core_protected: true` or `removable: false`), "
         f"**{avail_counts['default_on']} default-on**, and **{avail_counts['opt_in']} opt-in** (`availability: \"opt_in\"`).",
         "",
         "| Plugin | Slug | Kind | Availability | Platforms | Removable | Description |",

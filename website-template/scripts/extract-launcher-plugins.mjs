@@ -98,7 +98,15 @@ export function extractLauncherPlugins(sourceDir, _docsDest, publicDest, basePre
       kind: String(cfg.kind || entry.kind || "hybrid"),
       category: String(cfg.category || entry.category || "general"),
       engine: String(cfg.engine || entry.engine || "sandboxed:js"),
-      schema_version: "2.0",
+      schema_version: "2.1",
+      integration_type: String(cfg.integration_type || entry.integration_type || "service"),
+      iot_class: String(cfg.iot_class || entry.iot_class || "local_polling"),
+      quality_scale: String(cfg.quality_scale || entry.quality_scale || "silver"),
+      entities: Array.isArray(cfg.entities) ? cfg.entities.map(String) : [],
+      actions: cfg.actions && typeof cfg.actions === "object" && !Array.isArray(cfg.actions)
+        ? Object.entries(cfg.actions).map(([service, description]) => ({ service, description: String(description) }))
+        : [],
+      events: Array.isArray(cfg.events) ? cfg.events.map(String) : [],
       virtual_app_id: cfg.virtual_app_id ? String(cfg.virtual_app_id) : "",
       builtin,
       core_protected: Boolean(cfg.core_protected ?? entry.core_protected),
@@ -156,7 +164,7 @@ export function extractLauncherPlugins(sourceDir, _docsDest, publicDest, basePre
     fs.writeFileSync(
       storeOut,
       `${JSON.stringify({
-        schema_version: "2.0",
+        schema_version: "2.1",
         repo_url: repoUrl,
         site_url: siteUrl,
         app_scheme: appScheme,

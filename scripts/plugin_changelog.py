@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-SCHEMA_VERSION = "2.0"
+SCHEMA_VERSION = "2.1"
 __version__ = "12.4.2"
 DEFAULT_APP_SCHEME = "faserf-app"
 MAX_COMMITS = 15

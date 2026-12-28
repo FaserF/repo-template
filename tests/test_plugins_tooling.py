@@ -27,11 +27,14 @@ def test_scaffold_and_strict_v2_validation(tmp_path: Path) -> None:
     assert (repo_dir / ".github" / "workflows" / "validate-plugins.yml").is_file()
     assert vp.validate_plugins_dir(repo_dir / "plugins", validate_examples=False) == []
 
-    # v1.0 must be rejected cleanly (zero backwards compatibility)
+    # v1.0 and v2.0 must be rejected cleanly (zero backwards compatibility)
     cfg = plugin_dir / "config.yaml"
-    cfg.write_text(cfg.read_text(encoding="utf-8").replace('schema_version: "2.0"', 'schema_version: "1.0"'), encoding="utf-8")
+    cfg.write_text(cfg.read_text(encoding="utf-8").replace('schema_version: "2.1"', 'schema_version: "1.0"'), encoding="utf-8")
     errs = vp.validate_plugins_dir(repo_dir / "plugins", validate_examples=False)
-    assert any("v1.0 unsupported" in e for e in errs)
+    assert any("v1.0/v2.0 unsupported" in e for e in errs)
+    cfg.write_text(cfg.read_text(encoding="utf-8").replace('schema_version: "1.0"', 'schema_version: "2.0"'), encoding="utf-8")
+    errs_v2 = vp.validate_plugins_dir(repo_dir / "plugins", validate_examples=False)
+    assert any("v1.0/v2.0 unsupported" in e for e in errs_v2)
 
 
 def test_plugin_changelog_urls_and_cache(tmp_path: Path) -> None:
@@ -63,7 +66,7 @@ def test_plugin_changelog_urls_and_cache(tmp_path: Path) -> None:
         repo_dir,
         site_url="https://example.github.io/alpha-plugin",
     )
-    assert cache["schema_version"] == "2.0"
+    assert cache["schema_version"] == "2.1"
     assert "alpha-plugin" in cache["plugins"]
     (repo_dir / "plugins" / "changelog-cache.json").write_text(
         json.dumps(cache, indent=2) + "\n",

@@ -168,7 +168,7 @@ data class PluginManifest(
     val slug: String,
     val name: String,
     val version: String,
-    val schemaVersion: String = "2.0",
+    val schemaVersion: String = "2.1",
     val author: String = "",
     val description: String = "",
     val url: String = "",
@@ -194,6 +194,12 @@ data class PluginManifest(
     val platformCapabilities: Map<PluginPlatform, PluginPlatformMode> = emptyMap(),
     val companionRequirements: List<String> = emptyList(),
     val allowPrivateNetwork: Boolean = false,
+    val integrationType: String = "service",
+    val iotClass: String = "local_polling",
+    val qualityScale: String = "silver",
+    val entities: List<String> = emptyList(),
+    val actions: Map<String, String> = emptyMap(),
+    val events: List<String> = emptyList(),
 ) {
     /**
      * Returns true when this plugin declares explicit LAN/overlay network permission.
@@ -289,10 +295,16 @@ data class PluginManifest(
         })
         put("companion_requirements", JSONArray(companionRequirements))
         put("allow_private_network", requestsPrivateNetwork)
+        put("integration_type", integrationType)
+        put("iot_class", iotClass)
+        put("quality_scale", qualityScale)
+        put("entities", JSONArray(entities))
+        put("actions", JSONObject().apply { actions.forEach { (k, v) -> put(k, v) } })
+        put("events", JSONArray(events))
     }
 
     companion object {
-        val SUPPORTED_SCHEMA_VERSIONS: Set<String> = setOf("2.0")
+        val SUPPORTED_SCHEMA_VERSIONS: Set<String> = setOf("2.1")
 
         fun fromJson(obj: JSONObject): PluginManifest {
             val builtin = obj.optBoolean("builtin", false)
@@ -331,7 +343,7 @@ data class PluginManifest(
                 slug = obj.getString("slug"),
                 name = obj.optCleanString("name") ?: obj.getString("slug"),
                 version = obj.optCleanString("version") ?: "0.0.0",
-                schemaVersion = obj.optCleanString("schema_version") ?: "2.0",
+                schemaVersion = obj.optCleanString("schema_version") ?: "2.1",
                 author = obj.optCleanString("author").orEmpty(),
                 description = obj.optCleanString("description").orEmpty(),
                 url = obj.optCleanString("url").orEmpty(),
@@ -358,6 +370,16 @@ data class PluginManifest(
                 platformCapabilities = platformCapabilities,
                 companionRequirements = obj.optJSONArray("companion_requirements").toStringList(),
                 allowPrivateNetwork = obj.optBoolean("allow_private_network", false),
+                integrationType = obj.optCleanString("integration_type") ?: "service",
+                iotClass = obj.optCleanString("iot_class") ?: "local_polling",
+                qualityScale = obj.optCleanString("quality_scale") ?: "silver",
+                entities = obj.optJSONArray("entities").toStringList(),
+                actions = buildMap {
+                    obj.optJSONObject("actions")?.let { act ->
+                        for (k in act.keys()) act.optCleanString(k)?.let { put(k, it) }
+                    }
+                },
+                events = obj.optJSONArray("events").toStringList(),
             )
         }
     }
@@ -388,7 +410,7 @@ data class PluginRepositoryIndex(
     val name: String,
     val url: String,
     val maintainer: String = "",
-    val schemaVersion: String = "2.0",
+    val schemaVersion: String = "2.1",
     val channels: List<String> = listOf("stable"),
     val audioExtensionsIndex: String? = null,
     val plugins: List<PluginRepositoryEntry> = emptyList(),
@@ -421,78 +443,4 @@ data class PluginTranslations(
 ) {
     operator fun get(key: String): String? = strings[key]
     fun resolve(key: String, fallback: String = key): String = strings[key] ?: fallback
-}
-
-/**
- * Non-destructive AI personalization layer stored alongside a plugin's configuration.
- */
-data class PluginPersonalizationOverride(
-    val slug: String,
-    val titleOverride: String? = null,
-    val accentColorHex: String? = null,
-    val hiddenShelves: List<String> = emptyList(),
-    val shelfOrder: List<String> = emptyList(),
-    val customBadges: Map<String, String> = emptyMap(),
-    val customTokens: Map<String, String> = emptyMap(),
-    val notes: String? = null,
-    val updatedAtEpochMs: Long = 0L,
-) {
-    fun toJson(): JSONObject = JSONObject().apply {
-        put("slug", slug)
-        put("title_override", titleOverride)
-        put("accent_color_hex", accentColorHex)
-        put("hidden_shelves", JSONArray(hiddenShelves))
-        put("shelf_order", JSONArray(shelfOrder))
-        put("custom_badges", JSONObject(customBadges))
-        put("custom_tokens", JSONObject(customTokens))
-        put("notes", notes)
-        put("updated_at_epoch_ms", updatedAtEpochMs)
-    }
-
-    companion object {
-        fun fromJson(obj: JSONObject, fallbackSlug: String = ""): PluginPersonalizationOverride {
-            val hidden = obj.optJSONArray("hidden_shelves").toStringList()
-            val order = obj.optJSONArray("shelf_order").toStringList()
-            val badges = obj.optJSONObject("custom_badges").toStringMap()
-            val tokens = obj.optJSONObject("custom_tokens").toStringMap()
-            return PluginPersonalizationOverride(
-                slug = obj.optString("slug", "").trim().ifEmpty { fallbackSlug },
-                titleOverride = obj.optCleanString("title_override"),
-                accentColorHex = obj.optCleanString("accent_color_hex"),
-                hiddenShelves = hidden,
-                shelfOrder = order,
-                customBadges = badges,
-                customTokens = tokens,
-                notes = obj.optCleanString("notes"),
-                updatedAtEpochMs = obj.optLong("updated_at_epoch_ms", 0L),
-            )
-        }
-    }
-}
-
-internal fun JSONObject.optCleanString(key: String): String? {
-    if (!has(key) || isNull(key)) return null
-    return optString(key, "").trim().ifEmpty { null }
-}
-
-internal fun JSONArray?.toStringList(): List<String> {
-    if (this == null) return emptyList()
-    return buildList(length()) {
-        for (i in 0 until length()) {
-            if (!isNull(i)) {
-                val value = optString(i, "").trim()
-                if (value.isNotEmpty()) add(value)
-            }
-        }
-    }
-}
-
-internal fun JSONObject?.toStringMap(): Map<String, String> {
-    if (this == null) return emptyMap()
-    val out = LinkedHashMap<String, String>()
-    for (k in keys()) {
-        val v = optCleanString(k)
-        if (v != null) out[k] = v
-    }
-    return out
 }

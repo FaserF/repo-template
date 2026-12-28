@@ -17,7 +17,7 @@ class PluginProviderFacetsTest {
             slug: cinema-plus
             name: "Cinema Plus"
             version: "2.1.0"
-            schema_version: "2.0"
+            schema_version: "2.1"
             builtin: true
             removable: true
             core_protected: false
@@ -43,7 +43,7 @@ class PluginProviderFacetsTest {
         """.trimIndent()
 
         val manifest = PluginYamlParser.parseManifest(yaml)
-        assertEquals("2.0", manifest.schemaVersion)
+        assertEquals("2.1", manifest.schemaVersion)
         assertEquals(PluginKind.MEDIA_PROVIDER, manifest.kind)
         assertEquals(listOf(PluginPlatform.ANDROID_TV, PluginPlatform.ANDROID_PHONE), manifest.platforms)
         assertFalse(manifest.defaultEnabled)
@@ -82,7 +82,7 @@ class PluginProviderFacetsTest {
                 slug = "super-plugin",
                 name = "Super Plugin",
                 version = "2.0.0",
-                schemaVersion = "2.0",
+                schemaVersion = "2.1",
                 builtin = true,
                 removable = true,
                 kind = PluginKind.HYBRID,
@@ -184,7 +184,7 @@ class PluginProviderFacetsTest {
             slug = "js-demo",
             name = "JS Demo",
             version = "2.0.0",
-            schemaVersion = "2.0",
+            schemaVersion = "2.1",
             facets = listOf(
                 PluginFacetNames.VIRTUAL_APP,
                 PluginFacetNames.MEDIA_CATALOG,
