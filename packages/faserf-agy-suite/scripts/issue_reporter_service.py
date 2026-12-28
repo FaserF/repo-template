@@ -21,8 +21,12 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from auth_manager import load_auth, save_auth
-from config_store import load_config, suite_data_dir
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+from auth_manager import load_auth, save_auth  # noqa: E402
+from config_store import load_config, suite_data_dir  # noqa: E402
 
 _VENDOR_DIR = Path(__file__).resolve().parent / "vendor_shared"
 if str(_VENDOR_DIR) not in sys.path:

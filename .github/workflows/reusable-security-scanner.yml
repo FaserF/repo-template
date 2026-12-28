@@ -160,7 +160,7 @@ jobs:
             curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_private_data.py" -o /tmp/check_private_data.py
             PRIV_SCRIPT="/tmp/check_private_data.py"
           fi
-          python3 "$PRIV_SCRIPT" --diff HEAD~1..HEAD || true
+          python3 "$PRIV_SCRIPT" --base HEAD~1 || true
 
       - name: Execute Security Scanner & Remediation Engine
         if: steps.gate.outputs.should_run != 'false'
