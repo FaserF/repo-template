@@ -90,6 +90,59 @@ def _is_headless_active(conv_id: str) -> bool | None:
     return None
 
 
+def prune_compact_watch_dir(max_age_days: int = 7) -> int:
+    """Remove stale compact-watch files older than `max_age_days` days."""
+    d = _compact_dir()
+    cutoff = time.time() - (max(1, int(max_age_days)) * 86400)
+    removed = 0
+    for fpath in d.iterdir():
+        if not fpath.is_file():
+            continue
+        if fpath.suffix not in (".json", ".lock", ".txt", ".resume"):
+            continue
+        try:
+            if fpath.stat().st_mtime < cutoff:
+                fpath.unlink()
+                removed += 1
+        except OSError as exc:
+            logger.debug("Prune compact-watch skipped for %s: %s", fpath.name, exc)
+    return removed
+
+
+def _transcript_age_s(conv_id: str) -> float | None:
+    """Return age in seconds of `conv_id`'s transcript.jsonl, or None if missing."""
+    cid = str(conv_id or "").strip()
+    if not cid or "/" in cid or ".." in cid:
+        return None
+    tp = Path.home() / ".gemini" / "antigravity-cli" / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
+    try:
+        return max(0.0, time.time() - tp.stat().st_mtime) if tp.is_file() else None
+    except OSError:
+        return None
+
+
+def _run_headless_slash_compact(conv_id: str, cwd: str, preserve_text: str) -> dict[str, Any]:
+    """Trigger native `/compact` via local agy-headless `/api/sdk/run` endpoint."""
+    compact_prompt = f"/compact {preserve_text.strip()[:2400]}" if preserve_text.strip() else "/compact"
+    api_url = f"http://127.0.0.1:{_default_api_port()}/api/sdk/run"
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    tok = os.environ.get("AGY_API_TOKEN", "").strip()
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+    req = urllib.request.Request(
+        api_url,
+        data=json.dumps({"prompt": compact_prompt, "session_id": conv_id, "cwd": cwd}).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=25) as resp:
+            ok = 200 <= resp.status < 300
+            return {"ok": ok, "skipped": False, "method": "headless_slash_compact", "status_code": resp.status}
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return {"ok": False, "skipped": False, "method": "headless_slash_compact", "error": str(exc)[:180]}
+
+
 def _run_cli_compact(conv_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     agy_bin = shutil.which("agy") or shutil.which("agy-bin")
     if not agy_bin:
@@ -185,7 +238,27 @@ def compact_conversation_when_idle(
                         break
                     time.sleep(3.0)
             t0 = time.monotonic()
-            res = _run_cli_compact(conv_id, dry_run=dry_run)
+            res: dict[str, Any]
+            if not dry_run:
+                prune_compact_watch_dir(max_age_days=7)
+                slash_res = _run_headless_slash_compact(conv_id, cwd, preserve_text)
+                if slash_res.get("ok"):
+                    res = slash_res
+                else:
+                    age_s = _transcript_age_s(conv_id)
+                    if age_s is not None and age_s < 600.0:
+                        res = {
+                            "ok": True,
+                            "skipped": True,
+                            "skip_reason": "recently_modified_preflight",
+                            "method": "agy_cli",
+                            "age_s": round(age_s, 1),
+                            "headless_error": str(slash_res.get("error") or ""),
+                        }
+                    else:
+                        res = _run_cli_compact(conv_id, dry_run=False)
+            else:
+                res = _run_cli_compact(conv_id, dry_run=True)
             compact_ms = int((time.monotonic() - t0) * 1000)
             out: dict[str, Any] = {"ok": bool(res.get("ok")), "skipped": bool(res.get("skipped")), "conv_id": conv_id, "dry_run": dry_run, "compact": res, "elapsed_ms": compact_ms, "ts": int(time.time())}
             if not dry_run:
@@ -200,7 +273,7 @@ def compact_conversation_when_idle(
                         ok=bool(res.get("ok")),
                         backend=str(res.get("method") or "agy_cli"),
                         elapsed_ms=compact_ms,
-                        wasted_ms=0 if res.get("ok") and not res.get("skipped") else compact_ms,
+                        wasted_ms=0 if (res.get("ok") or res.get("skipped")) else compact_ms,
                         error_msg=str(res.get("skip_reason") or "") if res.get("skipped") else ("" if res.get("ok") else str(res.get("error") or res.get("stderr") or "")),
                     )
                 except Exception as exc:  # noqa: BLE001
@@ -244,6 +317,7 @@ def spawn_idle_compact(
         return {"ok": False, "error": "missing_conv_id"}
     if not (shutil.which("agy") or shutil.which("agy-bin")):
         return {"ok": False, "error": "agy_cli_unavailable"}
+    prune_compact_watch_dir(max_age_days=7)
     safe = _safe_conv(cid)
     preserve_file = _compact_dir() / f"{safe}.preserve.txt"
     if preserve_text:

@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Any
 
+from config_store import suite_data_dir
 from host_topology import detect_local_topology
 from unified_quota import collect_quota_overview, rotate_best_account
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_quota")
+_FLEET_CACHE_NAME = "fleet_quota_cache.json"
 
 
 def _parse_mcp_json(raw_result: Any) -> dict[str, Any]:
@@ -27,13 +30,79 @@ def _parse_mcp_json(raw_result: Any) -> dict[str, Any]:
     return {}
 
 
+def _persist_fleet_quota_cache(fleet_summary: dict[str, Any]) -> None:
+    """Persist normalized MCPHub fleet quota snapshot for offline/timeout fallback."""
+    accounts = fleet_summary.get("accounts") if isinstance(fleet_summary.get("accounts"), list) else []
+    if not accounts:
+        return
+    nodes = fleet_summary.get("nodes") if isinstance(fleet_summary.get("nodes"), list) else []
+    active_emails = {
+        str(n.get("active_account") or "").strip().lower()
+        for n in nodes
+        if isinstance(n, dict) and n.get("active_account")
+    }
+    norm_accounts: list[dict[str, Any]] = []
+    for a in accounts:
+        if not isinstance(a, dict):
+            continue
+        email = str(a.get("email") or "").strip()
+        if not email:
+            continue
+        norm_accounts.append({
+            "email": email,
+            "remaining_pct": a.get("gemini_5h_remaining_pct"),
+            "gemini_5h_remaining_pct": a.get("gemini_5h_remaining_pct"),
+            "weekly_remaining_pct": a.get("gemini_weekly_remaining_pct"),
+            "gemini_weekly_remaining_pct": a.get("gemini_weekly_remaining_pct"),
+            "is_active": email.lower() in active_emails,
+            "tos_blocked": not bool(a.get("tos_healthy", True)),
+            "tos_healthy": bool(a.get("tos_healthy", True)),
+            "quota_exhausted": bool(a.get("quota_exhausted", False)),
+            "used_on_nodes": list(a.get("used_on_nodes") or []),
+            "reset_5h_iso": a.get("reset_5h_iso"),
+            "reset_5h_minutes": a.get("reset_5h_minutes"),
+            "plan_tier": a.get("tier") or a.get("plan_tier"),
+        })
+    if not norm_accounts:
+        return
+    try:
+        cache_path = suite_data_dir() / _FLEET_CACHE_NAME
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {"ts": int(time.time()), "accounts": norm_accounts, "nodes": nodes}
+        tmp = cache_path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp.replace(cache_path)
+    except OSError as exc:
+        logger.debug("Fleet quota cache persist skipped: %s", exc)
+
+
+def _read_fleet_quota_cache(max_age_s: int = 1800) -> dict[str, Any]:
+    """Read cached MCPHub fleet quota snapshot when within `max_age_s`."""
+    try:
+        cache_path = suite_data_dir() / _FLEET_CACHE_NAME
+        if not cache_path.is_file():
+            return {}
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            return {}
+        if time.time() - float(data.get("ts") or 0) > max_age_s:
+            return {}
+        return data if isinstance(data.get("accounts"), list) and data["accounts"] else {}
+    except (OSError, ValueError, TypeError) as exc:
+        logger.debug("Fleet quota cache read skipped: %s", exc)
+        return {}
+
+
 def _fetch_fleet_quota_summary(timeout_s: float = 5.0) -> dict[str, Any]:
     try:
         from mcphub_proxy import call_mcphub_tool
 
         res = call_mcphub_tool("agy-fleet-agy_fleet_quota_summary", {}, timeout_s=int(max(1.0, timeout_s)))
         if res.get("ok"):
-            return _parse_mcp_json(res.get("result"))
+            parsed = _parse_mcp_json(res.get("result"))
+            if parsed:
+                _persist_fleet_quota_cache(parsed)
+            return parsed
     except (OSError, ValueError, RuntimeError) as exc:
         logger.debug("MCPHub agy-fleet quota summary skipped: %s", exc)
     return {}
@@ -132,16 +201,22 @@ def evaluate_quota_envelope(
 ) -> dict[str, Any]:
     """Evaluate active Ultra quota envelope across local cache + MCPHub agy-fleet."""
     topo = detect_local_topology()
-    node = self_node or str(topo.get("self_node") or topo.get("node") or "")
+    node = self_node or str(topo.get("agy_node") or topo.get("self_node") or topo.get("node") or "")
     fleet = fleet_summary if fleet_summary is not None else _fetch_fleet_quota_summary(timeout_s=timeout_s)
     local = local_overview if local_overview is not None else collect_quota_overview(timeout=min(4.0, timeout_s))
 
     floor = max(0.5, min(15.0, float(burn_floor_pct)))
+    used_fleet_cache = False
+    if not fleet and not local.get("accounts"):
+        cached_fleet = _read_fleet_quota_cache()
+        if cached_fleet:
+            fleet = cached_fleet
+            used_fleet_cache = True
     active_acct, ready_accounts = _extract_active_node_info(fleet, node) if fleet else (None, [])
     if active_acct is not None:
         rem_pct: float | None = active_acct["remaining_pct"]
         exhausted, reset_iso, reset_min, plan_tier = bool(active_acct["quota_exhausted"]), active_acct.get("reset_5h_iso"), active_acct.get("reset_5h_minutes"), active_acct.get("plan_tier")
-        source, active_email = "agy_fleet_mcphub", active_acct["email"]
+        source, active_email = ("fleet_quota_cache" if used_fleet_cache else "agy_fleet_mcphub"), active_acct["email"]
     else:
         rem_pct = local.get("lowest_active_pct")
         if rem_pct is None:
