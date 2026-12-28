@@ -139,6 +139,16 @@ class ETagReleaseCache:
             return age < self.force_cooldown_seconds
         return age < self.ttl_seconds
 
+    def is_rate_limited(self, url: str, *, now: float | None = None) -> bool:
+        """Return True when ``url`` is currently in a 403/429 rate-limit backoff window."""
+        ts = time.time() if now is None else now
+        entry = self.get_entry(url)
+        return bool(
+            entry
+            and entry.get("last_status") in (403, 429)
+            and float(entry.get("next_allowed_at") or 0.0) > ts
+        )
+
     def _store(self, url: str, data: Any, etag: str, now: float) -> None:
         with self._lock:
             self._entries[url] = {
@@ -151,12 +161,14 @@ class ETagReleaseCache:
             self._save()
 
     def _record_backoff(
-        self, url: str, wait_seconds: float, now: float, *, step: int
+        self, url: str, wait_seconds: float, now: float, *, step: int, status: int = 0
     ) -> None:
         with self._lock:
             cur = self._entries.setdefault(url, {})
             cur["next_allowed_at"] = now + wait_seconds
             cur["backoff_step"] = step
+            if status:
+                cur["last_status"] = status
             self._save()
 
     def _touch(self, url: str, now: float) -> None:
@@ -209,7 +221,7 @@ class ETagReleaseCache:
                     if status_code == 429 or rem in ("", "0"):
                         wait = _compute_rate_limit_wait(resp_headers, ts)
                         step = int((entry or {}).get("backoff_step") or 0)
-                        self._record_backoff(url, wait, ts, step=step)
+                        self._record_backoff(url, wait, ts, step=step, status=status_code)
                     if entry is not None and "data" in entry:
                         return entry["data"]
                     return None
@@ -218,7 +230,7 @@ class ETagReleaseCache:
                     wait = min(
                         _BACKOFF_BASE_SECONDS * (2 ** (step - 1)), _BACKOFF_MAX_SECONDS
                     )
-                    self._record_backoff(url, wait, ts, step=step)
+                    self._record_backoff(url, wait, ts, step=step, status=status_code)
                     if entry is not None and "data" in entry:
                         return entry["data"]
                     return None
@@ -237,7 +249,7 @@ class ETagReleaseCache:
                 if resp.status_code == 429 or rem in ("", "0"):
                     wait = _compute_rate_limit_wait(resp.headers, ts)
                     step = int((entry or {}).get("backoff_step") or 0)
-                    self._record_backoff(url, wait, ts, step=step)
+                    self._record_backoff(url, wait, ts, step=step, status=resp.status_code)
                 if entry is not None and "data" in entry:
                     return entry["data"]
                 return None
@@ -246,7 +258,7 @@ class ETagReleaseCache:
                 wait = min(
                     _BACKOFF_BASE_SECONDS * (2 ** (step - 1)), _BACKOFF_MAX_SECONDS
                 )
-                self._record_backoff(url, wait, ts, step=step)
+                self._record_backoff(url, wait, ts, step=step, status=resp.status_code)
                 if entry is not None and "data" in entry:
                     return entry["data"]
                 return None
