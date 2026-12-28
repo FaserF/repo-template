@@ -102,4 +102,27 @@
     <string name="hva_prompt_quotas">Check AGY quotas</string>
     <string name="hva_prompt_news">Summarize today’s news</string>
     <string name="hva_prompt_tasks">Show open tasks</string>
+    <string name="hva_dispatch_coding_task">Dispatch Coding Task (Paseo / Jules)</string>
+    <string name="hva_repo_optional">Repository (optional)</string>
+    <string name="hva_describe_task_hint">Describe task…</string>
+    <string name="hva_pr_ci">PR / CI</string>
+    <string name="hva_start_council_cycle">Start Council Cycle</string>
+    <string name="hva_council_topic_hint">Council topic…</string>
+    <string name="hva_start">Start</string>
+    <string name="hva_move">Move</string>
+    <string name="hva_run_now">Run Now</string>
+    <string name="hva_pause">Pause</string>
+    <string name="hva_confirm_action">Confirm action</string>
+    <string name="hva_confirm">Confirm</string>
+    <string name="hva_undo">Undo</string>
+    <string name="hva_copy">Copy</string>
+    <string name="hva_openwiki">OpenWiki</string>
+    <string name="hva_openwiki_kb">OpenWiki Knowledge Base</string>
+    <string name="hva_repo_slug_hint">Repository slug…</string>
+    <string name="hva_synthesize">Synthesize</string>
+    <string name="hva_save_to_memory">Save to Memory</string>
+    <string name="hva_receipt_ocr_classifier">Receipt OCR → Tax Classifier</string>
+    <string name="hva_paperless_doc_id_hint">Paperless doc ID…</string>
+    <string name="hva_classify">Classify</string>
+    <string name="hva_trading_sentinel_alerts">Trading Sentinel Alerts</string>
 </resources>

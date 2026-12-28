@@ -222,8 +222,8 @@ class WorkflowPermissionsTests(unittest.TestCase):
     def test_reusable_release_keeps_minimal_v6_compatible_permissions(self) -> None:
         required = _collect_required_permissions(WF_DIR / "reusable-release.yml")
         self.assertTrue(
-            set(required.keys()).issubset({"contents", "packages"}),
-            f"reusable-release.yml requires scopes beyond v6 compatibility: {required}",
+            set(required.keys()).issubset({"contents", "issues", "packages"}),
+            f"reusable-release.yml requires unexpected scopes: {required}",
         )
 
 

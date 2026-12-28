@@ -326,7 +326,7 @@
         "label": { "type": "string", "default": "Live Demo" },
         "mode": {
           "type": "string",
-          "enum": ["vite-spa", "ha-panel", "multi-device-launcher", "addons-store", "custom-dir"],
+          "enum": ["vite-spa", "ha-panel", "multi-device-launcher", "multi-device-studio", "addons-store", "custom-dir"],
           "default": "custom-dir"
         },
         "source_dir": { "type": "string" },
@@ -334,6 +334,12 @@
         "dist_subdir": { "type": "string" },
         "fixture_script": { "type": "string" },
         "fixture_file": { "type": "string" },
+        "data_file": { "type": "string" },
+        "wallpapers_dir": { "type": "string" },
+        "web_hub_dir": { "type": "string" },
+        "web_hub_build_cmd": { "type": "string" },
+        "logo": { "type": "string" },
+        "default_device": { "type": "string", "enum": ["tv", "phone", "web"] },
         "entry_tag": { "type": "string" },
         "routes": { "type": "array", "items": { "type": "string" } },
         "scenarios": { "type": "array", "items": { "type": "string" } },

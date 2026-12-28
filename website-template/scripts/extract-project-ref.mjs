@@ -191,7 +191,14 @@ export async function extractProjectReference({ sourceDir, docsDest, publicDest,
   const searchIndex = [];
   for (const r of extracted) {
     const url = `${basePrefix}/docs/${r.slug}/`.replace(/\/+/g, "/");
-    pages.push({ slug: r.slug, title: r.title, group: r.group, url, order: r.order });
+    pages.push({
+      slug: r.slug,
+      title: r.title,
+      ...(r.description ? { description: r.description } : {}),
+      group: r.group,
+      url,
+      order: r.order,
+    });
     searchIndex.push({
       title: r.title,
       group: r.group,

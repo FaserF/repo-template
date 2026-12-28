@@ -4,6 +4,7 @@ import DocsSearch from "./DocsSearch.astro";
 export interface DocPageItem {
   slug: string;
   title: string;
+  description?: string;
   group: string;
   url: string;
   order: number;
@@ -16,6 +17,7 @@ export interface Props {
 }
 
 const { basePrefix = "", pages = [], currentSlug } = Astro.props;
+const currentItem = pages.find((p) => p.slug === currentSlug);
 const groups = new Map<string, DocPageItem[]>();
 for (const p of pages) {
   if (!groups.has(p.group)) groups.set(p.group, []);
@@ -31,7 +33,16 @@ for (const p of pages) {
     aria-controls="wt-docs-sidebar-body"
     data-wt-sidebar-toggle
   >
-    Docs Menu
+    <span class="wt-docs-mobile-toggle__left">
+      <svg class="wt-docs-mobile-toggle__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+      </svg>
+      <span>Docs Navigation</span>
+      {currentItem && <span class="wt-docs-mobile-toggle__current">{currentItem.title}</span>}
+    </span>
+    <svg class="wt-docs-mobile-toggle__chevron" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    </svg>
   </button>
   <div class="wt-docs-sidebar-body" id="wt-docs-sidebar-body">
     <DocsSearch basePrefix={basePrefix} />

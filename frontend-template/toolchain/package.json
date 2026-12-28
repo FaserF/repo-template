@@ -1,6 +1,6 @@
 {
   "name": "@faserf/toolchain",
-  "version": "12.4.2",
+  "version": "12.5.1",
   "description": "Centralized Vite, Vitest, TypeScript, ESLint, Prettier, Lit, Tailwind, and bundle-size toolchain for @FaserF repositories",
   "license": "MIT",
   "type": "module",
@@ -54,7 +54,7 @@
     "@eslint/js": "10.0.1",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",
-    "@vitejs/plugin-react": "6.3.1",
+    "@vitejs/plugin-react": "6.4.0",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
     "globals": "17.15.1",
@@ -64,12 +64,12 @@
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "typescript-eslint": "8.76.0",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vite-plugin-compression2": "2.5.4",
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "@faserf/ha-ui": "^12.4.2"
+    "@faserf/ha-ui": "^12.5.1"
   },
   "peerDependenciesMeta": {
     "@faserf/ha-ui": {

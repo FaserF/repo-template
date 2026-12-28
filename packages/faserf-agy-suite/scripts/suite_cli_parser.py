@@ -14,6 +14,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("health", help="Alias for status")
     sub.add_parser("doctor", help="Run live connectivity checks across all backends")
     sub.add_parser("statusline", help="Compact 1-line status bar for agy CLI settings.json")
+    sub.add_parser("autopilot", help="Autonomous multi-hour /autopilot & /quota-burn engine")
+    sub.add_parser("stats", help="Unified token savings, efficiency & autopilot stats")
 
     fs_p = sub.add_parser("fswarm", help="Hybrid /fswarm orchestrator (native swarm + fleet)")
     fs_sub = fs_p.add_subparsers(dest="action", required=True)

@@ -1,5 +1,6 @@
 ---
 import type { StorePluginItem } from "../lib/storeTypes";
+import StorePluginHaMeta from "./StorePluginHaMeta.astro";
 
 export interface Props {
   basePrefix?: string;
@@ -71,6 +72,9 @@ const configFlowBadgeMd = plugin.my_ha_config_flow_url
             {plugin.is_fork && <span class="wt-store-badge">Fork</span>}
             {(plugin.stars || 0) > 0 && <span class="wt-store-badge">★ {plugin.stars}</span>}
             {!isHa && <span class="wt-store-badge">{plugin.kind}</span>}
+            {!isHa && plugin.integration_type && <span class="wt-store-badge">{plugin.integration_type}</span>}
+            {!isHa && plugin.iot_class && <span class="wt-store-badge">{plugin.iot_class}</span>}
+            {!isHa && plugin.quality_scale && <span class="wt-store-badge wt-store-badge--ok">{plugin.quality_scale}</span>}
           </div>
         </div>
       </div>
@@ -256,6 +260,7 @@ const configFlowBadgeMd = plugin.my_ha_config_flow_url
             </div>
           </div>
         )}
+        {!isHa && <StorePluginHaMeta plugin={plugin} />}
       </div>
 
       <div class="wt-store-panel" data-detail-panel="compat" hidden style="padding-top:1.1rem;">

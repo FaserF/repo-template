@@ -20,7 +20,7 @@ import shlex
 import sys
 import tempfile
 
-__version__ = "12.4.2"
+__version__ = "12.5.1"
 
 BUILTIN_DOCKER_ARGS = frozenset(
     {

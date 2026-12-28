@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.4.2"
+__version__ = "12.5.1"
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,11 @@ MONOREPO_SCOPES: tuple[PackageScope, ...] = (
         name="addon_sdk",
         prefixes=("packages/faserf-addon-sdk/",),
         version_files=("packages/faserf-addon-sdk/pyproject.toml",),
+    ),
+    PackageScope(
+        name="scrum_core",
+        prefixes=("packages/faserf-scrum-core/",),
+        version_files=("packages/faserf-scrum-core/pyproject.toml",),
     ),
     PackageScope(
         name="ai_core",

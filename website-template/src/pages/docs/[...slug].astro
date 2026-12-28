@@ -5,6 +5,7 @@ import DocsSidebar from "../../components/DocsSidebar.astro";
 import DocsEnhancements from "../../components/DocsEnhancements.astro";
 import { loadWebsiteConfig } from "../../lib/config";
 import "../../styles/docs.css";
+import "../../styles/docs-prose.css";
 import "../../styles/plugins.css";
 
 export async function getStaticPaths() {
@@ -29,6 +30,11 @@ const cfg = loadWebsiteConfig();
 const base = cfg.site.basePrefix || "";
 const pages = cfg.docs.pages || [];
 const currentSlug = entry.id.replace(/\/index$/i, "").toLowerCase();
+const currentIdx = pages.findIndex((p) => p.slug === currentSlug);
+const currentMeta = currentIdx >= 0 ? pages[currentIdx] : null;
+const prevPage = currentIdx > 0 ? pages[currentIdx - 1] : null;
+const nextPage = currentIdx >= 0 && currentIdx < pages.length - 1 ? pages[currentIdx + 1] : null;
+const docsHomeUrl = `${base}/docs/`.replace(/\/+/g, "/");
 ---
 
 <WebsiteLayout title={`${entry.data.title} · ${cfg.site.title}`} description={entry.data.description || cfg.site.description}>
@@ -36,8 +42,38 @@ const currentSlug = entry.id.replace(/\/index$/i, "").toLowerCase();
     <DocsSidebar basePrefix={base} pages={pages} currentSlug={currentSlug} />
 
     <article class="wt-docs-article" data-pagefind-body>
+      <nav class="wt-docs-breadcrumb" aria-label="Breadcrumb">
+        <a href={docsHomeUrl}>Docs</a>
+        {currentMeta?.group && (
+          <>
+            <span class="wt-docs-breadcrumb__sep" aria-hidden="true">/</span>
+            <span class="wt-docs-breadcrumb__group">{currentMeta.group}</span>
+          </>
+        )}
+        <span class="wt-docs-breadcrumb__sep" aria-hidden="true">/</span>
+        <span class="wt-docs-breadcrumb__current" aria-current="page">{entry.data.title}</span>
+      </nav>
       <h1>{entry.data.title}</h1>
+      {entry.data.description && <p class="wt-docs-lead">{entry.data.description}</p>}
       <Content />
+      {(prevPage || nextPage) && (
+        <nav class="wt-docs-pager" aria-label="Previous and next documentation pages">
+          {prevPage ? (
+            <a class="wt-docs-pager__link wt-docs-pager__link--prev" href={prevPage.url}>
+              <span class="wt-docs-pager__label">← Previous</span>
+              <span class="wt-docs-pager__title">{prevPage.title}</span>
+            </a>
+          ) : (
+            <span aria-hidden="true" />
+          )}
+          {nextPage && (
+            <a class="wt-docs-pager__link wt-docs-pager__link--next" href={nextPage.url}>
+              <span class="wt-docs-pager__label">Next →</span>
+              <span class="wt-docs-pager__title">{nextPage.title}</span>
+            </a>
+          )}
+        </nav>
+      )}
     </article>
 
     <aside class="wt-docs-toc" aria-label="On this page">

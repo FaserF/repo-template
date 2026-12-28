@@ -11,6 +11,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from autopilot_config import DEFAULT_AUTOPILOT_CONFIG
 from telegram_control_config import (
     DEFAULT_TELEGRAM_CONTROL,
     merge_telegram_control_config,
@@ -32,7 +33,7 @@ DEFAULT_OIDC_CLIENT_ID = "https://raw.githubusercontent.com/FaserF/repo-template
 
 RECOMMENDED_SKILLS: frozenset[str] = frozenset({
     "suite-settings", "vector-memory", "fleet", "delegate", "paseo", "a2a",
-    "offload", "omniroute", "relay", "fswarm", "swarm-review", "audit-docs",
+    "offload", "omniroute", "relay", "fswarm", "swarm-review", "autopilot", "quota-burn", "audit-docs",
     "project-setup", "simplify", "consolidate-memory", "ssh-remote",
     "prompt-playbooks", "repo-template-preflight", "quotanap",
     "python-quality", "security-and-guardrails",
@@ -40,7 +41,7 @@ RECOMMENDED_SKILLS: frozenset[str] = frozenset({
 
 ALL_KNOWN_SKILLS: tuple[str, ...] = (
     "suite-settings", "vector-memory", "fleet", "delegate", "paseo", "a2a",
-    "offload", "omniroute", "relay", "fswarm", "swarm-review", "audit-docs",
+    "offload", "omniroute", "relay", "fswarm", "swarm-review", "autopilot", "quota-burn", "audit-docs",
     "project-setup", "simplify", "consolidate-memory", "benchmark",
     "ssh-remote", "prompt-playbooks", "repo-template-preflight", "quotanap",
     "python-quality", "security-and-guardrails",
@@ -182,6 +183,7 @@ def default_config() -> dict[str, Any]:
                 "stop_gate_enabled": True,
                 "stop_gate_max_blocks": 2,
                 "compaction_watch_enabled": True,
+                "auto_compact_headless": True,
                 "compaction_threshold_kb": 550,
                 "compaction_cooldown_kb": 150,
                 "post_tool_audit_enabled": True,
@@ -216,6 +218,7 @@ def default_config() -> dict[str, Any]:
                 "skipped_version": "",
             },
             "telegram_control": copy.deepcopy(DEFAULT_TELEGRAM_CONTROL),
+            "autopilot": copy.deepcopy(DEFAULT_AUTOPILOT_CONFIG),
         },
         "services": {
             "mcphub_url": "",

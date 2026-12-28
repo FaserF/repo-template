@@ -50,7 +50,7 @@ jobs:
     name: Sentinel Dispatch Guard
     if: ${{ inputs.dispatch_mode == 'sentinel' }}
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Forward signed webhook to HA Sentinel (skip duplicate Actions run)
         env:
@@ -84,7 +84,7 @@ jobs:
     if: |
       inputs.dispatch_mode != 'sentinel' &&
       (
-        ((github.event_name == 'issues' || github.event_name == 'pull_request') && github.event.action == 'labeled' && (github.event.label.name == 'ai:ready' || github.event.label.name == 'openhands:ready')) ||
+        ((github.event_name == 'issues' || github.event_name == 'pull_request') && github.event.action == 'labeled' && github.event.label.name == 'status:ai-ready') ||
         (github.actor != 'faserf-hermes-agent[bot]' && !endsWith(github.actor, '[bot]') && !startsWith(github.actor, 'app/'))
       ) &&
       (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'pull_request' || github.event.workflow_run.head_branch == github.event.repository.default_branch) && !startsWith(github.event.workflow_run.head_branch, 'ai/') && !startsWith(github.event.workflow_run.head_branch, 'openhands/'))) &&
@@ -323,7 +323,7 @@ jobs:
             const targetNum = parseInt(process.env.TARGET_NUM || "0", 10);
             const status = process.env.RESOLVER_STATUS || "blocked";
             const summary = process.env.RESOLVER_SUMMARY || "See workflow logs for details.";
-            for (const lbl of ["ai:ready", "openhands:ready"]) {
+            for (const lbl of ["status:ai-ready", "status:in-progress"]) {
               try {
                 await github.rest.issues.removeLabel({
                   owner: context.repo.owner,
@@ -344,7 +344,7 @@ jobs:
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: targetNum,
-                  labels: ["ai:blocked"]
+                  labels: ["status:ai-blocked"]
                 });
               } catch (e) {}
             }

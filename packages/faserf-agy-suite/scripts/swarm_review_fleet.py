@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from pathlib import Path
@@ -140,8 +141,8 @@ def load_ledger(path: str | Path) -> dict[str, Any]:
             data.setdefault("repos", {})
             data.setdefault("prod_recommendations", [])
             return data
-    except (OSError, json.JSONDecodeError):
-        pass
+    except (OSError, json.JSONDecodeError) as exc:
+        logging.getLogger(__name__).debug("fleet ledger load skipped: %s", exc)
     return {"version": 1, "created_at": int(time.time()), "updated_at": int(time.time()), "title": "Fleet Swarm Review Ledger", "prod_recommendations": [], "repos": {}}
 
 

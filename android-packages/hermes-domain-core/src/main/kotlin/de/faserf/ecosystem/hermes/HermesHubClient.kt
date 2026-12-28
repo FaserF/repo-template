@@ -50,6 +50,8 @@ class HermesHubClient(
 ) {
     private val jsonMedia = "application/json".toMediaType()
 
+    fun isConfigured(): Boolean = baseUrlProvider().trim().isNotBlank()
+
     @Synchronized
     fun enqueueOffline(item: HermesCommandItem) {
         persistentOutbox.enqueue(item)

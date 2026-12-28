@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
-__version__ = "12.4.2"
+__version__ = "12.5.1"
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates" / "launcher-plugin"
 
 
@@ -89,6 +89,9 @@ def scaffold_plugin(
                     "engine": f"js:{slug}",
                     "kind": kind,
                     "category": category,
+                    "integration_type": "virtual_app" if kind == "virtual_app" else "service",
+                    "iot_class": "local_push",
+                    "quality_scale": "silver",
                     "platforms": ["android_tv", "android_phone", "windows", "web"],
                     "facets": [kind] if kind == "virtual_app" else ["connector_interface"],
                     "builtin": False,
@@ -106,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Scaffold a Plugin Standard v2.0 plugin or standalone repo.")
     parser.add_argument("slug")
     parser.add_argument("--name", required=True)
-    parser.add_argument("--description", default="Custom SmartHome Launcher plugin.")
+    parser.add_argument("--description", default="Custom Cevlon plugin.")
     parser.add_argument("--target-dir", type=Path, default=Path.cwd() / "plugins")
     parser.add_argument("--standalone-repo", action="store_true")
     parser.add_argument("--author", default="Community")

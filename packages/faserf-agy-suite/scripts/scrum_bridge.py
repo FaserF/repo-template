@@ -23,6 +23,30 @@ def _call_scrum(
     node: str | None = None,
     timeout: float = 12.0,
 ) -> dict[str, Any]:
+    import os
+    import urllib.error
+    import urllib.request
+
+    from config_store import load_config
+
+    cfg = load_config()
+    scrum_cfg = cfg.get("modules", {}).get("scrum") if isinstance(cfg.get("modules"), dict) else {}
+    cevlon_url = str(os.environ.get("CEVLON_SCRUM_URL") or (scrum_cfg or {}).get("cevlon_url") or "").strip().rstrip("/")
+    cevlon_tok = str(os.environ.get("CEVLON_SCRUM_TOKEN") or (scrum_cfg or {}).get("cevlon_token") or "").strip()
+    if cevlon_url and not node:
+        url = f"{cevlon_url}/{path.lstrip('/')}"
+        headers = {"Accept": "application/json", "Content-Type": "application/json"}
+        if cevlon_tok:
+            headers["Authorization"] = f"Bearer {cevlon_tok}"
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+        req = urllib.request.Request(url, data=data, headers=headers, method=method.upper())
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8")
+                return json.loads(raw) if raw.strip() else {"ok": True}
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            logger.debug("Cevlon Scrum Hub %s failed (%s); falling back to AGY node", path, exc)
+
     try:
         node_cfg = resolve_agy_node(node)
     except RuntimeError as exc:
@@ -136,6 +160,55 @@ def scrum_complete(
 def scrum_github_sync(node: str | None = None) -> dict[str, Any]:
     """Trigger bidirectional GitHub Projects v2 sync on the AGY Scrum node."""
     return _call_scrum("/api/scrum/github/sync", method="POST", node=node)
+
+
+def scrum_propose_epic(
+    title: str,
+    prompt: str,
+    *,
+    repo_full_name: str = "",
+    repo_path: str = "",
+    sanity_score: float = 0.80,
+    design_spec_md: str = "",
+    autopilot_session_id: str = "",
+    node: str | None = None,
+) -> dict[str, Any]:
+    """Create or update a planned complex-epic proposal on the Scrum Board."""
+    return scrum_create(
+        {
+            "title": str(title)[:180],
+            "prompt": str(prompt or title),
+            "repo_full_name": repo_full_name,
+            "repo_path": repo_path,
+            "kind": "proposal",
+            "status": "planned",
+            "priority": "P2",
+            "labels": ["proposal", "status:ai-ready"],
+            "complexity_tier": "complex_epic",
+            "sanity_score": float(sanity_score),
+            "design_spec_md": str(design_spec_md or ""),
+            "autopilot_session_id": str(autopilot_session_id or ""),
+            "source": "autopilot",
+        },
+        node=node,
+    )
+
+
+def scrum_approve_proposal(
+    task_id: str,
+    *,
+    reviewer: str = "user",
+    note: str = "",
+    dispatch: bool = True,
+    node: str | None = None,
+) -> dict[str, Any]:
+    """Approve a planned proposal/epic into the queued execution lane."""
+    return _call_scrum(
+        f"/api/scrum/tasks/{task_id}/approve",
+        method="POST",
+        payload={"reviewer": reviewer, "note": note, "dispatch": dispatch},
+        node=node,
+    )
 
 
 def scrum_sync_local_backlog(cwd: str | Path = ".", *, node: str | None = None) -> dict[str, Any]:

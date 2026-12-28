@@ -34,7 +34,7 @@ jobs:
     name: Sentinel Bot Dispatch Guard
     if: ${{ inputs.dispatch_mode == 'sentinel' }}
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Skip duplicate Hermes GitHub Actions bot run
         run: 'echo "::notice::dispatch_mode=sentinel: interactive commands are handled centrally by HA Sentinel + AGY Scrum."'
@@ -253,13 +253,13 @@ jobs:
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: issueNumber,
-                  labels: ["ai:ready"]
+                  labels: ["status:ai-ready"]
                 }).catch(() => null);
                 await github.rest.issues.createComment({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: issueNumber,
-                  body: `> 🐝 **Swarm Review Queued:** \`swarm-review.yml\` not yet present in this repo; applied \`ai:ready\` label for fallback solver.`
+                  body: `> 🐝 **Swarm Review Queued:** \`swarm-review.yml\` not yet present in this repo; applied \`status:ai-ready\` label for fallback solver.`
                 });
               }
               return;
@@ -302,7 +302,7 @@ jobs:
                     owner: context.repo.owner,
                     repo: context.repo.repo,
                     issue_number: issueNumber,
-                    labels: ["ai:ready"]
+                    labels: ["status:ai-ready"]
                   }).catch(() => null);
                 }
               }
@@ -334,7 +334,7 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issueNumber,
-                labels: ["ai-review-paused"]
+                labels: ["status:ai-blocked"]
               });
 
               await github.rest.issues.createComment({
@@ -366,7 +366,7 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issueNumber,
-                labels: ["ai:ready"]
+                labels: ["status:ai-ready", "documentation"]
               });
 
               await github.rest.issues.createComment({
@@ -404,13 +404,13 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issueNumber,
-                labels: ["hermes:escalate"]
+                labels: ["status:ai-blocked"]
               }).catch(() => null);
               await github.rest.issues.createComment({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issueNumber,
-                body: `> 🚀 **Escalated to Oracle Hermes / Dell Worker** by @${sender}. Label \`hermes:escalate\` applied.`
+                body: `> 🚀 **Escalated to Oracle Hermes / Dell Worker** by @${sender}. Label \`status:ai-blocked\` applied.`
               });
               return;
             }
@@ -421,7 +421,7 @@ jobs:
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: issueNumber,
-                  name: "ai-review-paused"
+                  name: "status:ai-blocked"
                 });
               } catch (e) {}
               try {

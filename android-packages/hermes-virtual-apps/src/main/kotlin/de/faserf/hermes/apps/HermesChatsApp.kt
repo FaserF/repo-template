@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,7 +107,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
     pendingDestructive?.let { (messageId, action) ->
         AlertDialog(
             onDismissRequest = { pendingDestructive = null },
-            title = { Text("Confirm action") },
+            title = { Text(stringResource(R.string.hva_confirm_action)) },
             text = { Text("Execute destructive action '${action.label}'?") },
             confirmButton = {
                 TextButton(
@@ -122,10 +124,10 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                             statusNote = if (resp != null) "✓ ${action.label}" else "✗ ${action.label}"
                         }
                     },
-                ) { Text("Confirm") }
+                ) { Text(stringResource(R.string.hva_confirm)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDestructive = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingDestructive = null }) { Text(stringResource(R.string.hva_cancel)) }
             },
         )
     }
@@ -237,7 +239,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                         statusNote = if (ok) "Rolled back receipt $rId" else "Rollback queued for $rId"
                                     }
                                 },
-                                label = { Text("Undo") },
+                                label = { Text(stringResource(R.string.hva_undo)) },
                             )
                         }
                     }
@@ -388,7 +390,7 @@ fun HermesChatsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     TextButton(onClick = {
                                         copy(msg.content)
                                         statusNote = "Copied message"
-                                    }) { Text("Copy") }
+                                    }) { Text(stringResource(R.string.hva_copy)) }
                                 }
                             }
                         }

@@ -1,5 +1,61 @@
 # Changelog
 
+## 12.5.1 (2026-12-28)
+
+### ✨ New Features
+
+- **agy-suite:** Add unified /autopilot telemetry, stats, and UI integration ([555ac54a](https://github.com/FaserF/repo-template/commit/555ac54a))
+- **search:** Centralize cross-platform search engine, HA Assist, context learning, Pixel AI & predictive peek ([49ce39cb](https://github.com/FaserF/repo-template/commit/49ce39cb))
+- **agy-suite,docs:** Add area deep-focus, security-guidance checks, CLI fix, and OSS docs ([a883e88e](https://github.com/FaserF/repo-template/commit/a883e88e))
+- **agy-suite,scrum-core:** Add /autopilot, /quota-burn, proposal approval, and headless auto-compact ([ce1e9e66](https://github.com/FaserF/repo-template/commit/ce1e9e66))
+- **website,astro-ui:** Centralize multi-device demo studio, dynamic docs, and mobile glass fixes ([6d6b6afa](https://github.com/FaserF/repo-template/commit/6d6b6afa))
+- **android,hub-core:** Centralize ambilight-core, faserf-common, video-engine, and faserf-hub-core ([6e3da7c6](https://github.com/FaserF/repo-template/commit/6e3da7c6))
+
+### 🐛 Bug Fixes
+
+- **tokens:** Regenerate ui-core tokens.generated.ts to resolve drift ([005d848f](https://github.com/FaserF/repo-template/commit/005d848f))
+- **agy-suite:** Stop session_start wipe loop, compact skip false-ok, 0-wave A score, and Infisical aliases ([afb10412](https://github.com/FaserF/repo-template/commit/afb10412))
+- **ci,i18n:** Pre-install sibling python deps and localize hermes-virtual-apps Compose strings ([4a92e20d](https://github.com/FaserF/repo-template/commit/4a92e20d))
+- **agy-suite:** Log skipped exceptions and use pytest.raises in orchestrator tests ([5288926e](https://github.com/FaserF/repo-template/commit/5288926e))
+- **agy-suite:** Skip python docstrings and self-scanners in security-guidance ([ecb98883](https://github.com/FaserF/repo-template/commit/ecb98883))
+- **agy-suite:** Resolve system gh, keep /autopilot pivoting until done, skip disabled dirs ([f77e322f](https://github.com/FaserF/repo-template/commit/f77e322f))
+- **ci,tests:** Resolve 12 pre-existing repo-template test failures and sync v12.5.0 tokens ([df95de64](https://github.com/FaserF/repo-template/commit/df95de64))
+
+### 🔧 Maintenance
+
+- **deps:** Update dependency types-python-dateutil to v2.9.0.20261223 ([#46](https://github.com/FaserF/repo-template/issues/46)) ([83523ee9](https://github.com/FaserF/repo-template/commit/83523ee9))
+- **deps:** Lock file maintenance ([#64](https://github.com/FaserF/repo-template/issues/64)) ([021b035c](https://github.com/FaserF/repo-template/commit/021b035c))
+- **deps:** Update dependency types-pyyaml to v6.0.12.20261226 ([#47](https://github.com/FaserF/repo-template/issues/47)) ([4fc7592f](https://github.com/FaserF/repo-template/commit/4fc7592f))
+- **deps:** Lock file maintenance ([#62](https://github.com/FaserF/repo-template/issues/62)) ([0ec1d8f6](https://github.com/FaserF/repo-template/commit/0ec1d8f6))
+
+## 12.5.0 (2026-12-28)
+
+### ✨ New Features
+
+- **android,addon-sdk:** Add profiles-core, weather-core, phone-link-core, tv-studio contract, account_sync, and 69-slug catalog ([6f22487e](https://github.com/FaserF/repo-template/commit/6f22487e))
+- **plugins,update-core:** Introduce Plugin Standard v2.1, HA-style Store UI, Tier 1 catalog, and HA update parity ([cfd0a726](https://github.com/FaserF/repo-template/commit/cfd0a726))
+- **scrum,labels,reporters:** Add faserf-scrum-core, canonical 5-axis labels, deep links, and Scrum target support ([1b941f39](https://github.com/FaserF/repo-template/commit/1b941f39))
+- **docs,plugins:** Add setup/hardware standards, plugin doc validation, and catalog generator ([5e3d9c4c](https://github.com/FaserF/repo-template/commit/5e3d9c4c))
+- **logging,issues,android,tvos:** Unify Sentinel-grade GitHub reporting, Device Flow, Cusm logging, notification guard, and hdmi-watch hardening ([2dda1a0d](https://github.com/FaserF/repo-template/commit/2dda1a0d))
+
+### 🐛 Bug Fixes
+
+- **addon-sdk,android:** Export Scrum discovery helpers in __all__ and point AGORA_KANBAN to /api/scrum/tasks ([6de47dca](https://github.com/FaserF/repo-template/commit/6de47dca))
+- **faserf-addon-sdk:** Drop postponed annotations so FastAPI injects Request properly ([dc9b4d82](https://github.com/FaserF/repo-template/commit/dc9b4d82))
+
+### 🔧 Maintenance
+
+- **agy-suite:** Sync vendor_shared/reporter.py with shared/issue-reporter ([e212f23f](https://github.com/FaserF/repo-template/commit/e212f23f))
+- **deps:** Lock file maintenance ([#61](https://github.com/FaserF/repo-template/issues/61)) ([0e50a260](https://github.com/FaserF/repo-template/commit/0e50a260))
+- **deps:** Update dependency @vitejs/plugin-react to v6.4.0 ([#52](https://github.com/FaserF/repo-template/issues/52)) ([f685cc87](https://github.com/FaserF/repo-template/commit/f685cc87))
+- **deps:** Update dependency ajv to v8.21.0 ([#49](https://github.com/FaserF/repo-template/issues/49)) ([9602b548](https://github.com/FaserF/repo-template/commit/9602b548))
+- **deps:** Update dependency vite to v8.4.6 ([#48](https://github.com/FaserF/repo-template/issues/48)) ([cd3137e3](https://github.com/FaserF/repo-template/commit/cd3137e3))
+- **deps:** Lock file maintenance ([#57](https://github.com/FaserF/repo-template/issues/57)) ([ee9111ac](https://github.com/FaserF/repo-template/commit/ee9111ac))
+- **deps:** Update dependency domutils to v4.1.2 ([#59](https://github.com/FaserF/repo-template/issues/59)) ([9054b403](https://github.com/FaserF/repo-template/commit/9054b403))
+- **deps:** Update dependency androidx.annotation:annotation to v1.11.0 ([#53](https://github.com/FaserF/repo-template/issues/53)) ([7ea249c4](https://github.com/FaserF/repo-template/commit/7ea249c4))
+- **deps:** Update dependency vite to v8.4.6 ([#44](https://github.com/FaserF/repo-template/issues/44)) ([5c6d6301](https://github.com/FaserF/repo-template/commit/5c6d6301))
+- **deps:** Update plugin org.jetbrains.kotlin.plugin.compose to v2.5.0 ([#51](https://github.com/FaserF/repo-template/issues/51)) ([0542b132](https://github.com/FaserF/repo-template/commit/0542b132))
+- **deps:** Update dependency globals to v17.15.1 ([#45](https://github.com/FaserF/repo-template/issues/45)) ([fd4bad1c](https://github.com/FaserF/repo-template/commit/fd4bad1c))
 ## 12.4.2 (2026-12-28)
 
 > [!CAUTION]

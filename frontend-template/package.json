@@ -1,6 +1,6 @@
 {
   "name": "@faserf/frontend-workspace",
-  "version": "12.4.2",
+  "version": "12.5.1",
   "private": true,
   "description": "Centralized frontend package workspace for @faserf/tokens, @faserf/ui-core, @faserf/pwa-core, @faserf/astro-ui, @faserf/ha-ui, @faserf/addon-ui, @faserf/jellyfin-ui, and @faserf/toolchain",
   "workspaces": [
@@ -40,6 +40,6 @@
   },
   "overrides": {
     "css-what": "8.1.0",
-    "domutils": "4.1.0"
+    "domutils": "4.1.2"
   }
 }

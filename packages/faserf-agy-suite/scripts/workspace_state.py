@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
@@ -48,8 +49,8 @@ def resolve_repo_root(cwd: str | Path | None = None) -> Path:
         )
         if res.returncode == 0 and res.stdout.strip():
             return Path(res.stdout.strip()).resolve()
-    except (OSError, subprocess.SubprocessError):
-        pass
+    except (OSError, subprocess.SubprocessError) as exc:
+        logging.getLogger(__name__).debug("git rev-parse --show-toplevel skipped: %s", exc)
     return start
 
 
@@ -120,8 +121,8 @@ def _git_branch_and_sha(root: Path) -> tuple[str, str]:
         s = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(root), capture_output=True, text=True, timeout=3, check=False)
         if s.returncode == 0:
             sha = s.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        pass
+    except (OSError, subprocess.SubprocessError) as exc:
+        logging.getLogger(__name__).debug("git branch/sha lookup skipped: %s", exc)
     return branch, sha
 
 

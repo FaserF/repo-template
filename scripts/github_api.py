@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "12.4.2"
+__version__ = "12.5.1"
 
 import datetime as dt
 import hashlib
@@ -234,7 +234,8 @@ def github_request(
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read().decode("utf-8", errors="replace")
                 data = json.loads(raw) if raw.strip() else None
-                etag = resp.headers.get("ETag")
+                resp_headers = getattr(resp, "headers", None)
+                etag = resp_headers.get("ETag") if resp_headers is not None else None
                 if key and (immutable or cache_ttl > 0 or etag):
                     store.set(key, data=data, etag=etag, immutable=immutable)
                 return data

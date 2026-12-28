@@ -169,7 +169,7 @@ ${layoutLines.join("\n")}
     --faserf-nav-bg: color-mix(in oklch, var(--faserf-surface) 78%, transparent);
     --faserf-footer-bg: color-mix(in oklch, var(--faserf-surface) 65%, transparent);
     --faserf-glass-blur: blur(28px) saturate(170%);
-    --faserf-glass-blur-heavy: blur(40px) saturate(190%);
+    --faserf-glass-blur-heavy: blur(24px) saturate(180%);
     --faserf-glass-blur-lg: ${tokens.liquidGlass?.blurLg?.$value ?? "28px"};
     --faserf-glass-saturate: ${tokens.liquidGlass?.saturate?.$value ?? "180%"};
     --faserf-glass-pill-bg: color-mix(in oklch, var(--faserf-glass-surface-3) 82%, transparent);

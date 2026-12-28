@@ -148,11 +148,22 @@ def main() -> int:
     prompt = _extract_prompt(payload)
     messages: list[str] = []
 
-    # 1. Relay slash toggles
+    # 1. Relay & Autopilot slash commands
     slash_msg = _handle_relay_slash(prompt, cfg)
     if slash_msg:
         print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": slash_msg}}], "terminationBehavior": ""}, ensure_ascii=False))
         return 0
+    try:
+        from autopilot_hooks import handle_pre_invocation_autopilot
+
+        ap_msg = handle_pre_invocation_autopilot(prompt, payload, cfg)
+        if ap_msg:
+            print(json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": ap_msg}}], "terminationBehavior": ""}, ensure_ascii=False))
+            return 0
+    except Exception as exc:
+        from suite_logger import log_event
+
+        log_event("warning", "hook_pre_invocation.autopilot", f"Autopilot slash handler skipped: {exc}", error=exc, emit_stderr=False)
 
     # 2. Active Emergency Relay Mode (skip self-routing when running on target runtime)
     relay_mode = str(cfg.get("modules", {}).get("relay", {}).get("mode") or "off")

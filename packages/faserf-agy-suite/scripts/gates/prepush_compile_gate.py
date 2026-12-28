@@ -125,7 +125,7 @@ def _plan_frontend(repo_root: Path, changed: list[str]) -> list[tuple[str, list[
             continue
         prefix = "" if rel_dir == "." else f"{rel_dir}/"
         hit = any(
-            f.endswith(_FE_EXTS) and (rel_dir == "." and "/" not in f or f.startswith(prefix))
+            f.endswith(_FE_EXTS) and ((rel_dir == "." and "/" not in f) or f.startswith(prefix))
             for f in changed
         )
         if not hit:
@@ -178,7 +178,7 @@ def _plan_rust(repo_root: Path, changed: list[str]) -> list[tuple[str, list[str]
         return []
     manifests: list[Path] = []
     for rel in changed:
-        if not (rel.endswith(".rs") or rel.endswith("Cargo.toml")):
+        if not rel.endswith((".rs", "Cargo.toml")):
             continue
         cur = (repo_root / rel).parent
         while cur != repo_root.parent:

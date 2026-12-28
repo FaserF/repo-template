@@ -14,11 +14,13 @@ if __package__ == "scripts":
         SCOPE_MAP,
         TYPE_MAP,
         classify_unconventional,
+        extract_internal_issue_refs,
         extract_resolved_issues,
         get_norm_key,
         humanize_display,
         make_version_link,
         resolve_github_login,
+        strip_internal_issue_refs,
     )
 else:
     from changelog_lib import (  # type: ignore[import-not-found,no-redef]
@@ -29,14 +31,16 @@ else:
         SCOPE_MAP,
         TYPE_MAP,
         classify_unconventional,
+        extract_internal_issue_refs,
         extract_resolved_issues,
         get_norm_key,
         humanize_display,
         make_version_link,
         resolve_github_login,
+        strip_internal_issue_refs,
     )
 
-__version__ = "12.4.2"
+__version__ = "12.5.1"
 
 
 def categorize_commits(
@@ -147,6 +151,8 @@ def categorize_commits(
             continue
 
         issues = extract_resolved_issues(msg_clean)
+        internal_issues = extract_internal_issue_refs(msg_clean)
+        display = strip_internal_issue_refs(display)
         if is_break:
             break_key = f"breaking:{norm_key}"
             if break_key in seen_items:
@@ -157,6 +163,7 @@ def categorize_commits(
                     "display": f"**{display}**",
                     "hashes": [commit_hash] if commit_hash else [],
                     "issues": issues,
+                    "internal_issues": internal_issues,
                 }
                 seen_items[break_key] = break_item
                 buckets["breaking"].append(break_item)
@@ -169,12 +176,16 @@ def categorize_commits(
             for num in issues:
                 if num not in seen_items[norm_key].setdefault("issues", []):
                     seen_items[norm_key]["issues"].append(num)
+            for ik in internal_issues:
+                if ik not in seen_items[norm_key].setdefault("internal_issues", []):
+                    seen_items[norm_key]["internal_issues"].append(ik)
             continue
 
         item = {
             "display": display,
             "hashes": [commit_hash] if commit_hash else [],
             "issues": issues,
+            "internal_issues": internal_issues,
         }
         seen_items[norm_key] = item
         buckets[bucket].append(item)

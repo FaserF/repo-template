@@ -1,0 +1,40 @@
+{
+  "version": "1.0.0",
+  "description": "Canonical zero-bloat 5-axis label taxonomy shared 1:1 across GitHub repositories and Cevlon Scrum Board.",
+  "exclusive_groups": [
+    "status:",
+    "fixed:",
+    "priority:"
+  ],
+  "labels": [
+    { "name": "bug", "axis": "type", "color": "d73a4a", "description": "Something is broken or crashing" },
+    { "name": "enhancement", "axis": "type", "color": "0e8a16", "description": "New feature or improvement" },
+    { "name": "security", "axis": "type", "color": "b60205", "description": "Security vulnerability or hardening" },
+    { "name": "documentation", "axis": "type", "color": "0075ca", "description": "Documentation update or fix" },
+    { "name": "dependencies", "axis": "type", "color": "0366d6", "description": "Dependency or lockfile update" },
+    { "name": "breaking-change", "axis": "type", "color": "e11d48", "description": "Backwards-incompatible API or behavior change" },
+    { "name": "priority:p0", "axis": "priority", "color": "b60205", "description": "Critical outage, crash, or active security issue" },
+    { "name": "priority:p1", "axis": "priority", "color": "d93f0b", "description": "High-impact bug or regression" },
+    { "name": "status:needs-info", "axis": "status", "color": "fbca04", "description": "Waiting for reproduction steps, logs, or clarification" },
+    { "name": "status:ai-ready", "axis": "status", "color": "1d76db", "description": "Ready for autonomous AI solver pickup" },
+    { "name": "status:in-progress", "axis": "status", "color": "5319e7", "description": "Actively being implemented" },
+    { "name": "status:ai-blocked", "axis": "status", "color": "b60205", "description": "Autonomous solver blocked or needs human intervention" },
+    { "name": "status:in-review", "axis": "status", "color": "0e8a16", "description": "PR open or awaiting review" },
+    { "name": "fixed:dev", "axis": "fixed", "color": "c5def5", "description": "Fix merged to dev/default branch (unreleased)" },
+    { "name": "fixed:beta", "axis": "fixed", "color": "f9d0c4", "description": "Fix included in a beta prerelease" },
+    { "name": "fixed:rc", "axis": "fixed", "color": "fef2c0", "description": "Fix included in a release candidate" },
+    { "name": "fixed:stable", "axis": "fixed", "color": "0e8a16", "description": "Fix published in a stable release" },
+    { "name": "area:frontend", "axis": "area", "color": "1f77b4", "description": "Web UI, PWA, panel, or styling" },
+    { "name": "area:backend", "axis": "area", "color": "2ca02c", "description": "API server, database, or core services" },
+    { "name": "area:android", "axis": "area", "color": "3ddc84", "description": "Android TV, phone app, or Gradle modules" },
+    { "name": "area:ci", "axis": "area", "color": "6f42c1", "description": "GitHub Actions workflows, release, or tooling scripts" },
+    { "name": "area:ha", "axis": "area", "color": "41bdf5", "description": "Home Assistant integration, add-on, or Supervisor wiring" }
+  ],
+  "area_globs": {
+    "area:frontend": ["**/frontend/**", "web/**", "frontend-template/**", "**/*.tsx", "**/*.css"],
+    "area:backend": ["server/**", "custom_components/**/*.py", "packages/**/*.py", "go/**"],
+    "area:android": ["app/**", "core/**", "feature/**", "android-packages/**", "**/*.kt"],
+    "area:ci": [".github/**", "scripts/**"],
+    "area:ha": ["custom_components/**", "hassio-addons/**", "**/config.yaml"]
+  }
+}

@@ -122,6 +122,7 @@ jobs:
     runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     permissions:
       contents: write
+      issues: write
       packages: write
     steps:
       - name: Check Bot App Secrets
@@ -453,6 +454,14 @@ jobs:
               --prerelease "$IS_PRE" \
               --draft "${{ inputs.draft }}"
           fi
+
+      - name: Sync Fixed Labels & Cevlon Scrum Lifecycle
+        if: steps.meta.outputs.skip_release != 'true' && inputs.draft != true
+        env: { GH_TOKEN: "${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}", RELEASE_VERSION: "${{ steps.meta.outputs.version }}", RELEASE_TAG: "${{ steps.meta.outputs.tag }}", RELEASE_CHANNEL: "${{ steps.meta.outputs.channel || 'stable' }}", RESOLVED_GITHUB_ISSUES: "${{ steps.meta.outputs.resolved_github_issues }}", INTERNAL_ISSUE_KEYS: "${{ steps.meta.outputs.internal_issue_keys }}", CEVLON_SCRUM_WEBHOOK_URL: "${{ secrets.CEVLON_SCRUM_WEBHOOK_URL }}", CEVLON_SCRUM_WEBHOOK_TOKEN: "${{ secrets.CEVLON_SCRUM_WEBHOOK_TOKEN }}", TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
+        shell: bash
+        run: |
+          [ -f /tmp/fleet-scripts/scrum_release_sync.py ] || curl -fsSL "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/scrum_release_sync.py" -o /tmp/fleet-scripts/scrum_release_sync.py || exit 0
+          python3 /tmp/fleet-scripts/scrum_release_sync.py || true
 
       - name: Optional Post-Release Dev Bump
         if: steps.meta.outputs.skip_release != 'true' && inputs.post_dev_bump != 'false' && inputs.re_release != true && steps.meta.outputs.is_prerelease != 'true' && inputs.draft != true

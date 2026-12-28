@@ -3,7 +3,7 @@ package de.faserf.search
 
 /**
  * Search scope supporting both interactive filter chips and leading slash sub-commands
- * (`/ha`, `/set`, `/fin`, `/doc`, `/m`, `/med`, `/play`, `/ai`, `/sys`, `/g`, `/c`, `/a`).
+ * (`/ha`, `/set`, `/scrum`, `/hermes`, `/int`, `/fin`, `/doc`, `/m`, `/med`, `/play`, `/ai`, `/sys`, `/g`, `/c`, `/a`).
  */
 enum class SearchScope(
     val id: String,
@@ -16,6 +16,9 @@ enum class SearchScope(
     APPS("apps", listOf("/a", "/app", "/apps"), "Apps", "Apps", "apps"),
     SMART_HOME("smart_home", listOf("/ha", "/h", "/home", "/licht"), "Smart Home", "Smart Home", "light"),
     SETTINGS("settings", listOf("/set", "/s", "/cfg", "/settings"), "Settings", "Einstellungen", "settings"),
+    SCRUM("scrum", listOf("/scrum", "/task", "/board", "/kanban", "/sprint"), "Scrum", "Scrum", "scrum"),
+    HERMES("hermes", listOf("/hermes", "/wiki", "/mem", "/agent", "/chat"), "Hermes", "Hermes", "hermes"),
+    INTEGRATIONS("integrations", listOf("/int", "/hub", "/conn"), "Integrations", "Integrationen", "integrations"),
     FINANCE("finance", listOf("/fin", "/f", "/geld", "/bill"), "Finance", "Finanzen", "finance"),
     PAPERLESS("paperless", listOf("/doc", "/pdf", "/p", "/docs"), "Docs", "Dokumente", "document"),
     MUSIC("music", listOf("/m", "/mus", "/song", "/spotify"), "Music", "Musik", "music"),
@@ -34,7 +37,14 @@ enum class SearchScope(
 enum class SearchResultKind {
     APP,
     HA_DEVICE,
+    HA_SCENE_SCRIPT,
+    HA_AREA,
     LAUNCHER_SETTING,
+    SCRUM_TASK,
+    HERMES_MEMORY,
+    HERMES_SESSION,
+    HERMES_WIKI,
+    INTEGRATED_APP,
     FINANCE_METRIC,
     FINANCE_INVOICE,
     PAPERLESS_DOC,
@@ -49,6 +59,14 @@ enum class SearchResultKind {
     PLUGIN_HIT,
     AI_ANSWER,
 }
+
+data class UniversalSearchEngineConfig(
+    val externalMinQueryLength: Int = 4,
+    val externalDebounceMs: Long = 280L,
+    val explicitExternalMinQueryLength: Int = 2,
+    val explicitExternalDebounceMs: Long = 200L,
+    val asyncTimeoutMs: Long = 2_400L,
+)
 
 data class SearchSecondaryAction(
     val id: String,
@@ -129,10 +147,11 @@ data class UniversalSearchState(
     val isEmpty: Boolean get() = topHit == null && sections.isEmpty() && aiInlineAnswer.isNullOrBlank()
 }
 
-/** Provider SPI implemented by apps/modules (HA, Launcher Settings, Finance, Paperless, Media, etc.). */
+/** Provider SPI implemented by apps/modules (HA, Settings, Scrum, Hermes, Finance, Paperless, Media, etc.). */
 interface UniversalSearchProvider {
     val id: String
     val scope: SearchScope
     val isAsync: Boolean get() = false
+    val supportsEmptyExplicitCommand: Boolean get() = false
     suspend fun search(query: ParsedSearchQuery): List<UniversalSearchItem>
 }
