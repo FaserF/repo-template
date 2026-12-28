@@ -13,7 +13,7 @@ from typing import Any
 
 from ha_mcp_vendor_sync import check_ha_mcp_vendoring
 
-__version__ = "12.5.4"
+__version__ = "12.5.5"
 
 _PII_NAME_RES = (
     re.compile(r"(?i)[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}"),
