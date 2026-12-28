@@ -1,5 +1,33 @@
 # Changelog
 
+## 12.5.1 (2026-12-28)
+
+### ✨ New Features
+
+- **agy-suite:** Add unified /autopilot telemetry, stats, and UI integration ([555ac54a](https://github.com/FaserF/repo-template/commit/555ac54a))
+- **search:** Centralize cross-platform search engine, HA Assist, context learning, Pixel AI & predictive peek ([49ce39cb](https://github.com/FaserF/repo-template/commit/49ce39cb))
+- **agy-suite,docs:** Add area deep-focus, security-guidance checks, CLI fix, and OSS docs ([a883e88e](https://github.com/FaserF/repo-template/commit/a883e88e))
+- **agy-suite,scrum-core:** Add /autopilot, /quota-burn, proposal approval, and headless auto-compact ([ce1e9e66](https://github.com/FaserF/repo-template/commit/ce1e9e66))
+- **website,astro-ui:** Centralize multi-device demo studio, dynamic docs, and mobile glass fixes ([6d6b6afa](https://github.com/FaserF/repo-template/commit/6d6b6afa))
+- **android,hub-core:** Centralize ambilight-core, faserf-common, video-engine, and faserf-hub-core ([6e3da7c6](https://github.com/FaserF/repo-template/commit/6e3da7c6))
+
+### 🐛 Bug Fixes
+
+- **tokens:** Regenerate ui-core tokens.generated.ts to resolve drift ([005d848f](https://github.com/FaserF/repo-template/commit/005d848f))
+- **agy-suite:** Stop session_start wipe loop, compact skip false-ok, 0-wave A score, and Infisical aliases ([afb10412](https://github.com/FaserF/repo-template/commit/afb10412))
+- **ci,i18n:** Pre-install sibling python deps and localize hermes-virtual-apps Compose strings ([4a92e20d](https://github.com/FaserF/repo-template/commit/4a92e20d))
+- **agy-suite:** Log skipped exceptions and use pytest.raises in orchestrator tests ([5288926e](https://github.com/FaserF/repo-template/commit/5288926e))
+- **agy-suite:** Skip python docstrings and self-scanners in security-guidance ([ecb98883](https://github.com/FaserF/repo-template/commit/ecb98883))
+- **agy-suite:** Resolve system gh, keep /autopilot pivoting until done, skip disabled dirs ([f77e322f](https://github.com/FaserF/repo-template/commit/f77e322f))
+- **ci,tests:** Resolve 12 pre-existing repo-template test failures and sync v12.5.0 tokens ([df95de64](https://github.com/FaserF/repo-template/commit/df95de64))
+
+### 🔧 Maintenance
+
+- **deps:** Update dependency types-python-dateutil to v2.9.0.20261223 ([#46](https://github.com/FaserF/repo-template/issues/46)) ([83523ee9](https://github.com/FaserF/repo-template/commit/83523ee9))
+- **deps:** Lock file maintenance ([#64](https://github.com/FaserF/repo-template/issues/64)) ([021b035c](https://github.com/FaserF/repo-template/commit/021b035c))
+- **deps:** Update dependency types-pyyaml to v6.0.12.20261226 ([#47](https://github.com/FaserF/repo-template/issues/47)) ([4fc7592f](https://github.com/FaserF/repo-template/commit/4fc7592f))
+- **deps:** Lock file maintenance ([#62](https://github.com/FaserF/repo-template/issues/62)) ([0ec1d8f6](https://github.com/FaserF/repo-template/commit/0ec1d8f6))
+
 ## 12.5.0 (2026-12-28)
 
 ### ✨ New Features
