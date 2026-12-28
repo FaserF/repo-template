@@ -424,7 +424,7 @@ class JellyfinUpdateProvider(
                         kind = UpdateTargetKind.JELLYFIN_PLUGIN,
                         categoryId = UpdateCategoryIds.JELLYFIN,
                         categoryLabel = "Jellyfin",
-                        sourceLabel = repoName.ifBlank { "Jellyfin Catalog" },
+                        sourceLabel = normalizePluginSourceLabel(pluginName, repoName),
                         sourceRef = repoUrl,
                         detectionState = DetectionState.DETECTED,
                         installedVersion = installed,

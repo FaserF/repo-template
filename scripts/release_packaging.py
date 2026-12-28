@@ -91,26 +91,25 @@ def cmd_hacs_zip() -> int:
     hacs_path = Path("hacs.json")
     if hacs_path.is_file():
         hacs_cfg = json.loads(hacs_path.read_text(encoding="utf-8"))
-        if hacs_cfg.get("zip_release"):
-            manifests = glob.glob("custom_components/*/manifest.json")
-            if manifests:
-                manifest_path = Path(manifests[0])
-                manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
-                domain = manifest_data["domain"]
-                expected_ver = os.environ.get("TARGET_VER", "").lstrip("vV")
-                actual_ver = str(manifest_data.get("version", "")).lstrip("vV")
-                if expected_ver and actual_ver != expected_ver:
-                    print(
-                        f"::warning::Manifest version mismatch in {manifests[0]}: expected {expected_ver!r}, found {actual_ver!r}; syncing manifest in zip."
-                    )
-                    manifest_data["version"] = actual_ver = expected_ver
-                    manifest_path.write_text(
-                        json.dumps(manifest_data, indent=2) + "\n", encoding="utf-8"
-                    )
-                if "-dev" in actual_ver.lower() and os.environ.get(
-                    "IS_PRERELEASE", ""
-                ).lower() not in ("true", "1"):
-                    raise ValueError(f"Stable HACS zip has dev version {actual_ver!r}")
+        manifests = glob.glob("custom_components/*/manifest.json")
+        if manifests:
+            manifest_path = Path(manifests[0])
+            manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+            domain = manifest_data["domain"]
+            expected_ver = os.environ.get("TARGET_VER", "").lstrip("vV")
+            actual_ver = str(manifest_data.get("version", "")).lstrip("vV")
+            is_pre = os.environ.get("IS_PRERELEASE", "").lower() in ("true", "1")
+            if expected_ver and actual_ver != expected_ver:
+                print(
+                    f"::warning::Manifest version mismatch in {manifests[0]}: expected {expected_ver!r}, found {actual_ver!r}; syncing manifest."
+                )
+                manifest_data["version"] = actual_ver = expected_ver
+                manifest_path.write_text(
+                    json.dumps(manifest_data, indent=2) + "\n", encoding="utf-8"
+                )
+            if "-dev" in actual_ver.lower() and not is_pre:
+                raise ValueError(f"Stable HACS release has dev version {actual_ver!r}")
+            if hacs_cfg.get("zip_release"):
                 zip_name = hacs_cfg.get("filename") or f"{domain}.zip"
                 comp_dir = manifest_path.parent
                 with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as zf:

@@ -124,4 +124,13 @@ class JellyfinUpdateProviderTest {
         assertTrue(restartRes.ok)
         assertEquals(listOf("POST /System/Restart"), recordedPaths)
     }
+
+    @Test
+    fun normalizePluginSourceLabelCleansRedundantAndSlugNames() {
+        assertEquals("Jellyfin", normalizePluginSourceLabel("Intro Skipper", "Intro Skipper"))
+        assertEquals("Jellyfin", normalizePluginSourceLabel("Jellyfin Enhanced", "Jellyfin Enhanced Repo"))
+        assertEquals("Jellyfin", normalizePluginSourceLabel("Ratings", "jellyfin-plugin-ratings"))
+        assertEquals("Jellyfin", normalizePluginSourceLabel("Ratings", ""))
+        assertEquals("Custom Repo", normalizePluginSourceLabel("Intro Skipper", "Custom Repo"))
+    }
 }
