@@ -35,6 +35,7 @@ DEFAULT_AUTOPILOT_CONFIG: dict[str, Any] = {
 
 _SLASH_PREFIX_RE = re.compile(r"^\s*(/(?:autopilot|quota-burn))(?:\s+(.*))?$", re.I | re.S)
 _DURATION_RE = re.compile(r"\b(\d+(?:[.,]\d+)?)\s*(h|hr|hrs|hour|hours|stunde|stunden|m|min|mins|minute|minutes|minuten)\b", re.I)
+_AREA_RE = re.compile(r"(?<!\S)(?:area|module|focus|bereich):([^\s,;]+)", re.I)
 _SUBCOMMAND_WORDS = frozenset({"status", "stop", "cancel", "resume", "drain", "start"})
 
 _DOMAIN_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -127,6 +128,15 @@ def parse_autopilot_args(raw_text: str, *, default_cfg: dict[str, Any] | None = 
         else:
             action, cleaned = sub, rest
 
+    focus_areas: list[str] = []
+    for raw_area in _AREA_RE.findall(cleaned):
+        for part in raw_area.split(","):
+            tok = part.strip().strip("./").lower()
+            if tok and tok not in focus_areas:
+                focus_areas.append(tok)
+    if focus_areas:
+        cleaned = re.sub(r"\s+", " ", _AREA_RE.sub(" ", cleaned)).strip()
+
     explicit_duration = _parse_duration_minutes(cleaned)
     if explicit_duration is not None:
         cleaned_focus = re.sub(r"\s+", " ", _DURATION_RE.sub(" ", cleaned)).strip(" ,;:-")
@@ -170,5 +180,7 @@ def parse_autopilot_args(raw_text: str, *, default_cfg: dict[str, Any] | None = 
         "allow_prod_deploy": allow_prod,
         "domains": domains,
         "explicit_domains": bool(_extract_domains(cleaned_focus)),
+        "focus_areas": focus_areas,
+        "deep_focus_mode": bool(focus_areas),
         "custom_instructions": cleaned_focus,
     }

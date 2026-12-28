@@ -36,12 +36,14 @@ def build_parser() -> argparse.ArgumentParser:
     st.add_argument("raw_args", nargs="*", help="Inline duration/focus/flags")
     st.add_argument("--cwd", default=".")
     st.add_argument("--conv-id", default="")
+    st.add_argument("--area", action="append", default=[], help="Target feature area/module path (repeatable)")
     st.add_argument("--dry-run", action="store_true")
 
-    dr = sub.add_parser("drain", help="Start a /quota-burn drain session (stops cleanly at floor %)")
+    dr = sub.add_parser("drain", help="Start a /quota-burn drain session (stops cleanly at floor %%)")
     dr.add_argument("raw_args", nargs="*", help="Inline focus/flags")
     dr.add_argument("--cwd", default=".")
     dr.add_argument("--conv-id", default="")
+    dr.add_argument("--area", action="append", default=[], help="Target feature area/module path (repeatable)")
     dr.add_argument("--dry-run", action="store_true")
 
     nx = sub.add_parser("next", help="Select & sanity-gate next wave")
@@ -85,9 +87,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.action == "start":
-        return _out(start_autopilot(args.cwd, " ".join(args.raw_args), conversation_id=args.conv_id, dry_run=args.dry_run))
+        area_tokens = " ".join(f"area:{a}" for a in (args.area or []) if str(a).strip())
+        combined = " ".join(x for x in (area_tokens, " ".join(args.raw_args)) if x)
+        return _out(start_autopilot(args.cwd, combined, conversation_id=args.conv_id, dry_run=args.dry_run))
     if args.action == "drain":
-        return _out(start_autopilot(args.cwd, "/quota-burn " + " ".join(args.raw_args), conversation_id=args.conv_id, dry_run=args.dry_run))
+        area_tokens = " ".join(f"area:{a}" for a in (args.area or []) if str(a).strip())
+        combined = " ".join(x for x in ("/quota-burn", area_tokens, " ".join(args.raw_args)) if x)
+        return _out(start_autopilot(args.cwd, combined, conversation_id=args.conv_id, dry_run=args.dry_run))
     if args.action == "next":
         return _out(next_autopilot_wave(args.cwd))
     if args.action == "complete-wave":

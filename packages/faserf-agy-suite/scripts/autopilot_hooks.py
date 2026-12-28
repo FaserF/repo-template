@@ -30,10 +30,13 @@ def _extract_cwd(payload: dict[str, Any]) -> str:
 def _format_wave_directive(wave: dict[str, Any], session: dict[str, Any], quota: dict[str, Any]) -> str:
     cand = wave.get("candidate") or {}
     sanity = wave.get("sanity") or {}
+    focus = session.get("focus_areas") or []
+    focus_line = f"- **Focus Areas:** `{', '.join(focus)}` (deep modernization + feature expansion)\n" if focus else ""
     return (
         f"[AUTOPILOT WAVE #{wave.get('wave_number')} · {session.get('mode', 'full')} · "
         f"quota={quota.get('remaining_pct')}% ({quota.get('band')})]\n"
         f"- **Session:** `{session.get('session_id')}` (ZERO user questions; NO ask_question; resolve safely)\n"
+        f"{focus_line}"
         f"- **Domain:** `{cand.get('domain')}` | **Priority:** `{cand.get('priority')}` | "
         f"**Complexity:** `{sanity.get('complexity_tier')}` | **Sanity Score:** `{sanity.get('sanity_score')}`\n"
         f"- **Task:** {cand.get('title')}\n"

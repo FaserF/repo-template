@@ -11,6 +11,7 @@ Invoke `/autopilot [duration | focus | flags]` to analyze, plan, fix, optimize, 
 
 - `/autopilot` — Full-throttle across all 6 domains (`>= 1h` min, `2h` default, adaptive while ROI-positive work exists).
 - `/autopilot 4h security ui` — Focus 4 hours on security and UI/UX.
+- `/autopilot 3h area:scrum module:web/src/components/media` — Deep-focus modernization (auto-merge on green) + feature expansion (PR left open / complex epic proposal) for specific modules.
 - `/autopilot drain` (or `/quota-burn`) — Close open topics cleanly inside remaining Ultra `%` down to `1.0%` floor.
 - `/autopilot status` | `/autopilot stop` | `/autopilot resume`
 - Flags: `--no-deploy`, `--deploy-prod`, `--dry-run`, `--no-push`, `--no-merge`, `--no-telegram`.

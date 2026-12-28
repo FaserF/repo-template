@@ -174,3 +174,36 @@ def test_autonomous_idle_compact_dry_run(tmp_path: Path) -> None:
         res = autopilot_compact.compact_conversation_when_idle("conv-test-123", dry_run=True, wait_timeout_s=0)
         assert res["ok"] is True and res["dry_run"] is True
         assert (tmp_path / "compact-watch" / "conv-test-123.result.json").is_file()
+
+
+def test_cli_help_has_no_percent_format_crash() -> None:
+    import subprocess
+
+    cli_script = SCRIPTS / "autopilot_cli.py"
+    for args in (["--help"], ["start", "--help"], ["drain", "--help"]):
+        res = subprocess.run([sys.executable, str(cli_script), *args], capture_output=True, text=True, check=False)
+        assert res.returncode == 0, f"{args} failed: {res.stderr}"
+
+
+def test_focus_area_parsing_and_security_guidance(tmp_path: Path) -> None:
+    import autopilot_discovery
+
+    parsed = autopilot_config.parse_autopilot_args("/autopilot area:scrum module:web/src/components/media 3h modernize")
+    assert parsed["deep_focus_mode"] is True
+    assert parsed["focus_areas"] == ["scrum", "web/src/components/media"]
+    assert parsed["target_duration_minutes"] == 180
+    assert "area:scrum" not in parsed["custom_instructions"]
+
+    src_dir = tmp_path / "web" / "src"
+    src_dir.mkdir(parents=True)
+    (src_dir / "bad.tsx").write_text("el.innerHTML = userInput;\n", encoding="utf-8")
+    (src_dir / "bad.test.tsx").write_text("el.innerHTML = testInput;\n", encoding="utf-8")
+    findings = autopilot_discovery.scan_security_guidance(tmp_path, focus_areas=["web"])
+    assert len(findings) == 1
+    assert findings[0]["domain"] == "security"
+    assert "web/src/bad.tsx:1" in findings[0]["description"]
+    assert "bad.test.tsx" not in findings[0]["description"]
+
+    slots = autopilot_discovery._collect_feature_proposal_slot(tmp_path, parsed)
+    assert any(s["id"].startswith("focus:modernize:") and s["domain"] == "optimizations" for s in slots)
+    assert any(s["id"].startswith("focus:feature:") and s["domain"] == "new-features" for s in slots)

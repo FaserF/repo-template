@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,80 @@ logger = logging.getLogger("faserf_agy_suite.autopilot_discovery")
 
 _DOMAIN_PRIORITY: dict[str, int] = {d: i for i, d in enumerate(AUTOPILOT_DOMAINS)}
 _PRIO_RANK: dict[str, int] = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+
+# Lightweight security-guidance checks (inspired by anthropics/claude-plugins-official, MIT)
+_SEC_GUIDANCE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("unsafe_eval", re.compile(r"\beval\s*\(")),
+    ("unsafe_exec", re.compile(r"\bexec\s*\(")),
+    ("shell_true", re.compile(r"\bshell\s*=\s*True\b")),
+    ("pickle_loads", re.compile(r"\bpickle\.loads?\s*\(")),
+    ("yaml_load_unsafe", re.compile(r"\byaml\.load\s*\([^)]*\)(?!.*SafeLoader)")),
+    ("inner_html", re.compile(r"\b(?:innerHTML|dangerouslySetInnerHTML)\b")),
+)
+_SCAN_EXTS = frozenset({".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".kt"})
+
+
+def _matches_focus_area(files: list[str], text: str, focus_areas: list[str]) -> bool:
+    if not focus_areas:
+        return True
+    blob = " ".join([*(f.lower() for f in files), text.lower()])
+    return any(area in blob for area in focus_areas)
+
+
+def scan_security_guidance(repo_root: Path, focus_areas: list[str] | None = None, *, limit: int = 8) -> list[dict[str, Any]]:
+    """Lightweight static check for common dangerous APIs (skips tests/comments)."""
+    hits: list[str] = []
+    areas = [a.lower() for a in (focus_areas or []) if a]
+    checked = 0
+    for fpath in repo_root.rglob("*"):
+        if not fpath.is_file() or fpath.suffix.lower() not in _SCAN_EXTS:
+            continue
+        rel = fpath.relative_to(repo_root).as_posix()
+        if any(seg in rel for seg in ("node_modules/", ".git/", "dist/", "build/", "__pycache__/", ".venv/")):
+            continue
+        if "test" in fpath.name.lower() or "/tests/" in rel or "/__tests__/" in rel:
+            continue
+        if areas and not any(a in rel.lower() for a in areas):
+            continue
+        checked += 1
+        if checked > 400:
+            break
+        try:
+            text = fpath.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for idx, line in enumerate(text.splitlines(), start=1):
+            stripped = line.lstrip()
+            if stripped.startswith(("#", "//", "*")):
+                continue
+            for tag, rx in _SEC_GUIDANCE_PATTERNS:
+                if rx.search(line):
+                    hits.append(f"{rel}:{idx} [{tag}]")
+                    if len(hits) >= limit:
+                        return [{
+                            "id": "scan:security_guidance",
+                            "source": "static_scan",
+                            "domain": "security",
+                            "priority": "P1",
+                            "title": f"Review unsafe API usage (security-guidance: {len(hits)} finding(s))",
+                            "description": "; ".join(hits[:5]),
+                            "files": list(dict.fromkeys(h.split(":", 1)[0] for h in hits))[:6],
+                            "estimated_files": max(1, min(len(hits), 4)),
+                            "in_flight": False,
+                        }]
+    if not hits:
+        return []
+    return [{
+        "id": "scan:security_guidance",
+        "source": "static_scan",
+        "domain": "security",
+        "priority": "P1",
+        "title": f"Review unsafe API usage (security-guidance: {len(hits)} finding(s))",
+        "description": "; ".join(hits[:5]),
+        "files": list(dict.fromkeys(h.split(":", 1)[0] for h in hits))[:6],
+        "estimated_files": max(1, min(len(hits), 4)),
+        "in_flight": False,
+    }]
 
 _PILLAR_DOMAIN_MAP: tuple[tuple[str, str, str, str], ...] = (
     ("security-guard", "security", "P0", "Remediate security / privacy / SHA-pin findings"),
@@ -108,9 +183,44 @@ def _collect_static_candidates(repo_root: Path) -> list[dict[str, Any]]:
 
 
 def _collect_feature_proposal_slot(repo_root: Path, session: dict[str, Any]) -> list[dict[str, Any]]:
+    slots: list[dict[str, Any]] = []
+    focus_areas = [str(a).strip().lower() for a in (session.get("focus_areas") or []) if str(a).strip()]
+    custom = str(session.get("custom_instructions") or "").strip()
+    if focus_areas:
+        area_label = ", ".join(focus_areas[:3])
+        if "optimizations" in (session.get("domains") or []):
+            slots.append({
+                "id": f"focus:modernize:{focus_areas[0]}",
+                "source": "roadmap_analysis",
+                "domain": "optimizations",
+                "priority": "P2",
+                "title": f"Modernize & harden focused area ({area_label})",
+                "description": (
+                    f"Audit `{area_label}` for silent-failure patterns, comment drift, outdated APIs, "
+                    f"missing tests, and performance wins. {custom}".strip()
+                ),
+                "files": [],
+                "estimated_files": 4,
+                "in_flight": False,
+            })
+        if "new-features" in (session.get("domains") or []):
+            slots.append({
+                "id": f"focus:feature:{focus_areas[0]}",
+                "source": "roadmap_analysis",
+                "domain": "new-features",
+                "priority": "P2",
+                "title": f"Expand focused area ({area_label}) with high-ROI feature",
+                "description": (
+                    f"Implement a cohesive small/medium feature improvement in `{area_label}` via PR (left open for review), "
+                    f"or submit a complex_epic Scrum proposal if > 8 files. {custom}".strip()
+                ),
+                "files": [],
+                "estimated_files": 4,
+                "in_flight": False,
+            })
+        return slots
     if "new-features" not in (session.get("domains") or []):
         return []
-    custom = str(session.get("custom_instructions") or "").strip()
     title = f"Plan high-value feature proposal: {custom[:90]}" if custom else f"Propose highest-ROI architectural enhancement for {repo_root.name}"
     return [{
         "id": "feature:proposal_slot",
@@ -137,6 +247,7 @@ def discover_candidates(
 ) -> list[dict[str, Any]]:
     """Discover, deduplicate, filter by domain/quota band, and rank wave candidates."""
     allowed_domains = set(session.get("domains") or AUTOPILOT_DOMAINS)
+    focus_areas = [str(a).strip().lower() for a in (session.get("focus_areas") or []) if str(a).strip()]
     seen = list(seen_titles or [])
     raw: list[dict[str, Any]] = []
     if include_ci:
@@ -146,6 +257,7 @@ def discover_candidates(
             logger.debug("CI/PR feedback discovery skipped: %s", exc)
     if include_scrum:
         raw.extend(_collect_scrum_candidates(repo_root))
+    raw.extend(scan_security_guidance(repo_root, focus_areas=focus_areas))
     raw.extend(_collect_static_candidates(repo_root))
     raw.extend(_collect_feature_proposal_slot(repo_root, session))
 
@@ -155,8 +267,13 @@ def discover_candidates(
     filtered: list[dict[str, Any]] = []
     for cand in raw:
         dom = str(cand.get("domain") or "optimizations")
-        if cand.get("source") not in ("ci_failure", "pr_review") and dom not in allowed_domains:
+        is_p0_remote = cand.get("source") in ("ci_failure", "pr_review")
+        if not is_p0_remote and dom not in allowed_domains:
             continue
+        if focus_areas and not is_p0_remote and not cand.get("id", "").startswith("focus:"):
+            cand_text = f"{cand.get('title') or ''} {cand.get('description') or ''}"
+            if not _matches_focus_area(list(cand.get("files") or []), cand_text, focus_areas):
+                continue
         if is_semantically_duplicate(repo_name, str(cand.get("title") or ""), seen, check_pg=False):
             continue
         est = int(cand.get("estimated_files") or 1)
@@ -165,7 +282,7 @@ def discover_candidates(
         filtered.append(cand)
 
     def _sort_key(item: dict[str, Any]) -> tuple[int, int, int, int, int]:
-        src_rank = 0 if item.get("source") in ("ci_failure", "pr_review") else (1 if item.get("in_flight") else 2)
+        src_rank = 0 if item.get("source") in ("ci_failure", "pr_review") else (1 if item.get("in_flight") else (2 if str(item.get("id") or "").startswith("focus:") else 3))
         return (src_rank, _PRIO_RANK.get(str(item.get("priority") or "P2").upper(), 2), _DOMAIN_PRIORITY.get(str(item.get("domain") or "optimizations"), 4), int(item.get("estimated_files") or 3) if closing else 0, len(str(item.get("title") or "")))
 
     filtered.sort(key=_sort_key)

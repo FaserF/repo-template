@@ -57,7 +57,11 @@ def _heuristic_score(candidate: dict[str, Any], *, max_direct_main_files: int) -
         "complexity_tier": tier,
         "estimated_files": est,
         "rationale": f"Deterministic ROI check passed for {dom} ({src}, ~{est} file(s)).",
-        "acceptance_criteria": ["Minimal targeted diff adhering to <=500 line limit", "Relevant unit/regression tests pass", "No privacy or secret leaks introduced"],
+        "acceptance_criteria": [
+            "Minimal targeted diff adhering to <=500 line limit",
+            "No silent failures, comment drift, or unsafe eval/exec/shell=True/innerHTML APIs",
+            "Relevant unit/regression tests pass and no privacy leaks introduced",
+        ],
         "critic_backend": "heuristic",
     }
 
