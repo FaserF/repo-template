@@ -222,3 +222,37 @@ def test_start_autopilot_returns_taint_free_env_bootstrap(tmp_path: Path) -> Non
     assert "secrets_status" not in res["session"]
     assert res["env_bootstrap"] == {"ok": True, "source": "mcphub_infisical", "resolved_count": 1, "missing_count": 1}
 
+
+def test_hooks_prevent_resume_resurrection_on_continuation_and_active_same_conv(tmp_path: Path) -> None:
+    cfg = {"modules": {"autopilot": {"enabled": True}}}
+    stopped_sess = {"status": "stopped", "session_id": "ap_s", "conversation_id": "conv-1"}
+    with (
+        patch.object(autopilot_hooks, "load_autopilot_session", return_value=stopped_sess),
+        patch.object(autopilot_hooks, "start_autopilot") as mock_start,
+    ):
+        assert autopilot_hooks.handle_pre_invocation_autopilot(
+            "/autopilot resume", {"cwd": str(tmp_path), "conversationId": "conv-1", "invocationNum": 2}, cfg
+        ) is None
+        mock_start.assert_not_called()
+
+    active_sess = {"status": "active", "session_id": "ap_a", "conversation_id": "conv-1"}
+    with (
+        patch.object(autopilot_hooks, "load_autopilot_session", return_value=active_sess),
+        patch.object(autopilot_hooks, "start_autopilot") as mock_start,
+    ):
+        assert autopilot_hooks.handle_pre_invocation_autopilot(
+            "/autopilot resume", {"cwd": str(tmp_path), "conversationId": "conv-1", "invocationNum": 0}, cfg
+        ) is None
+        mock_start.assert_not_called()
+
+    with (
+        patch.object(autopilot_hooks, "load_autopilot_session", return_value=stopped_sess),
+        patch.object(autopilot_hooks, "start_autopilot", return_value={"ok": True, "session": active_sess, "quota": {}, "next_wave": {"action": "idle_wait", "reason": "none"}}) as mock_start,
+    ):
+        out = autopilot_hooks.handle_pre_invocation_autopilot(
+            "/autopilot resume", {"cwd": str(tmp_path), "conversationId": "conv-1", "invocationNum": "bad"}, cfg
+        )
+        assert out is not None and "ap_a" in out
+        mock_start.assert_called_once()
+
+
