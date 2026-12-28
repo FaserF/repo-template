@@ -17,6 +17,11 @@ from .a2a_core import (
     A2AHandler,
     build_agent_card,
 )
+from .account_sync import (
+    LinkedAccountRecord,
+    OidcAccountSyncState,
+    OidcAccountSyncStore,
+)
 from .addon_auth import (
     INGRESS_ALLOWED_NETWORKS,
     INGRESS_ALLOWED_PEERS,
@@ -152,6 +157,7 @@ __all__ = [
     "HaLogFormatter",
     "HeartbeatMutex",
     "JsonlTelemetryEmitter",
+    "LinkedAccountRecord",
     "McpServerConfig",
     "McpServerCore",
     "McpToolSpec",
@@ -159,6 +165,8 @@ __all__ = [
     "MultiProviderOidcClient",
     "MutualServiceAnnouncement",
     "NtfyWakePublisher",
+    "OidcAccountSyncState",
+    "OidcAccountSyncStore",
     "OidcProviderSpec",
     "QueuedServiceJob",
     "RingBufferHandler",

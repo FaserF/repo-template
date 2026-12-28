@@ -7,7 +7,7 @@ import de.faserf.plugin.PluginManifest
 import de.faserf.plugin.PluginPlatform
 
 /**
- * Pure-JVM Single Source of Truth for all 64 official Cevlon plugins
+ * Pure-JVM Single Source of Truth for all 69 official Cevlon plugins
  * shared across Android Phone, Android TV, Windows Desktop, and Mini-OS runtime hosts.
  */
 object OfficialPluginCatalog {
@@ -16,6 +16,11 @@ object OfficialPluginCatalog {
     const val SLUG_UNIVERSAL_SEARCH = "universal-search"
     const val SLUG_WALLPAPER_SCREENSAVER = "wallpaper-screensaver"
     const val SLUG_THEMES = "themes"
+    const val SLUG_PROFILES = "profiles"
+    const val SLUG_WEATHER = "weather"
+    const val SLUG_PHONE_LINK = "phone-link"
+    const val SLUG_OIDC_ACCOUNT_SYNC = "oidc-account-sync"
+    const val SLUG_TV_STUDIO = "tv-studio"
     const val SLUG_MEDIA_HUB = "media-hub"
     const val SLUG_JELLYFIN = "jellyfin"
     const val SLUG_SEERR = "seerr"
@@ -160,6 +165,11 @@ object OfficialPluginCatalog {
         OfficialPluginSpec(SLUG_UNIVERSAL_SEARCH, "Universal Search", PluginKind.SYSTEM_FEATURE, "system"),
         OfficialPluginSpec(SLUG_WALLPAPER_SCREENSAVER, "Wallpaper & Screensaver", PluginKind.SYSTEM_FEATURE, "personalization", TV_PHONE_WIN),
         OfficialPluginSpec(SLUG_THEMES, "Themes & Palettes", PluginKind.SYSTEM_FEATURE, "personalization"),
+        OfficialPluginSpec(SLUG_PROFILES, "Profiles & Access", PluginKind.SYSTEM_FEATURE, "system", TV_PHONE_WIN),
+        OfficialPluginSpec(SLUG_WEATHER, "Weather & Air Quality", PluginKind.SYSTEM_FEATURE, "utilities"),
+        OfficialPluginSpec(SLUG_PHONE_LINK, "Phone Link", PluginKind.SYSTEM_FEATURE, "connectivity", TV_PHONE_WIN, allowPrivateNetwork = true),
+        OfficialPluginSpec(SLUG_OIDC_ACCOUNT_SYNC, "OIDC Account Sync", PluginKind.SYSTEM_FEATURE, "connectivity", allowPrivateNetwork = true),
+        OfficialPluginSpec(SLUG_TV_STUDIO, "TV Studio", PluginKind.SYSTEM_FEATURE, "personalization", TV_WIN),
     )
 
     val ALL_SLUGS: Set<String> = ALL.map { it.slug }.toSet()
