@@ -449,16 +449,18 @@ def cmd_resolve_plan() -> int:
         live_e2e, ai_verify = "false", ai_flag
     if draft and mode == "auto":
         live_e2e = "false"
+    skip_ci = env.get("IN_SKIP_CI_GATE", "false").lower() == "true"
+    if skip_ci:
+        print("::notice::skip_ci_gate=true — skipping duplicate pre-release-ci (caller verified this SHA).")
     run_ci = (
         "false"
-        if mode == "auto"
-        and _has_green_ci_for_sha(
-            repo,
-            head_sha,
-            token,
-            channel,
-            required_tier=ci_tier,
-            require_live_e2e=(live_e2e == "true"),
+        if skip_ci
+        or (
+            mode == "auto"
+            and _has_green_ci_for_sha(
+                repo, head_sha, token, channel,
+                required_tier=ci_tier, require_live_e2e=(live_e2e == "true"),
+            )
         )
         else "true"
     )

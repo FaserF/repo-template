@@ -1,0 +1,63 @@
+"""Unit tests for scripts/release_fast_preflight.py."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+from scripts import release_fast_preflight
+
+
+def _init_git(repo: Path) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+
+
+def test_fast_preflight_passes_valid_ha_repo(tmp_path: Path) -> None:
+    cc = tmp_path / "custom_components" / "cevlon"
+    cc.mkdir(parents=True)
+    (cc / "manifest.json").write_text(json.dumps({"domain": "cevlon"}), encoding="utf-8")
+    gh_wf = tmp_path / ".github" / "workflows"
+    gh_wf.mkdir(parents=True)
+    (tmp_path / ".github" / "repo-config.yml").write_text(
+        "type: ha-integration\nha_integration:\n  domain: cevlon\n",
+        encoding="utf-8",
+    )
+    (gh_wf / "release.yml").write_text(
+        "permissions:\n  contents: write\n  issues: write\njobs:\n  r:\n    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v12\n",
+        encoding="utf-8",
+    )
+    _init_git(tmp_path)
+    ok, issues = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert ok, issues
+
+
+def test_fast_preflight_catches_domain_mismatch_and_missing_issues_write(tmp_path: Path) -> None:
+    cc = tmp_path / "custom_components" / "cevlon"
+    cc.mkdir(parents=True)
+    (cc / "manifest.json").write_text(json.dumps({"domain": "cevlon"}), encoding="utf-8")
+    gh_wf = tmp_path / ".github" / "workflows"
+    gh_wf.mkdir(parents=True)
+    (tmp_path / ".github" / "repo-config.yml").write_text(
+        "ha_integration:\n  domain: old_domain\n",
+        encoding="utf-8",
+    )
+    (gh_wf / "release.yml").write_text(
+        "permissions:\n  contents: write\njobs:\n  r:\n    uses: FaserF/repo-template/.github/workflows/reusable-release.yml@v12\n",
+        encoding="utf-8",
+    )
+    _init_git(tmp_path)
+    ok, issues = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert not ok
+    assert any("old_domain" in msg for msg in issues)
+    assert any("issues: write" in msg for msg in issues)
+
+
+def test_fast_preflight_catches_over_500_lines(tmp_path: Path) -> None:
+    big = tmp_path / "big.ts"
+    big.write_text("\n".join(f"export const x{i} = {i};" for i in range(510)) + "\n", encoding="utf-8")
+    _init_git(tmp_path)
+    ok, issues = release_fast_preflight.run_fast_preflight(tmp_path)
+    assert not ok
+    assert any("big.ts" in msg and "500" in msg for msg in issues)

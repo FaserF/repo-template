@@ -90,6 +90,35 @@ def test_prefer_private_heavy_uses_idle_private_or_falls_back() -> None:
     assert d_non_heavy.runner == "ubuntu-latest"
 
 
+def test_public_prefer_private_heavy_unknown_capacity_stays_ubuntu() -> None:
+    d_pub = ci_runner_selector.select_runner(
+        requested="auto",
+        is_private=False,
+        heavy=True,
+        prefer_private_heavy=True,
+        routing_v2=True,
+        capacity=None,
+    )
+    assert d_pub.runner == "ubuntu-latest"
+
+    d_pub_unavail = ci_runner_selector.select_runner(
+        requested="auto",
+        is_private=False,
+        heavy=True,
+        prefer_private_heavy=True,
+        capacity=ci_github_ops.SelfHostedCapacity(online=0, idle=0, busy=0, matching_idle=0, available=False),
+    )
+    assert d_pub_unavail.runner == "ubuntu-latest"
+
+    d_priv = ci_runner_selector.select_runner(
+        requested="auto",
+        is_private=True,
+        use_github_runners="false",
+        capacity=None,
+    )
+    assert d_priv.runner == ["self-hosted", "linux"]
+
+
 def test_explicit_runner_override() -> None:
     assert ci_runner_selector.select_runner(requested="ubuntu-latest", is_private=True).runner == "ubuntu-latest"
     assert ci_runner_selector.select_runner(requested="self-hosted", is_private=False).runner == ["self-hosted", "linux"]

@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       mode:
-        description: "Build mode: 'packages' (always) or 'image' (stable releases only)"
+        description: "Build mode: 'packages' (always), 'image' (build debs + image), or 'image-only' (reuse existing linux-tvos-debs artifact)"
         type: string
         default: "packages"
       app_slug:
@@ -120,7 +120,7 @@ jobs:
 
   build-tvos-image:
     needs: [build-linux-packages]
-    if: inputs.mode == 'image'
+    if: always() && (inputs.mode == 'image-only' || (inputs.mode == 'image' && needs.build-linux-packages.result == 'success'))
     runs-on: ${{ (github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:

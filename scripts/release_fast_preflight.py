@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Fast-fail deterministic release preflight checks (< 10s, zero heavy installs).
+
+Verifies:
+1. Universal <= 500-line file limit across tracked files (respecting .github/hermes-repo.yml).
+2. Home Assistant integration domain alignment between custom_components/*/manifest.json
+   and .github/repo-config.yml (ha_integration.domain).
+3. .github/workflows/release.yml declares `issues: write` when calling reusable-release.yml.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+_HERE = Path(__file__).resolve().parent
+if str(_HERE) not in sys.path:
+    sys.path.insert(0, str(_HERE))
+
+try:
+    from scripts.check_file_line_limit import check_paths as check_line_limits
+except ImportError:
+    from check_file_line_limit import check_paths as check_line_limits  # type: ignore[import-not-found,no-redef]
+
+MAX_FILE_LINES = 500
+
+
+def _list_tracked_files(repo_root: Path) -> list[str]:
+    res = subprocess.run(
+        ["git", "ls-files"],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=20,
+        check=False,
+    )
+    if res.returncode != 0:
+        return []
+    return [line.strip() for line in res.stdout.splitlines() if line.strip()]
+
+
+def _extract_repo_config_domain(text: str) -> str:
+    in_ha_block = False
+    ha_indent = -1
+    for raw_line in text.splitlines():
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(raw_line) - len(raw_line.lstrip(" "))
+        if re.match(r"^ha_integration\s*:", stripped):
+            in_ha_block = True
+            ha_indent = indent
+            continue
+        if in_ha_block:
+            if indent <= ha_indent:
+                in_ha_block = False
+                continue
+            m = re.match(r"^domain\s*:\s*['\"]?([A-Za-z0-9_.-]+)['\"]?", stripped)
+            if m:
+                return m.group(1).strip()
+    return ""
+
+
+def _check_ha_domain_alignment(repo_root: Path) -> list[str]:
+    cc_dir = repo_root / "custom_components"
+    rc_path = repo_root / ".github" / "repo-config.yml"
+    if not cc_dir.is_dir() or not rc_path.is_file():
+        return []
+    manifests = sorted(cc_dir.glob("*/manifest.json"))
+    if not manifests:
+        return []
+    issues: list[str] = []
+    manifest_domains: set[str] = set()
+    for mf in manifests:
+        try:
+            data = json.loads(mf.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            issues.append(f"{mf.relative_to(repo_root)}: invalid JSON ({exc})")
+            continue
+        dom = str(data.get("domain") or "").strip()
+        folder = mf.parent.name
+        if not dom:
+            issues.append(f"{mf.relative_to(repo_root)}: missing 'domain'")
+            continue
+        manifest_domains.add(dom)
+        if dom != folder:
+            issues.append(
+                f"{mf.relative_to(repo_root)}: domain '{dom}' != folder '{folder}'"
+            )
+    cfg_domain = _extract_repo_config_domain(rc_path.read_text(encoding="utf-8"))
+    if manifest_domains and cfg_domain and cfg_domain not in manifest_domains:
+        expected = ", ".join(sorted(manifest_domains))
+        issues.append(
+            f".github/repo-config.yml: ha_integration.domain '{cfg_domain}' "
+            f"does not match custom_components manifest domain(s) ({expected})"
+        )
+    return issues
+
+
+def _check_release_permissions(repo_root: Path) -> list[str]:
+    rel_wf = repo_root / ".github" / "workflows" / "release.yml"
+    if not rel_wf.is_file():
+        return []
+    text = rel_wf.read_text(encoding="utf-8", errors="replace")
+    if "reusable-release.yml" not in text:
+        return []
+    if not re.search(r"^\s*issues\s*:\s*write\b", text, re.MULTILINE):
+        return [
+            ".github/workflows/release.yml: calls reusable-release.yml but lacks 'issues: write' permission"
+        ]
+    return []
+
+
+def run_fast_preflight(repo_root: Path, *, max_lines: int = MAX_FILE_LINES) -> tuple[bool, list[str]]:
+    """Run all fast deterministic release invariants and return (ok, issues)."""
+    issues: list[str] = []
+    tracked = _list_tracked_files(repo_root)
+    if tracked:
+        violations, cfg_errors = check_line_limits(
+            repo_root, tracked, max_lines=max_lines
+        )
+        issues.extend(cfg_errors)
+        for v in violations:
+            issues.append(f"{v.path}: {v.lines} lines exceeds {v.limit}-line limit")
+    issues.extend(_check_ha_domain_alignment(repo_root))
+    issues.extend(_check_release_permissions(repo_root))
+    return (len(issues) == 0), issues
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Fast deterministic release preflight.")
+    parser.add_argument("--repo-root", default=".")
+    parser.add_argument("--max-lines", type=int, default=MAX_FILE_LINES)
+    args = parser.parse_args(argv)
+
+    root = Path(args.repo_root).resolve()
+    ok, issues = run_fast_preflight(root, max_lines=args.max_lines)
+    if not ok:
+        print("Release fast-preflight FAILED:")
+        for item in issues:
+            print(f"  - {item}")
+        return 1
+    print("Release fast-preflight PASS (line limits, HA domain, release permissions).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

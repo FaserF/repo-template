@@ -85,9 +85,9 @@ def select_runner(
         or _truthy(force_self_hosted)
         or _truthy(use_self_hosted)
         or use_github_runners.strip().lower() == "false"
-        or (heavy and prefer_private_heavy)
     )
-    if want_private_default:
+    prefer_heavy_only = heavy and prefer_private_heavy and not want_private_default
+    if want_private_default or prefer_heavy_only:
         if capacity is not None and capacity.available:
             if capacity.matching_idle > 0:
                 return RunnerDecision(
@@ -97,6 +97,11 @@ def select_runner(
             return RunnerDecision(
                 UBUNTU_LATEST,
                 f"private pool full/offline (idle={capacity.matching_idle}/{capacity.online}); keeping ubuntu-latest",
+            )
+        if prefer_heavy_only:
+            return RunnerDecision(
+                UBUNTU_LATEST,
+                "public heavy prefer-private skipped (capacity API unavailable); keeping ubuntu-latest",
             )
         return RunnerDecision(labels, "private/schedule default (capacity API unavailable)")
 

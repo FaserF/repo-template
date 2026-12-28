@@ -29,10 +29,22 @@ def _run(label: str, cmd: list[str], cwd: Path) -> bool:
 
 
 def build_preflight_plan(
-    repo_root: Path, tier: str
+    repo_root: Path, tier: str, *, release: bool = False
 ) -> list[tuple[str, list[str], Path]]:
     matrix = detect_matrix(repo_root, requested_tier=tier)
     steps: list[tuple[str, list[str], Path]] = []
+
+    fast_rel = repo_root / "scripts" / "release_fast_preflight.py"
+    if not fast_rel.is_file():
+        fast_rel = Path(__file__).resolve().parent / "release_fast_preflight.py"
+    if fast_rel.is_file():
+        steps.append(
+            (
+                "Release Fast Preflight",
+                [sys.executable, str(fast_rel), "--repo-root", str(repo_root)],
+                repo_root,
+            )
+        )
 
     enc = repo_root / "scripts" / "check_encoding.py"
     if enc.is_file():
@@ -69,6 +81,10 @@ def build_preflight_plan(
                 repo_root,
             )
         )
+    if matrix["is_python"] and shutil.which("mypy") and (release or tier == "full"):
+        targets = [d for d in ("custom_components", "scripts", "src") if (repo_root / d).is_dir()]
+        if targets:
+            steps.append(("Mypy Type Check", ["mypy", *targets], repo_root))
     if matrix["is_python"] and (repo_root / "tests").is_dir():
         pytest_cmd = [sys.executable, "-m", "pytest", "tests/"]
         if tier == "short":
@@ -133,11 +149,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run local FaserF preflight checks.")
     parser.add_argument("--repo-root", default=".")
     parser.add_argument("--tier", default="normal", choices=["short", "normal", "full"])
+    parser.add_argument("--release", action="store_true", help="Include release invariants and mypy")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
     root = Path(args.repo_root).resolve()
-    plan = build_preflight_plan(root, args.tier)
+    eff_tier = "full" if args.release and args.tier == "normal" else args.tier
+    plan = build_preflight_plan(root, eff_tier, release=args.release)
     if args.dry_run:
         for label, cmd, cwd in plan:
             print(f"[DRY-RUN] {label} ({cwd}): {' '.join(cmd)}")

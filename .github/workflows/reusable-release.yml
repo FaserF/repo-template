@@ -19,10 +19,8 @@ on:
       post_dev_bump: { description: "Post-release -dev0 bump (auto, true, false)", type: string, default: "auto" }
       ai_verify: { description: "Run pre-release AI & deterministic verification gate", type: boolean, default: false }
       verify_mode: { description: "Gate mode (auto, full, fast, skip)", type: string, default: "auto" }
-      min_coverage:
-        description: "Minimum required code coverage percentage (0-100) for pre-release CI"
-        type: number
-        default: 70
+      min_coverage: { description: "Minimum required code coverage % (0-100) for pre-release CI", type: number, default: 70 }
+      skip_ci_gate: { description: "Skip duplicate pre-release-ci when caller already ran full CI/E2E on this SHA", type: boolean, default: false }
       skip_gates: { description: "Emergency hotfix bypass for pre-release gates", type: boolean, default: false }
       demo_url: { description: "Optional live demo URL to smoke-check post-release", type: string, default: "" }
       template_ref: { description: "Pinned FaserF/repo-template ref", type: string, default: "v12" }
@@ -54,6 +52,8 @@ jobs:
       run_ai_verify: ${{ steps.plan.outputs.run_ai_verify }}
       effective_channel: ${{ steps.plan.outputs.effective_channel }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { fetch-depth: 1 }
       - name: Compute Channel & Verification Gate Policy
         id: plan
         env:
@@ -62,6 +62,7 @@ jobs:
           IN_TAG: ${{ inputs.tag_name || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && github.ref_name || '') }}
           IN_VERIFY_MODE: ${{ inputs.verify_mode || 'auto' }}
           IN_SKIP_GATES: ${{ inputs.skip_gates }}
+          IN_SKIP_CI_GATE: ${{ inputs.skip_ci_gate }}
           IN_AI_VERIFY: ${{ inputs.ai_verify }}
           IN_DRAFT: ${{ inputs.draft }}
           IS_PRIVATE: ${{ github.event.repository.private }}
@@ -70,17 +71,16 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v12' }}
         run: |
-          SCRIPT="scripts/release_packaging.py"
-          if [ ! -f "$SCRIPT" ]; then
-            for f in release_packaging.py ci_github_ops.py; do
-              curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 \
-                "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/${f}" -o "/tmp/${f}" || \
-                gh api "repos/FaserF/repo-template/contents/scripts/${f}?ref=${TPL_REF}" \
-                  -H "Accept: application/vnd.github.raw+json" > "/tmp/${f}"
-            done
-            SCRIPT="/tmp/release_packaging.py"
-          fi
-          python3 "$SCRIPT" resolve-plan
+          for f in release_packaging.py ci_github_ops.py release_fast_preflight.py check_file_line_limit.py; do
+            [ -f "scripts/${f}" ] || { curl -fsSL --connect-timeout 10 --max-time 60 --retry 4 --retry-delay 3 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/${f}" -o "/tmp/${f}" || gh api "repos/FaserF/repo-template/contents/scripts/${f}?ref=${TPL_REF}" -H "Accept: application/vnd.github.raw+json" > "/tmp/${f}"; }
+          done
+          SCRIPT="scripts/release_packaging.py"; [ -f "$SCRIPT" ] || SCRIPT="/tmp/release_packaging.py"
+          PYTHONPATH="scripts:/tmp" python3 "$SCRIPT" resolve-plan
+      - name: Fast-Fail Deterministic Release Preflight
+        if: inputs.skip_gates != true && steps.plan.outputs.effective_channel != 'floating'
+        run: |
+          SCRIPT="scripts/release_fast_preflight.py"; [ -f "$SCRIPT" ] || SCRIPT="/tmp/release_fast_preflight.py"
+          PYTHONPATH="scripts:/tmp" python3 "$SCRIPT" --repo-root .
 
   pre-release-ci:
     needs: [resolve-plan]
@@ -107,6 +107,7 @@ jobs:
     with:
       target_version: ${{ inputs.version_override || inputs.tag_name }}
       template_ref: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v12' }}
+      skip_pytest: ${{ needs.pre-release-ci.result == 'success' || inputs.skip_ci_gate == true }}
       runner: ${{ inputs.runner }}
     secrets: inherit
 
