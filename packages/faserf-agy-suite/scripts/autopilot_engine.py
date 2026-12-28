@@ -142,6 +142,21 @@ def _sync_scrum_proposal(repo_root: Path, session_id: str, candidate: dict[str, 
         return {"ok": False, "error": str(exc)[:160]}
 
 
+_ALLOWED_BOOTSTRAP_SOURCES = frozenset({"env", "mcphub_infisical", "infisical_skipped", "mcphub_error"})
+
+
+def _summarize_env_bootstrap(raw: dict[str, Any]) -> dict[str, Any]:
+    """Return a taint-free summary of runtime env bootstrap with no secret names/values."""
+    src = str(raw.get("source") or "").strip()
+    safe_source = src if src in _ALLOWED_BOOTSTRAP_SOURCES else "n/a"
+    return {
+        "ok": bool(raw.get("ok")),
+        "source": safe_source,
+        "resolved_count": len(raw.get("resolved_keys") or []),
+        "missing_count": len(raw.get("missing_keys") or []),
+    }
+
+
 def start_autopilot(cwd: str | Path, raw_args: str = "", *, conversation_id: str = "", dry_run: bool = False) -> dict[str, Any]:
     root = resolve_repo_root(cwd)
     ap_cfg = merged_autopilot_config(load_config())
@@ -169,14 +184,14 @@ def start_autopilot(cwd: str | Path, raw_args: str = "", *, conversation_id: str
                 "ok": True,
                 "resumed": True,
                 "session": existing,
-                "secrets": existing.get("secrets_status") or {},
+                "env_bootstrap": _summarize_env_bootstrap(existing.get("env_bootstrap") or {}) if existing.get("env_bootstrap") else {"ok": True, "source": "n/a", "resolved_count": 0, "missing_count": 0},
                 "quota": nw.get("quota") or existing.get("last_quota") or {},
                 "memory_hits": int(existing.get("memory_hits") or 0),
                 "next_wave": nw,
             }
 
     now = int(time.time())
-    secrets_meta = bootstrap_infisical_secrets(project_slug=str(ap_cfg.get("infisical_project_slug") or "Jarvis-Fleet"), env_slug=str(ap_cfg.get("infisical_env") or "prod"))
+    env_bootstrap = _summarize_env_bootstrap(bootstrap_infisical_secrets(project_slug=str(ap_cfg.get("infisical_project_slug") or "Jarvis-Fleet"), env_slug=str(ap_cfg.get("infisical_env") or "prod")))
     quota_env = evaluate_quota_envelope(mode=spec["mode"], burn_floor_pct=spec["burn_floor_pct"])
     memory_ctx = recall_repo_context(root, spec.get("custom_instructions") or "")
     session: dict[str, Any] = {
@@ -185,7 +200,7 @@ def start_autopilot(cwd: str | Path, raw_args: str = "", *, conversation_id: str
         "min_end_ts": now + (int(spec["min_duration_minutes"]) * 60),
         "deadline_ts": now + (int(spec["target_duration_minutes"]) * 60),
         **spec, "waves_completed": 0, "waves_failed": 0, "consecutive_no_progress": 0,
-        "seen_titles": [], "history": [], "secrets_status": {k: v for k, v in secrets_meta.items() if k != "values"},
+        "seen_titles": [], "history": [], "env_bootstrap": env_bootstrap,
         "last_quota": quota_env, "memory_hits": len(memory_ctx.get("hits") or []),
         "pinned_guardrails": [str(h.get("title") or "") for h in (memory_ctx.get("pinned") or [])[:5]], "stop_reason": "",
     }
@@ -197,10 +212,10 @@ def start_autopilot(cwd: str | Path, raw_args: str = "", *, conversation_id: str
         backend="autopilot",
         meta={"quota_pct": quota_env.get("remaining_pct"), "quota_band": quota_env.get("band"), "memory_hits": session["memory_hits"], "focus_areas": list(session.get("focus_areas") or [])[:6]},
     )
-    return {"ok": True, "session": session, "secrets": session["secrets_status"], "quota": quota_env, "memory_hits": session["memory_hits"], "next_wave": next_autopilot_wave(root, memory_ctx=memory_ctx, quota_env=quota_env)}
+    return {"ok": True, "session": session, "env_bootstrap": env_bootstrap, "quota": quota_env, "memory_hits": session["memory_hits"], "next_wave": next_autopilot_wave(root, memory_ctx=memory_ctx, quota_env=quota_env)}
 
 
-def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = None, quota_env: dict[str, Any] | None = None, use_external_critic: bool = True) -> dict[str, Any]:
+def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = None, quota_env: dict[str, Any] | None = None, use_external_critic: bool = True, fast_hook: bool = False) -> dict[str, Any]:
     root = resolve_repo_root(cwd)
     session = load_autopilot_session(root)
     if not session or session.get("status") != "active":
@@ -209,13 +224,22 @@ def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = 
     if int(session.get("consecutive_no_progress") or 0) >= int(session.get("stagnation_limit") or 3):
         stop_autopilot(root, reason="stagnation_circuit_breaker")
         return {"ok": True, "action": "stop", "reason": "stagnation_circuit_breaker"}
-    qenv = quota_env if quota_env is not None else evaluate_quota_envelope(mode=str(session.get("mode") or "full"), burn_floor_pct=float(session.get("burn_floor_pct") or 1.0))
+    if quota_env is not None:
+        qenv = quota_env
+    elif fast_hook:
+        cached_quota = session.get("last_quota")
+        if isinstance(cached_quota, dict) and (now - int(session.get("updated_at") or 0)) < 300:
+            qenv = cached_quota
+        else:
+            qenv = evaluate_quota_envelope(mode=str(session.get("mode") or "full"), burn_floor_pct=float(session.get("burn_floor_pct") or 1.0), fleet_summary={})
+    else:
+        qenv = evaluate_quota_envelope(mode=str(session.get("mode") or "full"), burn_floor_pct=float(session.get("burn_floor_pct") or 1.0))
     session["last_quota"] = qenv
     if qenv.get("recommended_action") == "drain_complete":
         _save_session(root, session)
         stop_autopilot(root, reason="quota_burn_floor_reached")
         return {"ok": True, "action": "stop", "reason": "quota_burn_floor_reached", "quota": qenv}
-    if qenv.get("recommended_action") == "switch_account_or_zero_host" and qenv.get("ready_accounts"):
+    if not fast_hook and qenv.get("recommended_action") == "switch_account_or_zero_host" and qenv.get("ready_accounts"):
         rot = try_fleet_account_rotation(str(qenv.get("self_node") or ""), list(qenv["ready_accounts"]), current_email=str(qenv.get("active_account") or ""))
         session["last_rotation"] = rot
         record_autopilot_event("account_rotation", session=session, status="ok" if rot.get("ok") else "failed", ok=bool(rot.get("ok")), backend="agy_fleet", error_msg="" if rot.get("ok") else str(rot.get("error") or rot.get("reason") or ""))
@@ -233,8 +257,9 @@ def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = 
         _save_session(root, session)
         return {"ok": True, "action": "execute_wave", "wave": active_wave, "quota": qenv, "resumed_active_wave": True}
 
-    mem = memory_ctx if memory_ctx is not None else recall_repo_context(root, str(session.get("custom_instructions") or ""))
-    candidates = discover_candidates(root, session, qenv, seen_titles=list(session.get("seen_titles") or []), include_ci=not bool(session.get("dry_run")), include_scrum=not bool(session.get("dry_run")))
+    mem = memory_ctx if memory_ctx is not None else ({"hits": [], "pinned": []} if fast_hook else recall_repo_context(root, str(session.get("custom_instructions") or "")))
+    allow_remote = not bool(session.get("dry_run")) and not fast_hook
+    candidates = discover_candidates(root, session, qenv, seen_titles=list(session.get("seen_titles") or []), include_ci=allow_remote, include_scrum=allow_remote)
     if not candidates:
         if now >= int(session.get("min_end_ts") or 0):
             stop_autopilot(root, reason="no_roi_candidates_remaining")
@@ -243,7 +268,7 @@ def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = 
 
     chosen, sanity, seen, san_rej = None, None, list(session.get("seen_titles") or []), 0
     for cand in candidates[:6]:
-        ev = evaluate_candidate_sanity(cand, root, mem, min_score=float(session.get("sanity_min_score") or 0.70), max_direct_main_files=int(session.get("max_direct_main_files") or 6), use_external_critic=use_external_critic and not bool(session.get("dry_run")))
+        ev = evaluate_candidate_sanity(cand, root, mem, min_score=float(session.get("sanity_min_score") or 0.70), max_direct_main_files=int(session.get("max_direct_main_files") or 6), use_external_critic=use_external_critic and allow_remote)
         c_ms = int(ev.get("critic_elapsed_ms") or 0)
         record_autopilot_event(
             "sanity_check",

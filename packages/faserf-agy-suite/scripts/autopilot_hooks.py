@@ -28,6 +28,23 @@ from autopilot_git_ci import resolve_gh_binary
 logger = logging.getLogger("faserf_agy_suite.autopilot_hooks")
 
 
+_ALLOWED_BOOTSTRAP_SOURCES = frozenset({"env", "mcphub_infisical", "infisical_skipped", "mcphub_error"})
+
+
+def _format_bootstrap_tag(started: dict[str, Any], session: dict[str, Any]) -> str:
+    """Format allowlisted env-bootstrap metadata without forwarding raw dict fields."""
+    info = started.get("env_bootstrap") or session.get("env_bootstrap") or started.get("secrets") or {}
+    if not isinstance(info, dict):
+        return "Infisical=n/a resolved=0"
+    src = str(info.get("source") or "").strip()
+    safe_source = src if src in _ALLOWED_BOOTSTRAP_SOURCES else "n/a"
+    if "resolved_count" in info:
+        count = int(info.get("resolved_count") or 0)
+    else:
+        count = len(info.get("resolved_keys") or [])
+    return f"Infisical={safe_source} resolved={count}"
+
+
 def _extract_cwd(payload: dict[str, Any]) -> str:
     ws_paths = payload.get("workspacePaths") if isinstance(payload.get("workspacePaths"), list) else []
     return str(payload.get("cwd") or (ws_paths[0] if ws_paths else "") or payload.get("workspacePath") or ".").strip() or "."
@@ -94,8 +111,7 @@ def handle_pre_invocation_autopilot(
     session = started.get("session") or {}
     nw = started.get("next_wave") or {}
     quota = started.get("quota") or session.get("last_quota") or {}
-    secrets = started.get("secrets") or session.get("secrets_status") or {}
-    sec_line = f"Infisical={secrets.get('source', 'n/a')} resolved={len(secrets.get('resolved_keys') or [])}"
+    sec_line = _format_bootstrap_tag(started, session)
     if nw.get("action") == "execute_wave" and nw.get("wave"):
         return f"[AUTOPILOT ACTIVE · {sec_line} · pgvector_hits={started.get('memory_hits', session.get('memory_hits', 0))}]\n" + _format_wave_directive(nw["wave"], session, quota)
     return (
@@ -136,7 +152,7 @@ def evaluate_autopilot_stop_continuation(
             spawn_continuation_bridge(cwd, session)
         return None
 
-    nw = next_autopilot_wave(cwd)
+    nw = next_autopilot_wave(cwd, fast_hook=True)
     if nw.get("action") == "execute_wave" and nw.get("wave"):
         return {"decision": "continue", "reason": _format_wave_directive(nw["wave"], session, nw.get("quota") or {})}
     now = int(time.time())
@@ -149,6 +165,7 @@ def evaluate_autopilot_stop_continuation(
             "reason": (
                 f"[AUTOPILOT PIVOT · {rem_min}m remaining · reason={nw.get('reason')}] "
                 f"Do NOT idle or stop yet — think outside the box and find the next high-ROI improvement (edge-case bugs, security hardening, test coverage gaps, perf/DRY refactors, UX/a11y polish, or docs drift). "
+                f"Run `python3 packages/faserf-agy-suite/scripts/suite_cli.py autopilot next` inside this turn for full CI/Scrum/critic discovery. "
                 f"Use `{gh_bin}` for GitHub CLI and isolated worktrees if the working tree has unrelated dirty files. "
                 f"If genuinely ZERO high-ROI work remains, commit & push everything, call `suite_cli.py autopilot stop --reason no_roi_candidates_remaining`, report results, and offer `/grill-me`."
             ),

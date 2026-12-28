@@ -146,3 +146,79 @@ def test_engine_resume_resets_stagnation_and_preserves_active_wave(tmp_path: Pat
     assert res["session"]["consecutive_no_progress"] == 0
     assert res["next_wave"]["resumed_active_wave"] is True
     assert res["next_wave"]["wave"]["candidate"]["title"] == "In-flight fix"
+
+
+def test_hooks_json_timeouts_and_third_party_heading_hierarchy() -> None:
+    suite_root = SCRIPTS.parent
+    hooks = json.loads((suite_root / "hooks.json").read_text(encoding="utf-8"))
+    pre_timeout = hooks["faserf-agy-suite-pre-invocation"]["PreInvocation"][0]["timeout"]
+    stop_timeout = hooks["faserf-agy-suite-stop-sync"]["Stop"][0]["timeout"]
+    assert pre_timeout >= 10
+    assert stop_timeout >= 15
+
+    notices = (suite_root / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8").splitlines()
+    seen_h2 = False
+    for line in notices:
+        if line.startswith("## "):
+            seen_h2 = True
+        elif line.startswith("### "):
+            assert seen_h2, f"Heading skip before ## in THIRD_PARTY_NOTICES.md: {line}"
+
+
+def test_fast_hook_skips_network_discovery_and_external_critic(tmp_path: Path) -> None:
+    import time
+
+    (tmp_path / ".git").mkdir()
+    now = int(time.time())
+    sess = {
+        "session_id": "ap_fast",
+        "repo_root": str(tmp_path),
+        "repo_name": tmp_path.name,
+        "status": "active",
+        "stop_reason": "",
+        "started_at": now,
+        "updated_at": now,
+        "min_end_ts": now + 3600,
+        "deadline_ts": now + 7200,
+        "target_duration_minutes": 120,
+        "consecutive_no_progress": 0,
+        "stagnation_limit": 3,
+        "mode": "full",
+        "burn_floor_pct": 1.0,
+        "domains": ["bugs", "optimizations"],
+        "waves_completed": 0,
+        "waves_failed": 0,
+        "seen_titles": [],
+        "history": [],
+        "last_quota": {"remaining_pct": 75.0, "band": "full_throttle", "fswarm_mode": "hybrid", "max_files_per_wave": 8, "recommended_action": "continue_host"},
+    }
+    autopilot_engine._save_session(tmp_path, sess)
+    t0 = time.monotonic()
+    with (
+        patch("autopilot_engine.evaluate_quota_envelope", side_effect=AssertionError("should reuse cached quota")),
+        patch("autopilot_engine.recall_repo_context", side_effect=AssertionError("should skip pgvector")),
+        patch("autopilot_engine.discover_candidates", return_value=[{"id": "c1", "source": "static_scan", "domain": "bugs", "priority": "P1", "title": "Fix bug", "description": "d", "estimated_files": 1}]) as mock_disc,
+        patch("autopilot_engine.evaluate_candidate_sanity", return_value={"approved": True, "sanity_score": 0.9, "complexity_tier": "small", "estimated_files": 1, "delivery_mode": "direct_main"}) as mock_san,
+    ):
+        res = autopilot_engine.next_autopilot_wave(tmp_path, fast_hook=True)
+    elapsed = time.monotonic() - t0
+    assert res["action"] == "execute_wave"
+    assert elapsed < 1.0
+    assert mock_disc.call_args.kwargs["include_ci"] is False
+    assert mock_disc.call_args.kwargs["include_scrum"] is False
+    assert mock_san.call_args.kwargs["use_external_critic"] is False
+
+
+def test_start_autopilot_returns_taint_free_env_bootstrap(tmp_path: Path) -> None:
+    (tmp_path / ".git").mkdir()
+    with (
+        patch("autopilot_engine.bootstrap_infisical_secrets", return_value={"ok": True, "source": "mcphub_infisical", "resolved_keys": ["TOKEN_A"], "missing_keys": ["TOKEN_B"]}),
+        patch("autopilot_engine.evaluate_quota_envelope", return_value={"remaining_pct": 80.0, "band": "full_throttle", "fswarm_mode": "hybrid", "max_files_per_wave": 8, "recommended_action": "continue_host"}),
+        patch("autopilot_engine.recall_repo_context", return_value={"hits": [], "pinned": []}),
+        patch("autopilot_engine.next_autopilot_wave", return_value={"ok": True, "action": "idle_wait", "reason": "none"}),
+    ):
+        res = autopilot_engine.start_autopilot(tmp_path, "/autopilot 1h bugs")
+    assert "secrets" not in res
+    assert "secrets_status" not in res["session"]
+    assert res["env_bootstrap"] == {"ok": True, "source": "mcphub_infisical", "resolved_count": 1, "missing_count": 1}
+
