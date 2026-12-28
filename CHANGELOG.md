@@ -1,5 +1,51 @@
 # Changelog
 
+## 12.5.4 (2026-12-28)
+
+### ✨ New Features
+
+- **ha-ui:** Add busy progress banner, inline button spinner, and auto-dismiss toast timer ([5c32c42c](https://github.com/FaserF/repo-template/commit/5c32c42c))
+- **gates:** Centralize tiered pre-commit/pre-push hooks, trailer CI skip, and config slimming ([b8d32f7d](https://github.com/FaserF/repo-template/commit/b8d32f7d))
+- **android:** Add DirectPaletteBus/Sampler and light group member metadata ([e99d95a4](https://github.com/FaserF/repo-template/commit/e99d95a4))
+- **scrum-core:** Add idea inbox capture, promote, and triage helpers ([da1a553a](https://github.com/FaserF/repo-template/commit/da1a553a))
+- **scrum-core:** Add multi-DB postgres/mariadb/sqlite adapter with offline outbox ([3d0b1f52](https://github.com/FaserF/repo-template/commit/3d0b1f52))
+- **security:** Add gitleaks PR diff gate, stack-aware strict checks, and csharp CodeQL autobuild ([7748b7c5](https://github.com/FaserF/repo-template/commit/7748b7c5))
+- **ha-config:** Add redaction dummy auto-fill, beta hygiene gate, and zero-LLM docs sync ([c0b18274](https://github.com/FaserF/repo-template/commit/c0b18274))
+
+### 🐛 Bug Fixes
+
+- **android-ui:** Opt in to ExperimentalComposeUiApi for focusProperties.exit ([bed8df31](https://github.com/FaserF/repo-template/commit/bed8df31))
+- **android-ui:** Trap TV focus and absorb scrim clicks in modals and morph overlays ([20af7e58](https://github.com/FaserF/repo-template/commit/20af7e58))
+- **windows-packaging:** Normalize SemVer prerelease suffixes for jpackage, Inno Setup, and MSIX ([19cc45ac](https://github.com/FaserF/repo-template/commit/19cc45ac))
+- **gates:** Skip Android Gradle pre-push tasks when ANDROID_HOME/sdk.dir missing ([05cf9796](https://github.com/FaserF/repo-template/commit/05cf9796))
+- **docs-quality:** Recognize dynamic store slugs and Starlight security routes ([8faf9301](https://github.com/FaserF/repo-template/commit/8faf9301))
+- **quality-guards:** Exclude compiled /static/panel/ HA bundles from line limit ([41c5fa6f](https://github.com/FaserF/repo-template/commit/41c5fa6f))
+- **gates:** Isolate pytest invocations per test root to prevent sys.path shadowing ([ec2bba79](https://github.com/FaserF/repo-template/commit/ec2bba79))
+- **android:** Filter DE idle/helper appliance alerts and enrich SmartFeed context ([7e4f915d](https://github.com/FaserF/repo-template/commit/7e4f915d))
+- **security:** Mark sha1 non-security and skip noisy bandit B108/B608 rules ([226ce528](https://github.com/FaserF/repo-template/commit/226ce528))
+- **ci,suite:** Use --base for private-data guard and add scripts sys.path ([1c1525d3](https://github.com/FaserF/repo-template/commit/1c1525d3))
+- **security:** Skip test dirs in strict_security_scanner secret check ([234e231a](https://github.com/FaserF/repo-template/commit/234e231a))
+- **security:** Tune strict scanner bandit skips and add push/dispatch to codeql ([5f8ab12b](https://github.com/FaserF/repo-template/commit/5f8ab12b))
+- **security:** Remediate CodeQL alerts ([c290f2cd](https://github.com/FaserF/repo-template/commit/c290f2cd))
+- **agy-suite:** Remove /answer compact fallback, abort on timeout, restrict auto-compact to active autopilot ([cdd8aab2](https://github.com/FaserF/repo-template/commit/cdd8aab2))
+- **versioning:** Align bump guard, dev-bump staging, and v12 template_ref defaults ([b05d9265](https://github.com/FaserF/repo-template/commit/b05d9265))
+- **notify:** Unify wellbeing break card, drop static 100% progress bar, fix PendingIntent overflow ([a6360b42](https://github.com/FaserF/repo-template/commit/a6360b42))
+- **update,notify:** Deduplicate Update entity names, guard HACS manifests, normalize Jellyfin plugin labels ([c358e18b](https://github.com/FaserF/repo-template/commit/c358e18b))
+- **notify-android:** Prevent overlays from stealing focus on phone or when suppressed ([62bff2aa](https://github.com/FaserF/repo-template/commit/62bff2aa))
+- **autopilot:** Do not auto-restart stopped session from stale PreInvocation prompt ([000711f1](https://github.com/FaserF/repo-template/commit/000711f1))
+- **agy-suite:** Prevent /autopilot resume from resurrecting stopped sessions on mid-turn continuations ([#69](https://github.com/FaserF/repo-template/issues/69)) ([f01b8cdb](https://github.com/FaserF/repo-template/commit/f01b8cdb))
+
+### 📚 Documentation
+
+- **standard:** Add companion add-on integration cross-linking convention ([77cca743](https://github.com/FaserF/repo-template/commit/77cca743))
+
+### 🔧 Maintenance
+
+- **hygiene:** Eliminate silent except: pass and tag abstract dispatch stub ([f3fb25fd](https://github.com/FaserF/repo-template/commit/f3fb25fd))
+- **fleet:** Ignore archived NexScore and fix ruff I001 in manifest guard test ([61441c2c](https://github.com/FaserF/repo-template/commit/61441c2c))
+- **versioning:** Stamp v12 template_ref defaults across workflows without regex backtracking ([07698ec4](https://github.com/FaserF/repo-template/commit/07698ec4))
+- **version:** Sync version stamps and generated design tokens to 12.5.3 ([#70](https://github.com/FaserF/repo-template/issues/70)) ([63dd5c42](https://github.com/FaserF/repo-template/commit/63dd5c42))
+
 ## 12.5.3 (2026-12-28)
 
 ### ✨ New Features

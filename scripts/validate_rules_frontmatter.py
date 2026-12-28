@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.5.3"
+__version__ = "12.5.4"
 
 SCALAR_KEYS = frozenset(
     {"trigger", "description", "globs", "glob", "paths", "name", "alwaysApply"}

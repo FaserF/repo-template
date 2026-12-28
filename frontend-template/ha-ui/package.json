@@ -1,6 +1,6 @@
 {
   "name": "@faserf/ha-ui",
-  "version": "12.5.3",
+  "version": "12.5.4",
   "description": "Centralized Lit 3 Home Assistant Integration Panel UI kit and Vite repo-meta plugin",
   "license": "MIT",
   "type": "module",
@@ -36,9 +36,9 @@
     "vite": ">=6.0.0"
   },
   "dependencies": {
-    "@faserf/pwa-core": "^12.5.3",
-    "@faserf/tokens": "^12.5.3",
-    "@faserf/ui-core": "^12.5.3",
-    "@faserf/update-client": "^12.5.3"
+    "@faserf/pwa-core": "^12.5.4",
+    "@faserf/tokens": "^12.5.4",
+    "@faserf/ui-core": "^12.5.4",
+    "@faserf/update-client": "^12.5.4"
   }
 }

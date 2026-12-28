@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "faserf-scrum-core"
-version = "12.5.3"
+version = "12.5.4"
 description = "Shared internal Scrum issue keys, version-channel lifecycle mapping, and unified board store for @FaserF fleet repositories"
 readme = "README.md"
 license = "MIT"

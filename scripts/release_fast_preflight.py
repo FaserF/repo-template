@@ -26,7 +26,7 @@ try:
 except ImportError:
     from check_file_line_limit import check_paths as check_line_limits  # type: ignore[import-not-found,no-redef]
 
-__version__ = "12.5.3"
+__version__ = "12.5.4"
 
 MAX_FILE_LINES = 500
 

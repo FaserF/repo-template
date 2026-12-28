@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.5.3"
+__version__ = "12.5.4"
 
 MARKER = "<!-- hermes-ai-reviewer-status -->"
 SECRET_RULES = (

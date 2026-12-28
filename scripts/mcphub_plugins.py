@@ -22,7 +22,7 @@ import tarfile
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.5.3"
+__version__ = "12.5.4"
 
 MANIFEST_NAME = "mcphub-plugin.json"
 REQUIRED_FIELDS = ("name", "version", "description", "transport", "runtime", "entry")
