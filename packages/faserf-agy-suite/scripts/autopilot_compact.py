@@ -97,11 +97,24 @@ def _run_cli_compact(conv_id: str, *, dry_run: bool = False) -> dict[str, Any]:
     cmd = [agy_bin, "conversations", "compact", "--dry-run" if dry_run else "--yes", conv_id]
     try:
         res = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, check=False)
+        out_txt = (res.stdout or "")[-800:]
+        low_out = out_txt.lower()
+        skipped = res.returncode == 0 and ("no conversations to compact" in low_out or "skipping " in low_out)
+        skip_reason = ""
+        if skipped:
+            if "modified in the last" in low_out:
+                skip_reason = "recently_modified"
+            elif "open in another process" in low_out:
+                skip_reason = "open_in_another_process"
+            else:
+                skip_reason = "no_conversations_eligible"
         return {
             "ok": res.returncode == 0,
+            "skipped": skipped,
+            "skip_reason": skip_reason,
             "method": "agy_cli",
             "exit_code": res.returncode,
-            "stdout": (res.stdout or "")[-800:],
+            "stdout": out_txt,
             "stderr": (res.stderr or "")[-400:],
         }
     except (OSError, subprocess.SubprocessError) as exc:
@@ -174,26 +187,27 @@ def compact_conversation_when_idle(
             t0 = time.monotonic()
             res = _run_cli_compact(conv_id, dry_run=dry_run)
             compact_ms = int((time.monotonic() - t0) * 1000)
-            out: dict[str, Any] = {"ok": bool(res.get("ok")), "conv_id": conv_id, "dry_run": dry_run, "compact": res, "elapsed_ms": compact_ms, "ts": int(time.time())}
+            out: dict[str, Any] = {"ok": bool(res.get("ok")), "skipped": bool(res.get("skipped")), "conv_id": conv_id, "dry_run": dry_run, "compact": res, "elapsed_ms": compact_ms, "ts": int(time.time())}
             if not dry_run:
                 try:
                     from autopilot_telemetry import record_autopilot_event
 
+                    c_status = "skipped" if res.get("skipped") else ("ok" if res.get("ok") else "failed")
                     record_autopilot_event(
                         "compact",
                         session={"repo_root": cwd, "repo_name": Path(cwd).resolve().name, "session_id": conv_id},
-                        status="ok" if res.get("ok") else "failed",
+                        status=c_status,
                         ok=bool(res.get("ok")),
                         backend=str(res.get("method") or "agy_cli"),
                         elapsed_ms=compact_ms,
-                        wasted_ms=0 if res.get("ok") else compact_ms,
-                        error_msg="" if res.get("ok") else str(res.get("error") or res.get("stderr") or ""),
+                        wasted_ms=0 if res.get("ok") and not res.get("skipped") else compact_ms,
+                        error_msg=str(res.get("skip_reason") or "") if res.get("skipped") else ("" if res.get("ok") else str(res.get("error") or res.get("stderr") or "")),
                     )
                 except Exception as exc:  # noqa: BLE001
                     logger.debug("Compact telemetry skipped: %s", exc)
             resume_flag = _compact_dir() / f"{safe}.resume"
             should_resume = resume_autopilot or resume_flag.is_file()
-            if should_resume and not dry_run and res.get("ok"):
+            if should_resume and not dry_run and res.get("ok") and not res.get("skipped"):
                 sess_file = resolve_repo_root(cwd) / WORKSPACE_DIR / "autopilot" / "session.json"
                 still_active = False
                 if sess_file.is_file():

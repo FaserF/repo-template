@@ -317,11 +317,12 @@ def compute_autopilot_stats(events: list[dict[str, Any]]) -> dict[str, Any]:
     san_tot = sanity_ok + sanity_rej
     san_pct = round((sanity_ok / san_tot) * 100.0, 1) if san_tot else 100.0
     time_eff = max(0.0, 100.0 - wasted_pct)
-    score = max(0, min(100, round(0.50 * (succ_pct if waves_tot else 100.0) + 0.30 * time_eff + 0.20 * san_pct))) if ap else 0
+    has_waves = waves_tot > 0
+    score = max(0, min(100, round(0.50 * succ_pct + 0.30 * time_eff + 0.20 * san_pct))) if has_waves else 0
     return {
         "total_events": len(ap),
         "efficiency_score": score,
-        "grade": _grade(score) if ap else "N/A",
+        "grade": _grade(score) if has_waves else "N/A",
         "sessions": {"started": sess_started, "stopped": sess_stopped, "stop_reasons": dict(stop_reasons)},
         "waves": {
             "total": waves_tot,

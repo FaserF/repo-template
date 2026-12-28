@@ -83,6 +83,11 @@ def handle_pre_invocation_autopilot(
         res = stop_autopilot(cwd, reason="user_stopped")
         return f"[AUTOPILOT STOPPED] reason={res.get('reason')} ok={res.get('ok')}"
 
+    # Guard against PreInvocation re-reading the same /autopilot USER_INPUT from transcript on every turn/continuation.
+    existing = load_autopilot_session(cwd)
+    if existing and existing.get("status") == "active" and (not conv_id or existing.get("conversation_id") == conv_id) and spec["action"] != "resume":
+        return None
+
     started = start_autopilot(cwd, prompt, conversation_id=conv_id)
     if not started.get("ok"):
         return f"[AUTOPILOT] Failed to start: {started.get('error')}"
