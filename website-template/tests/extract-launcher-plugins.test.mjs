@@ -75,7 +75,8 @@ describe("extract-launcher-plugins v2.0 clean-slate", () => {
       assert.equal(mh.docs_href, mh.store_href);
       assert.match(mh.docs_html, /<h3>Usage<\/h3>/);
       assert.match(mh.docs_html, /<code>media-hub<\/code>/);
-      assert.equal(res.pages.length, 0);
+      assert.equal(res.pages.length, 1);
+      assert.equal(res.pages[0].slug, "reference/plugins-catalog");
 
       const ingested = await ingestWebsiteDocs({
         sourceDir,

@@ -163,8 +163,56 @@
     }
   }
 
+  function enhanceTables(): void {
+    const syncScrollHints = (wrap: HTMLElement, scroller: HTMLElement): void => {
+      const maxScroll = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      const hasLeft = scroller.scrollLeft > 4;
+      const hasRight = maxScroll - scroller.scrollLeft > 4;
+      wrap.dataset.scrollLeft = hasLeft ? "1" : "0";
+      wrap.dataset.scrollRight = hasRight ? "1" : "0";
+    };
+
+    for (const table of document.querySelectorAll<HTMLTableElement>(".wt-docs-article table")) {
+      if (table.closest(".wt-table-wrap")) continue;
+      const wrap = document.createElement("div");
+      wrap.className = "wt-table-wrap";
+      const scroller = document.createElement("div");
+      scroller.className = "wt-table-scroll";
+      scroller.setAttribute("tabindex", "0");
+      scroller.setAttribute("role", "region");
+      const caption = table.querySelector("caption")?.textContent?.trim();
+      scroller.setAttribute("aria-label", caption || "Scrollable data table");
+      table.parentNode?.insertBefore(wrap, table);
+      scroller.appendChild(table);
+      wrap.appendChild(scroller);
+
+      const update = () => syncScrollHints(wrap, scroller);
+      scroller.addEventListener("scroll", update, { passive: true });
+      if ("ResizeObserver" in window) {
+        const ro = new ResizeObserver(update);
+        ro.observe(scroller);
+        ro.observe(table);
+      }
+      requestAnimationFrame(update);
+    }
+  }
+
+  function enhanceHeadings(): void {
+    for (const h of document.querySelectorAll<HTMLElement>(".wt-docs-article h2[id], .wt-docs-article h3[id]")) {
+      if (h.querySelector(".wt-heading-anchor")) continue;
+      const a = document.createElement("a");
+      a.className = "wt-heading-anchor";
+      a.href = `#${h.id}`;
+      a.setAttribute("aria-label", `Link to ${h.textContent?.trim() || "section"}`);
+      a.textContent = "#";
+      h.appendChild(a);
+    }
+  }
+
   function runEnhancements(): void {
     enhanceCodeBlocks();
+    enhanceTables();
+    enhanceHeadings();
     initTabs();
     void initMermaid();
   }

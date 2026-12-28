@@ -77,7 +77,7 @@ export interface WebsiteConfig {
   docs: {
     enabled: boolean;
     title: string;
-    pages: Array<{ slug: string; title: string; group: string; url: string; order: number }>;
+    pages: Array<{ slug: string; title: string; description?: string; group: string; url: string; order: number }>;
   };
   i18n: {
     en: Record<string, string>;
