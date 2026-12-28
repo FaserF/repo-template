@@ -24,7 +24,7 @@ DEFAULT_AUTOPILOT_CONFIG: dict[str, Any] = {
     "max_direct_main_files": 6,
     "max_wave_retries": 2,
     "stagnation_limit": 3,
-    "max_turn_waves": 8,
+    "max_turn_waves": 25,
     "push_interval_waves": 1,
     "auto_merge_non_feature_prs": True,
     "dev_deploy_mode": "safe_auto",

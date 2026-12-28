@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from autopilot_engine import (
     stop_autopilot,
     write_quotanap_handoff,
 )
+from autopilot_git_ci import resolve_gh_binary
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_hooks")
 
@@ -32,18 +34,24 @@ def _format_wave_directive(wave: dict[str, Any], session: dict[str, Any], quota:
     sanity = wave.get("sanity") or {}
     focus = session.get("focus_areas") or []
     focus_line = f"- **Focus Areas:** `{', '.join(focus)}` (deep modernization + feature expansion)\n" if focus else ""
+    gh_bin = resolve_gh_binary()
+    now = int(time.time())
+    rem_min = max(0, round((int(session.get("deadline_ts") or now) - now) / 60.0))
     return (
         f"[AUTOPILOT WAVE #{wave.get('wave_number')} · {session.get('mode', 'full')} · "
-        f"quota={quota.get('remaining_pct')}% ({quota.get('band')})]\n"
-        f"- **Session:** `{session.get('session_id')}` (ZERO user questions; NO ask_question; resolve safely)\n"
+        f"quota={quota.get('remaining_pct')}% ({quota.get('band')}) · {rem_min}m remaining]\n"
+        f"- **Session:** `{session.get('session_id')}` (ZERO user questions; NO ask_question during waves; use `{gh_bin}` for GitHub CLI — NOT a shadowing plugin shim)\n"
         f"{focus_line}"
         f"- **Domain:** `{cand.get('domain')}` | **Priority:** `{cand.get('priority')}` | "
         f"**Complexity:** `{sanity.get('complexity_tier')}` | **Sanity Score:** `{sanity.get('sanity_score')}`\n"
         f"- **Task:** {cand.get('title')}\n"
         f"- **Delivery Mode:** `{wave.get('delivery_mode')}` | **Backend:** `{wave.get('execution_backend')}` | "
         f"**Max Files:** `{wave.get('max_files')}`\n"
+        f"- **Dirty Tree Rule:** Never stall on pre-existing uncommitted files — stage ONLY explicit wave files, or commit via a clean isolated git worktree under `/root/workspaces/.worktrees/`.\n"
         f"- **Lifecycle:** Analyze -> Implement -> Test -> 3-Lens Blind Check -> Document -> Atomic Commit (`faserf-hermes-agent[bot]`) "
         f"-> Push -> Safe Dev Deploy -> Record Wave (`suite_cli.py autopilot complete-wave` / MCP `suite_autopilot_complete_wave`).\n"
+        f"- **Proactive Quality Rule:** Do NOT idle or stop early on minor blockers — think outside the box (architecture, security, edge cases, perf, UX, tests, docs) and pivot to the next high-ROI improvement. "
+        f"ONLY finish early if there is genuinely NO high-ROI work left after committing & pushing everything cleanly — then report results and offer `/grill-me`.\n"
         f"- **New Feature Rule:** `branch_pr_review` keeps PR open for human review; `board_proposal_only` writes Scrum proposal ONLY."
     )
 
@@ -105,7 +113,7 @@ def evaluate_autopilot_stop_continuation(
     if not session or session.get("status") != "active":
         return None
 
-    max_turn_waves = max(1, int(session.get("max_turn_waves") or ap_cfg.get("max_turn_waves", 8)))
+    max_turn_waves = max(1, int(session.get("max_turn_waves") or ap_cfg.get("max_turn_waves", 25)))
     exec_num = int(payload.get("executionNum") or 0)
     conv_id = str(payload.get("conversationId") or session.get("conversation_id") or "").strip()
 
@@ -122,4 +130,18 @@ def evaluate_autopilot_stop_continuation(
     nw = next_autopilot_wave(cwd)
     if nw.get("action") == "execute_wave" and nw.get("wave"):
         return {"decision": "continue", "reason": _format_wave_directive(nw["wave"], session, nw.get("quota") or {})}
+    now = int(time.time())
+    deadline = int(session.get("deadline_ts") or 0)
+    if nw.get("action") in ("idle_wait", "skip") and (now < deadline) and int(session.get("consecutive_no_progress") or 0) < int(session.get("stagnation_limit") or 3):
+        rem_min = max(1, round((deadline - now) / 60.0))
+        gh_bin = resolve_gh_binary()
+        return {
+            "decision": "continue",
+            "reason": (
+                f"[AUTOPILOT PIVOT · {rem_min}m remaining · reason={nw.get('reason')}] "
+                f"Do NOT idle or stop yet — think outside the box and find the next high-ROI improvement (edge-case bugs, security hardening, test coverage gaps, perf/DRY refactors, UX/a11y polish, or docs drift). "
+                f"Use `{gh_bin}` for GitHub CLI and isolated worktrees if the working tree has unrelated dirty files. "
+                f"If genuinely ZERO high-ROI work remains, commit & push everything, call `suite_cli.py autopilot stop --reason no_roi_candidates_remaining`, report results, and offer `/grill-me`."
+            ),
+        }
     return None

@@ -28,6 +28,15 @@ _SEC_GUIDANCE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("inner_html", re.compile(r"\b(?:innerHTML|dangerouslySetInnerHTML)\b")),
 )
 _SCAN_EXTS = frozenset({".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".kt"})
+_SKIP_PATH_SEGMENTS: tuple[str, ...] = (
+    "node_modules/", ".git/", "dist/", "build/", "__pycache__/", ".venv/",
+    "skills.disabled/", ".disabled/", ".cache/", ".faserf-swarm/", ".quotanap/",
+    "vendor/", "coverage/",
+)
+_SELF_SCANNER_SKIP = frozenset({
+    "autopilot_discovery.py",
+    "autopilot_sanity.py",
+})
 
 
 def _matches_focus_area(files: list[str], text: str, focus_areas: list[str]) -> bool:
@@ -45,8 +54,10 @@ def scan_security_guidance(repo_root: Path, focus_areas: list[str] | None = None
     for fpath in repo_root.rglob("*"):
         if not fpath.is_file() or fpath.suffix.lower() not in _SCAN_EXTS:
             continue
+        if fpath.name in _SELF_SCANNER_SKIP:
+            continue
         rel = fpath.relative_to(repo_root).as_posix()
-        if any(seg in rel for seg in ("node_modules/", ".git/", "dist/", "build/", "__pycache__/", ".venv/")):
+        if any(seg in rel for seg in _SKIP_PATH_SEGMENTS):
             continue
         if "test" in fpath.name.lower() or "/tests/" in rel or "/__tests__/" in rel:
             continue

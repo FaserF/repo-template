@@ -279,3 +279,38 @@ def test_autopilot_telemetry_stats_and_cli_mcp(tmp_path: Path) -> None:
         row = telemetry_pg_sync._build_pg_row(evs[0], "test-node")
         assert row[3] == "autopilot"
         assert autopilot_telemetry.summarize_session_stats(stopped["session"])["rollbacks"] == 1
+
+
+def test_resolve_gh_binary_and_skip_disabled_and_pivot_continue(tmp_path: Path, monkeypatch) -> None:
+    import time
+
+    import autopilot_discovery
+    import autopilot_git_ci
+
+    assert autopilot_config.DEFAULT_AUTOPILOT_CONFIG["max_turn_waves"] == 25
+
+    fake_gh = tmp_path / "custom-gh"
+    fake_gh.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_gh.chmod(0o755)
+    monkeypatch.setenv("GH_BIN", str(fake_gh))
+    assert autopilot_git_ci.resolve_gh_binary() == str(fake_gh)
+    monkeypatch.delenv("GH_BIN", raising=False)
+    resolved = autopilot_git_ci.resolve_gh_binary()
+    assert resolved and "plugin_cli_shims" not in resolved
+
+    for seg in ("skills.disabled/demo", ".disabled/foo", ".cache/x", ".faserf-swarm/y", ".quotanap/z", "vendor/v", "coverage/c"):
+        d = tmp_path / seg
+        d.mkdir(parents=True)
+        (d / "bad.js").write_text("el.innerHTML = x;\n", encoding="utf-8")
+    assert autopilot_discovery.scan_security_guidance(tmp_path) == []
+
+    future_ts = int(time.time()) + 3600
+    (tmp_path / ".git").mkdir()
+    with (
+        patch("autopilot_hooks.load_autopilot_session", return_value={"status": "active", "session_id": "ap_piv", "max_turn_waves": 25, "deadline_ts": future_ts, "consecutive_no_progress": 0, "stagnation_limit": 3, "repo_name": "repo-template"}),
+        patch("autopilot_hooks.next_autopilot_wave", return_value={"action": "idle_wait", "reason": "below_min_duration_no_candidates"}),
+    ):
+        cont = autopilot_hooks.evaluate_autopilot_stop_continuation({"cwd": str(tmp_path), "executionNum": 2}, suite_cfg={"modules": {"autopilot": {"enabled": True}}})
+        assert cont is not None and cont["decision"] == "continue"
+        assert "AUTOPILOT PIVOT" in cont["reason"]
+        assert "grill-me" in cont["reason"]
