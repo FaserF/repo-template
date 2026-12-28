@@ -1,0 +1,78 @@
+[general]
+state_path = "/var/lib/faserf-backup/state.json"
+staging_dir = "/tmp/faserf-backup-staging"
+min_free_mb = 1024
+
+[primary]
+name = "primary-cloud"
+binary = "/usr/bin/rclone"
+config_path = "/etc/rclone/rclone.conf"
+remote_prefix = "cloud_pool_crypt:backups"
+transfers = 4
+checkers = 4
+retries = 3
+
+[secondary]
+name = "telegram-crypt"
+binary = "/usr/local/bin/rclone-teldrive"
+config_path = "/etc/rclone/rclone-teldrive.conf"
+remote_prefix = "telegram_crypt:backups"
+transfers = 2
+checkers = 2
+tpslimit = 10
+tpslimit_burst = 5
+retries = 3
+
+[dr_guard]
+enabled = false
+archive_prefix = "teldrive-dr"
+primary_subpath = "teldrive-dr"
+keep_primary = 3
+pg_dump_cmd = "docker exec postgres pg_dump -U teldrive teldrive | gzip -9 -c"
+pg_dump_filename = "teldrive_db.sql.gz"
+include_paths = [
+    "/etc/teldrive/config.toml",
+    "/etc/rclone/rclone-teldrive.conf",
+    "/etc/rclone/rclone.conf",
+]
+r2_account_id = "${CF_ACCOUNT_ID}"
+r2_api_token = "${CF_API_TOKEN}"
+r2_bucket = "${R2_BUCKET}"
+r2_object_prefix = "dr"
+
+[notify]
+enabled = false
+ntfy_url = "${NTFY_URL}"
+ntfy_token = "${NTFY_TOKEN}"
+
+[[products]]
+name = "system"
+source_subpath = "system"
+target_subpath = "system"
+mode = "file_pattern"
+pattern = "system_backup_*.tar.gz"
+keep_secondary = 1
+
+[[products]]
+name = "databases"
+source_subpath = "databases"
+target_subpath = "databases"
+mode = "dated_dir"
+pattern = "20??-??-??"
+keep_secondary = 1
+
+[[products]]
+name = "homeassistant"
+source_subpath = "homeassistant"
+target_subpath = "homeassistant"
+mode = "file_pattern"
+pattern = "Automatic_backup_*.tar"
+sidecar_suffixes = [".metadata.json"]
+keep_secondary = 1
+
+[[products]]
+name = "keys"
+source_subpath = "keys"
+target_subpath = "keys"
+mode = "snapshot_dir"
+keep_secondary = 1

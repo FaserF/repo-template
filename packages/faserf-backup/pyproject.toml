@@ -1,0 +1,43 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "faserf-backup"
+version = "1.0.0"
+description = "Centralized dual-replica backup mirror, keep-N retention, DR guard, and TelDrive CLI auth/bot bootstrapper"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+faserf-backup = "faserf_backup.cli:main"
+
+[project.optional-dependencies]
+telegram = [
+    "telethon>=1.36",
+    "qrcode>=8.0",
+]
+test = [
+    "mypy>=1.14",
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[project.urls]
+Homepage = "https://github.com/FaserF/repo-template"
+Repository = "https://github.com/FaserF/repo-template"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/faserf_backup"]
+
+[tool.mypy]
+strict = true
+python_version = "3.14"
+warn_return_any = true
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+module = ["telethon", "telethon.*", "qrcode", "qrcode.*"]
+ignore_missing_imports = true
