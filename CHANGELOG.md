@@ -17,6 +17,7 @@
 
 ### 🔧 Maintenance
 
+- **agy-suite:** Sync vendor_shared/reporter.py with shared/issue-reporter ([e212f23f](https://github.com/FaserF/repo-template/commit/e212f23f))
 - **deps:** Lock file maintenance ([#61](https://github.com/FaserF/repo-template/issues/61)) ([0e50a260](https://github.com/FaserF/repo-template/commit/0e50a260))
 - **deps:** Update dependency @vitejs/plugin-react to v6.4.0 ([#52](https://github.com/FaserF/repo-template/issues/52)) ([f685cc87](https://github.com/FaserF/repo-template/commit/f685cc87))
 - **deps:** Update dependency ajv to v8.21.0 ([#49](https://github.com/FaserF/repo-template/issues/49)) ([9602b548](https://github.com/FaserF/repo-template/commit/9602b548))
@@ -27,7 +28,6 @@
 - **deps:** Update dependency vite to v8.4.6 ([#44](https://github.com/FaserF/repo-template/issues/44)) ([5c6d6301](https://github.com/FaserF/repo-template/commit/5c6d6301))
 - **deps:** Update plugin org.jetbrains.kotlin.plugin.compose to v2.5.0 ([#51](https://github.com/FaserF/repo-template/issues/51)) ([0542b132](https://github.com/FaserF/repo-template/commit/0542b132))
 - **deps:** Update dependency globals to v17.15.1 ([#45](https://github.com/FaserF/repo-template/issues/45)) ([fd4bad1c](https://github.com/FaserF/repo-template/commit/fd4bad1c))
-
 ## 12.4.2 (2026-12-28)
 
 > [!CAUTION]
