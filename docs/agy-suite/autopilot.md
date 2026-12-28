@@ -39,7 +39,7 @@ Queries both local `unified_quota.py` and MCPHub `agy-fleet-agy_fleet_quota_summ
 2. **Sanity & ROI Gate (`>= 0.70`):** Cheap critic (`OmniRoute auto/smart` -> `AGX` -> deterministic fallback) rejects speculative rewrites, cosmetic churn, and breaking API changes. Static `security-guidance` checks flag `eval(`, `exec(`, `shell=True`, `pickle.loads`, unsafe `yaml.load(`, and `innerHTML`/`dangerouslySetInnerHTML`.
 3. **Git / PR / Scrum policy:**
    - Small / small-medium non-feature (`<= 6` files): direct atomic commit on `main` as `faserf-hermes-agent[bot]` with `[PREFIX-N]` Scrum reference + push.
-   - Medium / large non-feature & **focused-area modernizations/refactors**: branch + PR -> fix CI/reviews -> **squash auto-merge** when CI + 3-lens blind + safe dev deploy are green.
+   - Medium / large non-feature & **focused-area modernizations/refactors**: branch + PR -> fix CI/reviews -> **squash auto-merge** when `gh pr view --json statusCheckRollup` reports non-empty green checks + 3-lens blind + safe dev deploy are green.
    - Small / medium `new-features`: branch + tests + open PR left in `in_review` for human merge.
    - `complex_epic` `new-features`: **plan only** -> Cevlon Scrum Board card (`kind="proposal"`, `status="planned"`, `complexity_tier`, `sanity_score`, `design_spec_md`) + Telegram summary card.
 
@@ -53,10 +53,10 @@ Queries both local `unified_quota.py` and MCPHub `agy-fleet-agy_fleet_quota_summ
 
 Mid-turn compaction is rejected by `antigravity-headless` (`409 busy_active_turn`). When `modules.guardrails.auto_compact_headless` is `true`, `hook_compaction_watch.py` and `autopilot_hooks.py` schedule **`scripts/autopilot_compact.py`** (single-instance `fcntl` lock):
 
-1. Saves the prepared `Preserve: ...` block under `compact-watch/<conv_id>.preserve.txt`.
-2. Waits until `GetConversation` (`RUN_STATE_IDLE`) or local `http://127.0.0.1:7681/api/sessions` confirms the turn is idle.
+1. Saves the prepared `Preserve: ...` block under `compact-watch/<conv_id>.preserve.txt` (`0o600` when supported) and writes a `<conv_id>.resume` marker when an active `/autopilot` session needs post-compaction resume.
+2. Waits until `GetConversation` (`RUN_STATE_IDLE`) or local `http://127.0.0.1:7681/api/sessions` confirms the turn is idle (unknown session returns `None` to avoid premature mid-turn compaction).
 3. Runs **`agy conversations compact --yes <conv_id>`**.
-4. If `--resume-autopilot` is active and `.faserf-swarm/autopilot/session.json` is still `active`, resumes automatically via `POST /api/sdk/run` (or `ConversationService/CreateConversation`).
+4. If `--resume-autopilot` or the `.resume` marker is active and `<repo_root>/.faserf-swarm/autopilot/session.json` is still `active` (and compaction was not skipped), resumes automatically via `POST /api/sdk/run` (or `ConversationService/CreateConversation`).
 
 On local non-headless desktop TUIs, it falls back cleanly to displaying the copyable `Preserve:` block for `/compact`.
 
