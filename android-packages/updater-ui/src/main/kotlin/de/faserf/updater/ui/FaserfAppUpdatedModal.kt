@@ -5,6 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,11 +99,14 @@ fun FaserfAppUpdatedModal(
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
 
     if (isTv) {
+        val scrimInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = modifier
                 .fillMaxSize()
                 .background(Color(0xB8030712))
-                .focusProperties { canFocus = false },
+                .clickable(interactionSource = scrimInteraction, indication = null, onClick = {})
+                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusGroup(),
             contentAlignment = Alignment.Center,
         ) {
             Surface(
