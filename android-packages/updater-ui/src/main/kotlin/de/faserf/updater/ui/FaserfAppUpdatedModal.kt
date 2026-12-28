@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -66,6 +67,7 @@ import de.faserf.updater.VersionPrecedence
  * categorized Changelog, and a Permission Delta Audit highlighting newly required and missing
  * permissions with direct Grant, expandable How-To-Grant guides, and 1-Tap Auto-Grant.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun FaserfAppUpdatedModal(
     previousVersion: String,
