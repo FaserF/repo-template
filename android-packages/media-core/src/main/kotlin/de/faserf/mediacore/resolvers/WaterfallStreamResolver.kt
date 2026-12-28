@@ -4,11 +4,12 @@ import kotlin.math.abs
 
 enum class StreamSourceTier {
     OFFLINE_CACHE,
+    JELLYFIN_DIRECT,
     LOCAL_FLAC,
     FLAC_RELAY,
     QUICKJS_EXTENSION,
-    INNERTUBE_DIRECT,
     MEDIA_HUB_SERVER,
+    INNERTUBE_DIRECT,
 }
 
 data class TrackCandidate(
@@ -36,11 +37,19 @@ data class SponsorBlockSegment(
 object WaterfallStreamResolver {
     val DEFAULT_ORDER: List<StreamSourceTier> = listOf(
         StreamSourceTier.OFFLINE_CACHE,
+        StreamSourceTier.JELLYFIN_DIRECT,
         StreamSourceTier.LOCAL_FLAC,
         StreamSourceTier.FLAC_RELAY,
         StreamSourceTier.QUICKJS_EXTENSION,
-        StreamSourceTier.INNERTUBE_DIRECT,
         StreamSourceTier.MEDIA_HUB_SERVER,
+        StreamSourceTier.INNERTUBE_DIRECT,
+    )
+
+    val REVERA_WATERFALL_ORDER: List<StreamSourceTier> = listOf(
+        StreamSourceTier.OFFLINE_CACHE,
+        StreamSourceTier.JELLYFIN_DIRECT,
+        StreamSourceTier.MEDIA_HUB_SERVER,
+        StreamSourceTier.INNERTUBE_DIRECT,
     )
 
     val SPONSORBLOCK_CATEGORIES: Set<String> = setOf(

@@ -43,6 +43,9 @@ data class PlaybackTrack(
     val artworkUrl: String = "",
     val durationMs: Long = 0L,
     val source: String = "",
+    val streamUrl: String = "",
+    val isrc: String = "",
+    val serverId: String = "",
 )
 
 data class PlaybackDevice(
@@ -83,7 +86,11 @@ object PlaybackStateReducer {
             id = it.optString("id"), uri = it.optString("uri"), title = it.optString("title"),
             artist = it.optString("artist"), album = it.optString("album"),
             artworkUrl = it.optString("artwork_url").ifBlank { it.optString("image_url") },
-            durationMs = it.optLong("duration_ms", 0L), source = it.optString("source"),
+            durationMs = it.optLong("duration_ms", 0L),
+            source = it.optString("source").ifBlank { it.optString("provider") },
+            streamUrl = it.optString("stream_url").ifBlank { it.optString("url") },
+            isrc = it.optString("isrc"),
+            serverId = it.optString("server_id"),
         )
     }
 

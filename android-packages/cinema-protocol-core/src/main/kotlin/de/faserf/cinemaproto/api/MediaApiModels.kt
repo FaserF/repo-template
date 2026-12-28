@@ -87,6 +87,8 @@ data class MediaSource(
     val supportsDirectPlay: Boolean = true,
     val supportsDirectStream: Boolean = true,
     val supportsTranscoding: Boolean = true,
+    val protocol: String? = null,
+    val directStreamUrl: String? = null,
     val streams: List<MediaStream> = emptyList(),
 )
 

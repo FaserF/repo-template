@@ -167,6 +167,32 @@ class MediaServerHttpTransport(
     suspend fun delete(path: String, query: Map<String, String?> = emptyMap()): String =
         executeWithFailover("DELETE", path, query, null)
 
+    /**
+     * Resolves a Jellyfin/Emby user UUID via `Users/Me` with `/Users` list fallback
+     * so server API-key sessions work identically across Cinema, Music, and Desktop.
+     */
+    suspend fun resolveUserIdFallback(): Pair<String, String?>? {
+        val me = runCatching { getJsonObject("/Users/Me") }.getOrNull()
+        val meId = me?.optString("Id").orEmpty().trim()
+        if (meId.isNotEmpty()) {
+            return meId to me?.optString("Name")?.takeIf { it.isNotBlank() }
+        }
+        val list = runCatching { getJsonArray("/Users") }.getOrNull() ?: return null
+        var firstAdmin: Pair<String, String?>? = null
+        var firstAny: Pair<String, String?>? = null
+        for (i in 0 until list.length()) {
+            val obj = list.optJSONObject(i) ?: continue
+            val id = obj.optString("Id").trim()
+            if (id.isEmpty()) continue
+            val name = obj.optString("Name").takeIf { it.isNotBlank() }
+            if (firstAny == null) firstAny = id to name
+            if (firstAdmin == null && obj.optJSONObject("Policy")?.optBoolean("IsAdministrator", false) == true) {
+                firstAdmin = id to name
+            }
+        }
+        return firstAdmin ?: firstAny
+    }
+
     private fun applyDialectHeaders(builder: Request.Builder): Request.Builder {
         builder.header("Authorization", authHeader)
         if (isEmby) {

@@ -182,6 +182,8 @@ object MediaItemParser {
             supportsDirectPlay = obj.optBoolOrNull("SupportsDirectPlay") ?: true,
             supportsDirectStream = obj.optBoolOrNull("SupportsDirectStream") ?: true,
             supportsTranscoding = obj.optBoolOrNull("SupportsTranscoding") ?: true,
+            protocol = obj.optNonBlankString("Protocol"),
+            directStreamUrl = obj.optNonBlankString("DirectStreamUrl"),
             streams = streams,
         )
     }

@@ -182,36 +182,66 @@ class PlaybackApi(
             quality.maxBitrateBps != null &&
             (chosen.bitRate ?: Long.MAX_VALUE) > quality.maxBitrateBps
         val transcodingUrl = chosenJson.optNonBlankString("TranscodingUrl")
-        val useDirect = !forceTranscode && chosen.supportsDirectPlay
-
-        val streamUrl = if (useDirect) {
-            buildDirectStreamUrl(itemId, resolvedId, chosen.container)
-        } else if (!transcodingUrl.isNullOrBlank()) {
-            if (transcodingUrl.startsWith("http")) transcodingUrl else "${transport.currentBaseUrl}$transcodingUrl"
-        } else {
-            buildHlsTranscodeUrl(itemId, resolvedId, playSessionId, quality, audioStreamIndex, subtitleStreamIndex)
+        val directStreamUrl = chosen.directStreamUrl?.takeIf { it.isNotBlank() }
+            ?: chosenJson.optNonBlankString("DirectStreamUrl")
+        val isStrmOrHttp = chosen.container.equals("strm", ignoreCase = true) ||
+            chosen.path.orEmpty().endsWith(".strm", ignoreCase = true) ||
+            chosen.protocol.equals("Http", ignoreCase = true)
+        val rawPathHttp = chosen.path?.takeIf {
+            it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
         }
+        val useDirect = !forceTranscode && (chosen.supportsDirectPlay || directStreamUrl != null || rawPathHttp != null)
+
+        val streamUrl = when {
+            !forceTranscode && !directStreamUrl.isNullOrBlank() ->
+                resolveAbsoluteUrl(directStreamUrl)
+            useDirect && !isStrmOrHttp ->
+                buildDirectStreamUrl(itemId, resolvedId, chosen.container, playSessionId)
+            !transcodingUrl.isNullOrBlank() ->
+                resolveAbsoluteUrl(transcodingUrl)
+            !forceTranscode && !rawPathHttp.isNullOrBlank() ->
+                rawPathHttp
+            isStrmOrHttp ->
+                buildDirectStreamUrl(itemId, resolvedId, container = null, playSessionId = playSessionId, staticFlag = false)
+            else ->
+                buildHlsTranscodeUrl(itemId, resolvedId, playSessionId, quality, audioStreamIndex, subtitleStreamIndex)
+        }
+        val isHls = streamUrl.contains(".m3u8", ignoreCase = true) || (!useDirect && transcodingUrl != null)
         return PlaybackResolution(
             itemId = itemId,
             mediaSourceId = resolvedId,
             playSessionId = playSessionId,
             streamUrl = streamUrl,
-            isDirectPlay = useDirect,
-            isHlsTranscode = !useDirect,
-            container = if (useDirect) chosen.container else "hls",
+            isDirectPlay = !isHls,
+            isHlsTranscode = isHls,
+            container = if (isHls) "hls" else chosen.container?.takeUnless { it.equals("strm", ignoreCase = true) },
             mediaSource = chosen,
         )
     }
 
-    fun buildDirectStreamUrl(itemId: String, mediaSourceId: String, container: String? = null): String {
-        val ext = container?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { ".$it" }.orEmpty()
+    private fun resolveAbsoluteUrl(raw: String): String =
+        if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) raw
+        else "${transport.currentBaseUrl.trimEnd('/')}/${raw.trimStart('/')}"
+
+    fun buildDirectStreamUrl(
+        itemId: String,
+        mediaSourceId: String,
+        container: String? = null,
+        playSessionId: String? = null,
+        staticFlag: Boolean = true,
+    ): String {
+        val ext = container?.trim()?.lowercase()
+            ?.takeIf { it.isNotEmpty() && it != "strm" }
+            ?.let { ".$it" }.orEmpty()
         return transport.buildUrl(
             "/Videos/$itemId/stream$ext",
-            mapOf(
-                "Static" to "true",
-                "MediaSourceId" to mediaSourceId,
-                "api_key" to transport.config.token,
-            ),
+            buildMap {
+                put("Static", if (staticFlag) "true" else "false")
+                put("MediaSourceId", mediaSourceId)
+                put("DeviceId", transport.config.deviceId)
+                playSessionId?.takeIf { it.isNotBlank() }?.let { put("PlaySessionId", it) }
+                put("api_key", transport.config.token)
+            },
         )
     }
 
