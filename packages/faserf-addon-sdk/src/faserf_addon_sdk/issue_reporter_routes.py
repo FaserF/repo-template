@@ -1,7 +1,5 @@
 """Sentinel-grade GitHub Issue Reporter routes (FastAPI & aiohttp) for faserf-addon-sdk."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import os
@@ -13,7 +11,6 @@ import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from .logging_utils import SecretRedactingFilter
@@ -74,17 +71,10 @@ def _verify_no_leaks(title: str, body: str) -> tuple[bool, list[str]]:
     return (len(reasons) == 0), reasons
 
 
-def _load_shared_reporter_cls() -> Any | None:
-    candidate = Path(__file__).resolve().parents[3] / "shared" / "issue-reporter"
-    if (candidate / "reporter.py").is_file():
-        import importlib.util
+def _make_auth_deps(auth_dep: Callable[..., Any] | None) -> list[Any]:
+    from fastapi import Depends
 
-        spec = importlib.util.spec_from_file_location("_faserf_shared_reporter", candidate / "reporter.py")
-        if spec and spec.loader:
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            return mod
-    return None
+    return [Depends(auth_dep)] if auth_dep is not None else []
 
 
 class AddonIssueReporter:
@@ -368,9 +358,9 @@ def make_fastapi_issue_reporter_router(
 ) -> Any:
     import asyncio
 
-    from fastapi import APIRouter, Depends, Request
+    from fastapi import APIRouter, Request
 
-    deps = [Depends(auth_dep)] if auth_dep is not None else []
+    deps = _make_auth_deps(auth_dep)
     router = APIRouter(prefix=prefix.rstrip("/"), tags=["issue-reporter"])
 
     def _tok(req: Request) -> str:

@@ -1,7 +1,5 @@
 """Cusm-grade unified logging extensions for faserf-addon-sdk (FastAPI + WS streaming + DB/anomaly)."""
 
-from __future__ import annotations
-
 import asyncio
 import json
 import logging
