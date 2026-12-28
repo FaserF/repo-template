@@ -252,7 +252,8 @@ def test_dynamic_pr_summary_is_deterministic_and_collapsible() -> None:
 
 def test_workflow_throttle_and_path_filter_guards() -> None:
     sec_wf = get_caller_workflow_security_scanner("FaserF/ha-openwrt")
-    assert "\n  push:" not in sec_wf
+    assert "\n  push:" in sec_wf
+    assert 'paths-ignore:\n      - "docs/**"' in sec_wf
     assert "pull_request:" in sec_wf
 
     pr_auto = get_caller_workflow_pr_automation()
