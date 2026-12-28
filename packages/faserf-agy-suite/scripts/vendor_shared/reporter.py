@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 import threading
 import time
 import urllib.error
@@ -28,6 +29,9 @@ try:
         start_device_flow,
     )
 except ImportError:
+    _here = str(Path(__file__).resolve().parent)
+    if _here not in sys.path:
+        sys.path.insert(0, _here)
     from github_helpers import (  # type: ignore[no-redef]
         DEFAULT_GITHUB_OAUTH_CLIENT_ID,
         CoalescedErrorReporter,
@@ -108,11 +112,35 @@ class IssueResult:
 
 _LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("private_key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----")),
-    ("github_token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}\b|\bgithub_pat_[A-Za-z0-9_]{20,255}\b")),
-    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")),
-    ("api_token", re.compile(r"\b(?:sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b")),
-    ("private_domain", re.compile(r"\b[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9-]+)*\.(?:tailnet\.[a-zA-Z0-9.-]+|ts\.net|local|lan|home\.arpa|internal|fritz\.box)\b", re.IGNORECASE)),
-    ("tailscale_ip", re.compile(r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b")),
+    (
+        "github_token",
+        re.compile(
+            r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{20,255}\b|\bgithub_pat_[A-Za-z0-9_]{20,255}\b"
+        ),
+    ),
+    (
+        "jwt",
+        re.compile(
+            r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"
+        ),
+    ),
+    (
+        "api_token",
+        re.compile(
+            r"\b(?:sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b"
+        ),
+    ),
+    (
+        "private_domain",
+        re.compile(
+            r"\b[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?(?:\.[a-zA-Z0-9-]+)*\.(?:tailnet\.[a-zA-Z0-9.-]+|ts\.net|local|lan|home\.arpa|internal|fritz\.box)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "tailscale_ip",
+        re.compile(r"\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b"),
+    ),
     ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")),
 )
 
@@ -124,7 +152,7 @@ def _http_error_detail(exc: urllib.error.HTTPError) -> str:
         parsed = json.loads(raw) if raw.strip() else {}
         if isinstance(parsed, dict) and parsed.get("message"):
             return f"HTTP {exc.code}: {parsed['message']}"
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         raw = raw[:180]
     return f"HTTP {exc.code}: {raw.strip()[:180] or exc.reason}"
 
@@ -143,7 +171,10 @@ class SharedSpecBundle:
         for rule in redactor.get("scrubbers", []):
             flags = re.IGNORECASE if rule.get("ignore_case") else 0
             self.scrubbers.append(
-                (re.compile(rule["pattern"], flags), _py_replacement(rule["replacement"]))
+                (
+                    re.compile(rule["pattern"], flags),
+                    _py_replacement(rule["replacement"]),
+                )
             )
 
         self.noise_patterns: list[tuple[str, re.Pattern[str]]] = []
@@ -251,7 +282,7 @@ class GitHubIssueReporter:
                 data = json.loads(resp.read().decode("utf-8"))
             items = data.get("items") or []
             return items[0] if items and isinstance(items[0], dict) else None
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+        except urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError:
             return None
 
     def post_duplicate_comment(
@@ -303,7 +334,12 @@ class GitHubIssueReporter:
                 body=safe_comment,
                 reason=self.redact_text(_http_error_detail(exc)),
             )
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            json.JSONDecodeError,
+        ) as exc:
             return IssueResult(
                 status="error",
                 fingerprint=fingerprint,
@@ -322,7 +358,9 @@ class GitHubIssueReporter:
 
     def compute_fingerprint(self, event: IssueEvent) -> str:
         """Build a stable SHA-256 fingerprint across volatile tokens."""
-        normalized = self.redact_text(f"{event.category}|{event.error_type}|{event.message}")
+        normalized = self.redact_text(
+            f"{event.category}|{event.error_type}|{event.message}"
+        )
         for pat, repl in self._specs.volatile_patterns:
             normalized = pat.sub(repl, normalized)
         top_frame = ""
@@ -341,7 +379,9 @@ class GitHubIssueReporter:
             return self.config.report_database
         return self.config.report_backend
 
-    def _build_title_and_body(self, event: IssueEvent, fingerprint: str) -> tuple[str, str]:
+    def _build_title_and_body(
+        self, event: IssueEvent, fingerprint: str
+    ) -> tuple[str, str]:
         raw_msg = self.redact_text(event.message).replace("\n", " ").strip()
         if self._specs.title_noise_prefix_re is not None:
             raw_msg = self._specs.title_noise_prefix_re.sub("", raw_msg).strip()
@@ -351,7 +391,9 @@ class GitHubIssueReporter:
         title = f"{prefix}{headline}"
 
         redacted_stack = self.redact_text(event.stack_trace)[:4000]
-        redacted_ctx = self.redact_text(json.dumps(event.context, default=str, ensure_ascii=False))[:1200]
+        redacted_ctx = self.redact_text(
+            json.dumps(event.context, default=str, ensure_ascii=False)
+        )[:1200]
         body_lines = [
             f"<!-- fingerprint: {fingerprint} -->",
             f"**App:** `{self.config.app_name}` (`{self.config.app_version}`)",
@@ -389,63 +431,180 @@ class GitHubIssueReporter:
         ts = time.monotonic() if now is None else now
         fp = self.compute_fingerprint(event)
         title, body = self._build_title_and_body(event, fp)
-        active_token = (token_override if token_override is not None else self.config.token).strip()
+        active_token = (
+            token_override if token_override is not None else self.config.token
+        ).strip()
 
         if not self.config.enabled and not force_manual:
-            return IssueResult("disabled", fp, title, body, reason="Opt-in GitHub issue reporting is disabled.")
+            return IssueResult(
+                "disabled",
+                fp,
+                title,
+                body,
+                reason="Opt-in GitHub issue reporting is disabled.",
+            )
         if not force_manual and not self._category_enabled(event.category):
-            return IssueResult("disabled", fp, title, body, reason=f"Category '{event.category}' reporting is disabled.")
+            return IssueResult(
+                "disabled",
+                fp,
+                title,
+                body,
+                reason=f"Category '{event.category}' reporting is disabled.",
+            )
         noise_cat = self.match_noise_filter(event.error_type, event.message)
         if not force_manual and noise_cat is not None:
-            return IssueResult("filtered", fp, title, body, reason=f"Matched noise filter category '{noise_cat}'.")
+            return IssueResult(
+                "filtered",
+                fp,
+                title,
+                body,
+                reason=f"Matched noise filter category '{noise_cat}'.",
+            )
 
         with self._lock:
             cutoff_dedup = ts - self.config.dedup_window_seconds
             self._seen = {k: v for k, v in self._seen.items() if v >= cutoff_dedup}
             if fp in self._seen:
-                return IssueResult("deduplicated", fp, title, body, reason="Duplicate fingerprint within dedup window.")
+                return IssueResult(
+                    "deduplicated",
+                    fp,
+                    title,
+                    body,
+                    reason="Duplicate fingerprint within dedup window.",
+                )
             cutoff_rate = ts - 3600.0
-            self._sent_timestamps = [t for t in self._sent_timestamps if t >= cutoff_rate]
+            self._sent_timestamps = [
+                t for t in self._sent_timestamps if t >= cutoff_rate
+            ]
             if len(self._sent_timestamps) >= self.config.max_per_hour:
-                return IssueResult("rate_limited", fp, title, body, reason=f"Hourly limit ({self.config.max_per_hour}/h) reached.")
+                return IssueResult(
+                    "rate_limited",
+                    fp,
+                    title,
+                    body,
+                    reason=f"Hourly limit ({self.config.max_per_hour}/h) reached.",
+                )
             self._seen[fp] = ts
             self._sent_timestamps.append(ts)
 
         safe, reasons = self.verify_no_leaks(title, body)
         if not safe:
-            return IssueResult("error", fp, title, body, reason=f"leak_guard_blocked:{','.join(reasons)}")
+            return IssueResult(
+                "error",
+                fp,
+                title,
+                body,
+                reason=f"leak_guard_blocked:{','.join(reasons)}",
+            )
 
         report_target = str(self.config.target or "github").strip().lower()
         if report_target not in ("github", "scrum", "both"):
             report_target = "github"
 
         if self.config.dry_run:
-            return IssueResult("preview", fp, title, body, reason="Dry-run mode.", target=report_target)
+            return IssueResult(
+                "preview", fp, title, body, reason="Dry-run mode.", target=report_target
+            )
 
         scrum_key: str | None = None
         scrum_url: str | None = None
         if report_target in ("scrum", "both"):
             s_base = str(self.config.scrum_url or "").strip().rstrip("/")
             if s_base:
-                s_headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": f"faserf-issue-reporter/{self.config.app_name}"}
+                s_headers = {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": f"faserf-issue-reporter/{self.config.app_name}",
+                }
                 if self.config.scrum_token:
-                    s_headers["Authorization"] = f"Bearer {self.config.scrum_token.strip()}"
-                s_payload = json.dumps({"repo": self.config.repo, "title": title, "body": body, "labels": list(self.config.labels), "fingerprint": fp, "severity": str(event.context.get("severity") or "error"), "source_app": self.config.app_name, "app_version": self.config.app_version, "environment": dict(event.context or {})}).encode("utf-8")
+                    s_headers["Authorization"] = (
+                        f"Bearer {self.config.scrum_token.strip()}"
+                    )
+                s_payload = json.dumps(
+                    {
+                        "repo": self.config.repo,
+                        "title": title,
+                        "body": body,
+                        "labels": list(self.config.labels),
+                        "fingerprint": fp,
+                        "severity": str(event.context.get("severity") or "error"),
+                        "source_app": self.config.app_name,
+                        "app_version": self.config.app_version,
+                        "environment": dict(event.context or {}),
+                    }
+                ).encode("utf-8")
                 try:
-                    with urllib.request.urlopen(urllib.request.Request(f"{s_base}/api/scrum/issues/report", data=s_payload, headers=s_headers, method="POST"), timeout=10) as resp:
+                    with urllib.request.urlopen(
+                        urllib.request.Request(
+                            f"{s_base}/api/scrum/issues/report",
+                            data=s_payload,
+                            headers=s_headers,
+                            method="POST",
+                        ),
+                        timeout=10,
+                    ) as resp:
                         sd = json.loads(resp.read().decode("utf-8"))
                     scrum_key = str(sd.get("issue_key") or "") or None
-                    scrum_url = str(sd.get("scrum_url") or sd.get("issue_url") or "") or None
-                except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+                    scrum_url = (
+                        str(sd.get("scrum_url") or sd.get("issue_url") or "") or None
+                    )
+                except (
+                    urllib.error.HTTPError,
+                    urllib.error.URLError,
+                    TimeoutError,
+                    json.JSONDecodeError,
+                ) as exc:
                     if report_target == "scrum":
-                        return IssueResult("error", fp, title, body, reason=self.redact_text(str(exc)), target="scrum")
+                        return IssueResult(
+                            "error",
+                            fp,
+                            title,
+                            body,
+                            reason=self.redact_text(str(exc)),
+                            target="scrum",
+                        )
                 if report_target == "scrum":
-                    return IssueResult("submitted", fp, title, body, issue_url=scrum_url, issue_key=scrum_key, target="scrum") if scrum_key else IssueResult("preview", fp, title, body, reason="Missing scrum_url.", target="scrum")
+                    return (
+                        IssueResult(
+                            "submitted",
+                            fp,
+                            title,
+                            body,
+                            issue_url=scrum_url,
+                            issue_key=scrum_key,
+                            target="scrum",
+                        )
+                        if scrum_key
+                        else IssueResult(
+                            "preview",
+                            fp,
+                            title,
+                            body,
+                            reason="Missing scrum_url.",
+                            target="scrum",
+                        )
+                    )
             elif report_target == "scrum":
-                return IssueResult("preview", fp, title, body, reason="Missing scrum_url.", target="scrum")
+                return IssueResult(
+                    "preview",
+                    fp,
+                    title,
+                    body,
+                    reason="Missing scrum_url.",
+                    target="scrum",
+                )
 
         if not self.config.repo or not active_token:
-            return IssueResult("preview", fp, title, body, issue_url=scrum_url, reason="Missing repo/token.", issue_key=scrum_key, target=report_target)
+            return IssueResult(
+                "preview",
+                fp,
+                title,
+                body,
+                issue_url=scrum_url,
+                reason="Missing repo/token.",
+                issue_key=scrum_key,
+                target=report_target,
+            )
 
         existing = self.search_open_duplicate(self.config.repo, active_token, fp)
         if existing and existing.get("number"):
@@ -488,6 +647,22 @@ class GitHubIssueReporter:
                     target=report_target,
                 )
         except urllib.error.HTTPError as exc:
-            return IssueResult("error", fp, title, body, reason=self.redact_text(_http_error_detail(exc)), issue_key=scrum_key, target=report_target)
+            return IssueResult(
+                "error",
+                fp,
+                title,
+                body,
+                reason=self.redact_text(_http_error_detail(exc)),
+                issue_key=scrum_key,
+                target=report_target,
+            )
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            return IssueResult("error", fp, title, body, reason=self.redact_text(str(exc)), issue_key=scrum_key, target=report_target)
+            return IssueResult(
+                "error",
+                fp,
+                title,
+                body,
+                reason=self.redact_text(str(exc)),
+                issue_key=scrum_key,
+                target=report_target,
+            )
