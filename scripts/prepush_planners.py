@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.5.4"
+__version__ = "12.5.5"
 
 try:
     from scripts import ci_affected_gradle

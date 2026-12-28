@@ -120,7 +120,7 @@ else:
             resolve_github_login,
         )
 
-__version__ = "12.5.4"
+__version__ = "12.5.5"
 
 _is_ignored_author = is_ignored_author
 _render_bucket_items = render_bucket_items

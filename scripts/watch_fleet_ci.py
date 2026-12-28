@@ -15,7 +15,7 @@ import subprocess
 import sys
 import time
 
-__version__ = "12.5.4"
+__version__ = "12.5.5"
 
 
 def _gh_json(args: list[str], timeout: int = 30) -> object:
