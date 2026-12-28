@@ -62,6 +62,51 @@ class NotifyAndroidTest {
     }
 
     @Test
+    fun unifiedOverlayRendererWindowFlagsNeverStealFocusOnPhoneOrWhenSuppressed() {
+        val notFocusable = android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        val notTouchable = android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+
+        // Phone: never focusable even when interactive
+        val phoneFlags = UnifiedOverlayRenderer.resolveWindowFlags(
+            isTv = false,
+            interactive = true,
+            anchor = OverlayAnchor.TOP_END,
+            suppressFocusSteal = false,
+        )
+        assertTrue((phoneFlags and notFocusable) != 0)
+        assertEquals(0, phoneFlags and notTouchable)
+
+        // TV interactive without focus suppression: keeps D-Pad focusability
+        val tvInteractiveFlags = UnifiedOverlayRenderer.resolveWindowFlags(
+            isTv = true,
+            interactive = true,
+            anchor = OverlayAnchor.TOP_END,
+            suppressFocusSteal = false,
+        )
+        assertEquals(0, tvInteractiveFlags and notFocusable)
+        assertEquals(0, tvInteractiveFlags and notTouchable)
+
+        // TV interactive with active IME / non-urgent suppression: non-focusable, still touchable
+        val tvSuppressedFlags = UnifiedOverlayRenderer.resolveWindowFlags(
+            isTv = true,
+            interactive = true,
+            anchor = OverlayAnchor.TOP_END,
+            suppressFocusSteal = true,
+        )
+        assertTrue((tvSuppressedFlags and notFocusable) != 0)
+        assertEquals(0, tvSuppressedFlags and notTouchable)
+
+        // TV non-interactive: non-focusable + non-touchable
+        val tvPassiveFlags = UnifiedOverlayRenderer.resolveWindowFlags(
+            isTv = true,
+            interactive = false,
+            anchor = OverlayAnchor.TOP_END,
+        )
+        assertTrue((tvPassiveFlags and notFocusable) != 0)
+        assertTrue((tvPassiveFlags and notTouchable) != 0)
+    }
+
+    @Test
     fun unifiedPushContractAndWakeReceiverHandleMessageNewEndpointAndTokenFiltering() {
         val received = mutableListOf<NotificationEnvelope>()
         val endpoints = mutableListOf<String>()

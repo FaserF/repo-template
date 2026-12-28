@@ -171,6 +171,7 @@ object GoogleTv16OverlayViews {
         surface: Int,
         fg: Int,
         dp: (Int) -> Int,
+        autoRequestFocus: Boolean = true,
         onComplete: () -> Unit,
     ): View {
         val de = Locale.getDefault().language.equals("de", ignoreCase = true)
@@ -257,7 +258,9 @@ object GoogleTv16OverlayViews {
         }
         container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {
-                v.post { if (v.isAttachedToWindow) v.requestFocus() }
+                if (autoRequestFocus) {
+                    v.post { if (v.isAttachedToWindow) v.requestFocus() }
+                }
             }
 
             override fun onViewDetachedFromWindow(v: View) {

@@ -56,6 +56,7 @@ data class OverlayRenderModel(
     val accentHex: String,
     val anchor: OverlayAnchor,
     val durationMs: Long,
+    val suppressFocusSteal: Boolean = false,
 )
 
 data class OverlayCallbacks(
@@ -104,6 +105,17 @@ object UnifiedOverlayRenderer {
         )
     }
 
+    fun resolveWindowFlags(
+        isTv: Boolean,
+        interactive: Boolean,
+        anchor: OverlayAnchor,
+        suppressFocusSteal: Boolean = false,
+    ): Int = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+        (if (!isTv || suppressFocusSteal || !interactive) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE else 0) or
+        (if (!interactive) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0) or
+        (if (anchor == OverlayAnchor.CENTER) WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else 0)
+
     fun createWindowLayoutParams(context: Context, model: OverlayRenderModel): WindowManager.LayoutParams {
         val density = context.resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
         fun dp(v: Int): Int = (v * density + 0.5f).toInt()
@@ -114,9 +126,12 @@ object UnifiedOverlayRenderer {
             !isTv -> (screenW - dp(24)).coerceAtMost(dp(440)).coerceAtLeast(dp(260))
             else -> minOf(dp(360), screenW - dp(64)).coerceAtLeast(dp(220))
         }
-        val flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            (if (model.interactive) 0 else (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) or
-            (if (model.anchor == OverlayAnchor.CENTER) WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else 0)
+        val flags = resolveWindowFlags(
+            isTv = isTv,
+            interactive = model.interactive,
+            anchor = model.anchor,
+            suppressFocusSteal = model.suppressFocusSteal,
+        )
         val (marginX, marginY) = GoogleTv16OverlayViews.overscanMargins(context, overscanSafe = true)
         return WindowManager.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, flags, PixelFormat.TRANSLUCENT).apply {
             if (!isTv) {
@@ -240,7 +255,7 @@ object UnifiedOverlayRenderer {
         val holdMs = envelope.escalation?.holdToDismissMs ?: 0L
         if (holdMs > 0L) {
             root.addView(
-                GoogleTv16OverlayViews.buildHoldToDismissButton(context, holdMs, accent, surface, fg, ::dp) {
+                GoogleTv16OverlayViews.buildHoldToDismissButton(context, holdMs, accent, surface, fg, ::dp, autoRequestFocus = false) {
                     callbacks.onDismiss(envelope)
                 },
                 matchWrapParams(dp(8)),
@@ -339,7 +354,7 @@ object UnifiedOverlayRenderer {
         val holdMs = envelope.escalation?.holdToDismissMs ?: 0L
         if (holdMs > 0L) {
             root.addView(
-                GoogleTv16OverlayViews.buildHoldToDismissButton(context, holdMs, accent, surface, fg, ::dp) {
+                GoogleTv16OverlayViews.buildHoldToDismissButton(context, holdMs, accent, surface, fg, ::dp, autoRequestFocus = !model.suppressFocusSteal) {
                     callbacks.onDismiss(envelope)
                 },
                 matchWrapParams(dp(12)),
@@ -361,7 +376,7 @@ object UnifiedOverlayRenderer {
             model.actions.forEachIndexed { idx, action ->
                 val btn = buildFocusButton(context, action.label, surface, fg, dp(999), dp(42)) { callbacks.onAction(envelope, action) }
                 row.addView(btn, LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (idx > 0) marginStart = dp(8) })
-                if (idx == 0 && holdMs <= 0L) btn.post { btn.requestFocus() }
+                if (idx == 0 && holdMs <= 0L && !model.suppressFocusSteal) btn.post { btn.requestFocus() }
             }
             root.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)).apply { topMargin = dp(14) })
         }
