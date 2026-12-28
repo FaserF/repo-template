@@ -208,7 +208,7 @@ def test_headless_active_detection_compact_answer_resume_reconcile_and_stale_wav
         assert autopilot_compact._is_headless_active("idle-1") is False
         assert autopilot_compact._is_headless_active("missing") is None
 
-    # 2. _run_headless_slash_compact tries /compact, retries on 409, falls back to /answer
+    # 2. _run_headless_slash_compact tries /compact, retries on 409, NEVER falls back to /answer
     calls: list[str] = []
 
     def _fake_compact_open(req: object, timeout: int = 25) -> _FakeResp:
@@ -223,9 +223,23 @@ def test_headless_active_detection_compact_answer_resume_reconcile_and_stale_wav
         patch("autopilot_compact.urllib.request.urlopen", side_effect=_fake_compact_open),
     ):
         res = autopilot_compact._run_headless_slash_compact("c1", str(tmp_path), "Preserve: state")
-        assert res["ok"] is True and res["method"] == "headless_answer_compact"
+        assert res["ok"] is False and res["method"] == "headless_session_compact"
         assert sum(u.endswith("/api/sessions/c1/compact") for u in calls) == 3
-        assert calls[-1].endswith("/api/sessions/c1/answer")
+        assert not any(u.endswith("/answer") for u in calls)
+
+    # 2b. compact_conversation_when_idle aborts with skip_reason when still active after timeout
+    with (
+        patch("autopilot_compact.suite_data_dir", return_value=tmp_path),
+        patch("autopilot_compact.time.sleep"),
+        patch("autopilot_compact._is_headless_active", return_value=True),
+        patch("autopilot_compact._run_headless_slash_compact") as mock_sl,
+        patch("autopilot_compact._run_cli_compact") as mock_cli,
+    ):
+        r_to = autopilot_compact.compact_conversation_when_idle("c-busy", cwd=str(tmp_path), wait_timeout_s=1)
+        assert r_to["ok"] is True and r_to["skipped"] is True
+        assert r_to["compact"]["skip_reason"] == "still_active_timeout"
+        mock_sl.assert_not_called()
+        mock_cli.assert_not_called()
 
     # 3. _resume_autopilot_session prefers /api/sessions/{id}/answer
     resume_urls: list[str] = []

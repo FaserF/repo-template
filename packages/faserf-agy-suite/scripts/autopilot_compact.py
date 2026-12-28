@@ -241,11 +241,37 @@ def compact_conversation_when_idle(
             if not dry_run and wait_timeout_s > 0:
                 deadline = time.monotonic() + wait_timeout_s
                 time.sleep(2.0)
+                active: bool | None = None
                 while time.monotonic() < deadline:
                     active = _is_headless_active(conv_id)
                     if active is False:
                         break
                     time.sleep(3.0)
+                if active is not False:
+                    skip_reason = (
+                        "still_active_timeout"
+                        if active is True
+                        else "activity_unknown_timeout"
+                    )
+                    out_skip: dict[str, Any] = {
+                        "ok": True,
+                        "skipped": True,
+                        "conv_id": conv_id,
+                        "dry_run": dry_run,
+                        "compact": {
+                            "ok": True,
+                            "skipped": True,
+                            "skip_reason": skip_reason,
+                            "method": "preflight",
+                        },
+                        "elapsed_ms": 0,
+                        "ts": int(time.time()),
+                    }
+                    result_path.write_text(
+                        json.dumps(out_skip, indent=2, ensure_ascii=False) + "\n",
+                        encoding="utf-8",
+                    )
+                    return out_skip
             t0 = time.monotonic()
             res: dict[str, Any]
             if not dry_run:

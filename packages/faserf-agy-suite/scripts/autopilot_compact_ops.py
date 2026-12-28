@@ -25,7 +25,7 @@ def run_headless_slash_compact(
     api_port: int,
     parse_skip_fn: Callable[[str], tuple[bool, str]],
 ) -> dict[str, Any]:
-    """Compact via `/api/sessions/{id}/compact` (409 backoff), falling back to `/answer` `/compact`."""
+    """Compact via `/api/sessions/{id}/compact` with 409 backoff (no `/answer` fallback)."""
     del cwd
     base = f"http://127.0.0.1:{api_port}"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
@@ -80,30 +80,6 @@ def run_headless_slash_compact(
             last_err = str(exc)[:160]
             break
 
-    compact_prompt = (
-        f"/compact {preserve_text.strip()[:2400]}"
-        if preserve_text.strip()
-        else "/compact"
-    )
-    ans_req = urllib.request.Request(
-        f"{base}/api/sessions/{conv_id}/answer",
-        data=json.dumps({"text": compact_prompt}).encode("utf-8"),
-        headers=headers,
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(ans_req, timeout=25) as resp:
-            if 200 <= resp.status < 300:
-                return {
-                    "ok": True,
-                    "skipped": False,
-                    "method": "headless_answer_compact",
-                    "status_code": resp.status,
-                }
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        last_err = (
-            f"{last_err}; answer={str(exc)[:120]}" if last_err else str(exc)[:160]
-        )
     return {
         "ok": False,
         "skipped": False,

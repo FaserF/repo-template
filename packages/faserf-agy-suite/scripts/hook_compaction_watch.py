@@ -117,15 +117,18 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
                 )
                 from autopilot_engine import load_autopilot_session
 
-                prune_compact_watch_dir(max_age_days=7)
                 watch_cwd = str(payload.get("cwd") or ".")
                 ap_session = load_autopilot_session(watch_cwd)
                 should_resume = bool(ap_session and ap_session.get("status") == "active")
-                preserve = f"Preserve: active conversation {raw_cid}, transcript ~{active_kb} KB, resume via .faserf-swarm/ or .quotanap/handoff.json."
-                sp = spawn_idle_compact(raw_cid, preserve_text=preserve, resume_autopilot=should_resume, cwd=watch_cwd)
-                if sp.get("spawned"):
-                    new_spawn_ts = now_ts
-                    auto_note = " Autonomous idle-compact helper scheduled for agy-headless once this turn completes."
+                if should_resume:
+                    prune_compact_watch_dir(max_age_days=7)
+                    preserve = f"Preserve: active conversation {raw_cid}, transcript ~{active_kb} KB, resume via .faserf-swarm/ or .quotanap/handoff.json."
+                    sp = spawn_idle_compact(raw_cid, preserve_text=preserve, resume_autopilot=True, cwd=watch_cwd)
+                    if sp.get("spawned"):
+                        new_spawn_ts = now_ts
+                        auto_note = " Autonomous idle-compact helper scheduled for agy-headless once this turn completes."
+                else:
+                    auto_note = " Auto-compact skipped (no active /autopilot session)."
             except Exception as exc:
                 sys.stderr.write(f"[hook_compaction_watch] auto-compact schedule skipped: {exc}\n")
         else:
