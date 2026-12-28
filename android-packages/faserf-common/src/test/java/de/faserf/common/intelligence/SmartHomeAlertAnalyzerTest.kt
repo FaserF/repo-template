@@ -114,12 +114,18 @@ class SmartHomeAlertAnalyzerTest {
         val entities = listOf(
             HaEntitySnapshot("input_select.rice_cooker_program", "input_select", "Reiskocher Programm", "schnelles Kochen"),
             HaEntitySnapshot("automation.remind_for_finished_airfryer", "automation", "Airfryer Assistent", "on"),
+            HaEntitySnapshot("automation.rice_cooker_finished_alert", "automation", "Reiskocher fertig", "on"),
+            HaEntitySnapshot("switch.rice_cooker_keep_warm", "switch", "Reiskocher Warmhalten", "on"),
+            HaEntitySnapshot("sensor.keller_waschmaschine_status", "sensor", "Keller Waschmaschine Status", "Aus", lastChangedMs = fresh),
+            HaEntitySnapshot("sensor.dryer_status", "sensor", "Trockner", "Bereit", lastChangedMs = fresh),
             HaEntitySnapshot("sensor.airfryer_state", "sensor", "Heißluftfritteuse", "fertig", lastChangedMs = stale),
-            HaEntitySnapshot("sensor.washer_state", "sensor", "Waschmaschine", "fertig", lastChangedMs = fresh),
+            HaEntitySnapshot("sensor.washer_state", "sensor", "Waschmaschine", "Fertig (Ausleeren)", lastChangedMs = fresh, energyTodayKwh = 0.92),
         )
         val result = SmartHomeAlertAnalyzer.analyze(entities, german = true, nowMs = now)
         assertEquals(1, result.alerts.size)
         assertEquals("Fertig: Waschmaschine", result.alerts.first().title)
+        assertTrue(result.alerts.first().detail.contains("0,92 kWh heute"))
+        assertTrue(result.alerts.first().detail.contains("seit 10 Min"))
     }
 
     @Test

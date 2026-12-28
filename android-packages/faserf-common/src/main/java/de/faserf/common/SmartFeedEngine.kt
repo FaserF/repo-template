@@ -176,9 +176,9 @@ object SmartFeedEngine {
                 badge = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "GEMINI AI" else "HERMES AI",
                 title = if (cfg.aiAssistantProvider == DeviceModeHelper.AI_GEMINI) "Ask Google Gemini" else "Fleet status & quick actions",
                 subtitle = when {
-                    cfg.hermesHubEnabled && cfg.hermesHubUrl.isNotBlank() -> "Hermes Hub connected"
-                    cfg.hermesConfigured -> "Oracle, Dell & TV inspector ready"
-                    else -> "Open AI assistant & device vitals"
+                    cfg.hermesHubEnabled && cfg.hermesHubUrl.isNotBlank() -> "Live fleet & smart actions"
+                    cfg.hermesConfigured -> "Oracle, Dell & TV inspector"
+                    else -> "AI assistant & device vitals"
                 },
                 actionType = "tab_hermes",
                 accentHex = "#2DD4BF",
@@ -199,7 +199,7 @@ object SmartFeedEngine {
                     id = "app_rec",
                     badge = "FOR NOW",
                     title = "Open ${recommendedPkg.second}",
-                    subtitle = "Suggested for this time of day",
+                    subtitle = if (period == "EVENING") "Evening movie & series access" else "Quick video playback",
                     actionType = "app",
                     target = recommendedPkg.first,
                     accentHex = "#F59E0B",
@@ -208,6 +208,30 @@ object SmartFeedEngine {
             )
         }
         return list
+    }
+
+    /**
+     * Removes boilerplate filler cards when live context cards exist and deduplicates
+     * cards against already-pinned notifications or widget topics.
+     */
+    fun pruneAndDeduplicate(
+        cards: List<SmartFeedCard>,
+        pinnedKeys: Set<String> = emptySet(),
+    ): List<SmartFeedCard> {
+        val fillerIds = setOf("context_now", "hermes_brief", "app_rec")
+        val hasLiveCards = cards.any { it.id !in fillerIds && it.id != "media_hub_smart" }
+        val normalizedPinned = pinnedKeys.mapTo(HashSet()) { it.trim().lowercase() }
+        val seen = HashSet<String>()
+        return buildList {
+            for (c in cards) {
+                if (c.title.isBlank()) continue
+                if (hasLiveCards && c.id in fillerIds) continue
+                val key = "${c.badge}:${c.title}".trim().lowercase()
+                val titleKey = c.title.trim().lowercase()
+                if (titleKey in normalizedPinned || !seen.add(key)) continue
+                add(c)
+            }
+        }
     }
 
     /** Primary live source: pull intelligent weather, active light names, alerts & MyDealz deal details from HA. */

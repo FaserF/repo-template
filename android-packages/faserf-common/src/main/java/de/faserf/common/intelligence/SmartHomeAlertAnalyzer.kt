@@ -32,6 +32,9 @@ data class HaEntitySnapshot(
     val hiddenBy: String = "",
     val disabledBy: String = "",
     val restored: Boolean = false,
+    val powerWatts: Double? = null,
+    val energyTodayKwh: Double? = null,
+    val progressPct: Int? = null,
 )
 
 data class SmartHomeAlert(
@@ -73,9 +76,14 @@ object SmartHomeAlertAnalyzer {
         "reiskocher", "rice_cooker", "airfryer", "air_fryer", "fritteuse", "heissluft", "heißluft",
     )
     private val APPLIANCE_HELPER_KEYWORDS = listOf(
-        "programm", "program", "last_done", "letzter", "remind", "assistent", "auto_keep_warm", "cancel",
+        "programm", "program", "last_done", "letzter", "remind", "assistent",
+        "auto_keep_warm", "cancel", "_finished", "_alert", "_reminder",
     )
-    private val DONE_STATES = setOf("done", "finished", "complete", "completed", "fertig", "beendet")
+    private val IDLE_APPLIANCE_STATES = setOf(
+        "off", "aus", "idle", "stop", "stopped", "gestoppt", "standby",
+        "ready", "bereit", "inaktiv", "inactive", "0", "0.0", "none", "null", "",
+    )
+    private val DONE_STATES = setOf("done", "finished", "complete", "completed", "fertig", "fertig (ausleeren)", "beendet")
     private const val DONE_RECENCY_MS = 45L * 60_000L
     private val HEX_HASH_RE = Regex("""\b[0-9a-fA-F]{12,}\b""")
     private val TRIVIAL_DETAILS = setOf("on", "off", "problem", "unavailable", "unknown", "none", "null")
@@ -104,6 +112,15 @@ object SmartHomeAlertAnalyzer {
                     runCatching { Instant.parse(raw).toEpochMilli() }.getOrDefault(0L)
                 } ?: 0L
                 val richDetail = attrs?.let(::extractRichDetail).orEmpty()
+                val powerW = attrs?.let { a ->
+                    val raw = if (a.has("power_w")) a.optDouble("power_w", Double.NaN) else a.optDouble("power", Double.NaN)
+                    raw.takeIf { it.isFinite() && it > 0.0 }
+                }
+                val energyToday = attrs?.optDouble("energy_today_kwh", Double.NaN)?.takeIf { it.isFinite() && it > 0.0 }
+                val progress = attrs?.let { a ->
+                    val raw = if (a.has("progress")) a.optDouble("progress", Double.NaN) else a.optDouble("progress_percent", Double.NaN)
+                    raw.takeIf { it.isFinite() }?.toInt()?.coerceIn(0, 100)
+                }
                 add(
                     HaEntitySnapshot(
                         entityId = eid,
@@ -117,6 +134,9 @@ object SmartHomeAlertAnalyzer {
                         lastChangedMs = changedMs,
                         richDetail = richDetail,
                         restored = restored,
+                        powerWatts = powerW,
+                        energyTodayKwh = energyToday,
+                        progressPct = progress,
                     ),
                 )
             }
@@ -283,22 +303,32 @@ object SmartHomeAlertAnalyzer {
                     val num = stLow.replace(',', '.').toDoubleOrNull()
                     if (APPLIANCE_KEYWORDS.any { text.contains(it) } &&
                         APPLIANCE_HELPER_KEYWORDS.none { text.contains(it) } &&
-                        stLow in DONE_STATES
+                        stLow !in IDLE_APPLIANCE_STATES &&
+                        (stLow in DONE_STATES || stLow.startsWith("fertig"))
                     ) {
                         val isStale = e.lastChangedMs > 0L && (nowMs - e.lastChangedMs) > DONE_RECENCY_MS
                         val prefix = entityPrefix(e.entityId)
                         val siblingOff = allSensorsByPrefix[prefix].orEmpty().any { sib ->
                             sib.entityId != e.entityId &&
-                                sib.state.lowercase(Locale.ROOT) in setOf("off", "standby", "unavailable")
+                                sib.state.lowercase(Locale.ROOT) in setOf("off", "aus", "standby", "unavailable")
                         }
                         if (!isStale && !siblingOff) {
+                            val elapsedMin = if (e.lastChangedMs > 0L && nowMs > e.lastChangedMs) ((nowMs - e.lastChangedMs) / 60_000L).toInt() else -1
+                            val attrDetail = buildList {
+                                e.energyTodayKwh?.let { kwh ->
+                                    val fmt = if (german) String.format(Locale.GERMANY, "%.2f", kwh) else String.format(Locale.US, "%.2f", kwh)
+                                    add(if (german) "$fmt kWh heute" else "$fmt kWh today")
+                                }
+                                e.powerWatts?.takeIf { it > 0.0 }?.let { w -> add("${Math.round(w)} W") }
+                                if (elapsedMin >= 1) add(if (german) "seit $elapsedMin Min" else "${elapsedMin}m ago")
+                            }.joinToString(" · ")
                             alerts.add(
                                 SmartHomeAlert(
                                     id = "app_${e.entityId}",
                                     severity = SmartHomeAlertSeverity.INFO,
                                     kind = SmartHomeAlertKind.APPLIANCE_DONE,
                                     title = if (german) "Fertig: ${e.name}" else "Done: ${e.name}",
-                                    detail = if (german) "Gerät bereit" else "Appliance finished",
+                                    detail = attrDetail.ifBlank { if (german) "Bereit zum Ausräumen" else "Ready to unload" },
                                     entityId = e.entityId,
                                 ),
                             )
