@@ -29,20 +29,21 @@ from autopilot_git_ci import resolve_gh_binary
 logger = logging.getLogger("faserf_agy_suite.autopilot_hooks")
 
 
-_ALLOWED_BOOTSTRAP_SOURCES = frozenset({"env", "mcphub_infisical", "infisical_skipped", "mcphub_error"})
+_BOOTSTRAP_SOURCE_LABELS: dict[str, str] = {
+    "env": "env",
+    "mcphub_infisical": "mcphub_infisical",
+    "infisical_skipped": "infisical_skipped",
+    "mcphub_error": "mcphub_error",
+}
 
 
 def _format_bootstrap_tag(started: dict[str, Any], session: dict[str, Any]) -> str:
     """Format allowlisted env-bootstrap metadata without forwarding raw dict fields."""
-    info = started.get("env_bootstrap") or session.get("env_bootstrap") or started.get("secrets") or {}
+    info = started.get("env_bootstrap") or session.get("env_bootstrap") or {}
     if not isinstance(info, dict):
         return "Infisical=n/a resolved=0"
-    src = str(info.get("source") or "").strip()
-    safe_source = src if src in _ALLOWED_BOOTSTRAP_SOURCES else "n/a"
-    if "resolved_count" in info:
-        count = int(info.get("resolved_count") or 0)
-    else:
-        count = len(info.get("resolved_keys") or [])
+    safe_source = _BOOTSTRAP_SOURCE_LABELS.get(str(info.get("source") or "").strip(), "n/a")
+    count = int(info.get("resolved_count") or 0)
     return f"Infisical={safe_source} resolved={count}"
 
 

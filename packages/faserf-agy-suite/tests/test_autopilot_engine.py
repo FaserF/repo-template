@@ -153,7 +153,7 @@ def test_memory_dedup_and_engine_lifecycle(tmp_path: Path) -> None:
 def test_pre_invocation_and_stop_hooks(tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
     with (
-        patch("autopilot_hooks.start_autopilot", return_value={"ok": True, "session": {"session_id": "ap_1", "mode": "full"}, "secrets": {"source": "env", "resolved_keys": []}, "quota": {"remaining_pct": 50, "band": "full_throttle"}, "memory_hits": 2, "next_wave": {"action": "execute_wave", "wave": {"wave_number": 1, "candidate": {"domain": "bugs", "priority": "P1", "title": "Fix crash"}, "sanity": {"complexity_tier": "small", "sanity_score": 0.9}, "delivery_mode": "direct_main", "execution_backend": "subagent", "max_files": 2}}}),
+        patch("autopilot_hooks.start_autopilot", return_value={"ok": True, "session": {"session_id": "ap_1", "mode": "full"}, "env_bootstrap": {"source": "env", "resolved_count": 0}, "quota": {"remaining_pct": 50, "band": "full_throttle"}, "memory_hits": 2, "next_wave": {"action": "execute_wave", "wave": {"wave_number": 1, "candidate": {"domain": "bugs", "priority": "P1", "title": "Fix crash"}, "sanity": {"complexity_tier": "small", "sanity_score": 0.9}, "delivery_mode": "direct_main", "execution_backend": "subagent", "max_files": 2}}}),
     ):
         msg = autopilot_hooks.handle_pre_invocation_autopilot("/autopilot", {"cwd": str(tmp_path)}, {"modules": {"autopilot": {"enabled": True}}})
         assert msg is not None and "AUTOPILOT WAVE #1" in msg and "ZERO user questions" in msg

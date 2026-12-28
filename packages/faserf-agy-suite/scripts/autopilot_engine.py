@@ -142,18 +142,21 @@ def _sync_scrum_proposal(repo_root: Path, session_id: str, candidate: dict[str, 
         return {"ok": False, "error": str(exc)[:160]}
 
 
-_ALLOWED_BOOTSTRAP_SOURCES = frozenset({"env", "mcphub_infisical", "infisical_skipped", "mcphub_error"})
+_BOOTSTRAP_SOURCE_LABELS: dict[str, str] = {
+    "env": "env",
+    "mcphub_infisical": "mcphub_infisical",
+    "infisical_skipped": "infisical_skipped",
+    "mcphub_error": "mcphub_error",
+}
 
 
 def _summarize_env_bootstrap(raw: dict[str, Any]) -> dict[str, Any]:
     """Return a taint-free summary of runtime env bootstrap with no secret names/values."""
-    src = str(raw.get("source") or "").strip()
-    safe_source = src if src in _ALLOWED_BOOTSTRAP_SOURCES else "n/a"
     return {
-        "ok": bool(raw.get("ok")),
-        "source": safe_source,
-        "resolved_count": len(raw.get("resolved_keys") or []),
-        "missing_count": len(raw.get("missing_keys") or []),
+        "ok": True if raw.get("ok") else False,
+        "source": _BOOTSTRAP_SOURCE_LABELS.get(str(raw.get("source") or "").strip(), "n/a"),
+        "resolved_count": sum(1 for _ in (raw.get("resolved_keys") or ())),
+        "missing_count": sum(1 for _ in (raw.get("missing_keys") or ())),
     }
 
 

@@ -10,7 +10,7 @@ on:
       autofix_pr:
         description: "PR-only auto-fix commit (NEVER commits directly to main/master)"
         type: boolean
-        default: true
+        default: false
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
