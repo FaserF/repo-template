@@ -263,6 +263,38 @@ def _collect_feature_proposal_slot(repo_root: Path, session: dict[str, Any]) -> 
     }]
 
 
+def _is_dependency_bot_pr(cand: dict[str, Any]) -> bool:
+    if cand.get("source") != "pr_review":
+        return False
+    branch = str(cand.get("branch") or "").strip().lower()
+    if branch.startswith(("renovate/", "dependabot/")):
+        return True
+    title = str(cand.get("title") or "").strip().lower()
+    clean = re.sub(r"^remediate\s+pr\s+#\d+:\s*", "", title)
+    return clean.startswith(("fix(deps):", "chore(deps):", "build(deps):"))
+
+
+def _remote_sort_rank(item: dict[str, Any], focus_areas: list[str]) -> tuple[int, int]:
+    src = item.get("source")
+    prio = _PRIO_RANK.get(str(item.get("priority") or "P2").upper(), 2)
+    if not focus_areas:
+        if src in ("ci_failure", "pr_review"):
+            return 0, prio
+        return (1 if item.get("in_flight") else (2 if str(item.get("id") or "").startswith("focus:") else 3)), prio
+    branch = str(item.get("branch") or "").strip().lower()
+    cand_text = f"{item.get('title') or ''} {item.get('description') or ''}"
+    matches_focus = _matches_focus_area(list(item.get("files") or []), cand_text, focus_areas)
+    if src == "ci_failure":
+        return (0, prio) if branch in ("main", "master", "") or matches_focus else (4, prio)
+    if src == "pr_review":
+        if matches_focus:
+            return 0, prio
+        if _is_dependency_bot_pr(item):
+            return 5, max(prio, 3)
+        return 4, prio
+    return (1 if item.get("in_flight") else (2 if str(item.get("id") or "").startswith("focus:") else 3)), prio
+
+
 def discover_candidates(
     repo_root: Path,
     session: dict[str, Any],
@@ -309,8 +341,8 @@ def discover_candidates(
         filtered.append(cand)
 
     def _sort_key(item: dict[str, Any]) -> tuple[int, int, int, int, int]:
-        src_rank = 0 if item.get("source") in ("ci_failure", "pr_review") else (1 if item.get("in_flight") else (2 if str(item.get("id") or "").startswith("focus:") else 3))
-        return (src_rank, _PRIO_RANK.get(str(item.get("priority") or "P2").upper(), 2), _DOMAIN_PRIORITY.get(str(item.get("domain") or "optimizations"), 4), int(item.get("estimated_files") or 3) if closing else 0, len(str(item.get("title") or "")))
+        src_rank, prio = _remote_sort_rank(item, focus_areas)
+        return (src_rank, prio, _DOMAIN_PRIORITY.get(str(item.get("domain") or "optimizations"), 4), int(item.get("estimated_files") or 3) if closing else 0, len(str(item.get("title") or "")))
 
     filtered.sort(key=_sort_key)
     return filtered

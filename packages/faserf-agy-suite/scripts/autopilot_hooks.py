@@ -108,6 +108,44 @@ def handle_pre_invocation_autopilot(
     )
 
 
+def _has_pending_timer_wait(payload: dict[str, Any]) -> bool:
+    """Return True when the turn just scheduled a wait timer or has pending timer metadata."""
+    if any(bool(payload.get(k)) for k in ("hasPendingTimers", "pendingTimers", "activeBackgroundTasks", "waitingForTimer")):
+        return True
+    tp = str(payload.get("transcriptPath") or "").strip()
+    if not tp:
+        return False
+    p = Path(tp)
+    if not p.is_file():
+        return False
+    try:
+        size = p.stat().st_size
+        with open(p, "rb") as fh:
+            if size > 8192:
+                fh.seek(size - 8192)
+            tail = fh.read().decode("utf-8", errors="replace").splitlines()
+        recent = [ln for ln in tail if ln.strip()][-3:]
+        for line in reversed(recent):
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(obj, dict):
+                continue
+            ev_type = str(obj.get("type") or "")
+            if ev_type == "SYSTEM_MESSAGE":
+                return False
+            tcs = obj.get("tool_calls")
+            if isinstance(tcs, list):
+                if any(isinstance(tc, dict) and str(tc.get("name") or "") == "schedule" for tc in tcs):
+                    return True
+                if tcs:
+                    return False
+    except OSError as exc:
+        logger.debug("Transcript timer tail check skipped: %s", exc)
+    return False
+
+
 def evaluate_autopilot_stop_continuation(
     payload: dict[str, Any],
     *,
@@ -125,6 +163,8 @@ def evaluate_autopilot_stop_continuation(
         return None
     session = load_autopilot_session(cwd)
     if not session or session.get("status") != "active":
+        return None
+    if _has_pending_timer_wait(payload):
         return None
 
     max_turn_waves = max(1, int(session.get("max_turn_waves") or ap_cfg.get("max_turn_waves", 25)))
