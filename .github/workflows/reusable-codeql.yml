@@ -14,7 +14,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
 
 permissions:
   security-events: write
@@ -46,7 +46,7 @@ jobs:
         if: github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           GATE="/tmp/workflow_run_gate.py"
           curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }

@@ -62,7 +62,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
     secrets:
       COMPANION_REPO_TOKEN:
         required: false
@@ -112,7 +112,7 @@ jobs:
         id: db
         env:
           PG_IMAGE: ${{ inputs.pgvector_image }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           DB_HELPER="backend-repo/scripts/ci_test_db.py"
           if [ ! -f "$DB_HELPER" ]; then
@@ -158,7 +158,7 @@ jobs:
           START_CMD: ${{ inputs.backend_start_cmd }}
           HEALTH_URL: ${{ inputs.backend_health_url }}
           BACKEND_ENV_JSON: ${{ inputs.backend_env_json }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           TARGET="backend-repo/${BACKEND_DIR}"
           python3 -c 'import json, os; [print(f"{k}={v}") for k, v in json.loads(os.environ.get("BACKEND_ENV_JSON") or "{}").items()]' > /tmp/companion-backend.env

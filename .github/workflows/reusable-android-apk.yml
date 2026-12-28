@@ -62,7 +62,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
       run_virtual_e2e:
         description: "Run optional Virtual Android E2E job after APK build"
         type: boolean
@@ -200,7 +200,7 @@ jobs:
       - name: Collect Project Statistics (optional)
         if: hashFiles('.github/stats-config.json') != ''
         env:
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           STATS_SCRIPT="scripts/collect_stats.py"
           if [ ! -f "$STATS_SCRIPT" ]; then
@@ -251,5 +251,5 @@ jobs:
       continue_on_unavailable: ${{ inputs.continue_on_unavailable }}
       strict: ${{ !inputs.continue_on_unavailable }}
       runner: ${{ inputs.runner }}
-      template_ref: ${{ inputs.template_ref || 'v11' }}
+      template_ref: ${{ inputs.template_ref || 'v12' }}
     secrets: inherit

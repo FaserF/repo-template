@@ -307,6 +307,63 @@ def stamp_all(root: Path = REPO_ROOT, check: bool = False) -> list[str]:
         )
     )
     drift.extend(_stamp_doc_headers(root, version, check=check))
+    drift.extend(_stamp_workflow_template_refs(root, mtag, check=check))
+    return drift
+
+
+def _stamp_workflow_template_refs(
+    root: Path, mtag: str, check: bool = False
+) -> list[str]:
+    """Stamp major-tag template_ref defaults, fallbacks, and raw URLs in workflows."""
+    wf_dir = root / ".github" / "workflows"
+    if not wf_dir.is_dir():
+        return []
+    drift: list[str] = []
+    inline_patterns = (
+        re.compile(r'(template_ref:\s*["\'])v\d+(["\'])'),
+        re.compile(
+            r'((?:inputs\.template_ref|process\.env\.TPL_REF)\s*\|\|\s*["\'])v\d+(["\'])'
+        ),
+        re.compile(r"(raw\.githubusercontent\.com/FaserF/repo-template/)v\d+(/)"),
+        re.compile(
+            r'(get\("template_ref",\s*")v\d+("\)\s+if\s+p\.is_file\(\)\s+else\s+")v\d+(")'
+        ),
+    )
+    default_re = re.compile(r'^([ \t]+default:\s*["\'])v\d+(["\'].*)$')
+    key_re = re.compile(r"^([ \t]*)template_ref:\s*$")
+    for wf in sorted(wf_dir.glob("*.y*ml")):
+        text = wf.read_text(encoding="utf-8")
+        # O(N) line-by-line update for multi-line `template_ref:\n  ...\n  default: "vN"` blocks
+        out_lines: list[str] = []
+        in_tpl_indent: int | None = None
+        for line in text.splitlines(keepends=True):
+            if in_tpl_indent is not None:
+                stripped = line.lstrip(" \t")
+                cur_indent = len(line) - len(stripped)
+                if stripped.strip() and cur_indent <= in_tpl_indent:
+                    in_tpl_indent = None
+                else:
+                    m_def = default_re.match(line.rstrip("\r\n"))
+                    if m_def:
+                        eol = line[len(line.rstrip("\r\n")) :]
+                        line = f"{m_def.group(1)}{mtag}{m_def.group(2)}{eol}"
+                        in_tpl_indent = None
+            else:
+                m_key = key_re.match(line.rstrip("\r\n"))
+                if m_key:
+                    in_tpl_indent = len(m_key.group(1))
+            out_lines.append(line)
+        updated = "".join(out_lines)
+        for pat in inline_patterns:
+            if pat.groups == 3:
+                updated = pat.sub(rf"\g<1>{mtag}\g<2>{mtag}\g<3>", updated)
+            else:
+                updated = pat.sub(rf"\g<1>{mtag}\g<2>", updated)
+        if updated != text:
+            rel = wf.relative_to(root).as_posix()
+            drift.append(f"{rel}: template_ref != {mtag}")
+            if not check:
+                wf.write_text(updated, encoding="utf-8")
     return drift
 
 

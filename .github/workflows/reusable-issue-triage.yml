@@ -18,7 +18,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
 
 permissions:
   issues: write
@@ -87,7 +87,7 @@ jobs:
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
-            const tplRef = process.env.TPL_REF || "v11";
+            const tplRef = process.env.TPL_REF || "v12";
             const res = await fetch(`https://raw.githubusercontent.com/FaserF/repo-template/${tplRef}/scripts/issue_triage.js`);
             if (!res.ok) throw new Error(`Failed to fetch issue_triage.js: HTTP ${res.status}`);
             const code = await res.text();

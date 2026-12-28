@@ -58,7 +58,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for E2E script"
         type: string
-        default: "v11"
+        default: "v12"
 
 permissions:
   contents: read
@@ -82,7 +82,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: FaserF/repo-template
-          ref: ${{ inputs.template_ref || 'v11' }}
+          ref: ${{ inputs.template_ref || 'v12' }}
           path: .faserf-template
           sparse-checkout: |
             scripts/test_ui_e2e.mjs

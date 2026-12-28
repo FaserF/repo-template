@@ -94,7 +94,7 @@ on:
       template_ref:
         description: "FaserF/repo-template ref used to install faserf-ctl & provisioning helpers"
         type: string
-        default: "v11"
+        default: "v12"
       python_version:
         description: "Python version for faserf-ctl"
         type: string

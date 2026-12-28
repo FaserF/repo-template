@@ -28,5 +28,5 @@ jobs:
     uses: ./.github/workflows/reusable-manual-bump-guard.yml
     with:
       release_workflow: "release.yml"
-      template_ref: "v11"
+      template_ref: "v12"
     secrets: inherit

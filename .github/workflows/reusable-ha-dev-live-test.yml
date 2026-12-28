@@ -42,7 +42,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
     secrets:
       HA_DEV_URL:
         required: false
@@ -78,7 +78,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref || '' }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           SKIP="false"
           if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$BASE_REF" ]; then
@@ -131,7 +131,7 @@ jobs:
           ADDON_SLUG: ${{ inputs.addon_slug }}
           DOMAIN: ${{ steps.meta.outputs.domain }}
           TARGET_REF: ${{ inputs.ref || github.sha }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           if [ "$TARGET_TYPE" = "addon" ]; then
             if [ "$IS_FORK_PR" = "true" ] || [ -z "$HA_DEV_URL" ] || [ -z "$HA_DEV_TOKEN" ]; then

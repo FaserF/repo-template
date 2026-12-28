@@ -22,7 +22,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "v11"
+        default: "v12"
 
 permissions:
   contents: read
@@ -105,7 +105,7 @@ jobs:
           GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GHCR_PACKAGE_NAME: ${{ inputs.ghcr_package_name }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           SCRIPT=".github/scripts/cleanup_ghcr.js"
           if [ ! -f "$SCRIPT" ] && [ -f "scripts/cleanup_ghcr.js" ]; then SCRIPT="scripts/cleanup_ghcr.js"; fi
@@ -118,7 +118,7 @@ jobs:
       - name: Refresh Project Statistics Artifact
         if: inputs.refresh_stats == true
         env:
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           STATS_SCRIPT="scripts/collect_stats.py"
           if [ ! -f "$STATS_SCRIPT" ]; then
