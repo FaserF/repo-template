@@ -162,3 +162,23 @@ def test_caller_workflow_contains_reusable_ref() -> None:
     wf = get_caller_workflow_manual_bump_guard()
     assert "reusable-manual-bump-guard.yml@" in wf
     assert 'release_workflow: "release.yml"' in wf
+
+
+def test_detect_skips_lockstep_csproj_sync_matching_root_version(tmp_path: Path) -> None:
+    repo = _init_repo(tmp_path)
+    (repo / "VERSION").write_text("12.5.1\n", encoding="utf-8")
+    csproj = repo / "packages" / "Demo" / "Demo.csproj"
+    csproj.parent.mkdir(parents=True)
+    csproj.write_text("<Project><PropertyGroup><Version>12.5.0</Version></PropertyGroup></Project>\n", encoding="utf-8")
+    _git(repo, "add", "VERSION", "packages/Demo/Demo.csproj")
+    _git(repo, "commit", "-m", "initial")
+    before = _git(repo, "rev-parse", "HEAD")
+
+    csproj.write_text("<Project><PropertyGroup><Version>12.5.1</Version></PropertyGroup></Project>\n", encoding="utf-8")
+    _git(repo, "add", "packages/Demo/Demo.csproj")
+    _git(repo, "commit", "-m", "fix: sync csproj version stamp")
+    head = _git(repo, "rev-parse", "HEAD")
+
+    res = guard.detect_and_revert(repo, before, head, "fix: sync csproj version stamp", apply=True)
+    assert res["triggered"] is False
+    assert "<Version>12.5.1</Version>" in csproj.read_text(encoding="utf-8")
