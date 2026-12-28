@@ -30,11 +30,11 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref for helper scripts"
         type: string
-        default: "d546c57d8b902b50b03b272190c8ba526f5f454a"
+        default: "v12"
       strict_security:
         description: "Enable strict security checks (bandit, pip-audit, secret leak, AST hardening)"
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -61,10 +61,10 @@ jobs:
         if: github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TPL_REF: ${{ inputs.template_ref || 'd546c57d8b902b50b03b272190c8ba526f5f454a' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         run: |
           GATE="/tmp/workflow_run_gate.py"
-          curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
           python3 "$GATE" --mode unchanged --workflow security-scanner.yml
 
       - name: Check Bot App Secrets
@@ -127,6 +127,41 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Run Gitleaks Secret Scan
+        if: steps.gate.outputs.should_run != 'false'
+        env:
+          SCAN_MODE: ${{ inputs.mode }}
+          GITLEAKS_VERSION: "8.24.3"
+        run: |
+          if ! command -v gitleaks >/dev/null 2>&1; then
+            ARCH="$(uname -m)"
+            case "$ARCH" in x86_64) GARCH="x64" ;; aarch64|arm64) GARCH="arm64" ;; *) echo "::warning::Unsupported arch $ARCH for gitleaks"; exit 0 ;; esac
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 \
+              "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_${GARCH}.tar.gz" \
+              -o /tmp/gitleaks.tgz
+            tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks && chmod +x /tmp/gitleaks
+            GL="/tmp/gitleaks"
+          else
+            GL="gitleaks"
+          fi
+          if [ "$SCAN_MODE" = "diff" ]; then
+            "$GL" git --log-opts="HEAD~1..HEAD" --no-banner --redact --exit-code 1
+          else
+            "$GL" detect --no-banner --redact --exit-code 1
+          fi
+
+      - name: Run Privacy & Credential Diff Guard (Public Repos)
+        if: steps.gate.outputs.should_run != 'false' && inputs.mode == 'diff' && github.event.repository.private != true
+        env:
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
+        run: |
+          PRIV_SCRIPT="scripts/check_private_data.py"
+          if [ ! -f "$PRIV_SCRIPT" ]; then
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/check_private_data.py" -o /tmp/check_private_data.py
+            PRIV_SCRIPT="/tmp/check_private_data.py"
+          fi
+          python3 "$PRIV_SCRIPT" --diff HEAD~1..HEAD || true
+
       - name: Execute Security Scanner & Remediation Engine
         if: steps.gate.outputs.should_run != 'false'
         env:
@@ -139,12 +174,12 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'main' }}
           HISTORY_DEPTH: ${{ inputs.mode == 'diff' && 2 || inputs.history_depth }}
           CLEAN_HISTORY: ${{ inputs.mode == 'diff' && 'false' || inputs.clean_git_history }}
-          TPL_REF: ${{ inputs.template_ref || 'd546c57d8b902b50b03b272190c8ba526f5f454a' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
           STRICT_SECURITY: ${{ inputs.strict_security }}
         run: |
           SCRIPT="scripts/security_scanner.py"
           if [ ! -f "$SCRIPT" ]; then
-            curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/security_scanner.py" -o /tmp/security_scanner.py
+            curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/security_scanner.py" -o /tmp/security_scanner.py
             SCRIPT="/tmp/security_scanner.py"
           fi
           if [ "$STRICT_SECURITY" = "true" ]; then
@@ -155,7 +190,7 @@ jobs:
             # Run strict security scanner first
             STRICT_SCRIPT="scripts/strict_security_scanner.py"
             if [ ! -f "$STRICT_SCRIPT" ]; then
-              curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/strict_security_scanner.py" -o /tmp/strict_security_scanner.py
+              curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/${TPL_REF}/scripts/strict_security_scanner.py" -o /tmp/strict_security_scanner.py
               STRICT_SCRIPT="/tmp/strict_security_scanner.py"
             fi
             if ! python3 "$STRICT_SCRIPT"; then

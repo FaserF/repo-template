@@ -208,11 +208,19 @@ def get_caller_workflow_security_scanner(repo_name: str = "") -> str:
     return f"""name: Security Scanner
 
 on:
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - "LICENSE"
+      - ".github/ISSUE_TEMPLATE/**"
   pull_request:
     branches: [main, master]
     paths-ignore:
       - "docs/**"
       - "*.md"
+      - "LICENSE"
       - ".github/ISSUE_TEMPLATE/**"
   schedule:
     - cron: "{cron}"
@@ -233,6 +241,7 @@ jobs:
     uses: {TEMPLATE_REPO}/.github/workflows/reusable-security-scanner.yml@{TEMPLATE_VERSION}
     with:
       mode: ${{{{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'diff' }}}}
+      strict_security: true
     secrets: inherit
 """
 

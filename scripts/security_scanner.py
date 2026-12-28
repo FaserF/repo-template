@@ -20,12 +20,19 @@ BOT_EMAIL = "342667397+faserf-hermes-agent[bot]@users.noreply.github.com"
 
 SECRET_PATTERNS = [
     ("GitHub Token", r"gh[pousr]_[A-Za-z0-9_]{36,}"),
+    ("GitHub Fine-Grained PAT", r"github_pat_[A-Za-z0-9_]{30,}"),
     ("AWS Access Key", r"AKIA[0-9A-Z]{16}"),
     ("Private Key", r"-----BEGIN (?:RSA|OPENSSH|EC|DSA|PGP|PRIVATE) KEY-----"),
     ("Slack Token", r"xox[baprs]-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24,32}"),
-    ("Telegram Bot Token", r"[0-9]{8,10}:[a-zA-Z0-9_-]{35}"),
-    ("Tailscale Key", r"tskey-(?:auth|client)-[a-zA-Z0-9]+"),
-    ("Infisical Token", r"st\.[a-f0-9]{24,}\.[a-zA-Z0-9]{32,}"),
+    ("Telegram Bot Token", r"[0-9]{8,10}:AA[a-zA-Z0-9_-]{33}"),
+    ("Tailscale Key", r"tskey-(?:auth|client|api)-[a-zA-Z0-9_-]{12,}"),
+    ("Infisical Token", r"st\.[a-f0-9]{24,}\.[a-zA-Z0-9_-]{32,}"),
+    ("Google API Key", r"\bAIza[0-9A-Za-z_-]{35}\b"),
+    ("Google OAuth2 Secret", r"\bGOCSPX-[0-9A-Za-z_-]{28}\b"),
+    ("Cloudflare API Token", r"\b(?:cf_[A-Za-z0-9_-]{32,}|v1\.0-[a-f0-9-]{36,})\b"),
+    ("GitGuardian PAT", r"\bgg_pat_[A-Za-z0-9_-]{30,}\b"),
+    ("JWT Token", r"\beyJ[A-Za-z0-9_-]{16,}\.eyJ[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b"),
+    ("URL Basic Auth", r"https?://[^/\s:@]+:[^/\s:@]{6,}@[A-Za-z0-9.-]+"),
     (
         "Hardcoded Credentials",
         r"(?i)(?:api[_-]?key|secret|password|auth[_-]?token|access[_-]?token)\s*[:=]\s*(['\"])([A-Za-z0-9_\-.~!@#$%^&*+=]{14,})\1",
@@ -43,7 +50,20 @@ IGNORE_DIRS = {
     ".pytest_cache",
     "dist",
     "build",
-    "tests",
+}
+TEST_DIR_NAMES = {"tests", "test", "fixtures"}
+HIGH_CONF_TYPES = {
+    "GitHub Token",
+    "GitHub Fine-Grained PAT",
+    "AWS Access Key",
+    "Private Key",
+    "Slack Token",
+    "Telegram Bot Token",
+    "Tailscale Key",
+    "Infisical Token",
+    "Google API Key",
+    "Google OAuth2 Secret",
+    "GitGuardian PAT",
 }
 IGNORE_EXTS = {
     ".png",
@@ -80,6 +100,10 @@ DUMMY_VALUES = (
     "sensitive_data",
     "changeme",
 )
+
+
+def _is_test_path(rel_path: str) -> bool:
+    return any(p in TEST_DIR_NAMES for p in rel_path.replace("\\", "/").split("/"))
 
 
 def _is_ignored(rel_path: str) -> bool:
@@ -126,6 +150,28 @@ def _emit_webhook(repo: str, active_count: int, history_count: int) -> None:
         print(f"::warning::Security webhook alert failed: {exc}")
 
 
+def _scan_line(rel: str, idx: int, line: str) -> list[tuple[str, str]]:
+    if any(d in line.lower() for d in DUMMY_VALUES):
+        return []
+    is_test = _is_test_path(rel)
+    hits: list[tuple[str, str]] = []
+    for s_name, pat in SECRET_PATTERNS:
+        if is_test and s_name not in HIGH_CONF_TYPES:
+            continue
+        m = re.search(pat, line)
+        if not m:
+            continue
+        val = (
+            m.group(m.lastindex)
+            if m.lastindex and m.lastindex >= 2
+            else m.group(0)
+        )
+        if _is_false_positive(s_name, val):
+            continue
+        hits.append((s_name, val))
+    return hits
+
+
 def scan_repo(
     root: Path, history_depth: int = 100
 ) -> tuple[list[dict[str, object]], list[dict[str, object]], set[str]]:
@@ -133,42 +179,33 @@ def scan_repo(
     history_findings: list[dict[str, object]] = []
     working_secrets: set[str] = set()
 
-    for dirpath, dirs, files in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
-        for fname in files:
-            fpath = Path(dirpath) / fname
-            rel = fpath.relative_to(root).as_posix()
-            if rel.startswith(".git") or _is_ignored(rel):
-                continue
-            try:
-                lines = fpath.read_text(encoding="utf-8", errors="ignore").splitlines()
-            except OSError:
-                continue
-            for idx, line in enumerate(lines, 1):
-                if any(d in line.lower() for d in DUMMY_VALUES):
+    if history_depth > 2:
+        for dirpath, dirs, files in os.walk(root):
+            dirs[:] = [d for d in dirs if d not in IGNORE_DIRS]
+            for fname in files:
+                fpath = Path(dirpath) / fname
+                rel = fpath.relative_to(root).as_posix()
+                if rel.startswith(".git") or _is_ignored(rel):
                     continue
-                for s_name, pat in SECRET_PATTERNS:
-                    m = re.search(pat, line)
-                    if not m:
-                        continue
-                    val = (
-                        m.group(m.lastindex)
-                        if m.lastindex and m.lastindex >= 2
-                        else m.group(0)
-                    )
-                    if _is_false_positive(s_name, val):
-                        continue
-                    working_secrets.add(val)
-                    findings.append(
-                        {
-                            "type": s_name,
-                            "file": rel,
-                            "line": idx,
-                            "secret_preview": val[:6] + "..." + val[-4:]
-                            if len(val) > 10
-                            else "***",
-                        }
-                    )
+                try:
+                    lines = fpath.read_text(
+                        encoding="utf-8", errors="ignore"
+                    ).splitlines()
+                except OSError:
+                    continue
+                for idx, line in enumerate(lines, 1):
+                    for s_name, val in _scan_line(rel, idx, line):
+                        working_secrets.add(val)
+                        findings.append(
+                            {
+                                "type": s_name,
+                                "file": rel,
+                                "line": idx,
+                                "secret_preview": val[:6] + "..." + val[-4:]
+                                if len(val) > 10
+                                else "***",
+                            }
+                        )
 
     log_res = subprocess.run(
         ["git", "log", "-p", f"-n{history_depth}"],
@@ -189,20 +226,9 @@ def scan_repo(
             elif line.startswith("+") and not line.startswith("+++"):
                 if curr_file != "unknown" and _is_ignored(curr_file):
                     continue
-                added = line[1:]
-                if any(d in added.lower() for d in DUMMY_VALUES):
-                    continue
-                for s_name, pat in SECRET_PATTERNS:
-                    m = re.search(pat, added)
-                    if not m:
-                        continue
-                    val = (
-                        m.group(m.lastindex)
-                        if m.lastindex and m.lastindex >= 2
-                        else m.group(0)
-                    )
-                    if _is_false_positive(s_name, val):
-                        continue
+                for s_name, val in _scan_line(curr_file, 0, line[1:]):
+                    if history_depth <= 2:
+                        working_secrets.add(val)
                     history_findings.append(
                         {
                             "type": s_name,
@@ -293,7 +319,9 @@ def main() -> int:
 
     if not is_private:
         if status:
-            subprocess.run(["git", "add", "."], check=True)
+            subprocess.run(["git", "add", "-u"], check=True)
+            if (root / ".gitignore").is_file():
+                subprocess.run(["git", "add", ".gitignore"], check=False)
             subprocess.run(
                 [
                     "git",
@@ -317,7 +345,9 @@ def main() -> int:
     branch = "security/auto-remediation"
     subprocess.run(["git", "checkout", "-B", branch], check=True)
     if status:
-        subprocess.run(["git", "add", "."], check=True)
+        subprocess.run(["git", "add", "-u"], check=True)
+        if (root / ".gitignore").is_file():
+            subprocess.run(["git", "add", ".gitignore"], check=False)
         subprocess.run(
             [
                 "git",

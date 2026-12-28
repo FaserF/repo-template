@@ -33,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           GATE="/tmp/workflow_run_gate.py"
-          curl -fsSL --retry 2 "https://raw.githubusercontent.com/FaserF/repo-template/v12/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          curl -fsSL --connect-timeout 10 --max-time 60 --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/FaserF/repo-template/v12/scripts/workflow_run_gate.py" -o "$GATE" || { echo "should_run=true" >> "$GITHUB_OUTPUT"; exit 0; }
           python3 "$GATE" --mode unchanged --workflow codeql.yml
 
       - name: Checkout Code
@@ -61,6 +61,7 @@ jobs:
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           languages: ${{ steps.lang.outputs.language }}
+          build-mode: ${{ (steps.lang.outputs.language == 'go' || steps.lang.outputs.language == 'csharp') && 'autobuild' || 'none' }}
 
       - name: Perform CodeQL Analysis
         if: steps.lang.outputs.language != ''

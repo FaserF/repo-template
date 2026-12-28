@@ -44,7 +44,7 @@ def test_check_npm_audit_recursive_high_only(tmp_path: Path, monkeypatch) -> Non
     (web / "package-lock.json").write_text("{}", encoding="utf-8")
 
     def fake_run(cmd, **kw):
-        assert cmd == ["/usr/bin/npm", "audit", "--json", "--audit-level=high"]
+        assert cmd == ["/usr/bin/npm", "audit", "--omit=dev", "--json", "--audit-level=high"]
         assert Path(kw["cwd"]) == web
         payload = {
             "vulnerabilities": {
