@@ -25,7 +25,10 @@ if TYPE_CHECKING:
 
 __all__ = [
     "approve_proposal",
+    "apply_triage_action",
+    "create_idea",
     "list_open_internal_issues",
+    "promote_idea",
     "promote_release_event",
     "record_commit_event",
     "report_internal_issue",
@@ -309,3 +312,91 @@ def approve_proposal(
         msg += f"\n\nNote: {clean_note}"
     store.add_comment(key, msg, author=reviewer or "user", visibility="internal", kind="approval")
     return {"ok": True, "task": store.get_task(str(updated["task_id"])) or updated}
+
+
+def create_idea(
+    store: UnifiedScrumStore,
+    payload: dict[str, Any],
+) -> dict[str, Any]:
+    """Quick-capture a brainstorming idea into the Idea Inbox (dashboard or Telegram)."""
+    text = str(payload.get("text") or payload.get("body") or payload.get("prompt") or "").strip()
+    title = str(payload.get("title") or text[:80] or "Untitled Idea").strip()[:200]
+    if not text:
+        text = title
+    tags = [str(t).strip().lower() for t in (payload.get("tags") or []) if str(t).strip()][:12]
+    source = str(payload.get("source") or "idea_inbox").strip()[:32]
+    repo = str(payload.get("repo_full_name") or payload.get("repo") or "").strip()
+    task = store.upsert_task(
+        {
+            "title": title,
+            "prompt": text,
+            "raw_prompt": text,
+            "status": "idea",
+            "kind": "idea",
+            "priority": str(payload.get("priority") or "P3").upper(),
+            "source": source,
+            "repo_full_name": repo,
+            "idea_tags": tags,
+            "labels": sanitize_labels(["idea", *tags]),
+        }
+    )
+    return {"ok": True, "idea": task}
+
+
+def promote_idea(
+    store: UnifiedScrumStore,
+    key_or_id: str,
+    *,
+    target_status: str = "planned",
+    priority: str | None = None,
+    repo_full_name: str | None = None,
+    executor: str | None = None,
+) -> dict[str, Any]:
+    """Promote an idea or triage item into planned/queued execution lane."""
+    task = store.get_task(key_or_id)
+    if not task:
+        raise ValueError("task_not_found")
+    st = target_status if target_status in ("triage", "backlog", "planned", "queued") else "planned"
+    patch: dict[str, Any] = {"task_id": task["task_id"], "status": st}
+    if str(task.get("kind") or "") == "idea":
+        patch["kind"] = "task"
+    if priority:
+        patch["priority"] = str(priority).upper()
+    if repo_full_name is not None:
+        patch["repo_full_name"] = repo_full_name.strip()
+    if executor:
+        patch["executor"] = executor.strip().lower()
+    updated = store.upsert_task(patch)
+    key = str(updated.get("issue_key") or updated["task_id"])
+    store.add_comment(key, f"Promoted from `{task.get('status')}` to `{st}`.", author="user", visibility="internal", kind="promotion")
+    return {"ok": True, "task": store.get_task(str(updated["task_id"])) or updated}
+
+
+def apply_triage_action(
+    store: UnifiedScrumStore,
+    key_or_id: str,
+    action: str,
+    *,
+    note: str = "",
+) -> dict[str, Any]:
+    """Apply Plane-style triage decision: accept, duplicate, snooze, or decline."""
+    task = store.get_task(key_or_id)
+    if not task:
+        raise ValueError("task_not_found")
+    act = action.strip().lower()
+    key = str(task.get("issue_key") or task["task_id"])
+    if act == "accept":
+        res = promote_idea(store, key, target_status="planned")
+        if note.strip():
+            store.add_comment(key, note.strip(), author="triage", visibility="internal", kind="triage")
+        return res
+    if act in ("duplicate", "decline"):
+        labels = sanitize_labels([*(task.get("labels") or []), act])
+        updated = store.upsert_task({"task_id": task["task_id"], "status": "done", "labels": labels, "progress_summary": f"Triaged: {act}"})
+        store.add_comment(key, f"Triaged as `{act}`. {note.strip()}".strip(), author="triage", visibility="internal", kind="triage")
+        return {"ok": True, "task": updated}
+    if act == "snooze":
+        updated = store.upsert_task({"task_id": task["task_id"], "status": "backlog", "progress_summary": "Snoozed from triage"})
+        store.add_comment(key, f"Snoozed from triage. {note.strip()}".strip(), author="triage", visibility="internal", kind="triage")
+        return {"ok": True, "task": updated}
+    return {"ok": False, "error": f"invalid_triage_action:{act}"}
