@@ -261,6 +261,7 @@ object SeerrWallpaperEngine {
                 val merged = mergeRecommendationPool(combined, cachedJfItems, emptyList(), targetCount)
                 cachedItems = merged
                 lastFetchMs = now
+                SeerrWallpaperDiagnostics.recordSuccess("streamhub+seerr+jellyfin", now)
                 FaserfLogger.i("SeerrWallpaper", "Loaded ${merged.size} StreamHub+Seerr+Jellyfin wallpaper picks for '$primaryUser'")
                 return@withContext merged
             }
@@ -310,7 +311,11 @@ object SeerrWallpaperEngine {
         if (items.isNotEmpty()) {
             cachedItems = items
             lastFetchMs = now
+            val src = if (seerrItems.isNotEmpty() && localCandidates.isNotEmpty()) "hybrid" else if (seerrItems.isNotEmpty()) "seerr" else "jellyfin"
+            SeerrWallpaperDiagnostics.recordSuccess(src, now)
             FaserfLogger.i("SeerrWallpaper", "Loaded ${items.size} recommendation wallpapers for '$primaryUser' (mode=${profile.sourceMode.wireValue})")
+        } else {
+            SeerrWallpaperDiagnostics.recordError("none", "No reachable Seerr/Jellyfin recommendations (check URL/VPN/token)", now)
         }
         items.ifEmpty { cachedItems }
     }
@@ -486,6 +491,7 @@ object SeerrWallpaperEngine {
         cachedUser = null
         cachedItems = emptyList()
         lastFetchMs = 0L
+        SeerrWallpaperDiagnostics.reset()
         JellyfinLibraryIndexLookup.clearCache()
     }
 }
