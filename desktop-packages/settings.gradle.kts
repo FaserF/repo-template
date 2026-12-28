@@ -15,7 +15,7 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "faserf-desktop-packages"
-include(":desktop-shell-core", ":desktop-windows-core", ":desktop-linux-core", ":desktop-remote-agent", ":tv-ui-core")
+include(":desktop-shell-core", ":desktop-windows-core", ":desktop-linux-core", ":desktop-remote-agent", ":desktop-updater-core", ":tv-ui-core")
 
 includeBuild("../android-packages") {
     dependencySubstitution {

@@ -304,4 +304,169 @@ class UpdateRepositoryTest {
         assertEquals("Cevlon-0.10.0-arm64-fullfleet.apk", avail.asset?.name)
         assertEquals(sha, avail.sha256)
     }
+
+    @Test
+    fun betaChannelSelectsNewerStableV0100OverInstalledV090() = runTest {
+        val sha = "c".repeat(64)
+        val json = """
+            [{
+              "tag_name": "v0.10.0",
+              "name": "v0.10.0",
+              "prerelease": false,
+              "draft": false,
+              "published_at": "2026-12-28T06:12:58Z",
+              "html_url": "https://github.com/FaserF/Cevlon/releases/tag/v0.10.0",
+              "body": "Stable release",
+              "assets": [{
+                "name": "Cevlon-0.10.0-arm64-fullfleet.apk",
+                "size": 12345,
+                "digest": "sha256:$sha",
+                "browser_download_url": "https://example.org/cevlon.apk"
+              }]
+            }]
+        """.trimIndent()
+        val cache = UpdateCacheStore(tempDir.newFile("cacheBeta.json"))
+        val repo = UpdateRepository(cache = cache, client = jsonClient(200, json), clockSec = { 10_000L })
+
+        val result = repo.check(
+            "FaserF/Cevlon",
+            installedVersion = "0.9.0",
+            channel = UpdateChannel.BETA,
+            force = true,
+            bypassCooldown = true,
+            abi = "arm64-v8a",
+            isTv = false,
+            flavor = "fullfleet",
+        )
+        assertTrue("Expected Available(v0.10.0) on BETA, got $result", result is AppUpdateCheck.Available)
+        assertEquals("v0.10.0", (result as AppUpdateCheck.Available).target.tagName)
+    }
+
+    @Test
+    fun fallbackWithoutAssetsReturnsFailedInsteadOfUpToDate() = runTest {
+        val atom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <link rel="alternate" type="text/html" href="https://github.com/FaserF/Cevlon/releases/tag/v0.10.0"/>
+                <title>v0.10.0</title>
+                <updated>2026-12-28T06:00:00Z</updated>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                val (code, ctype, body) = when {
+                    url.startsWith("https://api.github.com/") -> Triple(403, "application/json", "{}")
+                    url.endsWith("/releases.atom") -> Triple(200, "application/atom+xml", atom)
+                    else -> Triple(404, "text/plain", "not found")
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("Status $code")
+                    .body(body.toResponseBody(ctype.toMediaType()))
+                    .build()
+            }
+            .build()
+        val cache = UpdateCacheStore(tempDir.newFile("cacheAtomNoAsset.json"))
+        val repo = UpdateRepository(cache = cache, client = client, clockSec = { 12_000L })
+
+        val result = repo.check(
+            "FaserF/Cevlon",
+            installedVersion = "0.9.0",
+            channel = UpdateChannel.BETA,
+            force = true,
+            bypassCooldown = true,
+            abi = "arm64-v8a",
+            isTv = false,
+            flavor = "fullfleet",
+            requireAsset = true,
+        )
+        assertTrue("Expected Failed(fallback_missing_assets), got $result", result is AppUpdateCheck.Failed)
+        assertEquals("fallback_missing_assets", (result as AppUpdateCheck.Failed).reason)
+    }
+
+    @Test
+    fun atomFallbackPreservesExistingApiCachedReleasesWithAssets() = runTest {
+        val sha = "d".repeat(64)
+        val cache = UpdateCacheStore(tempDir.newFile("cachePreserve.json"))
+        cache.set(
+            "FaserF/Cevlon",
+            RepoCacheEntry(
+                etag = "\"etag-good\"",
+                fetchedAtSec = 100L,
+                source = UpdateSource.API,
+                releases = listOf(
+                    ReleaseInfo(
+                        tagName = "v0.10.0",
+                        prerelease = false,
+                        assets = listOf(ReleaseAsset("Cevlon-0.10.0-arm64-fullfleet.apk", 100L, "sha256:$sha", "https://example.org/a.apk")),
+                    ),
+                ),
+            ),
+        )
+        val repo = UpdateRepository(cache = cache, client = jsonClient(500, "{}"), clockSec = { 100_000L })
+        val result = repo.check(
+            "FaserF/Cevlon",
+            installedVersion = "0.9.0",
+            channel = UpdateChannel.BETA,
+            force = true,
+            bypassCooldown = true,
+            abi = "arm64-v8a",
+            isTv = false,
+            flavor = "fullfleet",
+        )
+        assertTrue("Expected preserved cached Available, got $result", result is AppUpdateCheck.Available)
+        assertEquals("v0.10.0", (result as AppUpdateCheck.Available).target.tagName)
+        assertEquals(UpdateSource.CACHE, result.source)
+    }
+
+    @Test
+    fun atomFallbackSkipsDisallowedDevEntriesWhenEnrichingAssets() = runTest {
+        val sha = "a".repeat(64)
+        val atom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              ${(1..5).joinToString("\n") { i -> """<entry><link rel="alternate" href="https://github.com/FaserF/Cevlon/releases/tag/v0.10.0-dev$i"/><title>dev$i</title><updated>2026-12-28T0$i:00:00Z</updated></entry>""" }}
+              <entry><link rel="alternate" href="https://github.com/FaserF/Cevlon/releases/tag/v0.10.0"/><title>v0.10.0</title><updated>2026-12-28T06:00:00Z</updated></entry>
+            </feed>
+        """.trimIndent()
+        val expanded = """<div><a href="/FaserF/Cevlon/releases/download/v0.10.0/Cevlon-0.10.0-arm64-fullfleet.apk">apk</a><a href="/FaserF/Cevlon/releases/download/v0.10.0/SHA256SUMS.txt">s</a></div>"""
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                val (code, ctype, body) = when {
+                    url.startsWith("https://api.github.com/") -> Triple(429, "application/json", "{}")
+                    url.endsWith("/releases.atom") -> Triple(200, "application/atom+xml", atom)
+                    url.endsWith("/releases/expanded_assets/v0.10.0") -> Triple(200, "text/html", expanded)
+                    url.endsWith("/SHA256SUMS.txt") -> Triple(200, "text/plain", "$sha  Cevlon-0.10.0-arm64-fullfleet.apk\n")
+                    else -> Triple(404, "text/plain", "not found")
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("Status $code")
+                    .body(body.toResponseBody(ctype.toMediaType()))
+                    .build()
+            }
+            .build()
+        val cache = UpdateCacheStore(tempDir.newFile("cacheSkipDev.json"))
+        val repo = UpdateRepository(cache = cache, client = client, clockSec = { 15_000L })
+        val result = repo.check(
+            "FaserF/Cevlon",
+            installedVersion = "0.9.0",
+            channel = UpdateChannel.BETA,
+            force = true,
+            bypassCooldown = true,
+            abi = "arm64-v8a",
+            isTv = false,
+            flavor = "fullfleet",
+        )
+        assertTrue("Expected Available v0.10.0 after skipping dev entries, got $result", result is AppUpdateCheck.Available)
+        assertEquals("v0.10.0", (result as AppUpdateCheck.Available).target.tagName)
+    }
 }

@@ -68,7 +68,7 @@ class UpdateRepository(
                 else -> ttlSeconds
             }
             val blocked = entry.nextAllowedAtSec > now ||
-                (entry.releases.isNotEmpty() && age < cooldown)
+                (entry.releases.isNotEmpty() && age < cooldown && !(force && entry.source != UpdateSource.API && entry.releases.none { it.assets.isNotEmpty() }))
 
             if (blocked) {
                 return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, age >= ttlSeconds, now)
@@ -103,7 +103,7 @@ class UpdateRepository(
                 entry = entry.copy(fetchedAtSec = now, nextAllowedAtSec = 0L, backoffStep = 0, source = UpdateSource.API, lastError = null)
                 cache.set(ownerRepo, entry)
                 return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
-                    .also { recentResults[key] = nowMs to it }
+                    .also { if (it !is AppUpdateCheck.Failed) recentResults[key] = nowMs to it }
             }
             if (status == 200) {
                 val releases = runCatching { parseReleasesJson(body) }.getOrNull()
@@ -111,7 +111,7 @@ class UpdateRepository(
                     entry = RepoCacheEntry(newEtag, now, 0L, 0, UpdateSource.API, null, releases)
                     cache.set(ownerRepo, entry)
                     return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
-                        .also { recentResults[key] = nowMs to it }
+                        .also { if (it !is AppUpdateCheck.Failed) recentResults[key] = nowMs to it }
                 }
             }
 
@@ -129,18 +129,22 @@ class UpdateRepository(
                 Triple(now + wait, nextStep, if (status > 0) "http_$status" else "network_error")
             }
 
-            val fb = tryFallbacks(ownerRepo)
+            val fb = tryFallbacks(ownerRepo, channel, existingReleases = entry.releases)
             if (fb != null) {
-                entry = entry.copy(
-                    fetchedAtSec = now,
-                    nextAllowedAtSec = nextAllowed,
-                    backoffStep = step,
-                    source = fb.second,
-                    lastError = reason,
-                    releases = fb.first,
-                )
-                cache.set(ownerRepo, entry)
-                return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
+                val hasExistingAssets = entry.releases.any { it.assets.isNotEmpty() }
+                val hasFallbackAssets = fb.first.any { it.assets.isNotEmpty() }
+                if (!(hasExistingAssets && !hasFallbackAssets)) {
+                    entry = entry.copy(
+                        fetchedAtSec = now,
+                        nextAllowedAtSec = nextAllowed,
+                        backoffStep = step,
+                        source = fb.second,
+                        lastError = reason,
+                        releases = fb.first,
+                    )
+                    cache.set(ownerRepo, entry)
+                    return@withLock toResult(entry, installedVersion, channel, abi, flavor, requireAsset, skipVersion, isTv, false, now)
+                }
             }
 
             entry = entry.copy(nextAllowedAtSec = nextAllowed, backoffStep = step, lastError = reason)
@@ -177,11 +181,16 @@ class UpdateRepository(
             cached
         }
 
-    private fun tryFallbacks(ownerRepo: String): Pair<List<ReleaseInfo>, UpdateSource>? {
+    private fun tryFallbacks(
+        ownerRepo: String,
+        channel: UpdateChannel,
+        existingReleases: List<ReleaseInfo> = emptyList(),
+    ): Pair<List<ReleaseInfo>, UpdateSource>? {
+        if (existingReleases.any { it.assets.isNotEmpty() }) return null
         val atomXml = fetchText("https://github.com/$ownerRepo/releases.atom")
         val atomReleases = atomXml?.let(::parseAtomReleases).orEmpty()
         if (atomReleases.isNotEmpty()) {
-            val enriched = enrichAtomAssets(ownerRepo, atomReleases, maxReleases = 3)
+            val enriched = enrichAtomAssets(ownerRepo, atomReleases, channel, maxReleases = 5)
             return enriched to UpdateSource.ATOM
         }
         val rawMd = fetchText("https://raw.githubusercontent.com/$ownerRepo/$defaultBranch/CHANGELOG.md")
@@ -190,10 +199,16 @@ class UpdateRepository(
         return null
     }
 
-    private fun enrichAtomAssets(ownerRepo: String, releases: List<ReleaseInfo>, maxReleases: Int): List<ReleaseInfo> {
+    private fun enrichAtomAssets(
+        ownerRepo: String,
+        releases: List<ReleaseInfo>,
+        channel: UpdateChannel,
+        maxReleases: Int,
+    ): List<ReleaseInfo> {
         var fetched = 0
         return releases.map { rel ->
             if (rel.draft || rel.assets.isNotEmpty() || fetched >= maxReleases) return@map rel
+            if (!ChannelSelector.allows(channel, ChannelSelector.classify(rel))) return@map rel
             fetched += 1
             val html = fetchText("https://github.com/$ownerRepo/releases/expanded_assets/${rel.tagName}") ?: return@map rel
             val assets = parseExpandedAssetsHtml(html, ownerRepo)
@@ -219,7 +234,20 @@ class UpdateRepository(
         now: Long,
     ): AppUpdateCheck {
         val sel = ChannelSelector.selectCandidate(entry.releases, channel, installed, null, requireAsset, skipVersion)
-        val target = sel.target ?: return AppUpdateCheck.UpToDate(installed, entry.source, stale, entry.fetchedAtSec * 1000L, sel.skippedVersion)
+        val target = sel.target ?: run {
+            if (requireAsset && sel.skippedVersion == null) {
+                val nonAsset = ChannelSelector.selectCandidate(entry.releases, channel, installed, null, requireAsset = false, skipVersion = skipVersion)
+                if (nonAsset.target != null) {
+                    val reason = if (entry.source == UpdateSource.ATOM || entry.source == UpdateSource.RAW) {
+                        "fallback_missing_assets"
+                    } else {
+                        "no_matching_asset"
+                    }
+                    return AppUpdateCheck.Failed(reason, true, entry.nextAllowedAtSec * 1000L, nonAsset.target, now * 1000L)
+                }
+            }
+            return AppUpdateCheck.UpToDate(installed, entry.source, stale, entry.fetchedAtSec * 1000L, sel.skippedVersion)
+        }
         var assetSel = if (isTv != null) {
             AssetSelector.selectAssetForDevice(
                 target,
@@ -274,44 +302,13 @@ class UpdateRepository(
             }
         }
 
-        private val ATOM_ENTRY = Regex("""<entry>([\s\S]*?)</entry>""")
-        private val TAG_LINK = Regex("""/releases/tag/([^"/?#]+)""")
-        private val PRE_RE = Regex("""-(alpha|a|beta|b|rc|dev)([-.]?\d+)?""", RegexOption.IGNORE_CASE)
+        internal fun parseAtomReleases(xml: String): List<ReleaseInfo> =
+            ExpandedAssetsParser.parseAtomReleases(xml)
 
-        internal fun parseAtomReleases(xml: String): List<ReleaseInfo> = ATOM_ENTRY.findAll(xml).mapNotNull { m ->
-            val block = m.groupValues[1]
-            val href = Regex("""<link[^>]*href="([^"]+)"""").find(block)?.groupValues?.get(1).orEmpty()
-            val tag = TAG_LINK.find(href)?.groupValues?.get(1) ?: return@mapNotNull null
-            val title = Regex("""<title>([^<]*)</title>""").find(block)?.groupValues?.get(1) ?: tag
-            val updated = Regex("""<updated>([^<]*)</updated>""").find(block)?.groupValues?.get(1).orEmpty()
-            ReleaseInfo(tag, title, PRE_RE.containsMatchIn(tag), false, updated, href, "", emptyList())
-        }.toList()
+        internal fun parseExpandedAssetsHtml(html: String, ownerRepo: String): List<ReleaseAsset> =
+            ExpandedAssetsParser.parseExpandedAssetsHtml(html, ownerRepo)
 
-        internal fun parseExpandedAssetsHtml(html: String, ownerRepo: String): List<ReleaseAsset> {
-            val escaped = Regex.escape(ownerRepo)
-            val re = Regex("""href="(/$escaped/releases/download/[^"/]+/([^"?#]+))"""")
-            val seen = LinkedHashSet<String>()
-            return re.findAll(html).mapNotNull { m ->
-                val relPath = m.groupValues[1]
-                val name = m.groupValues[2]
-                if (!seen.add(relPath) || name.isBlank()) return@mapNotNull null
-                ReleaseAsset(name = name, size = 0L, digest = null, browserDownloadUrl = "https://github.com$relPath")
-            }.toList()
-        }
-
-        private val MD_HEADING = Regex("""^##\s+\[?v?([0-9][0-9A-Za-z._-]*)\]?(?:\s*[-–—]\s*(\d{4}-\d{2}-\d{2}))?.*$""", RegexOption.MULTILINE)
-
-        internal fun parseChangelogReleases(md: String, ownerRepo: String): List<ReleaseInfo> {
-            val matches = MD_HEADING.findAll(md).toList()
-            return matches.mapIndexedNotNull { idx, match ->
-                val ver = VersionPrecedence.normalize(match.groupValues[1])
-                if (ver.isEmpty()) return@mapIndexedNotNull null
-                val date = match.groupValues[2]
-                val end = if (idx + 1 < matches.size) matches[idx + 1].range.first else md.length
-                val body = md.substring(match.range.last + 1, end).trim()
-                val tag = "v$ver"
-                ReleaseInfo(tag, tag, PRE_RE.containsMatchIn(ver), false, if (date.isNotEmpty()) "${date}T00:00:00Z" else "", "https://github.com/$ownerRepo/releases/tag/$tag", body, emptyList())
-            }
-        }
+        internal fun parseChangelogReleases(md: String, ownerRepo: String): List<ReleaseInfo> =
+            ExpandedAssetsParser.parseChangelogReleases(md, ownerRepo)
     }
 }

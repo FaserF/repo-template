@@ -30,7 +30,7 @@ import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AddCustomSourceDialog(
+fun AddCustomSourceDialog(
     installedApps: List<InstalledAppSummary>,
     onAdd: (CustomUpdateSource) -> Unit,
     onDismiss: () -> Unit,

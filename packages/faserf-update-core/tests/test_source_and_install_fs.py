@@ -189,3 +189,87 @@ def test_atomic_swap_handles_exdev_and_symlink_target(
     assert rollback_dir_swap(link_target, rollback) is True
     assert link_target.is_symlink()
     assert (link_target / "v.txt").read_text(encoding="utf-8") == "old"
+
+
+@pytest.mark.asyncio
+async def test_beta_channel_cold_atom_fallback_without_assets_reports_failed(
+    tmp_path: Path,
+) -> None:
+    atom_xml = (
+        '<feed xmlns="http://www.w3.org/2005/Atom">'
+        "<entry><id>tag:github.com,2008:Repository/1/v0.10.0</id>"
+        "<title>v0.10.0</title><updated>2026-12-28T06:00:00Z</updated>"
+        '<link href="https://github.com/FaserF/Cevlon/releases/tag/v0.10.0"/>'
+        "<content>Stable release</content></entry></feed>"
+    )
+    transport = _DictTransport(
+        {
+            "api.github.com": HttpResponse(status=403, headers={}, text="{}"),
+            "releases.atom": HttpResponse(status=200, headers={}, text=atom_xml),
+        }
+    )
+    checker = UpdateChecker(
+        transport,
+        UpdateCacheStore(tmp_path / "cache.json"),
+        jitter_ratio=0.0,
+        clock=lambda: 1000.0,
+    )
+    res = await checker.check(
+        "FaserF/Cevlon",
+        installed_version="0.9.0",
+        channel="beta",
+        require_asset=True,
+        force=True,
+    )
+    assert res.status == "failed"
+    assert res.reason == "fallback_missing_assets"
+    assert res.target is not None and res.target.tag_name == "v0.10.0"
+
+
+@pytest.mark.asyncio
+async def test_beta_channel_atom_expanded_assets_recovers_v0100(tmp_path: Path) -> None:
+    expected_sha = hashlib.sha256(b"apk").hexdigest()
+    atom_xml = (
+        '<feed xmlns="http://www.w3.org/2005/Atom">'
+        "<entry><id>tag:github.com,2008:Repository/1/v0.10.0-dev1</id>"
+        "<title>v0.10.0-dev1</title><updated>2026-12-28T05:00:00Z</updated>"
+        '<link href="https://github.com/FaserF/Cevlon/releases/tag/v0.10.0-dev1"/></entry>'
+        "<entry><id>tag:github.com,2008:Repository/1/v0.10.0</id>"
+        "<title>v0.10.0</title><updated>2026-12-28T06:00:00Z</updated>"
+        '<link href="https://github.com/FaserF/Cevlon/releases/tag/v0.10.0"/></entry></feed>'
+    )
+    expanded_html = (
+        '<a href="/FaserF/Cevlon/releases/download/v0.10.0/Cevlon-0.10.0-arm64-fullfleet.apk">apk</a>'
+        '<a href="/FaserF/Cevlon/releases/download/v0.10.0/SHA256SUMS.txt">sums</a>'
+    )
+    transport = _DictTransport(
+        {
+            "api.github.com": HttpResponse(status=429, headers={"retry-after": "60"}, text="{}"),
+            "releases.atom": HttpResponse(status=200, headers={}, text=atom_xml),
+            "expanded_assets/v0.10.0": HttpResponse(status=200, headers={}, text=expanded_html),
+            "SHA256SUMS.txt": HttpResponse(
+                status=200,
+                headers={},
+                text=f"{expected_sha}  Cevlon-0.10.0-arm64-fullfleet.apk\n",
+            ),
+        }
+    )
+    checker = UpdateChecker(
+        transport,
+        UpdateCacheStore(tmp_path / "cache.json"),
+        jitter_ratio=0.0,
+        clock=lambda: 1000.0,
+    )
+    res = await checker.check(
+        "FaserF/Cevlon",
+        installed_version="0.9.0",
+        channel="beta",
+        require_asset=True,
+        asset_patterns=["*.apk"],
+        force=True,
+    )
+    assert res.status == "available"
+    assert res.source == "atom"
+    assert res.target is not None and res.target.tag_name == "v0.10.0"
+    assert res.asset is not None and res.asset.name == "Cevlon-0.10.0-arm64-fullfleet.apk"
+    assert res.sha256 == expected_sha

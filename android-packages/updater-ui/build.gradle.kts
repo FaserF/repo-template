@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
+import java.io.File
+
 plugins {
     id("faserf.android.compose")
 }
 
 android {
     namespace = "de.faserf.updater.ui"
+    sourceSets["main"].kotlin.srcDir(File(rootDir, "../shared/updater-ui/src/commonMain/kotlin"))
 }
 
 dependencies {

@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "de.faserf.updater"
     sourceSets {
+        getByName("main").kotlin.srcDir(File(rootDir, "../shared/updater-core/src/commonMain/kotlin"))
         getByName("test").resources.srcDir(File(rootDir, "../shared/ecosystem/update-conformance"))
     }
 }
