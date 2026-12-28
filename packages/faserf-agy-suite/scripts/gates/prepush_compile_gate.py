@@ -63,7 +63,9 @@ def self_test() -> int:
         )
         (root / "server" / "api.py").write_text("x = 1\n", encoding="utf-8")
         orig_java = os.environ.get("JAVA_HOME")
+        orig_android = os.environ.get("ANDROID_HOME")
         os.environ["JAVA_HOME"] = str(root)
+        os.environ["ANDROID_HOME"] = str(root)
         try:
             plan = plan_compile_checks(
                 root,
@@ -79,6 +81,10 @@ def self_test() -> int:
                 os.environ.pop("JAVA_HOME", None)
             else:
                 os.environ["JAVA_HOME"] = orig_java
+            if orig_android is None:
+                os.environ.pop("ANDROID_HOME", None)
+            else:
+                os.environ["ANDROID_HOME"] = orig_android
         names = [n for n, _, _ in plan]
         assert "gradle-compile-test" in names, names
         gcmd = next(cmd for n, cmd, _ in plan if n == "gradle-compile-test")

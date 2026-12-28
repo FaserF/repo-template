@@ -91,6 +91,21 @@ def _plan_gradle(
                 tasks.append(t)
     if not tasks:
         return []
+    needs_android = any(
+        k in t for t in tasks for k in ("DebugUnitTest", "AndroidTest", "DebugKotlin")
+    )
+    local_props = repo_root / "local.properties"
+    has_android_sdk = bool(
+        os.environ.get("ANDROID_HOME")
+        or os.environ.get("ANDROID_SDK_ROOT")
+        or (
+            local_props.is_file()
+            and "sdk.dir=" in local_props.read_text(encoding="utf-8", errors="ignore")
+        )
+    )
+    if needs_android and not has_android_sdk:
+        skips.append("gradle-compile-test: ANDROID_HOME/sdk.dir missing")
+        return []
     cmd_prefix = [str(gradlew)] if os.access(gradlew, os.X_OK) else ["sh", str(gradlew)]
     daemon = ["--no-daemon"] if os.environ.get("CI", "").lower() == "true" else []
     return [("gradle-compile-test", [*cmd_prefix, *daemon, *tasks], repo_root)]
