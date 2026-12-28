@@ -119,8 +119,11 @@ def handle_autopilot_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any]
     if name == "suite_autopilot_stop":
         return stop_autopilot(cwd, reason=str(args.get("reason") or "user_stopped"))
     if name == "suite_autopilot_compact":
-        cid = str(args["conv_id"])
-        if args.get("detach", True) and not args.get("dry_run", False):
+        cid = str(args.get("conv_id") or "").strip()
+        if not cid:
+            return {"ok": False, "error": "missing_conv_id"}
+        dry_run = bool(args.get("dry_run", False))
+        if args.get("detach", True) and not dry_run:
             return spawn_idle_compact(cid, preserve_text=str(args.get("preserve_text") or ""), resume_autopilot=bool(args.get("resume_autopilot", False)), cwd=cwd)
-        return compact_conversation_when_idle(cid, preserve_text=str(args.get("preserve_text") or ""), resume_autopilot=bool(args.get("resume_autopilot", False)), cwd=cwd, wait_timeout_s=0, dry_run=bool(args.get("dry_run", False)))
+        return compact_conversation_when_idle(cid, preserve_text=str(args.get("preserve_text") or ""), resume_autopilot=bool(args.get("resume_autopilot", False)), cwd=cwd, wait_timeout_s=0 if dry_run else 180, dry_run=dry_run)
     return None

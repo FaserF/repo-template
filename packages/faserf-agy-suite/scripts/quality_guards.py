@@ -57,9 +57,7 @@ def _load_repo_line_excludes(repo_root: Path | None) -> set[str]:
     try:
         for raw in cfg.read_text(encoding="utf-8", errors="replace").splitlines():
             st = raw.strip()
-            if st.startswith("- path:"):
-                excludes.add(st.split(":", 1)[1].strip().strip("\"'"))
-            elif st.startswith("path:"):
+            if st.startswith(("- path:", "path:")):
                 excludes.add(st.split(":", 1)[1].strip().strip("\"'"))
     except OSError:
         return excludes

@@ -5,12 +5,17 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_git_ci")
+
+_PROD_WORD_RE = re.compile(r"\bprod(?:uction)?\b", re.I)
+_OK_CHECK_STATES = frozenset({"SUCCESS", "NEUTRAL", "SKIPPED"})
 
 _SYSTEM_GH_CANDIDATES: tuple[str, ...] = ("/usr/bin/gh", "/usr/local/bin/gh", "/opt/homebrew/bin/gh")
 
@@ -63,7 +68,7 @@ def inspect_ci_and_pr_feedback(repo_root: Path) -> list[dict[str, Any]]:
     return candidates
 
 
-def try_automerge_green_pr(repo_root: Path, pr_number: int, *, domain: str, lens_verdict: str, deploy_ok: bool, auto_merge_non_feature: bool = True) -> dict[str, Any]:
+def try_automerge_green_pr(repo_root: Path, pr_number: int, *, domain: str, lens_verdict: str, deploy_ok: bool, auto_merge_non_feature: bool = True, require_checks: bool = True) -> dict[str, Any]:
     if str(domain or "").lower() == "new-features":
         return {"ok": False, "merged": False, "reason": "new_feature_requires_human_merge"}
     if not auto_merge_non_feature:
@@ -74,10 +79,22 @@ def try_automerge_green_pr(repo_root: Path, pr_number: int, *, domain: str, lens
         return {"ok": False, "merged": False, "reason": "dev_deploy_not_green"}
     gh = resolve_gh_binary()
     try:
-        chk = _run([gh, "pr", "checks", str(pr_number), "--json", "name,state,conclusion"], repo_root, timeout=20)
+        chk = _run([gh, "pr", "view", str(pr_number), "--json", "statusCheckRollup"], repo_root, timeout=20)
         if chk.returncode != 0:
             return {"ok": False, "merged": False, "reason": "checks_unavailable"}
-        bad = [r.get("name") for r in json.loads(chk.stdout or "[]") if str(r.get("conclusion") or r.get("state") or "").upper() not in ("SUCCESS", "NEUTRAL", "SKIPPED")]
+        payload = json.loads(chk.stdout or "{}")
+        rollup = payload.get("statusCheckRollup") if isinstance(payload, dict) else None
+        if not isinstance(rollup, list):
+            return {"ok": False, "merged": False, "reason": "checks_unavailable"}
+        if require_checks and not rollup:
+            return {"ok": False, "merged": False, "reason": "no_checks_reported"}
+        bad: list[str] = []
+        for item in rollup:
+            if not isinstance(item, dict):
+                continue
+            status = str(item.get("conclusion") or item.get("state") or item.get("status") or "").upper()
+            if status not in _OK_CHECK_STATES:
+                bad.append(str(item.get("name") or item.get("context") or "unknown"))
         if bad:
             return {"ok": False, "merged": False, "reason": f"checks_not_green:{bad[:4]}"}
         mrg = _run([gh, "pr", "merge", str(pr_number), "--squash", "--delete-branch"], repo_root, timeout=30)
@@ -96,7 +113,7 @@ def run_safe_dev_deploy(repo_root: Path, *, mode: str = "safe_auto", allow_prod:
             dev_cmd = str(json.loads(proj_file.read_text(encoding="utf-8")).get("dev_deploy_cmd") or "").strip()
         except (OSError, ValueError) as exc:
             logger.debug("project.json read skipped: %s", exc)
-    if dev_cmd and not ("prod" in dev_cmd.lower() and not allow_prod):
+    if dev_cmd and not (_PROD_WORD_RE.search(dev_cmd) and not allow_prod):
         try:
             res = _run(["bash", "-lc", dev_cmd], repo_root, timeout=180)
             return {"ok": res.returncode == 0, "mode": "project_dev_cmd", "exit_code": res.returncode, "output_tail": (res.stdout + "\n" + res.stderr)[-500:]}
@@ -105,9 +122,9 @@ def run_safe_dev_deploy(repo_root: Path, *, mode: str = "safe_auto", allow_prod:
     privacy_script = repo_root / "scripts" / "check-privacy.py"
     if privacy_script.is_file():
         try:
-            res = _run(["python3", str(privacy_script)], repo_root, timeout=30)
+            res = _run([sys.executable, str(privacy_script)], repo_root, timeout=30)
             if res.returncode != 0:
-                return {"ok": False, "mode": "privacy_smoke", "exit_code": res.returncode, "output_tail": res.stderr[-400:]}
+                return {"ok": False, "mode": "privacy_smoke", "exit_code": res.returncode, "output_tail": (res.stderr or res.stdout)[-400:]}
         except (OSError, subprocess.SubprocessError) as exc:
             return {"ok": False, "mode": "privacy_smoke", "error": str(exc)[:200]}
     return {"ok": True, "mode": "ephemeral_smoke", "prod_touched": False}

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from .deep_links import build_cevlon_issue_url
-from .keys import extract_internal_issue_refs, normalize_repo_slug
+from .keys import extract_internal_issue_refs, normalize_repo_slug, resolve_repo_prefix
 from .labels import (
     infer_area_labels,
     sanitize_labels,
@@ -22,6 +22,14 @@ from .version_map import (
 
 if TYPE_CHECKING:
     from .store import UnifiedScrumStore
+
+__all__ = [
+    "approve_proposal",
+    "list_open_internal_issues",
+    "promote_release_event",
+    "record_commit_event",
+    "report_internal_issue",
+]
 
 
 def report_internal_issue(
@@ -51,77 +59,79 @@ def report_internal_issue(
             raw_labels.append(area)
     labels = sanitize_labels(raw_labels)
 
-    dup = store.find_task_by_fingerprint(repo, fp, open_only=True) if fp else None
-    if dup is not None:
-        key = str(dup["issue_key"])
-        affected = list(dup.get("affected_versions") or [])
-        if app_version and app_version not in affected:
-            affected.append(app_version)
-        occ = int(dup.get("occurrence_count") or 1) + 1
-        merged_labels = sanitize_labels([*(dup.get("labels") or []), *labels])
-        store.upsert_task(
-            {
+    with store._lock:  # noqa: SLF001 - atomic dedup + upsert + comment under store lock
+        dup = store.find_task_by_fingerprint(repo, fp, open_only=True) if (fp and repo) else None
+        if dup is not None:
+            key = str(dup.get("issue_key") or dup["task_id"])
+            affected = list(dup.get("affected_versions") or [])
+            if app_version and app_version not in affected:
+                affected.append(app_version)
+            occ = int(dup.get("occurrence_count") or 1) + 1
+            merged_labels = sanitize_labels([*(dup.get("labels") or []), *labels])
+            store.upsert_task(
+                {
+                    "task_id": dup["task_id"],
+                    "occurrence_count": occ,
+                    "affected_versions": affected,
+                    "labels": merged_labels,
+                }
+            )
+            cmt_note = f"Occurrence #{occ}"
+            if app_version:
+                cmt_note += f" (version `{app_version}`)"
+            store.add_comment(
+                key,
+                f"{cmt_note}:\n\n{body[:3500]}",
+                author=source_app or "issue-reporter",
+                visibility="internal",
+                kind="occurrence",
+            )
+            url = build_cevlon_issue_url(ui_base_url, key)
+            return {
+                "ok": True,
+                "status": "submitted",
+                "commented": True,
+                "target": "scrum",
+                "issue_key": key,
                 "task_id": dup["task_id"],
+                "scrum_url": url,
+                "issue_url": url,
                 "occurrence_count": occ,
-                "affected_versions": affected,
+                "fingerprint": fp,
                 "labels": merged_labels,
             }
-        )
-        cmt_note = f"Occurrence #{occ}"
-        if app_version:
-            cmt_note += f" (version `{app_version}`)"
-        store.add_comment(
-            key,
-            f"{cmt_note}:\n\n{body[:3500]}",
-            author=source_app or "issue-reporter",
-            visibility="internal",
-            kind="occurrence",
-        )
-        url = build_cevlon_issue_url(ui_base_url, key)
-        return {
-            "ok": True,
-            "status": "submitted",
-            "commented": True,
-            "target": "scrum",
-            "issue_key": key,
-            "task_id": dup["task_id"],
-            "scrum_url": url,
-            "issue_url": url,
-            "occurrence_count": occ,
-            "fingerprint": fp,
-            "labels": merged_labels,
-        }
 
-    prio = str(payload.get("priority") or severity_to_priority(severity)).upper()
-    status = str(payload.get("status") or ("planned" if prio in ("P0", "P1") else "backlog")).lower()
-    st_lbl = status_to_label(status)
-    if st_lbl:
-        labels = set_exclusive_label(labels, "status:", st_lbl)
-    affected = [app_version] if app_version else []
-    task = store.upsert_task(
-        {
-            "title": title,
-            "prompt": body,
-            "raw_prompt": body,
-            "repo_full_name": repo,
-            "priority": prio,
-            "status": status,
-            "source": "internal_issue",
-            "kind": str(payload.get("kind") or "bug").lower(),
-            "severity": severity,
-            "labels": labels,
-            "fingerprint": fp,
-            "internal_only": True,
-            "reported_version": app_version,
-            "reported_channel": classify_version_channel(app_version),
-            "affected_versions": affected,
-            "occurrence_count": 1,
-            "source_app": source_app,
-            "environment": env,
-            "dedup_key": f"int:{normalize_repo_slug(repo)}:{fp}" if fp else "",
-        }
-    )
-    key = str(task["issue_key"])
+        prio = str(payload.get("priority") or severity_to_priority(severity)).upper()
+        status = str(payload.get("status") or ("planned" if prio in ("P0", "P1") else "backlog")).lower()
+        st_lbl = status_to_label(status)
+        if st_lbl:
+            labels = set_exclusive_label(labels, "status:", st_lbl)
+        affected = [app_version] if app_version else []
+        task = store.upsert_task(
+            {
+                "title": title,
+                "prompt": body,
+                "raw_prompt": body,
+                "repo_full_name": repo,
+                "priority": prio,
+                "status": status,
+                "source": "internal_issue",
+                "kind": str(payload.get("kind") or "bug").lower(),
+                "severity": severity,
+                "labels": labels,
+                "fingerprint": fp,
+                "internal_only": True,
+                "reported_version": app_version,
+                "reported_channel": classify_version_channel(app_version),
+                "affected_versions": affected,
+                "occurrence_count": 1,
+                "source_app": source_app,
+                "environment": env,
+                "dedup_key": f"int:{normalize_repo_slug(repo)}:{fp}" if (fp and repo) else "",
+                "_skip_done_dedup": True,
+            }
+        )
+    key = str(task.get("issue_key") or task["task_id"])
     url = build_cevlon_issue_url(ui_base_url, key)
     return {
         "ok": True,
@@ -181,7 +191,10 @@ def record_commit_event(
     repo_version: str = "",
 ) -> dict[str, Any]:
     """Scan commit messages for internal issue keys and update Scrum cards & comments."""
-    prefixes = set(store.get_repo_prefixes().values())
+    repo_prefixes = store.get_repo_prefixes()
+    prefixes = set(repo_prefixes.values())
+    if repo_full_name:
+        prefixes.add(resolve_repo_prefix(repo_full_name, custom_map=repo_prefixes))
     updated_keys: list[str] = []
     referenced_keys: list[str] = []
     for commit in commits:
@@ -235,10 +248,13 @@ def promote_release_event(
             found = store.get_task(k)
             if found:
                 targets[str(found["task_id"])] = found
-    for t in store.list_tasks(repo=norm_r or None, limit=500):
-        st = str(t.get("status") or "").lower()
-        if st == "awaiting_release" or (t.get("fixed_in_commit") and st != "done"):
-            targets[str(t["task_id"])] = t
+    if norm_r:
+        for t in store.list_tasks(repo=norm_r, limit=500):
+            if normalize_repo_slug(str(t.get("repo_full_name") or "")) != norm_r:
+                continue
+            st = str(t.get("status") or "").lower()
+            if st == "awaiting_release" or (t.get("fixed_in_commit") and st != "done"):
+                targets[str(t["task_id"])] = t
 
     promoted: list[str] = []
     for task in targets.values():
@@ -276,7 +292,8 @@ def approve_proposal(
         return {"ok": False, "error": f"invalid_status:{cur_status}", "task": task}
     cur_kind = str(task.get("kind") or "task").lower()
     new_kind = "feature" if cur_kind == "proposal" else cur_kind
-    labels = sanitize_labels([*(task.get("labels") or []), "enhancement"])
+    base_labels = [lbl for lbl in (task.get("labels") or []) if not (cur_kind == "proposal" and str(lbl).lower() == "proposal")]
+    labels = sanitize_labels([*base_labels, "enhancement"])
     labels = set_exclusive_label(labels, "status:", "status:ai-ready")
     updated = store.upsert_task(
         {
@@ -287,7 +304,8 @@ def approve_proposal(
         }
     )
     msg = f"Approved proposal `{key}` for Autopilot queue by `{reviewer}`."
-    if note.strip():
-        msg += f"\n\nNote: {note.strip()}"
+    clean_note = str(note or "").strip()
+    if clean_note:
+        msg += f"\n\nNote: {clean_note}"
     store.add_comment(key, msg, author=reviewer or "user", visibility="internal", kind="approval")
     return {"ok": True, "task": store.get_task(str(updated["task_id"])) or updated}

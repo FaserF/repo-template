@@ -23,7 +23,7 @@
 
 ## 2. Repository SSoT Architecture
 
-- **`packages/faserf-agy-suite/`:** Single source of truth for the Antigravity plugin (v1.4.2), MCP App UI (`ui/settings.html` generated from `frontend-template/shared-tokens/*.css`), `/fswarm`, `/swarm-review`, `hooks.json`, and toggleable skills/themes.
+- **`packages/faserf-agy-suite/`:** Single source of truth for the Antigravity plugin (v1.8.0), MCP App UI (`ui/settings.html` generated from `frontend-template/shared-tokens/*.css`), `/autopilot`, `/fswarm`, `/swarm-review`, `hooks.json`, and toggleable skills/themes.
 - **`frontend-template/`:** Centralized `@faserf/*` v11 lockstep suite (9 packages: `tokens`, `ui-core`, `ha-ui`, `addon-ui`, `astro-ui`, `jellyfin-ui`, `pwa-core`, `toolchain`, `update-client`).
 - **`packages/`:** Python SDKs (5 packages: `faserf-addon-sdk`, `faserf-ha-templates`, `faserf-ai-core`, `faserf-update-core`, `faserf-ctl`), `FaserF.Jellyfin.Common` (.NET 10), and `faserf-agy-suite`.
 - **`shared/`:** Cross-language specs and schemas (`ecosystem/`, `issue-reporter/`, `logging/`, `model_bridge/`, `notifications/`, `recommendation-spec/`).

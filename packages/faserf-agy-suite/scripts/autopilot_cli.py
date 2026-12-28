@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.action == "compact":
         if args.detach and not args.dry_run:
             return _out(spawn_idle_compact(args.conv_id, preserve_text=args.preserve, resume_autopilot=args.resume_autopilot, cwd=args.cwd))
-        return _out(compact_conversation_when_idle(args.conv_id, preserve_text=args.preserve, resume_autopilot=args.resume_autopilot, cwd=args.cwd, wait_timeout_s=0, dry_run=args.dry_run))
+        return _out(compact_conversation_when_idle(args.conv_id, preserve_text=args.preserve, resume_autopilot=args.resume_autopilot, cwd=args.cwd, wait_timeout_s=0 if args.dry_run else 180, dry_run=args.dry_run))
     if args.action == "daemon":
         st = get_autopilot_status(args.cwd)
         if not st.get("active"):

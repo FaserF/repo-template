@@ -29,6 +29,7 @@ DEFAULT_AUTOPILOT_CONFIG: dict[str, Any] = {
     "auto_merge_non_feature_prs": True,
     "dev_deploy_mode": "safe_auto",
     "infisical_project_slug": "Jarvis-Fleet",
+    "infisical_project_id": "",
     "infisical_env": "prod",
     "domains": list(AUTOPILOT_DOMAINS),
 }
@@ -46,6 +47,7 @@ _DOMAIN_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("optimizations", ("optim", "perf", "performance", "efficiency", "refactor", "cleanup", "speed", "memory")),
     ("new-features", ("feature", "features", "neu", "neue", "enhancement", "epic", "idea")),
 )
+_EXACT_BOUNDARY_ALIASES = frozenset({"ui", "ux", "css", "neu", "fix", "auth", "cve"})
 
 _FLAG_PATTERNS: tuple[tuple[str, str], ...] = (
     ("--no-deploy", "no_deploy"),
@@ -81,14 +83,24 @@ def _parse_duration_minutes(text: str) -> int | None:
     val = float(match.group(1).replace(",", "."))
     unit = match.group(2).lower()
     minutes = val * 60.0 if unit.startswith(("h", "s")) else val
-    return max(5, min(720, int(round(minutes))))
+    return max(5, min(720, round(minutes)))
 
 
 def _extract_domains(text: str) -> list[str]:
     low = text.lower()
     found: list[str] = []
     for canonical, aliases in _DOMAIN_ALIASES:
-        if any(re.search(rf"(?<![a-z0-9]){re.escape(a)}", low) for a in aliases):
+        matched = False
+        for alias in aliases:
+            pat = (
+                rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])"
+                if alias in _EXACT_BOUNDARY_ALIASES
+                else rf"(?<![a-z0-9]){re.escape(alias)}"
+            )
+            if re.search(pat, low):
+                matched = True
+                break
+        if matched:
             found.append(canonical)
     return found
 

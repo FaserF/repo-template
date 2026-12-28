@@ -104,10 +104,16 @@ def record_wave_learning(repo_root: Path, wave_summary: dict[str, Any], *, pinne
         logger.debug("Project fingerprint refresh skipped: %s", exc)
     tuning_ok = False
     try:
-        from stats_engine import apply_tuning_recommendations
+        from stats_engine import apply_tuning_suggestion, compute_stats
 
-        apply_tuning_recommendations()
-        tuning_ok = True
+        st = compute_stats(time_range="7d", include_external=False)
+        suggestions = ((st.get("efficiency") or {}).get("tuning_suggestions") or [])
+        applied = 0
+        for sug in suggestions:
+            if isinstance(sug, dict) and sug.get("safe_auto") and sug.get("id"):
+                if apply_tuning_suggestion(str(sug["id"]), time_range="7d").get("ok"):
+                    applied += 1
+        tuning_ok = applied > 0
     except Exception as exc:  # noqa: BLE001
         logger.debug("Telemetry tuning skipped: %s", exc)
     return {"ok": True, "pg_written": pg_written, "pg_error": pg_error, "project_refreshed": fresh_ok, "tuning_applied": tuning_ok, "tag": tag}

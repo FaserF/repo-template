@@ -22,7 +22,7 @@ Use `style=flat-square` for all header badges (except `for-the-badge` sponsor bu
 
 ## 📐 Standardized Headings
 
-Use consistent leading emojis for top-level `## ` headings in `README.md`:
+Use consistent leading emojis for top-level `##` headings in `README.md`:
 
 - `## 🧭 Quick Links`
 - `## 📸 Showcase`
@@ -56,8 +56,8 @@ Multi-surface and self-hosted repositories document setup tiers in `SETUP.md` (w
 Repositories hosting Plugin Standard `v2.1` bundles (`plugins/`, legacy `v1.0`/`v2.0` dropped) follow strict store-facing documentation rules enforced by `scripts/validate_plugins.py`:
 
 - **HA-Style Metadata:** Every `config.yaml` declares `integration_type` (`core_system`, `hub`, `service`, `device`, `virtual_app`, `assistant`, `source`), `iot_class`, and `quality_scale` (`internal`, `platinum`, `gold`, `silver`, `bronze`), plus `entities`, `actions`, and `events`.
-- **`README.md`:** Non-stub overview (`>= 4` non-empty lines, `# ` heading), concise capability summary, platform/availability bullets, and a link to `DOCS.md`.
-- **`DOCS.md`:** Comprehensive store entry (`>= 10` non-empty lines, `# ` heading, at least two `## ` sections covering **Prerequisites & Setup / Installation** plus **Configuration Options** or **Usage**), 1:1 parity with `config.yaml` options and secrets, and sanitized placeholder URLs.
+- **`README.md`:** Non-stub overview (`>= 4` non-empty lines, `#` heading), concise capability summary, platform/availability bullets, and a link to `DOCS.md`.
+- **`DOCS.md`:** Comprehensive store entry (`>= 10` non-empty lines, `#` heading, at least two `##` sections covering **Prerequisites & Setup / Installation** plus **Configuration Options** or **Usage**), 1:1 parity with `config.yaml` options and secrets, and sanitized placeholder URLs.
 - **Internal System Plugins (`integration_type: core_system` or `quality_scale: internal`):** Must declare non-empty `actions` (`domain.action: description`) and include `## Entities & State`, `## Actions & Services`, and `## Diagnostics & Troubleshooting` sections in `DOCS.md`.
 - **No placeholders or legacy names:** Reject `TODO`, `TBD`, unresolved `{{...}}` tokens, and retired brand names (`Smart Home Launcher` / `SmartHome Launcher`).
 - **Deterministic Catalog:** Generate `docs/reference/plugins-catalog.md` directly from `plugins/repository.json` and `config.yaml` via `scripts/generate_plugins_catalog.py` (zero timestamps; verify with `--check` in CI).
