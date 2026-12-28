@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import json
 import logging
-import re
 import time
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_sanity")
 
-_JSON_BLOCK_RE = re.compile(r"\{.*\}", re.S)
 _ANTI_PATTERNS = ("rewrite entire", "migrate framework", "breaking api change", "cosmetic rename", "reformat everything", "drop database")
 
 
@@ -67,27 +65,42 @@ def _heuristic_score(candidate: dict[str, Any], *, max_direct_main_files: int) -
     }
 
 
+def _extract_json_dict(raw: str) -> dict[str, Any] | None:
+    text = (raw or "").strip()
+    if not text:
+        return None
+    decoder = json.JSONDecoder()
+    idx = 0
+    while True:
+        start = text.find("{", idx)
+        if start == -1:
+            return None
+        try:
+            obj, end = decoder.raw_decode(text, start)
+            if isinstance(obj, dict) and "sanity_score" in obj:
+                return obj
+            idx = end
+        except ValueError:
+            idx = start + 1
+
+
 def _ask_external_critic(prompt: str) -> tuple[dict[str, Any] | None, str]:
     try:
         from omniroute_client import chat_completion
 
         raw = chat_completion(prompt, model="auto/smart", timeout=20)
-        m = _JSON_BLOCK_RE.search(raw or "")
-        if m:
-            parsed = json.loads(m.group(0))
-            if isinstance(parsed, dict) and "sanity_score" in parsed:
-                return parsed, "omniroute:auto/smart"
+        parsed = _extract_json_dict(raw or "")
+        if parsed is not None:
+            return parsed, "omniroute:auto/smart"
     except Exception as exc:  # noqa: BLE001
         logger.debug("OmniRoute sanity critic skipped: %s", exc)
     try:
         from fswarm_backends import exec_agx
 
         raw = exec_agx({"id": "ap-critic", "title": "Sanity Critic", "prompt": prompt, "domain": "research"}, timeout_s=20)
-        m = _JSON_BLOCK_RE.search(raw or "")
-        if m:
-            parsed = json.loads(m.group(0))
-            if isinstance(parsed, dict) and "sanity_score" in parsed:
-                return parsed, "agx"
+        parsed = _extract_json_dict(raw or "")
+        if parsed is not None:
+            return parsed, "agx"
     except Exception as exc:  # noqa: BLE001
         logger.debug("AGX sanity critic skipped: %s", exc)
     return None, "heuristic"

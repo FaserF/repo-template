@@ -18,11 +18,28 @@ from pathlib import Path
 from typing import Any
 
 from config_store import suite_data_dir
+from workspace_state import WORKSPACE_DIR, resolve_repo_root
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_compact")
 
 _SAFE_CONV_RE = re.compile(r"[^A-Za-z0-9._-]+")
-_DEFAULT_API_PORT = int(os.environ.get("AGY_PORT") or os.environ.get("PORT") or "7681")
+
+
+def _default_api_port() -> int:
+    raw = (os.environ.get("AGY_PORT") or os.environ.get("PORT") or "7681").strip()
+    try:
+        return max(1, min(65535, int(raw)))
+    except ValueError:
+        return 7681
+
+
+def _ls_base_url(ls_addr: str) -> str:
+    clean = str(ls_addr or "").strip().rstrip("/")
+    if not clean:
+        return ""
+    if clean.startswith(("http://", "https://")):
+        return clean
+    return f"http://{clean}"
 
 
 def _safe_conv(conv_id: str) -> str:
@@ -37,11 +54,11 @@ def _compact_dir() -> Path:
 
 def _is_headless_active(conv_id: str) -> bool | None:
     """Return True if running, False if idle, None if state cannot be queried."""
-    ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+    ls_base = _ls_base_url(os.environ.get("ANTIGRAVITY_LS_ADDRESS", ""))
     csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
-    if ls_addr and csrf and conv_id:
+    if ls_base and csrf and conv_id:
         req = urllib.request.Request(
-            f"http://{ls_addr}/product.v1.ConversationService/GetConversation",
+            f"{ls_base}/product.v1.ConversationService/GetConversation",
             data=json.dumps({"conversationId": conv_id}).encode("utf-8"),
             headers={"Content-Type": "application/json", "Connect-Protocol-Version": "1", "x-antigravity-csrf-token": csrf},
             method="POST",
@@ -58,7 +75,7 @@ def _is_headless_active(conv_id: str) -> bool | None:
             logger.debug("GetConversation idle check skipped: %s", exc)
 
     try:
-        req = urllib.request.Request(f"http://127.0.0.1:{_DEFAULT_API_PORT}/api/sessions", headers={"Accept": "application/json"})
+        req = urllib.request.Request(f"http://127.0.0.1:{_default_api_port()}/api/sessions", headers={"Accept": "application/json"})
         tok = os.environ.get("AGY_API_TOKEN", "").strip()
         if tok:
             req.add_header("Authorization", f"Bearer {tok}")
@@ -67,7 +84,7 @@ def _is_headless_active(conv_id: str) -> bool | None:
         for s in (data.get("sessions") if isinstance(data, dict) else None) or []:
             if isinstance(s, dict) and str(s.get("id") or s.get("session_id") or "") == conv_id:
                 return bool(s.get("running") or str(s.get("state") or "").lower() == "running")
-        return False
+        return None
     except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
         logger.debug("Local headless API idle check skipped: %s", exc)
     return None
@@ -93,7 +110,7 @@ def _run_cli_compact(conv_id: str, *, dry_run: bool = False) -> dict[str, Any]:
 
 def _resume_autopilot_session(conv_id: str, cwd: str, preserve_text: str) -> dict[str, Any]:
     prompt = "/autopilot resume\n" + (preserve_text.strip()[:2400] if preserve_text.strip() else "Continue from .quotanap/handoff.json.")
-    api_url = f"http://127.0.0.1:{_DEFAULT_API_PORT}/api/sdk/run"
+    api_url = f"http://127.0.0.1:{_default_api_port()}/api/sdk/run"
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     tok = os.environ.get("AGY_API_TOKEN", "").strip()
     if tok:
@@ -109,11 +126,11 @@ def _resume_autopilot_session(conv_id: str, cwd: str, preserve_text: str) -> dic
             return {"ok": 200 <= resp.status < 300, "method": "headless_sdk_run", "status_code": resp.status}
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         logger.debug("Local headless resume skipped: %s", exc)
-    ls_addr = os.environ.get("ANTIGRAVITY_LS_ADDRESS", "").strip()
+    ls_base = _ls_base_url(os.environ.get("ANTIGRAVITY_LS_ADDRESS", ""))
     csrf = os.environ.get("ANTIGRAVITY_CSRF_TOKEN", "").strip()
-    if ls_addr and csrf:
+    if ls_base and csrf:
         req2 = urllib.request.Request(
-            f"http://{ls_addr}/product.v1.ConversationService/CreateConversation",
+            f"{ls_base}/product.v1.ConversationService/CreateConversation",
             data=json.dumps({"title": "Autopilot (Compacted Resume)", "tags": ["autopilot"], "prompt": [{"text": prompt}]}).encode("utf-8"),
             headers={"Content-Type": "application/json", "Connect-Protocol-Version": "1", "x-antigravity-csrf-token": csrf},
             method="POST",
@@ -174,8 +191,10 @@ def compact_conversation_when_idle(
                     )
                 except Exception as exc:  # noqa: BLE001
                     logger.debug("Compact telemetry skipped: %s", exc)
-            if resume_autopilot and not dry_run and res.get("ok"):
-                sess_file = Path(cwd) / ".faserf-swarm" / "autopilot" / "session.json"
+            resume_flag = _compact_dir() / f"{safe}.resume"
+            should_resume = resume_autopilot or resume_flag.is_file()
+            if should_resume and not dry_run and res.get("ok"):
+                sess_file = resolve_repo_root(cwd) / WORKSPACE_DIR / "autopilot" / "session.json"
                 still_active = False
                 if sess_file.is_file():
                     try:
@@ -183,7 +202,12 @@ def compact_conversation_when_idle(
                     except (OSError, ValueError):
                         still_active = False
                 if still_active:
-                    out["resume"] = _resume_autopilot_session(conv_id, cwd, preserve_text)
+                    out["resume"] = _resume_autopilot_session(conv_id, str(resolve_repo_root(cwd)), preserve_text)
+                if resume_flag.is_file():
+                    try:
+                        resume_flag.unlink()
+                    except OSError as exc:
+                        logger.debug("Resume flag cleanup skipped: %s", exc)
             result_path.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             return out
         finally:
@@ -210,7 +234,14 @@ def spawn_idle_compact(
     preserve_file = _compact_dir() / f"{safe}.preserve.txt"
     if preserve_text:
         preserve_file.write_text(preserve_text[:4000] + "\n", encoding="utf-8")
-    cmd = [sys.executable, str(Path(__file__).resolve()), "--conv-id", cid, "--cwd", str(cwd), "--wait-idle"]
+        try:
+            preserve_file.chmod(0o600)
+        except OSError as exc:
+            logger.debug("preserve chmod skipped: %s", exc)
+    if resume_autopilot:
+        (_compact_dir() / f"{safe}.resume").write_text("1\n", encoding="utf-8")
+    resolved_cwd = str(resolve_repo_root(cwd))
+    cmd = [sys.executable, str(Path(__file__).resolve()), "--conv-id", cid, "--cwd", resolved_cwd, "--wait-idle"]
     if preserve_text:
         cmd.extend(["--preserve-file", str(preserve_file)])
     if resume_autopilot:

@@ -1,6 +1,6 @@
 ---
 title: "FaserF AGY Suite"
-description: "Unified Antigravity SSoT plugin v1.8: /autopilot & /quota-burn, Autonomous Headless Auto-Compact, Vector Memory, Fleet/A2A, Hybrid /fswarm, 7+3 Pillar /swarm-review & 3-Lens Audit, Ephemeral Workspace & Guardrail Hooks, Live Swarm Mission Control UI, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, 41 toggleable skills, and opt-out FaserF Themes."
+description: "Unified Antigravity SSoT plugin v1.8: /autopilot & /quota-burn, Autonomous Headless Auto-Compact, Vector Memory, Fleet/A2A, Hybrid /fswarm, 7+2 Pillar /swarm-review & 3-Lens Audit, Ephemeral Workspace & Guardrail Hooks, Live Swarm Mission Control UI, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, 41 toggleable skills, and opt-out FaserF Themes."
 ---
 
 ![FaserF AGY Suite](../assets/agy-suite-logo.svg)
@@ -30,7 +30,7 @@ One modular, single-source-of-truth plugin replacing all legacy FaserF Antigravi
 | **MCPHub (`$smart`) Proxy** | Centralized gateway calls without hardcoded global tokens | Ready when configured |
 | **Direct SSH MCP & Skill** | Unified `~/.ssh/config` + `config.json` discovery & exec | ON (approval gate on workstations) |
 | **HA OIDC SSO (PKCE)** | Browser Web Auth + CLI/env fallback for Docker & headless | Ready when configured |
-| **41 Toggleable Skills** | 25 recommended core ON (opt-out) · 16 specialized/design/RE/benchmark OFF | Configurable per skill |
+| **41 Toggleable Skills** | 23 recommended core ON (opt-out) · 18 specialized/design/RE/benchmark OFF | Configurable per skill |
 | **agy CLI `statusLine`** | Compact 1-line terminal bar (`suite_cli.py statusline`) | Opt-in snippet |
 | **FaserF Dark / Light / OLED** | Theme presets, CLI themes & dynamic mascot SVG scripts | ON (opt-out) |
 | **Cross-Platform Sync** | Export skills & rules to OpenCode, Paseo & Kilo Code | CLI (`sync-platforms`) |

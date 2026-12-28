@@ -61,7 +61,7 @@ def scan_security_guidance(repo_root: Path, focus_areas: list[str] | None = None
         rel = fpath.relative_to(repo_root).as_posix()
         if any(seg in rel for seg in _SKIP_PATH_SEGMENTS):
             continue
-        if "test" in fpath.name.lower() or "/tests/" in rel or "/__tests__/" in rel:
+        if "test" in fpath.name.lower() or rel.startswith("tests/") or "/tests/" in rel or "/__tests__/" in rel:
             continue
         if areas and not any(a in rel.lower() for a in areas):
             continue
@@ -75,6 +75,8 @@ def scan_security_guidance(repo_root: Path, focus_areas: list[str] | None = None
         in_py_doc = False
         for idx, line in enumerate(text.splitlines(), start=1):
             stripped = line.lstrip()
+            if stripped.startswith(("#", "//", "*")):
+                continue
             if fpath.suffix.lower() == ".py":
                 tc = stripped.count('"""') + stripped.count("'''")
                 if tc % 2 == 1:
@@ -82,8 +84,6 @@ def scan_security_guidance(repo_root: Path, focus_areas: list[str] | None = None
                     continue
                 if in_py_doc or (tc >= 2 and stripped.startswith(('"""', "'''"))):
                     continue
-            if stripped.startswith(("#", "//", "*")):
-                continue
             for tag, rx in _SEC_GUIDANCE_PATTERNS:
                 if rx.search(line):
                     hits.append(f"{rel}:{idx} [{tag}]")
@@ -157,7 +157,8 @@ def _collect_scrum_candidates(repo_root: Path) -> list[dict[str, Any]]:
         if str(t.get("kind") or "").lower() == "proposal" and status == "planned":
             continue
         haystack = f"{t.get('repo_path') or ''} {t.get('repo_full_name') or ''}".lower()
-        if repo_name not in haystack and not (repo_name == "smarthome-launcher" and "cevlon" in haystack):
+        tokens = set(re.split(r"[/\\:\s_-]+", haystack))
+        if repo_name not in tokens and f"/{repo_name}" not in haystack and not (repo_name == "smarthome-launcher" and "cevlon" in haystack):
             continue
         out.append({
             "id": str(t.get("task_id") or t.get("issue_key") or ""),

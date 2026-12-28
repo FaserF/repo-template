@@ -9,7 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from autopilot_compact import spawn_idle_compact
-from autopilot_config import is_autopilot_prompt, merged_autopilot_config
+from autopilot_config import (
+    is_autopilot_prompt,
+    merged_autopilot_config,
+    parse_autopilot_args,
+)
 from autopilot_engine import (
     get_autopilot_status,
     load_autopilot_session,
@@ -70,12 +74,12 @@ def handle_pre_invocation_autopilot(
 
     cwd = _extract_cwd(payload)
     conv_id = str(payload.get("conversationId") or "").strip()
-    low = prompt.strip().lower()
+    spec = parse_autopilot_args(prompt, default_cfg=ap_cfg)
 
-    if " status" in low and len(low.split()) <= 2:
+    if spec["action"] == "status":
         st = get_autopilot_status(cwd)
         return "[AUTOPILOT STATUS] " + json.dumps(st, ensure_ascii=False)[:900]
-    if any(tok in low for tok in (" stop", " cancel")) and len(low.split()) <= 2:
+    if spec["action"] == "stop":
         res = stop_autopilot(cwd, reason="user_stopped")
         return f"[AUTOPILOT STOPPED] reason={res.get('reason')} ok={res.get('ok')}"
 
@@ -84,11 +88,11 @@ def handle_pre_invocation_autopilot(
         return f"[AUTOPILOT] Failed to start: {started.get('error')}"
     session = started.get("session") or {}
     nw = started.get("next_wave") or {}
-    quota = started.get("quota") or {}
-    secrets = started.get("secrets") or {}
-    sec_line = f"Infisical={secrets.get('source')} resolved={len(secrets.get('resolved_keys') or [])}"
+    quota = started.get("quota") or session.get("last_quota") or {}
+    secrets = started.get("secrets") or session.get("secrets_status") or {}
+    sec_line = f"Infisical={secrets.get('source', 'n/a')} resolved={len(secrets.get('resolved_keys') or [])}"
     if nw.get("action") == "execute_wave" and nw.get("wave"):
-        return f"[AUTOPILOT ACTIVE · {sec_line} · pgvector_hits={started.get('memory_hits', 0)}]\n" + _format_wave_directive(nw["wave"], session, quota)
+        return f"[AUTOPILOT ACTIVE · {sec_line} · pgvector_hits={started.get('memory_hits', session.get('memory_hits', 0))}]\n" + _format_wave_directive(nw["wave"], session, quota)
     return (
         f"[AUTOPILOT] Session `{session.get('session_id')}` initialized ({sec_line}, quota={quota.get('remaining_pct')}% "
         f"{quota.get('band')}, next_action={nw.get('action')}, reason={nw.get('reason')})."

@@ -92,6 +92,31 @@ def _notify_telegram(title: str, body_html: str, *, allow: bool = True) -> dict[
         return {"ok": False, "error": str(exc)[:120]}
 
 
+def _resolve_repo_full_name(repo_root: Path) -> str:
+    """Resolve `owner/repo` from git origin remote, falling back to `FaserF/<name>`."""
+    try:
+        import re
+        import subprocess
+
+        res = subprocess.run(
+            ["git", "remote", "get-url", "origin"],
+            cwd=str(repo_root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=5,
+            check=False,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            raw = res.stdout.strip().removesuffix(".git")
+            m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+)$", raw, re.I)
+            if m:
+                return m.group(1)
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.debug("origin remote lookup skipped: %s", exc)
+    return f"FaserF/{repo_root.name}"
+
+
 def _sync_scrum_proposal(repo_root: Path, session_id: str, candidate: dict[str, Any], sanity: dict[str, Any], design_spec_md: str) -> dict[str, Any]:
     try:
         from scrum_bridge import scrum_create
@@ -99,7 +124,7 @@ def _sync_scrum_proposal(repo_root: Path, session_id: str, candidate: dict[str, 
         return scrum_create({
             "title": str(candidate.get("title") or "Autopilot Feature Proposal")[:180],
             "prompt": str(candidate.get("description") or candidate.get("title") or ""),
-            "repo_full_name": f"FaserF/{repo_root.name}",
+            "repo_full_name": _resolve_repo_full_name(repo_root),
             "repo_path": str(repo_root),
             "kind": "proposal",
             "status": "planned",
@@ -130,9 +155,25 @@ def start_autopilot(cwd: str | Path, raw_args: str = "", *, conversation_id: str
     if spec["action"] == "resume":
         existing = load_autopilot_session(root)
         if existing:
-            existing["status"], existing["stop_reason"] = "active", ""
+            now_r = int(time.time())
+            existing["status"] = "active"
+            existing["stop_reason"] = ""
+            existing["consecutive_no_progress"] = 0
+            existing["resumed_at"] = now_r
+            if int(existing.get("deadline_ts") or 0) <= now_r:
+                ext_min = int(existing.get("target_duration_minutes") or ap_cfg.get("default_duration_minutes", 120))
+                existing["deadline_ts"] = now_r + (ext_min * 60)
             _save_session(root, existing)
-            return {"ok": True, "resumed": True, "session": existing, "next_wave": next_autopilot_wave(root)}
+            nw = next_autopilot_wave(root)
+            return {
+                "ok": True,
+                "resumed": True,
+                "session": existing,
+                "secrets": existing.get("secrets_status") or {},
+                "quota": nw.get("quota") or existing.get("last_quota") or {},
+                "memory_hits": int(existing.get("memory_hits") or 0),
+                "next_wave": nw,
+            }
 
     now = int(time.time())
     secrets_meta = bootstrap_infisical_secrets(project_slug=str(ap_cfg.get("infisical_project_slug") or "Jarvis-Fleet"), env_slug=str(ap_cfg.get("infisical_env") or "prod"))
@@ -171,15 +212,26 @@ def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = 
     qenv = quota_env if quota_env is not None else evaluate_quota_envelope(mode=str(session.get("mode") or "full"), burn_floor_pct=float(session.get("burn_floor_pct") or 1.0))
     session["last_quota"] = qenv
     if qenv.get("recommended_action") == "drain_complete":
+        _save_session(root, session)
         stop_autopilot(root, reason="quota_burn_floor_reached")
         return {"ok": True, "action": "stop", "reason": "quota_burn_floor_reached", "quota": qenv}
     if qenv.get("recommended_action") == "switch_account_or_zero_host" and qenv.get("ready_accounts"):
         rot = try_fleet_account_rotation(str(qenv.get("self_node") or ""), list(qenv["ready_accounts"]), current_email=str(qenv.get("active_account") or ""))
         session["last_rotation"] = rot
         record_autopilot_event("account_rotation", session=session, status="ok" if rot.get("ok") else "failed", ok=bool(rot.get("ok")), backend="agy_fleet", error_msg="" if rot.get("ok") else str(rot.get("error") or rot.get("reason") or ""))
-    if now >= int(session.get("deadline_ts") or 0) and not session.get("adaptive_extend"):
+        if rot.get("ok") and quota_env is None:
+            qenv = evaluate_quota_envelope(mode=str(session.get("mode") or "full"), burn_floor_pct=float(session.get("burn_floor_pct") or 1.0))
+            session["last_quota"] = qenv
+        _save_session(root, session)
+    hard_cap_ts = int(session.get("resumed_at") or session.get("started_at") or now) + (12 * 3600)
+    if (now >= int(session.get("deadline_ts") or 0) and not session.get("adaptive_extend")) or now >= hard_cap_ts:
+        _save_session(root, session)
         stop_autopilot(root, reason="duration_complete")
         return {"ok": True, "action": "stop", "reason": "duration_complete", "quota": qenv}
+    active_wave = session.get("active_wave")
+    if isinstance(active_wave, dict) and active_wave.get("candidate"):
+        _save_session(root, session)
+        return {"ok": True, "action": "execute_wave", "wave": active_wave, "quota": qenv, "resumed_active_wave": True}
 
     mem = memory_ctx if memory_ctx is not None else recall_repo_context(root, str(session.get("custom_instructions") or ""))
     candidates = discover_candidates(root, session, qenv, seen_titles=list(session.get("seen_titles") or []), include_ci=not bool(session.get("dry_run")), include_scrum=not bool(session.get("dry_run")))

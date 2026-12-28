@@ -134,6 +134,7 @@ def evaluate_quota_envelope(
     fleet = fleet_summary if fleet_summary is not None else _fetch_fleet_quota_summary()
     local = local_overview if local_overview is not None else collect_quota_overview(timeout=4.0)
 
+    floor = max(0.5, min(15.0, float(burn_floor_pct)))
     active_acct, ready_accounts = _extract_active_node_info(fleet, node) if fleet else (None, [])
     if active_acct is not None:
         rem_pct: float | None = active_acct["remaining_pct"]
@@ -146,8 +147,11 @@ def evaluate_quota_envelope(
         exhausted, reset_iso, reset_min, plan_tier = (rem_pct is not None and float(rem_pct) <= 0.0), None, None, None
         source, active_email = "unified_quota_local", ""
         for a in local.get("accounts") or []:
-            if isinstance(a, dict) and not a.get("tos_blocked") and float(a.get("effective_pct") or 0.0) > 1.0:
-                ready_accounts.append({"email": str(a["email"]), "remaining_pct": float(a["effective_pct"]), "tos_healthy": True, "quota_exhausted": False})
+            if not isinstance(a, dict):
+                continue
+            email = str(a.get("email") or "").strip()
+            if email and not a.get("tos_blocked") and float(a.get("effective_pct") or 0.0) > floor:
+                ready_accounts.append({"email": email, "remaining_pct": float(a["effective_pct"]), "tos_healthy": True, "quota_exhausted": False})
 
     policy = classify_quota_band(rem_pct, mode=mode, burn_floor_pct=burn_floor_pct, quota_exhausted=exhausted)
     return {
