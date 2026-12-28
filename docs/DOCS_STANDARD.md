@@ -35,11 +35,30 @@ Use consistent leading emojis for top-level `## ` headings in `README.md`:
 - `## 🌐 FaserF Ecosystem`
 - `## ⚙️ Configuration`
 - `## 🔌 Integrations & Protocols`
+- `## 📋 Setup Profiles`
+- `## 🖥️ Hardware Recommendations`
 - `## 📖 Documentation`
 - `## 🛠️ Troubleshooting`
 - `## 🤝 Contributing`
 - `## ❤️ Support`
 - `## 📄 License`
+
+## 📋 Setup Profiles & Hardware Recommendations Standard
+
+Multi-surface and self-hosted repositories document setup tiers in `SETUP.md` (with concise summaries and anchor links from `README.md`):
+
+- **Recommended Setup table:** Cover every direct product interface and connector using sanitized placeholder domains (`*.example.com`, never private domains or Tailscale/RFC1918 IPs). Columns: `Component`, `Role & Capabilities`, `Interface / Protocol`, `Example Endpoint`, and `Notes`.
+- **Minimum Generic Setup table:** Document the zero-dependency standalone baseline so new users understand what works immediately without external services.
+- **Hardware Recommendations table:** Keep specs strictly generic (CPU/arch class, RAM, storage, network, codecs — **Minimum** vs. **Recommended**). Never reference private hostnames or personal machines.
+
+## 🧩 Plugin Store & Plugin Documentation Standard
+
+Repositories hosting Plugin Standard `v2.0` bundles (`plugins/`) follow strict store-facing documentation rules enforced by `scripts/validate_plugins.py`:
+
+- **`README.md`:** Non-stub overview (`>= 4` non-empty lines, `# ` heading), concise capability summary, platform/availability bullets, and a link to `DOCS.md`.
+- **`DOCS.md`:** Comprehensive store entry (`>= 10` non-empty lines, `# ` heading, at least two `## ` sections covering **Prerequisites & Setup / Installation** plus **Configuration Options** or **Usage**), 1:1 parity with `config.yaml` options and secrets, and sanitized placeholder URLs.
+- **No placeholders or legacy names:** Reject `TODO`, `TBD`, unresolved `{{...}}` tokens, and retired brand names (`Smart Home Launcher` / `SmartHome Launcher`).
+- **Deterministic Catalog:** Generate `docs/reference/plugins-catalog.md` directly from `plugins/repository.json` and `config.yaml` via `scripts/generate_plugins_catalog.py` (zero timestamps; verify with `--check` in CI).
 
 ## 🚦 Automated CI Rules
 

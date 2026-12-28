@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Scaffold a Plugin Standard v2.0 plugin or standalone repo.")
     parser.add_argument("slug")
     parser.add_argument("--name", required=True)
-    parser.add_argument("--description", default="Custom SmartHome Launcher plugin.")
+    parser.add_argument("--description", default="Custom Cevlon plugin.")
     parser.add_argument("--target-dir", type=Path, default=Path.cwd() / "plugins")
     parser.add_argument("--standalone-repo", action="store_true")
     parser.add_argument("--author", default="Community")

@@ -34,17 +34,21 @@ replaces:
 - **Upstream Missing Generators/Templates:** If a reusable manifest parser, arc42 template, or reusable manual docs workflow belongs across multiple repos, add it to **`FaserF/repo-template` first** — **push directly to `main` if repository owner (`FaserF`), or open an upstream PR for everyone else** — then invoke it from the target repository.
 - **Tooling Routing:** Use **local `gh` CLI** (`gh repo`, `gh workflow`, `gh pr` with `--json`/`--jq`) locally, and **MCPHub MCP** (`$MCPHUB_URL`) for OpenWiki or external docs lookup.
 
-## 3. Execution Blueprint & Dec 2026 (`v11`) Standards
+## 3. Execution Blueprint & Dec 2026 (`v12`) Standards
 
 1. **Agent Context Trio (Zero Timestamp-Only Churn):**
    - `AGENTS.md`: Concise (`<= 250` lines), repo-tailored architecture summary, CLI commands, fast access/testing patterns, local `gh` CLI + MCPHub MCP mandate, and `FaserF/repo-template` centralization rule.
    - `project_manifest.json` & `project_connections.json`: Deterministic, AST/structure-derived entrypoint, model, service, API, and cross-layer feature maps. **Never** write volatile timestamps (`generated_at`, `timestamp`, `synced_at`) that trigger no-op diffs.
-2. **Modular `arc42` Architecture Docs (`docs/arc42/`):**
+2. **Setup Profiles, Hardware Recommendations & Plugin Catalog:**
+   - Document **Recommended Setup** (direct interfaces only, sanitized `*.example.com` endpoints) and **Minimum Generic Setup** tables plus generic **Hardware Recommendations** in `SETUP.md` (with concise anchor links from `README.md`).
+   - For repos with `plugins/`, enrich every plugin's `README.md` & `DOCS.md`, validate with `scripts/validate_plugins.py`, and generate `docs/reference/plugins-catalog.md` deterministically via `scripts/generate_plugins_catalog.py --check`.
+3. **Modular `arc42` Architecture Docs (`docs/arc42/`):**
    - Split sections 01–12 across concise Markdown files (`<= 500` lines each, target `< 250` lines) with supported Mermaid v13 diagrams (`flowchart`, `sequenceDiagram`, `stateDiagram-v2`, `classDiagram`, `erDiagram`) and quoted special-character labels.
    - If adding an automation workflow (`.github/workflows/architecture-docs-manual.yml`), trigger **strictly on `workflow_dispatch`** (never on `push`, `pull_request`, or `schedule`), with an opt-in `use_ai` boolean input.
 
 ## 4. Verification Checklist
 
-- [ ] Re-running any metadata/doc script produces a clean `git diff` (idempotent, zero timestamp churn).
+- [ ] Re-running any metadata/doc/catalog script produces a clean `git diff` (idempotent, zero timestamp churn).
 - [ ] `.markdownlint-cli2.jsonc` rules pass, all links resolve, and every file is `<= 500` lines.
+- [ ] `SETUP.md` covers Recommended vs. Minimum Setup and generic Hardware Recommendations (when applicable).
 - [ ] Zero personal domains, VPN/Tailscale IPs, home paths, or secrets in public repositories.

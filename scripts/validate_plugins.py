@@ -15,6 +15,10 @@ REQUIRED_PLUGIN_FILES = (
     "config.yaml", "DOCS.md", "README.md", "icon.svg",
     "translations/en.yaml", "translations/de.yaml",
 )
+LEGACY_BRAND_TOKENS = ("Smart Home Launcher", "SmartHome Launcher")
+PLACEHOLDER_DOC_RE = re.compile(r"(\bTODO\b|\bTBD\b|\{\{[^}]+\}\})")
+SETUP_HEADING_RE = re.compile(r"^##\s+.*(setup|prerequisite|install|requirement)", re.IGNORECASE)
+DETAIL_HEADING_RE = re.compile(r"^##\s+.*(config|option|usage|secret|quick\s*start|feature|hook)", re.IGNORECASE)
 SUPPORTED_SCHEMA_VERSION = "2.0"
 __version__ = "12.4.2"
 VALID_KINDS = frozenset({
@@ -171,6 +175,44 @@ def _validate_v2_metadata(label: str, data: dict[str, Any], errors: list[str]) -
         errors.append(f"{label}: availability='default_on' conflicts with default_enabled=false")
 
 
+def _validate_plugin_docs(pdir: Path, slug: str, errors: list[str]) -> None:
+    """Validate plugin README.md and DOCS.md quality, headings, placeholders, and branding."""
+    readme_file = pdir / "README.md"
+    if readme_file.is_file():
+        readme_text = readme_file.read_text(encoding="utf-8")
+        non_empty = [ln.strip() for ln in readme_text.splitlines() if ln.strip()]
+        if not non_empty or not non_empty[0].startswith("# "):
+            errors.append(f"{slug}/README.md: must start with an H1 heading ('# ...')")
+        if len(non_empty) < 4:
+            errors.append(f"{slug}/README.md: too short ({len(non_empty)} non-empty lines; minimum 4)")
+        if PLACEHOLDER_DOC_RE.search(readme_text):
+            errors.append(f"{slug}/README.md: contains unresolved placeholder (TODO/TBD/{{{{...}}}})")
+        for legacy in LEGACY_BRAND_TOKENS:
+            if legacy in readme_text:
+                errors.append(f"{slug}/README.md: contains legacy brand name '{legacy}' (use 'Cevlon')")
+
+    docs_file = pdir / "DOCS.md"
+    if docs_file.is_file():
+        docs_text = docs_file.read_text(encoding="utf-8")
+        non_empty = [ln.strip() for ln in docs_text.splitlines() if ln.strip()]
+        if not non_empty or not non_empty[0].startswith("# "):
+            errors.append(f"{slug}/DOCS.md: must start with an H1 heading ('# ...')")
+        if len(non_empty) < 10:
+            errors.append(f"{slug}/DOCS.md: too short ({len(non_empty)} non-empty lines; minimum 10)")
+        h2_lines = [ln for ln in non_empty if ln.startswith("## ")]
+        if len(h2_lines) < 2:
+            errors.append(f"{slug}/DOCS.md: must contain at least 2 '## ' sections")
+        if not any(SETUP_HEADING_RE.match(ln) for ln in h2_lines):
+            errors.append(f"{slug}/DOCS.md: missing a setup/prerequisites/installation '## ' section")
+        if not any(DETAIL_HEADING_RE.match(ln) for ln in h2_lines):
+            errors.append(f"{slug}/DOCS.md: missing a configuration/options/secrets/usage '## ' section")
+        if PLACEHOLDER_DOC_RE.search(docs_text):
+            errors.append(f"{slug}/DOCS.md: contains unresolved placeholder (TODO/TBD/{{{{...}}}})")
+        for legacy in LEGACY_BRAND_TOKENS:
+            if legacy in docs_text:
+                errors.append(f"{slug}/DOCS.md: contains legacy brand name '{legacy}' (use 'Cevlon')")
+
+
 def validate_plugin_bundle(
     pdir: Path,
     slug: str,
@@ -188,6 +230,7 @@ def validate_plugin_bundle(
     for rel in REQUIRED_PLUGIN_FILES:
         if not (pdir / rel).is_file():
             errors.append(f"{slug}: missing required file '{rel}'")
+    _validate_plugin_docs(pdir, slug, errors)
     icon_file = pdir / "icon.svg"
     if icon_file.is_file():
         _validate_svg(icon_file, errors)
