@@ -166,6 +166,15 @@ def detect_and_revert(
     if not diff_out:
         return {"triggered": False, "reason": "no_diff", "reverted_files": []}
 
+    root_version_file = repo_root / "VERSION"
+    root_ver = (
+        extract_version("VERSION", root_version_file.read_text(encoding="utf-8"))
+        if root_version_file.is_file()
+        else None
+    )
+    old_root_content = _git_output(repo_root, "show", f"{base}:VERSION")
+    old_root_ver = extract_version("VERSION", old_root_content) if old_root_content else None
+
     bumps: list[dict[str, str]] = []
     for raw_path in sorted({ln.strip() for ln in diff_out.splitlines() if ln.strip()}):
         rel = raw_path.replace("\\", "/")
@@ -179,6 +188,13 @@ def detect_and_revert(
         old_ver = extract_version(rel, old_content)
         new_ver = extract_version(rel, new_content)
         if not old_ver or not new_ver or not is_strict_upgrade(old_ver, new_ver):
+            continue
+        if (
+            rel != "VERSION"
+            and root_ver
+            and old_root_ver == root_ver
+            and new_ver.strip() == root_ver.strip()
+        ):
             continue
         if apply:
             cur_file.write_text(
