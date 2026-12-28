@@ -6,6 +6,23 @@ import json
 import re
 from typing import Any
 
+__all__ = [
+    "AREA_LABELS",
+    "CANONICAL_LABELS",
+    "FIXED_LABELS",
+    "LABEL_METADATA",
+    "PRIORITY_LABELS",
+    "STATUS_LABELS",
+    "TYPE_LABELS",
+    "infer_area_labels",
+    "is_canonical_label",
+    "normalize_labels",
+    "sanitize_labels",
+    "set_exclusive_label",
+    "severity_to_priority_label",
+    "status_to_label",
+]
+
 TYPE_LABELS: frozenset[str] = frozenset(
     {"bug", "enhancement", "proposal", "security", "documentation", "dependencies", "breaking-change"}
 )
@@ -137,7 +154,9 @@ def infer_area_labels(files_or_text: list[str] | str) -> list[str]:
     found: set[str] = set()
     if isinstance(files_or_text, list):
         for raw in files_or_text:
-            p = str(raw or "").replace("\\", "/").lstrip("./").lower()
+            p = str(raw or "").replace("\\", "/").lower()
+            while p.startswith("./"):
+                p = p[2:]
             if any(tok in p for tok in ("frontend/", "web/", "frontend-template/")) or p.endswith((".tsx", ".css")):
                 found.add("area:frontend")
             if p.startswith(("server/", "packages/", "go/")) and p.endswith((".py", ".go")):

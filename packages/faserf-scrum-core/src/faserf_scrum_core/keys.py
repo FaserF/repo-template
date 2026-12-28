@@ -55,25 +55,36 @@ BLOCKED_PREFIXES: frozenset[str] = frozenset(
     }
 )
 
+__all__ = [
+    "BLOCKED_PREFIXES",
+    "DEFAULT_REPO_PREFIXES",
+    "INTERNAL_KEY_RE",
+    "extract_internal_issue_refs",
+    "is_valid_internal_key",
+    "normalize_repo_slug",
+    "resolve_repo_prefix",
+    "strip_internal_issue_refs",
+]
+
 INTERNAL_KEY_RE = re.compile(r"(?<![A-Za-z0-9#/_-])([A-Z]{2,6}-\d+)(?![A-Za-z0-9_-])")
-_FIX_KEYWORD_RE = re.compile(
-    r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s*:?\s+([A-Z]{2,6}-\d+)\b",
+_KEY_LIST_SEP = r"(?:\s*(?:,|&|\band\b)\s*[A-Z]{2,6}-\d+)*"
+_FIX_MULTI_RE = re.compile(
+    rf"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s*:?\s+([A-Z]{{2,6}}-\d+{_KEY_LIST_SEP})",
     re.IGNORECASE,
 )
-_REF_KEYWORD_RE = re.compile(
-    r"\b(?:refs?|see|part\s+of|relates?\s+to|related\s+to)\s*:?\s+([A-Z]{2,6}-\d+)\b",
+_REF_MULTI_RE = re.compile(
+    rf"\b(?:refs?|see|part\s+of|relates?\s+to|related\s+to)\s*:?\s+([A-Z]{{2,6}}-\d+{_KEY_LIST_SEP})",
     re.IGNORECASE,
 )
 _PAREN_FIX_RE = re.compile(
-    r"\s*\(\s*(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?|see|part\s+of)\s*:?\s+([A-Z]{2,6}-\d+)(?:\s*,\s*[A-Z]{2,6}-\d+)*\s*\)",
+    rf"\s*\(\s*(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?|see|part\s+of|relates?\s+to|related\s+to)\s*:?\s+[A-Z]{{2,6}}-\d+{_KEY_LIST_SEP}\s*\)",
     re.IGNORECASE,
 )
 _BRACKET_KEY_RE = re.compile(r"\s*\[\s*([A-Z]{2,6}-\d+)\s*\]")
 _INLINE_KEYWORD_RE = re.compile(
-    r"(?:^|\s)(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?|see|part\s+of)\s*:?\s+([A-Z]{2,6}-\d+)(?=\s|$|[,.;:])",
+    rf"(?:^|\s)(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?|see|part\s+of|relates?\s+to|related\s+to)\s*:?\s+([A-Z]{{2,6}}-\d+{_KEY_LIST_SEP})(?=\s|$|[,.;:])",
     re.IGNORECASE,
 )
-_STANDALONE_KEY_RE = re.compile(r"(?<![A-Za-z0-9#/_-])([A-Z]{2,6}-\d+)(?![A-Za-z0-9_-])")
 
 
 def normalize_repo_slug(repo: str) -> str:
@@ -167,20 +178,12 @@ def extract_internal_issue_refs(
             if key not in all_keys:
                 all_keys.append(key)
 
-    # Multi-key lists like "Fixes CEV-1, CEV-2"
-    for m in re.finditer(
-        r"\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?)\s*:?\s+([A-Z]{2,6}-\d+(?:\s*,\s*[A-Z]{2,6}-\d+)*)",
-        blob,
-        re.IGNORECASE,
-    ):
+    # Multi-key lists like "Fixes CEV-1, CEV-2 and SEN-3"
+    for m in _FIX_MULTI_RE.finditer(blob):
         for k in re.findall(r"[A-Z]{2,6}-\d+", m.group(1)):
             _add(fixes, k)
 
-    for m in re.finditer(
-        r"\b(?:refs?|see|part\s+of|relates?\s+to|related\s+to)\s*:?\s+([A-Z]{2,6}-\d+(?:\s*,\s*[A-Z]{2,6}-\d+)*)",
-        blob,
-        re.IGNORECASE,
-    ):
+    for m in _REF_MULTI_RE.finditer(blob):
         for k in re.findall(r"[A-Z]{2,6}-\d+", m.group(1)):
             if k not in fixes:
                 _add(refs, k)
@@ -214,7 +217,8 @@ def strip_internal_issue_refs(
         return match.group(0)
 
     def _inline_sub(match: re.Match[str]) -> str:
-        if is_valid_internal_key(match.group(1), valid_prefixes):
+        keys = re.findall(r"[A-Z]{2,6}-\d+", match.group(1))
+        if keys and all(is_valid_internal_key(k, valid_prefixes) for k in keys):
             return " " if match.group(0).startswith(" ") else ""
         return match.group(0)
 
@@ -226,7 +230,7 @@ def strip_internal_issue_refs(
     out = _PAREN_FIX_RE.sub(_paren_sub, out)
     out = _BRACKET_KEY_RE.sub(_bracket_sub, out)
     out = _INLINE_KEYWORD_RE.sub(_inline_sub, out)
-    out = _STANDALONE_KEY_RE.sub(_standalone_sub, out)
+    out = INTERNAL_KEY_RE.sub(_standalone_sub, out)
     out = re.sub(r"[ \t]{2,}", " ", out)
     out = re.sub(r"\s+([,.;:!?])", r"\1", out)
     out = re.sub(r"(\(\s*\)|\[\s*\])", "", out)

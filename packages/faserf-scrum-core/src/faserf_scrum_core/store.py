@@ -14,7 +14,13 @@ from typing import Any
 
 from . import schema as _schema
 from . import store_ops as _ops
-from .keys import DEFAULT_REPO_PREFIXES, normalize_repo_slug, resolve_repo_prefix
+from .keys import (
+    BLOCKED_PREFIXES,
+    DEFAULT_REPO_PREFIXES,
+    is_valid_internal_key,
+    normalize_repo_slug,
+    resolve_repo_prefix,
+)
 from .labels import sanitize_labels, set_exclusive_label, status_to_label
 from .schema import (
     DEFAULT_SCRUM_SETTINGS,
@@ -24,6 +30,8 @@ from .schema import (
     is_internal_only_task,
 )
 from .version_map import classify_version_channel
+
+__all__ = ["UnifiedScrumStore"]
 
 logger = logging.getLogger("faserf_scrum_core.store")
 
@@ -38,7 +46,8 @@ def _hydrate_task(row: dict[str, Any]) -> dict[str, Any]:
             try:
                 parsed = json.loads(raw_v)
                 row[pub_k] = parsed if isinstance(parsed, list) else []
-            except ValueError:
+            except ValueError as exc:
+                logger.debug("Malformed %s JSON for task %s: %s", raw_k, row.get("task_id"), exc)
                 row[pub_k] = []
         else:
             row[pub_k] = raw_v if isinstance(raw_v, list) else []
@@ -48,12 +57,16 @@ def _hydrate_task(row: dict[str, Any]) -> dict[str, Any]:
             try:
                 parsed = json.loads(raw_v)
                 row[pub_k] = parsed if isinstance(parsed, dict) else {}
-            except ValueError:
+            except ValueError as exc:
+                logger.debug("Malformed %s JSON for task %s: %s", raw_k, row.get("task_id"), exc)
                 row[pub_k] = {}
         else:
             row[pub_k] = raw_v if isinstance(raw_v, dict) else {}
     row["internal_only"] = is_internal_only_task(row)
-    row["occurrence_count"] = int(row.get("occurrence_count") or 1)
+    try:
+        row["occurrence_count"] = max(1, int(row.get("occurrence_count") or 1))
+    except (TypeError, ValueError):
+        row["occurrence_count"] = 1
     return row
 
 
@@ -62,8 +75,25 @@ def _safe_json_str(val: Any, fallback: str) -> str:
         return val
     try:
         return json.dumps(val, ensure_ascii=False, default=str)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as exc:
+        logger.debug("JSON serialization failed; using fallback: %s", exc)
         return fallback
+
+
+def _safe_float_or_none(val: Any) -> float | None:
+    if val in (None, ""):
+        return None
+    try:
+        return float(val)
+    except (TypeError, ValueError):
+        return None
+
+
+def _safe_int(val: Any, default: int = 1) -> int:
+    try:
+        return int(val) if val not in (None, "") else default
+    except (TypeError, ValueError):
+        return default
 
 
 class UnifiedScrumStore:
@@ -91,8 +121,8 @@ class UnifiedScrumStore:
         return {"backend": "sqlite", "path": str(self.sqlite_path)}
 
     @contextmanager
-    def _conn(self) -> Iterator[DBCursorWrapper]:
-        with self._lock, _schema.open_db_connection(self.backend, self.sqlite_path, self.mariadb_config) as cur:
+    def _conn(self, *, write_tx: bool = False) -> Iterator[DBCursorWrapper]:
+        with self._lock, _schema.open_db_connection(self.backend, self.sqlite_path, self.mariadb_config, write_tx=write_tx) as cur:
             yield cur
 
     def get_settings(self) -> dict[str, Any]:
@@ -103,7 +133,8 @@ class UnifiedScrumStore:
             for row in cur.fetchall():
                 try:
                     merged[str(row["setting_key"])] = json.loads(str(row["value_json"]))
-                except ValueError:
+                except ValueError as exc:
+                    logger.debug("Skipping malformed setting %s: %s", row.get("setting_key"), exc)
                     continue
         return merged
 
@@ -132,38 +163,60 @@ class UnifiedScrumStore:
         return merged
 
     def set_repo_prefixes(self, mapping: dict[str, str]) -> dict[str, str]:
-        cleaned = {
-            normalize_repo_slug(str(k)): str(v or "").strip().upper()[:6]
-            for k, v in mapping.items()
-            if normalize_repo_slug(str(k)) and str(v or "").strip().isalpha() and 2 <= len(str(v or "").strip()) <= 6
-        }
+        cleaned: dict[str, str] = {}
+        for k, v in mapping.items():
+            nk = normalize_repo_slug(str(k))
+            nv = str(v or "").strip().upper()
+            if nk and nv.isalpha() and 2 <= len(nv) <= 6 and nv not in BLOCKED_PREFIXES:
+                cleaned[nk] = nv
         self.update_settings({"repo_prefixes": cleaned})
         return self.get_repo_prefixes()
 
+    def _allocate_issue_key_in_cur(self, cur: DBCursorWrapper, prefix: str) -> str:
+        if self.backend == "mariadb":
+            cur.execute("SELECT next_seq FROM scrum_prefix_counters WHERE prefix = ? FOR UPDATE", (prefix,))
+        else:
+            cur.execute("SELECT next_seq FROM scrum_prefix_counters WHERE prefix = ?", (prefix,))
+        row = cur.fetchone()
+        if row is None:
+            seq = 1
+            cur.execute("INSERT INTO scrum_prefix_counters (prefix, next_seq) VALUES (?, ?)", (prefix, 2))
+        else:
+            seq = int(row["next_seq"] or 1)
+            cur.execute("UPDATE scrum_prefix_counters SET next_seq = ? WHERE prefix = ?", (seq + 1, prefix))
+        return f"{prefix}-{seq}"
+
+    def _advance_counter_for_key(self, cur: DBCursorWrapper, issue_key: str) -> None:
+        if not is_valid_internal_key(issue_key):
+            return
+        prefix, seq_str = issue_key.split("-", 1)
+        next_needed = int(seq_str) + 1
+        cur.execute("SELECT next_seq FROM scrum_prefix_counters WHERE prefix = ?", (prefix,))
+        row = cur.fetchone()
+        if row is None:
+            cur.execute("INSERT INTO scrum_prefix_counters (prefix, next_seq) VALUES (?, ?)", (prefix, next_needed))
+        elif int(row["next_seq"] or 1) < next_needed:
+            cur.execute("UPDATE scrum_prefix_counters SET next_seq = ? WHERE prefix = ?", (next_needed, prefix))
+
     def allocate_issue_key(self, repo_full_name: str = "") -> str:
         prefix = resolve_repo_prefix(repo_full_name, custom_map=self.get_repo_prefixes())
-        with self._conn() as cur:
-            cur.execute("SELECT next_seq FROM scrum_prefix_counters WHERE prefix = ?", (prefix,))
-            row = cur.fetchone()
-            if row is None:
-                seq = 1
-                cur.execute("INSERT INTO scrum_prefix_counters (prefix, next_seq) VALUES (?, ?)", (prefix, 2))
-            else:
-                seq = int(row["next_seq"] or 1)
-                cur.execute("UPDATE scrum_prefix_counters SET next_seq = ? WHERE prefix = ?", (seq + 1, prefix))
-        return f"{prefix}-{seq}"
+        with self._conn(write_tx=True) as cur:
+            return self._allocate_issue_key_in_cur(cur, prefix)
 
     def _attach_relations(self, cur: DBCursorWrapper, tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if not tasks:
             return []
-        cur.execute("SELECT * FROM scrum_subtasks ORDER BY created_at ASC")
+        task_ids = [str(t["task_id"]) for t in tasks if t.get("task_id")]
         subs: dict[str, list[dict[str, Any]]] = {}
-        for st in cur.fetchall():
-            subs.setdefault(str(st["task_id"]), []).append(st)
-        cur.execute("SELECT * FROM scrum_comments ORDER BY created_at ASC")
         cmts: dict[str, list[dict[str, Any]]] = {}
-        for c in cur.fetchall():
-            cmts.setdefault(str(c["task_id"]), []).append(c)
+        if task_ids:
+            placeholders = ",".join("?" for _ in task_ids)
+            cur.execute(f"SELECT * FROM scrum_subtasks WHERE task_id IN ({placeholders}) ORDER BY created_at ASC", task_ids)
+            for st in cur.fetchall():
+                subs.setdefault(str(st["task_id"]), []).append(st)
+            cur.execute(f"SELECT * FROM scrum_comments WHERE task_id IN ({placeholders}) ORDER BY created_at ASC", task_ids)
+            for c in cur.fetchall():
+                cmts.setdefault(str(c["task_id"]), []).append(c)
         for t in tasks:
             tid = str(t["task_id"])
             t["subtasks"] = subs.get(tid, [])
@@ -177,7 +230,8 @@ class UnifiedScrumStore:
 
     def list_tasks(self, *, status: str | None = None, repo: str | None = None, kind: str | None = None, internal_only: bool | None = None, q: str | None = None, limit: int = 250) -> list[dict[str, Any]]:
         with self._conn() as cur:
-            clauses, params = [], []
+            clauses: list[str] = []
+            params: list[Any] = []
             if status:
                 clauses.append("status = ?")
                 params.append(status.lower())
@@ -191,14 +245,14 @@ class UnifiedScrumStore:
             if internal_only is not None:
                 clauses.append("internal_only = ?")
                 params.append(1 if internal_only else 0)
+            if q and q.strip():
+                needle = f"%{q.strip().lower()}%"
+                clauses.append("(LOWER(issue_key) LIKE ? OR LOWER(title) LIKE ? OR LOWER(prompt) LIKE ? OR LOWER(repo_full_name) LIKE ?)")
+                params.extend([needle, needle, needle, needle])
             where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
             params.append(max(1, min(limit, 500)))
             cur.execute(f"SELECT * FROM scrum_tasks {where} ORDER BY priority ASC, created_at DESC LIMIT ?", params)
-            tasks = self._attach_relations(cur, cur.fetchall())
-        if q:
-            needle = q.strip().lower()
-            tasks = [t for t in tasks if any(needle in str(t.get(f) or "").lower() for f in ("issue_key", "title", "prompt", "repo_full_name"))]
-        return tasks
+            return self._attach_relations(cur, cur.fetchall())
 
     def get_task(self, key_or_id: str) -> dict[str, Any] | None:
         raw = str(key_or_id or "").strip()
@@ -209,12 +263,15 @@ class UnifiedScrumStore:
             row = cur.fetchone()
             return self._attach_relations(cur, [row])[0] if row else None
 
-    def find_task_by_dedup_key(self, dedup_key: str) -> dict[str, Any] | None:
+    def find_task_by_dedup_key(self, dedup_key: str, *, open_only: bool = False) -> dict[str, Any] | None:
         dk = str(dedup_key or "").strip()
         if not dk:
             return None
         with self._conn() as cur:
-            cur.execute("SELECT task_id FROM scrum_tasks WHERE dedup_key = ? LIMIT 1", (dk,))
+            if open_only:
+                cur.execute("SELECT task_id FROM scrum_tasks WHERE dedup_key = ? AND LOWER(status) != 'done' ORDER BY created_at DESC LIMIT 1", (dk,))
+            else:
+                cur.execute("SELECT task_id FROM scrum_tasks WHERE dedup_key = ? ORDER BY created_at DESC LIMIT 1", (dk,))
             row = cur.fetchone()
         return self.get_task(str(row["task_id"])) if row else None
 
@@ -237,75 +294,83 @@ class UnifiedScrumStore:
 
     def upsert_task(self, data: dict[str, Any]) -> dict[str, Any]:
         now = time.time()
-        tid = str(data.get("task_id") or "").strip()
-        issue_key = str(data.get("issue_key") or "").strip().upper()
-        dedup_key = str(data.get("dedup_key") or "").strip()
-        existing = self.get_task(tid) if tid else (self.get_task(issue_key) if issue_key else None)
+        tid = str(data.get("task_id") or "").strip()[:64]
+        issue_key = str(data.get("issue_key") or "").strip().upper()[:32]
+        dedup_key = str(data.get("dedup_key") or "").strip()[:255]
+        skip_done_dedup = bool(data.get("_skip_done_dedup", False))
+        existing = self.get_task(tid) if tid else None
+        if existing is None and issue_key:
+            existing = self.get_task(issue_key)
         if existing is None and dedup_key:
-            existing = self.find_task_by_dedup_key(dedup_key)
+            existing = self.find_task_by_dedup_key(dedup_key, open_only=skip_done_dedup)
         if existing is not None:
             tid, issue_key = str(existing["task_id"]), str(existing.get("issue_key") or issue_key)
 
         settings, base = self.get_settings(), existing or {}
-        _val = lambda k, d="": data[k] if k in data else base.get(k, d)  # noqa: E731
+
+        def _val(k: str, d: Any = "") -> Any:
+            return data[k] if k in data else base.get(k, d)
+
         prio = str(_val("priority") or "P2").upper()
         prio = prio if prio in PRIORITY_ORDER else "P2"
         status = str(_val("status") or "backlog").lower()
         status = status if status in VALID_STATUSES else "backlog"
         prompt = str(_val("prompt") or "").strip()
-        repo_full = str(_val("repo_full_name") or "").strip()
-        if not issue_key:
-            issue_key = self.allocate_issue_key(repo_full)
-
+        repo_full = str(_val("repo_full_name") or "").strip()[:255]
         labels = sanitize_labels(data["labels"] if "labels" in data else _val("labels_json", "[]"))
         if "status" in data or existing is None:
             labels = set_exclusive_label(labels, "status:", status_to_label(status))
-        rep_ver = str(_val("reported_version") or "").strip()
+        rep_ver = str(_val("reported_version") or "").strip()[:64]
         executor = str(_val("executor") or "auto").strip().lower()
         col_values: dict[str, Any] = {
             "title": str(_val("title") or (prompt[:80] or "Untitled Task")).strip()[:255],
-            "repo_path": str(_val("repo_path") or "").strip(), "prompt": prompt,
+            "repo_path": str(_val("repo_path") or "").strip()[:512], "prompt": prompt,
             "raw_prompt": str(_val("raw_prompt") or prompt).strip(), "priority": prio, "status": status,
-            "model": str(_val("model") or settings["default_model"]).strip(),
-            "thinking_level": str(_val("thinking_level") or settings["default_thinking"]).strip(),
-            "schedule_at": _val("schedule_at", None), "cron_expr": str(_val("cron_expr") or "").strip(),
+            "model": str(_val("model") or settings["default_model"]).strip()[:128],
+            "thinking_level": str(_val("thinking_level") or settings["default_thinking"]).strip()[:32],
+            "schedule_at": _val("schedule_at", None), "cron_expr": str(_val("cron_expr") or "").strip()[:64],
             "session_id": _val("session_id", None), "thread_id": _val("thread_id", None),
-            "prefilter_mode": str(_val("prefilter_mode") or "auto").strip(), "error_summary": str(_val("error_summary") or ""),
+            "prefilter_mode": str(_val("prefilter_mode") or "auto").strip()[:32], "error_summary": str(_val("error_summary") or ""),
             "resume_after": _val("resume_after", None), "repo_full_name": repo_full,
-            "target_node": str(_val("target_node") or "").strip(), "source": str(_val("source") or "manual").strip() or "manual",
-            "skill_preset": str(_val("skill_preset") or "").strip(),
-            "autonomy_mode": str(_val("autonomy_mode") or settings.get("default_autonomy_mode") or "branch_pr").strip(),
-            "branch_name": str(_val("branch_name") or "").strip(), "pr_url": str(_val("pr_url") or "").strip(),
+            "target_node": str(_val("target_node") or "").strip()[:64], "source": (str(_val("source") or "manual").strip() or "manual")[:32],
+            "skill_preset": str(_val("skill_preset") or "").strip()[:64],
+            "autonomy_mode": str(_val("autonomy_mode") or settings.get("default_autonomy_mode") or "branch_pr").strip()[:32],
+            "branch_name": str(_val("branch_name") or "").strip()[:255], "pr_url": str(_val("pr_url") or "").strip()[:512],
             "pr_number": _val("pr_number", None), "issue_number": _val("issue_number", None),
-            "issue_url": str(_val("issue_url") or "").strip(), "github_project_item_id": str(_val("github_project_item_id") or "").strip(),
+            "issue_url": str(_val("issue_url") or "").strip()[:512], "github_project_item_id": str(_val("github_project_item_id") or "").strip()[:128],
             "github_project_number": _val("github_project_number", None), "github_synced_at": _val("github_synced_at", None),
-            "claimed_by": str(_val("claimed_by") or "").strip(), "progress_summary": str(_val("progress_summary") or ""),
-            "last_heartbeat_at": _val("last_heartbeat_at", None), "dedup_key": str(_val("dedup_key") or "").strip(),
+            "claimed_by": str(_val("claimed_by") or "").strip()[:128], "progress_summary": str(_val("progress_summary") or ""),
+            "last_heartbeat_at": _val("last_heartbeat_at", None), "dedup_key": str(_val("dedup_key") or "").strip()[:255],
             "executor": executor if executor in ("auto", "agy", "paseo") else "auto",
-            "resolved_executor": str(_val("resolved_executor") or "").strip().lower(),
+            "resolved_executor": str(_val("resolved_executor") or "").strip().lower()[:32],
             "escalated_from_paseo": 1 if bool(_val("escalated_from_paseo", 0)) else 0,
-            "paseo_session_id": str(_val("paseo_session_id") or "").strip(),
-            "issue_key": issue_key, "kind": str(_val("kind") or "task").strip().lower(),
-            "severity": str(_val("severity") or "info").strip().lower(),
-            "labels_json": _safe_json_str(labels, "[]"), "fingerprint": str(_val("fingerprint") or "").strip(),
+            "paseo_session_id": str(_val("paseo_session_id") or "").strip()[:128],
+            "issue_key": issue_key, "kind": str(_val("kind") or "task").strip().lower()[:32],
+            "severity": str(_val("severity") or "info").strip().lower()[:24],
+            "labels_json": _safe_json_str(labels, "[]"), "fingerprint": str(_val("fingerprint") or "").strip()[:128],
             "internal_only": 1 if bool(_val("internal_only", 0)) else 0, "reported_version": rep_ver,
-            "reported_channel": str(_val("reported_channel") or classify_version_channel(rep_ver)).strip(),
+            "reported_channel": str(_val("reported_channel") or classify_version_channel(rep_ver)).strip()[:32],
             "affected_versions_json": _safe_json_str(data["affected_versions"] if "affected_versions" in data else _val("affected_versions_json", "[]"), "[]"),
-            "occurrence_count": int(_val("occurrence_count") or 1), "source_app": str(_val("source_app") or "").strip(),
+            "occurrence_count": max(1, _safe_int(_val("occurrence_count"), 1)), "source_app": str(_val("source_app") or "").strip()[:64],
             "environment_json": _safe_json_str(data["environment"] if "environment" in data else _val("environment_json", "{}"), "{}"),
-            "fixed_in_commit": str(_val("fixed_in_commit") or "").strip(),
+            "fixed_in_commit": str(_val("fixed_in_commit") or "").strip()[:64],
             "commits_json": _safe_json_str(data["commits"] if "commits" in data else _val("commits_json", "[]"), "[]"),
-            "fixed_in_version": str(_val("fixed_in_version") or "").strip(), "fixed_channel": str(_val("fixed_channel") or "").strip(),
-            "fixed_in_dev_version": str(_val("fixed_in_dev_version") or "").strip(), "fixed_in_beta_version": str(_val("fixed_in_beta_version") or "").strip(),
-            "fixed_in_rc_version": str(_val("fixed_in_rc_version") or "").strip(), "fixed_in_stable_version": str(_val("fixed_in_stable_version") or "").strip(),
-            "release_url": str(_val("release_url") or "").strip(), "assignee": str(_val("assignee") or "").strip(),
-            "complexity_tier": str(_val("complexity_tier") or "").strip(),
-            "sanity_score": float(_val("sanity_score")) if _val("sanity_score", None) not in (None, "") else None,
+            "fixed_in_version": str(_val("fixed_in_version") or "").strip()[:64], "fixed_channel": str(_val("fixed_channel") or "").strip()[:32],
+            "fixed_in_dev_version": str(_val("fixed_in_dev_version") or "").strip()[:64], "fixed_in_beta_version": str(_val("fixed_in_beta_version") or "").strip()[:64],
+            "fixed_in_rc_version": str(_val("fixed_in_rc_version") or "").strip()[:64], "fixed_in_stable_version": str(_val("fixed_in_stable_version") or "").strip()[:64],
+            "release_url": str(_val("release_url") or "").strip()[:512], "assignee": str(_val("assignee") or "").strip()[:128],
+            "complexity_tier": str(_val("complexity_tier") or "").strip()[:32],
+            "sanity_score": _safe_float_or_none(_val("sanity_score", None)),
             "design_spec_md": str(_val("design_spec_md") or "").strip(),
-            "autopilot_session_id": str(_val("autopilot_session_id") or "").strip(),
+            "autopilot_session_id": str(_val("autopilot_session_id") or "").strip()[:64],
         }
+        prefix = resolve_repo_prefix(repo_full, custom_map=self.get_repo_prefixes()) if not issue_key else ""
         cols = list(col_values.keys())
-        with self._conn() as cur:
+        with self._conn(write_tx=True) as cur:
+            if not col_values["issue_key"]:
+                col_values["issue_key"] = self._allocate_issue_key_in_cur(cur, prefix)
+            elif existing is None:
+                self._advance_counter_for_key(cur, col_values["issue_key"])
             if existing is None:
                 tid = tid or f"scr_{uuid.uuid4().hex[:12]}"
                 all_cols = ["task_id", *cols, "created_at", "updated_at"]
@@ -361,7 +426,8 @@ class UnifiedScrumStore:
         task = self.get_task(key_or_id)
         if not task:
             return []
-        clauses, params = ["task_id = ?"], [str(task["task_id"])]
+        clauses: list[str] = ["task_id = ?"]
+        params: list[Any] = [str(task["task_id"])]
         if visibility in ("internal", "external"):
             clauses.append("visibility = ?")
             params.append(visibility)
