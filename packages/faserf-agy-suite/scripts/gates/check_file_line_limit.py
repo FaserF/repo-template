@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import os
 import subprocess
 from dataclasses import asdict, dataclass
@@ -355,8 +356,8 @@ def _list_repo_files(repo_root: Path) -> list[str]:
                 for p in proc.stdout.split(b"\x00")
                 if p
             ]
-    except OSError:
-        pass
+    except OSError as exc:
+        logging.getLogger(__name__).debug("git ls-files fallback to rglob: %s", exc)
     out: list[str] = []
     for p in repo_root.rglob("*"):
         if not p.is_file() or any(part in SKIP_DIRS for part in p.parts):

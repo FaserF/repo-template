@@ -45,8 +45,8 @@ def measure_active_bytes(transcript_path: str | Path, threshold_bytes: int) -> t
             obj = json.loads(raw[start:nl].decode("utf-8", errors="replace"))
             if isinstance(obj, dict) and obj.get("type") == "CHECKPOINT":
                 last_end = nl + 1 if nl < len(raw) else len(raw)
-        except ValueError:
-            pass
+        except ValueError as exc:
+            sys.stderr.write(f"[hook_compaction_watch] checkpoint line parse skipped: {exc}\n")
         pos = nl + 1
     return max(0, len(raw) - last_end), last_end
 
@@ -83,8 +83,8 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
             loaded = json.loads(st_path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 state.update(loaded)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            sys.stderr.write(f"[hook_compaction_watch] state read skipped: {exc}\n")
 
     same_boundary = int(state.get("last_marker_end") or 0) == last_marker_end
     last_prompted = int(state.get("last_prompted_bytes") or 0)
@@ -99,8 +99,8 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
             ),
             encoding="utf-8",
         )
-    except OSError:
-        pass
+    except OSError as exc:
+        sys.stderr.write(f"[hook_compaction_watch] state write skipped: {exc}\n")
 
     active_kb = round(active_bytes / 1024)
     auto_note = ""

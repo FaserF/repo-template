@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from datetime import UTC, datetime
@@ -82,8 +83,8 @@ def _parse_native_swarm_dir(conv_dir: Path) -> dict[str, Any] | None:
                                 "model": str(m.get("model") or m.get("applied_model") or ""),
                                 "workspace": str(m.get("workspace") or m.get("workspace_mode") or "inherit"),
                             })
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            logging.getLogger(__name__).debug("native plan.json read skipped: %s", exc)
     elif roster_file.is_file():
         try:
             roster = json.loads(roster_file.read_text(encoding="utf-8"))
@@ -99,8 +100,8 @@ def _parse_native_swarm_dir(conv_dir: Path) -> dict[str, Any] | None:
                             "model": str(m.get("model") or ""),
                             "workspace": str(m.get("workspace") or "inherit"),
                         })
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            logging.getLogger(__name__).debug("native roster.json read skipped: %s", exc)
 
     posts: list[dict[str, Any]] = []
     board_jsonl = swarm_dir / "board.jsonl"
@@ -127,8 +128,8 @@ def _parse_native_swarm_dir(conv_dir: Path) -> dict[str, Any] | None:
                     "text": text,
                     "at": str(obj.get("at") or obj.get("timestamp") or obj.get("time") or fallback_at),
                 })
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            logging.getLogger(__name__).debug("native board.jsonl read skipped: %s", exc)
     elif board_md.is_file():
         try:
             mtime = _iso_from_mtime(board_md.stat().st_mtime)
@@ -146,8 +147,8 @@ def _parse_native_swarm_dir(conv_dir: Path) -> dict[str, Any] | None:
                     "text": m.group(3).strip()[:2000],
                     "at": m.group(1).strip() or mtime,
                 })
-        except OSError:
-            pass
+        except OSError as exc:
+            logging.getLogger(__name__).debug("native board.md read skipped: %s", exc)
 
     known_names = {m["name"] for m in members}
     for p in posts:

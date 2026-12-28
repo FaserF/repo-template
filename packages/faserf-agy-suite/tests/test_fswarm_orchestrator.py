@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 SUITE_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SUITE_ROOT / "scripts"))
 
@@ -303,11 +305,8 @@ def test_quality_guard_agx_and_omniroute_hotswap() -> None:
         "I am unable to access local filesystem paths directly.",
         "",
     ):
-        try:
+        with pytest.raises(RuntimeError):
             fswarm_quality.validate_backend_output("omniroute", bad)
-            raise AssertionError(f"Expected rejection for: {bad!r}")
-        except RuntimeError:
-            pass
 
     # OmniRoute hot-swap skips refused model and succeeds on next model
     models_tried: list[str] = []
@@ -434,11 +433,8 @@ def test_quality_guard_rejects_async_receipt_and_hermes_security_fallback(monkey
         rag_called.append(tool)
         return {"ok": False, "error": "Unknown specialist 'security'"}
 
-    try:
+    with pytest.raises(RuntimeError):
         fswarm_backends.exec_hermes({"domain": "security", "prompt": "audit", "read_only": True}, timeout_s=20, cfg=cfg, mcphub_fn=_fake_hub_unknown)
-        raise AssertionError("Expected Unknown specialist to raise instead of calling RAG")
-    except RuntimeError:
-        pass
     assert rag_called == ["demo-hermes-delegate"]
 
 

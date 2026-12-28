@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 SUITE_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SUITE_ROOT / "scripts"))
 
@@ -331,11 +333,8 @@ def test_wall_clock_budget_and_agx_ladder_shared_deadline(monkeypatch) -> None:
         clock[0] += 7.0
         return {"ok": False, "error": "timeout"}
 
-    try:
+    with pytest.raises(RuntimeError):
         fswarm_quality.exec_agx({"id": "t1"}, "audit", timeout_s=15, cfg=cfg, mcphub_fn=_slow_agx)
-        raise AssertionError("Expected AGX ladder budget exhaustion")
-    except RuntimeError:
-        pass
     assert len(seen_timeouts) == 2  # 3rd model skipped once remaining budget <= 2s
     assert all(t <= 17 for t in seen_timeouts)
 
