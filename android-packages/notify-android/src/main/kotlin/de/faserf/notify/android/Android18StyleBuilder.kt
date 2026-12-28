@@ -160,7 +160,12 @@ object Android18StyleBuilder {
                     } else {
                         PendingIntent.FLAG_IMMUTABLE
                     }
-                val pi = PendingIntent.getBroadcast(context, req.notificationId * 10 + idx, intent, flags)
+                val pi = PendingIntent.getBroadcast(
+                    context,
+                    RichNotificationDispatcher.safeActionRequestCode(req.notificationId, req.tag, act.id, idx),
+                    intent,
+                    flags,
+                )
                 val ab = Notification.Action.Builder(null as Icon?, act.label, pi)
                 if (act.isInlineReply) {
                     ab.addRemoteInput(

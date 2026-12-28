@@ -198,27 +198,27 @@ class MindfulSessionTracker(
             else -> tipsEn[tipCursor++ % tipsEn.size]
         }
         val title = if (isTv) {
-            if (german) "Kurze TV-Pause? (${sessionMin} Min.)" else "Quick TV break? (${sessionMin}m)"
+            if (german) "Kurze TV-Pause?" else "Time for a quick TV break?"
         } else {
-            if (german) "Augenpause? (${sessionMin} Min.)" else "Eye break? (${sessionMin}m)"
+            if (german) "Kurze Augenpause?" else "Time for an eye break?"
         }
         return NotificationEnvelope(
-            id = idOverride.ifBlank { "eye_care_$nowMs" },
-            replaceTag = "eye_care_break",
+            id = idOverride.ifBlank { "wellbeing_break_unified" },
+            replaceTag = de.faserf.notify.wellbeing.WellbeingReminderEngine.UNIFIED_REPLACE_TAG,
             topic = TOPIC_EYE_CARE,
             snoozeTopic = TOPIC_EYE_CARE,
             title = title,
             message = tip,
-            badge = if (german) "Augenschutz" else "Eye Care",
+            badge = if (german) "Augenschutz" else "Eye care",
             triageTier = TriageTier.AMBIENT,
             silent = false,
             accentHex = "#F59E0B",
             channel = "eye_care",
             position = "bottom_end",
             durationSeconds = 12,
-            postSystemNotification = !isTv,
+            postSystemNotification = true,
             timestampMs = nowMs,
-            actions = listOf(NotifyAction(id = "dismiss_ok", label = if (german) "OK" else "Got it")),
+            actions = listOf(NotifyAction(id = "dismiss_ok", label = if (german) "Erledigt" else "Done")),
         )
     }
 

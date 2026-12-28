@@ -71,17 +71,28 @@ data class WellbeingEvaluation(
  * 20-20-20 Eye Care, Hydration/Stretch, and Shorts/Doomscroll reminders.
  */
 object WellbeingReminderEngine {
+    const val UNIFIED_REPLACE_TAG = "wellbeing_break_unified"
+    const val UNIFIED_NOTIFICATION_ID = 43_001
     private const val DONE_STREAK_WINDOW_MS = 3L * 3_600_000L
     private const val MINUTE_MS = 60_000L
 
-    /** Parses `"wb:ack:<kind>"` or `"wb:snooze:<kind>"` notification action IDs. */
+    /** Parses `"wb:ack:<kind>"` or `"wb:snooze:<kind>"` (returns first kind for single-kind callers). */
     fun parseAction(actionId: String): Pair<String, WellbeingKind>? {
+        val (verb, kinds) = parseActionKinds(actionId) ?: return null
+        return verb to kinds.first()
+    }
+
+    /** Parses single- or multi-kind action IDs such as `"wb:ack:eye_care_20_20_20,hydration_stretch"`. */
+    fun parseActionKinds(actionId: String): Pair<String, List<WellbeingKind>>? {
         val parts = actionId.trim().split(":")
         if (parts.size != 3 || parts[0] != "wb") return null
         val verb = parts[1].lowercase()
         if (verb != "ack" && verb != "snooze") return null
-        val kind = WellbeingKind.fromWire(parts[2]) ?: return null
-        return verb to kind
+        val kinds = parts[2].split(",")
+            .mapNotNull { WellbeingKind.fromWire(it) }
+            .distinct()
+        if (kinds.isEmpty()) return null
+        return verb to kinds
     }
 
     fun evaluateTick(
@@ -160,81 +171,131 @@ object WellbeingReminderEngine {
         state: WellbeingReminderState,
         nowMs: Long,
         isGerman: Boolean = false,
+    ): NotificationEnvelope = buildUnifiedReminderEnvelope(listOf(state), nowMs, isGerman)
+
+    /**
+     * Builds one clean, text-only, replaceable break notification covering 1 or more due kinds.
+     * Drops the static 100% progress bar, uses metric units (~6 m), and merges duplicate prompts.
+     */
+    fun buildUnifiedReminderEnvelope(
+        states: List<WellbeingReminderState>,
+        nowMs: Long,
+        isGerman: Boolean = false,
     ): NotificationEnvelope {
-        val esc = state.escalation
-        val (title, body, badge) = copyFor(state.kind, state.elapsedMinutes, isGerman)
-        val triage = when (esc.tier) {
+        require(states.isNotEmpty()) { "states must not be empty" }
+        val distinct = states.distinctBy { it.kind }
+        val highestEsc = distinct
+            .maxByOrNull { it.escalation.tier.ordinal }
+            ?.escalation
+            ?: distinct.first().escalation
+        val kindsWire = distinct.joinToString(",") { it.kind.wireName }
+        val (title, body, badge) = if (distinct.size == 1) {
+            copyFor(distinct.first().kind, distinct.first().elapsedMinutes, isGerman)
+        } else {
+            unifiedCopyFor(distinct.map { it.kind }, isGerman)
+        }
+        val triage = when (highestEsc.tier) {
             EscalationTier.AMBIENT -> TriageTier.AMBIENT
             EscalationTier.STANDARD -> TriageTier.NORMAL
             EscalationTier.NAGGING -> TriageTier.URGENT
             EscalationTier.CRITICAL_OVERLAY -> TriageTier.CRITICAL
         }
         val actions = buildList {
-            add(NotifyAction(id = "wb:ack:${state.kind.wireName}", label = if (isGerman) "Erledigt" else "Done", semanticAction = "mark_done"))
-            if (EscalationEngine.canSnooze(esc)) {
-                add(NotifyAction(id = "wb:snooze:${state.kind.wireName}", label = if (isGerman) "5 Min" else "5 min", semanticAction = "snooze"))
+            add(
+                NotifyAction(
+                    id = "wb:ack:$kindsWire",
+                    label = if (isGerman) "Erledigt" else "Done",
+                    semanticAction = "mark_done",
+                ),
+            )
+            if (distinct.any { EscalationEngine.canSnooze(it.escalation) }) {
+                add(
+                    NotifyAction(
+                        id = "wb:snooze:$kindsWire",
+                        label = if (isGerman) "5 Min" else "5 min",
+                        semanticAction = "snooze",
+                    ),
+                )
             }
         }
-        val isCritical = esc.tier == EscalationTier.CRITICAL_OVERLAY
+        val isCritical = highestEsc.tier == EscalationTier.CRITICAL_OVERLAY
+        val channelId = if (isCritical || highestEsc.tier == EscalationTier.NAGGING) {
+            "wellbeing_urgent"
+        } else {
+            "wellbeing_reminders"
+        }
+        val primaryId = if (distinct.size == 1) "wellbeing_${distinct.first().kind.wireName}" else UNIFIED_REPLACE_TAG
         return NotificationEnvelope(
-            id = "wellbeing_${state.kind.wireName}",
-            replaceTag = "wellbeing_${state.kind.wireName}",
+            id = primaryId,
+            replaceTag = UNIFIED_REPLACE_TAG,
             topic = "wellbeing",
-            snoozeTopic = "wellbeing_${state.kind.wireName}",
+            snoozeTopic = "wellbeing",
             title = title,
             message = body,
+            expandableDetails = if (distinct.size > 1) body else "",
             badge = badge,
             triageTier = triage,
-            silent = esc.tier == EscalationTier.AMBIENT,
-            channel = if (isCritical || esc.tier == EscalationTier.NAGGING) "wellbeing_urgent" else "wellbeing_reminders",
+            silent = highestEsc.tier == EscalationTier.AMBIENT,
+            channel = channelId,
             durationSeconds = if (isCritical) 120 else 15,
             timestampMs = nowMs,
             actions = actions,
             source = NotificationSource.WELLBEING,
             sourceDeviceId = "wellbeing-engine",
-            meshDedupKey = "wellbeing:${state.kind.wireName}",
-            escalation = esc,
-            liveCard = LiveCardSpec(
-                progress = ((state.elapsedMinutes.toDouble() / state.intervalMinutes.coerceAtLeast(1)) * 100.0).toInt().coerceIn(0, 100),
-                statusText = "${state.elapsedMinutes}m",
-                etaText = if (isCritical) (if (isGerman) "Pause jetzt" else "Break now") else "",
-            ),
+            meshDedupKey = "wellbeing:unified",
+            escalation = highestEsc,
+            liveCard = null,
             androidExtras = AndroidNotificationExtras(
-                style = NotificationStyle.PROGRESS,
-                channelId = if (isCritical || esc.tier == EscalationTier.NAGGING) "wellbeing_urgent" else "wellbeing_reminders",
-                promotedLiveUpdate = esc.tier == EscalationTier.NAGGING || isCritical,
-                shortCriticalText = "${state.elapsedMinutes}m",
+                style = if (distinct.size > 1) NotificationStyle.BIG_TEXT else NotificationStyle.DEFAULT,
+                channelId = channelId,
+                promotedLiveUpdate = false,
                 sticky = isCritical,
                 persistent = isCritical,
             ),
             tvExtras = TvNotificationExtras(overscanSafe = true, keepScreenOn = isCritical, focusMode = "primary_action"),
             windowsExtras = WindowsNotificationExtras(
-                scenario = if (isCritical) "alarm" else if (esc.tier == EscalationTier.NAGGING) "reminder" else "default",
-                suppressPopup = esc.tier == EscalationTier.AMBIENT,
+                scenario = if (isCritical) "alarm" else if (highestEsc.tier == EscalationTier.NAGGING) "reminder" else "default",
+                suppressPopup = highestEsc.tier == EscalationTier.AMBIENT,
             ),
         )
     }
 
+    private fun unifiedCopyFor(kinds: List<WellbeingKind>, de: Boolean): Triple<String, String, String> {
+        val bullets = kinds.map { kind ->
+            when (kind) {
+                WellbeingKind.EYE_CARE_20_20_20 -> if (de) "• Augen 20 Sek. entspannen (~6 m)" else "• Rest eyes for 20 s (~6 m away)"
+                WellbeingKind.HYDRATION_STRETCH -> if (de) "• Wasser trinken & Schultern lockern" else "• Drink water & loosen shoulders"
+                WellbeingKind.STAND_UP -> if (de) "• Kurz aufstehen & strecken" else "• Stand up & stretch briefly"
+                WellbeingKind.SHORTS_LIMIT -> if (de) "• Shorts-Pause einlegen" else "• Take a break from Shorts"
+            }
+        }
+        return if (de) {
+            Triple("Zeit für eine kurze Pause", bullets.joinToString("\n"), "Pause")
+        } else {
+            Triple("Time for a quick break", bullets.joinToString("\n"), "Break")
+        }
+    }
+
     private fun copyFor(kind: WellbeingKind, elapsedMin: Int, de: Boolean): Triple<String, String, String> = when (kind) {
         WellbeingKind.STAND_UP -> if (de) {
-            Triple("Zeit aufzustehen", "Du bist seit $elapsedMin Min. aktiv. Kurz strecken & Haltung checken.", "HALTUNG")
+            Triple("Zeit aufzustehen", "Kurz aufstehen, strecken und Haltung lockern.", "Wohlbefinden")
         } else {
-            Triple("Time to stand up", "Active for $elapsedMin min. Stretch briefly and check posture.", "POSTURE")
+            Triple("Time to stand up", "Stand up briefly, stretch, and reset your posture.", "Wellbeing")
         }
         WellbeingKind.EYE_CARE_20_20_20 -> if (de) {
-            Triple("20-20-20 Augenpause", "20 Sekunden in ca. 6 m Entfernung schauen ($elapsedMin Min. Bildschirmzeit).", "AUGEN")
+            Triple("20-20-20 Augenpause", "20 Sek. entspannt ca. 6 m in die Ferne schauen.", "Augenpause")
         } else {
-            Triple("20-20-20 Eye Break", "Look 20 ft away for 20 seconds ($elapsedMin min screen time).", "EYES")
+            Triple("20-20-20 eye break", "Rest your eyes for 20 s — look about 6 m away.", "Eye care")
         }
         WellbeingKind.HYDRATION_STRETCH -> if (de) {
-            Triple("Wasser & Dehnen", "Ein Glas Wasser trinken & Schultern lockern ($elapsedMin Min.).", "FIT")
+            Triple("Wasser & Dehnen", "Ein Glas Wasser trinken und kurz die Schultern lockern.", "Wohlbefinden")
         } else {
-            Triple("Hydrate & Stretch", "Drink a glass of water and loosen shoulders ($elapsedMin min).", "WELLBEING")
+            Triple("Hydrate & stretch", "Drink a glass of water and loosen your shoulders.", "Wellbeing")
         }
         WellbeingKind.SHORTS_LIMIT -> if (de) {
-            Triple("Shorts-Limit erreicht", "$elapsedMin Min. Kurzvideos. Zeit für eine bewusste Pause!", "SHORTS")
+            Triple("Shorts-Limit erreicht", "$elapsedMin Min. Kurzvideos — Zeit für eine kurze Pause.", "Shorts")
         } else {
-            Triple("Shorts limit reached", "$elapsedMin min of short video. Time for a mindful pause!", "SHORTS")
+            Triple("Shorts limit reached", "$elapsedMin min of short video — time for a quick break.", "Shorts")
         }
     }
 }

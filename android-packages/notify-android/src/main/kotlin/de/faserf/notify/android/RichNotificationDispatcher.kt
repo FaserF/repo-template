@@ -93,6 +93,23 @@ data class RichNotificationRequest(
  * OTP/sensitive redaction, TvExtender, and smart escalation overlay fallback signaling.
  */
 object RichNotificationDispatcher {
+    /** Overflow-safe, always non-negative PendingIntent requestCode (avoids signed Int wraparound). */
+    fun safeActionRequestCode(notificationId: Int, tag: String?, actionId: String, index: Int): Int {
+        var h = notificationId
+        h = 31 * h + (tag?.hashCode() ?: 0)
+        h = 31 * h + actionId.hashCode()
+        h = 31 * h + index
+        return h and 0x7FFF_FFFF
+    }
+
+    /** Returns true when a notification with the given ID/tag is currently posted. */
+    fun isNotificationActive(context: Context, notificationId: Int, tag: String? = null): Boolean {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
+        return runCatching {
+            nm.activeNotifications.any { it.id == notificationId && (tag == null || it.tag == tag) }
+        }.getOrDefault(false)
+    }
+
     fun buildLiveUpdateMetadata(req: RichNotificationRequest, apiLevel: Int = 36): LiveUpdateMetadata {
         val shortText = req.promotedShortText.trim().take(7)
         val totalSeg = req.progressSegments.filter { it.length > 0 }.sumOf { it.length }
@@ -277,7 +294,12 @@ object RichNotificationDispatcher {
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (act.isInlineReply && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
-            val pi = PendingIntent.getBroadcast(context, req.notificationId * 10 + idx, intent, flags)
+            val pi = PendingIntent.getBroadcast(
+                context,
+                safeActionRequestCode(req.notificationId, req.tag, act.id, idx),
+                intent,
+                flags,
+            )
             val ab = NotificationCompat.Action.Builder(0, act.label, pi)
                 .setSemanticAction(Android18StyleBuilder.resolveSemanticAction(act.semanticAction))
             if (act.isInlineReply) {
