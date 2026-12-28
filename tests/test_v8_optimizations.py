@@ -276,7 +276,10 @@ def test_workflow_throttle_and_path_filter_guards() -> None:
     assert "pull_request:" not in (wf_dir / "maintenance.yml").read_text(
         encoding="utf-8"
     )
-    assert "\n  push:" not in (wf_dir / "codeql.yml").read_text(encoding="utf-8")
+    codeql_wf = (wf_dir / "codeql.yml").read_text(encoding="utf-8")
+    assert "\n  push:" in codeql_wf
+    assert 'paths-ignore:\n      - "*.md"\n      - "docs/**"' in codeql_wf
+    assert "workflow_dispatch:" in codeql_wf
     assert '"15 5 * * *"' in (wf_dir / "workflow-health-watch.yml").read_text(
         encoding="utf-8"
     )
