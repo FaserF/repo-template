@@ -1,6 +1,6 @@
 {
   "name": "@faserf/addon-ui",
-  "version": "12.5.1",
+  "version": "12.5.2",
   "description": "Centralized React 19 + Tailwind v4 UI components and @faserf/ui-core wrappers for FaserF Home Assistant Add-on Ingress UIs",
   "license": "MIT",
   "type": "module",
@@ -37,9 +37,9 @@
     "tailwindcss": "^4.3.5"
   },
   "dependencies": {
-    "@faserf/pwa-core": "^12.5.1",
-    "@faserf/tokens": "^12.5.1",
-    "@faserf/ui-core": "^12.5.1",
-    "@faserf/update-client": "^12.5.1"
+    "@faserf/pwa-core": "^12.5.2",
+    "@faserf/tokens": "^12.5.2",
+    "@faserf/ui-core": "^12.5.2",
+    "@faserf/update-client": "^12.5.2"
   }
 }

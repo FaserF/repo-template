@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.5.1"
+__version__ = "12.5.2"
 
 DEFAULT_SKIP_HA_LIVE_PATHS = [
     "*.md",

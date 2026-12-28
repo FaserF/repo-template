@@ -1,5 +1,29 @@
 # Changelog
 
+## 12.5.2 (2026-12-28)
+
+### ✨ New Features
+
+- **agy-suite:** Detect unauthed gh plugin shim in doctor and nudge release preflight ([2d71825e](https://github.com/FaserF/repo-template/commit/2d71825e))
+- **backup:** Add centralized faserf-backup package with dual-replica keep-N mirror, DR guard, and TelDrive CLI ([26fbae30](https://github.com/FaserF/repo-template/commit/26fbae30))
+
+### 🐛 Bug Fixes
+
+- **updater-core:** Enrich Atom fallback releases via expanded_assets on 403 rate limits ([43cf79c6](https://github.com/FaserF/repo-template/commit/43cf79c6))
+- **faserf-backup:** Exclude sidecar suffixes from file_pattern matching ([69fcc4c4](https://github.com/FaserF/repo-template/commit/69fcc4c4))
+- **agy-suite:** Fix headless active/compact/answer APIs, reconcile unrecorded waves, and enforce deployed CLI path ([61ea35af](https://github.com/FaserF/repo-template/commit/61ea35af))
+- **scrum-core,agy-suite:** Harden transactions, /autopilot wave loop, CodeQL, MD001, and tests ([#67](https://github.com/FaserF/repo-template/issues/67)) ([63de71c6](https://github.com/FaserF/repo-template/commit/63de71c6))
+- **agy-suite:** Add hybrid /compact, 15m debounce, focus-first discovery, quota cache, timer cooldown, and CLI help ([883d98fd](https://github.com/FaserF/repo-template/commit/883d98fd))
+- **agy-suite:** Make /autopilot stop hook fast-path, fix area csv parsing, preserve cached quota, prune scan walk ([2b5d6b06](https://github.com/FaserF/repo-template/commit/2b5d6b06))
+
+### 🔧 Maintenance
+
+- **deps:** Update dependency habluetooth to v10 ([#55](https://github.com/FaserF/repo-template/issues/55)) ([f8dba623](https://github.com/FaserF/repo-template/commit/f8dba623))
+- **fleet:** Auto-register newly discovered HA integrations ([#63](https://github.com/FaserF/repo-template/issues/63)) ([c8a4ffeb](https://github.com/FaserF/repo-template/commit/c8a4ffeb))
+- **deps:** Update plugin org.jetbrains.kotlin.jvm to v2.5.0 ([#60](https://github.com/FaserF/repo-template/issues/60)) ([8fda4169](https://github.com/FaserF/repo-template/commit/8fda4169))
+- **version:** Downgrade manual bump before automated release ([ebae7e16](https://github.com/FaserF/repo-template/commit/ebae7e16))
+- **deps:** Lock file maintenance ([#66](https://github.com/FaserF/repo-template/issues/66)) ([9b1da7af](https://github.com/FaserF/repo-template/commit/9b1da7af))
+
 ## 12.5.1 (2026-12-28)
 
 ### ✨ New Features

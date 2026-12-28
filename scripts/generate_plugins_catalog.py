@@ -17,7 +17,7 @@ except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from validate_plugins import parse_simple_yaml  # type: ignore[no-redef]
 
-__version__ = "12.5.1"
+__version__ = "12.5.2"
 
 
 def _resolve_availability(cfg: dict[str, Any], entry: dict[str, Any]) -> str:
