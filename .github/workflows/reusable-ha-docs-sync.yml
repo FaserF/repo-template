@@ -41,7 +41,7 @@ jobs:
       - name: Render README and HA config catalogs
         run: |
           python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
-          python3 .tmp-repo-template/scripts/render_readme.py --repo-root .
+          python3 .tmp-repo-template/scripts/render_readme.py --root . --write
           python3 .tmp-repo-template/scripts/ha_config_docs.py --repo-root . --update-docs
           rm -rf .tmp-repo-template
 
