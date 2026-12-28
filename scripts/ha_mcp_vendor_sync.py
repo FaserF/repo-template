@@ -8,7 +8,7 @@ import shutil
 import sys
 from pathlib import Path
 
-__version__ = "12.5.2"
+__version__ = "12.5.3"
 
 _TEMPLATE_ROOT = Path(__file__).resolve().parent.parent
 CANONICAL_MCP_CORE = (

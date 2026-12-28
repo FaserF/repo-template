@@ -31,7 +31,7 @@ else:
     )
     from check_file_line_limit import check_paths as check_line_limits
 
-__version__ = "12.5.2"
+__version__ = "12.5.3"
 
 MAX_FILE_LINES = 500
 SOURCE_EXTS = {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go"}

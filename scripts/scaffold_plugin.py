@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
-__version__ = "12.5.2"
+__version__ = "12.5.3"
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates" / "launcher-plugin"
 
 
