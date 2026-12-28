@@ -23,6 +23,30 @@ def _call_scrum(
     node: str | None = None,
     timeout: float = 12.0,
 ) -> dict[str, Any]:
+    import os
+    import urllib.error
+    import urllib.request
+
+    from config_store import load_config
+
+    cfg = load_config()
+    scrum_cfg = cfg.get("modules", {}).get("scrum") if isinstance(cfg.get("modules"), dict) else {}
+    cevlon_url = str(os.environ.get("CEVLON_SCRUM_URL") or (scrum_cfg or {}).get("cevlon_url") or "").strip().rstrip("/")
+    cevlon_tok = str(os.environ.get("CEVLON_SCRUM_TOKEN") or (scrum_cfg or {}).get("cevlon_token") or "").strip()
+    if cevlon_url and not node:
+        url = f"{cevlon_url}/{path.lstrip('/')}"
+        headers = {"Accept": "application/json", "Content-Type": "application/json"}
+        if cevlon_tok:
+            headers["Authorization"] = f"Bearer {cevlon_tok}"
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+        req = urllib.request.Request(url, data=data, headers=headers, method=method.upper())
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8")
+                return json.loads(raw) if raw.strip() else {"ok": True}
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            logger.debug("Cevlon Scrum Hub %s failed (%s); falling back to AGY node", path, exc)
+
     try:
         node_cfg = resolve_agy_node(node)
     except RuntimeError as exc:

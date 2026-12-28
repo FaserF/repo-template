@@ -68,7 +68,10 @@ class IssueReporterStore(private val prefs: IssueReporterPrefs) {
                 appVersion = j.optString("appVersion", "unknown"),
                 maxPerHour = j.optInt("maxPerHour", 5).coerceAtLeast(1),
                 dedupWindowSeconds = j.optLong("dedupWindowSeconds", 3600L).coerceAtLeast(0L),
-                labels = j.optJSONArray("labels")?.toStringList() ?: listOf("bug", "auto-reported", "android"),
+                labels = j.optJSONArray("labels")?.toStringList() ?: listOf("bug", "area:android"),
+                target = IssueReportTarget.entries.firstOrNull { it.name == j.optString("target") } ?: IssueReportTarget.GITHUB,
+                scrumUrl = j.optString("scrumUrl", ""),
+                scrumToken = j.optString("scrumToken", ""),
             )
         }.getOrElse { IssueReporterConfig() }
     }
@@ -90,6 +93,9 @@ class IssueReporterStore(private val prefs: IssueReporterPrefs) {
             .put("maxPerHour", config.maxPerHour)
             .put("dedupWindowSeconds", config.dedupWindowSeconds)
             .put("labels", JSONArray(config.labels))
+            .put("target", config.target.name)
+            .put("scrumUrl", config.scrumUrl)
+            .put("scrumToken", config.scrumToken)
         prefs.putString(KEY_CONFIG, j.toString())
     }
 

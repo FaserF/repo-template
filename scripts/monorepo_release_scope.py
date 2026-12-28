@@ -43,6 +43,11 @@ MONOREPO_SCOPES: tuple[PackageScope, ...] = (
         version_files=("packages/faserf-addon-sdk/pyproject.toml",),
     ),
     PackageScope(
+        name="scrum_core",
+        prefixes=("packages/faserf-scrum-core/",),
+        version_files=("packages/faserf-scrum-core/pyproject.toml",),
+    ),
+    PackageScope(
         name="ai_core",
         prefixes=("packages/faserf-ai-core/",),
         version_files=("packages/faserf-ai-core/pyproject.toml",),

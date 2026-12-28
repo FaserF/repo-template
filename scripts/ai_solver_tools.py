@@ -70,7 +70,7 @@ def missing_credentials_message(repo: str, base_url: str, api_key: str) -> str:
         ),
         remediation=[
             f"Configure {', '.join(missing)} under {secrets_url} (or sync via Infisical `Jarvis-Fleet`).",
-            "Re-trigger by applying `ai:ready` or running `workflow_dispatch`.",
+            "Re-trigger by applying `status:ai-ready` or running `workflow_dispatch`.",
         ],
         repo=repo,
     )

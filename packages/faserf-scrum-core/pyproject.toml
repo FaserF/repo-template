@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "faserf-scrum-core"
+version = "12.5.0"
+description = "Shared internal Scrum issue keys, version-channel lifecycle mapping, and unified board store for @FaserF fleet repositories"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+mariadb = ["pymysql>=1.1.0"]
+test = ["pytest>=8.0", "ruff>=0.8"]
+
+[project.urls]
+Homepage = "https://github.com/FaserF/repo-template"
+Repository = "https://github.com/FaserF/repo-template"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/faserf_scrum_core"]

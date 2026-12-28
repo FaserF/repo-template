@@ -74,8 +74,11 @@ class IssueReporterConfig:
     max_per_hour: int = 5
     dedup_window_seconds: float = 3600.0
     dry_run: bool = False
-    labels: tuple[str, ...] = ("bug", "auto-reported")
+    labels: tuple[str, ...] = ("bug",)
     specs_dir: Path | None = None
+    target: str = "github"
+    scrum_url: str = ""
+    scrum_token: str = ""
 
 
 @dataclass(slots=True)
@@ -99,6 +102,8 @@ class IssueResult:
     body: str
     issue_url: str | None = None
     reason: str | None = None
+    issue_key: str | None = None
+    target: str = "github"
 
 
 _LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -410,8 +415,37 @@ class GitHubIssueReporter:
         if not safe:
             return IssueResult("error", fp, title, body, reason=f"leak_guard_blocked:{','.join(reasons)}")
 
-        if self.config.dry_run or not self.config.repo or not active_token:
-            return IssueResult("preview", fp, title, body, reason="Dry-run mode or missing repo/token.")
+        report_target = str(self.config.target or "github").strip().lower()
+        if report_target not in ("github", "scrum", "both"):
+            report_target = "github"
+
+        if self.config.dry_run:
+            return IssueResult("preview", fp, title, body, reason="Dry-run mode.", target=report_target)
+
+        scrum_key: str | None = None
+        scrum_url: str | None = None
+        if report_target in ("scrum", "both"):
+            s_base = str(self.config.scrum_url or "").strip().rstrip("/")
+            if s_base:
+                s_headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": f"faserf-issue-reporter/{self.config.app_name}"}
+                if self.config.scrum_token:
+                    s_headers["Authorization"] = f"Bearer {self.config.scrum_token.strip()}"
+                s_payload = json.dumps({"repo": self.config.repo, "title": title, "body": body, "labels": list(self.config.labels), "fingerprint": fp, "severity": str(event.context.get("severity") or "error"), "source_app": self.config.app_name, "app_version": self.config.app_version, "environment": dict(event.context or {})}).encode("utf-8")
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(f"{s_base}/api/scrum/issues/report", data=s_payload, headers=s_headers, method="POST"), timeout=10) as resp:
+                        sd = json.loads(resp.read().decode("utf-8"))
+                    scrum_key = str(sd.get("issue_key") or "") or None
+                    scrum_url = str(sd.get("scrum_url") or sd.get("issue_url") or "") or None
+                except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+                    if report_target == "scrum":
+                        return IssueResult("error", fp, title, body, reason=self.redact_text(str(exc)), target="scrum")
+                if report_target == "scrum":
+                    return IssueResult("submitted", fp, title, body, issue_url=scrum_url, issue_key=scrum_key, target="scrum") if scrum_key else IssueResult("preview", fp, title, body, reason="Missing scrum_url.", target="scrum")
+            elif report_target == "scrum":
+                return IssueResult("preview", fp, title, body, reason="Missing scrum_url.", target="scrum")
+
+        if not self.config.repo or not active_token:
+            return IssueResult("preview", fp, title, body, issue_url=scrum_url, reason="Missing repo/token.", issue_key=scrum_key, target=report_target)
 
         existing = self.search_open_duplicate(self.config.repo, active_token, fp)
         if existing and existing.get("number"):
@@ -419,9 +453,12 @@ class GitHubIssueReporter:
                 f"Occurrence reported again from `{self.config.app_name}` (`{self.config.app_version}`):\n\n"
                 f"{body}"
             )
-            return self.post_duplicate_comment(
+            res = self.post_duplicate_comment(
                 self.config.repo, active_token, int(existing["number"]), comment, fp
             )
+            res.issue_key = scrum_key
+            res.target = report_target
+            return res
 
         url = f"https://api.github.com/repos/{self.config.repo}/issues"
         payload = json.dumps(
@@ -447,8 +484,10 @@ class GitHubIssueReporter:
                     title=title,
                     body=body,
                     issue_url=str(resp_data.get("html_url") or ""),
+                    issue_key=scrum_key,
+                    target=report_target,
                 )
         except urllib.error.HTTPError as exc:
-            return IssueResult("error", fp, title, body, reason=self.redact_text(_http_error_detail(exc)))
+            return IssueResult("error", fp, title, body, reason=self.redact_text(_http_error_detail(exc)), issue_key=scrum_key, target=report_target)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            return IssueResult("error", fp, title, body, reason=self.redact_text(str(exc)))
+            return IssueResult("error", fp, title, body, reason=self.redact_text(str(exc)), issue_key=scrum_key, target=report_target)

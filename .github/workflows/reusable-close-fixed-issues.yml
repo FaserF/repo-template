@@ -64,7 +64,7 @@ jobs:
               if (issue.pull_request) continue;
 
               const hasFixedLabel = issue.labels.some((l) =>
-                (typeof l === "string" ? l : l.name || "").toLowerCase().includes("fixed")
+                (typeof l === "string" ? l : l.name || "").toLowerCase() === "fixed:stable"
               );
               if (!hasFixedLabel) continue;
 

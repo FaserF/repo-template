@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.issuereporter
 
+enum class IssueReportTarget {
+    GITHUB,
+    SCRUM,
+    BOTH,
+}
+
 enum class IssueReportMode {
     PREVIEW,
     COMMENT_ON_DUPLICATE,
@@ -29,6 +35,11 @@ data class OpenGitHubIssue(
     val labels: List<String> = emptyList(),
     val updatedAt: String = "",
     val comments: Int = 0,
+    val issueKey: String? = null,
+    val target: IssueReportTarget = IssueReportTarget.GITHUB,
+    val status: String = "",
+    val fixedInVersion: String = "",
+    val fixedChannel: String = "",
 )
 
 data class OpenIssuesResult(
@@ -67,7 +78,10 @@ data class IssueReporterConfig(
     val appVersion: String = "unknown",
     val maxPerHour: Int = 5,
     val dedupWindowSeconds: Long = 3600L,
-    val labels: List<String> = listOf("bug", "auto-reported", "android"),
+    val labels: List<String> = listOf("bug", "area:android"),
+    val target: IssueReportTarget = IssueReportTarget.GITHUB,
+    val scrumUrl: String = "",
+    val scrumToken: String = "",
 )
 
 data class IssueEvent(
@@ -97,4 +111,6 @@ data class IssueSubmitResult(
     val issueNumber: Int? = null,
     val fingerprint: String = "",
     val draft: IssueDraft? = null,
+    val issueKey: String? = null,
+    val target: IssueReportTarget = IssueReportTarget.GITHUB,
 )

@@ -47,7 +47,11 @@ class HttpIssueReporterTransport(
 
     override fun submit(config: IssueReporterConfig, draft: IssueDraft): IssueSubmitResult {
         return try {
-            when (config.authMethod) {
+            if (config.target == IssueReportTarget.SCRUM) {
+                return submitToScrum(config, draft)
+            }
+            val scrumRes = if (config.target == IssueReportTarget.BOTH) submitToScrum(config, draft) else null
+            val ghRes = when (config.authMethod) {
                 IssueAuthMethod.HERMES_RELAY -> submitViaRelay(config, draft)
                 IssueAuthMethod.GITHUB_APP -> {
                     val jwt = GitHubAppJwtSigner.createAppJwt(config.githubAppId, config.githubPrivateKeyPem)
@@ -59,14 +63,53 @@ class HttpIssueReporterTransport(
                     submitViaGitHub(config, draft, config.githubToken.trim())
                 }
             }
+            if (scrumRes != null) {
+                ghRes.copy(issueKey = scrumRes.issueKey, target = IssueReportTarget.BOTH)
+            } else {
+                ghRes
+            }
         } catch (ex: Exception) {
             IssueSubmitResult(
                 status = IssueSubmitStatus.ERROR,
                 message = ex.message ?: ex::class.java.simpleName,
                 fingerprint = draft.fingerprint,
                 draft = draft,
+                target = config.target,
             )
         }
+    }
+
+    private fun submitToScrum(config: IssueReporterConfig, draft: IssueDraft): IssueSubmitResult {
+        val base = config.scrumUrl.trim().trimEnd('/')
+        if (base.isBlank()) {
+            return submitViaRelay(config, draft)
+        }
+        val payload = JSONObject()
+            .put("repo", config.repo)
+            .put("title", draft.title)
+            .put("body", draft.body)
+            .put("labels", JSONArray(draft.labels))
+            .put("fingerprint", draft.fingerprint)
+            .put("severity", draft.severity.name.lowercase())
+            .put("source_app", config.appName)
+            .put("app_version", config.appVersion)
+        val headers = mutableMapOf("Content-Type" to "application/json", "Accept" to "application/json")
+        if (config.scrumToken.isNotBlank()) {
+            val tok = config.scrumToken.trim()
+            headers["Authorization"] = "Bearer $tok"
+            headers["X-Auth-Token"] = tok
+        }
+        val url = if (base.endsWith("/api/scrum/issues/report")) base else "$base/api/scrum/issues/report"
+        val res = request("POST", url, headers, payload.toString())
+        val json = runCatching { JSONObject(res.body) }.getOrNull()
+        if (res.code !in 200..299 || json?.optBoolean("ok", true) == false) {
+            val detail = json?.optString("error")?.takeIf { it.isNotBlank() } ?: "Scrum HTTP ${res.code}"
+            return IssueSubmitResult(IssueSubmitStatus.ERROR, detail, fingerprint = draft.fingerprint, draft = draft, target = IssueReportTarget.SCRUM)
+        }
+        val key = json?.optString("issue_key")?.takeIf { it.isNotBlank() }
+        val issueUrl = json?.optString("scrum_url")?.takeIf { it.isNotBlank() } ?: json?.optString("issue_url")?.takeIf { it.isNotBlank() }
+        val st = if (json?.optBoolean("commented", false) == true) IssueSubmitStatus.COMMENTED else IssueSubmitStatus.SUBMITTED
+        return IssueSubmitResult(st, if (key != null) "Reported to Scrum as $key" else "Submitted to Scrum", issueUrl, null, draft.fingerprint, issueKey = key, target = IssueReportTarget.SCRUM)
     }
 
     override fun fetchOpenIssues(config: IssueReporterConfig, limit: Int): OpenIssuesResult {
@@ -128,6 +171,7 @@ class HttpIssueReporterTransport(
                     }
                 }
             }
+            val targetVal = IssueReportTarget.entries.firstOrNull { it.name.equals(obj.optString("target"), ignoreCase = true) } ?: IssueReportTarget.GITHUB
             out.add(
                 OpenGitHubIssue(
                     number = obj.optInt("number"),
@@ -137,6 +181,11 @@ class HttpIssueReporterTransport(
                     labels = labels,
                     updatedAt = obj.optString("updated_at"),
                     comments = obj.optInt("comments"),
+                    issueKey = obj.optString("issue_key").takeIf { it.isNotBlank() },
+                    target = targetVal,
+                    status = obj.optString("status"),
+                    fixedInVersion = obj.optString("fixed_in_version"),
+                    fixedChannel = obj.optString("fixed_channel"),
                 ),
             )
         }
@@ -173,6 +222,7 @@ class HttpIssueReporterTransport(
             .put("severity", draft.severity.name)
             .put("source", draft.source)
             .put("mode", config.mode.name)
+            .put("target", config.target.name.lowercase())
         val headers = mutableMapOf("Content-Type" to "application/json")
         if (config.relayToken.isNotBlank()) {
             val tok = config.relayToken.trim()
@@ -187,8 +237,9 @@ class HttpIssueReporterTransport(
         }
         val url = json?.optString("issue_url")?.takeIf { it.isNotBlank() } ?: json?.optString("html_url")?.takeIf { it.isNotBlank() }
         val num = json?.optInt("issue_number", 0)?.takeIf { it > 0 } ?: json?.optInt("number", 0)?.takeIf { it > 0 }
+        val key = json?.optString("issue_key")?.takeIf { it.isNotBlank() }
         val status = if (json?.optBoolean("commented", false) == true) IssueSubmitStatus.COMMENTED else IssueSubmitStatus.SUBMITTED
-        return IssueSubmitResult(status, "Submitted via Hermes Relay", url, num, draft.fingerprint)
+        return IssueSubmitResult(status, if (key != null) "Submitted via relay ($key)" else "Submitted via Hermes Relay", url, num, draft.fingerprint, issueKey = key, target = config.target)
     }
 
     private fun exchangeInstallationToken(jwt: String, installationId: String): String {

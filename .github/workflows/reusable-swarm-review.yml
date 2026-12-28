@@ -149,7 +149,7 @@ jobs:
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: issueNumber,
-                  labels: ['ai:ready']
+                  labels: ['status:ai-ready']
                 }).catch(() => null);
               }
             }

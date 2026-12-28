@@ -13,6 +13,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from .issue_reporter_scrum import (
+    fetch_scrum_open_issues,
+    normalize_target,
+    post_scrum_issue,
+)
 from .logging_utils import SecretRedactingFilter
 
 DEFAULT_GITHUB_OAUTH_CLIENT_ID = "Ov23liE95Rkax0xQLKIe"
@@ -41,8 +46,12 @@ class IssueReporterSettings:
     app_version: str = "unknown"
     max_per_hour: int = 5
     dedup_window_seconds: float = 3600.0
-    labels: tuple[str, ...] = ("bug", "auto-reported")
+    labels: tuple[str, ...] = ("bug",)
     oauth_client_id: str = DEFAULT_GITHUB_OAUTH_CLIENT_ID
+    target: str = "github"
+    scrum_url: str = ""
+    scrum_token: str = ""
+    scrum_ui_base_url: str = ""
 
 
 @dataclass(slots=True)
@@ -80,8 +89,16 @@ def _make_auth_deps(auth_dep: Callable[..., Any] | None) -> list[Any]:
 class AddonIssueReporter:
     """Self-contained Sentinel-grade issue reporter usable from wheels & git subdirs."""
 
-    def __init__(self, settings: IssueReporterSettings) -> None:
+    def __init__(
+        self,
+        settings: IssueReporterSettings,
+        *,
+        scrum_report_fn: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+        scrum_list_fn: Callable[[str, int], dict[str, Any]] | None = None,
+    ) -> None:
         self.settings = settings
+        self._scrum_report_fn = scrum_report_fn
+        self._scrum_list_fn = scrum_list_fn
         self._redactor = SecretRedactingFilter()
         self._lock = threading.Lock()
         self._seen: dict[str, float] = {}
@@ -92,15 +109,30 @@ class AddonIssueReporter:
 
     def status(self, *, linked_token: str | None = None) -> dict[str, Any]:
         tok = (linked_token or self.settings.token or "").strip()
+        scrum_ok = bool(self._scrum_report_fn is not None or (self.settings.scrum_url or "").strip())
         return {
             "enabled": self.settings.enabled,
             "repo": self.settings.repo,
             "token_configured": bool(tok),
+            "target": normalize_target(self.settings.target),
+            "scrum_configured": scrum_ok,
+            "scrum_ui_base_url": self.settings.scrum_ui_base_url,
             "app_name": self.settings.app_name,
             "app_version": self.settings.app_version,
             "max_per_hour": self.settings.max_per_hour,
             "oauth_client_id": self.settings.oauth_client_id or DEFAULT_GITHUB_OAUTH_CLIENT_ID,
         }
+
+    def update_config(self, patch: dict[str, Any]) -> dict[str, Any]:
+        if "enabled" in patch:
+            self.settings.enabled = bool(patch["enabled"])
+        if "target" in patch:
+            self.settings.target = normalize_target(str(patch["target"]), self.settings.target)
+        if "repo" in patch and str(patch["repo"]).strip():
+            self.settings.repo = str(patch["repo"]).strip()
+        if "scrum_url" in patch:
+            self.settings.scrum_url = str(patch["scrum_url"]).strip()
+        return self.status()
 
     def redact(self, text: str) -> str:
         return self._redactor.redact(text or "")
@@ -170,7 +202,63 @@ class AddonIssueReporter:
             out.append(self.submit(ev, token_override=token_override))
         return out
 
-    def list_open_issues(self, *, repo: str = "", token: str = "", limit: int = 30, force: bool = False) -> dict[str, Any]:
+    def _submit_to_scrum(
+        self,
+        *,
+        repo: str,
+        title: str,
+        body: str,
+        labels: list[str],
+        fingerprint: str,
+        severity: str = "error",
+        source_app: str = "",
+        app_version: str = "",
+        environment: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        payload = {
+            "repo": repo,
+            "title": title,
+            "body": body,
+            "labels": labels,
+            "fingerprint": fingerprint,
+            "severity": severity,
+            "source_app": source_app or self.settings.app_name,
+            "app_version": app_version or self.settings.app_version,
+            "environment": dict(environment or {}),
+        }
+        if self._scrum_report_fn is not None:
+            return self._scrum_report_fn(payload)
+        return post_scrum_issue(self.settings.scrum_url, self.settings.scrum_token, payload)
+
+    def _list_scrum_issues(self, *, repo: str = "", limit: int = 30) -> dict[str, Any]:
+        if self._scrum_list_fn is not None:
+            return self._scrum_list_fn(repo, limit)
+        return fetch_scrum_open_issues(self.settings.scrum_url, self.settings.scrum_token, repo=repo, limit=limit)
+
+    def list_open_issues(self, *, repo: str = "", token: str = "", limit: int = 30, force: bool = False, target: str = "") -> dict[str, Any]:
+        eff_target = normalize_target(target or self.settings.target)
+        resolved_repo = (repo or self.settings.repo).strip()
+        if eff_target == "scrum":
+            return self._list_scrum_issues(repo=resolved_repo, limit=limit)
+        if eff_target == "both":
+            scrum_res = self._list_scrum_issues(repo=resolved_repo, limit=limit)
+            gh_res = self._list_open_github_issues(repo=resolved_repo, token=token, limit=limit, force=force)
+            merged: list[dict[str, Any]] = []
+            for item in scrum_res.get("issues") or []:
+                merged.append({**item, "target": "scrum"})
+            for item in gh_res.get("issues") or []:
+                merged.append({**item, "target": "github"})
+            return {
+                "ok": bool(scrum_res.get("ok") or gh_res.get("ok")),
+                "repo": resolved_repo,
+                "target": "both",
+                "issues": merged[: max(1, min(int(limit), 100))],
+                "cached": bool(gh_res.get("cached")),
+                "error": gh_res.get("error") or scrum_res.get("error"),
+            }
+        return self._list_open_github_issues(repo=resolved_repo, token=token, limit=limit, force=force)
+
+    def _list_open_github_issues(self, *, repo: str = "", token: str = "", limit: int = 30, force: bool = False) -> dict[str, Any]:
         target = (repo or self.settings.repo).strip()
         if not target or "/" not in target:
             return {"ok": False, "repo": target, "issues": [], "cached": False, "error": "Invalid repo"}
@@ -253,6 +341,10 @@ class AddonIssueReporter:
         fingerprint: str = "",
         force_manual: bool = False,
         token_override: str | None = None,
+        target_override: str | None = None,
+        severity: str = "error",
+        app_version: str = "",
+        environment: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         if not self.settings.enabled and not force_manual:
             return {"ok": False, "status": "disabled", "error": "Auto-reporting is disabled"}
@@ -262,20 +354,37 @@ class AddonIssueReporter:
         if not safe:
             return {"ok": False, "status": "error", "error": f"leak_guard_blocked:{','.join(leaks)}"}
         target = (repo or self.settings.repo).strip()
-        tok = (token_override or self.settings.token).strip()
-        if not target or not tok:
-            return {"ok": True, "status": "preview", "title": clean_title, "body": clean_body, "fingerprint": fingerprint, "error": "Missing repo or GitHub token"}
+        report_target = normalize_target(target_override or self.settings.target)
+        clean_labels = list(labels or self.settings.labels)
         now = time.monotonic()
         with self._lock:
             self._seen = {k: v for k, v in self._seen.items() if now - v < self.settings.dedup_window_seconds}
             if fingerprint and fingerprint in self._seen and not force_manual:
-                return {"ok": True, "status": "deduplicated", "fingerprint": fingerprint}
+                return {"ok": True, "status": "deduplicated", "fingerprint": fingerprint, "target": report_target}
             self._sent = [t for t in self._sent if now - t < 3600.0]
             if len(self._sent) >= self.settings.max_per_hour and not force_manual:
-                return {"ok": False, "status": "rate_limited", "error": "Hourly limit reached"}
+                return {"ok": False, "status": "rate_limited", "error": "Hourly limit reached", "target": report_target}
             if fingerprint:
                 self._seen[fingerprint] = now
             self._sent.append(now)
+
+        if report_target == "scrum":
+            return self._submit_to_scrum(
+                repo=target, title=clean_title, body=clean_body, labels=clean_labels,
+                fingerprint=fingerprint, severity=severity, app_version=app_version, environment=environment,
+            )
+
+        tok = (token_override or self.settings.token).strip()
+        scrum_out: dict[str, Any] | None = None
+        if report_target == "both":
+            scrum_out = self._submit_to_scrum(
+                repo=target, title=clean_title, body=clean_body, labels=clean_labels,
+                fingerprint=fingerprint, severity=severity, app_version=app_version, environment=environment,
+            )
+        if not target or not tok:
+            if scrum_out is not None and scrum_out.get("ok"):
+                return {**scrum_out, "target": "both"}
+            return {"ok": True, "status": "preview", "title": clean_title, "body": clean_body, "fingerprint": fingerprint, "target": report_target, "error": "Missing repo or GitHub token"}
         headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {tok}", "X-GitHub-Api-Version": _API_VER, "Content-Type": "application/json", "User-Agent": f"faserf-issue-reporter/{self.settings.app_name}"}
         dup_num = self._find_duplicate(target, tok, fingerprint) if fingerprint else None
         try:
@@ -284,18 +393,23 @@ class AddonIssueReporter:
                 payload = json.dumps({"body": clean_body}).encode("utf-8")
                 with urllib.request.urlopen(urllib.request.Request(url, data=payload, headers=headers, method="POST"), timeout=12) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
-                return {"ok": True, "status": "submitted", "commented": True, "issue_number": dup_num, "issue_url": str(data.get("html_url") or ""), "fingerprint": fingerprint}
-            url = f"{_GITHUB_API}/repos/{target}/issues"
-            payload = json.dumps({"title": clean_title, "body": clean_body, "labels": list(labels or self.settings.labels)}).encode("utf-8")
-            with urllib.request.urlopen(urllib.request.Request(url, data=payload, headers=headers, method="POST"), timeout=12) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            return {"ok": True, "status": "submitted", "commented": False, "issue_number": int(data.get("number") or 0), "issue_url": str(data.get("html_url") or ""), "fingerprint": fingerprint}
+                out = {"ok": True, "status": "submitted", "commented": True, "issue_number": dup_num, "issue_url": str(data.get("html_url") or ""), "fingerprint": fingerprint, "target": report_target}
+            else:
+                url = f"{_GITHUB_API}/repos/{target}/issues"
+                payload = json.dumps({"title": clean_title, "body": clean_body, "labels": clean_labels}).encode("utf-8")
+                with urllib.request.urlopen(urllib.request.Request(url, data=payload, headers=headers, method="POST"), timeout=12) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                out = {"ok": True, "status": "submitted", "commented": False, "issue_number": int(data.get("number") or 0), "issue_url": str(data.get("html_url") or ""), "fingerprint": fingerprint, "target": report_target}
+            if scrum_out is not None:
+                out["issue_key"] = scrum_out.get("issue_key")
+                out["scrum_url"] = scrum_out.get("scrum_url")
+            return out
         except urllib.error.HTTPError as exc:
-            return {"ok": False, "status": "error", "error": self.redact(_http_err_detail(exc))}
+            return {"ok": False, "status": "error", "error": self.redact(_http_err_detail(exc)), "target": report_target}
         except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
-            return {"ok": False, "status": "error", "error": self.redact(str(exc))}
+            return {"ok": False, "status": "error", "error": self.redact(str(exc)), "target": report_target}
 
-    def submit(self, event: ReportEvent, *, force_manual: bool = False, token_override: str | None = None) -> dict[str, Any]:
+    def submit(self, event: ReportEvent, *, force_manual: bool = False, token_override: str | None = None, target_override: str | None = None) -> dict[str, Any]:
         draft = self.build_draft(event)
         return self.submit_raw(
             repo=self.settings.repo,
@@ -304,6 +418,9 @@ class AddonIssueReporter:
             fingerprint=draft["fingerprint"],
             force_manual=force_manual,
             token_override=token_override,
+            target_override=target_override,
+            severity=str(event.context.get("severity") or "error"),
+            environment=event.context,
         )
 
     def start_device_flow(self, *, client_id: str = "", scope: str = "public_repo") -> dict[str, Any]:
@@ -348,114 +465,7 @@ def create_issue_reporter_from_env(default_repo: str = "", app_name: str = "app"
     return AddonIssueReporter(IssueReporterSettings(enabled=enabled, repo=repo, token=token, app_name=app_name, app_version=app_version, oauth_client_id=cid))
 
 
-def make_fastapi_issue_reporter_router(
-    reporter: AddonIssueReporter,
-    *,
-    auth_dep: Callable[..., Any] | None = None,
-    token_resolver: Callable[[Any], str | None] | None = None,
-    on_device_linked: Callable[[Any, dict[str, Any], str], Any] | None = None,
-    prefix: str = "/api/issue-reporter",
-) -> Any:
-    import asyncio
-
-    from fastapi import APIRouter, Request
-
-    deps = _make_auth_deps(auth_dep)
-    router = APIRouter(prefix=prefix.rstrip("/"), tags=["issue-reporter"])
-
-    def _tok(req: Request) -> str:
-        resolved = token_resolver(req) if token_resolver is not None else None
-        return (resolved or reporter.settings.token or "").strip()
-
-    @router.get("/status", dependencies=deps)
-    async def status(request: Request) -> dict[str, Any]:
-        return {"ok": True, **reporter.status(linked_token=_tok(request))}
-
-    @router.get("/open-issues", dependencies=deps)
-    async def open_issues(request: Request, repo: str = "", limit: int = 30, force: bool = False) -> dict[str, Any]:
-        return await asyncio.to_thread(reporter.list_open_issues, repo=repo, token=_tok(request), limit=limit, force=force)
-
-    @router.post("/preview", dependencies=deps)
-    async def preview(request: Request) -> dict[str, Any]:
-        body = await request.json()
-        ev = ReportEvent(category=str(body.get("category") or "backend"), error_type=str(body.get("error_type") or "Error"), message=str(body.get("message") or ""), stack_trace=str(body.get("stack_trace") or ""), context=dict(body.get("context") or {}))
-        return {"ok": True, **reporter.build_draft(ev)}
-
-    @router.post("/submit", dependencies=deps)
-    async def submit(request: Request) -> dict[str, Any]:
-        body = await request.json()
-        ev = ReportEvent(category=str(body.get("category") or "backend"), error_type=str(body.get("error_type") or "Error"), message=str(body.get("message") or ""), stack_trace=str(body.get("stack_trace") or ""), context=dict(body.get("context") or {}))
-        return await asyncio.to_thread(reporter.submit, ev, force_manual=bool(body.get("manual", True)), token_override=_tok(request))
-
-    @router.post("/relay", dependencies=deps)
-    async def relay(request: Request) -> dict[str, Any]:
-        body = await request.json()
-        return await asyncio.to_thread(reporter.submit_raw, repo=str(body.get("repo") or reporter.settings.repo), title=str(body.get("title") or "Bug report"), body=str(body.get("body") or ""), labels=list(body.get("labels") or reporter.settings.labels), fingerprint=str(body.get("fingerprint") or ""), force_manual=True, token_override=_tok(request))
-
-    @router.post("/auth/device/start", dependencies=deps)
-    async def device_start(request: Request) -> dict[str, Any]:
-        body = await request.json() if (await request.body()) else {}
-        return await asyncio.to_thread(reporter.start_device_flow, client_id=str(body.get("client_id") or ""), scope=str(body.get("scope") or "public_repo"))
-
-    @router.post("/auth/device/poll", dependencies=deps)
-    async def device_poll(request: Request) -> dict[str, Any]:
-        body = await request.json()
-        res = await asyncio.to_thread(reporter.poll_device_flow, str(body.get("device_code") or ""), client_id=str(body.get("client_id") or ""))
-        if res.get("ok") and res.get("access_token") and on_device_linked is not None:
-            on_device_linked(request, dict(res.get("user") or {}), str(res["access_token"]))
-            res.pop("access_token", None)
-        return res
-
-    return router
-
-
-def make_aiohttp_issue_reporter_routes(
-    reporter: AddonIssueReporter,
-    *,
-    prefix: str = "/api/issue-reporter",
-) -> list[tuple[str, str, Callable[..., Any]]]:
-    import asyncio
-
-    from aiohttp import web
-
-    clean = prefix.rstrip("/")
-
-    async def _status(_req: web.Request) -> web.Response:
-        return web.json_response({"ok": True, **reporter.status()})
-
-    async def _open(req: web.Request) -> web.Response:
-        res = await asyncio.to_thread(reporter.list_open_issues, repo=req.query.get("repo", ""), limit=int(req.query.get("limit", "30")), force=req.query.get("force", "").lower() in ("1", "true"))
-        return web.json_response(res)
-
-    async def _preview(req: web.Request) -> web.Response:
-        body = await req.json()
-        ev = ReportEvent(category=str(body.get("category") or "backend"), error_type=str(body.get("error_type") or "Error"), message=str(body.get("message") or ""), stack_trace=str(body.get("stack_trace") or ""), context=dict(body.get("context") or {}))
-        return web.json_response({"ok": True, **reporter.build_draft(ev)})
-
-    async def _submit(req: web.Request) -> web.Response:
-        body = await req.json()
-        ev = ReportEvent(category=str(body.get("category") or "backend"), error_type=str(body.get("error_type") or "Error"), message=str(body.get("message") or ""), stack_trace=str(body.get("stack_trace") or ""), context=dict(body.get("context") or {}))
-        return web.json_response(await asyncio.to_thread(reporter.submit, ev, force_manual=bool(body.get("manual", True))))
-
-    async def _relay(req: web.Request) -> web.Response:
-        body = await req.json()
-        return web.json_response(await asyncio.to_thread(reporter.submit_raw, repo=str(body.get("repo") or reporter.settings.repo), title=str(body.get("title") or "Bug report"), body=str(body.get("body") or ""), labels=list(body.get("labels") or reporter.settings.labels), fingerprint=str(body.get("fingerprint") or ""), force_manual=True))
-
-    async def _dev_start(_req: web.Request) -> web.Response:
-        return web.json_response(await asyncio.to_thread(reporter.start_device_flow))
-
-    async def _dev_poll(req: web.Request) -> web.Response:
-        body = await req.json()
-        res = await asyncio.to_thread(reporter.poll_device_flow, str(body.get("device_code") or ""))
-        res.pop("access_token", None)
-        return web.json_response(res)
-
-    return [
-        ("GET", f"{clean}/status", _status),
-        ("GET", f"{clean}/open-issues", _open),
-        ("POST", f"{clean}/preview", _preview),
-        ("POST", f"{clean}/submit", _submit),
-        ("POST", f"{clean}/relay", _relay),
-        ("POST", f"{clean}/auth/device/start", _dev_start),
-        ("POST", f"{clean}/auth/device/poll", _dev_poll),
-    ]
+from .issue_reporter_routers import (  # noqa: E402, F401
+    make_aiohttp_issue_reporter_routes,
+    make_fastapi_issue_reporter_router,
+)

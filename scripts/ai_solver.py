@@ -257,7 +257,7 @@ def main() -> int:
                 "Missing target PR, Issue, or Failed Workflow Run.",
                 cause="Neither TARGET_NUMBER nor FAILED_RUN_ID was resolved from the trigger event.",
                 remediation=[
-                    "Trigger via `workflow_dispatch` with `target_number`, or apply the `ai:ready` label."
+                    "Trigger via `workflow_dispatch` with `target_number`, or apply the `status:ai-ready` label."
                 ],
                 repo=repo,
             ),
@@ -362,7 +362,7 @@ def _execute_solver(
             "OmniRoute provider/infrastructure unavailable",
             cause=f"{type(exc).__name__}: {exc} (model: `{model}`).",
             remediation=[
-                "Verify OmniRoute is reachable and re-trigger (`ai:ready` or `workflow_dispatch`)."
+                "Verify OmniRoute is reachable and re-trigger (`status:ai-ready` or `workflow_dispatch`)."
             ],
             repo=repo,
         )
@@ -390,7 +390,7 @@ def _execute_solver(
                 "Unresolved merge conflict markers remained",
                 cause="Git detected unmerged conflict markers after solver execution; merge was aborted safely.",
                 remediation=[
-                    "Rebase or merge the base branch manually and re-trigger `ai:ready`."
+                    "Rebase or merge the base branch manually and re-trigger `status:ai-ready`."
                 ],
                 repo=repo,
             ),

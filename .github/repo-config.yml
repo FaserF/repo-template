@@ -81,7 +81,7 @@ ai_solver:
   auto_triage: true
   auto_solve_labels:
     - bug
-    - "ai:ready"
+    - "status:ai-ready"
   interactive_commands: true
 
 # Opt-in GitHub Projects v2 Scrum Swarm Sync (default false for external users; auto-on when owner == FaserF)

@@ -48,6 +48,8 @@ from .ha_addon_discovery import (
     SupervisorDiscoveryClient,
     build_mcp_config,
     default_addon_hostname,
+    discover_agy_headless_addon,
+    discover_cevlon_scrum_addon,
 )
 from .hardware_probe import clear_hardware_metrics_cache, collect_hardware_metrics
 from .health_routes import (

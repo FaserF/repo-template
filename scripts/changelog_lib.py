@@ -202,6 +202,61 @@ def extract_resolved_issues(text: str) -> list[int]:
     return sorted({int(m) for m in matches})
 
 
+_INTERNAL_BLOCKED_PREFIXES = frozenset(
+    {
+        "UTF", "ISO", "SHA", "MD", "HTTP", "HTTPS", "TLS", "SSL", "AES", "RSA",
+        "CVE", "CWE", "RFC", "PEP", "PSR", "IEEE", "HDMI", "USB", "API", "SDK",
+        "CPU", "GPU", "RAM", "SSD", "NVME", "ARM", "WIN", "MAC", "IOS", "PR", "GH",
+    }
+)
+_INTERNAL_PAREN_RE = re.compile(
+    r"\s*\(\s*(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?|see|part\s+of)\s*:?\s+([A-Z]{2,6}-\d+)(?:\s*,\s*[A-Z]{2,6}-\d+)*\s*\)",
+    re.IGNORECASE,
+)
+_INTERNAL_BRACKET_RE = re.compile(r"\s*\[\s*([A-Z]{2,6}-\d+)\s*\]")
+_INTERNAL_KEY_RE = re.compile(r"(?<![A-Za-z0-9#/_-])([A-Z]{2,6}-\d+)(?![A-Za-z0-9_-])")
+
+
+def extract_internal_issue_refs(text: str) -> list[str]:
+    """Extract non-blocked internal Scrum keys (e.g. CEV-42, SEN-12) from commit text."""
+    out: list[str] = []
+    for m in _INTERNAL_KEY_RE.finditer(str(text or "")):
+        key = m.group(1)
+        prefix, num = key.split("-", 1)
+        if prefix in _INTERNAL_BLOCKED_PREFIXES or int(num) <= 0:
+            continue
+        if key not in out:
+            out.append(key)
+    return out
+
+
+def strip_internal_issue_refs(text: str) -> str:
+    """Remove internal Scrum keys from public GitHub release notes and CHANGELOG.md."""
+    out = str(text or "")
+    if not out:
+        return ""
+
+    def _allowed(k: str) -> bool:
+        p, n = k.split("-", 1)
+        return p not in _INTERNAL_BLOCKED_PREFIXES and int(n) > 0
+
+    out = _INTERNAL_PAREN_RE.sub(
+        lambda m: "" if all(_allowed(k) for k in re.findall(r"[A-Z]{2,6}-\d+", m.group(0))) else m.group(0),
+        out,
+    )
+    out = _INTERNAL_BRACKET_RE.sub(lambda m: "" if _allowed(m.group(1)) else m.group(0), out)
+    out = re.sub(
+        r"(?:^|\s)(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|refs?|see|part\s+of)\s*:?\s+([A-Z]{2,6}-\d+)(?=\s|$|[,.;:])",
+        lambda m: (" " if m.group(0).startswith(" ") else "") if _allowed(m.group(1)) else m.group(0),
+        out,
+        flags=re.IGNORECASE,
+    )
+    out = _INTERNAL_KEY_RE.sub(lambda m: "" if _allowed(m.group(1)) else m.group(0), out)
+    out = re.sub(r"[ \t]{2,}", " ", out)
+    out = re.sub(r"\s+([,.;:!?])", r"\1", out)
+    return out.strip()
+
+
 try:
     from scripts.github_api import GitHubScriptError, github_request
 except ImportError:

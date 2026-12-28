@@ -183,7 +183,7 @@ def escalate_to_hermes(
     webhook_url: str = "",
     webhook_secret: str = "",
 ) -> bool:
-    """Release Actions lease, apply `hermes:escalate` label, and notify Oracle Hermes."""
+    """Release Actions lease, apply `status:ai-blocked` label, and notify Oracle Hermes."""
     release_lease(repo, number, owner, token)
     if repo and number > 0 and token:
         try:
@@ -191,10 +191,10 @@ def escalate_to_hermes(
                 f"repos/{repo}/issues/{number}/labels",
                 token,
                 method="POST",
-                body={"labels": ["hermes:escalate"]},
+                body={"labels": ["status:ai-blocked"]},
             )
         except (urllib.error.URLError, OSError) as exc:
-            print(f"::warning::Could not add hermes:escalate label: {exc}")
+            print(f"::warning::Could not add status:ai-blocked label: {exc}")
     return emit_hermes_webhook(
         "hermes_escalation",
         {

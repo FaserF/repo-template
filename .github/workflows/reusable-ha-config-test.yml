@@ -334,7 +334,7 @@ jobs:
               `- **Ref:** \`${context.ref}\``,
               `- **Commit:** \`${context.sha}\``,
               "",
-              "Hermes AI Solver (`ai:ready`) should inspect the failed run logs, open a minimal fix PR, and let auto-merge apply it once both checks pass.",
+              "Hermes AI Solver (`status:ai-ready`) should inspect the failed run logs, open a minimal fix PR, and let auto-merge apply it once both checks pass.",
             ].join("\n");
 
             const { data: issues } = await github.rest.issues.listForRepo({
@@ -356,7 +356,7 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: existing.number,
-                labels: ["ai:ready"],
+                labels: ["status:ai-ready"],
               });
             } else {
               await github.rest.issues.create({
@@ -364,6 +364,6 @@ jobs:
                 repo: context.repo.repo,
                 title,
                 body,
-                labels: ["bug", "ha-beta-breaking", "ai:ready"],
+                labels: ["bug", "area:ha", "status:ai-ready"],
               });
             }

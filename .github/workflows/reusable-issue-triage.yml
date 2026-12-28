@@ -7,10 +7,6 @@ on:
         description: "Whether to auto-tag ready issues for Hermes AI Solver resolution"
         type: boolean
         default: true
-      auto_openhands:
-        description: "Deprecated alias for auto_ai_solver"
-        type: boolean
-        default: true
       runner:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
@@ -84,10 +80,9 @@ jobs:
           OMNIROUTE_API_KEY: ${{ secrets.OMNIROUTE_OPENHANDS_API_KEY || secrets.OMNIROUTE_API_KEY }}
           OMNIROUTE_BASE_URL: ${{ secrets.OMNIROUTE_BASE_URL }}
           INPUT_AUTO_AI_SOLVER: ${{ inputs.auto_ai_solver }}
-          INPUT_AUTO_OPENHANDS: ${{ inputs.auto_openhands }}
           INPUT_ISSUE_NUMBER: ${{ inputs.issue_number }}
           USED_APP_TOKEN: ${{ steps.app-token.outputs.token != '' }}
-          TPL_REF: ${{ inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
