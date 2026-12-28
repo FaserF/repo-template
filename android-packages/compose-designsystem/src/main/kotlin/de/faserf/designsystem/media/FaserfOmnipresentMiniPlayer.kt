@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
@@ -79,6 +80,11 @@ data class NowPlayingEnvelope(
     val streamUrl: String = "",
     val packageName: String = "",
     val canSwitchAudioVideo: Boolean = false,
+    val canSkipPrev: Boolean = false,
+    val canSkipNext: Boolean = false,
+    val isRetained: Boolean = false,
+    val canDismiss: Boolean = false,
+    val sessionFingerprint: String = "",
 ) {
     val isActive: Boolean get() = source != NowPlayingSource.NONE && title.isNotBlank()
 
@@ -126,9 +132,12 @@ fun FaserfOmnipresentMiniPlayer(
     onOpenPlayer: () -> Unit,
     onTogglePlayPause: () -> Unit,
     modifier: Modifier = Modifier,
+    onSkipPrevious: (() -> Unit)? = null,
     onSkipNext: (() -> Unit)? = null,
     onSwitchAudioVideo: (() -> Unit)? = null,
     onOpenQuickRemote: (() -> Unit)? = null,
+    onDismiss: (() -> Unit)? = null,
+    showQuickRemote: Boolean = false,
     artworkSlot: (@Composable () -> Unit)? = null,
 ) {
     AnimatedVisibility(
@@ -142,25 +151,29 @@ fun FaserfOmnipresentMiniPlayer(
                 envelope = envelope,
                 onOpenPlayer = onOpenPlayer,
                 onTogglePlayPause = onTogglePlayPause,
-                onOpenQuickRemote = onOpenQuickRemote,
+                onOpenQuickRemote = if (showQuickRemote) onOpenQuickRemote else null,
                 artworkSlot = artworkSlot,
             )
             MiniPlayerPresentation.PHONE_DOCK_ISLAND -> PhoneDockIslandPlayer(
                 envelope = envelope,
                 onOpenPlayer = onOpenPlayer,
                 onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
                 onSkipNext = onSkipNext,
                 onSwitchAudioVideo = onSwitchAudioVideo,
                 onOpenQuickRemote = onOpenQuickRemote,
+                onDismiss = onDismiss,
                 artworkSlot = artworkSlot,
             )
             MiniPlayerPresentation.OVERLAY_BAR -> OverlayBarPlayer(
                 envelope = envelope,
                 onOpenPlayer = onOpenPlayer,
                 onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
                 onSkipNext = onSkipNext,
                 onSwitchAudioVideo = onSwitchAudioVideo,
                 onOpenQuickRemote = onOpenQuickRemote,
+                onDismiss = onDismiss,
                 artworkSlot = artworkSlot,
             )
         }
@@ -255,9 +268,11 @@ private fun PhoneDockIslandPlayer(
     envelope: NowPlayingEnvelope,
     onOpenPlayer: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    onSkipPrevious: (() -> Unit)?,
     onSkipNext: (() -> Unit)?,
     onSwitchAudioVideo: (() -> Unit)?,
     onOpenQuickRemote: (() -> Unit)?,
+    onDismiss: (() -> Unit)?,
     artworkSlot: (@Composable () -> Unit)?,
 ) {
     val look = LocalFaserfEcosystemLook.current
@@ -334,6 +349,11 @@ private fun PhoneDockIslandPlayer(
                         Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = cs.onSurface, modifier = Modifier.size(18.dp))
                     }
                 }
+                if (onDismiss != null && envelope.canDismiss) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Dismiss", tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    }
+                }
             }
             if (envelope.durationMs > 0L) {
                 LinearProgressIndicator(
@@ -354,18 +374,22 @@ private fun OverlayBarPlayer(
     envelope: NowPlayingEnvelope,
     onOpenPlayer: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    onSkipPrevious: (() -> Unit)?,
     onSkipNext: (() -> Unit)?,
     onSwitchAudioVideo: (() -> Unit)?,
     onOpenQuickRemote: (() -> Unit)?,
+    onDismiss: (() -> Unit)?,
     artworkSlot: (@Composable () -> Unit)?,
 ) {
     PhoneDockIslandPlayer(
         envelope = envelope,
         onOpenPlayer = onOpenPlayer,
         onTogglePlayPause = onTogglePlayPause,
+        onSkipPrevious = onSkipPrevious,
         onSkipNext = onSkipNext,
         onSwitchAudioVideo = onSwitchAudioVideo,
         onOpenQuickRemote = onOpenQuickRemote,
+        onDismiss = onDismiss,
         artworkSlot = artworkSlot,
     )
 }

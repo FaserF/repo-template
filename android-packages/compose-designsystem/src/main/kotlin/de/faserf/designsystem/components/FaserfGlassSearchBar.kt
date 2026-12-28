@@ -101,48 +101,56 @@ fun FaserfGlassSearchBar(
         .clip(SearchPillShape)
         .background(bgColor, SearchPillShape)
         .border(width = 1.dp, color = borderColor, shape = SearchPillShape)
-        .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m }
         .padding(start = 16.dp, end = 6.dp)
 
     val innerContent: @Composable (innerTextField: (@Composable () -> Unit)?) -> Unit = { innerTextField ->
         Row(
             modifier = containerModifier,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            when {
-                isLoading -> Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accentColor)
-                }
-                leadingIcon != null -> leadingIcon()
-                else -> Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = null,
-                    tint = if (isFocused) accentColor else leadingTint,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart,
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(FaserfSearchBarHeight)
+                    .let { m -> if (onClick != null) m.clickable(onClick = onClick) else m },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (innerTextField == null) {
-                    BasicText(
-                        text = if (query.isEmpty()) placeholder else query,
-                        style = TextStyle(color = if (query.isEmpty()) placeholderColor else textColor, fontSize = 15.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                when {
+                    isLoading -> Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accentColor)
+                    }
+                    leadingIcon != null -> leadingIcon()
+                    else -> Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = if (isFocused) accentColor else leadingTint,
+                        modifier = Modifier.size(20.dp),
                     )
-                } else {
-                    if (query.isEmpty()) {
+                }
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (innerTextField == null) {
                         BasicText(
-                            text = placeholder,
-                            style = TextStyle(color = placeholderColor, fontSize = 15.sp),
+                            text = if (query.isEmpty()) placeholder else query,
+                            style = TextStyle(color = if (query.isEmpty()) placeholderColor else textColor, fontSize = 15.sp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    } else {
+                        if (query.isEmpty()) {
+                            BasicText(
+                                text = placeholder,
+                                style = TextStyle(color = placeholderColor, fontSize = 15.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        innerTextField()
                     }
-                    innerTextField()
                 }
             }
             trailingActions()
