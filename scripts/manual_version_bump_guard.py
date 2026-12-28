@@ -25,7 +25,7 @@ _SKIP_MARKERS = (
 _SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$")
 _YAML_VER_RE = re.compile(r'^(version:\s*)(["\']?)([^"\'\s#]+)(\2)', re.MULTILINE)
 _JSON_VER_RE = re.compile(r'("version"\s*:\s*")([^"]+)(")')
-_TOML_SEC_RE = re.compile(r"(?ms)(\[project\].*?^version\s*=\s*\")([^\"]+)(\")")
+_TOML_SEC_RE = re.compile(r"(?ms)(\[(?:project|workspace\.package|package)\].*?^version\s*=\s*\")([^\"]+)(\")")
 _CSPROJ_VER_RE = re.compile(r"(<Version>)([^<]+)(</Version>)")
 
 
@@ -76,7 +76,9 @@ def _is_version_file(rel_path: str) -> bool:
         return True
     if name == "config.yaml" and p.count("/") in (0, 1):
         return True
-    if name in ("pyproject.toml", "package.json", "pubspec.yaml") and "/" not in p:
+    if name in ("pyproject.toml", "package.json", "pubspec.yaml", "Cargo.toml", "app-identity.json") and "/" not in p:
+        return True
+    if name == "pyproject.toml" and p.startswith("packages/") and p.count("/") == 2:
         return True
     if p.endswith(".csproj"):
         return True
@@ -92,10 +94,10 @@ def extract_version(rel_path: str, content: str) -> str | None:
     if name in ("config.yaml", "pubspec.yaml"):
         m = _YAML_VER_RE.search(content)
         return m.group(3) if m else None
-    if name in ("manifest.json", "package.json"):
+    if name in ("manifest.json", "package.json", "app-identity.json"):
         m = _JSON_VER_RE.search(content)
         return m.group(2) if m else None
-    if name == "pyproject.toml":
+    if name in ("pyproject.toml", "Cargo.toml"):
         m = _TOML_SEC_RE.search(content)
         return m.group(2) if m else None
     if rel_path.endswith(".csproj"):
@@ -115,11 +117,11 @@ def replace_version(rel_path: str, content: str, old_ver: str, target_ver: str) 
             content,
             count=1,
         )
-    if name in ("manifest.json", "package.json"):
+    if name in ("manifest.json", "package.json", "app-identity.json"):
         return _JSON_VER_RE.sub(
             lambda m: f"{m.group(1)}{target_ver}{m.group(3)}", content, count=1
         )
-    if name == "pyproject.toml":
+    if name in ("pyproject.toml", "Cargo.toml"):
         return _TOML_SEC_RE.sub(
             lambda m: f"{m.group(1)}{target_ver}{m.group(3)}", content, count=1
         )

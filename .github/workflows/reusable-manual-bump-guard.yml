@@ -10,7 +10,7 @@ on:
       template_ref:
         description: "Pinned FaserF/repo-template ref"
         type: string
-        default: "v11"
+        default: "v12"
 
 permissions:
   contents: write
@@ -31,6 +31,8 @@ jobs:
       !contains(github.event.head_commit.message, 'release(') &&
       !contains(github.event.head_commit.message, 'chore(release):') &&
       !contains(github.event.head_commit.message, 'chore(version):') &&
+      !contains(github.event.head_commit.message, 'chore(dev):') &&
+      !contains(github.event.head_commit.message, '[release-bot]') &&
       !contains(github.event.head_commit.message, '[skip-version-guard]')
     timeout-minutes: 5
     runs-on: ${{ (github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest' }}
@@ -68,7 +70,7 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
           HEAD_MSG: ${{ github.event.head_commit.message }}
-          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v11' }}
+          TPL_REF: ${{ github.repository == 'FaserF/repo-template' && github.sha || inputs.template_ref || 'v12' }}
         run: |
           SCRIPT="scripts/manual_version_bump_guard.py"
           if [ ! -f "$SCRIPT" ]; then
@@ -101,6 +103,10 @@ jobs:
               subprocess.check_call(["git", "add", "--", *files])
           PY
 
+          if git diff --staged --quiet; then
+            echo "No reverted version files staged; skipping commit and dispatch."
+            exit 0
+          fi
           git commit -m "chore(version): downgrade manual bump before automated release [skip ci] [skip-version-guard]"
           git push origin "HEAD:${REF_NAME}"
 

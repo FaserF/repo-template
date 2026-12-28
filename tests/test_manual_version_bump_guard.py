@@ -65,6 +65,22 @@ def test_extract_and_replace_versions() -> None:
         "pyproject.toml", pyproj, "1.3.0", "1.2.0"
     )
 
+    cargo = '[package]\nname = "demo"\nversion = "0.2.0"\n'
+    assert guard._is_version_file("Cargo.toml") is True
+    assert guard.extract_version("Cargo.toml", cargo) == "0.2.0"
+    assert 'version = "0.1.9"' in guard.replace_version(
+        "Cargo.toml", cargo, "0.2.0", "0.1.9"
+    )
+
+    app_id = '{"name": "demo", "version": "3.1.0"}'
+    assert guard._is_version_file("app-identity.json") is True
+    assert guard.extract_version("app-identity.json", app_id) == "3.1.0"
+    assert '"version": "3.0.0"' in guard.replace_version(
+        "app-identity.json", app_id, "3.1.0", "3.0.0"
+    )
+
+    assert guard._is_version_file("packages/core/pyproject.toml") is True
+
 
 def test_detect_and_revert_repo_minor_bump(tmp_path: Path) -> None:
     repo = _init_repo(tmp_path)
