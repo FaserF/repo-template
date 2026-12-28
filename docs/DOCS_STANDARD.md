@@ -62,6 +62,14 @@ Repositories hosting Plugin Standard `v2.1` bundles (`plugins/`, legacy `v1.0`/`
 - **No placeholders or legacy names:** Reject `TODO`, `TBD`, unresolved `{{...}}` tokens, and retired brand names (`Smart Home Launcher` / `SmartHome Launcher`).
 - **Deterministic Catalog:** Generate `docs/reference/plugins-catalog.md` directly from `plugins/repository.json` and `config.yaml` via `scripts/generate_plugins_catalog.py` (zero timestamps; verify with `--check` in CI).
 
+## 🔗 Companion Add-on ↔ Integration Cross-Linking
+
+When a Home Assistant App (Add-on) pairs with a HACS integration (or CI test target), keep links synchronized from a single declarative `docs/companion_pairs.yml` manifest:
+
+- Generate a dedicated overview matrix (`docs/companion-matrix.md`) linked from `docs/index.md`.
+- Inject compact marker-delimited `<!-- companion:start --> ... <!-- companion:end -->` callout blocks into each paired add-on's `DOCS.md`, `README.md`, and `docs/addons/<slug>.md` (and mirror back from the integration's docs).
+- Copy-ready templates and manifest schema live in [`docs/references/companion-pairing-callout.md`](references/companion-pairing-callout.md).
+
 ## 🚦 Automated CI Rules
 
 `scripts/check_docs_quality.py` runs as a blocking check in CI:
