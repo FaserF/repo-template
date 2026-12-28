@@ -168,7 +168,7 @@ def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = 
     if int(session.get("consecutive_no_progress") or 0) >= int(session.get("stagnation_limit") or 3):
         stop_autopilot(root, reason="stagnation_circuit_breaker")
         return {"ok": True, "action": "stop", "reason": "stagnation_circuit_breaker"}
-    qenv = quota_env if quota_env is not None else evaluate_quota_envelope(mode=str(session.get("mode") or "full"), burn_floor_pct=float(session.get("burn_floor_pct") or 1.0))
+    qenv = quota_env if quota_env is not None else evaluate_quota_envelope(mode=str(session.get("mode") or "full"), burn_floor_pct=float(session.get("burn_floor_pct") or 1.0), fallback_quota=session.get("last_quota"))
     session["last_quota"] = qenv
     if qenv.get("recommended_action") == "drain_complete":
         stop_autopilot(root, reason="quota_burn_floor_reached")

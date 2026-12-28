@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -48,57 +49,62 @@ def _matches_focus_area(files: list[str], text: str, focus_areas: list[str]) -> 
     return any(area in blob for area in focus_areas)
 
 
+_SKIP_DIR_NAMES = frozenset(seg.rstrip("/") for seg in _SKIP_PATH_SEGMENTS) | frozenset({"tests", "__tests__"})
+
+
 def scan_security_guidance(repo_root: Path, focus_areas: list[str] | None = None, *, limit: int = 8) -> list[dict[str, Any]]:
-    """Lightweight static check for common dangerous APIs (skips tests/comments)."""
+    """Lightweight static check for common dangerous APIs (prunes skipped dirs up front)."""
     hits: list[str] = []
     areas = [a.lower() for a in (focus_areas or []) if a]
     checked = 0
-    for fpath in repo_root.rglob("*"):
-        if not fpath.is_file() or fpath.suffix.lower() not in _SCAN_EXTS:
-            continue
-        if fpath.name in _SELF_SCANNER_SKIP:
-            continue
-        rel = fpath.relative_to(repo_root).as_posix()
-        if any(seg in rel for seg in _SKIP_PATH_SEGMENTS):
-            continue
-        if "test" in fpath.name.lower() or "/tests/" in rel or "/__tests__/" in rel:
-            continue
-        if areas and not any(a in rel.lower() for a in areas):
-            continue
-        checked += 1
+    for dirpath, dirnames, filenames in os.walk(repo_root):
+        dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIR_NAMES)
+        dp = Path(dirpath)
+        for fname in sorted(filenames):
+            fpath = dp / fname
+            if fpath.suffix.lower() not in _SCAN_EXTS or fname in _SELF_SCANNER_SKIP:
+                continue
+            if "test" in fname.lower():
+                continue
+            rel = fpath.relative_to(repo_root).as_posix()
+            if areas and not any(a in rel.lower() for a in areas):
+                continue
+            checked += 1
+            if checked > 400:
+                break
+            try:
+                text = fpath.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            in_py_doc = False
+            for idx, line in enumerate(text.splitlines(), start=1):
+                stripped = line.lstrip()
+                if fpath.suffix.lower() == ".py":
+                    tc = stripped.count('"""') + stripped.count("'''")
+                    if tc % 2 == 1:
+                        in_py_doc = not in_py_doc
+                        continue
+                    if in_py_doc or (tc >= 2 and stripped.startswith(('"""', "'''"))):
+                        continue
+                if stripped.startswith(("#", "//", "*")):
+                    continue
+                for tag, rx in _SEC_GUIDANCE_PATTERNS:
+                    if rx.search(line):
+                        hits.append(f"{rel}:{idx} [{tag}]")
+                        if len(hits) >= limit:
+                            return [{
+                                "id": "scan:security_guidance",
+                                "source": "static_scan",
+                                "domain": "security",
+                                "priority": "P1",
+                                "title": f"Review unsafe API usage (security-guidance: {len(hits)} finding(s))",
+                                "description": "; ".join(hits[:5]),
+                                "files": list(dict.fromkeys(h.split(":", 1)[0] for h in hits))[:6],
+                                "estimated_files": max(1, min(len(hits), 4)),
+                                "in_flight": False,
+                            }]
         if checked > 400:
             break
-        try:
-            text = fpath.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            continue
-        in_py_doc = False
-        for idx, line in enumerate(text.splitlines(), start=1):
-            stripped = line.lstrip()
-            if fpath.suffix.lower() == ".py":
-                tc = stripped.count('"""') + stripped.count("'''")
-                if tc % 2 == 1:
-                    in_py_doc = not in_py_doc
-                    continue
-                if in_py_doc or (tc >= 2 and stripped.startswith(('"""', "'''"))):
-                    continue
-            if stripped.startswith(("#", "//", "*")):
-                continue
-            for tag, rx in _SEC_GUIDANCE_PATTERNS:
-                if rx.search(line):
-                    hits.append(f"{rel}:{idx} [{tag}]")
-                    if len(hits) >= limit:
-                        return [{
-                            "id": "scan:security_guidance",
-                            "source": "static_scan",
-                            "domain": "security",
-                            "priority": "P1",
-                            "title": f"Review unsafe API usage (security-guidance: {len(hits)} finding(s))",
-                            "description": "; ".join(hits[:5]),
-                            "files": list(dict.fromkeys(h.split(":", 1)[0] for h in hits))[:6],
-                            "estimated_files": max(1, min(len(hits), 4)),
-                            "in_flight": False,
-                        }]
     if not hits:
         return []
     return [{

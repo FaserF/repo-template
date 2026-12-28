@@ -162,7 +162,7 @@ def test_pre_invocation_and_stop_hooks(tmp_path: Path) -> None:
         patch("autopilot_hooks.load_autopilot_session", return_value={"status": "active", "session_id": "ap_1", "max_turn_waves": 2, "repo_name": "Cevlon"}),
         patch("autopilot_hooks.next_autopilot_wave", return_value={"action": "execute_wave", "wave": {"wave_number": 2, "candidate": {"domain": "security", "priority": "P1", "title": "Pin action"}, "sanity": {"complexity_tier": "small", "sanity_score": 0.92}, "delivery_mode": "direct_main", "execution_backend": "subagent", "max_files": 2}, "quota": {"remaining_pct": 40, "band": "full_throttle"}}),
     ):
-        cont = autopilot_hooks.evaluate_autopilot_stop_continuation({"cwd": str(tmp_path), "executionNum": 0}, suite_cfg={"modules": {"autopilot": {"enabled": True}}})
+        cont = autopilot_hooks.evaluate_autopilot_stop_continuation({"cwd": str(tmp_path), "executionNum": 0}, suite_cfg={"modules": {"autopilot": {"enabled": True}}}, live_discovery=True)
         assert cont is not None and cont["decision"] == "continue" and "WAVE #2" in cont["reason"]
 
 
@@ -310,7 +310,7 @@ def test_resolve_gh_binary_and_skip_disabled_and_pivot_continue(tmp_path: Path, 
         patch("autopilot_hooks.load_autopilot_session", return_value={"status": "active", "session_id": "ap_piv", "max_turn_waves": 25, "deadline_ts": future_ts, "consecutive_no_progress": 0, "stagnation_limit": 3, "repo_name": "repo-template"}),
         patch("autopilot_hooks.next_autopilot_wave", return_value={"action": "idle_wait", "reason": "below_min_duration_no_candidates"}),
     ):
-        cont = autopilot_hooks.evaluate_autopilot_stop_continuation({"cwd": str(tmp_path), "executionNum": 2}, suite_cfg={"modules": {"autopilot": {"enabled": True}}})
+        cont = autopilot_hooks.evaluate_autopilot_stop_continuation({"cwd": str(tmp_path), "executionNum": 2}, suite_cfg={"modules": {"autopilot": {"enabled": True}}}, live_discovery=True)
         assert cont is not None and cont["decision"] == "continue"
         assert "AUTOPILOT PIVOT" in cont["reason"]
         assert "grill-me" in cont["reason"]
@@ -338,3 +338,69 @@ def test_no_session_wipe_and_zero_wave_score_and_compact_skip(tmp_path: Path) ->
         mock_run.return_value = type("CP", (), {"returncode": 0, "stdout": "No conversations to compact.\nSkipping 1 conversation(s) modified in the last 10m0s.\n", "stderr": ""})()
         cres = autopilot_compact._run_cli_compact("conv-9", dry_run=False)
         assert cres["ok"] is True and cres["skipped"] is True and cres["skip_reason"] == "recently_modified"
+
+
+def test_fast_stop_hook_area_csv_quota_fallback_and_cli_session_guard(tmp_path: Path) -> None:
+    import time
+
+    import autopilot_quota
+
+    # 1. Comma-separated area: lists must parse ALL areas into focus_areas
+    parsed = autopilot_config.parse_autopilot_args("/autopilot 2h area:packages/faserf-agy-suite,packages/faserf-scrum-core Modernize code")
+    assert parsed["focus_areas"] == ["packages/faserf-agy-suite", "packages/faserf-scrum-core"]
+    assert "packages/faserf-scrum-core" not in parsed["custom_instructions"]
+
+    # 2. Fast-path Stop hook must NOT call next_autopilot_wave (zero network timeout risk)
+    future_ts = int(time.time()) + 3600
+    (tmp_path / ".git").mkdir()
+    base_sess = {
+        "status": "active",
+        "session_id": "ap_fast",
+        "max_turn_waves": 25,
+        "deadline_ts": future_ts,
+        "consecutive_no_progress": 0,
+        "stagnation_limit": 3,
+        "repo_name": "repo-template",
+        "focus_areas": ["packages/faserf-agy-suite"],
+        "last_quota": {"remaining_pct": 88.5, "band": "full_throttle"},
+    }
+    with (
+        patch("autopilot_hooks.load_autopilot_session", return_value=base_sess),
+        patch("autopilot_hooks.next_autopilot_wave") as mock_next,
+    ):
+        cont = autopilot_hooks.evaluate_autopilot_stop_continuation(
+            {"cwd": str(tmp_path), "executionNum": 1},
+            suite_cfg={"modules": {"autopilot": {"enabled": True}}},
+        )
+        assert cont is not None and cont["decision"] == "continue"
+        assert "AUTOPILOT CONTINUE" in cont["reason"]
+        assert "88.5%" in cont["reason"]
+        mock_next.assert_not_called()
+
+    # 3. Cached quota fallback preserves remaining_pct when live sources return None
+    qenv = autopilot_quota.evaluate_quota_envelope(
+        mode="full",
+        fleet_summary={},
+        local_overview={"lowest_active_pct": None, "best_available_pct": None, "accounts": []},
+        fallback_quota={"remaining_pct": 91.2, "quota_exhausted": False, "active_account": "user@example.com"},
+    )
+    assert qenv["source"] == "cached_fallback"
+    assert qenv["remaining_pct"] == 91.2
+    assert qenv["band"] == "full_throttle"
+
+    # 4. CLI-started session (empty conversation_id) must NOT be wiped; backfill conversation_id instead
+    cli_sess = {"status": "active", "session_id": "ap_cli", "conversation_id": ""}
+    with (
+        patch("autopilot_hooks.load_autopilot_session", return_value=cli_sess),
+        patch("autopilot_hooks._save_session") as mock_save,
+        patch("autopilot_hooks.start_autopilot") as mock_start,
+    ):
+        res = autopilot_hooks.handle_pre_invocation_autopilot(
+            "/autopilot 2h bugs",
+            {"cwd": str(tmp_path), "conversationId": "conv-42"},
+            {"modules": {"autopilot": {"enabled": True}}},
+        )
+        assert res is None
+        assert cli_sess["conversation_id"] == "conv-42"
+        mock_save.assert_called_once()
+        mock_start.assert_not_called()

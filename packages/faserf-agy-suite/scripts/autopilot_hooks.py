@@ -11,6 +11,7 @@ from typing import Any
 from autopilot_compact import spawn_idle_compact
 from autopilot_config import is_autopilot_prompt, merged_autopilot_config
 from autopilot_engine import (
+    _save_session,
     get_autopilot_status,
     load_autopilot_session,
     next_autopilot_wave,
@@ -19,7 +20,6 @@ from autopilot_engine import (
     stop_autopilot,
     write_quotanap_handoff,
 )
-from autopilot_git_ci import resolve_gh_binary
 
 logger = logging.getLogger("faserf_agy_suite.autopilot_hooks")
 
@@ -34,13 +34,12 @@ def _format_wave_directive(wave: dict[str, Any], session: dict[str, Any], quota:
     sanity = wave.get("sanity") or {}
     focus = session.get("focus_areas") or []
     focus_line = f"- **Focus Areas:** `{', '.join(focus)}` (deep modernization + feature expansion)\n" if focus else ""
-    gh_bin = resolve_gh_binary()
     now = int(time.time())
     rem_min = max(0, round((int(session.get("deadline_ts") or now) - now) / 60.0))
     return (
         f"[AUTOPILOT WAVE #{wave.get('wave_number')} · {session.get('mode', 'full')} · "
         f"quota={quota.get('remaining_pct')}% ({quota.get('band')}) · {rem_min}m remaining]\n"
-        f"- **Session:** `{session.get('session_id')}` (ZERO user questions; NO ask_question during waves; use `{gh_bin}` for GitHub CLI — NOT a shadowing plugin shim)\n"
+        f"- **Session:** `{session.get('session_id')}` (ZERO user questions; NO ask_question during waves; use `gh` CLI or GitHub MCP for remote PR/CI checks)\n"
         f"{focus_line}"
         f"- **Domain:** `{cand.get('domain')}` | **Priority:** `{cand.get('priority')}` | "
         f"**Complexity:** `{sanity.get('complexity_tier')}` | **Sanity Score:** `{sanity.get('sanity_score')}`\n"
@@ -81,9 +80,17 @@ def handle_pre_invocation_autopilot(
 
     # Guard against PreInvocation re-reading the same /autopilot USER_INPUT from transcript on every turn/continuation.
     existing = load_autopilot_session(cwd)
-    if existing and existing.get("status") == "active" and (not conv_id or existing.get("conversation_id") == conv_id):
-        if " resume" not in low:
-            return None
+    if existing and existing.get("status") == "active":
+        ex_conv = str(existing.get("conversation_id") or "").strip()
+        if not conv_id or not ex_conv or ex_conv == conv_id:
+            if conv_id and not ex_conv:
+                existing["conversation_id"] = conv_id
+                try:
+                    _save_session(cwd, existing)
+                except OSError as exc:
+                    logger.debug("Conversation ID backfill skipped: %s", exc)
+            if " resume" not in low:
+                return None
 
     started = start_autopilot(cwd, prompt, conversation_id=conv_id)
     if not started.get("ok"):
@@ -105,8 +112,9 @@ def evaluate_autopilot_stop_continuation(
     payload: dict[str, Any],
     *,
     suite_cfg: dict[str, Any],
+    live_discovery: bool = False,
 ) -> dict[str, Any] | None:
-    """Continue active /autopilot waves cleanly on Stop hook (or handoff + auto-compact)."""
+    """Continue active /autopilot waves cleanly on Stop hook (fast-path local, zero network timeout risk)."""
     if payload.get("isSubagent") or payload.get("subagent") or payload.get("parentConversationId"):
         return None
     ap_cfg = merged_autopilot_config(suite_cfg)
@@ -133,20 +141,53 @@ def evaluate_autopilot_stop_continuation(
             spawn_continuation_bridge(cwd, session)
         return None
 
+    now = int(time.time())
+    deadline = int(session.get("deadline_ts") or 0)
+    stagnation = int(session.get("consecutive_no_progress") or 0)
+    stag_limit = int(session.get("stagnation_limit") or 3)
+    if stagnation >= stag_limit:
+        stop_autopilot(cwd, reason="stagnation_circuit_breaker")
+        return None
+    if deadline and now >= deadline and not session.get("adaptive_extend"):
+        stop_autopilot(cwd, reason="duration_complete")
+        return None
+
+    cached_quota = session.get("last_quota") if isinstance(session.get("last_quota"), dict) else {}
+    rem_pct = cached_quota.get("remaining_pct")
+    floor_pct = float(session.get("burn_floor_pct") or 1.0)
+    if session.get("mode") == "drain" and isinstance(rem_pct, (int, float)) and float(rem_pct) <= floor_pct:
+        stop_autopilot(cwd, reason="quota_burn_floor_reached")
+        return None
+
+    if not live_discovery:
+        active_wave = session.get("active_wave") if isinstance(session.get("active_wave"), dict) else None
+        if active_wave:
+            return {"decision": "continue", "reason": _format_wave_directive(active_wave, session, cached_quota)}
+        rem_min = max(1, round((deadline - now) / 60.0)) if deadline else 0
+        focus = session.get("focus_areas") or []
+        focus_txt = f" Focus: `{', '.join(focus)}`." if focus else ""
+        return {
+            "decision": "continue",
+            "reason": (
+                f"[AUTOPILOT CONTINUE · {session.get('session_id')} · {rem_min}m remaining · "
+                f"quota={rem_pct}% ({cached_quota.get('band') or 'cached'})]{focus_txt} "
+                f"Run `suite_autopilot_next` (or `python3 ~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py autopilot next --cwd \"{cwd}\"`) "
+                f"to pick the next high-ROI wave, execute it (isolated worktree if tree is dirty), verify, commit & push, and record with `complete-wave`. "
+                f"ONLY stop early if genuinely ZERO high-ROI work remains after pushing everything cleanly — then call `autopilot stop --reason no_roi_candidates_remaining` and offer `/grill-me`."
+            ),
+        }
+
     nw = next_autopilot_wave(cwd)
     if nw.get("action") == "execute_wave" and nw.get("wave"):
         return {"decision": "continue", "reason": _format_wave_directive(nw["wave"], session, nw.get("quota") or {})}
-    now = int(time.time())
-    deadline = int(session.get("deadline_ts") or 0)
-    if nw.get("action") in ("idle_wait", "skip") and (now < deadline) and int(session.get("consecutive_no_progress") or 0) < int(session.get("stagnation_limit") or 3):
+    if nw.get("action") in ("idle_wait", "skip") and (now < deadline) and stagnation < stag_limit:
         rem_min = max(1, round((deadline - now) / 60.0))
-        gh_bin = resolve_gh_binary()
         return {
             "decision": "continue",
             "reason": (
                 f"[AUTOPILOT PIVOT · {rem_min}m remaining · reason={nw.get('reason')}] "
                 f"Do NOT idle or stop yet — think outside the box and find the next high-ROI improvement (edge-case bugs, security hardening, test coverage gaps, perf/DRY refactors, UX/a11y polish, or docs drift). "
-                f"Use `{gh_bin}` for GitHub CLI and isolated worktrees if the working tree has unrelated dirty files. "
+                f"Use `gh` CLI or GitHub MCP and isolated worktrees if the working tree has unrelated dirty files. "
                 f"If genuinely ZERO high-ROI work remains, commit & push everything, call `suite_cli.py autopilot stop --reason no_roi_candidates_remaining`, report results, and offer `/grill-me`."
             ),
         }

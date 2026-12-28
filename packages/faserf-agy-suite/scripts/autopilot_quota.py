@@ -27,11 +27,11 @@ def _parse_mcp_json(raw_result: Any) -> dict[str, Any]:
     return {}
 
 
-def _fetch_fleet_quota_summary() -> dict[str, Any]:
+def _fetch_fleet_quota_summary(timeout_s: float = 5.0) -> dict[str, Any]:
     try:
         from mcphub_proxy import call_mcphub_tool
 
-        res = call_mcphub_tool("agy-fleet-agy_fleet_quota_summary", {}, timeout_s=8)
+        res = call_mcphub_tool("agy-fleet-agy_fleet_quota_summary", {}, timeout_s=int(max(1.0, timeout_s)))
         if res.get("ok"):
             return _parse_mcp_json(res.get("result"))
     except (OSError, ValueError, RuntimeError) as exc:
@@ -127,12 +127,14 @@ def evaluate_quota_envelope(
     self_node: str = "",
     fleet_summary: dict[str, Any] | None = None,
     local_overview: dict[str, Any] | None = None,
+    fallback_quota: dict[str, Any] | None = None,
+    timeout_s: float = 5.0,
 ) -> dict[str, Any]:
     """Evaluate active Ultra quota envelope across local cache + MCPHub agy-fleet."""
     topo = detect_local_topology()
     node = self_node or str(topo.get("self_node") or topo.get("node") or "")
-    fleet = fleet_summary if fleet_summary is not None else _fetch_fleet_quota_summary()
-    local = local_overview if local_overview is not None else collect_quota_overview(timeout=4.0)
+    fleet = fleet_summary if fleet_summary is not None else _fetch_fleet_quota_summary(timeout_s=timeout_s)
+    local = local_overview if local_overview is not None else collect_quota_overview(timeout=min(4.0, timeout_s))
 
     active_acct, ready_accounts = _extract_active_node_info(fleet, node) if fleet else (None, [])
     if active_acct is not None:
@@ -148,6 +150,16 @@ def evaluate_quota_envelope(
         for a in local.get("accounts") or []:
             if isinstance(a, dict) and not a.get("tos_blocked") and float(a.get("effective_pct") or 0.0) > 1.0:
                 ready_accounts.append({"email": str(a["email"]), "remaining_pct": float(a["effective_pct"]), "tos_healthy": True, "quota_exhausted": False})
+        if rem_pct is None and isinstance(fallback_quota, dict) and fallback_quota.get("remaining_pct") is not None:
+            rem_pct = float(fallback_quota["remaining_pct"])
+            exhausted = bool(fallback_quota.get("quota_exhausted", False))
+            reset_iso = fallback_quota.get("reset_5h_iso")
+            reset_min = fallback_quota.get("reset_5h_minutes")
+            plan_tier = fallback_quota.get("plan_tier")
+            active_email = str(fallback_quota.get("active_account") or "")
+            source = "cached_fallback"
+            if not ready_accounts and isinstance(fallback_quota.get("ready_accounts"), list):
+                ready_accounts = list(fallback_quota["ready_accounts"])
 
     policy = classify_quota_band(rem_pct, mode=mode, burn_floor_pct=burn_floor_pct, quota_exhausted=exhausted)
     return {
