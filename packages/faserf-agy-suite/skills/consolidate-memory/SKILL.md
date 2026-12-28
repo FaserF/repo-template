@@ -10,10 +10,12 @@ Run periodically after major milestones so future sessions orient fast with mini
 ## Steps
 
 1. **Inspect local project & backlog state:**
+
    ```bash
    python3 ~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py project status --cwd .
    python3 ~/.gemini/config/plugins/faserf-agy-suite/scripts/suite_cli.py project backlog-list --cwd .
    ```
+
    - Close completed items (`project backlog-done <id>`), merge duplicates, and refresh the project brief if `stale_count > 0` (`project mark-fresh`).
 2. **Audit vector memory entries (when pgvector is configured):**
    - Query recurring topics via `agy-vector-query "<topic>"`.
