@@ -40,11 +40,19 @@ function readBaseVersion(relPkgPath, ref) {
   }
 }
 
+function gitDiff(extraArgs, effectiveBase, pathspec) {
+  try {
+    return git(["diff", ...extraArgs, `${effectiveBase}...HEAD`, "--", pathspec]);
+  } catch {
+    return git(["diff", ...extraArgs, effectiveBase, "HEAD", "--", pathspec]);
+  }
+}
+
 function isVersionOnlyTokenHeaderSync(relFile, effectiveBase) {
   if (!relFile.endsWith("/src/tokens.generated.ts")) return false;
   let patch = "";
   try {
-    patch = git(["diff", "-U0", `${effectiveBase}...HEAD`, "--", relFile]);
+    patch = gitDiff(["-U0"], effectiveBase, relFile);
   } catch {
     return false;
   }
