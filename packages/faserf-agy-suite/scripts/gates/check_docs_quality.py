@@ -204,7 +204,7 @@ def _check_prose_lines(
     seen_first_h2 = False
     in_support_section = False
     for idx, (clean, raw, ignored) in enumerate(
-        zip(clean_lines, raw_lines, ignore_flags), start=1
+        zip(clean_lines, raw_lines, ignore_flags, strict=True), start=1
     ):
         if ignored:
             continue
@@ -273,7 +273,7 @@ def _check_badges_and_links(
 ) -> list[Violation]:
     violations: list[Violation] = []
     in_fence = False
-    for idx, (raw, ignored) in enumerate(zip(raw_lines, ignore_flags), start=1):
+    for idx, (raw, ignored) in enumerate(zip(raw_lines, ignore_flags, strict=True), start=1):
         if _FENCE_RE.match(raw):
             in_fence = not in_fence
             continue
