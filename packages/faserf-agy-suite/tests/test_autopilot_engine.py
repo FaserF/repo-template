@@ -329,6 +329,15 @@ def test_no_session_wipe_and_zero_wave_score_and_compact_skip(tmp_path: Path) ->
         assert res is None
         mock_start.assert_not_called()
 
+    # Stopped session with same conversation_id + command must NOT auto-restart on re-read USER_INPUT
+    with (
+        patch("autopilot_hooks.load_autopilot_session", return_value={"status": "stopped", "session_id": "ap_done", "conversation_id": "conv-9", "command": "/autopilot"}),
+        patch("autopilot_hooks.start_autopilot") as mock_start,
+    ):
+        res_stopped = autopilot_hooks.handle_pre_invocation_autopilot("/autopilot", {"cwd": str(tmp_path), "conversationId": "conv-9"}, {"modules": {"autopilot": {"enabled": True}}})
+        assert res_stopped is None
+        mock_start.assert_not_called()
+
     # Zero waves must NOT score 100/100 (A)
     stats0 = autopilot_telemetry.compute_autopilot_stats([{"category": "autopilot", "action": "session_start", "ok": True, "status": "ok"}])
     assert stats0["efficiency_score"] == 0 and stats0["grade"] == "N/A"

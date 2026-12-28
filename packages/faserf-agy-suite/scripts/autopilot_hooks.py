@@ -115,6 +115,12 @@ def handle_pre_invocation_autopilot(
 
     # Guard against PreInvocation re-reading the same /autopilot USER_INPUT from transcript on every turn/continuation.
     existing = load_autopilot_session(cwd)
+    if existing and conv_id:
+        ex_conv = str(existing.get("conversation_id") or "").strip()
+        ex_status = str(existing.get("status") or "").strip()
+        if ex_conv == conv_id and ex_status in ("stopped", "completed") and spec["action"] == "start":
+            if str(existing.get("command") or "").strip() == str(prompt or "").strip():
+                return None
     if existing and existing.get("status") == "active":
         ex_conv = str(existing.get("conversation_id") or "").strip()
         if not conv_id or not ex_conv or ex_conv == conv_id:
