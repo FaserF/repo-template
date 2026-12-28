@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-__version__ = "12.3.0"
+__version__ = "12.4.2"
 
 
 def get_latest_ha_version() -> str:

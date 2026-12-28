@@ -7,7 +7,7 @@ import json
 import re
 from pathlib import Path
 
-__version__ = "12.3.0"
+__version__ = "12.4.2"
 
 
 def find_manifest() -> str | None:

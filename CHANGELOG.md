@@ -1,5 +1,74 @@
 # Changelog
 
+## 12.4.2 (2026-12-28)
+
+> [!CAUTION]
+> **This release contains breaking changes. Please review before updating.**
+>
+> - ****update-core:** Replace flat source keys with hierarchical SourceSpec registry** ([266d17f6](https://github.com/FaserF/repo-template/commit/266d17f6))
+
+### ✨ New Features
+
+- **designsystem,addon-ui:** Centralize two-stage iOS-style scroll-fading bottom bars ([b8fef759](https://github.com/FaserF/repo-template/commit/b8fef759))
+- **renovate,release:** Default to floating major tags and major-only FaserF Renovate updates ([b3583345](https://github.com/FaserF/repo-template/commit/b3583345))
+- **android:** Swipeable update sheet, structured changelog stats, TV top bar, voice search, Jellyfin 12.4 auth & fuzzy synonyms ([74f4fcbd](https://github.com/FaserF/repo-template/commit/74f4fcbd))
+- **changelog:** Add --since/--until, --user-facing, BREAKING CHANGE, and --output/--prepend ([a41fac77](https://github.com/FaserF/repo-template/commit/a41fac77))
+- **ha:** Centralize local/edge/stable add-on discovery, ECO001 code scan, and duplicate tooltip check ([33476318](https://github.com/FaserF/repo-template/commit/33476318))
+- **ha-mcp:** Enforce canonical mcp_core/mcp_server_base vendoring and sync helper ([43915f80](https://github.com/FaserF/repo-template/commit/43915f80))
+- **scrum:** Add sentinel dispatch guards, project-sync workflow, and faserf-agy-suite Scrum bridge ([e69544f9](https://github.com/FaserF/repo-template/commit/e69544f9))
+- **update-core:** Replace flat source keys with hierarchical SourceSpec registry ([266d17f6](https://github.com/FaserF/repo-template/commit/266d17f6))
+- **ha-templates:** Add device_identity, RouterPeerBridge, auto-naming, and addon lifecycle helpers ([b978b6f9](https://github.com/FaserF/repo-template/commit/b978b6f9))
+- **update-core:** Add webhook SSoT spec, zero-API cache ingest, and stale-fallback helpers ([d4761b2a](https://github.com/FaserF/repo-template/commit/d4761b2a))
+- **agy-suite:** Gate account_switched Telegram webhook cards to urgent/last-account ([80c6d1b5](https://github.com/FaserF/repo-template/commit/80c6d1b5))
+- **faserf-ctl:** Add --target cevlon Companion HTTP transport ([f0e16363](https://github.com/FaserF/repo-template/commit/f0e16363))
+- Switch launcher MCP client, smart catalog, and virtual-android seeding to cevlon ([6d1c0004](https://github.com/FaserF/repo-template/commit/6d1c0004))
+- Centralize smarthome-launcher MCP client, smart catalog, and optimizer ([dbc7ba58](https://github.com/FaserF/repo-template/commit/dbc7ba58))
+- **updater-core:** Add CustomSourceType.PLAY and deduplicate Aurora lookup ([9207e95b](https://github.com/FaserF/repo-template/commit/9207e95b))
+- **update-core:** Add system_updates labels/advisory/changelog and github_release_sync fallback ([8cf55836](https://github.com/FaserF/repo-template/commit/8cf55836))
+- **check:** Flag manual update boilerplate in update release_notes ([aee137ba](https://github.com/FaserF/repo-template/commit/aee137ba))
+- **updater:** Add centralized Jellyfin plugin and server update provider ([7966e195](https://github.com/FaserF/repo-template/commit/7966e195))
+- **ha-templates:** Add update-policy-spec, backup_base, and Marketplace-parity self_update ([695a5c43](https://github.com/FaserF/repo-template/commit/695a5c43))
+- **android-packages:** Universal multi-store fallback, morphe detection, and permission routing ([c3c15c66](https://github.com/FaserF/repo-template/commit/c3c15c66))
+
+### 🐛 Bug Fixes
+
+- **desktop-packages:** Align kotlin.jvm 2.4.21 with compose plugin ([cb4c4fad](https://github.com/FaserF/repo-template/commit/cb4c4fad))
+- **ci,mini-os-kernel:** Sort switch-ulaunch test imports and update catalog slug count to 59 ([7358216d](https://github.com/FaserF/repo-template/commit/7358216d))
+- **security:** Override css-what & domutils across templates (36 Dependabot alerts) ([9e064c1b](https://github.com/FaserF/repo-template/commit/9e064c1b))
+- **security,ci:** Harden Renovate & strict scanner and resolve CodeQL findings ([1d67c499](https://github.com/FaserF/repo-template/commit/1d67c499))
+- **ha:** Exclude integration-hidden HA entities and fix WS registry refresh routing ([77ba2e59](https://github.com/FaserF/repo-template/commit/77ba2e59))
+- **desktop-shell-core:** Fix Win32 system tray context menu, foreground activation, and system autostart detection ([7e9f1e14](https://github.com/FaserF/repo-template/commit/7e9f1e14))
+- **compose-designsystem:** Use LocalConfiguration locale in FaserfVoiceSearchController ([b484c819](https://github.com/FaserF/repo-template/commit/b484c819))
+- **tvos:** Avoid set -e exit 3 in hdmi-watch when tv service is inactive ([3dfefdd6](https://github.com/FaserF/repo-template/commit/3dfefdd6))
+- **tvos:** Install debian-archive-keyring and create journald.conf.d before writing ([ee7da837](https://github.com/FaserF/repo-template/commit/ee7da837))
+- **tvos,switch:** Avoid sudo -E env drop and set cross LD for devkitA64 ([ea5c97ce](https://github.com/FaserF/repo-template/commit/ea5c97ce))
+- **dockerfile-hygiene:** Resolve COPY sources relative to Dockerfile parent dir ([15c16136](https://github.com/FaserF/repo-template/commit/15c16136))
+- **agy-suite:** Flush stdout before exit to handle BrokenPipeError cleanly on Python 3.14 ([6b19621f](https://github.com/FaserF/repo-template/commit/6b19621f))
+- **ha-templates:** Make device_identity.py standalone without entity_base import ([82253358](https://github.com/FaserF/repo-template/commit/82253358))
+- **notify:** Prevent orphaned empty group summary notifications ([e7921873](https://github.com/FaserF/repo-template/commit/e7921873))
+- **security:** Guard atom XML against DTD/entity and annotate bandit nosec B104/B314 ([b86f546d](https://github.com/FaserF/repo-template/commit/b86f546d))
+- **security:** Bump default template_ref to bandit -q JSON fix ([3124516e](https://github.com/FaserF/repo-template/commit/3124516e))
+- **security:** Pass -q to bandit and slice stdout from first JSON brace ([d546c57d](https://github.com/FaserF/repo-template/commit/d546c57d))
+- **security:** Pin default template_ref to commit with --disable-pip strict scanner ([cfc76316](https://github.com/FaserF/repo-template/commit/cfc76316))
+- **gates:** Exclude /static/dashboard/ dist bundles from line-limit check ([4df06ce2](https://github.com/FaserF/repo-template/commit/4df06ce2))
+- **security:** Default template_ref to v12.4.1 for strict_security_scanner ([51ad8cd5](https://github.com/FaserF/repo-template/commit/51ad8cd5))
+- **updater-core:** Update JellyfinUpdateProviderTest to assert dataJson ([2f1bcb50](https://github.com/FaserF/repo-template/commit/2f1bcb50))
+- **ha-templates:** Align UpdateEntityFeature BACKUP=8 PROGRESS=4 stub with HA Core ([1e76f1b4](https://github.com/FaserF/repo-template/commit/1e76f1b4))
+- **updater-core:** Pass dataJson String to PluginUpdateActionResult in JellyfinUpdateProvider ([0278fc2a](https://github.com/FaserF/repo-template/commit/0278fc2a))
+- **fleet-sync:** Emit faserf-update-core wheel alongside faserf-ha-templates ([413ad3c3](https://github.com/FaserF/repo-template/commit/413ad3c3))
+- **security:** Use --disable-pip and catch timeout in strict pip-audit check ([8dbad2b2](https://github.com/FaserF/repo-template/commit/8dbad2b2))
+
+### ♻️ Code Improvements
+
+- **agy-suite:** Prune superpowers duplicates and add opt-in mcp-builder/pict-test-designer ([eebb9098](https://github.com/FaserF/repo-template/commit/eebb9098))
+
+### 🔧 Maintenance
+
+- **deps:** Update plugin org.jetbrains.kotlin.jvm to v2.5.0 ([#50](https://github.com/FaserF/repo-template/issues/50)) ([15424453](https://github.com/FaserF/repo-template/commit/15424453))
+- **deps:** Update dependency @astrojs/starlight to v0.43.4 ([#58](https://github.com/FaserF/repo-template/issues/58)) ([f8f5a5d3](https://github.com/FaserF/repo-template/commit/f8f5a5d3))
+- **deps:** Update dependency marked to v18 ([#56](https://github.com/FaserF/repo-template/issues/56)) ([58a4050b](https://github.com/FaserF/repo-template/commit/58a4050b))
+- **ignore:** Optimize .gitignore and add canonical .dockerignore templates ([9add4cb1](https://github.com/FaserF/repo-template/commit/9add4cb1))
+
 ## 12.3.0 (2026-12-27)
 
 ### ✨ New Features

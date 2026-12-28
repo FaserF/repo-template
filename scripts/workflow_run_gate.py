@@ -23,7 +23,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.3.0"
+__version__ = "12.4.2"
 
 
 def _parse_iso(value: str) -> dt.datetime | None:

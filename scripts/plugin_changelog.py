@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import quote
 
 SCHEMA_VERSION = "2.0"
-__version__ = "12.3.0"
+__version__ = "12.4.2"
 DEFAULT_APP_SCHEME = "faserf-app"
 MAX_COMMITS = 15
 

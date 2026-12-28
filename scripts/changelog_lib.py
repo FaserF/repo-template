@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-__version__ = "12.4.0"
+__version__ = "12.4.2"
 
 NOISE_PATTERNS = [
     r"^\s*$",
