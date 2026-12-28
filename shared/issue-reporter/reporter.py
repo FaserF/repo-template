@@ -12,7 +12,6 @@ import json
 import re
 import sys
 import threading
-import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -28,6 +27,7 @@ try:
         resolve_oauth_client_id,
         start_device_flow,
     )
+    from .reporter_submit import submit_issue_impl
 except ImportError:
     _here = str(Path(__file__).resolve().parent)
     if _here not in sys.path:
@@ -40,6 +40,7 @@ except ImportError:
         resolve_oauth_client_id,
         start_device_flow,
     )
+    from reporter_submit import submit_issue_impl  # type: ignore[no-redef]
 
 __all__ = [
     "DEFAULT_GITHUB_OAUTH_CLIENT_ID",
@@ -428,241 +429,12 @@ class GitHubIssueReporter:
         token_override: str | None = None,
     ) -> IssueResult:
         """Submit a redacted issue; comments on existing open duplicates instead of duplicating."""
-        ts = time.monotonic() if now is None else now
-        fp = self.compute_fingerprint(event)
-        title, body = self._build_title_and_body(event, fp)
-        active_token = (
-            token_override if token_override is not None else self.config.token
-        ).strip()
-
-        if not self.config.enabled and not force_manual:
-            return IssueResult(
-                "disabled",
-                fp,
-                title,
-                body,
-                reason="Opt-in GitHub issue reporting is disabled.",
-            )
-        if not force_manual and not self._category_enabled(event.category):
-            return IssueResult(
-                "disabled",
-                fp,
-                title,
-                body,
-                reason=f"Category '{event.category}' reporting is disabled.",
-            )
-        noise_cat = self.match_noise_filter(event.error_type, event.message)
-        if not force_manual and noise_cat is not None:
-            return IssueResult(
-                "filtered",
-                fp,
-                title,
-                body,
-                reason=f"Matched noise filter category '{noise_cat}'.",
-            )
-
-        with self._lock:
-            cutoff_dedup = ts - self.config.dedup_window_seconds
-            self._seen = {k: v for k, v in self._seen.items() if v >= cutoff_dedup}
-            if fp in self._seen:
-                return IssueResult(
-                    "deduplicated",
-                    fp,
-                    title,
-                    body,
-                    reason="Duplicate fingerprint within dedup window.",
-                )
-            cutoff_rate = ts - 3600.0
-            self._sent_timestamps = [
-                t for t in self._sent_timestamps if t >= cutoff_rate
-            ]
-            if len(self._sent_timestamps) >= self.config.max_per_hour:
-                return IssueResult(
-                    "rate_limited",
-                    fp,
-                    title,
-                    body,
-                    reason=f"Hourly limit ({self.config.max_per_hour}/h) reached.",
-                )
-            self._seen[fp] = ts
-            self._sent_timestamps.append(ts)
-
-        safe, reasons = self.verify_no_leaks(title, body)
-        if not safe:
-            return IssueResult(
-                "error",
-                fp,
-                title,
-                body,
-                reason=f"leak_guard_blocked:{','.join(reasons)}",
-            )
-
-        report_target = str(self.config.target or "github").strip().lower()
-        if report_target not in ("github", "scrum", "both"):
-            report_target = "github"
-
-        if self.config.dry_run:
-            return IssueResult(
-                "preview", fp, title, body, reason="Dry-run mode.", target=report_target
-            )
-
-        scrum_key: str | None = None
-        scrum_url: str | None = None
-        if report_target in ("scrum", "both"):
-            s_base = str(self.config.scrum_url or "").strip().rstrip("/")
-            if s_base:
-                s_headers = {
-                    "Content-Type": "application/json",
-                    "Accept": "application/json",
-                    "User-Agent": f"faserf-issue-reporter/{self.config.app_name}",
-                }
-                if self.config.scrum_token:
-                    s_headers["Authorization"] = (
-                        f"Bearer {self.config.scrum_token.strip()}"
-                    )
-                s_payload = json.dumps(
-                    {
-                        "repo": self.config.repo,
-                        "title": title,
-                        "body": body,
-                        "labels": list(self.config.labels),
-                        "fingerprint": fp,
-                        "severity": str(event.context.get("severity") or "error"),
-                        "source_app": self.config.app_name,
-                        "app_version": self.config.app_version,
-                        "environment": dict(event.context or {}),
-                    }
-                ).encode("utf-8")
-                try:
-                    with urllib.request.urlopen(
-                        urllib.request.Request(
-                            f"{s_base}/api/scrum/issues/report",
-                            data=s_payload,
-                            headers=s_headers,
-                            method="POST",
-                        ),
-                        timeout=10,
-                    ) as resp:
-                        sd = json.loads(resp.read().decode("utf-8"))
-                    scrum_key = str(sd.get("issue_key") or "") or None
-                    scrum_url = (
-                        str(sd.get("scrum_url") or sd.get("issue_url") or "") or None
-                    )
-                except (
-                    urllib.error.HTTPError,
-                    urllib.error.URLError,
-                    TimeoutError,
-                    json.JSONDecodeError,
-                ) as exc:
-                    if report_target == "scrum":
-                        return IssueResult(
-                            "error",
-                            fp,
-                            title,
-                            body,
-                            reason=self.redact_text(str(exc)),
-                            target="scrum",
-                        )
-                if report_target == "scrum":
-                    return (
-                        IssueResult(
-                            "submitted",
-                            fp,
-                            title,
-                            body,
-                            issue_url=scrum_url,
-                            issue_key=scrum_key,
-                            target="scrum",
-                        )
-                        if scrum_key
-                        else IssueResult(
-                            "preview",
-                            fp,
-                            title,
-                            body,
-                            reason="Missing scrum_url.",
-                            target="scrum",
-                        )
-                    )
-            elif report_target == "scrum":
-                return IssueResult(
-                    "preview",
-                    fp,
-                    title,
-                    body,
-                    reason="Missing scrum_url.",
-                    target="scrum",
-                )
-
-        if not self.config.repo or not active_token:
-            return IssueResult(
-                "preview",
-                fp,
-                title,
-                body,
-                issue_url=scrum_url,
-                reason="Missing repo/token.",
-                issue_key=scrum_key,
-                target=report_target,
-            )
-
-        existing = self.search_open_duplicate(self.config.repo, active_token, fp)
-        if existing and existing.get("number"):
-            comment = (
-                f"Occurrence reported again from `{self.config.app_name}` (`{self.config.app_version}`):\n\n"
-                f"{body}"
-            )
-            res = self.post_duplicate_comment(
-                self.config.repo, active_token, int(existing["number"]), comment, fp
-            )
-            res.issue_key = scrum_key
-            res.target = report_target
-            return res
-
-        url = f"https://api.github.com/repos/{self.config.repo}/issues"
-        payload = json.dumps(
-            {"title": title, "body": body, "labels": list(self.config.labels)}
-        ).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers={
-                "Accept": "application/vnd.github+json",
-                "Authorization": f"Bearer {active_token}",
-                "Content-Type": "application/json",
-                "User-Agent": f"faserf-issue-reporter/{self.config.app_name}",
-            },
-            method="POST",
+        return submit_issue_impl(
+            self,
+            event,
+            issue_result_cls=IssueResult,
+            http_error_detail_fn=_http_error_detail,
+            now=now,
+            force_manual=force_manual,
+            token_override=token_override,
         )
-        try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
-                resp_data = json.loads(resp.read().decode("utf-8"))
-                return IssueResult(
-                    status="submitted",
-                    fingerprint=fp,
-                    title=title,
-                    body=body,
-                    issue_url=str(resp_data.get("html_url") or ""),
-                    issue_key=scrum_key,
-                    target=report_target,
-                )
-        except urllib.error.HTTPError as exc:
-            return IssueResult(
-                "error",
-                fp,
-                title,
-                body,
-                reason=self.redact_text(_http_error_detail(exc)),
-                issue_key=scrum_key,
-                target=report_target,
-            )
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            return IssueResult(
-                "error",
-                fp,
-                title,
-                body,
-                reason=self.redact_text(str(exc)),
-                issue_key=scrum_key,
-                target=report_target,
-            )
