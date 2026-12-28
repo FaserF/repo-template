@@ -5,6 +5,9 @@ plugins {
 
 android {
     namespace = "de.faserf.updater.shizuku"
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
 }
 
 dependencies {

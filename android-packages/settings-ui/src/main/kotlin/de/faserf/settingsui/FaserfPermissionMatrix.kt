@@ -334,7 +334,16 @@ fun FaserfPermissionGuideCard(
                     ) {
                         val ctaLabel = when (item.id) {
                             AutomationPermissionId.DEVICE_ADMIN -> if (isDe) "Admin aktivieren" else "Activate Admin"
-                            AutomationPermissionId.SHIZUKU_BRIDGE -> if (isDe) "Shizuku öffnen" else "Open Shizuku"
+                            AutomationPermissionId.SHIZUKU_BRIDGE -> {
+                                val needsAuth = item.detail.contains("Authorize", ignoreCase = true) ||
+                                    item.detail.contains("freigeben", ignoreCase = true)
+                                when {
+                                    needsAuth && isDe -> "Shizuku freigeben"
+                                    needsAuth -> "Authorize Shizuku"
+                                    isDe -> "Shizuku öffnen"
+                                    else -> "Open Shizuku"
+                                }
+                            }
                             AutomationPermissionId.ROOT_SHELL -> if (isDe) "Root prüfen" else "Check Root"
                             AutomationPermissionId.WRITE_SECURE_SETTINGS -> if (isDe) "Per Shizuku/ADB" else "Auto-Grant / ADB"
                             else -> stringResource(R.string.perm_matrix_grant_now)

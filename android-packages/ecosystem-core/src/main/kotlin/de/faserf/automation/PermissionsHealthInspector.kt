@@ -263,22 +263,30 @@ object PermissionsHealthInspector {
         accessibilityServiceComponent: String = "",
         notificationListenerComponent: String = "",
         isFullFleet: Boolean = false,
+        deviceAdminComponent: String = "",
+        includeAssistantRole: Boolean = true,
+        apiLevel: Int = Build.VERSION.SDK_INT,
     ): List<String> = buildList {
         addAll(buildTvAutoGrantCommands(packageName, accessibilityServiceComponent, notificationListenerComponent))
+        add("cmd notification allow_dnd $packageName")
         add("appops set $packageName REQUEST_INSTALL_PACKAGES allow")
         add("appops set $packageName WRITE_SETTINGS allow")
         add("appops set $packageName SCHEDULE_EXACT_ALARM allow")
         add("appops set $packageName PROJECT_MEDIA allow")
+        if (includeAssistantRole && apiLevel >= Build.VERSION_CODES.Q) add("cmd role add-role-holder android.app.role.ASSISTANT $packageName")
+        if (deviceAdminComponent.isNotBlank()) add("dpm set-active-admin $deviceAdminComponent")
         add("pm grant $packageName android.permission.WRITE_SECURE_SETTINGS")
-        add("pm grant $packageName android.permission.DUMP")
-        add("pm grant $packageName android.permission.READ_LOGS")
-        add("pm grant $packageName android.permission.POST_NOTIFICATIONS")
-        add("pm grant $packageName $PERMISSION_ACCESS_LOCAL_NETWORK")
+        if (apiLevel >= Build.VERSION_CODES.TIRAMISU) add("pm grant $packageName android.permission.POST_NOTIFICATIONS")
+        if (apiLevel >= 36) add("pm grant $packageName $PERMISSION_ACCESS_LOCAL_NETWORK")
         add("pm grant $packageName android.permission.ACCESS_FINE_LOCATION")
-        add("pm grant $packageName android.permission.ACCESS_BACKGROUND_LOCATION")
-        add("pm grant $packageName android.permission.ACTIVITY_RECOGNITION")
-        add("pm grant $packageName android.permission.BLUETOOTH_CONNECT")
-        add("pm grant $packageName android.permission.BLUETOOTH_SCAN")
+        if (apiLevel >= Build.VERSION_CODES.Q) {
+            add("pm grant $packageName android.permission.ACCESS_BACKGROUND_LOCATION")
+            add("pm grant $packageName android.permission.ACTIVITY_RECOGNITION")
+        }
+        if (apiLevel >= Build.VERSION_CODES.S) {
+            add("pm grant $packageName android.permission.BLUETOOTH_CONNECT")
+            add("pm grant $packageName android.permission.BLUETOOTH_SCAN")
+        }
         add("pm grant $packageName android.permission.CAMERA")
         add("pm grant $packageName android.permission.READ_CALENDAR")
         add("pm grant $packageName android.permission.READ_CONTACTS")

@@ -56,11 +56,34 @@ class PermissionsHealthTest {
         val cmds = PermissionsHealthInspector.buildAutoGrantCommands(
             packageName = "de.fabiseitz.launcher",
             isFullFleet = true,
+            deviceAdminComponent = "de.fabiseitz.launcher/de.faserf.hamqtt.AutomationDeviceAdminReceiver",
+            includeAssistantRole = true,
+            apiLevel = 35,
         )
         assertTrue(cmds.any { it.contains("WRITE_SECURE_SETTINGS") })
         assertTrue(cmds.any { it.contains("ACCESS_BACKGROUND_LOCATION") })
         assertTrue(cmds.any { it.contains("RECEIVE_SMS") })
         assertTrue(cmds.any { it.contains("MANAGE_EXTERNAL_STORAGE allow") })
+        assertTrue(cmds.any { it == "cmd notification allow_dnd de.fabiseitz.launcher" })
+        assertTrue(cmds.any { it == "cmd role add-role-holder android.app.role.ASSISTANT de.fabiseitz.launcher" })
+        assertTrue(cmds.any { it == "dpm set-active-admin de.fabiseitz.launcher/de.faserf.hamqtt.AutomationDeviceAdminReceiver" })
+        assertFalse(cmds.any { it.contains("android.permission.DUMP") })
+        assertFalse(cmds.any { it.contains("android.permission.READ_LOGS") })
+        assertFalse(cmds.any { it.contains("ACCESS_LOCAL_NETWORK") })
+    }
+
+    @Test
+    fun buildsApi36LocalNetworkGrantOnlyOnApi36Plus() {
+        val cmds35 = PermissionsHealthInspector.buildAutoGrantCommands(
+            packageName = "de.fabiseitz.launcher",
+            apiLevel = 35,
+        )
+        val cmds36 = PermissionsHealthInspector.buildAutoGrantCommands(
+            packageName = "de.fabiseitz.launcher",
+            apiLevel = 36,
+        )
+        assertFalse(cmds35.any { it.contains("ACCESS_LOCAL_NETWORK") })
+        assertTrue(cmds36.any { it.contains("ACCESS_LOCAL_NETWORK") })
     }
 
     @Test
