@@ -19,6 +19,8 @@ data class HaLiveEntity(
     val disabledBy: String = "",
     val entityCategory: String = "",
     val restored: Boolean = false,
+    val groupMembers: List<String> = emptyList(),
+    val isOnOffOnly: Boolean = false,
 )
 
 data class HaLiveSnapshot(

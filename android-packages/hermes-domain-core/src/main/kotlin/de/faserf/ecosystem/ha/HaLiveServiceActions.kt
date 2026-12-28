@@ -22,6 +22,14 @@ object HaLiveServiceActions {
 
     val SUPPORTED_DOMAINS: Set<String> = INTERACTIVE_DEVICE_DOMAINS + setOf("scene", "script")
 
+    /** Returns lowercase entity IDs that are members of any HA light group (`attributes.entity_id`). */
+    fun collectLightGroupMembers(entities: Collection<HaLiveEntity>): Set<String> = entities
+        .asSequence()
+        .filter { it.domain == "light" && it.groupMembers.isNotEmpty() }
+        .flatMap { it.groupMembers.asSequence() }
+        .map { it.lowercase() }
+        .toSet()
+
     fun parseExclusionList(raw: String): Set<String> = raw
         .split(',', '\n', ';')
         .map { it.trim().lowercase() }
@@ -132,6 +140,20 @@ object HaLiveServiceActions {
         val mediaTitle = if (domain == "media_player") attrs.optString("media_title") else ""
         val isMuted = if (domain == "media_player") attrs.optBoolean("is_volume_muted", false) else false
         val areaName = areaOverride.ifBlank { attrs.optString("area_name").ifBlank { attrs.optString("room") } }
+        val groupMembers = if (domain == "light") {
+            attrs.optJSONArray("entity_id")?.let { arr ->
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        arr.optString(i).trim().lowercase().takeIf { it.isNotBlank() }?.let(::add)
+                    }
+                }
+            }.orEmpty()
+        } else emptyList()
+        val isOnOffOnly = if (domain == "light") {
+            attrs.optJSONArray("supported_color_modes")?.let { arr ->
+                arr.length() == 1 && arr.optString(0).equals("onoff", ignoreCase = true)
+            } ?: false
+        } else false
         val detail = formatDetail(domain, state, brightness, currentTemp, coverPos, mediaTitle)
         return HaLiveEntity(
             entityId = eid,
@@ -150,6 +172,8 @@ object HaLiveServiceActions {
             disabledBy = disabledBy,
             entityCategory = entityCategory,
             restored = restored,
+            groupMembers = groupMembers,
+            isOnOffOnly = isOnOffOnly,
         )
     }
 

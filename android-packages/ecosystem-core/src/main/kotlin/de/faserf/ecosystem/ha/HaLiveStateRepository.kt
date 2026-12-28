@@ -453,8 +453,9 @@ class HaLiveStateRepository(
         fromCache: Boolean = _state.value.fromCache,
         error: String? = _state.value.error,
     ) {
+        val groupedMemberIds = HaLiveServiceActions.collectLightGroupMembers(entitiesById.values)
         val sorted = entitiesById.values
-            .filterNot { HaLiveRegistrySync.shouldExclude(it, excludedPatterns, includeHidden) }
+            .filterNot { (it.domain == "light" && it.entityId.lowercase() in groupedMemberIds) || HaLiveRegistrySync.shouldExclude(it, excludedPatterns, includeHidden) }
             .sortedWith(
                 compareByDescending<HaLiveEntity> { it.state == "on" || it.state == "playing" || it.state == "open" }
                     .thenBy { it.name.lowercase() },
