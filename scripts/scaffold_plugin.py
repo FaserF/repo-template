@@ -5,10 +5,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 from pathlib import Path
 
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
+from plugin_defaults import SLUG_RE
+
 __version__ = "12.5.5"
 TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "templates" / "launcher-plugin"
 

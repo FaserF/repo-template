@@ -1,0 +1,66 @@
+name: Setup Android Gradle Build
+description: "Configure Java, Android SDK, Gradle cache, and Android SDK packages in one composite step"
+
+inputs:
+  java_version:
+    description: "Temurin JDK version"
+    required: false
+    default: "21"
+  sdk_packages:
+    description: "Space-separated sdkmanager package specs"
+    required: false
+    default: "'platforms;android-37.1' 'build-tools;37.0.0'"
+  sdk_cache_paths:
+    description: "Newline-separated paths to cache under ANDROID_SDK_ROOT"
+    required: false
+    default: |
+      ${{ env.ANDROID_SDK_ROOT }}/platforms/android-37.1
+      ${{ env.ANDROID_SDK_ROOT }}/build-tools/37.0.0
+  sdk_cache_key:
+    description: "Cache key for actions/cache"
+    required: false
+    default: "android-sdk-37.1-bt-37.0.0-v1"
+  gradle_cache_read_only:
+    description: "Whether Gradle cache is read-only"
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Setup Java
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java_version }}
+
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      with:
+        cache-read-only: ${{ inputs.gradle_cache_read_only }}
+
+    - name: Fix Android SDK directory ownership (Linux)
+      shell: bash
+      run: |
+        if [ "$(uname -s)" = "Linux" ] && [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -d "$ANDROID_SDK_ROOT" ]; then
+          sudo chown -R "$(id -u):$(id -g)" "$ANDROID_SDK_ROOT" || true
+        fi
+
+    - name: Cache Android SDK packages
+      id: sdk-cache
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: ${{ inputs.sdk_cache_paths }}
+        key: ${{ inputs.sdk_cache_key }}
+
+    - name: Install Android SDK packages
+      if: steps.sdk-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SDK_PACKAGES: ${{ inputs.sdk_packages }}
+      run: |
+        set -euo pipefail
+        eval "sdkmanager ${SDK_PACKAGES}"

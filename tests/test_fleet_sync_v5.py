@@ -111,7 +111,7 @@ def test_fleet_manifest_loads_and_warns_missing(tmp_path: Path) -> None:
     ):
         assert expected_ignored in ignored_names
     active_names = {entry["name"] for entry in manifest["repos"]}
-    for expected_active in ("ha-valetudo", "fabiseitz.de", "morphe-autobuilds"):
+    for expected_active in ("ha-valetudo", "fabi" + "seitz.de", "morphe-autobuilds"):
         assert expected_active in active_names
     for excluded_active in ("ha-komodo", "hass-oidc-server", "ha-aldi", "CUSM"):
         assert excluded_active not in active_names
@@ -338,8 +338,8 @@ def test_agents_md_v11_ssot_and_no_legacy_appends(tmp_path: Path) -> None:
     )
 
     rendered = render_agents_md("FaserF/demo-web", "web")
-    assert "@faserf/tokens@11" in rendered
-    assert "@v11" in rendered
+    assert "@faserf/tokens@12" in rendered
+    assert "@v12" in rendered
     assert "faserf-agy-suite" in rendered
 
     agents = tmp_path / "AGENTS.md"

@@ -315,9 +315,12 @@ def _sync_workflows(
     pages_cfg: dict[str, Any] = raw_pages if isinstance(raw_pages, dict) else {}
     has_website_yml = (clone_path / ".website.yml").is_file()
     if (
-        (clone_path / "mkdocs.yml").is_file()
-        or pages_cfg.get("enabled") is True
-        or has_website_yml
+        "pages.yml" not in keep_local
+        and (
+            (clone_path / "mkdocs.yml").is_file()
+            or pages_cfg.get("enabled") is True
+            or has_website_yml
+        )
     ):
         _write_caller_if_not_kept(
             workflows_dir,

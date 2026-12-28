@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from plugin_defaults import ISO_DATE_RE
+
 SCHEMA_VERSION = "2.1"
 __version__ = "12.5.5"
 DEFAULT_APP_SCHEME = "faserf-app"
@@ -21,7 +23,6 @@ CONV_TYPE_RE = re.compile(
     r"^(feat|fix|refactor|docs|chore|perf|test|style|build|ci)(?:\([^)]*\))?!?:\s*",
     re.IGNORECASE,
 )
-ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def parse_commit_type(subject: str) -> str:

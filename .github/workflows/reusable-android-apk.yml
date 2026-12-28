@@ -195,6 +195,12 @@ jobs:
               exit 1
             fi
             "$BT_DIR/zipalign" -c -P 16 -v 4 "${{ inputs.apk_filename }}" | tail -n 20
+            CHECK_16K="scripts/check_16kb_alignment.py"
+            if [ ! -f "$CHECK_16K" ]; then
+              curl -fsSL --retry 3 "https://raw.githubusercontent.com/FaserF/repo-template/${{ inputs.template_ref || 'v12' }}/scripts/check_16kb_alignment.py" -o /tmp/check_16kb_alignment.py
+              CHECK_16K="/tmp/check_16kb_alignment.py"
+            fi
+            python3 "$CHECK_16K" "${{ inputs.apk_filename }}"
           fi
 
       - name: Collect Project Statistics (optional)

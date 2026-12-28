@@ -315,6 +315,17 @@
         "(?<depName>ghcr\\.io/faserf/virtual-android|redroid/redroid|shmayro/scrcpy-web):(?<currentValue>[A-Za-z0-9_.-]+)"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Track virtual_android_image input tag in GitHub Actions workflows",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "virtual_android_image:\\s*\"(?<depName>[^:\"]+):(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }

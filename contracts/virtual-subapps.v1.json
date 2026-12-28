@@ -1,6 +1,6 @@
 {
   "schemaVersion": "1.0.0",
-  "description": "Canonical SSoT catalog for Smart Home Launcher Virtual Apps (13 Core + 12 Hermes Domain) and 3 optional Plugin Sub-Apps across Android 18 Beta 1, Android TV, and Subdomain PWAs.",
+  "description": "Canonical SSoT catalog for Cevlon Virtual Apps (13 Core + 12 Hermes Domain) and 3 optional Plugin Sub-Apps across Android 18 Beta 1, Android TV, and Subdomain PWAs.",
   "deepLinkScheme": "faserf-app",
   "virtualTaskScheme": "faserf-vapp",
   "apps": [
@@ -674,7 +674,7 @@
       "accentColorHex": "#9333EA",
       "backgroundColorHex": "#150924",
       "pwaSubdomainSlug": "coding",
-      "webRoute": "hermes",
+      "webRoute": "antigravity",
       "webTab": "coding",
       "hasSystemAlias": false,
       "supportsPhone": true,
@@ -694,7 +694,7 @@
         {
           "id": "coding_sessions",
           "label": "Sessions",
-          "deepLinkUri": "faserf-app://coding_fleet"
+          "deepLinkUri": "faserf-app://agents?tab=coding"
         }
       ],
       "shareTargetMimeTypes": []
@@ -710,7 +710,7 @@
       "accentColorHex": "#4338CA",
       "backgroundColorHex": "#0C0A24",
       "pwaSubdomainSlug": "agora",
-      "webRoute": "hermes",
+      "webRoute": "antigravity",
       "webTab": "agora",
       "hasSystemAlias": false,
       "supportsPhone": true,
@@ -730,7 +730,7 @@
         {
           "id": "agora_board",
           "label": "Council Board",
-          "deepLinkUri": "faserf-app://team_agora"
+          "deepLinkUri": "faserf-app://agents?tab=agora"
         }
       ],
       "shareTargetMimeTypes": []

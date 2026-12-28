@@ -11,6 +11,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from plugin_defaults import ISO_DATE_RE, SLUG_RE, apply_manifest_defaults
+
 REQUIRED_PLUGIN_FILES = (
     "config.yaml", "DOCS.md", "README.md", "icon.svg",
     "translations/en.yaml", "translations/de.yaml",
@@ -47,8 +49,6 @@ VALID_FACETS = frozenset({
     "media_provider", "connector_interface", "search_provider",
     "notification_assistant", "notification_source", "update_source",
 })
-SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,62}[a-z0-9]$")
-ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _parse_scalar(raw: str) -> Any:
@@ -284,7 +284,7 @@ def validate_plugin_bundle(
         _validate_plugin_docs(pdir, slug, errors)
         return {}
     try:
-        cfg = parse_simple_yaml(cfg_file.read_text(encoding="utf-8"))
+        cfg = apply_manifest_defaults(parse_simple_yaml(cfg_file.read_text(encoding="utf-8")))
     except (OSError, ValueError) as exc:
         errors.append(f"{slug}/config.yaml: {exc}")
         return {}
