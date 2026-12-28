@@ -40,6 +40,7 @@ jobs:
       versions: ${{ steps.cfg.outputs.versions }}
       secrets_file: ${{ steps.cfg.outputs.secrets_file }}
       strip_marker: ${{ steps.cfg.outputs.strip_marker }}
+      redaction_dummies_file: ${{ steps.cfg.outputs.redaction_dummies_file }}
       dummy_files_json: ${{ steps.cfg.outputs.dummy_files_json }}
       empty_json_files_json: ${{ steps.cfg.outputs.empty_json_files_json }}
       exclude_files_json: ${{ steps.cfg.outputs.exclude_files_json }}
@@ -77,6 +78,7 @@ jobs:
 
           secrets_file = str(ha_cfg.get("secrets_file") or os.environ.get("IN_SECRETS_FILE") or "secrets.fake.yaml")
           strip_marker = str(ha_cfg.get("strip_marker") if "strip_marker" in ha_cfg else os.environ.get("IN_STRIP_MARKER", "## Custom Components"))
+          redaction_dummies_file = str(ha_cfg.get("redaction_dummies_file") or "dummy_files/redaction_dummies.json")
           dummy_files = ha_cfg.get("dummy_files") if isinstance(ha_cfg.get("dummy_files"), dict) else {}
           empty_json_files = ha_cfg.get("empty_json_files") if isinstance(ha_cfg.get("empty_json_files"), list) else []
           exclude_files = ha_cfg.get("exclude_files") if isinstance(ha_cfg.get("exclude_files"), list) else []
@@ -91,6 +93,7 @@ jobs:
               out.write(f"versions={json.dumps(versions)}\n")
               out.write(f"secrets_file={secrets_file}\n")
               out.write(f"strip_marker={strip_marker}\n")
+              out.write(f"redaction_dummies_file={redaction_dummies_file}\n")
               out.write(f"dummy_files_json={json.dumps(dummy_files)}\n")
               out.write(f"empty_json_files_json={json.dumps(empty_json_files)}\n")
               out.write(f"exclude_files_json={json.dumps(exclude_files)}\n")
@@ -116,17 +119,20 @@ jobs:
           DUMMY_FILES_JSON: ${{ needs.prepare.outputs.dummy_files_json }}
           EMPTY_JSON_FILES_JSON: ${{ needs.prepare.outputs.empty_json_files_json }}
           EXCLUDE_FILES_JSON: ${{ needs.prepare.outputs.exclude_files_json }}
+          REDACTION_DUMMIES_FILE: ${{ needs.prepare.outputs.redaction_dummies_file }}
           STRIP_MARKER: ${{ needs.prepare.outputs.strip_marker }}
         run: |
           python3 - <<'PY'
           import json
           import os
+          import re
           import shutil
           from pathlib import Path
 
           dummy_files = json.loads(os.environ.get("DUMMY_FILES_JSON") or "{}")
           empty_json_files = json.loads(os.environ.get("EMPTY_JSON_FILES_JSON") or "[]")
           exclude_files = json.loads(os.environ.get("EXCLUDE_FILES_JSON") or "[]")
+          redaction_file = Path(os.environ.get("REDACTION_DUMMIES_FILE") or "dummy_files/redaction_dummies.json")
           strip_marker = os.environ.get("STRIP_MARKER", "")
 
           for src_rel, dst_rel in dummy_files.items():
@@ -148,6 +154,42 @@ jobs:
               elif target.is_dir():
                   shutil.rmtree(target)
 
+          if redaction_file.is_file():
+              dummies = json.loads(redaction_file.read_text(encoding="utf-8-sig"))
+              if isinstance(dummies, dict):
+                  default_val = str(dummies.get("_default", ""))
+                  token_map = {
+                      str(k): str(v)
+                      for k, v in dummies.items()
+                      if isinstance(k, str) and k.startswith("[REDACTED")
+                  }
+                  redacted_pat = re.compile(r"\[REDACTED(?:_[A-Z0-9_]+)?\]")
+                  yaml_targets = [Path(f) for f in ("configuration.yaml", "scripts.yaml", "automations.yaml") if Path(f).is_file()]
+                  for split_dir in ("packages", "automations", "scripts", "templates", "sensor", "switch", "light", "notify", "device_tracker"):
+                      dp = Path(split_dir)
+                      if dp.is_dir():
+                          yaml_targets.extend(sorted(dp.rglob("*.y*ml")))
+                  replaced_total = [0]
+                  for yp in yaml_targets:
+                      if not yp.is_file():
+                          continue
+                      txt = yp.read_text(encoding="utf-8", errors="ignore")
+                      if "[REDACTED" not in txt:
+                          continue
+                      def _sub(match: re.Match[str]) -> str:
+                          tok = match.group(0)
+                          if tok in token_map:
+                              replaced_total[0] += 1
+                              return token_map[tok]
+                          if default_val:
+                              replaced_total[0] += 1
+                              return default_val
+                          return tok
+                      new_txt = redacted_pat.sub(_sub, txt)
+                      if new_txt != txt:
+                          yp.write_text(new_txt, encoding="utf-8")
+                  print(f"Substituted {replaced_total[0]} [REDACTED_*] placeholder(s) from {redaction_file}.")
+
           cfg_file = Path("configuration.yaml")
           if strip_marker and cfg_file.is_file():
               lines = cfg_file.read_text(encoding="utf-8", errors="ignore").splitlines(keepends=True)
@@ -160,7 +202,7 @@ jobs:
           PY
 
       - name: Run HA Config Hygiene Gate
-        if: needs.prepare.outputs.hygiene_check == 'true' && matrix.version == 'stable'
+        if: needs.prepare.outputs.hygiene_check == 'true' && matrix.version == fromJSON(needs.prepare.outputs.versions)[0]
         env:
           SECRETS_FILE: ${{ needs.prepare.outputs.secrets_file }}
         run: |

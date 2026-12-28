@@ -66,6 +66,21 @@ def build_auto_body(
         arch_text = "\n".join(arch_lines)
     sections.append(f"## 🏗️ Overview\n\n{arch_text}")
 
+    if repo_type == "ha-config" and info.get("ha_config"):
+        try:
+            from scripts.ha_config_docs import render_ha_config_readme_sections
+        except ImportError:
+            from ha_config_docs import render_ha_config_readme_sections  # type: ignore[import-not-found,no-redef]
+
+        docs_in_repo = (repo_root / "docs" / "index.md").is_file()
+        sections.extend(
+            render_ha_config_readme_sections(
+                info, repo_slug, docs_in_repo=docs_in_repo
+            )
+        )
+        sections.append("<!-- readme:auto-end -->")
+        return "\n\n".join(sections)
+
     # 2. Prerequisites
     if info["prerequisites"]:
         prereq_lines = [f"- {item}" for item in info["prerequisites"]]

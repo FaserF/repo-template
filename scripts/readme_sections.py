@@ -171,12 +171,33 @@ def _build_badges(
 
 
 def _detect_docs_links(repo_root: Path, docs_url: str) -> list[tuple[str, str]]:
-    if not docs_url or docs_url.rstrip("/") == HA_OVERVIEW_URL:
+    if docs_url and docs_url.rstrip("/") == HA_OVERVIEW_URL:
         return []
+    is_repo_relative = (not docs_url) or docs_url.strip().lower() == "repo" or not docs_url.startswith(("http://", "https://"))
+    found: dict[str, tuple[str, str]] = {}
+    if is_repo_relative:
+        docs_dir = repo_root / "docs"
+        if not docs_dir.is_dir():
+            return []
+        for entry in sorted(docs_dir.iterdir()):
+            if not entry.is_file() or entry.suffix.lower() not in (".md", ".mdx"):
+                continue
+            stem = entry.stem.lower()
+            if stem == "index":
+                continue
+            label = (
+                DOC_LABEL_MAP.get(stem)
+                or f"📄 {entry.stem.replace('-', ' ').replace('_', ' ').title()}"
+            )
+            found[stem] = (label, f"docs/{entry.name}")
+        if (repo_root / "SECURITY.md").is_file() and "security" not in found:
+            found["security"] = (DOC_LABEL_MAP["security"], "SECURITY.md")
+        ordered = [found.pop(key) for key in PRIORITY_DOC_KEYS if key in found]
+        ordered.extend(found[key] for key in sorted(found))
+        return ordered
     base = docs_url.rstrip("/") + "/"
     has_website_yml = (repo_root / ".website.yml").is_file()
     doc_prefix = f"{base}docs/" if has_website_yml else base
-    found: dict[str, tuple[str, str]] = {}
     if _is_website_demo_enabled(repo_root) or (repo_root / "docs" / "demo").is_dir():
         found["demo"] = ("🚀 Live Demo", f"{base}demo/")
     docs_dir = repo_root / "docs"
@@ -239,8 +260,23 @@ def _build_quick_links(
 
 
 def _build_docs_callout(docs_url: str, doc_links: list[tuple[str, str]]) -> str:
-    if not docs_url or docs_url.rstrip("/") == HA_OVERVIEW_URL.rstrip("/"):
+    if docs_url and docs_url.rstrip("/") == HA_OVERVIEW_URL.rstrip("/"):
         return ""
+    is_repo_relative = (not docs_url) or docs_url.strip().lower() == "repo" or not docs_url.startswith(("http://", "https://"))
+    if is_repo_relative:
+        if not doc_links and not docs_url:
+            return ""
+        hub = docs_url if docs_url and docs_url.strip().lower() != "repo" else "docs/index.md"
+        lines = [
+            "<!-- readme:docs-start -->",
+            "## 📖 Documentation",
+            "",
+            f"> Browse the structured documentation inside this repository at **[{hub}]({hub})** (GitHub-Pages-ready, linked directly within GitHub).",
+        ]
+        if doc_links:
+            lines.extend(["", " · ".join(f"[{lbl}]({url})" for lbl, url in doc_links[:8])])
+        lines.append("<!-- readme:docs-end -->")
+        return "\n".join(lines)
     lines = [
         "<!-- readme:docs-start -->",
         "## 📖 Website, Live Demo & Documentation",

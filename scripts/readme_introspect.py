@@ -297,6 +297,14 @@ def introspect_repo(repo_root: Path, cfg: dict[str, Any]) -> dict[str, Any]:
     version = detect_version(repo_root)
     connectors = _detect_connectors(repo_root, cfg, ha_meta)
     repo_type = str(cfg.get("type") or "generic")
+    ha_config_meta: dict[str, Any] = {}
+    if repo_type == "ha-config":
+        try:
+            from scripts.ha_config_docs import extract_ha_config_metadata
+        except ImportError:
+            from ha_config_docs import extract_ha_config_metadata  # type: ignore[import-not-found,no-redef]
+
+        ha_config_meta = extract_ha_config_metadata(repo_root, cfg)
 
     prereqs: list[str] = []
     if isinstance(cfg.get("prerequisites"), list) and cfg["prerequisites"]:
@@ -332,6 +340,7 @@ def introspect_repo(repo_root: Path, cfg: dict[str, Any]) -> dict[str, Any]:
         "version": version,
         "repo_type": repo_type,
         "ha": ha_meta,
+        "ha_config": ha_config_meta,
         "addon": addon_meta,
         "cli_flags": cli_flags,
         "api_routes": api_routes,

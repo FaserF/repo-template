@@ -211,10 +211,17 @@ def render_readme(repo_root: Path) -> str:
     logo = str(readme_cfg.get("logo") or "").strip()
     raw_pages = cfg.get("pages")
     pages_cfg: dict[str, Any] = raw_pages if isinstance(raw_pages, dict) else {}
+    docs_mode = str(readme_cfg.get("docs_mode") or "").strip().lower()
     docs_url = sanitize_docs_url(
         str(readme_cfg.get("docs_url") or pages_cfg.get("site_url") or "")
     )
-    if not docs_url and pages_cfg.get("enabled"):
+    if docs_mode == "repo" or (
+        not docs_url
+        and not pages_cfg.get("enabled")
+        and (repo_root / "docs" / "index.md").is_file()
+    ):
+        docs_url = "docs/index.md"
+    elif not docs_url and pages_cfg.get("enabled"):
         docs_url = f"https://{owner.lower()}.github.io/{slug_repo}/"
     is_private = _is_private_repo(cfg, readme_cfg)
     zip_name = str(readme_cfg.get("zip_name") or (f"{domain}.zip" if domain else ""))
