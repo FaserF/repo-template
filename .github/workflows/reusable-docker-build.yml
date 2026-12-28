@@ -151,7 +151,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: inputs.push_image == true || matrix.slug == 'amd64'
         with:
-          ref: ${{ inputs.ref || github.ref_name }}
+          ref: ${{ inputs.ref || github.ref }}
           fetch-depth: 0
       - name: Fetch Centralized Template Scripts
         if: inputs.push_image == true || matrix.slug == 'amd64'
@@ -348,7 +348,7 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with: { ref: "${{ inputs.ref || github.ref_name }}", fetch-depth: 0 }
+        with: { ref: "${{ inputs.ref || github.ref }}", fetch-depth: 0 }
       - name: Fetch Centralized Template Scripts
         env: { TPL_REF: "${{ inputs.template_ref || 'v12' }}" }
         run: |
