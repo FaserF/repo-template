@@ -182,6 +182,8 @@ __all__ = [
     "create_fastapi_log_middleware",
     "create_issue_reporter_from_env",
     "default_addon_hostname",
+    "discover_agy_headless_addon",
+    "discover_cevlon_scrum_addon",
     "discover_supervisor_mqtt",
     "ensure_mcp_token",
     "export_state",

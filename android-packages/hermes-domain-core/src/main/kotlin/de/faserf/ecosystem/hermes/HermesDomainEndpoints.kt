@@ -37,7 +37,7 @@ object HermesEndpoints {
     const val CODING_SESSIONS = "/api/v1/coding/sessions"
     const val CODING_DISPATCH = "/api/v1/coding/dispatch"
     const val AGORA_CYCLES = "/api/v1/agora/cycles"
-    const val AGORA_KANBAN = "/api/v1/agora/kanban"
+    const val AGORA_KANBAN = "/api/scrum/tasks"
     const val MEMORY_NOTES = "/api/v1/memory/notes"
     const val MEMORY_WIKI = "/api/v1/memory/wiki"
     const val MEMORY_WIKI_SYNTHESIZE = "/api/v1/memory/wiki/synthesize"
