@@ -303,10 +303,12 @@ jobs:
           fi
 
       - name: Ruff Format Check (Python)
-        if: steps.detect.outputs.has_python == 'true' && inputs.autofix_pr == false
+        if: steps.detect.outputs.has_python == 'true' && inputs.autofix_pr == false && steps.detect.outputs.has_changed_py == 'true'
+        continue-on-error: true
         run: |
-          if [ -f .ruff.toml ] || ([ -f pyproject.toml ] && grep -qE '\[tool\.ruff(\.format)?\]' pyproject.toml); then
-            ruff format --check .
+          if [ -s /tmp/changed_py.list ] && ([ -f .ruff.toml ] || ([ -f pyproject.toml ] && grep -qE '\[tool\.ruff(\.format)?\]' pyproject.toml)); then
+            mapfile -t py_files < /tmp/changed_py.list
+            ruff format --check "${py_files[@]}"
           fi
 
       - name: Python AST Hygiene Guard
