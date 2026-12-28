@@ -220,9 +220,25 @@ def _plan_python(
             skips.append("ruff-check: ruff missing")
     targets = _map_python_tests(repo_root, py_files if py_files else changed)
     if targets:
-        plan.append(
-            ("pytest", [sys.executable, "-m", "pytest", "-q", *targets], repo_root)
-        )
+        grouped: dict[str, list[str]] = {}
+        for t in targets:
+            parts = Path(t).parts
+            if len(parts) >= 3 and parts[0] == "packages" and parts[2] == "tests":
+                key = f"packages/{parts[1]}/tests"
+            elif parts[0] == "server":
+                key = "server/tests"
+            else:
+                key = "tests"
+            grouped.setdefault(key, []).append(t)
+        for key, group_targets in grouped.items():
+            label = "pytest" if len(grouped) == 1 else f"pytest ({key})"
+            plan.append(
+                (
+                    label,
+                    [sys.executable, "-m", "pytest", "-q", *group_targets],
+                    repo_root,
+                )
+            )
     return plan
 
 
