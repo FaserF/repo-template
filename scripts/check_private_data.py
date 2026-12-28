@@ -130,6 +130,8 @@ def find_violations(
     patterns = tuple(private_patterns)
     for line in lines:
         lower = line.text.lower()
+        if "noqa: privacy" in lower or "noqa:privacy" in lower:
+            continue
         is_example = any(
             w in lower for w in ("example", "placeholder", "dummy", "mock", "test_")
         )
