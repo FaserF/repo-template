@@ -1,5 +1,11 @@
 # Changelog
 
+## 12.5.6 (2026-12-28)
+
+### ✨ New Features
+
+- **faserf-common:** Add SeerrWallpaperDiagnostics and bounded retry policy for wallpaper carousel ([29df9a4b](https://github.com/FaserF/repo-template/commit/29df9a4b))
+
 ## 12.5.5 (2026-12-28)
 
 ### ✨ New Features

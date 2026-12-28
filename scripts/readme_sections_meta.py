@@ -10,7 +10,7 @@ from typing import Any
 
 import yaml
 
-__version__ = "12.5.5"
+__version__ = "12.5.6"
 
 _LOGGER = logging.getLogger(__name__)
 
