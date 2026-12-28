@@ -135,6 +135,7 @@ class UpdateChecker:
         owner_repo: str,
         *,
         installed_version: str,
+        installed_published: str | None = None,
         channel: Channel = "stable",
         force: bool = False,
         require_asset: bool = False,
@@ -143,7 +144,15 @@ class UpdateChecker:
         skip_version: str | None = None,
     ) -> CheckResult:
         """Run a single-flight update check for owner_repo and channel."""
-        key = (owner_repo, channel)
+        key = (
+            owner_repo,
+            channel,
+            installed_version,
+            installed_published or "",
+            require_asset,
+            exact_asset or "",
+            skip_version or "",
+        )
         existing = self._inflight.get(key)
         if existing is not None:
             return await existing
@@ -151,6 +160,7 @@ class UpdateChecker:
             self._check_impl(
                 owner_repo,
                 installed_version=installed_version,
+                installed_published=installed_published,
                 channel=channel,
                 force=force,
                 require_asset=require_asset,
@@ -170,6 +180,7 @@ class UpdateChecker:
         entry: RepoCacheEntry,
         *,
         installed_version: str,
+        installed_published: str | None = None,
         channel: Channel,
         require_asset: bool,
         exact_asset: str | None,
@@ -192,13 +203,14 @@ class UpdateChecker:
             entry.releases,
             channel=channel,
             installed_version=installed_version,
+            installed_published=installed_published,
             require_asset=require_asset,
             asset_matcher=_matcher if (exact_asset or asset_patterns) else None,
             skip_version=skip_version,
         )
         if target is None:
             if require_asset and skipped is None:
-                non_asset, _, _ = select_candidate(entry.releases, channel=channel, installed_version=installed_version, require_asset=False, skip_version=skip_version)
+                non_asset, _, _ = select_candidate(entry.releases, channel=channel, installed_version=installed_version, installed_published=installed_published, require_asset=False, skip_version=skip_version)
                 if non_asset is not None:
                     reason = "fallback_missing_assets" if entry.source in ("atom", "raw") else "no_matching_asset"
                     return CheckResult(status="failed", installed_version=installed_version, source=entry.source, stale=stale, checked_at=entry.fetched_at or now, next_allowed_at=entry.next_allowed_at, target=non_asset, reason=reason, retryable=True)
@@ -298,6 +310,7 @@ class UpdateChecker:
         owner_repo: str,
         *,
         installed_version: str,
+        installed_published: str | None = None,
         channel: Channel,
         force: bool,
         require_asset: bool,
@@ -313,11 +326,23 @@ class UpdateChecker:
         blocked = entry.next_allowed_at > now or (force and entry.releases and age < self._manual_cooldown and not bypass_fallback) or (not force and entry.releases and age < self._ttl)
 
         if blocked:
+            if not entry.releases and entry.next_allowed_at > now:
+                return CheckResult(
+                    status="failed",
+                    installed_version=installed_version,
+                    source="cache",
+                    stale=True,
+                    checked_at=entry.fetched_at or now,
+                    next_allowed_at=entry.next_allowed_at,
+                    reason=entry.last_error or "backoff",
+                    retryable=True,
+                )
             stale = age >= self._ttl
             return await self._resolve_asset_sha256(
                 self._build_result(
                     entry,
                     installed_version=installed_version,
+                    installed_published=installed_published,
                     channel=channel,
                     require_asset=require_asset,
                     exact_asset=exact_asset,
@@ -346,6 +371,7 @@ class UpdateChecker:
                 self._build_result(
                     entry,
                     installed_version=installed_version,
+                    installed_published=installed_published,
                     channel=channel,
                     require_asset=require_asset,
                     exact_asset=exact_asset,
@@ -382,6 +408,7 @@ class UpdateChecker:
                         self._build_result(
                             entry,
                             installed_version=installed_version,
+                            installed_published=installed_published,
                             channel=channel,
                             require_asset=require_asset,
                             exact_asset=exact_asset,
@@ -425,6 +452,7 @@ class UpdateChecker:
                     self._build_result(
                         entry,
                         installed_version=installed_version,
+                        installed_published=installed_published,
                         channel=channel,
                         require_asset=require_asset,
                         exact_asset=exact_asset,
@@ -445,6 +473,7 @@ class UpdateChecker:
                 self._build_result(
                     stale_entry,
                     installed_version=installed_version,
+                    installed_published=installed_published,
                     channel=channel,
                     require_asset=require_asset,
                     exact_asset=exact_asset,

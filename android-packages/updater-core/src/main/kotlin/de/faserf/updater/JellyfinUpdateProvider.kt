@@ -79,9 +79,14 @@ class JellyfinUpdateProvider(
         val servers = deduplicateServers(cfg.servers)
         if (servers.isEmpty()) return@withContext emptyList()
         val latestServerRel = if (cfg.checkServerUpdate) fetchLatestServerRelease() else null
+        val seenRemoteIds = mutableSetOf<String>()
         buildList {
             for (srv in servers) {
-                addAll(checkSingleServer(srv, cfg, latestServerRel))
+                val base = normUrl(srv.baseUrl)
+                val infoRaw = fetchString("$base/System/Info", srv.apiKey)
+                val remoteId = infoRaw?.let { runCatching { JSONObject(it).optString("Id").trim() }.getOrNull() }.orEmpty()
+                if (remoteId.isNotEmpty() && !seenRemoteIds.add(remoteId.lowercase())) continue
+                addAll(checkSingleServer(srv, cfg, latestServerRel, infoRaw))
             }
         }
     }
@@ -206,6 +211,7 @@ class JellyfinUpdateProvider(
         server: JellyfinServerEndpoint,
         cfg: JellyfinUpdateProviderConfig,
         latestServerRel: ServerRelease?,
+        prefetchedInfoRaw: String? = null,
     ): List<ManagedUpdateItem> {
         val base = normUrl(server.baseUrl)
         val pluginsRaw = fetchString("$base/Plugins", server.apiKey)
@@ -220,7 +226,7 @@ class JellyfinUpdateProvider(
         ).toMutableList()
 
         if (cfg.checkServerUpdate && latestServerRel != null) {
-            val infoRaw = fetchString("$base/System/Info", server.apiKey)
+            val infoRaw = prefetchedInfoRaw ?: fetchString("$base/System/Info", server.apiKey)
             if (infoRaw != null) {
                 runCatching { JSONObject(infoRaw) }.getOrNull()?.let { info ->
                     val installed = VersionPrecedence.normalize(info.optString("Version"))
@@ -347,14 +353,8 @@ class JellyfinUpdateProvider(
             return servers.mapNotNull { srv ->
                 val url = normUrl(srv.baseUrl)
                 val key = srv.apiKey.trim()
-                if (url.isBlank() || key.isBlank()) return@mapNotNull null
-                if (!seen.add(url.lowercase())) return@mapNotNull null
-                srv.copy(
-                    serverId = srv.serverId.trim().ifBlank { "primary" },
-                    name = srv.name.trim().ifBlank { "Jellyfin" },
-                    baseUrl = url,
-                    apiKey = key,
-                )
+                if (url.isBlank() || key.isBlank() || !seen.add(url.lowercase())) return@mapNotNull null
+                srv.copy(serverId = srv.serverId.trim().ifBlank { "primary" }, name = srv.name.trim().ifBlank { "Jellyfin" }, baseUrl = url, apiKey = key)
             }
         }
 
@@ -398,7 +398,8 @@ class JellyfinUpdateProvider(
                 val repoUrl = best?.optString("repositoryUrl")?.trim().orEmpty().ifBlank { pkg?.optString("repositoryUrl")?.trim().orEmpty() }
                 val repoName = best?.optString("repositoryName")?.trim().orEmpty()
                 val overview = pkg?.optString("overview")?.trim().orEmpty()
-                val releaseUrl = if (overview.startsWith("http://") || overview.startsWith("https://")) overview else repoUrl
+                val sourceUrl = best?.optString("sourceUrl")?.trim().orEmpty()
+                val releaseUrl = deriveJellyfinReleaseUrl(overview, repoUrl, sourceUrl)
 
                 val itemId = "jellyfin:${server.serverId}:plugin:$normId"
                 val skipped = skippedVersions[itemId].orEmpty()
