@@ -22,6 +22,7 @@ from config_store import (
     load_config,
     save_config,
     set_dotted_value,
+    suite_data_dir,
 )
 from omniroute_client import _api_key, _base_url
 
@@ -29,21 +30,28 @@ logger = logging.getLogger("faserf_agy_suite.unified_quota")
 
 
 def _read_local_quota_cache() -> dict[str, Any]:
-    """Read optional local live_quota_cache.json if present."""
+    """Read optional local live_quota_cache.json or fresh fleet_quota_cache.json if present."""
     candidates = [
-        Path(os.environ["AGY_QUOTA_CACHE_FILE"]).expanduser()
-        if os.environ.get("AGY_QUOTA_CACHE_FILE", "").strip()
-        else None,
-        Path.home() / ".gemini" / "antigravity-cli" / "live_quota_cache.json",
-        Path.home() / ".gemini" / "live_quota_cache.json",
+        (
+            Path(os.environ["AGY_QUOTA_CACHE_FILE"]).expanduser()
+            if os.environ.get("AGY_QUOTA_CACHE_FILE", "").strip()
+            else None,
+            0,
+        ),
+        (Path.home() / ".gemini" / "antigravity-cli" / "live_quota_cache.json", 0),
+        (Path.home() / ".gemini" / "live_quota_cache.json", 0),
+        (suite_data_dir() / "fleet_quota_cache.json", 1800),
     ]
-    for path in candidates:
+    for path, max_age_s in candidates:
         if path and path.is_file():
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
-                if isinstance(data, dict):
-                    return {"ok": True, "source": str(path), "data": data}
-            except (OSError, json.JSONDecodeError):
+                if not isinstance(data, dict):
+                    continue
+                if max_age_s > 0 and (time.time() - float(data.get("ts") or 0)) > max_age_s:
+                    continue
+                return {"ok": True, "source": str(path), "data": data}
+            except (OSError, json.JSONDecodeError, ValueError, TypeError):
                 continue
     return {"ok": False, "source": "", "data": {}}
 

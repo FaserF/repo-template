@@ -253,3 +253,48 @@ def build_mcp_config(
 def default_addon_hostname(fallback: str = "localhost") -> str:
     """Return local container hostname for Supervisor discovery payloads."""
     return socket.gethostname() or fallback
+
+
+async def discover_cevlon_scrum_addon(
+    client: SupervisorDiscoveryClient,
+    session: aiohttp.ClientSession | None = None,
+) -> dict[str, Any] | None:
+    """Discover a running Cevlon Hub add-on via Supervisor /addons (no secrets returned)."""
+    addons = await client.list_addons(session=session)
+    for addon in addons:
+        slug = str(addon.get("slug") or "").strip()
+        state = str(addon.get("state") or "").strip()
+        if not slug or state != "started":
+            continue
+        low = slug.lower()
+        if "cevlon" in low or "smarthome-launcher" in low or "smarthome_launcher" in low:
+            host = slug.replace("_", "-")
+            return {
+                "slug": slug,
+                "url": f"http://{host}:8090",
+                "ingress": bool(addon.get("ingress")),
+                "name": str(addon.get("name") or "Cevlon Hub"),
+            }
+    return None
+
+
+async def discover_agy_headless_addon(
+    client: SupervisorDiscoveryClient,
+    session: aiohttp.ClientSession | None = None,
+) -> dict[str, Any] | None:
+    """Discover a running AGY Headless add-on via Supervisor /addons (no secrets returned)."""
+    addons = await client.list_addons(session=session)
+    for addon in addons:
+        slug = str(addon.get("slug") or "").strip()
+        state = str(addon.get("state") or "").strip()
+        if not slug or state != "started":
+            continue
+        if "antigravity-headless" in slug.lower() or "antigravity_headless" in slug.lower():
+            host = slug.replace("_", "-")
+            return {
+                "slug": slug,
+                "url": f"http://{host}:8099",
+                "ingress": bool(addon.get("ingress")),
+                "name": str(addon.get("name") or "AGY Headless"),
+            }
+    return None

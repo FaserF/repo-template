@@ -18,7 +18,7 @@ import re
 import sys
 import tempfile
 
-__version__ = "12.3.0"
+__version__ = "12.5.1"
 
 THEME_FUN_RE = re.compile(
     r"@Composable\s+(?:(?:private|internal|public)\s+)?fun\s+\w*Theme\s*\("

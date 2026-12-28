@@ -17,6 +17,7 @@ import {
   convertMermaidFencesToHtml,
 } from "./ingest-docs-helper.mjs";
 import { buildDemo, extractDemoSubRoute } from "./build-demo.mjs";
+import { collectDynamicMetrics, interpolateDeep } from "./dynamic-vars.mjs";
 import { execSync } from "node:child_process";
 
 function copyStaticDir(src, dest) {
@@ -155,14 +156,16 @@ async function main() {
     process.exit(1);
   }
 
-  const rawCfg = yaml.load(fs.readFileSync(cfgFile, "utf-8").replace(/^\uFEFF/, ""));
+  const rawCfgLoaded = yaml.load(fs.readFileSync(cfgFile, "utf-8").replace(/^\uFEFF/, ""));
   const schema = JSON.parse(fs.readFileSync(SCHEMA_PATH, "utf-8"));
   const ajv = new Ajv({ allErrors: true, useDefaults: true });
   const validate = ajv.compile(schema);
-  if (!validate(rawCfg)) {
+  if (!validate(rawCfgLoaded)) {
     console.error("Invalid .website.yml:", validate.errors);
     process.exit(1);
   }
+  const metrics = collectDynamicMetrics({ sourceDir, rawCfg: rawCfgLoaded });
+  const rawCfg = interpolateDeep(rawCfgLoaded, metrics);
 
   const customDomain = args.customDomain || rawCfg.site.custom_domain || "";
   const basePath = customDomain ? "/" : normalizeBasePath(args.basePath || rawCfg.site.base_path || "/");
@@ -225,6 +228,7 @@ async function main() {
     storeCfg: rawCfg.store || null,
     repoUrl: rawCfg.site.repo_url || "",
     branch: rawCfg.site.branch || "main",
+    metrics,
   });
 
   const demoMeta = buildDemo({

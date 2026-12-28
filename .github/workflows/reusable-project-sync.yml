@@ -23,6 +23,10 @@ on:
         description: "Automatically enroll opened/draft/ready/closed PRs"
         type: boolean
         default: true
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
 
 permissions:
   contents: read
@@ -37,7 +41,7 @@ jobs:
   sync:
     name: Sync Item to Project v2
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Enroll & sync status via GraphQL
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
@@ -66,7 +70,7 @@ jobs:
             const title = process.env.PROJECT_TITLE || "FaserF Fleet Scrum";
             let project;
             try {
-              const q = `query($login:String!){user(login:$login){projectsV2(first:25){nodes{id number title field(name:"Status"){... on ProjectV2SingleSelectField{id options{id name}}}}}}}`;
+              const q = `query($login:String!){user(login:$login){projectsV2(first:25){nodes{id number title fields(first:30){nodes{... on ProjectV2Field{id name dataType}... on ProjectV2SingleSelectField{id name dataType options{id name}}}}}}}}`;
               const res = await github.graphql(q, { login: owner });
               const nodes = res?.user?.projectsV2?.nodes || [];
               project = nodes.find(n => (num > 0 ? n.number === num : (n.title || "").toLowerCase() === title.toLowerCase()));
@@ -83,21 +87,45 @@ jobs:
               { p: project.id, c: nodeId }
             );
             const itemId = addRes?.addProjectV2ItemById?.item?.id;
-            const statusField = project.field;
-            if (!itemId || !statusField?.id) return;
+            const fields = Object.fromEntries(((project.fields?.nodes) || []).filter(f => f?.name).map(f => [f.name.toLowerCase(), f]));
+            if (!itemId) return;
             const action = context.payload.action || "";
-            const labels = (isIssue ? context.payload.issue?.labels : context.payload.pull_request?.labels) || [];
-            const hasReady = labels.some(l => (l.name || "").toLowerCase() === "ai:ready");
+            const labelNames = ((isIssue ? context.payload.issue?.labels : context.payload.pull_request?.labels) || []).map(l => (l.name || "").toLowerCase());
+            const setSelect = async (fieldName, targetValue) => {
+              const field = fields[fieldName.toLowerCase()];
+              if (!field?.id || !Array.isArray(field.options)) return;
+              const opt = field.options.find(o => (o.name || "").toLowerCase() === targetValue.toLowerCase());
+              if (!opt?.id) return;
+              await github.graphql(
+                `mutation($p:ID!,$i:ID!,$f:ID!,$v:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$v}}){projectV2Item{id}}}`,
+                { p: project.id, i: itemId, f: field.id, v: opt.id }
+              );
+            };
+            const setText = async (fieldName, textValue) => {
+              const field = fields[fieldName.toLowerCase()];
+              if (!field?.id || !textValue) return;
+              await github.graphql(
+                `mutation($p:ID!,$i:ID!,$f:ID!,$v:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{text:$v}}){projectV2Item{id}}}`,
+                { p: project.id, i: itemId, f: field.id, v: String(textValue).slice(0, 200) }
+              );
+            };
             let desired = "Backlog";
             if (isPR) {
               desired = action === "closed" ? "Done" : (context.payload.pull_request?.draft ? "Backlog" : "In Review");
-            } else {
-              desired = action === "closed" ? "Done" : (hasReady ? "Planned" : "Backlog");
+            } else if (action === "closed" || labelNames.includes("fixed:stable")) {
+              desired = "Done";
+            } else if (labelNames.includes("status:ai-blocked")) {
+              desired = "Paused / Blocked";
+            } else if (labelNames.includes("status:in-progress")) {
+              desired = "In Progress";
+            } else if (labelNames.includes("status:in-review") || labelNames.some(l => l.startsWith("fixed:"))) {
+              desired = "In Review";
+            } else if (labelNames.includes("status:ai-ready")) {
+              desired = "Planned";
             }
-            const opt = (statusField.options || []).find(o => (o.name || "").toLowerCase() === desired.toLowerCase());
-            if (opt?.id) {
-              await github.graphql(
-                `mutation($p:ID!,$i:ID!,$f:ID!,$v:String!){updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:{singleSelectOptionId:$v}}){projectV2Item{id}}}`,
-                { p: project.id, i: itemId, f: statusField.id, v: opt.id }
-              );
-            }
+            await setSelect("Status", desired);
+            const prio = labelNames.includes("priority:p0") ? "P0" : (labelNames.includes("priority:p1") ? "P1" : "");
+            if (prio) await setSelect("Priority", prio);
+            const fixedLbl = labelNames.find(l => l.startsWith("fixed:"));
+            if (fixedLbl) await setText("Fixed Version", fixedLbl);
+            if (isPR) await setText("Branch / PR", context.payload.pull_request?.html_url || "");

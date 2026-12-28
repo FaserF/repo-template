@@ -15,13 +15,29 @@ REQUIRED_PLUGIN_FILES = (
     "config.yaml", "DOCS.md", "README.md", "icon.svg",
     "translations/en.yaml", "translations/de.yaml",
 )
-SUPPORTED_SCHEMA_VERSION = "2.0"
-__version__ = "12.3.0"
+LEGACY_BRAND_TOKENS = ("Smart Home Launcher", "SmartHome Launcher")
+PLACEHOLDER_DOC_RE = re.compile(r"(\bTODO\b|\bTBD\b|\{\{[^}]+\}\})")
+SETUP_HEADING_RE = re.compile(r"^##\s+.*(setup|prerequisite|install|requirement)", re.IGNORECASE)
+DETAIL_HEADING_RE = re.compile(r"^##\s+.*(config|option|usage|secret|quick\s*start|feature|hook)", re.IGNORECASE)
+SUPPORTED_SCHEMA_VERSION = "2.1"
+__version__ = "12.5.1"
 VALID_KINDS = frozenset({
     "virtual_app", "audio_provider", "media_provider",
     "interface", "system_feature", "hybrid", "autonomous_assistant",
     "notification_source", "update_source",
 })
+VALID_INTEGRATION_TYPES = frozenset({
+    "core_system", "hub", "service", "device", "virtual_app", "assistant", "source",
+})
+VALID_IOT_CLASSES = frozenset({
+    "local_push", "local_polling", "cloud_polling", "cloud_push", "calculated", "assumed_state",
+})
+VALID_QUALITY_SCALES = frozenset({"internal", "platinum", "gold", "silver", "bronze"})
+INTERNAL_DOC_HEADINGS = (
+    "## Entities & State",
+    "## Actions & Services",
+    "## Diagnostics & Troubleshooting",
+)
 VALID_PLATFORMS = frozenset({"android_tv", "android_phone", "windows", "web"})
 VALID_AVAILABILITY = frozenset({"core_os", "default_on", "opt_in"})
 VALID_PRESETS = frozenset({"minimal_standalone", "default", "faserf_default"})
@@ -109,7 +125,7 @@ def _validate_svg(path: Path, errors: list[str]) -> None:
         errors.append(f"{path}: root element is '{root.tag}', expected svg")
 
 
-def _validate_v2_metadata(label: str, data: dict[str, Any], errors: list[str]) -> None:
+def _validate_v21_metadata(label: str, data: dict[str, Any], errors: list[str]) -> None:
     kind = data.get("kind")
     if kind not in VALID_KINDS:
         errors.append(f"{label}: invalid kind {kind!r} (expected one of {sorted(VALID_KINDS)})")
@@ -170,6 +186,77 @@ def _validate_v2_metadata(label: str, data: dict[str, Any], errors: list[str]) -
     if availability == "default_on" and data.get("default_enabled") is False:
         errors.append(f"{label}: availability='default_on' conflicts with default_enabled=false")
 
+    it = data.get("integration_type")
+    if it not in VALID_INTEGRATION_TYPES:
+        errors.append(f"{label}: invalid integration_type {it!r} (expected one of {sorted(VALID_INTEGRATION_TYPES)})")
+    iot = data.get("iot_class")
+    if iot not in VALID_IOT_CLASSES:
+        errors.append(f"{label}: invalid iot_class {iot!r} (expected one of {sorted(VALID_IOT_CLASSES)})")
+    qs = data.get("quality_scale")
+    if qs not in VALID_QUALITY_SCALES:
+        errors.append(f"{label}: invalid quality_scale {qs!r} (expected one of {sorted(VALID_QUALITY_SCALES)})")
+
+
+def _validate_ha_fields(label: str, data: dict[str, Any], errors: list[str]) -> None:
+    """Validate optional/required HA-style entities, actions, and events in config.yaml."""
+    for field in ("entities", "events"):
+        val = data.get(field)
+        if val is not None and (not isinstance(val, list) or not all(isinstance(x, str) for x in val)):
+            errors.append(f"{label}: '{field}' must be a list of strings")
+    actions = data.get("actions")
+    if actions is not None:
+        if not isinstance(actions, dict):
+            errors.append(f"{label}: 'actions' must be a mapping of 'domain.action: description'")
+        else:
+            for ak, av in actions.items():
+                if "." not in str(ak) or not isinstance(av, str):
+                    errors.append(f"{label}: invalid action entry {ak!r} (expected 'domain.action: description')")
+    is_internal = data.get("integration_type") == "core_system" or data.get("quality_scale") == "internal"
+    if is_internal and (not isinstance(actions, dict) or not actions):
+        errors.append(f"{label}: core_system/internal plugins must declare non-empty 'actions'")
+
+
+def _validate_plugin_docs(pdir: Path, slug: str, errors: list[str], *, require_internal_sections: bool = False) -> None:
+    """Validate plugin README.md and DOCS.md quality, headings, placeholders, and branding."""
+    readme_file = pdir / "README.md"
+    if readme_file.is_file():
+        readme_text = readme_file.read_text(encoding="utf-8")
+        non_empty = [ln.strip() for ln in readme_text.splitlines() if ln.strip()]
+        if not non_empty or not non_empty[0].startswith("# "):
+            errors.append(f"{slug}/README.md: must start with an H1 heading ('# ...')")
+        if len(non_empty) < 4:
+            errors.append(f"{slug}/README.md: too short ({len(non_empty)} non-empty lines; minimum 4)")
+        if PLACEHOLDER_DOC_RE.search(readme_text):
+            errors.append(f"{slug}/README.md: contains unresolved placeholder (TODO/TBD/{{{{...}}}})")
+        for legacy in LEGACY_BRAND_TOKENS:
+            if legacy in readme_text:
+                errors.append(f"{slug}/README.md: contains legacy brand name '{legacy}' (use 'Cevlon')")
+
+    docs_file = pdir / "DOCS.md"
+    if docs_file.is_file():
+        docs_text = docs_file.read_text(encoding="utf-8")
+        non_empty = [ln.strip() for ln in docs_text.splitlines() if ln.strip()]
+        if not non_empty or not non_empty[0].startswith("# "):
+            errors.append(f"{slug}/DOCS.md: must start with an H1 heading ('# ...')")
+        if len(non_empty) < 10:
+            errors.append(f"{slug}/DOCS.md: too short ({len(non_empty)} non-empty lines; minimum 10)")
+        h2_lines = [ln for ln in non_empty if ln.startswith("## ")]
+        if len(h2_lines) < 2:
+            errors.append(f"{slug}/DOCS.md: must contain at least 2 '## ' sections")
+        if not any(SETUP_HEADING_RE.match(ln) for ln in h2_lines):
+            errors.append(f"{slug}/DOCS.md: missing a setup/prerequisites/installation '## ' section")
+        if not any(DETAIL_HEADING_RE.match(ln) for ln in h2_lines):
+            errors.append(f"{slug}/DOCS.md: missing a configuration/options/secrets/usage '## ' section")
+        if PLACEHOLDER_DOC_RE.search(docs_text):
+            errors.append(f"{slug}/DOCS.md: contains unresolved placeholder (TODO/TBD/{{{{...}}}})")
+        for legacy in LEGACY_BRAND_TOKENS:
+            if legacy in docs_text:
+                errors.append(f"{slug}/DOCS.md: contains legacy brand name '{legacy}' (use 'Cevlon')")
+        if require_internal_sections:
+            for req_h in INTERNAL_DOC_HEADINGS:
+                if req_h not in h2_lines:
+                    errors.append(f"{slug}/DOCS.md: core_system/internal plugin missing '{req_h}' section")
+
 
 def validate_plugin_bundle(
     pdir: Path,
@@ -179,7 +266,7 @@ def validate_plugin_bundle(
     known_slugs: set[str] | None = None,
     require_js: bool = False,
 ) -> dict[str, Any]:
-    """Validate a single Plugin Standard v2.0 directory."""
+    """Validate a single Plugin Standard v2.1 directory."""
     if not SLUG_RE.match(slug):
         errors.append(f"{slug}: invalid slug (must match {SLUG_RE.pattern})")
     if not pdir.is_dir():
@@ -194,6 +281,7 @@ def validate_plugin_bundle(
 
     cfg_file = pdir / "config.yaml"
     if not cfg_file.is_file():
+        _validate_plugin_docs(pdir, slug, errors)
         return {}
     try:
         cfg = parse_simple_yaml(cfg_file.read_text(encoding="utf-8"))
@@ -203,8 +291,11 @@ def validate_plugin_bundle(
 
     sv = str(cfg.get("schema_version", ""))
     if sv != SUPPORTED_SCHEMA_VERSION:
-        errors.append(f"{slug}/config.yaml: schema_version must be '{SUPPORTED_SCHEMA_VERSION}' (got {sv!r}; v1.0 unsupported)")
-    _validate_v2_metadata(f"{slug}/config.yaml", cfg, errors)
+        errors.append(f"{slug}/config.yaml: schema_version must be '{SUPPORTED_SCHEMA_VERSION}' (got {sv!r}; v1.0/v2.0 unsupported)")
+    _validate_v21_metadata(f"{slug}/config.yaml", cfg, errors)
+    _validate_ha_fields(f"{slug}/config.yaml", cfg, errors)
+    is_internal = cfg.get("integration_type") == "core_system" or cfg.get("quality_scale") == "internal"
+    _validate_plugin_docs(pdir, slug, errors, require_internal_sections=is_internal)
 
     options = cfg.get("options") if isinstance(cfg.get("options"), dict) else {}
     if isinstance(cfg.get("default_enabled"), bool) and "enabled" in options:
@@ -304,7 +395,7 @@ def validate_plugins_dir(
         if slug in seen:
             errors.append(f"repository.json duplicate plugin slug '{slug}'")
         seen.add(slug)
-        _validate_v2_metadata(f"repository.json[{slug}]", entry, errors)
+        _validate_v21_metadata(f"repository.json[{slug}]", entry, errors)
         validate_plugin_bundle(plugins_dir / str(entry.get("path", slug)), slug, errors, known_slugs=known_slugs)
 
     if required_slugs:

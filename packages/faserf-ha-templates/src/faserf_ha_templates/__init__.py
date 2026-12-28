@@ -47,6 +47,7 @@ __all__ = [
     "github_client_cache",
     "google_auth_base",
     "ha_sentinel_discovery",
+    "issue_reporter_base",
     "launcher_mcp_client",
     "launcher_smart_catalog",
     "llm_api_base",

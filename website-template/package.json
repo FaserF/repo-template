@@ -1,6 +1,6 @@
 {
   "name": "faserf-website-template",
-  "version": "12.3.0",
+  "version": "12.5.1",
   "private": true,
   "type": "module",
   "description": "Flagship Astro 7 + @faserf/astro-ui product website template with integrated /docs/, Pagefind UI, bilingual EN/DE, Light/Dark/OLED, and German \u00a7 5 DDG / TDDDG legal pages",
@@ -22,5 +22,9 @@
   },
   "devDependencies": {
     "pagefind": "^1.4.0"
+  },
+  "overrides": {
+    "css-what": ">=8.1.0",
+    "domutils": ">=4.1.0"
   }
 }

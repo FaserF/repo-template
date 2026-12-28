@@ -125,3 +125,26 @@ def test_cevlon_log_helper_format_and_seat_fallback():
         assert "[test][WARNING] heads_up" in res.stderr
         assert "hello" in log_file.read_text(encoding="utf-8")
         assert any(res.stdout.endswith(b) for b in ("seatd", "logind", "builtin", "noop"))
+
+
+def test_hdmi_watch_handles_systemctl_exit_3_cleanly():
+    with tempfile.TemporaryDirectory() as tmp:
+        fake_bin = pathlib.Path(tmp) / "bin"
+        fake_bin.mkdir()
+        fake_systemctl = fake_bin / "systemctl"
+        fake_systemctl.write_text("#!/usr/bin/env bash\nexit 3\n", encoding="utf-8")
+        fake_systemctl.chmod(0o755)
+        env = dict(
+            os.environ,
+            PATH=f"{fake_bin}:{os.environ.get('PATH', '')}",
+            CEVLON_HDMI_ONCE="1",
+            CEVLON_IMAGE_MODE="0",
+        )
+        res = subprocess.run(
+            ["bash", str(PACKAGING / "hdmi-watch.sh")],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert res.returncode == 0, f"Unexpected exit {res.returncode}: {res.stderr}"

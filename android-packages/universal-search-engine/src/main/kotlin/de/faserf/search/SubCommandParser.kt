@@ -31,11 +31,15 @@ object SubCommandParser {
     )
 
     val commandHints: List<SearchCommandHint> = listOf(
-        SearchCommandHint("/ha", SearchScope.SMART_HOME, "Control smart home devices", "Smart-Home-Geräte steuern"),
+        SearchCommandHint("/ha", SearchScope.SMART_HOME, "Control smart home devices & scenes", "Smart-Home-Geräte & Szenen steuern"),
+        SearchCommandHint("/scrum", SearchScope.SCRUM, "Search Scrum board tasks & sprints", "Scrum-Board Aufgaben & Sprints"),
+        SearchCommandHint("/hermes", SearchScope.HERMES, "Search Hermes chats, memory & wiki", "Hermes Chats, Gedächtnis & Wiki"),
+        SearchCommandHint("/wiki", SearchScope.HERMES, "Search OpenWiki knowledge pages", "OpenWiki Wissensseiten durchsuchen"),
+        SearchCommandHint("/int", SearchScope.INTEGRATIONS, "Configured integrations & hubs", "Eingerichtete Integrationen & Hubs"),
         SearchCommandHint("/set", SearchScope.SETTINGS, "Launcher settings & toggles", "Alle Launcher-Einstellungen"),
         SearchCommandHint("/fin", SearchScope.FINANCE, "Finance Hub, accounts & bills", "Finanzen, Konten & Rechnungen"),
         SearchCommandHint("/doc", SearchScope.PAPERLESS, "Search Paperless documents", "Paperless-Dokumente suchen"),
-        SearchCommandHint("/m", SearchScope.MUSIC, "Spotify & YT Music songs", "Spotify & YT Music Lieder"),
+        SearchCommandHint("/m", SearchScope.MUSIC, "Music Hub tracks & playback", "Musik Hub Titel & Wiedergabe"),
         SearchCommandHint("/med", SearchScope.MEDIA, "Jellyfin & Seerr media", "Jellyfin & Seerr Medien"),
         SearchCommandHint("/play", SearchScope.STORE, "Play Store & Aurora apps", "Play Store & Aurora Apps"),
         SearchCommandHint("/sys", SearchScope.SYSTEM, "Flashlight, timer, Wi-Fi", "Taschenlampe, Timer, WLAN"),

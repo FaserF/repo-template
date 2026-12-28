@@ -31,7 +31,12 @@ export interface StorePluginItem {
   ingress_port?: number | null;
   startup?: string;
   domain?: string;
+  integration_type?: string;
   iot_class?: string;
+  quality_scale?: string;
+  entities?: string[];
+  actions?: Array<{ service: string; description: string }>;
+  events?: string[];
   config_flow?: boolean;
   hacs?: boolean;
   min_ha_version?: string;

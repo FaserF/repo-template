@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.hermes.apps
 
+import de.faserf.hermes.apps.R
+
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -149,12 +153,12 @@ fun AgentsSuperHubApp(
             1 -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     AdaptiveCard(glassTier = env.glassTier) {
-                        Text("Dispatch Coding Task (Paseo / Jules)", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.hva_dispatch_coding_task), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(value = codingRepo, onValueChange = { codingRepo = it }, placeholder = { Text("Repository (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = codingRepo, onValueChange = { codingRepo = it }, placeholder = { Text(stringResource(R.string.hva_repo_optional)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(6.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = codingPrompt, onValueChange = { codingPrompt = it }, placeholder = { Text("Describe task...") }, modifier = Modifier.weight(1f), maxLines = 2)
+                            OutlinedTextField(value = codingPrompt, onValueChange = { codingPrompt = it }, placeholder = { Text(stringResource(R.string.hva_describe_task_hint)) }, modifier = Modifier.weight(1f), maxLines = 2)
                             Button(
                                 onClick = {
                                     val prompt = codingPrompt.trim()
@@ -169,7 +173,7 @@ fun AgentsSuperHubApp(
                                 },
                                 enabled = codingPrompt.isNotBlank(),
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Dispatch") }
+                            ) { Text(stringResource(R.string.hva_dispatch)) }
                         }
                     }
                 }
@@ -192,7 +196,7 @@ fun AgentsSuperHubApp(
                             Spacer(Modifier.height(6.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (session.prUrl.isNotBlank()) {
-                                    OutlinedButton(onClick = { env.onOpenExternalUrl(session.prUrl, session.title) }) { Text("PR / CI") }
+                                    OutlinedButton(onClick = { env.onOpenExternalUrl(session.prUrl, session.title) }) { Text(stringResource(R.string.hva_pr_ci)) }
                                 }
                                 if (session.status.lowercase() !in setOf("done", "cancelled", "failed")) {
                                     OutlinedButton(
@@ -203,7 +207,7 @@ fun AgentsSuperHubApp(
                                                 feedback = if (ok) "Cancelled ${session.id}" else "Cancel queued for ${session.id}"
                                             }
                                         },
-                                    ) { Text("Cancel") }
+                                    ) { Text(stringResource(R.string.hva_cancel)) }
                                 }
                             }
                         }
@@ -213,10 +217,10 @@ fun AgentsSuperHubApp(
             2 -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     AdaptiveCard(glassTier = env.glassTier) {
-                        Text("Start Council Cycle", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.hva_start_council_cycle), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = agoraTopic, onValueChange = { agoraTopic = it }, placeholder = { Text("Council topic...") }, modifier = Modifier.weight(1f), singleLine = true)
+                            OutlinedTextField(value = agoraTopic, onValueChange = { agoraTopic = it }, placeholder = { Text(stringResource(R.string.hva_council_topic_hint)) }, modifier = Modifier.weight(1f), singleLine = true)
                             Button(
                                 onClick = {
                                     val t = agoraTopic.trim()
@@ -229,7 +233,7 @@ fun AgentsSuperHubApp(
                                     }
                                 },
                                 enabled = agoraTopic.isNotBlank(),
-                            ) { Text("Start") }
+                            ) { Text(stringResource(R.string.hva_start)) }
                         }
                     }
                 }
@@ -261,7 +265,7 @@ fun AgentsSuperHubApp(
                                             feedback = if (ok) "Moved '${task.title}' to $nextCol" else "Queued move for '${task.title}'"
                                         }
                                     },
-                                ) { Text("Move") }
+                                ) { Text(stringResource(R.string.hva_move)) }
                             }
                         }
                     }

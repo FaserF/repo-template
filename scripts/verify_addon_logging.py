@@ -10,6 +10,8 @@ import sys
 
 import yaml
 
+__version__ = "12.5.1"
+
 VALID_LEVEL_TOKENS = {"trace", "debug", "info", "notice", "warning", "error", "fatal"}
 RAW_ECHO_RE = re.compile(r"^\s*echo(?:\s+-[enE]+)?\s+(.*)$")
 DATA_OUTPUT_HINT_RE = re.compile(r"(?:>>?|\||&\s*$|# raw-echo-ok|\$\()")

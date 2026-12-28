@@ -25,7 +25,7 @@ from version_manager import (
     is_hotfix_version,
 )
 
-__version__ = "12.3.0"
+__version__ = "12.5.1"
 
 TAG_RE = VER_RE
 
@@ -457,6 +457,12 @@ def main() -> int:
     )
     body_path.write_text(body, encoding="utf-8")
 
+    resolved_gh_issues = sorted(
+        {num for items in buckets.values() for entry in items for num in entry.get("issues", [])}
+    )
+    internal_issue_keys = sorted(
+        {k for items in buckets.values() for entry in items for k in entry.get("internal_issues", [])}
+    )
     gh_out = os.environ.get("GITHUB_OUTPUT")
     if gh_out:
         delim = f"EOF_{uuid.uuid4().hex}"
@@ -465,6 +471,9 @@ def main() -> int:
                 f"skip_release=false\nversion={version}\ntag={tag}\nis_prerelease={'true' if is_pre else 'false'}\n"
             )
             fh.write(f"is_hotfix={'true' if is_hotfix else 'false'}\n")
+            fh.write(f"channel={channel}\n")
+            fh.write(f"resolved_github_issues={','.join(str(n) for n in resolved_gh_issues)}\n")
+            fh.write(f"internal_issue_keys={','.join(internal_issue_keys)}\n")
             fh.write(f"from_tag={from_tag}\nbody<<{delim}\n{body}\n{delim}\n")
     print(
         f"Release resolved: tag={tag}, version={version}, prerelease={is_pre}, hotfix={is_hotfix}, re_release={re_release}"

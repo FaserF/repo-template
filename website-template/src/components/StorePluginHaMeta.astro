@@ -1,0 +1,59 @@
+---
+import type { StorePluginItem } from "../lib/storeTypes";
+
+export interface Props {
+  plugin: StorePluginItem;
+}
+
+const { plugin } = Astro.props;
+const entities = plugin.entities || [];
+const actions = plugin.actions || [];
+const events = plugin.events || [];
+const hasHaMeta = entities.length > 0 || actions.length > 0 || events.length > 0;
+---
+
+{hasHaMeta && (
+  <div style="margin-top:1.25rem;display:flex;flex-direction:column;gap:1.1rem;">
+    {entities.length > 0 && (
+      <div>
+        <h3 style="margin:0 0 0.5rem;">Entities &amp; State</h3>
+        <div class="wt-store-table-wrap">
+          <table class="wt-store-table">
+            <thead><tr><th>Entity</th><th>State &amp; Attributes</th></tr></thead>
+            <tbody>
+              {entities.map((entry) => {
+                const idx = entry.indexOf(":");
+                const id = idx > 0 ? entry.slice(0, idx).trim() : entry;
+                const desc = idx > 0 ? entry.slice(idx + 1).trim() : "Active runtime state";
+                return <tr><td><code>{id}</code></td><td>{desc}</td></tr>;
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
+    {actions.length > 0 && (
+      <div>
+        <h3 style="margin:0 0 0.5rem;">Actions &amp; Services</h3>
+        <div class="wt-store-table-wrap">
+          <table class="wt-store-table">
+            <thead><tr><th>Action</th><th>Description</th></tr></thead>
+            <tbody>
+              {actions.map((a) => (
+                <tr><td><code>{a.service}</code></td><td>{a.description}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
+    {events.length > 0 && (
+      <div>
+        <h3 style="margin:0 0 0.5rem;">Events</h3>
+        <div class="wt-store-card__platforms">
+          {events.map((ev) => <span class="wt-store-pill"><code>{ev}</code></span>)}
+        </div>
+      </div>
+    )}
+  </div>
+)}

@@ -113,6 +113,7 @@ concurrency:
 
 permissions:
   contents: write
+  issues: write
   packages: write
   pull-requests: write
   actions: read
@@ -183,6 +184,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
   packages: write
   pull-requests: write
   actions: read

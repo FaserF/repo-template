@@ -17,7 +17,7 @@ try:
 except ImportError:
     from github_api import GitHubScriptError, github_request  # type: ignore[import-not-found,no-redef]
 
-__version__ = "12.4.0"
+__version__ = "12.5.1"
 
 
 @dataclass(frozen=True)
@@ -315,6 +315,7 @@ def check_ci_green_on_sha(
     workflow: str = "ci.yml",
     token: str = "",
     timeout: float = 15.0,
+    allowed_events: set[str] | frozenset[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Return {green: bool, run_id: int|None, run_number: int|None, event: str} for exact SHA."""
     tok = token or _default_token()
@@ -330,13 +331,17 @@ def check_ci_green_on_sha(
         return {"green": False, "run_id": None, "run_number": None, "event": ""}
     runs = data.get("workflow_runs") if isinstance(data, dict) else []
     for run in runs or []:
-        if isinstance(run, dict) and run.get("conclusion") == "success":
-            return {
-                "green": True,
-                "run_id": run.get("id"),
-                "run_number": run.get("run_number"),
-                "event": str(run.get("event") or ""),
-            }
+        if not isinstance(run, dict) or run.get("conclusion") != "success":
+            continue
+        event = str(run.get("event") or "")
+        if allowed_events is not None and event not in allowed_events:
+            continue
+        return {
+            "green": True,
+            "run_id": run.get("id"),
+            "run_number": run.get("run_number"),
+            "event": event,
+        }
     return {"green": False, "run_id": None, "run_number": None, "event": ""}
 
 

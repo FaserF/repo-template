@@ -88,6 +88,7 @@ concurrency:
 
 permissions:
   contents: write
+  issues: write
   packages: write
   pull-requests: write
   actions: read
@@ -107,7 +108,7 @@ jobs:
       post_dev_bump: ${{ inputs.post_dev_bump || 'auto' }}
       verify_mode: ${{ inputs.verify_mode || 'auto' }}
       skip_gates: ${{ inputs.skip_gates || false }}
-      template_ref: "v11"
+      template_ref: "v12"
       min_coverage: 40
       floating_major_tag: true
     secrets: inherit

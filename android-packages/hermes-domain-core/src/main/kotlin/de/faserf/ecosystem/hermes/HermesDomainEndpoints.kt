@@ -37,7 +37,7 @@ object HermesEndpoints {
     const val CODING_SESSIONS = "/api/v1/coding/sessions"
     const val CODING_DISPATCH = "/api/v1/coding/dispatch"
     const val AGORA_CYCLES = "/api/v1/agora/cycles"
-    const val AGORA_KANBAN = "/api/v1/agora/kanban"
+    const val AGORA_KANBAN = "/api/scrum/tasks"
     const val MEMORY_NOTES = "/api/v1/memory/notes"
     const val MEMORY_WIKI = "/api/v1/memory/wiki"
     const val MEMORY_WIKI_SYNTHESIZE = "/api/v1/memory/wiki/synthesize"
@@ -53,6 +53,10 @@ object HermesEndpoints {
     const val PWA_APPS = "/api/v1/pwa/apps"
     const val LAUNCHER_INSIGHTS = "/api/v1/launcher/insights"
     const val LAUNCHER_ENRICHMENT = "/api/v1/launcher/enrichment"
+    const val SEARCH_SIGNALS = "/api/v1/search/signals"
+    const val SEARCH_PROFILE = "/api/v1/search/profile"
+    const val SEARCH_SEMANTIC = "/api/v1/search/semantic"
+    const val SCRUM_STATE = "/api/scrum/state"
 }
 
 /**

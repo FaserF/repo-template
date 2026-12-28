@@ -100,6 +100,39 @@ SCRUM_MCP_TOOLS: list[dict[str, Any]] = [
         "description": "Trigger bidirectional GitHub Projects v2 sync on AGY Headless Scrum.",
         "inputSchema": {"type": "object", "properties": {"node": {"type": "string"}}},
     },
+    {
+        "name": "suite_scrum_propose_epic",
+        "description": "Create or update a planned complex-epic proposal with design spec and sanity score on Scrum Board.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string"},
+                "prompt": {"type": "string"},
+                "repo_full_name": {"type": "string"},
+                "repo_path": {"type": "string"},
+                "sanity_score": {"type": "number"},
+                "design_spec_md": {"type": "string"},
+                "autopilot_session_id": {"type": "string"},
+                "node": {"type": "string"},
+            },
+            "required": ["title", "prompt"],
+        },
+    },
+    {
+        "name": "suite_scrum_approve_proposal",
+        "description": "Approve a planned Scrum proposal/epic into the queued execution lane.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "task_id": {"type": "string"},
+                "reviewer": {"type": "string"},
+                "note": {"type": "string"},
+                "dispatch": {"type": "boolean"},
+                "node": {"type": "string"},
+            },
+            "required": ["task_id"],
+        },
+    },
 ]
 
 
@@ -124,4 +157,22 @@ def handle_scrum_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any] | N
         return _sb.scrum_sync_local_backlog(str(args.get("cwd") or "."), node=node)
     if name == "suite_scrum_github_sync":
         return _sb.scrum_github_sync(node=node)
+    if name == "suite_scrum_propose_epic":
+        return _sb.scrum_propose_epic(
+            str(args["title"]), str(args["prompt"]),
+            repo_full_name=str(args.get("repo_full_name") or ""),
+            repo_path=str(args.get("repo_path") or ""),
+            sanity_score=float(args.get("sanity_score") or 0.80),
+            design_spec_md=str(args.get("design_spec_md") or ""),
+            autopilot_session_id=str(args.get("autopilot_session_id") or ""),
+            node=node,
+        )
+    if name == "suite_scrum_approve_proposal":
+        return _sb.scrum_approve_proposal(
+            str(args["task_id"]),
+            reviewer=str(args.get("reviewer") or "user"),
+            note=str(args.get("note") or ""),
+            dispatch=bool(args.get("dispatch", True)),
+            node=node,
+        )
     return None

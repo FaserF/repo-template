@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.3.0"
+__version__ = "12.5.1"
 
 MAX_AUTO_COMMITS_PER_PR = 2
 AUTO_COMMIT_TAGS = ("[ai-fix]", "[openhands-fix]")
@@ -70,7 +70,7 @@ def missing_credentials_message(repo: str, base_url: str, api_key: str) -> str:
         ),
         remediation=[
             f"Configure {', '.join(missing)} under {secrets_url} (or sync via Infisical `Jarvis-Fleet`).",
-            "Re-trigger by applying `ai:ready` or running `workflow_dispatch`.",
+            "Re-trigger by applying `status:ai-ready` or running `workflow_dispatch`.",
         ],
         repo=repo,
     )

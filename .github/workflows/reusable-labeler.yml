@@ -7,6 +7,10 @@ on:
         description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
         type: string
         default: "auto"
+      template_ref:
+        description: "Pinned FaserF/repo-template ref for canonical label taxonomy"
+        type: string
+        default: "v12"
 
 permissions:
   contents: read
@@ -48,6 +52,48 @@ jobs:
           client-id: ${{ secrets.BOT_APP_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
 
+      - name: Sync Canonical 5-Axis Label Definitions
+        env:
+          TPL_REF: ${{ inputs.template_ref || 'v12' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        with:
+          github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          script: |
+            const ref = process.env.TPL_REF || "v12";
+            const res = await fetch(`https://raw.githubusercontent.com/FaserF/repo-template/${ref}/shared/labels-taxonomy.json`);
+            if (!res.ok) {
+              core.notice(`Canonical label taxonomy fetch skipped: HTTP ${res.status}`);
+              return;
+            }
+            const taxonomy = await res.json();
+            const existing = await github.paginate(github.rest.issues.listLabelsForRepo, {
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              per_page: 100,
+            });
+            const byName = new Map(existing.map((l) => [l.name.toLowerCase(), l]));
+            for (const def of taxonomy.labels || []) {
+              const cur = byName.get(def.name.toLowerCase());
+              if (!cur) {
+                await github.rest.issues.createLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: def.name,
+                  color: def.color,
+                  description: def.description,
+                }).catch(() => null);
+              } else if (cur.color.toLowerCase() !== def.color.toLowerCase() || (cur.description || "") !== def.description) {
+                await github.rest.issues.updateLabel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: cur.name,
+                  new_name: def.name,
+                  color: def.color,
+                  description: def.description,
+                }).catch(() => null);
+              }
+            }
+
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
         if: github.event_name == 'pull_request_target'
         with:
@@ -55,7 +101,7 @@ jobs:
           configuration-path: .github/labeler.yml
           sync-labels: true
 
-      - name: Smart PR & Hass.io Add-on Area Labels
+      - name: Canonical PR Labels (Breaking, Status, Add-on Area)
         if: github.event_name == 'pull_request_target'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
@@ -66,6 +112,9 @@ jobs:
             const labels = new Set();
             if (/^[a-z]+(\([^)]+\))?!:/.test(pr.title || "")) {
               labels.add("breaking-change");
+            }
+            if (!pr.draft && pr.state === "open") {
+              labels.add("status:in-review");
             }
             if (context.repo.repo === "hassio-addons") {
               const files = await github.paginate(github.rest.pulls.listFiles, {
@@ -90,7 +139,7 @@ jobs:
               });
             }
 
-      - name: Label Issues (Hermes-Friendly)
+      - name: Canonical Issue Labels (Type, Priority, Area)
         if: github.event_name == 'issues'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
@@ -103,32 +152,29 @@ jobs:
             }
             const title = (issue.title || "").toLowerCase();
             if (title.includes("dependency dashboard")) return;
-            const body = (issue.body || "").toLowerCase();
-            const text = `${title}\n${body}`;
-            const labels = [];
+            const text = `${title}\n${(issue.body || "").toLowerCase()}`;
+            const labels = new Set();
 
-            if (text.includes("bug") || text.includes("error") || text.includes("fehler") || text.includes("traceback")) {
-              labels.push("bug");
+            if (/\b(bug|error|fehler|traceback|crash|exception)\b/.test(text)) labels.add("bug");
+            if (/\b(feature|request|wunsch|enhancement|proposal)\b/.test(text)) labels.add("enhancement");
+            if (/\b(security|vulnerability|cve|exploit|rce|leak)\b/.test(text)) labels.add("security");
+            if (/\b(documentation|docs|doku|readme)\b/.test(text)) labels.add("documentation");
+            if (/\b(critical|data loss|outage|p0|blocker|security)\b/.test(text)) {
+              labels.add("priority:p0");
+            } else if (/\b(crash|regression|broken|p1)\b/.test(text)) {
+              labels.add("priority:p1");
             }
-            if (text.includes("feature") || text.includes("request") || text.includes("wunsch")) {
-              labels.push("enhancement");
-            }
-            if (text.includes("documentation") || text.includes("docs") || text.includes("doku")) {
-              labels.push("documentation");
-            }
-            if (text.includes("ui") || text.includes("panel") || text.includes("frontend") || text.includes("dashboard")) {
-              labels.push("area:frontend");
-            }
-            if (text.includes("workflow") || text.includes("action") || text.includes("ci")) {
-              labels.push("area:ci");
-            }
-            labels.push("hermes-ready");
+            if (/\b(ui|panel|frontend|dashboard|web|pwa)\b/.test(text)) labels.add("area:frontend");
+            if (/\b(backend|server|api|database|webhook)\b/.test(text)) labels.add("area:backend");
+            if (/\b(android|kotlin|gradle|apk|tv)\b/.test(text)) labels.add("area:android");
+            if (/\b(workflow|action|ci|release|linter)\b/.test(text)) labels.add("area:ci");
+            if (/\b(home assistant|hass|supervisor|add-on|integration)\b/.test(text)) labels.add("area:ha");
 
-            if (labels.length > 0) {
+            if (labels.size > 0) {
               await github.rest.issues.addLabels({
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: issue.number,
-                labels: [...new Set(labels)],
+                labels: [...labels],
               });
             }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -81,8 +82,8 @@ def _probe_latest_tag(repo: str, timeout_s: float = 3.0) -> str:
             ver = str(parsed.get("version") or "").strip().lstrip("v")
             if ver:
                 return ver
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
-        pass
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        logging.getLogger(__name__).debug("raw plugin.json update probe skipped: %s", exc)
     url = f"https://github.com/{safe_repo}/releases/latest"
     opener = urllib.request.build_opener(_NoRedirect)
     req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "faserf-agy-suite-update-check"})

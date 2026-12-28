@@ -1,5 +1,5 @@
 ---
-title: "Skills Catalog (39 Toggleable)"
+title: "Skills Catalog (41 Toggleable)"
 description: "Complete list of recommended opt-out core skills and opt-in specialized, ops, design, MCP, testing, and reverse-engineering skills in FaserF AGY Suite."
 ---
 
@@ -21,6 +21,8 @@ Every skill is individually toggleable via the MCP App Settings UI or `suite_cli
 | `omniroute` | OmniRoute `auto/fast` / `auto/coding` / `auto/smart` CLI |
 | `relay` | Dual-Mode Emergency Relay & Prompt Optimizer |
 | `fswarm` | Hybrid AGY `swarm` + Fleet DAG (auto `<15%` quota switch) |
+| `autopilot` | Multi-hour zero-question autonomous engineering loop with `area:` deep-focus, Ultra last-% pacing, Infisical, `pgvector`, Scrum proposals & headless auto-compact |
+| `quota-burn` | Alias for `/autopilot drain` — closes open topics cleanly down to `1.0%` floor with zero paid credit burn |
 | `swarm-review` | Modular 7+3 pillar review, `efficiency-power`, CI/coverage, live-ops & 3-lens final-reviewer swarm |
 | `audit-docs` | 1-file-per-decision ADRs/BDRs (`docs/{adr,bdr}/`) with `INDEX.md` enforced by the `Stop` hook |
 | `project-setup` | Stack detection, lean project brief, SHA-256 freshness fingerprint & local `.faserf-swarm/backlog.json` |

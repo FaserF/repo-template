@@ -90,7 +90,10 @@ async def test_self_update_normalizes_version_refreshes_and_wraps_errors(
     hass.config.config_dir = str(tmp_path)
     hass.config.path.side_effect = lambda *parts: str(tmp_path.joinpath(*parts))
     hass.config_entries.async_entries.return_value = []
-    hass.async_add_executor_job = lambda fn, *a: fn(*a)
+    async def _exec_job(fn, *a):
+        return fn(*a)
+
+    hass.async_add_executor_job = _exec_job
 
     entry = MagicMock(domain="demo", options={})
     entity = self_update_base.FaserFIntegrationSelfUpdateEntity(
@@ -207,6 +210,7 @@ def test_check_ha_integration_catches_and_passes(tmp_path: Path) -> None:
     assert "repairs.py" in joined
     assert "async_redact_data" in joined
     assert "DeviceInfo.name" in joined
+    assert "update.py: missing update platform" in joined
 
     (tmp_path / "hacs.json").write_text(
         json.dumps({"name": "Demo", "zip_release": True, "filename": "demo.zip"}),
@@ -214,6 +218,11 @@ def test_check_ha_integration_catches_and_passes(tmp_path: Path) -> None:
     )
     (comp / "repairs.py").write_text(
         'if issue_id.startswith("restart_required_"): pass\n', encoding="utf-8"
+    )
+    (comp / "update.py").write_text(
+        "async def async_setup_entry(hass, entry, async_add_entities):\n"
+        "    await async_setup_self_update(hass, entry, async_add_entities)\n",
+        encoding="utf-8",
     )
     (comp / "diagnostics.py").write_text(
         "from homeassistant.components.diagnostics import async_redact_data\n",
@@ -287,8 +296,14 @@ def test_check_ha_integration_expanded_fleet_gates(tmp_path: Path) -> None:
     assert "update_before_add=True" in errs
     assert "without async_create_task" in errs
     assert "returns .pop() result" in errs
+    assert "update.py: missing update platform" in errs
 
     # Clean pass with guarded import, wired migration, non-blocking sensor, valid tooltips
+    (comp / "update.py").write_text(
+        "async def async_setup_entry(hass, entry, async_add_entities):\n"
+        "    await async_setup_self_update(hass, entry, async_add_entities)\n",
+        encoding="utf-8",
+    )
     (comp / "panel_loader.py").write_text(
         "try:\n"
         "    from faserf_ha_templates.panel_loader import async_setup_ha_panel_frontend\n"

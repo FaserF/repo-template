@@ -47,7 +47,7 @@ data class StoredPluginConfig(
     val platformOverrides: Map<String, Boolean> = emptyMap(),
     val options: Map<String, Any?> = emptyMap(),
     val personalization: PluginPersonalizationOverride? = null,
-    val schemaVersion: String = "2.0",
+    val schemaVersion: String = "2.1",
     val legacyMigrated: Boolean = false,
     val privateNetworkApproved: Boolean = false,
     val updatedAtEpochMs: Long = 0L,
@@ -91,7 +91,7 @@ class PluginConfigStore(
 
     fun loadRaw(
         slug: String,
-        defaultSchemaVersion: String = "2.0",
+        defaultSchemaVersion: String = "2.1",
         defaultOptions: Map<String, Any?> = emptyMap(),
     ): StoredPluginConfig {
         val file = configFile(slug)

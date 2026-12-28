@@ -59,4 +59,10 @@ include(
     ":remote-settings-core",
     ":device-mesh-core",
     ":config-backup-core",
+    ":profiles-core",
+    ":weather-core",
+    ":phone-link-core",
+    ":ambilight-core",
+    ":faserf-common",
+    ":video-engine",
 )

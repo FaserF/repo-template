@@ -112,13 +112,11 @@ def _is_not_implemented_raise(node: ast.Raise) -> bool:
         return False
     if isinstance(exc, ast.Name) and exc.id == "NotImplementedError":
         return True
-    if (
+    return bool(
         isinstance(exc, ast.Call)
         and isinstance(exc.func, ast.Name)
         and exc.func.id == "NotImplementedError"
-    ):
-        return True
-    return False
+    )
 
 
 def _check_handler_raise(

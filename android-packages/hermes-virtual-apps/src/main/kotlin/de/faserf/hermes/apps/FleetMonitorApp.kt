@@ -186,7 +186,7 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     }
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Run Now") }
+                            ) { Text(stringResource(R.string.hva_run_now)) }
                             OutlinedButton(
                                 onClick = {
                                     scope.launch {
@@ -196,7 +196,7 @@ fun FleetMonitorApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     }
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Pause") }
+                            ) { Text(stringResource(R.string.hva_pause)) }
                         }
                     }
                 }

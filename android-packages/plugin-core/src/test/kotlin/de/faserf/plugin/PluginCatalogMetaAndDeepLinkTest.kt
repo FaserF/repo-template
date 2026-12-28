@@ -8,13 +8,22 @@ import org.junit.Test
 
 class PluginCatalogMetaAndDeepLinkTest {
     @Test
-    fun `rejects legacy schema_version 1_0`() {
+    fun `rejects legacy schema_version 1_0 and 2_0`() {
         assertThrows(IllegalArgumentException::class.java) {
             PluginYamlParser.parseManifest(
                 """
                 slug: legacy
                 version: "1.0.0"
                 schema_version: "1.0"
+                """.trimIndent(),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PluginYamlParser.parseManifest(
+                """
+                slug: oldv2
+                version: "2.0.0"
+                schema_version: "2.0"
                 """.trimIndent(),
             )
         }
@@ -25,7 +34,7 @@ class PluginCatalogMetaAndDeepLinkTest {
         val parsed = PluginChangelogCache.parse(
             """
             {
-              "schema_version": "2.0",
+              "schema_version": "2.1",
               "plugins": {
                 "homeassistant": {
                   "updated_at": "2026-12-26",

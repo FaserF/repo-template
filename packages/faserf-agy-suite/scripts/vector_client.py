@@ -176,7 +176,7 @@ def fetch_embedding(
     if not cleaned or not cfg.embed_url:
         return None
     low = cleaned.lower()
-    if not (low.startswith("query: ") or low.startswith("passage: ")):
+    if not low.startswith(("query: ", "passage: ")):
         cleaned = f"{'query' if is_query else 'passage'}: {cleaned}"
     payload = json.dumps({"input": [cleaned], "model": "local-onnx-int8"}).encode(
         "utf-8"

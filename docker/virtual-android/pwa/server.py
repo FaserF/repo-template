@@ -365,7 +365,11 @@ async def service_worker() -> FileResponse:
 
 @app.api_route("/{filename}", methods=["GET", "HEAD"])
 async def static_file(filename: str) -> Response:
-    safe = (STATIC_DIR / filename).resolve()
-    if not safe.is_relative_to(STATIC_DIR.resolve()) or not safe.is_file():
+    base_real = os.path.realpath(STATIC_DIR)
+    candidate_real = os.path.realpath(STATIC_DIR / filename)
+    if not candidate_real.startswith(base_real + os.sep):
+        return Response(status_code=404, content=b"Not found")
+    safe = Path(candidate_real)
+    if not safe.is_file():
         return Response(status_code=404, content=b"Not found")
     return FileResponse(safe)

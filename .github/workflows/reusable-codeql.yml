@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       language:
-        description: "Primary language for analysis (python, go, javascript-typescript)"
+        description: "Primary language for analysis (python, go, javascript-typescript, java-kotlin)"
         type: string
         default: "python"
       runner:

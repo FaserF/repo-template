@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.issuereporter
 
+enum class IssueReportTarget {
+    GITHUB,
+    SCRUM,
+    BOTH,
+}
+
 enum class IssueReportMode {
     PREVIEW,
     COMMENT_ON_DUPLICATE,
@@ -17,8 +23,33 @@ enum class IssueSeverity {
     CRASH,
     ANR,
     UI_BUG,
+    ANOMALY,
     ERROR,
 }
+
+data class OpenGitHubIssue(
+    val number: Int,
+    val title: String,
+    val htmlUrl: String,
+    val state: String = "open",
+    val labels: List<String> = emptyList(),
+    val updatedAt: String = "",
+    val comments: Int = 0,
+    val issueKey: String? = null,
+    val target: IssueReportTarget = IssueReportTarget.GITHUB,
+    val status: String = "",
+    val fixedInVersion: String = "",
+    val fixedChannel: String = "",
+)
+
+data class OpenIssuesResult(
+    val ok: Boolean,
+    val issues: List<OpenGitHubIssue> = emptyList(),
+    val cached: Boolean = false,
+    val error: String? = null,
+)
+
+const val DEFAULT_GITHUB_OAUTH_CLIENT_ID: String = "Ov23liE95Rkax0xQLKIe"
 
 enum class IssueSubmitStatus {
     DISABLED,
@@ -43,11 +74,14 @@ data class IssueReporterConfig(
     val githubInstallationId: String = "",
     val githubPrivateKeyPem: String = "",
     val githubToken: String = "",
-    val appName: String = "smarthome-launcher",
+    val appName: String = "Cevlon",
     val appVersion: String = "unknown",
     val maxPerHour: Int = 5,
     val dedupWindowSeconds: Long = 3600L,
-    val labels: List<String> = listOf("bug", "auto-reported", "android"),
+    val labels: List<String> = listOf("bug", "area:android"),
+    val target: IssueReportTarget = IssueReportTarget.GITHUB,
+    val scrumUrl: String = "",
+    val scrumToken: String = "",
 )
 
 data class IssueEvent(
@@ -77,4 +111,6 @@ data class IssueSubmitResult(
     val issueNumber: Int? = null,
     val fingerprint: String = "",
     val draft: IssueDraft? = null,
+    val issueKey: String? = null,
+    val target: IssueReportTarget = IssueReportTarget.GITHUB,
 )

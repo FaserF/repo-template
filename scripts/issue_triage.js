@@ -255,7 +255,7 @@ if (isBug && !isFeature && !hasLogs && !hasSteps) {
   triageBody += autoAiSolver
     ? `Autonomous Hermes AI Solver queued anyway; please add debug logs or repro steps if extra context is needed.\n\n`
     : `Please add debug logs or reproduction steps so maintainers can investigate.\n\n`;
-  labelsToAdd.push("waiting-for-info");
+  labelsToAdd.push("status:needs-info");
 } else if (isBug && !isFeature) {
   triageBody += autoAiSolver
     ? `✅ **Issue Verified:** Sufficient diagnostics detected. Queued for autonomous Hermes AI Solver resolution & PR creation.\n\n`
@@ -270,7 +270,7 @@ if (isBug && !isFeature && !hasLogs && !hasSteps) {
     : `🔎 **Issue Received:** Ready for maintainer review.\n\n`;
 }
 if (autoAiSolver) {
-  labelsToAdd.push("ai:ready");
+  labelsToAdd.push("status:ai-ready");
 }
 
 // Optional AI Initial Analysis & Follow-up Questions via OmniRoute
@@ -435,8 +435,10 @@ if (!updatedExisting) {
 // Add labels
 const isCritical = labels.some(l => /critical|security|urgent|p0|blocker/i.test(l))
   || /\b(critical|security|vulnerability|data\s*loss|rce|exploit|urgent|blocker)\b/i.test(`${issueTitle}\n${issueBody}`);
-if (!isCritical && !isFeature) {
-  labelsToAdd.push("agent:hermes");
+if (isCritical) {
+  labelsToAdd.push("priority:p0");
+} else if (isBug) {
+  labelsToAdd.push("priority:p1");
 }
 if (labelsToAdd.length > 0) {
   await github.rest.issues.addLabels({
@@ -462,7 +464,7 @@ try {
 
 // If GITHUB_TOKEN was used (BOT_APP_ID unavailable), trigger workflow_dispatch directly
 // because GitHub Actions suppresses labeled events emitted by GITHUB_TOKEN.
-if (!usedAppToken && (labelsToAdd.includes("ai:ready") || labelsToAdd.includes("openhands:ready"))) {
+if (!usedAppToken && labelsToAdd.includes("status:ai-ready")) {
   try {
     await github.rest.actions.createWorkflowDispatch({
       owner: context.repo.owner,

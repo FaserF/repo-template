@@ -1,13 +1,48 @@
 # {{NAME}}
 
+## Overview
+
 {{DESCRIPTION}}
+
+## Prerequisites & Setup
+
+1. Ensure your Cevlon client or Hub is running a version supporting Plugin Standard v2.0.
+2. Prepare any required external service endpoint (for example `https://service.example.com`) and credentials.
 
 ## Installation
 
-Open this repository via SmartHome Launcher's **Custom Repo** Store tab or share a `/my/?redirect=install_repo` link.
+Open this repository via Cevlon's **Custom Repo** Store tab or share a `/my/?redirect=install_repo` link.
 
-## Configuration
+## Configuration Options
 
-| Option | Default | Description |
-| :--- | :--- | :--- |
-| `enabled` | `true` | Enable or disable this plugin. |
+| Key | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `enabled` | `bool` | `true` | Enable or disable this plugin. |
+
+## Secrets
+
+This plugin does not require stored secrets by default. Store any tokens added later inside the platform encrypted vault (Android Keystore, Windows DPAPI, or Hub environment variables).
+
+## Entities & State
+
+| Entity | State & Attributes |
+| :--- | :--- |
+| `sensor.{{SLUG}}_state` | Active status and summary metadata for {{NAME}}. |
+
+## Actions & Services
+
+| Action | Description |
+| :--- | :--- |
+| `app.open` | Launch {{NAME}} on the active surface. |
+
+## Events
+
+- `cevlon.plugin_updated`
+
+## Diagnostics & Troubleshooting
+
+- Verify the plugin is enabled in **Store → Installed Plugins** and inspect `GET /api/v1/system-plugins/diagnostics/state`.
+
+## Usage
+
+Open **{{NAME}}** from the Cevlon Store, drawer, or Web Hub once enabled.

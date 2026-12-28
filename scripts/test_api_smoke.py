@@ -15,7 +15,7 @@ import time
 import urllib.error
 import urllib.request
 
-__version__ = "12.3.0"
+__version__ = "12.5.1"
 
 
 def _fetch(url: str, timeout: float = 5.0) -> tuple[int, str]:

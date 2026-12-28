@@ -26,6 +26,7 @@ object HaLiveSnapshotStore {
                     .put("mu", e.isMuted)
                 if (e.targetTemp != null) o.put("tt", e.targetTemp)
                 if (e.hiddenBy.isNotBlank()) o.put("hb", e.hiddenBy)
+                if (e.entityCategory.isNotBlank()) o.put("ec", e.entityCategory)
                 arr.put(o)
             }
             file.parentFile?.mkdirs()
@@ -63,6 +64,7 @@ object HaLiveSnapshotStore {
                             mediaTitle = o.optString("mt"),
                             isMuted = o.optBoolean("mu", false),
                             hiddenBy = o.optString("hb"),
+                            entityCategory = o.optString("ec"),
                         ),
                     )
                 }

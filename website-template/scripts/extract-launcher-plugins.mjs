@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import yaml from "js-yaml";
 import {
   PLATFORMS,
   PRESETS,
@@ -39,7 +40,65 @@ function resolvePresetEnabled(cfg, presetId) {
  * Emits ONLY canonical `public/store/catalog.json` (no legacy `plugins-catalog.json`,
  * no duplicate `docs/plugins/*.md` pages). `/docs/plugins/*` redirects to `/store/*`.
  */
-export function extractLauncherPlugins(sourceDir, _docsDest, publicDest, basePrefix = "", opts = {}) {
+function formatKindLabel(kind) {
+  return String(kind || "other")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function escapeCell(text) {
+  return String(text || "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+}
+
+function writeLivePluginsCatalogDoc(docsDest, catalog, counts, basePrefix, audioCount, examplesCount) {
+  if (!docsDest || !catalog.length) return null;
+  const storeUrl = `${basePrefix}/store/`.replace(/\/+/g, "/");
+  const lines = [
+    "> Auto-generated at build time from `plugins/repository.json` and each plugin's `config.yaml`. Click any plugin to open its live Store page with full docs, config schema, secrets, and changelog.",
+    "",
+    `- **Total plugins:** \`${counts.plugins}\` (\`${counts.coreOs}\` Core OS · \`${counts.defaultOn}\` default-on · \`${counts.optIn}\` opt-in)`,
+    `- **Audio extensions:** \`${audioCount}\` · **SDK examples:** \`${examplesCount}\``,
+    `- **Interactive marketplace:** [Open Plugin Store](${storeUrl})`,
+    "",
+  ];
+
+  const byKind = new Map();
+  for (const item of catalog) {
+    const k = item.kind || "other";
+    if (!byKind.has(k)) byKind.set(k, []);
+    byKind.get(k).push(item);
+  }
+  const orderedKinds = [...byKind.keys()].sort((a, b) => byKind.get(b).length - byKind.get(a).length || a.localeCompare(b));
+  for (const kind of orderedKinds) {
+    const items = byKind.get(kind).sort((a, b) => a.name.localeCompare(b.name));
+    lines.push(`## ${formatKindLabel(kind)} (${items.length})`, "");
+    lines.push("| Plugin | Status & Platforms | Summary |");
+    lines.push("| :--- | :--- | :--- |");
+    for (const p of items) {
+      const platforms = Object.entries(p.platform_modes || {})
+        .filter(([, mode]) => mode && mode !== "unsupported")
+        .map(([id]) => id.replace("android_", ""))
+        .join(", ");
+      const badge = p.availability_id === "core_os" ? "Core OS" : (p.availability_id === "opt_in" ? "Opt-in" : "Default-on");
+      const meta = `\`${badge}\`${platforms ? `<br>${platforms}` : ""}`;
+      lines.push(`| [**${escapeCell(p.name)}**](${p.store_href})<br>\`${p.slug}\` \`v${p.version}\` | ${meta} | ${escapeCell(p.description)} |`);
+    }
+    lines.push("");
+  }
+
+  const title = "Built-In Plugins Catalog";
+  const description = `Live catalog of all ${counts.plugins} modular plugins (${counts.coreOs} core OS, ${counts.defaultOn} default-on, ${counts.optIn} opt-in) with links to full plugin docs.`;
+  const group = "Operations & Reference";
+  const order = 76;
+  const fm = yaml.dump({ title, description, group, order }).trim();
+  const body = lines.join("\n").trim();
+  const out = path.join(docsDest, "reference", "plugins-catalog.md");
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, `---\n${fm}\n---\n\n${body}\n`, "utf-8");
+  return { slug: "reference/plugins-catalog", title, description, group, order, body };
+}
+
+export function extractLauncherPlugins(sourceDir, docsDest, publicDest, basePrefix = "", opts = {}) {
   const pluginsDir = path.join(sourceDir, "plugins");
   const repo = readJson(path.join(pluginsDir, "repository.json"));
   if (!repo || !Array.isArray(repo.plugins) || !repo.plugins.length) return { pages: [], storeMeta: null };
@@ -98,7 +157,15 @@ export function extractLauncherPlugins(sourceDir, _docsDest, publicDest, basePre
       kind: String(cfg.kind || entry.kind || "hybrid"),
       category: String(cfg.category || entry.category || "general"),
       engine: String(cfg.engine || entry.engine || "sandboxed:js"),
-      schema_version: "2.0",
+      schema_version: "2.1",
+      integration_type: String(cfg.integration_type || entry.integration_type || "service"),
+      iot_class: String(cfg.iot_class || entry.iot_class || "local_polling"),
+      quality_scale: String(cfg.quality_scale || entry.quality_scale || "silver"),
+      entities: Array.isArray(cfg.entities) ? cfg.entities.map(String) : [],
+      actions: cfg.actions && typeof cfg.actions === "object" && !Array.isArray(cfg.actions)
+        ? Object.entries(cfg.actions).map(([service, description]) => ({ service, description: String(description) }))
+        : [],
+      events: Array.isArray(cfg.events) ? cfg.events.map(String) : [],
       virtual_app_id: cfg.virtual_app_id ? String(cfg.virtual_app_id) : "",
       builtin,
       core_protected: Boolean(cfg.core_protected ?? entry.core_protected),
@@ -156,7 +223,7 @@ export function extractLauncherPlugins(sourceDir, _docsDest, publicDest, basePre
     fs.writeFileSync(
       storeOut,
       `${JSON.stringify({
-        schema_version: "2.0",
+        schema_version: "2.1",
         repo_url: repoUrl,
         site_url: siteUrl,
         app_scheme: appScheme,
@@ -172,8 +239,10 @@ export function extractLauncherPlugins(sourceDir, _docsDest, publicDest, basePre
     );
   }
 
+  const catalogDoc = writeLivePluginsCatalogDoc(docsDest, catalog, counts, basePrefix, audioExtensions.length, examples.length);
+
   return {
-    pages: [],
+    pages: catalogDoc ? [catalogDoc] : [],
     storeMeta: {
       enabled: storeCfg?.enabled !== false,
       title: String(storeCfg?.title || "Plugin Store"),

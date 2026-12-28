@@ -229,6 +229,9 @@ def _build_reporter(cfg: dict[str, Any] | None = None, *, dry_run: bool = False)
         dedup_window_seconds=float(ir.get("dedup_window_seconds") or 3600),
         dry_run=dry_run,
         specs_dir=_VENDOR_DIR,
+        target=str(ir.get("target") or os.environ.get("ISSUE_REPORTER_TARGET") or "github").strip().lower(),
+        scrum_url=str(ir.get("scrum_url") or os.environ.get("CEVLON_SCRUM_URL") or "").strip(),
+        scrum_token=str(ir.get("scrum_token") or os.environ.get("CEVLON_SCRUM_TOKEN") or "").strip(),
     )
     return GitHubIssueReporter(rcfg), ir
 

@@ -122,7 +122,7 @@ fun NewsBriefingsApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                     }
                                 },
                                 modifier = Modifier.faserfFocus(RoundedCornerShape(10.dp)),
-                            ) { Text("Save to Memory") }
+                            ) { Text(stringResource(R.string.hva_save_to_memory)) }
                         }
                         if (feedback.isNotBlank()) {
                             Spacer(Modifier.height(6.dp))
