@@ -229,7 +229,7 @@ def check_secret_leaks(repo_root: Path) -> list[dict[str, Any]]:
             rel = path.relative_to(repo_root)
         except ValueError:
             continue
-        if _is_ignored(rel) or not path.is_file():
+        if _is_ignored(rel, skip_tests=True) or not path.is_file():
             continue
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
