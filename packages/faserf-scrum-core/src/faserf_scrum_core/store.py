@@ -14,6 +14,15 @@ from typing import Any
 
 from . import schema as _schema
 from . import store_ops as _ops
+from .db_adapter import (
+    init_outbox_schema,
+    init_postgres_schema,
+    pending_outbox_count,
+    redact_dsn,
+    replay_outbox,
+    resolve_pg_dsn,
+    write_task_outbox_fallback,
+)
 from .keys import (
     BLOCKED_PREFIXES,
     DEFAULT_REPO_PREFIXES,
@@ -35,8 +44,8 @@ __all__ = ["UnifiedScrumStore"]
 
 logger = logging.getLogger("faserf_scrum_core.store")
 
-_JSON_LIST_FIELDS = (("labels_json", "labels"), ("affected_versions_json", "affected_versions"), ("commits_json", "commits"))
-_JSON_DICT_FIELDS = (("environment_json", "environment"),)
+_JSON_LIST_FIELDS = (("labels_json", "labels"), ("affected_versions_json", "affected_versions"), ("commits_json", "commits"), ("idea_tags_json", "idea_tags"))
+_JSON_DICT_FIELDS = (("environment_json", "environment"), ("sandbox_evidence_json", "sandbox_evidence"))
 
 
 def _hydrate_task(row: dict[str, Any]) -> dict[str, Any]:
@@ -97,32 +106,51 @@ def _safe_int(val: Any, default: int = 1) -> int:
 
 
 class UnifiedScrumStore:
-    """Thread-safe SQLite/MariaDB Scrum store supporting internal issue IDs & version mapping."""
+    """Thread-safe SQLite/MariaDB/Postgres Scrum store with local SQLite outbox fallback."""
 
-    def __init__(self, *, sqlite_path: str | Path = "./data/scrum.db", mariadb_config: dict[str, Any] | None = None, force_sqlite: bool = False) -> None:
+    def __init__(self, *, sqlite_path: str | Path = "./data/scrum.db", mariadb_config: dict[str, Any] | None = None, pg_dsn: str | None = None, force_sqlite: bool = False) -> None:
         self.sqlite_path = Path(sqlite_path)
         self.mariadb_config = None if force_sqlite else mariadb_config
+        self.pg_dsn = "" if force_sqlite else resolve_pg_dsn(pg_dsn)
         self.backend = "sqlite"
+        self.db_fallback = False
         self._lock = threading.RLock()
-        if self.mariadb_config is not None and _schema.pymysql is not None:
+        if self.pg_dsn:
+            try:
+                init_postgres_schema(self.pg_dsn, _schema.EXTRA_COLUMNS)
+                self.backend = "postgres"
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Postgres init failed (%s); falling back to SQLite", exc)
+                self.db_fallback = True
+        if self.backend == "sqlite" and self.mariadb_config is not None and _schema.pymysql is not None:
             try:
                 _schema.init_mariadb_schema(self.sqlite_path, self.mariadb_config)
                 self.backend = "mariadb"
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.warning("MariaDB init failed (%s); falling back to SQLite", exc)
                 self.mariadb_config = None
-                self.backend = "sqlite"
-        if self.backend == "sqlite":
+                self.db_fallback = True
+        if self.backend == "sqlite" or self.db_fallback:
             _schema.init_sqlite_schema(self.sqlite_path)
+        init_outbox_schema(self.sqlite_path)
 
     def backend_info(self) -> dict[str, Any]:
+        pending = pending_outbox_count(self.sqlite_path)
+        if self.backend == "postgres" and self.pg_dsn:
+            mode = "offline_outbox" if pending > 0 else "postgres"
+            return {"backend": "postgres", "db_mode": mode, "pending_outbox": pending, **redact_dsn(self.pg_dsn)}
         if self.backend == "mariadb" and self.mariadb_config:
-            return {"backend": "mariadb", "host": self.mariadb_config["host"], "port": self.mariadb_config["port"], "database": self.mariadb_config["database"]}
-        return {"backend": "sqlite", "path": str(self.sqlite_path)}
+            mode = "offline_outbox" if pending > 0 else "mariadb"
+            return {"backend": "mariadb", "db_mode": mode, "pending_outbox": pending, "host": self.mariadb_config["host"], "port": self.mariadb_config["port"], "database": self.mariadb_config["database"]}
+        mode = "offline_outbox" if pending > 0 else ("sqlite_fallback" if self.db_fallback else "sqlite")
+        return {"backend": "sqlite", "db_mode": mode, "pending_outbox": pending, "path": str(self.sqlite_path)}
+
+    def sync_outbox(self, *, ignore_backoff: bool = False) -> dict[str, Any]:
+        return replay_outbox(self.sqlite_path, self.backend, pg_dsn=self.pg_dsn or None, mariadb_config=self.mariadb_config, ignore_backoff=ignore_backoff)
 
     @contextmanager
     def _conn(self, *, write_tx: bool = False) -> Iterator[DBCursorWrapper]:
-        with self._lock, _schema.open_db_connection(self.backend, self.sqlite_path, self.mariadb_config, write_tx=write_tx) as cur:
+        with self._lock, _schema.open_db_connection(self.backend, self.sqlite_path, self.mariadb_config, pg_dsn=self.pg_dsn or None, write_tx=write_tx) as cur:
             yield cur
 
     def get_settings(self) -> dict[str, Any]:
@@ -173,7 +201,7 @@ class UnifiedScrumStore:
         return self.get_repo_prefixes()
 
     def _allocate_issue_key_in_cur(self, cur: DBCursorWrapper, prefix: str) -> str:
-        if self.backend == "mariadb":
+        if self.backend in ("mariadb", "postgres"):
             cur.execute("SELECT next_seq FROM scrum_prefix_counters WHERE prefix = ? FOR UPDATE", (prefix,))
         else:
             cur.execute("SELECT next_seq FROM scrum_prefix_counters WHERE prefix = ?", (prefix,))
@@ -345,6 +373,14 @@ class UnifiedScrumStore:
             "resolved_executor": str(_val("resolved_executor") or "").strip().lower()[:32],
             "escalated_from_paseo": 1 if bool(_val("escalated_from_paseo", 0)) else 0,
             "paseo_session_id": str(_val("paseo_session_id") or "").strip()[:128],
+            "paseo_provider": str(_val("paseo_provider") or "").strip()[:64],
+            "paseo_mode": str(_val("paseo_mode") or "").strip()[:32],
+            "paseo_attempts": max(0, _safe_int(_val("paseo_attempts"), 0)),
+            "worktree_path": str(_val("worktree_path") or "").strip()[:512],
+            "sandbox_status": str(_val("sandbox_status") or "").strip()[:32],
+            "sandbox_url": str(_val("sandbox_url") or "").strip()[:512],
+            "sandbox_evidence_json": _safe_json_str(data["sandbox_evidence"] if "sandbox_evidence" in data else _val("sandbox_evidence_json", "{}"), "{}"),
+            "idea_tags_json": _safe_json_str(data["idea_tags"] if "idea_tags" in data else _val("idea_tags_json", "[]"), "[]"),
             "issue_key": issue_key, "kind": str(_val("kind") or "task").strip().lower()[:32],
             "severity": str(_val("severity") or "info").strip().lower()[:24],
             "labels_json": _safe_json_str(labels, "[]"), "fingerprint": str(_val("fingerprint") or "").strip()[:128],
@@ -366,17 +402,26 @@ class UnifiedScrumStore:
         }
         prefix = resolve_repo_prefix(repo_full, custom_map=self.get_repo_prefixes()) if not issue_key else ""
         cols = list(col_values.keys())
-        with self._conn(write_tx=True) as cur:
-            if not col_values["issue_key"]:
-                col_values["issue_key"] = self._allocate_issue_key_in_cur(cur, prefix)
-            elif existing is None:
-                self._advance_counter_for_key(cur, col_values["issue_key"])
-            if existing is None:
-                tid = tid or f"scr_{uuid.uuid4().hex[:12]}"
-                all_cols = ["task_id", *cols, "created_at", "updated_at"]
-                cur.execute(f"INSERT INTO scrum_tasks ({', '.join(all_cols)}) VALUES ({','.join('?' * len(all_cols))})", (tid, *(col_values[c] for c in cols), now, now))
-            else:
-                cur.execute(f"UPDATE scrum_tasks SET {', '.join(f'{c} = ?' for c in cols)}, updated_at = ? WHERE task_id = ?", (*(col_values[c] for c in cols), now, tid))
+        try:
+            with self._conn(write_tx=True) as cur:
+                if not col_values["issue_key"]:
+                    col_values["issue_key"] = self._allocate_issue_key_in_cur(cur, prefix)
+                elif existing is None:
+                    self._advance_counter_for_key(cur, col_values["issue_key"])
+                if existing is None:
+                    tid = tid or f"scr_{uuid.uuid4().hex[:12]}"
+                    all_cols = ["task_id", *cols, "created_at", "updated_at"]
+                    cur.execute(f"INSERT INTO scrum_tasks ({', '.join(all_cols)}) VALUES ({','.join('?' * len(all_cols))})", (tid, *(col_values[c] for c in cols), now, now))
+                else:
+                    cur.execute(f"UPDATE scrum_tasks SET {', '.join(f'{c} = ?' for c in cols)}, updated_at = ? WHERE task_id = ?", (*(col_values[c] for c in cols), now, tid))
+        except Exception as exc:  # noqa: BLE001
+            if self.backend not in ("postgres", "mariadb"):
+                raise
+            tid = tid or f"scr_{uuid.uuid4().hex[:12]}"
+            logger.warning("Remote %s write failed (%s); queuing offline outbox for %s", self.backend, exc, tid)
+            row_doc = {"task_id": tid, **col_values, "created_at": base.get("created_at") or now, "updated_at": now}
+            write_task_outbox_fallback(self.sqlite_path, "upsert", tid, row_doc)
+            return _hydrate_task(row_doc)
         return self.get_task(tid) or {}
 
     def delete_task(self, key_or_id: str) -> bool:
@@ -443,15 +488,11 @@ class UnifiedScrumStore:
 
     def report_internal_issue(self, payload: dict[str, Any], *, ui_base_url: str = "") -> dict[str, Any]:
         return _ops.report_internal_issue(self, payload, ui_base_url=ui_base_url)
-
     def list_open_internal_issues(self, *, repo: str = "", limit: int = 30, ui_base_url: str = "") -> dict[str, Any]:
         return _ops.list_open_internal_issues(self, repo=repo, limit=limit, ui_base_url=ui_base_url)
-
     def record_commit_event(self, *, repo_full_name: str, commits: list[dict[str, Any]], branch: str = "", repo_version: str = "") -> dict[str, Any]:
         return _ops.record_commit_event(self, repo_full_name=repo_full_name, commits=commits, branch=branch, repo_version=repo_version)
-
     def promote_release_event(self, *, repo_full_name: str, version: str, channel: str = "", release_url: str = "", tag: str = "", issue_keys: list[str] | None = None) -> dict[str, Any]:
         return _ops.promote_release_event(self, repo_full_name=repo_full_name, version=version, channel=channel, release_url=release_url, tag=tag, issue_keys=issue_keys)
-
     def approve_proposal(self, key_or_id: str, *, reviewer: str = "user", note: str = "") -> dict[str, Any]:
         return _ops.approve_proposal(self, key_or_id, reviewer=reviewer, note=note)

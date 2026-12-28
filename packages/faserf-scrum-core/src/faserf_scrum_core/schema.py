@@ -38,6 +38,8 @@ except ImportError:  # pragma: no cover - optional dependency
 PRIORITY_ORDER: dict[str, int] = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
 
 VALID_STATUSES: tuple[str, ...] = (
+    "idea",
+    "triage",
     "backlog",
     "planned",
     "queued",
@@ -109,6 +111,14 @@ EXTRA_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("resolved_executor", "TEXT NOT NULL DEFAULT ''", "VARCHAR(32) NOT NULL DEFAULT ''"),
     ("escalated_from_paseo", "INTEGER NOT NULL DEFAULT 0", "TINYINT(1) NOT NULL DEFAULT 0"),
     ("paseo_session_id", "TEXT NOT NULL DEFAULT ''", "VARCHAR(128) NOT NULL DEFAULT ''"),
+    ("paseo_provider", "TEXT NOT NULL DEFAULT ''", "VARCHAR(64) NOT NULL DEFAULT ''"),
+    ("paseo_mode", "TEXT NOT NULL DEFAULT ''", "VARCHAR(32) NOT NULL DEFAULT ''"),
+    ("paseo_attempts", "INTEGER NOT NULL DEFAULT 0", "INT NOT NULL DEFAULT 0"),
+    ("worktree_path", "TEXT NOT NULL DEFAULT ''", "VARCHAR(512) NOT NULL DEFAULT ''"),
+    ("sandbox_status", "TEXT NOT NULL DEFAULT ''", "VARCHAR(32) NOT NULL DEFAULT ''"),
+    ("sandbox_url", "TEXT NOT NULL DEFAULT ''", "VARCHAR(512) NOT NULL DEFAULT ''"),
+    ("sandbox_evidence_json", "TEXT NOT NULL DEFAULT '{}'", "MEDIUMTEXT NOT NULL"),
+    ("idea_tags_json", "TEXT NOT NULL DEFAULT '[]'", "TEXT NOT NULL"),
     # Internal issue reporting & version lifecycle columns
     ("issue_key", "TEXT NOT NULL DEFAULT ''", "VARCHAR(32) NOT NULL DEFAULT ''"),
     ("kind", "TEXT NOT NULL DEFAULT 'task'", "VARCHAR(32) NOT NULL DEFAULT 'task'"),
@@ -182,7 +192,7 @@ class DBCursorWrapper:
         self._cursor = cursor
 
     def execute(self, sql: str, params: tuple[Any, ...] | list[Any] = ()) -> Any:
-        q = _translate_placeholders_mariadb(sql) if self._backend == "mariadb" else sql
+        q = _translate_placeholders_mariadb(sql) if self._backend in ("mariadb", "postgres") else sql
         self._cursor.execute(q, tuple(params))
         return self._cursor
 
@@ -204,9 +214,16 @@ def open_db_connection(
     sqlite_path: Path,
     mariadb_config: dict[str, Any] | None,
     *,
+    pg_dsn: str | None = None,
     write_tx: bool = False,
 ) -> Iterator[DBCursorWrapper]:
-    """Open a transactional cursor wrapper against MariaDB or SQLite."""
+    """Open a transactional cursor wrapper against Postgres, MariaDB, or SQLite."""
+    if backend == "postgres" and pg_dsn:
+        from .db_adapter import open_postgres_connection
+
+        with open_postgres_connection(pg_dsn) as pg_cur:
+            yield DBCursorWrapper("postgres", pg_cur)
+        return
     if backend == "mariadb" and mariadb_config is not None and pymysql is not None:
         conn = pymysql.connect(
             host=mariadb_config["host"],

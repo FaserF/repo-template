@@ -1,6 +1,15 @@
 """Shared internal Scrum issue key, canonical labels, deep links, version lifecycle, and board core."""
 
 from .client import ScrumHttpClient
+from .db_adapter import (
+    enqueue_outbox,
+    init_outbox_schema,
+    init_postgres_schema,
+    pending_outbox_count,
+    redact_dsn,
+    replay_outbox,
+    resolve_pg_dsn,
+)
 from .deep_links import (
     build_agy_task_url,
     build_cevlon_board_url,
@@ -72,6 +81,13 @@ __all__ = [
     "VALID_STATUSES",
     "ScrumHttpClient",
     "UnifiedScrumStore",
+    "enqueue_outbox",
+    "init_outbox_schema",
+    "init_postgres_schema",
+    "pending_outbox_count",
+    "redact_dsn",
+    "replay_outbox",
+    "resolve_pg_dsn",
     "apply_channel_label",
     "build_agy_task_url",
     "build_cevlon_board_url",
