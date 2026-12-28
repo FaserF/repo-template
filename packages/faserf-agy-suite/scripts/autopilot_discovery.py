@@ -36,6 +36,8 @@ _SKIP_PATH_SEGMENTS: tuple[str, ...] = (
 _SELF_SCANNER_SKIP = frozenset({
     "autopilot_discovery.py",
     "autopilot_sanity.py",
+    "swarm_review_profiles.py",
+    "check_kotlin_safety.py",
 })
 
 
@@ -70,8 +72,16 @@ def scan_security_guidance(repo_root: Path, focus_areas: list[str] | None = None
             text = fpath.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
+        in_py_doc = False
         for idx, line in enumerate(text.splitlines(), start=1):
             stripped = line.lstrip()
+            if fpath.suffix.lower() == ".py":
+                tc = stripped.count('"""') + stripped.count("'''")
+                if tc % 2 == 1:
+                    in_py_doc = not in_py_doc
+                    continue
+                if in_py_doc or (tc >= 2 and stripped.startswith(('"""', "'''"))):
+                    continue
             if stripped.startswith(("#", "//", "*")):
                 continue
             for tag, rx in _SEC_GUIDANCE_PATTERNS:
