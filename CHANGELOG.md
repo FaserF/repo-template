@@ -1,5 +1,27 @@
 # Changelog
 
+## 12.5.3 (2026-12-28)
+
+### ✨ New Features
+
+- **ui,wallpaper:** Centralize music-only lockscreen policy, smart widget chrome, and adaptive QR/auth dialogs ([a2ebeb2c](https://github.com/FaserF/repo-template/commit/a2ebeb2c))
+- **updater:** Centralize cross-platform update core/UI and fix Beta fallback asset bug ([93ab6ec8](https://github.com/FaserF/repo-template/commit/93ab6ec8))
+- **media,ui:** Add MediaSessionRetentionPolicy, FaserfHeroNowPlayingCard, and fix search pill trailing clicks ([3f7cf4dc](https://github.com/FaserF/repo-template/commit/3f7cf4dc))
+
+### 🐛 Bug Fixes
+
+- **tokens,ui:** Align design tokens to 12.5.2 and portal DeviceAuthDialog ([56a553e2](https://github.com/FaserF/repo-template/commit/56a553e2))
+- **autopilot:** Restore shutil/subprocess mock seams and pass origin --repo to gh ([041fe861](https://github.com/FaserF/repo-template/commit/041fe861))
+- **agy-suite:** Fall back to MCPHub agy-fleet Scrum tools and ignore.quotanap/ ([07c53f26](https://github.com/FaserF/repo-template/commit/07c53f26))
+- **agy-suite:** Harden vendor_shared import path and resolve agy binary outside cron PATH ([6fef4278](https://github.com/FaserF/repo-template/commit/6fef4278))
+
+### ♻️ Code Improvements
+
+- **line-limit:** Split reporter.py and autopilot_compact.py under 500 lines ([19dbe8e3](https://github.com/FaserF/repo-template/commit/19dbe8e3))
+
+### 📌 Release Note
+- Publish desktop-updater-core and MCPHub Scrum fallback
+
 ## 12.5.2 (2026-12-28)
 
 ### ✨ New Features
