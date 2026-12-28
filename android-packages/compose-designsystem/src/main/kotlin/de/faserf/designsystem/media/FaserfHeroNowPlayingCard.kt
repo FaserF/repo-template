@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 package de.faserf.designsystem.media
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,11 +33,17 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -72,6 +80,12 @@ fun FaserfHeroNowPlayingCard(
 ) {
     if (!envelope.isActive) return
     val shape = RoundedCornerShape(if (compact) 18.dp else 22.dp)
+    var isCardFocused by remember { mutableStateOf(false) }
+    val focusScale by animateFloatAsState(
+        targetValue = if (isCardFocused && !compact) 1.012f else 1.0f,
+        animationSpec = tween(180),
+        label = "heroMediaCardScale",
+    )
     val badgeText = when {
         envelope.isPlaying -> envelope.sourceLabel.ifBlank { "Playing" }.uppercase()
         envelope.isRetained -> "${envelope.sourceLabel.ifBlank { "Media" }} · PAUSED".uppercase()
@@ -84,9 +98,15 @@ fun FaserfHeroNowPlayingCard(
     Box(
         modifier = modifier
             .height(cardHeight)
+            .let { m -> if (focusScale > 1.001f) m.graphicsLayer { scaleX = focusScale; scaleY = focusScale } else m }
             .clip(shape)
-            .background(Color(0xFF0A101E))
-            .border(1.dp, if (envelope.isPlaying) accentColor.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.16f), shape),
+            .background(Color(0xFF070D1B))
+            .border(
+                width = if (isCardFocused) 2.dp else 1.dp,
+                color = if (isCardFocused) Color.White.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.14f),
+                shape = shape,
+            )
+            .onFocusChanged { isCardFocused = it.hasFocus },
     ) {
         if (backdropSlot != null) {
             Box(Modifier.fillMaxSize()) { backdropSlot() }
@@ -95,10 +115,10 @@ fun FaserfHeroNowPlayingCard(
             Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        0.0f to Color(0x80070B16),
-                        0.45f to Color(0xC2070B16),
-                        1.0f to Color(0xF5070B16),
+                    Brush.horizontalGradient(
+                        0.0f to Color(0xD8060B17),
+                        0.55f to Color(0x99060B17),
+                        1.0f to Color(0x33060B17),
                     ),
                 ),
         )
@@ -106,9 +126,10 @@ fun FaserfHeroNowPlayingCard(
             Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.radialGradient(
-                        colors = listOf(accentColor.copy(alpha = if (envelope.isPlaying) 0.28f else 0.14f), Color.Transparent),
-                        radius = 520f,
+                    Brush.verticalGradient(
+                        0.0f to Color(0x28060B17),
+                        0.50f to Color(0x18060B17),
+                        1.0f to Color(0xE8060B17),
                     ),
                 ),
         )
@@ -128,8 +149,8 @@ fun FaserfHeroNowPlayingCard(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(accentColor.copy(alpha = if (envelope.isPlaying) 0.24f else 0.14f))
-                        .border(0.75.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(999.dp))
+                        .background(Color(0x66060B17))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -301,8 +322,8 @@ private fun HeroCardIconBtn(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color(0x99131C30))
-            .border(0.75.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+            .background(Color(0x52060B17))
+            .border(0.75.dp, Color.White.copy(alpha = 0.22f), CircleShape)
             .faserfFocus(shape = CircleShape, accent = accent)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = desc },
