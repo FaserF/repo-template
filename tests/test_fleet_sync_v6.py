@@ -31,14 +31,11 @@ def test_renovate_default_preset_contract() -> None:
 
     rules = cfg["packageRules"]
     groups = {r.get("groupName"): r for r in rules if r.get("groupName")}
-    assert "FaserF stack" in groups
-    assert groups["FaserF stack"]["platformAutomerge"] is True
-    assert groups["FaserF stack"]["schedule"] == ["at any time"]
     assert "FaserF stack (major)" in groups
     assert groups["FaserF stack (major)"]["automerge"] is False
     assert "needs-review" in groups["FaserF stack (major)"]["addLabels"]
 
-    # Check disabling rules exist for npm devDeps, requirements_test/dev, github-actions
+    # Check disabling rules exist for npm devDeps, requirements_test/dev, github-actions, and non-major FaserF updates
     disabled_rules = [r for r in rules if r.get("enabled") is False]
     assert any(
         r.get("matchManagers") == ["npm"]
@@ -51,7 +48,15 @@ def test_renovate_default_preset_contract() -> None:
     )
     assert any(
         r.get("matchManagers") == ["github-actions"]
-        and "!/^FaserF\\/repo-template/" in (r.get("matchPackageNames") or [])
+        and "!/^FaserF\\//i" in (r.get("matchPackageNames") or [])
+        for r in disabled_rules
+    )
+    assert any(
+        "/^@faserf\\//" in (r.get("matchPackageNames") or [])
+        and "/^FaserF\\//i" in (r.get("matchPackageNames") or [])
+        and {"minor", "patch", "pin", "digest"}.issubset(
+            set(r.get("matchUpdateTypes") or [])
+        )
         for r in disabled_rules
     )
 
@@ -321,7 +326,7 @@ def test_apply_sync_generates_website_caller_for_website_yml(tmp_path: Path) -> 
 
 def test_renovate_v11_tracks_all_five_sdks_and_sha_pins_actions() -> None:
     preset = json.loads((ROOT / "renovate" / "default.json").read_text(encoding="utf-8"))
-    assert "v11" in preset["description"]
+    assert TEMPLATE_VERSION in preset["description"]
     serialized = json.dumps(preset)
     assert "faserf-(ha-templates|addon-sdk|ai-core|update-core|ctl)" in serialized
     assert "faserf-(?:ha-templates|addon-sdk|ai-core|update-core|ctl)" in serialized

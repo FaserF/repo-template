@@ -337,28 +337,30 @@ def cmd_sha256sums() -> int:
 
 
 def _has_green_ci_for_sha(
-    repo: str,
-    sha: str,
-    token: str,
-    required_channel: str,
-    required_tier: str = "full",
-    require_live_e2e: bool = True,
+    repo: str, sha: str, token: str, required_channel: str,
+    required_tier: str = "full", require_live_e2e: bool = True,
 ) -> bool:
     """Return True if a passing ci.yml run already verified this exact commit SHA."""
     if not repo or not sha or not token:
         return False
+    if required_channel == "stable" and (required_tier == "full" or require_live_e2e):
+        allowed = {"release", "schedule", "workflow_dispatch"}
+    elif required_channel == "stable":
+        allowed = {"push", "pull_request", "release", "schedule", "workflow_dispatch"}
+    else:
+        allowed = {"push", "pull_request", "schedule", "workflow_dispatch"}
     res: dict[str, object] | None = None
-    try:
-        from scripts.ci_github_ops import check_ci_green_on_sha
-
-        res = check_ci_green_on_sha(repo, sha, workflow="ci.yml", token=token)
-    except ImportError:
+    for mod_name in ("scripts.ci_github_ops", "ci_github_ops"):
         try:
-            from ci_github_ops import check_ci_green_on_sha  # type: ignore[import-not-found,no-redef]
-
-            res = check_ci_green_on_sha(repo, sha, workflow="ci.yml", token=token)
+            mod = __import__(mod_name, fromlist=["check_ci_green_on_sha"])
+            res = mod.check_ci_green_on_sha(
+                repo, sha, workflow="ci.yml", token=token, allowed_events=allowed
+            )
+            break
         except ImportError:
-            res = _check_ci_green_fallback(repo, sha, token)
+            continue
+    if res is None:
+        res = _check_ci_green_fallback(repo, sha, token, allowed)
     if res and res.get("green"):
         print(
             f"::notice::Skipping duplicate pre-release-ci — ci.yml run #{res.get('run_number')} "
@@ -368,24 +370,20 @@ def _has_green_ci_for_sha(
     return False
 
 
-def _check_ci_green_fallback(repo: str, sha: str, token: str) -> dict[str, object]:
+def _check_ci_green_fallback(
+    repo: str, sha: str, token: str, allowed_events: set[str] | None = None
+) -> dict[str, object]:
     url = f"https://api.github.com/repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&status=completed&per_page=20"
-    req = urllib.request.Request(
-        url,
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "faserf-release-packaging",
-        },
-    )
+    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "faserf-release-packaging"}
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=15) as resp:
             runs = json.loads(resp.read().decode("utf-8")).get("workflow_runs") or []
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"::warning::Standalone ci.yml SHA lookup failed for {repo}@{sha[:7]}: {exc}")
         return {"green": False}
+    allowed = allowed_events or {"push", "workflow_dispatch", "pull_request"}
     for run in runs:
-        if run.get("conclusion") == "success" and run.get("event") in {"push", "workflow_dispatch", "pull_request"}:
+        if run.get("conclusion") == "success" and run.get("event") in allowed:
             return {"green": True, "run_number": run.get("run_number"), "event": run.get("event"), "run_id": run.get("id")}
     return {"green": False}
 

@@ -34,7 +34,7 @@ jobs:
     name: Sentinel Bot Dispatch Guard
     if: ${{ inputs.dispatch_mode == 'sentinel' }}
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Skip duplicate Hermes GitHub Actions bot run
         run: 'echo "::notice::dispatch_mode=sentinel: interactive commands are handled centrally by HA Sentinel + AGY Scrum."'
