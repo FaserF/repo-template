@@ -62,4 +62,7 @@ include(
     ":profiles-core",
     ":weather-core",
     ":phone-link-core",
+    ":ambilight-core",
+    ":faserf-common",
+    ":video-engine",
 )

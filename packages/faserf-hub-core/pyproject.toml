@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "faserf-hub-core"
+version = "12.5.0"
+description = "Shared hub runtime primitives for cryptographic action receipts, visual automation graphs, fast voice talker routing, and SQLite notification failover outbox"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+xml = ["defusedxml>=0.7.1"]
+test = ["pytest>=8.0", "ruff>=0.8"]
+
+[project.urls]
+Homepage = "https://github.com/FaserF/repo-template"
+Repository = "https://github.com/FaserF/repo-template"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/faserf_hub_core"]
