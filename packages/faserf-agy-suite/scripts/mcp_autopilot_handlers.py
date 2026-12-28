@@ -51,13 +51,31 @@ AUTOPILOT_MCP_TOOLS: list[dict[str, Any]] = [
                 "touched_files": {"type": "array", "items": {"type": "string"}},
                 "untracked_files": {"type": "array", "items": {"type": "string"}},
                 "pinned": {"type": "boolean"},
+                "input_tokens": {"type": "integer"},
+                "output_tokens": {"type": "integer"},
+                "saved_tokens": {"type": "integer"},
+                "quota_delta_pct": {"type": "number"},
+                "error_msg": {"type": "string"},
+                "problem_type": {"type": "string"},
+                "backend": {"type": "string"},
             },
         },
     },
     {
         "name": "suite_autopilot_status",
-        "description": "Return active /autopilot session state, elapsed/remaining minutes, quota band, and wave history.",
+        "description": "Return active /autopilot session state, elapsed/remaining minutes, quota band, stats summary, and wave history.",
         "inputSchema": {"type": "object", "properties": {"cwd": {"type": "string"}}},
+    },
+    {
+        "name": "suite_autopilot_stats",
+        "description": "Return unified /autopilot efficiency, wave outcomes, sanity checks, errors, token usage/savings & quota burn stats.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "range": {"type": "string", "enum": ["1h", "24h", "7d", "30d", "all"]},
+                "repo": {"type": "string"},
+            },
+        },
     },
     {
         "name": "suite_autopilot_stop",
@@ -94,6 +112,10 @@ def handle_autopilot_mcp_tool(name: str, args: dict[str, Any]) -> dict[str, Any]
         return complete_autopilot_wave(cwd, args)
     if name == "suite_autopilot_status":
         return get_autopilot_status(cwd)
+    if name == "suite_autopilot_stats":
+        from stats_engine import compute_stats
+
+        return compute_stats(time_range=str(args.get("range") or "24h"), view="autopilot", category="autopilot", repo=str(args.get("repo") or ""), include_external=False)
     if name == "suite_autopilot_stop":
         return stop_autopilot(cwd, reason=str(args.get("reason") or "user_stopped"))
     if name == "suite_autopilot_compact":

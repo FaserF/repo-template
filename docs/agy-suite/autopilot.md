@@ -66,11 +66,21 @@ On local non-headless desktop TUIs, it falls back cleanly to displaying the copy
 python3 scripts/suite_cli.py autopilot start "area:scrum 3h modernize" --cwd .
 python3 scripts/suite_cli.py autopilot drain "bugs security" --cwd .
 python3 scripts/suite_cli.py autopilot status --cwd .
+python3 scripts/suite_cli.py autopilot stats --range 24h --format table
+python3 scripts/suite_cli.py stats --range 24h --view autopilot
 python3 scripts/suite_cli.py autopilot compact --conv-id <id> --dry-run
 python3 scripts/suite_cli.py autopilot stop --cwd . --reason done
 ```
 
-MCP tools: `suite_autopilot_start`, `suite_autopilot_next`, `suite_autopilot_complete_wave`, `suite_autopilot_status`, `suite_autopilot_stop`, `suite_autopilot_compact`, `suite_scrum_propose_epic`, `suite_scrum_approve_proposal`.
+MCP tools: `suite_autopilot_start`, `suite_autopilot_next`, `suite_autopilot_complete_wave`, `suite_autopilot_status`, `suite_autopilot_stats`, `suite_autopilot_stop`, `suite_autopilot_compact`, `suite_scrum_propose_epic`, `suite_scrum_approve_proposal`.
+
+## Unified Telemetry & Statistics
+
+`autopilot_telemetry.py` writes redacted `category="autopilot"` events directly into the shared SQLite ledger (`telemetry_store.py` -> `telemetry.db`) and syncs automatically to PostgreSQL via `telemetry_pg_sync.py` with zero schema changes:
+
+- **Actions recorded:** `session_start`, `session_stop`, `sanity_check`, `wave_complete`, `dev_deploy`, `automerge`, `proposal`, `rollback`, `account_rotation`, `compact`.
+- **Aggregated metrics:** Efficiency score (`0–100` / `A–F`), waves OK/fail/skip (by domain, delivery mode, and execution backend), sanity approved/rejected + avg score, dev-deploy/auto-merge/proposal/rollback counts, input/output/saved tokens (exact `usage` or deterministic estimate) & USD, elapsed/wasted ms, quota burn %, and grouped problem types.
+- **Surfaces:** `suite_cli.py autopilot stats`, `suite_cli.py stats --view autopilot`, `suite_autopilot_stats`, `suite_autopilot_status.stats`, Telegram finish summary, and the Settings UI (`suite-ui-stats.mjs` Overview bar + Swarm & Fleet Autopilot card).
 
 ## Example Prompts
 

@@ -8,6 +8,7 @@ import math
 from collections import Counter, defaultdict
 from typing import Any
 
+from autopilot_telemetry import compute_autopilot_stats
 from config_store import load_config, save_config, set_dotted_value
 from telemetry_sources import (
     normalize_range,
@@ -16,11 +17,7 @@ from telemetry_sources import (
     read_native_swarm_transcripts,
     read_tokrim_stats,
 )
-from telemetry_store import (
-    backfill_from_legacy,
-    list_distinct_filters,
-    query_events,
-)
+from telemetry_store import backfill_from_legacy, list_distinct_filters, query_events
 
 _EXTERNAL_BACKENDS = frozenset({"agx", "omniroute", "paseo", "hermes", "remote_a2a"})
 
@@ -103,6 +100,13 @@ def _compute_savings(
     vec_nudges = [e for e in vec_evs if e["action"] == "nudge"]
     vec_saved_tok = sum(int(e["saved_tokens"]) for e in vec_hits)
     vec_saved_usd = round(sum(float(e["saved_usd"]) for e in vec_hits), 4)
+    ap_evs = [e for e in events if e["category"] == "autopilot"]
+    ap_waves = [e for e in ap_evs if e["action"] == "wave_complete" and e["ok"]]
+    ap_saved_tok = sum(int(e["saved_tokens"]) for e in ap_waves)
+    ap_saved_usd = round(sum(float(e["saved_usd"]) for e in ap_waves), 4)
+    ap_in_tok = sum(int(e["input_tokens"] or 0) for e in ap_evs)
+    ap_out_tok = sum(int(e["output_tokens"] or 0) for e in ap_evs)
+    ap_exact = sum(1 for e in ap_waves if not e["is_estimated"])
 
     tokrim = read_tokrim_stats(time_range) if include_external else {"available": False, "reason": "skipped"}
     ctui = read_context_tui_stats(since_ts) if include_external else {"available": False, "reason": "skipped"}
@@ -117,8 +121,8 @@ def _compute_savings(
     ctui_tok = int(ctui.get("est_tokens_saved") or 0) if ctui.get("available") else 0
     ctui_usd = float(ctui.get("est_usd_saved") or 0.0) if ctui.get("available") else 0.0
 
-    total_saved_tok = fs_saved_tok + opt_saved_tok + rel_saved_tok + vec_saved_tok + tkr_tok + ctui_tok
-    total_saved_usd = round(fs_saved_usd + opt_saved_usd + rel_saved_usd + vec_saved_usd + tkr_usd + ctui_usd, 4)
+    total_saved_tok = fs_saved_tok + opt_saved_tok + rel_saved_tok + vec_saved_tok + ap_saved_tok + tkr_tok + ctui_tok
+    total_saved_usd = round(fs_saved_usd + opt_saved_usd + rel_saved_usd + vec_saved_usd + ap_saved_usd + tkr_usd + ctui_usd, 4)
     base_tok = int(ctui.get("total_tokens") or 0) if ctui.get("available") else 0
     quota_pct = round((total_saved_tok / (total_saved_tok + base_tok)) * 100.0, 1) if (base_tok > 0 and total_saved_tok > 0) else None
 
@@ -161,6 +165,7 @@ def _compute_savings(
             },
             "relay_offload": {"events": len(rel_evs), "ok": len(rel_ok), "saved_tokens": rel_saved_tok, "saved_usd": rel_saved_usd},
             "vector_memory": {"hits": len(vec_hits), "nudges": len(vec_nudges), "saved_tokens": vec_saved_tok, "saved_usd": vec_saved_usd},
+            "autopilot": {"events": len(ap_evs), "waves_ok": len(ap_waves), "input_tokens": ap_in_tok, "output_tokens": ap_out_tok, "saved_tokens": ap_saved_tok, "saved_usd": ap_saved_usd, "estimated": ap_exact == 0 and bool(ap_waves)},
             "tokrim": tokrim,
             "context_tui": ctui,
         },
@@ -407,21 +412,17 @@ def compute_stats(
     scoped_filter = bool(backend or category or status or problem_type or repo or mode)
     savings = _compute_savings(events, rng, since_ts, include_external=inc_ext, in_rate=in_rate, out_rate=out_rate)
     if scoped_filter and inc_ext:
-        fs_tok = int(savings["by_source"]["fswarm"]["saved_tokens"])
-        opt_tok = int(savings["by_source"]["optimizer"]["saved_tokens"])
-        rel_tok = int(savings["by_source"]["relay_offload"]["saved_tokens"])
-        vec_tok = int(savings["by_source"]["vector_memory"]["saved_tokens"])
-        savings["totals"]["total_saved_tokens"] = fs_tok + opt_tok + rel_tok + vec_tok
-        savings["totals"]["total_saved_usd"] = round(
-            float(savings["by_source"]["fswarm"]["saved_usd"])
-            + float(savings["by_source"]["optimizer"]["saved_usd"])
-            + float(savings["by_source"]["relay_offload"]["saved_usd"])
-            + float(savings["by_source"]["vector_memory"]["saved_usd"]),
-            4,
-        )
+        keys = ("fswarm", "optimizer", "relay_offload", "vector_memory", "autopilot")
+        savings["totals"]["total_saved_tokens"] = sum(int(savings["by_source"][k]["saved_tokens"]) for k in keys)
+        savings["totals"]["total_saved_usd"] = round(sum(float(savings["by_source"][k]["saved_usd"]) for k in keys), 4)
         savings["totals"]["external_excluded_due_to_filter"] = True
     errors = _compute_errors(events)
     efficiency = _compute_efficiency(events, savings, cfg)
+    autopilot = compute_autopilot_stats(events)
+    if autopilot["actions"]["rollbacks"] > 0 or autopilot["waves"]["failed"] >= 2:
+        efficiency["insights"].append({"severity": "high", "code": "autopilot_wave_failures", "title": f"Autopilot had {autopilot['waves']['failed']} failed wave(s) and {autopilot['actions']['rollbacks']} rollback(s)", "detail": f"Wasted {autopilot['timing']['wasted_pct']:.1f}% of wave time.", "metric": f"{autopilot['waves']['success_pct']:.1f}% ok"})
+    elif autopilot["sanity"]["rejected"] > max(2, autopilot["sanity"]["approved"] * 2):
+        efficiency["insights"].append({"severity": "medium", "code": "autopilot_high_reject_rate", "title": f"Autopilot sanity gate rejected {autopilot['sanity']['rejected']} candidate(s)", "detail": "Consider narrowing focus_areas or adjusting sanity_min_score.", "metric": f"{autopilot['sanity']['rejected']} rej"})
     pg_enabled = bool(tcfg.get("pg_sync", True))
     try:
         from telemetry_store import fetch_unsynced_events
@@ -462,6 +463,7 @@ def compute_stats(
         "savings": savings,
         "errors": errors,
         "efficiency": efficiency,
+        "autopilot": autopilot,
     }
 
 

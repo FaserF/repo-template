@@ -21,7 +21,7 @@ export function createStatsHelpers(esc) {
 
   function renderStatsFilterBar(filters, stats, loading) {
     const avail = stats?.available_filters || {};
-    const cats = avail.categories || ["fswarm", "swarm_review", "optimizer", "relay", "offload", "vector"];
+    const cats = avail.categories || ["fswarm", "swarm_review", "autopilot", "optimizer", "relay", "offload", "vector"];
     const backends = avail.backends || [];
     const statuses = avail.statuses || [];
     const rangePills = RANGES.map(([val, label]) =>
@@ -52,6 +52,7 @@ export function createStatsHelpers(esc) {
       ["context-tui", Number(src.context_tui?.est_tokens_saved || 0), src.context_tui?.est_usd_saved || 0, src.context_tui?.available ? `${src.context_tui.sessions_count} sess` : "n/a"],
       ["Prompt Optimizer", Number(src.optimizer?.saved_tokens || 0), src.optimizer?.saved_usd || 0, `${src.optimizer?.optimized || 0} ok · ${src.optimizer?.rejected_no_gain || 0} rej · ${fmtMs(src.optimizer?.total_elapsed_ms)}`],
       ["Relay / Offload", Number(src.relay_offload?.saved_tokens || 0), src.relay_offload?.saved_usd || 0, `${src.relay_offload?.ok || 0} ok`],
+      ["Autopilot", Number(src.autopilot?.saved_tokens || 0), src.autopilot?.saved_usd || 0, `${src.autopilot?.waves_ok || 0} waves · ${src.autopilot?.events || 0} ev`],
       ["Vector Memory", Number(src.vector_memory?.saved_tokens || 0), src.vector_memory?.saved_usd || 0, `${src.vector_memory?.hits || 0} hits`],
     ];
     const maxTok = Math.max(1, ...rows.map((r) => r[1]));
@@ -74,6 +75,11 @@ export function createStatsHelpers(esc) {
     const quotaTxt = tot.est_quota_pct_saved != null ? ` · ~${tot.est_quota_pct_saved}% quota` : "";
     const pg = stats.pg_sync || {};
     const pgTxt = pg.status ? ` · PG: ${pg.status}${pg.unsynced_count ? ` (${pg.unsynced_count})` : ""}` : "";
+    const ap = stats.autopilot || {};
+    const apCard = ap.total_events ? `<div class="card faserf-glass-refractive">
+      <div class="row"><strong>Autopilot Efficiency &amp; Waves</strong><span class="pill ${gradeClass(ap.efficiency_score ?? 0)}">Score ${ap.efficiency_score ?? 0} (${esc(ap.grade || "N/A")})</span></div>
+      <div class="muted">Waves: ${ap.waves?.completed ?? 0} ok / ${ap.waves?.failed ?? 0} fail / ${ap.waves?.skipped ?? 0} skip · Sanity: ${ap.sanity?.approved ?? 0} ok / ${ap.sanity?.rejected ?? 0} rej (avg ${Number(ap.sanity?.avg_score || 0).toFixed(2)}) · Deploy: ${ap.actions?.dev_deploy_ok ?? 0}/${ap.actions?.dev_deploy_fail ?? 0} · Merge: ${ap.actions?.automerged ?? 0} · Proposals: ${ap.actions?.proposals_created ?? 0} · RB: ${ap.actions?.rollbacks ?? 0} · Saved: ~${fmtTok(ap.tokens?.saved_tokens)} (${fmtUsd(ap.tokens?.saved_usd)}) · Quota burn: ${Number(ap.quota?.total_burn_pct || 0).toFixed(1)}%</div>
+    </div>` : "";
     return `${bar}
     <div class="kpi-grid">
       <div class="kpi faserf-glass-refractive"><span class="muted">Efficiency Score</span><strong class="faserf-num">${eff.score ?? 0}/100 <span class="pill ${gradeClass(eff.score ?? 0)}">${esc(eff.grade || "C")}</span></strong></div>
@@ -102,6 +108,11 @@ export function createStatsHelpers(esc) {
       <td><span class="pill ${healthClass(b.health)}">${esc(b.health)}</span></td>
     </tr>`).join("");
     const tuneHtml = sugs.map((s) => `<div class="row"><span><strong>${esc(s.title)}</strong><div class="muted">${esc(s.reason)}</div></span>${s.safe_auto ? `<button type="button" class="primary" data-apply-tune="${esc(s.id)}">Apply</button>` : '<span class="pill info">manual</span>'}</div>`).join("");
+    const ap = stats.autopilot || {};
+    const apCard = ap.total_events ? `<div class="card faserf-glass-refractive">
+      <div class="row"><strong>Autopilot Efficiency &amp; Waves</strong><span class="pill ${gradeClass(ap.efficiency_score ?? 0)}">Score ${ap.efficiency_score ?? 0} (${esc(ap.grade || "N/A")})</span></div>
+      <div class="muted">Waves: ${ap.waves?.completed ?? 0} ok / ${ap.waves?.failed ?? 0} fail / ${ap.waves?.skipped ?? 0} skip · Sanity: ${ap.sanity?.approved ?? 0} ok / ${ap.sanity?.rejected ?? 0} rej (avg ${Number(ap.sanity?.avg_score || 0).toFixed(2)}) · Deploy: ${ap.actions?.dev_deploy_ok ?? 0}/${ap.actions?.dev_deploy_fail ?? 0} · Merge: ${ap.actions?.automerged ?? 0} · Proposals: ${ap.actions?.proposals_created ?? 0} · RB: ${ap.actions?.rollbacks ?? 0} · Saved: ~${fmtTok(ap.tokens?.saved_tokens)} (${fmtUsd(ap.tokens?.saved_usd)}) · Quota burn: ${Number(ap.quota?.total_burn_pct || 0).toFixed(1)}%</div>
+    </div>` : "";
     return `${bar}
     <div class="card faserf-glass-refractive">
       <div class="row"><strong>fswarm vs. Native AGY Swarm (${esc(filters.range)})</strong><span class="pill ${gradeClass(eff.score ?? 0)}">Score ${eff.score ?? 0} (${esc(eff.grade || "C")})</span></div>
@@ -116,6 +127,7 @@ export function createStatsHelpers(esc) {
       <div class="row"><strong>Backend Efficiency Matrix</strong><span class="muted">${backends.length} backend(s)</span></div>
       ${backends.length ? `<div class="table-wrap"><table class="stats-table"><thead><tr><th>Backend</th><th>OK/Calls</th><th>1st-Try</th><th>Avg/p95</th><th>Wasted</th><th>Health</th></tr></thead><tbody>${tableRows}</tbody></table></div>` : '<div class="muted" style="padding-top:4px">No backend dispatches in selected filter window.</div>'}
     </div>
+    ${apCard}
     ${tuneHtml ? `<div class="card faserf-glass-refractive"><div class="row"><strong>Auto-Tuning Suggestions</strong><span class="pill warn">${sugs.length}</span></div>${tuneHtml}</div>` : ""}`;
   }
 
@@ -127,6 +139,11 @@ export function createStatsHelpers(esc) {
       <span><span class="pill warn">${esc(r.count)}x</span> <strong>${esc(r.backend)}</strong> · <span class="accent-txt">${esc(r.problem_type)}</span> <span class="muted">(${fmtMs(r.wasted_ms)})</span><div class="muted">${esc(String(r.sample_error || "").slice(0, 120))}</div></span>
       <button type="button" class="ghost" data-st-pick-be="${esc(r.backend)}">Filter</button>
     </div>`).join("");
+    const ap = stats.autopilot || {};
+    const apCard = ap.total_events ? `<div class="card faserf-glass-refractive">
+      <div class="row"><strong>Autopilot Efficiency &amp; Waves</strong><span class="pill ${gradeClass(ap.efficiency_score ?? 0)}">Score ${ap.efficiency_score ?? 0} (${esc(ap.grade || "N/A")})</span></div>
+      <div class="muted">Waves: ${ap.waves?.completed ?? 0} ok / ${ap.waves?.failed ?? 0} fail / ${ap.waves?.skipped ?? 0} skip · Sanity: ${ap.sanity?.approved ?? 0} ok / ${ap.sanity?.rejected ?? 0} rej (avg ${Number(ap.sanity?.avg_score || 0).toFixed(2)}) · Deploy: ${ap.actions?.dev_deploy_ok ?? 0}/${ap.actions?.dev_deploy_fail ?? 0} · Merge: ${ap.actions?.automerged ?? 0} · Proposals: ${ap.actions?.proposals_created ?? 0} · RB: ${ap.actions?.rollbacks ?? 0} · Saved: ~${fmtTok(ap.tokens?.saved_tokens)} (${fmtUsd(ap.tokens?.saved_usd)}) · Quota burn: ${Number(ap.quota?.total_burn_pct || 0).toFixed(1)}%</div>
+    </div>` : "";
     return `${bar}
     <div class="card faserf-glass-refractive">
       <div class="row"><strong>Swarm Errors &amp; Problems (${err.total_problems ?? 0})</strong><span class="muted">${fmtMs(err.total_wasted_ms)} wasted</span></div>

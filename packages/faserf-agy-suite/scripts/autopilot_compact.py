@@ -154,8 +154,26 @@ def compact_conversation_when_idle(
                     if active is False:
                         break
                     time.sleep(3.0)
+            t0 = time.monotonic()
             res = _run_cli_compact(conv_id, dry_run=dry_run)
-            out: dict[str, Any] = {"ok": bool(res.get("ok")), "conv_id": conv_id, "dry_run": dry_run, "compact": res, "ts": int(time.time())}
+            compact_ms = int((time.monotonic() - t0) * 1000)
+            out: dict[str, Any] = {"ok": bool(res.get("ok")), "conv_id": conv_id, "dry_run": dry_run, "compact": res, "elapsed_ms": compact_ms, "ts": int(time.time())}
+            if not dry_run:
+                try:
+                    from autopilot_telemetry import record_autopilot_event
+
+                    record_autopilot_event(
+                        "compact",
+                        session={"repo_root": cwd, "repo_name": Path(cwd).resolve().name, "session_id": conv_id},
+                        status="ok" if res.get("ok") else "failed",
+                        ok=bool(res.get("ok")),
+                        backend=str(res.get("method") or "agy_cli"),
+                        elapsed_ms=compact_ms,
+                        wasted_ms=0 if res.get("ok") else compact_ms,
+                        error_msg="" if res.get("ok") else str(res.get("error") or res.get("stderr") or ""),
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.debug("Compact telemetry skipped: %s", exc)
             if resume_autopilot and not dry_run and res.get("ok"):
                 sess_file = Path(cwd) / ".faserf-swarm" / "autopilot" / "session.json"
                 still_active = False

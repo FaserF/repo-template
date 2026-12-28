@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -114,7 +115,9 @@ def evaluate_candidate_sanity(
             f"Repo: {repo_root.name}\nDomain: {candidate.get('domain')}\nTitle: {candidate.get('title')}\n"
             f"Description: {str(candidate.get('description') or '')[:400]}\nFiles: {', '.join((candidate.get('files') or [])[:8])}\nPinned: {'; '.join(pinned)}"
         )
+        t0 = time.monotonic()
         parsed, backend = _ask_external_critic(prompt)
+        result["critic_elapsed_ms"] = int((time.monotonic() - t0) * 1000)
         if parsed is not None:
             try:
                 result["sanity_score"] = round(max(0.0, min(1.0, float(parsed.get("sanity_score", heur["sanity_score"])))), 2)

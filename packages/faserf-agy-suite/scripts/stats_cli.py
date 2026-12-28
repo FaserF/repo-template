@@ -68,6 +68,9 @@ def format_table(stats: dict[str, Any], *, view: str = "all") -> str:
         lines.append(f"    optimizer     {opt['optimized']:4d} ok / {opt.get('rejected_no_gain', 0)} rej / {opt['failed']} fail  ~{_fmt_tok(opt['saved_tokens']):>7} tok ({_fmt_ms(opt.get('total_elapsed_ms', 0))}, net {opt.get('net_char_tokens', 0):+d})")
         lines.append(f"    relay/offload {src['relay_offload']['ok']:4d} ok / {src['relay_offload']['events']} total  ~{_fmt_tok(src['relay_offload']['saved_tokens']):>7} tok")
         lines.append(f"    vector_memory {src['vector_memory']['hits']:4d} hits / {src['vector_memory']['nudges']} nudges ~{_fmt_tok(src['vector_memory']['saved_tokens']):>7} tok")
+        ap_s = src.get("autopilot") or {}
+        if ap_s.get("events"):
+            lines.append(f"    autopilot     {ap_s.get('waves_ok', 0):4d} waves ok / {ap_s.get('events', 0)} ev ~{_fmt_tok(ap_s.get('saved_tokens', 0)):>7} tok")
         if tkr.get("available"):
             lines.append(f"    tokrim        {tkr['runs']:4d} runs ({tkr['saved_pct']}% cut)  ~{_fmt_tok(tkr['est_tokens_saved']):>7} tok (${tkr['est_usd_saved']:.2f})")
         if ctui.get("available"):
@@ -76,6 +79,13 @@ def format_table(stats: dict[str, Any], *, view: str = "all") -> str:
         if pg:
             lines.append(f"  PG Sync: {pg.get('status', 'unknown')} ({pg.get('unsynced_count', 0)} unsynced)")
 
+    ap = stats.get("autopilot") or {}
+    if view in ("all", "autopilot") and (ap.get("total_events") or view == "autopilot"):
+        aw, asa, aa, at, aq = ap.get("waves", {}), ap.get("sanity", {}), ap.get("actions", {}), ap.get("tokens", {}), ap.get("quota", {})
+        lines.append("─" * 72)
+        lines.append(f"  Autopilot    {ap.get('efficiency_score', 0):3d}/100 ({ap.get('grade', 'N/A')})  {_bar(ap.get('efficiency_score', 0))}   Waves: {aw.get('completed', 0)} ok / {aw.get('failed', 0)} fail / {aw.get('skipped', 0)} skip")
+        lines.append(f"    Sanity: {asa.get('approved', 0)} ok / {asa.get('rejected', 0)} rej (avg {asa.get('avg_score', 0.0):.2f}) | Deploy: {aa.get('dev_deploy_ok', 0)} ok / {aa.get('dev_deploy_fail', 0)} fail | Merge: {aa.get('automerged', 0)} | Prop: {aa.get('proposals_created', 0)} | RB: {aa.get('rollbacks', 0)}")
+        lines.append(f"    Tokens: in {_fmt_tok(at.get('input_tokens', 0))} / out {_fmt_tok(at.get('output_tokens', 0))} / saved ~{_fmt_tok(at.get('saved_tokens', 0))} (${at.get('saved_usd', 0.0):.2f}) | Quota burn: {aq.get('total_burn_pct', 0.0):.1f}%")
     if view in ("all", "backends", "efficiency"):
         lines.append("─" * 72)
         lines.append("  Backend        Calls   OK  Fail  1st%    Avg    p95  Wasted  Health")
@@ -129,12 +139,19 @@ def format_markdown(stats: dict[str, Any]) -> str:
     if eff["tuning_suggestions"]:
         lines.append("")
         lines.append("**Tuning Suggestions:** " + "; ".join(f"`{s['id']}` ({s['title']})" for s in eff["tuning_suggestions"]))
+    ap = stats.get("autopilot") or {}
+    if ap.get("total_events"):
+        aw, asa, aa, at = ap.get("waves", {}), ap.get("sanity", {}), ap.get("actions", {}), ap.get("tokens", {})
+        lines.extend([
+            "",
+            f"- **Autopilot:** `{ap.get('efficiency_score', 0)}/100 ({ap.get('grade', 'N/A')})` · Waves `{aw.get('completed', 0)}` ok / `{aw.get('failed', 0)}` fail / `{aw.get('skipped', 0)}` skip · Sanity `{asa.get('approved', 0)}/{asa.get('rejected', 0)}` (ok/rej) · RB `{aa.get('rollbacks', 0)}` · Merge `{aa.get('automerged', 0)}` · Saved `~{_fmt_tok(at.get('saved_tokens', 0))}` tok",
+        ])
     return "\n".join(lines)
 
 
 def _add_filter_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--range", dest="time_range", default="24h", choices=("1h", "24h", "7d", "30d", "all"))
-    p.add_argument("--view", default="all", choices=("all", "savings", "errors", "efficiency", "backends", "compare"))
+    p.add_argument("--view", default="all", choices=("all", "savings", "errors", "efficiency", "backends", "compare", "autopilot"))
     p.add_argument("--backend", default="")
     p.add_argument("--category", default="")
     p.add_argument("--status", default="")

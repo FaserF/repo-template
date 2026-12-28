@@ -23,6 +23,12 @@ from autopilot_memory import recall_repo_context, record_wave_learning
 from autopilot_quota import evaluate_quota_envelope, try_fleet_account_rotation
 from autopilot_sanity import evaluate_candidate_sanity
 from autopilot_secrets import bootstrap_infisical_secrets
+from autopilot_telemetry import (
+    accumulate_session_stats,
+    extract_wave_tokens,
+    record_autopilot_event,
+    summarize_session_stats,
+)
 from config_store import load_config
 from workspace_state import WORKSPACE_DIR, resolve_repo_root
 
@@ -144,6 +150,12 @@ def start_autopilot(cwd: str | Path, raw_args: str = "", *, conversation_id: str
     }
     _save_session(root, session)
     write_quotanap_handoff(root, session, completed=False, next_action="Execute wave 1")
+    record_autopilot_event(
+        "session_start",
+        session=session,
+        backend="autopilot",
+        meta={"quota_pct": quota_env.get("remaining_pct"), "quota_band": quota_env.get("band"), "memory_hits": session["memory_hits"], "focus_areas": list(session.get("focus_areas") or [])[:6]},
+    )
     return {"ok": True, "session": session, "secrets": session["secrets_status"], "quota": quota_env, "memory_hits": session["memory_hits"], "next_wave": next_autopilot_wave(root, memory_ctx=memory_ctx, quota_env=quota_env)}
 
 
@@ -162,7 +174,9 @@ def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = 
         stop_autopilot(root, reason="quota_burn_floor_reached")
         return {"ok": True, "action": "stop", "reason": "quota_burn_floor_reached", "quota": qenv}
     if qenv.get("recommended_action") == "switch_account_or_zero_host" and qenv.get("ready_accounts"):
-        session["last_rotation"] = try_fleet_account_rotation(str(qenv.get("self_node") or ""), list(qenv["ready_accounts"]), current_email=str(qenv.get("active_account") or ""))
+        rot = try_fleet_account_rotation(str(qenv.get("self_node") or ""), list(qenv["ready_accounts"]), current_email=str(qenv.get("active_account") or ""))
+        session["last_rotation"] = rot
+        record_autopilot_event("account_rotation", session=session, status="ok" if rot.get("ok") else "failed", ok=bool(rot.get("ok")), backend="agy_fleet", error_msg="" if rot.get("ok") else str(rot.get("error") or rot.get("reason") or ""))
     if now >= int(session.get("deadline_ts") or 0) and not session.get("adaptive_extend"):
         stop_autopilot(root, reason="duration_complete")
         return {"ok": True, "action": "stop", "reason": "duration_complete", "quota": qenv}
@@ -175,13 +189,29 @@ def next_autopilot_wave(cwd: str | Path, *, memory_ctx: dict[str, Any] | None = 
             return {"ok": True, "action": "stop", "reason": "no_roi_candidates_remaining", "quota": qenv}
         return {"ok": True, "action": "idle_wait", "reason": "below_min_duration_no_candidates", "quota": qenv}
 
-    chosen, sanity, seen = None, None, list(session.get("seen_titles") or [])
+    chosen, sanity, seen, san_rej = None, None, list(session.get("seen_titles") or []), 0
     for cand in candidates[:6]:
         ev = evaluate_candidate_sanity(cand, root, mem, min_score=float(session.get("sanity_min_score") or 0.70), max_direct_main_files=int(session.get("max_direct_main_files") or 6), use_external_critic=use_external_critic and not bool(session.get("dry_run")))
+        c_ms = int(ev.get("critic_elapsed_ms") or 0)
+        record_autopilot_event(
+            "sanity_check",
+            session=session,
+            status="ok" if ev["approved"] else "rejected",
+            ok=bool(ev["approved"]),
+            problem_type="" if ev["approved"] else "sanity_rejected",
+            backend=str(ev.get("critic_backend") or "heuristic"),
+            domain=str(cand.get("domain") or ""),
+            elapsed_ms=c_ms,
+            wasted_ms=0 if ev["approved"] else c_ms,
+            meta={"sanity_score": ev.get("sanity_score"), "complexity_tier": ev.get("complexity_tier"), "delivery_mode": ev.get("delivery_mode")},
+        )
         if ev["approved"]:
             chosen, sanity = cand, ev
             break
+        san_rej += 1
         seen.append(str(cand.get("title") or ""))
+    if san_rej:
+        accumulate_session_stats(session, sanity_rejected_delta=san_rej)
     session["seen_titles"] = seen[-60:]
     if not chosen or not sanity:
         session["consecutive_no_progress"] = int(session.get("consecutive_no_progress") or 0) + 1
@@ -226,12 +256,40 @@ def complete_autopilot_wave(cwd: str | Path, result: dict[str, Any]) -> dict[str
         session["waves_completed"], session["consecutive_no_progress"] = int(session.get("waves_completed") or 0) + 1, 0
     title = str(cand.get("title") or result.get("title") or f"Wave {active.get('wave_number', 0)}")
     actions["learning"] = record_wave_learning(root, {"session_id": session.get("session_id"), "title": title, "domain": domain, "outcome": outcome, "lesson": str(result.get("lesson") or result.get("summary") or ""), "issue_key": str(result.get("issue_key") or cand.get("issue_key") or ""), "files": list(result.get("touched_files") or [])}, pinned=bool(result.get("pinned", False)))
+    now_ts = int(time.time())
+    wave_num = active.get("wave_number")
+    exec_backend = str(result.get("backend") or active.get("execution_backend") or "autopilot")
+    elapsed_ms = max(0, (now_ts - int(active.get("started_at") or now_ts)) * 1000)
+    wasted_ms = elapsed_ms if outcome in ("failed", "skipped") else 0
+    in_tok, out_tok, saved_tok, is_est = extract_wave_tokens(result, cand, execution_backend=exec_backend)
+    err_msg = str(result.get("error_msg") or (result.get("summary") if outcome == "failed" else "") or "")
+    prob_type = str(result.get("problem_type") or "")
+    q_delta = float(result.get("quota_delta_pct") or 0.0)
+    record_autopilot_event(
+        "wave_complete", session=session, status="ok" if outcome == "completed" else outcome, ok=(outcome == "completed"),
+        problem_type=prob_type, backend=exec_backend, domain=domain, wave_number=int(wave_num) if wave_num is not None else None,
+        elapsed_ms=elapsed_ms, wasted_ms=wasted_ms, input_tokens=in_tok, output_tokens=out_tok, saved_tokens=saved_tok,
+        is_estimated=is_est, error_msg=err_msg, meta={"delivery_mode": delivery_mode, "quota_delta_pct": q_delta},
+    )
+    if isinstance(actions.get("dev_deploy"), dict) and not actions["dev_deploy"].get("skipped"):
+        dp = actions["dev_deploy"]
+        record_autopilot_event("dev_deploy", session=session, status="ok" if dp.get("ok") else "failed", ok=bool(dp.get("ok")), backend=str(dp.get("mode") or "dev_deploy"), domain=domain, wave_number=int(wave_num) if wave_num is not None else None, error_msg="" if dp.get("ok") else str(dp.get("error") or dp.get("output_tail") or "")[:200])
+    if isinstance(actions.get("automerge"), dict):
+        am = actions["automerge"]
+        record_autopilot_event("automerge", session=session, status="ok" if am.get("merged") else "skipped", ok=bool(am.get("ok")), backend="github", domain=domain, wave_number=int(wave_num) if wave_num is not None else None, meta={"merged": bool(am.get("merged")), "pr_number": result.get("pr_number")}, error_msg="" if am.get("ok") else str(am.get("reason") or ""))
+    if isinstance(actions.get("proposal"), dict):
+        pr = actions["proposal"]
+        record_autopilot_event("proposal", session=session, status="ok" if pr.get("ok") else "failed", ok=bool(pr.get("ok")), backend="scrum_board", domain=domain, wave_number=int(wave_num) if wave_num is not None else None, error_msg="" if pr.get("ok") else str(pr.get("error") or ""))
+    if isinstance(actions.get("rollback"), dict):
+        rb = actions["rollback"]
+        record_autopilot_event("rollback", session=session, status="rollback", ok=False, problem_type="wave_rollback", backend="git", domain=domain, wave_number=int(wave_num) if wave_num is not None else None, meta={"restored": len(rb.get("restored") or []), "removed": len(rb.get("removed") or [])}, error_msg=err_msg)
+    accumulate_session_stats(session, outcome=outcome, elapsed_ms=elapsed_ms, wasted_ms=wasted_ms, input_tokens=in_tok, output_tokens=out_tok, saved_tokens=saved_tok, actions=actions, quota_delta_pct=q_delta)
     session.setdefault("seen_titles", []).append(title)
-    session.setdefault("history", []).append({"wave": active.get("wave_number"), "title": title, "domain": domain, "delivery_mode": delivery_mode, "outcome": outcome, "ts": int(time.time())})
+    session.setdefault("history", []).append({"wave": wave_num, "title": title, "domain": domain, "delivery_mode": delivery_mode, "outcome": outcome, "elapsed_ms": elapsed_ms, "ts": now_ts})
     session["active_wave"] = None
     _save_session(root, session)
     write_quotanap_handoff(root, session, completed=False, next_action="Continue next autopilot wave")
-    return {"ok": True, "outcome": outcome, "actions": actions, "waves_completed": session["waves_completed"]}
+    return {"ok": True, "outcome": outcome, "actions": actions, "waves_completed": session["waves_completed"], "stats": summarize_session_stats(session)}
 
 
 def stop_autopilot(cwd: str | Path, *, reason: str = "completed") -> dict[str, Any]:
@@ -239,11 +297,19 @@ def stop_autopilot(cwd: str | Path, *, reason: str = "completed") -> dict[str, A
     session = load_autopilot_session(root)
     if not session:
         return {"ok": False, "error": "no_active_session"}
-    session["status"], session["stop_reason"], session["stopped_at"] = "stopped", reason, int(time.time())
+    now_ts = int(time.time())
+    session["status"], session["stop_reason"], session["stopped_at"] = "stopped", reason, now_ts
+    st_sum = summarize_session_stats(session)
     _save_session(root, session)
+    record_autopilot_event(
+        "session_stop", session=session, status="ok", ok=True, backend="autopilot",
+        elapsed_ms=max(0, (now_ts - int(session.get("started_at") or now_ts)) * 1000),
+        wasted_ms=int(st_sum["total_wasted_ms"]),
+        meta={"stop_reason": reason, "waves_completed": st_sum["waves_completed"], "waves_failed": st_sum["waves_failed"], "quota_burned_pct": st_sum["quota_burned_pct"]},
+    )
     write_quotanap_handoff(root, session, completed=(reason in ("completed", "duration_complete", "quota_burn_floor_reached", "no_roi_candidates_remaining")))
-    _notify_telegram(f"Autopilot Finished · {root.name}", f"Reason: <code>{reason}</code>\nWaves ok: {session.get('waves_completed', 0)} · failed: {session.get('waves_failed', 0)}", allow=bool(session.get("allow_telegram", True)))
-    return {"ok": True, "status": "stopped", "reason": reason, "session": session}
+    _notify_telegram(f"Autopilot Finished · {root.name}", f"Reason: <code>{reason}</code>\nWaves ok: {st_sum['waves_completed']} · failed: {st_sum['waves_failed']} · skipped: {st_sum['waves_skipped']}\nSaved: ~{st_sum['saved_tokens']} tok · Rollbacks: {st_sum['rollbacks']}", allow=bool(session.get("allow_telegram", True)))
+    return {"ok": True, "status": "stopped", "reason": reason, "stats": st_sum, "session": session}
 
 
 def get_autopilot_status(cwd: str | Path = ".") -> dict[str, Any]:
@@ -251,7 +317,7 @@ def get_autopilot_status(cwd: str | Path = ".") -> dict[str, Any]:
     if not session:
         return {"ok": True, "active": False, "session": None}
     now = int(time.time())
-    return {"ok": True, "active": session.get("status") == "active", "elapsed_minutes": round((now - int(session.get("started_at") or now)) / 60.0, 1), "remaining_minutes": max(0.0, round((int(session.get("deadline_ts") or now) - now) / 60.0, 1)), "session": session}
+    return {"ok": True, "active": session.get("status") == "active", "elapsed_minutes": round((now - int(session.get("started_at") or now)) / 60.0, 1), "remaining_minutes": max(0.0, round((int(session.get("deadline_ts") or now) - now) / 60.0, 1)), "stats": summarize_session_stats(session), "session": session}
 
 
 def spawn_continuation_bridge(cwd: str | Path, session: dict[str, Any]) -> dict[str, Any]:

@@ -63,9 +63,21 @@ def build_parser() -> argparse.ArgumentParser:
     cw.add_argument("--touched", nargs="*", default=[])
     cw.add_argument("--untracked", nargs="*", default=[])
     cw.add_argument("--pinned", action="store_true")
+    cw.add_argument("--input-tokens", type=int, default=0)
+    cw.add_argument("--output-tokens", type=int, default=0)
+    cw.add_argument("--saved-tokens", type=int, default=None)
+    cw.add_argument("--quota-delta-pct", type=float, default=0.0)
+    cw.add_argument("--error-msg", default="")
+    cw.add_argument("--problem-type", default="")
+    cw.add_argument("--backend", default="")
 
     su = sub.add_parser("status", help="Show active session status")
     su.add_argument("--cwd", default=".")
+
+    sta = sub.add_parser("stats", help="Show unified /autopilot efficiency, errors, tokens & quota stats")
+    sta.add_argument("--range", dest="time_range", default="24h", choices=("1h", "24h", "7d", "30d", "all"))
+    sta.add_argument("--repo", default="")
+    sta.add_argument("--format", dest="fmt", default="table", choices=("table", "json", "markdown"))
 
     sp = sub.add_parser("stop", help="Stop active session")
     sp.add_argument("--cwd", default=".")
@@ -111,10 +123,26 @@ def main(argv: list[str] | None = None) -> int:
             "touched_files": list(args.touched or []),
             "untracked_files": list(args.untracked or []),
             "pinned": bool(args.pinned),
+            "input_tokens": int(args.input_tokens or 0),
+            "output_tokens": int(args.output_tokens or 0),
+            "saved_tokens": args.saved_tokens,
+            "quota_delta_pct": float(args.quota_delta_pct or 0.0),
+            "error_msg": args.error_msg,
+            "problem_type": args.problem_type,
+            "backend": args.backend,
         }
         return _out(complete_autopilot_wave(args.cwd, payload))
     if args.action == "status":
         return _out(get_autopilot_status(args.cwd))
+    if args.action == "stats":
+        from stats_cli import format_markdown, format_table
+        from stats_engine import compute_stats
+
+        st = compute_stats(time_range=args.time_range, view="autopilot", category="autopilot", repo=args.repo, include_external=False)
+        if args.fmt == "json":
+            return _out(st)
+        print(format_markdown(st) if args.fmt == "markdown" else format_table(st, view="autopilot"))
+        return 0
     if args.action == "stop":
         return _out(stop_autopilot(args.cwd, reason=args.reason))
     if args.action == "compact":

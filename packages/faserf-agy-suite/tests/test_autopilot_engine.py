@@ -207,3 +207,75 @@ def test_focus_area_parsing_and_security_guidance(tmp_path: Path) -> None:
     slots = autopilot_discovery._collect_feature_proposal_slot(tmp_path, parsed)
     assert any(s["id"].startswith("focus:modernize:") and s["domain"] == "optimizations" for s in slots)
     assert any(s["id"].startswith("focus:feature:") and s["domain"] == "new-features" for s in slots)
+
+
+def test_autopilot_telemetry_stats_and_cli_mcp(tmp_path: Path) -> None:
+    import autopilot_telemetry
+    import mcp_autopilot_handlers
+    import stats_cli
+    import stats_engine
+    import telemetry_pg_sync
+    import telemetry_store
+
+    (tmp_path / ".git").mkdir()
+    cand_ok = {"id": "c1", "source": "static_scan", "domain": "bugs", "priority": "P1", "title": "Fix bug A", "description": "Safe fix", "files": ["a.py"], "estimated_files": 1}
+    cand_bad = {"id": "c2", "source": "roadmap_analysis", "domain": "new-features", "priority": "P2", "title": "Rewrite entire app", "description": "rewrite entire codebase", "files": ["a.py"], "estimated_files": 20}
+    with (
+        patch("telemetry_store.suite_data_dir", return_value=tmp_path),
+        patch("config_store.suite_data_dir", return_value=tmp_path),
+        patch("autopilot_engine.bootstrap_infisical_secrets", return_value={"ok": True, "source": "env", "resolved_keys": []}),
+        patch("autopilot_engine.evaluate_quota_envelope", return_value={"remaining_pct": 80.0, "band": "full_throttle", "fswarm_mode": "hybrid", "max_files_per_wave": 6, "recommended_action": "continue", "ready_accounts": []}),
+        patch("autopilot_engine.recall_repo_context", return_value={"hits": [], "pinned": []}),
+        patch("autopilot_engine.discover_candidates", return_value=[cand_bad, cand_ok]),
+        patch("autopilot_engine.run_safe_dev_deploy", return_value={"ok": True, "mode": "ephemeral_smoke"}),
+        patch("autopilot_engine.record_wave_learning", return_value={"ok": True}),
+        patch("autopilot_engine._notify_telegram", return_value={"ok": True}),
+    ):
+        st = autopilot_engine.start_autopilot(tmp_path, "/autopilot --dry-run", conversation_id="conv-stats")
+        assert st["ok"] is True and st["next_wave"]["action"] == "execute_wave"
+        assert st["next_wave"]["wave"]["candidate"]["id"] == "c1"
+
+        done1 = autopilot_engine.complete_autopilot_wave(
+            tmp_path,
+            {"outcome": "completed", "summary": "Fixed bug", "input_tokens": 1200, "output_tokens": 300, "saved_tokens": 2000, "quota_delta_pct": 1.5},
+        )
+        assert done1["ok"] is True and done1["stats"]["waves_completed"] == 1
+        assert done1["stats"]["sanity_rejected"] == 1
+
+        # Second wave fails with rollback
+        nx2 = autopilot_engine.next_autopilot_wave(tmp_path)
+        assert nx2["action"] == "execute_wave"
+        with patch("autopilot_engine.rollback_wave_files", return_value={"restored": ["a.py"], "removed": [], "errors": []}):
+            done2 = autopilot_engine.complete_autopilot_wave(tmp_path, {"outcome": "failed", "error_msg": "pytest failed", "touched_files": ["a.py"]})
+        assert done2["ok"] is True and done2["stats"]["rollbacks"] == 1
+
+        stopped = autopilot_engine.stop_autopilot(tmp_path, reason="duration_complete")
+        assert stopped["ok"] is True and stopped["stats"]["waves_failed"] == 1
+
+        status = autopilot_engine.get_autopilot_status(tmp_path)
+        assert status["stats"]["waves_total"] == 2
+
+        stats = stats_engine.compute_stats(time_range="24h", view="autopilot", category="autopilot", include_external=False)
+        ap = stats["autopilot"]
+        assert ap["sessions"]["started"] == 1 and ap["sessions"]["stopped"] == 1
+        assert ap["waves"]["completed"] == 1 and ap["waves"]["failed"] == 1
+        assert ap["sanity"]["rejected"] == 2 and ap["sanity"]["approved"] == 2
+        assert ap["actions"]["rollbacks"] == 1
+        assert ap["tokens"]["saved_tokens"] == 2000
+        assert stats["savings"]["by_source"]["autopilot"]["saved_tokens"] == 2000
+        assert any(i["code"] == "autopilot_wave_failures" for i in stats["efficiency"]["insights"])
+
+        tbl = stats_cli.format_table(stats, view="autopilot")
+        assert "Autopilot" in tbl and "RB: 1" in tbl
+        md = stats_cli.format_markdown(stats)
+        assert "**Autopilot:**" in md
+
+        mcp_res = mcp_autopilot_handlers.handle_autopilot_mcp_tool("suite_autopilot_stats", {"range": "24h"})
+        assert mcp_res is not None and mcp_res["autopilot"]["waves"]["completed"] == 1
+
+        # Verify PG row builder produces redacted metric-only tuple for autopilot events
+        evs = telemetry_store.query_events(category="autopilot", limit=5)
+        assert len(evs) > 0
+        row = telemetry_pg_sync._build_pg_row(evs[0], "test-node")
+        assert row[3] == "autopilot"
+        assert autopilot_telemetry.summarize_session_stats(stopped["session"])["rollbacks"] == 1
