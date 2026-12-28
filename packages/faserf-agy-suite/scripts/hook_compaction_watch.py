@@ -45,8 +45,8 @@ def measure_active_bytes(transcript_path: str | Path, threshold_bytes: int) -> t
             obj = json.loads(raw[start:nl].decode("utf-8", errors="replace"))
             if isinstance(obj, dict) and obj.get("type") == "CHECKPOINT":
                 last_end = nl + 1 if nl < len(raw) else len(raw)
-        except ValueError:
-            pass
+        except ValueError as exc:
+            sys.stderr.write(f"[hook_compaction_watch] checkpoint line parse skipped: {exc}\n")
         pos = nl + 1
     return max(0, len(raw) - last_end), last_end
 
@@ -83,29 +83,72 @@ def evaluate_compaction_watch(payload: dict[str, Any], *, cfg: dict[str, Any] | 
             loaded = json.loads(st_path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 state.update(loaded)
-        except (OSError, ValueError):
-            pass
+        except (OSError, ValueError) as exc:
+            sys.stderr.write(f"[hook_compaction_watch] state read skipped: {exc}\n")
 
     same_boundary = int(state.get("last_marker_end") or 0) == last_marker_end
     last_prompted = int(state.get("last_prompted_bytes") or 0)
     if same_boundary and last_prompted > 0 and last_prompted <= active_bytes < (last_prompted + cooldown_bytes):
         return {}
 
+    active_kb = round(active_bytes / 1024)
+    now_ts = int(time.time())
+    last_spawn_ts = int(state.get("last_spawn_ts") or 0)
+    new_spawn_ts = last_spawn_ts
+    auto_note = ""
+    raw_cid = str(payload.get("conversationId") or "").strip()
+    if gr.get("auto_compact_headless", True) and raw_cid:
+        res_path = st_dir / f"{conv_key}.result.json"
+        recent_skip = False
+        if res_path.is_file():
+            try:
+                prev_res = json.loads(res_path.read_text(encoding="utf-8"))
+                if isinstance(prev_res, dict) and prev_res.get("skipped"):
+                    sr = str(((prev_res.get("compact") or {}) if isinstance(prev_res.get("compact"), dict) else {}).get("skip_reason") or "")
+                    if sr.startswith("recently_modified") and (now_ts - int(prev_res.get("ts") or 0)) < 900:
+                        recent_skip = True
+            except (OSError, ValueError) as exc:
+                sys.stderr.write(f"[hook_compaction_watch] result read skipped: {exc}\n")
+        if (now_ts - last_spawn_ts) >= 900 and not recent_skip:
+            try:
+                from autopilot_compact import (
+                    prune_compact_watch_dir,
+                    spawn_idle_compact,
+                )
+                from autopilot_engine import load_autopilot_session
+
+                prune_compact_watch_dir(max_age_days=7)
+                watch_cwd = str(payload.get("cwd") or ".")
+                ap_session = load_autopilot_session(watch_cwd)
+                should_resume = bool(ap_session and ap_session.get("status") == "active")
+                preserve = f"Preserve: active conversation {raw_cid}, transcript ~{active_kb} KB, resume via .faserf-swarm/ or .quotanap/handoff.json."
+                sp = spawn_idle_compact(raw_cid, preserve_text=preserve, resume_autopilot=should_resume, cwd=watch_cwd)
+                if sp.get("spawned"):
+                    new_spawn_ts = now_ts
+                    auto_note = " Autonomous idle-compact helper scheduled for agy-headless once this turn completes."
+            except Exception as exc:
+                sys.stderr.write(f"[hook_compaction_watch] auto-compact schedule skipped: {exc}\n")
+        else:
+            auto_note = " Idle-compact debounced (15m cooldown after recent spawn/skip)."
+
     try:
         st_path.write_text(
             json.dumps(
-                {"last_prompted_bytes": active_bytes, "last_marker_end": last_marker_end, "updated_at": int(time.time())},
+                {
+                    "last_prompted_bytes": active_bytes,
+                    "last_marker_end": last_marker_end,
+                    "last_spawn_ts": new_spawn_ts,
+                    "updated_at": now_ts,
+                },
                 indent=2,
             ),
             encoding="utf-8",
         )
-    except OSError:
-        pass
-
-    active_kb = round(active_bytes / 1024)
+    except OSError as exc:
+        sys.stderr.write(f"[hook_compaction_watch] state write skipped: {exc}\n")
     msg = (
-        f"[faserf-agy-suite][Compaction Checkpoint] Active transcript is ~{active_kb} KB (threshold: {threshold_kb} KB). "
-        "At the end of this step/wave, instruct the user to run /compact from the slash menu and provide a copyable "
+        f"[faserf-agy-suite][Compaction Checkpoint] Active transcript is ~{active_kb} KB (threshold: {threshold_kb} KB)."
+        f"{auto_note} At the end of this step/wave, instruct the user to run /compact from the slash menu and provide a copyable "
         "payload-only block starting with `Preserve: <goal, modified files, active .faserf-swarm/manifest.json, ADRs, next step>` "
         "(never put `/compact` inside the copyable block)."
     )

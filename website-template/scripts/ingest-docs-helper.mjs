@@ -10,6 +10,7 @@ import {
   convertMermaidFencesToHtml,
 } from "../../frontend-template/astro-ui/src/lib/docs-preprocess.mjs";
 import { extractProjectReference } from "./extract-project-ref.mjs";
+import { interpolateDynamicText } from "./dynamic-vars.mjs";
 
 export { convertMermaidFencesToHtml };
 
@@ -54,6 +55,7 @@ export async function ingestWebsiteDocs({
   storeCfg = null,
   repoUrl,
   branch,
+  metrics = null,
 }) {
   fs.rmSync(docsDest, { recursive: true, force: true });
   fs.mkdirSync(docsDest, { recursive: true });
@@ -130,6 +132,7 @@ export async function ingestWebsiteDocs({
       const slug = isRemappedPluginsOverview ? "plugins-overview" : rawSlug;
       const title = isRemappedPluginsOverview ? "Plugins Overview" : deriveTitle(srcPath, data, rawBody);
       let body = stripLeadingDuplicateH1(rawBody, title, { stripAny: true });
+      if (metrics) body = interpolateDynamicText(body, metrics);
       body = convertGithubAlertsToHtml(body);
       body = convertMermaidFencesToHtml(body);
       const relDir = path.posix.dirname(rel);
@@ -166,18 +169,32 @@ export async function ingestWebsiteDocs({
         }
         return match;
       });
+      body = body.replace(/(<img\b[^>]*?\bsrc=["'])([^"']+)(["'])/gi, (match, pre, target, post) => {
+        if (/^(?:https?:|\/\/|data:|\/)/i.test(target)) return match;
+        const resolved = path.posix.normalize(path.posix.join(relDir === "." ? "" : relDir, target));
+        if (resolved.startsWith("..")) return match;
+        return `${pre}${`${basePrefix}/docs-assets/${resolved}`.replace(/\/+/g, "/")}${post}`;
+      });
 
+      const customGroup = typeof data.group === "string" ? data.group.trim() : "";
       const group = isRemappedPluginsOverview
         ? "Plugins"
-        : rel.includes("/")
-          ? rel.split("/")[0].replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-          : "General";
+        : customGroup
+          ? customGroup
+          : rel.includes("/")
+            ? rel.split("/")[0].replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+            : "General";
+      const rawOrder = data.order ?? data.nav_order;
+      const numericOrder = rawOrder !== undefined && rawOrder !== null && rawOrder !== "" ? Number(rawOrder) : NaN;
+      const description = data.description
+        ? (metrics ? interpolateDynamicText(String(data.description).trim(), metrics) : String(data.description).trim())
+        : "";
       const fmObj = {
         title,
-        ...(data.description ? { description: String(data.description) } : {}),
+        ...(description ? { description } : {}),
         group,
-        ...(Number.isFinite(Number(data.nav_order))
-          ? { order: Number(data.nav_order) }
+        ...(Number.isFinite(numericOrder)
+          ? { order: numericOrder }
           : isRemappedPluginsOverview
             ? { order: 38 }
             : {}),
@@ -189,7 +206,14 @@ export async function ingestWebsiteDocs({
 
       const url = slug === "index" ? `${basePrefix}/docs/` : `${basePrefix}/docs/${slug}/`;
       const cleanExcerpt = body.replace(/```[\s\S]*?```/g, " ").replace(/<[^>]+>/g, " ").replace(/[#*_>`[\]()]/g, " ").replace(/\s+/g, " ").trim().slice(0, 220);
-      pages.push({ slug, title, group, url: url.replace(/\/+/g, "/"), order: fmObj.order ?? 99 });
+      pages.push({
+        slug,
+        title,
+        ...(description ? { description } : {}),
+        group,
+        url: url.replace(/\/+/g, "/"),
+        order: fmObj.order ?? 99,
+      });
       searchIndex.push({ title, group, url: url.replace(/\/+/g, "/"), excerpt: cleanExcerpt });
     }
   }
@@ -244,7 +268,8 @@ export async function ingestWebsiteDocs({
       raw = raw.replace(/<!--\s*ha-marketplace:exclude-start\s*-->[\s\S]*?<!--\s*ha-marketplace:exclude-end\s*-->/gi, "");
     }
     const { body: rawBody } = splitFrontmatter(raw);
-    const body = sanitizeRootExtra(rawBody, extra.title);
+    const interpolatedRaw = metrics ? interpolateDynamicText(rawBody, metrics) : rawBody;
+    const body = sanitizeRootExtra(interpolatedRaw, extra.title);
     const fmObj = { title: extra.title, group: "Project", order: extra.order };
     fs.writeFileSync(path.join(docsDest, `${extra.slug}.md`), `---\n${yaml.dump(fmObj).trim()}\n---\n\n${body.trimStart()}\n`, "utf-8");
     const url = `${basePrefix}/docs/${extra.slug}/`.replace(/\/+/g, "/");
@@ -259,10 +284,43 @@ export async function ingestWebsiteDocs({
 
   const refRes = await extractProjectReference({ sourceDir, docsDest, publicDest, basePrefix, siteUrl, storeCfg, repoUrl });
   for (const p of refRes.pages) {
-    if (!pages.some((x) => x.slug === p.slug)) pages.push(p);
+    const existingIdx = pages.findIndex((x) => x.slug === p.slug);
+    if (existingIdx >= 0) {
+      // Live auto-generated reference docs (e.g. plugins-catalog) supersede static copies.
+      pages[existingIdx] = p;
+      const sIdx = searchIndex.findIndex((x) => x.url === p.url);
+      const nextSearch = {
+        title: p.title,
+        group: p.group,
+        url: p.url,
+        excerpt: `${p.description || p.title}`.slice(0, 220),
+      };
+      if (sIdx >= 0) searchIndex[sIdx] = nextSearch;
+      else searchIndex.push(nextSearch);
+    } else {
+      pages.push(p);
+    }
   }
-  searchIndex.push(...refRes.searchIndex);
+  searchIndex.push(...refRes.searchIndex.filter((s) => !searchIndex.some((x) => x.url === s.url)));
 
-  pages.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
+  const GROUP_RANK = [
+    "Start Here",
+    "Platforms",
+    "Features & Media",
+    "Media & Cast",
+    "Smart Home",
+    "Smart Home & Automation",
+    "Plugins",
+    "Plugins & Integrations",
+    "Operations & Reference",
+    "Reference",
+    "General",
+    "Project",
+  ];
+  const groupIndex = (g) => {
+    const idx = GROUP_RANK.indexOf(g);
+    return idx >= 0 ? idx : GROUP_RANK.length;
+  };
+  pages.sort((a, b) => groupIndex(a.group) - groupIndex(b.group) || a.order - b.order || a.title.localeCompare(b.title));
   return { pages, searchIndex, storeMeta: refRes.storeMeta || null };
 }

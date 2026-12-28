@@ -88,7 +88,7 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
         TabRow(selectedTabIndex = tab) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.hva_search)) })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.hva_pinned)) })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("OpenWiki") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(R.string.hva_openwiki)) })
             Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text(stringResource(R.string.hva_receipts)) })
         }
         Spacer(Modifier.height(8.dp))
@@ -177,10 +177,10 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
             2 -> LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     AdaptiveCard(glassTier = env.glassTier) {
-                        Text("OpenWiki Knowledge Base", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.hva_openwiki_kb), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(6.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(value = wikiRepo, onValueChange = { wikiRepo = it }, placeholder = { Text("Repository slug...") }, modifier = Modifier.weight(1f), singleLine = true)
+                            OutlinedTextField(value = wikiRepo, onValueChange = { wikiRepo = it }, placeholder = { Text(stringResource(R.string.hva_repo_slug_hint)) }, modifier = Modifier.weight(1f), singleLine = true)
                             Button(
                                 onClick = {
                                     val r = wikiRepo.trim()
@@ -194,7 +194,7 @@ fun KnowledgeMemoryApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) 
                                     }
                                 },
                                 enabled = wikiRepo.isNotBlank(),
-                            ) { Text("Synthesize") }
+                            ) { Text(stringResource(R.string.hva_synthesize)) }
                         }
                     }
                 }

@@ -2,24 +2,40 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any
 
+from .deep_links import sanitize_base_url
+
+__all__ = ["ScrumHttpClient"]
+
+_MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Block cross-origin credential forwarding redirects on authenticated API calls."""
+
+    def redirect_request(self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
+        return None
+
 
 class ScrumHttpClient:
     """Thin stdlib HTTP client talking to Cevlon Hub `/api/scrum/*` endpoints."""
 
     def __init__(self, base_url: str, *, token: str = "", timeout: float = 12.0) -> None:
-        self.base_url = str(base_url or "").strip().rstrip("/")
+        clean = sanitize_base_url(base_url)
+        self.base_url = clean if clean.startswith(("http://", "https://")) else ""
         self.token = str(token or "").strip()
-        self.timeout = timeout
+        self.timeout = max(0.5, float(timeout))
+        self._opener = urllib.request.build_opener(_NoRedirectHandler())
 
     def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         if not self.base_url:
-            return {"ok": False, "error": "missing_scrum_url"}
+            return {"ok": False, "status": "error", "error": "missing_or_invalid_scrum_url"}
         url = f"{self.base_url}/{path.lstrip('/')}"
         headers = {"Accept": "application/json", "User-Agent": "faserf-scrum-core/12.5"}
         if self.token:
@@ -31,21 +47,24 @@ class ScrumHttpClient:
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=data, headers=headers, method=method.upper())
         try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                raw = resp.read().decode("utf-8")
+            with self._opener.open(req, timeout=self.timeout) as resp:
+                raw_bytes = resp.read(_MAX_RESPONSE_BYTES + 1)
+                if len(raw_bytes) > _MAX_RESPONSE_BYTES:
+                    return {"ok": False, "status": "error", "error": "response_too_large"}
+                raw = raw_bytes.decode("utf-8", errors="replace")
                 parsed = json.loads(raw) if raw.strip() else {}
                 return parsed if isinstance(parsed, dict) else {"ok": True, "data": parsed}
         except urllib.error.HTTPError as exc:
             detail = f"HTTP {exc.code}: {exc.reason}"
             try:
-                raw_err = exc.read().decode("utf-8", errors="replace") if exc.fp else ""
+                raw_err = exc.read(65536).decode("utf-8", errors="replace") if exc.fp else ""
                 err_obj = json.loads(raw_err) if raw_err.strip() else {}
                 if isinstance(err_obj, dict) and err_obj.get("error"):
                     detail = f"HTTP {exc.code}: {err_obj['error']}"
             except (OSError, ValueError):
                 detail = f"HTTP {exc.code}: {exc.reason}"
             return {"ok": False, "status": "error", "error": detail}
-        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as exc:
             return {"ok": False, "status": "error", "error": str(exc)}
 
     def get_state(self) -> dict[str, Any]:

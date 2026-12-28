@@ -162,6 +162,55 @@ def scrum_github_sync(node: str | None = None) -> dict[str, Any]:
     return _call_scrum("/api/scrum/github/sync", method="POST", node=node)
 
 
+def scrum_propose_epic(
+    title: str,
+    prompt: str,
+    *,
+    repo_full_name: str = "",
+    repo_path: str = "",
+    sanity_score: float = 0.80,
+    design_spec_md: str = "",
+    autopilot_session_id: str = "",
+    node: str | None = None,
+) -> dict[str, Any]:
+    """Create or update a planned complex-epic proposal on the Scrum Board."""
+    return scrum_create(
+        {
+            "title": str(title)[:180],
+            "prompt": str(prompt or title),
+            "repo_full_name": repo_full_name,
+            "repo_path": repo_path,
+            "kind": "proposal",
+            "status": "planned",
+            "priority": "P2",
+            "labels": ["proposal", "status:ai-ready"],
+            "complexity_tier": "complex_epic",
+            "sanity_score": float(sanity_score),
+            "design_spec_md": str(design_spec_md or ""),
+            "autopilot_session_id": str(autopilot_session_id or ""),
+            "source": "autopilot",
+        },
+        node=node,
+    )
+
+
+def scrum_approve_proposal(
+    task_id: str,
+    *,
+    reviewer: str = "user",
+    note: str = "",
+    dispatch: bool = True,
+    node: str | None = None,
+) -> dict[str, Any]:
+    """Approve a planned proposal/epic into the queued execution lane."""
+    return _call_scrum(
+        f"/api/scrum/tasks/{task_id}/approve",
+        method="POST",
+        payload={"reviewer": reviewer, "note": note, "dispatch": dispatch},
+        node=node,
+    )
+
+
 def scrum_sync_local_backlog(cwd: str | Path = ".", *, node: str | None = None) -> dict[str, Any]:
     """Synchronize `.faserf-swarm/backlog.json` entries with AGY Headless Scrum."""
     bf = Path(cwd) / WORKSPACE_DIR / BACKLOG_FILE

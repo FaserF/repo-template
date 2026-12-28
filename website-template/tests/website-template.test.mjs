@@ -11,6 +11,7 @@ import {
   splitFrontmatter,
 } from "../scripts/ingest-docs-helper.mjs";
 import { extractProjectReference } from "../scripts/extract-project-ref.mjs";
+import { interpolateDynamicText, interpolateDeep } from "../scripts/dynamic-vars.mjs";
 import { loadWebsiteConfig, withBase } from "../src/lib/config.ts";
 
 describe("website-template ingest-docs-helper", () => {
@@ -27,6 +28,26 @@ describe("website-template ingest-docs-helper", () => {
 
     const mermaidHtml = convertMermaidFencesToHtml("```mermaid\nflowchart LR\n  A --> B\n```");
     assert.match(mermaidHtml, /data-mermaid-b64="/);
+  });
+
+  it("interpolates dynamic tokens while preserving unknown Jinja templates and fenced code blocks", () => {
+    const metrics = new Map([
+      ["plugins.total", "69"],
+      ["plugins.summary", "69 modular plugins (4 core OS, 56 default-on, 9 opt-in)"],
+    ]);
+    const input = [
+      "Ships {{plugins.summary}}.",
+      "Keep HA {{ states('light.lamp') }} untouched.",
+      "```yaml",
+      "count: {{plugins.total}}",
+      "```",
+    ].join("\n");
+    const out = interpolateDynamicText(input, metrics);
+    assert.match(out, /Ships 69 modular plugins \(4 core OS, 56 default-on, 9 opt-in\)\./);
+    assert.match(out, /\{\{ states\('light\.lamp'\) \}\}/);
+    assert.match(out, /count: \{\{plugins\.total\}\}/);
+    const deep = interpolateDeep({ nested: ["Total: {{plugins.total}}"] }, metrics);
+    assert.equal(deep.nested[0], "Total: 69");
   });
 
   it("ingests markdown docs, root extras, and search index cleanly", async () => {

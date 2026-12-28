@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-__version__ = "12.5.0"
+__version__ = "12.5.1"
 
 
 def _gh(args: list[str], timeout: int = 60) -> tuple[int, str, str]:

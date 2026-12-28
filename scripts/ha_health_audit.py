@@ -20,7 +20,7 @@ import subprocess
 import urllib.request
 from typing import Any
 
-__version__ = "12.5.0"
+__version__ = "12.5.1"
 
 STATELESS_DOMAINS = frozenset(
     {

@@ -6,8 +6,25 @@ import json
 import re
 from typing import Any
 
+__all__ = [
+    "AREA_LABELS",
+    "CANONICAL_LABELS",
+    "FIXED_LABELS",
+    "LABEL_METADATA",
+    "PRIORITY_LABELS",
+    "STATUS_LABELS",
+    "TYPE_LABELS",
+    "infer_area_labels",
+    "is_canonical_label",
+    "normalize_labels",
+    "sanitize_labels",
+    "set_exclusive_label",
+    "severity_to_priority_label",
+    "status_to_label",
+]
+
 TYPE_LABELS: frozenset[str] = frozenset(
-    {"bug", "enhancement", "security", "documentation", "dependencies", "breaking-change"}
+    {"bug", "enhancement", "proposal", "security", "documentation", "dependencies", "breaking-change"}
 )
 PRIORITY_LABELS: frozenset[str] = frozenset({"priority:p0", "priority:p1"})
 STATUS_LABELS: frozenset[str] = frozenset(
@@ -32,6 +49,7 @@ CANONICAL_LABELS: frozenset[str] = (
 LABEL_METADATA: dict[str, dict[str, str]] = {
     "bug": {"color": "d73a4a", "axis": "type", "description": "Something is broken or crashing"},
     "enhancement": {"color": "0e8a16", "axis": "type", "description": "New feature or improvement"},
+    "proposal": {"color": "7057ff", "axis": "type", "description": "Architectural or complex feature proposal awaiting approval"},
     "security": {"color": "b60205", "axis": "type", "description": "Security vulnerability or hardening"},
     "documentation": {"color": "0075ca", "axis": "type", "description": "Documentation update or fix"},
     "dependencies": {"color": "0366d6", "axis": "type", "description": "Dependency or lockfile update"},
@@ -136,7 +154,9 @@ def infer_area_labels(files_or_text: list[str] | str) -> list[str]:
     found: set[str] = set()
     if isinstance(files_or_text, list):
         for raw in files_or_text:
-            p = str(raw or "").replace("\\", "/").lstrip("./").lower()
+            p = str(raw or "").replace("\\", "/").lower()
+            while p.startswith("./"):
+                p = p[2:]
             if any(tok in p for tok in ("frontend/", "web/", "frontend-template/")) or p.endswith((".tsx", ".css")):
                 found.add("area:frontend")
             if p.startswith(("server/", "packages/", "go/")) and p.endswith((".py", ".go")):

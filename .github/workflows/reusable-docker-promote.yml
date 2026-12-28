@@ -19,6 +19,10 @@ on:
         description: "Also promote floating major tags (<major>, v<major>) for stable semver tags"
         type: boolean
         default: true
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
 
 concurrency:
   group: docker-promote-${{ github.repository }}-${{ inputs.source_tag }}
@@ -31,7 +35,7 @@ permissions:
 jobs:
   promote:
     name: Promote Multi-Arch Manifest
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     timeout-minutes: 5
     steps:
       - name: Log in to GHCR

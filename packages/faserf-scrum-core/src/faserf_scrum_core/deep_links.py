@@ -6,6 +6,15 @@ import re
 from typing import Any
 from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 
+__all__ = [
+    "build_agy_task_url",
+    "build_cevlon_board_url",
+    "build_cevlon_issue_url",
+    "build_sentinel_issue_url",
+    "build_task_jump_links",
+    "sanitize_base_url",
+]
+
 _SAFE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
@@ -105,7 +114,12 @@ def _safe_github_url(url: str) -> str:
     if not raw:
         return ""
     parsed = urlsplit(raw)
-    if parsed.scheme.lower() == "https" and (parsed.hostname or "").lower() == "github.com":
+    if (
+        parsed.scheme.lower() == "https"
+        and (parsed.hostname or "").lower() == "github.com"
+        and not parsed.username
+        and not parsed.password
+    ):
         return raw
     return ""
 

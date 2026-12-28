@@ -111,7 +111,7 @@ def test_fleet_manifest_loads_and_warns_missing(tmp_path: Path) -> None:
     ):
         assert expected_ignored in ignored_names
     active_names = {entry["name"] for entry in manifest["repos"]}
-    for expected_active in ("hass-valetudo", "fabiseitz.de", "morphe-autobuilds"):
+    for expected_active in ("ha-valetudo", "fabiseitz.de", "morphe-autobuilds"):
         assert expected_active in active_names
     for excluded_active in ("ha-komodo", "hass-oidc-server", "ha-aldi", "CUSM"):
         assert excluded_active not in active_names

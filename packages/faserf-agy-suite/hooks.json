@@ -15,7 +15,7 @@
       {
         "type": "command",
         "command": "python3 ./scripts/hook_pre_invocation.py",
-        "timeout": 4
+        "timeout": 10
       }
     ]
   },
@@ -65,7 +65,7 @@
       {
         "type": "command",
         "command": "python3 ./scripts/hook_stop_sync.py",
-        "timeout": 6
+        "timeout": 15
       }
     ]
   }

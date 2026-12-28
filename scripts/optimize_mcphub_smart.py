@@ -21,6 +21,8 @@ import sys
 import time
 import urllib.request
 
+__version__ = "12.5.1"
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 HA_TMPL_SRC = REPO_ROOT / "packages" / "faserf-ha-templates" / "src"
 if HA_TMPL_SRC.is_dir() and str(HA_TMPL_SRC) not in sys.path:

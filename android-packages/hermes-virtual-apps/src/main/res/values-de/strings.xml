@@ -102,4 +102,27 @@
     <string name="hva_prompt_quotas">AGY-Quoten checken</string>
     <string name="hva_prompt_news">Tages-News zusammenfassen</string>
     <string name="hva_prompt_tasks">Offene Tasks zeigen</string>
+    <string name="hva_dispatch_coding_task">Coding-Aufgabe starten (Paseo / Jules)</string>
+    <string name="hva_repo_optional">Repository (optional)</string>
+    <string name="hva_describe_task_hint">Aufgabe beschreiben…</string>
+    <string name="hva_pr_ci">PR / CI</string>
+    <string name="hva_start_council_cycle">Gremium-Zyklus starten</string>
+    <string name="hva_council_topic_hint">Gremium-Thema…</string>
+    <string name="hva_start">Starten</string>
+    <string name="hva_move">Verschieben</string>
+    <string name="hva_run_now">Jetzt ausführen</string>
+    <string name="hva_pause">Pausieren</string>
+    <string name="hva_confirm_action">Aktion bestätigen</string>
+    <string name="hva_confirm">Bestätigen</string>
+    <string name="hva_undo">Rückgängig</string>
+    <string name="hva_copy">Kopieren</string>
+    <string name="hva_openwiki">OpenWiki</string>
+    <string name="hva_openwiki_kb">OpenWiki-Wissensdatenbank</string>
+    <string name="hva_repo_slug_hint">Repository-Slug…</string>
+    <string name="hva_synthesize">Synthetisieren</string>
+    <string name="hva_save_to_memory">Im Speicher sichern</string>
+    <string name="hva_receipt_ocr_classifier">Beleg-OCR → Steuerklassifizierung</string>
+    <string name="hva_paperless_doc_id_hint">Paperless-Dokument-ID…</string>
+    <string name="hva_classify">Klassifizieren</string>
+    <string name="hva_trading_sentinel_alerts">Trading-Sentinel-Warnungen</string>
 </resources>

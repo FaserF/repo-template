@@ -15,6 +15,7 @@ data class HaEntityRegistryMeta(
     val hiddenBy: String = "",
     val disabledBy: String = "",
     val areaId: String = "",
+    val entityCategory: String = "",
 )
 
 /** Parses Home Assistant WebSocket area & entity registry payloads for [HaLiveStateRepository]. */
@@ -50,7 +51,13 @@ object HaLiveRegistrySync {
         val hiddenBy = if (obj.isNull("hidden_by")) "" else obj.optString("hidden_by")
         val disabledBy = if (obj.isNull("disabled_by")) "" else obj.optString("disabled_by")
         val areaId = if (obj.isNull("area_id")) "" else obj.optString("area_id")
-        return HaEntityRegistryMeta(hiddenBy = hiddenBy, disabledBy = disabledBy, areaId = areaId)
+        val entityCategory = if (obj.isNull("entity_category")) "" else obj.optString("entity_category")
+        return HaEntityRegistryMeta(
+            hiddenBy = hiddenBy,
+            disabledBy = disabledBy,
+            areaId = areaId,
+            entityCategory = entityCategory,
+        )
     }
 
     fun shouldExclude(
@@ -59,6 +66,8 @@ object HaLiveRegistrySync {
         includeHidden: Boolean,
     ): Boolean {
         if (entity.restored || entity.disabledBy.isNotBlank()) return true
+        val cat = entity.entityCategory.lowercase(Locale.ROOT)
+        if (cat == "config" || cat == "diagnostic") return true
         if (includeHidden) return false
         if (entity.hiddenBy.isNotBlank()) return true
         return HaLiveServiceActions.matchesExclusionPattern(entity.entityId, excludedPatterns)

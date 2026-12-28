@@ -1,7 +1,7 @@
 {
   "name": "faserf-agy-suite",
   "displayName": "FaserF AGY Suite",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Unified Antigravity SSoT plugin: Vector Memory, Fleet/A2A, Hybrid /fswarm, 7+3 pillar /swarm-review + 3-lens Plan/Blind/Acceptance reviewers, ephemeral .faserf-swarm/ workspace & project briefs, lifecycle safety/stop/compaction hooks, Live Swarm Mission Control UI, worktree isolation, OmniRoute Prompt Optimizer & Emergency Relay, Paseo/OpenCode, MCPHub proxy, Direct SSH, HA OIDC SSO, toggleable skills, and opt-out FaserF Themes.",
   "logo": "assets/logo.svg",
   "author": {
@@ -11,7 +11,7 @@
   "homepage": "https://faserf.github.io/repo-template/docs/agy-suite/",
   "repository": "https://github.com/FaserF/repo-template",
   "suggestedPrompts": [
-    "/suite-settings Open FaserF AGY Suite settings & Live Swarm Mission Control panel",
+    "/autopilot Run multi-hour zero-question repo optimization, fixes, CI repair & epic proposals",
     "/fswarm Run token-efficient hybrid multi-backend task orchestration",
     "/swarm-review Run 7+3 pillar full-project audit, fix, coverage & 3-lens blind/acceptance gate"
   ],
@@ -57,6 +57,13 @@
           "trigger": "fswarm",
           "label": "Hybrid Swarm",
           "command": ["python3", "${PLUGIN_ROOT}/scripts/context_provider.py", "fswarm"],
+          "debounceMs": 200,
+          "options": ["multi-word"]
+        },
+        "autopilot": {
+          "trigger": "autopilot",
+          "label": "Autopilot",
+          "command": ["python3", "${PLUGIN_ROOT}/scripts/context_provider.py", "autopilot"],
           "debounceMs": 200,
           "options": ["multi-word"]
         }

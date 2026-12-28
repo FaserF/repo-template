@@ -17,7 +17,7 @@ from readme_ecosystem import (
     load_ha_ecosystem_links,
 )
 
-__version__ = "12.5.0"
+__version__ = "12.5.1"
 
 _FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _GH_HA_URL_RE = re.compile(

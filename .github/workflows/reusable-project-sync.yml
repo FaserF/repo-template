@@ -23,6 +23,10 @@ on:
         description: "Automatically enroll opened/draft/ready/closed PRs"
         type: boolean
         default: true
+      runner:
+        description: "Runner environment ('ubuntu-latest', 'self-hosted', or 'auto')"
+        type: string
+        default: "auto"
 
 permissions:
   contents: read
@@ -37,7 +41,7 @@ jobs:
   sync:
     name: Sync Item to Project v2
     timeout-minutes: 10
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-latest' && 'ubuntu-latest' || ((inputs.runner == 'self-hosted' || github.event_name == 'schedule' || (github.event.repository.private == true && vars.USE_GITHUB_RUNNERS != 'true') || vars.FORCE_SELF_HOSTED_RUNNER == 'true' || vars.USE_SELF_HOSTED_RUNNERS == 'true' || vars.USE_GITHUB_RUNNERS == 'false') && fromJSON('["self-hosted", "linux"]') || 'ubuntu-latest') }}
     steps:
       - name: Enroll & sync status via GraphQL
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9

@@ -21,6 +21,7 @@ const FILES = [
   ["shared/issue-reporter/error-filters.json", "error-filters.json"],
   ["shared/issue-reporter/dedup-spec.json", "dedup-spec.json"],
   ["shared/issue-reporter/template-conventions.json", "template-conventions.json"],
+  ["shared/issue-reporter/github_helpers.py", "github_helpers.py"],
   ["shared/issue-reporter/reporter.py", "reporter.py"],
 ];
 

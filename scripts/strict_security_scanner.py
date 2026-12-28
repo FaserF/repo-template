@@ -21,6 +21,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+__version__ = "12.5.1"
+
 SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{36,}\b"), "GitHub token"),
     (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "AWS access key"),

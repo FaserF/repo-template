@@ -3,10 +3,23 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from typing import Any
 
 from .labels import normalize_labels, sanitize_labels, set_exclusive_label
+
+__all__ = [
+    "CHANNEL_LABELS",
+    "CHANNEL_RANK",
+    "apply_channel_label",
+    "classify_version_channel",
+    "compute_commit_transition",
+    "compute_release_promotion",
+    "severity_to_priority",
+]
+
+logger = logging.getLogger("faserf_scrum_core.version_map")
 
 CHANNEL_RANK: dict[str, int] = {"": 0, "unknown": 0, "dev": 1, "beta": 2, "rc": 3, "stable": 4}
 CHANNEL_LABELS: dict[str, str] = {
@@ -32,7 +45,7 @@ def severity_to_priority(severity: str) -> str:
 
 def classify_version_channel(version: str | None) -> str:
     """Classify a version string into dev, beta, rc, stable, or unknown."""
-    raw = str(version or "").strip().lstrip("vV")
+    raw = str(version or "").strip().lstrip("vV").split("+", 1)[0].strip()
     if not raw or raw.lower() == "unknown":
         return "unknown"
     low = raw.lower()
@@ -75,7 +88,8 @@ def _parse_commits(raw: Any) -> list[dict[str, Any]]:
         try:
             parsed = json.loads(raw)
             return [c for c in parsed if isinstance(c, dict)] if isinstance(parsed, list) else []
-        except ValueError:
+        except ValueError as exc:
+            logger.debug("Skipping malformed commits_json: %s", exc)
             return []
     return []
 
@@ -93,7 +107,8 @@ def compute_commit_transition(
 ) -> tuple[dict[str, Any], str]:
     """Compute patch dict and comment body when a commit references an internal Scrum key."""
     short_sha = str(sha or "").strip()[:12]
-    clean_msg = str(message or "").strip().splitlines()[0][:200] if message else ""
+    lines = str(message or "").strip().splitlines()
+    clean_msg = lines[0][:200] if lines else ""
     commits = _parse_commits(task.get("commits_json") or task.get("commits"))
     existing_shas = {str(c.get("sha") or "")[:12] for c in commits}
     entry = {
@@ -130,10 +145,12 @@ def compute_commit_transition(
         patch["labels_json"] = json.dumps(labels, ensure_ascii=False)
         if str(task.get("status") or "").lower() != "done":
             patch["status"] = "awaiting_release"
+        effective_ch = str(patch.get("fixed_channel") or cur_ch or "dev")
+        effective_status = str(patch.get("status") or task.get("status") or "awaiting_release")
         comment = (
             f"Fixed in commit {sha_md} on `{branch or 'default'}`"
             f"{f' (version `{dev_ver}`)' if dev_ver else ''}: {clean_msg}\n"
-            f"- Key: `{issue_key}` · Channel: `dev` · Label: `fixed:dev` · Status: `awaiting_release`"
+            f"- Key: `{issue_key}` · Channel: `{effective_ch}` · Label: `fixed:{effective_ch}` · Status: `{effective_status}`"
         )
     else:
         comment = f"Referenced by commit {sha_md} on `{branch or 'default'}`: {clean_msg}"
@@ -176,6 +193,11 @@ def compute_release_promotion(
 
     rel_md = f"[`{tag or f'v{clean_ver}'}`]({release_url})" if release_url else f"`{tag or clean_ver}`"
     issue_key = str(task.get("issue_key") or task.get("task_id") or "")
-    status_note = "done (released on stable)" if resolved_ch == "stable" else f"awaiting_release (`fixed:{resolved_ch}`)"
+    effective_ch = str(patch.get("fixed_channel") or cur_ch or resolved_ch)
+    effective_status = str(patch.get("status") or task.get("status") or "awaiting_release")
+    if effective_status == "done":
+        status_note = f"done (`fixed:{effective_ch}`)"
+    else:
+        status_note = f"{effective_status} (`fixed:{effective_ch}`)"
     comment = f"Released in {rel_md} (`{resolved_ch}`): `{issue_key}` -> `{status_note}`"
     return patch, comment
