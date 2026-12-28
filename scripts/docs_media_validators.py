@@ -238,9 +238,39 @@ def build_valid_site_routes(repo_root: Path, docs_rel: str = "docs") -> set[str]
                 for m in wcfg.get("static_mounts") or []:
                     if isinstance(m, dict) and m.get("mount_path"):
                         routes.add("/" + str(m["mount_path"]).strip("/").lower())
+                store_cfg = wcfg.get("store")
+                if isinstance(store_cfg, dict) and store_cfg.get("enabled"):
+                    _add_store_routes(repo_root, docs_dir, routes, yaml)
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("Ignoring unreadable .website.yml routes: %s", exc)
     return routes
+
+
+def _add_store_routes(repo_root: Path, docs_dir: Path, routes: set[str], yaml_mod: Any) -> None:
+    """Register dynamic /store/<slug> routes for add-on directories and docs/addons pages."""
+    import json
+
+    for child in repo_root.iterdir():
+        if not child.is_dir() or child.name.startswith(".") or child.name in SKIP_DIR_NAMES:
+            continue
+        for cfg_name in ("config.yaml", "config.yml", "config.json"):
+            cfg_path = child / cfg_name
+            if not cfg_path.is_file():
+                continue
+            try:
+                raw = cfg_path.read_text(encoding="utf-8-sig")
+                parsed = json.loads(raw) if cfg_name.endswith(".json") else yaml_mod.safe_load(raw)
+                slug = str(parsed.get("slug") or child.name).strip().lower() if isinstance(parsed, dict) else child.name.lower()
+                if slug:
+                    routes.add(f"/store/{slug}")
+            except Exception as exc:  # noqa: BLE001
+                _LOGGER.debug("Ignoring unreadable %s: %s", cfg_path, exc)
+            break
+    addons_docs = docs_dir / "addons"
+    if addons_docs.is_dir():
+        for doc_file in addons_docs.iterdir():
+            if doc_file.is_file() and doc_file.suffix.lower() in (".md", ".mdx") and doc_file.stem.lower() != "index":
+                routes.add(f"/store/{doc_file.stem.lower()}")
 
 
 def check_site_config_targets(

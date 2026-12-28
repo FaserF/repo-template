@@ -155,3 +155,26 @@ def test_website_yml_my_route_allowed(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert check_links_and_media(tmp_path, canonical_slug="FaserF/demo") == []
+
+
+def test_website_yml_store_slug_route_allowed(tmp_path: Path) -> None:
+    _seed_base(tmp_path)
+    (tmp_path / ".website.yml").write_text("store:\n  enabled: true\n", encoding="utf-8")
+    addon_dir = tmp_path / "my-addon-dir"
+    addon_dir.mkdir()
+    (addon_dir / "config.yaml").write_text("name: My Addon\nslug: my_addon\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text(
+        "# Demo\n\nSee [Store](https://faserf.github.io/demo/store/my_addon/) and [Guide](docs/guide.md).\n",
+        encoding="utf-8",
+    )
+    assert check_links_and_media(tmp_path, canonical_slug="FaserF/demo") == []
+
+
+def test_docs_index_starlight_security_route_allowed(tmp_path: Path) -> None:
+    _seed_base(tmp_path)
+    (tmp_path / "SECURITY.md").write_text("# Security\n\nSecurity policy details for this project.\n", encoding="utf-8")
+    (tmp_path / "docs" / "index.md").write_text(
+        "# Docs\n\nRead our [Security Policy](security/) and [Guide](guide.md).\n",
+        encoding="utf-8",
+    )
+    assert check_links_and_media(tmp_path, canonical_slug="FaserF/demo") == []

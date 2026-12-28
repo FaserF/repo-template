@@ -152,6 +152,11 @@ def check_links_and_media(
         exists, exact = exists_exact_case(root, cand)
         code = "MEDIA001" if is_media else "LINK001"
         if not exists:
+            docs_root = root / "docs"
+            if not is_media and not path_part.startswith("/") and (file_dir == docs_root or docs_root in file_dir.parents):
+                route_cand = "/" + path_part.strip("/").lower()
+                if route_cand in valid_routes:
+                    return
             hint = f" (did you mean {path_part}.md?)" if (not is_media and Path(f"{cand}.md").is_file()) else ""
             violations.append(LinkMediaViolation(rel_path, idx, code, f"Broken local {'media' if is_media else 'link'}: {path_part}{hint}"))
             return
