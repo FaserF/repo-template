@@ -224,6 +224,8 @@ fun FaserfWidgetHeader(
 
 /**
  * Slim 1-row empty/offline/quiet status card replacing giant empty dark rectangles.
+ * Set [showIcon] = false when rendered below [FaserfWidgetHeader] to avoid duplicate icons.
+ * Prefer `de.faserf.widgetui.FaserfWidgetStatusBody` for new screens.
  */
 @Composable
 fun FaserfSlimWidgetStatusRow(
@@ -235,6 +237,7 @@ fun FaserfSlimWidgetStatusRow(
     isStale: Boolean = false,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    showIcon: Boolean = true,
 ) {
     val cs = MaterialTheme.colorScheme
     Row(
@@ -244,7 +247,7 @@ fun FaserfSlimWidgetStatusRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
+        if (showIcon) Box(
             modifier = Modifier
                 .size(34.dp)
                 .clip(RoundedCornerShape(12.dp))

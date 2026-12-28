@@ -1,5 +1,14 @@
 # Changelog
 
+## 12.6.0 (2026-12-28)
+
+### ✨ New Features
+
+- **widget-ui:** New centralized Compose AAR (`de.faserf:widget-ui`) with `FaserfWidgetSurface` (Liquid Glass, Frosted, Tonal, Solid, Clear), `FaserfResponsiveWidgetScope`, zero-duplicate-icon `FaserfUnifiedWidgetHeader`/`FaserfWidgetStatusBody`, `FaserfQuietAmbientStrip`, `FaserfWidgetStackHost` (Smart Rotate), `FaserfWidgetStudioSheet`, and `FaserfGlobalWidgetThemeSheet`.
+- **widget-glance:** New centralized Android 18 Glance 1.2.0 AAR (`de.faserf:widget-glance`) with `FaserfGlanceBreakpoints.RESPONSIVE`, `FaserfGlanceCard`/`Header`/`StatusBody`, `Android18GlanceCompat` (API 37/38 RemoteViews bitmap budget guard, reflection-safe `publishLiveWidgetPreview`, cgroup v2 low-RAM WorkManager sync, and `GlanceWidgetConfigStore`).
+- **faserf-common:** Add `WidgetStyleModels` (`WidgetTileConfigCodec`), `WidgetStructuredCache` (atomic UTF-8 disk cache), `WidgetSnapshotId.CUSTOM_METRIC`, `DirectPublisherRssCatalog` (direct DE/EN feeds with zero Google News wrappers), and `NewsImageEnricher` (`og:image`/`twitter:image`).
+- **compose-designsystem:** Add Android 18-style `MonochromeIconSynthesizer` (pure ARGB foreground extraction for icons lacking `<monochrome>`) and `DynamicCalendarIconRenderer`.
+
 ## 12.5.5 (2026-12-28)
 
 ### ✨ New Features

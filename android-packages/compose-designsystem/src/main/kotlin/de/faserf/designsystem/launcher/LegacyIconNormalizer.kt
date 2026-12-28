@@ -26,10 +26,14 @@ internal object LegacyIconNormalizer {
         drawable.draw(sampleCanvas)
 
         if (isOpaqueFullBleedBitmap(sampleBmp)) {
-            if (themed) drawable.colorFilter = AdaptiveAppIconRenderer.highContrastMonoFilter(fgTint)
-            drawable.setBounds(0, 0, sizePx, sizePx)
-            drawable.draw(canvas)
-            if (themed) drawable.colorFilter = null
+            if (themed) {
+                val synthesized = MonochromeIconSynthesizer.synthesizeMonochromeGlyph(sampleBmp, bgTint, fgTint)
+                canvas.drawBitmap(synthesized, 0f, 0f, null)
+                synthesized.recycle()
+            } else {
+                drawable.setBounds(0, 0, sizePx, sizePx)
+                drawable.draw(canvas)
+            }
             sampleBmp.recycle()
             return
         }
@@ -42,7 +46,6 @@ internal object LegacyIconNormalizer {
         }
         val visibleRatio = computeVisibleBoundsRatio(sampleBmp)
         sampleBmp.recycle()
-        canvas.drawColor(backingColor)
         // Scale padded / pre-rounded icons smoothly so they fill the launcher mask uniformly.
         val insetFraction = when {
             visibleRatio <= 0.68f -> 0.02f
@@ -50,10 +53,20 @@ internal object LegacyIconNormalizer {
             else -> 0.09f
         }
         val inset = (sizePx * insetFraction).roundToInt()
-        drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
-        if (themed) drawable.colorFilter = AdaptiveAppIconRenderer.highContrastMonoFilter(fgTint)
-        drawable.draw(canvas)
-        if (themed) drawable.colorFilter = null
+        if (themed) {
+            val scaled = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val scaledCanvas = Canvas(scaled)
+            drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
+            drawable.draw(scaledCanvas)
+            val synthesized = MonochromeIconSynthesizer.synthesizeMonochromeGlyph(scaled, bgTint, fgTint)
+            scaled.recycle()
+            canvas.drawBitmap(synthesized, 0f, 0f, null)
+            synthesized.recycle()
+        } else {
+            canvas.drawColor(backingColor)
+            drawable.setBounds(inset, inset, sizePx - inset, sizePx - inset)
+            drawable.draw(canvas)
+        }
     }
 
     /** Returns the max fraction of width/height occupied by non-transparent pixels. */

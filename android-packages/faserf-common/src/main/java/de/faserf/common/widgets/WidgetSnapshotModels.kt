@@ -21,6 +21,23 @@ enum class WidgetSnapshotId {
     JELLYFIN_PICKS,
     LIVE_UPDATES,
     FLEET_STATUS,
+    CUSTOM_METRIC,
+}
+
+enum class WidgetFreshnessState {
+    LIVE,
+    CACHED_FRESH,
+    CACHED_STALE,
+    NEVER_FETCHED,
+}
+
+enum class WidgetSizeClass {
+    NARROW_COMPACT,
+    COMPACT,
+    WIDE_COMPACT,
+    STANDARD,
+    TALL,
+    HERO,
 }
 
 enum class WidgetHealth {
@@ -137,6 +154,58 @@ object WidgetPresentationPolicy {
         cellWidthDp in 1 until 200 -> 1
         cellWidthDp in 200 until 320 -> 2
         else -> 3
+    }
+
+    /** Classifies any rendered widget container into responsive layout buckets. */
+    fun resolveSizeClass(widthDp: Int, heightDp: Int): WidgetSizeClass = when {
+        widthDp >= 300 && heightDp >= 140 -> WidgetSizeClass.HERO
+        widthDp >= 240 && heightDp < 110 -> WidgetSizeClass.WIDE_COMPACT
+        widthDp < 165 && heightDp < 120 -> WidgetSizeClass.NARROW_COMPACT
+        heightDp >= 170 -> WidgetSizeClass.TALL
+        widthDp >= 220 -> WidgetSizeClass.STANDARD
+        else -> WidgetSizeClass.COMPACT
+    }
+
+    /** Maps timestamp + staleness flags into a crisp indicator state. */
+    fun freshnessState(
+        updatedAtEpochMs: Long,
+        nowMs: Long = System.currentTimeMillis(),
+        isStale: Boolean = false,
+        cachedFallback: Boolean = false,
+    ): WidgetFreshnessState = when {
+        updatedAtEpochMs <= 0L -> WidgetFreshnessState.NEVER_FETCHED
+        isStale || (nowMs - updatedAtEpochMs) > WidgetDesignSpec.STALE_THRESHOLD_MS -> WidgetFreshnessState.CACHED_STALE
+        cachedFallback -> WidgetFreshnessState.CACHED_FRESH
+        else -> WidgetFreshnessState.LIVE
+    }
+
+    /** Strips verbose qualifiers (e.g. `" via ..."`, `", Bahnhof"`) on narrow 2-column cards. */
+    fun compactTitleForWidth(title: String, widthDp: Int): String {
+        val clean = title.trim()
+        if (widthDp <= 0 || widthDp >= 185) return clean
+        return clean
+            .substringBefore(" via ")
+            .substringBefore(" · ")
+            .substringBefore(",")
+            .removeSuffix(" S-Bahn")
+            .removeSuffix(" Bahnhof")
+            .trim()
+            .ifEmpty { clean }
+    }
+
+    /** Calculates body line budget from container size and density preference. */
+    fun maxBodyLines(sizeClass: WidgetSizeClass, density: WidgetDensity): Int {
+        val base = when (sizeClass) {
+            WidgetSizeClass.NARROW_COMPACT, WidgetSizeClass.COMPACT -> 1
+            WidgetSizeClass.WIDE_COMPACT -> 2
+            WidgetSizeClass.STANDARD -> 2
+            WidgetSizeClass.TALL, WidgetSizeClass.HERO -> 4
+        }
+        return when (density) {
+            WidgetDensity.COMPACT -> maxOf(1, base - 1)
+            WidgetDensity.BALANCED -> base
+            WidgetDensity.RICH -> base + 1
+        }
     }
 }
 

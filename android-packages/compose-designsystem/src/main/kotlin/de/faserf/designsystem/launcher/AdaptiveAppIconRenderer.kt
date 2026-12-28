@@ -159,18 +159,35 @@ private object Api26AdaptiveIconOps {
             return
         }
 
+        if (themed) {
+            // Synthesize a clean Android 18-style monochrome glyph from foreground (or full adaptive).
+            val offscreen = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+            val offCanvas = Canvas(offscreen)
+            val fg = adaptive.foreground
+            if (fg != null) {
+                fg.setBounds(boundsLeft, boundsTop, boundsRight, boundsBottom)
+                fg.draw(offCanvas)
+            } else {
+                adaptive.background?.let { bg ->
+                    bg.setBounds(boundsLeft, boundsTop, boundsRight, boundsBottom)
+                    bg.draw(offCanvas)
+                }
+            }
+            val synthesized = MonochromeIconSynthesizer.synthesizeMonochromeGlyph(offscreen, bgTint, fgTint)
+            offscreen.recycle()
+            canvas.drawBitmap(synthesized, 0f, 0f, null)
+            synthesized.recycle()
+            return
+        }
+
         // Full-bleed background + foreground with zero backing circle behind adaptive icons.
         adaptive.background?.let { bg ->
             bg.setBounds(boundsLeft, boundsTop, boundsRight, boundsBottom)
-            if (themed) bg.colorFilter = AdaptiveAppIconRenderer.desaturatedFilter()
             bg.draw(canvas)
-            if (themed) bg.colorFilter = null
         }
         adaptive.foreground?.let { fg ->
             fg.setBounds(boundsLeft, boundsTop, boundsRight, boundsBottom)
-            if (themed) fg.colorFilter = AdaptiveAppIconRenderer.highContrastMonoFilter(fgTint)
             fg.draw(canvas)
-            if (themed) fg.colorFilter = null
         }
     }
 }

@@ -64,5 +64,7 @@ include(
     ":phone-link-core",
     ":ambilight-core",
     ":faserf-common",
+    ":widget-ui",
+    ":widget-glance",
     ":video-engine",
 )

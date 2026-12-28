@@ -57,6 +57,9 @@ data class NewsArticle(
     val publishedAtMs: Long = 0L,
     val isBreaking: Boolean = false,
     val aiTldr: String = "",
+    val faviconUrl: String = "",
+    val readMinutes: Int = 0,
+    val reasonLabel: String = "",
 )
 
 data class ExtractedArticleContent(

@@ -15,11 +15,8 @@ import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 import org.w3c.dom.Element
-import org.w3c.dom.Node
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
-import java.text.SimpleDateFormat
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -105,16 +102,21 @@ object GoogleNewsRssEngine {
         val lp = resolveLocaleParams(locale, languageOverride)
         val tasks = mutableListOf<Triple<String, String, String>>() // (topicId, url, fallbackSource)
         topics.distinct().forEach { topic ->
-            tasks.add(Triple(topic.id, buildGoogleNewsTopicUrl(topic, lp), "Google News"))
-        }
-        activeQueries.take(6).forEach { q ->
-            tasks.add(Triple("QUERY:${q.lowercase(Locale.ROOT)}", buildGoogleNewsSearchUrl(q, lp), "Google News"))
+            DirectPublisherRssCatalog.feedsFor(topic, lp.hl).forEach { src ->
+                tasks.add(Triple(topic.id, src.url, src.name))
+            }
         }
         activeFeeds.take(8).forEach { feed ->
             tasks.add(Triple("RSS:${feed.id}", feed.url.trim(), feed.name.ifBlank { "RSS" }))
         }
+        // Keep query-matching feeds by pulling general top feeds when only custom queries are configured.
+        if (topics.isEmpty() && activeQueries.isNotEmpty()) {
+            DirectPublisherRssCatalog.feedsFor(NewsTopic.TOP, lp.hl).forEach { src ->
+                tasks.add(Triple(NewsTopic.TOP.id, src.url, src.name))
+            }
+        }
         val fetched = coroutineScope {
-            val rssJobs = tasks.map { (topicId, url, srcFallback) ->
+            val rssJobs = tasks.distinctBy { it.second }.map { (topicId, url, srcFallback) ->
                 async { fetchSingleRss(url, topicId, srcFallback, maxPerSource, nowMs) }
             }
             val hermesJob = if (ecoConfig?.hermesHubEnabled == true && ecoConfig.hermesHubUrl.startsWith("http")) {
@@ -122,7 +124,16 @@ object GoogleNewsRssEngine {
             } else null
             rssJobs.awaitAll().flatten() + (hermesJob?.await().orEmpty())
         }
-        filterAndDedupe(fetched, mutedSources = mutedSources, maxTotal = 80)
+        val queryFiltered = if (activeQueries.isNotEmpty()) {
+            val qLower = activeQueries.map { it.lowercase(Locale.ROOT) }
+            fetched.filter { art ->
+                art.topicId.startsWith("RSS:") ||
+                    art.topicId == NewsTopic.TOP.id ||
+                    qLower.any { q -> art.title.contains(q, true) || art.summary.contains(q, true) }
+            }.ifEmpty { fetched }
+        } else fetched
+        val deduped = filterAndDedupe(queryFiltered, mutedSources = mutedSources, maxTotal = 80)
+        NewsImageEnricher.enrichMissingImages(deduped)
     }
 
     fun filterAndDedupe(
@@ -191,7 +202,8 @@ object GoogleNewsRssEngine {
         val (cleanTitle, suffixSource) = splitGoogleNewsTitle(rawTitle, sourceElText)
         val sourceName = sourceElText.ifBlank { suffixSource }.ifBlank { fallbackSource }
         val rawDesc = childText(el, "description")
-        val imageUrl = extractImageUrl(el, rawDesc)
+        val contentEncoded = childText(el, "content:encoded")
+        val imageUrl = extractImageUrl(el, "$rawDesc\n$contentEncoded")
         val summary = cleanSummaryText(rawDesc, cleanTitle, sourceName)
         val pubMs = parseDateMs(childText(el, "pubDate")).takeIf { it > 0L } ?: nowMs
         val isBreaking = topicId == NewsTopic.TOP.id && (nowMs - pubMs) in 0L..BREAKING_WINDOW_MS
@@ -205,6 +217,8 @@ object GoogleNewsRssEngine {
             topicId = topicId,
             publishedAtMs = pubMs,
             isBreaking = isBreaking,
+            faviconUrl = DirectPublisherRssCatalog.faviconUrlFor(link),
+            readMinutes = DirectPublisherRssCatalog.estimateReadMinutes(cleanTitle, summary),
         )
     }
 
@@ -227,6 +241,8 @@ object GoogleNewsRssEngine {
             sourceName = sourceName,
             topicId = topicId,
             publishedAtMs = pubMs,
+            faviconUrl = DirectPublisherRssCatalog.faviconUrlFor(link),
+            readMinutes = DirectPublisherRssCatalog.estimateReadMinutes(rawTitle, summary),
         )
     }
 
@@ -307,7 +323,10 @@ object GoogleNewsRssEngine {
                     .put("topicId", a.topicId)
                     .put("publishedAtMs", a.publishedAtMs)
                     .put("isBreaking", a.isBreaking)
-                    .put("aiTldr", a.aiTldr),
+                    .put("aiTldr", a.aiTldr)
+                    .put("faviconUrl", a.faviconUrl)
+                    .put("readMinutes", a.readMinutes)
+                    .put("reasonLabel", a.reasonLabel),
             )
         }
         return JSONObject().put("cachedAtMs", cachedAtMs).put("articles", arr).toString()
@@ -338,6 +357,9 @@ object GoogleNewsRssEngine {
                             publishedAtMs = o.optLong("publishedAtMs", 0L),
                             isBreaking = o.optBoolean("isBreaking", false),
                             aiTldr = o.optString("aiTldr"),
+                            faviconUrl = o.optString("faviconUrl"),
+                            readMinutes = o.optInt("readMinutes", 0),
+                            reasonLabel = o.optString("reasonLabel"),
                         ),
                     )
                 }
@@ -357,109 +379,13 @@ object GoogleNewsRssEngine {
         }
     }
 
-    private fun extractImageUrl(el: Element, rawHtml: String): String {
-        for (tag in listOf("media:content", "media:thumbnail", "enclosure")) {
-            val nodes = el.getElementsByTagName(tag)
-            for (i in 0 until nodes.length) {
-                val n = nodes.item(i) as? Element ?: continue
-                val type = n.getAttribute("type").lowercase(Locale.ROOT)
-                val url = n.getAttribute("url").trim()
-                if (url.startsWith("http") && (tag != "enclosure" || type.isBlank() || type.startsWith("image/"))) {
-                    return url
-                }
-            }
-        }
-        val imgMatch = Regex("""<img[^>]+src=["'](https?://[^"']+)["']""", RegexOption.IGNORE_CASE).find(rawHtml)
-        return imgMatch?.groupValues?.getOrNull(1).orEmpty()
-    }
-
-    private fun cleanSummaryText(rawHtml: String, title: String, source: String): String {
-        if (rawHtml.isBlank()) return ""
-        val stripped = decodeEntities(
-            rawHtml
-                .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
-                .replace(Regex("<[^>]+>"), " ")
-                .replace(Regex("\\s+"), " ")
-                .trim(),
-        )
-        if (stripped.equals(title, ignoreCase = true)) return ""
-        val cleaned = if (source.isNotBlank()) stripped.removeSuffix(source).trim() else stripped
-        return if (cleaned.length < 18 || cleaned.startsWith(title.take(40), ignoreCase = true)) "" else cleaned.take(260)
-    }
-
-    private fun findAtomLink(el: Element): String {
-        val nodes = el.getElementsByTagName("link")
-        var fallback = ""
-        for (i in 0 until nodes.length) {
-            val linkEl = nodes.item(i) as? Element ?: continue
-            val href = linkEl.getAttribute("href").trim().ifBlank { linkEl.textContent.orEmpty().trim() }
-            if (!href.startsWith("http")) continue
-            val rel = linkEl.getAttribute("rel").trim().lowercase(Locale.ROOT)
-            if (rel == "alternate" || rel.isBlank()) return href
-            if (fallback.isBlank()) fallback = href
-        }
-        return fallback
-    }
-
-    private fun childText(parent: Element, tagName: String): String {
-        val children = parent.childNodes
-        for (i in 0 until children.length) {
-            val node = children.item(i)
-            if (node.nodeType == Node.ELEMENT_NODE && node.nodeName == tagName) {
-                return node.textContent.orEmpty()
-            }
-        }
-        return ""
-    }
-
-    internal fun parseDateMs(raw: String): Long {
-        val s = raw.trim()
-        if (s.isEmpty()) return 0L
-        val patterns = listOf(
-            "EEE, dd MMM yyyy HH:mm:ss zzz",
-            "EEE, dd MMM yyyy HH:mm:ss Z",
-            "EEE, d MMM yyyy HH:mm:ss Z",
-            "yyyy-MM-dd'T'HH:mm:ssXXX",
-            "yyyy-MM-dd'T'HH:mm:ss'Z'",
-            "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
-            "yyyy-MM-dd HH:mm:ss",
-        )
-        for (pattern in patterns) {
-            runCatching {
-                val fmt = SimpleDateFormat(pattern, Locale.US)
-                val parsed = fmt.parse(s)
-                if (parsed != null) return parsed.time
-            }
-        }
-        return 0L
-    }
-
-    internal fun decodeEntities(input: String): String {
-        var out = input
-            .replace("&amp;", "&")
-            .replace("&lt;", "<")
-            .replace("&gt;", ">")
-            .replace("&quot;", "\"")
-            .replace("&apos;", "'")
-            .replace("&#39;", "'")
-            .replace("&nbsp;", " ")
-            .replace("&ndash;", "–")
-            .replace("&mdash;", "—")
-            .replace("&hellip;", "…")
-        out = Regex("&#(\\d+);").replace(out) { m ->
-            m.groupValues[1].toIntOrNull()?.toChar()?.toString() ?: m.value
-        }
-        out = Regex("&#x([0-9a-fA-F]+);").replace(out) { m ->
-            m.groupValues[1].toIntOrNull(16)?.toChar()?.toString() ?: m.value
-        }
-        return out
-    }
-
-    private fun stableId(url: String, title: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest("$url|$title".toByteArray(StandardCharsets.UTF_8))
-        return digest.take(8).joinToString("") { "%02x".format(it) }
-    }
+    private fun extractImageUrl(el: Element, rawHtml: String): String = NewsXmlUtils.extractImageUrl(el, rawHtml)
+    private fun cleanSummaryText(rawHtml: String, title: String, source: String): String = NewsXmlUtils.cleanSummaryText(rawHtml, title, source)
+    private fun findAtomLink(el: Element): String = NewsXmlUtils.findAtomLink(el)
+    private fun childText(parent: Element, tagName: String): String = NewsXmlUtils.childText(parent, tagName)
+    internal fun parseDateMs(raw: String): Long = NewsXmlUtils.parseDateMs(raw)
+    internal fun decodeEntities(input: String): String = NewsXmlUtils.decodeEntities(input)
+    private fun stableId(url: String, title: String): String = NewsXmlUtils.stableId(url, title)
 
     fun formatRelativeTime(publishedAtMs: Long, german: Boolean, nowMs: Long = System.currentTimeMillis()): String {
         if (publishedAtMs <= 0L) return ""
