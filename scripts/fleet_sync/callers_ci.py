@@ -174,8 +174,16 @@ on:
       - "docs/**"
       - ".github/workflows/**"
       - ".github/ISSUE_TEMPLATE/**"
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".github/workflows/**"
+      - ".github/ISSUE_TEMPLATE/**"
   schedule:
     - cron: "{cron}"
+  workflow_dispatch:
 
 concurrency:
   group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}-codeql

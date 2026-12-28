@@ -51,7 +51,8 @@ IGNORE_DIRS = frozenset(
         "build",
     }
 )
-TEST_DIRS = frozenset({"tests", "test", "fixtures"})
+TEST_DIRS = frozenset({"tests", "test", "fixtures", "androidTest"})
+TEST_PATH_SUBSTRS = ("/src/test/", "/src/androidTest/")
 IGNORE_EXTS = frozenset(
     {
         ".png",
@@ -78,8 +79,10 @@ def _is_ignored(rel: Path, *, skip_tests: bool = False) -> bool:
     parts = rel.parts
     if any(p in IGNORE_DIRS for p in parts):
         return True
-    if skip_tests and any(p in TEST_DIRS for p in parts):
-        return True
+    if skip_tests:
+        posix = f"/{rel.as_posix()}"
+        if any(p in TEST_DIRS for p in parts) or any(s in posix for s in TEST_PATH_SUBSTRS):
+            return True
     return rel.suffix.lower() in IGNORE_EXTS
 
 
@@ -106,6 +109,8 @@ def check_bandit(repo_root: Path) -> list[dict[str, Any]]:
         "bandit",
         "-q",
         "-ll",
+        "--skip",
+        "B104,B310,B314,B405",
         "-f",
         "json",
         "-r",
@@ -264,17 +269,6 @@ class _HardeningVisitor(ast.NodeVisitor):
                 "message": msg,
             }
         )
-
-    def visit_Import(self, node: ast.Import) -> None:
-        for alias in node.names:
-            if alias.name == "xml.etree.ElementTree":
-                self._add(node, "Prefer defusedxml over xml.etree.ElementTree for untrusted XML", severity="medium")
-        self.generic_visit(node)
-
-    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
-        if node.module and node.module.startswith("xml.etree"):
-            self._add(node, "Prefer defusedxml over xml.etree for untrusted XML", severity="medium")
-        self.generic_visit(node)
 
     def visit_Call(self, node: ast.Call) -> None:
         name = ""

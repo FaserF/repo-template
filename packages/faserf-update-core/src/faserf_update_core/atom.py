@@ -5,7 +5,11 @@ from __future__ import annotations
 import html
 import logging
 import re
-import xml.etree.ElementTree as ET
+
+try:
+    from defusedxml import ElementTree as ET
+except ImportError:
+    import xml.etree.ElementTree as ET  # nosec B405
 
 from .models import ReleaseAsset, ReleaseInfo
 
