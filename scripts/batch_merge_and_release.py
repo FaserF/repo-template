@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
+import logging
 import subprocess
 import time
 from pathlib import Path
@@ -149,8 +150,8 @@ def wait_latest_release_run(repo: str, timeout_s: int = 300) -> str:
                     conc = runs[0].get("conclusion")
                     if st == "completed":
                         return str(conc or "unknown")
-            except json.JSONDecodeError:
-                pass
+            except json.JSONDecodeError as err:
+                logging.getLogger(__name__).debug("Invalid gh run JSON: %s", err)
         time.sleep(15)
     return "timeout"
 

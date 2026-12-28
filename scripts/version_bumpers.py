@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import glob
 import json
+import logging
 import re
 from pathlib import Path
 
@@ -307,5 +308,5 @@ def write_version_files(
                         json.dumps(ts_data, indent=2, sort_keys=True) + "\n",
                         encoding="utf-8",
                     )
-            except (OSError, json.JSONDecodeError):
-                pass
+            except (OSError, json.JSONDecodeError) as err:
+                logging.getLogger(__name__).debug("Could not update %s: %s", ts_path, err)

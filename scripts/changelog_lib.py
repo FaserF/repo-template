@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -317,8 +318,8 @@ def resolve_github_login(
             TimeoutError,
             json.JSONDecodeError,
             ValueError,
-        ):
-            pass
+        ) as err:
+            logging.getLogger(__name__).debug("GitHub author lookup failed for %s: %s", commit_hash, err)
 
     cache[cache_key] = login
     return login, author_name
@@ -386,8 +387,8 @@ def collect_commits(
                 follow_args, stderr=subprocess.DEVNULL, cwd=cwd
             ).decode("utf-8", errors="ignore")
             lines = [line.strip() for line in follow_out.splitlines() if line.strip()]
-        except subprocess.CalledProcessError:
-            pass
+        except subprocess.CalledProcessError as err:
+            logging.getLogger(__name__).debug("git log --follow failed for %s: %s", clean_paths[0], err)
     return lines
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 import subprocess
@@ -30,8 +31,8 @@ def _detect_repo_slug(
         )
         if m:
             return m.group(1)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    except (OSError, subprocess.SubprocessError) as err:
+        logging.getLogger(__name__).debug("git remote lookup failed for %s: %s", repo_root, err)
     explicit_owner = str(readme_cfg.get("owner") or "").strip()
     explicit_repo = str(readme_cfg.get("repo_name") or "").strip()
     if explicit_owner:

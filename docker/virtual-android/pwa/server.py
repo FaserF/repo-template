@@ -100,8 +100,8 @@ class _InputBridge:
                 if self._proc.returncode is None:
                     self._proc.kill()
                     await self._proc.wait()
-            except Exception:
-                pass
+            except Exception as err:
+                _LOGGER.debug("Input bridge close failed: %s", err)
             self._proc = None
 
 
@@ -293,8 +293,8 @@ async def ws_video(ws: WebSocket) -> None:
         _LOGGER.info("scrcpy H.264 stream fallback triggered: %s", err)
         try:
             await ws.close(code=1011, reason="fallback to frames")
-        except Exception:
-            pass
+        except Exception as close_err:
+            _LOGGER.debug("WebSocket close failed during fallback: %s", close_err)
     finally:
         if sock is not None:
             sock.close()

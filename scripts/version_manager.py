@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import logging
 import os
 import re
 import subprocess
@@ -92,8 +93,8 @@ def _read_hermes_config() -> dict[str, object]:
         data = yaml.safe_load(text) or {}
         if isinstance(data, dict):
             return dict(data)
-    except (ImportError, OSError, ValueError):
-        pass
+    except (ImportError, OSError, ValueError) as err:
+        logging.getLogger(__name__).debug("YAML config parse fallback triggered: %s", err)
     out: dict[str, object] = {}
     if m_type := re.search(r"^\s*type:\s*([a-zA-Z0-9_-]+)", text, re.MULTILINE):
         out["type"] = m_type.group(1).lower()
@@ -220,8 +221,8 @@ def get_current_version(
         parsed = [_version_sort_key(raw) for raw in tags if VER_RE.match(raw.strip())]
         if parsed:
             tag_ver = max(parsed)[-1]
-    except (subprocess.SubprocessError, OSError):
-        pass
+    except (subprocess.SubprocessError, OSError) as err:
+        logging.getLogger(__name__).debug("git tag lookup failed: %s", err)
     if tag_ver and file_ver and VER_RE.match(file_ver.strip()):
         return (
             tag_ver

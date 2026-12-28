@@ -432,7 +432,7 @@ class FaserfBotApi9NotifyEntity:
         )
 
     async def _async_dispatch_payload(self, payload: dict[str, Any]) -> None:
-        raise NotImplementedError("Subclasses must implement _async_dispatch_payload")
+        raise NotImplementedError("Subclasses must implement _async_dispatch_payload")  # noqa: stub
 
     async def async_send_message(
         self, message: str = "", title: str | None = None, **kwargs: Any

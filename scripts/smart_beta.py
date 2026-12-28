@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import logging
 import os
 import re
 import subprocess
@@ -55,8 +56,8 @@ def _latest_release_timestamp(latest_tag: str) -> datetime.datetime | None:
             if items and items[0].get("publishedAt"):
                 ts = items[0]["publishedAt"].replace("Z", "+00:00")
                 return datetime.datetime.fromisoformat(ts)
-        except (ValueError, KeyError, json.JSONDecodeError):
-            pass
+        except (ValueError, KeyError, json.JSONDecodeError) as err:
+            logging.getLogger(__name__).debug("Could not parse release timestamp: %s", err)
 
     if latest_tag:
         epoch_str = _run_git(["log", "-1", "--format=%ct", latest_tag])

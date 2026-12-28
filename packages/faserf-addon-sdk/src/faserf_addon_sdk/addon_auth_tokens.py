@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import time
@@ -146,8 +147,8 @@ def load_or_create_session_secret(secret_file: str) -> bytes:
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(generated, encoding="utf-8")
-    except OSError:
-        pass
+    except OSError as err:
+        logging.getLogger(__name__).debug("Could not persist session secret %s: %s", secret_file, err)
     return generated.encode("utf-8")
 
 

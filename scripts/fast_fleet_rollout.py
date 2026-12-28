@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
+import logging
 import os
 import re
 import subprocess
@@ -119,8 +120,8 @@ def _rewrite_files(
                     if new_ver:
                         data["version"] = new_ver
                         updated = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-            except json.JSONDecodeError:
-                pass
+            except json.JSONDecodeError as err:
+                logging.getLogger(__name__).debug("Skipping invalid manifest.json %s: %s", path, err)
         if updated != orig:
             path.write_text(updated, encoding="utf-8")
             changed.append(str(path.relative_to(wt_dir)))
