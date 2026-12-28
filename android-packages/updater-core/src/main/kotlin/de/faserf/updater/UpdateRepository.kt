@@ -180,11 +180,25 @@ class UpdateRepository(
     private fun tryFallbacks(ownerRepo: String): Pair<List<ReleaseInfo>, UpdateSource>? {
         val atomXml = fetchText("https://github.com/$ownerRepo/releases.atom")
         val atomReleases = atomXml?.let(::parseAtomReleases).orEmpty()
-        if (atomReleases.isNotEmpty()) return atomReleases to UpdateSource.ATOM
+        if (atomReleases.isNotEmpty()) {
+            val enriched = enrichAtomAssets(ownerRepo, atomReleases, maxReleases = 3)
+            return enriched to UpdateSource.ATOM
+        }
         val rawMd = fetchText("https://raw.githubusercontent.com/$ownerRepo/$defaultBranch/CHANGELOG.md")
         val rawReleases = rawMd?.let { parseChangelogReleases(it, ownerRepo) }.orEmpty()
         if (rawReleases.isNotEmpty()) return rawReleases to UpdateSource.RAW
         return null
+    }
+
+    private fun enrichAtomAssets(ownerRepo: String, releases: List<ReleaseInfo>, maxReleases: Int): List<ReleaseInfo> {
+        var fetched = 0
+        return releases.map { rel ->
+            if (rel.draft || rel.assets.isNotEmpty() || fetched >= maxReleases) return@map rel
+            fetched += 1
+            val html = fetchText("https://github.com/$ownerRepo/releases/expanded_assets/${rel.tagName}") ?: return@map rel
+            val assets = parseExpandedAssetsHtml(html, ownerRepo)
+            if (assets.isNotEmpty()) rel.copy(assets = assets) else rel
+        }
     }
 
     private fun fetchText(url: String): String? = runCatching {
@@ -272,6 +286,18 @@ class UpdateRepository(
             val updated = Regex("""<updated>([^<]*)</updated>""").find(block)?.groupValues?.get(1).orEmpty()
             ReleaseInfo(tag, title, PRE_RE.containsMatchIn(tag), false, updated, href, "", emptyList())
         }.toList()
+
+        internal fun parseExpandedAssetsHtml(html: String, ownerRepo: String): List<ReleaseAsset> {
+            val escaped = Regex.escape(ownerRepo)
+            val re = Regex("""href="(/$escaped/releases/download/[^"/]+/([^"?#]+))"""")
+            val seen = LinkedHashSet<String>()
+            return re.findAll(html).mapNotNull { m ->
+                val relPath = m.groupValues[1]
+                val name = m.groupValues[2]
+                if (!seen.add(relPath) || name.isBlank()) return@mapNotNull null
+                ReleaseAsset(name = name, size = 0L, digest = null, browserDownloadUrl = "https://github.com$relPath")
+            }.toList()
+        }
 
         private val MD_HEADING = Regex("""^##\s+\[?v?([0-9][0-9A-Za-z._-]*)\]?(?:\s*[-–—]\s*(\d{4}-\d{2}-\d{2}))?.*$""", RegexOption.MULTILINE)
 

@@ -247,4 +247,61 @@ class UpdateRepositoryTest {
         assertTrue("Expected fresh Available when bypassing cooldown, got $bypassed", bypassed is AppUpdateCheck.Available)
         assertEquals("v0.5.9", (bypassed as AppUpdateCheck.Available).target.tagName)
     }
+
+    @Test
+    fun checkUsesAtomExpandedAssetsFallbackOn403RateLimit() = runTest {
+        val sha = "e".repeat(64)
+        val atom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <link rel="alternate" type="text/html" href="https://github.com/FaserF/Cevlon/releases/tag/v0.10.0"/>
+                <title>v0.10.0</title>
+                <updated>2026-12-28T06:00:00Z</updated>
+              </entry>
+            </feed>
+        """.trimIndent()
+        val expanded = """
+            <div>
+              <a href="/FaserF/Cevlon/releases/download/v0.10.0/Cevlon-0.10.0-arm64-fullfleet.apk">apk</a>
+              <a href="/FaserF/Cevlon/releases/download/v0.10.0/SHA256SUMS.txt">sums</a>
+            </div>
+        """.trimIndent()
+        val client = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                val url = chain.request().url.toString()
+                val (code, ctype, body) = when {
+                    url.startsWith("https://api.github.com/") -> Triple(403, "application/json", """{"message":"API rate limit exceeded"}""")
+                    url.endsWith("/releases.atom") -> Triple(200, "application/atom+xml", atom)
+                    url.endsWith("/releases/expanded_assets/v0.10.0") -> Triple(200, "text/html", expanded)
+                    url.endsWith("/SHA256SUMS.txt") -> Triple(200, "text/plain", "$sha  Cevlon-0.10.0-arm64-fullfleet.apk\n")
+                    else -> Triple(404, "text/plain", "not found")
+                }
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(code)
+                    .message("Status $code")
+                    .body(body.toResponseBody(ctype.toMediaType()))
+                    .build()
+            }
+            .build()
+        val cache = UpdateCacheStore(tempDir.newFile("cacheAtomFallback.json"))
+        val repo = UpdateRepository(cache = cache, client = client, clockSec = { 9_000L })
+
+        val result = repo.check(
+            "FaserF/Cevlon",
+            installedVersion = "0.9.0",
+            force = true,
+            bypassCooldown = true,
+            abi = "arm64-v8a",
+            isTv = false,
+            flavor = "fullfleet",
+        )
+        assertTrue("Expected Available via ATOM+expanded_assets, got $result", result is AppUpdateCheck.Available)
+        val avail = result as AppUpdateCheck.Available
+        assertEquals(UpdateSource.ATOM, avail.source)
+        assertEquals("Cevlon-0.10.0-arm64-fullfleet.apk", avail.asset?.name)
+        assertEquals(sha, avail.sha256)
+    }
 }
