@@ -1,5 +1,33 @@
 # Changelog
 
+## 12.5.0 (2026-12-28)
+
+### ✨ New Features
+
+- **android,addon-sdk:** Add profiles-core, weather-core, phone-link-core, tv-studio contract, account_sync, and 69-slug catalog ([6f22487e](https://github.com/FaserF/repo-template/commit/6f22487e))
+- **plugins,update-core:** Introduce Plugin Standard v2.1, HA-style Store UI, Tier 1 catalog, and HA update parity ([cfd0a726](https://github.com/FaserF/repo-template/commit/cfd0a726))
+- **scrum,labels,reporters:** Add faserf-scrum-core, canonical 5-axis labels, deep links, and Scrum target support ([1b941f39](https://github.com/FaserF/repo-template/commit/1b941f39))
+- **docs,plugins:** Add setup/hardware standards, plugin doc validation, and catalog generator ([5e3d9c4c](https://github.com/FaserF/repo-template/commit/5e3d9c4c))
+- **logging,issues,android,tvos:** Unify Sentinel-grade GitHub reporting, Device Flow, Cusm logging, notification guard, and hdmi-watch hardening ([2dda1a0d](https://github.com/FaserF/repo-template/commit/2dda1a0d))
+
+### 🐛 Bug Fixes
+
+- **addon-sdk,android:** Export Scrum discovery helpers in __all__ and point AGORA_KANBAN to /api/scrum/tasks ([6de47dca](https://github.com/FaserF/repo-template/commit/6de47dca))
+- **faserf-addon-sdk:** Drop postponed annotations so FastAPI injects Request properly ([dc9b4d82](https://github.com/FaserF/repo-template/commit/dc9b4d82))
+
+### 🔧 Maintenance
+
+- **deps:** Lock file maintenance ([#61](https://github.com/FaserF/repo-template/issues/61)) ([0e50a260](https://github.com/FaserF/repo-template/commit/0e50a260))
+- **deps:** Update dependency @vitejs/plugin-react to v6.4.0 ([#52](https://github.com/FaserF/repo-template/issues/52)) ([f685cc87](https://github.com/FaserF/repo-template/commit/f685cc87))
+- **deps:** Update dependency ajv to v8.21.0 ([#49](https://github.com/FaserF/repo-template/issues/49)) ([9602b548](https://github.com/FaserF/repo-template/commit/9602b548))
+- **deps:** Update dependency vite to v8.4.6 ([#48](https://github.com/FaserF/repo-template/issues/48)) ([cd3137e3](https://github.com/FaserF/repo-template/commit/cd3137e3))
+- **deps:** Lock file maintenance ([#57](https://github.com/FaserF/repo-template/issues/57)) ([ee9111ac](https://github.com/FaserF/repo-template/commit/ee9111ac))
+- **deps:** Update dependency domutils to v4.1.2 ([#59](https://github.com/FaserF/repo-template/issues/59)) ([9054b403](https://github.com/FaserF/repo-template/commit/9054b403))
+- **deps:** Update dependency androidx.annotation:annotation to v1.11.0 ([#53](https://github.com/FaserF/repo-template/issues/53)) ([7ea249c4](https://github.com/FaserF/repo-template/commit/7ea249c4))
+- **deps:** Update dependency vite to v8.4.6 ([#44](https://github.com/FaserF/repo-template/issues/44)) ([5c6d6301](https://github.com/FaserF/repo-template/commit/5c6d6301))
+- **deps:** Update plugin org.jetbrains.kotlin.plugin.compose to v2.5.0 ([#51](https://github.com/FaserF/repo-template/issues/51)) ([0542b132](https://github.com/FaserF/repo-template/commit/0542b132))
+- **deps:** Update dependency globals to v17.15.1 ([#45](https://github.com/FaserF/repo-template/issues/45)) ([fd4bad1c](https://github.com/FaserF/repo-template/commit/fd4bad1c))
+
 ## 12.4.2 (2026-12-28)
 
 > [!CAUTION]
