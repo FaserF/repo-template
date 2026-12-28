@@ -12,6 +12,13 @@ from pathlib import Path
 from typing import Any
 
 from plugin_defaults import ISO_DATE_RE, SLUG_RE, apply_manifest_defaults
+from plugin_quality_score import (
+    QUALITY_TIER_ORDER,
+    compute_plugin_quality,
+    detect_dependency_cycles,
+    format_quality_summary,
+    validate_system_component,
+)
 
 REQUIRED_PLUGIN_FILES = (
     "config.yaml", "DOCS.md", "README.md", "icon.svg",
@@ -294,6 +301,7 @@ def validate_plugin_bundle(
         errors.append(f"{slug}/config.yaml: schema_version must be '{SUPPORTED_SCHEMA_VERSION}' (got {sv!r}; v1.0/v2.0 unsupported)")
     _validate_v21_metadata(f"{slug}/config.yaml", cfg, errors)
     _validate_ha_fields(f"{slug}/config.yaml", cfg, errors)
+    validate_system_component(f"{slug}/config.yaml", cfg, known_slugs, errors)
     is_internal = cfg.get("integration_type") == "core_system" or cfg.get("quality_scale") == "internal"
     _validate_plugin_docs(pdir, slug, errors, require_internal_sections=is_internal)
 
@@ -325,8 +333,20 @@ def validate_plugin_bundle(
     return cfg
 
 
+def _check_entry(slug: str, meta: Any, errors: list[str]) -> None:
+    if not isinstance(meta, dict):
+        errors.append(f"changelog-cache.json[{slug}]: entry must be an object")
+        return
+    for dk in ("updated_at", "created_at"):
+        val = str(meta.get(dk) or "")
+        if val and not ISO_DATE_RE.match(val):
+            errors.append(f"changelog-cache.json[{slug}].{dk}: invalid ISO date {val!r}")
+    if not isinstance(meta.get("changelog"), list):
+        errors.append(f"changelog-cache.json[{slug}].changelog: must be a list")
+
+
 def validate_changelog_cache(plugins_dir: Path, known_slugs: set[str], errors: list[str]) -> None:
-    """Validate plugins/changelog-cache.json strictly against schema v2.0."""
+    """Validate plugins/changelog-cache.json strictly against schema v2.1."""
     cache_path = plugins_dir / "changelog-cache.json"
     if not cache_path.is_file():
         return
@@ -335,31 +355,17 @@ def validate_changelog_cache(plugins_dir: Path, known_slugs: set[str], errors: l
     except (json.JSONDecodeError, OSError) as exc:
         errors.append(f"changelog-cache.json: invalid JSON ({exc})")
         return
-    if not isinstance(cache, dict) or cache.get("schema_version") != SUPPORTED_SCHEMA_VERSION:
-        errors.append(f"changelog-cache.json: schema_version must be '{SUPPORTED_SCHEMA_VERSION}'")
-        return
-    cached_plugins = cache.get("plugins")
+    cached_plugins = cache.get("plugins") if isinstance(cache, dict) and cache.get("schema_version") == SUPPORTED_SCHEMA_VERSION else None
     if not isinstance(cached_plugins, dict):
-        errors.append("changelog-cache.json: 'plugins' must be an object")
+        errors.append(f"changelog-cache.json: requires schema_version='{SUPPORTED_SCHEMA_VERSION}' and 'plugins' object")
         return
     missing = sorted(s for s in known_slugs if s and s not in cached_plugins)
     if missing:
         errors.append(f"changelog-cache.json: missing plugin slug(s) {missing}")
     raw_text = cache_path.read_text(encoding="utf-8").lower()
-    for marker in ("100.64.", "tailnet."):
-        if marker in raw_text:
-            errors.append(f"changelog-cache.json: forbidden private marker '{marker}' found")
+    errors.extend(f"changelog-cache.json: forbidden private marker '{m}' found" for m in ("100.64.", "tailnet.") if m in raw_text)
     for slug, meta in cached_plugins.items():
-        if not isinstance(meta, dict):
-            errors.append(f"changelog-cache.json[{slug}]: entry must be an object")
-            continue
-        for dk in ("updated_at", "created_at"):
-            val = str(meta.get(dk) or "")
-            if val and not ISO_DATE_RE.match(val):
-                errors.append(f"changelog-cache.json[{slug}].{dk}: invalid ISO date {val!r}")
-        entries = meta.get("changelog")
-        if not isinstance(entries, list):
-            errors.append(f"changelog-cache.json[{slug}].changelog: must be a list")
+        _check_entry(slug, meta, errors)
 
 
 def validate_plugins_dir(
@@ -368,8 +374,11 @@ def validate_plugins_dir(
     required_slugs: list[str] | None = None,
     validate_examples: bool = True,
     require_changelog_cache: bool = False,
+    enforce_quality_scale: bool = False,
+    write_scores: bool = False,
+    quality_report: list[dict[str, Any]] | None = None,
 ) -> list[str]:
-    """Validate a Plugin Standard v2.0 repository directory."""
+    """Validate a Plugin Standard v2.1 repository directory."""
     errors: list[str] = []
     repo_file = plugins_dir / "repository.json"
     if not repo_file.is_file():
@@ -388,6 +397,8 @@ def validate_plugins_dir(
     entries = repo.get("plugins", [])
     known_slugs = {str(e.get("slug", "")).strip() for e in entries if isinstance(e, dict)}
     seen: set[str] = set()
+    sys_dep_graph: dict[str, list[str]] = {}
+    scores_changed = False
     for entry in entries:
         if not isinstance(entry, dict):
             continue
@@ -396,7 +407,34 @@ def validate_plugins_dir(
             errors.append(f"repository.json duplicate plugin slug '{slug}'")
         seen.add(slug)
         _validate_v21_metadata(f"repository.json[{slug}]", entry, errors)
-        validate_plugin_bundle(plugins_dir / str(entry.get("path", slug)), slug, errors, known_slugs=known_slugs)
+        pdir = plugins_dir / str(entry.get("path", slug))
+        cfg = validate_plugin_bundle(pdir, slug, errors, known_slugs=known_slugs)
+        sc = cfg.get("system_component") if isinstance(cfg, dict) else None
+        if isinstance(sc, dict) and isinstance(sc.get("system_dependencies"), list):
+            sys_dep_graph[slug] = [str(d) for d in sc["system_dependencies"] if str(d).strip()]
+        if cfg:
+            q = compute_plugin_quality(pdir, cfg, entry)
+            if quality_report is not None:
+                quality_report.append({"slug": slug, **q})
+            declared = q["declared_scale"]
+            if (
+                enforce_quality_scale
+                and declared != "internal"
+                and declared in QUALITY_TIER_ORDER
+                and QUALITY_TIER_ORDER[q["scale"]] < QUALITY_TIER_ORDER[declared]
+            ):
+                errors.append(
+                    f"{slug}: quality_scale '{declared}' exceeds computed '{q['scale']}' (score={q['score']})"
+                )
+            if write_scores and (
+                entry.get("quality_score") != q["score"] or entry.get("computed_quality_scale") != q["scale"]
+            ):
+                entry["quality_score"] = q["score"]
+                entry["computed_quality_scale"] = q["scale"]
+                scores_changed = True
+    detect_dependency_cycles(sys_dep_graph, errors)
+    if write_scores and scores_changed and not errors:
+        repo_file.write_text(json.dumps(repo, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     if required_slugs:
         for req in required_slugs:
@@ -422,25 +460,32 @@ def validate_plugins_dir(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate Plugin Standard v2.0 monorepo or custom plugin repo.")
+    parser = argparse.ArgumentParser(description="Validate Plugin Standard v2.1 repository.")
     parser.add_argument("--plugins-dir", type=Path, default=Path.cwd() / "plugins")
     parser.add_argument("--required-slugs-file", type=Path, default=None)
     parser.add_argument("--no-examples", action="store_true")
     parser.add_argument("--require-changelog-cache", action="store_true")
+    parser.add_argument("--enforce-quality-scale", action="store_true")
+    parser.add_argument("--write-scores", action="store_true")
     args = parser.parse_args(argv)
     required: list[str] | None = None
     if args.required_slugs_file and args.required_slugs_file.is_file():
         data = json.loads(args.required_slugs_file.read_text(encoding="utf-8"))
         required = list(data) if isinstance(data, list) else list(data.get("required_slugs", []))
+    q_report: list[dict[str, Any]] = []
     errors = validate_plugins_dir(
         args.plugins_dir.resolve(),
         required_slugs=required,
         validate_examples=not args.no_examples,
         require_changelog_cache=args.require_changelog_cache,
+        enforce_quality_scale=args.enforce_quality_scale,
+        write_scores=args.write_scores,
+        quality_report=q_report,
     )
+    for line in format_quality_summary(q_report):
+        print(line)
     if errors:
-        for err in errors:
-            print(err, file=sys.stderr)
+        print("\n".join(errors), file=sys.stderr)
         print(f"validate_plugins: FAILED ({len(errors)} error(s))", file=sys.stderr)
         return 1
     print(f"validate_plugins: OK ({args.plugins_dir.resolve()})")

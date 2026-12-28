@@ -12,9 +12,11 @@ from pathlib import Path
 from typing import Any
 
 try:
+    from scripts.plugin_quality_score import compute_plugin_quality
     from scripts.validate_plugins import parse_simple_yaml
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from plugin_quality_score import compute_plugin_quality  # type: ignore[no-redef]
     from validate_plugins import parse_simple_yaml  # type: ignore[no-redef]
 
 __version__ = "12.5.5"
@@ -102,7 +104,9 @@ def render_catalog(plugins_dir: Path, output_path: Path | None = None) -> str:
         kind_counts[kind] += 1
         avail_counts[avail] += 1
         rem_str = "No (core)" if not removable else "Yes"
-        rows.append(f"| **{docs_link}** | `{slug}` | `{kind}` | `{avail}` | {platforms} | {rem_str} | {desc} |")
+        q_info = compute_plugin_quality(plugins_dir / rel_path, cfg, entry)
+        q_str = "internal" if q_info["scale"] == "internal" else f"{q_info['scale']} ({q_info['score']})"
+        rows.append(f"| **{docs_link}** | `{slug}` | `{kind}` | `{avail}` | `{q_str}` | {platforms} | {rem_str} | {desc} |")
 
         if avail == "opt_in":
             opt_in_rows.append(
@@ -129,8 +133,8 @@ def render_catalog(plugins_dir: Path, output_path: Path | None = None) -> str:
         f"Lifecycle split: **{avail_counts['core_os']} core OS / non-removable** (`core_protected: true` or `removable: false`), "
         f"**{avail_counts['default_on']} default-on**, and **{avail_counts['opt_in']} opt-in** (`availability: \"opt_in\"`).",
         "",
-        "| Plugin | Slug | Kind | Availability | Platforms | Removable | Description |",
-        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
+        "| Plugin | Slug | Kind | Availability | Quality | Platforms | Removable | Description |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |",
         *rows,
     ]
 
