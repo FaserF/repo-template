@@ -177,10 +177,10 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
             }
             item {
                 AdaptiveCard(glassTier = env.glassTier) {
-                    Text("Beleg-OCR → Tax Classifier", color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.hva_receipt_ocr_classifier), color = FaserfDarkColors.Text, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = ocrDocId, onValueChange = { ocrDocId = it }, placeholder = { Text("Paperless doc ID...") }, modifier = Modifier.weight(1f), singleLine = true)
+                        OutlinedTextField(value = ocrDocId, onValueChange = { ocrDocId = it }, placeholder = { Text(stringResource(R.string.hva_paperless_doc_id_hint)) }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedButton(
                             onClick = {
                                 val docId = ocrDocId.trim()
@@ -198,13 +198,13 @@ fun WealthFinanceApp(env: HermesVirtualAppEnv, modifier: Modifier = Modifier) {
                                 }
                             },
                             enabled = ocrDocId.isNotBlank(),
-                        ) { Text("Classify") }
+                        ) { Text(stringResource(R.string.hva_classify)) }
                     }
                 }
             }
             if (tradingAlerts.isNotEmpty()) {
                 item {
-                    Text("Trading Sentinel Alerts", color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.hva_trading_sentinel_alerts), color = FaserfDarkColors.Text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 }
                 items(tradingAlerts, key = { it.id }) { alert ->
                     AdaptiveCard(glassTier = env.glassTier) {
