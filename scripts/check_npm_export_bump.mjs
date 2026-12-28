@@ -40,6 +40,34 @@ function readBaseVersion(relPkgPath, ref) {
   }
 }
 
+function gitDiff(extraArgs, effectiveBase, pathspec) {
+  try {
+    return git(["diff", ...extraArgs, `${effectiveBase}...HEAD`, "--", pathspec]);
+  } catch {
+    return git(["diff", ...extraArgs, effectiveBase, "HEAD", "--", pathspec]);
+  }
+}
+
+function isVersionOnlyTokenHeaderSync(relFile, effectiveBase) {
+  if (!relFile.endsWith("/src/tokens.generated.ts")) return false;
+  let patch = "";
+  try {
+    patch = gitDiff(["-U0"], effectiveBase, relFile);
+  } catch {
+    return false;
+  }
+  const removed = [];
+  const added = [];
+  for (const line of patch.split("\n")) {
+    if (line.startsWith("---") || line.startsWith("+++") || line.startsWith("@@") || line.startsWith("diff ") || line.startsWith("index ")) {
+      continue;
+    }
+    if (line.startsWith("-")) removed.push(line.slice(1).replace(/\d+\.\d+\.\d+/g, "<VER>"));
+    else if (line.startsWith("+")) added.push(line.slice(1).replace(/\d+\.\d+\.\d+/g, "<VER>"));
+  }
+  return removed.length > 0 && removed.length === added.length && removed.every((val, i) => val === added[i]);
+}
+
 function main() {
   if (!fs.existsSync(ROOT_PKG)) {
     console.log("check_npm_export_bump: no frontend-template/package.json; skipping.");
@@ -83,6 +111,9 @@ function main() {
     const exportChanged = wsChanged.some((f) => {
       const rel = f.slice(wsPrefix.length);
       if (rel.startsWith("dist/") || rel.startsWith("tests/") || rel.includes(".test.") || rel.endsWith(".md")) {
+        return false;
+      }
+      if (isVersionOnlyTokenHeaderSync(f, effectiveBase)) {
         return false;
       }
       return (
